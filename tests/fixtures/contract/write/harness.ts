@@ -40,6 +40,7 @@ import type {
 } from "@delivery-os/core/contracts";
 import { createContractFileStore } from "../../../../packages/adapters/src/file/contract";
 import { createCapsuleProducerPort } from "../../../../packages/cli/src/edge";
+import type { SurfaceMapRead } from "../../../../packages/core/src/domain/surface-map";
 import type {
   ContractCommandRuntime,
   ContractReadResult,
@@ -105,6 +106,21 @@ export type Harness = {
   readContractFile(): string | undefined;
   writeContractFile(text: string): void;
   events(): readonly CapsuleEvent[];
+  appendGateOutcome(input: {
+    readonly headSha: string;
+    readonly gates: readonly unknown[];
+    readonly gateSet?: string;
+    readonly eventKey?: string;
+  }): void;
+  appendContractWritten(input: {
+    readonly revision: number;
+    readonly sections: readonly string[];
+    readonly reason: string;
+    readonly throughCommand: string;
+    readonly eventKey?: string;
+  }): void;
+  setHeadSha(sha: string | undefined): void;
+  setDiff(diff: readonly string[] | undefined): void;
   hash(file: string): string;
   treeHash(): string;
   dispose(): void;
@@ -161,6 +177,23 @@ export const createHarness = (
     readonly impact?: ImpactFacts;
     /** The corpus-bound diagnostics disclosed by the injected impact facts (GH-544). */
     readonly diagnostics?: ImpactScanDiagnostics;
+    /** The committed diff the path-sync --from-diff trigger reconciles. */
+    readonly diff?: readonly string[];
+    /** The deleted paths inside the committed diff. */
+    readonly deletedPaths?: readonly string[];
+    /** The merge-base surface-map read the trigger consults. */
+    readonly surfaceMap?: SurfaceMapRead;
+    /** The owner-signed flags the surface-map rule reads. */
+    readonly signedFlags?: readonly string[];
+    /** The current HEAD SHA the trigger compares against the recorded lint head. */
+    readonly headSha?: string;
+    /** The ordered per-path commit messages (newest-first) attribution walks. */
+    readonly pathCommitMessages?: (path: string) => readonly string[] | undefined;
+    /** The async per-path commit read the production composition supplies. */
+    readonly readPathCommitMessages?: (path: string) => Promise<{
+      readonly messages?: readonly string[];
+      readonly failure?: string;
+    }>;
   } = {},
 ): Harness => {
   const root = mkdtempSync(join(tmpdir(), "gh435-contract-"));
@@ -185,6 +218,9 @@ export const createHarness = (
     return parsed.ok ? parsed.events : [];
   };
   const producer = createCapsuleProducerPort({ changesDirectory, nowIso: () => NOW });
+  let currentHeadSha = options.headSha;
+  let currentDiff = options.diff;
+  let fixtureEventCounter = 0;
 
   const generationFacts = (
     path: string,
@@ -286,8 +322,29 @@ export const createHarness = (
           impact:
             options.diagnostics === undefined
               ? options.impact
-              : { ...options.impact, diagnostics: () => options.diagnostics! },
+              : (() => {
+                  const diagnostics = options.diagnostics;
+                  return { ...options.impact, diagnostics: () => diagnostics };
+                })(),
         }),
+    ...(options.surfaceMap === undefined ? {} : { surfaceMap: options.surfaceMap }),
+    ...(options.signedFlags === undefined ? {} : { signedFlags: options.signedFlags }),
+    ...(options.pathCommitMessages === undefined
+      ? {}
+      : { pathCommitMessages: options.pathCommitMessages }),
+    ...(options.deletedPaths === undefined ? {} : { deletedPaths: options.deletedPaths }),
+    ...(options.readPathCommitMessages === undefined
+      ? {}
+      : { readPathCommitMessages: options.readPathCommitMessages }),
+    get diff(): readonly string[] | undefined {
+      return currentDiff;
+    },
+    get headSha(): string | undefined {
+      return currentHeadSha;
+    },
+    get events(): readonly CapsuleEvent[] {
+      return events(folder);
+    },
   };
 
   const locate = (): { readonly folder: string; readonly file: string } => ({
@@ -414,6 +471,53 @@ export const createHarness = (
     readContractFile: () => store.read(locate().file),
     writeContractFile: (text) => writeFileSync(locate().file, text, "utf8"),
     events: () => events(folder),
+    appendGateOutcome: (input) => {
+      fixtureEventCounter += 1;
+      const appended = producer.append({
+        changeRef: CHANGE_REF,
+        writer: "verify",
+        kind: "gate.outcome",
+        eventKey: input.eventKey ?? `gate-fixture-${String(fixtureEventCounter)}`,
+        payload: {
+          gateSet: input.gateSet ?? "change.lint.v1",
+          headSha: input.headSha,
+          gates: [...input.gates],
+        },
+        runId: "fixture-gate",
+      });
+      if (!appended.ok) {
+        throw new Error(
+          `the fixture gate outcome did not append: ${appended.code} ${appended.detail}`,
+        );
+      }
+    },
+    appendContractWritten: (input) => {
+      fixtureEventCounter += 1;
+      const appended = producer.append({
+        changeRef: CHANGE_REF,
+        writer: "contract",
+        kind: "contract.written",
+        eventKey: input.eventKey ?? `contract-fixture-${String(fixtureEventCounter)}`,
+        payload: {
+          revision: input.revision,
+          sections: [...input.sections],
+          reason: input.reason,
+          throughCommand: input.throughCommand,
+        },
+        runId: "fixture-contract",
+      });
+      if (!appended.ok) {
+        throw new Error(
+          `the fixture contract event did not append: ${appended.code} ${appended.detail}`,
+        );
+      }
+    },
+    setHeadSha: (sha) => {
+      currentHeadSha = sha;
+    },
+    setDiff: (diff) => {
+      currentDiff = diff;
+    },
     hash: (file) => {
       const path = join(root, file);
       return existsSync(path) ? sha(readFileSync(path, "utf8")) : "";

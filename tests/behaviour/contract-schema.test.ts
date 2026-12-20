@@ -18,14 +18,17 @@ import {
   CONTRACT_DELIVERY_TITLE_MAX,
   CONTRACT_MAX_BYTES,
   CONTRACT_OPEN_ITEMS_MAX_BYTES,
+  DELIVERY_STATIC_CHECK_IDS,
   type ContractYamlPort,
 } from "../../packages/core/src/contracts/index";
+import { refusedCitedCommand } from "../../packages/core/src/domain/command-policy";
 import { compactContract } from "../../packages/core/src/domain/contract-compact-form";
 import {
   effectiveExecutor,
   emitContractDocument,
   parseContractDocument,
 } from "../../packages/core/src/domain/contract-document";
+import { resolveStaticChecks } from "../../packages/core/src/domain/static-checks";
 
 const ROOT = process.cwd();
 const FIXTURES = "tests/fixtures/contract";
@@ -599,6 +602,129 @@ describe("TC-CONTRACT-011 work.impactAnswers is a closed optional typed answer (
         ),
         reason,
       ).toBe(true);
+    }
+  });
+});
+
+describe("GH-581 work.staticChecks is a restricted optional citation", () => {
+  const withStaticChecks = (value: unknown): string =>
+    withEdit((record) => {
+      const work = record.work as Record<string, unknown>;
+      work.staticChecks = value;
+    });
+
+  const parsedWithStaticChecks = (value: unknown) => {
+    const result = parseContractDocument(withStaticChecks(value), port, {
+      milestone: { required: false },
+    });
+    if (!result.ok) throw new Error(JSON.stringify(result.failures));
+    return result.document;
+  };
+
+  test("a valid subset round-trips, survives compaction and renders in contract show", () => {
+    const cited = ["check:boundaries", "format:check"] as const;
+    const document = parsedWithStaticChecks(cited);
+    expect(document.work.staticChecks).toEqual([...cited]);
+
+    const emitted = emitContractDocument(document);
+    expect(emitted).toContain("staticChecks:");
+    const reparsed = parseContractDocument(emitted, port, { milestone: { required: false } });
+    expect(reparsed.ok).toBe(true);
+    if (!reparsed.ok) return;
+    expect(reparsed.document.work.staticChecks).toEqual([...cited]);
+    expect(emitContractDocument(reparsed.document)).toBe(emitted);
+
+    const compacted = compactContract(document, { gateNames: ["pnpm check"] });
+    expect(compacted.ok).toBe(true);
+    if (!compacted.ok) return;
+    expect(compacted.document.work.staticChecks).toEqual([...cited]);
+    const compactEmitted = emitContractDocument(compacted.document);
+    expect(compactEmitted).toContain("staticChecks:");
+    const compactReparsed = parseContractDocument(compactEmitted, port, {
+      milestone: { required: false },
+    });
+    expect(compactReparsed.ok).toBe(true);
+    if (!compactReparsed.ok) return;
+    expect(compactReparsed.document.work.staticChecks).toEqual([...cited]);
+
+    const rendered = renderContractShowText({
+      arm: "contract",
+      ref: "GH-999",
+      revision: 1,
+      file: "doc/changes/2026-12/2026-12-15--GH-999--fixture/chg-GH-999-contract.yaml",
+      title: "Fixture contract",
+      kind: "fix",
+      sections: {
+        work: { phases: [], staticChecks: [...cited] },
+      },
+    });
+    expect(rendered).toBeDefined();
+    expect(rendered).toContain("static checks:");
+    for (const check of cited) expect(rendered).toContain(check);
+  });
+
+  test("an absent field leaves older contracts byte-identical and resolves the default four", () => {
+    const document = parsedOrThrow();
+    expect(document.work.staticChecks).toBeUndefined();
+    const emitted = emitContractDocument(document);
+    expect(emitted).not.toContain("staticChecks");
+    const reparsed = parseContractDocument(emitted, port, { milestone: { required: false } });
+    expect(reparsed.ok).toBe(true);
+    if (!reparsed.ok) return;
+    expect(reparsed.document.work.staticChecks).toBeUndefined();
+    expect(emitContractDocument(reparsed.document)).toBe(emitted);
+    expect(resolveStaticChecks(document).map((check) => check.id)).toEqual([
+      ...DELIVERY_STATIC_CHECK_IDS,
+    ]);
+    expect(resolveStaticChecks(document).map((check) => check.argv)).toEqual([
+      ["pnpm", "lint"],
+      ["pnpm", "format:check"],
+      ["pnpm", "check:boundaries"],
+      ["bun", "run", "scripts/checks/new-code-naming.ts"],
+    ]);
+  });
+
+  test("a valid citation resolves its ordered table vectors and passes the authored-command policy", () => {
+    const cited = ["check:boundaries", "format:check"] as const;
+    const document = parsedWithStaticChecks(cited);
+    expect(resolveStaticChecks(document)).toEqual([
+      { id: "check:boundaries", argv: ["pnpm", "check:boundaries"] },
+      { id: "format:check", argv: ["pnpm", "format:check"] },
+    ]);
+    expect(
+      refusedCitedCommand(document, {
+        allowlist: [],
+        worktreeRoot: process.cwd(),
+        gateNames: [],
+        existingPath: () => false,
+      }),
+    ).toBeUndefined();
+  });
+
+  test("empty, duplicate, non-string and non-citable entries are refused by field", () => {
+    const cases: readonly (readonly [unknown, readonly string[]])[] = [
+      [[], ["work.staticChecks"]],
+      [["lint", "lint"], ["work.staticChecks[1]"]],
+      [[123], ["work.staticChecks[0]"]],
+      [["biome"], ["work.staticChecks[0]"]],
+      [["typecheck"], ["work.staticChecks[0]"]],
+      [["test-structure"], ["work.staticChecks[0]"]],
+      [["test"], ["work.staticChecks[0]"]],
+      ["lint", ["work.staticChecks"]],
+    ];
+    for (const [value, fields] of cases) {
+      const result = parseContractDocument(withStaticChecks(value), port, {
+        milestone: { required: false },
+      });
+      expect(result.ok, JSON.stringify(value)).toBe(false);
+      if (result.ok) continue;
+      for (const field of fields) {
+        expect(result.failures.map((failure) => failure.field)).toContain(field);
+      }
+      expect(
+        result.failures.find((failure) => fields.includes(failure.field))?.code,
+        JSON.stringify(value),
+      ).toBe("change.schema.invalid");
     }
   });
 });

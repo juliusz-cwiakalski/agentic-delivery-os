@@ -28,7 +28,7 @@ jaiship contract set <ref> [--from-file <form>] --role <role>
 jaiship contract add <ref> --section <id> --from-file <item> --role <role> [--id <id>]
 jaiship contract add-batch <ref> --role <role> --from-file <writes.yaml>
 jaiship contract revise <ref> --reason <text> --from-file <form> --role <role> [--finding RFIND-<nn>]
-jaiship contract path-sync <ref> --from-file <form> --role <role>
+jaiship contract path-sync <ref> (--from-file <form> | --from-diff) --role <role>
 jaiship contract classify <ref> [--paths <path,...>] [--confirm <flags> | --remove <flag> --reason <text>] --role <role>
 jaiship contract show <ref> [--since-revision <n>]
 jaiship contract ids <ref>
@@ -59,6 +59,17 @@ timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
   `{path, access?, edit?}` with the compact defaults). Each list is bounded to
   32 entries per invocation (`CONTRACT_PATH_SYNC_MAX_ENTRIES`); an empty form,
   a list over the bound, or a malformed entry is `change.schema.invalid`.
+- `--from-diff` for `path-sync` — mutually exclusive with `--from-file`;
+  reconciles the declared paths from the committed diff only when the latest
+  recorded `change.lint.v1` `gate.outcome` for the current HEAD has step
+  `paths` as its only non-passing gate (a verdict outside `pass` and `skipped`,
+  so `skipped` counts as passing) with reason `change.paths.unmodified` or
+  `change.paths.out-of-scope`, no live surface-map finding, and no impact pin
+  surviving reconciliation on the reconciled draft (adding the pinning path
+  clears its pin). A removal that would leave a phase with no effective
+  declared path refuses whole `change.schema.invalid` at field `paths` naming
+  the phase and the `--from-file` form, and a declared write path the diff
+  deleted or renamed refuses whole naming the `--from-file` remove or revise action with replacement-add guidance (include the replacement add path in the same `--from-file` form when removing a phase's last path).
 - `--expect-revision <n>`, `--expect-generation <g>` — the value the writer read.
   A mismatch is `change.revision.stale` or `change.generation.stale` and reports
   the observed value.
@@ -81,8 +92,9 @@ timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
 - `contract revise` writes a new revision, keeps every identifier, records the
   reason and cites `--finding` when given. A revise without `--reason` is
   refused before any write.
-- `contract path-sync` reconciles one existing phase's declared paths during
-  delivery. It updates only that phase's `paths` (removing an exact removed path
+- `contract path-sync` in its `--from-file` form reconciles one existing
+  phase's declared paths during delivery. It updates only that phase's `paths`
+  (removing an exact removed path
   also removes it from that phase's steps), bumps the revision, keeps every
   identifier, writes only paths (no flags or classifications), appends one
   `contract.written` event with `throughCommand: "path-sync"` and the declared
@@ -100,7 +112,32 @@ timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
   admission, `lint change` and surface-map classification read the same stored
   work paths; path-sync writes no flags, and a newly touched flagged or
   protected path still requires the normal `contract classify` or owner gate
-  (no automatic declaration policy).
+  (no automatic declaration policy). The mutually exclusive `--from-diff` mode
+  reconciles the declared paths from the diff after a current-HEAD path-only red
+  `change.lint.v1` outcome (its only non-passing gate is `paths` with
+  `change.paths.unmodified` or `change.paths.out-of-scope`, counting `skipped`
+  as passing): each unmodified declared write path is removed from every phase
+  and exact step path that declares it regardless of phase completion while
+  every phase retains at least one effective declared path (emptying is judged
+  on the net reconciled phase result after additions attributed to the phase,
+  so a replacement path added in the same diff prevents the refusal, and a
+  removal that would still leave a phase with no effective declared path
+  refuses whole `change.schema.invalid` at field `paths` naming the phase and
+  the `--from-file` form and instructing the caller to include the replacement
+  add path in the same form, so a phase never empties), each
+  out-of-scope diff path outside the change folder (a deleted path with
+  `edit: delete`) is added to the phase
+  attributed by a bounded 20-commit newest-first per-path walk that reads each
+  path through a literal pathspec (`:(literal)<path>`) so glob metacharacters
+  match only that exact path and skips
+  commits carrying a `Contract-Revision` trailer and trailerless commits (last
+  declared phase fallback), a declared write path the diff deleted or renamed
+  refuses whole naming the `--from-file` remove or revise action with replacement-add guidance (include the replacement add path in the same `--from-file` form when removing a phase's last path)
+  (`jaiship contract path-sync <ref> --from-file --role coder`), a modified
+  protected path blocks the write whole
+  and is never added, criteria proofs and phases stay unchanged, and one
+  revision and one `contract.written` event record the reason naming every
+  moved path and target phase with head-derived same-head replay. An over-cap generated `path-sync --from-diff` event payload (over the 4 KiB capsule payload cap) refuses whole `change.budget.exceeded` at field `paths` naming the `--from-file` route (`jaiship contract path-sync <ref> --from-file --role coder`) to split the moved paths across bounded 32-entry forms with zero bytes, no event and no commit. One exported domain function `evaluatePathSyncFromDiff` is the single exported clearability evaluation: it covers net-result emptying, live map findings, impact pins on the reconciled draft and the 4 KiB payload budget cap, and both the write trigger and production admission consume it with no private predicate copy.
 - `contract classify` writes only `flags` and raises no content revision. With
   neither `--confirm` nor `--remove` it is the propose read: it prints each
   proposed flag with the fact that proposed it and writes no event, byte or
@@ -123,6 +160,77 @@ timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
   none.
 - `contract ids` prints every identifier with its kind, status, home and
   revision. Neither reader writes a byte.
+
+## Path-sync from the diff
+
+`jaiship contract path-sync <ref> --from-diff --role contract-author|coder` is
+mutually exclusive with `--from-file`. It triggers only when the latest recorded
+`change.lint.v1` `gate.outcome` for the current HEAD has step `paths` as its
+only non-passing gate (a verdict outside `pass` and `skipped`, so `skipped`
+counts as passing) with reason `change.paths.unmodified` or
+`change.paths.out-of-scope`, with no live surface-map finding and no impact pin
+surviving reconciliation on the reconciled draft (adding the pinning path clears
+its pin). An absent, malformed or stale-head outcome refuses whole
+`change.ref.unresolved` at field `lint` naming `jaiship lint change <ref>`; a
+green outcome, non-path failing gate or reason, or a live `change.map.narrowed`
+or surviving `change.impact.undeclared` finding refuses whole
+`change.schema.invalid` at field `paths` naming the blocking code and the
+clearing action (`blockers answer <ref> <item-ref> --flag protected-path` or
+restoring the removed pattern for a map finding, and
+`jaiship contract path-sync <ref> --from-file --role coder` or an impact answer
+for a pin), with zero bytes, no event and no commit.
+
+The reconciliation removes each declared write path absent from the diff from
+every phase and exact step path that declares it regardless of phase
+completion while every phase retains at least one effective declared path, so
+a mid-delivery run also removes later phases' not-yet-modified declared paths
+while emptying is judged on the net reconciled phase result after additions
+attributed to the phase: a replacement path added to the phase in the same
+diff prevents the refusal, and a removal that would still leave a phase with
+no effective declared path refuses whole `change.schema.invalid` at field
+`paths` naming the phase and the `--from-file` form and instructing the caller
+to include the replacement add path in the same form, so a phase never empties.
+A declared write path the diff deleted or renamed (a non-path
+`change.ref.unresolved` lint refusal) refuses whole `change.schema.invalid` at
+field `paths` naming the path and the `--from-file` remove or revise action
+with replacement-add guidance (include the replacement add path in the same
+`--from-file` form when removing a phase's last path) (`jaiship contract
+path-sync <ref> --from-file --role coder`), not a dead-end. It adds each out-of-scope diff
+path outside the change folder
+to the phase attributed by the newest commit touching it within a bounded
+20-commit newest-first per-path walk that reads each path through a literal
+pathspec (`:(literal)<path>`) so glob metacharacters match only that exact
+path and skips commits carrying a
+`Contract-Revision` trailer (contract-write and classification commits) and
+trailerless commits carrying no recognized trailer, reading a `Phase: PH-nn`
+trailer or the `PH-nn` of a `Step: PH-nn-Snn` trailer when that phase exists in
+`work.phases` and otherwise the last declared phase. A path deleted by the diff is stored with
+`edit: delete` and a failed per-path commit read falls back to the last declared
+phase with the failure disclosed in the revision reason. A modified
+`change.map.protected` path without its signed flag blocks whole and is never
+added: the command refuses `change.schema.invalid` at field `paths` naming
+`change.map.protected` with zero bytes, no event and no commit.
+
+Criteria, facts, decisions, proofs, phases (ids, titles, goals, criteria,
+verify, dependsOn, handover and executor), commands, flags, notes and every
+identifier stay unchanged and only declared paths differ; no automatic
+declaration policy is added. The write records one revision and one
+`contract.written` event with `throughCommand: "path-sync"`,
+`sections: ["work"]`, a reason naming every moved path and target phase,
+`generatedBy: contract path-sync@0.1.0`, and one commit, with head-derived
+replay safety so an identical same-head retry replays the recorded revision
+while a retry after the commit moved HEAD is refused stale. `--from-file` keeps
+its 32-entry-per-list bound, roles and refusal cases. When preflight admits and
+the latest recorded `change.lint.v1` outcome is path-only red at the current
+HEAD, `step done` admission refuses naming
+`jaiship contract path-sync <ref> --from-diff --role coder` only when the
+`pathOnlyMissClearable` fact is not false, admits under the preflight decision
+without naming a dead-end command when `pathOnlyMissClearable` is false (the
+diff reconciliation would refuse whole, including removing a phase's last
+declared write path), and names
+`jaiship lint change <ref>` when the outcome is stale or a `contract.written`
+event follows it; the stale check runs first, before clearability is evaluated,
+so one fresh lint run per step in the non-clearable state is intended.
 
 ## Write-time invariant gate
 
@@ -171,6 +279,24 @@ over the declared source paths and the bounded offline corpus:
 - A pin is declared when its path appears in any effective phase or step work path, any `proofs.tests` path or (for documents) `goal.docs`, and answered by the optional closed `work.impactAnswers` array of `{ path, reason }` entries, each a one-line path and a trimmed non-empty one-line reason with no leading or trailing whitespace (the schema pattern requires a non-whitespace character without surrounding whitespace; empty, whitespace-only, leading/trailing-whitespace and multi-line reasons are refused `change.schema.invalid` at `work.impactAnswers[i].reason`; canonical emission emits the field after `work.phases` and `work.commands`, `contract show` renders each path and reason, and an absent field leaves older contracts byte-identical).
 - An undeclared and unanswered pin refuses `change.impact.undeclared` with field the pinning path and detail from the shared `impactPinDetail(pin)` helper naming the declared source path and linking identifier, writing zero bytes, appending no event and creating no commit. `contract add`, `add-batch`, `classify`, `path-sync` and `state migrate` do not run this refusal, lint change and preflight still check every stored contract, and an absent impact fact skips only this check.
 - The shared `impactInputOf`/`impactPinDetail` helpers and one answer type declaration aliased `ContractImpactAnswer`/`ImpactAnswer` (plus the shared `impactBoundsDetail` helper) keep the write refusal, lint finding and preflight miss identical. `ImpactFacts.diagnostics()` returns `ImpactScanDiagnostics { scannedFiles, truncated, skippedOversize }`, derived lazily from the first lookup and skipped when nothing is scanned; `lint change` renders truncation at the injectable corpus file cap and sorted oversized corpus skips through `impactBoundsDetail` as the non-gating `change.impact.bounded` warning at field `work`, and the preflight `impact` check renders the same bounds in its detail.
+
+## Static-check citations
+
+`work.staticChecks` is an optional additive ordered array of unique cheap static
+check identifiers — drawn only from `lint`, `format:check`, `check:boundaries`
+and `new-code-naming` — that replaces the four-check default set run at delivery
+completion before review. When the field is absent the default four apply
+(`pnpm lint`, `pnpm format:check`, `pnpm check:boundaries` and
+`bun run scripts/checks/new-code-naming.ts`), and existing contracts without the
+field re-emit byte-identically with no migration. Each cited entry resolves to
+its tool-origin `GATE_STEP_TABLE` argv vector outside the authored-command
+policy, so citing `lint` or `format:check` never raises
+`change.command.not-allowed` and is not collected as an authored command. An
+empty list, duplicate identifier, non-string entry, unknown identifier or any
+non-citable `GATE_STEP_TABLE` identifier including `typecheck`, `test-structure`
+and `test` is refused `change.schema.invalid` at `work.staticChecks` or
+`work.staticChecks[i]`; valid subsets round-trip through parse, compaction,
+canonical emission, `contract show` and the machine schema.
 
 ## Owner gates
 
@@ -228,4 +354,5 @@ the next allowed command.
 - [Surface map](../../../../../spec/features/feature-config-layer.md) — the patterns a proposal reads, at the merge base
 - [Message service](../../../../../spec/features/feature-commit-primitive.md) — the context, renderer and validator behind every write message
 - [Pull request and landing text](../../../../../spec/features/feature-quality-gates-and-pr.md) — what `message pr` and `message landing` compose from the stored delivery metadata
+- [Workflow family](../../../../../spec/features/feature-workflow-family.md) — the delivery-completion static check gate that reads `work.staticChecks`
 - [`state`](state.md), [`decisions`](decisions.md)

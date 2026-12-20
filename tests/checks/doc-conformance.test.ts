@@ -5009,6 +5009,16 @@ const GH543_STALE = [
   "appends the `commit.telemetry` record synchronously",
 ] as const;
 
+const GH584_ADMISSION_RECONCILED = [
+  "Admission reads the latest recorded `change.lint.v1` outcome beside the preflight",
+  "path-only red",
+  "`paths` with reason `change.paths.unmodified` or `change.paths.out-of-scope`",
+  "`step done` refuses `change.ref.unresolved` with a deterministic mechanical `RFIND-` (`change.lint.v1:admission`)",
+  "`jaiship contract path-sync <ref> --from-diff --role coder`",
+  "the recorded `headSha` differs from the current HEAD or a `contract.written` event follows the lint outcome (stale) it names `jaiship lint change <ref>`",
+  "absent, green, non-path-only or non-path-reason lint outcomes leave the preflight decision unchanged",
+] as const;
+
 const GH543_ROWS: readonly Gh543Row[] = [
   {
     page: "doc/spec/features/feature-workflow-family.md",
@@ -5024,41 +5034,45 @@ const GH543_ROWS: readonly Gh543Row[] = [
     page: "doc/spec/features/feature-commit-primitive.md",
     required: [
       ...GH543_SURFACES,
+      ...GH584_ADMISSION_RECONCILED,
       "A `step done` commit passes `deferTelemetry: true`, so `runCommitAct` skips its synchronous `appendTelemetry`",
       "Its admission reads the latest recorded `change.preflight.v1` gate outcome and executes no cited command inline",
       "Step done also closes its commit effect in at most two fenced `appendBatch` state writes with one shared git tree read",
     ],
-    stale: [...GH543_STALE],
+    stale: [...GH543_STALE, "a green outcome admits,"],
   },
   {
     page: "doc/spec/features/feature-state-layer.md",
     required: [
       ...GH543_SURFACES,
+      ...GH584_ADMISSION_RECONCILED,
       "**Step done state closure and admission:**",
       "Step done admission reads the latest recorded `change.preflight.v1` gate outcome and executes no cited command inline",
       "`alreadyDone` is checked before admission, so a rerun performs no admission, commitlint, hook, signing or commit work.",
     ],
-    stale: [...GH543_STALE],
+    stale: [...GH543_STALE, "all `pass`/`skipped` gates admit,"],
   },
   {
     page: "doc/spec/features/feature-telemetry-v2.md",
     required: [
       ...GH543_SURFACES,
+      ...GH584_ADMISSION_RECONCILED,
       "A `step done` call emits its own host-local operational record",
       "Step done admission itself reads the latest recorded `change.preflight.v1` gate outcome and executes no cited command inline",
       "Step done defers commit telemetry to one async outbox intent drained idempotently",
     ],
-    stale: [...GH543_STALE],
+    stale: [...GH543_STALE, "green admits,"],
   },
   {
     page: "doc/spec/features/feature-command-policy.md",
     required: [
       ...GH543_SURFACES,
+      ...GH584_ADMISSION_RECONCILED,
       "`step done` admission does not run the command-policy runner or any cited command inline.",
       "`alreadyDone: true` with `appended: false`",
       "commit telemetry is deferred to one async outbox intent drained idempotently",
     ],
-    stale: [...GH543_STALE],
+    stale: [...GH543_STALE, "an outcome whose gates are all `pass` or `skipped` admits;"],
   },
   {
     page: "doc/spec/features/feature-preflight.md",
@@ -5084,11 +5098,12 @@ const GH543_ROWS: readonly Gh543Row[] = [
     page: "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
     required: [
       ...GH543_SURFACES,
+      ...GH584_ADMISSION_RECONCILED,
       "executor-attested and verification stays backed by the recorded preflight",
       "The commitlint default timeout is 15000 ms",
       "`alreadyDone` is checked before admission, so a done-step rerun returns",
     ],
-    stale: [...GH543_STALE],
+    stale: [...GH543_STALE, "admitting all `pass` or `skipped` gates,"],
   },
   {
     page: "doc/guides/change-lifecycle.md",
@@ -7564,6 +7579,274 @@ describe("GH-576 TC-08 the current truth states front-matter resolution and the 
 });
 
 /**
+ * GH-595 TC-06 — the four preflight reconciliation documents state per-check
+ * and per-command `durationMs`, check `disposition`/reuse, the bounded
+ * disposable `.local` cache exception, the lifecycle carve-out, byte-identical
+ * output only without clock and cache, bounded concurrent cost under
+ * `verify.preflight-max-concurrent-commands`, the cold-cache cleared-before-each-sample
+ * KPI, and the unchanged gate/event/policy posture; the five fixed-group
+ * packages sit at minor in the lockstep changeset with a non-empty body.
+ */
+type Gh595Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH595_PAGES = [
+  "doc/spec/features/feature-preflight.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/preflight.md",
+  "doc/spec/features/feature-command-policy.md",
+  "doc/spec/features/feature-config-layer.md",
+] as const;
+
+const GH595_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH595_CHANGESET = ".changeset/gh-595-preflight-check-timing-and-reuse-minor.md";
+
+const GH595_ROWS: readonly Gh595Row[] = [
+  {
+    page: "doc/spec/features/feature-preflight.md",
+    required: [
+      "reuse unchanged passing non-tracker check results from a bounded disposable cache, and report per-check and per-command durations within the 60-second p95 budget",
+      "p95 duration on the reference tree for a 30-phase contract on a cold cache, with `<changeFolder>/.local/preflight-check-cache.json` cleared before each sample (cold-cache cleared-before-each-sample), excluding the cited commands' own runtime: **≤ 60 s**",
+      "A warm run is measured and reported separately and is not part of that cold-cache KPI.",
+      "every cited command runs exactly once under the command policy on a cold or re-run `commands` check and meets its declared expected exit, while a reused `commands` check executes none of its cited commands and reports `durationMs` 0 on the check and on every command record",
+      "cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2), preserving citation order in the report and keeping each command's 120-second bound",
+      "every check report carries an additive non-negative integer `durationMs` and a `disposition` of `re-run` or `reused`",
+      "A pass writes no change artifact byte, with one bounded disposable cache exception.",
+      "the only file the run may write is the bounded disposable git-ignored check cache at `<changeFolder>/.local/preflight-check-cache.json` (at most 8 entries and 65,536 serialized bytes), and a cache read or write failure is non-gating",
+      "The gate runtime appends exactly one `gate.outcome` under the `verify` writer with `gateSet` `change.preflight.v1`, the head SHA and one `{ gateId, verdict, reason }` entry per check",
+      "The run reads the stored contract plus the `.local` cache scratch directory and no other change artifact.",
+      "carves the change folder's tool-written lifecycle files — `events.jsonl` (including `contract.written` and `gate.outcome` appends), the `chg-<ref>-` pm-notes, open-items and handovers stores, `candidates/**`, `readiness-review/**`, `code-review/**`, `.local/**` and any other tool-written report — out of the commands check hash",
+      "any cited command vector naming a change-folder path is never reused",
+      "only without an injected clock and without a cache do identical inputs and injected facts produce byte-identical output",
+      "bounding concurrent command cost to the cap while each child keeps its 120-second per-command bound",
+      "The bounded disposable check cache adds a second staleness surface: reuse is keyed by the check id, that check's document projection and the production input fingerprint over HEAD tree content plus uncommitted working-tree changes outside the change folder",
+      "only passing non-tracker results are reused, and tracker-derived `typed-block` and every miss, error or skipped result are never reused",
+      "The typed `verify.preflight-max-concurrent-commands` key caps cited commands in flight.",
+      "valid domain integer >= 1 else refused `config.value.invalid` at `verify.preflight-max-concurrent-commands` before any check runs, and carries the shipped default 2 under an absent `verify` branch or a partial `verify` declaration",
+      "When `runtime.runCommand` rejects, no worker pulls a further citation, later citations stay uninvoked, citation order and checked counts stay preserved, and the rejection propagates unchanged.",
+      "An invalid declared `verify.preflight-max-concurrent-commands` cap is refused `config.value.invalid` at the command envelope with its registered config kind (never `fallback.internal`), runs zero checks, and records a non-admitting `gate.outcome`",
+      "recorded-outcome step-done admission and the workflow `preflightPassed` guard do not read it as passing",
+      "while the payload keys stay `gateSet`, `headSha` and `gates`",
+      "The walk excludes the resolved live change folder (`<changeFolder>/**`) and `.local/**` scratch per DEC-08",
+      "so lifecycle appends, reports and cache writes never contribute occurrences or `filesRead`",
+      "a warm report equals a fresh re-run at the same inputs including `report.literals` with the populated cache file present",
+    ],
+    stale: [
+      "every cited command runs exactly once under the command policy and meets its declared expected exit",
+      "The run reads one stored contract and nothing else from the change",
+      "No configuration key is added.",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/preflight.md",
+    required: [
+      "It writes no change artifact byte on a pass: no contract, open-items or finding file is written.",
+      "The bounded disposable git-ignored check cache at `<changeFolder>/.local/preflight-check-cache.json` (at most 8 entries and 65,536 serialized bytes) is the only file exception, and cache failures are non-gating.",
+      "Every cited command runs once under the command policy on a cold or re-run `commands` check and meets its declared exit, concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (default 2, preserving citation order, each command keeping its 120-second bound); a reused check executes none and reports `durationMs` 0",
+      "The run reads the stored contract and the `.local` cache scratch directory and no other change artifact",
+      "A cited command is executed exactly once on a cold or re-run `commands` check, through the confined runner",
+      "A reused `commands` check executes none of its cited commands and reports `durationMs` 0 on the check and every command record.",
+      "Cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key before any check runs), preserving citation order in `report.commands` and the `commands` check while each child keeps the 120-second per-command bound.",
+      "Every check report carries additive non-negative integer `durationMs` (0 when no clock is injected or the check is reused) and a `disposition` of `re-run` or `reused`; every reviewer command record carries additive `durationMs` (0 on a reused `commands` check), rendered in the human report.",
+      "Every check reports additive `durationMs` (0 without an injected clock or on a reused check) and `disposition` (`re-run` or `reused`), and a warm report equals the fresh report modulo `disposition` and `durationMs`.",
+      "A warm run equals the fresh run modulo `disposition` and `durationMs` across the whole report.",
+      "carves the tool-written change-folder lifecycle files (`events.jsonl` including `contract.written` and `gate.outcome` appends, the `chg-<ref>-` pm-notes, open-items and handovers stores, `candidates/**`, `readiness-review/**`, `code-review/**`, `.local/**` and any other tool-written report) out of the commands hash",
+      "never reuses a check whose cited command vector names a change-folder path, and re-runs on a missing or corrupt entry; cache failures are non-gating",
+      "`gate.outcome` under the delivered `verify` writer with the delivered `gateSet`/`headSha`/`gates` payload (unchanged, with no duration or cache data)",
+      "No new capsule kind, envelope version or alias is introduced.",
+      "The human report is at most 200 lines and 32 768 UTF-8 bytes",
+      "the 200-line/32,768-byte bounds are unchanged",
+      "Cited commands run concurrently under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key otherwise), each child keeping the 120-second per-command default bound.",
+      "The check cache stays within 8 entries and 65,536 serialized bytes.",
+      "Only without an injected clock and without a cache does identical input produce byte-identical output.",
+      "The literal search excludes the resolved live change folder and `.local/**` scratch/cache per DEC-08, so lifecycle, report and cache files never contribute occurrences or `filesRead`.",
+      "An invalid declared `verify.preflight-max-concurrent-commands` cap is refused `config.value.invalid` at the command envelope with its registered config kind, runs no check, and records a non-admitting `gate.outcome`.",
+      "a rejected `runCommand` stops workers pulling further citations and propagates the rejection unchanged",
+      "warm equals fresh at the same inputs including `report.literals` with the populated cache file present",
+      "whose eight gates each carry verdict `error` and reason `config.value.invalid` while the payload keys stay `gateSet`, `headSha` and `gates`",
+      "recorded-outcome `step done` admission and the workflow `preflightPassed` guard do not read it as passing",
+    ],
+    stale: [
+      "It writes no artifact byte on a pass. The one thing a run records is the non-gating `gate.outcome` capsule event under the `verify` writer.",
+      "The run reads the contract once, checks the byte cap first",
+      "A cited command is executed exactly once, through the confined runner",
+      "Every cited command runs once under the command policy and meets its declared exit | a miss",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-command-policy.md",
+    required: [
+      "an additive optional `durationMs` — a non-negative integer measured around the command, absent on a caller-supplied record, rendered in the preflight human report and preserved with `durationMs` 0 on a record replayed from a reused preflight `commands` check",
+      "The policy facts, allowlist and refusal identities are unchanged; the preflight consumer may run cited commands concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2), preserving citation order in the bundle while each command keeps its 120-second per-command bound.",
+      "Runs each cited command once through the injected runner on a cold or re-run `commands` check, concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` while preserving citation order, reports the bundle with per-command `durationMs`, and executes none on a reused `commands` check.",
+      "it carries an additive optional `durationMs` measured in milliseconds, absent on a caller-supplied record and set to 0 on a record replayed from a reused preflight `commands` check",
+      "The preflight commands check bounds concurrent children by `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key otherwise) while keeping the 120-second per-command bound and citation order; a reused commands check executes none.",
+      "At preflight, cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, default 2), so at most that many children are in flight while each child keeps its 120-second per-command bound; a reused commands check starts none.",
+      "A rejected `runCommand` stops workers pulling further citations and propagates the rejection unchanged, so later citations stay uninvoked.",
+      "An invalid declared preflight concurrency cap `verify.preflight-max-concurrent-commands` is refused `config.value.invalid` at the preflight command envelope with its registered config kind, runs no check, and records a non-admitting `gate.outcome` whose eight gates each carry verdict `error` and reason `config.value.invalid`",
+      "`recordedAdmissionDecision` and the workflow `preflightPassed` guard do not read it as passing",
+    ],
+    stale: [
+      "runs each cited command once through the injected runner and reports the bundle.",
+      "and `CommandReviewerRecord` is the record a run yields.",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "The production catalog declares a typed `verify` branch with four keys:",
+      "| `verify.preflight-max-concurrent-commands` | integer >= 1 (catalog type `number`) | `2` |",
+      "The shipped default is 2 and applies under an absent `verify` branch or a partial `verify` declaration; a declared integer >= 1 is honored.",
+      "A declared value that is not an integer >= 1 (zero, negative or fractional) is refused `config.value.invalid` at `verify.preflight-max-concurrent-commands` before any check runs, and a non-number is refused at the configuration schema layer as `config.value.invalid`.",
+      "Each child keeps its 120-second per-command default bound, and `.jaiship/config.yaml` is unchanged.",
+      "`verify.preflight-max-concurrent-commands` is validated by the preflight run's own integer >= 1 domain check, which refuses `config.value.invalid` at that key before any check runs, while the catalog shape already refuses a non-number.",
+      "At the preflight command envelope an invalid declared cap is refused `config.value.invalid` with its registered config kind (never `fallback.internal`), runs zero checks, and records a non-admitting `gate.outcome`",
+      "so step-done admission and the workflow `preflightPassed` guard do not read it as passing",
+      "a declared non-default valid cap reaches the runtime `maxConcurrentCommands`",
+    ],
+    stale: [
+      "The production catalog declares a typed `verify` branch with three keys:",
+      "rules. A declare-once projection turns a validated declaration into the ordered plan",
+    ],
+  },
+];
+
+export const gh595Violations = (
+  rows: readonly Gh595Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH595_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-595 page set is not the declared four preflight documents");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh595ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH595_CHANGESET}`];
+  const parts = changesetText.split(/^---$/m);
+  const frontmatter = parts[1] ?? "";
+  const body = parts.slice(2).join("---").trim();
+  const parsed = parseYaml(frontmatter) as Record<string, unknown>;
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH595_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH595_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if (body.length === 0) failures.push("the changeset body is empty");
+  return failures;
+};
+
+describe("GH-595 TC-06 the preflight documents state timing, reuse, concurrency and unchanged posture", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the four declared documents carry every required phrase and no stale phrase", () => {
+    expect(GH595_PAGES.length).toBe(4);
+    expect(gh595Violations(GH595_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh595Violations(GH595_ROWS.slice(0, 3), pageText).join("\n")).toContain(
+      "is not the declared four preflight documents",
+    );
+    const failures: string[] = [];
+    for (const row of GH595_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh595Violations(GH595_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every stale arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH595_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh595Violations(GH595_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the five fixed packages sit at minor in the GH-595 changeset with a non-empty body", () => {
+    const changeset = existsSync(join(ROOT, GH595_CHANGESET)) ? read(GH595_CHANGESET) : undefined;
+    expect(gh595ChangesetViolations(changeset)).toEqual([]);
+    expect(gh595ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh595ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/mcp at minor");
+    expect(
+      gh595ChangesetViolations(
+        `${changeset ?? ""}`.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    const emptyBody = (changeset ?? "").replace(/^---$/m, "---").split(/^---$/m);
+    const emptied = `---${emptyBody[1] ?? ""}---\n`;
+    expect(gh595ChangesetViolations(emptied).join("\n")).toContain("the changeset body is empty");
+  });
+});
+
+/**
  * GH-591 TC-03 — the three performance-budget documents state the
  * event-by-runId indexed linear spend join, the load-robust TC-SPEND-011
  * measurement method (per-fold deterministic event-examination bound on one
@@ -7984,6 +8267,651 @@ describe("GH-569 TC-05 the five-package minor changeset shape is pinned", () => 
         "\n",
       ),
     ).toContain("the changeset body is empty");
+  });
+});
+
+/**
+ * GH-584 TC-07 — the current-truth reconciliation for `contract path-sync
+ * --from-diff` and the head-freshness `step done` refusal: the sixteen named
+ * spec pages (including the five pages stating the preflight-only admission
+ * rule), the contract, step and workflow reference pages, the CLI command
+ * registry and the change-lifecycle guide state the mode, commit-trailer
+ * attribution skipped on contract-write commits read through a literal
+ * pathspec, the phase-never-empties removal policy judged on the net
+ * reconciled phase result after additions with the emptying refusal naming the
+ * phase and the `--from-file` form and instructing to include the replacement
+ * add path in the same form, the deleted-or-renamed declared path refusal
+ * naming the remove or revise action with replacement-add guidance, the
+ * over-cap `change.budget.exceeded` refusal naming the `--from-file` route,
+ * the single exported `evaluatePathSyncFromDiff` clearability evaluation
+ * covering emptying, live map findings, impact pins and the 4 KiB payload
+ * budget cap with no private predicate copy, the protected-path block,
+ * unchanged criteria proofs and phases and the step done refusal wording with
+ * the `pathOnlyMissClearable` boundary and the stale `lint change` branch
+ * running first before clearability with one fresh lint run per step in the
+ * non-clearable state and no contradicting old admission sentence; the five
+ * GH-543 rows pin the reconciled admission; and the five-package minor
+ * changeset lands.
+ */
+type Gh584Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH584_PAGES = [
+  "doc/spec/features/feature-contract.md",
+  "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md",
+  "doc/spec/features/feature-workflow-family.md",
+  "doc/spec/features/feature-preflight.md",
+  "doc/spec/features/feature-change-write-transaction.md",
+  "doc/spec/features/feature-cli-entrypoint.md",
+  "doc/spec/features/feature-capsule.md",
+  "doc/spec/features/feature-command-policy.md",
+  "doc/spec/features/feature-commit-primitive.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-telemetry-v2.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/step.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+  "doc/planning/oss-tooling/cli-command-registry.md",
+  "doc/guides/change-lifecycle.md",
+] as const;
+
+const GH584_COMMON = [
+  "--from-diff",
+  "`Contract-Revision` trailer",
+  "trailerless commits",
+  "20-commit",
+  "every phase and exact step path",
+  "`change.map.protected`",
+  "`jaiship contract path-sync <ref> --from-diff --role coder`",
+  "`jaiship lint change <ref>`",
+  "current HEAD",
+  "stale",
+  "path-only red",
+  "`change.lint.v1`",
+  "`change.paths.unmodified`",
+  "`change.paths.out-of-scope`",
+  "newest-first",
+  "no impact pin surviving reconciliation on the reconciled draft",
+  "`edit: delete`",
+  "a phase never empties",
+  "no effective declared path",
+  "naming the phase and the `--from-file` form",
+  "deleted or renamed",
+  "literal pathspec",
+  "`:(literal)<path>`",
+  "`pathOnlyMissClearable`",
+  "admits under the preflight decision",
+  "net reconciled phase result after additions",
+  "include the replacement add path in the same",
+  "replacement-add guidance",
+  "the `--from-file` route",
+  "`change.budget.exceeded`",
+  "4 KiB capsule payload cap",
+  "split the moved paths across",
+  "`evaluatePathSyncFromDiff`",
+  "single exported clearability evaluation",
+  "no private predicate copy",
+  "before clearability is evaluated",
+  "stale check runs first",
+  "one fresh lint run per step",
+] as const;
+
+const GH584_STALE = [
+  "a green outcome admits,",
+  "green admits,",
+  "all `pass`/`skipped` gates admit,",
+  "an outcome whose gates are all `pass` or `skipped` admits;",
+  "admitting all `pass` or `skipped` gates,",
+  "with no live map or impact finding",
+  "surface-map and impact facts report no non-path finding",
+  "live `change.map.narrowed` or `change.impact.undeclared`",
+  "so a mid-delivery run also removes later phases' not-yet-modified declared paths.",
+  "so a mid-delivery run also strips later phases' not-yet-modified declared paths)",
+  "equals the current HEAD it names `jaiship contract path-sync <ref> --from-diff --role coder`, and when",
+  "regardless of phase completion, adds",
+  "declares them, adding",
+  "a removal that would leave a phase with no effective declared path refuses whole",
+  "a removal that would leave a phase with no effective declared path is refused",
+  "when a removal would leave a phase with no effective declared path so a phase never empties",
+] as const;
+
+const GH584_ROWS: readonly Gh584Row[] = [
+  {
+    page: "doc/spec/features/feature-contract.md",
+    required: [
+      ...GH584_COMMON,
+      "Criteria, facts, decisions, proofs, phases",
+      "`change.schema.invalid` at field `paths` naming `change.map.protected`",
+      "clearing action",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "`change.lint.v1:admission`",
+      "`change.ref.unresolved` at field `lint`",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "`change.ref.unresolved` with a deterministic mechanical `RFIND-` (`change.lint.v1:admission`)",
+      "every phase and exact step path that declares it regardless of phase completion",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-preflight.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "`change.ref.unresolved` with a deterministic mechanical `RFIND-` (`change.lint.v1:admission`)",
+      "`change.lint.v1` outcome beside the preflight",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-change-write-transaction.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, facts, decisions, proofs, phases, commands, flags, notes and identifiers unchanged",
+      "head-derived same-head replay",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-cli-entrypoint.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "mutually exclusive",
+      "`contract path-sync <ref> --from-file <form> --role <contract-author|coder>`",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-capsule.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      '`sections: ["work"]`',
+      '`throughCommand: "path-sync"`',
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-command-policy.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "`step done` admission does not run the command-policy runner or any cited command inline.",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-commit-primitive.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "lands one commit and one `contract.written` event",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "`change.lint.v1:admission`",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-telemetry-v2.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "`change.lint.v1:admission`",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria proofs and phases stay unchanged",
+      "mutually exclusive with `--from-file`",
+      "## Path-sync from the diff",
+      "clearing action",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/step.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "## Admission",
+      "`change.lint.v1:admission`",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "`change.lint.v1:admission`",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/planning/oss-tooling/cli-command-registry.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "GH-584 (`path-sync --from-diff`)",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "`jaiship contract path-sync <workItemRef> --from-diff --role coder`",
+      "`change.lint.v1:admission`",
+    ],
+    stale: [...GH584_STALE],
+  },
+];
+
+export const gh584Violations = (
+  rows: readonly Gh584Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH584_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-584 page set is not the declared sixteen current-truth pages");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+const GH584_CHANGESET = ".changeset/gh-584-contract-path-sync-follows-diff-minor.md";
+
+const GH584_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+export const gh584ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH584_CHANGESET}`];
+  const parts = changesetText.split(/^---$/m);
+  const frontmatter = parts[1] ?? "";
+  const parsed = parseYaml(frontmatter) as Record<string, unknown>;
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH584_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH584_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  return failures;
+};
+
+describe("GH-584 TC-07 the current-truth pages state path-sync --from-diff and the step done refusal", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the sixteen declared pages carry every required phrase and no stale denial", () => {
+    expect(gh584Violations(GH584_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every stale arm fails by name", () => {
+    expect(gh584Violations(GH584_ROWS.slice(0, 15), pageText).join("\n")).toContain(
+      "GH-584 page set is not the declared sixteen current-truth pages",
+    );
+    const failures: string[] = [];
+    for (const row of GH584_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh584Violations(GH584_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  }, 30000);
+
+  test("every required arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH584_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh584Violations(GH584_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  }, 30000);
+
+  test("the five newly named GH-543 pages pin the reconciled admission rows", () => {
+    const five = [
+      "doc/spec/features/feature-command-policy.md",
+      "doc/spec/features/feature-commit-primitive.md",
+      "doc/spec/features/feature-state-layer.md",
+      "doc/spec/features/feature-telemetry-v2.md",
+      "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+    ] as const;
+    for (const page of five) {
+      const row = GH543_ROWS.find((entry) => entry.page === page);
+      expect(row, page).toBeDefined();
+      for (const phrase of GH584_ADMISSION_RECONCILED) {
+        expect(row?.required, page).toContain(phrase);
+      }
+      expect(row?.required.join("\n"), page).toContain("step done");
+      const staleList: readonly string[] = GH584_STALE;
+      expect(
+        row?.stale.some((phrase) => staleList.includes(phrase)),
+        page,
+      ).toBe(true);
+    }
+    expect(gh543Violations(GH543_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the five-package minor changeset lands with testkit absent", () => {
+    const changeset = existsSync(join(ROOT, GH584_CHANGESET)) ? read(GH584_CHANGESET) : undefined;
+    expect(gh584ChangesetViolations(changeset)).toEqual([]);
+    expect(gh584ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh584ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/mcp at minor");
+  });
+});
+
+/**
+ * GH-581 TC-06 — the reconciled lifecycle guide, spec pages and m6 command
+ * reference pages state the delivery-completion static check gate: the
+ * production default real-spawn runner over the default four cheap checks or a
+ * contract's restricted `work.staticChecks` subset under a 180 000 ms budget,
+ * the bounded redacted `verify.gates.failed` refusal naming the check, failing
+ * file and tail and routing back to the coder, the fail-closed
+ * `verify.gates.unavailable` absent seam, the no-full-battery limit, the coder
+ * one-line rule and the unchanged quality gates, gate tiers and gate sets.
+ */
+type Gh581Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH581_PAGES = [
+  "doc/guides/change-lifecycle.md",
+  "doc/spec/features/feature-contract.md",
+  "doc/spec/features/feature-workflow-family.md",
+  "doc/spec/features/feature-delivery-lifecycle.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/features/feature-agents-and-commands.md",
+  "doc/spec/features/feature-command-policy.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
+] as const;
+
+const GH581_ROWS: readonly Gh581Row[] = [
+  {
+    page: "doc/guides/change-lifecycle.md",
+    required: [
+      "At delivery completion, `workflow next <workItemRef>` runs the repository's static checks before review through the production default runner",
+      "`pnpm lint`, `pnpm format:check`, `pnpm check:boundaries` and new-code naming",
+      "or the ordered subset the contract cites in `work.staticChecks` from those same four cheap checks, sharing a 180 000 ms total budget",
+      "A failure or timeout stops the lane before review with `verify.gates.failed` naming the check, the failing file when reported and a redacted output tail of at most 512 characters",
+      "The default runner starts each check in its own process group and kills that group at the deadline (SIGTERM, then SIGKILL)",
+      "an exhausted budget before a check starts refuses naming the budget exhaustion with no output tail",
+      "The failing file is read only from the first error-severity diagnostic across the recorded Biome lint, Biome format, depcruise and `FAIL <rule>:` shapes (Biome warnings and infos are skipped and absolute, parent-relative and redacted paths are skipped)",
+      "the tail is the bounded excerpt of that error diagnostic's own block when one is reported",
+      "routes the refusal back to `@coder` to fix and re-run `workflow next`",
+      "an absent static-check runner seam fails closed with `verify.gates.unavailable`",
+      "never runs `pnpm check` or a whole-repository `bun test`",
+      "the full battery and the quality gates phase stay after review unchanged",
+      "Review starts only after the delivery completion's static checks are clean",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-contract.md",
+    required: [
+      "the optional additive `work.staticChecks` citation restricted to the four cheap static checks that resolves tool-origin `GATE_STEP_TABLE` vectors outside the authored-command policy",
+      "leaves an absent field on the default four with no migration",
+      "default four `DELIVERY_STATIC_CHECK_IDS` apply",
+      "Existing contracts without the field re-emit byte-identically and no migration runs",
+      "refused `change.schema.invalid` at `work.staticChecks` or `work.staticChecks[i]`",
+      "including `typecheck`, `test-structure` and `test`",
+      "`failingDiagnosticExcerpt`",
+      "error-severity pairing for Biome diagnostics (warnings and infos skipped)",
+      "rejection of absolute, parent-relative and redacted paths",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    required: [
+      "the production default runner — a real-spawn runner that starts each `GATE_STEP_TABLE` argv vector as a child process in the repository cwd",
+      "the default four cheap checks (`pnpm lint`, `pnpm format:check`, `pnpm check:boundaries` and `bun run scripts/checks/new-code-naming.ts`)",
+      "ordered unique subset the contract cites in `work.staticChecks` from those same four",
+      "share a 180 000 ms total wall-clock budget (`DELIVERY_STATIC_CHECK_BUDGET_MS` `180_000`)",
+      "returns the existing `verify.gates.failed` refusal naming the check identifier, the failing repository-relative file when reported (never invented when absent) and a redacted output tail of at most 512 characters",
+      "in its own process group, with the remaining budget, and kills that process group at the deadline (SIGTERM, then SIGKILL after a 100 ms grace)",
+      "A budget exhausted before the next check starts returns `verify.gates.failed` naming the budget exhaustion and carrying no output tail",
+      "reads the failing file only from the first error-severity diagnostic across the recorded Biome lint, Biome format, depcruise and `FAIL <rule>:` shapes (Biome warnings and infos are skipped; absolute, parent-relative and redacted paths are skipped)",
+      "carries the bounded excerpt of that error diagnostic's own block (`failingDiagnosticExcerpt`) as the tail",
+      "appends no completion event and commits nothing",
+      "An absent static-check runner seam fails closed with `verify.gates.unavailable`",
+      "never run `pnpm check` or a whole-repository `bun test`, append no `gate.outcome` event, add no gate set",
+      "run in neither `step done` nor the `review` or `gates` states",
+      "full battery and the quality gates phase stay after review unchanged",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-delivery-lifecycle.md",
+    required: [
+      "Pre-review static check gate at delivery completion",
+      "production default real-spawn runner",
+      "ordered unique subset a contract cites in the optional additive `work.staticChecks` field from those same four (no migration; an absent field runs the default four)",
+      "shared 180 000 ms total budget",
+      "stops the lane before review with `verify.gates.failed` naming the check identifier, the reported failing repository-relative file and a bounded redacted output tail of at most 512 characters",
+      "in its own process group, and kills that group at the deadline (SIGTERM, then SIGKILL)",
+      "an exhausted budget before a check starts refuses `verify.gates.failed` naming the budget exhaustion with no output tail",
+      "The failing file is read only from the first error-severity diagnostic across the recorded Biome lint, Biome format, depcruise and `FAIL <rule>:` shapes (Biome warnings and infos are skipped; absolute, parent-relative and redacted paths are skipped)",
+      "routes the refusal back to `@coder` to fix and re-run `workflow next`",
+      "absent static-check runner seam fails closed with `verify.gates.unavailable`",
+      "never runs `pnpm check` or a whole-repository `bun test`",
+      "quality gates phase, gate tiers, gate sets, CI and the full battery stay after review unchanged",
+      "`step done` runs no static check",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    required: [
+      "Pre-review static checks at delivery completion",
+      "production default real-spawn runner (each `GATE_STEP_TABLE` argv vector started as a real child in the repository cwd in its own process group, killed at the deadline with SIGTERM then SIGKILL)",
+      "default set is the four cheap checks `pnpm lint`, `pnpm format:check`, `pnpm check:boundaries` and `bun run scripts/checks/new-code-naming.ts`",
+      "ordered unique subset the contract cites in the optional additive `work.staticChecks` field from those same four, with no migration",
+      "shared 180 000 ms total budget",
+      "`verify.gates.failed` naming the check, the reported failing file and a bounded redacted output tail of at most 512 characters",
+      "an exhausted budget before a check starts refuses `verify.gates.failed` naming the budget exhaustion with no output tail",
+      "The failing file is read only from the first error-severity diagnostic across the recorded Biome lint, Biome format, depcruise and `FAIL <rule>:` shapes",
+      "routes back to `@coder` to fix and re-run `workflow next`",
+      "absent static-check runner seam fails closed `verify.gates.unavailable`",
+      "never runs `pnpm check` or a whole-repository `bun test`, appends no `gate.outcome`, and adds no gate set",
+      "quality gates phase, the fast and full gate tiers, the gate-set identities, CI and the full battery stay after review unchanged",
+      "`verify gates` and `work.staticChecks` resolve tool-origin `GATE_STEP_TABLE` vectors outside the authored-command policy",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-agents-and-commands.md",
+    required: [
+      "Delivery static-check rule in the coder definition",
+      "repository's static checks run at the end of the delivery phase before review when `workflow next` completes delivery",
+      "a failure stops the lane naming the check and the file",
+      "full battery stays in the gates state and belongs to `@runner`",
+      "generated `.ados-claude/agents/coder.md` plugin carries the same line verbatim",
+      "regenerating the plugin with `scripts/build-claude-plugin.sh` changes no byte",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-command-policy.md",
+    required: [
+      "verify gates` and a contract's `work.staticChecks` citation resolve tool-origin `GATE_STEP_TABLE` argument-vector entries outside the authored-command policy",
+      "never raise `change.command.not-allowed` and are not collected as authored commands",
+      "delivery-completion static checks run only at the `workflow next` delivery boundary and never in `step done`",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+    required: [
+      "When the state's guard passes, the state is not already complete, and at `delivery` the delivery static checks are clean, the command records exactly one completion",
+      "production default runner, which starts each `GATE_STEP_TABLE` argv vector as a real child process in the repository cwd, in its own process group, and kills that group at the deadline (SIGTERM, then SIGKILL)",
+      "default set is `pnpm lint`, `pnpm format:check`, `pnpm check:boundaries` and `bun run scripts/checks/new-code-naming.ts`",
+      "ordered unique subset a contract cites in the optional additive `work.staticChecks` field from those same four cheap checks (no migration)",
+      "shared 180 000 ms total budget",
+      "a failing check or timeout records no completion, stops before review and returns `verify.gates.failed` naming the check, the reported failing file and a bounded redacted output tail of at most 512 characters, routing back to the coder to fix and re-run `workflow next`",
+      "A budget exhausted before a check starts returns `verify.gates.failed` naming the budget exhaustion with no output tail",
+      "The failing file comes only from the first error-severity diagnostic across the recorded Biome lint, Biome format, depcruise and `FAIL <rule>:` shapes (Biome warnings and infos are skipped; absolute, parent-relative and redacted paths are skipped)",
+      "the tail carries the bounded excerpt of that error diagnostic's own block when reported",
+      "absent static-check runner seam fails closed with `verify.gates.unavailable` and records no completion",
+      "never runs `pnpm check` or a whole-repository `bun test` and appends no `gate.outcome`",
+      "full battery and the quality gates phase stay after review unchanged",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
+    required: [
+      "`work.staticChecks` is an optional additive ordered array of unique cheap static check identifiers",
+      "drawn only from `lint`, `format:check`, `check:boundaries` and `new-code-naming`",
+      "replaces the four-check default set run at delivery completion before review",
+      "When the field is absent the default four apply",
+      "existing contracts without the field re-emit byte-identically with no migration",
+      "resolves to its tool-origin `GATE_STEP_TABLE` argv vector outside the authored-command policy",
+      "never raises `change.command.not-allowed` and is not collected as an authored command",
+      "including `typecheck`, `test-structure` and `test` is refused `change.schema.invalid` at `work.staticChecks` or `work.staticChecks[i]`",
+    ],
+  },
+];
+
+export const gh581Violations = (
+  rows: readonly Gh581Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH581_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-581 page set is not the declared nine static-check pages");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-581 TC-06 the current truth states the delivery-completion static check gate", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the nine declared pages state the static check gate, citation, coder rule and unchanged quality gates", () => {
+    expect(gh581Violations(GH581_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh581Violations(GH581_ROWS.slice(0, 8), pageText).join("\n")).toContain(
+      "is not the declared nine static-check pages",
+    );
+    const failures: string[] = [];
+    for (const row of GH581_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh581Violations(GH581_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the command-policy page states the tool-origin GATE_STEP_TABLE exemption for work.staticChecks and verify gates", () => {
+    const policy = flatDocText(read("doc/spec/features/feature-command-policy.md"));
+    expect(policy).toContain(
+      "verify gates` and a contract's `work.staticChecks` citation resolve tool-origin `GATE_STEP_TABLE`",
+    );
+    expect(policy).toContain("outside the authored-command policy");
   });
 });
 

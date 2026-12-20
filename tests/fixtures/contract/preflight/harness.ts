@@ -179,6 +179,7 @@ export type HarnessOptions = {
   readonly literalCaps?: () => readonly string[];
   readonly pathCaps?: () => readonly string[];
   readonly searchLiteral?: (literal: string) => PreflightLiteralSearch;
+  readonly literalSearchPolicy?: NonNullable<PreflightRuntime["literalSearchPolicy"]>;
   readonly typedBlock?: PreflightTypedBlockFacts;
   /** The injected offline impact facts (GH-544); absent reports impact skipped. */
   readonly impact?: ImpactFacts;
@@ -191,6 +192,15 @@ export type HarnessOptions = {
   }) => Promise<PreflightCommandRun>;
   readonly refuseCapsule?: boolean;
   readonly headSha?: string | (() => string);
+  readonly nowMs?: () => number;
+  readonly maxConcurrentCommands?: number;
+  readonly checkCache?: {
+    readonly get: (key: string) => string | undefined;
+    readonly put: (key: string, value: string) => void;
+  };
+  readonly inputFingerprint?:
+    | string
+    | ((changeRef: string, checkId: string) => Promise<string> | string);
 };
 
 export type PreflightHarness = {
@@ -259,6 +269,14 @@ export const createPreflightHarness = (options: HarnessOptions = {}): PreflightH
   };
 
   const runtime: PreflightRuntime = {
+    ...(options.nowMs === undefined ? {} : { nowMs: options.nowMs }),
+    ...(options.maxConcurrentCommands === undefined
+      ? {}
+      : { maxConcurrentCommands: options.maxConcurrentCommands }),
+    ...(options.checkCache === undefined ? {} : { checkCache: options.checkCache }),
+    ...(options.inputFingerprint === undefined
+      ? {}
+      : { inputFingerprint: options.inputFingerprint }),
     read: (changeRef) => {
       const path = join(folder, `chg-${changeRef}-contract.yaml`);
       if (!existsSync(path)) return { ok: false, reason: "missing" };
@@ -287,6 +305,9 @@ export const createPreflightHarness = (options: HarnessOptions = {}): PreflightH
         skippedOversized: 0,
         unreadable: [],
       })),
+    ...(options.literalSearchPolicy === undefined
+      ? {}
+      : { literalSearchPolicy: options.literalSearchPolicy }),
     gateNames: options.gateNames ?? [KNOWN_GATE, "TS aggregate check"],
     ...(options.typedBlock === undefined ? {} : { typedBlock: options.typedBlock }),
     ...(options.impact === undefined

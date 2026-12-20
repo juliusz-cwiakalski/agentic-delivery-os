@@ -62,9 +62,37 @@ same nine states until the capsule events are the only source.
 - `workflow next <ref>` prints the state, the phase, the step, the agent, the
   bundle command and the guards. When the state needs judgment, it names the
   question and the options instead of pretending a mechanical answer. When the
-  state's guard passes and the state is not already complete, the command records
-  exactly one completion, commits the event log and prints the state that now
-  stands.
+  state's guard passes, the state is not already complete, and at `delivery` the
+  delivery static checks are clean, the command records exactly one completion,
+  commits the event log and prints the state that now stands.
+  At `delivery` completion, before review, the command runs the repository's
+  static checks through the production default runner, which starts each
+  `GATE_STEP_TABLE` argv vector as a real child process in the repository cwd,
+  in its own process group, and kills that group at the deadline (SIGTERM, then
+  SIGKILL): the default set is `pnpm lint`, `pnpm format:check`,
+  `pnpm check:boundaries` and `bun run scripts/checks/new-code-naming.ts`, or
+  the ordered unique subset a contract cites in the optional additive
+  `work.staticChecks` field from those same four cheap checks (no migration).
+  The default runner is the adapters host seam `createHostSpawnTreeRunner` in
+  `packages/adapters/src/host/index.ts` beside `createHostSpawnRunner`; it
+  forwards `SIGINT`, `SIGTERM` and `SIGHUP` received by the CLI process to the
+  check process group and keeps the `SIGKILL` escalation timer referenced until
+  it fires.
+  The checks run sequentially under a shared 180 000 ms total budget; a failing
+  check or timeout records no completion, stops before review and returns
+  `verify.gates.failed` naming the check, the reported failing file and a
+  bounded redacted output tail of at most 512 characters, routing back to the
+  coder to fix and re-run `workflow next`. A budget exhausted before a check
+  starts returns `verify.gates.failed` naming the budget exhaustion with no
+  output tail. The failing file comes only from the first error-severity diagnostic across
+  the recorded Biome lint, Biome format, depcruise and `FAIL <rule>:` shapes
+  (Biome warnings and infos are skipped; absolute, parent-relative and redacted
+  paths are skipped), and the tail carries the bounded excerpt of that error
+  diagnostic's own block when reported. An absent static-check runner seam fails
+  closed with `verify.gates.unavailable` and records no completion. A clean set
+  never runs `pnpm check` or a whole-repository `bun test` and appends no
+  `gate.outcome`; the full battery and the quality gates phase stay after review
+  unchanged.
 - `workflow reopen <ref> <state> --reason <...>` appends one `phase.transition`
   event with operation `reopen`, records the reason in the landing commit's body
   and prints the reopened state and the next allowed command.
@@ -91,7 +119,10 @@ Each state's exit guard is a set of named facts, including `flagsConfirmed` and
 `preflightPassed` and `flagsConfirmed`; `dod` requires `gatesGreen`,
 `criteriaProved`, `docsReconciled`, `findingsClosed` and `ownerGatesCleared`;
 `pr` requires `definitionOfDoneMet`, `requestOpen` and `ownerGatesCleared`. A
-red or unknown guard records nothing.
+red or unknown guard records nothing. At `delivery` completion only a clean
+static check set lets the state complete; a failing check or timeout records no
+completion and routes the refusal back to the coder, and an absent static-check
+runner seam fails closed `verify.gates.unavailable`.
 
 A recorded completion is durable and is cleared by `workflow reopen` or the one late flag-confirmation reopen below.
 `workflow next` never re-runs the check: at `preflight` it completes over
@@ -102,7 +133,8 @@ before a base move still completes; at `gates` it completes over the recorded
 an unconfirmed active flag it names `contract classify <ref> --confirm`. Only
 the `step done` write keeps its declared admission guard: for an open step it
 reads the latest recorded `change.preflight.v1` gate outcome and executes no
-cited command inline, admitting all `pass` or `skipped` gates, refusing a
+cited command inline, admitting all `pass` or `skipped` gates unless the latest
+recorded `change.lint.v1` outcome is path-only red below, refusing a
 recorded non-passing outcome with the recorded gate id, its reason, a
 deterministic mechanical `RFIND-` and `jaiship preflight <ref>`, refusing a
 malformed outcome (including a `gates` array mixing gate records and non-record
@@ -112,7 +144,31 @@ A later preflight run at the same head records a new event when its verdict
 changes because the gate event key chains the latest preflight event key and
 payload, while an identical re-run dedupes, so admission reads the latest
 outcome: a later red fails closed and a later green recorded after the cause is
-removed admits without a head move.
+removed admits without a head move. Admission reads the latest recorded `change.lint.v1` outcome beside the preflight: when preflight admits and that lint outcome is path-only red — its only non-passing gate (a verdict outside `pass` and `skipped`, so `skipped` counts as passing) is `paths` with reason `change.paths.unmodified` or `change.paths.out-of-scope` — `step done` refuses `change.ref.unresolved` with a deterministic mechanical `RFIND-` (`change.lint.v1:admission`) and appends no `step.done` event and lands no commit: when the recorded `headSha` equals the current HEAD it names `jaiship contract path-sync <ref> --from-diff --role coder` only when `pathOnlyMissClearable` is not false, and when `pathOnlyMissClearable` is false (the diff reconciliation would refuse whole, including removing a phase's last declared write path) `step done` admits under the preflight decision without naming a dead-end command, and when the recorded `headSha` differs from the current HEAD or a `contract.written` event follows the lint outcome (stale) it names `jaiship lint change <ref>`; absent, green, non-path-only or non-path-reason lint outcomes leave the preflight decision unchanged, and no cited command executes inline. The stale check runs first, before clearability is evaluated, so one fresh lint run per step in the non-clearable state is intended.
+`jaiship contract path-sync <ref> --from-diff --role contract-author|coder`
+reconciles declared paths from the diff only after that current-HEAD path-only
+red `change.lint.v1` outcome with no live surface-map finding and no impact pin
+surviving reconciliation on the reconciled draft: it removes
+unmodified declared write paths from every phase and exact step path that
+declares them while every phase retains at least one effective declared path
+(emptying is judged on the net reconciled phase result after additions
+attributed to the phase, so a replacement path added in the same diff prevents
+the refusal, and a removal that would still leave a phase with no effective
+declared path refuses whole `change.schema.invalid` at field `paths` naming the
+phase and the `--from-file` form and instructing the caller to include the
+replacement add path in the same form, so a phase never empties), adds each out-of-scope diff path outside the change folder (a
+deleted path stored with `edit: delete`) to
+the phase attributed by a bounded 20-commit newest-first per-path walk that
+reads each path through a literal pathspec (`:(literal)<path>`) so glob
+metacharacters match only that exact path and skips
+commits carrying a `Contract-Revision` trailer and trailerless commits (last
+declared phase fallback), refuses whole a declared write path the diff deleted
+or renamed naming the `--from-file` remove or revise action with replacement-add guidance (include the replacement add path in the same `--from-file` form when removing a phase's last path)
+(`jaiship contract path-sync <ref> --from-file --role coder`), refuses a
+modified `change.map.protected` path whole,
+leaves criteria, proofs and phases unchanged, and lands one revision and one
+`contract.written` event with reason naming every moved path and target phase
+and head-derived same-head replay. An over-cap generated `path-sync --from-diff` event payload (over the 4 KiB capsule payload cap) refuses whole `change.budget.exceeded` at field `paths` naming the `--from-file` route (`jaiship contract path-sync <ref> --from-file --role coder`) to split the moved paths across bounded 32-entry forms with zero bytes, no event and no commit. One exported domain function `evaluatePathSyncFromDiff` is the single exported clearability evaluation: it covers net-result emptying, live map findings, impact pins on the reconciled draft and the 4 KiB payload budget cap, and both the write trigger and production admission consume it with no private predicate copy.
 `alreadyDone` is checked before admission, so a done-step rerun returns
 `alreadyDone: true` with `appended: false` and performs no admission,
 commitlint, hook, signing or commit work. Rendered step verify verdicts are

@@ -1,0 +1,228 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-581
+branch: feat/GH-581/static-checks-at-phase-end
+status: FAIL
+summary: >-
+  Local review round 2 of GH-581 (re-review after remediation) at contract
+  revision 10 (bundle sha256:bf3e9611), merge base 9ac2460e1, reviewed source
+  head ec14122c3 (remediation delta 7ed238c0a..ec14122c3, 14 paths outside
+  doc/changes). The three round-1 findings are confirmed fixed on real outputs
+  and real child processes and are closed by this round's verdict: RFIND-17 (the
+  extraction names the error file and carries its own diagnostic excerpt),
+  RFIND-18 (the budget bounds a real pnpm process tree: 1713 ms against a
+  1500 ms budget, 20188 ms in round 1), RFIND-19 (TC-13 and the real-child
+  timeout test exist; both scratch mutants are killed). The reviewer re-ran the
+  four default static checks green, all 13 cited commands green, 16 non-test
+  aggregate steps green, and recorded fresh candidate-leg PASS for PROOF-01..08
+  and PROOF-10 at ec14122c3. The round fails on two material code findings
+  introduced by the remediation commit c8280c467, each reproduced on the
+  unmodified tree: RFIND-25 three absolute home-directory literals in the GH-581
+  fixtures turn the privacy-literals scanner red (three battery failures), and
+  RFIND-26 the new direct child-process spawn site in
+  packages/cli/src/production.ts is outside the hand-registered allowlist
+  TC-HARN-014 (one battery failure). The unmodified aggregate `pnpm test` exits
+  1 with 5 of 16882 failing (the fifth is an environment failure of an untouched
+  test, RFIND-29), so AC-06 (`ts-aggregate` exits 0) is false on the merge
+  candidate and the only quality-gates record (sequence 126, head d7245f56f)
+  predates the remediation.
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 1
+  low: 2
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+plan_gaps: [EVIDENCE_MISSING]
+plan_gap_detail: >-
+  EVIDENCE_MISSING: (a) no derived phase commit for PH-02, PH-04 and PH-05
+  (RFIND-20, accepted); (b) PH-05-S02's declared `ts-aggregate` gate is
+  evidenced only by the delivery.quality-gates.v1 record at sequence 126 (head
+  d7245f56f), which predates the remediation commit c8280c467, and the
+  unmodified aggregate at ec14122c3 is red (RFIND-25, RFIND-26); the gate must
+  be re-established on the remediated head. OPEN_PHASES: none (13/13 step.done).
+  SCOPE_DEVIATION: none (34 changed paths outside doc/changes, all inside the
+  declared phase paths). CHECKED_BUT_MISSING: none (RFIND-19 closed; TC-13 at
+  tests/behaviour/workflow-guard-completion.test.ts:2067).
+spec_compliance_detail: >-
+  AC-01, AC-02, AC-03, AC-04, AC-05, AC-07 and AC-08 met at ec14122c3 (fresh
+  candidate PASS for PROOF-01..08). AC-06 not met: the lifecycle pin suite,
+  verify-gates.ts, error-table.ts, scripts/gate/** and ci.yml are unchanged
+  (PROOF-07 PASS) but `pnpm test` exits 1 (16877 pass, 5 fail of 16882), so
+  `ts-aggregate` does not exit 0. PROOF-09 is UNATTEMPTED as an obligation run
+  (the gate is off the command policy) and its quality-gates record is stale.
+obligations: >-
+  Candidate leg at ec14122c3, tree a4de05fcf (reviewer-requested run, gate.run
+  sequences 169-177): PROOF-01, 02, 05, 08, 10 PASS (24 tests, evidence
+  428699b7cc0e7950), PROOF-03 PASS (30, 997e0ea4a8de9ed0), PROOF-04 PASS (39,
+  1da75c3cf4ddcb31), PROOF-06 PASS (127, 4c01f0a26209c19a), PROOF-07 PASS (15,
+  59fec21de8590946); every record is tool-observed with an available body at
+  commit ec14122c3 (body retrieved with `jaiship evidence get`). PROOF-09:
+  `obligation run` refuses 'cites the repository gate ts-aggregate, which is not
+  a policy vector'; its delivery.quality-gates.v1 record (sequence 126, PASS
+  16878/16878 at d7245f56f) is STALE because the candidate changed, and the
+  reviewer's unmodified `pnpm test` at ec14122c3 exits 1 (16877 pass, 5 fail of
+  16882, 2314 s): TC-PRIVACY-020, TC-WIRE-002 (two cases) and TC-HARN-014 from
+  RFIND-25 and RFIND-26, and CI baseline parity from RFIND-29 (environment;
+  it passes with TMPDIR on the repository filesystem). Base leg: `--scope
+  acceptance` answers 'no obligation matches' (no acceptance set, RFIND-24);
+  `--leg base --id PROOF-01`, `PROOF-02` and `PROOF-08` record ERROR
+  unresolved-import (sequences 178-180; the merge-base copy carries no
+  dependencies), so expected-on-base red is unproven by the base leg.
+  Mutation and removal through the tool: refused for every test-method proof
+  (RFIND-23; asked once more for PROOF-08, same refusal).
+verification: >-
+  RFIND-17 (closed): the delivered extraction over the real failing `pnpm lint`
+  output (two errors among 57 diagnostics, first header
+  packages/cli/src/commands/message.ts) returns
+  packages/core/src/domain/static-checks.ts, the error file, with that
+  diagnostic's own 424-character excerpt and no ELIFECYCLE footer; a real
+  failing `pnpm format:check` returns package.json; this repository's real
+  `pnpm lint` output (exit 0, 466 warnings and infos) yields no file. RFIND-18
+  (closed): through the production default runner with the real pnpm and a
+  1500 ms budget, `pnpm lint` to node to `sleep` refuses `verify.gates.failed`
+  'timed out' after 1713 ms and `sleep 12` after 1700 ms (round 1: 20188 ms and
+  12006 ms) with the processes gone; a clean real set spawns lint, format:check,
+  check:boundaries and new-code-naming in order and completes to review; exit 3
+  propagates. RFIND-19 (closed): TC-13 and the real-child timeout test exist
+  (tests/behaviour/workflow-guard-completion.test.ts:2067). Scratch mutants in
+  an ignored overlay copy, source tree untouched: M1 severity pairing removed -
+  TC-13 and the multi-diagnostic refusal test fail (killed); M2 deadline waiting
+  on `close` of the direct child only - the real-child timeout test fails at
+  20247 ms against its 8000 ms bound (killed).
+test_coverage_gaps: >-
+  No contract-declared scenario is untested. Two repository gates that the
+  remediation's own files break are covered by existing suites rather than by
+  the cited commands (TC-HARN-014, TC-PRIVACY-020 and TC-WIRE-002), so the
+  cited-command set stayed green while the aggregate turned red. RFIND-28's
+  signal forwarding and kill-escalation edge cases have no test.
+findings:
+  - id: RFIND-25
+    severity: high
+    confidence: high
+    category: code
+    materiality: material
+    location: tests/behaviour/workflow-guard-completion.test.ts:1710
+    message: >-
+      The remediation commit c8280c467 hard-codes three absolute home-directory
+      user paths in the GH-581 fixtures (lines 1710, 1740 and 2119), so on the
+      merge candidate ec14122c3 `bun run scripts/checks/privacy-literals.ts` exits
+      1 with three `private.absolute-user-path` violations and the unmodified
+      battery fails TC-PRIVACY-020 and TC-WIRE-002 (two cases); CI ts-invariants,
+      ts-test and ts-aggregate go red. The literals are absent at 7ed238c0a and
+      the merge base; AC-06 (`ts-aggregate` exits 0) and PROOF-09 are false on
+      the delivered change while the only quality-gates record (sequence 126,
+      head d7245f56f) predates the remediation.
+    suggestion: >-
+      Build the fixture roots from path segments (the file's own idiom at line
+      2030) or use a marker-bearing placeholder root, then re-run the two privacy
+      suites and one unmodified aggregate on the new head.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-26
+    severity: high
+    confidence: high
+    category: code
+    materiality: material
+    location: packages/cli/src/production.ts:11
+    message: >-
+      The remediation commit c8280c467 imports `node:child_process` in the CLI
+      composition module and createStaticCheckSpawnRunner (lines 1349-1414)
+      spawns each check directly, outside the exact hand-registered
+      DECLARED_CHILD_PROCESS_SITES that TC-HARN-014 in
+      tests/structure/harness-imports.test.ts enforces (22 rows: adapter
+      transports and host runner, the core driver edge, testkit), so that suite
+      fails on the merge candidate (5 pass, 1 fail) and `pnpm test`, ts-test and
+      ts-aggregate are red; the import is absent at 7ed238c0a and the merge base.
+      The mechanism also departs from DEC-05 ('through the existing exec-file
+      child runner') with no contract revision.
+    suggestion: >-
+      Move the process-group-aware spawn into the adapters host seam beside
+      createHostSpawnRunner and compose it from production.ts (conforms to
+      DEC-05, no new registered site), or register the CLI site by hand and
+      revise DEC-05; either route touches a path outside PH-02's declared paths,
+      so sync the contract paths first, then re-run the battery.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-27
+    severity: medium
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/cli/src/commands/message.ts:65
+    message: >-
+      Out of scope, recorded once; a ticket must be filed (none found open). This
+      repository's `pnpm lint` carries 466 pre-existing warnings and infos (20
+      displayed) and Biome 2.6.4's default 20-diagnostic cap can omit the real
+      error diagnostic behind them, so a real lint failure refuses
+      `verify.gates.failed` naming only `lint`. Reproduced on a copy of the
+      merge-candidate tree plus one lint error: the error diagnostic was
+      displayed in 5 of 5 runs under packages/adapters, 1 of 5 under
+      packages/cli and 0 of 5 under packages/core, scripts and tests (5 of 8
+      through the production default runner). Contract-conformant and
+      fail-closed, but the ticket's 'the stop names the check and the file' does
+      not hold for lint on this repository.
+    suggestion: >-
+      Clear the warning debt or raise the diagnostic cap in the lint script;
+      file a ticket if none tracks it.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-28
+    severity: low
+    confidence: medium
+    category: code
+    materiality: useful
+    location: packages/cli/src/production.ts:1356
+    message: >-
+      createStaticCheckSpawnRunner starts each check with `detached: true`, so a
+      terminal interrupt of `workflow next` does not reach the check (the round-1
+      child shared the CLI's process group) and it runs on as an orphan; the
+      SIGKILL escalation timer (line 1408) is unref'd, so a descendant that
+      ignores SIGTERM is never escalated when the CLI exits inside the 100 ms
+      grace. Established by reading lines 1349-1414; not reproduced; edge cases
+      outside the behaviour AC-08 and DEC-03 state, and the budget bound itself
+      holds (PROOF-02 candidate PASS).
+    suggestion: >-
+      Forward the CLI's SIGINT, SIGTERM and SIGHUP to the check's process group
+      and keep the escalation timer ref'd until it fires.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-29
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: tests/checks/ci-baseline-parity.test.ts:58
+    message: >-
+      Out of scope, recorded once; a ticket must be filed (none found open). The
+      test clones the repository with `git clone --local` into `tmpdir()` and
+      fails when the system temporary directory sits on another device than the
+      checkout (invalid cross-device link): 1 of the 5 battery failures at
+      ec14122c3, reproduced in isolation with the default temporary directory,
+      passing with TMPDIR on the repository filesystem. The file is untouched by
+      this change; CI is unaffected.
+    suggestion: >-
+      Pass `--no-hardlinks` or create the workspace under the repository's own
+      tmp directory; file a ticket if none tracks it.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-19T13:18:19Z
+next_step: RETURN_TO_DELIVERY
+remediation: >-
+  Through the PM: `jaiship workflow reopen GH-581 delivery --reason RFIND-25`.
+  Both fixes ride PH-02-S01 and PH-02-S02 on declared paths
+  (tests/behaviour/workflow-guard-completion.test.ts,
+  packages/cli/src/production.ts); RFIND-26 also needs one path outside the
+  declared set, added with `contract path-sync` before the edit. A third
+  reviewer round is earned by RFIND-25 and RFIND-26 and, on a change of this
+  size, also needs the goal or a decision to have changed
+  (`review rounds allowed GH-581 --reader reviewer --round 3 --goal-changed`,
+  true when DEC-05 is revised) or a ceiling raise by the PM or the CEO
+  (`--allow --reason`).
