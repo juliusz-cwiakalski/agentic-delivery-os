@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-601"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract path-sync@0.1.0"
 title: "Discovery: SQLite under a realistic record load: table layout, query plans, commit cost, restart time and CLI call arrivals"
 kind: "docs"
 changeType: "chore"
@@ -194,18 +194,12 @@ work:
       criteria: ["AC-10"]
       paths:
         - "doc/changes/2026-12/2026-12-20--GH-601--sqlite-record-load-measurements/measurements.md"
-        - "doc/changes/2026-12/2026-12-20--GH-601--sqlite-record-load-measurements/code-review/"
-        - "doc/changes/2026-12/2026-12-20--GH-601--sqlite-record-load-measurements/code-review/review-iter-1.yaml"
       steps:
         - id: "PH-02-S01"
           action: "Read doc/spec/features/feature-state-layer.md and the discovery findings, and record in measurements.md that this discovery changes no current-truth spec page and that any follow-up documentation handoff is proposed as a ticket only, never a doc/spec edit in this change."
-          paths:
-            - "doc/changes/2026-12/2026-12-20--GH-601--sqlite-record-load-measurements/measurements.md"
           verify: [{cite: "cmd-doc-conformance"}]
         - id: "PH-02-S02"
           action: "Confirm from git diff --name-only that only the declared change-folder artifacts changed with no production code, store port signature, existing ledger, test, script, schema, prompt, configuration or changeset path, and confirm in measurements.md the scope and method statements: one lane size M, local-only aggregate figures, no credential or network, production untouched, accessibility N/A, migration N/A, privacy-safe placeholders without absolute host paths or real record payloads, and the item 9 latest-wins rule or named-follow-up fallback."
-          paths:
-            - "doc/changes/2026-12/2026-12-20--GH-601--sqlite-record-load-measurements/measurements.md"
           verify: [{cite: "cmd-diff-scope"}, {cite: "cmd-state-conformance"}, {gate: "ts-typecheck"}]
       verify: [{cite: "cmd-diff-scope"}, {cite: "cmd-doc-conformance"}, {cite: "cmd-state-conformance"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-01"]
