@@ -1035,6 +1035,12 @@ type BridgeAttempt<T> =
 const retryBridge = <T>(): BridgeAttempt<T> => ({ kind: "retry-bridge" });
 const bridgeResult = <T>(value: T): BridgeAttempt<T> => ({ kind: "result", value });
 
+/**
+ * Run one operation that owns its root fence: each attempt refreshes the
+ * pre-fence snapshot, reconciles live queue state from the bounded recent tail
+ * under the fence, and retries only on an unbridged tail up to the declared
+ * bridge bound. Caller-held seams never enter this loop.
+ */
 const runBoundedQueueFence = <T, P = undefined>(input: {
   readonly store: StateStorePort;
   readonly fenceToken: string;
