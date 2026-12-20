@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-630"
-revision: 20
+revision: 21
 generatedBy: "contract revise@0.1.0"
 title: "Bound queue claim and mutation fence reads to live queue state"
 kind: "fix"
@@ -103,7 +103,7 @@ work:
   phases:
     - id: "PH-01"
       title: "Bound queue claim, reconcile and closeout fence reads"
-      goal: "On the offline jsonl file store every root-fence-held queue claim, mutation, orphan-lease reconcile and closeout apply removal reads only bounded recent tail state reconciled against its pre-fence snapshot (entries, dependencies, removals and at most the latest lease per repository/lane), appends are verified from one bounded post-append tail read without a second readRecords(\"queue.\"), unbridged tails fail closed within the declared attempt bound, no admission verdict moves outside the fence, and the existing refusal, TTL, incident-evidence and dropped-append behavior stays unchanged."
+      goal: "On the offline jsonl file store every root-fence-held queue claim, mutation, orphan-lease reconcile and composed closeout apply removal reads only bounded recent tail state reconciled against its pre-fence snapshot (entries, dependencies, removals and at most the latest lease per repository/lane), appends are verified from one bounded post-append tail read without a second readRecords(\"queue.\"), unbridged tails fail closed within the declared attempt bound, no admission verdict moves outside the fence, and the existing refusal, TTL, incident-evidence and dropped-append behavior stays unchanged."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-06", "AC-07"]
       paths:
         - "packages/core/src/app/queue.ts"
