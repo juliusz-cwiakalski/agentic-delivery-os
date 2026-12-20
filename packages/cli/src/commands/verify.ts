@@ -229,22 +229,22 @@ const qualityGatesStepLines = (steps: readonly QualityGatesFinishedStep[]): stri
 const qualityGatesGateLines = (gates: readonly QualityGatesHumanGate[]): string[] =>
   gates.map((gate) => `${gate.id}  ${gate.verdict}  reason=${gate.reason}`);
 
-const renderQualityGatesReportHuman = (data: QualityGatesHumanData, brand: string): string => {
+const renderQualityGatesReportHuman = (report: QualityGatesHumanData, brand: string): string => {
   const failed =
-    data.summary?.gates === undefined ? 0 : data.summary.gates - (data.summary.passed ?? 0);
+    report.summary?.gates === undefined ? 0 : report.summary.gates - (report.summary.passed ?? 0);
   const verdict = failed > 0 ? "fail" : "pass";
-  const total = data.summary?.gates ?? data.gates?.length ?? 0;
-  const passed = data.summary?.passed ?? (verdict === "pass" ? total : 0);
+  const total = report.summary?.gates ?? report.gates?.length ?? 0;
+  const passed = report.summary?.passed ?? (verdict === "pass" ? total : 0);
   const capsule =
-    data.capsule?.appended === false
-      ? [`capsule: not appended (${data.capsule.code ?? "unknown"})`]
+    report.capsule?.appended === false
+      ? [`capsule: not appended (${report.capsule.code ?? "unknown"})`]
       : [];
   const lines = [
-    `${brand} verify gates ${data.changeRef}  quality-gates  ${verdict}  ${String(passed)}/${String(total)}`,
-    `boundMs=${String(data.boundMs ?? 0)} origin=${data.boundOrigin ?? "default"}`,
-    `elapsedMs=${String(data.elapsedMs ?? 0)}`,
-    ...qualityGatesStepLines(data.steps ?? []),
-    ...qualityGatesGateLines(data.gates ?? []),
+    `${brand} verify gates ${report.changeRef}  quality-gates  ${verdict}  ${String(passed)}/${String(total)}`,
+    `boundMs=${String(report.boundMs ?? 0)} origin=${report.boundOrigin ?? "default"}`,
+    `elapsedMs=${String(report.elapsedMs ?? 0)}`,
+    ...qualityGatesStepLines(report.steps ?? []),
+    ...qualityGatesGateLines(report.gates ?? []),
     ...capsule,
   ];
   return `${lines.join("\n")}\n`;
