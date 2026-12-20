@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-630"
-revision: 9
+revision: 10
 generatedBy: "contract revise@0.1.0"
 title: "Bound queue claim and mutation fence reads to live queue state"
 kind: "fix"
@@ -97,15 +97,15 @@ work:
       paths:
         - "packages/core/src/app/queue.ts"
         - "packages/core/src/app/dispatch-ledger.ts"
-        - {path: "tests/behaviour/queue-bounded-fence-read.test.ts", edit: "add"}
+        - "tests/behaviour/queue-lane-lease-read-cost.test.ts"
         - {path: "tests/fixtures/state/harness.ts", access: "read"}
         - {path: "tests/behaviour/queue-remove-atomicity.test.ts", access: "read"}
         - {path: "tests/behaviour/state-batch-fence.test.ts", access: "read"}
       steps:
         - id: "PH-01-S01"
-          action: "Add tests/behaviour/queue-bounded-fence-read.test.ts with TC-01 (fixture group ledger holding 10,000 queue.lease history records plus live entries/dependency/removal/leases and a small-history control; one claimQueueLease/claimDispatchLease and one declareQueueEntry mutation asserted to make zero readRecords calls under the fence, a constant bounded number of readRecentRecords tail reads with bounded edge readTail bytes and a fence hold under 500 ms, with the recovered live state and outcome matching the control), TC-02 (mutation read counting under the held fence asserting no second readRecords(\"queue.\"), appended verification and a dropped-append assertion of state.store.torn with zero replaceDocument) and TC-04 (a competing lease appended through a second handle between the pre-read and the claim asserts queue.single-flight naming the competing holder, zero append and the decision recorded inside the fence). Use a recording/Proxy store wrapper that preserves the non-enumerable readRecentRecords member, counts calls and edge readTail bytes, and uses existing tests/fixtures/state/harness.ts helpers without editing fixtures."
+          action: "Extend tests/behaviour/queue-lane-lease-read-cost.test.ts with TC-01 (fixture group ledger holding 10,000 queue.lease history records plus live entries/dependency/removal/leases and a small-history control; one claimQueueLease/claimDispatchLease and one declareQueueEntry mutation asserted to make zero readRecords calls under the fence, a constant bounded number of readRecentRecords tail reads with bounded edge readTail bytes and a fence hold under 500 ms, with the recovered live state and outcome matching the control), TC-02 (mutation read counting under the held fence asserting no second readRecords(\"queue.\"), appended verification and a dropped-append assertion of state.store.torn with zero replaceDocument) and TC-04 (a competing lease appended through a second handle between the pre-read and the claim asserts queue.single-flight naming the competing holder, zero append and the decision recorded inside the fence). Use a recording/Proxy store wrapper that preserves the non-enumerable readRecentRecords member, counts calls and edge readTail bytes, and uses existing tests/fixtures/state/harness.ts helpers without editing fixtures."
           paths:
-            - {path: "tests/behaviour/queue-bounded-fence-read.test.ts", edit: "add"}
+            - "tests/behaviour/queue-lane-lease-read-cost.test.ts"
           verify: [{cite: "cmd-queue-bounded"}]
         - id: "PH-01-S02"
           action: "Implement in packages/core/src/app/queue.ts the bounded fenced read: shared helper taking the pre-fence snapshot outside the fence and reconciling under the fence with store.readRecentRecords (queue-routed group prefixes; optional port with delivered prefix fallback only when absent), accepting the delta only when the tail bridges the snapshot's last observed sequence, releasing the fence to refresh outside when it cannot, and re-classifying merged live entries/removals/dependencies/leases with existing validation (malformed records, duplicate-acquisition fail-closed, removal presence). Replace every fence-held readRecords(\"queue.\")/whole-ledger read in mutateIntent, removeQueueEntryWithinFence, removeQueueDependency, claimQueueLeaseAttempt/claimQueueLease/claimDispatchLease, renewDispatchLease, releaseQueueLease, reconcileQueueLeases, recoverQueueParks and releaseLandedPeakParks; keep public readQueueFold/readQueueLeases/readActiveLeases history reads whole-ledger, keep all admission verdicts inside the fence, and add an optional recent-read mode to readDispatchLaneSyncs in packages/core/src/app/dispatch-ledger.ts preserving its classification and errors for the claim's consumed-iteration family read."
@@ -147,29 +147,29 @@ work:
       goal: "The queue spec read rule is pinned by a behaviour test asserting the exact sentences and preserved doc-conformance phrases, the five-package minor lockstep changeset exists, and the new and existing suites plus the aggregate gate are green."
       criteria: ["AC-05"]
       paths:
-        - {path: "tests/behaviour/queue-spec-read-rule.test.ts", edit: "add"}
+        - "tests/checks/doc-conformance.test.ts"
         - {path: ".changeset/gh-630-bounded-queue-fence-reads-minor.md", edit: "add"}
         - {path: "doc/spec/features/feature-queue-ready.md", access: "read"}
       steps:
         - id: "PH-03-S01"
-          action: "Add tests/behaviour/queue-spec-read-rule.test.ts with TC-05 reading doc/spec/features/feature-queue-ready.md, normalising whitespace and asserting the exact sentences S1, S2 and S3 appear and the existing GH-585/GH-611 pinned phrases remain present; the case fails on base where the sentences are absent."
+          action: "Extend tests/checks/doc-conformance.test.ts with the GH-630 queue spec read-rule case (TC-05) reading doc/spec/features/feature-queue-ready.md, normalising whitespace and asserting the exact sentences S1, S2 and S3 appear and the existing GH-585/GH-611 pinned phrases remain present; with the case applied to base it fails where the sentences are absent."
           paths:
-            - {path: "tests/behaviour/queue-spec-read-rule.test.ts", edit: "add"}
+            - "tests/checks/doc-conformance.test.ts"
             - {path: "doc/spec/features/feature-queue-ready.md", access: "read"}
-          verify: [{cite: "cmd-queue-spec"}]
+          verify: [{cite: "cmd-docs"}]
         - id: "PH-03-S02"
           action: "Add .changeset/gh-630-bounded-queue-fence-reads-minor.md declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body summarizing the bounded fenced queue read, append verification without a second whole-ledger read, unchanged admission rules, new behaviour tests and the queue spec reconciliation."
           paths:
             - {path: ".changeset/gh-630-bounded-queue-fence-reads-minor.md", edit: "add"}
           verify: [{cite: "cmd-changeset"}]
         - id: "PH-03-S03"
-          action: "Run cmd-queue-bounded, cmd-queue-spec, cmd-docs, cmd-changeset, cmd-queue-regression and the ts-aggregate gate (pnpm check), confirming exit 0 with the existing suites green and no behavior change beyond the bounded read and verification; record the results for the change before marking the step done."
+          action: "Run cmd-queue-bounded, cmd-docs, cmd-changeset, cmd-queue-regression and the ts-aggregate gate (pnpm check), confirming exit 0 with the existing suites green and no behavior change beyond the bounded read and verification; record the results for the change before marking the step done."
           paths:
-            - {path: "tests/behaviour/queue-spec-read-rule.test.ts", access: "read"}
+            - {path: "tests/checks/doc-conformance.test.ts", access: "read"}
             - {path: ".changeset/gh-630-bounded-queue-fence-reads-minor.md", access: "read"}
             - {path: "doc/spec/features/feature-queue-ready.md", access: "read"}
-          verify: [{cite: "cmd-queue-bounded"}, {cite: "cmd-queue-spec"}, {cite: "cmd-docs"}, {cite: "cmd-changeset"}, {cite: "cmd-queue-regression"}, {gate: "ts-aggregate"}]
-      verify: [{cite: "cmd-queue-bounded"}, {cite: "cmd-queue-spec"}, {cite: "cmd-docs"}, {cite: "cmd-changeset"}, {cite: "cmd-queue-regression"}, {gate: "ts-aggregate"}]
+          verify: [{cite: "cmd-queue-bounded"}, {cite: "cmd-docs"}, {cite: "cmd-changeset"}, {cite: "cmd-queue-regression"}, {gate: "ts-aggregate"}]
+      verify: [{cite: "cmd-queue-bounded"}, {cite: "cmd-docs"}, {cite: "cmd-changeset"}, {cite: "cmd-queue-regression"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-02"]
       handover:
         required: false
