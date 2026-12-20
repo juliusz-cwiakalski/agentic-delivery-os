@@ -133,3 +133,6 @@ notes:
   - text: "Retro (reviewer round 2): the reviewer seat model zai-coding-plan/glm-5.4 exhausted its weekly/monthly quota, blocking the mandatory independent review; a fallback seat model or quota-aware retry is needed so the lifecycle can continue. Prevent: configure a fallback reviewer seat/model in the profile or alert the owner before the quota reset window."
     type: retro
     date: "2026-12-20"
+  - text: "Owner answer (open-items revision 8, commit feb680c48): the configured paid fallback profile seat deepseek/deepseek-flash is authorized for the reviewer seat now instead of waiting for the 2026-12-25 13:53:15 quota reset of zai-coding-plan/glm-5.4, per the committed provider policy. Provider-limit condition recorded: reviewer seat zai-coding-plan/glm-5.4 (OC_JAISHIP_AGENT_REVIEWER_MODEL) returned 'Weekly/Monthly Limit Exhausted. Your limit will reset at 2026-12-25 13:53:15' on the round-2 dispatch. Seat substitution: reviewer round 2 re-dispatched on deepseek/deepseek-flash at current candidate head 6250eab9e (merge commit fbffaec17; round 2 allowed by round-1 material finding RFIND-10, ceiling 3)."
+    type: info
+    date: "2026-12-20"
