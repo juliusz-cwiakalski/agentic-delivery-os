@@ -10511,3 +10511,157 @@ describe("GH-582 TC-05 the five-package minor changeset shape is pinned", () => 
     );
   });
 });
+
+/**
+ * GH-594 TC-04 — the two reconciled state-layer current-truth pages state the
+ * bounded empty-key probe, the stat-revalidated per-process shard memo, state
+ * read telemetry and the retained TDR-0004 verify-then-rebuild boundary, while
+ * planted stale wording claiming bounded-tail-only hot reads over sealed
+ * segments, zero writes on sealed-shard reads or a probe that reads every
+ * shard fails by name.
+ */
+type Gh594Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH594_PAGES = [
+  "doc/spec/features/feature-state-layer.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/state.md",
+] as const;
+
+const GH594_COMMON_REQUIRED = [
+  "empty-key probe reads no record and opens no archive segment",
+  "`verifiedEmpty` is true only when every participating shard is absent or verified-empty",
+  "false whenever any participating shard holds records or a sealed segment",
+  "`evidence.verifiedEmpty` branch unchanged",
+  "positive metadata-derived",
+  "`atSeq`",
+  "stat-revalidated per-process shard memo keyed by root, workspace and shard",
+  "dropped on the process's own append",
+  "linked worktree",
+  "materialisationCount",
+  "source `memo` or `read`",
+  "`StateReadEvidence` fields",
+  "existing write `telemetry`",
+  "torn active tail is refused on hot read as `state.store.torn` naming path and record position only",
+  "sealed-shard hot keyed read may rebuild and verify sealed segments and write the disposable index",
+  "`state verify`, closeout and upgrade keep whole-store verification",
+  "bounded-tail-only hot verification on sealed shards is deferred with GH-572/M7",
+  "retained TDR-0004",
+] as const;
+
+const GH594_STALE = [
+  "hot reads verify only the bounded active tail",
+  "hot reads verify only the bounded active tail on sealed shards",
+  "sealed-shard reads write nothing",
+  "sealed-shard reads create no file",
+  "the empty-key probe reads every shard",
+  "a probe reads every shard",
+] as const;
+
+const GH594_ROWS: readonly Gh594Row[] = GH594_PAGES.map((page) => ({
+  page,
+  required: [...GH594_COMMON_REQUIRED],
+  stale: [...GH594_STALE],
+}));
+
+export const gh594Violations = (
+  rows: readonly Gh594Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH594_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-594 page set is not the declared two state-layer pages");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const flat = flatDocText(text);
+    for (const phrase of row.stale) {
+      if (flat.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!flat.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-594 TC-04 the current truth states the sharded read shape and retained verify boundary", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("both declared pages carry the probe, memo, telemetry and retained boundary phrases", () => {
+    expect(GH594_PAGES.length).toBe(2);
+    expect(gh594Violations(GH594_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(
+      gh594Violations(GH594_ROWS.slice(0, 1), pageText).join("\n"),
+    ).toContain("GH-594 page set is not the declared two state-layer pages");
+    const failures: string[] = [];
+    for (const row of GH594_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh594Violations(GH594_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  }, 30000);
+
+  test("planted stale wording claiming bounded-tail-only hot reads, zero sealed-shard writes or a full probe fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH594_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh594Violations(GH594_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+    expect(
+      gh594Violations(
+        GH594_ROWS.slice(0, 1).map((row) => ({
+          ...row,
+          required: [],
+          stale: [...GH594_STALE],
+        })),
+        pageText,
+      ).join("\n"),
+    ).toContain("no required phrase declared");
+    expect(
+      gh594Violations(
+        GH594_ROWS.map((row) => ({ ...row, stale: [] })),
+        pageText,
+      ).join("\n"),
+    ).toContain("no stale phrase declared");
+  });
+});
