@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-628"
-revision: 5
+revision: 6
 generatedBy: "contract revise@0.1.0"
 title: "Land one finding's coherent contract revise set in one call with named form refusals"
 kind: "fix"
@@ -114,7 +114,7 @@ work:
         - "tests/behaviour/contract-cli-revise.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "@toolsmith, dispatched by the PM before this phase, edits .opencode/agents/contract-author.md: replace `where the grammar permits` in <finding_disposition>, process step 8 and the notes bullet with the multi-section `sections` form wording from DEC-04 naming the coherent set landing as one revision; no coder step edits .opencode/agents/**. Mechanically regenerate .ados-claude/agents/contract-author.md with scripts/build-claude-plugin.sh and never hand-edit it."
+          action: "Dispatch @toolsmith before this phase to edit .opencode/agents/contract-author.md: replace `where the grammar permits` in <finding_disposition>, process step 8 and the notes bullet with the multi-section `sections` form wording from DEC-04 naming the coherent set landing as one revision; no coder step edits .opencode/agents/**. Mechanically regenerate .ados-claude/agents/contract-author.md with scripts/build-claude-plugin.sh and never hand-edit it."
           paths:
             - ".ados-claude/agents/contract-author.md"
           verify: [{cite: "cmd-revise"}, {gate: "ts-typecheck"}]
