@@ -553,9 +553,8 @@ describe("GH-582 TC-03 resolved verify.max-concurrent-gate-batteries configurati
         expect(result.exitCode, String(invalid)).toBe(1);
         const error = result.envelope?.error;
         expect(error, String(invalid)).toMatchObject({ code: "config.value.invalid" });
-        expect(JSON.stringify(error), String(invalid)).toContain(
-          "verify.max-concurrent-gate-batteries",
-        );
+        const detail = result.envelope?.detail as { readonly field?: unknown } | undefined;
+        expect(detail?.field, String(invalid)).toBe("verify.max-concurrent-gate-batteries");
         expect(handle.acquireCalls(), String(invalid)).toBe(0);
         expect(handle.aggregateCalls(), String(invalid)).toBe(0);
         expect(handle.requests, String(invalid)).toHaveLength(0);

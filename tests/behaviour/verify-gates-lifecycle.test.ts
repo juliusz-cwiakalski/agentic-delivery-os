@@ -1124,7 +1124,7 @@ describe("GH-582 TC-07 reaping, live-holder safety, fail-closed refusal and fina
       });
       await gh582Flush();
       const result = await handle.result;
-      expect(result.exitCode).toBe(1);
+      expect(result.exitCode).toBe(2);
       expect(gh582ErrorOf(result).code).toBe("verify.gates.unavailable");
       expect(handle.aggregateCalls()).toBe(0);
       expect(handle.requests).toHaveLength(0);
@@ -1153,7 +1153,7 @@ describe("GH-582 TC-07 reaping, live-holder safety, fail-closed refusal and fina
           handle.resolveAggregate({ stdout: "", stderr: "", status: 0, timedOut: true });
         }
         const result = await handle.result;
-        expect(result.exitCode, scenario).toBe(1);
+        expect(result.exitCode, scenario).toBe(scenario === "reject" ? 2 : 1);
         expect(gh582ErrorOf(result).code, scenario).toBe(
           scenario === "reject" ? "verify.gates.unavailable" : "verify.gates.failed",
         );
@@ -1179,7 +1179,7 @@ describe("GH-582 TC-07 reaping, live-holder safety, fail-closed refusal and fina
       await gh582Flush();
       const result = await handle.result;
       expect(slotExistedDuringAggregate).toBe(true);
-      expect(result.exitCode).toBe(1);
+      expect(result.exitCode).toBe(2);
       expect(gh582ErrorOf(result).code).toBe("verify.gates.unavailable");
       expect(handle.releaseCalls()).toBeGreaterThanOrEqual(1);
       expect(gh582SlotFiles(hostRoot)).toEqual([]);

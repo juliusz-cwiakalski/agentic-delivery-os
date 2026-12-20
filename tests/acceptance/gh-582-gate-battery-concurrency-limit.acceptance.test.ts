@@ -636,9 +636,8 @@ describe("GH-582 AC-03 resolved configuration limit", () => {
         expect(result.exitCode, String(invalid)).toBe(1);
         const error = errorOf(result);
         expect(error.code, String(invalid)).toBe("config.value.invalid");
-        expect(JSON.stringify(error), String(invalid)).toContain(
-          "verify.max-concurrent-gate-batteries",
-        );
+        const detail = isRecord(result.envelope?.detail) ? result.envelope.detail : {};
+        expect(detail.field, String(invalid)).toBe("verify.max-concurrent-gate-batteries");
         expect(handle.acquireCalls(), String(invalid)).toBe(0);
         expect(handle.aggregateCalls(), String(invalid)).toBe(0);
         expect(handle.requests, String(invalid)).toHaveLength(0);
@@ -920,7 +919,7 @@ describe("GH-582 AC-08 reaping, live-holder safety, fail-closed refusal and fina
       });
       await flushMicrotasks();
       const result = await handle.result;
-      expect(result.exitCode).toBe(1);
+      expect(result.exitCode).toBe(2);
       expect(errorOf(result).code).toBe("verify.gates.unavailable");
       expect(handle.acquireCalls()).toBe(1);
       expect(handle.aggregateCalls()).toBe(0);
@@ -965,7 +964,7 @@ describe("GH-582 AC-08 reaping, live-holder safety, fail-closed refusal and fina
           handle.rejectAggregate(new Error("aggregate rejected"));
         }
         const result = await handle.result;
-        expect(result.exitCode, scenario).toBe(1);
+        expect(result.exitCode, scenario).toBe(scenario === "reject" ? 2 : 1);
         expect(errorOf(result).code, scenario).toBe(
           scenario === "reject" ? "verify.gates.unavailable" : "verify.gates.failed",
         );
@@ -991,7 +990,7 @@ describe("GH-582 AC-08 reaping, live-holder safety, fail-closed refusal and fina
       await flushMicrotasks();
       const result = await handle.result;
       expect(slotExistedDuringAggregate).toBe(true);
-      expect(result.exitCode).toBe(1);
+      expect(result.exitCode).toBe(2);
       expect(errorOf(result).code).toBe("verify.gates.unavailable");
       expect(handle.releaseCalls()).toBeGreaterThanOrEqual(1);
       expect(holderFiles(hostRoot)).toEqual([]);
