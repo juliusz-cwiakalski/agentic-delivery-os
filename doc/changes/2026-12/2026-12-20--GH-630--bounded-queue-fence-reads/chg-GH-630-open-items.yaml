@@ -1,15 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-630"
-revision: 5
+revision: 6
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-b662ea04e129c90e0c33a17692fffeae"
+  key: "idem-1d321d2eb40cd6316834d660a1385f17"
   outcome: "applied"
-blockers:
-  - ref: 1
-    text: "PH-01-S02 still cannot land after contract revision 28: step done PH-01-S02 refused commit.commitlint-failed with body 1964 characters, cap 1200 (PH-01-S02 action is still 1779 chars). PH-01-S01, PH-01-S03 and PH-01-S04 are landed; implementation and tests are complete and green. contract-author must shorten PH-01-S02 action text (roughly under 1000 chars, matching S01's 824-char size) so the derived commit body fits the 1200-character commitlint cap."
-    owner: "pm"
-    due: "PH-01"
-    raisedAt: "2026-12-20T11:36:36.271Z"
+blockers: []
 questions: []
 decisions: []
