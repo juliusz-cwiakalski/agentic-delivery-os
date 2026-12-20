@@ -1897,6 +1897,8 @@ export type VerifyGatesRuntimeOptions = {
   readonly capsule?: CapsuleProducerPort;
   /** The lifecycle quality-gates recorder seam (GH-517 API-2). */
   readonly qualityGates?: VerifyGatesCommandRuntime["qualityGates"];
+  /** The optional per-lane in-flight gate-battery admission seam (GH-597). */
+  readonly batteryGuard?: VerifyGatesCommandRuntime["batteryGuard"];
   /** The non-gating held-landing evaluator hook (GH-568). */
   readonly afterBatteryEvaluation?: VerifyGatesCommandRuntime["afterBatteryEvaluation"];
   /**
@@ -2081,6 +2083,7 @@ export const createVerifyGatesCommandRuntime = (
     ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
     ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
     ...(options.qualityGates === undefined ? {} : { qualityGates: options.qualityGates }),
+    ...(options.batteryGuard === undefined ? {} : { batteryGuard: options.batteryGuard }),
     ...(options.afterBatteryEvaluation === undefined
       ? {}
       : { afterBatteryEvaluation: options.afterBatteryEvaluation }),

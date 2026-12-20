@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  loadInventory,
   PROMPT_INVENTORY_PATH,
   type PromptInventory,
   runPromptConformance,
@@ -199,5 +200,99 @@ describe("GH-530 TC-07 no prompt definition carries the recovery guidance senten
     });
     expect(offending).toEqual([]);
     expect(runPromptConformance()).toEqual([]);
+  });
+});
+
+describe("GH-597 the gate-battery starter rule is declared in the role definitions", () => {
+  const read = (relative: string): string => readFileSync(join(process.cwd(), relative), "utf8");
+
+  const ORCHESTRATOR_RULE =
+    "The orchestrator delegates every gate run to `@runner` and starts none itself";
+  const STARTER_RULE = "`@runner` is the role that starts a gate battery";
+  const HEAD_READ_RULE =
+    "CI-only `jaiship verify gates <workItemRef> --head <sha>` read remains a read, not a battery";
+  const GATE_BATTERY_DEFINITIONS = [
+    ".opencode/agents/pm.md",
+    ".opencode/agents/coder.md",
+    ".opencode/commands/run-plan.md",
+  ] as const;
+  const RUNNER_ORCHESTRATOR_RULE =
+    "the orchestrator delegates every gate run to `@runner` and starts none itself";
+
+  test("pm, coder and run-plan delegate every gate run to the runner and keep --head a read", () => {
+    for (const path of GATE_BATTERY_DEFINITIONS) {
+      const text = read(path);
+      expect(text, path).toContain(ORCHESTRATOR_RULE);
+      expect(text, path).toContain(STARTER_RULE);
+      expect(text, path).toContain(HEAD_READ_RULE);
+    }
+  });
+
+  test("the runner definition is the gate-battery starter, stays a neutral executor and adds no changeset phrase", () => {
+    const runner = read(".opencode/agents/runner.md");
+    expect(runner).toContain("You are the role that starts a gate battery");
+    expect(runner).toContain("You stay a neutral executor for requested commands");
+    expect(runner).toContain(RUNNER_ORCHESTRATOR_RULE);
+    expect(runner).not.toContain("changeset before the first gate run");
+  });
+
+  test("the fixer uses phrase-based anchors and keeps the conventions-run/one-run-cap boundary", () => {
+    const fixer = read(".opencode/agents/fixer.md");
+    expect(fixer).toContain("@pm invokes @runner");
+    expect(fixer).toContain("Delegate to @runner to run builds/tests/lint per repo conventions");
+    expect(fixer).toContain("gates-state conventions run");
+    expect(fixer).toContain("one-run cap");
+    expect(fixer).toContain("out-of-scope follow-ups");
+    expect(fixer).not.toContain("pm.md:459");
+    expect(fixer).not.toContain("line 410");
+  });
+
+  test("the generated plugin counterparts carry the gate-battery rule", () => {
+    const generated = [
+      { path: ".ados-claude/agents/pm.md", phrase: ORCHESTRATOR_RULE },
+      { path: ".ados-claude/agents/pm.md", phrase: STARTER_RULE },
+      { path: ".ados-claude/agents/coder.md", phrase: ORCHESTRATOR_RULE },
+      { path: ".ados-claude/agents/coder.md", phrase: STARTER_RULE },
+      {
+        path: ".ados-claude/agents/runner.md",
+        phrase: "You are the role that starts a gate battery",
+      },
+      {
+        path: ".ados-claude/agents/runner.md",
+        phrase: "You stay a neutral executor for requested commands",
+      },
+      { path: ".ados-claude/skills/run-plan/SKILL.md", phrase: ORCHESTRATOR_RULE },
+      { path: ".ados-claude/skills/run-plan/SKILL.md", phrase: STARTER_RULE },
+      { path: ".ados-claude/agents/fixer.md", phrase: "@pm invokes @runner" },
+    ] as const;
+    const missing = generated
+      .filter(({ path, phrase }) => !read(path).includes(phrase))
+      .map(({ path, phrase }) => `${path}: ${phrase}`);
+    expect(missing).toEqual([]);
+  });
+
+  test("the prompt inventory requires the rule on the edited lifecycle prompts", () => {
+    const inventory = loadInventory(process.cwd());
+    const byPath = new Map(inventory.prompts.map((prompt) => [prompt.path, prompt]));
+    for (const path of GATE_BATTERY_DEFINITIONS) {
+      const required = byPath.get(path)?.required ?? [];
+      expect(required, path).toContain(ORCHESTRATOR_RULE);
+      expect(required, path).toContain(STARTER_RULE);
+      expect(required, path).toContain(HEAD_READ_RULE);
+    }
+    const runnerRequired = byPath.get(".opencode/agents/runner.md")?.required ?? [];
+    expect(runnerRequired).toContain("You are the role that starts a gate battery");
+    expect(runnerRequired).toContain(RUNNER_ORCHESTRATOR_RULE);
+  });
+
+  test("the pin is not vacuous: a stripped definition fails by name", () => {
+    const stripped = read(".opencode/agents/runner.md").replaceAll(
+      "You are the role that starts a gate battery",
+      "",
+    );
+    expect(stripped.includes("You are the role that starts a gate battery")).toBe(false);
+    expect(
+      read(".opencode/agents/runner.md").includes("You are the role that starts a gate battery"),
+    ).toBe(true);
   });
 });
