@@ -22,6 +22,7 @@ import {
   RETRO_LEVEL_NAMES,
   RETRO_LEVEL_OWNING_STORIES,
   RETRO_MAX_HELD_EPISODES,
+  RETRO_MAX_LANDING_SHADOWS,
   RETRO_NO_TARGET_REASON,
   RETRO_PAYLOAD_SCHEMAS,
   RETRO_REPORT_SCHEMA,
@@ -54,7 +55,12 @@ import {
   type RetroTruthCheckId,
   type RetroTruthCheckOutcome,
   type RetroTruthVerdict,
+  type BlockerAnswerRecord,
+  type BlockerQuestionRecord,
   type MergeHeldLandingRecord,
+  type MergeLandingDecisionRecord,
+  type MergeTransactionRecord,
+  type MergeWaiverRecord,
   type StateFailureCode,
 } from "#contracts";
 
@@ -100,9 +106,24 @@ export type RetroReportDeps = {
   readonly readHeldLandings?: () =>
     | { readonly ok: true; readonly records: readonly MergeHeldLandingRecord[] }
     | { readonly ok: false; readonly code?: string };
+  /** The window report's bounded injected landing-shadow evidence read (GH-565 AC-08). */
+  readonly readLandingShadow?: () => RetroLandingShadowEvidenceRead;
   /** The injected clock instant used to age open held episodes (GH-568 AC-09). */
   readonly nowMs?: number;
 };
+
+/** The delivered records the window landing-shadow fold compares (GH-565 AC-08). */
+export type RetroLandingShadowEvidenceRead =
+  | {
+      readonly ok: true;
+      readonly decisions: readonly MergeLandingDecisionRecord[];
+      readonly transactions: readonly MergeTransactionRecord[];
+      readonly waivers: readonly MergeWaiverRecord[];
+      readonly questions: readonly BlockerQuestionRecord[];
+      readonly answers: readonly BlockerAnswerRecord[];
+      readonly heldLandings: readonly MergeHeldLandingRecord[];
+    }
+  | { readonly ok: false; readonly code?: string };
 
 /** The injected seams for the export engine surface. */
 export type RetroExportDeps = {
@@ -215,51 +236,187 @@ const heldLandingEntryOf = (
   };
 };
 
+type LandingShadowEntry = NonNullable<
+  RetroReportData["landingShadow"]
+>[number];
+type LandingShadowCeoDecision = LandingShadowEntry["ceoDecision"];
+type LandingShadowAgreement = LandingShadowEntry["agreement"];
+
+const GATE_QUESTION_CHOICES: Readonly<Record<string, LandingShadowCeoDecision>> = {
+  "sign the owner gate": "signed",
+  "waive with recorded reason": "waived",
+  "bounce with resume prompt": "bounced",
+};
+
+const HELD_QUESTION_CHOICES: Readonly<Record<string, LandingShadowCeoDecision>> = {
+  "resume lane with CI result": "bounced",
+  "waive with fix ticket as reference": "waived",
+  "wait for named fix": "held",
+};
+
+const timestampAtOrAfter = (timestamp: string | undefined, entryAt: string): boolean => {
+  if (timestamp === undefined) return false;
+  const value = Date.parse(timestamp);
+  const threshold = Date.parse(entryAt);
+  if (Number.isFinite(value) && Number.isFinite(threshold)) return value >= threshold;
+  return timestamp >= entryAt;
+};
+
+const agreementOf = (
+  landingClass: LandingShadowEntry["class"],
+  platformAction: LandingShadowEntry["engineAction"],
+  ceoDecision: LandingShadowCeoDecision,
+): LandingShadowAgreement => {
+  if (ceoDecision === "unobserved") return "unobserved";
+  if (landingClass === "ready" && platformAction === "land") {
+    return ceoDecision === "landed" ? "agree" : "disagree";
+  }
+  if (landingClass === "gate" && platformAction === "wake") {
+    return ceoDecision === "held" ? "disagree" : "agree";
+  }
+  if (landingClass === "held" && platformAction === "hold") {
+    return ceoDecision === "held" ? "agree" : "disagree";
+  }
+  return "disagree";
+};
+
+const compareLandingShadows = (
+  left: MergeLandingDecisionRecord,
+  right: MergeLandingDecisionRecord,
+): number => {
+  const leftMs = Date.parse(left.recordedAt);
+  const rightMs = Date.parse(right.recordedAt);
+  if (Number.isFinite(leftMs) && Number.isFinite(rightMs) && leftMs !== rightMs) {
+    return rightMs - leftMs;
+  }
+  if (left.recordedAt !== right.recordedAt) return left.recordedAt < right.recordedAt ? 1 : -1;
+  return left.changeRef < right.changeRef ? -1 : left.changeRef > right.changeRef ? 1 : 0;
+};
+
+const deriveCeoDecision = (
+  decision: MergeLandingDecisionRecord,
+  evidence: Extract<RetroLandingShadowEvidenceRead, { readonly ok: true }>,
+  questionsById: ReadonlyMap<string, BlockerQuestionRecord>,
+  answersByQuestion: ReadonlyMap<string, BlockerAnswerRecord>,
+): LandingShadowCeoDecision => {
+  const headPrefix = decision.headSha.slice(0, 12);
+  const merged = evidence.transactions.some(
+    (transaction) =>
+      transaction.changeRef === decision.changeRef &&
+      transaction.result === "merged" &&
+      timestampAtOrAfter(transaction.recordedAt, decision.recordedAt),
+  );
+  if (merged) return "landed";
+  const waiver = evidence.waivers.some(
+    (record) =>
+      record.changeRef === decision.changeRef &&
+      timestampAtOrAfter(record.authorizedAt, decision.recordedAt),
+  );
+  if (waiver) return "waived";
+  const answeredChoice = (questionId: string): string | undefined => {
+    if (!questionsById.has(questionId)) return undefined;
+    return answersByQuestion.get(questionId)?.choice;
+  };
+  const gateChoice = answeredChoice(`q-landing-${decision.changeRef}-${headPrefix}`);
+  if (gateChoice !== undefined) {
+    const mapped = GATE_QUESTION_CHOICES[gateChoice];
+    if (mapped !== undefined) return mapped;
+  }
+  const heldChoice = answeredChoice(`q-held-${decision.changeRef}-${headPrefix}`);
+  if (heldChoice !== undefined) {
+    const mapped = HELD_QUESTION_CHOICES[heldChoice];
+    if (mapped !== undefined) return mapped;
+  }
+  const held = evidence.heldLandings.some(
+    (record) =>
+      record.changeRef === decision.changeRef &&
+      record.headSha === decision.headSha &&
+      record.status === "held",
+  );
+  if (held) return "held";
+  return "unobserved";
+};
+
 const windowHeldLandingsReport = (deps: RetroReportDeps): RetroCommandOutcome => {
   const read = deps.readHeldLandings?.();
+  const evidenceRefs: string[] = [];
+  let heldLandings: readonly RetroHeldLandingEntry[] = [];
+  let heldLandingsOmitted = 0;
   if (read === undefined || !read.ok) {
-    return {
-      ok: true,
-      data: {
-        level: deps.level,
-        findings: [],
-        followThrough: [],
-        evidenceRefs: ["held-landings:unreadable"],
-        heldLandings: [],
-        heldLandingsOmitted: 0,
-      },
-    };
+    evidenceRefs.push("held-landings:unreadable");
+  } else {
+    // Group episodes by ref/headSha/heldSince; the newest ledger sequence wins.
+    const latest = new Map<string, MergeHeldLandingRecord>();
+    for (const record of read.records) {
+      latest.set(`${record.changeRef}|${record.headSha}|${record.heldSince}`, record);
+    }
+    const entries = [...latest.values()]
+      .map((record) => heldLandingEntryOf(record, deps.nowMs))
+      .sort((left, right) => {
+        const leftMs = Date.parse(left.heldSince);
+        const rightMs = Date.parse(right.heldSince);
+        if (Number.isFinite(leftMs) && Number.isFinite(rightMs) && leftMs !== rightMs) {
+          return rightMs - leftMs;
+        }
+        if (left.heldSince !== right.heldSince) return left.heldSince < right.heldSince ? 1 : -1;
+        return left.ref < right.ref ? -1 : left.ref > right.ref ? 1 : 0;
+      });
+    heldLandings = entries.slice(0, RETRO_MAX_HELD_EPISODES);
+    heldLandingsOmitted = Math.max(0, entries.length - heldLandings.length);
   }
-  // Group episodes by ref/headSha/heldSince; the newest ledger sequence wins.
-  const latest = new Map<string, MergeHeldLandingRecord>();
-  for (const record of read.records) {
-    latest.set(`${record.changeRef}|${record.headSha}|${record.heldSince}`, record);
-  }
-  const entries = [...latest.values()]
-    .map((record) => heldLandingEntryOf(record, deps.nowMs))
-    .sort((left, right) => {
-      const leftMs = Date.parse(left.heldSince);
-      const rightMs = Date.parse(right.heldSince);
-      if (Number.isFinite(leftMs) && Number.isFinite(rightMs) && leftMs !== rightMs) {
-        return rightMs - leftMs;
-      }
-      if (left.heldSince !== right.heldSince) return left.heldSince < right.heldSince ? 1 : -1;
-      return left.ref < right.ref ? -1 : left.ref > right.ref ? 1 : 0;
+
+  const landingRead = deps.readLandingShadow?.();
+  let landingShadow: readonly LandingShadowEntry[] = [];
+  let landingShadowOmitted = 0;
+  const landingShadowCounts = { agree: 0, disagree: 0, unobserved: 0 };
+  if (landingRead === undefined || !landingRead.ok) {
+    evidenceRefs.push("landing-shadow:unreadable");
+  } else {
+    const sorted = [...landingRead.decisions].sort(compareLandingShadows);
+    const kept = sorted.slice(0, RETRO_MAX_LANDING_SHADOWS);
+    landingShadowOmitted = Math.max(0, sorted.length - kept.length);
+    const questionsById = new Map(landingRead.questions.map((question) => [question.id, question]));
+    const answersByQuestion = new Map(
+      landingRead.answers.map((answer) => [answer.questionId, answer]),
+    );
+    const entries: LandingShadowEntry[] = kept.map((decision) => {
+      const ceoDecision = deriveCeoDecision(
+        decision,
+        landingRead,
+        questionsById,
+        answersByQuestion,
+      );
+      const agreement = agreementOf(decision.class, decision.action, ceoDecision);
+      if (agreement === "agree") landingShadowCounts.agree += 1;
+      else if (agreement === "disagree") landingShadowCounts.disagree += 1;
+      else landingShadowCounts.unobserved += 1;
+      return {
+        ref: decision.changeRef,
+        headSha: decision.headSha,
+        class: decision.class,
+        engineAction: decision.action,
+        ceoDecision,
+        agreement,
+      };
     });
-  const kept = entries.slice(0, RETRO_MAX_HELD_EPISODES);
+    landingShadow = entries;
+  }
+
   return {
     ok: true,
     data: {
       level: deps.level,
       findings: [],
       followThrough: [],
-      evidenceRefs: [],
-      heldLandings: kept,
-      heldLandingsOmitted: Math.max(0, entries.length - kept.length),
+      evidenceRefs,
+      heldLandings,
+      heldLandingsOmitted,
+      landingShadow,
+      landingShadowOmitted,
+      landingShadowCounts,
     },
   };
 };
-
 const completedChanges = (changes: readonly RetroChangeFacts[]): readonly RetroChangeFacts[] =>
   changes.filter((change) => change.completedAt !== undefined);
 

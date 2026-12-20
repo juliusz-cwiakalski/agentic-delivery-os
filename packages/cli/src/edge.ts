@@ -542,6 +542,7 @@ import {
   phaseTransitionRecordKey,
   readActionRegistry,
   readAllMergeHeldLandings,
+  readAllMergeLandingDecisions,
   readAllMergeWaivers,
   readAuditLedger,
   readBlockerLedger,
@@ -7503,6 +7504,32 @@ export const createRetroCommandRuntime = (
           return read.ok
             ? { ok: true, records: read.records }
             : { ok: false, ...(read.code === undefined ? {} : { code: read.code }) };
+        },
+        readLandingShadow: () => {
+          const decisions = readAllMergeLandingDecisions(options.store);
+          if (!decisions.ok) return { ok: false, code: decisions.code };
+          const blockers = readBlockerLedger(options.store);
+          if (!blockers.ok) return { ok: false, code: blockers.error.code };
+          const waivers = readAllMergeWaivers(options.store);
+          if (!waivers.ok) return { ok: false, code: waivers.code };
+          const held = readAllMergeHeldLandings(options.store);
+          if (!held.ok) return { ok: false, code: held.code };
+          const refs = [...new Set(decisions.records.map((record) => record.changeRef))];
+          const transactions: import("@delivery-os/core/contracts").MergeTransactionRecord[] = [];
+          for (const ref of refs) {
+            const read = readMergeTransactions(options.store, ref);
+            if (!read.ok) return { ok: false, code: read.code };
+            transactions.push(...read.records);
+          }
+          return {
+            ok: true as const,
+            decisions: decisions.records,
+            transactions,
+            waivers: waivers.records,
+            questions: blockers.value.questions,
+            answers: blockers.value.answers,
+            heldLandings: held.records,
+          };
         },
       }),
   };
