@@ -14,13 +14,16 @@ import {
   hostIndexDocumentPath,
   readHostIndexFile,
 } from "../../packages/adapters/src/file/host-index-store";
-import { hostIndexDocumentTextOf } from "../fixtures/projects/host-index";
 import { appendDispatchHandover } from "../../packages/core/src/app/dispatch-ledger";
 import { maintainHostIndex } from "../../packages/core/src/app/host-index";
 import { projectStateRoot } from "../../packages/core/src/app/state-scope";
 import { HOST_INDEX_SCHEMA } from "../../packages/core/src/contracts/projects";
 import { makeHandover } from "../fixtures/dispatch/ledger";
-import { hostIndexEntriesOf, hostIndexRevisionOf } from "../fixtures/projects/host-index";
+import {
+  hostIndexDocumentTextOf,
+  hostIndexEntriesOf,
+  hostIndexRevisionOf,
+} from "../fixtures/projects/host-index";
 import {
   createProductionProjectsHarness,
   type ProductionProjectsHarness,
@@ -90,12 +93,20 @@ describe("TC-PROJ-037 bounded work", () => {
         expect(projectsOf(jsonRun.value)).toHaveLength(25);
         json.push(jsonRun.elapsed);
       }
-      expect(p95(text)).toBeLessThanOrEqual(500);
-      expect(p95(json)).toBeLessThanOrEqual(500);
-      expect([p95(text), p95(json)].every((value) => Number.isFinite(value))).toBe(true);
+      const textP95 = p95(text);
+      const jsonP95 = p95(json);
+      expect(
+        textP95,
+        `measured p95 text ${textP95.toFixed(2)} ms exceeds budget 500 ms (declared timeout 120_000 ms)`,
+      ).toBeLessThanOrEqual(500);
+      expect(
+        jsonP95,
+        `measured p95 json ${jsonP95.toFixed(2)} ms exceeds budget 500 ms (declared timeout 120_000 ms)`,
+      ).toBeLessThanOrEqual(500);
+      expect([textP95, jsonP95].every((value) => Number.isFinite(value))).toBe(true);
       // Recorded wall clock is informational: a regression is visible even when
       // the ceiling holds.
-      expect(Number.isFinite(p95(text) + p95(json))).toBe(true);
+      expect(Number.isFinite(textP95 + jsonP95)).toBe(true);
     } finally {
       for (const harness of harnesses) harness.dispose();
       removeDirectory(base);
@@ -144,7 +155,11 @@ describe("TC-PROJ-037 bounded work", () => {
         expect(run.value.exitCode).toBe(0);
         samples.push(run.elapsed);
       }
-      expect(p95(samples)).toBeLessThanOrEqual(4_000);
+      const samplesP95 = p95(samples);
+      expect(
+        samplesP95,
+        `measured p95 200-entry list ${samplesP95.toFixed(2)} ms exceeds budget 4_000 ms (declared timeout 120_000 ms)`,
+      ).toBeLessThanOrEqual(4_000);
 
       const listed = await harness.run(["projects", "list", "--flat", "--json"]);
       expect(listed.exitCode).toBe(0);
@@ -199,7 +214,11 @@ describe("TC-PROJ-037 bounded work", () => {
         expect(measured.value.next === undefined || measured.value.revision === 6).toBe(true);
         maintenanceSamples.push(measured.elapsed);
       }
-      expect(p95(maintenanceSamples)).toBeLessThanOrEqual(10);
+      const maintenanceP95 = p95(maintenanceSamples);
+      expect(
+        maintenanceP95,
+        `measured p95 maintenance ${maintenanceP95.toFixed(2)} ms exceeds budget 10 ms (declared timeout 120_000 ms)`,
+      ).toBeLessThanOrEqual(10);
 
       // Exactly one index read and at most one write per maintaining invocation.
       const before = {

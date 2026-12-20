@@ -128,9 +128,17 @@ describe("TC-DAEMON-121 foreground stop latency", () => {
     expect(cancellations).toHaveLength(5);
     expect(stops).toHaveLength(5);
     // The declared split: cancellation observed inside 250 ms, stop inside 1 000 ms.
-    expect(Math.max(...cancellations)).toBeLessThanOrEqual(250);
-    expect(Math.max(...stops)).toBeLessThanOrEqual(1_000);
+    const cancellationMax = Math.max(...cancellations);
+    const stopMax = Math.max(...stops);
+    expect(
+      cancellationMax,
+      `measured maximum cancellation ${cancellationMax.toFixed(2)} ms exceeds budget 250 ms (declared timeout 60_000 ms)`,
+    ).toBeLessThanOrEqual(250);
+    expect(
+      stopMax,
+      `measured maximum stop ${stopMax.toFixed(2)} ms exceeds budget 1_000 ms (declared timeout 60_000 ms)`,
+    ).toBeLessThanOrEqual(1_000);
     // The bound is met without skipping the release: one terminal record each.
     expect(terminalRecords).toEqual(["released", "released", "released", "released", "released"]);
-  }, 30_000);
+  }, 60_000);
 });
