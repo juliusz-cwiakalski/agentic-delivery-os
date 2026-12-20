@@ -131,6 +131,8 @@
     "merge.ts:MERGE_GATE_VERIFICATION_SCHEMA": "delivery.merge.gate-verification.v1",
     "merge.ts:MERGE_HELD_LANDING_RECORD_KIND": "merge.held-landing",
     "merge.ts:MERGE_HELD_LANDING_SCHEMA": "delivery.merge.held-landing.v1",
+    "merge.ts:MERGE_LANDING_DECISION_RECORD_KIND": "merge.landing-decision",
+    "merge.ts:MERGE_LANDING_DECISION_SCHEMA": "delivery.merge.landing-decision.v1",
     "merge.ts:MERGE_TRANSACTION_RECORD_KIND": "merge.transaction",
     "merge.ts:MERGE_TRANSACTION_SCHEMA": "delivery.merge.transaction.v1",
     "merge.ts:MERGE_WAIVER_RECORD_KIND": "merge.waiver",
