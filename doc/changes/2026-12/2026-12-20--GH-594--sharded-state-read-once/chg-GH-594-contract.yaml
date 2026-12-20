@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-594"
-revision: 22
+revision: 23
 generatedBy: "contract path-sync@0.1.0"
 title: "Read sharded state once per call"
 kind: "fix"
@@ -240,6 +240,8 @@ work:
         - {path: "tests/acceptance/gh-594-sharded-state-read-once.acceptance.test.ts", access: "read"}
         - ".changeset/gh-594-sharded-state-read-once-minor.md"
         - "tests/checks/doc-conformance.test.ts"
+        - "scripts/checks/privacy-literals.registry.json"
+        - "tests/fixtures/privacy-literals/registry.ts"
       steps:
         - id: "PH-05-S01"
           action: "Run tests/acceptance/gh-594-sharded-state-read-once.acceptance.test.ts inline (including its concurrency rehearsal case) and record green as step evidence; add .changeset/gh-594-sharded-state-read-once-minor.md with exactly the five packages core, adapters, cli, mcp and opencode at minor, testkit absent and a non-empty body; add the GH-594 changeset-shape assertion to tests/checks/doc-conformance.test.ts; run the doc-conformance, latency and typecheck suites inline green; do not edit the acceptance carrier."
