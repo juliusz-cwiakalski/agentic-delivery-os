@@ -78,6 +78,7 @@ import {
   type StateFailureCode,
   type StateJsonValue,
   type StateReadEvidence,
+  type StateRecord,
   type StateStorePort,
 } from "#contracts";
 
@@ -246,14 +247,20 @@ const isHandoverRecord = (value: unknown): value is DispatchHandoverRecord =>
   isInstant(value.recordedAt) &&
   isBoundedRefs(value.evidenceRefs);
 
-const readLedger = <T>(store: StateStorePort, spec: RecordSpec<T>): DispatchLedgerRead<T> => {
-  const read = store.readRecords(spec.keyPrefix);
-  if (!read.ok) return { ok: false, code: read.error.code, path: read.error.location.path };
+const classifyLedger = <T>(
+  spec: RecordSpec<T>,
+  ledgerRecords: readonly {
+    readonly key: string;
+    readonly kind: string;
+    readonly payload: unknown;
+  }[],
+  evidence: StateReadEvidence,
+): DispatchLedgerRead<T> => {
   const records: T[] = [];
-  for (const ledgerRecord of read.value.records) {
+  for (const ledgerRecord of ledgerRecords) {
     if (!ledgerRecord.key.startsWith(spec.keyPrefix)) continue;
     if (ledgerRecord.kind !== spec.kind || !spec.isRecord(ledgerRecord.payload)) {
-      return { ok: false, code: "state.store.torn", path: read.value.evidence.storePath };
+      return { ok: false, code: "state.store.torn", path: evidence.storePath };
     }
     records.push(ledgerRecord.payload);
   }
@@ -264,8 +271,66 @@ const readLedger = <T>(store: StateStorePort, spec: RecordSpec<T>): DispatchLedg
     records: bounded,
     verifiedEmpty: bounded.length === 0,
     ...(overflow === 0 ? {} : { truncation: { bound: spec.max, omittedRecords: overflow } }),
-    evidence: read.value.evidence,
+    evidence,
   };
+};
+
+const readLedger = <T>(store: StateStorePort, spec: RecordSpec<T>): DispatchLedgerRead<T> => {
+  const read = store.readRecords(spec.keyPrefix);
+  if (!read.ok) return { ok: false, code: read.error.code, path: read.error.location.path };
+  return classifyLedger(spec, read.value.records, read.value.evidence);
+};
+
+type RecentLedgerRead = {
+  readonly snapshot: readonly StateRecord[];
+  readonly lastSequence: number;
+  readonly observeTail: (records: readonly StateRecord[]) => void;
+  readonly observeFailure?: () => void;
+};
+
+const mergeRecentLedgerRecords = (
+  snapshot: readonly StateRecord[],
+  tail: readonly StateRecord[],
+  lastSequence: number,
+): readonly StateRecord[] => {
+  const seen = new Set<number>();
+  const merged: StateRecord[] = [];
+  for (const record of snapshot) {
+    if (seen.has(record.sequence)) continue;
+    seen.add(record.sequence);
+    merged.push(record);
+  }
+  for (const record of tail) {
+    if (record.sequence <= lastSequence || seen.has(record.sequence)) continue;
+    seen.add(record.sequence);
+    merged.push(record);
+  }
+  merged.sort((left, right) => left.sequence - right.sequence);
+  return merged;
+};
+
+/**
+ * Read one dispatch family through the bounded recent-record tail when the
+ * caller shares a pre-fence snapshot and window-alignment tracker (GH-630);
+ * absent the option or a store without the recent reader, the delivered
+ * whole-ledger prefix read stays unchanged.
+ */
+const readLedgerWithRecent = <T>(
+  store: StateStorePort,
+  spec: RecordSpec<T>,
+  recent: RecentLedgerRead | undefined,
+): DispatchLedgerRead<T> => {
+  if (recent === undefined) return readLedger(store, spec);
+  const reader = store.readRecentRecords;
+  if (reader === undefined) return readLedger(store, spec);
+  const read = reader.call(store, spec.keyPrefix);
+  if (!read.ok) {
+    recent.observeFailure?.();
+    return { ok: false, code: read.error.code, path: read.error.location.path };
+  }
+  recent.observeTail(read.value.records);
+  const merged = mergeRecentLedgerRecords(recent.snapshot, read.value.records, recent.lastSequence);
+  return classifyLedger(spec, merged, read.value.evidence);
 };
 
 const appendLedger = <T>(
@@ -632,15 +697,27 @@ export const isDispatchLaneRecord = (value: unknown): value is DispatchLaneRecor
 /** Read every dispatch lane record in append order, bounded and verified. */
 export const readDispatchLanes = (
   store: StateStorePort,
-  options: { readonly max?: number } = {},
+  options: {
+    readonly max?: number;
+    readonly recent?: {
+      readonly snapshot: readonly StateRecord[];
+      readonly lastSequence: number;
+      readonly observeTail: (records: readonly StateRecord[]) => void;
+      readonly observeFailure?: () => void;
+    };
+  } = {},
 ): DispatchLedgerRead<DispatchLaneRecord> =>
-  readLedger(store, {
-    kind: DISPATCH_LANE_RECORD_KIND,
-    schema: DISPATCH_LANE_PAYLOAD_SCHEMA,
-    keyPrefix: DISPATCH_LANE_KEY_PREFIX,
-    isRecord: isDispatchLaneRecord,
-    max: options.max ?? DISPATCH_MAX_ATTEMPT_RECORDS,
-  });
+  readLedgerWithRecent(
+    store,
+    {
+      kind: DISPATCH_LANE_RECORD_KIND,
+      schema: DISPATCH_LANE_PAYLOAD_SCHEMA,
+      keyPrefix: DISPATCH_LANE_KEY_PREFIX,
+      isRecord: isDispatchLaneRecord,
+      max: options.max ?? DISPATCH_MAX_ATTEMPT_RECORDS,
+    },
+    options.recent,
+  );
 
 /**
  * Append exactly one lane record: append-only, latest-wins per ref. A differing
@@ -926,15 +1003,27 @@ export const isDispatchLaneSyncRecord = (value: unknown): value is DispatchLaneS
 /** Read every lane-sync record in append order, bounded and verified (DM-4). */
 export const readDispatchLaneSyncs = (
   store: StateStorePort,
-  options: { readonly max?: number } = {},
+  options: {
+    readonly max?: number;
+    readonly recent?: {
+      readonly snapshot: readonly StateRecord[];
+      readonly lastSequence: number;
+      readonly observeTail: (records: readonly StateRecord[]) => void;
+      readonly observeFailure?: () => void;
+    };
+  } = {},
 ): DispatchLedgerRead<DispatchLaneSyncRecord> =>
-  readLedger(store, {
-    kind: DISPATCH_LANE_SYNC_RECORD_KIND,
-    schema: DISPATCH_LANE_SYNC_PAYLOAD_SCHEMA,
-    keyPrefix: DISPATCH_LANE_SYNC_KEY_PREFIX,
-    isRecord: isDispatchLaneSyncRecord,
-    max: options.max ?? DISPATCH_MAX_ATTEMPT_RECORDS,
-  });
+  readLedgerWithRecent(
+    store,
+    {
+      kind: DISPATCH_LANE_SYNC_RECORD_KIND,
+      schema: DISPATCH_LANE_SYNC_PAYLOAD_SCHEMA,
+      keyPrefix: DISPATCH_LANE_SYNC_KEY_PREFIX,
+      isRecord: isDispatchLaneSyncRecord,
+      max: options.max ?? DISPATCH_MAX_ATTEMPT_RECORDS,
+    },
+    options.recent,
+  );
 
 /**
  * Append exactly one lane-sync record under the store fence: append-only and

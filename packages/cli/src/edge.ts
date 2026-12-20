@@ -321,8 +321,8 @@ import {
   BOARD_MAX_LANES,
   BOARD_MAX_REPOSITORIES,
   type BoardActionFact,
-  type BoardHeldFact,
   type BoardAskFact,
+  type BoardHeldFact,
   type BoardLaneFact,
   type BoardOwnerHold,
   type BoardParkedFact,
@@ -398,8 +398,8 @@ import {
   type HarnessSeatBinding,
   type HarnessSessionPort,
   type HarnessTruncation,
-  type MergeHeldLandingRecord,
   type MergeDeliveryRequestInput,
+  type MergeHeldLandingRecord,
   type MetricsReadSeams,
   type MetricsStateRead,
   OWNER_GATE_SLA_POLICY,
@@ -620,11 +620,11 @@ import {
   type DispatchStatusRuntime,
 } from "./commands/dispatch.js";
 import { createDoctorCommandDefinition, type DoctorCommandRuntime } from "./commands/doctor.js";
+import { createEventsCommandDefinition, type EventsCommandRuntime } from "./commands/events.js";
 import {
   createEvidenceCommandDefinition,
   type EvidenceCommandRuntime,
 } from "./commands/evidence.js";
-import { createEventsCommandDefinition, type EventsCommandRuntime } from "./commands/events.js";
 import {
   type CoordinatorCommandRuntime,
   type CoordinatorSupervisorPorts,
@@ -3230,6 +3230,12 @@ export const createCloseoutComposition = (
       : closeoutHarnessExtractor(options.harness, options.nowIso);
   const diffReads = new Map<string, CloseoutDiffRead>();
   const sessionFacts = new Map<string, CloseoutSessionFacts>();
+  /**
+   * The queue pre-fence snapshot captured outside the closeout transaction's
+   * fence (GH-630): forwarded to the apply-mode queue-removal hook so the
+   * bounded reconciliation under the caller fence needs no whole-ledger read.
+   */
+  let closeoutQueueSnapshot: ReturnType<typeof options.store.readRecords> | undefined;
   const retroFacts = new Map<string, CloseoutRetroFacts>();
   const dependentsLimit = options.dependentsLimit ?? CLOSEOUT_MAX_DEPENDENTS;
   const mergedRequestLimit = options.mergedRequestLimit ?? 20;
@@ -3254,6 +3260,7 @@ export const createCloseoutComposition = (
   };
 
   const planFacts = async (workItemRef: string): Promise<CloseoutPlanFacts> => {
+    closeoutQueueSnapshot = options.store.readRecords("queue.");
     const entityId = entityIdFor(workItemRef, options.provider?.kind ?? "declared");
     const observedWorkItem = await provider.readWorkItemObservation(entityId);
     if (
@@ -3635,15 +3642,18 @@ export const createCloseoutComposition = (
     readonly workItemRef: string;
     readonly mergedObserved: boolean;
     readonly handle?: StateFenceHandle;
-  }) =>
-    queueRemovalForCloseout(options.store, {
+  }) => {
+    const snapshot = hook.mode === "apply" ? closeoutQueueSnapshot : undefined;
+    return queueRemovalForCloseout(options.store, {
       mode: hook.mode,
       workItemRef: hook.workItemRef,
       mergedObserved: hook.mergedObserved,
       recordedAt: options.nowIso(),
       nowMs: closeoutNowMs(),
       ...(hook.handle === undefined ? {} : { handle: hook.handle }),
+      ...(snapshot === undefined ? {} : { snapshot }),
     });
+  };
   const cleanupChangeLocal: CloseoutRunInput["cleanupChangeLocal"] | undefined =
     options.changeFolderOf === undefined
       ? undefined
