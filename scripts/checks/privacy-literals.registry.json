@@ -224,6 +224,13 @@
       "path": "doc/changes/2026-12/2026-12-19--GH-616--step-done-fence-wait-lift/events.jsonl",
       "rules": ["private.absolute-user-path"],
       "reason": "The GH-616 capsule records tool-written obligation base-leg gate.run error results whose Bun output quotes the invoking developer host path; the verify identity writes the capsule, so it cannot be redacted without rewriting tool-written state. Scoped to this one rule and this one file."
+    },
+    {
+      "id": "gh-594-pm-notes-intake-worktree-path",
+      "kind": "file",
+      "path": "doc/changes/2026-12/2026-12-20--GH-594--sharded-state-read-once/chg-GH-594-pm-notes.yaml",
+      "rules": ["private.absolute-user-path"],
+      "reason": "The PM-owned change notes record the lane worktree path in the intake note; the coder role must not edit pm-notes, so the host path cannot be redacted without rewriting PM state. Scoped to this one rule and this one file."
     }
   ],
   "exclusions": [
