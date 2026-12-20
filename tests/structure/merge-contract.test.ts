@@ -520,3 +520,16 @@ describe("GH-568 PH-02-S00 characterization: delivered owner-gate and non-waivab
     }
   });
 });
+
+describe("GH-565 PH-02-S00 characterization: pre-change landing vocabulary baseline", () => {
+  test("no landing decision kind or class vocabulary is declared before the change and held-landing constants stay pinned", async () => {
+    const contracts = (await import("../../packages/core/src/contracts/index")) as Record<string, unknown>;
+    expect(contracts.MERGE_LANDING_DECISION_RECORD_KIND).toBeUndefined();
+    expect(contracts.MERGE_LANDING_DECISION_SCHEMA).toBeUndefined();
+    expect(contracts.LANDING_CLASSES).toBeUndefined();
+    expect(contracts.LANDING_ACTIONS).toBeUndefined();
+    expect(contracts.MERGE_HELD_LANDING_RECORD_KIND).toBe("merge.held-landing");
+    expect(contracts.MERGE_HELD_LANDING_SCHEMA).toBe("delivery.merge.held-landing.v1");
+    expect(contracts.RETRO_MAX_HELD_EPISODES).toBe(100);
+  });
+});

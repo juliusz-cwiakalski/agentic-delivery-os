@@ -493,3 +493,15 @@ describe("GH-568 TC-10 held-landing and waiver record validation and routing", (
     }
   });
 });
+
+describe("GH-565 PH-02-S00 characterization: pre-change routed kind baseline", () => {
+  test("the routed kind count is 63 and the change-shard kind list has 15 entries before the change", () => {
+    expect(STATE_ROUTED_KIND_COUNT).toBe(63);
+    expect(STATE_CHANGE_SHARD_KINDS).toHaveLength(15);
+    expect(STATE_CHANGE_SHARD_KINDS).not.toContain("merge.landing-decision");
+    expect(routeRecord({ kind: "merge.held-landing", recordKey: `merge.held-landing:${REF}`, workItemRef: REF })).toEqual({
+      ok: true,
+      target: { class: "change", key: REF },
+    });
+  });
+});
