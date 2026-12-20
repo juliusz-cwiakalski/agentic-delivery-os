@@ -22,12 +22,7 @@ import {
   transitionsUrl,
 } from "../../fixtures/closeout/jira-client";
 import { fixtureBrand } from "../../fixtures/credentials/cases";
-import {
-  createFixtureTransport,
-  type FixtureRoute,
-  readJson,
-  requireRecord,
-} from "./support";
+import { createFixtureTransport, type FixtureRoute, readJson, requireRecord } from "./support";
 
 const parsed = (body: string | undefined): Record<string, unknown> => {
   if (body === undefined) throw new Error("expected a request body");
@@ -310,7 +305,11 @@ const issueWithStatus = (key: string, nativeStatus: string): Record<string, unkn
   const issue = JSON.parse(JSON.stringify(jiraIssueFixture())) as Record<string, unknown>;
   const fields = issue.fields;
   if (typeof fields !== "object" || fields === null) throw new Error("missing fixture fields");
-  return { ...issue, key, fields: { ...(fields as Record<string, unknown>), status: { name: nativeStatus } } };
+  return {
+    ...issue,
+    key,
+    fields: { ...(fields as Record<string, unknown>), status: { name: nativeStatus } },
+  };
 };
 
 const makeMappedClient = (
@@ -365,14 +364,11 @@ describe("GH-336 TC-04 Jira configured per-prefix workflow maps", () => {
     const searchUrl = `${jiraInstance.baseUrl}/rest/api/2/search?jql=${encodeURIComponent(
       "project = OPS OR project = TRACK",
     )}`;
-    const { client } = makeMappedClient(
-      { OPS: OPS_MAP },
-      [
-        { method: "GET", url: issueUrl("OPS-7"), body: opsIssue },
-        { method: "GET", url: issueUrl("TRACK-101"), body: trackIssue },
-        { method: "GET", url: searchUrl, body: { issues: [opsIssue, trackIssue] } },
-      ],
-    );
+    const { client } = makeMappedClient({ OPS: OPS_MAP }, [
+      { method: "GET", url: issueUrl("OPS-7"), body: opsIssue },
+      { method: "GET", url: issueUrl("TRACK-101"), body: trackIssue },
+      { method: "GET", url: searchUrl, body: { issues: [opsIssue, trackIssue] } },
+    ]);
     const configured = await client.readWorkItem("OPS-7");
     expect(configured.ok).toBe(true);
     if (configured.ok) {
@@ -531,7 +527,9 @@ describe("GH-336 TC-04 Jira configured per-prefix workflow maps", () => {
     }
     const doneOnly: WorkflowMap = {
       systemName: "jira",
-      states: [{ nativeStatus: "Done", deliveryState: "done", transitionMechanism: "api-transition" }],
+      states: [
+        { nativeStatus: "Done", deliveryState: "done", transitionMechanism: "api-transition" },
+      ],
     };
     expect(planJiraTransition({ map: doneOnly, deliveryState: "backlog" }).ok).toBe(false);
   });
@@ -542,7 +540,10 @@ describe("GH-336 TC-04 Jira configured per-prefix workflow maps", () => {
       ["in-review", "21"],
     ] as const) {
       const { client, transport } = makeJiraClient();
-      const result = await client.transitionWorkItem({ issueKey: "TRACK-101", deliveryState: alias });
+      const result = await client.transitionWorkItem({
+        issueKey: "TRACK-101",
+        deliveryState: alias,
+      });
       expect(result.ok, alias).toBe(true);
       expect(transport.requests.map((request) => request.method)).toEqual(["GET", "POST"]);
       const post = transport.requests[1];
@@ -626,7 +627,10 @@ describe("GH-336 TC-04 Jira configured per-prefix workflow maps", () => {
       deliveryState: "done",
     });
     expect(failedWriteResult.ok).toBe(false);
-    expect(failedWrite.transport.requests.map((request) => request.method)).toEqual(["GET", "POST"]);
+    expect(failedWrite.transport.requests.map((request) => request.method)).toEqual([
+      "GET",
+      "POST",
+    ]);
   });
 
   test("a configured all-api-transition map executes all six delivery aliases at the adapter boundary", async () => {
@@ -642,25 +646,25 @@ describe("GH-336 TC-04 Jira configured per-prefix workflow maps", () => {
       const row = ALL_API_TRANSITION_MAP.states.find((state) => state.deliveryState === alias);
       if (row === undefined) throw new Error(`missing row ${alias}`);
       const transitionId = `id-${alias}`;
-      const { client, transport } = makeMappedClient(
-        { TRACK: ALL_API_TRANSITION_MAP },
-        [
-          {
-            method: "GET",
-            url: transitionsUrl("TRACK-101"),
-            body: {
-              transitions: [{ id: transitionId, name: "Move", to: { name: row.nativeStatus } }],
-            },
+      const { client, transport } = makeMappedClient({ TRACK: ALL_API_TRANSITION_MAP }, [
+        {
+          method: "GET",
+          url: transitionsUrl("TRACK-101"),
+          body: {
+            transitions: [{ id: transitionId, name: "Move", to: { name: row.nativeStatus } }],
           },
-          { method: "POST", url: transitionsUrl("TRACK-101"), status: 204, body: {} },
-        ],
-      );
+        },
+        { method: "POST", url: transitionsUrl("TRACK-101"), status: 204, body: {} },
+      ]);
       const result = await client.transitionWorkItem({
         issueKey: "TRACK-101",
         deliveryState: alias,
       });
       expect(result.ok, alias).toBe(true);
-      expect(transport.requests.map((request) => request.method), alias).toEqual(["GET", "POST"]);
+      expect(
+        transport.requests.map((request) => request.method),
+        alias,
+      ).toEqual(["GET", "POST"]);
       const post = transport.requests[1];
       expect(parsed(post?.body).transition, alias).toEqual({ id: transitionId });
     }
@@ -736,8 +740,7 @@ describe("GH-336 TC-05 Jira writeComment", () => {
   });
 
   test("a carrier-free link-shaped PR/MR body posts through writeComment with no link-create operation", async () => {
-    const linkBody =
-      "Pull request: https://github.example.com/owner/project-placeholder/pull/42";
+    const linkBody = "Pull request: https://github.example.com/owner/project-placeholder/pull/42";
     const transport = createFixtureTransport([
       {
         method: "POST",

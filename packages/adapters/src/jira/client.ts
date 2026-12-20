@@ -136,7 +136,9 @@ const validateConfiguredMaps = (
 ): ProviderPayloadFailure | undefined => {
   for (const [prefix, map] of Object.entries(workflowMaps)) {
     if (prefix.trim().length === 0) {
-      return providerPayloadFailure("Jira workflow map prefix must be a non-empty issue-key prefix");
+      return providerPayloadFailure(
+        "Jira workflow map prefix must be a non-empty issue-key prefix",
+      );
     }
     const failures = validateWorkflowMap(map);
     if (failures.length > 0) {
@@ -283,9 +285,7 @@ export const createJiraClient = (options: JiraClientOptions): JiraClient => {
   };
 
   /** Normalize search results with each issue's resolved prefix map. */
-  const normalizeSearchWithMaps = (
-    payload: unknown,
-  ): ProviderReadResult<readonly WorkItem[]> => {
+  const normalizeSearchWithMaps = (payload: unknown): ProviderReadResult<readonly WorkItem[]> => {
     if (!isRecord(payload) || !Array.isArray(payload.issues)) {
       return normalizeJiraSearch(payload, contextFor(""));
     }

@@ -462,10 +462,7 @@ type JiraSpawn = {
 };
 
 const jiraRecordingRunner = (
-  answer:
-    | string
-    | JiraChildRunnerResult
-    | ((input: string) => string | JiraChildRunnerResult),
+  answer: string | JiraChildRunnerResult | ((input: string) => string | JiraChildRunnerResult),
 ): { readonly runner: JiraChildRunner; readonly spawns: JiraSpawn[] } => {
   const spawns: JiraSpawn[] = [];
   const runner: JiraChildRunner = async (file, args, options) => {

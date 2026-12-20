@@ -733,8 +733,7 @@ const mcpStdoutWith = (frame: unknown): string =>
 
 describe("GH-336 TC-03 Jira over failing MCP transport", () => {
   const tenant = loadMockTenant("jira");
-  const issueKey =
-    tenant.addressing.provider === "jira" ? tenant.addressing.issueKey : "TRACK-101";
+  const issueKey = tenant.addressing.provider === "jira" ? tenant.addressing.issueKey : "TRACK-101";
 
   const failureArms: ReadonlyArray<{ readonly name: string; readonly runner: JiraChildRunner }> = [
     {
@@ -817,10 +816,9 @@ describe("GH-336 TC-03 Jira over failing MCP transport", () => {
       expect(result.code, arm.name).toBe("provider.payload.invalid");
       expect(Object.hasOwn(result, "httpStatus"), arm.name).toBe(false);
       expect(calls, arm.name).toHaveLength(1);
-      expect(
-        classifyTrackerFailure(result, { operationKind: "read" }),
-        arm.name,
-      ).toBe("tracker.transport.failed");
+      expect(classifyTrackerFailure(result, { operationKind: "read" }), arm.name).toBe(
+        "tracker.transport.failed",
+      );
       expect(Object.hasOwn(result, "httpStatus")).toBe(false);
     }
   });

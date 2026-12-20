@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-336"
-revision: 20
+revision: 21
 generatedBy: "contract revise@0.1.0"
 title: "Deliver the MCP-first Jira backlog adapter with configurable workflow mapping"
 kind: "feature"
@@ -349,7 +349,7 @@ work:
             - "doc/decisions/00-register.md"
           verify: [{cite: "cmd-docs"}, {gate: "ts-typecheck"}]
         - id: "PH-04-S02"
-          action: "Extend tests/structure/reference-behavior.test.ts TC-10: seven spec + three overview pages carry Jira MCP/confinement/config/parity/link/closeout statements with GH-336/TDR-0097 links; capability table matches JIRA_ADAPTER_CONTRACT 4/6 gaps; feature-config-layer.md states jira after github and 150 keys; offline-vs-EC-5 boundary in feature-provider-client-seeds.md, feature-adapter-conformance.md, feature-closeout.md; TDR-0097 Proposed with one index + one register row recording boundary/DEC-09. Update tests/checks/doc-conformance.test.ts config-layer count 135→150 keeping other rows; tests/checks/operation-count-pages.test.ts line pins/carries for reconciled seeds/architecture (remove Jira adapter-not-implemented carry, move seeds/architecture pins). Add .changeset/gh-336-jira-backlog-adapter-minor.md: @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp, @delivery-os/opencode at minor, @delivery-os/testkit absent, no sixth package, non-empty body; keep secret-read-boundary clean; run cmd-docs + cmd-changeset."
+          action: "Extend tests/structure/reference-behavior.test.ts TC-10: seven spec + three overview pages assert Jira MCP/confinement/config/parity/link/closeout, GH-336/TDR-0097 links; capability table matches JIRA_ADAPTER_CONTRACT 4/6; feature-config-layer.md: jira after github, 150 keys; offline-vs-EC-5 boundary in feature-provider-client-seeds, feature-adapter-conformance, feature-closeout; TDR-0097 Proposed with one index + one register row recording boundary/DEC-09. Update tests/checks/doc-conformance.test.ts required config-layer count 135→150 preserving other rows; tests/checks/operation-count-pages.test.ts line pins/carries for reconciled seeds/architecture (drop Jira adapter-not-implemented carry, move pins). Add .changeset/gh-336-jira-backlog-adapter-minor.md: @delivery-os/{core,adapters,cli,mcp,opencode} minor, @delivery-os/testkit absent, no sixth package, non-empty body; secret-read-boundary clean; run cmd-docs + cmd-changeset."
           paths:
             - "tests/structure/reference-behavior.test.ts"
             - "tests/checks/doc-conformance.test.ts"

@@ -366,7 +366,8 @@ const toolCallFor = (request: ProviderRequest): JiraToolCall => {
     if (request.method === "POST") {
       const body = parsedBody(request.body);
       const transition = isRecord(body) && isRecord(body.transition) ? body.transition : undefined;
-      const id = transition !== undefined && typeof transition.id === "string" ? transition.id : undefined;
+      const id =
+        transition !== undefined && typeof transition.id === "string" ? transition.id : undefined;
       if (id === undefined) throw new Error("Jira MCP transition request has no transition id");
       return {
         name: JIRA_MCP_TOOL_MAP.applyTransition,
@@ -473,9 +474,7 @@ export const createJiraMcpTransport = (options: JiraMcpTransportOptions): Provid
  * Run one bounded probe child invocation: `initialize`, the initialized
  * notification, then `tools/list`. Every refusal maps onto one closed code.
  */
-export const probeJiraMcp = async (
-  input: JiraMcpTransportOptions,
-): Promise<JiraMcpProbeResult> => {
+export const probeJiraMcp = async (input: JiraMcpTransportOptions): Promise<JiraMcpProbeResult> => {
   const resolved = resolvedCredential(input.instance, input.credentials);
   if (!resolved.ok) return { ok: false, code: "provider.mcp.unavailable" };
   const runner = input.runner ?? execFileRunner;
@@ -492,7 +491,11 @@ export const probeJiraMcp = async (
         }),
         maxBuffer: input.maxResponseBytes ?? JIRA_MCP_MAX_OUTPUT_BYTES,
       },
-      [initializeFrame(1), initializedNotification(), { jsonrpc: "2.0", id: 2, method: "tools/list" }],
+      [
+        initializeFrame(1),
+        initializedNotification(),
+        { jsonrpc: "2.0", id: 2, method: "tools/list" },
+      ],
     );
   } catch {
     return { ok: false, code: "provider.mcp.unavailable" };
@@ -538,9 +541,7 @@ export const resolveJiraTransportSelection = (input: {
 }): JiraTransportSelection => {
   const policy = input.policy ?? "prefer-mcp";
   if (!JIRA_TRANSPORT_POLICIES.includes(policy)) {
-    throw new TypeError(
-      `Jira transport policy ${JSON.stringify(String(policy))} is not declared`,
-    );
+    throw new TypeError(`Jira transport policy ${JSON.stringify(String(policy))} is not declared`);
   }
   if (policy === "api-only") return { policy: "api-only", selected: "api" };
   const probe = input.probe;
