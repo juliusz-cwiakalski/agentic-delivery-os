@@ -92,6 +92,15 @@ in the data file before it gets a narrow run.
   `node_modules/**` and `**/dist/**` ignore patterns as repeated
   `--path-ignore-patterns` occurrences there, so a declared suite selected by
   `--changed` or the diff runs only in the final serial child, never step one.
+  When a changed path's affected-tests map entry selects an exact declared
+  suite path or a directory suite containing a declared wall-clock budget test
+  (for example `tests/behaviour` contains `daemon-foreground-stop-latency` and
+  `projects-performance`), every selected declared wall-clock budget test is
+  excluded from the regular step-two child and runs only in the final serial
+  child with `--max-concurrency=1` and the declared existence check on both
+  `run-affected` arms; the regular step-two child carries repeated
+  `--path-ignore-patterns` occurrences for the bunfig ignore patterns and the
+  declared suites.
 - **Per-test timeout rule for process-spawning and build-invoking tests.** Every
   test under `tests/**` (and `packages/*/test/**` when present) that spawns a
   process or invokes a build — directly, or through transitive relative imports
