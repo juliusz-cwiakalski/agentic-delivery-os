@@ -326,6 +326,9 @@ describe("GH-568 window report held-landings listing", () => {
       "followThrough",
       "heldLandings",
       "heldLandingsOmitted",
+      "landingShadow",
+      "landingShadowCounts",
+      "landingShadowOmitted",
       "level",
     ]);
   });
