@@ -1,0 +1,93 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-627
+branch: fix/GH-627/non-material-finding-settlement
+status: FAIL
+summary: >-
+  The ticket's text requirements are implemented and proven: AC-01/02/03/05
+  statements are present in the .opencode definitions, their generated
+  .ados-claude counterparts and doc/guides/change-lifecycle.md, changeset-precheck
+  and all named aggregate chain checks pass, affected suites pass (agent-role 35/0,
+  doc-conformance 167/0, changeset-additivity 12/0, contract-plugin-current 19/0),
+  pnpm typecheck/lint/format:check exit 0, and fresh candidate obligation runs at
+  0367a8e13 PASS with available evidence bodies (PROOF-01/02/03/05/06; PROOF-04's
+  ts-aggregate gate slot is refused by the obligation runner by design and is
+  verified later in quality_gates/CI). One material plan-audit gap stands:
+  PH-02 has no pm-notes completion entry or derived phase commit (EVIDENCE_MISSING).
+  Two useful out-of-scope tooling defects are recorded once (obligation base-leg
+  worktree lacks node_modules; plan diff composes no readDiff port). Owner gate
+  pending and reported, not cleared: protected-path and irreversible owner sign-off
+  is not yet recorded (jaiship lint change GH-627 exits 1 with change.map.protected).
+  Prior accepted pre-code findings RFIND-01..04 stand and were not re-raised.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 2
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: FAIL
+findings:
+  - id: RFIND-05
+    severity: high
+    confidence: high
+    category: process
+    location: >-
+      doc/changes/2026-12/2026-12-20--GH-627--non-material-finding-settlement/chg-GH-627-pm-notes.yaml:40
+    message: >-
+      Plan audit EVIDENCE_MISSING for PH-02 (Reconcile change-lifecycle
+      non-material finding rule): chg-GH-627-pm-notes.yaml has phase completion
+      entries for PH-01 and PH-03 but none naming PH-02, a derived phase commit
+      and a test result, and no derived PH-02 phase commit exists (only step
+      commit ff7042764 with Step: PH-02-S01). Left as is, PM DoD step 9's
+      per-phase completion-evidence role rule fails/stalls.
+    suggestion: >-
+      PM records the PH-02 completion note naming the phase commit and test
+      result (or lands the missing phase commit and note).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-06
+    severity: medium
+    confidence: high
+    category: process
+    location: packages/adapters/src/host/obligation-runner.ts:148
+    message: >-
+      Base-leg evidence was unattempted before review and now records ERROR:
+      `jaiship obligation run GH-627 --leg base --id PROOF-01` returns status
+      ERROR, red kind unresolved-import because the materialized merge-base
+      worktree (createNodeObligationTree/materializeBase) has no node_modules
+      and cannot find package `yaml`; expectedOnBase red for
+      PROOF-01/02/03/05/06 is therefore not established as an assertion-failure.
+    suggestion: >-
+      Out-of-scope tooling defect outside this change's declared paths; leave
+      with owner and file a ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-07
+    severity: medium
+    confidence: high
+    category: process
+    location: packages/cli/src/production.ts:4499
+    message: >-
+      `jaiship plan diff GH-627 --against main-tools` and `--against
+      origin/main-tools` both refuse with input.value.rejected `repository diff
+      for GH-627 could not be read`: createPlanCommandRuntime is composed
+      without injecting readDiff, so edge.ts's default unreadable PlanDiffPort
+      always fails. Scope was audited manually with `git diff --name-status
+      main-tools...HEAD` (no SCOPE_DEVIATION).
+    suggestion: >-
+      Out-of-scope runtime defect outside this change's declared paths; leave
+      with owner and file a ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-20T11:37:22Z
+next_step: >-
+  RETURN_TO_DELIVERY: PM records PH-02 completion evidence (phase commit,
+  pm-notes note naming phase id, commit hash and test result); PM settles
+  RFIND-06/07 per the non-material rule; owner protected-path/irreversible
+  sign-off remains pending and is not cleared by the reviewer; re-review after
+  the fix.

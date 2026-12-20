@@ -151,7 +151,7 @@ const PAGES: readonly Page[] = [
       "the v1, v2 and v3 envelopes stay readable",
       "| `gate.run` | `subject`, `leg`, `tree`, `command`, `status`, `counts`, `durationMs`, `environment`, `evidence` |",
       "A `gate.run` event is the audit fact of one obligation run, mutation leg or waiver",
-      "The five optional `gate.outcome` keys are the outcome's provenance",
+      "The five optional provenance gate.outcome keys are the outcome's provenance, and waitSeconds is a wait record, not provenance.",
       "append one `gate.run` event under the `verify` writer",
     ],
   },

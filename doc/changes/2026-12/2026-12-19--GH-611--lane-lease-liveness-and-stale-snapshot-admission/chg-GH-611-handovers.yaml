@@ -1,0 +1,17 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-611"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-04"
+    done:
+      - "PH-04-S03 gate pnpm check exit 0"
+      - "head e12908e0214180fd1a935747ed8bb1266dcbd27e"
+      - "start 2026-12-20T00:25:29Z"
+      - "finish 2026-12-20T00:48:32Z"
+      - "summary 17027 pass / 0 fail; 1984 files [1312.87s]"
+      - "log .local/gh611-ph04-pnpm-check-rerun.log"
+    deviations: []
+    openRisks: []
+    nextInputs: []
+    evidence: []

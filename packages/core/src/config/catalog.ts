@@ -421,6 +421,7 @@ export const VERIFY_BRANCH = {
     },
     "evidence-paths": { type: "array", items: { type: "string" } },
     "preflight-max-concurrent-commands": { type: "number" },
+    "max-concurrent-gate-batteries": { type: "number" },
   },
 } as const satisfies CatalogField;
 
