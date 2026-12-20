@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-615"
-revision: 9
+revision: 10
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-ca928e831d4baf80779bda318f8ab6b5"
+  key: "idem-1b90139d866a39687c8cdf5497c69685"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Owner confirmation required for the irreversible surface: aggregate quality gates surface-map check is red because .changeset/gh-615-gate-battery-wall-clock-budgets-minor.md matches surfaceMap irreversible pattern .changeset/** and contract flags.active lacks irreversible (jaiship contract classify GH-615 --paths ... --role pm proposes irreversible/protected-path/data/security owner-role flags). The other gate repro findings were fixed by @fixer (3 stale affected-selection test suites updated; targeted reruns 63/63 and 57/57) and the daemon latency 250.28ms sample was a shared-host load flake; gates will be re-run after this. Needed: confirm the irreversible owner flag (contract classify GH-615 --confirm irreversible --role owner) and sign the irreversible sign-off gate (blockers answer --flag irreversible), or reply authorizing the PM/contract-author to apply the owner confirmation and sign-off."
-    owner: "owner"
-    askedAt: "2026-12-20T11:50:08.448Z"
+questions: []
 decisions: []
