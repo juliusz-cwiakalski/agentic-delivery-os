@@ -81,6 +81,16 @@ them 12 hand-run re-sync and landing sessions of 1,093 turns, with 1.5 to 3.7 ho
 (GH-573). The streams of section 6 name the reading each moves, where one exists: the discovery tickets of the
 state store are the head of its chain and move none by themselves.
 
+The retrospective of 2026-12-19 reads 29 hours with 14 lanes. Three measures set the order:
+
+| Where the day went | 2026-12-19 | Target |
+|---|---|---|
+| Stop hours without an owner gate | 35.0 | under 10 |
+| Lock answers | 980 | under 150 |
+| Missed recorded runs | 13 of 22 | under 1 in 4 |
+
+The order is re-ranked on those metrics. The table above of 2026-12-17 and 18 stays the earlier reading.
+
 ## 3. How a lane runs
 
 - **One ticket, one branch from `main-tools`, one pull request, one squash merge.** The merge goes through the
