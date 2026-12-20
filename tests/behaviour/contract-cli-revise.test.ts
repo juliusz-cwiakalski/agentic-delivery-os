@@ -919,3 +919,20 @@ describe("TC-04 refused revise forms name the failing field or key and accepted 
     expect(target.commits).toHaveLength(commitCount);
   });
 });
+
+describe("TC-07 the contract spec states the multi-section revise form and named refusal shape", () => {
+  test("doc/spec/features/feature-contract.md pins the coherent form, refusal shape and unchanged single-section form", () => {
+    const text = readFileSync(join(process.cwd(), "doc/spec/features/feature-contract.md"), "utf8");
+    const normalized = text.replace(/\s+/gu, " ").trim();
+    expect(normalized).not.toContain("where the grammar permits");
+    expect(normalized).toContain("multi-section `sections`");
+    expect(normalized).toContain("lands exactly one revision");
+    expect(normalized).toContain("preserves every existing identifier");
+    expect(normalized).toContain("named refusal shape");
+    expect(normalized).toContain("accepted section keys");
+    expect(normalized).toContain("goal, criteria, facts, decisions, proofs, work, flags");
+    expect(normalized).toContain("single-section revise forms");
+    expect(normalized).toContain("unchanged");
+    expect(normalized).toContain("error.summary");
+  });
+});
