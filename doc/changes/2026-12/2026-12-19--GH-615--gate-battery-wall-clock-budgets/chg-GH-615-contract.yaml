@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-615"
-revision: 33
-generatedBy: "state apply@0.1.0"
+revision: 34
+generatedBy: "contract revise@0.1.0"
 title: "Serialize wall-clock budget tests, declare test timeouts and inject the park clock"
 kind: "fix"
 changeType: "fix"
