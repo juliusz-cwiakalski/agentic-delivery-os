@@ -3574,6 +3574,58 @@ export const createProductionImpactFacts = (options: ProductionImpactFactsOption
   };
 };
 
+/** One open delivery-request fact the resident landing duty enumerates (GH-565 AC-13). */
+export type DaemonLandingOpenRequest = {
+  readonly sourceRef: string;
+  readonly sourceHeadSha?: string;
+};
+
+/**
+ * Enumerate at most `STATUS_SOURCE_ITEM_LIMIT` open delivery requests and run
+ * the landing pass for each request whose source branch maps to a change at
+ * folded state `pr` with a resolved 40-hex head (GH-565 AC-13, TC-13).
+ * Injected reads keep the enumeration testable without merge execution.
+ */
+export const enumerateDaemonLandingPass = async (input: {
+  readonly listOpenRequests: (
+    limit: number,
+  ) => Promise<
+    | { readonly ok: true; readonly value: { readonly items: readonly DaemonLandingOpenRequest[] } }
+    | { readonly ok: false; readonly code: string }
+  >;
+  readonly foldedStateOf: (changeRef: string) => string;
+  readonly runLandingPass: (
+    changeRef: string,
+    options?: { readonly headSha?: string },
+  ) => Promise<unknown>;
+}): Promise<{ readonly ok: true; readonly evaluated: number; readonly results: readonly unknown[] } | { readonly ok: false; readonly code: string }> => {
+  try {
+    const read = await input.listOpenRequests(STATUS_SOURCE_ITEM_LIMIT);
+    if (!read.ok) return { ok: false, code: read.code };
+    const refOfSource = (sourceRef: string): string | undefined => {
+      const match = /^[a-z][a-z0-9-]*\/([A-Z][A-Z0-9]*-\d+)\/.+$/u.exec(sourceRef);
+      if (match === null) return undefined;
+      const ref = match[1];
+      if (ref === undefined) return undefined;
+      return branchConvention(ref).test(sourceRef) ? ref : undefined;
+    };
+    const results: unknown[] = [];
+    for (const item of read.value.items.slice(0, STATUS_SOURCE_ITEM_LIMIT)) {
+      const changeRef = refOfSource(item.sourceRef);
+      if (changeRef === undefined) continue;
+      const head = item.sourceHeadSha;
+      if (typeof head !== "string" || !/^[0-9a-f]{40}$/iu.test(head)) continue;
+      if (input.foldedStateOf(changeRef) !== "pr") continue;
+      results.push(
+        (await input.runLandingPass(changeRef, { headSha: head })) ?? { outcome: "unavailable" },
+      );
+    }
+    return { ok: true, evaluated: results.length, results };
+  } catch {
+    return { ok: false, code: "state.unreadable" };
+  }
+};
+
 export const createProductionComposer = (facts: ProductionCompositionFacts): EntrypointComposer => {
   return (brand: BrandIdentity, invocation?: EntrypointInvocationFact) => {
     const environment = facts.environment;
@@ -6342,31 +6394,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /** The resident-daemon landing duty: bounded open-request enumeration, folded pr only. */
-    runDaemonLandingDuty = async () => {
-      try {
-        const read = await client.listDeliveryRequests(STATUS_SOURCE_ITEM_LIMIT);
-        if (!read.ok) return { ok: false as const, code: read.code };
-        const refOfSource = (sourceRef: string): string | undefined => {
-          const match = /^[a-z][a-z0-9-]*\/([A-Z][A-Z0-9]*-\d+)\/.+$/u.exec(sourceRef);
-          if (match === null) return undefined;
-          const ref = match[1];
-          if (ref === undefined) return undefined;
-          return branchConvention(ref).test(sourceRef) ? ref : undefined;
-        };
-        const results: unknown[] = [];
-        for (const item of read.value.items) {
-          const changeRef = refOfSource(item.sourceRef);
-          if (changeRef === undefined) continue;
-          const head = item.sourceHeadSha;
-          if (typeof head !== "string" || !/^[0-9a-f]{40}$/iu.test(head)) continue;
-          if (foldedStateOf(changeRef) !== "pr") continue;
-          results.push((await runLandingPass(changeRef, { headSha: head })) ?? { outcome: "unavailable" });
-        }
-        return { ok: true as const, evaluated: results.length, results };
-      } catch {
-        return { ok: false as const, code: "state.unreadable" };
-      }
-    };
+    runDaemonLandingDuty = () =>
+      enumerateDaemonLandingPass({
+        listOpenRequests: (limit) => client.listDeliveryRequests(limit),
+        foldedStateOf,
+        runLandingPass,
+      });
 
     /**
      * The PR-tail push bounded observation and budget wait (GH-568 API-07):

@@ -3928,6 +3928,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "composeProductionStateStore",
     "createLaneLogSweep",
     "createProductionComposer",
+    "enumerateDaemonLandingPass",
     "createProductionImpactFacts",
     "laneSeatSessionIds",
     "createProductionProviderComposition",
