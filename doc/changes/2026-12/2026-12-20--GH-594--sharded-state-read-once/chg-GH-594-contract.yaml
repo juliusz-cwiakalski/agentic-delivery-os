@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-594"
-revision: 20
-generatedBy: "contract add@0.1.0"
+revision: 21
+generatedBy: "contract set@0.1.0"
 title: "Read sharded state once per call"
 kind: "fix"
 changeType: "fix"
@@ -325,6 +325,7 @@ work:
     - {path: "tests/structure/lint-surface.test.ts", reason: "Existing test or fixture references pre-existing PHASE_TRANSITION_BOUNDARY from a declared source path; GH-594 changes only the sharded state read probe, keyed read and memo path, leaving its export list and behavior unchanged."}
     - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "Existing test or fixture references pre-existing MergeCompositionEmittableFamily from a declared source path; GH-594 changes only the sharded state read probe, keyed read and memo path, leaving its export list and behavior unchanged."}
     - {path: "tests/structure/provider-budgets-contract.test.ts", reason: "Existing test or fixture references pre-existing createAnnouncementRecord from a declared source path; GH-594 changes only the sharded state read probe, keyed read and memo path, leaving its export list and behavior unchanged."}
+    - {path: "tests/behaviour/state-permissions.test.ts", reason: "Existing test or fixture references pre-existing hasForeignAclGrant from a declared source path; GH-594 changes only the sharded state read probe, keyed read and memo path, leaving its export list, behavior and ACL grant surface unchanged."}
 flags:
   active: ["thin-coverage", "data", "irreversible"]
   removed: []
