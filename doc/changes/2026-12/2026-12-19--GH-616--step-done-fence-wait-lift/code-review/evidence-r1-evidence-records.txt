@@ -1,0 +1,22 @@
+jaiship evidence show GH-616 --json   (read by the reviewer after the round; 10 records)
+summary                        commit     created         trust       body       evidenceRef
+PROOF-08, PROOF-09 base ERROR  d5db8e755  12-19T19:34:13  tool-observed available  ceef3f1a
+PROOF-08, PROOF-09 base ERROR  586fa88d6  12-19T19:38:05  tool-observed available  318f4952
+PROOF-01 candidate PASS        796012bab  12-19T21:37:31  tool-observed available  7f596e1e
+PROOF-02 candidate PASS        796012bab  12-19T21:38:07  tool-observed available  daf7edf9
+PROOF-03 candidate PASS        796012bab  12-19T21:38:22  tool-observed available  d42a6f4c
+PROOF-04 candidate PASS        796012bab  12-19T21:38:42  tool-observed available  4f853bb2
+PROOF-05 candidate PASS        796012bab  12-19T21:38:49  tool-observed available  13fd3608
+PROOF-06 candidate PASS        796012bab  12-19T21:38:58  tool-observed available  67860704
+PROOF-08 candidate PASS        796012bab  12-19T21:39:52  tool-observed available  2c1f11ab
+PROOF-09 candidate PASS        796012bab  12-19T21:40:46  tool-observed available  f469148e
+
+producer command and body size of each candidate-leg record (all at commit 796012bab, tree 3e967615, tool-observed):
+  PROOF-01 candidate PAS bun test tests/structure/contract-production-composition.test.ts  (bodyBytes 834)
+  PROOF-02 candidate PAS bun test tests/structure/contract-production-composition.test.ts  (bodyBytes 834)
+  PROOF-03 candidate PAS bun test tests/behaviour/state-fence-wait.test.ts  (bodyBytes 819)
+  PROOF-04 candidate PAS bun test tests/behaviour/state-fence-wait.test.ts  (bodyBytes 819)
+  PROOF-05 candidate PAS bun test tests/checks/agent-role-conformance.test.ts  (bodyBytes 819)
+  PROOF-06 candidate PAS bun test tests/checks/doc-conformance.test.ts  (bodyBytes 820)
+  PROOF-08 candidate PAS bun test tests/acceptance/gh-616-step-done-fence-wait-lift.acceptance.test.ts  (bodyBytes 841)
+  PROOF-09 candidate PAS bun test tests/acceptance/gh-616-step-done-fence-wait-lift.acceptance.test.ts  (bodyBytes 841)

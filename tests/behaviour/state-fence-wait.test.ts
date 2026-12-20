@@ -10,12 +10,29 @@
  * entrypoint overrides are proven through the production composition.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { resolveFenceWait, runEntrypoint } from "../../packages/cli/src/entrypoint";
 import { createProductionComposer } from "../../packages/cli/src/production";
-import type { StateRuntimeEdge } from "../../packages/core/src/state/index";
-import { createNodeStateEdge, createSingleStateStore } from "../../packages/core/src/state/index";
+import { STEP_DONE_FENCE_WAIT_MS } from "../../packages/core/src/contracts/step";
+import {
+  createNodeStateEdge,
+  createSingleStateStore,
+  STATE_DEFAULT_FENCE_WAIT_MS,
+  STATE_FENCE_WAIT_CAP_MS,
+  type StateRuntimeEdge,
+} from "../../packages/core/src/state/index";
+import { productionStateRoot } from "../fixtures/daemon/mount-harness";
+import { createRepository, git } from "../fixtures/projects/temp-repos";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
@@ -260,8 +277,6 @@ describe("AC-06 --wait-ms and --no-wait change the fence bound at the entrypoint
 // clipped to the remaining bound; the refusal reports the elapsed wait and the
 // effective bound.
 // ---------------------------------------------------------------------------
-
-import { mkdirSync, rmSync } from "node:fs";
 
 const CAP_MS = 30_000;
 const DEFAULT_MS = 8_000;
@@ -516,3 +531,416 @@ const findFenceFile = (root: string): string | undefined => {
   walk(root);
   return found[0];
 };
+
+// ---------------------------------------------------------------------------
+// GH-616 AC-03 / AC-04 — step done default 2,500 ms, explicit or environment
+// lift up to 30,000 ms, and refusal locations/envelopes/printed detail naming
+// the effective bound and maxWaitMs 30,000.
+// ---------------------------------------------------------------------------
+
+describe("GH-616 TC-03 resolveFenceWait invocation default table", () => {
+  test("step done default 2500, other command default 8000, flag over environment, cap 30000, zero and invalid fallback", () => {
+    expect(STEP_DONE_FENCE_WAIT_MS).toBe(2500);
+    expect(STATE_DEFAULT_FENCE_WAIT_MS).toBe(8000);
+    expect(STATE_FENCE_WAIT_CAP_MS).toBe(30000);
+    const stepDone = (
+      explicit: number | undefined,
+      environment: Readonly<Record<string, string | undefined>> = {},
+    ): number => resolveFenceWait(explicit, environment, SYNTHETIC_BRAND, STEP_DONE_FENCE_WAIT_MS);
+
+    expect(stepDone(undefined)).toBe(2500);
+    expect(resolveFenceWait(undefined, {}, SYNTHETIC_BRAND)).toBe(8000);
+    expect(stepDone(undefined, { [FENCE_WAIT_ENV]: "5000" })).toBe(5000);
+    expect(stepDone(5000, { [FENCE_WAIT_ENV]: "9000" })).toBe(5000);
+    expect(stepDone(60_000)).toBe(30_000);
+    expect(stepDone(undefined, { [FENCE_WAIT_ENV]: "600000" })).toBe(30_000);
+    expect(stepDone(0, { [FENCE_WAIT_ENV]: "5000" })).toBe(0);
+    expect(stepDone(undefined, { [FENCE_WAIT_ENV]: "soon" })).toBe(2500);
+    expect(stepDone(undefined, { [FENCE_WAIT_ENV]: "-5" })).toBe(2500);
+  });
+});
+
+const GH616_REF = "GH-916";
+const GH616_STEP = "PH-01-S01";
+const GH616_FOLDER = `doc/changes/2026-12/2026-12-19--${GH616_REF}--fence-wait-probe`;
+const GH616_PREFLIGHT_CHECK_IDS = [
+  "citations",
+  "versions",
+  "commands",
+  "literals",
+  "gates",
+  "obligations",
+  "typed-block",
+] as const;
+
+const GH616_CONFIG = [
+  "commandPolicy:",
+  "  allow:",
+  "    - [bun, run, scripts/checks/marker.ts]",
+  "verify:",
+  "  suite-map:",
+  '    schemaVersion: "delivery.verify.suite-map.v1"',
+  "    jobs:",
+  '      - job: "bun check"',
+  "        suites:",
+  "          - tests",
+  "          - lint",
+  "    local:",
+  "      - tests",
+  "      - lint",
+  "provider:",
+  "  profiles:",
+  "    profiles:",
+  "      delivery:",
+  "        tier: standard",
+  "        providers: []",
+  "        seats:",
+  "          coder: {model: deepseek/deepseek-flash, pacingClass: judgment, capability: text-only}",
+  "",
+].join("\n");
+
+const GH616_CI = [
+  "jobs:",
+  "  check:",
+  "    name: pnpm check",
+  "    runs-on: ubuntu-latest",
+  "    steps:",
+  "      - run: git diff --check",
+  "      - run: pnpm check",
+  "",
+].join("\n");
+
+const GH616_CONTRACT = [
+  'schemaVersion: "change.contract.v1"',
+  `changeRef: "${GH616_REF}"`,
+  "revision: 1",
+  'generatedBy: "contract set@0.1.0"',
+  'title: "the step done fence wait probe"',
+  "milestone: none",
+  'kind: "fix"',
+  "goal:",
+  '  statement: "the probe exercises step done fence wait refusal and maxWaitMs"',
+  "  docs: none",
+  "  scope:",
+  '    in: ["the probe"]',
+  "    interfaces: []",
+  "  nonGoals: []",
+  "criteria:",
+  '  - {id: "AC-01", type: "example", statement: "the probe runs"}',
+  "facts: []",
+  "decisions: { taken: [], openQuestions: [] }",
+  "proofs:",
+  "  obligations:",
+  '    - {id: "PROOF-01", criterion: "AC-01", establishes: "the probe runs",',
+  '       observable: "the step done result", predicate: "it exits zero", method: "test",',
+  '       notProven: "an unrun probe", test: "TC-01", expectedOnBase: "red",',
+  "       requiredForMerge: true}",
+  "  tests:",
+  '    - {id: "TC-01", path: "tests/behaviour/state-fence-wait.test.ts", case: "the probe runs"}',
+  "work:",
+  "  phases:",
+  '    - id: "PH-01"',
+  '      title: "Probe"',
+  '      goal: "One phase."',
+  '      criteria: ["AC-01"]',
+  '      paths: ["scripts/checks/marker.ts"]',
+  "      steps:",
+  '        - {id: "PH-01-S01", action: "Run the probe.", verify: [{gate: "pnpm check"}]}',
+  '      verify: [{argv: ["bun", "run", "scripts/checks/marker.ts"], cwd: ".", origin: "author"}]',
+  "      dependsOn: []",
+  "      handover: {required: false, nextInputs: []}",
+  "flags: {active: [], removed: [], risks: []}",
+  "",
+].join("\n");
+
+const GH616_PM_NOTES = [
+  `change_id: ${GH616_REF}`,
+  'title: "the step done fence wait probe"',
+  "notes:",
+  '  - text: "step done fence wait probe fixture"',
+  "    type: info",
+  '    date: "2026-12-19"',
+  "",
+].join("\n");
+
+const gh616EventLine = (
+  sequence: number,
+  kind: string,
+  writer: string,
+  payload: Readonly<Record<string, unknown>>,
+): string =>
+  `${JSON.stringify({
+    schemaId: "delivery.capsule.event.v3",
+    sequence,
+    eventKey: `seed-${String(sequence)}`,
+    workItemRef: GH616_REF,
+    runId: "seed",
+    kind,
+    writer,
+    occurredAt: "2026-12-19T10:00:00.000Z",
+    payload,
+  })}\n`;
+
+const gh616SeededEvents = (): string =>
+  [
+    gh616EventLine(1, "capsule.opened", "contract", {
+      contractVersion: "delivery.capsule.v1",
+      workItemRef: GH616_REF,
+    }),
+    gh616EventLine(2, "gate.outcome", "verify", {
+      gateSet: "change.preflight.v1",
+      headSha: "0".repeat(40),
+      gates: GH616_PREFLIGHT_CHECK_IDS.map((gateId) => ({
+        gateId,
+        verdict: "pass",
+        reason: "clean",
+      })),
+    }),
+  ].join("");
+
+type GH616Scratch = {
+  readonly base: string;
+  readonly root: string;
+  readonly home: string;
+  readonly stateRoot: string;
+  readonly environment: Readonly<Record<string, string>>;
+  readonly eventsPath: string;
+};
+
+const createGH616Scratch = (): GH616Scratch => {
+  mkdirSync(join(process.cwd(), "tmp", "tmpdir"), { recursive: true });
+  const base = mkdtempSync(join(process.cwd(), "tmp", "tmpdir", "gh616-fence-wait-"));
+  const repo = createRepository(base, "checkout");
+  git(repo, ["branch", "-m", "main-tools"]);
+  mkdirSync(join(repo, ".jaiship"), { recursive: true });
+  writeFileSync(join(repo, ".jaiship/config.yaml"), GH616_CONFIG, "utf8");
+  mkdirSync(join(repo, ".github/workflows"), { recursive: true });
+  writeFileSync(join(repo, ".github/workflows/ci.yml"), GH616_CI, "utf8");
+  writeFileSync(
+    join(repo, "package.json"),
+    JSON.stringify({ name: "gh616-fence-wait-fixture", private: true }),
+    "utf8",
+  );
+  mkdirSync(join(repo, "doc/planning/concepts"), { recursive: true });
+  copyFileSync(
+    join(process.cwd(), "doc/planning/concepts/id-prefix-register.yaml"),
+    join(repo, "doc/planning/concepts/id-prefix-register.yaml"),
+  );
+  mkdirSync(join(repo, "scripts/checks"), { recursive: true });
+  writeFileSync(
+    join(repo, "scripts/checks/marker.ts"),
+    [
+      'import { writeFileSync } from "node:fs";',
+      'writeFileSync("cited-command.marker", "the cited command executed\\n");',
+      "",
+    ].join("\n"),
+    "utf8",
+  );
+  mkdirSync(join(repo, GH616_FOLDER), { recursive: true });
+  writeFileSync(join(repo, GH616_FOLDER, `chg-${GH616_REF}-contract.yaml`), GH616_CONTRACT, "utf8");
+  writeFileSync(join(repo, GH616_FOLDER, `chg-${GH616_REF}-pm-notes.yaml`), GH616_PM_NOTES, "utf8");
+  writeFileSync(join(repo, GH616_FOLDER, "events.jsonl"), gh616SeededEvents(), "utf8");
+  git(repo, ["add", "-A"]);
+  git(repo, ["commit", "-m", "chore: seed the step done fence wait probe"]);
+  git(repo, ["checkout", "-B", `feat/${GH616_REF}/fence-wait-probe`]);
+
+  const home = join(base, "home");
+  mkdirSync(home, { recursive: true });
+  const environment: Record<string, string> = {
+    HOME: home,
+    PATH: process.env.PATH ?? "/usr/bin:/bin",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_SYSTEM: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_TERMINAL_PROMPT: "0",
+    GIT_AUTHOR_NAME: "GH-616 fixture",
+    GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+    GIT_COMMITTER_NAME: "GH-616 fixture",
+    GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+  };
+  const stateRoot = productionStateRoot({
+    environment,
+    cwd: repo,
+    homeDirectory: home,
+    brand: SYNTHETIC_BRAND,
+  });
+  return {
+    base,
+    root: repo,
+    home,
+    stateRoot,
+    environment,
+    eventsPath: join(repo, GH616_FOLDER, "events.jsonl"),
+  };
+};
+
+const holdGH616Fences = (scratch: GH616Scratch): readonly string[] => {
+  const shardDirectory = join(scratch.stateRoot, "changes", GH616_REF);
+  mkdirSync(scratch.stateRoot, { recursive: true, mode: 0o700 });
+  mkdirSync(shardDirectory, { recursive: true, mode: 0o700 });
+  const content = `${JSON.stringify({
+    namespace: "cli",
+    token: "holder",
+    acquiredAtMs: Date.now(),
+  })}\n`;
+  const paths = [
+    join(scratch.stateRoot, "fence.default.lock"),
+    join(shardDirectory, "fence.default.lock"),
+  ];
+  for (const path of paths) writeFileSync(path, content, { mode: 0o600 });
+  return paths;
+};
+
+type GH616CliRun = { readonly exitCode: number; readonly stdout: string; readonly stderr: string };
+
+const gh616StepDoneArgv = (json: boolean, flags: readonly string[]): readonly string[] => [
+  ...(json ? ["--json"] : []),
+  "step",
+  "done",
+  GH616_REF,
+  GH616_STEP,
+  "--role",
+  "coder",
+  ...flags,
+];
+
+const invokeGH616StepDone = async (
+  scratch: GH616Scratch,
+  json: boolean,
+  flags: readonly string[] = [],
+): Promise<GH616CliRun> => {
+  const composer = createProductionComposer({
+    harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+    environment: scratch.environment,
+    cwd: scratch.root,
+    homeDirectory: scratch.home,
+    workingName: SYNTHETIC_BRAND.binaryName,
+    processId: 4242,
+    signalHost: { once: () => undefined, removeListener: () => undefined },
+  });
+  const stdout = bufferSink();
+  const stderr = bufferSink();
+  const exitCode = await runEntrypoint(gh616StepDoneArgv(json, flags), {
+    streams: { stdout, stderr },
+    environment: scratch.environment,
+    declaredWorkingName: SYNTHETIC_BRAND.binaryName,
+    configuredWorkingName: SYNTHETIC_BRAND.binaryName,
+    composeProgram: composer,
+    clock: { now: () => 1 },
+    newRunId: () => "run-gh616-fence-wait",
+  });
+  return { exitCode, stdout: stdout.value, stderr: stderr.value };
+};
+
+const gh616ErrorOf = (run: GH616CliRun): Record<string, unknown> | undefined => {
+  try {
+    const parsed = JSON.parse(run.stdout) as { readonly error?: Record<string, unknown> };
+    return parsed.error;
+  } catch {
+    return undefined;
+  }
+};
+
+describe("GH-616 TC-04 state.lock.busy names effective bound and maxWaitMs 30000", () => {
+  test("central acquireFence refusal location carries bound 2500 and maxWaitMs 30000 read directly", () => {
+    const root = makeTempRoot("gh616-store-refusal");
+    try {
+      const identity = makeIdentity(root);
+      const holder = openStore(identity).store;
+      const held = holder.acquireFence("holder");
+      expect(held.ok).toBe(true);
+      if (!held.ok) return;
+
+      const clock = { value: 1_000 };
+      const edge = Object.assign({}, createNodeStateEdge(), {
+        now: () => clock.value,
+        sleep: (milliseconds: number) => {
+          clock.value += milliseconds;
+        },
+      }) as StateRuntimeEdge;
+      const store = createSingleStateStore(identity, {
+        driver: "jsonl",
+        edge,
+        fenceWaitMs: 2500,
+      });
+      const refused = store.acquireFence("late-writer");
+      expect(refused.ok).toBe(false);
+      if (refused.ok) return;
+      expect(refused.error.code).toBe("state.lock.busy");
+      // Direct fields, never a regex helper: bound is the effective wait and
+      // maxWaitMs is the declared largest askable wait, distinct when bound is lower.
+      expect(refused.error.location.bound).toBe(2500);
+      expect(refused.error.location.maxWaitMs).toBe(30000);
+      expect(refused.error.location.bound).not.toBe(refused.error.location.maxWaitMs);
+      expect(typeof refused.error.location.attempts).toBe("number");
+      expect(refused.error.location.attempts ?? 0).toBeGreaterThanOrEqual(1);
+      expect(typeof refused.error.location.elapsedMs).toBe("number");
+      expect(refused.error.location.elapsedMs ?? -1).toBeGreaterThanOrEqual(0);
+      holder.releaseFence(held.value.handle);
+    } finally {
+      removeRoot(root);
+    }
+  }, 30_000);
+
+  test("step done envelope and printed refusal name effective bound, waited, attempts and maxWaitMs 30000; --no-wait reads bound 0 and maxWaitMs 30000 distinctly", async () => {
+    const scratch = createGH616Scratch();
+    try {
+      holdGH616Fences(scratch);
+      const eventsBefore = readFileSync(scratch.eventsPath, "utf8");
+      const headBefore = git(scratch.root, ["rev-parse", "HEAD"]).trim();
+      const commitsBefore = Number(git(scratch.root, ["rev-list", "--count", "HEAD"]).trim());
+
+      const jsonRun = await invokeGH616StepDone(scratch, true);
+      expect({ exitCode: jsonRun.exitCode }).toEqual({ exitCode: 2 });
+      const error = gh616ErrorOf(jsonRun);
+      expect(error).toBeDefined();
+      if (error === undefined) return;
+      expect(error.code).toBe("state.lock.busy");
+      expect(error.bound).toBe(2500);
+      expect(error.maxWaitMs).toBe(30000);
+      expect(error.bound).not.toBe(error.maxWaitMs);
+      expect(typeof error.attempts).toBe("number");
+      expect(Number(error.attempts)).toBeGreaterThanOrEqual(1);
+      expect(typeof error.elapsedMs).toBe("number");
+      expect(Number(error.elapsedMs)).toBeGreaterThanOrEqual(0);
+      const summary = String(error.summary ?? "");
+      expect(summary).toContain("state.lock.busy");
+      expect(summary).toContain("bound 2500");
+      expect(summary).toContain("maxWaitMs 30000");
+      expect(summary).toMatch(/waited\s+\d+\s+ms/u);
+      expect(summary).toMatch(/attempts\s+\d+/u);
+
+      const humanRun = await invokeGH616StepDone(scratch, false);
+      expect(humanRun.exitCode).toBe(2);
+      const printed = `${humanRun.stdout}\n${humanRun.stderr}`;
+      expect(printed).toContain("state.lock.busy");
+      expect(printed).toContain("bound 2500");
+      expect(printed).toContain("maxWaitMs 30000");
+      expect(printed).toMatch(/waited\s+\d+\s+ms/u);
+      expect(printed).toMatch(/attempts\s+\d+/u);
+      expect(printed).not.toContain(scratch.stateRoot);
+      expect(printed).not.toContain(scratch.home);
+
+      const noWaitRun = await invokeGH616StepDone(scratch, true, ["--no-wait"]);
+      expect({ exitCode: noWaitRun.exitCode }).toEqual({ exitCode: 2 });
+      const noWaitError = gh616ErrorOf(noWaitRun);
+      expect(noWaitError).toBeDefined();
+      if (noWaitError === undefined) return;
+      expect(noWaitError.code).toBe("state.lock.busy");
+      expect(noWaitError.bound).toBe(0);
+      expect(noWaitError.maxWaitMs).toBe(30000);
+      expect(noWaitError.bound).not.toBe(noWaitError.maxWaitMs);
+      expect(noWaitError.attempts).toBe(1);
+      expect(typeof noWaitError.elapsedMs).toBe("number");
+      const noWaitSummary = String(noWaitError.summary ?? "");
+      expect(noWaitSummary).toContain("bound 0");
+      expect(noWaitSummary).toContain("maxWaitMs 30000");
+
+      expect(readFileSync(scratch.eventsPath, "utf8")).toBe(eventsBefore);
+      expect(git(scratch.root, ["rev-parse", "HEAD"]).trim()).toBe(headBefore);
+      expect(Number(git(scratch.root, ["rev-list", "--count", "HEAD"]).trim())).toBe(commitsBefore);
+    } finally {
+      rmSync(scratch.base, { recursive: true, force: true });
+    }
+  }, 90_000);
+});

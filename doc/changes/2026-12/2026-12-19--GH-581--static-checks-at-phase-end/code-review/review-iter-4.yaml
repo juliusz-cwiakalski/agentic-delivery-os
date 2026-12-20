@@ -1,0 +1,192 @@
+version: 1
+iteration: 4
+mode: local
+work_item_ref: GH-581
+branch: feat/GH-581/static-checks-at-phase-end
+status: PASS
+summary: >-
+  Local review round 4 of GH-581 (targeted re-review of the round-3 remediation) at contract
+  revision 12, merge base 9ac2460e1, reviewed source head 7f514c66f (the two tool commits
+  written during the round, d6f9b8f8e and 826dc8796, touch only events.jsonl). The four
+  round-3 findings are confirmed fixed on real outputs and real child processes and are closed
+  by this round's verdict (commit 826dc8796): RFIND-30 (the PM confirmed first-of-a-kind at
+  d219eb636; the surface-map check exits 0 and its suite passes 7 of 7), RFIND-31
+  (doc/spec/nonfunctional.md is rewrapped to 614 lines with the pinned clauses back at 451 and
+  454; operation-count-pages passes 6 of 6), RFIND-32 (a SIGTERM-ignoring pipe-less
+  descendant now dies with the interrupted CLI: exit 143 after 109-129 ms and no survivor in
+  16 of 16 runs over the production composer and in 4 of 4 over the real launcher), RFIND-33
+  (the two delivered tests kill the forwarding-disabled, unref'd-timer, pre-fix, no-re-raise
+  and no-escalation scratch mutants). The reviewer re-ran all 13 cited commands green,
+  recorded a fresh candidate PASS for PROOF-01..08 and PROOF-10 at 7f514c66f, and one
+  unmodified `pnpm check` on the clean tree exits 0 (16884 pass, 0 fail of 16884 across 1983
+  files, 2165 s), so AC-06 holds on the merge candidate. No material finding stands. One new
+  useful finding, RFIND-35 (process, outside this change): `verify change` reports every phase
+  missing for every change in this checkout. Open for the PM: settle RFIND-35, commit this
+  report, and take one fresh `delivery.quality-gates.v1` record on the merge candidate (the
+  only one is still the pass at d7245f56f).
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 1
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+plan_gaps: []
+plan_gap_detail: >-
+  OPEN_PHASES: none (13 of 13 steps carry step.done; delivery complete was recorded again at
+  7a38bc4c5 after the fix 4af0170af, so the static gate ran at that completion).
+  SCOPE_DEVIATION: none (37 changed paths outside doc/changes, all inside the declared phase
+  paths; the two read-only PH-05 paths are unchanged). EVIDENCE_MISSING: none new; the
+  phase-commit attribution stays covered by the accepted RFIND-20. PH-05-S02's `ts-aggregate`
+  gate is still evidenced in the lifecycle only by the record at d7245f56f (sequence 126),
+  which predates two remediation cycles; the reviewer's unmodified `pnpm check` on the clean
+  tree at d6f9b8f8e (source identical to 7f514c66f) exits 0, and the PM's fresh full record
+  is the next lifecycle step (open_items).
+spec_compliance_detail: >-
+  AC-01, AC-02, AC-04, AC-07 and AC-08 met (fresh candidate PASS for PROOF-01, 02, 04, 05,
+  07, 08 and 10). AC-03 met (PROOF-03: 30 pass; the generated plugin is current, cmd-plugin
+  17 pass). AC-05 met (PROOF-06: 127 pass; operation-count-pages 6 pass after the rewrap).
+  AC-06 met on the merge candidate by reproduction: verify-gates.ts, error-table.ts,
+  scripts/gate/** and the CI workflows are unchanged, no gate set identity and no error-table
+  row is added, the lifecycle pin suite passes (PROOF-07, 15 pass), and `ts-aggregate` exits
+  0 in one unmodified `pnpm check` (16884 pass, 0 fail; round 3 on 2b35c05f1 was 16880 pass,
+  4 fail of 16884).
+obligations: >-
+  Candidate leg at 7f514c66f, tree a04a21e39 (equal to HEAD's tree), environment fingerprint
+  6fa2bed805f2, reviewer-requested gate.run sequences 256-264: PROOF-01 PASS (26 tests,
+  evidence 9da801efec6aebe9), PROOF-02 PASS (26, fe7c25440ad65fdf), PROOF-03 PASS (30,
+  c3e0718590d1b43d), PROOF-04 PASS (39, 6eceb1133d1abfd9), PROOF-05 PASS (26,
+  3cb25e7f37649480), PROOF-06 PASS (127, c752b1ae0e65930a), PROOF-07 PASS (15,
+  43a560e094d6de1b), PROOF-08 PASS (26, fd4ebf4771eeae90), PROOF-10 PASS (26,
+  9d5906e657fe60a4); all nine are tool-observed with an available body (67 records in the
+  vault; `jaiship evidence show` on one of them returns an 828-byte body). PROOF-09 has no
+  policy vector; its `delivery.quality-gates.v1` record (sequence 126, PASS at d7245f56f) is
+  STALE for the remediated head, and the reviewer's unmodified `pnpm check` exits 0 at
+  d6f9b8f8e. Base leg: `--leg base --scope acceptance` answers "no obligation matches leg
+  base scope acceptance" and the five base ERROR records (sequences 140, 178, 179, 180, 226)
+  stand under the accepted RFIND-24, so expected-on-base red is not proven by the base leg.
+  Mutation through the tool is refused for this change (RFIND-23, accepted):
+  `obligation mutate GH-581 --id PROOF-02 --removal --role reviewer` answers
+  `change.ref.unresolved`. Owner gate: none (ownerGateRequired=false; no CI workflow or test
+  configuration path is in the diff). Second seat: none (no `security` flag).
+verification: >-
+  RFIND-30 (fix d219eb636, verified fixed): the bundle's flags are contract, thin-coverage,
+  protected-path, irreversible, first-of-a-kind (`change.classified` at sequence 237);
+  `bun run scripts/checks/surface-map.ts` exits 0 and tests/checks/surface-map-ci-check.test.ts
+  passes 7 of 7 (TC-06 was the round-3 failure); the proposal read `contract classify GH-581
+  --paths packages/adapters/src/host/index.ts` (nothing written) still names first-of-a-kind
+  by path and by history (GH-543). RFIND-31 (fix 4af0170af, verified fixed):
+  doc/spec/nonfunctional.md is 614 lines (main-tools 614, round 3 615), the two pinned
+  statements sit at 451 and 454, tests/checks/operation-count-pages.test.ts passes 6 of 6 and
+  doc-conformance 127 of 127; the rewrapped paragraph keeps the host-module facts and adds
+  "(with CLI signal forwarding)". RFIND-32 (fix 4af0170af, verified fixed in real processes
+  over the production composer with the real default static runner): a check tree whose direct
+  child respects SIGTERM and whose background descendant ignores it and holds no pipe is
+  fully dead 113-116 ms after the signal in 4 of 4 SIGTERM runs and 2 of 2 SIGINT runs (driver
+  exit 143 and 130 at 111-116 ms, nothing appended, delivery completions 0, HEAD unchanged);
+  the worktree's real launcher (packages/cli/bin/jaiship.ts, HOME and JAISHIP_STATE_DIR inside
+  the scratch repository) answers the same in 4 of 4 runs (exit 143 after 109-129 ms, exit
+  130 after 110 ms, 0 survivors, capsule 6 to 6 lines); a SIGTERM-respecting tree and a tree
+  whose direct child ignores SIGTERM die 108-114 ms and 110-113 ms after the signal; the four
+  real default checks (lint, format:check, check:boundaries, new-code-naming) interrupted
+  while running through the delivered tree runner end with exit 143 or 130 after 104-105 ms,
+  their 4-5 member process groups fully dead and 0 survivors, each reported with status 1 so
+  the sequence stops at the first check (round 3 on the pre-fix tree: exit 143 after 13-19 ms
+  and the pipe-less descendant alive 3 s later). RFIND-33 (fix 4af0170af, verified fixed):
+  scratch copies of the two delivered tests against scratch copies of the adapters host
+  module: real 2 pass; forwarding disabled 1 fail (the driver has not exited 3 s after
+  SIGTERM); escalation timer unref'd 2 fail (child alive after the short-lived driver exits;
+  exit code 0 for 143); the pre-fix RFIND-32 shape 1 fail (pipe-less descendant alive); no
+  re-raise 1 fail (exit code 0 for 143); no deadline escalation 1 fail. All 13 cited commands
+  are green at 7f514c66f: through the obligation runs (cmd-workflow 26, cmd-roles 30,
+  cmd-schema 39, cmd-docs 127, cmd-verify-gates-lifecycle 15), run individually
+  (cmd-workflow-next-output 7, cmd-workflow-legacy-facts 7, cmd-plugin 17, cmd-schema-examples
+  10, cmd-prompt 13, cmd-inventory with cmd-ports 31) and inside `pnpm check` (cmd-typecheck).
+  Also green outside the cited set: harness-imports with harness-neutrality 16 of 16, the
+  privacy scanner (exit 0) with privacy-literals and privacy-ci-wiring 53 of 53, and no
+  `node:child_process` under packages/cli/src.
+test_coverage_gaps: >-
+  None. Every contract-declared scenario has a recorded run, and no scratch mutant of the
+  host module survives the two delivered tree-runner tests.
+findings:
+  - id: RFIND-35
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/core/src/domain/verify-change.ts:150
+    message: >-
+      Outside this change's scope, recorded once; no open ticket found by title or body, so a
+      ticket must be filed. `jaiship verify change GH-581` exits 1 `verify.ledger.incomplete`
+      with every required phase missing (variant=full; declaration completed=0 of 11; registry
+      420 records, 0 transitions overlaid) and `verify gates GH-581` answers the same under
+      lifecycle-finalization, although the capsule carries 13 step.done and 17
+      phase.transition events and `workflow status` reads `review`. The ledger read takes
+      declared completions only from pm-notes `phases.<id>.completed` strings
+      (packages/core/src/domain/verify-change.ts:150-157) and overlays only typed-registry
+      transitions read by `readChangeTransitionsTolerant` (packages/core/src/state/registry.ts:337;
+      verify-change.ts:337-345); the per-change ledger under the state root holds no
+      `phase.transition` record. The identical answer comes back for seven other changes in
+      this checkout including the merged GH-574 and GH-576, so the artifact validation the
+      reviewer prompt names cannot return `finished` for any change here.
+    suggestion: >-
+      Let the ledger read consult the capsule's phase.transition events, or have the workflow
+      family write the registry transitions; confirm the gates read does not block phases
+      9-11. The PM accepts it with a follow-up ticket proposal or has it resolved.
+    suppressed: false
+    published_url: null
+    published_at: null
+observations: >-
+  Recorded for the record, not findings. (1) Inside the retained 100 ms grace the command
+  finishes its refusal (stderr "static check lint failed with exit code 1"), appends nothing,
+  and the process then ends by the re-raised signal; the exit status stays signal-based, so
+  this is contract-conformant. (2) A check that traps the forwarded signal and exits 0 inside
+  the grace lets the sequence continue and swallows the interrupt (a scratch probe ran the
+  second check and exited 0); unreachable with the closed citable set, since each of the four
+  default checks reports status 1 when interrupted (measured). (3) In `finish` the branch
+  `!retainEscalation && killTimer !== undefined` is no longer reachable, because every
+  scheduled escalation is now retained; cosmetic only.
+open_items: >-
+  (1) PM: settle RFIND-35 (accept with a follow-up ticket proposal, or resolve); it is the only
+  open finding and keeps the definition of done unmet. (2) PM: take one fresh full
+  `delivery.quality-gates.v1` record on the merge candidate with `jaiship verify gates GH-581
+  --quality-gates` before the pull request; the dispatch note said it was re-established, but
+  no gate.outcome event, pm-notes entry or vault record exists after d7245f56f (sequence 126),
+  and the repository's testing strategy requires one green full record before the pull
+  request. Run it on a clean, quiet tree with no concurrent capsule write. (3) PM: commit this
+  report; the reviewer leaves it uncommitted. (4) PM: CI on the pushed, synced head remains the
+  authority for the aggregate (RFIND-21, accepted); main-tools has moved past the merge base,
+  so the sync at pr_creation precedes that CI read.
+deviations: >-
+  (1) The aggregate ran with TMPDIR on the repository filesystem and CI=1 (RFIND-29, accepted),
+  as in round 3. (2) The first aggregate attempt overlapped the reviewer's own obligation
+  runs, which append gate.run events to the working events.jsonl, and tripped the live-tree
+  immutability test TC-PRIVACY-020 (one fail in 1338 s); the reviewer stopped that run and
+  re-ran the whole chain on the clean tree, and this verdict rests on the second run only.
+  (3) Mutation was probed on scratch copies under the ignored tmp/review-r4/ because the
+  tool's mutate path is refused for this change (RFIND-23, accepted); the source tree, the
+  contract and the tool-owned state were not edited. (4) The real-process probes used scratch
+  drivers and the worktree's real launcher over scratch repositories under tmp/tmpdir, with
+  HOME and JAISHIP_STATE_DIR inside the scratch directory. (5) Read-only `contract classify`
+  proposal reads without --confirm and read-only `gh issue list --search` calls for RFIND-35.
+  (6) The reviewer's round-4 pass verdict event has the key of the PM's ceiling-raise record
+  (sequence 255; RFIND-34, accepted), so the capsule keeps one round-4 pass event and the
+  verdict commit carries the four closures (sequences 266-269). (7) `review rounds allowed
+  --round 4` reads allowed=false (the same RFIND-34 condition); the round ran on the PM's
+  recorded raise at 7f514c66f.
+reviewed_at: 2026-12-19T16:39:45Z
+next_step: PROCEED
+verdict:
+  result: pass
+  round: 4
+  commit: 826dc8796
+  appended_events: 4
+  closed_by_this_verdict: [RFIND-30, RFIND-31, RFIND-32, RFIND-33]
+  open_after: [RFIND-35]
+  round_earned: false
+  round_reason: round 4 is past the ceiling of 3; no material finding stands
+  request: review rounds allowed GH-581 --reader reviewer --round 5
+  workflow_state_after: review
+  owner_gate: none (ownerGateRequired=false; no CI workflow or test configuration path is in the diff)
+full_log: tmp/review-r4/review-round-4.log

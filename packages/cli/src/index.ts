@@ -35,6 +35,7 @@ import {
   VERIFY_SUITE_MAX_BREADTH,
   VERIFY_SUITE_MAX_ID_CHARS,
 } from "@delivery-os/core/contracts";
+import { STATE_FENCE_WAIT_CAP_MS } from "@delivery-os/core/state";
 import { classifyThrown, resolveAppErrorCode } from "./classify.js";
 import { type CliStreams, redact, serializeStreamLine, writeOutput } from "./output/serialize.js";
 import { projectExitCode } from "./projection.js";
@@ -994,11 +995,15 @@ export async function runCli(
         : undefined;
     const storeAttempts = typeof location?.attempts === "number" ? location.attempts : undefined;
     const storeBound = typeof location?.bound === "number" ? location.bound : undefined;
-    // The store's resolved bound is the effective clamp (a step done clamp may
-    // be lower than the invocation's default); the invocation fact is only the
-    // fallback when the refusal carries no resolved bound.
+    // The store's resolved bound is the effective wait; the invocation fact is
+    // only the fallback when the refusal carries no resolved bound.
     const bound = storeBound ?? deps.fenceWaitMs;
     if (bound !== undefined) error.bound = bound;
+    // GH-616 DEC-02: the largest askable wait is additive beside the effective
+    // bound; a path-only refusal keeps its location and the envelope still names
+    // the declared cap.
+    const storeMaxWaitMs = typeof location?.maxWaitMs === "number" ? location.maxWaitMs : undefined;
+    error.maxWaitMs = storeMaxWaitMs ?? STATE_FENCE_WAIT_CAP_MS;
     // Prefer the store's achieved count; `--no-wait` is always one attempt.
     const attempts = storeAttempts ?? (deps.fenceWaitMs === 0 ? 1 : undefined);
     if (attempts !== undefined) error.attempts = attempts;

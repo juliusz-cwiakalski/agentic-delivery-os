@@ -1,0 +1,9 @@
+FAIL privacy-literals: private.absolute-user-path doc/changes/2026-12/2026-12-19--GH-616--step-done-fence-wait-lift/code-review/evidence-r1-pnpm-check.log:506 fingerprint=c796b58bf3a81320
+FAIL privacy-literals: private.absolute-user-path doc/changes/2026-12/2026-12-19--GH-616--step-done-fence-wait-lift/code-review/evidence-r1-pnpm-check.log:510 fingerprint=c796b58bf3a81320
+FAIL privacy-literals: private.absolute-user-path doc/changes/2026-12/2026-12-19--GH-616--step-done-fence-wait-lift/code-review/evidence-r1-pnpm-check.log:528 fingerprint=c796b58bf3a81320
+FAIL privacy-literals: private.absolute-user-path doc/changes/2026-12/2026-12-19--GH-616--step-done-fence-wait-lift/code-review/evidence-r1-pnpm-check.log:534 fingerprint=c796b58bf3a81320
+FAIL privacy-literals: private.absolute-user-path doc/changes/2026-12/2026-12-19--GH-616--step-done-fence-wait-lift/code-review/evidence-r1-pnpm-check.log:536 fingerprint=c796b58bf3a81320
+FAIL privacy-literals: private.absolute-user-path doc/changes/2026-12/2026-12-19--GH-616--step-done-fence-wait-lift/code-review/evidence-r1-pnpm-check.log:628 fingerprint=c796b58bf3a81320
+FAIL privacy-literals: private.absolute-user-path doc/changes/2026-12/2026-12-19--GH-616--step-done-fence-wait-lift/code-review/evidence-r1-pnpm-check.log:644 fingerprint=c796b58bf3a81320
+FAIL privacy-literals: private.absolute-user-path doc/changes/2026-12/2026-12-19--GH-616--step-done-fence-wait-lift/code-review/evidence-r1-pnpm-check.log:658 fingerprint=c796b58bf3a81320
+privacy-literals exit=1

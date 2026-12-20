@@ -1,0 +1,47 @@
+=================== CONTROL: unmodified HEAD copy (git archive HEAD) — bun test state-fence-wait, state-fence-cli, contract-production-composition
+ 57 pass
+ 0 fail
+Ran 57 tests across 3 files. [51.34s]
+=================== FAULT RUNS (HEAD copy; each fault applied alone and reverted from pristine)
+------------------- FAULT: F3 entrypoint: every invocation gets the step done 2500 default (conditional dropped)
+FAULT APPLIED: packages/cli/src/entrypoint.ts
+(fail) GH-518 AC-03 the bound resolves by precedence and is clamped to the cap > with no flag and no environment value the 8,000 ms default applies [2513.07ms]
+ 56 pass
+ 1 fail
+Ran 57 tests across 3 files. [45.41s]
+------------------- FAULT: F5 production: direct-composition step done default dropped (no fenceWaitMs -> store 8000)
+FAULT APPLIED: packages/cli/src/production.ts
+(fail) GH-543 production step done bounded fence wait (TC-11) > a held state shard fence refuses state.lock.busy within 2500 ms per acquisition and stateWriteMs 6000 ms with no partial state or commit [8048.73ms]
+ 52 pass
+ 1 fail
+Ran 53 tests across 2 files. [55.00s]
+------------------- FAULT: F4 production: explicit/environment step done ask re-clamped to 2500 (the base defect reintroduced)
+FAULT APPLIED: packages/cli/src/production.ts
+(fail) GH-616 step done fence wait lift (TC-01, TC-02) > --wait-ms 5000 waits past 2500 ms against a held fence released before 5000 ms and lands one step.done event and one commit [3278.45ms]
+(fail) GH-616 step done fence wait lift (TC-01, TC-02) > JAISHIP_STATE_FENCE_WAIT_MS=5000 waits past 2500 ms against a held fence released before 5000 ms and lands one step.done event and one commit [3267.41ms]
+ 39 pass
+ 2 fail
+Ran 41 tests across 1 file. [33.05s]
+------------------- FAULT: F10 production: the 2500 default applied to every step verb (step reopen no longer unchanged)
+FAULT APPLIED: packages/cli/src/production.ts
+ 41 pass
+ 0 fail
+Ran 41 tests across 1 file. [33.98s]
+------------------- FAULT: F2 edge.ts: stateBatchDetail no longer appends maxWaitMs (printed detail + error.summary lose it)
+FAULT APPLIED: packages/cli/src/edge.ts
+(fail) GH-616 TC-04 state.lock.busy names effective bound and maxWaitMs 30000 > step done envelope and printed refusal name effective bound, waited, attempts and maxWaitMs 30000; --no-wait reads bound 0 and maxWaitMs 30000 distinctly [2612.38ms]
+ 11 pass
+ 1 fail
+Ran 12 tests across 1 file. [11.90s]
+------------------- FAULT: F7 index.ts: envelope projection drops error.maxWaitMs
+FAULT APPLIED: packages/cli/src/index.ts
+(fail) GH-616 TC-04 state.lock.busy names effective bound and maxWaitMs 30000 > step done envelope and printed refusal name effective bound, waited, attempts and maxWaitMs 30000; --no-wait reads bound 0 and maxWaitMs 30000 distinctly [2601.47ms]
+ 11 pass
+ 1 fail
+Ran 12 tests across 1 file. [11.86s]
+------------------- FAULT: F6 core: acquireFence refusal maxWaitMs reports the effective bound instead of the cap
+FAULT APPLIED: packages/core/src/state/index.ts
+(fail) GH-616 TC-04 state.lock.busy names effective bound and maxWaitMs 30000 > central acquireFence refusal location carries bound 2500 and maxWaitMs 30000 read directly [0.61ms]
+ 11 pass
+ 1 fail
+Ran 12 tests across 1 file. [14.56s]

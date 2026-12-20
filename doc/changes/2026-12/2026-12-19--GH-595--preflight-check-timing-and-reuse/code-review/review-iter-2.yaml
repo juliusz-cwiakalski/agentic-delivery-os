@@ -1,0 +1,155 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-595
+branch: fix/GH-595/preflight-check-timing-and-reuse
+status: PASS
+round_verdict: pass
+scope: targeted re-review of the remediation delta b06c301c8..e452bba0d
+merge_candidate: e452bba0d3482e5bda63ad6ec6a77302ba2729de
+merge_base: 9ac2460e1d50a77bc945fa6720bd9240694965f0
+contract_revision: 15
+bundle: sha256:93c65ebfdef1756f70b594e1e28942beb864f1f8947cf6db0c7b54bd78067ea4
+shape: phased
+flags: [thin-coverage, irreversible, contract]
+summary: >-
+  Both round-1 material defects are fixed and stay fixed on the production binary (build e452bba): an invalid declared cap
+  is refused config.value.invalid at the command envelope and records eight non-admitting error gates, and the literal search
+  reads nothing under the live change folder or .local, so a warm report equals a fresh re-run at the same inputs including
+  report.literals. The worker stop and the production-shape tests are delivered, the four pages and the milestone page are
+  reconciled, all 17 steps are recorded, all 30 changed paths are declared at revision 15 and the eight runnable proofs are
+  fresh PASS on the head. No material finding stands; five useful or cosmetic findings are recorded, four of them on tool or
+  test code outside this change's scope.
+spec_compliance: PASS
+spec_compliance_detail:
+  AC-01: PASS - PROOF-01 fresh PASS on e452bba0d.
+  AC-02: PASS - PROOF-02 and PROOF-09 fresh PASS; TC-02 and TC-07 now assert warm-versus-fresh with the populated cache on disk; binary probe confirms report.literals identical warm and fresh with zero occurrences under the live change folder or .local; the commands never-reuse carve-out is unchanged.
+  AC-03: PASS - PROOF-03 and PROOF-10 fresh PASS; binary probe with caps 0, 2.5 and -1 gives exit 1 config.value.invalid (category user, never fallback.internal) and one gate.outcome of eight error gates with the three payload keys; TC-08 proves a declared cap 3 reaches the runtime and that recordedAdmissionDecision and the workflow preflightPassed fact refuse.
+  AC-04: PM - PROOF-05 stays a manual measurement the PM verifies at dod (RFIND-22 accepted).
+  AC-05: PHASE-9 - PROOF-06 fresh PASS; PH-06 records one green pnpm check on the final head (16875 pass, 0 fail, exit 0) with a TMPDIR override for a pre-existing cross-device fixture (RFIND-30); PROOF-07 is the runner's gate slot.
+  AC-06: PASS - PROOF-08 fresh PASS (128 tests); docs match the code; no contract schema, event payload, command policy allowlist or CI workflow change.
+plan_compliance: PASS
+plan_compliance_detail:
+  plan_artifact: yaml:chg-GH-595-contract.yaml (plan validate valid, tier full, readyForDevelopment true)
+  phases: PH-01..PH-06, 17 steps, every one with a step.done event (PH-05-S01..S03 sequences 141-143, PH-06-S01..S02 sequences 148-149).
+  evidence: pm-notes carry a notes entry for PH-05 (steps 0f426a252, 9011b4f49, dfd9edbaf) and PH-06 (690a50390, 72f707af7) with the test results.
+  scope: 30 changed paths; all declared at revision 15 except the capsule's own contract, open-items, pm-notes and events stores; no CI workflow, test-configuration, .jaiship/config.yaml or .opencode path.
+  plan_diff: 'jaiship plan diff GH-595' refused with input.value.rejected (repository diff could not be read); scope was audited with a read-only git diff of the declared paths.
+  gaps: none.
+watchlist:
+  touches: 12 (5 import, 5 test, 2 fixture import); all inside declared phase paths.
+  owner_gate: none - ownerGateRequired false.
+obligations:
+  PROOF-01: {status: PASS, leg: candidate, counts: "4/4", evidence: 8a8419406219f218}
+  PROOF-02: {status: PASS, leg: candidate, counts: "7/7", evidence: 42dd09e9705f8521}
+  PROOF-03: {status: PASS, leg: candidate, counts: "4/4", evidence: 9ff23438369d9a9c}
+  PROOF-04: {status: PASS, leg: candidate, counts: "2/2", evidence: 2ba486798e564ae4}
+  PROOF-05: {status: "manual - not runnable; PM verifies the pm-notes record at dod", leg: na}
+  PROOF-06: {status: PASS, leg: candidate, counts: "9/9", evidence: c2497e96611a5320}
+  PROOF-07: {status: "not runnable per id - refused: cites the repository gate ts-aggregate, which is not a policy vector; the phase-9 runner records it", leg: na}
+  PROOF-08: {status: PASS, leg: candidate, counts: "128/128", evidence: 2f2de99d9729fcfa}
+  PROOF-09: {status: PASS, leg: candidate, counts: "41/41", evidence: b83dd44a5b7ca080}
+  PROOF-10: {status: PASS, leg: candidate, counts: "41/41", evidence: 322243f81c176df1}
+  base_legs: "all eight test-method base legs attempted at merge base 9ac2460e1 and each records ERROR unresolved-import (capsule sequences 159-166); not a failed assertion, reported and not read as red (RFIND-28); the acceptance base leg is refused because the contract declares no acceptance obligations"
+  mutation: "refused for every test-method obligation (RFIND-26, accepted); no mutation ran"
+resolved_findings_verified:
+  RFIND-20: {verified_on: "binary probe + TC-08", result: closed by this verdict}
+  RFIND-21: {verified_on: "binary probe + TC-02 + composition 2b", result: closed by this verdict}
+  RFIND-24: {verified_on: "TC-08 (two production-shape tests)", result: closed by this verdict}
+  RFIND-27: {verified_on: "worker-stop test + code read (preflight.ts commandCheck)", result: closed by this verdict}
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 4
+  low: 1
+  info: 0
+findings:
+  - id: F-1
+    rfind: RFIND-28
+    severity: medium
+    confidence: high
+    materiality: useful
+    category: process
+    location: packages/adapters/src/host/obligation-runner.ts:160
+    message: >-
+      Base legs of the eight test-method obligations record ERROR unresolved-import: the merge-base worktree copy carries
+      only the test files and no workspace dependencies, so expectedOnBase red is not demonstrated by assertion while the
+      brief counts the attempted leg as proven. Outside this change's scope; a ticket must be filed (RFIND-26 family).
+    suggestion: Link or build workspace dependencies in the base copy, or define a new-symbol unresolved-import as red.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-29
+    severity: medium
+    confidence: high
+    materiality: useful
+    category: process
+    location: packages/cli/src/production.ts:11997
+    message: >-
+      The preflight lifecycle state was completed for the remediation (sequence 140) on the outcome recorded at 05:01Z on
+      head 463befa32, because latestGate has no head binding; no outcome existed for any remediation head until the
+      reviewer's warm run at sequence 167. Documented tool behaviour outside this change's scope.
+    suggestion: The PM decides whether a fresh jaiship preflight GH-595 is recorded before phase 9 and whether a ticket binds the workflow fact to the head.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-30
+    severity: medium
+    confidence: high
+    materiality: useful
+    category: process
+    location: tests/checks/ci-baseline-parity.test.ts:58
+    message: >-
+      git clone --local into the system temp directory fails with a cross-device link error when tmpdir is on another
+      filesystem than the repository, so pnpm check is red on such hosts without a TMPDIR override; the PH-06 green needed
+      one. Unchanged by this change (GH-365); a ticket must be filed.
+    suggestion: Clone with --no-hardlinks or isolate TMPDIR in the test.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-31
+    severity: medium
+    confidence: high
+    materiality: useful
+    category: correctness
+    location: packages/cli/src/commands/preflight.ts:170
+    message: >-
+      The non-admitting record covers only config.value.invalid; the older read refusals (legacy, missing, unreadable
+      contract) still record eight skipped gates that admission reads as passing. Pre-existing at the merge base and not
+      reached by this change.
+    suggestion: Pass the refusal code for every refused outcome, or record no gate.outcome when no check ran.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-32
+    severity: low
+    confidence: high
+    materiality: cosmetic
+    category: correctness
+    location: packages/cli/src/production.ts:5018
+    message: >-
+      The rule that a literal-walk behaviour change alone must bump LITERAL_SEARCH_POLICY_VERSION is written nowhere; roots
+      and exclusions are keyed by value, so only such a change could replay stale literals entries from an existing cache.
+    suggestion: A one-line comment naming the bump rule at both policy constants.
+    suppressed: false
+    published_url: null
+    published_at: null
+observations:
+  - The contract flag's pre-code-reader add-on reads met in the brief by lifecycle position; the last DoR read (readiness-iter-4, READY) covered revision 6 and revisions 10-15 went to delivery without a pre-code read. Recorded here for the PM's judgement, not as a finding.
+  - Disclosed - two probe invocations were launched from the lane worktree instead of the throwaway clone and ran a real jaiship preflight GH-595 (warm, verdict pass, all checks reused), appending one gate.outcome (sequence 167, head e452bba0d) to the live capsule; it is a truthful record and was not reverted.
+  - Corrected - an earlier note of the reviewer's called the --no-service bundle stale; it was the round-1 capture file. Offline and service paths both serve revision 15.
+test_coverage_gaps:
+  - None material. The base legs cannot show red by assertion in this repository (RFIND-28).
+open_items: []
+blockers: []
+reviewed_at: 2026-12-19T12:36:00Z
+next_step: PROCEED
+remediation: >-
+  RFIND-20, 21, 24 and 27 close with this verdict. RFIND-28, 29 and 30 route to the PM as tickets or decisions; RFIND-31 and
+  32 route to the coder or the PM's acceptance. Remaining before the PR: the contract flag's consumer check (due gates), the
+  irreversible sign-off (due pr), PROOF-05 at dod and PROOF-07 at the phase-9 runner.
+evidence_log: tmp/code-review/fix/GH-595/preflight-check-timing-and-reuse/review-r2.log

@@ -1,0 +1,3 @@
+(guard-doc-distribution)[OK]   get_marker() self-tests passed (7 .md + 4 .yaml cases)
+(guard-doc-distribution)[OK]   no drift — 96 in-scope docs; install set matches ados_distribution markers
+doc-distribution exit=0

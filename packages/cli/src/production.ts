@@ -132,6 +132,7 @@ import {
   createCommandPolicyRunner,
   createHostSpawnRunner,
   createHostSpawnStarter,
+  createHostSpawnTreeRunner,
   createNodeCommandTelemetryStore,
   createNodeCompactionTelemetryStore,
   createNodeEvidenceVaultStore,
@@ -248,6 +249,7 @@ import {
   evaluateHeldLanding,
   evaluateModelExpressibility,
   evaluateObligationRunStaleness,
+  evaluatePathSyncFromDiff,
   evaluateRestartBudget,
   evaluateSeatBindingCoverage,
   evidenceVaultRules,
@@ -377,6 +379,7 @@ import {
   readTelemetryAsyncIntent,
   recordedAdmissionDecision,
   recordedGateOutcomeOf,
+  recordedPathOnlyLintOutcome,
   recoverQueueParks,
   releaseLandedPeakParks,
   releaseQueueLease,
@@ -916,25 +919,15 @@ const productionStateOptions = (
   additions: {
     readonly indexed?: boolean;
     readonly fenceWaitMs?: number;
-    /** The effective ceiling this invocation's store fence wait is clamped to. */
-    readonly maxFenceWaitMs?: number;
     readonly telemetry?: (entry: StateTelemetryEntry) => void;
   } = {},
-) => {
-  const requestedFenceWaitMs =
-    additions.maxFenceWaitMs === undefined
-      ? additions.fenceWaitMs
-      : Math.min(additions.fenceWaitMs ?? additions.maxFenceWaitMs, additions.maxFenceWaitMs);
-  return {
-    driver:
-      additions.indexed === true && edge.indexAvailable()
-        ? ("sqlite" as const)
-        : ("jsonl" as const),
-    edge,
-    ...(requestedFenceWaitMs === undefined ? {} : { fenceWaitMs: requestedFenceWaitMs }),
-    ...(additions.telemetry === undefined ? {} : { telemetry: additions.telemetry }),
-  };
-};
+) => ({
+  driver:
+    additions.indexed === true && edge.indexAvailable() ? ("sqlite" as const) : ("jsonl" as const),
+  edge,
+  ...(additions.fenceWaitMs === undefined ? {} : { fenceWaitMs: additions.fenceWaitMs }),
+  ...(additions.telemetry === undefined ? {} : { telemetry: additions.telemetry }),
+});
 
 /** The bounded provider page the truth read addresses. */
 const TRUTH_PROVIDER_LIMIT = STATUS_SOURCE_ITEM_LIMIT;
@@ -1410,6 +1403,18 @@ export type ProductionCompositionFacts = {
    * inject a recording runner so composition is proven without a harness process.
    */
   readonly harnessSpawnRunner?: HarnessSpawnRunner;
+  /**
+   * The injected delivery static-check runner seam (GH-581). Production omits
+   * it and spawns each resolved `GATE_STEP_TABLE` argv as a real child; tests
+   * inject a clean recording runner for delivery-completing fixtures.
+   */
+  readonly staticCheckRunner?: import("./commands/workflow.js").WorkflowStaticCheckRunner;
+  /**
+   * The static-check budget seam (GH-581). Production uses the delivered
+   * DELIVERY_STATIC_CHECK_BUDGET_MS; a test injects a small value to prove the
+   * production default runner bounds a real child tree at its deadline.
+   */
+  readonly staticCheckBudgetMs?: number;
   /**
    * The injected version probe (GH-335 F-1). Production builds it over the host
    * runner; a composed test supplies a deterministic answer so composition is
@@ -3886,6 +3891,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       schemaVersion: STATE_SCHEMA_VERSION,
       stateDirectory,
     };
+    // GH-616 DEC-01: an unasked step done keeps the declared 2,500 ms default
+    // even on a direct composition with no fenceWaitMs; an explicit or
+    // environment ask arrives already resolved and is honored up to the cap.
+    const resolvedFenceWaitMs =
+      invocation?.command === "step" && invocation.stepVerb === "done"
+        ? (invocation.fenceWaitMs ?? STEP_DONE_FENCE_WAIT_MS)
+        : invocation?.fenceWaitMs;
     const productionStoreFacts: ProductionStateStoreFacts = {
       identity: storeIdentity,
       hostRoot,
@@ -3903,12 +3915,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           storeIdentity,
           productionStateOptions(createNodeStateEdge(), {
             indexed: indexedInvokingCommand(invocation?.command),
-            ...(invocation?.fenceWaitMs === undefined
-              ? {}
-              : { fenceWaitMs: invocation.fenceWaitMs }),
-            ...(invocation?.command === "step" && invocation.stepVerb === "done"
-              ? { maxFenceWaitMs: STEP_DONE_FENCE_WAIT_MS }
-              : {}),
+            ...(resolvedFenceWaitMs === undefined ? {} : { fenceWaitMs: resolvedFenceWaitMs }),
             telemetry: telemetrySink,
           }),
         ),
@@ -5129,6 +5136,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       { root: ".github", surface: "ci" as const },
       { root: "doc", surface: "documentation" as const },
     ];
+    const LITERAL_SEARCH_POLICY_VERSION = 1;
+    const LITERAL_SEARCH_EXCLUSIONS = ["<changeFolder>/**", ".local/**"] as const;
     const LITERAL_SEARCH_FILE_CAP = 5000;
     const LITERAL_SEARCH_BYTES_CAP = 256 * 1024;
     /** F-23: the changed-line diff is read at this bound and the bound disclosed. */
@@ -5145,6 +5154,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const changedLiteralDisclosure: string[] = [];
     /** The offline literal search: a bounded worktree walk, no git, no network. */
     const searchLiteral = (literal: string): PreflightLiteralSearch => {
+      const liveChangeFolder = (() => {
+        if (activePreflightFolder === undefined) return undefined;
+        const relative = relativePath(cwd, activePreflightFolder).replace(/\\/gu, "/");
+        return relative.length === 0 || relative === "." || relative.startsWith("../")
+          ? undefined
+          : relative;
+      })();
+      const excluded = (relative: string): boolean =>
+        preflightScratchPath(relative) ||
+        (liveChangeFolder !== undefined &&
+          (relative === liveChangeFolder || relative.startsWith(`${liveChangeFolder}/`)));
       const occurrences: {
         literal: string;
         path: string;
@@ -5179,14 +5199,22 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           }
           for (const entry of entries) {
             const path = join(current, entry.name);
+            const relative = relativePath(cwd, path).replace(/\\/gu, "/");
             if (entry.isDirectory()) {
-              if (entry.name === "node_modules" || entry.name === "dist" || entry.name === ".git") {
+              if (
+                entry.name === "node_modules" ||
+                entry.name === "dist" ||
+                entry.name === ".git" ||
+                entry.name === ".local"
+              ) {
                 continue;
               }
+              if (excluded(relative)) continue;
               stack.push(path);
               continue;
             }
             if (!entry.isFile()) continue;
+            if (excluded(relative)) continue;
             seen += 1;
             if (seen > LITERAL_SEARCH_FILE_CAP) {
               truncated = true;
@@ -5200,14 +5228,220 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               }
               filesRead += 1;
               if (!text.includes(literal)) continue;
-              occurrences.push({ literal, path: relativePath(cwd, path), surface });
+              occurrences.push({ literal, path: relative, surface });
             } catch {
-              unreadable.push(relativePath(cwd, path));
+              unreadable.push(relative);
             }
           }
         }
       }
       return { occurrences, filesRead, truncated, skippedOversized, unreadable };
+    };
+
+    let activePreflightFolder: string | undefined;
+    let activePreflightRef: string | undefined;
+    let activePreflightFingerprint: string | undefined;
+    const preflightCacheMaxEntries = 8;
+    const preflightCacheMaxBytes = 65_536;
+    const preflightCacheVersion = 1;
+    const utf8Bytes = (text: string): number => new TextEncoder().encode(text).length;
+    const preflightScratchPath = (path: string): boolean =>
+      path.split("/").some((segment) => segment === ".local");
+    const preflightFolderRelative = (changeRef: string): string | undefined => {
+      const located = contractStore.resolve(changeRef);
+      if (!located.ok) return undefined;
+      const absolute = isAbsolute(located.folder) ? located.folder : join(cwd, located.folder);
+      return relativePath(cwd, absolute).replace(/\\/gu, "/");
+    };
+    const preflightExcludedFromFingerprint = (
+      path: string,
+      folder: string | undefined,
+    ): boolean => {
+      if (preflightScratchPath(path)) return true;
+      if (folder !== undefined && folder.length > 0) {
+        if (path === folder || path.startsWith(`${folder}/`)) return true;
+      }
+      return false;
+    };
+    const hashText = (text: string): string => createHash("sha256").update(text).digest("hex");
+    const hashBytes = (bytes: string | Uint8Array): string =>
+      createHash("sha256").update(bytes).digest("hex");
+    const preflightInputFingerprintDigest = (changeRef: string): string => {
+      const folder = preflightFolderRelative(changeRef);
+      const entries = new Map<string, string>();
+      const tree = processGitRunner("git", ["ls-tree", "-r", "-z", "--full-tree", "HEAD"], { cwd });
+      if (tree.status === 0) {
+        for (const record of tree.stdout.split("\0")) {
+          if (record.length === 0) continue;
+          const tab = record.indexOf("\t");
+          if (tab <= 0) continue;
+          const header = record.slice(0, tab).split(" ");
+          const mode = header[0];
+          const type = header[1];
+          const blobSha = header[2];
+          const path = record.slice(tab + 1);
+          if (type !== "blob" || mode === undefined || blobSha === undefined) continue;
+          if (preflightExcludedFromFingerprint(path, folder)) continue;
+          entries.set(path, `tree:${mode}:${blobSha}`);
+        }
+      } else {
+        entries.set("<head-unreadable>", String(tree.status));
+      }
+      const status = processGitRunner(
+        "git",
+        ["status", "--porcelain=v1", "-z", "-uall", "--no-renames"],
+        { cwd },
+      );
+      if (status.status === 0) {
+        const statusOutput = status.stdout;
+        for (const record of statusOutput.split("\0")) {
+          if (record.length < 4) continue;
+          const path = record.slice(3);
+          if (preflightExcludedFromFingerprint(path, folder)) continue;
+          const absolute = join(cwd, path);
+          let marker: string;
+          try {
+            const info = lstatSync(absolute);
+            if (info.isSymbolicLink()) {
+              marker = `work:link:${hashText(readlinkSync(absolute))}`;
+            } else if (info.isFile()) {
+              marker = `work:file:${hashBytes(readFileSync(absolute))}`;
+            } else {
+              marker = "work:non-file";
+            }
+          } catch {
+            marker = "work:deleted";
+          }
+          entries.set(path, marker);
+        }
+      } else {
+        entries.set("<status-unreadable>", String(status.status));
+      }
+      const digest = createHash("sha256");
+      const ordered = [...entries.entries()].sort(([left], [right]) =>
+        left.localeCompare(right, "en"),
+      );
+      for (const [path, marker] of ordered) {
+        digest.update(path);
+        digest.update("\0");
+        digest.update(marker);
+        digest.update("\n");
+      }
+      return digest.digest("hex");
+    };
+    const preflightLifecyclePath = (relative: string, changeRef: string): boolean => {
+      if (relative === "events.jsonl") return true;
+      if (relative.startsWith(".local/")) return true;
+      if (relative.startsWith("candidates/")) return true;
+      if (relative.startsWith("readiness-review/") || relative.startsWith("code-review/")) {
+        return true;
+      }
+      if (relative === `chg-${changeRef}-contract.yaml`) return true;
+      if (relative.startsWith(`chg-${changeRef}-`) && relative.endsWith(".yaml")) return true;
+      if (relative.startsWith("readiness-") && relative.endsWith(".md")) return true;
+      return false;
+    };
+    const preflightChangeFolderDigest = (changeRef: string): string => {
+      const located = contractStore.resolve(changeRef);
+      const digest = createHash("sha256");
+      if (!located.ok) return digest.digest("hex");
+      const folder = isAbsolute(located.folder) ? located.folder : join(cwd, located.folder);
+      const files: string[] = [];
+      const walk = (directory: string, prefix: string): void => {
+        let entries: readonly {
+          readonly name: string;
+          isDirectory(): boolean;
+          isFile(): boolean;
+        }[];
+        try {
+          entries = readdirSync(directory, { withFileTypes: true });
+        } catch {
+          return;
+        }
+        const sorted = [...entries].sort((left, right) =>
+          left.name.localeCompare(right.name, "en"),
+        );
+        for (const entry of sorted) {
+          const relative = prefix.length === 0 ? entry.name : `${prefix}/${entry.name}`;
+          if (entry.isDirectory()) {
+            if (
+              relative === ".local" ||
+              relative === "candidates" ||
+              relative === "readiness-review" ||
+              relative === "code-review"
+            ) {
+              continue;
+            }
+            walk(join(directory, entry.name), relative);
+            continue;
+          }
+          if (!entry.isFile()) continue;
+          if (preflightLifecyclePath(relative, changeRef)) continue;
+          files.push(relative);
+        }
+      };
+      walk(folder, "");
+      for (const file of files.sort((left, right) => left.localeCompare(right, "en"))) {
+        digest.update(file);
+        digest.update("\0");
+        try {
+          digest.update(readFileSync(join(folder, file)));
+        } catch {
+          digest.update("<unreadable>");
+        }
+        digest.update("\n");
+      }
+      return digest.digest("hex");
+    };
+    const preflightCacheFile = (folder: string): string =>
+      join(folder, ".local", "preflight-check-cache.json");
+    const readPreflightCacheEntries = (folder: string): Record<string, string> => {
+      try {
+        const file = preflightCacheFile(folder);
+        if (!existsSync(file)) return {};
+        const raw = readFileSync(file, "utf8");
+        if (utf8Bytes(raw) > preflightCacheMaxBytes) return {};
+        const parsed: unknown = JSON.parse(raw);
+        if (!isRecord(parsed) || parsed.version !== preflightCacheVersion) return {};
+        const entries = parsed.entries;
+        if (!isRecord(entries)) return {};
+        const result: Record<string, string> = {};
+        for (const [key, value] of Object.entries(entries)) {
+          if (typeof value === "string") result[key] = value;
+        }
+        return Object.keys(result).length > preflightCacheMaxEntries ? {} : result;
+      } catch {
+        return {};
+      }
+    };
+    const writePreflightCacheEntries = (folder: string, entries: Record<string, string>): void => {
+      try {
+        const ordered = Object.entries(entries);
+        while (ordered.length > preflightCacheMaxEntries) ordered.shift();
+        let serialized = "";
+        while (ordered.length > 0) {
+          serialized = JSON.stringify({
+            version: preflightCacheVersion,
+            entries: Object.fromEntries(ordered),
+          });
+          if (utf8Bytes(serialized) <= preflightCacheMaxBytes) break;
+          ordered.shift();
+        }
+        if (ordered.length === 0) return;
+        const directory = join(folder, ".local");
+        mkdirSync(directory, { recursive: true });
+        writeFileSync(preflightCacheFile(folder), serialized, "utf8");
+      } catch {
+        // A cache write failure is non-gating disposable scratch.
+      }
+    };
+    const preflightBaseFingerprintFor = (changeRef: string): string => {
+      if (activePreflightRef === changeRef && activePreflightFingerprint !== undefined) {
+        return activePreflightFingerprint;
+      }
+      const computed = preflightInputFingerprintDigest(changeRef);
+      if (activePreflightRef === changeRef) activePreflightFingerprint = computed;
+      return computed;
     };
 
     /**
@@ -5217,6 +5451,44 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * injected; the run makes no model, provider or network call.
      */
     const preflightRuntime: PreflightRuntime = {
+      nowMs,
+      maxConcurrentCommands: (() => {
+        const configured = verifyConfigurationNode("preflight-max-concurrent-commands");
+        return typeof configured === "number" ? configured : 2;
+      })(),
+      inputFingerprint: (changeRef: string, checkId: string) => {
+        const base = preflightBaseFingerprintFor(changeRef);
+        return checkId === "commands"
+          ? `${base}|change-folder:${preflightChangeFolderDigest(changeRef)}`
+          : base;
+      },
+      checkCache: {
+        get: (key: string) => {
+          if (activePreflightFolder === undefined) return undefined;
+          try {
+            const entries = readPreflightCacheEntries(activePreflightFolder);
+            const value = entries[key];
+            return typeof value === "string" ? value : undefined;
+          } catch {
+            return undefined;
+          }
+        },
+        put: (key: string, value: string) => {
+          if (activePreflightFolder === undefined) return;
+          if (utf8Bytes(value) > preflightCacheMaxBytes) return;
+          try {
+            const entries = readPreflightCacheEntries(activePreflightFolder);
+            const next: Record<string, string> = {};
+            for (const [existingKey, existingValue] of Object.entries(entries)) {
+              if (existingKey !== key) next[existingKey] = existingValue;
+            }
+            next[key] = value;
+            writePreflightCacheEntries(activePreflightFolder, next);
+          } catch {
+            // A cache failure is non-gating disposable scratch.
+          }
+        },
+      },
       read: (changeRef: string) => {
         const located = contractStore.resolve(changeRef);
         if (!located.ok) return { ok: false, reason: "missing" as const };
@@ -5227,6 +5499,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ? { ok: false, reason: "legacy" as const, folder }
             : { ok: false, reason: "missing" as const };
         }
+        activePreflightFolder = isAbsolute(located.folder)
+          ? located.folder
+          : join(cwd, located.folder);
+        activePreflightRef = changeRef;
+        activePreflightFingerprint = undefined;
         return { ok: true, folder, file: located.file, bytes: text };
       },
       yaml: { parse: (text: string) => contractYamlParse(text) },
@@ -5352,6 +5629,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       literalCaps: () => changedLiteralDisclosure,
       pathCaps: pathWalkCaps,
       searchLiteral,
+      literalSearchPolicy: () => ({
+        version: LITERAL_SEARCH_POLICY_VERSION,
+        roots: LITERAL_SEARCH_ROOTS.map(({ root, surface }) => ({ root, surface })),
+        exclusions: LITERAL_SEARCH_EXCLUSIONS,
+      }),
       gateNames: ciGateNames(),
       milestone: (changeRef: string) => resolveMilestoneExpectation(changeRef),
       impact: impactFacts,
@@ -11770,6 +12052,51 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // F-11: the write validates every cited command against the same
         // merge-base allowlist the lint and the preflight consume.
         const allowlist = await readCommandAllowlist();
+        const fromDiffFacts =
+          request.verb === "path-sync" && request.fromDiff === true
+            ? await (async () => {
+                const headSha = await commitRuntime.currentHead();
+                const mergeBase = await mergeBaseOf();
+                const diff =
+                  mergeBase === undefined
+                    ? undefined
+                    : await gitBranches.changedPathsSince({ ref: mergeBase });
+                const deletedPaths =
+                  mergeBase === undefined
+                    ? undefined
+                    : await gitBranches.deletedPathsSince({ ref: mergeBase });
+                const surfaceMap = await readLintSurfaceMap(mergeBase);
+                const signedFlags = signedFlagsOf(request.changeRef);
+                const eventsRead = readChangeEvents(request.changeRef);
+                const events = eventsRead.ok ? eventsRead.events : [];
+                return {
+                  ...(diff === undefined ? {} : { diff }),
+                  ...(deletedPaths === undefined ? {} : { deletedPaths }),
+                  surfaceMap,
+                  signedFlags,
+                  events,
+                  ...(headSha === undefined ? {} : { headSha }),
+                  // The core write invokes this reader only for candidate added
+                  // paths after its trigger passes; a failed read is disclosed
+                  // in the revision reason instead of being swallowed.
+                  readPathCommitMessages: async (path: string) => {
+                    try {
+                      const messages = await gitBranches.readPathCommitMessages({
+                        ref: "HEAD",
+                        path,
+                        maxCommits: 20,
+                        maxBytes: 64 * 1024,
+                      });
+                      return messages === undefined
+                        ? { failure: "the per-path commit read returned no result" }
+                        : { messages };
+                    } catch {
+                      return { failure: "the per-path commit read failed" };
+                    }
+                  },
+                };
+              })()
+            : {};
         return runContractWrite(
           {
             store: contractStore,
@@ -11793,6 +12120,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               }
             },
             impact: impactFacts,
+            ...fromDiffFacts,
             lockPath: (ref) => changeLockFilePath(hostRoot, ref),
             lock: {
               port: changeLockPort,
@@ -11821,10 +12149,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 // and names the cap and the split, instead of being contained as
                 // `fallback.internal` with consequence `unknown`.
                 if (appended.code === "capsule.payload-cap") {
+                  const fromDiffPathSync =
+                    request.verb === "path-sync" && request.fromDiff === true;
                   return {
                     ok: false,
                     code: "change.budget.exceeded",
-                    detail: `the applied event payload exceeds the ${String(CAPSULE_MAX_EVENT_PAYLOAD_BYTES)}-byte capsule cap: this write records more identifiers than one event carries; split the write by section (for example the criteria first, then the proofs) and retry`,
+                    detail: fromDiffPathSync
+                      ? `the path-sync --from-diff generated event payload exceeds the ${String(CAPSULE_MAX_EVENT_PAYLOAD_BYTES)}-byte capsule payload cap; split the moved paths across \`jaiship contract path-sync ${request.changeRef} --from-file --role coder\` forms of at most 32 entries per add or remove list; path-sync --from-diff refuses whole`
+                      : `the applied event payload exceeds the ${String(CAPSULE_MAX_EVENT_PAYLOAD_BYTES)}-byte capsule cap: this write records more identifiers than one event carries; split the write by section (for example the criteria first, then the proofs) and retry`,
                   };
                 }
                 return { ok: false, code: appended.code, detail: appended.detail };
@@ -13135,7 +13467,73 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     > => {
       const events = readChangeEvents(ref);
       if (!events.ok) return { ok: false, code: events.code, detail: events.detail };
-      return recordedAdmissionDecision({ changeRef: ref, events: events.events });
+      const currentHeadSha = await commitRuntime.currentHead();
+      const pathOnlyMissClearable = await (async (): Promise<boolean> => {
+        // Cheap necessary-condition gate: only a recorded path-only lint
+        // outcome can make the clearability evaluation need the diff and
+        // worktree facts. The evaluation itself remains the single authority.
+        const recordedLint = recordedPathOnlyLintOutcome({
+          events: events.events,
+          gateSet: LINT_CHANGE_GATE_SET,
+          pathReasons: ["change.paths.unmodified", "change.paths.out-of-scope"],
+        });
+        if (recordedLint.status !== "path-only") return false;
+        const read = contractRead(ref);
+        if (!read.ok) return false;
+        const mergeBase = await mergeBaseOf();
+        const diff =
+          mergeBase === undefined
+            ? undefined
+            : await gitBranches.changedPathsSince({ ref: mergeBase });
+        const deletedPaths =
+          mergeBase === undefined
+            ? undefined
+            : await gitBranches.deletedPathsSince({ ref: mergeBase });
+        const surfaceMap = await readLintSurfaceMap(mergeBase);
+        const signedFlags = signedFlagsOf(ref);
+        const pathCommitMessages = new Map<string, readonly string[]>();
+        const pathCommitFailures = new Map<string, string>();
+        for (const path of [...new Set(diff ?? [])]) {
+          try {
+            const messages = await gitBranches.readPathCommitMessages({
+              ref: "HEAD",
+              path,
+              maxCommits: 20,
+              maxBytes: 64 * 1024,
+            });
+            if (messages === undefined) {
+              pathCommitFailures.set(path, "the per-path commit read returned no result");
+            } else {
+              pathCommitMessages.set(path, messages);
+            }
+          } catch {
+            pathCommitFailures.set(path, "the per-path commit read failed");
+          }
+        }
+        const evaluation = evaluatePathSyncFromDiff({
+          changeRef: ref,
+          document: read.document,
+          folderRelative: readChangeFolder(ref) ?? "",
+          facts: {
+            diff,
+            deletedPaths,
+            surfaceMap,
+            signedFlags,
+            events: events.events,
+            headSha: currentHeadSha,
+            impact: impactFacts,
+            pathCommitMessages: (path) => pathCommitMessages.get(path),
+            pathCommitFailures: (path) => pathCommitFailures.get(path),
+          },
+        });
+        return evaluation.clearable;
+      })();
+      return recordedAdmissionDecision({
+        changeRef: ref,
+        events: events.events,
+        ...(currentHeadSha === undefined ? {} : { currentHeadSha }),
+        pathOnlyMissClearable,
+      });
     };
     // GH-532 PH-03-S02 (API-4, OQ-01): resolve the compaction branch per
     // boundary scope and supply the host-local telemetry sink while leaving the
@@ -13247,8 +13645,48 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       runId: "step-write",
       compaction: compactionBoundarySeam,
     };
+    const staticCheckSpawnRunner: HarnessSpawnRunner =
+      facts.harnessSpawnRunner ?? createHostSpawnTreeRunner();
+    const productionStaticCheckRunner: import("./commands/workflow.js").WorkflowStaticCheckRunner =
+      async (check, context) => {
+        const MISSING_EXECUTABLE_EXIT_CODE = 127;
+        const [file, ...args] = check.argv;
+        if (file === undefined) {
+          return {
+            exitCode: MISSING_EXECUTABLE_EXIT_CODE,
+            timedOut: false,
+            stdout: "",
+            stderr: `the static check ${check.id} declares no executable`,
+          };
+        }
+        const environment: Record<string, string> = {};
+        for (const [key, value] of Object.entries(facts.environment)) {
+          if (typeof value === "string") environment[key] = value;
+        }
+        const result = await staticCheckSpawnRunner(file, args, {
+          cwd,
+          env: environment,
+          timeout: context.timeoutMs,
+        });
+        const redactHostRoots = (text: string): string => {
+          let redacted = cwd.length === 0 ? text : text.split(cwd).join("<repo>");
+          if (hostRoot.length > 0) redacted = redacted.split(hostRoot).join("<state>");
+          if (homeDirectory.length > 0) redacted = redacted.split(homeDirectory).join("~");
+          return redacted;
+        };
+        return {
+          exitCode: result.status,
+          timedOut: result.timedOut,
+          stdout: redactHostRoots(result.stdout),
+          stderr: redactHostRoots(result.stderr),
+        };
+      };
     const workflowRuntime: import("./commands/workflow.js").WorkflowCommandRuntime = {
       guardFacts: workflowGuardFacts,
+      staticCheckRunner: facts.staticCheckRunner ?? productionStaticCheckRunner,
+      ...(facts.staticCheckBudgetMs === undefined
+        ? {}
+        : { staticCheckBudgetMs: facts.staticCheckBudgetMs }),
       read: (ref) => {
         const read = contractRead(ref);
         return read.ok
@@ -13282,6 +13720,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       commit: commitWritePort,
       messageMeta,
       nowIso,
+      nowMs,
       runId: "workflow-write",
       compaction: compactionBoundarySeam,
       afterPrCompletion: async (changeRef) => {

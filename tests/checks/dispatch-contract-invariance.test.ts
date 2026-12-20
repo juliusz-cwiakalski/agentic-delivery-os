@@ -180,6 +180,7 @@ describe("TC-CONTRACT-001 the closed dispatch surface is unchanged", () => {
       "provider",
       "queue",
       "surfaceMap",
+      "verify",
     ]);
     // No terminate-grace, tracker, ladder, or attempt key exists anywhere.
     const serialized = JSON.stringify(resolved.value.values);
