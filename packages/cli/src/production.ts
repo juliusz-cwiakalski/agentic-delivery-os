@@ -116,6 +116,13 @@ import {
   resolveGitlabTransportSelection,
 } from "@delivery-os/adapters/gitlab";
 import {
+  type JiraChildRunner,
+  type JiraTransportPolicy,
+  type JiraTransportSelection,
+  probeJiraMcp,
+  resolveJiraTransportSelection,
+} from "@delivery-os/adapters/jira";
+import {
   CLAUDE_CAPABILITIES,
   createBunSqliteStoreOpener,
   createClaudeInstance,
@@ -1476,6 +1483,15 @@ export type ProductionCompositionFacts = {
    * no probe and no selection value.
    */
   readonly gitlabTransportSelection?: GitlabTransportSelection;
+  /**
+   * The composition-edge Jira MCP transport selection (GH-336 DEC-02). It is
+   * consumed only to render exactly one human diagnostic line when
+   * `prefer-mcp` degraded; it is never persisted and adds no readable surface.
+   * An absent fact is the declared third state: no probe runs and no selection
+   * value is supplied. No production caller constructs or wires a Jira client
+   * in this change.
+   */
+  readonly jiraTransportSelection?: JiraTransportSelection;
   /**
    * The injected CLI child runner. Production omits it (the adapter's bounded
    * `execFile` default applies); tests inject a recording runner so composition
@@ -2935,6 +2951,43 @@ export const resolveGitlabCompositionTransportSelection = async (
   return resolveGitlabTransportSelection({ policy, probe });
 };
 
+/**
+ * The composition-edge Jira MCP transport facts (GH-336 DEC-02).
+ *
+ * Composition-edge helper only: no production caller constructs or wires a
+ * Jira client in this change and the launcher resolves only the GitHub
+ * transport selection.
+ */
+export type JiraCompositionTransportFacts = {
+  readonly policy?: JiraTransportPolicy;
+  readonly environment: Readonly<Record<string, string | undefined>>;
+  readonly instance: ExternalSystemInstance;
+  readonly credentials: CredentialPort;
+  readonly runner?: JiraChildRunner;
+  readonly timeoutMs?: number;
+};
+
+/**
+ * Resolve the Jira MCP transport selection at the composition edge (async).
+ *
+ * `api-only` never probes; `prefer-mcp` awaits exactly one bounded probe and
+ * degrades to the API transport with the probe refusal code.
+ */
+export const resolveJiraCompositionTransportSelection = async (
+  facts: JiraCompositionTransportFacts,
+): Promise<JiraTransportSelection> => {
+  const policy = facts.policy ?? "prefer-mcp";
+  if (policy === "api-only") return resolveJiraTransportSelection({ policy });
+  const probe = await probeJiraMcp({
+    ...(facts.runner === undefined ? {} : { runner: facts.runner }),
+    environment: facts.environment,
+    instance: facts.instance,
+    credentials: facts.credentials,
+    ...(facts.timeoutMs === undefined ? {} : { timeoutMs: facts.timeoutMs }),
+  });
+  return resolveJiraTransportSelection({ policy, probe });
+};
+
 /** One runner-log entry's date directory name (the runner writes `YYYY-MM-DD`). */
 const DATED_RUNNER_LOG_ENTRY = /^\d{4}-\d{2}-\d{2}$/u;
 
@@ -3778,6 +3831,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const gitlabSelectionDegradation = facts.gitlabTransportSelection?.degradation;
     if (gitlabSelectionDegradation !== undefined) {
       const selectionLine = `GitLab CLI transport unavailable (${gitlabSelectionDegradation.code}); using the API transport.`;
+      compositionNotices.push(selectionLine);
+      invocation?.onCompositionNotice?.(selectionLine);
+    }
+    const jiraSelectionDegradation = facts.jiraTransportSelection?.degradation;
+    if (jiraSelectionDegradation !== undefined) {
+      const selectionLine = `Jira MCP transport unavailable (${jiraSelectionDegradation.code}); using the API transport.`;
       compositionNotices.push(selectionLine);
       invocation?.onCompositionNotice?.(selectionLine);
     }
