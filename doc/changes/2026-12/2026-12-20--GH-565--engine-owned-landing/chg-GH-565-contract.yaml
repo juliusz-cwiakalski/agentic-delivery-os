@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-565"
-revision: 32
+revision: 33
 generatedBy: "contract path-sync@0.1.0"
 title: "Landing owned by the engine: land on a green verdict, wake the CEO for an open gate"
 kind: "feature"
@@ -338,14 +338,12 @@ work:
         - "packages/core/src/contracts/retro.ts"
         - "packages/core/src/domain/retro.ts"
         - "packages/core/src/state/merge.ts"
-        - "packages/cli/src/commands/retro.ts"
         - "packages/cli/src/edge.ts"
         - "packages/cli/src/production.ts"
         - "tests/behaviour/retro-report.test.ts"
         - "tests/behaviour/retro-levels.test.ts"
         - ".opencode/agents/ceo.md"
         - ".ados-claude/agents/ceo.md"
-        - "tests/checks/contract-plugin-current.test.ts"
         - "tests/checks/doc-conformance.test.ts"
         - {path: ".changeset/gh-565-engine-owned-landing-minor.md", edit: "add"}
         - "tests/structure/retro-contract.test.ts"
