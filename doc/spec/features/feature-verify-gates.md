@@ -144,35 +144,49 @@ steps. It runs each declared step once in declared order under one shared bound
 through the delivered bounded spawn, giving each step the remaining bound time
 and stopping at the first non-zero or timed-out step; a single-spawn fallback
 runs the declared command unchanged (`bun run check`) when no flat `&&` chain
-can be derived. The run captures at most `QUALITY_GATES_PAYLOAD_CAP_BYTES`
+can be derived or when any `&&`-split segment carries shell syntax the direct
+shell-less spawner cannot reproduce (operators, pipes, redirections, globs,
+`$` or backtick expansions, backslashes, an environment assignment or a shell
+builtin first token). The run captures at most `QUALITY_GATES_PAYLOAD_CAP_BYTES`
 1 048 576 bytes of payload. It reads the declared local suite set from
 `verify.suite-map`; an absent declaration or an empty local set is
 `config.value.invalid` with no gate recorded.
 
 The aggregate bound resolves from the declared configuration key
-`verify.quality-gates-bound-ms` (a positive integer number of milliseconds) when
-present: a configured positive integer wins as-is with origin `configured`. An
-absent key resolves `max(3 600 000, ceil(2.5 * median(last five completed
-recorded durations)))` with origin `adaptive`, and when no completed run is
-recorded the bound is the 3 600 000 ms floor with origin `default`.
+`verify.quality-gates-bound-ms` (a positive integer number of milliseconds, at
+most the 2 147 483 647 ms timer ceiling) when present: a configured positive
+integer wins as-is up to the 2 147 483 647 ms timer ceiling with origin
+`configured`. An absent key resolves `max(3 600 000, ceil(2.5 * median(last
+five green verdict-pass non-timed-out durations)))` with origin `adaptive`,
+clamped to the 2 147 483 647 ms timer ceiling, and when no green verdict-pass
+run is recorded the bound is the 3 600 000 ms floor with origin `default`.
 `QUALITY_GATES_TIMEOUT_MS` is the 3 600 000 ms floor and default of that bound.
-A declared value that is not a positive integer number is refused
-`config.value.invalid` naming `verify.quality-gates-bound-ms` before any
-aggregate step runs. Each quality-gates run appends one compact single-line
-JSONL record under schema `delivery.quality-gates.run.v1` with `changeRef`,
-`elapsedMs` and `timedOut` to the repository-shared host-local
+A declared value that is not a positive integer number, or is greater than the
+2 147 483 647 ms timer maximum (2^31 - 1), is refused `config.value.invalid`
+naming `verify.quality-gates-bound-ms` before any aggregate step runs. Each
+quality-gates run appends one compact single-line JSONL record under schema
+`delivery.quality-gates.run.v1` with `changeRef`, `elapsedMs`, `timedOut` and
+the additive computed `verdict` (`pass` or `fail`; a timed-out or non-green run
+carries `fail`) to the repository-shared host-local
 `<projectStateRoot>/quality-gates-runs.jsonl` store in one atomic append write
-with no read-modify-write; the append is non-gating, and the reader parses line
-by line and skips malformed or torn trailing lines. The adaptive sample reads
-the latest five valid records whose `timedOut` is false, so timed-out runs are
-recorded for observability but never inflate the bound. A host whose batteries
-never finish under the 3 600 000 ms floor therefore stays on that floor, and
-declaring `verify.quality-gates-bound-ms` is the operator escape.
+with no read-modify-write; the file is created with mode `0600` beside command
+telemetry and the append is non-gating, and the reader parses line by line and
+skips malformed or torn trailing lines. Legacy records without `verdict` remain
+readable but are skipped by the adaptive reader. The adaptive sample reads the
+latest five green verdict-pass non-timed-out records with positive finite
+`elapsedMs`, so failed, timed-out and legacy verdict-less runs are recorded for
+observability but never enter the sample or change the bound. A host whose
+batteries never finish under the 3 600 000 ms floor therefore stays on that
+floor, and declaring `verify.quality-gates-bound-ms` is the operator escape.
 
 The command prints the effective bound, its origin and the elapsed run time in
 human output (`boundMs=<n> origin=<configured|adaptive|default>`,
 `elapsedMs=<n>`), one line per finished step, and one line per declared local
-suite entry with its verdict and reason without requiring citation fields. Green
+suite entry with its verdict and reason without requiring citation fields. A
+non-green or timed-out human render uses the same header form (binary, change
+ref, `fail`, passed/total), the bound, origin and elapsed lines, a
+`timedOut=true` marker line when the run timed out, the finished step lines and
+the suite verdict and reason lines. Green
 machine data carries `boundMs`, `boundOrigin`, `elapsedMs` and the finished
 `{ step, verdict }` entries. A non-green or timed-out result carries no `data`
 and reports `verify.gates.failed` at exit `1`; its error detail carries
@@ -197,10 +211,15 @@ the gate-set identity `delivery.quality-gates.v1:<local suite ids>`, one
 `{ gateId, verdict, reason }` entry per declared local suite, each carrying the
 one aggregate exit verdict and the reason `aggregate-check-passed`,
 `aggregate-check-failed`, or `aggregate-check-timed-out`, plus the additive
-`elapsedMs` and `steps` entries (each step label bounded to 120 characters; the
-payload cap shrinks per-suite reasons first). The event key stays
-`gateSet:verdict` at the head SHA, so a repeated timed-out run at an unchanged
-head appends no second `gate.outcome` event (duplicate) while it still reports
+`elapsedMs` and `steps` entries (each step label bounded to 120 characters). The
+4096-byte capsule payload cap shrinks per-suite reasons first (a shared marker,
+then a truncated first reason, then empty reasons), and when even the empty
+reasons plus the steps breach the cap it drops trailing `steps` entries to the
+longest prefix that fits while keeping `gateSet`, `headSha`, `gates` and
+`elapsedMs`. The event key stays `gateSet:verdict` at the head SHA, so a
+repeated same-verdict run at an unchanged head appends no second `gate.outcome`
+event (duplicate), while a later different verdict at that head supersedes the
+earlier one and appends its own event; a repeated timed-out run still reports
 elapsed time and finished steps in the error detail and appends its host-local
 run record. A non-zero or timed-out run reports `verify.gates.failed` at exit
 `1` after the same append. It writes no `merge.gate-verification` record, reads
@@ -369,10 +388,10 @@ and the run appends neither the verification record nor the capsule event.
 | `QUALITY_GATES_SCRIPT_NAME` | `check` | The root `package.json` script the recorder resolves and splits into its ordered declared steps. |
 | `QUALITY_GATES_TIMEOUT_MS` | 3 600 000 | The 3 600 000 ms floor and default of the aggregate bound. |
 | `QUALITY_GATES_BOUND_CONFIG_KEY` | `verify.quality-gates-bound-ms` | The declared configuration key that overrides the aggregate bound. |
-| `QUALITY_GATES_BOUND_MULTIPLIER` | `2.5` | The adaptive multiplier applied to the median of the recorded completed durations. |
-| `QUALITY_GATES_BOUND_SAMPLE_SIZE` | `5` | The number of latest completed recorded durations sampled for the adaptive bound. |
-| `QUALITY_GATES_RUNS_FILE_NAME` | `quality-gates-runs.jsonl` | The host-local run-duration store file name under the project state root. |
-| `QUALITY_GATES_RUNS_SCHEMA_ID` | `delivery.quality-gates.run.v1` | The run-duration record schema identifier. |
+| `QUALITY_GATES_BOUND_MULTIPLIER` | `2.5` | The adaptive multiplier applied to the median of the recorded green verdict-pass non-timed-out durations. |
+| `QUALITY_GATES_BOUND_SAMPLE_SIZE` | `5` | The number of latest green verdict-pass non-timed-out recorded durations sampled for the adaptive bound. |
+| `QUALITY_GATES_RUNS_FILE_NAME` | `quality-gates-runs.jsonl` | The host-local run-duration store file name under the project state root, created with mode `0600`. |
+| `QUALITY_GATES_RUNS_SCHEMA_ID` | `delivery.quality-gates.run.v1` | The run record schema identifier, carrying the additive computed `verdict`. |
 | `QUALITY_GATES_PAYLOAD_CAP_BYTES` | 1 048 576 | The declared stdout/stderr cap for the aggregate run. |
 | `VERIFY_SUITE_MAP_SCHEMA_VERSION` | `delivery.verify.suite-map.v1` | The declared suite-to-job map schema. |
 | `VERIFY_SUITE_MAP_CONFIG_KEY` | `verify.suite-map` | The declaration key. |
