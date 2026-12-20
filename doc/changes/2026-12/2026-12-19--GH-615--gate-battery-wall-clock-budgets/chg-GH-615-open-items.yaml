@@ -1,10 +1,14 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-615"
-revision: 6
+revision: 7
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-c06b9cdfc2d949c9a3038820c9d0c43a"
+  key: "idem-179419f4420d5077f305d6bab12561b0"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "Reviewer round 2 cannot run: @reviewer subagent returned provider error 'Weekly/Monthly Limit Exhausted. Your limit will reset at 2026-12-25 13:53:15' (reviewer seat model zai-coding-plan/glm-5.4 from OC_JAISHIP_AGENT_REVIEWER_MODEL); no findings, no verdict, no report written. Candidate is ready at HEAD 6250eab9e (two-parent merge fbffaec17 of origin/main-tools 092680a09; 20 post-sync timeouts added; live timeout scan 0; lint change pass; plan validate valid; declared suites green; range lint PASS 152 commits 0 offending; RFIND-11 remediation landed; RFIND-10/11/12/13/17 await round-2 verdict). Needed: provide an available reviewer seat/model or approve resuming reviewer round 2 after the quota reset, then PM continues with quality gates, DoD and PR creation."
+    owner: "owner"
+    askedAt: "2026-12-20T08:15:13.727Z"
 decisions: []
