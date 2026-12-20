@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-597"
-revision: 1
+revision: 2
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-811a6187494c68447d371b31a39ebf5b"
+  key: "idem-7559ddd6a919ba9841b86eae4c1f5689"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Pre-code reading round 2 for GH-597 is blocked: @readiness-reviewer subagent returned 'Weekly/Monthly Limit Exhausted. Your limit will reset at 2026-12-25 13:53:15' before any round-2 finding or verdict. Open findings RFIND-01..08 and RFIND-10 remain; contract revision 12 lint/plan/preflight pass; state pre_code_read. Restore the readiness-reviewer provider limit/seat credential (or wait for the 2026-12-25 reset) then re-run targeted pre-code round 2."
-    owner: "owner"
-    askedAt: "2026-12-20T07:45:46.002Z"
-    expires: "2026-12-26T00:00:00Z"
-    default: "resume targeted pre-code reading round 2 after the provider limit resets on 2026-12-25"
+questions: []
 decisions: []
