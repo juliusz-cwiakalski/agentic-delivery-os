@@ -1,15 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-582"
-revision: 1
+revision: 2
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-47535b31040e4ae297dc2b5c2a51ce50"
+  key: "idem-e53370afab77f9e3d282f8aa093407a4"
   outcome: "applied"
-blockers:
-  - ref: 1
-    text: "PH-01 authored read-only tests encode two expectations incompatible with the delivered CLI error envelope (coder did not edit them): (1) tests/behaviour/verify-gates-lifecycle.test.ts:1127,1156,1182 and tests/acceptance/gh-582-gate-battery-concurrency-limit.acceptance.test.ts:923,968,994 require exitCode 1 for verify.gates.unavailable, but ERROR_TABLE projects verify.gates.unavailable as platform-provider => exit 2 (existing verify-gates-persistence.test.ts:639 and verify-gates-output.test.ts:158 pin exit 2); (2) tests/checks/config-default-positions.test.ts:556 and acceptance:639 require JSON.stringify(envelope.error) to contain verify.max-concurrent-gate-batteries, but CLI failureOutcome suppresses config-shaped summary/hint and toErrorObject emits only fixed table fields (the key exists only in cause/detail). Implementation passes all other AC-01..AC-04/AC-08 assertions; cmd-pins 103 pass, typecheck green, cmd-gates 45 pass/3 fail, acceptance 9 pass/3 fail. Need acceptance-author correction of these assertions."
-    owner: "acceptance-author"
-    due: "PH-02"
-    raisedAt: "2026-12-20T04:47:42.610Z"
+blockers: []
 questions: []
 decisions: []
