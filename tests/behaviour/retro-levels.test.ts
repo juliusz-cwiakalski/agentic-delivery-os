@@ -174,6 +174,74 @@ describe("TC-RETRO-059 omitted level defaults to change and the locked surface h
     expect(collect.stderr).toContain("owning story");
   });
 
+  test("window report carries the additive landingShadow defaults and invokes the injected read once", async () => {
+    const fixture = makeRetroDir("level-window-landing-shadow");
+    let shadowReads = 0;
+    const report = await runRetro(["retro", "report", "--level", "window", "--json"], fixture, {
+      report: {
+        nowMs: Date.parse("2026-12-16T12:00:00.000Z"),
+        readHeldLandings: () => ({ ok: true, records: [] }),
+        readLandingShadow: () => {
+          shadowReads += 1;
+          return {
+            ok: true,
+            decisions: [],
+            transactions: [],
+            waivers: [],
+            questions: [],
+            answers: [],
+            heldLandings: [],
+          };
+        },
+      },
+    });
+    expect(report.exitCode).toBe(0);
+    expect(report.data).toMatchObject({
+      level: "window",
+      landingShadow: [],
+      landingShadowOmitted: 0,
+      landingShadowCounts: { agree: 0, disagree: 0, unobserved: 0 },
+    });
+    expect(shadowReads).toBe(1);
+    expect(fixture.auditQueries).toEqual([]);
+    expect(fixture.stateFamilyReads).toEqual([]);
+    expect(fixture.noteReads).toEqual([]);
+  });
+
+  test("change report stays four keys and never invokes the landing-shadow read", async () => {
+    const { fixture } = await seedCollected("level-change-landing-shadow");
+    let shadowReads = 0;
+    const report = await runRetro(["retro", "report", "--level", "change", "--json"], fixture, {
+      report: {
+        readLandingShadow: () => {
+          shadowReads += 1;
+          return {
+            ok: true,
+            decisions: [],
+            transactions: [],
+            waivers: [],
+            questions: [],
+            answers: [],
+            heldLandings: [],
+          };
+        },
+      },
+    });
+    expect(report.exitCode).toBe(0);
+    const data = report.data as Record<string, unknown> | undefined;
+    expect(data).toBeDefined();
+    expect(Object.keys(data ?? {}).sort()).toEqual([
+      "evidenceRefs",
+      "findings",
+      "followThrough",
+      "level",
+    ]);
+    expect(data?.landingShadow).toBeUndefined();
+    expect(data?.landingShadowOmitted).toBeUndefined();
+    expect(data?.landingShadowCounts).toBeUndefined();
+    expect(shadowReads).toBe(0);
+  });
+
   test("--json is accepted globally and --ref is not on the locked surface", async () => {
     const { fixture } = await seedCollected("level-json");
     const stated = await runRetro(["retro", "report", "--level", "change", "--json"], fixture);
