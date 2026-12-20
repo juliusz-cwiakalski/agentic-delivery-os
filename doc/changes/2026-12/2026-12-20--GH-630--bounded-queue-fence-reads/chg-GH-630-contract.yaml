@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-630"
-revision: 54
-generatedBy: "contract set@0.1.0"
+revision: 55
+generatedBy: "contract add@0.1.0"
 title: "Bound queue claim and mutation fence reads to live queue state"
 kind: "fix"
 changeType: "fix"
@@ -206,6 +206,31 @@ work:
           verify: [{cite: "cmd-queue-bounded"}, {cite: "cmd-queue-regression"}, {gate: "ts-typecheck"}]
       verify: [{cite: "cmd-queue-bounded"}, {cite: "cmd-queue-regression"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-05"
+      title: "Fix recoverQueueParks classification and fence tail bytes"
+      goal: "recoverQueueParks preserves the delivered fail-closed classification for malformed queue.entry and queue.dependency payloads on the bounded path, tests/behaviour/queue-park.test.ts pins the malformed-entry regression, tests/behaviour/queue-lane-lease-read-cost.test.ts counts every under-fence edge.readTail call across the whole fence hold and enforces the AC-01/AC-06 constant bounds, and renewDispatchLease keeps its narrower delivered public failure shape per DEC-09."
+      criteria: ["AC-01", "AC-06", "AC-08"]
+      paths:
+        - "packages/core/src/app/queue.ts"
+        - "tests/behaviour/queue-park.test.ts"
+        - "tests/behaviour/queue-lane-lease-read-cost.test.ts"
+      steps:
+        - id: "PH-05-S01"
+          action: "In packages/core/src/app/queue.ts restore full pre-fence fold classification on the recoverQueueParks bounded path (readQueueFold or foldFromVerifiedSnapshot validation, DEC-01/AC-08): malformed queue.entry and queue.dependency records with valid checksums fail closed with the delivered state.schema.mismatch or state.store.torn error and zero append or replaceDocument. Add TC-09 to tests/behaviour/queue-park.test.ts seeding a valid-checksum queue.entry payload with schema wrong.schema and asserting the fail-closed refusal and unchanged ledger. Keep bridge and bounded read behavior unchanged."
+          paths:
+            - "packages/core/src/app/queue.ts"
+            - "tests/behaviour/queue-park.test.ts"
+          verify: [{cite: "cmd-queue-park"}, {cite: "cmd-queue-regression"}, {gate: "ts-typecheck"}]
+        - id: "PH-05-S02"
+          action: "Update tests/behaviour/queue-lane-lease-read-cost.test.ts per AC-01/AC-06/DEC-08: remove the recentDepth-only readTail capture so every edge.readTail call between acquireFence and releaseFence is counted across the whole fence hold (recent-record, append, appendBatch and document-write tail reads alike), assert call count and total bytes within 5 calls and 5 * 262,144 bytes for the claim, 4 calls and 4 * 262,144 bytes for the mutation, 4 calls and 4 * 262,144 bytes for reconcileQueueLeases and 4 calls and 4 * 262,144 bytes for closeout apply on both fixture and control, and keep TC-01/TC-06 bounded readRecentRecords assertions and TC-07/TC-08 unchanged; verify the suite passes without source changes."
+          paths:
+            - "tests/behaviour/queue-lane-lease-read-cost.test.ts"
+          verify: [{cite: "cmd-queue-bounded"}, {cite: "cmd-queue-regression"}]
+      verify: [{cite: "cmd-queue-bounded"}, {cite: "cmd-queue-park"}, {cite: "cmd-queue-regression"}, {gate: "ts-typecheck"}]
+      dependsOn: ["PH-04"]
       handover:
         required: false
         nextInputs: []
