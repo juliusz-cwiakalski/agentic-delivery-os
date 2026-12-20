@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-565"
-revision: 35
+revision: 36
 generatedBy: "contract path-sync@0.1.0"
 title: "Landing owned by the engine: land on a green verdict, wake the CEO for an open gate"
 kind: "feature"
@@ -353,6 +353,7 @@ work:
         - "tests/checks/doc-conformance.test.ts"
         - {path: ".changeset/gh-565-engine-owned-landing-minor.md", edit: "add"}
         - "tests/structure/retro-contract.test.ts"
+        - {path: "tests/checks/contract-plugin-current.test.ts", access: "read"}
       steps:
         - id: "PH-05-S01"
           action: "Add optional landingShadow, landingShadowOmitted and landingShadowCounts {agree, disagree, unobserved} to RetroReportData for level window in packages/core/src/contracts/retro.ts; implement the bounded fold in packages/core/src/domain/retro.ts reading merge.landing-decision: records through the bounded injected readRecords port in the retro runtime composition, capped at RETRO_MAX_LANDING_SHADOWS 100 newest by recordedAt then ref, deriving closed ceoDecision landed|signed|waived|bounced|held|unobserved by the declared precedence from merged merge.transaction, merge.waiver, answered q-landing gate choices (sign the owner gate -> signed, waive with recorded reason -> waived, bounce with resume prompt -> bounced) and answered q-held held choices (resume lane with CI result -> bounced, waive with fix ticket as reference -> waived, wait for named fix -> held) and merge.held-landing held records with ref/head matching and recordedAt >= entry for headless records, applying the closed agreement table (unobserved; ready/land agree on landed only; gate/wake agree on signed/waived/bounced/landed; held/hold agree on held only) and falling through unknown choices, with empty listing, omitted 0, zero counts and evidenceRefs landing-shadow:unreadable on failed or torn read; keep change report four keys plus optional spend and collect --level window refusal unchanged; wire the injected read through edge.ts and production.ts and update the retro command reference only in PH-06."
