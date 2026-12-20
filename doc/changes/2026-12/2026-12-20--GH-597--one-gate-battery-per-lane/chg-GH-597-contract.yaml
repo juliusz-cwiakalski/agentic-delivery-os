@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-597"
-revision: 22
-generatedBy: "contract set@0.1.0"
+revision: 23
+generatedBy: "contract path-sync@0.1.0"
 title: "One gate battery per lane at a time, started by the runner"
 kind: "feature"
 changeType: "feat"
@@ -275,6 +275,7 @@ work:
         - {path: "doc/guides/change-lifecycle.md", access: "read"}
         - {path: ".ai/rules/testing-strategy.md", access: "read"}
         - {path: ".opencode/agents/fixer.md", access: "read"}
+        - "tests/fixtures/events/state-additivity-baseline.json"
       steps:
         - id: "PH-04-S01"
           action: "Run every cited proof and invariant command: cmd-verify-gates-lifecycle, cmd-verify-gates-corpus, cmd-verify-gates-persistence, cmd-verify-gates-head-mode, cmd-verify-gates-owner-composition, cmd-prompt, cmd-roles, cmd-plugin, cmd-docs, cmd-inventory, cmd-ports, cmd-changeset and cmd-typecheck all exit 0; confirm spec reconciliation, phrase anchors, the changeset before the aggregate gate run and the generated plugin current; run cmd-verify-gates-lifecycle."

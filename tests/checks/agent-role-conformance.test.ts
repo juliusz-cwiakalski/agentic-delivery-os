@@ -354,9 +354,7 @@ describe("GH-574 PH-02 the lane post-fix affected selection", () => {
       expect(body).toContain("out-of-scope follow-ups");
       expect(body).toContain("gates-state conventions run");
       expect(body).toContain("@pm invokes @runner");
-      expect(body).toContain(
-        "Delegate to @runner to run builds/tests/lint per repo conventions",
-      );
+      expect(body).toContain("Delegate to @runner to run builds/tests/lint per repo conventions");
       expect(body).toContain("one-run cap");
       expect(body).not.toContain("pm.md:459");
       expect(body).not.toContain("line 410");

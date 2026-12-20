@@ -9909,10 +9909,7 @@ const GH597_ROWS: readonly Gh597Row[] = [
       "`verify.gates.unavailable` at exit `2`",
       "| `VERIFY_GATES_BATTERY_STALE_MS` | 4 200 000 |",
     ],
-    stale: [
-      "no per-lane in-flight gate-battery guard",
-      "`QUALITY_GATES_TIMEOUT_MS` 1 800 000 ms",
-    ],
+    stale: ["no per-lane in-flight gate-battery guard", "`QUALITY_GATES_TIMEOUT_MS` 1 800 000 ms"],
   },
   {
     page: "doc/guides/change-lifecycle.md",
@@ -9972,9 +9969,7 @@ const GH597_ROWS: readonly Gh597Row[] = [
       "stays a neutral executor and carries no command-choice guidance except this gate-battery starter rule",
       "PM gates-state run and one-run cap are out-of-scope follow-ups",
     ],
-    stale: [
-      "stays a neutral executor and carries no command-choice guidance; for battery-form",
-    ],
+    stale: ["stays a neutral executor and carries no command-choice guidance; for battery-form"],
   },
   {
     page: ".ai/rules/testing-strategy.md",
@@ -10141,9 +10136,16 @@ describe("GH-597 TC-04 the reconciled documents state the per-lane guard, runner
       if (!missing.includes(`${page}: links.related_changes does not include GH-597`)) {
         failures.push(`${page}: removed GH-597 related_changes entry was not detected`);
       }
-      const wrongDistribution = text.replace(/^ados_distribution:.*$/mu, "ados_distribution: other");
+      const wrongDistribution = text.replace(
+        /^ados_distribution:.*$/mu,
+        "ados_distribution: other",
+      );
       const distributionMissing = gh597TraceViolations(page, wrongDistribution);
-      if (!distributionMissing.some((failure) => failure.includes("ados_distribution is not preserved"))) {
+      if (
+        !distributionMissing.some((failure) =>
+          failure.includes("ados_distribution is not preserved"),
+        )
+      ) {
         failures.push(`${page}: altered ados_distribution was not detected`);
       }
     }
