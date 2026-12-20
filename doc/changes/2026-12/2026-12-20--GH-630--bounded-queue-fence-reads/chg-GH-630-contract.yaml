@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-630"
-revision: 44
-generatedBy: "contract set@0.1.0"
+revision: 45
+generatedBy: "contract path-sync@0.1.0"
 title: "Bound queue claim and mutation fence reads to live queue state"
 kind: "fix"
 changeType: "fix"
@@ -168,7 +168,6 @@ work:
       paths:
         - {path: "doc/spec/features/feature-queue-ready.md", access: "read"}
         - "tests/checks/doc-conformance.test.ts"
-        - ".changeset/gh-630-bounded-queue-fence-reads-minor.md"
       steps:
         - id: "PH-03-S01"
           action: "Extend tests/checks/doc-conformance.test.ts with the queue spec read-rule case (TC-05) reading doc/spec/features/feature-queue-ready.md, normalising whitespace and asserting the exact sentences S1, S2, S3 and S4 appear and the existing pinned phrases remain present; with the case applied to base it fails where the sentences are absent."
