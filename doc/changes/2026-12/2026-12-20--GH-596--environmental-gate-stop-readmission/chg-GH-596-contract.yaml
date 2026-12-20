@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-596"
 revision: 10
-generatedBy: "contract path-sync@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Re-admit environmental gate stops when the host is quiet"
 kind: "feature"
 changeType: "feat"
@@ -455,7 +455,7 @@ work:
     - {path: "tests/behaviour/dispatch-resume-observation-rules.test.ts", reason: "Existing reference to messageIsFinal from an unchanged surface; this change adds additive environmental gate stop fields and lane keys without changing that named API contract."}
     - {path: "tests/behaviour/dispatch-resume-economics.test.ts", reason: "Existing reference to admitDispatchRestart from an unchanged surface; this change adds additive environmental gate stop fields and lane keys without changing that named API contract."}
 flags:
-  active: ["thin-coverage", "contract"]
+  active: ["thin-coverage", "contract", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "Adding stop fields to DispatchLaneRecord, writing an active stop record, or re-admitting a lane could regress the delivered peak-window park/resume path, lease admission, recorded-lane resume, the clean-exit terminal rows or byte-identical no-stop payloads.", mitigation: "Keep fields additive optional and TDR-0097's scoped supersession explicit, gate re-admission on a failed environmental quality-gates outcome recorded after that iteration's gate-stop reference instant at gates, keep non-environmental and all non-gate-stop cases on the delivered path, leave peak-window, resume-start-bound and lease machinery untouched, and verify with cmd-resume, cmd-freshspawn, cmd-peak, cmd-restating, cmd-parkcauses and ts-aggregate."}
