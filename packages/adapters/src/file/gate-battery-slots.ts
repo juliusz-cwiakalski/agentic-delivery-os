@@ -160,9 +160,8 @@ export const createGateBatterySlotStore = (
   const acquireDirectoryLock = (): string => {
     const deadline = Date.now() + LOCK_WAIT_TIMEOUT_MS;
     for (;;) {
-      const token = `${options.pid.toString(36)}-${Date.now().toString(36)}-${String(
-        (tempCounter += 1),
-      )}`;
+      tempCounter += 1;
+      const token = `${options.pid.toString(36)}-${Date.now().toString(36)}-${String(tempCounter)}`;
       try {
         const descriptor = openSync(lockPath, "wx", 0o600);
         try {
