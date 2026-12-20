@@ -45,6 +45,7 @@ import {
   createChangeLockPort,
   createChangeOpenItemsStore,
   createContractFileStore,
+  createGateBatterySlotStore,
   createHostIndexAccess,
   createNodeDispatchLogFileSystem,
   createNodeInstallFilePort,
@@ -721,8 +722,13 @@ import {
 import type { EntrypointComposer, EntrypointInvocationFact } from "./entrypoint.js";
 import { workingNameEnvironmentVariable } from "./entrypoint.js";
 import { PROMPT_REQUIRED_COMMANDS } from "./help/prompt-required-commands.js";
-import type { CommandDefinition, CommandProgram } from "./index.js";
-import { createSecretRegistry, type SecretRegistry } from "./index.js";
+import type { CliFailureTelemetryRecord, CommandDefinition, CommandProgram } from "./index.js";
+import {
+  type CliSink,
+  createSecretRegistry,
+  type SecretRegistry,
+  writeNoticeLine,
+} from "./index.js";
 import { createBehindClosures } from "./production-behind.js";
 import { createStateServiceRuntime } from "./service-main.js";
 
@@ -1629,6 +1635,12 @@ export type ProductionCompositionFacts = {
    */
   readonly registeredSecrets?: readonly string[];
   /**
+   * The optional stderr wait-line sink the launcher wires to its stderr stream
+   * (GH-582 DEC-03). Absent emits no visible waiting line; the line is redacted
+   * before it reaches the sink and never enters the stdout JSON envelope.
+   */
+  readonly waitLineSink?: CliSink;
+  /**
    * The live redaction registry the resolver's register-on-materialize hook
    * feeds (DM-7). The entrypoint path hands the invocation's registry here;
    * an embedder that composes without an entrypoint may inject its own.
@@ -1890,6 +1902,15 @@ const createLateBoundStateStore = (
   };
 };
 
+/** Preserve the optional failure telemetry sink across a program rewrite (GH-617). */
+const withPreservedFailureTelemetry = (
+  program: CommandProgram,
+  commands: Record<string, CommandDefinition>,
+): CommandProgram =>
+  program.failureTelemetry === undefined
+    ? { commands }
+    : { commands, failureTelemetry: program.failureTelemetry };
+
 /** Append one lazy warning to a handler outcome when the predicate became true. */
 const withLazyWarning = (
   program: CommandProgram,
@@ -1907,7 +1928,7 @@ const withLazyWarning = (
       },
     };
   }
-  return { commands };
+  return withPreservedFailureTelemetry(program, commands);
 };
 
 /** Append the bounded scope warnings to every composed handler's outcome. */
@@ -1927,7 +1948,7 @@ const withScopeWarnings = (
       },
     };
   }
-  return { commands };
+  return withPreservedFailureTelemetry(program, commands);
 };
 
 /**
@@ -3859,6 +3880,23 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             recordedAt: nowIso(),
             ...entry,
           })}\n`,
+          { mode: 0o600 },
+        );
+      } catch {
+        // Best effort: an unwritable artifact changes no exit code or payload.
+      }
+    };
+    // The host-local failure telemetry artifact (GH-617 DEC-03): one append-only
+    // JSONL line per runCli-derived fallback.internal report, beside the other
+    // host-local telemetry files and never a ledger record. Best effort: a
+    // missing or unwritable path changes no exit code or payload.
+    const failureTelemetryArtifactPath = `${stateDirectory}/failure-telemetry.${encodeURIComponent(workspaceId)}.jsonl`;
+    const failureTelemetry = (record: CliFailureTelemetryRecord): void => {
+      try {
+        if (!existsSync(stateDirectory)) return;
+        appendFileSync(
+          failureTelemetryArtifactPath,
+          `${JSON.stringify({ ...record, recordedAt: nowIso() })}\n`,
           { mode: 0o600 },
         );
       } catch {
@@ -6166,6 +6204,27 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // The lifecycle recorder's one non-gating `gate.outcome` append goes
         // through the same change capsule the other verify writers use.
         capsule: { append: (request) => changeCapsule.append(request) },
+        // GH-582 DEC-01/DEC-02/DEC-03: the resolved verify limit governs
+        // numbered slot admission under the host root, with process liveness
+        // injected and one redacted waiting line written to stderr through the
+        // launcher composition fact.
+        maxConcurrentGateBatteries: (() => {
+          const configured = verifyConfigurationNode("max-concurrent-gate-batteries");
+          return typeof configured === "number" ? configured : 2;
+        })(),
+        gateBatterySlots: (() => {
+          const processPort = createNodeProcessPort();
+          return createGateBatterySlotStore({
+            hostRoot,
+            pid: facts.processId ?? process.pid,
+            isAlive: (pid) => processPort.isAlive(pid),
+          });
+        })(),
+        writeWaitLine: (line) => {
+          const sink = facts.waitLineSink;
+          if (sink === undefined) return;
+          writeNoticeLine(sink, line, registeredSecrets ?? []);
+        },
         // GH-438 PH-06 (#93): the quality recorder reads every required proof
         // obligation's latest candidate gate.run and vault body so a green
         // aggregate exit never stands in for missing, stale or failing proof.
@@ -8541,6 +8600,30 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /**
+     * GH-611 A-1: resolve only the refs asked for, outside the claim fence.
+     * The composition supplies this resolver to `claimDispatchLease`; the claim
+     * asks it only for live leases its fenced read found and the snapshot lacks.
+     */
+    const resolveLiveDeclaredScopes = (refs: readonly string[]) => {
+      const lanes = readDispatchLanes(store);
+      const laneOf = (ref: string): { readonly worktreePath?: string } | undefined => {
+        if (!lanes.ok) return undefined;
+        let found: { readonly worktreePath?: string } | undefined;
+        for (const record of lanes.records) {
+          if (record.ref === ref) found = record;
+        }
+        return found;
+      };
+      return refs.map((ref) =>
+        readLiveDeclaredScope({
+          ref,
+          lane: laneOf(ref),
+          checkoutRoot: cwd,
+          fs: notesFs,
+        }),
+      );
+    };
+    /**
      * The admission declared-scope facts (GH-472 AC-03, DEC-05/PROOF-03).
      *
      * Read BEFORE the claim's fence: the requesting ref's own declared paths in
@@ -8558,7 +8641,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       requestingRef: string,
       resume: boolean,
     ):
-      | { readonly ok: true; readonly scope: QueueDeclaredScope | undefined }
+      | {
+          readonly ok: true;
+          readonly snapshot?: QueueDeclaredScope;
+          readonly requestingScopeUnreadable: boolean;
+        }
       | { readonly ok: false; readonly kind: "state"; readonly code: string }
       | {
           readonly ok: false;
@@ -8570,7 +8657,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         ? readActiveLeases(store, nowMs(), { resuming: { repository, ref: requestingRef } })
         : readActiveLeases(store, nowMs());
       if (!activeRead.ok) {
-        if (!resume) return { ok: true, scope: undefined };
+        if (!resume) return { ok: true, requestingScopeUnreadable: false };
         return { ok: false, kind: "state", code: activeRead.code };
       }
       const live = activeRead.active.filter(
@@ -8579,7 +8666,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       );
       const requested = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, requestingRef);
       if (requested.status === "unreadable") {
-        if (!resume || requested.rootAbsent === true) return { ok: true, scope: undefined };
+        if (!resume) return { ok: true, requestingScopeUnreadable: true };
+        if (requested.rootAbsent === true) return { ok: true, requestingScopeUnreadable: false };
         return {
           ok: false,
           kind: "queue",
@@ -8601,11 +8689,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       };
       return {
         ok: true,
-        scope: {
+        requestingScopeUnreadable: false,
+        snapshot: {
           requestedScope: requested.scope,
-          // A live lane with no record yet (still provisioning) or whose recorded
-          // worktree is gone is unreadable and fails admission closed; an
-          // in-checkout lane reads the invoking checkout (RFIND-22).
+          // A live lane with no record yet (still provisioning) or whose
+          // recorded worktree is gone is unreadable and fails admission closed;
+          // an in-checkout lane reads the invoking checkout (RFIND-22).
           live: live.map((lease) =>
             readLiveDeclaredScope({
               ref: lease.ref,
@@ -8617,6 +8706,23 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         },
       };
     };
+    const sessionActivityReadFor = (settings: HarnessSettings): DispatchTranscriptRead =>
+      facts.runObservationRead ??
+      facts.operatorTranscript ??
+      ((input) => {
+        try {
+          return createOpencodeTranscriptReader({
+            opener: createBunSqliteStoreOpener(),
+            storePath: settings.opencodeDatabasePath,
+          }).read(input);
+        } catch {
+          return { ok: false, reason: "unreadable" };
+        }
+      });
+    const supportsSessionIntrospectionFor = (): ((kind: HarnessKind) => boolean) =>
+      facts.runObservationCapability ??
+      facts.operatorSupportsIntrospection ??
+      ((kind) => harnessDeclaration(kind).lifecycleCapabilities.includes("session-introspection"));
 
     /**
      * GH-475 DEC-01: the checkout identity answers a stop request only for a ref
@@ -8879,7 +8985,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               ...(lane.paidBalance === undefined ? {} : { paidBalance: lane.paidBalance }),
               resume,
             },
-            ...(scopeResult.scope === undefined ? {} : { declaredScope: scopeResult.scope }),
+            ...(scopeResult.snapshot === undefined ? {} : { declaredScope: scopeResult.snapshot }),
+            ...(scopeResult.requestingScopeUnreadable ? { requestingScopeUnreadable: true } : {}),
+            resolveDeclaredScopes: (refs) => resolveLiveDeclaredScopes(refs),
+            sessionActivityRead: sessionActivityReadFor(settings),
+            supportsSessionIntrospection: supportsSessionIntrospectionFor(),
           });
           if (claim.ok) return claim;
           if (claim.kind === "internal") {
@@ -9137,24 +9247,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // supplies one, otherwise the delivered opencode reader over the resolved
       // store path, exactly as the operator runtime composes it. No instant is
       // ever fabricated: a failed resolution answers the closed absence.
-      sessionActivityRead:
-        facts.runObservationRead ??
-        facts.operatorTranscript ??
-        ((input) => {
-          try {
-            return createOpencodeTranscriptReader({
-              opener: createBunSqliteStoreOpener(),
-              storePath: settings.opencodeDatabasePath,
-            }).read(input);
-          } catch {
-            return { ok: false, reason: "unreadable" };
-          }
-        }),
-      supportsSessionIntrospection:
-        facts.runObservationCapability ??
-        facts.operatorSupportsIntrospection ??
-        ((kind) =>
-          harnessDeclaration(kind).lifecycleCapabilities.includes("session-introspection")),
+      sessionActivityRead: sessionActivityReadFor(settings),
+      supportsSessionIntrospection: supportsSessionIntrospectionFor(),
       waitForCadence,
       // The lane resolver seam (GH-347 API-3, AC-F9-2): the one function that
       // resolves the newest recorded lane carrying a session identity.
@@ -15339,6 +15433,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         closeout: createCloseoutCommandDefinition(closeoutWithMeasurement),
         message: createMessageCommandDefinition(messageRuntime),
       },
+      failureTelemetry,
     };
     // An invocation outside every checkout keeps the declared `unbound` scope,
     // its exit code, and nothing registered: only one bounded warning changes.

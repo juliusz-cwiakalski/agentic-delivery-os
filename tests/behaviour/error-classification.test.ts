@@ -12,7 +12,11 @@ import {
   classifyThrown,
   resolveAppErrorCode,
 } from "../../packages/cli/src/classify";
-import { type CliDependencies, runCli } from "../../packages/cli/src/index";
+import {
+  type CliDependencies,
+  type CliFailureTelemetryRecord,
+  runCli,
+} from "../../packages/cli/src/index";
 import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
 import {
   ERROR_TABLE,
@@ -637,5 +641,280 @@ describe("TC-CREDNAME-007 the trusted-refusal marker is narrow and required", ()
       classifyDomainKind("config", "config.value.invalid").summary,
     );
     expect(envelope.error?.remediationHint).not.toBe(hint);
+  });
+});
+
+describe("GH-617 runCli-derived fallback.internal underlying and failure telemetry", () => {
+  const CANARY = "planted-failure-telemetry-secret-canary-617";
+
+  const brandFixture = () => {
+    const branded = resolveBrandIdentity({ workingName: "Fixture" });
+    if (!branded.ok) throw new Error("invalid fixture brand");
+    return branded.value;
+  };
+
+  type ProbeRun = {
+    readonly exit: number;
+    readonly stdout: string;
+    readonly stderr: string;
+    readonly envelope?: Record<string, unknown>;
+    readonly telemetry: CliFailureTelemetryRecord[];
+  };
+
+  const runProbe = async (
+    handler: () => unknown | Promise<unknown>,
+    options: { readonly args?: readonly string[]; readonly secrets?: readonly string[] } = {},
+  ): Promise<ProbeRun> => {
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    const telemetry: CliFailureTelemetryRecord[] = [];
+    const deps: CliDependencies = {
+      brand: brandFixture(),
+      clock: { now: () => 1 },
+      newRunId: () => "run-underlying-fixture",
+      secrets: options.secrets ?? [CANARY],
+      program: {
+        commands: { probe: { handler } },
+        failureTelemetry: (record) => {
+          telemetry.push(record);
+        },
+      },
+    };
+    const exit = await runCli(
+      options.args ?? ["probe", "--json", "--verbose"],
+      {
+        stdout: { write: (text) => stdout.push(text) },
+        stderr: { write: (text) => stderr.push(text) },
+      },
+      deps,
+    );
+    const text = stdout.join("");
+    return {
+      exit,
+      stdout: text,
+      stderr: stderr.join(""),
+      ...(text.trim().length === 0
+        ? {}
+        : { envelope: JSON.parse(text) as Record<string, unknown> }),
+      telemetry,
+    };
+  };
+
+  test("a thrown TypeError projects detail.underlying TypeError and records one telemetry record", async () => {
+    const run = await runProbe(() => {
+      throw new TypeError(`failed at /home/somebody with ${CANARY}\n    at leaked.stack`);
+    });
+    expect(run.exit).toBe(2);
+    const envelope = run.envelope ?? {};
+    expect(envelope.exitCode).toBe(2);
+    expect((envelope.error as Record<string, unknown>).code).toBe(FALLBACK_INTERNAL_CODE);
+    expect(envelope.detail).toEqual({ underlying: "TypeError" });
+    expect(run.telemetry).toEqual([
+      {
+        schemaId: "delivery.failure.telemetry.v1",
+        runId: "run-underlying-fixture",
+        identity: FALLBACK_INTERNAL_CODE,
+        underlying: "TypeError",
+        exitCode: 2,
+      },
+    ]);
+    for (const surface of [
+      run.stdout,
+      run.stderr,
+      JSON.stringify(envelope),
+      JSON.stringify(run.telemetry),
+    ]) {
+      expect(surface).not.toContain(CANARY);
+      expect(surface).not.toContain("/home/somebody");
+      expect(surface).not.toContain("leaked.stack");
+    }
+  });
+
+  test("a plain thrown Error maps to the constant token Error", async () => {
+    const run = await runProbe(() => {
+      throw new Error(`plain error ${CANARY}`);
+    });
+    expect(run.exit).toBe(2);
+    expect(run.envelope?.detail).toEqual({ underlying: "Error" });
+    expect(run.telemetry[0]).toEqual({
+      schemaId: "delivery.failure.telemetry.v1",
+      runId: "run-underlying-fixture",
+      identity: FALLBACK_INTERNAL_CODE,
+      underlying: "Error",
+      exitCode: 2,
+    });
+    for (const surface of [
+      run.stdout,
+      run.stderr,
+      JSON.stringify(run.envelope ?? {}),
+      JSON.stringify(run.telemetry),
+    ]) {
+      expect(surface).not.toContain(CANARY);
+    }
+  });
+
+  test("a returned failure with a declared code under an undeclared kind carries that declared code", async () => {
+    const run = await runProbe(() => ({
+      error: {
+        kind: "mystery",
+        code: "state.store.torn",
+        message: CANARY,
+        stack: `stack ${CANARY}`,
+      },
+    }));
+    expect(run.exit).toBe(2);
+    const error = run.envelope?.error as Record<string, unknown> | undefined;
+    expect(error?.code).toBe(FALLBACK_INTERNAL_CODE);
+    expect(run.envelope?.detail).toEqual({ underlying: "state.store.torn" });
+    expect(run.telemetry[0]).toMatchObject({
+      identity: FALLBACK_INTERNAL_CODE,
+      underlying: "state.store.torn",
+      exitCode: 2,
+    });
+    for (const surface of [
+      run.stdout,
+      run.stderr,
+      JSON.stringify(run.envelope ?? {}),
+      JSON.stringify(run.telemetry),
+    ]) {
+      expect(surface).not.toContain(CANARY);
+    }
+  });
+
+  test("a returned fallback.internal refusal under an unclassifiable kind keeps a safe explicit underlying", async () => {
+    const run = await runProbe(() => ({
+      error: {
+        kind: "mystery",
+        code: "mystery.unknown",
+        detail: { underlying: "safe-token:617" },
+      },
+    }));
+    expect(run.exit).toBe(2);
+    const error = run.envelope?.error as Record<string, unknown> | undefined;
+    expect(error?.code).toBe(FALLBACK_INTERNAL_CODE);
+    expect(run.envelope?.detail).toEqual({ underlying: "safe-token:617" });
+    expect(run.telemetry[0]).toEqual({
+      schemaId: "delivery.failure.telemetry.v1",
+      runId: "run-underlying-fixture",
+      identity: FALLBACK_INTERNAL_CODE,
+      underlying: "safe-token:617",
+      exitCode: 2,
+    });
+  });
+
+  test("non-matching and over-bound explicit underlying values are dropped", async () => {
+    for (const invalid of [
+      "TypeError\n    at leaked.stack",
+      "TypeError: raw message",
+      "a".repeat(129),
+      "1leading-digit",
+      "with spaces",
+    ]) {
+      const run = await runProbe(() => ({
+        error: { kind: "mystery", detail: { underlying: invalid } },
+      }));
+      expect(run.exit).toBe(2);
+      expect(run.envelope?.detail, invalid).toEqual({ underlying: "undeclared-kind" });
+      expect(run.telemetry[0]?.underlying, invalid).toBe("undeclared-kind");
+      expect(run.stdout + run.stderr + JSON.stringify(run.telemetry), invalid).not.toContain(
+        invalid,
+      );
+    }
+  });
+
+  test("a registered secret explicit detail.underlying is redacted in the envelope and the telemetry record", async () => {
+    const registeredSecret = "planted.secret-token:617-redaction";
+    const run = await runProbe(
+      () => ({
+        error: {
+          kind: "mystery",
+          code: "mystery.unknown",
+          detail: { underlying: registeredSecret },
+        },
+      }),
+      { secrets: [registeredSecret] },
+    );
+    expect(run.exit).toBe(2);
+    const error = run.envelope?.error as Record<string, unknown> | undefined;
+    expect(error?.code).toBe(FALLBACK_INTERNAL_CODE);
+    expect(run.envelope?.detail).toEqual({ underlying: "[redacted]" });
+    expect(run.telemetry).toEqual([
+      {
+        schemaId: "delivery.failure.telemetry.v1",
+        runId: "run-underlying-fixture",
+        identity: FALLBACK_INTERNAL_CODE,
+        underlying: "[redacted]",
+        exitCode: 2,
+      },
+    ]);
+    for (const surface of [
+      run.stdout,
+      run.stderr,
+      JSON.stringify(run.envelope ?? {}),
+      JSON.stringify(run.telemetry),
+    ]) {
+      expect(surface).not.toContain(registeredSecret);
+    }
+  });
+
+  test("a kind-only fallback refusal is runCli-derived with unclassified underlying and one sink call", async () => {
+    const run = await runProbe(() => ({
+      error: { kind: "fallback", summary: "kind-only fallback refusal" },
+    }));
+    expect(run.exit).toBe(2);
+    const error = run.envelope?.error as Record<string, unknown> | undefined;
+    expect(error?.code).toBe(FALLBACK_INTERNAL_CODE);
+    expect(run.envelope?.detail).toEqual({ underlying: "unclassified" });
+    expect(run.telemetry).toEqual([
+      {
+        schemaId: "delivery.failure.telemetry.v1",
+        runId: "run-underlying-fixture",
+        identity: FALLBACK_INTERNAL_CODE,
+        underlying: "unclassified",
+        exitCode: 2,
+      },
+    ]);
+    for (const surface of [
+      run.stdout,
+      run.stderr,
+      JSON.stringify(run.envelope ?? {}),
+      JSON.stringify(run.telemetry),
+    ]) {
+      expect(surface).not.toContain(CANARY);
+    }
+  });
+
+  test("a handler-returned (fallback, fallback.internal) refusal keeps its bytes with no detail and no sink call", async () => {
+    const refusal = {
+      error: {
+        kind: "fallback",
+        code: FALLBACK_INTERNAL_CODE,
+        summary: "handler-declared containment refusal",
+      },
+    };
+    const run = await runProbe(() => refusal);
+    expect(run.exit).toBe(2);
+    expect(run.telemetry).toEqual([]);
+    expect(run.stdout).toBe(
+      `${JSON.stringify(
+        {
+          schemaVersion: "delivery.result.v1",
+          runId: "run-underlying-fixture",
+          exitCode: 2,
+          timing: { totalMs: 0 },
+          error: {
+            code: FALLBACK_INTERNAL_CODE,
+            category: "platform",
+            retryable: false,
+            consequence: "unknown",
+            remediationHint:
+              "Inspect the diagnostics stream and report the failure if it persists.",
+            summary: "handler-declared containment refusal",
+          },
+        },
+        null,
+        2,
+      )}\n`,
+    );
   });
 });

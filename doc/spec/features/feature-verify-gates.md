@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-VERIFY-GATES
 status: Current
 created: 2026-10-31
-last_updated: 2026-12-17
+last_updated: 2026-12-20
 owners: ["engineering"]
 service: delivery-os
-summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the additive non-head `--quality-gates` lifecycle recorder that runs `package.json` `scripts.check` once, reads parsed test-execution counts and recorded obligation statuses for the execution-evidence gate when composed, and appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite while writing no merge record and reading no ledger or CI, the two-leg obligation runner and its closed statuses and red kinds, audited obligation waivers, the obligation watchlist and its owner gates, the reviewer's fault-set and removal mutation check, and the host-level evidence vault with provenance, trust levels, retention, caps and availability, the declared fast and full gate tiers with their gate-set identities, the product tree, merge-base and toolchain identities with their exclusion rule, the identity-scoped reuse of a green full-tier outcome, and the `verify gate-run` verb, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits."
+summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the additive non-head `--quality-gates` lifecycle recorder that runs `package.json` `scripts.check` once, reads parsed test-execution counts and recorded obligation statuses for the execution-evidence gate when composed, and appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite while writing no merge record and reading no ledger or CI, its green post-record exit `0` with a bounded deterministic `--quality-gates` human summary and the `post-success-render-failed` warning identity on a post-record presentation failure, the two-leg obligation runner and its closed statuses and red kinds, audited obligation waivers, the obligation watchlist and its owner gates, the reviewer's fault-set and removal mutation check, and the host-level evidence vault with provenance, trust levels, retention, caps and availability, the declared fast and full gate tiers with their gate-set identities, the product tree, merge-base and toolchain identities with their exclusion rule, the identity-scoped reuse of a green full-tier outcome, and the `verify gate-run` verb, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits."
 links:
-  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-596"]
+  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-582", "GH-596", "GH-617"]
   related_decisions: ["ADR-0003", "ADR-0006", "TDR-0005", "TDR-0032", "TDR-0094", "TDR-0097"]
   contracts:
     - "packages/core/src/contracts/verify-gates.ts"
@@ -168,12 +168,84 @@ run reports `verify.gates.failed` at exit `1` after the same append. It writes
 no `merge.gate-verification` record, reads no pm-notes ledger, no gate-set
 declaration and no CI, and adds no error-table row.
 
+After the `gate.outcome` record is written, a green `--quality-gates` run exits
+`0`. The quality-gates human output is a bounded deterministic summary rendered
+by the verify definition's own `humanText` dispatch without citation dereference
+or captured aggregate output: a header
+`${brand.binaryName} verify gates <changeRef>  <verdict>  <passed>/<gates>` and
+one `<id>  <verdict>  <reason>` line per gate, plus one bounded
+`capsule: not appended (<code>)` line when the optional capsule disclosure
+reports `appended: false` (the disclosure code, or `unknown` when absent). A
+post-record presentation failure — a failing `exitProjection`, `humanText` or
+stream creation after the handler succeeded and the record landed — never
+reclassifies the recorded success: the successful data and its computed
+projected exit code remain intact (`0` only for a success projection; a
+non-success projection such as `user-validation` or `attention` at exit `1`, or
+`platform-provider` at exit `2`, keeps its projected exit code), only the
+failed human text and stream are reset, and stderr carries the redacted warning
+line `${brand.binaryName}: warning: post-success-render-failed` in every mode
+rather than `fallback.internal` at exit `2`. The JSON payload and `gate.outcome`
+record shape stay unchanged. A `runCli`-derived `fallback.internal` failure
+envelope carries its bounded identifier-only `detail.underlying` identity under
+[Result Contract](feature-result-contract.md).
+
 The workflow fold's `gatesGreen` fact accepts the lifecycle identity beside
 `delivery.merge.gates.v1`, so `workflow next` completes `gates` over this
 outcome. The two identities stay distinct: the merge transaction still requires
 its own fresh full `delivery.merge.gates.v1` battery, and a green
 `delivery.quality-gates.v1` outcome never satisfies the merge's freshness
 envelope ([Merge and Verify Deploy](feature-merge-verify-deploy.md)).
+
+**Recorder concurrency limit and slot admission.** The recorder caps concurrent
+lifecycle quality-gates batteries on one host root under
+`verify.max-concurrent-gate-batteries` (integer >= 1, shipped default 2; an
+absent or partial `verify` declaration resolves to 2, a non-integer or value
+below 1 is refused `config.value.invalid` at that key before any slot
+acquisition or aggregate start, and a non-number is refused at the configuration
+schema layer as `config.value.invalid`). The limit governs only the lifecycle
+recorder `verify gates <ref> --quality-gates`. A slot is one numbered slot file,
+`slot-01` to `slot-<limit>`, under `<hostRoot>/gate-battery-slots/` under the
+resolved host root, shared by lifecycle recorder invocations on that host using
+that host root. A per-directory exclusive `.lock` file serializes stale
+reaping, claiming and release across recorder processes: the lock records the
+owner pid and a token, its acquisition waits up to 30 s, and a lock whose owner
+pid is dead or an unparseable lock older than 5 s is stolen through a verified
+atomic-rename swap that compares the observed lock content and restores a
+fresher lock. Acquisition claims a numbered slot with an exclusive create
+(`wx`, mode 0600) that is itself the admission, so there is no count-then-claim
+race; an `EEXIST` moves to the next numbered slot. Its holder `{ changeRef, pid,
+acquiredAt }` is published through a temporary file and atomic rename, so a
+written holder is complete and visible in the `heldBy` holder list and the
+waiting line. Each acquisition first reaps stale dead-pid holder records whose
+recorded pid is not alive through the injected process-liveness check, while a
+live holder pid is never reaped, and reaps a corrupt or empty holder file only
+after a 30 s grace (30 000 ms); release removes the claimed holder file in a
+`finally` around the aggregate on pass, fail, timeout and throw. A lock failure
+or slot-store read or write failure refuses `verify.gates.unavailable` before
+the aggregate runs and appends no `gate.outcome`.
+
+When no numbered slot can be claimed because the configured limit of live
+holders is reached, the recorder emits exactly one waiting line before its
+first sleep, within 1 s (`GATE_BATTERY_WAIT_LINE_BOUND_MS` 1000 ms) of first
+being blocked, in the format `waiting for a gate battery slot (limit <limit>;
+held by <sorted holder lane change refs joined by ", ">)`, naming the limit and
+the holder lane change refs (the resolved configured value); production writes
+one redacted line to the invocation's stderr stream keeping stdout JSON valid. The line is not repeated when holders change and no maximum wait timeout
+is added. The recorder uses `GATE_BATTERY_POLL_INTERVAL_MS` 5000 ms and polls no
+faster than 5000 ms between acquisition attempts. Waiting duration is
+measured with the injected clock from before the first acquisition attempt to
+acquisition, and the lifecycle `gate.outcome` payload records `waitSeconds` as
+`Math.round(waitedMs / 1000)`, a non-negative integer, 0 for an immediate call
+that emits no waiting line; `waitSeconds` is the optional sixth wait-record key
+while the five provenance keys `tier`, `productTreeHash`, `baseTreeHash`,
+`toolchainHash` and `reusedFromSha` stay unchanged.
+
+The merge battery `verify gates <ref>`, the `--head` read, `verify gate-run`
+including `--tier full`, a direct `pnpm check` and green-outcome reuse take no
+slot, emit no waiting line and are uncoordinated and unchanged. Different host
+roots (for example an isolated `JAISHIP_STATE_DIR`) do not coordinate with each
+other, so the rule is a recorder limit and not a host-wide guarantee for every
+battery starter.
 
 ### Environmental gate-stop classification input (GH-596, TDR-0097)
 
@@ -772,7 +844,7 @@ unreadable tree, merge base or pin set reports `verify.gates.unavailable`.
 
 ## Capsule gate append
 
-After the gate-verification state append, a full battery evaluation that is not refused for narrowed suite breadth also appends one `gate.outcome` capsule event when a capsule producer port is injected; a `verify.narrowed-scope` refusal appends no capsule event. The `--quality-gates` recorder is the other producer of the same event shape: it appends its one lifecycle `gate.outcome` and no state record at all. The event carries the gate-set identity (`<schemaVersion>:<id,id,...>`), the head SHA, and one bounded `{gateId, verdict, reason}` entry per evaluated gate. The event key is derived from the gate-set identity and head SHA, so a re-run of the same evaluation appends nothing. `verify gate-run` appends one `gate.outcome` the same way for every evaluated tier, under the tier's gate-set identity and the identity-scoped key ([Gate tiers and outcome reuse](#gate-tiers-and-outcome-reuse)). The append is non-gating: a failed or thrown append becomes a bounded `capsule` disclosure on the success data or on the classified failure envelope, and the gate verdicts, the verification record, and the exit projection are unchanged. The capsule contract is in [Change Capsule](feature-capsule.md).
+After the gate-verification state append, a full battery evaluation that is not refused for narrowed suite breadth also appends one `gate.outcome` capsule event when a capsule producer port is injected; a `verify.narrowed-scope` refusal appends no capsule event. The `--quality-gates` recorder is the other producer of the same event shape: it appends its one lifecycle `gate.outcome` and no state record at all. The event carries the gate-set identity (`<schemaVersion>:<id,id,...>`), the head SHA, and one bounded `{gateId, verdict, reason}` entry per evaluated gate. The event key is derived from the gate-set identity and head SHA, so a re-run of the same evaluation appends nothing. `verify gate-run` appends one `gate.outcome` the same way for every evaluated tier, under the tier's gate-set identity and the identity-scoped key ([Gate tiers and outcome reuse](#gate-tiers-and-outcome-reuse)). The append is non-gating: a failed or thrown append becomes a bounded `capsule` disclosure on the success data or on the classified failure envelope, the quality-gates human summary adds one bounded `capsule: not appended (<code>)` line when the disclosure reports `appended: false`, and the gate verdicts, the verification record, and the exit projection are unchanged. The capsule contract is in [Change Capsule](feature-capsule.md).
 
 ## Related
 

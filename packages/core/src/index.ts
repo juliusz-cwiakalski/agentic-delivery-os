@@ -143,8 +143,8 @@ export {
   type OpenSyncSummary,
   type OpenSyncVerificationFact,
   type OpenSyncVerifyResult,
-  runOpenSync,
   runLaneSync,
+  runOpenSync,
 } from "./app/dispatch-lane-sync.js";
 export {
   newestDispatchLaneWorktreePaths,
@@ -292,15 +292,31 @@ export {
   type DispatchLeaseRenewalOutcome,
   daemonEvidenceClass,
   declareQueueEntry,
+  deriveCiFailureEvidence,
   differingIdentityCount,
   dispatchAdmissionRefusal,
   dispatchEvidenceClass,
   endedSessionRecord,
+  evaluateHeldLanding,
   evidenceClassContribution,
+  failingChecksOfPage,
   foldCounts,
   foldDeliveryEvidence,
   foldSeatBinding,
   freshSessionTitle,
+  type HeldLandingAppendResult,
+  type HeldLandingCheckRunPage,
+  type HeldLandingCheckRunsRead,
+  type HeldLandingEvaluationInput,
+  type HeldLandingEvaluationOutcome,
+  type HeldLandingEvaluationPorts,
+  type HeldLandingEvaluationResult,
+  type HeldLandingEvidenceDerivation,
+  type HeldLandingOpenRequest,
+  type HeldLandingOpenRequestsRead,
+  type HeldLandingRecordsRead,
+  type HeldLandingWorkflowEvidenceRead,
+  isGreenCheckRunPage,
   type LaneLiveness,
   LOOP_EVIDENCE_CLASSES,
   type LoopCoordinatorRead,
@@ -395,24 +411,6 @@ export {
   seatBindingVerificationView,
   sessionRecordFrom,
   stateServiceUnitName,
-} from "./app/index.js";
-export {
-  deriveCiFailureEvidence,
-  evaluateHeldLanding,
-  failingChecksOfPage,
-  isGreenCheckRunPage,
-  type HeldLandingAppendResult,
-  type HeldLandingCheckRunPage,
-  type HeldLandingCheckRunsRead,
-  type HeldLandingEvaluationInput,
-  type HeldLandingEvaluationOutcome,
-  type HeldLandingEvaluationPorts,
-  type HeldLandingEvaluationResult,
-  type HeldLandingEvidenceDerivation,
-  type HeldLandingOpenRequest,
-  type HeldLandingOpenRequestsRead,
-  type HeldLandingRecordsRead,
-  type HeldLandingWorkflowEvidenceRead,
 } from "./app/index.js";
 // The co-built sync-record-plus-async-intent seam (GH-490 API-3).
 export {
@@ -650,6 +648,34 @@ export {
   type GateTierId,
   type VerifyTiersDeclaration,
 } from "./contracts/gate-tier.js";
+export {
+  CI_EVIDENCE_BASE_FAILURE_LIMIT,
+  CI_EVIDENCE_PEER_PR_LIMIT,
+  CI_FAILURE_CLASSES,
+  CI_FAILURE_CLASSIFIER_BASES,
+  type CiFailureClass,
+  type CiFailureClassifierBasis,
+  HELD_EVIDENCE_REFRESH_MS,
+  MERGE_EVIDENCE_ATTEMPT_LIMIT,
+  MERGE_EVIDENCE_ATTEMPTS_LIST_READS,
+  MERGE_EVIDENCE_JOBS_READS,
+  MERGE_EVIDENCE_MAX_REQUESTS,
+  MERGE_EVIDENCE_WORKFLOW_REQUEST_BUDGET,
+  MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT,
+  MERGE_HELD_LANDING_BUDGET_DEFAULT_SECONDS,
+  MERGE_HELD_LANDING_BUDGET_KEY,
+  MERGE_HELD_LANDING_RECORD_KIND,
+  MERGE_HELD_LANDING_SCHEMA,
+  MERGE_HELD_LANDING_STATUSES,
+  MERGE_WAIVER_REFUSAL_REASONS,
+  type MergeHeldLandingRecord,
+  type MergeHeldLandingStatus,
+  type MergeHeldLandingWake,
+  type MergeWorkflowRunAttempt,
+  type MergeWorkflowRunEvidence,
+  type MergeWorkflowRunJob,
+  RETRO_MAX_HELD_EPISODES,
+} from "./contracts/index.js";
 // GH-346: the install lifecycle contracts and its pure domain (DM-2..DM-6).
 export {
   INSTALL_DEFINITIONS_CONDITIONS,
@@ -920,8 +946,6 @@ export {
   type SurfaceMapParseResult,
   type SurfaceMapPatternFlag,
 } from "./contracts/surface-map.js";
-// The security/data acceptance phase-order guard (GH-438 PH-02; AC-08).
-// The acceptance-path immutability guard (GH-438 PH-05; AC-08, DEC-08).
 export {
   ACCEPTANCE_AUTHOR_IDENTITY,
   ACCEPTANCE_PHASE_ORDER_FLAGS,
@@ -1332,6 +1356,15 @@ export {
   parseLcovCoverage,
   proposeFlags,
 } from "./domain/flag-proposal.js";
+// The security/data acceptance phase-order guard (GH-438 PH-02; AC-08).
+// The acceptance-path immutability guard (GH-438 PH-05; AC-08, DEC-08).
+export {
+  formatGateBatteryWaitLine,
+  GATE_BATTERY_LIMIT_KEY,
+  type GateBatteryLimitValidation,
+  gateBatteryWaitSeconds,
+  validateGateBatteryLimit,
+} from "./domain/gate-battery.js";
 // The queue declaration and graph-folding policy (GH-237 F-1, DM-1, DM-2,
 // DM-12, DM-13): canonical refs, repository-key normalization, acyclic edge
 // validation, superseding projection, and the rebuildable graph fold.
@@ -1751,8 +1784,10 @@ export {
   evidenceCorpus,
   evidencePathViolations,
   expectedSetValid,
+  extractFirstFailingFile,
   extractVerifySuiteMapNode,
   failedJobNames,
+  failingDiagnosticExcerpt,
   findFinding,
   findingClasses,
   firstPhaseDivergence,
@@ -2056,6 +2091,7 @@ export {
   parseHandoverValue,
   parseOpenItemsValue,
   parseStateApplyOperations,
+  parseStaticCheckCitations,
   parseStepIdentifier,
   pathOf,
   payloadFieldViolations,
@@ -2206,6 +2242,7 @@ export {
   resolvePathRecord,
   resolveQueueWeight,
   resolveRankClass,
+  resolveStaticChecks,
   resolveVerifyEvidencePaths,
   resolveVerifySuiteBreadth,
   resolveVerifySuiteMap,
@@ -2228,8 +2265,6 @@ export {
   SERVED_READ_AMPLIFICATION_TARGET,
   SHIPPED_DETECTION_BOUND_MS,
   type SpendChangeInput,
-  type StaticCheckCitationsParse,
-  type StaticCheckResolution,
   type SpendJoinEvent,
   type SpendJoinGateEvent,
   type SpendJoinInput,
@@ -2248,6 +2283,8 @@ export {
   type StateApplyReport,
   type StateApplyRequest,
   type StateApplyRuntime,
+  type StaticCheckCitationsParse,
+  type StaticCheckResolution,
   sameGateIdentity,
   sanitizeCommitMessage,
   scannedStrings,
@@ -2266,10 +2303,6 @@ export {
   sourceIdentifiersOf,
   spendChangeFigureIds,
   spendChangeTokens,
-  extractFirstFailingFile,
-  failingDiagnosticExcerpt,
-  parseStaticCheckCitations,
-  resolveStaticChecks,
   staticPrefix,
   suiteBreadthCitationOf,
   suiteMapReadOfDocument,
@@ -2515,6 +2548,24 @@ export {
   parentDirectory,
   resolveLaneWorktreeRoot,
 } from "./domain/lane-worktree-plan.js";
+// GH-422 DEC-3/DM-2: the agent-keyed binding variable derivation (the same
+// token rule the seat-keyed name uses), exported at the package root for the
+// invariant and the composition.
+export {
+  type CiFailureClassification,
+  type CiFailureEvidenceBundle,
+  classifyCiFailure,
+  heldLandingAgeMs,
+  heldLandingBudgetMs,
+  heldLandingWakeQuestionId,
+  isCiFailureEvidenceIncomplete,
+  isHeldBudgetDue,
+  isHeldEvidenceFresh,
+  MERGE_EVIDENCE_READ_ORDER,
+  type MergeEvidenceRequestPlan,
+  mergeEvidenceRequestPlan,
+  resolveHeldLandingBudgetSeconds,
+} from "./domain/merge-held-landing.js";
 // GH-299: the pure metrics report domain and its bounded human renderer.
 export {
   BASELINE_ENTRY_DECLARATIONS,
@@ -2812,52 +2863,6 @@ export {
   workflowTransitionPayload,
   wrapMessageText,
 } from "./messages/index.js";
-// GH-422 DEC-3/DM-2: the agent-keyed binding variable derivation (the same
-// token rule the seat-keyed name uses), exported at the package root for the
-// invariant and the composition.
-export {
-  type CiFailureClassification,
-  type CiFailureEvidenceBundle,
-  classifyCiFailure,
-  heldLandingAgeMs,
-  heldLandingBudgetMs,
-  heldLandingWakeQuestionId,
-  isCiFailureEvidenceIncomplete,
-  isHeldBudgetDue,
-  isHeldEvidenceFresh,
-  MERGE_EVIDENCE_READ_ORDER,
-  type MergeEvidenceRequestPlan,
-  mergeEvidenceRequestPlan,
-  resolveHeldLandingBudgetSeconds,
-} from "./domain/merge-held-landing.js";
-export {
-  CI_EVIDENCE_BASE_FAILURE_LIMIT,
-  CI_EVIDENCE_PEER_PR_LIMIT,
-  CI_FAILURE_CLASSES,
-  CI_FAILURE_CLASSIFIER_BASES,
-  HELD_EVIDENCE_REFRESH_MS,
-  MERGE_EVIDENCE_ATTEMPT_LIMIT,
-  MERGE_EVIDENCE_ATTEMPTS_LIST_READS,
-  MERGE_EVIDENCE_JOBS_READS,
-  MERGE_EVIDENCE_MAX_REQUESTS,
-  MERGE_EVIDENCE_WORKFLOW_REQUEST_BUDGET,
-  MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT,
-  MERGE_HELD_LANDING_BUDGET_DEFAULT_SECONDS,
-  MERGE_HELD_LANDING_BUDGET_KEY,
-  MERGE_HELD_LANDING_RECORD_KIND,
-  MERGE_HELD_LANDING_SCHEMA,
-  MERGE_HELD_LANDING_STATUSES,
-  MERGE_WAIVER_REFUSAL_REASONS,
-  RETRO_MAX_HELD_EPISODES,
-  type CiFailureClass,
-  type CiFailureClassifierBasis,
-  type MergeHeldLandingRecord,
-  type MergeHeldLandingStatus,
-  type MergeHeldLandingWake,
-  type MergeWorkflowRunAttempt,
-  type MergeWorkflowRunEvidence,
-  type MergeWorkflowRunJob,
-} from "./contracts/index.js";
 export { envRecordNameForAgent } from "./provider/profile-env-record.js";
 // GH-299: the verified metrics read composition over the delivered seams.
 export {

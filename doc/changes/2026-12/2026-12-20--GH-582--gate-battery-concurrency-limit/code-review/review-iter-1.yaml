@@ -1,0 +1,58 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-582
+branch: feat/GH-582/gate-battery-concurrency-limit
+status: FAIL
+summary: "The lifecycle recorder concurrency feature is complete against the contract's configuration, waiting-line, waitSeconds and documentation requirements, and the three reproduced suites pass (acceptance 12/12, lifecycle 23/23, config 12/12, doc-conformance 162/162). One material code defect remains: dead-pid slot reaping reads a stale holder and then unlinks the path without atomic ownership, so two concurrent recorder processes can interleave reap-and-claim and both claim the same numbered slot, exceeding the configured limit. Three non-material findings cover malformed holder files that permanently occupy a slot, a host-wide wording in the changeset, and the non-default aggregate-gate environment used for AC-05."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 1
+  low: 2
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: correctness
+    location: packages/adapters/src/file/gate-battery-slots.ts:91
+    message: "Dead-pid reaping is not atomic with slot claiming: reapDeadHolders reads a stale holder then rmSync(path) without verifying the file is still that stale holder. A second recorder process can reap and claim the slot between the read and the rm, the first rm deletes the live holder file, and both exclusive creates succeed on the same numbered slot, so concurrent waiters can exceed the configured limit (RFIND-14)."
+    suggestion: "Serialize reap-and-claim (per-slot or per-directory exclusive lock, or claim the stale holder by atomic quarantine/rename and verify ownership before unlinking) and add a cross-process contention test; note that existing tests drive acquire synchronously in one process."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: medium
+    confidence: high
+    category: reliability
+    location: packages/adapters/src/file/gate-battery-slots.ts:90
+    message: "An empty or corrupt holder file is skipped by reapDeadHolders while openSync wx keeps returning EEXIST, so a crash between openSync(wx) and writeSync or a partial write permanently occupies that numbered slot with no pid to reap; a mid-write holder is also omitted from heldBy and the waiting line (RFIND-15)."
+    suggestion: "Publish the holder record atomically or reap unparseable holder files after a bounded grace period; keep the holder ref visible once written."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: low
+    confidence: high
+    category: documentation
+    location: .changeset/gh-582-gate-battery-concurrency-limit-minor.md:9
+    message: "The changeset says 'host-wide gate-battery concurrency limit', contradicting the contract (NG-03, DEC-01) and six docs: this is a lifecycle-recorder limit, not a host-wide guarantee (RFIND-16)."
+    suggestion: "Reword to 'lifecycle recorder gate-battery concurrency limit'."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: low
+    confidence: medium
+    category: testing
+    location: "N/A (AC-05 aggregate gate environment)"
+    message: "AC-05/PROOF-05 aggregate verification was reported as pnpm check 17089 pass/0 fail run with TMPDIR on the repo filesystem and a bun per-test timeout of 15s (default 5s), so it does not reproduce the default CI ts-aggregate environment verbatim (RFIND-17)."
+    suggestion: "Re-run pnpm check without the timeout override before the gates/CI gate, or record the environment difference."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-20T09:05:00Z
+next_step: CALL_CODER

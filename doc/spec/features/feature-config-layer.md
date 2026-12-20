@@ -3,13 +3,13 @@ ados_distribution: internal
 id: SPEC-CONFIG-LAYER
 status: Current
 created: 2026-10-30
-last_updated: 2026-12-17
+last_updated: 2026-12-20
 owners: ["engineering"]
 service: delivery-os
 ados_distribution: internal
 summary: "The implemented seven-layer configuration system: ordered defaults, platform and repository sources, environment and CLI facts, a trusted draft-07 partial/final schema, the typed provider catalog branch with dynamic-name record maps (including the central `provider.peakDefaults` catalog and the spend-ceiling budgets branch), profile `peakPolicy` effective resolution and shipped overridable defaults, declarable credential source keys over the closed four-style vocabulary (literal, environment-prefixed, command, harness-store) with load-time slot-grammar validation and the declarable tracker credential reference (github.credential, shipped default literal GITHUB_TOKEN), per-repository provider policy over the five layers that can declare a provider value, the typed commit branch with the phase-commit disable key, the typed merge branch (freshness bound, held-landing budget, declared gate set, deploy expectations), the typed verify branch (the declared suite-to-job map, the two declared gate tiers and the evidence-path list), the typed metrics branch (the burn-rate threshold declaration), the typed surface-map branch (the per-flag pattern lists, the protected list, and the coverage threshold), the typed message branch (the message-template override document and the tracker prefix set the single-change-ref rule reads), the typed harness branch (selected kind, declared integration mode with its origin, the optional declared supported-version window with its shipped default and origin, execution kind, store locations reconciled with the harness data directory and its store override, deny-by-default environment allowlist with the variable-only optional and record-only markers and their mutual-exclusion refusal), the typed lane branch (liveness interval, restart budget, the lane worktree root, the disable-worktrees and disable-peak-pausing exceptions, the per-repository lane cap that decides admission only for a claim composed without a live-scope reader, the declared budget floor and paid balance, the sync CI bound, the resume-start bound, and the fresh-lane provisioning bound), the typed queue branch (lease TTL and per-condition-type park recheck), the typed daemon branch (eleven cadence, transport, and socket keys), the typed coordinator branch (six supervision policy keys), and the typed poll branch (per-platform base, maximum, and minimum spacing), the typed compaction branch (enabled, number soft-limit-tokens, boundary flags, and role/profile/model override maps with a scope-selecting fail-closed resolver), source restrictions, reset and warning semantics, real origin evidence, the config inspection command in human and machine modes, the per-layer prior-identity read fallback for the two repository-owned layers, and nine classified config errors."
 links:
-  related_changes: ["GH-173", "GH-181", "GH-182", "GH-175", "GH-176", "GH-227", "GH-224", "GH-225", "GH-251", "GH-233", "GH-234", "GH-235", "GH-237", "GH-238", "GH-241", "GH-277", "GH-280", "GH-286", "GH-288", "GH-300", "GH-320", "GH-299", "GH-335", "GH-347", "GH-348", "GH-350", "GH-365", "GH-394", "GH-404", "GH-412", "GH-413", "GH-419", "GH-422", "GH-426", "GH-464", "GH-436", "GH-427", "GH-437", "GH-472", "GH-480", "GH-482", "GH-520", "GH-521", "GH-528", "GH-529", "GH-532", "GH-541", "GH-568", "GH-571", "GH-596"]
+  related_changes: ["GH-173", "GH-181", "GH-182", "GH-175", "GH-176", "GH-227", "GH-224", "GH-225", "GH-251", "GH-233", "GH-234", "GH-235", "GH-237", "GH-238", "GH-241", "GH-277", "GH-280", "GH-286", "GH-288", "GH-300", "GH-320", "GH-299", "GH-335", "GH-347", "GH-348", "GH-350", "GH-365", "GH-394", "GH-404", "GH-412", "GH-413", "GH-419", "GH-422", "GH-426", "GH-464", "GH-436", "GH-427", "GH-437", "GH-472", "GH-480", "GH-482", "GH-520", "GH-521", "GH-528", "GH-529", "GH-532", "GH-541", "GH-568", "GH-571", "GH-582", "GH-596"]
   related_decisions: ["ADR-0003", "ADR-0008", "TDR-0003", "TDR-0021", "TDR-0042", "TDR-0050", "TDR-0051", "PDR-0006", "TDR-0056", "TDR-0057", "TDR-0059", "TDR-0082", "TDR-0089", "TDR-0091", "TDR-0094", "TDR-0097"]
 ---
 
@@ -347,7 +347,7 @@ Every merge key reports its own per-value origin evidence, and a declared list r
 
 ## The verify configuration branch
 
-The production catalog declares a typed `verify` branch with four keys:
+The production catalog declares a typed `verify` branch with five keys:
 
 | Key | Shape | Default | Semantics |
 |---|---|---|---|
@@ -355,6 +355,37 @@ The production catalog declares a typed `verify` branch with four keys:
 | `verify.tiers` | `{ fast, full }`, each an ordered list of step identifiers | absent | The ordered membership of each declared gate tier. Every entry is a step identifier of the closed step table in core. An unknown identifier, a duplicate, a step outside its tier's declared membership, a full tier that is not the exact twenty-one-step chain order, and a fast tier that differs from the declared fast membership or whose refinement is not a chain step are refused `config.value.invalid`; no default tier is invented. Absent keeps the delivered behaviour with no reuse and no declared plan. The declaration is projected once and consumed by both `pnpm check:fast` and `verify gate-run`, so the two surfaces cannot drift ([Verify Gates](feature-verify-gates.md#gate-tiers-and-outcome-reuse)). |
 | `verify.evidence-paths` | `string[]` | absent | Repository-relative POSIX directory prefixes excluded from the product tree identity, over and above the built-in `.changeset/` and change-evidence exclusions. Every entry is a prefix of at least two segments terminated by `/`, with no empty, `.` or `..` segment, no leading `/`, no backslash, wildcard or control character, and is a directory in the committed tree that no declared fast- or full-tier step reads in a way that can change that step's verdict. An empty, absolute, single-segment, unterminated, whole-tree, duplicate or non-directory entry, a prefix a declared step reads, and any other grammar violation are refused `config.value.invalid` before any reuse is computed. Absent means only the built-in exclusions apply. |
 | `verify.preflight-max-concurrent-commands` | integer >= 1 (catalog type `number`) | `2` | The maximum number of cited commands in flight when the preflight `commands` check runs. The shipped default is 2 and applies under an absent `verify` branch or a partial `verify` declaration; a declared integer >= 1 is honored. A declared value that is not an integer >= 1 (zero, negative or fractional) is refused `config.value.invalid` at `verify.preflight-max-concurrent-commands` before any check runs, and a non-number is refused at the configuration schema layer as `config.value.invalid`. At the preflight command envelope an invalid declared cap is refused `config.value.invalid` with its registered config kind (never `fallback.internal`), runs zero checks, and records a non-admitting `gate.outcome` whose gates each carry verdict `error` and reason `config.value.invalid` while the payload keys stay `gateSet`, `headSha` and `gates`, so step-done admission and the workflow `preflightPassed` guard do not read it as passing. Each child keeps its 120-second per-command default bound, and `.jaiship/config.yaml` is unchanged. |
+| `verify.max-concurrent-gate-batteries` | integer >= 1 (catalog type `number`) | `2` | The maximum number of lifecycle quality-gates recorder batteries (`verify gates <ref> --quality-gates`) running at once on one host root. The shipped default 2 applies under an absent `verify` branch or a partial `verify` declaration; a declared integer >= 1 is honored and governs slot admission, and the waiting line names the limit (the resolved configured value). A declared value that is not an integer >= 1 (zero, negative or fractional) is refused `config.value.invalid` at `verify.max-concurrent-gate-batteries` before any slot acquisition or aggregate start, and a non-number is refused at the configuration schema layer as `config.value.invalid`. The resolved limit governs only the lifecycle recorder: the merge battery, the `--head` read, `verify gate-run` including `--tier full`, a direct `pnpm check` and green-outcome reuse are uncoordinated and unchanged. `.jaiship/config.yaml` is unchanged. |
+
+A per-directory exclusive `.lock` file serializes stale reaping, claiming and
+release across recorder processes: the lock records the owner pid and a token,
+its acquisition waits up to 30 s, and a lock whose owner pid is dead or an
+unparseable lock older than 5 s is stolen through a verified atomic-rename swap
+that compares the observed lock content and restores a fresher lock. The
+lifecycle recorder admits a run by claiming one numbered slot file `slot-01` to
+`slot-<limit>` under `<hostRoot>/gate-battery-slots/` under the resolved host
+root with an exclusive create (`wx`, mode 0600) that is itself the admission,
+so there is no count-then-claim race; an `EEXIST` moves to the next numbered
+slot. Its holder `{ changeRef, pid, acquiredAt }` is published through a
+temporary file and atomic rename, so a written holder is complete and visible
+in the `heldBy` holder list and the waiting line. Each acquisition first reaps
+stale dead-pid holder records whose recorded pid is dead through the injected
+process-liveness check, while a live holder pid is never reaped, and reaps a
+corrupt or empty holder file only after a 30 s grace (30 000 ms); release
+removes the claimed holder file in a `finally` around the aggregate on pass,
+fail, timeout and throw. A lock failure or slot-store read or write failure
+refuses `verify.gates.unavailable` before the aggregate runs and appends no
+`gate.outcome`. When the configured limit of live holders is reached, the
+recorder emits exactly one waiting line naming the limit and the holder lane
+change refs within 1 s (`GATE_BATTERY_WAIT_LINE_BOUND_MS` 1000 ms), polls no
+faster than 5000 ms (`GATE_BATTERY_POLL_INTERVAL_MS`), and records the wait on
+its lifecycle `gate.outcome` payload as `waitSeconds`, the optional sixth
+wait-record key while the five provenance keys `tier`, `productTreeHash`,
+`baseTreeHash`, `toolchainHash` and `reusedFromSha` stay unchanged. The merge
+battery, the `--head` read, `verify gate-run` including `--tier full`, a direct
+`pnpm check` and green-outcome reuse are uncoordinated and unchanged, so the
+rule is a recorder limit and not a host-wide guarantee; different host roots do
+not coordinate with each other.
 
 The branch constrains whole-document validity only for consumers that resolve the
 merged tree; it is not a validator for this node, because it cannot express the
@@ -371,7 +402,7 @@ defective-node document refuses before any gates source read; a parsed document
 without the node is undeclared; and a schema or semantic defect outside the node
 is not interpreted. The declaration is consumed by [Verify Gates](feature-verify-gates.md).
 
-`verify.tiers` and `verify.evidence-paths` are validated by the pure domain reads in `packages/core/src/domain/gate-tier.ts`, which own their refusals: the catalog constrains only their shapes, while the step vocabulary, the chain order, the tier membership and the evidence-path grammar are the domain read's own closed rules. `verify.preflight-max-concurrent-commands` is validated by the preflight run's own integer >= 1 domain check, which refuses `config.value.invalid` at that key before any check runs, while the catalog shape already refuses a non-number. At the preflight command envelope an invalid declared cap is refused `config.value.invalid` with its registered config kind (never `fallback.internal`), runs no check, and records a non-admitting `gate.outcome` whose gates each carry verdict `error` and reason `config.value.invalid` while the payload keys stay `gateSet`, `headSha` and `gates`; step-done admission and the workflow `preflightPassed` guard do not read it as passing, and a declared non-default valid cap reaches the runtime `maxConcurrentCommands`. A declare-once projection turns a validated declaration into the ordered plan both `pnpm check:fast` and `verify gate-run` consume.
+`verify.tiers` and `verify.evidence-paths` are validated by the pure domain reads in `packages/core/src/domain/gate-tier.ts`, which own their refusals: the catalog constrains only their shapes, while the step vocabulary, the chain order, the tier membership and the evidence-path grammar are the domain read's own closed rules. `verify.preflight-max-concurrent-commands` is validated by the preflight run's own integer >= 1 domain check, which refuses `config.value.invalid` at that key before any check runs, while the catalog shape already refuses a non-number. At the preflight command envelope an invalid declared cap is refused `config.value.invalid` with its registered config kind (never `fallback.internal`), runs no check, and records a non-admitting `gate.outcome` whose gates each carry verdict `error` and reason `config.value.invalid` while the payload keys stay `gateSet`, `headSha` and `gates`; step-done admission and the workflow `preflightPassed` guard do not read it as passing, and a declared non-default valid cap reaches the runtime `maxConcurrentCommands`. `verify.max-concurrent-gate-batteries` is validated by the pure domain check `validateGateBatteryLimit` in `packages/core/src/domain/gate-battery.ts`, which refuses `config.value.invalid` at that key before any slot acquisition or aggregate start, while the catalog shape already refuses a non-number, and the shipped default 2 reaches the runtime `maxConcurrentGateBatteries`. A declare-once projection turns a validated declaration into the ordered plan both `pnpm check:fast` and `verify gate-run` consume.
 
 ## The metrics configuration branch
 
@@ -549,8 +580,7 @@ process, the claim reads the TTL at claim time, and the release path resolves
 re-evaluates an active park only after the interval recorded on that park has
 elapsed, so tuning the key changes resume timing for parks created afterwards
 with no code change. Deploy expectations are not a `queue` key;
-they are the delivered `merge.deploy-expectations`. No capacity, bandwidth,
-concurrency, or CI-slot key is declared or reserved. See
+they are the delivered `merge.deploy-expectations`. No capacity, bandwidth, concurrency, or CI-slot key is declared or reserved in the queue branch. See
 [Scheduling Engine](feature-scheduling-engine.md).
 
 ## Related

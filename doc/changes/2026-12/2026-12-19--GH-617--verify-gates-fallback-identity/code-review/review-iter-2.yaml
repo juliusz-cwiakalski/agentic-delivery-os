@@ -1,0 +1,222 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-617
+branch: fix/GH-617/verify-gates-fallback-identity
+contract_revision: 7
+round: 2
+reader: reviewer
+reviewed_head: a44ae42366ece25a850126271b441e91043553d7
+reviewed_tree: a4da02c3d450f7c028957fc4eb83e97bea4db524
+merge_base: 3d6be51dda242ff0b7263b794a8be0b9d86d4959
+round_1_head: ff80dd9a3119945f35bd792cf3dad792b94398a0
+findings_commit: 550581c27a486ac1e5abd2fad99573d411555e42
+verdict_commit: e74fc826cfb7fc15361740f1b41186fbf8489cc0
+status: PASS
+round_verdict: pass
+summary: >-
+  Local review round 2 of GH-617 at contract revision 7, re-review of the
+  remediation delta ff80dd9a3..a44ae4236 (merge base 3d6be51d). The two
+  material findings of round 1 are fixed and pinned: the failure-telemetry sink
+  now receives `redact(finalUnderlying, secretValuesOf(deps.secrets))`, so a
+  registered secret returned as an explicit `detail.underlying` is `[redacted]`
+  in the envelope and in the telemetry record and absent from every surface
+  (RFIND-15), and the post-success catch keeps the computed exit projection, so
+  a render failure on `user-validation`, `attention` or `platform-provider`
+  data answers 1, 1 or 2 instead of 0 (RFIND-16). The security add-on held:
+  the PH-05 acceptance cases (commits 6b06cfecb, 5571ba536, a2219a783) precede
+  the PH-06 fix and are red on the pre-fix tree (3 of 59) and green on the
+  candidate (PROOF-01 17/17, PROOF-02 42/42, PROOF-04 7/7, each a recorded PASS
+  with an available evidence body); 24 reviewer probes pass on the candidate,
+  16 of them fail on the pre-fix tree, including the shipped sink writing the
+  registered secret in clear. The aggregate gate is green under the reviewer
+  (pnpm check exit 0, 17001 pass / 0 fail). No material finding stands; three
+  useful findings are recorded: the PH-06 source landed in a review-family
+  commit rather than the step commits the pm-notes cite (RFIND-22), PH-01's
+  executor is relabelled acceptance-author against its recorded coder step
+  (RFIND-23), and a failing `exitProjection` still answers exit 0 (RFIND-24).
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 3
+  info: 0
+spec_compliance: PASS
+spec_compliance_note: >-
+  AC-01 established: PROOF-01 PASS 17/17 on candidate a44ae4236 (evidence
+  2147fdb8, tool-observed, body available); the four GH-617 cases are red by
+  assertion on a scratch merge-base export with the candidate's tests overlaid
+  (11 of 59 fail) and the two new cases are red on the pre-fix tree
+  (a2219a783, 3 of 59 fail). AC-02 established: PROOF-02 PASS 42/42 (evidence
+  5cf9c998) and PROOF-04 PASS 7/7 (evidence 4a0bf4bb); the secret clause is now
+  proven for the registered-secret explicit member in interactive, scripted,
+  verbose, human-text and live-registry modes and through the shipped
+  production sink, where no file under the state root carries the secret
+  (reviewer probes S1-S10, P-prod); the kind-only fallback discriminator and
+  the four-population scope match DEC-02, DEC-03, API-1, API-2 and API-4.
+  AC-03 established by the reviewer's ts-aggregate run on tree a4da02c3d (pnpm
+  check exit 0, 17001 pass / 0 fail across 1984 files in 1378 s; changeset
+  precheck accepts the five-package minor changeset), matching the coder's
+  PH-08 note. PROOF-03 cites the repository gate and is refused by `obligation
+  run`, so the reviewer's run stands for it. The recorded base legs are ERROR
+  (unresolved-import in the dependency-less tool copy), which is not red by
+  assertion; red-on-base is established on the scratch exports (RFIND-21).
+plan_compliance: PASS
+plan_status: ALL_STEPS_DONE
+plan_gaps:
+  - "No OPEN_PHASES: all 16 declared steps carry a step.done event; PH-05-S01, PH-05-S02, PH-06-S01, PH-06-S02, PH-07-S01, PH-07-S02, PH-08-S01 and PH-08-S02 landed between 2026-12-19T23:07Z and 2026-12-20T00:00Z."
+  - "No EVIDENCE_MISSING for test results: pm-notes carry a notes entry per phase PH-05..PH-08 naming the phase id, commits and the test result. Attribution inaccuracy only (RFIND-22): the PH-06 entry names 17fc5f453 and 664ce497f as carrying the source fix, while those step commits change only events.jsonl and the fix is in 4948a0e53."
+  - "No SCOPE_DEVIATION: the delta changes packages/cli/src/index.ts, packages/cli/src/commands/verify.ts, the three spec pages, the two declared acceptance tests and tests/checks/error-table-sync.test.ts, all declared by PH-05..PH-08; the other changed paths are this change's own artifacts. No commit after a2219a783 touches a declared acceptance path. Audited on a read-only git diff because `jaiship plan diff` still refuses in this lane (RFIND-20)."
+resolved_findings:
+  - rfind: RFIND-15
+    closed_by: round_2_verdict
+    evidence: >-
+      packages/cli/src/index.ts:1092 passes the token through the single
+      redaction chokepoint at the one sink call. TC-02 case and TC-03 case
+      green; reviewer probes S1-S9 (static list, scripted line, scripted
+      --verbose, human failure text, live registry registered inside the
+      handler, substring secret, output-serialization containment, full-pair
+      refusal with no sink call, dotted secret) and P-prod (createProductionComposer
+      + runEntrypoint: `failure-telemetry.default.jsonl` line `underlying`
+      `[redacted]`, mode 0600, no file under the state root contains the secret).
+      The same P-prod on the pre-fix tree a2219a783 finds the registered
+      secret in clear in `failure-telemetry.default.jsonl`.
+  - rfind: RFIND-16
+    closed_by: round_2_verdict
+    evidence: >-
+      packages/cli/src/index.ts:957-968 no longer resets successProjection;
+      DEC-01, API-2, AC-01 and feature-result-contract.md:89 now state the
+      computed projected exit code (0 only for a success projection). TC-01
+      case green; reviewer probes E1-E3 (user-validation 1, attention 1,
+      platform-provider 2, warning on stderr, no fallback.internal, audit
+      outcomeClass follows the projection) with controls E4, E7, E8; the same
+      probes answer 0 on the pre-fix tree and 2 on the merge base.
+  - rfind: RFIND-17
+    closed_by: round_2_verdict
+    evidence: >-
+      DEC-02, API-1, API-4 and feature-result-contract.md:397 name only the
+      handlers that declare the full pair (phase.ts restoreFailure,
+      coordinator-loop.ts, install.ts); a kind-only `fallback` refusal is
+      runCli-derived with `unclassified` and one sink call (TC-02 case,
+      probe S10).
+  - rfind: RFIND-18
+    closed_by: round_2_verdict
+    evidence: >-
+      goal, AC-02, API-1, API-4, DEC-02 and DEC-03 scope projection and
+      telemetry to the four enumerated populations; all three spec pages
+      exclude the post-success stream-consumption diagnostic; TC-03 pins the
+      phrases.
+  - rfind: RFIND-19
+    closed_by: round_2_verdict
+    evidence: >-
+      packages/cli/src/commands/verify.ts:280-284 appends one bounded
+      `capsule: not appended (<code>)` line when the disclosure reports
+      appended false; the code is a closed capsule refusal token and the
+      detail text is never rendered. TC-01 case green; probes C1 (refused
+      append `capsule.byte-cap`), C2 (appended, no line), C3 (`unknown`).
+security_review:
+  aimed_at: RFIND-15
+  result: PASS
+  detail: >-
+    The registered-secret explicit member is redacted by the same chokepoint
+    value on both sinks, so the envelope token and the telemetry token are
+    always equal (S6, S7). The telemetry record keeps its closed fields with a
+    secret in argv (S10) and the audit arguments are redacted (S1). A
+    handler-returned full-pair refusal carrying the secret as an explicit
+    member invokes no sink and projects no detail (S8). No production handler
+    returns an explicit `detail.underlying` today, so the path stays latent;
+    the pin now exists at three levels (TC-02, TC-03, reviewer probes).
+test_coverage_gaps: []
+mutation_evidence: >-
+  `obligation mutate` is still refused for the method-test proofs (RFIND-21),
+  so removal ran on scratch exports. Pre-fix tree a2219a783 (PH-05 done, PH-06
+  absent) with the committed acceptance tests: error-classification and
+  verify-gates-persistence 56 pass / 3 fail (registered-secret redaction,
+  user-validation projection, capsule disclosure); the HEAD TC-03 file on the
+  same tree fails its two new cases. Reviewer probes: candidate 24/24, pre-fix
+  8/24, merge base 4/24. Each remediation fix is therefore distinguished from
+  its absence by at least two committed cases.
+escalations: []
+next_step: PROCEED
+next_step_detail: >-
+  No material finding stands and no further round is earned, so round 3 is not
+  requested (the `review finding list` next line is mechanical). RFIND-22 and
+  RFIND-23 return to the PM (a corrective pm-notes note naming 4948a0e53 as the
+  commit carrying the PH-06 source, and a ticket or open item for the
+  acceptance-order guard and for gated appends that carry staged files);
+  RFIND-24 is a hardening follow-up for the contract author through the PM.
+  The `irreversible` owner sign-off gate with its rollback add-on is still
+  pending and is the owner's act, not the reviewer's.
+findings:
+  - id: F-8
+    rfind: RFIND-22
+    severity: low
+    confidence: high
+    materiality: useful
+    category: process
+    location: doc/changes/2026-12/2026-12-19--GH-617--verify-gates-fallback-identity/chg-GH-617-pm-notes.yaml:79
+    message: >-
+      The PH-06 source fix (packages/cli/src/index.ts sink redaction and
+      projection preservation, packages/cli/src/commands/verify.ts capsule
+      line) landed in the review-family commit 4948a0e53 `fix(review): resolve
+      review findings` (trailers Findings: RFIND-16, Areas: review), while the
+      step commits the PH-06 pm-notes entry names, 17fc5f453 and 664ce497f,
+      change only events.jsonl (`git show --stat`). The diff is complete and no
+      gate reads the attribution on a typed lane, so the evidence entry is
+      inaccurate rather than the delivery incomplete.
+    suggestion: >-
+      Append a corrective pm-notes note naming 4948a0e53 as the commit that
+      carries the PH-06 source, and file a ticket so a gated append never
+      carries files staged outside its own event file (or record the rule to
+      resolve findings only after the step commits land).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-9
+    rfind: RFIND-23
+    severity: low
+    confidence: high
+    materiality: useful
+    category: process
+    location: doc/changes/2026-12/2026-12-19--GH-617--verify-gates-fallback-identity/chg-GH-617-contract.yaml:135
+    message: >-
+      Revision 7 declares work.phases.PH-01.executor acceptance-author (DEC-06)
+      so the security acceptance-order guard covers the coder phases completed
+      before the flag was declared, but the landed step.done event for
+      PH-01-S01 (events.jsonl sequence 69) records role coder. The guard reads
+      only the plan, so acceptance-first is asserted for PH-01..PH-04 by
+      relabelling; the remediation itself did follow it (PH-05 precedes PH-06
+      and PH-08).
+    suggestion: >-
+      Record the deviation as a PM open item, and file a ticket for the guard
+      to compare declared executors with landed step roles.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-10
+    rfind: RFIND-24
+    severity: low
+    confidence: high
+    materiality: useful
+    category: design
+    location: packages/cli/src/index.ts:945
+    message: >-
+      When `definition.exitProjection` itself throws, the post-success catch
+      keeps the initial `success` projection, so the run exits 0 with the
+      `post-success-render-failed` warning where the merge base answered
+      `fallback.internal` exit 2 (probe E5 on the candidate and on 3d6be51d).
+      DEC-01 and API-2 list a failing `exitProjection` among the presentation
+      failures, and the twelve delivered projection functions are type-guarded
+      discriminators with no known throwing input.
+    suggestion: >-
+      In a follow-up, project a non-success class (or the base containment)
+      when the projection itself fails, and pin it with one case.
+    non_material_reason: >-
+      Material if a delivered exitProjection can throw on handler data, so
+      that a data-bearing negative verdict would answer exit 0, or if DEC-01
+      were read as requiring a computed non-success exit for a failing
+      projection.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-20T00:38:47Z
