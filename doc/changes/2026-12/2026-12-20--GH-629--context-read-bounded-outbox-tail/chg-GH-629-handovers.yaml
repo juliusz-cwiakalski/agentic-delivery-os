@@ -1,0 +1,18 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-629"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-01"
+    done:
+      - "PH-01-S01: appendEffectsOnly bounded tail fold."
+      - "PH-01-S02: TC-01 fixture-store and fallback cases."
+      - "PH-01-S03: TC-02 real change shard tail cases."
+      - "PH-01-S04: TC-03 5,000-row fence hold under 500 ms."
+      - "PH-01-S05: TC-04 bound drop and below-bound control."
+    deviations: []
+    openRisks:
+      - "Tail-window fold counts only recent pending on a mature shard."
+    nextInputs:
+      - "PH-02 reconciles feature-state-layer.md; PH-03 adds changeset."
+    evidence: []

@@ -4,9 +4,10 @@
  * fallback exists.
  */
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
+import { appendEffectsOnly, appendWithEffects } from "../../packages/core/src/app/outbox";
 import {
   type AsyncEffectIntent,
   asyncOutboxRefOfKey,
@@ -33,7 +34,12 @@ import {
   STATE_SALVAGE_PAYLOAD_SCHEMA,
   STATE_SALVAGE_RECORD_KEY,
   STATE_SALVAGE_RECORD_KIND,
+  type StateAppendOutcome,
+  type StateAppendRequest,
+  type StateJsonValue,
+  type StateRecord,
   type StateStoreIdentity,
+  type StateStorePort,
 } from "../../packages/core/src/contracts/index";
 import {
   afterAsyncApply,
@@ -53,6 +59,7 @@ import {
   type StateEdgeFaultPoint,
   type StateRuntimeEdge,
 } from "../../packages/core/src/state/index";
+import { buildRecord } from "../../packages/core/src/state/ledger";
 import {
   createTestEdge,
   ledgerPath,
@@ -663,5 +670,248 @@ describe("GH-518 the salvage and ensure surface and the one composition owner", 
     expect(ensure).toContain("migrateShard(composition, dryRun)");
     expect(ensure).toContain("started: false");
     expect(ensure).not.toContain("runForeground(");
+  });
+});
+
+describe("GH-629 TC-04 the outbox append seam keeps the 10,000-intent bound and counted drop", () => {
+  const GH629 = "GH-629";
+
+  const newIntent = (): AsyncEffectIntent => ({
+    schema: OUTBOX_ASYNC_PAYLOAD_SCHEMA,
+    effectId: `new-${GH629}`,
+    class: "read-telemetry",
+    ref: GH629,
+    target: `read.telemetry:${GH629}`,
+    state: "queued",
+    attempts: 0,
+    idempotencyKey: outboxAsyncIdempotencyKey({
+      effectClass: "read-telemetry",
+      identity: `read.telemetry:${GH629}`,
+    }),
+    recordedAt: "2026-12-20T00:00:00.000Z",
+  });
+
+  const objectPayload = (payload: StateJsonValue): { readonly [key: string]: StateJsonValue } => {
+    if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+      throw new Error("expected an object outbox payload");
+    }
+    return payload;
+  };
+
+  const makeFixtureStore = (
+    label: string,
+    pendingCount: number,
+  ): {
+    readonly store: StateStorePort;
+    readonly appended: readonly StateAppendRequest[];
+    readonly reads: readonly (string | undefined)[];
+    readonly pendingRecords: readonly StateRecord[];
+    readonly dispose: () => void;
+  } => {
+    const base = join(process.cwd(), "tmp", "tmpdir");
+    mkdirSync(base, { recursive: true });
+    const root = mkdtempSync(join(base, `gh629-${label}-`));
+    const baseStore = openStore(makeIdentity(root)).store;
+    const pendingRecords: StateRecord[] = [];
+    for (let index = 1; index <= pendingCount; index += 1) {
+      const intent: AsyncEffectIntent = {
+        schema: OUTBOX_ASYNC_PAYLOAD_SCHEMA,
+        effectId: `pending-${index}`,
+        class: "telemetry",
+        ref: GH629,
+        target: `commit.telemetry:${GH629}`,
+        state: "queued",
+        attempts: 0,
+        idempotencyKey: outboxAsyncIdempotencyKey({
+          effectClass: "telemetry",
+          identity: `pending-${index}`,
+        }),
+      };
+      pendingRecords.push(
+        buildRecord(
+          "outbox.effect",
+          outboxAsyncRecordKey(GH629, intent.effectId),
+          index,
+          intent as unknown as StateAppendRequest["payload"],
+        ),
+      );
+    }
+    const appended: StateAppendRequest[] = [];
+    const reads: (string | undefined)[] = [];
+    const evidenceFor = (count: number) => ({
+      storePath: join(root, "fixture-ledger.jsonl"),
+      verification: ["framing", "terminal", "sequence", "checksum"] as const,
+      verifiedEmpty: count === 0,
+      recordCount: count,
+    });
+    const capture = (request: StateAppendRequest): StateAppendOutcome => {
+      appended.push(request);
+      return {
+        sequence: appended.length,
+        checksum: "0000000000000000",
+        path: join(root, "fixture-ledger.jsonl"),
+      };
+    };
+    const readRecords: StateStorePort["readRecords"] = (prefix) => {
+      reads.push(prefix);
+      const matched =
+        prefix === undefined
+          ? pendingRecords
+          : pendingRecords.filter((record) => record.key.startsWith(prefix));
+      return { ok: true, value: { records: matched, evidence: evidenceFor(matched.length) } };
+    };
+    const store: StateStorePort = {
+      ...baseStore,
+      readRecords,
+      append: (_handle, request) => ({ ok: true, value: capture(request) }),
+      appendBatch: (_handle, requests) => ({ ok: true, value: requests.map(capture) }),
+    };
+    return {
+      store,
+      appended,
+      reads,
+      pendingRecords,
+      dispose: () => rmSync(root, { recursive: true, force: true }),
+    };
+  };
+
+  test("appendEffectsOnly on the no-recent-reader prefix fallback drops at the bound and queues below it", () => {
+    expect(OUTBOX_ASYNC_PENDING_BOUND).toBe(10_000);
+    expect(OUTBOX_ASYNC_DROP_REASON).toBe("outbox-full");
+    const full = makeFixtureStore("tc04-effects-full", 10_000);
+    try {
+      const intent = newIntent();
+      const result = appendEffectsOnly({
+        store: full.store,
+        fenceToken: "gh629-tc04-full",
+        workItemRef: GH629,
+        intents: [intent],
+      });
+      expect(Object.keys(result).sort()).toEqual(["committed", "dropped", "ok", "queued"]);
+      expect(result).toEqual({
+        ok: true,
+        committed: [],
+        queued: [],
+        dropped: [intent.effectId],
+      });
+      expect(full.reads).toEqual([`outbox.async:${GH629}:`]);
+      expect(full.pendingRecords).toHaveLength(OUTBOX_ASYNC_PENDING_BOUND);
+      expect(full.appended).toHaveLength(1);
+      const request = full.appended[0];
+      expect(request).toBeDefined();
+      if (request === undefined) return;
+      expect(Object.keys(request).sort()).toEqual(["kind", "payload", "recordKey", "workItemRef"]);
+      expect(request.kind).toBe("outbox.effect");
+      expect(request.recordKey).toBe(outboxAsyncRecordKey(GH629, intent.effectId));
+      expect(request.workItemRef).toBe(GH629);
+      const payload = objectPayload(request.payload);
+      expect(payload).toMatchObject({
+        schema: OUTBOX_ASYNC_PAYLOAD_SCHEMA,
+        effectId: intent.effectId,
+        class: "read-telemetry",
+        ref: GH629,
+        target: intent.target,
+        state: "dropped",
+        attempts: 0,
+        idempotencyKey: intent.idempotencyKey,
+        reason: "outbox-full",
+      });
+      expect(Object.hasOwn(payload, "content")).toBe(false);
+      expect(Object.keys(payload).sort()).toEqual([
+        "attempts",
+        "class",
+        "effectId",
+        "idempotencyKey",
+        "reason",
+        "ref",
+        "schema",
+        "state",
+        "target",
+      ]);
+    } finally {
+      full.dispose();
+    }
+
+    const below = makeFixtureStore("tc04-effects-below", 9_999);
+    try {
+      const intent = newIntent();
+      const result = appendEffectsOnly({
+        store: below.store,
+        fenceToken: "gh629-tc04-below",
+        workItemRef: GH629,
+        intents: [intent],
+      });
+      expect(result).toEqual({
+        ok: true,
+        committed: [],
+        queued: [intent.effectId],
+        dropped: [],
+      });
+      expect(below.reads).toEqual([`outbox.async:${GH629}:`]);
+      expect(below.appended).toHaveLength(1);
+      const request = below.appended[0];
+      expect(request).toBeDefined();
+      if (request === undefined) return;
+      expect(request.recordKey).toBe(outboxAsyncRecordKey(GH629, intent.effectId));
+      const payload = objectPayload(request.payload);
+      expect(payload).toMatchObject({ effectId: intent.effectId, state: "queued" });
+      expect(Object.hasOwn(payload, "reason")).toBe(false);
+    } finally {
+      below.dispose();
+    }
+  });
+
+  test("appendWithEffects drops the omitted effect at its position with one terminal outbox-full record", () => {
+    const full = makeFixtureStore("tc04-with-effects-full", 10_000);
+    try {
+      const intent = newIntent();
+      const sync: StateAppendRequest = {
+        kind: "phase.transition",
+        recordKey: `phase.transitions:${GH629}`,
+        payload: { changeRef: GH629, phaseId: "PH-01" },
+        workItemRef: GH629,
+      };
+      const result = appendWithEffects({
+        store: full.store,
+        fenceToken: "gh629-tc04-with-full",
+        workItemRef: GH629,
+        sync,
+        intents: [intent],
+        liveService: false,
+      });
+      expect(Object.keys(result).sort()).toEqual(["committed", "dropped", "ok", "queued"]);
+      expect(result).toEqual({
+        ok: true,
+        committed: [sync.recordKey],
+        queued: [],
+        dropped: [intent.effectId],
+      });
+      expect(full.reads).toEqual(["outbox.async:"]);
+      expect(full.appended).toHaveLength(2);
+      const effectRequest = full.appended[0];
+      const syncRequest = full.appended[1];
+      expect(effectRequest).toBeDefined();
+      expect(syncRequest).toEqual(sync);
+      if (effectRequest === undefined) return;
+      expect(Object.keys(effectRequest).sort()).toEqual([
+        "kind",
+        "payload",
+        "recordKey",
+        "workItemRef",
+      ]);
+      expect(effectRequest.kind).toBe("outbox.effect");
+      expect(effectRequest.recordKey).toBe(outboxAsyncRecordKey(GH629, intent.effectId));
+      expect(effectRequest.workItemRef).toBe(GH629);
+      const payload = objectPayload(effectRequest.payload);
+      expect(payload).toMatchObject({
+        effectId: intent.effectId,
+        state: "dropped",
+        reason: "outbox-full",
+        attempts: 0,
+      });
+      expect(Object.hasOwn(payload, "content")).toBe(false);
+    } finally {
+      full.dispose();
+    }
   });
 });
