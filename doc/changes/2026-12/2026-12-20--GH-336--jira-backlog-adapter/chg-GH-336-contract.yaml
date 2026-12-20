@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-336"
-revision: 15
+revision: 16
 generatedBy: "contract revise@0.1.0"
 title: "Deliver the MCP-first Jira backlog adapter with configurable workflow mapping"
 kind: "feature"
@@ -286,15 +286,54 @@ work:
       goal: "Reconcile the seven current-truth spec pages and three overview pages with the delivered Jira MCP transport, runtime-confinement child invocation, configurable workflow mapping, closeout matrix, capability and parity counts, 150 config key count and the offline-vs-EC-5 boundary; update the doc-conformance and operation-count-page pins; add TDR-0097 with index/register rows and the five-package minor changeset; extend the reference-behavior proof; verify secret/runtime boundaries, spec reconciliation, release artifacts and rollback in this final phase."
       criteria: ["AC-09", "AC-10", "AC-11"]
       paths:
+        - "doc/spec/features/feature-provider-client-seeds.md"
+        - "doc/spec/features/feature-adapter-reference-behavior.md"
+        - "doc/spec/features/feature-adapter-ports.md"
+        - "doc/spec/features/feature-adapter-conformance.md"
+        - "doc/spec/features/feature-config-layer.md"
+        - "doc/spec/features/feature-closeout.md"
+        - "doc/spec/features/feature-monorepo-scaffold-toolchain.md"
+        - "doc/overview/glossary.md"
+        - "doc/overview/architecture-overview.md"
+        - "doc/overview/tech-stack.md"
+        - {path: "doc/decisions/TDR-0097-jira-mcp-transport-and-workflow-mapping.md", edit: "add"}
+        - "doc/decisions/00-index.md"
+        - "doc/decisions/00-register.md"
+        - "tests/structure/reference-behavior.test.ts"
+        - "tests/checks/doc-conformance.test.ts"
+        - "tests/checks/operation-count-pages.test.ts"
         - {path: "tests/checks/secret-read-boundary.test.ts", access: "read"}
         - {path: "tests/structure/content-inventory.test.ts", access: "read"}
         - {path: "tests/structure/changeset-additivity.test.ts", access: "read"}
+        - {path: ".changeset/gh-336-jira-backlog-adapter-minor.md", edit: "add"}
       steps:
         - id: "PH-04-S01"
           action: "Reconcile docs/decision record per notes `doc-and-parity-targets`/`mcp-wire-and-commands`: seven spec + three overview pages, doc/decisions/00-index.md + 00-register.md to truth: MCP-first transport/selection/notice/external-MCP boundary; jira bounded fixed-argv no-shell MCP stdio child under `packages/adapters/src/jira/` confinement, allowlist 5; per-prefix mapping/startup validation/JIRA_WORKFLOW_MAP fallback; 4/6 `provider-unsupported` gaps; write-comment/PR-link/link-read policy + closeout matrix; parity 30/11/19/10/9; jira after github, 150 keys; offline-vs-EC-5 boundary (no prod Jira client/WORKFLOW_TRACKER_COLUMNS mirror/PR-link consumer, M3-S6/EC-5 owed). GH-336 in related_changes, TDR-0097 in related_decisions; add doc/decisions/TDR-0097-jira-mcp-transport-and-workflow-mapping.md Proposed (Cloud-first/Server-DC-unsupported, status-less failure, TDR-0032/TDR-0085 precedent, ADR-0005 unedited) + index/register rows; drop stale github-and-gitlab-only claims (seeds/ports/monorepo/glossary); keep pinned phrases."
+          paths:
+            - "doc/spec/features/feature-provider-client-seeds.md"
+            - "doc/spec/features/feature-adapter-reference-behavior.md"
+            - "doc/spec/features/feature-adapter-ports.md"
+            - "doc/spec/features/feature-adapter-conformance.md"
+            - "doc/spec/features/feature-config-layer.md"
+            - "doc/spec/features/feature-closeout.md"
+            - "doc/spec/features/feature-monorepo-scaffold-toolchain.md"
+            - "doc/overview/glossary.md"
+            - "doc/overview/architecture-overview.md"
+            - "doc/overview/tech-stack.md"
+            - {path: "doc/decisions/TDR-0097-jira-mcp-transport-and-workflow-mapping.md", edit: "add"}
+            - "doc/decisions/00-index.md"
+            - "doc/decisions/00-register.md"
           verify: [{cite: "cmd-docs"}, {gate: "ts-typecheck"}]
         - id: "PH-04-S02"
           action: "Extend tests/structure/reference-behavior.test.ts TC-10: seven spec + three overview pages carry Jira MCP/confinement/config/parity/link/closeout statements with GH-336/TDR-0097 links; capability table matches JIRA_ADAPTER_CONTRACT 4/6 gaps; feature-config-layer.md states jira after github and 150 keys; offline-vs-EC-5 boundary in feature-provider-client-seeds.md, feature-adapter-conformance.md, feature-closeout.md; TDR-0097 Proposed with one index + one register row recording boundary/DEC-09. Update tests/checks/doc-conformance.test.ts GH-568 count 135→150 keeping other rows; tests/checks/operation-count-pages.test.ts line pins/carries for reconciled seeds/architecture (remove Jira adapter-not-implemented carry, move seeds/architecture pins). Add .changeset/gh-336-jira-backlog-adapter-minor.md: @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp, @delivery-os/opencode at minor, @delivery-os/testkit absent, no sixth package, non-empty body; keep secret-read-boundary clean; run cmd-docs + cmd-changeset."
+          paths:
+            - "tests/structure/reference-behavior.test.ts"
+            - "tests/checks/doc-conformance.test.ts"
+            - "tests/checks/operation-count-pages.test.ts"
+            - {path: "tests/checks/secret-read-boundary.test.ts", access: "read"}
+            - {path: "tests/structure/content-inventory.test.ts", access: "read"}
+            - {path: "tests/structure/changeset-additivity.test.ts", access: "read"}
+            - {path: ".changeset/gh-336-jira-backlog-adapter-minor.md", edit: "add"}
           verify: [{cite: "cmd-docs"}, {cite: "cmd-changeset"}, {gate: "ts-typecheck"}]
         - id: "PH-04-S03"
           action: "Verify the final release and spec-reconciliation obligations: the seven current-truth spec pages, three overview pages and TDR-0097/index/register match delivered behavior; the operator contract baseline, feature-config-layer.md and doc-conformance agree on 150 configuration keys and the operation-count-page pins are updated; the changeset has the five-package minor shape with testkit absent; cmd-config, cmd-jira, cmd-conformance, cmd-docs, cmd-changeset, the ts-typecheck gate and ts-aggregate gate are green and the reconciled pages and TDR-0097 record the offline-vs-EC-5 boundary (no production Jira client composition, M3-S6/EC-5 owed); record that rollback reverts the config, adapter, CLI, conformance/fixtures, docs/TDR, pin and changeset commits together with no stored-data, state-schema or migration change and no feature flag, and that no secret or absolute host path is persisted."
