@@ -6,6 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { evaluateMergeLanding } from "../../packages/core/src/app/merge-landing-decision";
 import {
   evaluateHeldLanding,
   type HeldLandingCheckRunPage,
@@ -718,5 +719,75 @@ describe("GH-568 held-landing evaluator pass and recorded ci-green failure hook"
     } finally {
       harness.cleanup();
     }
+  });
+});
+
+
+describe("GH-565 AC-06 flag-on held classification hands off without a landing wake", () => {
+  test("held flag-on records applied false and calls the handoff action without wake or landing", async () => {
+    const head = "a".repeat(40);
+    const now = "2026-12-20T14:00:00.000Z";
+    const gateSet = {
+      schemaVersion: "delivery.merge.gates.v1",
+      ids: [
+        "lifecycle-finalization",
+        "ci-green",
+        "push-parity",
+        "owner-gate",
+        "squash-preflight",
+        "tracker-freshness",
+      ],
+    };
+    const records: Record<string, unknown>[] = [];
+    let actionCalls = 0;
+    const result = await evaluateMergeLanding(
+      { changeRef: "GH-565", nowMs: Date.parse(now), nowIso: now },
+      {
+        readWorkflowState: () => "pr",
+        readConfig: () => ({ ok: true as const, engineOwned: true, gateSet }),
+        readHead: () => ({ ok: true as const, headSha: head }),
+        readVerdict: () => ({
+          ok: true as const,
+          ready: false,
+          result: "merge.gate.ci-green.failed",
+          verifiedAt: now,
+          headSha: head,
+          gateSet,
+          refusalCode: "merge.gate.ci-green.failed",
+          failingGateIds: ["ci-green"],
+        }),
+        readCi: () => ({ ok: true as const, green: false, failingChecks: ["CI / test"] }),
+        readFindings: () => ({ ok: true as const, findings: [] }),
+        readOwnerGates: () => ({
+          ok: true,
+          openItemsOwnerGate: false,
+          activeFlags: [],
+          signedFlags: [],
+          touchesMap: false,
+          trackerLabels: [],
+        }),
+        readLandingDecisions: () => ({ ok: true as const, records: records as never }),
+        appendLandingDecision: (record: unknown) => {
+          records.push(record as Record<string, unknown>);
+          return { ok: true as const };
+        },
+        performAction: () => {
+          actionCalls += 1;
+          return { applied: false, engineOwned: true };
+        },
+      } as never,
+    );
+    expect(result.outcome).toBe("recorded");
+    expect(actionCalls).toBe(1);
+    expect(records[0]).toMatchObject({
+      class: "held",
+      reason: "ci-not-green",
+      action: "hold",
+      applied: false,
+      engineOwned: true,
+      verdict: { result: "merge.gate.ci-green.failed", headSha: head },
+    });
+    expect(records[0]).not.toHaveProperty("wake");
+    expect(records[0]).not.toHaveProperty("landing");
   });
 });
