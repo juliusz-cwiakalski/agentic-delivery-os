@@ -8,7 +8,15 @@
  * the two files stay separate.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import {
   COMMAND_TELEMETRY_DIRECTORY,
@@ -19,8 +27,20 @@ import {
 import { type EntrypointComposer, runEntrypoint } from "../../packages/cli/src/entrypoint";
 import { createProductionComposer } from "../../packages/cli/src/production";
 import {
+  appendEffectsOnly,
+  readTelemetryAsyncIntent,
+} from "../../packages/core/src/app/outbox";
+import {
+  type AsyncEffectIntent,
   COMMAND_TELEMETRY_PARTS,
   COMMAND_TELEMETRY_SCHEMA_ID,
+  OUTBOX_ASYNC_PAYLOAD_SCHEMA,
+  outboxAsyncIdempotencyKey,
+  outboxAsyncRecordKey,
+  READ_TELEMETRY_SCHEMA_ID,
+  type ReadTelemetryRecord,
+  STATE_SCHEMA_VERSION,
+  type StateAppendRequest,
   STEP_DONE_FENCE_WAIT_MS,
   STEP_DONE_PART_BOUNDS_MS,
   STEP_DONE_TOTAL_BOUND_MS,
@@ -29,7 +49,14 @@ import {
   buildCommandTelemetryRecord,
   evaluateCommandTelemetryBreaches,
 } from "../../packages/core/src/domain/step-state";
+import {
+  createNodeStateEdge,
+  createStateStore,
+  type StateTelemetryEntry,
+} from "../../packages/core/src/state/index";
+import { buildRecord, serializeRecord } from "../../packages/core/src/state/ledger";
 import { makeTempRoot, removeRoot } from "../fixtures/state/harness";
+import { identityFor, shardDirectory } from "../fixtures/state/shard-harness";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
 setDefaultTimeout(120_000);
@@ -521,6 +548,112 @@ describe("GH-617 TC-04 production failure telemetry sink", () => {
       expect(statSync(telemetryPath).isDirectory()).toBe(true);
     } finally {
       removeRoot(root);
+    }
+  });
+});
+
+describe("GH-629 TC-03 a context read append over 5,000 prior outbox rows holds the fence under 500 ms", () => {
+  const REF = "GH-629";
+  const READ_RECORD: ReadTelemetryRecord = {
+    schemaVersion: READ_TELEMETRY_SCHEMA_ID,
+    kind: "bundle",
+    role: "coder",
+    occurredAt: "2026-12-20T00:00:00.000Z",
+    phase: "PH-01",
+    revision: 5,
+    bytes: 64,
+  };
+
+  const queuedIntent = (index: number): AsyncEffectIntent => ({
+    schema: OUTBOX_ASYNC_PAYLOAD_SCHEMA,
+    effectId: `p${index}`,
+    class: "telemetry",
+    ref: REF,
+    target: "t",
+    state: "queued",
+    attempts: 0,
+    idempotencyKey: outboxAsyncIdempotencyKey({
+      effectClass: "telemetry",
+      identity: `p${index}`,
+    }),
+  });
+
+  const seedShard = (root: string, count: number): void => {
+    writeFileSync(
+      join(root, "header.default.json"),
+      `${JSON.stringify({ schemaVersion: STATE_SCHEMA_VERSION })}\n`,
+      { mode: 0o600 },
+    );
+    mkdirSync(join(root, "changes"), { recursive: true, mode: 0o700 });
+    const shard = shardDirectory(root, REF);
+    mkdirSync(shard, { recursive: true, mode: 0o700 });
+    writeFileSync(
+      join(shard, "header.default.json"),
+      `${JSON.stringify({ schemaVersion: STATE_SCHEMA_VERSION })}\n`,
+      { mode: 0o600 },
+    );
+    const lines: string[] = [];
+    for (let index = 1; index <= count; index += 1) {
+      const intent = queuedIntent(index);
+      lines.push(
+        serializeRecord(
+          buildRecord(
+            "outbox.effect",
+            outboxAsyncRecordKey(REF, intent.effectId),
+            index,
+            intent as unknown as StateAppendRequest["payload"],
+          ),
+        ),
+      );
+    }
+    writeFileSync(join(shard, "ledger.default.jsonl"), lines.join(""), { mode: 0o600 });
+  };
+
+  test("seeds 5,000 prior rows and captures one telemetry entry whose fenceHoldMs is under 500 ms", () => {
+    const base = join(process.cwd(), "tmp", "tmpdir");
+    mkdirSync(base, { recursive: true });
+    const root = mkdtempSync(join(base, "gh629-tc03-"));
+    try {
+      seedShard(root, 5_000);
+      const entries: StateTelemetryEntry[] = [];
+      const store = createStateStore(identityFor(root), {
+        driver: "jsonl",
+        edge: createNodeStateEdge(),
+        telemetry: (entry) => {
+          entries.push(entry);
+        },
+      });
+      const newIntent = readTelemetryAsyncIntent(READ_RECORD, REF);
+      const result = appendEffectsOnly({
+        store,
+        fenceToken: "gh629-tc03",
+        workItemRef: REF,
+        intents: [newIntent],
+      });
+      expect(result).toEqual({
+        ok: true,
+        committed: [],
+        queued: [newIntent.effectId],
+        dropped: [],
+      });
+      expect(entries).toHaveLength(1);
+      const entry = entries[0];
+      expect(entry).toBeDefined();
+      if (entry === undefined) return;
+      expect(typeof entry.fenceHoldMs).toBe("number");
+      expect(entry.fenceHoldMs).toBeGreaterThanOrEqual(0);
+      expect(entry.fenceHoldMs).toBeLessThan(500);
+      expect(entry.appendCount).toBeGreaterThanOrEqual(1);
+      const stored = store.readRecords(`outbox.async:${REF}:`);
+      expect(stored.ok).toBe(true);
+      if (!stored.ok) return;
+      expect(
+        stored.value.records.some(
+          (record) => record.key === outboxAsyncRecordKey(REF, newIntent.effectId),
+        ),
+      ).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });
