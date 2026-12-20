@@ -1,0 +1,26 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-585"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-03"
+    done:
+      - "PH-03-S01: twelve pages reconciled; admission, retry, tolerance"
+      - "PH-03-S02: TDR-0080 D11 re-authored; earlier rows kept"
+      - "PH-03-S03: five-package minor changeset added"
+      - "PH-03-S04: doc-conformance pin; 149 pass"
+    deviations:
+      - "PH-03 files swept into S01 commit b2cd9f4a5"
+      - "S02/S03 step commits carry events only"
+      - "pnpm check red: format on 3 out-of-scope PH-02 files"
+    openRisks: []
+    nextInputs:
+      - "spec reconciliation across twelve pages plus TDR-0080 D11 complete"
+      - "doc-conformance pins statements, qualifiers and D11; lane truth green"
+      - "five-package minor changeset shipped"
+    evidence:
+      - kind: "run"
+        digest: "85149179bcf5d154844dbb3f635b155a4df79befc97936cb1c2e0a906c3225c0"
+        bytes: 162
+        runId: "step-write"
+        summary: "3 step event(s) recorded in PH-03"

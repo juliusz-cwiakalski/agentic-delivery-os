@@ -9,7 +9,7 @@ created: 2026-02-03
 owners: ["engineering"]
 summary: "End-to-end change delivery workflow (planning to PR) with PM-led gates, artifacts, proof obligations and verification evidence."
 links:
-  related_changes: ["GH-177", "GH-185", "GH-226", "GH-242", "GH-268", "GH-313", "GH-300", "GH-366", "GH-404", "GH-412", "GH-413", "GH-416", "GH-418", "GH-435", "GH-436", "GH-437", "GH-438", "GH-489", "GH-458", "GH-526", "GH-528", "GH-543", "GH-544", "GH-584", "GH-581", "GH-616", "GH-582"]
+  related_changes: ["GH-177", "GH-185", "GH-226", "GH-242", "GH-268", "GH-313", "GH-300", "GH-366", "GH-404", "GH-412", "GH-413", "GH-416", "GH-418", "GH-435", "GH-436", "GH-437", "GH-438", "GH-489", "GH-458", "GH-526", "GH-528", "GH-543", "GH-544", "GH-584", "GH-581", "GH-616", "GH-582", "GH-627"]
 ---
 
 # Change Lifecycle
@@ -389,10 +389,11 @@ flowchart TD
 - Review starts only after the delivery completion's static checks are clean: a `verify.gates.failed` or `verify.gates.unavailable` refusal at delivery completion keeps the fold in `delivery` and routes back to `@coder`.
 - `@reviewer` reproduces the change locally, runs `obligation run <workItemRef> --leg candidate` where the recorded status needs to be observed, reads recorded statuses and evidence references with `evidence show|get|list`, and requests a mutation or removal check through `obligation mutate <workItemRef> --id PROOF-<nn> [--fault-set <name>] --role reviewer` or `obligation mutate <workItemRef> --id PROOF-<nn> --removal --role reviewer` where a proof needs it; a survived mutation is a material `coverage` finding, and the source tree, the contract and the capsule stay unchanged apart from the audit event. It reads the watchlist touches for the diff (test file, relative imports, test configuration, CI workflow, command path tokens), reports an owner gate for a CI-workflow or test-configuration touch and never clears it, audits code vs. spec/plan, checks test coverage, and identifies gaps.
 - Every finding is a `review finding` event with a category and a materiality. A material finding in `design`, `contract`, `security` or `data` names the flag it earns, that flag's add-ons and the `contract classify` command, and the PM applies it through that command with the role it names; a material `code` finding on a surface the contract does not flag is reported as a `process` finding. A `useful` or `cosmetic` finding, and a severity word alone, names no escalation.
+- A non-material finding (useful or cosmetic) is settled without a contract revision or a code change: the PM accepts it with `jaiship review finding accept <workItemRef> <RFIND-nn> --by pm --reason <text> --expires <YYYY-MM-DD>` or the raiser withdraws it, and only a material finding earns a contract revision or a reopen.
 - A further review round is earned only by a round that carried a material finding, and the reviewer requests it with `review rounds allowed <workItemRef> --reader reviewer --round <n>` before it starts. A second reviewer seat joins round 1 only for a change flagged `security`, on a model class different from the first seat's.
 - After every result, `@pm` records the review iteration and verdict in a pm-notes `notes:` entry before `workflow next` records the review state's completion.
 - On `Status=PASS`, PM runs `workflow next <workItemRef>` so the `review` completion lands before the next state.
-- If reviewer returns `Status=FAIL` or adds remediation tasks:
+- If reviewer returns `Status=FAIL` or adds remediation tasks for a material finding:
   - A remediation phase is added to the plan source: `@contract-author` writes it into the contract's `work` section through `contract revise`, or, for a change on the earlier shape, it is appended to `chg-<workItemRef>-plan.yaml` (`chg-<workItemRef>-plan.md` stays readable through the classified transition).
   - PM records findings, remediation/reopen state, and a retrospective note, then commits that durable state before invoking `@coder` (via `/run-plan <workItemRef> execute all remaining phases no review`).
   - Re-run `@reviewer` until `Status=PASS`.

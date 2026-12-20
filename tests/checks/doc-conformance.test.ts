@@ -8272,6 +8272,184 @@ describe("GH-569 TC-05 the five-package minor changeset shape is pinned", () => 
   });
 });
 
+/* ------------------------------------------------------------------------- */
+/* GH-611 TC-05 — the guide rows and reconciled specs pin every condition,   */
+/* remedy and exact sentence of the lease-liveness and admission change.     */
+/* ------------------------------------------------------------------------- */
+
+const GH611_GUIDE = "doc/guides/engine-first-operations.md";
+const GH611_DISPATCH_SPEC = "doc/spec/features/feature-dispatch-engine.md";
+const GH611_SCHEDULING_SPEC = "doc/spec/features/feature-scheduling-engine.md";
+
+const GH611_CONFLICT_PAIRS = [
+  {
+    condition: "declared-path overlap",
+    remedy: "wait for or sequence behind the named lane",
+  },
+  {
+    condition: "unreadable scope",
+    remedy:
+      "restore or inspect the named lane's or requesting ref's worktree contract or plan, then retry",
+  },
+  {
+    condition: "unresolved scope",
+    remedy: "retry, then inspect the named ref's lane record",
+  },
+  {
+    condition: "repo-exclusive lease",
+    remedy: "wait for the operator or daemon holder to release or expire",
+  },
+  {
+    condition: "lane cap",
+    remedy: "wait for a lane to end, raise lane.max-concurrent-lanes, or close out a merged lane",
+  },
+] as const;
+
+const GH611_CONFLICT_TOKENS = [
+  "cause:retry-exhausted",
+  "cause:snapshot-fixed",
+  "requesting-scope:unreadable",
+  "lane-cap",
+] as const;
+
+const GH611_SINGLE_FLIGHT_TOKENS = [
+  "stale same-ref lease",
+  "in-flight session",
+  "wait for the session's run to end or end it, then retry",
+  "two TTLs",
+] as const;
+
+const GH611_DISPATCH_PINS = [
+  "an in-fence live lease absent from the pre-fence snapshot is re-resolved outside the fence after one `claim-fence` wait step and re-entered inside the same claim invocation",
+  "the critical section holds no filesystem read",
+  "before the fence",
+  "a renewal refused `state.lock.busy` is retried one derived retry step (`queue.lease-ttl / 8`) after the refusal returns",
+  "a stale same-ref lease younger than two TTLs whose recorded session's run is in flight refuses `queue.single-flight` under either holder",
+  "a mismatch that outlives the lease-TTL budget refuses `scope:unresolved` with `cause:retry-exhausted` (or `cause:snapshot-fixed` for a fixed snapshot with no resolver)",
+  "the lane-cap refusal names `lane-cap` at every cap",
+] as const;
+
+const GH611_DISPATCH_ROWS = [
+  "| a stale same-ref lease younger than two TTLs whose recorded session's run is in flight",
+  "| an in-fence live lease absent from the pre-fence snapshot outlives the lease-TTL re-resolution budget",
+  "| a claim composed without a live-scope reader at or above `lane.max-concurrent-lanes`",
+] as const;
+
+const GH611_SCHEDULING_PINS = [
+  "the claim resolves a live lease absent from the pre-fence snapshot between fence holds inside one claim invocation and never reads files under the fence",
+  "a renewal refused `state.lock.busy` retries one derived step (`queue.lease-ttl / 8`) after the refusal returns",
+  "a stale same-ref lease younger than two TTLs with a run in flight refuses `queue.single-flight` under either holder; otherwise the lease is renewed or taken over as delivered",
+] as const;
+
+const GH611_SCHEDULING_ROWS = [
+  "| dispatch family | a stale same-ref lease younger than two TTLs whose recorded session's run is in flight",
+  "| dispatch family | live lane count at or above the cap",
+] as const;
+
+const gh611Flat = (text: string): string => text.replace(/\s+/g, " ").trim();
+
+const gh611TableRow = (guideText: string, code: string): string => {
+  const row = guideText.split("\n").find((line) => line.trimStart().startsWith(`| \`${code}\``));
+  return row === undefined ? "" : gh611Flat(row);
+};
+
+export const gh611Violations = (input: {
+  readonly guideText: string;
+  readonly dispatchText: string;
+  readonly schedulingText: string;
+}): string[] => {
+  const failures: string[] = [];
+  const conflictRow = gh611TableRow(input.guideText, "queue.lease-conflict");
+  if (conflictRow.length === 0) {
+    failures.push(`${GH611_GUIDE}: missing queue.lease-conflict row`);
+  } else {
+    for (const pair of GH611_CONFLICT_PAIRS) {
+      const expected = gh611Flat(`${pair.condition}: ${pair.remedy}`);
+      if (!conflictRow.includes(expected)) {
+        failures.push(
+          `${GH611_GUIDE}: queue.lease-conflict missing condition/remedy pair: ${expected}`,
+        );
+      }
+    }
+    for (const token of GH611_CONFLICT_TOKENS) {
+      if (!conflictRow.includes(token)) {
+        failures.push(`${GH611_GUIDE}: queue.lease-conflict missing token: ${token}`);
+      }
+    }
+  }
+  const singleFlightRow = gh611TableRow(input.guideText, "queue.single-flight");
+  if (singleFlightRow.length === 0) {
+    failures.push(`${GH611_GUIDE}: missing queue.single-flight row`);
+  } else {
+    for (const token of GH611_SINGLE_FLIGHT_TOKENS) {
+      if (!singleFlightRow.includes(token)) {
+        failures.push(`${GH611_GUIDE}: queue.single-flight missing token: ${token}`);
+      }
+    }
+  }
+  const dispatch = gh611Flat(input.dispatchText);
+  for (const phrase of GH611_DISPATCH_PINS) {
+    if (!dispatch.includes(gh611Flat(phrase))) {
+      failures.push(`${GH611_DISPATCH_SPEC}: missing dispatch pin: ${phrase}`);
+    }
+  }
+  for (const row of GH611_DISPATCH_ROWS) {
+    if (!dispatch.includes(gh611Flat(row))) {
+      failures.push(`${GH611_DISPATCH_SPEC}: missing dispatch admission row: ${row}`);
+    }
+  }
+  const scheduling = gh611Flat(input.schedulingText);
+  for (const phrase of GH611_SCHEDULING_PINS) {
+    if (!scheduling.includes(gh611Flat(phrase))) {
+      failures.push(`${GH611_SCHEDULING_SPEC}: missing scheduling pin: ${phrase}`);
+    }
+  }
+  for (const row of GH611_SCHEDULING_ROWS) {
+    if (!scheduling.includes(gh611Flat(row))) {
+      failures.push(`${GH611_SCHEDULING_SPEC}: missing scheduling admission row: ${row}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-611 TC-05 the guide rows and reconciled specs pin every condition, remedy and exact sentence", () => {
+  const pages = (): {
+    readonly guideText: string;
+    readonly dispatchText: string;
+    readonly schedulingText: string;
+  } => ({
+    guideText: read(GH611_GUIDE),
+    dispatchText: read(GH611_DISPATCH_SPEC),
+    schedulingText: read(GH611_SCHEDULING_SPEC),
+  });
+
+  test("the queue.lease-conflict and queue.single-flight rows and the spec pins are complete", () => {
+    expect(gh611Violations(pages())).toEqual([]);
+  });
+
+  test("removing a remedy, a dispatch pin, or a scheduling pin fails by name", () => {
+    const base = pages();
+    const removedRemedy = gh611Violations({
+      ...base,
+      guideText: base.guideText.replace(
+        "wait for a lane to end, raise lane.max-concurrent-lanes, or close out a merged lane",
+        "",
+      ),
+    });
+    expect(removedRemedy.join("\n")).toContain("lane cap: wait for a lane to end");
+    const removedDispatch = gh611Violations({
+      ...base,
+      dispatchText: base.dispatchText.replaceAll("claim-fence", "claim-WAIT"),
+    });
+    expect(removedDispatch.join("\n")).toContain("missing dispatch pin");
+    const removedScheduling = gh611Violations({
+      ...base,
+      schedulingText: base.schedulingText.replaceAll("queue.single-flight", "queue.OTHER"),
+    });
+    expect(removedScheduling.join("\n")).toContain("missing scheduling pin");
+  });
+});
+
 /**
  * GH-584 TC-07 — the current-truth reconciliation for `contract path-sync
  * --from-diff` and the head-freshness `step done` refusal: the sixteen named
@@ -9343,6 +9521,677 @@ describe("GH-616 TC-06 the five-package minor changeset shape is pinned", () => 
       "the changeset body is empty",
     );
     expect(gh616ChangesetViolations("no front matter").join("\n")).toContain(
+      "no parseable front matter",
+    );
+  });
+});
+
+/**
+ * GH-585 TC-06 — the twelve current-truth pages plus TDR-0080 state the
+ * resuming-lane admission rule on the offline state path: live-scope
+ * re-resolution outside the fence, budget-alone retry of every
+ * `state.store.torn` and `state.lock.busy` through the `claim-fence` delay
+ * until the queue lease TTL (90 000 ms) is spent at lane resolution,
+ * pre-fence scope resolution and the claim, overlap refusal naming the
+ * overlap, tolerance of another lane's unreadable lease or declared-scope
+ * record and refusal naming the requesting lane and bounded record key, the
+ * fifth-observation attempt-bound torn return, each recorded-lane resume
+ * skips-only clause qualified to the sync-iteration verdict, and the unchanged
+ * fresh-dispatch fail-closed admission and park. TDR-0080 carries the
+ * re-authored D11 (B-1..B-7) in place while preserving the GH-549 D2/D6
+ * amendments, D9 standalone disposition and its index row; the five-package
+ * minor changeset ships.
+ */
+type Gh585Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH585_PAGES = [
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/spec/features/feature-queue-ready.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/quality/test-specs/test-spec-dispatch-engine.md",
+  "doc/spec/features/feature-scheduling-engine.md",
+  "doc/spec/features/feature-resident-daemon.md",
+  "doc/spec/features/feature-result-contract.md",
+  "doc/spec/nonfunctional.md",
+  "doc/guides/engine-first-operations.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/queue.md",
+  "doc/planning/oss-tooling/milestones/m2/commands/queue.md",
+] as const;
+
+const GH585_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH585_CHANGESET = ".changeset/gh-585-parked-lane-resume-admission-minor.md";
+const GH585_TDR = "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md";
+const GH585_DECISION_INDEX = "doc/decisions/00-index.md";
+const GH585_SKIPS_ONLY_QUALIFIER = "skips-only scope is the sync-iteration verdict alone";
+
+const GH585_SKIPS_ONLY_PAGES = [
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/spec/features/feature-queue-ready.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md",
+  "doc/quality/test-specs/test-spec-dispatch-engine.md",
+  "doc/spec/features/feature-scheduling-engine.md",
+  "doc/spec/features/feature-resident-daemon.md",
+  "doc/spec/features/feature-result-contract.md",
+  "doc/spec/nonfunctional.md",
+  "doc/guides/engine-first-operations.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/queue.md",
+  "doc/planning/oss-tooling/milestones/m2/commands/queue.md",
+] as const;
+
+const GH585_ROWS: readonly Gh585Row[] = [
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    required: [
+      "Resuming-lane concurrent admission",
+      "The live declared-scope read stays outside the fence",
+      "internal retryable non-refusal signal (`resume.scope-refresh`)",
+      "retried through the injected delay with reason `claim-fence` within a cumulative wait never greater than the queue lease TTL (`ttlMs` default `QUEUE_DEFAULT_LEASE_TTL_MS` 90 000 ms): at `claimDispatchLease`, at pre-fence scope resolution in `laneDeclaredScope`/`claimLease`, and at lane resolution in `existingLane`/`resolveDispatchLane` before answering no lane",
+      "another live lane's unreadable lease record (wrong kind or invalid payload under `queue.leases:<repository>#<ref>`) or unreadable declared-scope record",
+      "resolved overlapping scopes still refuse `queue.lease-conflict` naming the overlap in the bounded detail (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<sorted refs>; shared:<sorted paths>`)",
+      "A refusal concerning the requesting lane's own unreadable lease or declared-scope record names that lane ref and the bounded relative record key or source it could not read (`ref:<requesting ref>; record:<bounded key or source>`, no host path or secret)",
+      "Fresh dispatch (`lane.resume` absent or false) keeps the delivered fail-closed `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record",
+      "the park is unchanged",
+      "The recorded-lane resume's skips-only scope is the sync-iteration verdict alone",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-queue-ready.md",
+    required: [
+      "Resuming-lane concurrent admission",
+      "The live declared-scope read stays outside the fence",
+      "internal retryable non-refusal signal (`resume.scope-refresh`)",
+      "repeated live-scope miss that exhausts the budget returns the typed `queue.lease-conflict scope:unresolved` refusal naming the offending live lane, never `fallback.internal`",
+      "retried through the injected delay with reason `claim-fence` within a cumulative wait never greater than the queue lease TTL (`ttlMs` default `QUEUE_DEFAULT_LEASE_TTL_MS` 90 000 ms), at `claimDispatchLease`, pre-fence scope resolution in `laneDeclaredScope`/`claimLease`, and lane resolution in `existingLane`/`resolveDispatchLane` before answering no lane",
+      "another live lane's unreadable lease record (wrong kind or invalid payload under `queue.leases:<repository>#<ref>`) or unreadable declared-scope record",
+      "resolved overlapping scopes still refuse `queue.lease-conflict` naming the overlap in the bounded detail (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<sorted refs>; shared:<sorted paths>`)",
+      "A refusal concerning the requesting lane's own unreadable lease or declared-scope record names that lane ref and the bounded relative record key or source it could not read (`ref:<requesting ref>; record:<bounded key or source>`, no host path or secret)",
+      "Fresh-dispatch admission stays fail-closed: the `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record",
+      "the park is unchanged",
+      "The recorded-lane resume's skips-only scope is the sync-iteration verdict alone",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md",
+    required: [
+      "For a recorded-lane resume (`lane.resume` true), the live declared-scope read stays outside the fence",
+      "internal retryable non-refusal signal (`resume.scope-refresh`)",
+      "never surfaced as a refusal or as `queue.lease-conflict scope:unresolved`",
+      "repeated live-scope miss that exhausts the budget returns the typed `queue.lease-conflict scope:unresolved` refusal naming the offending live lane, never `fallback.internal`",
+      "Every `state.store.torn` or `state.lock.busy` observed while resolving lane facts, resolving scopes or claiming a resuming lane is retried through the injected delay with reason `claim-fence` within a cumulative wait never greater than the queue lease TTL (`ttlMs` default `QUEUE_DEFAULT_LEASE_TTL_MS` 90 000 ms), at `claimDispatchLease`, pre-fence scope resolution in `laneDeclaredScope`/`claimLease`, and lane resolution in `existingLane`/`resolveDispatchLane` before answering no lane",
+      "Another live lane's unreadable lease record (wrong kind or invalid payload under `queue.leases:<repository>#<ref>`) or unreadable declared-scope record",
+      "resolved overlapping scopes still refuse `queue.lease-conflict` naming the overlap in the bounded detail (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<sorted refs>; shared:<sorted paths>`)",
+      "a refusal concerning the requesting lane's own unreadable lease or declared-scope record names that lane ref and the bounded relative record key or source it could not read (`ref:<requesting ref>; record:<bounded key or source>`, no host path or secret)",
+      "Fresh-dispatch admission keeps the fail-closed `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record",
+      "the park is unchanged",
+      "The recorded-lane resume's skips-only scope is the sync-iteration verdict alone",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    required: [
+      "its fifth-observation attempt bound also returns a torn verdict (`state.store.torn`) while the observation moved or a live fence is held",
+      "On a recorded-lane resume the dispatch admission retries every `state.store.torn` or `state.lock.busy` through the injected `claim-fence` delay until the queue lease TTL (90 000 ms default) is spent — at `claimDispatchLease`, pre-fence scope resolution in `laneDeclaredScope`/`claimLease`, and lane resolution in `existingLane`/`resolveDispatchLane` before answering no lane",
+      "returning typed `state.store.torn` only when the budget is spent, never no lane or a fresh dispatch",
+      "this is why the rule is decided by budget alone rather than classifying a tear as confirmed",
+      "keep the live declared-scope read outside the fence (a live lease observed inside the fence whose ref is not in the pre-fence declared-scope list returns an internal retryable non-refusal signal, never surfaced as a refusal)",
+      "refuse an overlap naming the overlap",
+      "tolerate another lane's unreadable lease or declared-scope record",
+      "a refusal for the requesting lane's own unreadable record names its lane ref and bounded relative record key",
+      "leave fresh-dispatch fail-closed admission, readable no-lane resolution and the park unchanged",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-dispatch-engine.md",
+    required: [
+      "GH-585 contracts under test: the resuming-lane concurrent admission on the offline state store",
+      "the recorded-lane resume (`lane.resume` true) live-scope re-resolution outside the fence with the internal retryable non-refusal signal (`resume.scope-refresh`)",
+      "budget-alone retry of every `state.store.torn` and `state.lock.busy` through the injected reason-`claim-fence` delay until the queue lease TTL 90 000 ms is spent at `claimDispatchLease`, pre-fence scope resolution in `laneDeclaredScope`/`claimLease`, and lane resolution in `existingLane`/`resolveDispatchLane` before answering no lane",
+      "overlap refusal naming the overlap (`holder`/`lease`/`heartbeatAgeMs`/`earliestTakeoverAt`/`overlap`/`shared` detail)",
+      "tolerance of another lane's unreadable lease or declared-scope record and refusal naming the requesting lane ref and bounded relative record key for its own unreadable record",
+      "the fifth-observation attempt-bound torn return",
+      "fresh-dispatch fail-closed admission, readable no-lane resolution and the park unchanged",
+      "The skips-only scope is the sync-iteration verdict alone",
+      "production lane-resolution retry at `existingLane`/`resolveDispatchLane` before answering no lane (TC-09), and pre-fence scope-resolution retry in `laneDeclaredScope`/`claimLease` (TC-10)",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-scheduling-engine.md",
+    required: [
+      "The recorded-lane resume's skips-only scope is the sync-iteration verdict alone",
+      "a recorded-lane resume re-resolves live declared scopes outside the fence, retries every `state.store.torn` and `state.lock.busy` through the injected `claim-fence` delay until the queue lease TTL 90 000 ms is spent",
+      "at `claimDispatchLease`, pre-fence scope resolution and lane resolution before answering no lane, with a tear outliving the budget returning typed `state.store.torn`, never no lane or a fresh dispatch",
+      "refuses an overlap naming the overlap",
+      "tolerates another lane's unreadable lease or declared-scope record while a refusal for the requesting lane's own unreadable record names its lane ref and bounded record key",
+      "For a recorded-lane resume (`lane.resume` true), live-scope re-resolution runs outside the fence",
+      "internal retryable non-refusal signal (`resume.scope-refresh`)",
+      "every `state.store.torn` or `state.lock.busy` during lane resolution (`existingLane`/`resolveDispatchLane`), pre-fence scope resolution (`laneDeclaredScope`/`claimLease`) or the claim (`claimDispatchLease`) is retried through the injected delay with reason `claim-fence` until the queue lease TTL (`ttlMs` default 90 000 ms) is spent, budget-alone, returning typed `state.store.torn` only when spent, never no lane or a fresh dispatch",
+      "Another live lane's unreadable lease record or declared-scope record contributes no scope to a resuming lane",
+      "resolved overlapping scopes refuse `queue.lease-conflict` naming the overlap in the bounded detail (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<sorted refs>; shared:<sorted paths>`)",
+      "a refusal concerning the requesting lane's own unreadable record names `ref:<requesting ref>; record:<bounded key or source>`",
+      "Fresh-dispatch fail-closed admission, a readable no-lane resolution and the park stay unchanged",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-resident-daemon.md",
+    required: [
+      "The recorded-lane resume's skips-only scope is the sync-iteration verdict alone",
+      "On that dispatch-family path a recorded-lane resume re-resolves live declared scopes outside the fence",
+      "internal retryable non-refusal signal, never surfaced as a refusal",
+      "retries every `state.store.torn` and `state.lock.busy` through the injected `claim-fence` delay until the queue lease TTL 90 000 ms is spent at `claimDispatchLease`, pre-fence scope resolution in `laneDeclaredScope`/`claimLease` and lane resolution in `existingLane`/`resolveDispatchLane` before answering no lane",
+      "a tear outliving the budget returns typed `state.store.torn`, never no lane or a fresh dispatch",
+      "refuses an overlap naming the overlap (`holder`/`lease`/`heartbeatAgeMs`/`earliestTakeoverAt`/`overlap`/`shared` detail)",
+      "tolerates another live lane's unreadable lease or declared-scope record while a refusal for the requesting lane's own unreadable record names its lane ref and bounded record key",
+      "fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
+      "Daemon and coordinator claims omit the resume fact and stay fresh",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-result-contract.md",
+    required: [
+      "The recorded-lane resume's skips-only scope is the sync-iteration verdict alone",
+      "On the dispatch claim's recorded-lane resume path, live-scope re-resolution runs outside the fence",
+      "internal retryable non-refusal signal, never surfaced as a refusal",
+      "every `state.store.torn` and `state.lock.busy` during lane resolution (`existingLane`/`resolveDispatchLane`), pre-fence scope resolution (`laneDeclaredScope`/`claimLease`) or the claim (`claimDispatchLease`) is retried through the injected `claim-fence` delay until the queue lease TTL (90 000 ms default) is spent",
+      "with a tear outliving the budget returning the delivered `state.store.torn` row (never no lane, a scope-less refusal or a fresh dispatch)",
+      "resolved overlap refuses the delivered `queue.lease-conflict` naming the overlap (`holder`/`lease`/`heartbeatAgeMs`/`earliestTakeoverAt`/`overlap`/`shared` detail)",
+      "another live lane's unreadable lease or declared-scope record is tolerated while a refusal for the requesting lane's own unreadable record names the requesting lane ref and bounded relative record key (`ref:<lane>; record:<bounded key or source>`, no host path or secret)",
+      "no new error identity or error-table row is added",
+      "fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
+    ],
+  },
+  {
+    page: "doc/spec/nonfunctional.md",
+    required: [
+      "The recorded-lane resume's skips-only scope is the sync-iteration verdict alone",
+      "On the dispatch claim's recorded-lane resume path, live-scope re-resolution runs outside the fence",
+      "every `state.store.torn` and `state.lock.busy` during lane resolution (`existingLane`/`resolveDispatchLane`), pre-fence scope resolution (`laneDeclaredScope`/`claimLease`) or the claim (`claimDispatchLease`) is retried through the injected `claim-fence` delay until the queue lease TTL (90 000 ms default) is spent",
+      "a tear outliving the budget returning typed `state.store.torn` (never no lane, a scope-less refusal or a fresh dispatch)",
+      "resolved overlap refuses `queue.lease-conflict` naming the overlap (`holder`/`lease`/`heartbeatAgeMs`/`earliestTakeoverAt`/`overlap`/`shared` detail)",
+      "another live lane's unreadable lease or declared-scope record is tolerated while a refusal for the requesting lane's own unreadable record names the requesting lane ref and bounded relative record key (`ref:<lane>; record:<bounded key or source>`, no host path or secret)",
+      "the state layer's fifth-observation attempt-bound torn return is why the retry rule is decided by budget alone",
+      "fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
+    ],
+  },
+  {
+    page: "doc/guides/engine-first-operations.md",
+    required: [
+      "The recorded-lane resume's skips-only scope is the sync-iteration verdict alone",
+      "On the dispatch claim's recorded-lane resume path, live-scope re-resolution runs outside the fence",
+      "internal retryable non-refusal signal, never surfaced as a refusal",
+      "every `state.store.torn` and `state.lock.busy` during lane resolution (`existingLane`/`resolveDispatchLane`), pre-fence scope resolution (`laneDeclaredScope`/`claimLease`) or the claim (`claimDispatchLease`) is retried through the injected `claim-fence` delay until the queue lease TTL (90 000 ms default) is spent",
+      "a tear outliving the budget returning typed `state.store.torn` (never no lane, a scope-less refusal or a fresh dispatch)",
+      "resolved overlap refuses `queue.lease-conflict` naming the overlap (`holder`/`lease`/`heartbeatAgeMs`/`earliestTakeoverAt`/`overlap`/`shared` detail)",
+      "another live lane's unreadable lease or declared-scope record is tolerated while a refusal for the requesting lane's own unreadable record names the requesting lane ref and bounded relative record key (`ref:<lane>; record:<bounded key or source>`, no host path or secret)",
+      "fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/queue.md",
+    required: [
+      "The recorded-lane resume's skips-only scope is the sync-iteration verdict alone: every other admission verdict",
+      "For a recorded-lane resume (`lane.resume` true), the live declared-scope read stays outside the fence",
+      "internal retryable non-refusal signal (`resume.scope-refresh`)",
+      "never surfaced as a refusal or as `queue.lease-conflict scope:unresolved`",
+      "repeated live-scope miss that exhausts the budget returns the typed `queue.lease-conflict scope:unresolved` refusal naming the offending live lane, never `fallback.internal`",
+      "Every `state.store.torn` or `state.lock.busy` during lane resolution (`existingLane`/`resolveDispatchLane`), pre-fence scope resolution (`laneDeclaredScope`/`claimLease`) or the claim (`claimDispatchLease`) is retried through the injected delay with reason `claim-fence` until the queue lease TTL (90 000 ms default) is spent, budget-alone",
+      "a tear outliving the budget returns typed `state.store.torn`, never no lane or a fresh dispatch",
+      "Another live lane's unreadable lease record (wrong kind or invalid payload under `queue.leases:<repository>#<ref>`) or unreadable declared-scope record contributes no scope to a resuming lane",
+      "resolved overlapping scopes still refuse `queue.lease-conflict` naming the overlap in the bounded detail (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<sorted refs>; shared:<sorted paths>`)",
+      "a refusal concerning the requesting lane's own unreadable record names the requesting lane ref and bounded relative record key or source (`ref:<lane>; record:<bounded key or source>`, no host path or secret)",
+      "Fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m2/commands/queue.md",
+    required: [
+      "The recorded-lane resume's skips-only scope is the sync-iteration verdict alone",
+      "On the dispatch claim's recorded-lane resume path, live-scope re-resolution runs outside the fence",
+      "internal retryable non-refusal signal, never surfaced as a refusal",
+      "every `state.store.torn` and `state.lock.busy` during lane resolution (`existingLane`/`resolveDispatchLane`), pre-fence scope resolution (`laneDeclaredScope`/`claimLease`) or the claim (`claimDispatchLease`) is retried through the injected `claim-fence` delay until the queue lease TTL (90 000 ms default) is spent",
+      "a tear outliving the budget returning typed `state.store.torn` (never no lane, a scope-less refusal or a fresh dispatch)",
+      "resolved overlap refuses `queue.lease-conflict` naming the overlap (`holder`/`lease`/`heartbeatAgeMs`/`earliestTakeoverAt`/`overlap`/`shared` detail)",
+      "another live lane's unreadable lease or declared-scope record is tolerated while a refusal for the requesting lane's own unreadable record names the requesting lane ref and bounded relative record key (`ref:<lane>; record:<bounded key or source>`, no host path or secret)",
+      "fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
+    ],
+  },
+];
+
+const GH585_D11_PHRASES: readonly string[] = [
+  "### D11: The resuming-lane admission rule on the offline state path (GH-585)",
+  "**B-1: The predicate.**",
+  "The resuming-lane admission rule keys on the delivered resume fact of the dispatch claim: `lane.resume` true",
+  "its skips-only scope is the sync-iteration verdict alone",
+  "**B-2: Live-scope re-resolution outside the fence.**",
+  "The live declared-scope read stays outside the state fence, and no filesystem read runs inside it",
+  "internal retryable non-refusal signal (`resume.scope-refresh`), which is never surfaced as a refusal",
+  "A live-scope miss that repeats until the wait is spent returns the typed `queue.lease-conflict` `scope:unresolved` refusal naming the offending live lane, never `fallback.internal`",
+  "**B-3: Budget-alone retry of tears and fence contention.**",
+  "every `state.store.torn` and `state.lock.busy` is retried through the injected delay with reason `claim-fence`, in bounded steps, until the queue lease TTL (90 000 ms by default) is spent — a budget-alone retry at three seams: at `claimDispatchLease`; at pre-fence scope-resolution in `laneDeclaredScope`/`claimLease`; and at lane-resolution in `existingLane`/`resolveDispatchLane`",
+  "The rule is decided by budget alone: the stable observation's fifth-observation attempt-bound torn return also fires while the observation moved or a live fence is held",
+  "returns typed `state.store.torn` state failure, never no lane, a fresh dispatch, a scope-less refusal, a queue relabelling or `fallback.internal`",
+  "A readable no-lane ledger still resolves `undefined`",
+  "**B-4: Overlap and unreadable records.**",
+  "tolerance of another lane's unreadable lease or declared-scope record is the rule",
+  "the bounded detail names the overlap (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<refs>; shared:<paths>`)",
+  "A refusal concerning the requesting lane's own unreadable lease record or declared-scope record returns `queue.lease-conflict` naming that lane and the bounded relative record key or source it could not read (`ref:<requesting ref>; record:<bounded key or source>`, no host path or secret)",
+  "**B-5: Unchanged paths, the pages that state the rule, and rollback.**",
+  "The rule leaves fresh-dispatch fail-closed admission and the park unchanged, byte for byte",
+  "with each recorded-lane resume skips-only clause qualified to the sync-iteration verdict",
+  "Rollback is a normal revert of the change's test, source, documentation and changeset commits; there is no schema, state-layout, stored-data or configuration migration.",
+  "**B-6: Rejected amendment alternatives.**",
+  "**Keep the snapshot-miss refusal**",
+  "**Fail closed on another lane's unreadable record, or infer overlap from it**",
+  "**A new error surface, or a superseding decision record**",
+  "**B-7: Constraint attestation and form of the amendment.**",
+  "Made in place as a decision act authored by `@decision-advisor` at the change's PH-03-S02 step, from the change's contract as the durable source",
+  "The amendment calls no revisit trigger",
+  "Status stays `Proposed` and acceptance stays the human owner's",
+];
+
+const GH585_TDR_PRESERVED: readonly string[] = [
+  "Amended by GH-549: the sync-iteration refusal applies only to a fresh dispatch",
+  "a recorded-lane resume (`--resume-prompt` plus a resolved recorded lane carrying a session identity) skips only that refusal",
+  "One completed merge per lane for its lifetime, and that bound is unchanged by GH-549",
+  "Amended by GH-549: a recorded-lane resume is admitted past a consumed sync iteration",
+  "Amended by GH-585: that skips-only scope is the sync-iteration verdict alone",
+  "### D9: The amendment, stated exactly",
+  "TDR-0080 stands alone with its index row.",
+];
+
+export const gh585Violations = (
+  rows: readonly Gh585Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH585_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-585 page set is not the declared twelve");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh585D11Violations = (tdrText: string | undefined): string[] => {
+  if (tdrText === undefined) return [`missing decision record: ${GH585_TDR}`];
+  const start = tdrText.indexOf(
+    "### D11: The resuming-lane admission rule on the offline state path (GH-585)",
+  );
+  if (start < 0) return ["TDR-0080 D11 subsection is missing"];
+  const rest = tdrText.slice(start);
+  const end = rest.indexOf("\n## ", 1);
+  const section = end < 0 ? rest : rest.slice(0, end);
+  const normalized = flatDocText(section);
+  return GH585_D11_PHRASES.filter((phrase) => !normalized.includes(flatDocText(phrase))).map(
+    (phrase) => `TDR-0080 D11: missing required phrase: ${phrase}`,
+  );
+};
+
+export const gh585ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH585_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = (parseYaml(match[1] ?? "") ?? {}) as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const body = (match[2] ?? "").trim();
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH585_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH585_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if (body.length === 0) {
+    failures.push("the changeset body is empty");
+    return failures;
+  }
+  const normalized = flatDocText(body).toLowerCase();
+  for (const phrase of [
+    "resuming-lane admission",
+    "budget-alone retry",
+    "`claim-fence`",
+    "unreadable",
+    "tolerance",
+    "fresh dispatch",
+    "park are unchanged",
+  ]) {
+    if (!normalized.includes(phrase)) {
+      failures.push(`the changeset body does not summarize: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-585 TC-06 the current truth states the resuming-lane admission rule and D11", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the twelve declared pages state the resuming-lane admission rule and preserve the GH-549 rows", () => {
+    expect(GH585_PAGES).toHaveLength(12);
+    expect(gh585Violations(GH585_ROWS, pageText)).toEqual([]);
+    expect(gh549Violations(GH549_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh585Violations(GH585_ROWS.slice(0, 11), pageText).join("\n")).toContain(
+      "is not the declared twelve",
+    );
+    const failures: string[] = [];
+    for (const row of GH585_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh585Violations(GH585_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every recorded-lane resume skips-only clause is qualified to the sync-iteration verdict", () => {
+    expect(GH585_SKIPS_ONLY_PAGES).toHaveLength(11);
+    const failures: string[] = [];
+    for (const page of GH585_SKIPS_ONLY_PAGES) {
+      const raw = read(page);
+      if (!flatDocText(raw).includes(GH585_SKIPS_ONLY_QUALIFIER)) {
+        failures.push(`${page}: missing skips-only qualification`);
+      }
+      if (
+        flatDocText(withoutPhrase(raw, GH585_SKIPS_ONLY_QUALIFIER)).includes(
+          GH585_SKIPS_ONLY_QUALIFIER,
+        )
+      ) {
+        failures.push(`${page}: qualification removal was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("TDR-0080 D11 is re-authored in place with B-1..B-7 and preserves GH-549 D2/D6, D9 and its index row", () => {
+    const tdr = read(GH585_TDR);
+    expect(gh585D11Violations(tdr)).toEqual([]);
+    expect(gh585D11Violations(undefined).join("\n")).toContain("missing decision record");
+    expect(
+      gh585D11Violations(
+        tdr.replace(
+          "### D11: The resuming-lane admission rule on the offline state path (GH-585)",
+          "",
+        ),
+      ).join("\n"),
+    ).toContain("TDR-0080 D11 subsection is missing");
+    const failures: string[] = [];
+    for (const phrase of GH585_D11_PHRASES) {
+      // The heading removal is covered by the missing-subsection assertion above.
+      if (phrase.startsWith("### D11:")) continue;
+      const found = gh585D11Violations(withoutPhrase(tdr, phrase)).join("\n");
+      if (!found.includes(`TDR-0080 D11: missing required phrase: ${phrase}`)) {
+        failures.push(`removed D11 phrase was not detected: ${phrase}`);
+      }
+    }
+    expect(failures).toEqual([]);
+    const normalized = flatDocText(tdr);
+    for (const phrase of GH585_TDR_PRESERVED) {
+      expect(normalized, phrase).toContain(flatDocText(phrase));
+    }
+    const index = flatDocText(read(GH585_DECISION_INDEX));
+    expect(index).toContain(
+      "| [TDR-0080](TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md) | TDR |",
+    );
+    expect(index).toContain("| Proposed |");
+  });
+
+  test("the five fixed packages sit at minor in the GH-585 changeset with testkit absent and a non-empty body", () => {
+    const changeset = existsSync(join(ROOT, GH585_CHANGESET)) ? read(GH585_CHANGESET) : undefined;
+    expect(gh585ChangesetViolations(changeset)).toEqual([]);
+    expect(gh585ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh585ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/core at minor");
+    expect(
+      gh585ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    expect(
+      gh585ChangesetViolations(`${changeset ?? ""}`.replace(/\n---\n[\s\S]*$/, "\n---\n")).join(
+        "\n",
+      ),
+    ).toContain("the changeset body is empty");
+    expect(
+      gh585ChangesetViolations(
+        (changeset ?? "").replace(
+          /Fresh dispatch admission, readable no-lane resolution and the park are unchanged\./,
+          "Fresh dispatch admission changes.",
+        ),
+      ).join("\n"),
+    ).toContain("does not summarize");
+  });
+});
+
+/**
+ * GH-627 TC-03 — the change-lifecycle guide's ### 8) review_fix window states
+ * that a non-material finding (useful or cosmetic) is settled without a
+ * contract revision or a code change through PM acceptance with reason and
+ * expiry or raiser withdrawal, that only a material finding earns a contract
+ * revision or a reopen, and that the remediation bullet is qualified for a
+ * material finding with the unqualified bullet rejected by name.
+ */
+const GH627_GUIDE = "doc/guides/change-lifecycle.md";
+const GH627_REVIEW_FIX_HEADING = "### 8) review_fix";
+
+const GH627_NON_MATERIAL_SENTENCE =
+  "A non-material finding (useful or cosmetic) is settled without a contract revision or a code change: the PM accepts it with `jaiship review finding accept <workItemRef> <RFIND-nn> --by pm --reason <text> --expires <YYYY-MM-DD>` or the raiser withdraws it, and only a material finding earns a contract revision or a reopen.";
+const GH627_ACCEPT_COMMAND =
+  "jaiship review finding accept <workItemRef> <RFIND-nn> --by pm --reason <text> --expires <YYYY-MM-DD>";
+const GH627_MATERIAL_ONLY = "only a material finding earns a contract revision or a reopen";
+const GH627_QUALIFIED_BULLET =
+  "If reviewer returns `Status=FAIL` or adds remediation tasks for a material finding:";
+const GH627_UNQUALIFIED_BULLET = "If reviewer returns `Status=FAIL` or adds remediation tasks:";
+
+export const gh627ReviewFixWindow = (guideText: string): string | undefined => {
+  const start = guideText.indexOf(GH627_REVIEW_FIX_HEADING);
+  if (start < 0) return undefined;
+  const rest = guideText.slice(start);
+  const end = rest.indexOf("\n### ", 1);
+  return end < 0 ? rest : rest.slice(0, end);
+};
+
+export const gh627GuideViolations = (guideText: string | undefined): string[] => {
+  if (guideText === undefined) return [`missing guide: ${GH627_GUIDE}`];
+  const failures: string[] = [];
+  const normalizedGuide = flatDocText(guideText);
+  for (const phrase of [GH627_NON_MATERIAL_SENTENCE, GH627_ACCEPT_COMMAND, GH627_MATERIAL_ONLY]) {
+    if (!normalizedGuide.includes(flatDocText(phrase))) {
+      failures.push(`the guide is missing required phrase: ${phrase}`);
+    }
+  }
+  if (normalizedGuide.includes(flatDocText(GH627_UNQUALIFIED_BULLET))) {
+    failures.push(
+      `the guide carries the unqualified remediation bullet: ${GH627_UNQUALIFIED_BULLET}`,
+    );
+  }
+  const window = gh627ReviewFixWindow(guideText);
+  if (window === undefined) {
+    failures.push("the ### 8) review_fix window is missing");
+    return failures;
+  }
+  const normalizedWindow = flatDocText(window);
+  for (const phrase of [
+    GH627_NON_MATERIAL_SENTENCE,
+    GH627_ACCEPT_COMMAND,
+    GH627_MATERIAL_ONLY,
+    GH627_QUALIFIED_BULLET,
+  ]) {
+    if (!normalizedWindow.includes(flatDocText(phrase))) {
+      failures.push(`the review_fix window is missing required phrase: ${phrase}`);
+    }
+  }
+  if (normalizedWindow.includes(flatDocText(GH627_UNQUALIFIED_BULLET))) {
+    failures.push(
+      `the review_fix window carries the unqualified remediation bullet: ${GH627_UNQUALIFIED_BULLET}`,
+    );
+  }
+  return failures;
+};
+
+describe("GH-627 TC-03 the change-lifecycle review_fix settlement rule is pinned", () => {
+  test("the guide and its review_fix window state the rule and reject the unqualified bullet", () => {
+    const guide = read(GH627_GUIDE);
+    expect(gh627GuideViolations(guide)).toEqual([]);
+    expect(gh627ReviewFixWindow(guide)).toBeDefined();
+    expect(flatDocText(guide)).not.toContain(flatDocText(GH627_UNQUALIFIED_BULLET));
+    expect(gh627GuideViolations(undefined).join("\n")).toContain("missing guide");
+    expect(
+      gh627GuideViolations(guide.replace(GH627_REVIEW_FIX_HEADING, "### 8) renamed")).join("\n"),
+    ).toContain("review_fix window is missing");
+    const failures: string[] = [];
+    for (const phrase of [
+      GH627_NON_MATERIAL_SENTENCE,
+      GH627_ACCEPT_COMMAND,
+      GH627_MATERIAL_ONLY,
+      GH627_QUALIFIED_BULLET,
+    ]) {
+      const found = gh627GuideViolations(withoutPhrase(guide, phrase)).join("\n");
+      if (!found.includes(`missing required phrase: ${phrase}`)) {
+        failures.push(`removed required phrase was not detected: ${phrase}`);
+      }
+    }
+    expect(failures).toEqual([]);
+    const planted = guide.replace(
+      GH627_QUALIFIED_BULLET,
+      `${GH627_QUALIFIED_BULLET}\n- ${GH627_UNQUALIFIED_BULLET}`,
+    );
+    const plantedFound = gh627GuideViolations(planted).join("\n");
+    expect(plantedFound).toContain(
+      "carries the unqualified remediation bullet: If reviewer returns `Status=FAIL` or adds remediation tasks:",
+    );
+    expect(plantedFound).toContain("the review_fix window carries the unqualified");
+    expect(plantedFound).not.toContain("missing required phrase");
+  });
+});
+
+/**
+ * GH-627 TC-04 — the release changeset declares exactly the five fixed-group
+ * packages at minor, keeps @delivery-os/testkit and any sixth package absent,
+ * carries a non-empty body and fails by name on missing and mutated shapes.
+ */
+const GH627_CHANGESET = ".changeset/gh-627-non-material-finding-settlement-minor.md";
+const GH627_CHANGESET_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+const GH627_CHANGESET_PACKAGE_SET: ReadonlySet<string> = new Set(GH627_CHANGESET_PACKAGES);
+
+export const gh627ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH627_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = (parseYaml(match[1] ?? "") ?? {}) as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH627_CHANGESET_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH627_CHANGESET_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  for (const pkg of keys) {
+    if (!GH627_CHANGESET_PACKAGE_SET.has(pkg)) {
+      failures.push(`the changeset names an unexpected package: ${pkg}`);
+    }
+  }
+  if ((match[2] ?? "").trim().length === 0) {
+    failures.push("the changeset body is empty");
+  }
+  return failures;
+};
+
+describe("GH-627 TC-04 the five-package minor changeset shape is pinned", () => {
+  test("the five fixed packages sit at minor with testkit absent and a non-empty body", () => {
+    const changeset = existsSync(join(ROOT, GH627_CHANGESET)) ? read(GH627_CHANGESET) : undefined;
+    expect(gh627ChangesetViolations(changeset)).toEqual([]);
+    expect(gh627ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh627ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/core at minor");
+    const testkitMutation = gh627ChangesetViolations(
+      (changeset ?? "").replace(
+        '"@delivery-os/opencode": minor',
+        '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+      ),
+    ).join("\n");
+    expect(testkitMutation).toContain("names testkit");
+    expect(testkitMutation).toContain("does not name exactly the five fixed-group packages");
+    const sixthMutation = gh627ChangesetViolations(
+      (changeset ?? "").replace(
+        '"@delivery-os/opencode": minor',
+        '"@delivery-os/opencode": minor\n"@delivery-os/sixth": minor',
+      ),
+    ).join("\n");
+    expect(sixthMutation).toContain("does not name exactly the five fixed-group packages");
+    expect(sixthMutation).toContain("names an unexpected package: @delivery-os/sixth");
+    const frontMatter = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(changeset ?? "")?.[0] ?? "";
+    expect(gh627ChangesetViolations(`${frontMatter}\n  \n`).join("\n")).toContain(
+      "the changeset body is empty",
+    );
+    expect(gh627ChangesetViolations("no front matter").join("\n")).toContain(
       "no parseable front matter",
     );
   });

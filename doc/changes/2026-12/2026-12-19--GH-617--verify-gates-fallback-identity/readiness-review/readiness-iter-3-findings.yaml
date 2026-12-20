@@ -1,0 +1,52 @@
+# GH-617 pre-code read round 3 — findings file (readiness-reviewer, 2026-12-19)
+# contract revision 3 (20eee49d3), bundle sha256:65a39df2d902767b2699493a7730cea92f75f5a6bbee04b9efd0eb4b12749ec1
+# Recorded through `jaiship review finding add-batch GH-617 --round 3 --reader pre-code-reader --from-file <this file>`.
+# No material finding this round: RFIND-10, RFIND-11 and RFIND-12 are settled (readiness-iter-3.md).
+# Evidence: .ai/local/readiness-reviewer/GH-617-r3.log (differential experiment /tmp/opencode/gh617-r3/exp, arms
+# control / r3disc; arrangement probe /tmp/opencode/gh617-r3/probe/probe.test.ts).
+round: 3
+reader: pre-code-reader
+findings:
+  - category: contract
+    materiality: cosmetic
+    nonMaterialReason: >-
+      Material only if a production handler returned the containment pair with its own explicit detail.underlying or
+      a planned test supplied one; the five sites that return the pair carry no detail and PROOF-02's pair case
+      supplies none, so both readings render the same bytes and no step can stall.
+    path: doc/changes/2026-12/2026-12-19--GH-617--verify-gates-fallback-identity/chg-GH-617-contract.yaml
+    line: 42
+    cites: [RFIND-10, AC-02, API-1, DEC-02, PROOF-02, TC-02, PH-01-S01, PH-02-S01]
+    summary: >-
+      Residual of RFIND-10: AC-02 (line 42) and API-1 (line 30) say a handler-returned refusal declaring
+      (fallback, fallback.internal) carries neither detail.underlying nor a telemetry record, while DEC-02 (line 73)
+      and PH-02-S01 (line 134) say the same refusal keeps its delivered failure bytes unchanged. The two sentences
+      disagree on one input: a pair-declaring refusal that itself carries a valid explicit detail.underlying.
+      PH-01-S01 makes underlying a declared detail member, so the untouched path failureOutcome -> explicitDetail
+      (packages/cli/src/index.ts:550, returned refusal at 593) copies that explicit member onto the envelope, which
+      satisfies the second sentence and breaks the first; dropping it satisfies the first and changes delivered
+      bytes. No production site returns the pair with a detail (packages/cli/src/entrypoint.ts:439-451 and 544-571;
+      commands/phase.ts:474-479; commands/coordinator-loop.ts:167-178; commands/install.ts:121-123) and PROOF-02's
+      pair case supplies none, so both readings render identical bytes for every real and planned input. Suggested
+      fix (contract, one clause): say that a pair-declaring refusal is passed through with nothing added and nothing
+      removed, or that its explicit underlying member is dropped; mirror the choice in TC-02 if a case is added.
+  - category: process
+    materiality: useful
+    path: packages/cli/src/commands/review.ts
+    line: 770
+    summary: >-
+      Outside this change's declared scope: the PM's ceiling raise is recorded as a reader pass. `jaiship review
+      rounds allowed GH-617 --reader pre-code-reader --round 3 --allow --reason <text>` (commit 3a5bee443) lands
+      through buildReviewVerdict as a review.verdict with verdict pass (packages/cli/src/commands/review.ts:768-776),
+      so events.jsonl sequence 60 holds a pre-code-reader round-3 pass written at 19:17:27Z, before the reader ran,
+      marked only by the artifact text "ceiling-raised: ...". No reader distinguishes that artifact:
+      packages/cli/src/production.ts:12429-12442 latestReviewRound takes any review.verdict, so the DoD fact
+      reviewVerdictStands and the delivery evidence line "review round 3: pass" (production.ts:14610-14616) stand on
+      the raise alone, and a reader's own pass for the same reader, round and verdict is an idempotent replay on the
+      same event key (packages/core/src/domain/finding-lifecycle.ts:690-735). The reader's request does not read the
+      raise either: packages/core/src/domain/review-rounds.ts:86-142 takes goalChanged only from --goal-changed, so
+      `review rounds allowed GH-617 --reader pre-code-reader --round 3` answered allowed=no at 19:18:27Z, one minute
+      after the raise was recorded, and allowed=yes once --goal-changed was passed (19:37:54Z). Round 3 sits inside
+      the ceiling of 3, so no raise was needed; the round-2 readiness record's closing advice named --allow. No
+      ticket tracks it (`gh issue list --search "ceiling raise in:title,body"` returns only unrelated #608): a ticket
+      must be filed, to give the ceiling raise its own identity or a non-verdict payload and have the verdict readers
+      skip it.

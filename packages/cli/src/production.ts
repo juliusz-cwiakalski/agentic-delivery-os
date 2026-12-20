@@ -720,7 +720,7 @@ import {
 import type { EntrypointComposer, EntrypointInvocationFact } from "./entrypoint.js";
 import { workingNameEnvironmentVariable } from "./entrypoint.js";
 import { PROMPT_REQUIRED_COMMANDS } from "./help/prompt-required-commands.js";
-import type { CommandDefinition, CommandProgram } from "./index.js";
+import type { CliFailureTelemetryRecord, CommandDefinition, CommandProgram } from "./index.js";
 import {
   type CliSink,
   createSecretRegistry,
@@ -1890,6 +1890,15 @@ const createLateBoundStateStore = (
   };
 };
 
+/** Preserve the optional failure telemetry sink across a program rewrite (GH-617). */
+const withPreservedFailureTelemetry = (
+  program: CommandProgram,
+  commands: Record<string, CommandDefinition>,
+): CommandProgram =>
+  program.failureTelemetry === undefined
+    ? { commands }
+    : { commands, failureTelemetry: program.failureTelemetry };
+
 /** Append one lazy warning to a handler outcome when the predicate became true. */
 const withLazyWarning = (
   program: CommandProgram,
@@ -1907,7 +1916,7 @@ const withLazyWarning = (
       },
     };
   }
-  return { commands };
+  return withPreservedFailureTelemetry(program, commands);
 };
 
 /** Append the bounded scope warnings to every composed handler's outcome. */
@@ -1927,7 +1936,7 @@ const withScopeWarnings = (
       },
     };
   }
-  return { commands };
+  return withPreservedFailureTelemetry(program, commands);
 };
 
 /**
@@ -3859,6 +3868,23 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             recordedAt: nowIso(),
             ...entry,
           })}\n`,
+          { mode: 0o600 },
+        );
+      } catch {
+        // Best effort: an unwritable artifact changes no exit code or payload.
+      }
+    };
+    // The host-local failure telemetry artifact (GH-617 DEC-03): one append-only
+    // JSONL line per runCli-derived fallback.internal report, beside the other
+    // host-local telemetry files and never a ledger record. Best effort: a
+    // missing or unwritable path changes no exit code or payload.
+    const failureTelemetryArtifactPath = `${stateDirectory}/failure-telemetry.${encodeURIComponent(workspaceId)}.jsonl`;
+    const failureTelemetry = (record: CliFailureTelemetryRecord): void => {
+      try {
+        if (!existsSync(stateDirectory)) return;
+        appendFileSync(
+          failureTelemetryArtifactPath,
+          `${JSON.stringify({ ...record, recordedAt: nowIso() })}\n`,
           { mode: 0o600 },
         );
       } catch {
@@ -8541,6 +8567,30 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /**
+     * GH-611 A-1: resolve only the refs asked for, outside the claim fence.
+     * The composition supplies this resolver to `claimDispatchLease`; the claim
+     * asks it only for live leases its fenced read found and the snapshot lacks.
+     */
+    const resolveLiveDeclaredScopes = (refs: readonly string[]) => {
+      const lanes = readDispatchLanes(store);
+      const laneOf = (ref: string): { readonly worktreePath?: string } | undefined => {
+        if (!lanes.ok) return undefined;
+        let found: { readonly worktreePath?: string } | undefined;
+        for (const record of lanes.records) {
+          if (record.ref === ref) found = record;
+        }
+        return found;
+      };
+      return refs.map((ref) =>
+        readLiveDeclaredScope({
+          ref,
+          lane: laneOf(ref),
+          checkoutRoot: cwd,
+          fs: notesFs,
+        }),
+      );
+    };
+    /**
      * The admission declared-scope facts (GH-472 AC-03, DEC-05/PROOF-03).
      *
      * Read BEFORE the claim's fence: the requesting ref's own declared paths in
@@ -8556,16 +8606,46 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const laneDeclaredScope = (
       repository: string,
       requestingRef: string,
-    ): QueueDeclaredScope | undefined => {
-      const activeRead = readActiveLeases(store, nowMs());
-      if (!activeRead.ok) return undefined;
+      resume: boolean,
+    ):
+      | {
+          readonly ok: true;
+          readonly snapshot?: QueueDeclaredScope;
+          readonly requestingScopeUnreadable: boolean;
+        }
+      | { readonly ok: false; readonly kind: "state"; readonly code: string }
+      | {
+          readonly ok: false;
+          readonly kind: "queue";
+          readonly code: "queue.lease-conflict";
+          readonly detail: string;
+        } => {
+      const activeRead = resume
+        ? readActiveLeases(store, nowMs(), { resuming: { repository, ref: requestingRef } })
+        : readActiveLeases(store, nowMs());
+      if (!activeRead.ok) {
+        if (!resume) return { ok: true, requestingScopeUnreadable: false };
+        return { ok: false, kind: "state", code: activeRead.code };
+      }
       const live = activeRead.active.filter(
         (lease) =>
           lease.repository === repository && !isLeaseStale(lease.heartbeatAgeMs, lease.ttlMs),
       );
       const requested = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, requestingRef);
-      if (requested.status === "unreadable") return undefined;
+      if (requested.status === "unreadable") {
+        if (!resume) return { ok: true, requestingScopeUnreadable: true };
+        if (requested.rootAbsent === true) return { ok: true, requestingScopeUnreadable: false };
+        return {
+          ok: false,
+          kind: "queue",
+          code: "queue.lease-conflict",
+          detail: `ref:${requestingRef}; record:${requested.source ?? "doc/changes"}`,
+        };
+      }
       const lanes = readDispatchLanes(store);
+      if (resume && !lanes.ok) {
+        return { ok: false, kind: "state", code: lanes.code };
+      }
       const laneOf = (ref: string): { readonly worktreePath?: string } | undefined => {
         if (!lanes.ok) return undefined;
         let found: { readonly worktreePath?: string } | undefined;
@@ -8575,20 +8655,41 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return found;
       };
       return {
-        requestedScope: requested.scope,
-        // A live lane with no record yet (still provisioning) or whose recorded
-        // worktree is gone is unreadable and fails admission closed; an
-        // in-checkout lane reads the invoking checkout (RFIND-22).
-        live: live.map((lease) =>
-          readLiveDeclaredScope({
-            ref: lease.ref,
-            lane: laneOf(lease.ref),
-            checkoutRoot: cwd,
-            fs: notesFs,
-          }),
-        ),
+        ok: true,
+        requestingScopeUnreadable: false,
+        snapshot: {
+          requestedScope: requested.scope,
+          // A live lane with no record yet (still provisioning) or whose
+          // recorded worktree is gone is unreadable and fails admission closed;
+          // an in-checkout lane reads the invoking checkout (RFIND-22).
+          live: live.map((lease) =>
+            readLiveDeclaredScope({
+              ref: lease.ref,
+              lane: laneOf(lease.ref),
+              checkoutRoot: cwd,
+              fs: notesFs,
+            }),
+          ),
+        },
       };
     };
+    const sessionActivityReadFor = (settings: HarnessSettings): DispatchTranscriptRead =>
+      facts.runObservationRead ??
+      facts.operatorTranscript ??
+      ((input) => {
+        try {
+          return createOpencodeTranscriptReader({
+            opener: createBunSqliteStoreOpener(),
+            storePath: settings.opencodeDatabasePath,
+          }).read(input);
+        } catch {
+          return { ok: false, reason: "unreadable" };
+        }
+      });
+    const supportsSessionIntrospectionFor = (): ((kind: HarnessKind) => boolean) =>
+      facts.runObservationCapability ??
+      facts.operatorSupportsIntrospection ??
+      ((kind) => harnessDeclaration(kind).lifecycleCapabilities.includes("session-introspection"));
 
     /**
      * GH-475 DEC-01: the checkout identity answers a stop request only for a ref
@@ -8793,23 +8894,97 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       multiRepositoryRefusal: (ref: string) =>
         dispatchMultiRepositoryRefusalFrom(readPlanMembers, ref),
       baseRef: dispatchBaseBranch,
-      claimLease: (ref, _repository, resume) => {
-        const declaredScope = laneDeclaredScope(repository, ref);
-        return claimDispatchLease(store, {
-          ref,
-          nowIso,
-          nowMs,
-          fenceToken: newFenceToken(),
-          ownerHold: readOwnerHold(),
-          delay: dispatchDelay,
-          lane: {
-            maxConcurrentLanes: lane.maxConcurrentLanes,
-            minPaidBalancePerLane: lane.minPaidBalancePerLane,
-            ...(lane.paidBalance === undefined ? {} : { paidBalance: lane.paidBalance }),
-            resume,
-          },
-          ...(declaredScope === undefined ? {} : { declaredScope }),
-        });
+      claimLease: async (ref, _repository, resume) => {
+        const ttlMs = leaseTtlMs;
+        const isRetryableStateCode = (code: string): boolean =>
+          code === "state.store.torn" || code === "state.lock.busy";
+        let waitedMs = 0;
+        for (;;) {
+          const scopeResult = laneDeclaredScope(repository, ref, resume);
+          if (!scopeResult.ok) {
+            if (scopeResult.kind === "queue") {
+              return {
+                ok: false,
+                kind: "queue",
+                code: scopeResult.code,
+                summary: scopeResult.detail,
+              };
+            }
+            if (!resume || !isRetryableStateCode(scopeResult.code)) {
+              return {
+                ok: false,
+                kind: "state",
+                code: scopeResult.code,
+                summary: `state failure (${scopeResult.code})`,
+              };
+            }
+            const remaining = ttlMs - waitedMs;
+            if (remaining <= 0) {
+              return {
+                ok: false,
+                kind: "state",
+                code: scopeResult.code,
+                summary: `state failure (${scopeResult.code})`,
+              };
+            }
+            const step = Math.min(1_000, remaining);
+            await dispatchDelay(step, "claim-fence");
+            waitedMs += step;
+            continue;
+          }
+          const claim = await claimDispatchLease(store, {
+            ref,
+            nowIso,
+            nowMs,
+            fenceToken: newFenceToken(),
+            ownerHold: readOwnerHold(),
+            delay: dispatchDelay,
+            ttlMs,
+            ...(resume ? { retryBudgetMs: Math.max(0, ttlMs - waitedMs) } : {}),
+            lane: {
+              maxConcurrentLanes: lane.maxConcurrentLanes,
+              minPaidBalancePerLane: lane.minPaidBalancePerLane,
+              ...(lane.paidBalance === undefined ? {} : { paidBalance: lane.paidBalance }),
+              resume,
+            },
+            ...(scopeResult.snapshot === undefined ? {} : { declaredScope: scopeResult.snapshot }),
+            ...(scopeResult.requestingScopeUnreadable ? { requestingScopeUnreadable: true } : {}),
+            resolveDeclaredScopes: (refs) => resolveLiveDeclaredScopes(refs),
+            sessionActivityRead: sessionActivityReadFor(settings),
+            supportsSessionIntrospection: supportsSessionIntrospectionFor(),
+          });
+          if (claim.ok) return claim;
+          if (claim.kind === "internal") {
+            if (!resume) {
+              return {
+                ok: false,
+                kind: "state",
+                code: "state.store.torn",
+                summary: "state failure (state.store.torn)",
+              };
+            }
+            const remaining = ttlMs - waitedMs;
+            if (remaining <= 0) {
+              return {
+                ok: false,
+                kind: "queue",
+                code: "queue.lease-conflict",
+                summary: `scope:unresolved; ref:${claim.liveRef ?? "unknown"}`,
+              };
+            }
+            const step = Math.min(1_000, remaining);
+            await dispatchDelay(step, "claim-fence");
+            waitedMs += step;
+            continue;
+          }
+          return {
+            ok: false,
+            kind: claim.kind,
+            code: claim.code,
+            ...(claim.summary === undefined ? {} : { summary: claim.summary }),
+            ...(claim.holder === undefined ? {} : { holder: claim.holder }),
+          };
+        }
       },
       renewLease: ({ repository: renewalRepository, ref, expectedHeartbeatAt }) =>
         renewDispatchLease(store, {
@@ -9034,24 +9209,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // supplies one, otherwise the delivered opencode reader over the resolved
       // store path, exactly as the operator runtime composes it. No instant is
       // ever fabricated: a failed resolution answers the closed absence.
-      sessionActivityRead:
-        facts.runObservationRead ??
-        facts.operatorTranscript ??
-        ((input) => {
-          try {
-            return createOpencodeTranscriptReader({
-              opener: createBunSqliteStoreOpener(),
-              storePath: settings.opencodeDatabasePath,
-            }).read(input);
-          } catch {
-            return { ok: false, reason: "unreadable" };
-          }
-        }),
-      supportsSessionIntrospection:
-        facts.runObservationCapability ??
-        facts.operatorSupportsIntrospection ??
-        ((kind) =>
-          harnessDeclaration(kind).lifecycleCapabilities.includes("session-introspection")),
+      sessionActivityRead: sessionActivityReadFor(settings),
+      supportsSessionIntrospection: supportsSessionIntrospectionFor(),
       waitForCadence,
       // The lane resolver seam (GH-347 API-3, AC-F9-2): the one function that
       // resolves the newest recorded lane carrying a session identity.
@@ -9068,6 +9227,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             const restarts = readEconomicsRecords(store, target);
             return restarts.ok ? restarts.restarts.length : 0;
           },
+          delay: dispatchDelay,
+          ttlMs: leaseTtlMs,
         }),
       ensureRestartExhaustion: ({ ref, runId, restarts, recordedAt }) => {
         const ensured = ensureEconomicsExhaustionRecord(store, newFenceToken(), {
@@ -15234,6 +15395,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         closeout: createCloseoutCommandDefinition(closeoutWithMeasurement),
         message: createMessageCommandDefinition(messageRuntime),
       },
+      failureTelemetry,
     };
     // An invocation outside every checkout keeps the declared `unbound` scope,
     // its exit code, and nothing registered: only one bounded warning changes.

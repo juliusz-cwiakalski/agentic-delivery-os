@@ -1,0 +1,253 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-611
+branch: fix/GH-611/lane-lease-liveness-and-stale-snapshot-admission
+status: PASS
+round_verdict: pass
+round: 2
+reviewed_at: 2026-12-20T01:48:05Z
+merge_candidate: 4891c81251859ea7316dae8bb5d470445cb07523
+merge_base: 0e6500ed9c4ba75cd2624b766756e9542633347d
+contract_revision: 51
+bundle_hash: sha256:e85fb1d355f4ec63e83c8f9e6d58a63945cd2532e47669e50db8f5f783ece1d4
+shape: phased
+flags: [thin-coverage, irreversible]
+round_admission:
+  command: "review rounds allowed GH-611 --reader reviewer --round 2"
+  allowed: true
+  ceiling: 3
+  reason: "round 2 is earned by a material finding"
+candidate_tree: e95f7a6b49c726ca8e5a0e0410dfa1e1bc780607
+source_identity: >-
+  git diff e12908e02..4891c8125 outside the change folder is empty. e12908e02 is the head of the recorded aggregate
+  run, so the source, test, script, doc and config inputs of the gate are the candidate's; only change-folder files
+  differ.
+review_writes:
+  findings: e044bc1a82f0b0f5ec409836465dcbe8c434e181
+  verdict: "the commit that carries this report"
+summary: >-
+  Round 1's material finding is resolved and the fix is real: every queue.lease-conflict arm now leaves one bounded
+  builder at most 160 characters, a fitting detail stays byte-identical, the condition, ref and cause tokens stay
+  whole, the optional lists are sorted and deterministically cut, the unchanged TC-F6-010 is green, and refusal
+  identity, exit 1, the conflict fields, the lease life and the overlap semantics are untouched; the five cleanup
+  findings are removed and lint change passes on the narrowed path. The seven runnable proofs are fresh PASS on the
+  candidate and AC-07 holds: the aggregate is green at e12908e02, whose tree outside the change folder equals the
+  candidate's, and the reviewer re-ran at 4891c8125 the 618-file check, structure, golden and conformance battery
+  (5813 pass, 0 fail), the 77 change-folder-sensitive behaviour files (887 pass, 0 fail), the five proof suites,
+  typecheck, lint, format and the sixteen sub-gates. Four non-material findings are new: the builder shortens the
+  stable prefix before it cuts the overlap lists, the reverse of DEC-09, API-1 and the PH-04-S01 action (RFIND-26);
+  a one or two character budget renders an unmarked earliestTakeoverAt:2 (RFIND-27); builder polish (RFIND-28); and
+  the review-verdict guard folds the readiness rounds over the reviewer's verdict (RFIND-29, outside this change).
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 2
+  low: 2
+  info: 0
+materiality_breakdown:
+  material: 0
+  useful: 3
+  cosmetic: 1
+spec_compliance: PASS
+spec_compliance_detail:
+  AC-01: "PASS - PROOF-01 fresh PASS on the candidate (42/42)."
+  AC-02: "PASS - PROOF-02 fresh PASS (42/42); the two residual-refusal cases now also assert the summary is at most 160 characters."
+  AC-03: "PASS - PROOF-03 fresh PASS (21/21); the remediation touched dispatch.ts only by the dead store removal (RFIND-22)."
+  AC-04: "PASS - PROOF-04 fresh PASS (42/42); the eight casts are gone and pnpm typecheck passes, so the fakes conform to the port."
+  AC-05: "PASS - PROOF-05 fresh PASS (146/146); PH-04 touched no doc and the spec and guide sentences name the token format, which the bounded detail keeps."
+  AC-06: >-
+    PASS - PROOF-06 fresh PASS (42/42). Measured through claimQueueLease, claimDispatchLease and the queue claim
+    composition: every arm is at most 160 characters, the cap 1 lane-cap detail is byte-identical (159 characters
+    with the fixture repository), the tokens stay whole, a reversed long-list input gives the same detail, and
+    TC-F6-010 is 4 pass 0 fail with its file unchanged. RFIND-17 closes with this verdict. RFIND-26, RFIND-27 and
+    RFIND-28 are non-material follow-ups on the same builder.
+  AC-07: >-
+    PASS - the aggregate is green at e12908e02 (pnpm check exit 0, 17027 pass, 0 fail across 1984 files, 1312.87 s)
+    and that tree outside the change folder equals the candidate's; at 4891c8125 the reviewer re-ran 618 files of
+    checks, structure, golden, conformance and the five proof suites (5813 pass, 0 fail), the 77
+    change-folder-sensitive behaviour files (887 pass, 0 fail), typecheck, lint, format, changeset-precheck and the
+    sixteen sub-gates, all exit 0. PROOF-07 stays unrunnable through obligation run.
+  AC-08: "PASS - PROOF-08 fresh PASS (42/42); its base leg is ERROR again, so expectedOnBase green stays unobserved (RFIND-23, accepted)."
+  base_legs: "ERROR unresolved-import for PROOF-01 and PROOF-08, two recorded runs; not retried for the other proofs (RFIND-23, accepted)."
+plan_compliance: PASS
+plan_status: ALL_STEPS_DONE
+plan_compliance_detail:
+  plan_artifact: >-
+    yaml contract chg-GH-611-contract.yaml at revision 51 (plan validate: valid, tier full). plan diff refuses to
+    read the repository diff ("repository diff for GH-611 could not be read"), so scope was audited against git diff
+    0e6500ed9...HEAD.
+  phases: "PH-01 (4 steps), PH-02 (2 steps), PH-03 (3 steps), PH-04 (3 steps); 12 step.done events, one per declared step."
+  evidence: >-
+    pm-notes carry a notes entry per phase. The PH-04 entry names PH-04-S01 5aa3e38dd, PH-04-S02 bde4c69ba, PH-04-S03
+    48c3adaa8, the phase commit e5b4fcf39, the refinement e12908e02 and the results; it was uncommitted until
+    e044bc1a8 carried it. The PH-04 handover records the gate command, head e12908e02, exit 0, start and finish,
+    the summary line and the log path under the change's .local scope.
+  scope: >-
+    25 changed paths against the merge base; the five undeclared ones are the change's own capsule files, and no
+    source, test or doc path lies outside the declared phases. lint change reports no change.paths.unmodified: the
+    golden test is a declared read path now. No .github/workflows, test-configuration, .jaiship/config.yaml or
+    .opencode edit.
+  gaps: "OPEN_PHASES, EVIDENCE_MISSING and SCOPE_DEVIATION are empty."
+  deviation: >-
+    PH-04-S01 delivered the shortening ladder in the reverse of its action's order and the PH-04 handover records
+    deviations [] (RFIND-26, non-material).
+watchlist:
+  touches: "6 (3 import, 3 test), all inside declared phase paths."
+  owner_gate: "none - ownerGateRequired false; no CI workflow or test-configuration path touched."
+obligations:
+  PROOF-01: {status: PASS, leg: candidate, command: "bun test tests/behaviour/dispatch-lane-overlap-admission.test.ts", counts: "42/42", evidence: "e8f889390f32ac32"}
+  PROOF-02: {status: PASS, leg: candidate, command: "bun test tests/behaviour/dispatch-lane-overlap-admission.test.ts", counts: "42/42", evidence: "d1665d5512d01d46"}
+  PROOF-03: {status: PASS, leg: candidate, command: "bun test tests/behaviour/dispatch-lease-liveness.test.ts", counts: "21/21", evidence: "4e7f33f992442664"}
+  PROOF-04: {status: PASS, leg: candidate, command: "bun test tests/behaviour/dispatch-lane-overlap-admission.test.ts", counts: "42/42", evidence: "fba7ae5322b6abe0"}
+  PROOF-05: {status: PASS, leg: candidate, command: "bun test tests/checks/doc-conformance.test.ts", counts: "146/146", evidence: "778065646a54da00"}
+  PROOF-06: {status: PASS, leg: candidate, command: "bun test tests/behaviour/dispatch-lane-overlap-admission.test.ts", counts: "42/42", evidence: "ce2bb9a57a1946e0"}
+  PROOF-07: {status: "green by evidence, not runnable per id (refused: the obligation cites the repository gate ts-aggregate, which is not a policy vector)", leg: na}
+  PROOF-08: {status: PASS, leg: candidate, command: "bun test tests/behaviour/dispatch-lane-overlap-admission.test.ts", counts: "42/42", evidence: "12a01780f7b12499"}
+  candidate: 4891c81251859ea7316dae8bb5d470445cb07523
+  base_per_id: "ERROR unresolved-import for PROOF-01 and PROOF-08 (RFIND-23, accepted)."
+  mutation: "refused for PROOF-06 (cites no command; every proof is test-method), not retried for the others (RFIND-23, accepted)."
+round_1_resolution:
+  RFIND-17: >-
+    resolved by the coder on PH-04-S01 and verified: tests/structure/queue-bounds.test.ts 4 pass 0 fail with the
+    file unchanged; every measured arm at most 160; cap 1 byte-identical; tokens whole; lists sorted and
+    deterministic. The remediation changes detail strings only: packages/core/src/contracts/queue.ts is untouched,
+    the conflict object is still leaseConflict on the same lease, and the CLI queue claim refusal still exits 1.
+  RFIND-18: "resolved by the contract-author (revision 41 narrowed the golden test path to a read) and verified: lint change exit 0, verdict pass, no finding."
+  RFIND-19: "resolved and verified: no requestedScopeUnreadable reference remains in packages, tests, scripts, doc/spec, doc/guides or doc/decisions."
+  RFIND-20: "resolved and verified: zero as-casts in the proof test and pnpm typecheck exit 0."
+  RFIND-21: "resolved and verified: the DeclaredScopeVerdict doc block states the mismatch arm and the GH-472 block sits on laneDeclaredScope (production.ts:8527-8540)."
+  RFIND-22: "resolved and verified: lastRenewalAtMs is a const read once to seed renewalDueAtMs (dispatch.ts:1200-1214)."
+  RFIND-23_24_25: "accepted by the PM; observed unchanged this round (base leg ERROR, mutate refused, verify change incomplete); ci-baseline-parity passes with a same-filesystem TMPDIR."
+reproduction:
+  declared_commands: >-
+    cmd-overlap-admission 42/0; cmd-lease-liveness 21/0; cmd-single-flight 4/0; cmd-docs 146/0;
+    cmd-lane-admission-truth 14/0; cmd-changeset 12/0; queue-lane-lease 7/0; queue-lease-conflict golden 2/0;
+    pnpm typecheck exit 0.
+  targeted_battery: >-
+    bun test over tests/checks, tests/structure, tests/golden, tests/conformance and the five proof suites at
+    4891c8125 with the working-tree capsule: 5813 pass, 0 fail across 618 files in 745 s, exit 0. TMPDIR was on the
+    worktree filesystem so ci-baseline-parity could clone (RFIND-24); with TMPDIR under the tree, biome lint and
+    format fail on the battery's temporary fixtures while it runs, so both were re-run after it finished.
+  change_folder_sensitive: "the 77 behaviour files that read doc/changes or the verify and pm-notes corpus support: 887 pass, 0 fail."
+  static_gates: >-
+    pnpm lint exit 0 (220 warnings, none on a line this change added); pnpm format:check exit 0; changeset-precheck
+    satisfied (1 changeset, 25 changed paths); boundaries, allowlist-tripwire, memory, forbidden-literals,
+    new-code-naming, vocabulary-prose, namespace-tree, id-prefix-register, harness-seat-binding,
+    prompt-conformance, v1-frontmatter, help-guide-coverage, contract-schema-examples, surface-map,
+    retired-phase-callers and exports-parity exit 0.
+  aggregate: >-
+    Coder's run at e12908e02: pnpm check exit 0, 17027 pass, 0 fail across 1984 files, 1312.87 s, start
+    2026-12-20T00:25:29Z, finish 00:48:32Z (.local/gh611-ph04-pnpm-check-rerun.log, PH-04 handover). The reviewer
+    read the log head, summary and tail and confirmed the tree identity above; the full 22-minute battery was not
+    repeated on a host at load 11 to 13.
+  arm_measurements: >-
+    Reviewer harness over the core seams (log .local/review-round-2/measure-arms-r2.log). queue claim other-ref
+    through the composition: exit 1, 160 characters, earliestTakeoverAt:20... Dispatch lane cap with the fixture
+    repository: cap 1 159 characters byte-identical, cap 2 160, cap 2 with requesting-scope unreadable 160. With
+    the 40-character repository slug: cap 1 160 (earliestTakeoverAt cut), cap 2 160 with earliestTakeoverAt:2.
+    Overlap with one ref and one path 160 with earliestTakeoverAt:20; with two refs and three paths 127 with the
+    three stable fields blank and one shared path. Long lists (12 refs, 12 paths) 156, identical for the reversed
+    input, ten refs kept and shared:... . Holder scan on the operator other-ref arm: marked partial cuts from holder
+    length 1, the bare ellipsis at 7, earliestTakeoverAt:2 at 8, an empty value from 9, the ref token lost at 74.
+  artifact_checks: >-
+    lint change exit 0, verdict pass, reachedStep measures; plan validate valid; plan diff refuses; verify change
+    still answers verify.ledger.incomplete (RFIND-25, accepted); preflight not re-run by the reviewer (the PM
+    recorded pass at c9fcdeb17).
+  privacy: "no absolute host path or secret in the committed diff or in the capsule; the base-leg error results carry a truncated /tmp/jais path."
+  tree_after_review: >-
+    clean; the review wrote change artifacts only (e044bc1a8 findings, the verdict commit); no source, test,
+    contract or doc byte changed.
+observations:
+  - >-
+    Not a finding: the builder's last resort slices at 160 and cuts the condition token once the holder reaches 74
+    characters (queue.ts:2275, 2295); PROOF-06 declares holders and refs beyond the bounded builder not proven, and
+    the bound itself holds.
+  - >-
+    Not a finding: the queue failure envelope exposes code, category, retryable, consequence, remediationHint and
+    summary only, so a stable field shortened out of the detail is not recoverable from the CLI output; the
+    conflict object still carries it. Pre-existing shape.
+  - >-
+    PM hygiene: blocker 1 in chg-GH-611-open-items.yaml still reads open although PH-04-S02 is recorded (sequence
+    177); clear it.
+findings:
+  - id: F-1
+    rfind: RFIND-26
+    severity: medium
+    confidence: high
+    materiality: useful
+    review_category: contract
+    category: plan-compliance
+    location: doc/changes/2026-12/2026-12-19--GH-611--lane-lease-liveness-and-stale-snapshot-admission/chg-GH-611-contract.yaml:87
+    message: >-
+      DEC-09, API-1 and the PH-04-S01 action say: truncate the optional overlap and shared lists to the remaining
+      budget, then shorten the stable prefix fields when required tokens still exceed 160. The builder does the
+      reverse on the overlap arm (queue.ts:2242-2271) and the TC-06 long-list case pins the delivered order. Two
+      overlapping refs and three shared paths give a 127-character detail with lease, heartbeatAgeMs and
+      earliestTakeoverAt all blank and the shared list cut to one path.
+    suggestion: >-
+      Decide the order and write it once: keep the delivered one and reword DEC-09, API-1 and PH-04-S01, or cut
+      the lists first and restore the stable fields when budget remains, with a test that pins the choice.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-27
+    severity: low
+    confidence: high
+    materiality: useful
+    review_category: code
+    category: correctness
+    location: packages/core/src/app/queue.ts:2166
+    message: >-
+      shortenConflictFieldValue returns an unmarked one or two character slice when the budget is that small, so a
+      shortened timestamp renders as a number: earliestTakeoverAt:2 on the cap 2 lane-cap arm with the real
+      repository slug, earliestTakeoverAt:20 on the overlap arm with the fixture one. No TC-06 case reaches the
+      branch.
+    suggestion: >-
+      Return an empty value when the budget is below the marker length and add one case per ladder step; decide
+      whether the last-resort slice may cut a condition token.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-28
+    severity: low
+    confidence: high
+    materiality: cosmetic
+    review_category: code
+    category: documentation
+    location: packages/core/src/app/queue.ts:2242
+    message: >-
+      fitsOrTruncates never truncates, the three-step ladder is written twice (queue.ts:2251-2271 and
+      queue.ts:2283-2293), and the DeclaredScopeVerdict doc block still says every overlapping ref and shared path
+      is named although the lists are cut.
+    suggestion: "Rename the helper to what it does, share one ladder, and state the truncation in the doc block."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-29
+    severity: medium
+    confidence: high
+    materiality: useful
+    review_category: process
+    category: process
+    location: packages/cli/src/production.ts:12723
+    message: >-
+      Outside this change's scope: reviewVerdictStands folds every review.verdict event regardless of reader and
+      keeps the highest iteration, so the readiness round 3 pass outranks the reviewer's verdict; workflow status
+      reports the guard met with "the latest review verdict on round 3 is pass" while the reviewer's latest verdict
+      was round 1 fail.
+    suggestion: "File a ticket; none was found (#599 covers seat resolution per round)."
+    suppressed: false
+    published_url: null
+    published_at: null
+open_items:
+  - "RFIND-17..22 close with this verdict; RFIND-23..25 stay accepted."
+  - "RFIND-26 useful, route contract-author through the PM: decide the shortening order and align DEC-09, API-1 and PH-04-S01, or hand the builder change to the coder."
+  - "RFIND-27 useful and RFIND-28 cosmetic, route coder: non-gating; ride a later declared step or stay recorded."
+  - "RFIND-29 useful process, route PM: file a ticket."
+  - "PM hygiene: clear blocker 1 in chg-GH-611-open-items.yaml."
+  - "Gates state: the runner records the delivery merge gate outcome (gatesGreen is unknown); the commit-range gate and DoD follow."
+next_step: PROCEED

@@ -1,0 +1,248 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-617
+branch: fix/GH-617/verify-gates-fallback-identity
+contract_revision: 6
+round: 1
+reader: reviewer
+reviewed_head: ff80dd9a3119945f35bd792cf3dad792b94398a0
+merge_base: 3d6be51dda242ff0b7263b794a8be0b9d86d4959
+status: FAIL
+round_verdict: fail
+summary: >-
+  Local review round 1 of GH-617 at contract revision 6, merge base 3d6be51d, head
+  ff80dd9a3. The DEC-02/AC-02 discriminator is met literally: a handler-returned
+  (fallback, fallback.internal) refusal is byte-stable with no telemetry, the
+  runCli-derived report carries `detail.underlying` and one telemetry record, and
+  the new cases are red on a scratch merge-base export with the change's tests
+  overlaid and green on the candidate (PROOF-01 15/15, PROOF-02 40/40, PROOF-04
+  7/7, each a recorded PASS with an available evidence body). The aggregate gate
+  is green under the reviewer (pnpm check exit 0, 16995 pass / 0 fail), all 8
+  declared steps are landed and no path deviates from the declared scope. Two
+  material findings stand and fail the round: the failure-telemetry sink writes a
+  handler-declared `detail.underlying` in clear even when it equals a registered
+  secret, while the envelope prints `[redacted]` (RFIND-15), and the post-success
+  render-failure catch discards a computed non-success exit projection, so twelve
+  commands answer exit 0 where the base answered exit 2 (RFIND-16). Both were
+  reproduced with reviewer probes on the candidate and on the merge base, and
+  neither property is pinned by any suite.
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 2
+  low: 3
+  info: 0
+spec_compliance: FAIL
+spec_compliance_note: >-
+  AC-01 established for the ticket's own case (PROOF-01 PASS 15/15 on the
+  candidate; the 2 GH-617 cases red on the merge base by assertion), but DEC-01
+  and API-2 do not hold for the twelve commands that project `user-validation`,
+  `attention` or `platform-provider` (RFIND-16). AC-02 not established: identity
+  and telemetry hold (PROOF-02 40/40 and PROOF-04 7/7 on the candidate; 5/5 and
+  1/1 red on the merge base), but its secret clause is unproven and false for an
+  explicit member equal to a registered secret (RFIND-15), and the Done boundary
+  requires the secret check demonstrated. AC-03 established by the reviewer's
+  ts-aggregate run on tree 4008ff4f (pnpm check exit 0, 16995 pass / 0 fail
+  across 1984 files; evidence 51c3f543, tool-observed, body available); the
+  coder's PH-04 note records 3 environment failures with a cross-device TMPDIR
+  and does not claim the gate green. The base legs recorded ERROR
+  (unresolved-import: the materialized merge-base worktree carries no
+  dependencies), which is not red by assertion, so red-on-base was established on
+  scratch copies (RFIND-21). PROOF-03 cites the repository gate and is refused by
+  `obligation run`, so the reviewer's evidence record stands for it.
+plan_compliance: PASS
+plan_status: ALL_STEPS_DONE
+plan_gaps:
+  - "No OPEN_PHASES: all 8 declared steps (PH-01-S01, PH-02-S01..S03, PH-03-S01, PH-04-S01..S03) carry a step.done event."
+  - "No EVIDENCE_MISSING for the phase commits and the cited suites: pm-notes carry a notes entry per phase naming the phase id, its commits and the test result. PH-04 records ts-aggregate as 16992 pass / 3 fail and does not claim it green; the reviewer's run on the same tree exits 0."
+  - "No SCOPE_DEVIATION: all 18 changed source, test, spec and changeset paths are declared by the work section; the 10 other changed paths are this change's own artifacts under doc/changes/. Audited on a read-only git diff because `jaiship plan diff` refused in this lane (RFIND-20)."
+test_coverage_gaps:
+  - "RFIND-15: TC-02 and TC-03 plant the canary only in a message; no case registers a secret and returns it as an explicit `detail.underlying`. Applied to a scratch candidate copy, the one-line fix (redact at the sink call) leaves error-classification 40/40 and state-telemetry 7/7 green, so no suite distinguishes a redacted sink from an unredacted one."
+  - "RFIND-16: TC-01 covers only a `success` projection. Applied to a scratch candidate copy, the fix that keeps the computed projection in the catch leaves verify-gates-persistence 15/15 green and the same probe then exits 1, so no suite pins the exit code of a render failure on non-success data."
+  - "Fault injections the suites should catch are killed: discriminator removed (pair-refusal byte test, TC-BIN-002, TC-BIN-012), returned-refusal projection disabled (3 GH-617 cases), sink never invoked (5 cases and TC-04), post-success catch rethrowing as the base did, quality-gates human branch removed. `obligation mutate` is not composed for test-method proofs, so the injections ran on the scratch copy (RFIND-21)."
+next_step: RETURN_TO_DELIVERY
+next_step_detail: >-
+  RFIND-15 (security, material, route coder) returns the change to delivery
+  through the PM (`jaiship workflow reopen GH-617 delivery --reason RFIND-15`)
+  and rides a declared plan step; RFIND-16 (design, material, route
+  contract-author) is a revision request the PM hands to the contract author
+  (`jaiship contract revise GH-617 --reason RFIND-16 --from-file <form> --role
+  contract-author`). The useful findings RFIND-17 and RFIND-19 can ride the same
+  revision. The re-review requests its round first (`jaiship review rounds
+  allowed GH-617 --reader reviewer --round 2`) and starts from the remediation
+  delta. Declaring the `security` flag that RFIND-15 names is the owner's act
+  (`contract classify GH-617 --confirm security --role owner`); RFIND-16 names
+  the already declared `contract` flag.
+escalations:
+  - rfind: RFIND-15
+    flag: security
+    role: owner
+    add_ons:
+      - "a security-aimed review (due review)"
+      - "acceptance tests written first (due delivery)"
+    command: contract classify GH-617 --confirm security --role owner
+  - rfind: RFIND-16
+    flag: contract
+    role: pm
+    add_ons:
+      - "the pre-code reader (due delivery)"
+      - "a consumer check (due gates)"
+    command: contract classify GH-617 --confirm contract --role pm
+findings:
+  - id: F-1
+    rfind: RFIND-15
+    severity: high
+    confidence: high
+    materiality: material
+    category: security
+    location: packages/cli/src/index.ts:1093
+    message: >-
+      packages/cli/src/index.ts:1087-1099 hands `finalUnderlying` to
+      `failureTelemetry` without the redaction chokepoint (.ai/rules/typescript.md
+      section 7). `derivedUnderlyingToken` accepts a handler-returned
+      `detail.underlying` whenever it matches the token rule, and that rule admits
+      credential shapes (6 of 6 synthetic values), so a registered secret is
+      written in clear to `failure-telemetry.<workspace>.jsonl` while the envelope
+      prints `[redacted]`. Reproduced: reviewer probe P5 on the candidate gives a
+      telemetry record whose `underlying` is the registered secret itself; the
+      same probe on the merge base emits no record. Latent today, since no
+      production handler returns an explicit `detail.underlying`, but AC-02,
+      API-4, DEC-03 and both spec pages promise no secret value in telemetry and
+      the Done boundary requires the secret check demonstrated.
+    suggestion: >-
+      Pass the value through `redact(finalUnderlying, secretValuesOf(deps.secrets))`
+      at the sink call (or drop an explicit member equal to a registered secret),
+      and add the registered-secret explicit-member case to TC-02 and TC-03.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-16
+    severity: high
+    confidence: high
+    materiality: material
+    category: design
+    location: packages/cli/src/index.ts:958
+    message: >-
+      packages/cli/src/index.ts:957-969, the post-success catch, resets
+      `successProjection` to `success`, discarding a projection the command
+      already computed. DEC-01, API-2 and feature-result-contract.md:89 hold only
+      for `success` projections: twelve command definitions project data-bearing
+      non-success outcomes (`user-validation`, `attention` or `platform-provider`),
+      so a renderer crash on such data now answers exit 0 where the base answered
+      exit 2. Reproduced: reviewer probe P1 on the candidate (`user-validation`,
+      a throwing human renderer, human mode) exits 0 with empty stdout and the
+      warning on stderr; the same probe on the merge base exits 2
+      `fallback.internal`. `--json` is unaffected (P1b exits 1).
+    suggestion: >-
+      Keep the computed projection in the catch (reset only `humanText` and the
+      stream), word DEC-01, API-2 and the spec as "preserves the successful data
+      and its projected exit code (0 for a success projection)", and add the
+      `user-validation` case to TC-01.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-17
+    severity: medium
+    confidence: high
+    materiality: useful
+    category: contract
+    location: packages/cli/src/commands/phase.ts:311
+    message: >-
+      DEC-02 (and feature-result-contract.md:397) names commands/phase.ts among
+      the handlers whose (fallback, fallback.internal) refusals stay
+      byte-unchanged, but its own `internalFailure` (phase.ts:311-314, 12 call
+      sites) returns a kind-only `fallback` refusal; only `restoreFailure`
+      declares the pair. `declaresContainmentPair` therefore treats those as
+      runCli-derived. Reproduced: reviewer probe P2 on the candidate gains
+      `detail.underlying` on the envelope and calls the sink once; the merge base
+      emits neither. AC-02 and API-1 are still met literally.
+    suggestion: >-
+      Correct DEC-02's claim, and decide whether a kind-only `fallback` refusal
+      is containment: exempt it in the discriminator or declare the code at
+      phase.ts:311.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-18
+    severity: medium
+    confidence: high
+    materiality: useful
+    category: contract
+    location: packages/cli/src/index.ts:1101
+    message: >-
+      goal.statement and ticket AC-2 say every `fallback.internal` report carries
+      the underlying identity in telemetry, but the DEC-02 and DEC-03 populations
+      omit the post-success stream-consumption diagnostic (index.ts:1101-1111): a
+      throw from `queue --watch` or `lanes --watch` prints `fallback.internal`,
+      exits 0, and writes no `detail.underlying` and no telemetry record.
+      Reproduced: reviewer probe P3, byte-identical on the candidate and the
+      merge base. Pre-existing and outside this change's declared scope.
+    suggestion: >-
+      Scope the goal and AC-02 to the four enumerated populations, or extend the
+      discriminator in a follow-up ticket (none found).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-19
+    severity: low
+    confidence: high
+    materiality: useful
+    category: design
+    location: packages/cli/src/commands/verify.ts:256
+    message: >-
+      packages/cli/src/commands/verify.ts:256-261, the new bounded quality-gates
+      summary, renders no `capsule` disclosure. When the non-gating `gate.outcome`
+      append fails (verify-gates.ts:887-894) a human run still prints the pass
+      line and exits 0; only `--json` or the render-failure fallback shows that
+      the record was not written. API-3 is met as written.
+    suggestion: >-
+      Consider one bounded `capsule: not appended (<code>)` line so the human
+      channel matches the event log.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-20
+    severity: low
+    confidence: high
+    materiality: useful
+    category: process
+    location: packages/cli/src/commands/plan.ts:137
+    message: >-
+      Outside this change's declared scope: `jaiship plan diff GH-617` refuses
+      `input.value.rejected` (repository diff could not be read) in this lane
+      worktree against both `main-tools` and `origin/main-tools`, so the
+      advertised plan-scope comparison could not run. The plan-scope audit ran on
+      a read-only git diff instead and found no deviation. No ticket found.
+    suggestion: >-
+      File a ticket for the plan diff reader in lane worktrees.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    rfind: RFIND-21
+    severity: low
+    confidence: high
+    materiality: useful
+    category: process
+    location: packages/adapters/src/host/obligation-runner.ts:178
+    message: >-
+      Outside this change's declared scope: the obligation tooling could not
+      record red-on-base in this lane. The base legs for PROOF-01, PROOF-02 and
+      PROOF-04 recorded ERROR (unresolved-import) because the materialized
+      merge-base worktree carries no dependencies, `--leg base --scope acceptance`
+      answers that no obligation matches, and `obligation mutate --removal`
+      refuses because the proofs are method test with a TC id. Issue 587 tracks
+      only the host-path leakage of these error results.
+    suggestion: >-
+      File a ticket for dependency materialization in the base tree and for
+      mutation of test-method proofs.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-19T22:29:01Z

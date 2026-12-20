@@ -12,5 +12,8 @@
     "consequence": "unknown",
     "remediationHint": "Inspect the diagnostics stream and report the failure if it persists.",
     "summary": "The failure could not be classified."
+  },
+  "detail": {
+    "underlying": "undeclared-kind"
   }
 }
