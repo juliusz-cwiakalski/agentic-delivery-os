@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-615"
 revision: 67
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Serialize wall-clock budget tests, declare test timeouts and inject the park clock"
 kind: "fix"
 changeType: "fix"
@@ -403,7 +403,7 @@ work:
     - {path: "tests/fixtures/contract/policy/harness.ts", reason: "Existing command-policy fixture harness imports testkit createTempGitRepository and TempGitRepository; the extended scan reads it read-only as a support module and this change does not modify it."}
     - {path: "tests/fixtures/merge/git-harness.ts", reason: "Existing merge fixture harness imports testkit createTempGitRepository and TempGitRepository; the extended scan reads it read-only as a support module and this change does not modify it."}
 flags:
-  active: ["environment-bound", "contract", "thin-coverage"]
+  active: ["environment-bound", "contract", "thin-coverage", "irreversible"]
   removed: []
   risks: []
 notes:
