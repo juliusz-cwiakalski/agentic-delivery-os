@@ -34,9 +34,21 @@ import {
   createContextCommandDefinition,
 } from "../../packages/cli/src/commands/context";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
-import type {
-  ContractDocument,
-  ReadTelemetryRecord,
+import {
+  appendEffectsOnly,
+  readTelemetryAsyncIntent,
+} from "../../packages/core/src/app/outbox";
+import {
+  type AsyncEffectIntent,
+  type ContractDocument,
+  OUTBOX_ASYNC_PAYLOAD_SCHEMA,
+  outboxAsyncIdempotencyKey,
+  outboxAsyncRecordKey,
+  READ_TELEMETRY_SCHEMA_ID,
+  type ReadTelemetryRecord,
+  STATE_SCHEMA_VERSION,
+  type StateAppendRequest,
+  type StateStorePort,
 } from "../../packages/core/src/contracts/index";
 import {
   bundleReadReport,
@@ -47,6 +59,8 @@ import {
   changeBriefProjection,
   renderChangeBriefHuman,
 } from "../../packages/core/src/domain/change-brief";
+import { buildRecord, serializeRecord } from "../../packages/core/src/state/ledger";
+import { openStore, shardDirectory } from "../fixtures/state/shard-harness";
 import { SYNTHETIC_BRAND } from "../golden/helpers";
 
 const NOW = "2026-12-07T00:00:00.000Z";
@@ -410,6 +424,245 @@ describe("GH-532 trigger-only host-local compaction telemetry store", () => {
       const store = createNodeCompactionTelemetryStore(missing, "GH-532");
       expect(store.append(RECORD)).toMatchObject({ ok: false, code: "state.root.missing" });
       expect(existsSync(join(missing, "compaction-telemetry"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("GH-629 TC-02 a context read's outbox append folds only the bounded tail of a real change shard", () => {
+  const REF = "GH-629";
+  const READ_RECORD: ReadTelemetryRecord = {
+    schemaVersion: READ_TELEMETRY_SCHEMA_ID,
+    kind: "bundle",
+    role: "coder",
+    occurredAt: "2026-12-20T00:00:00.000Z",
+    phase: "PH-01",
+    revision: 5,
+    bytes: 64,
+  };
+  const RECENT_WINDOW_BYTES = 256 * 1024;
+
+  const makeRepoRoot = (label: string): string => {
+    const base = join(process.cwd(), "tmp", "tmpdir");
+    mkdirSync(base, { recursive: true });
+    return mkdtempSync(join(base, `gh629-${label}-`));
+  };
+
+  const queuedIntent = (index: number): AsyncEffectIntent => ({
+    schema: OUTBOX_ASYNC_PAYLOAD_SCHEMA,
+    effectId: `p${index}`,
+    class: "telemetry",
+    ref: REF,
+    target: "t",
+    state: "queued",
+    attempts: 0,
+    idempotencyKey: outboxAsyncIdempotencyKey({
+      effectClass: "telemetry",
+      identity: `p${index}`,
+    }),
+  });
+
+  const seedShard = (root: string, count: number): string => {
+    writeFileSync(
+      join(root, "header.default.json"),
+      `${JSON.stringify({ schemaVersion: STATE_SCHEMA_VERSION })}\n`,
+      { mode: 0o600 },
+    );
+    mkdirSync(join(root, "changes"), { recursive: true, mode: 0o700 });
+    const shard = shardDirectory(root, REF);
+    mkdirSync(shard, { recursive: true, mode: 0o700 });
+    writeFileSync(
+      join(shard, "header.default.json"),
+      `${JSON.stringify({ schemaVersion: STATE_SCHEMA_VERSION })}\n`,
+      { mode: 0o600 },
+    );
+    const lines: string[] = [];
+    for (let index = 1; index <= count; index += 1) {
+      const intent = queuedIntent(index);
+      lines.push(
+        serializeRecord(
+          buildRecord(
+            "outbox.effect",
+            outboxAsyncRecordKey(REF, intent.effectId),
+            index,
+            intent as unknown as StateAppendRequest["payload"],
+          ),
+        ),
+      );
+    }
+    const ledger = join(shard, "ledger.default.jsonl");
+    writeFileSync(ledger, lines.join(""), { mode: 0o600 });
+    return ledger;
+  };
+
+  type RecentCall = {
+    readonly prefix: string | undefined;
+    readonly maxBytes: number | undefined;
+    readonly underFence: boolean;
+    readonly returned: number;
+  };
+  type RecordsCall = {
+    readonly prefix: string | undefined;
+    readonly underFence: boolean;
+  };
+
+  const trackStore = (
+    base: StateStorePort,
+  ): {
+    readonly store: StateStorePort;
+    readonly recentCalls: readonly RecentCall[];
+    readonly recordsCalls: readonly RecordsCall[];
+  } => {
+    const recentCalls: RecentCall[] = [];
+    const recordsCalls: RecordsCall[] = [];
+    let fenceHeld = false;
+    const acquire = base.acquireFence.bind(base);
+    const release = base.releaseFence.bind(base);
+    const readRecordsBase = base.readRecords.bind(base);
+    const appendBatch = base.appendBatch?.bind(base);
+    const recentBase = base.readRecentRecords?.bind(base);
+    const wrapped: StateStorePort = {
+      ...base,
+      ...(appendBatch === undefined ? {} : { appendBatch }),
+      ...(recentBase === undefined
+        ? {}
+        : {
+            readRecentRecords: (prefix: string | undefined, maxBytes?: number) => {
+              const result =
+                maxBytes === undefined ? recentBase(prefix) : recentBase(prefix, maxBytes);
+              recentCalls.push({
+                prefix,
+                maxBytes,
+                underFence: fenceHeld,
+                returned: result.ok ? result.value.records.length : 0,
+              });
+              return result;
+            },
+          }),
+      acquireFence: (token, workItemRef) => {
+        const result = workItemRef === undefined ? acquire(token) : acquire(token, workItemRef);
+        if (result.ok) fenceHeld = true;
+        return result;
+      },
+      releaseFence: (handle) => {
+        const result = release(handle);
+        fenceHeld = false;
+        return result;
+      },
+      readRecords: (prefix) => {
+        recordsCalls.push({ prefix, underFence: fenceHeld });
+        return readRecordsBase(prefix);
+      },
+    };
+    return { store: wrapped, recentCalls, recordsCalls };
+  };
+
+  test("a queued intent inside the tail window is folded and the read-telemetry intent queues via readRecentRecords", () => {
+    const root = makeRepoRoot("tc02-inside");
+    try {
+      seedShard(root, 1);
+      const base = openStore(root);
+      const tracked = trackStore(base);
+      const newIntent = readTelemetryAsyncIntent(READ_RECORD, REF);
+      const result = appendEffectsOnly({
+        store: tracked.store,
+        fenceToken: "gh629-tc02-inside",
+        workItemRef: REF,
+        intents: [newIntent],
+      });
+      expect(result).toEqual({
+        ok: true,
+        committed: [],
+        queued: [newIntent.effectId],
+        dropped: [],
+      });
+      expect(Object.keys(result).sort()).toEqual(["committed", "dropped", "ok", "queued"]);
+      expect(tracked.recentCalls).toHaveLength(1);
+      expect(tracked.recentCalls[0]).toMatchObject({
+        prefix: `outbox.async:${REF}:`,
+        underFence: true,
+        returned: 1,
+      });
+      expect(tracked.recordsCalls.filter((call) => call.underFence)).toEqual([]);
+      const stored = base.readRecords(`outbox.async:${REF}:`);
+      expect(stored.ok).toBe(true);
+      if (!stored.ok) return;
+      expect(stored.value.records.map((record) => record.key)).toEqual([
+        outboxAsyncRecordKey(REF, "p1"),
+        outboxAsyncRecordKey(REF, newIntent.effectId),
+      ]);
+      const appended = stored.value.records[1];
+      expect(appended === undefined ? [] : Object.keys(appended).sort()).toEqual([
+        "checksum",
+        "key",
+        "kind",
+        "payload",
+        "schemaVersion",
+        "sequence",
+      ]);
+      expect(appended?.kind).toBe("outbox.effect");
+      expect(appended?.payload).toMatchObject({ effectId: newIntent.effectId, state: "queued" });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a shard seeded past the 256 KiB tail window counts only tail pending and queues the new intent", () => {
+    const root = makeRepoRoot("tc02-past-window");
+    try {
+      const ledger = seedShard(root, 1_000);
+      expect(statSync(ledger).size).toBeGreaterThan(RECENT_WINDOW_BYTES);
+      const base = openStore(root);
+      const tracked = trackStore(base);
+      const newIntent = readTelemetryAsyncIntent(READ_RECORD, REF);
+      const result = appendEffectsOnly({
+        store: tracked.store,
+        fenceToken: "gh629-tc02-past-window",
+        workItemRef: REF,
+        intents: [newIntent],
+      });
+      expect(result).toEqual({
+        ok: true,
+        committed: [],
+        queued: [newIntent.effectId],
+        dropped: [],
+      });
+      expect(Object.keys(result).sort()).toEqual(["committed", "dropped", "ok", "queued"]);
+      expect(tracked.recentCalls).toHaveLength(1);
+      const recent = tracked.recentCalls[0];
+      expect(recent).toMatchObject({
+        prefix: `outbox.async:${REF}:`,
+        underFence: true,
+      });
+      expect(recent?.returned).toBeGreaterThan(0);
+      expect(recent?.returned).toBeLessThan(1_000);
+      expect(tracked.recordsCalls.filter((call) => call.underFence)).toEqual([]);
+      const stored = base.readRecords(`outbox.async:${REF}:`);
+      expect(stored.ok).toBe(true);
+      if (!stored.ok) return;
+      expect(stored.value.records).toHaveLength(1_001);
+      const appended = stored.value.records.at(-1);
+      expect(appended?.key).toBe(outboxAsyncRecordKey(REF, newIntent.effectId));
+      expect(appended?.kind).toBe("outbox.effect");
+      expect(appended?.payload).toMatchObject({ effectId: newIntent.effectId, state: "queued" });
+      expect(appended === undefined ? [] : Object.keys(appended).sort()).toEqual([
+        "checksum",
+        "key",
+        "kind",
+        "payload",
+        "schemaVersion",
+        "sequence",
+      ]);
+      expect(
+        stored.value.records.filter(
+          (record) =>
+            typeof record.payload === "object" &&
+            record.payload !== null &&
+            !Array.isArray(record.payload) &&
+            record.payload.state === "dropped",
+        ),
+      ).toEqual([]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
