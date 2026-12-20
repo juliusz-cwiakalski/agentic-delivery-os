@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-594"
-revision: 19
-generatedBy: "contract path-sync@0.1.0"
+revision: 20
+generatedBy: "contract add@0.1.0"
 title: "Read sharded state once per call"
 kind: "fix"
 changeType: "fix"
@@ -221,10 +221,10 @@ work:
         - "tests/checks/doc-conformance.test.ts"
       steps:
         - id: "PH-04-S01"
-          action: "Reconcile doc/spec/features/feature-state-layer.md and doc/planning/oss-tooling/milestones/m6/commands/state.md per DEC-01, DEC-02 and DEC-03: state the bounded empty-key probe reads no record and opens no archive segment, verifiedEmpty true only absent/verified-empty and false when records exist; keyed and prefix reads serve addressed shard(s), one materialisation per shard per call via a stat-revalidated per-process memo keyed root/workspace/shard dropped on own append; read telemetry names materialisation count and memo-or-read source with unchanged evidence; retained TDR-0004 boundary: torn active tail refused on hot read as state.store.torn path and position only, sealed-shard keyed read may rebuild/verify sealed segments and write the disposable index, state verify/closeout/upgrade keep whole-store verification, bounded-tail-only sealed-shard hot verification deferred with GH-572/M7; rewrite sentences implying hot sealed-shard reads verify only the bounded active tail or write nothing; keep frozen phrases green."
+          action: "Reconcile doc/spec/features/feature-state-layer.md and doc/planning/oss-tooling/milestones/m6/commands/state.md per DEC-01, DEC-02 and DEC-03: state bounded empty-key probe reads no record, opens no archive segment, verifiedEmpty true only absent/verified-empty and false when records exist; keyed/prefix reads serve addressed shard(s), one materialisation/shard/call via stat-revalidated per-process memo keyed root/workspace/shard dropped on own append; read telemetry names materialisation count and memo-or-read source with unchanged evidence; retained TDR-0004 boundary: torn active tail refused on hot read as state.store.torn path and position only, sealed-shard keyed read may rebuild/verify sealed segments and write the disposable index, state verify/closeout/upgrade keep whole-store verification, bounded-tail-only sealed-shard hot verification deferred with the M7 SQLite direction; rewrite sentences implying hot sealed-shard reads verify only bounded active tail or write nothing; keep frozen phrases green."
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-04-S02"
-          action: "Update tests/checks/doc-conformance.test.ts for TC-04: add GH-594 assertions on both reconciled pages and the read telemetry, memo, probe evidence and retained verify/no-write boundaries (a sealed-shard keyed read may rebuild/verify sealed segments and write the disposable index; state verify/closeout/upgrade keep whole-store verification; bounded-tail-only sealed-shard hot verification is deferred with GH-572/M7), add planted stale wording detection for claims that hot reads verify only the bounded active tail on sealed shards, that sealed-shard reads create no file beyond the retained index rebuild, or that a probe reads every shard, and confirm the existing frozen doc-conformance, state-shard-spec-current-truth and t5-current-truth pins stay green; run the doc suites and the ts-typecheck gate green; do not edit the changeset yet."
+          action: "Update tests/checks/doc-conformance.test.ts for TC-04: add GH-594 assertions on both reconciled pages and the read telemetry, memo, probe evidence and retained verify/no-write boundaries (a sealed-shard keyed read may rebuild/verify sealed segments and write the disposable index; state verify/closeout/upgrade keep whole-store verification; bounded-tail-only sealed-shard hot verification is deferred with the M7 SQLite direction), add planted stale wording detection for claims that hot reads verify only the bounded active tail on sealed shards, that sealed-shard reads create no file beyond the retained index rebuild, or that a probe reads every shard, and confirm the existing frozen doc-conformance, state-shard-spec-current-truth and t5-current-truth pins stay green; run the doc suites and the ts-typecheck gate green; do not edit the changeset yet."
           verify: [{gate: "ts-typecheck"}]
       verify: [{cite: "cmd-doc"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-03"]
