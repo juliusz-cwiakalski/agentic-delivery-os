@@ -1,10 +1,15 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-336"
-revision: 2
+revision: 3
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-adf5d0f7b7c4a519c4d56d5b776d310c"
+  key: "idem-f2d2a0842b230998b51129a383161254"
   outcome: "applied"
-blockers: []
+blockers:
+  - ref: 1
+    text: "PH-01-S01 admission is blocked: latest recorded change.lint.v1 is path-only red (change.paths.unmodified) at head e3532f304 for 42 declared write paths - untracked packages/core/src/config/jira.ts plus all PH-02/PH-03/PH-04 paths not yet in committed diff. jaiship step done GH-336 PH-01-S01 refuses change.ref.unresolved naming 'jaiship contract path-sync GH-336 --from-diff --role coder', but that reconciliation would remove all unstarted declared paths from the contract. Committing jira.ts alone leaves 41 findings, so admission still refuses. Needs PM/contract-author/tool fix (clear stale path-only lint gate outcome or adjust admission); no raw git writes made."
+    owner: "pm"
+    due: "PH-01"
+    raisedAt: "2026-12-20T20:18:40.967Z"
 questions: []
 decisions: []
