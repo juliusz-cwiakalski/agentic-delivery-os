@@ -84,7 +84,14 @@ in the data file before it gets a narrow run.
   changeset (which on that arm also means a gate precondition failed and no test
   ran) and exit 2 for cannot-classify; a satisfied pre-check runs once before
   any child. `run-affected` routes a selected declared wall-clock budget suite
-  to the same final serial child.
+  to the same final serial child. The two-phase battery applies to `run` and to
+  both `run-affected` arms: the fail-open whole-battery arm uses the same main
+  exclusion/ignore-pattern child then final serial child with the existence
+  check, one pre-check and merged timing, and the `--changed` arm excludes every
+  declared suite from step one and restates `bunfig.toml`'s `tmp/**`,
+  `node_modules/**` and `**/dist/**` ignore patterns as repeated
+  `--path-ignore-patterns` occurrences there, so a declared suite selected by
+  `--changed` or the diff runs only in the final serial child, never step one.
 - **Per-test timeout rule for process-spawning and build-invoking tests.** Every
   test under `tests/**` (and `packages/*/test/**` when present) that spawns a
   process or invokes a build — directly, or through transitive relative imports
@@ -95,9 +102,12 @@ in the data file before it gets a narrow run.
   its own explicit positive per-test timeout in either Bun form
   (`{ timeout: n }` or positional third argument) and never relies on Bun's
   5 000 ms default. A new declaration is at least 30 000 ms — a judgment at six
-  times the default, not a measured slow-down ratio — with the five preserved
-  20 000 ms files held as a fixed declared baseline in the check, never derived
-  from the scanned tree. The check in `tests/gate/gate-wiring-invariants.test.ts`
+  times the default, not a measured slow-down ratio — with
+  the six preserved 20 000 ms files held as a fixed declared baseline in the check, never derived
+  from the scanned tree, including
+  `tests/conformance/daemon-mount/real-reentry.test.ts` whose restored
+  `HARD_TIMEOUT_MS = 20_000` is passed positionally to TC-DAEMON-039. The check
+  in `tests/gate/gate-wiring-invariants.test.ts`
   follows that import closure, accepts both forms, fails naming each offending
   file and test, and carries planted negative controls (direct, helper-imported
   through a `.js`-suffixed specifier and literal dynamic import, support-root

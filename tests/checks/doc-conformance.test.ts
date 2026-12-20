@@ -8945,43 +8945,56 @@ const GH615_LATENCY_ROWS: readonly Gh615LatencyRow[] = [
     key: "daemon",
     file: "tests/behaviour/daemon-foreground-stop-latency.test.ts",
     required: [
+      "const DAEMON_STOP_LATENCY_TIMEOUT_MS = 60_000;",
       "const cancellationMax = Math.max(...cancellations);",
       "const stopMax = Math.max(...stops);",
       "expect(cancellations).toHaveLength(5);",
       "expect(stops).toHaveLength(5);",
       "measured maximum cancellation " +
         "$" +
-        "{cancellationMax.toFixed(2)} ms exceeds budget 250 ms (declared timeout 60_000 ms)",
+        "{cancellationMax.toFixed(2)} ms exceeds budget 250 ms (declared timeout " +
+        "$" +
+        "{DAEMON_STOP_LATENCY_TIMEOUT_MS} ms)",
       "measured maximum stop " +
         "$" +
-        "{stopMax.toFixed(2)} ms exceeds budget 1_000 ms (declared timeout 60_000 ms)",
+        "{stopMax.toFixed(2)} ms exceeds budget 1_000 ms (declared timeout " +
+        "$" +
+        "{DAEMON_STOP_LATENCY_TIMEOUT_MS} ms)",
       "toBeLessThanOrEqual(250)",
       "toBeLessThanOrEqual(1_000)",
       "samples: 5",
       "console.log(JSON.stringify(recorded));",
-      "}, 60_000);",
+      "DAEMON_STOP_LATENCY_TIMEOUT_MS,",
     ],
   },
   {
     key: "projects",
     file: "tests/behaviour/projects-performance.test.ts",
     required: [
+      "const PROJECTS_PERFORMANCE_TIMEOUT_MS = 120_000;",
       "measured p95 text " +
         "$" +
-        "{textP95.toFixed(2)} ms exceeds budget 500 ms (declared timeout 120_000 ms)",
+        "{textP95.toFixed(2)} ms exceeds budget 500 ms (declared timeout " +
+        "$" +
+        "{PROJECTS_PERFORMANCE_TIMEOUT_MS} ms)",
       "measured p95 json " +
         "$" +
-        "{jsonP95.toFixed(2)} ms exceeds budget 500 ms (declared timeout 120_000 ms)",
+        "{jsonP95.toFixed(2)} ms exceeds budget 500 ms (declared timeout " +
+        "$" +
+        "{PROJECTS_PERFORMANCE_TIMEOUT_MS} ms)",
       "measured p95 200-entry list " +
         "$" +
-        "{samplesP95.toFixed(2)} ms exceeds budget 4_000 ms (declared timeout 120_000 ms)",
+        "{samplesP95.toFixed(2)} ms exceeds budget 4_000 ms (declared timeout " +
+        "$" +
+        "{PROJECTS_PERFORMANCE_TIMEOUT_MS} ms)",
       "measured p95 maintenance " +
         "$" +
-        "{maintenanceP95.toFixed(2)} ms exceeds budget 10 ms (declared timeout 120_000 ms)",
+        "{maintenanceP95.toFixed(2)} ms exceeds budget 10 ms (declared timeout " +
+        "$" +
+        "{PROJECTS_PERFORMANCE_TIMEOUT_MS} ms)",
       "toBeLessThanOrEqual(500)",
       "toBeLessThanOrEqual(4_000)",
       "toBeLessThanOrEqual(10)",
-      "}, 120_000);",
     ],
   },
   {
@@ -9036,10 +9049,23 @@ export const gh615LatencyViolations = (sources: Gh615LatencySources): string[] =
       "tests/conformance/dispatch/dispatch-parity-battery.test.ts: the two 60_000 ms timeout declarations are not preserved",
     );
   }
-  const projectsTimeouts = (files.projects.match(/\}, 120_000\);/gu) ?? []).length;
-  if (projectsTimeouts < 2) {
+  const projectsTimeouts = (files.projects.match(/PROJECTS_PERFORMANCE_TIMEOUT_MS, \);/gu) ?? [])
+    .length;
+  if (
+    !files.projects.includes("const PROJECTS_PERFORMANCE_TIMEOUT_MS = 120_000;") ||
+    projectsTimeouts < 2
+  ) {
     failures.push(
       "tests/behaviour/projects-performance.test.ts: the two 120_000 ms timeout declarations are not preserved",
+    );
+  }
+  const daemonTimeouts = (files.daemon.match(/DAEMON_STOP_LATENCY_TIMEOUT_MS, \);/gu) ?? []).length;
+  if (
+    !files.daemon.includes("const DAEMON_STOP_LATENCY_TIMEOUT_MS = 60_000;") ||
+    daemonTimeouts < 1
+  ) {
+    failures.push(
+      "tests/behaviour/daemon-foreground-stop-latency.test.ts: the 60_000 ms timeout declaration is not preserved",
     );
   }
   const suites = gh615StringArrayLiteral(sources.durations, "WALL_CLOCK_BUDGET_SUITES");
@@ -9158,7 +9184,9 @@ describe("GH-615 TC-04 the declared wall-clock budget suites keep timeouts, obse
     }
     const withWidenedProjects = gh615LatencyViolations({
       ...originals,
-      projects: originals.projects.split("}, 120_000);").join("}, 60_000);"),
+      projects: originals.projects
+        .split("const PROJECTS_PERFORMANCE_TIMEOUT_MS = 120_000;")
+        .join("const PROJECTS_PERFORMANCE_TIMEOUT_MS = 60_000;"),
     }).join("\n");
     if (
       !withWidenedProjects.includes("the two 120_000 ms timeout declarations are not preserved")
@@ -9207,7 +9235,7 @@ const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
       "including relative .js/.mjs/.cjs specifiers mapped to their TypeScript sources and literal dynamic import() specifiers, while computed dynamic imports remain stated residue",
       "declares its own explicit positive per-test timeout in either Bun form ({ timeout: n } or positional third argument)",
       "never relies on Bun's 5 000 ms default",
-      "at least 30 000 ms — a judgment at six times the default, not a measured slow-down ratio — against a fixed declared baseline of five preserved 20 000 ms files",
+      "at least 30 000 ms — a judgment at six times the default, not a measured slow-down ratio — against a fixed declared baseline of six preserved 20 000 ms files",
       "a failed bound names the measured value (maximum or p95), its budget and its declared timeout while preserving the per-sample JSON output",
       "daemon cancellation 250 ms and stop 1 000 ms over five samples under a 60 000 ms timeout",
       "projects-performance p95 500 ms (text/json), 4 000 ms (200-entry) and 10 ms (maintenance) under a 120 000 ms timeout",
@@ -9232,7 +9260,7 @@ const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
       "including relative .js/.mjs/.cjs specifiers mapped to their TypeScript sources and literal string dynamic import() specifiers, while computed dynamic imports remain stated residue",
       "declares its own explicit positive per-test timeout in either Bun form ({ timeout: n } or positional third argument)",
       "never relies on Bun's 5 000 ms default",
-      "enforces a 30 000 ms floor on every new declaration against a fixed declared baseline of five preserved 20 000 ms files held by the check (never read from the scanned tree)",
+      "enforces a 30 000 ms floor on every new declaration against a fixed declared baseline of six preserved 20 000 ms files held by the check (never read from the scanned tree)",
       "the 30 000 ms floor is a judgment at six times the default, not a measured slow-down ratio",
       "a failed bound names the measured value (maximum or p95), the budget and the declared timeout while preserving the per-sample JSON output",
       "daemon cancellation 250 ms and stop 1 000 ms over five samples under a 60 000 ms timeout",
@@ -9257,7 +9285,7 @@ const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
       "including relative .js/.mjs/.cjs specifier mapping to TypeScript sources and literal string dynamic import()",
       "declares its own explicit positive per-test timeout in either Bun form ({ timeout: n } or positional third argument)",
       "never relies on Bun's 5 000 ms default",
-      "a new declaration is at least 30 000 ms — a judgment at six times the default, not a measured slow-down ratio — against a fixed declared baseline of five preserved 20 000 ms files held by the tree-scanning check in tests/gate/gate-wiring-invariants.test.ts",
+      "a new declaration is at least 30 000 ms — a judgment at six times the default, not a measured slow-down ratio — against a fixed declared baseline of six preserved 20 000 ms files held by the tree-scanning check in tests/gate/gate-wiring-invariants.test.ts",
       "a failed bound names the measured value (maximum or p95), the budget and the declared timeout",
       "daemon cancellation 250 ms and stop 1 000 ms over five samples under a 60 000 ms timeout",
       "projects-performance p95 500 ms (text/json), 4 000 ms (200-entry) and 10 ms (maintenance) under a 120 000 ms timeout",
@@ -9284,7 +9312,7 @@ const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
       "literal string dynamic import() specifiers, while computed dynamic imports remain stated residue",
       "declares its own explicit positive per-test timeout in either Bun form ({ timeout: n } or positional third argument)",
       "never relies on Bun's 5 000 ms default",
-      "A new declaration is at least 30 000 ms — a judgment at six times the default, not a measured slow-down ratio — with the five preserved 20 000 ms files held as a fixed declared baseline in the check, never derived from the scanned tree.",
+      "A new declaration is at least 30 000 ms — a judgment at six times the default, not a measured slow-down ratio — with the six preserved 20 000 ms files held as a fixed declared baseline in the check, never derived from the scanned tree",
       "The declared wall-clock budget assertions keep their budgets and a failed bound names the measured value (maximum or p95), the budget and the declared timeout",
       "the daemon test keeps 250 ms cancellation and 1 000 ms stop over five samples under a 60 000 ms timeout",
       "projects-performance keeps its 120 000 ms timeouts and p95 budgets of 500 ms (text/json), 4 000 ms (200-entry) and 10 ms (maintenance)",

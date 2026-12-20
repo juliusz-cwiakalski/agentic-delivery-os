@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-615"
-revision: 62
-generatedBy: "contract revise@0.1.0"
+revision: 63
+generatedBy: "contract path-sync@0.1.0"
 title: "Serialize wall-clock budget tests, declare test timeouts and inject the park clock"
 kind: "fix"
 changeType: "fix"
@@ -171,7 +171,6 @@ work:
         - "tests/golden/"
         - "tests/structure/"
         - "tests/checks/artifact-identity.test.ts"
-        - "tests/conformance/daemon-mount/real-reentry.test.ts"
         - {path: "packages/testkit/src/commit/git-repo.ts", access: "read"}
         - {path: "packages/testkit/src/commit/index.ts", access: "read"}
         - {path: "scripts/build-binary.ts", access: "read"}
@@ -200,7 +199,6 @@ work:
         - id: "PH-02-S04"
           action: "Restore HARD_TIMEOUT_MS = 20_000 in tests/conformance/daemon-mount/real-reentry.test.ts (TC-DAEMON-039) and add its constant-resolved positional 20_000 declaration to the fixed six-file baseline in tests/gate/gate-wiring-invariants.test.ts (16 members, matching file, declaration and value), updating the baseline list/count pins and controls; run cmd-gate-wiring and cmd-typecheck green."
           paths:
-            - "tests/conformance/daemon-mount/real-reentry.test.ts"
             - "tests/gate/gate-wiring-invariants.test.ts"
           verify: [{cite: "cmd-gate-wiring"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-gate-wiring"}, {cite: "cmd-gate-run"}, {cite: "cmd-typecheck"}]
