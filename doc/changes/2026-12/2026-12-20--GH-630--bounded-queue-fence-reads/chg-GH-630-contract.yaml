@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-630"
-revision: 27
-generatedBy: "contract path-sync@0.1.0"
+revision: 28
+generatedBy: "contract revise@0.1.0"
 title: "Bound queue claim and mutation fence reads to live queue state"
 kind: "fix"
 changeType: "fix"
@@ -174,10 +174,6 @@ work:
           verify: [{cite: "cmd-changeset"}]
         - id: "PH-03-S03"
           action: "Run cmd-queue-bounded, cmd-docs, cmd-changeset, cmd-queue-regression and the ts-aggregate gate (pnpm check), confirming exit 0 with the existing suites green and no behavior change beyond the bounded read and verification; record the results for the change before marking the step done."
-          paths:
-            - {path: "tests/checks/doc-conformance.test.ts", access: "read"}
-            - {path: ".changeset/gh-630-bounded-queue-fence-reads-minor.md", access: "read"}
-            - {path: "doc/spec/features/feature-queue-ready.md", access: "read"}
           verify: [{cite: "cmd-queue-bounded"}, {cite: "cmd-docs"}, {cite: "cmd-changeset"}, {cite: "cmd-queue-regression"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-queue-bounded"}, {cite: "cmd-docs"}, {cite: "cmd-changeset"}, {cite: "cmd-queue-regression"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-02"]
