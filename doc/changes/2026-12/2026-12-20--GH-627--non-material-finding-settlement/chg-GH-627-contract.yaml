@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-627"
-revision: 4
-generatedBy: "contract classify@0.1.0"
+revision: 5
+generatedBy: "contract revise@0.1.0"
 title: "Settle non-material findings by acceptance or withdrawal, not contract revision"
 kind: "fix"
 changeType: "fix"
@@ -167,7 +167,7 @@ work:
             - {path: ".changeset/gh-627-non-material-finding-settlement-minor.md", edit: "add"}
           verify: [{cite: "cmd-changeset"}, {gate: "ts-typecheck"}]
         - id: "PH-03-S02"
-          action: "Extend tests/checks/doc-conformance.test.ts with GH-627 TC-03 pinning the doc/guides/change-lifecycle.md review_fix non-material settlement sentence, accept command and material-only reopen phrase, the qualified remediation bullet and planted unqualified-bullet detection with existing pins green; add TC-04 pinning .changeset/gh-627-non-material-finding-settlement-minor.md exactly five fixed packages at minor, testkit absent, no sixth package and non-empty body with missing and mutation controls; keep GH-616 pins green."
+          action: "Extend tests/checks/doc-conformance.test.ts with GH-627 TC-03 pinning the doc/guides/change-lifecycle.md review_fix non-material settlement sentence, accept command and material-only reopen phrase, the qualified remediation bullet and planted unqualified-bullet detection with existing pins green; add TC-04 pinning .changeset/gh-627-non-material-finding-settlement-minor.md exactly five fixed packages at minor, testkit absent, no sixth package and non-empty body with missing and mutation controls; keep the existing pins green."
           paths:
             - "tests/checks/doc-conformance.test.ts"
           verify: [{cite: "cmd-doc"}, {gate: "ts-typecheck"}]
