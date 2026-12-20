@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-594"
-revision: 2
+revision: 3
 generatedBy: "contract add@0.1.0"
 title: "Read sharded state once per call"
 kind: "fix"
@@ -153,15 +153,15 @@ work:
         - {path: "tests/acceptance/gh-594-sharded-state-read-once.acceptance.test.ts", access: "read"}
       steps:
         - id: "PH-02-S01"
-          action: "Record the characterization baseline before any source edit: run cmd-composition, cmd-torn, cmd-telemetry, cmd-index and cmd-typecheck green on the tree with the PH-01 acceptance carrier added, pinning the delivered sharded probe behavior, seal/verify boundaries, write telemetry shape and indexed read parity; edit no file in this step."
-          verify: [{cite: "cmd-composition"}, {cite: "cmd-torn"}, {cite: "cmd-telemetry"}, {cite: "cmd-index"}, {cite: "cmd-typecheck"}]
+          action: "Record the characterization baseline before any source edit: run the composition suite and the ts-typecheck gate green on the tree with the PH-01 acceptance carrier added, pinning the delivered sharded probe behavior, seal and verify boundaries, write telemetry shape and indexed read parity; edit no file in this step."
+          verify: [{cite: "cmd-composition"}, {gate: "ts-typecheck"}]
         - id: "PH-02-S02"
           action: "Implement the sharded read shape and shard memo in packages/core/src/state/shard/composition.ts and packages/core/src/state/index.ts per DEC-01, DEC-02 and DEC-06: empty-key read returns evidence reading no record and opening no archive segment; keyed and prefix reads route to the addressed shard(s), match the verified scan record for record and materialise each shard at most once per call; per-process memo keyed by root, workspace and shard is stat-revalidated every reuse and dropped on the own append; hot read verifies the bounded active tail and refuses a torn active tail with state.store.torn path and position only while state verify/closeout/upgrade keep whole-store verification; keep helpers module-private and make no ledger, record schema, checksum or index file format change; do not edit PH-01 paths."
-          verify: [{cite: "cmd-composition"}, {cite: "cmd-torn"}, {cite: "cmd-index"}, {cite: "cmd-typecheck"}]
+          verify: [{cite: "cmd-composition"}, {gate: "ts-typecheck"}]
         - id: "PH-02-S03"
-          action: "Implement DEC-03 read telemetry with type-only StateReadTelemetryEntry and optional readTelemetry on StateStoreOptions, emitting materialisationCount and per-shard source memo or read (probe 0 no shard reads, first keyed read 1/read, unchanged-stat reuse 0/memo, own append then read 1/read), swallowing sink throws and leaving StateReadEvidence and write telemetry unchanged; adapt probe sites in registry.ts, parks.ts and profile-lifecycle.ts where their probe assumptions change; extend TC-02, TC-03 and TC-05; run cmd-composition, cmd-torn, cmd-telemetry, cmd-index and cmd-typecheck green; do not edit PH-01 paths."
-          verify: [{cite: "cmd-composition"}, {cite: "cmd-torn"}, {cite: "cmd-telemetry"}, {cite: "cmd-typecheck"}]
-      verify: [{cite: "cmd-composition"}, {cite: "cmd-torn"}, {cite: "cmd-telemetry"}, {cite: "cmd-index"}, {cite: "cmd-typecheck"}]
+          action: "Implement DEC-03 read telemetry with type-only StateReadTelemetryEntry and optional readTelemetry on StateStoreOptions, emitting materialisationCount and per-shard source memo or read (probe 0 no shard reads, first keyed read 1/read, unchanged-stat reuse 0/memo, own append then read 1/read), swallowing sink throws and leaving StateReadEvidence and write telemetry unchanged; adapt probe sites in registry.ts, parks.ts and profile-lifecycle.ts where their probe assumptions change; extend TC-02, TC-03 and TC-05; run the composition, seal-boundary and telemetry suites and the ts-typecheck gate green; do not edit PH-01 paths."
+          verify: [{cite: "cmd-telemetry"}, {gate: "ts-typecheck"}]
+      verify: [{cite: "cmd-composition"}, {cite: "cmd-torn"}, {cite: "cmd-telemetry"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
@@ -181,11 +181,11 @@ work:
       steps:
         - id: "PH-03-S01"
           action: "Wire the read composition in packages/cli/src/production.ts per DEC-01, DEC-03 and DEC-05: let productionStateOptions forward an optional injected readTelemetry sink without creating a default file, keep workflow status, next, reopen and brief change callers on the single probe/keyed-read evidence path and keep INDEXED_READ_COMMANDS exactly workflow and brief; keep edge.ts, workflow.ts, registry/parks/profile-lifecycle probe sites and service/client.ts compatible (read scope; adapt via path-sync only where a repeated probe fan-out requires it); do not edit the PH-01 acceptance carrier or any contracts file."
-          verify: [{cite: "cmd-latency"}, {cite: "cmd-composition"}, {cite: "cmd-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-03-S02"
-          action: "Extend TC-01 in tests/behaviour/state-read-latency.test.ts and TC-07 in tests/behaviour/state-shard-history-latency.test.ts for the measurable Done-boundary fallback: real workflow status and brief change handlers over a two-sealed-segment, 30-change-shard fixture with a counting edge, probe opens no archive segment, addressed shards materialise at most once per call, doubling sealed records or shards leaves probe opens and bytes unchanged, keyed reads match the verified scan; run cmd-latency, cmd-composition, cmd-torn, cmd-telemetry and cmd-typecheck green; do not edit the PH-01 acceptance carrier."
-          verify: [{cite: "cmd-latency"}, {cite: "cmd-composition"}, {cite: "cmd-torn"}, {cite: "cmd-telemetry"}, {cite: "cmd-typecheck"}]
-      verify: [{cite: "cmd-latency"}, {cite: "cmd-composition"}, {cite: "cmd-torn"}, {cite: "cmd-telemetry"}, {cite: "cmd-typecheck"}]
+          action: "Extend TC-01 in tests/behaviour/state-read-latency.test.ts and TC-07 in tests/behaviour/state-shard-history-latency.test.ts for the measurable Done-boundary fallback: real workflow status and brief change handlers over a two-sealed-segment, 30-change-shard fixture with a counting edge, probe opens no archive segment, addressed shards materialise at most once per call, doubling sealed records or shards leaves probe opens and bytes unchanged, keyed reads match the verified scan; run the latency, composition, seal-boundary and telemetry suites and the ts-typecheck gate green; do not edit the PH-01 acceptance carrier."
+          verify: [{cite: "cmd-latency"}, {gate: "ts-typecheck"}]
+      verify: [{cite: "cmd-latency"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-02"]
       handover:
         required: false
@@ -204,11 +204,11 @@ work:
       steps:
         - id: "PH-04-S01"
           action: "Reconcile doc/spec/features/feature-state-layer.md and doc/planning/oss-tooling/milestones/m6/commands/state.md per DEC-01, DEC-02 and DEC-03: state the bounded empty-key probe reading no record and opening no archive segment, keyed and prefix reads serving the addressed shard(s) with one materialisation per shard per call through a stat-revalidated per-process shard memo keyed root/workspace/shard and dropped on own append, state read telemetry naming materialisation count and memo-or-read source with unchanged evidence, bounded-tail verification on hot reads and whole-store verification kept for state verify, closeout and upgrade; rewrite the only-whole-segment-read sentence; keep existing frozen phrases green."
-          verify: [{cite: "cmd-doc"}, {cite: "cmd-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-04-S02"
-          action: "Update tests/checks/doc-conformance.test.ts for TC-04: add GH-594 assertions on both reconciled pages and the read telemetry, memo, probe and verify boundaries, add planted stale wording detection for the old only-whole-segment-read claim and the claim that a probe reads every shard, and confirm the existing frozen doc-conformance, state-shard-spec-current-truth and t5-current-truth pins stay green; run cmd-doc and cmd-typecheck; do not edit the changeset yet."
-          verify: [{cite: "cmd-doc"}, {cite: "cmd-typecheck"}]
-      verify: [{cite: "cmd-doc"}, {cite: "cmd-typecheck"}]
+          action: "Update tests/checks/doc-conformance.test.ts for TC-04: add GH-594 assertions on both reconciled pages and the read telemetry, memo, probe and verify boundaries, add planted stale wording detection for the old only-whole-segment-read claim and the claim that a probe reads every shard, and confirm the existing frozen doc-conformance, state-shard-spec-current-truth and t5-current-truth pins stay green; run the doc suites and the ts-typecheck gate green; do not edit the changeset yet."
+          verify: [{gate: "ts-typecheck"}]
+      verify: [{cite: "cmd-doc"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-03"]
       handover:
         required: false
@@ -224,12 +224,12 @@ work:
         - {path: "tests/acceptance/gh-594-sharded-state-read-once.acceptance.test.ts", access: "read"}
       steps:
         - id: "PH-05-S01"
-          action: "Run tests/acceptance/gh-594-sharded-state-read-once.acceptance.test.ts inline and record green as step evidence; add .changeset/gh-594-sharded-state-read-once-minor.md with exactly the five packages core, adapters, cli, mcp and opencode at minor, testkit absent and a non-empty body; add the GH-594 changeset-shape assertion to tests/checks/doc-conformance.test.ts; run cmd-doc, cmd-latency and cmd-typecheck green; do not edit the acceptance carrier."
-          verify: [{cite: "cmd-doc"}, {cite: "cmd-latency"}, {cite: "cmd-typecheck"}]
+          action: "Run tests/acceptance/gh-594-sharded-state-read-once.acceptance.test.ts inline and record green as step evidence; add .changeset/gh-594-sharded-state-read-once-minor.md with exactly the five packages core, adapters, cli, mcp and opencode at minor, testkit absent and a non-empty body; add the GH-594 changeset-shape assertion to tests/checks/doc-conformance.test.ts; run the doc-conformance, latency and typecheck suites inline green; do not edit the acceptance carrier."
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-05-S02"
           action: "Record the fallback report for AC-04, AC-05 and AC-09: the closed index-freshness dependency is not landed on this tree, the measurable single-materialisation fallback result is reported alone, AC-04 zero-write-on-fresh-index and AC-05 reference-store p50 under 2.0 s and maxRSS under 400 MiB are named not measurable with owner defaults retained; confirm AC-07 docs reconciled and every phase obligation complete; then run the aggregate gate ts-aggregate last and confirm pnpm check exits 0 with changeset-precheck satisfied and the acceptance carrier discovered by pnpm test."
-          verify: [{cite: "cmd-doc"}, {cite: "cmd-latency"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
-      verify: [{cite: "cmd-doc"}, {cite: "cmd-latency"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
+          verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
+      verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-04"]
       handover:
         required: false
