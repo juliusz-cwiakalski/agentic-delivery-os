@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-630"
-revision: 26
-generatedBy: "contract revise@0.1.0"
+revision: 27
+generatedBy: "contract path-sync@0.1.0"
 title: "Bound queue claim and mutation fence reads to live queue state"
 kind: "fix"
 changeType: "fix"
@@ -148,13 +148,10 @@ work:
       goal: "doc/spec/features/feature-queue-ready.md states the bounded read rule for queue claims and mutations, the append-verification rule without a second whole-ledger read, the in-fence admission rule and the service-store fallback sentence, while preserving every existing GH-585/GH-611 pinned phrase and leaving all other spec pages unchanged."
       criteria: ["AC-05"]
       paths:
-        - "doc/spec/features/feature-queue-ready.md"
         - {path: "tests/checks/doc-conformance.test.ts", access: "read"}
       steps:
         - id: "PH-02-S01"
           action: "In doc/spec/features/feature-queue-ready.md (Dispatch claim section) add a read-rule paragraph containing the exact pinned sentences S1: \"Under the root fence a queue claim or mutation reads only live queue state, namely current entries, dependencies and removals and at most the latest lease per repository or lane, from a bounded recent-record tail reconciled against the pre-fence snapshot, never a whole-ledger `readRecords(\\\"queue.\\\")` scan.\" S2: \"Append verification checks the appended records under the held fence from the bounded tail without a second whole-ledger read.\" S3: \"Every admission verdict is still decided inside the fence from the live lease observed atomically with its append.\" S4: \"A store without the bounded recent-record reader keeps the delivered prefix read fallback.\" and stating that the root fence and lease history stay unchanged, without altering or removing any existing sentence pinned by tests/checks/doc-conformance.test.ts GH-585/GH-611 cases (including Resuming-lane concurrent admission and the skips-only scope qualifier); do not edit other spec pages."
-          paths:
-            - "doc/spec/features/feature-queue-ready.md"
           verify: [{cite: "cmd-docs"}]
       verify: [{cite: "cmd-docs"}]
       dependsOn: ["PH-01"]
@@ -167,20 +164,13 @@ work:
       goal: "The queue spec read rule is pinned by a behaviour test asserting the exact sentences S1-S4 and preserved doc-conformance phrases, the five-package minor lockstep changeset exists, and the new and existing suites plus the aggregate gate are green."
       criteria: ["AC-05"]
       paths:
-        - "tests/checks/doc-conformance.test.ts"
-        - {path: ".changeset/gh-630-bounded-queue-fence-reads-minor.md", edit: "add"}
         - {path: "doc/spec/features/feature-queue-ready.md", access: "read"}
       steps:
         - id: "PH-03-S01"
           action: "Extend tests/checks/doc-conformance.test.ts with the GH-630 queue spec read-rule case (TC-05) reading doc/spec/features/feature-queue-ready.md, normalising whitespace and asserting the exact sentences S1, S2, S3 and S4 appear and the existing GH-585/GH-611 pinned phrases remain present; with the case applied to base it fails where the sentences are absent."
-          paths:
-            - "tests/checks/doc-conformance.test.ts"
-            - {path: "doc/spec/features/feature-queue-ready.md", access: "read"}
           verify: [{cite: "cmd-docs"}]
         - id: "PH-03-S02"
           action: "Add .changeset/gh-630-bounded-queue-fence-reads-minor.md declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body summarizing the bounded fenced queue read (including the orphan-lease reconcile and closeout apply wiring), append verification without a second whole-ledger read, unchanged admission rules, updated behaviour observers, new behaviour cases and the queue spec reconciliation."
-          paths:
-            - {path: ".changeset/gh-630-bounded-queue-fence-reads-minor.md", edit: "add"}
           verify: [{cite: "cmd-changeset"}]
         - id: "PH-03-S03"
           action: "Run cmd-queue-bounded, cmd-docs, cmd-changeset, cmd-queue-regression and the ts-aggregate gate (pnpm check), confirming exit 0 with the existing suites green and no behavior change beyond the bounded read and verification; record the results for the change before marking the step done."
