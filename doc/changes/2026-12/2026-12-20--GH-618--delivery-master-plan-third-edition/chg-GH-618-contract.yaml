@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-618"
-revision: 3
+revision: 4
 generatedBy: "contract revise@0.1.0"
 title: "Publish the delivery master plan third edition: the 2026-12-19 bottleneck fixes lead M6 ahead of the rest"
 kind: "docs"
@@ -101,16 +101,16 @@ work:
       steps:
         - id: "PH-01-S01"
           action: "Update the status line to the third edition dated 2026-12-20 and add the 2026-12-19 owner decision to section 1 without touching other sections."
-          verify: [{cite: "cmd-01"}, {cite: "cmd-02"}]
+          verify: [{cite: "cmd-01"}]
         - id: "PH-01-S02"
           action: "Extend section 2 with the 29-hour 14-lane retrospective metrics and targets and the re-ranking statement, keeping the existing reading table intact."
-          verify: [{cite: "cmd-01"}, {cite: "cmd-02"}]
+          verify: [{cite: "cmd-01"}]
         - id: "PH-01-S03"
           action: "Add the ten-item 2026-12-19 bottleneck-fix order with ticket numbers, measured reasons and rules in section 6 ahead of the existing M6 order, then the three open owner-note tickets after the ten items with their preferred-order rule."
-          verify: [{cite: "cmd-01"}, {cite: "cmd-02"}]
+          verify: [{cite: "cmd-01"}]
         - id: "PH-01-S04"
           action: "Append the 2026-12-20 amendment entry to section 11 recording the third edition and the owner priority note, leaving earlier entries and all other sections unchanged."
-          verify: [{cite: "cmd-01"}, {cite: "cmd-02"}]
+          verify: [{cite: "cmd-01"}]
         - id: "PH-01-S05"
           action: "Run the forbidden-literals and privacy test suites and the planning-truth and doc-conformance document tests; if a check refuses a line make the least edit and disclose it."
           verify: [{cite: "cmd-01"}, {cite: "cmd-02"}, {cite: "cmd-03"}]
