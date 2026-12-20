@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-336"
-revision: 9
-generatedBy: "contract set@0.1.0"
+revision: 10
+generatedBy: "contract revise@0.1.0"
 title: "Deliver the MCP-first Jira backlog adapter with configurable workflow mapping"
 kind: "feature"
 changeType: "feat"
@@ -168,7 +168,7 @@ work:
         - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Add packages/core/src/config/jira.ts defining JiraSettings and resolveJiraSettings(values, origins) validating non-empty issue-key prefix keys, non-empty states, unique nativeStatus and deliveryState, closed six delivery aliases and four transition mechanisms, required done row, returning credentialSourceKey and per-prefix typed WorkflowMap entries with config.value.invalid naming jira.workflows.<prefix>... and origin metadata; add the jira branch after github in packages/core/src/config/catalog.ts with the credential subtree mirroring github.credential (the jira branch node, credential node, source-key node and eight CREDENTIAL_SOURCE_KEY_FIELDS) plus the jira.workflows record; add the literal JIRA_TOKEN credential default and empty workflows default under jira after github in packages/core/src/config/defaults.ts; call resolveJiraSettings from resolveConfig when the production jira branch resolves so startup fails closed; export the new API through packages/core/src/config/index.ts and packages/core/src/index.ts; update tests/structure/inventory.json and tests/structure/content-inventory.test.ts for the new core source file and executable exports; update tests/fixtures/dispatch/operator/contract-baseline.ts configurationKeyCount 138 to 150 and its comment log; regenerate the packed config artifacts with the core build/`bun run scripts/checks/exports-parity.ts --generate-config-artifacts` so tests/checks/config-default-positions.test.ts stays green."
+          action: "Add packages/core/src/config/jira.ts: JiraSettings + resolveJiraSettings(values, origins) validating non-empty prefix/states, unique nativeStatus/deliveryState, closed six aliases/four mechanisms, done row; returns {credentialSourceKey, per-prefix WorkflowMap}, failures config.value.invalid naming jira.workflows.<prefix>.... In packages/core/src/config/catalog.ts add jira after github mirroring github.credential (nodes + eight CREDENTIAL_SOURCE_KEY_FIELDS) plus jira.workflows; in config/defaults.ts add literal JIRA_TOKEN and {} jira defaults after github; call resolveJiraSettings from resolveConfig (fail-closed startup); export via config/index.ts + packages/core/src/index.ts; update tests/structure/ inventory.json + content-inventory.test.ts and tests/fixtures/dispatch/operator/contract-baseline.ts configurationKeyCount 138→150 + log; regenerate packed config artifacts (bun run scripts/checks/exports-parity.ts --generate-config-artifacts); keep tests/checks/config-default-positions.test.ts green."
           paths:
             - {path: "packages/core/src/config/jira.ts", edit: "add"}
             - "packages/core/src/config/catalog.ts"
