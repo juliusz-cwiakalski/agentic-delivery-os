@@ -642,6 +642,20 @@ Append only. An amendment names what it changes, why, and who authorized it.
   delivery speed first and to run up to 15 lanes as the measured limits allow.
   Authorized by the owner for the rewrite and the aim; CEO-agent authorized under user-delegated autonomous
   authority for the order, the ladder, the deferrals and the triage.
+- 2026-12-20: **third edition.** The 2026-12-19 retrospective reads 29 hours with 14 lanes and re-ranks
+  the order on three measures: stop hours without an owner gate (35.0 against under 10), lock answers
+  (980 against under 150) and missed recorded runs (13 of 22 against under 1 in 4). The ten
+  bottleneck-fix items of 2026-12-19 stand ahead of the existing M6 order: GH-616, GH-617, GH-611,
+  GH-585 (after GH-611), GH-614, GH-615, GH-582 with GH-596 after it, GH-597 and GH-594; the lane
+  count stays at six until GH-582 lands, and tickets that share a declared path run one after the
+  other. The 2026-12-20 owner priority note names GH-627 (already delivered), GH-628, GH-629 and
+  GH-630; the three open high-priority M6 tickets GH-628, GH-629 and GH-630 are listed after the ten
+  items and before the existing M6 order, with GH-628 after the delivered GH-627, GH-629 alongside
+  GH-630 and GH-630 after GH-611, and the tracker stays canonical for priority. The second edition was
+  missing five of the ten tickets and the 2026-12-19 retrospective metrics. Existing streams, rungs,
+  lines and all other sections stay byte-identical. Why: the owner instruction of 2026-12-19 and the
+  owner priority note of 2026-12-20. Authorized by the owner; CEO-agent authorized under
+  user-delegated autonomous authority.
 
 ## 12. Kickoff and resume prompt
 
