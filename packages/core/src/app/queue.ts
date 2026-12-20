@@ -899,6 +899,8 @@ const readPrefixSnapshot = (
 type TailTracker = {
   aligned: boolean;
   anyTailRecords: boolean;
+  tailReads: number;
+  allEmptyVerified: boolean;
   failed: boolean;
 };
 
@@ -927,7 +929,13 @@ const createFenceScope = (
   store,
   lastSequence: snapshot.lastSequence,
   snapshotRaw: snapshot.raw,
-  tracker: { aligned: false, anyTailRecords: false, failed: false },
+  tracker: {
+    aligned: false,
+    anyTailRecords: false,
+    tailReads: 0,
+    allEmptyVerified: true,
+    failed: false,
+  },
   queue: undefined,
   currentRaw: undefined,
   currentEvidence: undefined,
@@ -937,8 +945,21 @@ const observeTail = (
   tracker: TailTracker,
   records: readonly StateRecord[],
   lastSequence: number,
+  evidence?: StateReadEvidence,
 ): void => {
-  if (records.length === 0) return;
+  tracker.tailReads += 1;
+  if (records.length === 0) {
+    // An empty tail bridges (branch b) only when the reader verified the
+    // empty window: the dispatch-family observer does not receive evidence,
+    // and its successful reader already carries the verified-empty contract.
+    if (
+      evidence !== undefined &&
+      (!evidence.verifiedEmpty || evidence.recordCount !== 0)
+    ) {
+      tracker.allEmptyVerified = false;
+    }
+    return;
+  }
   tracker.anyTailRecords = true;
   let minimum = Number.POSITIVE_INFINITY;
   for (const record of records) {
@@ -987,7 +1008,7 @@ const scopeEnsureQueue = (scope: QueueFenceScope): QueueReconciliation => {
     scope.queue = { ok: false, error: read.error };
     return scope.queue;
   }
-  observeTail(scope.tracker, read.value.records, scope.lastSequence);
+  observeTail(scope.tracker, read.value.records, scope.lastSequence, read.value.evidence);
   const raw = mergeSnapshotAndTail(scope.snapshotRaw, read.value.records, scope.lastSequence);
   scope.currentRaw = raw;
   scope.currentEvidence = read.value.evidence;
@@ -996,9 +1017,11 @@ const scopeEnsureQueue = (scope: QueueFenceScope): QueueReconciliation => {
 };
 
 const tailBridged = (scope: QueueFenceScope): boolean =>
-  scope.tracker.failed ||
-  scope.tracker.aligned ||
-  (scope.lastSequence === 0 && !scope.tracker.anyTailRecords);
+  !scope.tracker.failed &&
+  (scope.tracker.aligned ||
+    (scope.tracker.tailReads > 0 &&
+      !scope.tracker.anyTailRecords &&
+      scope.tracker.allEmptyVerified));
 
 const scopeSnapshotView = (
   scope: QueueFenceScope,
@@ -1656,7 +1679,7 @@ const mutateIntent = (
     let queueRead: QueueReconciliation | undefined;
     if (scope !== undefined) {
       const q = scopeEnsureQueue(scope);
-      if (!q.ok) return bridgeResult(stateFailureOf(q.error));
+      if (!q.ok) return retryBridge();
       if (!tailBridged(scope)) return retryBridge();
       queueRead = q;
       const inside = foldFromVerifiedSnapshot(
@@ -2073,7 +2096,7 @@ const removeQueueEntryInScope = (
   },
 ): QueueRemovalMutationResult => {
   const q = scopeEnsureQueue(scope);
-  if (!q.ok) return stateFailureOf(q.error);
+  if (!q.ok) return bridgeExhaustedFailure(store);
   if (!tailBridged(scope)) return bridgeExhaustedFailure(store);
   const view = scopeSnapshotView(scope, q);
   const inside = foldFromVerifiedSnapshot(view, store.identity.stateDirectory);
@@ -2228,7 +2251,7 @@ export const removeQueueEntry = (
       onAcquireFailure: (error) => stateFailureOf(error),
       body: (handle, scope) => {
         const q = scopeEnsureQueue(scope);
-        if (!q.ok) return bridgeResult(stateFailureOf(q.error));
+        if (!q.ok) return retryBridge();
         if (!tailBridged(scope)) return retryBridge();
         return bridgeResult(
           removeQueueEntryInScope(store, handle, scope, {
@@ -2297,7 +2320,7 @@ export const removeQueueEntryWithinFence = (
   if (suppliedSnapshot !== undefined && store.readRecentRecords !== undefined) {
     const scope = createFenceScope(store, suppliedSnapshot);
     const q = scopeEnsureQueue(scope);
-    if (!q.ok) return stateFailureOf(q.error);
+    if (!q.ok) return bridgeExhaustedFailure(store);
     if (!tailBridged(scope)) return bridgeExhaustedFailure(store);
     return removeQueueEntryInScope(store, request.handle, scope, {
       ref,
@@ -2607,7 +2630,7 @@ export const removeQueueDependency = (
     let queueRead: QueueReconciliation | undefined;
     if (scope !== undefined) {
       const q = scopeEnsureQueue(scope);
-      if (!q.ok) return bridgeResult(stateFailureOf(q.error));
+      if (!q.ok) return retryBridge();
       if (!tailBridged(scope)) return retryBridge();
       queueRead = q;
       const inside = foldFromVerifiedSnapshot(
@@ -4112,7 +4135,7 @@ const claimQueueLeaseAttempt = (
     let queueRead: QueueReconciliation | undefined;
     if (scope !== undefined) {
       const q = scopeEnsureQueue(scope);
-      if (!q.ok) return bridgeResult(stateFailureOf(q.error));
+      if (!q.ok) return retryBridge();
       queueRead = q;
     }
     let earlySyncRead: ReturnType<typeof readDispatchLaneSyncs> | undefined;
@@ -4286,7 +4309,7 @@ export const renewDispatchLease = (
     let activeRead: QueueActiveLeaseRead;
     if (scope !== undefined) {
       const q = scopeEnsureQueue(scope);
-      if (!q.ok) return bridgeResult({ ok: false, kind: "state", code: q.error.code });
+      if (!q.ok) return retryBridge();
       if (!tailBridged(scope)) return retryBridge();
       activeRead = activeLeasesFromVerifiedSnapshot(scopeSnapshotView(scope, q), request.nowMs);
     } else {
@@ -4707,7 +4730,7 @@ export const releaseQueueLease = (
     let activeRead: QueueActiveLeaseRead;
     if (scope !== undefined) {
       const q = scopeEnsureQueue(scope);
-      if (!q.ok) return bridgeResult(stateFailureOf(q.error));
+      if (!q.ok) return retryBridge();
       if (!tailBridged(scope)) return retryBridge();
       activeRead = activeLeasesFromVerifiedSnapshot(scopeSnapshotView(scope, q), request.nowMs);
     } else {
@@ -4936,7 +4959,7 @@ export const reconcileQueueLeases = (
       onAcquireFailure: (error) => stateFailureOf(error),
       body: (_handle, scope, _snapshot, extra) => {
         const q = scopeEnsureQueue(scope);
-        if (!q.ok) return bridgeResult(stateFailureOf(q.error));
+        if (!q.ok) return retryBridge();
         const lanesRead = readDispatchLanes(store, {
           recent: makeRecentLedgerOption(scope, extra.lanesSnapshot),
         });
@@ -5149,7 +5172,7 @@ export const recoverQueueParks = (
     let parkRecords: readonly QueueParkRecord[];
     if (scope !== undefined) {
       const q = scopeEnsureQueue(scope);
-      if (!q.ok) return bridgeResult(stateFailureOf(q.error));
+      if (!q.ok) return retryBridge();
       if (!tailBridged(scope)) return retryBridge();
       const read = parksFromVerifiedSnapshot(scopeSnapshotView(scope, q));
       if (!read.ok) {
@@ -5327,7 +5350,7 @@ export const releaseLandedPeakParks = (
     let reread: readonly QueueParkRecord[];
     if (scope !== undefined) {
       const q = scopeEnsureQueue(scope);
-      if (!q.ok) return bridgeResult(stateFailureOf(q.error));
+      if (!q.ok) return retryBridge();
       if (!tailBridged(scope)) return retryBridge();
       const read = parksFromVerifiedSnapshot(scopeSnapshotView(scope, q));
       if (!read.ok) {

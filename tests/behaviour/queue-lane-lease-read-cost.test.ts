@@ -1095,9 +1095,16 @@ describe("TC-07 bridge acceptance and fail-closed bound", () => {
     }
   });
 
-  const appendNonQueueFillers = (fixture: RecordingFixture): void => {
+  /**
+   * Append more than one 256 KiB window of non-queue records followed by one
+   * queue-prefixed record directly to the active ledger, simulating a concurrent
+   * writer between the pre-fence snapshot and the fence acquisition. The tail
+   * window then returns a non-empty queue family whose minimum sequence is
+   * greater than the snapshot last sequence G + 1.
+   */
+  const appendUnalignedQueueTail = (fixture: RecordingFixture): string => {
     const all = requireOk(fixture.store.readRecords()).value;
-    let sequence = all.records.length;
+    let sequence = all.records.reduce((max, record) => Math.max(max, record.sequence), 0);
     const lines: string[] = [];
     const pad = "x".repeat(1200);
     let index = 0;
@@ -1105,11 +1112,11 @@ describe("TC-07 bridge acceptance and fail-closed bound", () => {
     while (bytes < 300 * 1024) {
       index += 1;
       sequence += 1;
-      const payload = { filler: index, pad };
+      const payload = { filler: `unaligned-${index}`, pad };
       const line = JSON.stringify({
         schemaVersion: STATE_SCHEMA_VERSION,
         kind: "park",
-        key: `park:filler-${index}`,
+        key: `park:unaligned-${sequence}`,
         sequence,
         checksum: independentChecksum(payload),
         payload,
@@ -1117,7 +1124,28 @@ describe("TC-07 bridge acceptance and fail-closed bound", () => {
       bytes += Buffer.byteLength(line, "utf8") + 1;
       lines.push(line);
     }
+    sequence += 1;
+    const queuePayload = {
+      schema: QUEUE_ENTRY_SCHEMA,
+      ref: "GH-999",
+      repository: REPO,
+      repositoryRoot: "/work/widgets",
+      priority: 9,
+      recordedAt: NOW_ISO,
+      callerPrincipal: LOCAL_CALLER_PRINCIPAL,
+    };
+    lines.push(
+      JSON.stringify({
+        schemaVersion: STATE_SCHEMA_VERSION,
+        kind: QUEUE_ENTRY_RECORD_KIND,
+        key: queueEntryRecordKey("GH-999"),
+        sequence,
+        checksum: independentChecksum(queuePayload),
+        payload: queuePayload,
+      }),
+    );
     appendFileSync(ledgerPath(fixture.identity), `${lines.join("\n")}\n`);
+    return ledgerText(fixture.identity);
   };
 
   const sealFixture = (fixture: RecordingFixture): void => {
@@ -1147,12 +1175,27 @@ describe("TC-07 bridge acceptance and fail-closed bound", () => {
     const fixture = createRecordingFixture("tc07-no-overlap");
     try {
       seed(fixture.store, "GH-100");
-      appendNonQueueFillers(fixture);
-      const ledgerBefore = ledgerText(fixture.identity);
       const documentBefore = readFileSync(queueGraphDocumentPath(fixture.identity), "utf8");
+      let injectedLedger = ledgerText(fixture.identity);
+      const injectingStore = new Proxy(fixture.recordedStore, {
+        get(target, property) {
+          if (property === "acquireFence") {
+            return (fenceToken: string, workItemRef?: string) => {
+              injectedLedger = appendUnalignedQueueTail(fixture);
+              return workItemRef === undefined
+                ? target.acquireFence(fenceToken)
+                : target.acquireFence(fenceToken, workItemRef);
+            };
+          }
+          const value: unknown = Reflect.get(target, property, target);
+          return typeof value === "function"
+            ? (value as (...args: readonly unknown[]) => unknown).bind(target)
+            : value;
+        },
+      });
 
       fixture.reset();
-      const mutated = declareQueueEntry(fixture.recordedStore, {
+      const mutated = declareQueueEntry(injectingStore, {
         ref: "GH-777",
         repository: REPO,
         repositoryRoot: "/work/widgets",
@@ -1177,12 +1220,12 @@ describe("TC-07 bridge acceptance and fail-closed bound", () => {
         expect(segment.appendCalls + segment.appendBatchCalls).toBe(0);
         expect(segment.replaceDocument).toBe(0);
       }
-      expect(ledgerText(fixture.identity)).toBe(ledgerBefore);
+      expect(ledgerText(fixture.identity)).toBe(injectedLedger);
       expect(readFileSync(queueGraphDocumentPath(fixture.identity), "utf8")).toBe(documentBefore);
 
       fixture.reset();
       const delays: Array<{ readonly ms: number; readonly reason: string }> = [];
-      const claimed = await claimDispatchLease(fixture.recordedStore, {
+      const claimed = await claimDispatchLease(injectingStore, {
         ref: "GH-100",
         nowIso: () => NOW_ISO,
         nowMs: () => NOW_MS,
@@ -1205,20 +1248,18 @@ describe("TC-07 bridge acceptance and fail-closed bound", () => {
         expect(segment.appendCalls + segment.appendBatchCalls).toBe(0);
         expect(segment.replaceDocument).toBe(0);
       }
-      expect(ledgerText(fixture.identity)).toBe(ledgerBefore);
+      expect(ledgerText(fixture.identity)).toBe(injectedLedger);
       expect(readFileSync(queueGraphDocumentPath(fixture.identity), "utf8")).toBe(documentBefore);
     } finally {
       fixture.dispose();
     }
   });
 
-  test("a sealed-queue fixture fails a mutation and a claim closed within three acquisitions", async () => {
+  test("a sealed-queue fixture bridges a mutation and a claim with an empty verified active queue tail", async () => {
     const fixture = createRecordingFixture("tc07-sealed");
     try {
       seed(fixture.store, "GH-100");
       sealFixture(fixture);
-      const ledgerBefore = ledgerText(fixture.identity);
-      const documentBefore = readFileSync(queueGraphDocumentPath(fixture.identity), "utf8");
 
       fixture.reset();
       const mutated = declareQueueEntry(fixture.recordedStore, {
@@ -1229,50 +1270,39 @@ describe("TC-07 bridge acceptance and fail-closed bound", () => {
         recordedAt: NOW_ISO,
         fenceToken: token("tc07-sealed-mutate"),
       });
-      expect(mutated.ok).toBe(false);
-      if (!mutated.ok && mutated.kind === "state") {
-        expect(mutated.code).toBe("state.lock.busy");
-        expect(mutated.consequence).toBe("not_landed");
-        expect(mutated.location.attempts).toBe(3);
-        expect(mutated.location.bound).toBe(3);
+      expect(mutated.ok).toBe(true);
+      expect(fixture.state.segments).toHaveLength(1);
+      const mutationSegment = fixture.state.segments[0];
+      expect(mutationSegment).toBeDefined();
+      if (mutationSegment !== undefined) {
+        expect(mutationSegment.readRecords).toBe(0);
+        expect(mutationSegment.readRecentRecords).toBeGreaterThan(0);
+        expect(mutationSegment.readRecentRecords).toBeLessThanOrEqual(2);
       }
-      expect(fixture.state.segments).toHaveLength(3);
-      for (const segment of fixture.state.segments) {
-        expect(segment.readRecords).toBe(0);
-        expect(segment.readRecentRecords).toBe(1);
-        expect(segment.appendCalls + segment.appendBatchCalls).toBe(0);
-        expect(segment.replaceDocument).toBe(0);
-      }
-      expect(ledgerText(fixture.identity)).toBe(ledgerBefore);
-      expect(readFileSync(queueGraphDocumentPath(fixture.identity), "utf8")).toBe(documentBefore);
+      const foldAfterMutation = requireOk(readQueueFold(fixture.store)).value;
+      expect(foldAfterMutation.entries.map((entry) => entry.ref).sort()).toEqual([
+        "GH-100",
+        "GH-778",
+      ]);
 
       fixture.reset();
-      const delays: Array<{ readonly ms: number; readonly reason: string }> = [];
       const claimed = await claimDispatchLease(fixture.recordedStore, {
         ref: "GH-100",
         nowIso: () => NOW_ISO,
         nowMs: () => NOW_MS,
         fenceToken: token("tc07-sealed-claim"),
         retryBudgetMs: TTL_MS,
-        delay: async (ms, reason) => {
-          delays.push({ ms, reason });
-        },
+        delay: async () => undefined,
       });
-      expect(claimed.ok).toBe(false);
-      if (!claimed.ok) {
-        expect(claimed.kind).toBe("state");
-        expect(claimed.code).toBe("state.lock.busy");
+      expect(claimed.ok).toBe(true);
+      expect(fixture.state.segments).toHaveLength(1);
+      const claimSegment = fixture.state.segments[0];
+      expect(claimSegment).toBeDefined();
+      if (claimSegment !== undefined) {
+        expect(claimSegment.readRecords).toBe(0);
+        expect(claimSegment.readRecentRecords).toBeGreaterThan(0);
+        expect(claimSegment.readRecentRecords).toBeLessThanOrEqual(4);
       }
-      expect(delays).toHaveLength(0);
-      expect(fixture.state.segments).toHaveLength(3);
-      for (const segment of fixture.state.segments) {
-        expect(segment.readRecords).toBe(0);
-        expect(segment.readRecentRecords).toBe(1);
-        expect(segment.appendCalls + segment.appendBatchCalls).toBe(0);
-        expect(segment.replaceDocument).toBe(0);
-      }
-      expect(ledgerText(fixture.identity)).toBe(ledgerBefore);
-      expect(readFileSync(queueGraphDocumentPath(fixture.identity), "utf8")).toBe(documentBefore);
     } finally {
       fixture.dispose();
     }
@@ -1332,9 +1362,9 @@ describe("TC-07 bridge acceptance and fail-closed bound", () => {
     const fixture = createRecordingFixture("tc07-closeout-unbridged");
     try {
       seed(fixture.store, "GH-100");
-      appendNonQueueFillers(fixture);
       const snapshot = fixture.store.readRecords("queue.");
       expect(snapshot.ok).toBe(true);
+      appendUnalignedQueueTail(fixture);
       const ledgerBefore = ledgerText(fixture.identity);
       const documentBefore = readFileSync(queueGraphDocumentPath(fixture.identity), "utf8");
       fixture.reset();
@@ -1368,6 +1398,164 @@ describe("TC-07 bridge acceptance and fail-closed bound", () => {
       }
       expect(ledgerText(fixture.identity)).toBe(ledgerBefore);
       expect(readFileSync(queueGraphDocumentPath(fixture.identity), "utf8")).toBe(documentBefore);
+    } finally {
+      fixture.dispose();
+    }
+  });
+});
+
+describe("TC-08 non-queue-before-queue empty-tail bridge acceptance", () => {
+  const seedNonQueueLedger = (fixture: RecordingFixture, count: number): void => {
+    const lines: string[] = [];
+    for (let index = 1; index <= count; index += 1) {
+      const payload = { filler: `non-queue-${index}` };
+      lines.push(
+        JSON.stringify({
+          schemaVersion: STATE_SCHEMA_VERSION,
+          kind: "park",
+          key: `park:non-queue-${index}`,
+          sequence: index,
+          checksum: independentChecksum(payload),
+          payload,
+        }),
+      );
+    }
+    writeFileSync(ledgerPath(fixture.identity), `${lines.join("\n")}\n`, { mode: 0o600 });
+  };
+
+  test("a non-queue-seeded mutation and claim bridge with snapshot G > 0 and an empty verified queue tail", () => {
+    const fixture = createRecordingFixture("tc08-nonqueue");
+    const control = createRecordingFixture("tc08-nonqueue-control");
+    try {
+      seedNonQueueLedger(fixture, 3);
+      const snapshot = requireOk(fixture.store.readRecords("queue."));
+      expect(snapshot.value.records).toHaveLength(0);
+      expect(snapshot.value.evidence.recordCount).toBe(3);
+      const reader = fixture.store.readRecentRecords;
+      expect(reader).toBeDefined();
+      if (reader === undefined) return;
+      const recent = requireOk(reader.call(fixture.store, "queue."));
+      expect(recent.value.records).toHaveLength(0);
+      expect(recent.value.evidence.verifiedEmpty).toBe(true);
+      expect(recent.value.evidence.recordCount).toBe(0);
+
+      const mutationRequest = (fenceToken: string) => ({
+        ref: "GH-100",
+        repository: REPO,
+        repositoryRoot: "/work/widgets",
+        priority: 1,
+        recordedAt: NOW_ISO,
+        fenceToken,
+      });
+      fixture.reset();
+      const declared = declareQueueEntry(
+        fixture.recordedStore,
+        mutationRequest(token("tc08-nonqueue-mutate")),
+      );
+      expect(declared.ok).toBe(true);
+      const controlDeclared = declareQueueEntry(
+        control.recordedStore,
+        mutationRequest(token("tc08-nonqueue-control-mutate")),
+      );
+      expect(controlDeclared.ok).toBe(true);
+      expect(declared).toEqual(controlDeclared);
+      expect(fixture.state.segments).toHaveLength(1);
+      const mutationSegment = fixture.state.segments[0];
+      expect(mutationSegment).toBeDefined();
+      if (mutationSegment !== undefined) {
+        expect(mutationSegment.readRecords).toBe(0);
+        expect(mutationSegment.readRecentRecords).toBeGreaterThan(0);
+        expect(mutationSegment.readRecentRecords).toBeLessThanOrEqual(2);
+        expect(mutationSegment.appendCalls + mutationSegment.appendBatchCalls).toBeGreaterThan(0);
+      }
+      const foldAfterMutation = requireOk(readQueueFold(fixture.store)).value;
+      expect(foldAfterMutation.entries.map((entry) => entry.ref)).toEqual(["GH-100"]);
+
+      fixture.reset();
+      control.reset();
+      const claimed = claimQueueLease(
+        fixture.recordedStore,
+        claimRequest(token("tc08-nonqueue-claim")),
+      );
+      const controlClaimed = claimQueueLease(
+        control.recordedStore,
+        claimRequest(token("tc08-nonqueue-control-claim")),
+      );
+      expect(claimed.ok).toBe(true);
+      expect(claimed).toEqual(controlClaimed);
+      expect(fixture.state.segments).toHaveLength(1);
+      const claimSegment = fixture.state.segments[0];
+      expect(claimSegment).toBeDefined();
+      if (claimSegment !== undefined) {
+        expect(claimSegment.readRecords).toBe(0);
+        expect(claimSegment.readRecentRecords).toBeGreaterThan(0);
+        expect(claimSegment.readRecentRecords).toBeLessThanOrEqual(4);
+      }
+    } finally {
+      fixture.dispose();
+      control.dispose();
+    }
+  });
+
+  test("a concurrent queue record appended between the snapshot and the fence is observed as the newest tail record", () => {
+    const fixture = createRecordingFixture("tc08-concurrent");
+    try {
+      seedNonQueueLedger(fixture, 3);
+      let injected = false;
+      const competing = new Proxy(fixture.recordedStore, {
+        get(target, property) {
+          if (property === "acquireFence") {
+            return (fenceToken: string, workItemRef?: string) => {
+              if (!injected) {
+                injected = true;
+                const concurrent = declareQueueEntry(fixture.store, {
+                  ref: "GH-200",
+                  repository: REPO,
+                  repositoryRoot: "/work/widgets",
+                  priority: 2,
+                  recordedAt: NOW_ISO,
+                  fenceToken: token("tc08-concurrent-inner"),
+                });
+                expect(concurrent.ok).toBe(true);
+              }
+              return workItemRef === undefined
+                ? target.acquireFence(fenceToken)
+                : target.acquireFence(fenceToken, workItemRef);
+            };
+          }
+          const value: unknown = Reflect.get(target, property, target);
+          return typeof value === "function"
+            ? (value as (...args: readonly unknown[]) => unknown).bind(target)
+            : value;
+        },
+      });
+      fixture.reset();
+      const declared = declareQueueEntry(competing, {
+        ref: "GH-100",
+        repository: REPO,
+        repositoryRoot: "/work/widgets",
+        priority: 1,
+        recordedAt: NOW_ISO,
+        fenceToken: token("tc08-concurrent-outer"),
+      });
+      expect(declared.ok).toBe(true);
+      expect(injected).toBe(true);
+      expect(fixture.state.segments).toHaveLength(1);
+      const segment = fixture.state.segments[0];
+      expect(segment).toBeDefined();
+      if (segment !== undefined) {
+        expect(segment.readRecords).toBe(0);
+        expect(segment.readRecentRecords).toBeGreaterThan(0);
+        expect(segment.readRecentRecords).toBeLessThanOrEqual(2);
+      }
+      const fold = requireOk(readQueueFold(fixture.store)).value;
+      expect(fold.entries.map((entry) => entry.ref).sort()).toEqual(["GH-100", "GH-200"]);
+      const raw = requireOk(fixture.store.readRecords()).value;
+      const concurrentEntry = raw.records.find(
+        (record) => record.key === queueEntryRecordKey("GH-200"),
+      );
+      expect(concurrentEntry).toBeDefined();
+      if (concurrentEntry !== undefined) expect(concurrentEntry.sequence).toBeGreaterThan(3);
     } finally {
       fixture.dispose();
     }
