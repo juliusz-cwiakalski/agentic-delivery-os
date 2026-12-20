@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-565"
-revision: 5
+revision: 6
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-2823bdeb48c6a9fd1654614e0f496be2"
+  key: "idem-ff1a7a1c88189ae2263345f30fd2d603"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Reviewer round 1 is blocked: reviewer seat zai-coding-plan/glm-5.4 reports Weekly/Monthly Limit Exhausted until 2026-12-25 13:53:15. Authorize running @reviewer on an alternate model (e.g. deepseek/deepseek-flash), or wait for quota reset?"
-    owner: "owner"
-    askedAt: "2026-12-20T20:18:49.355Z"
-    expires: "2026-12-25T14:00:00Z"
-    default: "wait for zai quota reset on 2026-12-25"
+questions: []
 decisions: []
