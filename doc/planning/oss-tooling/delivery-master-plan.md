@@ -1,6 +1,6 @@
 # Delivery master plan: the order of record for every pending ticket of M3 to M7
 
-Status: **Order of record from its merge** (second edition, 2026-12-18). It is written on the owner's direction
+Status: **Order of record from its merge** (third edition, 2026-12-20). It is written on the owner's direction
 of that day: the backlog is ordered so that what shortens every later lane comes first, the lane count rises to
 15 as the measured limits allow, and the measure is the wall clock of the whole backlog. It replaces the first
 edition (2026-11-29, amended 2026-12-07): its 25 closed tickets (20 delivered, 5 closed as consumed or
@@ -51,6 +51,10 @@ triage of section 9, with the question of the pilot's verdict. A change to this 
   daemon, with thin clients; the derived record of each change is kept in git; the lane supervisors merge into
   that daemon (milestone M7). GH-594 lands first as interim relief; GH-572, GH-575 and GH-577 are superseded
   and closed.
+- **2026-12-19.** The 2026-12-19 retrospective re-ranks the order on its three measures; the ten
+  bottleneck-fix items of that day stand ahead of the existing M6 order, the lane count stays at six
+  until GH-582 lands, and tickets that share a declared path run one after the other (GH-585 after
+  GH-611; GH-596 after GH-582).
 
 ## 2. The measure: landings a day, and where the day goes
 
