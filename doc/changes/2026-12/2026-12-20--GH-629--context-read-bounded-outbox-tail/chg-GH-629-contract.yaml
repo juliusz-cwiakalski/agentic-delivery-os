@@ -157,7 +157,7 @@ work:
     - {path: "tests/behaviour/state-service-crash-idempotency.test.ts", reason: "Existing suite imports appendEffectsOnly, appendWithEffects, appendCloseoutWithEffects, asyncIntentOf, readTelemetryAsyncIntent and harnessTelemetryAsyncIntent from packages/core/src/app/outbox.ts; the change keeps every export, signature and OutboxSeamResult shape unchanged, and the suite stays green as a control in cmd-outbox-suites."}
     - {path: "tests/structure/content-inventory.test.ts", reason: "Existing inventory pins the declared exports and executable allowances of packages/core/src/app/outbox.ts; the change keeps the export list unchanged and adds no export, so the inventory stays green."}
 flags:
-  active: ["thin-coverage"]
+  active: ["thin-coverage", "irreversible"]
   removed: []
   risks: []
 notes:
