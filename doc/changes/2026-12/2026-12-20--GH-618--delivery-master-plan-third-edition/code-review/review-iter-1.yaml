@@ -1,0 +1,65 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-618
+branch: docs/GH-618/delivery-master-plan-third-edition
+status: FAIL
+summary: >-
+  The plan document itself satisfies AC-01, AC-02, AC-03, AC-05 and AC-06 and
+  AC-04 suites pass (forbidden-literals 30/30, privacy-literals 39/39,
+  planning-truth + doc-conformance 189/189; both scanner scripts exit 0); the
+  diff touches only the plan and the GH-618 change folder and no doc/spec page
+  references the plan. However the required command proofs of contract revision 9
+  are authored with expect.exit 1 and the obligation runner treats any nonzero
+  exit as failure: 17 required obligations record FAIL (assertion-failure) on the
+  candidate leg, their base legs record PASS against expectedOnBase red, and the
+  removal mutation of PROOF-01 reports survived. The criteria are therefore not
+  established by fresh PASS, so the round fails.
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: coverage
+    location: doc/changes/2026-12/2026-12-20--GH-618--delivery-master-plan-third-edition/chg-GH-618-contract.yaml:68
+    message: >-
+      RFIND-01 (auto-recorded by obligation mutate): removal mutation for PROOF-01
+      reported survived; the command passes (exit 0) on the reverted merge-base
+      plan because its match predicate is expressed as exit 1.
+    suggestion: >-
+      Same root cause as F-2: revise the proofs to commands that exit 0 when the
+      condition holds, then re-run candidate, base and removal legs.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: high
+    confidence: high
+    category: contract
+    location: doc/changes/2026-12/2026-12-20--GH-618--delivery-master-plan-third-edition/chg-GH-618-contract.yaml:147
+    message: >-
+      RFIND-02: required command proofs PROOF-01..08, PROOF-10 and PROOF-16..22
+      record FAIL (assertion-failure) on candidate (`jaiship obligation run GH-618
+      --leg candidate --id PROOF-01` -> FAIL exit 1, assertion-failure); their base
+      legs record PASS (PROOF-01 base PASS exit 0) against expectedOnBase red. The
+      commands declare expect.exit 1, which preflight honors but obligation run
+      treats as failure. Escalation: flag contract (add-ons: the pre-code reader,
+      due delivery; a consumer check, due gates); command
+      `contract classify GH-618 --confirm contract --role pm`.
+    suggestion: >-
+      Contract author revises the proofs in revision 10 to vectors the obligation
+      runner can pass (exit 0 on the delivered plan and nonzero on base, e.g. a
+      match/assertion command rather than an exit-1 diff), then re-run candidate,
+      base and removal legs.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-20T16:05:00Z
+next_step: CONTRACT_REVISION_REQUESTED (RFIND-02 route contract-author, escalation flag contract; RFIND-01 route coder, same root cause)
