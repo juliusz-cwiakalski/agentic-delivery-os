@@ -32,8 +32,15 @@ import {
 } from "@delivery-os/testkit";
 import { createGitHubClient } from "../../packages/adapters/src/github/client";
 import { createGitLabClient } from "../../packages/adapters/src/gitlab/client";
+import { createEnvironmentCredentialPort } from "../../packages/adapters/src/credentials/index";
 import type { ProviderReadResult } from "../../packages/adapters/src/io/provider-transport";
 import { createJiraClient } from "../../packages/adapters/src/jira/client";
+import {
+  createJiraMcpTransport,
+  JIRA_MCP_PROTOCOL_VERSION,
+  type JiraChildRunner,
+} from "../../packages/adapters/src/jira/mcp-transport";
+import { fixtureBrand } from "../fixtures/credentials/cases";
 import { createCanaryCredentialPort, loadMockTenant, loadMockTenants } from "./support/fixtures";
 
 const CLOCK = "2026-10-31T00:00:00Z";
@@ -700,5 +707,163 @@ describe("TC-TAX-008 the pagination-truncation posture", () => {
     expect(record.record.gitlab?.["read-pipeline-run"]?.["pagination-model"]?.value).toBe(
       "bound=declared;count=absent",
     );
+  });
+});
+
+// --- GH-336 TC-03: Jira over a failing MCP transport -----------------------
+
+const jiraMcpEnvironment = {
+  PATH: "/opt/example/bin",
+  TMPDIR: "/opt/example-tmp",
+  JIRA_USER: "operator@example.com",
+} as const;
+
+const mcpInitializeFrame = JSON.stringify({
+  jsonrpc: "2.0",
+  id: 1,
+  result: {
+    protocolVersion: JIRA_MCP_PROTOCOL_VERSION,
+    capabilities: {},
+    serverInfo: { name: "mcp-atlassian", version: "0.1.0" },
+  },
+});
+
+const mcpStdoutWith = (frame: unknown): string =>
+  `${mcpInitializeFrame}\n${JSON.stringify(frame)}\n`;
+
+describe("GH-336 TC-03 Jira over failing MCP transport", () => {
+  const tenant = loadMockTenant("jira");
+  const issueKey =
+    tenant.addressing.provider === "jira" ? tenant.addressing.issueKey : "TRACK-101";
+
+  const failureArms: ReadonlyArray<{ readonly name: string; readonly runner: JiraChildRunner }> = [
+    {
+      name: "spawn-refused",
+      runner: async () => {
+        throw new Error("spawn refused");
+      },
+    },
+    {
+      name: "timeout",
+      runner: async () => ({ stdout: "", stderr: "", status: 0, timedOut: true }),
+    },
+    {
+      name: "non-zero-exit",
+      runner: async () => ({ stdout: "", stderr: "boom", status: 1, timedOut: false }),
+    },
+    {
+      name: "json-rpc-error",
+      runner: async () => ({
+        stdout: mcpStdoutWith({
+          jsonrpc: "2.0",
+          id: 2,
+          error: { code: -32000, message: "tool failed" },
+        }),
+        stderr: "",
+        status: 0,
+        timedOut: false,
+      }),
+    },
+    {
+      name: "tool-error",
+      runner: async () => ({
+        stdout: mcpStdoutWith({
+          jsonrpc: "2.0",
+          id: 2,
+          result: { isError: true, content: [{ type: "text", text: "{}" }] },
+        }),
+        stderr: "",
+        status: 0,
+        timedOut: false,
+      }),
+    },
+    {
+      name: "malformed-result",
+      runner: async () => ({
+        stdout: mcpStdoutWith({
+          jsonrpc: "2.0",
+          id: 2,
+          result: { content: [{ type: "text", text: "not json" }] },
+        }),
+        stderr: "",
+        status: 0,
+        timedOut: false,
+      }),
+    },
+  ];
+
+  test("runner failures, timeouts, JSON-RPC and tool errors return status-less provider.payload.invalid classified tracker.transport.failed", async () => {
+    for (const arm of failureArms) {
+      const calls: string[] = [];
+      const runner: JiraChildRunner = async (file, args, options) => {
+        calls.push(`${file} ${args.join(" ")}`);
+        return arm.runner(file, args, options);
+      };
+      const credentials = createCanaryCredentialPort();
+      const transport = createJiraMcpTransport({
+        runner,
+        environment: jiraMcpEnvironment,
+        instance: tenant.instance,
+        credentials,
+      });
+      const client = createJiraClient({
+        instance: tenant.instance,
+        credentials,
+        transport,
+      });
+      const result = await client.readWorkItem(issueKey);
+      expect(result.ok, arm.name).toBe(false);
+      if (result.ok) throw new Error(`${arm.name}: expected failure`);
+      expect(result.code, arm.name).toBe("provider.payload.invalid");
+      expect(Object.hasOwn(result, "httpStatus"), arm.name).toBe(false);
+      expect(calls, arm.name).toHaveLength(1);
+      expect(
+        classifyTrackerFailure(result, { operationKind: "read" }),
+        arm.name,
+      ).toBe("tracker.transport.failed");
+      expect(Object.hasOwn(result, "httpStatus")).toBe(false);
+    }
+  });
+
+  test("the four-class taxonomy and error table stay unchanged", () => {
+    expect([...TRACKER_ERROR_CLASS_IDS]).toEqual([
+      "tracker.capability.unsupported",
+      "tracker.auth.rejected",
+      "tracker.transport.failed",
+      "tracker.payload.invalid",
+    ]);
+    expect(TRACKER_ERROR_TAXONOMY).toHaveLength(4);
+    expect(TRACKER_ERROR_TAXONOMY.map((entry) => entry.id)).toEqual([...TRACKER_ERROR_CLASS_IDS]);
+    expect(taxonomyViolations(TRACKER_ERROR_TAXONOMY)).toEqual([]);
+    expect(JSON.stringify(TRACKER_ERROR_TAXONOMY)).not.toMatch(/provider\.mcp/u);
+    const rows = ERROR_TABLE as ReadonlyArray<{ readonly code: string }>;
+    expect(rows.some((row) => row.code.startsWith("provider.mcp."))).toBe(false);
+  });
+
+  test("a missing credential returns config.credential.missing with zero MCP runner calls", async () => {
+    const missing = createEnvironmentCredentialPort({ environment: {}, brand: fixtureBrand });
+    let runnerCalls = 0;
+    const runner: JiraChildRunner = async () => {
+      runnerCalls += 1;
+      return { stdout: "", stderr: "", status: 0, timedOut: false };
+    };
+    const transport = createJiraMcpTransport({
+      runner,
+      environment: jiraMcpEnvironment,
+      instance: tenant.instance,
+      credentials: missing,
+    });
+    const client = createJiraClient({
+      instance: tenant.instance,
+      credentials: missing,
+      transport,
+    });
+    const result = await client.readWorkItem(issueKey);
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error("expected a credential failure");
+    expect(result.code).toBe("config.credential.missing");
+    expect(Object.hasOwn(result, "httpStatus")).toBe(false);
+    expect(classifyTrackerFailure(result, { operationKind: "read" })).toBe("outside-taxonomy");
+    expect(runnerCalls).toBe(0);
   });
 });
