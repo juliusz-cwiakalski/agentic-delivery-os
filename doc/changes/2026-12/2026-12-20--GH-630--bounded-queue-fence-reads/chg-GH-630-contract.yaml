@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-630"
-revision: 38
+revision: 39
 generatedBy: "contract add@0.1.0"
 title: "Bound queue claim and mutation fence reads to live queue state"
 kind: "fix"
@@ -181,6 +181,22 @@ work:
           verify: [{cite: "cmd-queue-bounded"}, {cite: "cmd-docs"}, {cite: "cmd-changeset"}, {cite: "cmd-queue-regression"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-queue-bounded"}, {cite: "cmd-docs"}, {cite: "cmd-changeset"}, {cite: "cmd-queue-regression"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-04"
+      title: "Fix empty queue tail bridge for non-queue seeded ledgers"
+      goal: "A group ledger seeded only with non-queue records before its first queue mutation or claim (pre-fence snapshot G > 0, zero queue-family records, empty verified queue tail) bridges with an empty delta in one fence acquisition with zero whole-ledger read under the fence and no state.lock.busy, while a non-empty unaligned tail still fails closed within the 3-acquisition bridge bound and a concurrent queue record is observed as the newest tail record."
+      criteria: ["AC-07"]
+      paths:
+        - "packages/core/src/app/queue.ts"
+        - "tests/behaviour/queue-lane-lease-read-cost.test.ts"
+      steps:
+        - id: "PH-04-S01"
+          action: "Implement DEC-07/API-01 bridge in packages/core/src/app/queue.ts: bridge when a non-empty prefix-filtered tail is window-aligned (min sequence <= G + 1) or every prefix-filtered tail is empty (verifiedEmpty true, recordCount 0) with a complete pre-fence snapshot, so non-queue records before the first queue mutation or claim (G > 0, empty queue tail) bridge with an empty delta in one fence acquisition and no state.lock.busy; keep a tail read failure or non-empty tail with min sequence > G + 1 and no aligned read fail-closed on the 3-acquisition bound; a concurrent queue record is the newest tail record. Extend tests/behaviour/queue-lane-lease-read-cost.test.ts with TC-08 (non-queue-before-queue mutation and claim bridge, zero readRecords under fence) and TC-07 fail-closed (PROOF-07/08)."
+          verify: [{cite: "cmd-queue-bounded"}, {cite: "cmd-queue-regression"}, {gate: "ts-typecheck"}]
+      verify: [{cite: "cmd-queue-bounded"}, {cite: "cmd-queue-regression"}, {gate: "ts-typecheck"}]
+      dependsOn: ["PH-01"]
       handover:
         required: false
         nextInputs: []
