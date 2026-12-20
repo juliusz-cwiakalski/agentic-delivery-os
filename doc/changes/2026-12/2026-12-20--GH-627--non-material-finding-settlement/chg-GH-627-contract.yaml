@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-627"
 revision: 4
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Settle non-material findings by acceptance or withdrawal, not contract revision"
 kind: "fix"
 changeType: "fix"
@@ -193,7 +193,7 @@ work:
     - {name: "cmd-doc", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-changeset", spec: {argv: ["bun", "test", "tests/structure/changeset-additivity.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["protected-path", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The protected .opencode/agents/** definitions require the protected-path flag and owner sign-off, and a coder step must never author them.", mitigation: "PM confirms protected-path after the contract exists; the PM dispatches @toolsmith before PH-01 to author .opencode/agents/pm.md and .opencode/agents/contract-author.md; no coder step edits .opencode/agents/**; the owner gate materializes at dod once those paths land in the diff and requires owner signature before completion."}
