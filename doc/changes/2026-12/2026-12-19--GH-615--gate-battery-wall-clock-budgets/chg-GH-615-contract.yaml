@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-615"
-revision: 67
-generatedBy: "contract classify@0.1.0"
+revision: 68
+generatedBy: "contract set@0.1.0"
 title: "Serialize wall-clock budget tests, declare test timeouts and inject the park clock"
 kind: "fix"
 changeType: "fix"
@@ -391,10 +391,10 @@ work:
   impactAnswers:
     - {path: "doc/spec/features/feature-dispatch-engine.md", reason: "The word Placement on line 228 is the dispatch worktree placement heading; scripts/gate/battery-durations.ts exports the unrelated Placement type for affected-suite path placement, so the prose reference does not pin this change's runner edit and the page is not modified."}
     - {path: "doc/spec/features/feature-provider-engine.md", reason: "The word Placement in this provider-engine page is unrelated prose; scripts/gate/battery-durations.ts exports the Placement type for affected-suite path placement, so the reference does not pin this change's runner edit and the page is not modified."}
-    - {path: "tests/gate/affected-declaration.test.ts", reason: "This existing gate suite imports the battery runner's affected-selection exports (AffectedResult, ChildRunInput, DeclarationOptions, evaluateDeclaration, planSelection, resolveAffected, declareAffected, parseBaseArguments); the change preserves those exports and edits only the battery run plan, so this file is not modified."}
+    - {path: "tests/gate/affected-declaration.test.ts", reason: "This existing gate suite was modified by the PH-01-S05 remediation (commit a846847ba) to refresh stale affected-selection expectations for the three-invocation two-phase directory-suite routing with step-two ignore arguments, final serial child and injected pathExists."}
     - {path: "tests/gate/affected-map-consistency.test.ts", reason: "This existing gate suite reads the battery runner's AffectedMap, MapEntry and resolveAffected declarations to pin the affected-file map; the change preserves them and edits only the battery run plan, so this file is not modified."}
-    - {path: "tests/gate/affected-select.test.ts", reason: "This existing gate suite exercises the battery runner's affected-select exports (AFFECTED_TIMING_PATH_RELATIVE, GitReader, runAffected); the change preserves those exports and edits only the battery run plan, so this file is not modified."}
-    - {path: "tests/checks/agent-role-conformance.test.ts", reason: "This existing check suite names the battery runner's AFFECTED_TIMING_PATH_RELATIVE, GitReader and runAffected declarations in its role-map assertions; the change preserves them and edits only the battery run plan, so this file is not modified."}
+    - {path: "tests/gate/affected-select.test.ts", reason: "This existing gate suite was modified by the PH-01-S05 remediation (commit a846847ba) to refresh stale affected-selection expectations for the three-invocation two-phase directory-suite routing with step-two ignore arguments, final serial child and injected pathExists."}
+    - {path: "tests/checks/agent-role-conformance.test.ts", reason: "This existing check suite was modified by the PH-01-S05 remediation (commit a846847ba) to refresh stale affected-selection expectations for the three-invocation two-phase directory-suite routing with step-two ignore arguments, final serial child and injected pathExists."}
     - {path: "tests/gate/battery-durations-render.test.ts", reason: "This existing gate suite imports the battery runner's renderer exports (TimingDocument, RenderCompare, parseTimingDocument, resolveTargetBudget, parseBudgetOverride, compareByDurationDescThenPathAsc, formatMinutes, renderTable, renderTiming); the change preserves the renderer contract and edits only the run plan, so this file is not modified."}
     - {path: "tests/gate/changeset-precheck-wiring.test.ts", reason: "This existing gate suite imports the battery runner's EMPTY_TIMING_DOCUMENT, PreCheckAnswer and runBattery declarations to pin pre-check wiring; the change preserves those exports and the single pre-check, and this file is not modified by the serial-section phase."}
     - {path: "tests/behaviour/audit-run-support.ts", reason: "This existing behaviour support file names a local RunOptions type unrelated to the battery runner's exported RunOptions; the homonym does not pin this change and the file is not modified."}
