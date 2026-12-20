@@ -6,14 +6,13 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  evaluateImpactPins,
   type ContractImpactAnswer,
+  evaluateImpactPins,
   type ImpactAnswer,
   type ImpactFacts,
   impactInputOf,
   impactPinDetail,
   parseContractDocument,
-  runContractWrite,
   sourceIdentifiersOf,
 } from "@delivery-os/core";
 import {

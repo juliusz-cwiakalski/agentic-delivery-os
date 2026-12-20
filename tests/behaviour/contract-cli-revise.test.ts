@@ -7,9 +7,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { commitTypeForPhase, derivePhaseCommitMessage } from "@delivery-os/core";
 import { COMMIT_MAX_SUBJECT_CHARS } from "@delivery-os/core/contracts";
-import { runCli } from "../../packages/cli/src/index";
 import { createContractCommandDefinition } from "../../packages/cli/src/commands/contract";
-import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
+import { runCli } from "../../packages/cli/src/index";
 import {
   CHANGE_REF,
   createHarness,
@@ -18,6 +17,7 @@ import {
   storedContract,
   writeForm,
 } from "../fixtures/contract/write/harness";
+import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
 const WITH_DECISION = [
   'schemaVersion: "change.contract.v1"',
@@ -574,7 +574,9 @@ describe("TC-01 one sections revise form edits two sections and two existing ite
     harness = target;
     const beforeRevision = storedContract(target).revision;
     const commitsBefore = target.commits.length;
-    const writtenBefore = target.events().filter((event) => event.kind === "contract.written").length;
+    const writtenBefore = target
+      .events()
+      .filter((event) => event.kind === "contract.written").length;
     const form = writeForm(
       target,
       "tc01-sections.yaml",
@@ -598,14 +600,7 @@ describe("TC-01 one sections revise form edits two sections and two existing ite
     );
     const revised = await invoke(
       target,
-      [
-        "revise",
-        CHANGE_REF,
-        "--reason",
-        "land one coherent set",
-        "--from-file",
-        form,
-      ],
+      ["revise", CHANGE_REF, "--reason", "land one coherent set", "--from-file", form],
       {
         "--reason": "land one coherent set",
         "--from-file": form,
@@ -712,12 +707,9 @@ describe("TC-05 legacy single-section revise forms keep revision, reason, findin
     const flagForm = writeForm(
       target,
       "tc05-flags.yaml",
-      [
-        "item:",
-        '  type: "example"',
-        '  statement: "the first criterion, via flags"',
-        "",
-      ].join("\n"),
+      ["item:", '  type: "example"', '  statement: "the first criterion, via flags"', ""].join(
+        "\n",
+      ),
     );
     const flagFlags = {
       "--reason": "update the criterion via flags",
