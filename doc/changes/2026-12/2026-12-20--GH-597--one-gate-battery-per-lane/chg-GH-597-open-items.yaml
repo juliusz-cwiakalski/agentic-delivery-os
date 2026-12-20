@@ -1,10 +1,16 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-597"
-revision: 2
+revision: 3
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-7559ddd6a919ba9841b86eae4c1f5689"
+  key: "idem-f9c8baebe07c85295f414804ffd7ede9"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "GH-597 is blocked at gates: three quality-gates battery attempts failed on load-induced Bun 5s per-test timeouts in out-of-scope tests (privacy-literals live-tree scan TC-PRIVACY-020 timed out at 5239ms>5000ms; battery attempts reported failed 4 then 3 of 17142 tests; direct aggregate 1 fail) while host load avg is ~18 on 16 cores; GH-597 suites and all logical assertions pass (57/57) and isolation run passes 39/39 at --timeout 60000. The aggregate must exit 0 for a recorded green battery and changing test timeouts is outside GH-597 scope. How should we proceed: retry the battery at next lane resume when host load drops, pause sibling lanes for a clean run, or authorize a separate follow-up change for a per-test timeout floor in the aggregate test script/CI?"
+    owner: "owner"
+    askedAt: "2026-12-20T15:02:19.769Z"
+    expires: "2026-12-23T00:00:00Z"
+    default: "Retry the GH-597 quality-gates battery at the next lane resume when host load is lower; if timeouts persist, open a separate follow-up change for a per-test timeout floor in the aggregate test script/CI."
 decisions: []
