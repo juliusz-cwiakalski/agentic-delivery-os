@@ -44,6 +44,7 @@ import {
   createChangeLockPort,
   createChangeOpenItemsStore,
   createContractFileStore,
+  createGateBatterySlotStore,
   createHostIndexAccess,
   createNodeDispatchLogFileSystem,
   createNodeInstallFilePort,
@@ -721,6 +722,7 @@ import { workingNameEnvironmentVariable } from "./entrypoint.js";
 import { PROMPT_REQUIRED_COMMANDS } from "./help/prompt-required-commands.js";
 import type { CommandDefinition, CommandProgram } from "./index.js";
 import { createSecretRegistry, type SecretRegistry } from "./index.js";
+import { redact } from "./output/serialize.js";
 import { createBehindClosures } from "./production-behind.js";
 import { createStateServiceRuntime } from "./service-main.js";
 
@@ -1616,6 +1618,12 @@ export type ProductionCompositionFacts = {
    * without an entrypoint may inject the same runtime fact here.
    */
   readonly registeredSecrets?: readonly string[];
+  /**
+   * The optional stderr wait-line sink the launcher wires to its stderr stream
+   * (GH-582 DEC-03). Absent emits no visible waiting line; the line is redacted
+   * before it reaches the sink and never enters the stdout JSON envelope.
+   */
+  readonly writeWaitLine?: (line: string) => void;
   /**
    * The live redaction registry the resolver's register-on-materialize hook
    * feeds (DM-7). The entrypoint path hands the invocation's registry here;
@@ -6148,6 +6156,27 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // The lifecycle recorder's one non-gating `gate.outcome` append goes
         // through the same change capsule the other verify writers use.
         capsule: { append: (request) => changeCapsule.append(request) },
+        // GH-582 DEC-01/DEC-02/DEC-03: the resolved verify limit governs
+        // numbered slot admission under the host root, with process liveness
+        // injected and one redacted waiting line written to stderr through the
+        // launcher composition fact.
+        maxConcurrentGateBatteries: (() => {
+          const configured = verifyConfigurationNode("max-concurrent-gate-batteries");
+          return typeof configured === "number" ? configured : 2;
+        })(),
+        gateBatterySlots: (() => {
+          const processPort = createNodeProcessPort();
+          return createGateBatterySlotStore({
+            hostRoot,
+            pid: facts.processId ?? process.pid,
+            isAlive: (pid) => processPort.isAlive(pid),
+          });
+        })(),
+        writeWaitLine: (line) => {
+          const sink = facts.writeWaitLine;
+          if (sink === undefined) return;
+          sink(redact(line, registeredSecrets ?? []));
+        },
         // GH-438 PH-06 (#93): the quality recorder reads every required proof
         // obligation's latest candidate gate.run and vault body so a green
         // aggregate exit never stands in for missing, stale or failing proof.

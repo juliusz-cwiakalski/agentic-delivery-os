@@ -128,6 +128,9 @@ export const runBinLauncher = async (options: BinLauncherOptions): Promise<numbe
         workingName,
         processId: options.processId ?? 0,
         githubTransportSelection,
+        writeWaitLine: (line: string) => {
+          options.streams.stderr.write(`${line}\n`);
+        },
         ...(options.signalHost === undefined ? {} : { signalHost: options.signalHost }),
         ...(options.daemonEntry === undefined ? {} : { daemonEntry: options.daemonEntry }),
         ...(options.buildIdentity === undefined ? {} : { buildIdentity: options.buildIdentity }),
