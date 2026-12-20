@@ -8549,16 +8549,41 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const laneDeclaredScope = (
       repository: string,
       requestingRef: string,
-    ): QueueDeclaredScope | undefined => {
-      const activeRead = readActiveLeases(store, nowMs());
-      if (!activeRead.ok) return undefined;
+      resume: boolean,
+    ):
+      | { readonly ok: true; readonly scope: QueueDeclaredScope | undefined }
+      | { readonly ok: false; readonly kind: "state"; readonly code: string }
+      | {
+          readonly ok: false;
+          readonly kind: "queue";
+          readonly code: "queue.lease-conflict";
+          readonly detail: string;
+        } => {
+      const activeRead = resume
+        ? readActiveLeases(store, nowMs(), { resuming: { repository, ref: requestingRef } })
+        : readActiveLeases(store, nowMs());
+      if (!activeRead.ok) {
+        if (!resume) return { ok: true, scope: undefined };
+        return { ok: false, kind: "state", code: activeRead.code };
+      }
       const live = activeRead.active.filter(
         (lease) =>
           lease.repository === repository && !isLeaseStale(lease.heartbeatAgeMs, lease.ttlMs),
       );
       const requested = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, requestingRef);
-      if (requested.status === "unreadable") return undefined;
+      if (requested.status === "unreadable") {
+        if (!resume || requested.rootAbsent === true) return { ok: true, scope: undefined };
+        return {
+          ok: false,
+          kind: "queue",
+          code: "queue.lease-conflict",
+          detail: `ref:${requestingRef}; record:${requested.source ?? "doc/changes"}`,
+        };
+      }
       const lanes = readDispatchLanes(store);
+      if (resume && !lanes.ok) {
+        return { ok: false, kind: "state", code: lanes.code };
+      }
       const laneOf = (ref: string): { readonly worktreePath?: string } | undefined => {
         if (!lanes.ok) return undefined;
         let found: { readonly worktreePath?: string } | undefined;
@@ -8568,18 +8593,21 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return found;
       };
       return {
-        requestedScope: requested.scope,
-        // A live lane with no record yet (still provisioning) or whose recorded
-        // worktree is gone is unreadable and fails admission closed; an
-        // in-checkout lane reads the invoking checkout (RFIND-22).
-        live: live.map((lease) =>
-          readLiveDeclaredScope({
-            ref: lease.ref,
-            lane: laneOf(lease.ref),
-            checkoutRoot: cwd,
-            fs: notesFs,
-          }),
-        ),
+        ok: true,
+        scope: {
+          requestedScope: requested.scope,
+          // A live lane with no record yet (still provisioning) or whose recorded
+          // worktree is gone is unreadable and fails admission closed; an
+          // in-checkout lane reads the invoking checkout (RFIND-22).
+          live: live.map((lease) =>
+            readLiveDeclaredScope({
+              ref: lease.ref,
+              lane: laneOf(lease.ref),
+              checkoutRoot: cwd,
+              fs: notesFs,
+            }),
+          ),
+        },
       };
     };
 
@@ -8786,23 +8814,93 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       multiRepositoryRefusal: (ref: string) =>
         dispatchMultiRepositoryRefusalFrom(readPlanMembers, ref),
       baseRef: dispatchBaseBranch,
-      claimLease: (ref, _repository, resume) => {
-        const declaredScope = laneDeclaredScope(repository, ref);
-        return claimDispatchLease(store, {
-          ref,
-          nowIso,
-          nowMs,
-          fenceToken: newFenceToken(),
-          ownerHold: readOwnerHold(),
-          delay: dispatchDelay,
-          lane: {
-            maxConcurrentLanes: lane.maxConcurrentLanes,
-            minPaidBalancePerLane: lane.minPaidBalancePerLane,
-            ...(lane.paidBalance === undefined ? {} : { paidBalance: lane.paidBalance }),
-            resume,
-          },
-          ...(declaredScope === undefined ? {} : { declaredScope }),
-        });
+      claimLease: async (ref, _repository, resume) => {
+        const ttlMs = leaseTtlMs;
+        const isRetryableStateCode = (code: string): boolean =>
+          code === "state.store.torn" || code === "state.lock.busy";
+        let waitedMs = 0;
+        for (;;) {
+          const scopeResult = laneDeclaredScope(repository, ref, resume);
+          if (!scopeResult.ok) {
+            if (scopeResult.kind === "queue") {
+              return {
+                ok: false,
+                kind: "queue",
+                code: scopeResult.code,
+                summary: scopeResult.detail,
+              };
+            }
+            if (!resume || !isRetryableStateCode(scopeResult.code)) {
+              return {
+                ok: false,
+                kind: "state",
+                code: scopeResult.code,
+                summary: `state failure (${scopeResult.code})`,
+              };
+            }
+            const remaining = ttlMs - waitedMs;
+            if (remaining <= 0) {
+              return {
+                ok: false,
+                kind: "state",
+                code: scopeResult.code,
+                summary: `state failure (${scopeResult.code})`,
+              };
+            }
+            const step = Math.min(1_000, remaining);
+            await dispatchDelay(step, "claim-fence");
+            waitedMs += step;
+            continue;
+          }
+          const claim = await claimDispatchLease(store, {
+            ref,
+            nowIso,
+            nowMs,
+            fenceToken: newFenceToken(),
+            ownerHold: readOwnerHold(),
+            delay: dispatchDelay,
+            ttlMs,
+            ...(resume ? { retryBudgetMs: Math.max(0, ttlMs - waitedMs) } : {}),
+            lane: {
+              maxConcurrentLanes: lane.maxConcurrentLanes,
+              minPaidBalancePerLane: lane.minPaidBalancePerLane,
+              ...(lane.paidBalance === undefined ? {} : { paidBalance: lane.paidBalance }),
+              resume,
+            },
+            ...(scopeResult.scope === undefined ? {} : { declaredScope: scopeResult.scope }),
+          });
+          if (claim.ok) return claim;
+          if (claim.kind === "internal") {
+            if (!resume) {
+              return {
+                ok: false,
+                kind: "state",
+                code: "state.store.torn",
+                summary: "state failure (state.store.torn)",
+              };
+            }
+            const remaining = ttlMs - waitedMs;
+            if (remaining <= 0) {
+              return {
+                ok: false,
+                kind: "queue",
+                code: "queue.lease-conflict",
+                summary: `scope:unresolved; ref:${claim.liveRef ?? "unknown"}`,
+              };
+            }
+            const step = Math.min(1_000, remaining);
+            await dispatchDelay(step, "claim-fence");
+            waitedMs += step;
+            continue;
+          }
+          return {
+            ok: false,
+            kind: claim.kind,
+            code: claim.code,
+            ...(claim.summary === undefined ? {} : { summary: claim.summary }),
+            ...(claim.holder === undefined ? {} : { holder: claim.holder }),
+          };
+        }
       },
       renewLease: ({ repository: renewalRepository, ref, expectedHeartbeatAt }) =>
         renewDispatchLease(store, {
@@ -9061,6 +9159,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             const restarts = readEconomicsRecords(store, target);
             return restarts.ok ? restarts.restarts.length : 0;
           },
+          delay: dispatchDelay,
+          ttlMs: leaseTtlMs,
         }),
       ensureRestartExhaustion: ({ ref, runId, restarts, recordedAt }) => {
         const ensured = ensureEconomicsExhaustionRecord(store, newFenceToken(), {
