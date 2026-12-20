@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 85
+revision: 86
 generatedBy: "contract revise@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
@@ -220,7 +220,7 @@ work:
         - "tests/behaviour/preflight-pass.test.ts"
       steps:
         - id: "PH-03-S01"
-          action: "Extend CapsuleGatePayload (packages/core/src/contracts/capsule.ts), adding elapsedMs, steps to CAPSULE_PAYLOAD_FIELDS[\"gate.outcome\"].optional (seven keys); strict append in packages/adapters/src/file/capsule.ts uses rules.payloadFieldViolations so both keys must be declared. Extend boundedGatePayload/appendGateCapsule in packages/cli/src/commands/verify-gates.ts to carry elapsedMs and steps (step label max 120 chars), keeping CAPSULE_MAX_EVENT_PAYLOAD_BYTES by shrinking per-suite reasons first. Extend capsule-contract.test.ts pinned required three/optional seven keys plus strict extended-payload case preserving both fields and refusing undeclared keys. Include elapsedMs and steps in gate.outcome payload and data, keep gateSet delivery.quality-gates.v1:<suites> and aggregate-check-passed/failed/timed-out unchanged; update port inventory for new exports; repeated gateSet:verdict key at unchanged headSha leaves gate.outcome unchanged. Update preflight-pass.test.ts optional list to seven including elapsedMs and steps, keeping required three and violations."
+          action: "Extend CapsuleGatePayload and CAPSULE_PAYLOAD_FIELDS[\"gate.outcome\"].optional to seven keys adding elapsedMs and steps; strict append in packages/adapters/src/file/capsule.ts accepts them only when declared. Extend boundedGatePayload/appendGateCapsule to carry elapsedMs and steps (step label max 120), shrink per-suite reasons first under CAPSULE_MAX_EVENT_PAYLOAD_BYTES. Extend capsule-contract.test.ts (required three/optional seven, extended payload preserved, undeclared refused) and preflight-pass.test.ts (optional seven, required three); keep delivery.quality-gates.v1 and aggregate-check-* unchanged; update port inventory."
           paths:
             - "packages/core/src/contracts/capsule.ts"
             - "packages/core/src/contracts/verify-gates.ts"
@@ -232,13 +232,13 @@ work:
             - "tests/behaviour/preflight-pass.test.ts"
           verify: [{cite: "cmd-port-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-capsule-contract"}, {cite: "cmd-preflight-pass"}, {cite: "cmd-typecheck"}]
         - id: "PH-03-S02"
-          action: "In packages/cli/src/production.ts readAggregateCommand parse the declared package.json scripts.check value by splitting its flat && chain into the unchanged ordered declared step strings and return them in the command's steps; runAggregate execute each declared step once in order through harnessSpawnRunner with the remaining bound from the passed timeoutMs on the injected clock, accumulating stdout/stderr into the run shape and returning finishedSteps [{step, verdict}] for completed steps (pass on exit 0, fail on non-zero exit and stop, timeout stops and records only previously finished steps), keeping the unchanged single-spawn fallback when no steps can be derived; handler passes the declared steps and the resolved timeoutMs and records the returned finishedSteps; the handler receives the declared steps and finishedSteps under the one shared timeoutMs so a timeout failure exposes the finished steps in error detail and the gate.outcome payload."
+          action: "In packages/cli/src/production.ts readAggregateCommand parse package.json scripts.check flat && chain into ordered steps; runAggregate execute each once in order via harnessSpawnRunner with remaining timeoutMs on injected clock, accumulating stdout/stderr and finishedSteps [{step, verdict}] (pass exit 0, fail non-zero stop, timeout records prior finished steps); keep single-spawn fallback; handler passes steps and timeoutMs and records finishedSteps in error detail and gate.outcome payload."
           paths:
             - "packages/cli/src/production.ts"
             - "packages/cli/src/commands/verify-gates.ts"
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-03-S03"
-          action: "Extend tests/behaviour/verify-gates-persistence.test.ts with (a) the injected timeout-after-finished-step case asserting the failure has no data field, the error detail carries boundMs, elapsedMs and the finished steps, the gate.outcome payload carries elapsedMs and steps with unchanged gateSet and aggregate-check-timed-out suite entries, verify.gates.failed exit 1, timeoutMs equal to the bound and recordRun arguments; (b) the repeat timed-out run at an unchanged head asserting no second gate.outcome event is appended (duplicate) while the error detail reports elapsed and finished steps again and recordRun appends another host-local record; (c) a completed run carrying finished steps and elapsedMs in green data and the payload; (d) the production step-runner case with a three-step scripts.check chain asserting ordered spawns, remaining timeout arithmetic, stop without spawning later steps on timeout and non-zero exit, and the recorded finished steps in error detail and payload; keep all existing assertions green."
+          action: "Extend verify-gates-persistence.test.ts: (a) injected timeout after a finished step asserts no data, error detail boundMs/elapsedMs/finished steps, extended gate.outcome payload, unchanged gateSet and timed-out suites, exit 1, bound timeoutMs and recordRun args; (b) repeated unchanged-head timeout adds no second gate.outcome event, but new host-local record and detail elapsed/steps; (c) green data/payload carry elapsedMs and steps; (d) three-step scripts.check spawn order, remaining timeout arithmetic, stop on failure/timeout, and finished steps in detail/payload."
           paths:
             - "tests/behaviour/verify-gates-persistence.test.ts"
             - "tests/fixtures/verify-gates/production-composition.ts"
