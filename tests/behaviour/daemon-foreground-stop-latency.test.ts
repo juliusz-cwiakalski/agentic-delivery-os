@@ -16,6 +16,8 @@ import { readDaemonInstance } from "../../packages/core/src/app/index";
 import { createMountHarness, mountComposition } from "../fixtures/daemon/mount-harness";
 import { appendLane } from "../fixtures/daemon/mount-states";
 
+const DAEMON_STOP_LATENCY_TIMEOUT_MS = 60_000;
+
 const invoke = async (
   runtime: ReturnType<typeof createDaemonCommandRuntime>,
   argv: readonly string[],
@@ -80,65 +82,69 @@ const measuredClock = () => {
 };
 
 describe("TC-DAEMON-121 foreground stop latency", () => {
-  test("cancellation is inside 250 ms and the stop inside 1 000 ms over five samples", async () => {
-    const cancellations: number[] = [];
-    const stops: number[] = [];
-    const terminalRecords: string[] = [];
-    for (let iteration = 0; iteration < 5; iteration += 1) {
-      // One fresh store per sample: the delivered heartbeat append requires a
-      // monotonic ordinal, so samples never share a record set.
-      const harness = createMountHarness({ label: `stop-121-${iteration}` });
-      try {
-        const measured = measuredClock();
-        const signals = createHost();
-        appendLane(harness.store, { ref: "GH-286", state: "delivering", spawnOrdinal: 1 });
-        const runtime = createDaemonCommandRuntime(
-          mountComposition(harness, {
-            clock: measured.clock,
-            signalHost: signals.host,
-          }),
-        );
-        const command = invoke(runtime, ["start", "--foreground"]);
-        // The start snapshot is captured before the loop waits; give the loop a
-        // real tick to enter its sleep before the signal arrives.
-        await new Promise((resolve) => setTimeout(resolve, 20));
-        const t0 = performance.now();
-        signals.deliver("SIGTERM");
-        const result = await command;
-        stops.push(performance.now() - t0);
-        expect("data" in result).toBe(true);
-        const observed = measured.observedAt();
-        expect(observed).toBeDefined();
-        cancellations.push((observed ?? Number.POSITIVE_INFINITY) - t0);
-        const durable = readDaemonInstance(harness.store);
-        if (durable.ok && durable.latest !== undefined) {
-          terminalRecords.push(durable.latest.operation);
+  test(
+    "cancellation is inside 250 ms and the stop inside 1 000 ms over five samples",
+    async () => {
+      const cancellations: number[] = [];
+      const stops: number[] = [];
+      const terminalRecords: string[] = [];
+      for (let iteration = 0; iteration < 5; iteration += 1) {
+        // One fresh store per sample: the delivered heartbeat append requires a
+        // monotonic ordinal, so samples never share a record set.
+        const harness = createMountHarness({ label: `stop-121-${iteration}` });
+        try {
+          const measured = measuredClock();
+          const signals = createHost();
+          appendLane(harness.store, { ref: "GH-286", state: "delivering", spawnOrdinal: 1 });
+          const runtime = createDaemonCommandRuntime(
+            mountComposition(harness, {
+              clock: measured.clock,
+              signalHost: signals.host,
+            }),
+          );
+          const command = invoke(runtime, ["start", "--foreground"]);
+          // The start snapshot is captured before the loop waits; give the loop a
+          // real tick to enter its sleep before the signal arrives.
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          const t0 = performance.now();
+          signals.deliver("SIGTERM");
+          const result = await command;
+          stops.push(performance.now() - t0);
+          expect("data" in result).toBe(true);
+          const observed = measured.observedAt();
+          expect(observed).toBeDefined();
+          cancellations.push((observed ?? Number.POSITIVE_INFINITY) - t0);
+          const durable = readDaemonInstance(harness.store);
+          if (durable.ok && durable.latest !== undefined) {
+            terminalRecords.push(durable.latest.operation);
+          }
+        } finally {
+          harness.dispose();
         }
-      } finally {
-        harness.dispose();
       }
-    }
-    const recorded = {
-      case: "TC-DAEMON-121",
-      samples: 5,
-      cancellationMs: cancellations.map((value) => Number(value.toFixed(2))),
-      stopMs: stops.map((value) => Number(value.toFixed(2))),
-    };
-    console.log(JSON.stringify(recorded));
-    expect(cancellations).toHaveLength(5);
-    expect(stops).toHaveLength(5);
-    // The declared split: cancellation observed inside 250 ms, stop inside 1 000 ms.
-    const cancellationMax = Math.max(...cancellations);
-    const stopMax = Math.max(...stops);
-    expect(
-      cancellationMax,
-      `measured maximum cancellation ${cancellationMax.toFixed(2)} ms exceeds budget 250 ms (declared timeout 60_000 ms)`,
-    ).toBeLessThanOrEqual(250);
-    expect(
-      stopMax,
-      `measured maximum stop ${stopMax.toFixed(2)} ms exceeds budget 1_000 ms (declared timeout 60_000 ms)`,
-    ).toBeLessThanOrEqual(1_000);
-    // The bound is met without skipping the release: one terminal record each.
-    expect(terminalRecords).toEqual(["released", "released", "released", "released", "released"]);
-  }, 60_000);
+      const recorded = {
+        case: "TC-DAEMON-121",
+        samples: 5,
+        cancellationMs: cancellations.map((value) => Number(value.toFixed(2))),
+        stopMs: stops.map((value) => Number(value.toFixed(2))),
+      };
+      console.log(JSON.stringify(recorded));
+      expect(cancellations).toHaveLength(5);
+      expect(stops).toHaveLength(5);
+      // The declared split: cancellation observed inside 250 ms, stop inside 1 000 ms.
+      const cancellationMax = Math.max(...cancellations);
+      const stopMax = Math.max(...stops);
+      expect(
+        cancellationMax,
+        `measured maximum cancellation ${cancellationMax.toFixed(2)} ms exceeds budget 250 ms (declared timeout ${DAEMON_STOP_LATENCY_TIMEOUT_MS} ms)`,
+      ).toBeLessThanOrEqual(250);
+      expect(
+        stopMax,
+        `measured maximum stop ${stopMax.toFixed(2)} ms exceeds budget 1_000 ms (declared timeout ${DAEMON_STOP_LATENCY_TIMEOUT_MS} ms)`,
+      ).toBeLessThanOrEqual(1_000);
+      // The bound is met without skipping the release: one terminal record each.
+      expect(terminalRecords).toEqual(["released", "released", "released", "released", "released"]);
+    },
+    DAEMON_STOP_LATENCY_TIMEOUT_MS,
+  );
 });

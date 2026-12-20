@@ -591,11 +591,18 @@ export const FIXED_SUB_FLOOR_BASELINE: ReadonlyArray<{
     declaration: "a swallow-and-exit-0 mutant is distinguishable from the delivered failure",
     timeoutMs: 20_000,
   },
+  {
+    file: "tests/conformance/daemon-mount/real-reentry.test.ts",
+    declaration:
+      "a bounded `#!/usr/bin/env bun` child reaches a durable acquired instance and is reaped",
+    timeoutMs: 20_000,
+  },
 ];
 
 const SPAWN_OR_BUILD_NAMES: ReadonlySet<string> = new Set([
   "spawnSync",
   "spawn",
+  "exec",
   "execSync",
   "execFileSync",
   "execFile",
@@ -691,7 +698,43 @@ const resolveRelativeImport = (
   return undefined;
 };
 
+const childProcessExecBindings = (
+  source: ts.SourceFile,
+): { readonly namespaces: ReadonlySet<string>; readonly namedExec: ReadonlySet<string> } => {
+  const namespaces = new Set<string>();
+  const namedExec = new Set<string>();
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
+      continue;
+    }
+    const moduleName = statement.moduleSpecifier.text;
+    if (moduleName !== "node:child_process" && moduleName !== "child_process") continue;
+    const clause = statement.importClause;
+    if (clause?.name !== undefined) namespaces.add(clause.name.text);
+    const bindings = clause?.namedBindings;
+    if (bindings === undefined) continue;
+    if (ts.isNamespaceImport(bindings)) {
+      namespaces.add(bindings.name.text);
+    } else {
+      for (const element of bindings.elements) {
+        const imported = element.propertyName?.text ?? element.name.text;
+        if (imported === "exec") namedExec.add(element.name.text);
+      }
+    }
+  }
+  return { namespaces, namedExec };
+};
+
+const isChildProcessRequire = (node: ts.Expression): boolean =>
+  ts.isCallExpression(node) &&
+  ts.isIdentifier(node.expression) &&
+  node.expression.text === "require" &&
+  node.arguments.length === 1 &&
+  ts.isStringLiteralLike(node.arguments[0]) &&
+  (node.arguments[0].text === "node:child_process" || node.arguments[0].text === "child_process");
+
 const namesSpawnOrBuild = (source: ts.SourceFile): boolean => {
+  const execBindings = childProcessExecBindings(source);
   let found = false;
   const visit = (node: ts.Node): void => {
     if (found) return;
@@ -707,12 +750,24 @@ const namesSpawnOrBuild = (source: ts.SourceFile): boolean => {
     if (ts.isCallExpression(node)) {
       const callee = node.expression;
       if (ts.isIdentifier(callee) && SPAWN_OR_BUILD_NAMES.has(callee.text)) {
-        found = true;
-        return;
+        if (callee.text !== "exec" || execBindings.namedExec.has(callee.text)) {
+          found = true;
+          return;
+        }
       }
       if (ts.isPropertyAccessExpression(callee) && SPAWN_OR_BUILD_NAMES.has(callee.name.text)) {
-        found = true;
-        return;
+        if (callee.name.text === "exec") {
+          const receiver = callee.expression;
+          const isNamespace =
+            ts.isIdentifier(receiver) && execBindings.namespaces.has(receiver.text);
+          if (isNamespace || isChildProcessRequire(receiver)) {
+            found = true;
+            return;
+          }
+        } else {
+          found = true;
+          return;
+        }
       }
     }
     if (ts.isStringLiteral(node) && node.text === "--compile") {
@@ -769,7 +824,7 @@ const timeoutPropertyOf = (
       : ts.isStringLiteral(name)
         ? name.text
         : undefined;
-    if (key === "timeout" || key === "timeoutMs") {
+    if (key === "timeout") {
       return numericValueOf(property.initializer, constants);
     }
   }
@@ -816,7 +871,7 @@ const isTestDeclarationCall = (call: ts.CallExpression): boolean => {
     return (
       ts.isIdentifier(chain.expression) &&
       (chain.expression.text === "test" || chain.expression.text === "it") &&
-      (chain.name.text === "each" || chain.name.text === "for")
+      ["each", "for", "skipIf", "if", "runIf"].includes(chain.name.text)
     );
   }
   return false;
@@ -1161,6 +1216,21 @@ describe("GH-615 per-test process timeout declarations and tree scan", () => {
         "tests/behaviour/planted-subfloor.test.ts",
         'import { test } from "bun:test";\nimport { spawnSync } from "node:child_process";\ntest("planted sub-floor five seconds", () => { spawnSync("true"); }, 5_000);\ntest("planted sub-floor twenty seconds", () => { spawnSync("true"); }, 20_000);\n',
       );
+      writePlantedFile(
+        root,
+        "tests/behaviour/planted-exec.test.ts",
+        'import { exec } from "node:child_process";\nimport { test } from "bun:test";\ntest("planted exec timeout-less", () => { exec("true"); });\n',
+      );
+      writePlantedFile(
+        root,
+        "tests/behaviour/planted-timeout-ms.test.ts",
+        'import { test } from "bun:test";\nimport { run } from "./planted-helper";\ntest("planted timeoutMs option is not a timeout", { timeoutMs: 30_000 }, () => { run(); });\ntest("planted timeoutMs declaration is not a timeout", () => { run(); }, { timeoutMs: 30_000 });\n',
+      );
+      writePlantedFile(
+        root,
+        "tests/behaviour/planted-conditional.test.ts",
+        'import { test } from "bun:test";\nimport { run } from "./planted-helper";\ntest.skipIf(false)("planted skipIf timeout-less", () => { run(); });\ntest.if(false)("planted if timeout-less", () => { run(); });\ntest.runIf(true)("planted runIf timeout-less", () => { run(); });\ntest.skipIf(false)("planted skipIf with timeout", () => { run(); }, 30_000);\n',
+      );
 
       const planted = scanTimeoutPolicy(root);
       const rendered = formatTimeoutFindings(planted.findings);
@@ -1185,6 +1255,25 @@ describe("GH-615 per-test process timeout declarations and tree scan", () => {
       expect(rendered).toContain(
         "tests/behaviour/planted-subfloor.test.ts:4 [sub-floor] planted sub-floor twenty seconds (20000ms)",
       );
+      expect(rendered).toContain(
+        "tests/behaviour/planted-exec.test.ts:3 [missing-timeout] planted exec timeout-less",
+      );
+      expect(rendered).toContain(
+        "tests/behaviour/planted-timeout-ms.test.ts:3 [missing-timeout] planted timeoutMs option is not a timeout",
+      );
+      expect(rendered).toContain(
+        "tests/behaviour/planted-timeout-ms.test.ts:4 [missing-timeout] planted timeoutMs declaration is not a timeout",
+      );
+      expect(rendered).toContain(
+        "tests/behaviour/planted-conditional.test.ts:3 [missing-timeout] planted skipIf timeout-less",
+      );
+      expect(rendered).toContain(
+        "tests/behaviour/planted-conditional.test.ts:4 [missing-timeout] planted if timeout-less",
+      );
+      expect(rendered).toContain(
+        "tests/behaviour/planted-conditional.test.ts:5 [missing-timeout] planted runIf timeout-less",
+      );
+      expect(rendered).not.toContain("planted skipIf with timeout");
       expect(rendered).not.toContain("planted helper with positional timeout");
       expect(rendered).not.toContain("planted js-specifier with option timeout");
       expect(rendered).not.toContain("planted literal dynamic import with timeout");
@@ -1205,10 +1294,26 @@ describe("GH-615 per-test process timeout declarations and tree scan", () => {
       "tests/behaviour/watchdog-envelope.test.ts",
       "tests/behaviour/watchdog-teardown.test.ts",
       "tests/checks/daemon-bounds.test.ts",
+      "tests/conformance/daemon-mount/real-reentry.test.ts",
       "tests/golden/watchdog-output.test.ts",
     ]);
     expect(FIXED_SUB_FLOOR_BASELINE.every((entry) => entry.timeoutMs === 20_000)).toBe(true);
-    expect(FIXED_SUB_FLOOR_BASELINE.length).toBe(15);
+    expect(FIXED_SUB_FLOOR_BASELINE.length).toBe(16);
+    expect(
+      FIXED_SUB_FLOOR_BASELINE.filter(
+        (entry) => entry.file === "tests/conformance/daemon-mount/real-reentry.test.ts",
+      ),
+    ).toEqual([
+      {
+        file: "tests/conformance/daemon-mount/real-reentry.test.ts",
+        declaration:
+          "a bounded `#!/usr/bin/env bun` child reaches a durable acquired instance and is reaped",
+        timeoutMs: 20_000,
+      },
+    ]);
+    expect(read("tests/conformance/daemon-mount/real-reentry.test.ts")).toContain(
+      "const HARD_TIMEOUT_MS = 20_000;",
+    );
     const live = scanTimeoutPolicy(ROOT);
     expect(live.scannedFiles.length).toBeGreaterThan(1000);
     expect(live.reachedFiles.length).toBeGreaterThan(0);
