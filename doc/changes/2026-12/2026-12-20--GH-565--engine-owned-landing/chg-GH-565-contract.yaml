@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-565"
-revision: 40
-generatedBy: "contract revise@0.1.0"
+revision: 41
+generatedBy: "contract path-sync@0.1.0"
 title: "Landing owned by the engine: land on a green verdict, wake the CEO for an open gate"
 kind: "feature"
 changeType: "feat"
@@ -316,9 +316,11 @@ work:
         - {path: "tests/structure/port-contract-inventory.test.ts", access: "read"}
         - {path: "tests/behaviour/blockers-edge-composition.test.ts", access: "read"}
         - {path: "tests/behaviour/verify-gates-ci.test.ts", access: "read"}
-        - {path: "tests/behaviour/workflow-next-output.test.ts", access: "read"}
-        - {path: "tests/behaviour/dispatch-lane-push-command.test.ts", access: "read"}
+        - "tests/behaviour/workflow-next-output.test.ts"
+        - "tests/behaviour/dispatch-lane-push-command.test.ts"
         - {path: "tests/behaviour/blockers-publish.test.ts", access: "read"}
+        - "packages/cli/src/commands/workflow.ts"
+        - "packages/cli/src/commands/push.ts"
       steps:
         - id: "PH-04-S01"
           action: "Implement engine-owned landing of a ready class through the delivered merge transaction and provider seam: at the verified head under the unchanged gate set and freshness envelope, serialized per change, with the landing record applied true, engineOwned true, consumed verdict {gateSet schemaVersion and ids, verifiedAt, headSha}, optional landing transactionKey and squashSha; replay a recorded merged transaction with no second landing; keep merge refusal, waiver and peak-park release semantics; never pass gate or held to the landing transaction; on any unfinished landing record the closed failure code and outcome and report through the delivered refusal/result and warning channel with no retry or automatic second landing."
