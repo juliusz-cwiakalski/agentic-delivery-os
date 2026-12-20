@@ -1423,9 +1423,9 @@ describe("AC-07 unfinished landing keeps the delivered merge-transaction state a
       const failure = asRecord(decisions.at(-1)?.failure);
       expect(asString(failure.code)).toBe("merge.landing-unverified");
       expect(run.stderr).toContain("merge.landing-unverified");
-      expect(probe.transportRequests.filter((request) => request.url.endsWith("/merge"))).toHaveLength(
-        1,
-      );
+      expect(
+        probe.transportRequests.filter((request) => request.url.endsWith("/merge")),
+      ).toHaveLength(1);
     } finally {
       probe.dispose();
     }
@@ -1449,9 +1449,9 @@ describe("AC-07 unfinished landing keeps the delivered merge-transaction state a
       const failure = asRecord(decisions.at(-1)?.failure);
       expect(asString(failure.code)).toBe("merge.landing-unverified");
       expect(run.stderr).toContain("merge.landing-unverified");
-      expect(probe.transportRequests.filter((request) => request.url.endsWith("/merge"))).toHaveLength(
-        1,
-      );
+      expect(
+        probe.transportRequests.filter((request) => request.url.endsWith("/merge")),
+      ).toHaveLength(1);
     } finally {
       probe.dispose();
     }
