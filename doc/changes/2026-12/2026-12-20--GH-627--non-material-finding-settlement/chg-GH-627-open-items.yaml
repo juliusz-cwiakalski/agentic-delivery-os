@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-627"
-revision: 6
+revision: 7
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-706cecdf8b955b4f32625b20ea468498"
+  key: "idem-89874e7c3488b7c4562afc75b7a9c889"
   outcome: "applied"
 blockers:
   - ref: 1
@@ -11,11 +11,5 @@ blockers:
     owner: "pm"
     due: "PH-03"
     raisedAt: "2026-12-20T10:28:18.297Z"
-questions:
-  - ref: 2
-    text: "PH-03-S02 contract revision is blocked: contract-author seat (zai-coding-plan/glm-5.4) is quota-exhausted (Weekly/Monthly Limit Exhausted reset 2026-12-25 13:53:15). Authorize paid deepseek/deepseek-flash fallback for contract-author until the quota resets, then resume GH-627 to revise PH-03-S02 action (drop GH-616 foreign ref) and finish PH-03."
-    owner: "owner"
-    askedAt: "2026-12-20T10:29:12.787Z"
-    expires: "2026-12-25T14:00:00Z"
-    default: "Authorize paid deepseek/deepseek-flash fallback for the contract-author seat until 2026-12-25 13:53:15Z, then resume GH-627 PH-03."
+questions: []
 decisions: []
