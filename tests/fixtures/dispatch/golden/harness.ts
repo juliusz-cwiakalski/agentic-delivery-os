@@ -23,6 +23,7 @@ import type {
 } from "../../../../packages/core/src/app/dispatch";
 import { resolveBrandIdentity } from "../../../../packages/core/src/branding/index";
 import {
+  type BlockerQuestionRecord,
   DELIVERY_RESULT_TAXONOMY,
   type DeliveryResultToken,
   type DispatchDelay,
@@ -42,7 +43,9 @@ import {
   type QueueParkRecord,
   type StateStorePort,
 } from "../../../../packages/core/src/contracts/index";
+import type { RecordedGateOutcome } from "../../../../packages/core/src/domain/gate-reuse";
 import {
+  appendBlockerQuestion,
   appendEconomicsRestartEvent,
   ensureEconomicsExhaustionRecord,
 } from "../../../../packages/core/src/state/index";
@@ -97,6 +100,23 @@ export const defaultRunObservationRead = (nowIso: () => string): DispatchTranscr
     recordedAt: null,
     run: { startedAt: at(1_000), endedAt: at(2_000), outcome: "succeeded" },
   });
+};
+
+/**
+ * GH-596: the gate-stop truth fact a fixture injects. The fact carries the
+ * recorded quality-gates outcome (the existing RecordedGateOutcome shape), the
+ * instant it was recorded and the gates workflow state. `readGateStop` or a
+ * function `gateStop` may vary the fact per iteration.
+ */
+export type GateStopFixture = {
+  readonly outcome: RecordedGateOutcome;
+  readonly recordedAt: string;
+  readonly workflowState?: "gates";
+};
+
+export type GateStopReadContext = {
+  /** The spawn and resume calls recorded so far: 1 on the fresh-spawn iteration. */
+  readonly harnessCalls: number;
 };
 
 export type CommandScenarioOptions = {
@@ -171,6 +191,35 @@ export type CommandScenarioOptions = {
   readonly renewLease?: DispatchPorts["renewLease"];
   /** The resolved `queue.lease-ttl` the renewal cadence derives from. */
   readonly leaseTtlMs?: number;
+  /**
+   * GH-596: the injected absolute 1-minute host-load reader; a number stands for
+   * a constant reader, an array is consumed per read (the last entry repeats),
+   * and a function is called per read. Absent keeps the default off.
+   */
+  readonly hostLoad?: number | readonly number[] | (() => number);
+  /**
+   * GH-596: the gateStop truth fact the fixture injects into every truth read;
+   * a function or `readGateStop` receives the current harness call count so a
+   * case can vary the fact per iteration. Absent injects no gateStop fact.
+   */
+  readonly gateStop?:
+    | GateStopFixture
+    | ((context: GateStopReadContext) => GateStopFixture | undefined);
+  /** GH-596: the `readGateStop` alias for a per-iteration gateStop fact. */
+  readonly readGateStop?: (context: GateStopReadContext) => GateStopFixture | undefined;
+  /** GH-596: override the resolved `lane.environmental-load-threshold`. */
+  readonly environmentalLoadThreshold?: number;
+  /** GH-596: override the resolved `lane.environmental-cool-down`. */
+  readonly environmentalCoolDownMs?: number;
+  /**
+   * GH-596: the blocker publication sink. `true` wires the real
+   * appendBlockerQuestion seam over the scenario's state store and fence token;
+   * a function is called with the record and recorded too. Absent passes no
+   * publishBlocker port (the fixture default stays off).
+   */
+  readonly publishBlocker?:
+    | boolean
+    | ((record: BlockerQuestionRecord) => boolean | Promise<boolean>);
   /** The nomination gate (GH-413 tests need a stored profile). */
   readonly nominate?: DispatchPorts["nominate"];
   /** The dispatch-owned window watch (GH-413); absent keeps no watch. */
@@ -207,6 +256,14 @@ export type CommandScenario = {
     readonly releases: string[];
     readonly exhaustions: readonly { readonly ref: string; readonly restarts: number }[];
     readonly restarts: readonly { readonly ordinal: number; readonly reason: string }[];
+    /** GH-596: spawn prompts the port received, in call order. */
+    readonly spawnPrompts: string[];
+    /** GH-596: resume prompts the port received, in call order. */
+    readonly resumePrompts: string[];
+    /** GH-596: run-path lease renewal calls observed, in call order. */
+    readonly renewals: readonly { readonly expectedHeartbeatAt: string }[];
+    /** GH-596: blocker questions the publishBlocker sink received, in call order. */
+    readonly blockers: readonly BlockerQuestionRecord[];
   };
   readonly invoke: (argv: readonly string[]) => Promise<CommandRun>;
   readonly dispose: () => void;
@@ -280,11 +337,85 @@ export const createCommandScenario = (options: CommandScenarioOptions = {}): Com
     releases: [] as string[],
     exhaustions: [] as { readonly ref: string; readonly restarts: number }[],
     restarts: [] as { readonly ordinal: number; readonly reason: string }[],
+    spawnPrompts: [] as string[],
+    resumePrompts: [] as string[],
+    renewals: [] as { readonly expectedHeartbeatAt: string }[],
+    blockers: [] as BlockerQuestionRecord[],
   };
   const nowIso = options.nowIso ?? (() => "2026-11-08T10:00:00.000Z");
-  const harnessPort =
+  const baseHarnessPort =
     options.harnessPort ??
     (options.collectFailsOnce === true ? failFirstCollection(scripted.port) : scripted.port);
+  // GH-596: capture the prompts the engine hands the port without altering the
+  // delegated port's answers (spawn/resume counters stay as delivered).
+  const harnessPort: HarnessSessionPort = {
+    ...baseHarnessPort,
+    spawn: async (input) => {
+      calls.spawnPrompts.push(input.prompt);
+      return baseHarnessPort.spawn(input);
+    },
+    resume: async (input) => {
+      calls.resumePrompts.push(input.prompt);
+      return baseHarnessPort.resume(input);
+    },
+  };
+
+  const hostLoadReaderOf = (
+    value: number | readonly number[] | (() => number),
+  ): (() => number) => {
+    if (typeof value === "function") return value;
+    if (Array.isArray(value)) {
+      const sequence = value as readonly number[];
+      let index = 0;
+      return () => {
+        const current = sequence[Math.min(index, sequence.length - 1)] ?? 0;
+        index += 1;
+        return current;
+      };
+    }
+    const constant = value as number;
+    return () => constant;
+  };
+
+  const resolveGateStop = (): GateStopFixture | undefined => {
+    const context: GateStopReadContext = {
+      harnessCalls: calls.spawnPrompts.length + calls.resumePrompts.length,
+    };
+    const raw =
+      options.gateStop === undefined
+        ? options.readGateStop?.(context)
+        : typeof options.gateStop === "function"
+          ? options.gateStop(context)
+          : options.gateStop;
+    if (raw === undefined) return undefined;
+    return {
+      outcome: raw.outcome,
+      recordedAt: raw.recordedAt,
+      workflowState: raw.workflowState ?? "gates",
+    };
+  };
+
+  let publishBlockerPort:
+    | ((record: BlockerQuestionRecord) => boolean | Promise<boolean>)
+    | undefined;
+  if (options.publishBlocker === true) {
+    publishBlockerPort = (record) => {
+      calls.blockers.push(record);
+      const appended = appendBlockerQuestion(state.store, {
+        record,
+        fenceToken: state.fenceToken,
+      });
+      return appended.ok;
+    };
+  } else if (typeof options.publishBlocker === "function") {
+    const custom = options.publishBlocker;
+    publishBlockerPort = (record) => {
+      calls.blockers.push(record);
+      return custom(record);
+    };
+  }
+
+  const renewLease = options.renewLease;
 
   const runtime = createDispatchCommandRuntime({
     store: options.store === undefined ? state.store : options.store(state.store),
@@ -316,12 +447,16 @@ export const createCommandScenario = (options: CommandScenarioOptions = {}): Com
     ...(options.evidenceClass === undefined ? {} : { evidenceClass: options.evidenceClass }),
     repository: () => options.repository ?? "github.com/owner/repo",
     readTruth: async () => {
+      let base: DispatchTruthReads;
       const sequence = options.readsSequence;
       if (sequence !== undefined && sequence.length > 0) {
         const next = sequence.shift() ?? sequence[sequence.length - 1];
-        if (next !== undefined) return next;
+        base = next ?? readsFrom();
+      } else {
+        base = options.reads ?? readsFrom();
       }
-      return options.reads ?? readsFrom();
+      const gateStop = resolveGateStop();
+      return gateStop === undefined ? base : { ...base, gateStop };
     },
     ...(options.preflight === undefined ? {} : { preflight: options.preflight }),
     ...(options.delay === undefined ? {} : { delay: options.delay }),
@@ -370,8 +505,25 @@ export const createCommandScenario = (options: CommandScenarioOptions = {}): Com
           waitForCadence:
             options.waitForCadence ?? (() => ({ promise: Promise.resolve(), cancel: () => {} })),
         }),
-    ...(options.renewLease === undefined ? {} : { renewLease: options.renewLease }),
+    ...(renewLease === undefined
+      ? {}
+      : {
+          renewLease: async (input) => {
+            calls.renewals.push({ expectedHeartbeatAt: input.expectedHeartbeatAt });
+            return renewLease(input);
+          },
+        }),
     ...(options.leaseTtlMs === undefined ? {} : { leaseTtlMs: options.leaseTtlMs }),
+    ...(options.hostLoad === undefined
+      ? {}
+      : { hostLoad: hostLoadReaderOf(options.hostLoad) }),
+    ...(options.environmentalLoadThreshold === undefined
+      ? {}
+      : { environmentalLoadThreshold: options.environmentalLoadThreshold }),
+    ...(options.environmentalCoolDownMs === undefined
+      ? {}
+      : { environmentalCoolDownMs: options.environmentalCoolDownMs }),
+    ...(publishBlockerPort === undefined ? {} : { publishBlocker: publishBlockerPort }),
     ...(options.peak === undefined ? {} : { peak: options.peak }),
     ...(options.stop === undefined ? {} : { stop: options.stop }),
     ensureRestartExhaustion: ({ ref, runId, restarts, recordedAt }) => {
