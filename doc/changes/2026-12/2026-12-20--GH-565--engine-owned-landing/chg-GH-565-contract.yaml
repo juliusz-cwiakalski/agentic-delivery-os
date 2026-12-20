@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-565"
-revision: 38
+revision: 39
 generatedBy: "contract path-sync@0.1.0"
 title: "Landing owned by the engine: land on a green verdict, wake the CEO for an open gate"
 kind: "feature"
@@ -223,6 +223,7 @@ work:
         - "packages/cli/src/edge.ts"
         - {path: "tests/checks/state-shard-spec-current-truth.test.ts", access: "read"}
         - {path: "tests/behaviour/state-service-spec-current-truth.test.ts", access: "read"}
+        - ".jaiship/mutation/proof11-consumer.yaml"
       steps:
         - id: "PH-02-S00"
           action: "Characterize the pre-change baseline before any source edit: run cmd-characterize and record its green assertions for the existing config branches, merge contract, merge landing and production composition, held-landing classification, shard routing, content and port-contract inventories and operator baseline; add characterization cases to existing suites pinning the pre-change no-landing behavior, key count 138, routed kind count 63, change-shard count 15 and existing merge and held-landing semantics before edits."
