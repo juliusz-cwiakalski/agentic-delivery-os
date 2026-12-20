@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-582"
-revision: 15
-generatedBy: "contract set@0.1.0"
+revision: 16
+generatedBy: "contract path-sync@0.1.0"
 title: "Limit lifecycle gate battery concurrency to two"
 kind: "feature"
 changeType: "feat"
@@ -218,7 +218,6 @@ work:
       goal: "Add the five-package minor changeset .changeset/gh-582-gate-battery-concurrency-limit-minor.md with @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor and testkit absent, add its shape assertion to doc-conformance, run the acceptance carrier inline green after the coder phases, confirm spec-reconciliation obligations are satisfied by PH-03, and run the ts-aggregate gate last so pnpm check exits 0 with changeset-precheck, typecheck, tests including the acceptance carrier, updated pins, docs conformance and remaining aggregate checks green."
       criteria: ["AC-05", "AC-06", "AC-07"]
       paths:
-        - {path: ".changeset/gh-582-gate-battery-concurrency-limit-minor.md", edit: "add"}
         - "tests/checks/doc-conformance.test.ts"
         - {path: "tests/acceptance/gh-582-gate-battery-concurrency-limit.acceptance.test.ts", access: "read"}
       steps:
