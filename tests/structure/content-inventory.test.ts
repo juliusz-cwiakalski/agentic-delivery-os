@@ -3868,7 +3868,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "readDeclaredScopePaths",
     "readLiveDeclaredScope",
   ],
-  "cli/src/index.ts": ["runCli", "createSecretRegistry", "secretValuesOf"],
+  "cli/src/index.ts": ["runCli", "createSecretRegistry", "secretValuesOf", "writeNoticeLine"],
   "cli/bin/delivery-os.ts": ["completion"],
   "cli/bin/jaiship.ts": ["completion"],
   "cli/src/bin-launcher.ts": ["resolveReentryEntryPath", "runBinLauncher"],
@@ -4323,6 +4323,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "WATCHDOG_VERDICTS",
   ],
   "core/src/contracts/verify-gates.ts": [
+    "GATE_BATTERY_POLL_INTERVAL_MS",
+    "GATE_BATTERY_WAIT_LINE_BOUND_MS",
     "QUALITY_GATES_BOUND_CONFIG_KEY",
     "QUALITY_GATES_BOUND_MULTIPLIER",
     "QUALITY_GATES_BOUND_SAMPLE_SIZE",
@@ -5411,6 +5413,16 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "renderWorkflowNextText",
     "renderWorkflowReopenText",
     "renderWorkflowStatusText",
+  ],
+  "adapters/src/file/gate-battery-slots.ts": [
+    "createGateBatterySlotStore",
+    "GATE_BATTERY_SLOT_DIRECTORY",
+  ],
+  "core/src/domain/gate-battery.ts": [
+    "GATE_BATTERY_LIMIT_KEY",
+    "formatGateBatteryWaitLine",
+    "gateBatteryWaitSeconds",
+    "validateGateBatteryLimit",
   ],
 };
 

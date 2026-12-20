@@ -195,6 +195,40 @@ export const QUALITY_GATES_RUNS_SCHEMA_ID = "delivery.quality-gates.run.v1" as c
 /** The declared stdout/stderr cap for the one aggregate quality run. */
 export const QUALITY_GATES_PAYLOAD_CAP_BYTES = 1_048_576 as const;
 
+/* ------------------------------------------------------------------------- */
+/* GH-582 — lifecycle gate-battery recorder coordination.                    */
+/* Shared constants and port types for numbered slot admission under the     */
+/* resolved host root.                                                       */
+/* ------------------------------------------------------------------------- */
+
+/** The minimum poll interval between slot acquisition attempts. */
+export const GATE_BATTERY_POLL_INTERVAL_MS = 5000 as const;
+
+/** The bound within which the one waiting line is emitted. */
+export const GATE_BATTERY_WAIT_LINE_BOUND_MS = 1000 as const;
+
+/** One claimed numbered slot lease. */
+export type GateBatterySlotLease = {
+  readonly slot: string;
+  readonly path: string;
+  readonly changeRef: string;
+};
+
+/** The acquisition result: a lease, a full limit with holder refs, or a store failure. */
+export type GateBatterySlotAcquisition =
+  | ({ readonly ok: true } & GateBatterySlotLease)
+  | { readonly ok: false; readonly reason: "full"; readonly heldBy: readonly string[] }
+  | { readonly ok: false; readonly reason: "unavailable"; readonly detail: string };
+
+/** The numbered slot port the lifecycle recorder acquires and releases. */
+export type GateBatterySlotPort = {
+  readonly acquire: (input: {
+    readonly changeRef: string;
+    readonly limit: number;
+  }) => GateBatterySlotAcquisition;
+  readonly release: (lease: GateBatterySlotLease) => void;
+};
+
 /**
  * The lifecycle quality-gates execution-evidence rule (GH-438 PH-06, #93).
  *

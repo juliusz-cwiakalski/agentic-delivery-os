@@ -175,8 +175,9 @@ export const CONTRACT_BASELINE: ContractBaseline = {
   // GH-568 adds the `merge.held-landing-budget` leaf.
   // GH-571 adds the `lane.provisioning-bound` leaf. GH-595 adds the
   // `verify.preflight-max-concurrent-commands` leaf under verify. GH-614 adds
-  // the `verify.quality-gates-bound-ms` leaf after GH-595.
-  configurationKeyCount: 138,
+  // the `verify.quality-gates-bound-ms` leaf after GH-595. GH-582 adds the
+  // `verify.max-concurrent-gate-batteries` leaf under verify.
+  configurationKeyCount: 139,
   opencode: {
     supportedOperations: [
       "spawn",

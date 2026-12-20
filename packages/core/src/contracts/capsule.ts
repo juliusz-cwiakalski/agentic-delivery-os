@@ -110,6 +110,10 @@ export const CAPSULE_PAYLOAD_FIELDS = {
     required: ["gateSet", "headSha", "gates"],
     // GH-520 DEC-01: the declared provenance keys stay optional, so a delivered
     // three-key payload parses unchanged and an undeclared key is still refused.
+    // GH-614: elapsedMs and steps are optional lifecycle quality-gates recorder
+    // keys, outside the five provenance keys.
+    // GH-582 DEC-04: waitSeconds is the sixth optional wait-record key, outside
+    // the five provenance keys.
     optional: [
       "tier",
       "productTreeHash",
@@ -118,6 +122,7 @@ export const CAPSULE_PAYLOAD_FIELDS = {
       "reusedFromSha",
       "elapsedMs",
       "steps",
+      "waitSeconds",
     ],
   },
   "review.verdict": {
@@ -486,6 +491,8 @@ export type CapsuleGatePayload = {
     readonly step: string;
     readonly verdict: "pass" | "fail";
   }[];
+  /** The lifecycle recorder's wait rounded to whole seconds (GH-582). */
+  readonly waitSeconds?: number;
 };
 
 /** The review-verdict event payload (F-3). */

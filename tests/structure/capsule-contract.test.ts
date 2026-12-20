@@ -249,7 +249,7 @@ describe("TC-CAP-002 capsule contract", () => {
 });
 
 describe("TC-01 gate.outcome provenance is declared and the payload stays closed", () => {
-  test("the declared sets are exactly the required three and the optional seven", () => {
+  test("the declared sets are the required three, the five provenance keys, the lifecycle elapsed/step keys and the wait record", () => {
     expect([...CAPSULE_PAYLOAD_FIELDS["gate.outcome"].required]).toEqual([
       "gateSet",
       "headSha",
@@ -263,6 +263,7 @@ describe("TC-01 gate.outcome provenance is declared and the payload stays closed
       "reusedFromSha",
       "elapsedMs",
       "steps",
+      "waitSeconds",
     ]);
   });
 
@@ -291,6 +292,7 @@ describe("TC-01 gate.outcome provenance is declared and the payload stays closed
           { step: "pnpm lint", verdict: "pass" },
           { step: "pnpm format:check", verdict: "pass" },
         ],
+        waitSeconds: 5,
       },
       runId: "run-0001",
     });

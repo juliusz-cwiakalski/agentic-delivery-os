@@ -17,6 +17,8 @@ import {
   evaluateDeclaredBattery,
   evaluateHeadCi,
   evaluateQualityGateEvidence,
+  formatGateBatteryWaitLine,
+  gateBatteryWaitSeconds,
   isFullHexSha,
   LANE_DEFAULTS,
   ownerAttentionLabels,
@@ -38,6 +40,7 @@ import {
   type VerifyGatesWorkItem,
   type VerifySuiteBreadthCitation,
   type VerifySuiteBreadthEvaluation,
+  validateGateBatteryLimit,
   verifyGatesUnknownIdentity,
 } from "@delivery-os/core";
 import {
@@ -45,6 +48,10 @@ import {
   type CapsuleDisclosure,
   type CapsuleProducerPort,
   type CrossRepositoryVerifyGatesReport,
+  GATE_BATTERY_POLL_INTERVAL_MS,
+  type GateBatterySlotAcquisition,
+  type GateBatterySlotLease,
+  type GateBatterySlotPort,
   MERGE_GATE_VERIFICATION_SCHEMA,
   type MemberLandingObservation,
   type MergeGateVerificationRecord,
@@ -213,6 +220,16 @@ export type VerifyGatesQualityRuntime = {
   ) =>
     | Promise<readonly VerifyGatesQualityObligationEvidence[]>
     | readonly VerifyGatesQualityObligationEvidence[];
+  /** The resolved lifecycle recorder limit; absent keeps the default limit. */
+  readonly maxConcurrentGateBatteries?: number;
+  /** The numbered slot port; absent keeps the uncoordinated recorder path. */
+  readonly gateBatterySlots?: GateBatterySlotPort;
+  /** The one waiting-line sink; absent emits no visible line. */
+  readonly writeWaitLine?: (line: string) => void;
+  /** The injected clock in epoch milliseconds for the wait measurement. */
+  readonly nowMs?: () => number;
+  /** The injected wait between slot acquisition attempts. */
+  readonly sleep?: (ms: number) => Promise<void>;
 };
 
 /** Every gates read, injected; all I/O and provider access stays at the edge. */
@@ -314,12 +331,14 @@ const boundedGatePayload = (input: {
   }[];
   readonly elapsedMs?: number;
   readonly steps?: readonly VerifyGatesFinishedStep[];
+  readonly waitSeconds?: number;
 }): {
   readonly gateSet: string;
   readonly headSha: string;
   readonly gates: readonly Readonly<Record<string, unknown>>[];
   readonly elapsedMs?: number;
   readonly steps?: readonly VerifyGatesFinishedStep[];
+  readonly waitSeconds?: number;
 } => {
   const gateList = input.gates;
   const normalizedSteps = input.steps === undefined ? undefined : boundedFinishedSteps(input.steps);
@@ -332,6 +351,7 @@ const boundedGatePayload = (input: {
     readonly gates: readonly Readonly<Record<string, unknown>>[];
     readonly elapsedMs?: number;
     readonly steps?: readonly VerifyGatesFinishedStep[];
+    readonly waitSeconds?: number;
   } => ({
     gateSet: input.gateSet,
     headSha: input.headSha,
@@ -342,6 +362,7 @@ const boundedGatePayload = (input: {
     })),
     ...(input.elapsedMs === undefined ? {} : { elapsedMs: input.elapsedMs }),
     ...(normalizedSteps === undefined || steps === undefined ? {} : { steps }),
+    ...(input.waitSeconds === undefined ? {} : { waitSeconds: input.waitSeconds }),
   });
   const fits = (payload: ReturnType<typeof payloadOf>): boolean =>
     utf8JsonBytes(payload) <= CAPSULE_MAX_EVENT_PAYLOAD_BYTES;
@@ -405,6 +426,8 @@ const appendGateCapsule = (
     readonly steps?: readonly VerifyGatesFinishedStep[];
     /** The recorder's per-verdict key; absent keeps the shared merge-path key. */
     readonly eventKey?: string;
+    /** The lifecycle recorder's wait rounded to whole seconds (GH-582). */
+    readonly waitSeconds?: number;
   },
 ): CapsuleDisclosure | undefined => {
   if (capsule === undefined) return undefined;
@@ -422,6 +445,7 @@ const appendGateCapsule = (
           gates: input.gates,
           ...(input.elapsedMs === undefined ? {} : { elapsedMs: input.elapsedMs }),
           ...(input.steps === undefined ? {} : { steps: input.steps }),
+          ...(input.waitSeconds === undefined ? {} : { waitSeconds: input.waitSeconds }),
         }),
       }),
       eventKey,
@@ -890,6 +914,16 @@ export const createVerifyGatesQualityHandler = (
     if (quality === undefined) {
       return failure("input", "input.value.rejected", GRAMMAR_SUMMARY);
     }
+    const limitValidation = validateGateBatteryLimit(quality.maxConcurrentGateBatteries ?? 2);
+    if (!limitValidation.ok) {
+      return failure(
+        "config",
+        limitValidation.code,
+        `result=failed; condition=${limitValidation.code}; key=${limitValidation.key}`,
+        { cause: limitValidation.detail, detail: { field: limitValidation.key } },
+      );
+    }
+    const limit = limitValidation.value;
     const boundedError = (error: unknown): string => {
       const text = error instanceof Error ? error.message : "a non-error value was thrown";
       return text.length > 200 ? `${text.slice(0, 197)}...` : text;
@@ -959,9 +993,49 @@ export const createVerifyGatesQualityHandler = (
       boundMs = bound.boundMs;
       boundOrigin = bound.origin;
     }
-    const runStartedAt = runtime.nowMs();
-    let run: VerifyGatesAggregateRun;
+    const gateBatterySlots: GateBatterySlotPort | undefined = quality.gateBatterySlots;
+    const nowMs = quality.nowMs ?? runtime.nowMs;
+    const sleep =
+      quality.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+    let waitedMs = 0;
+    let gateLease: GateBatterySlotLease | undefined;
+    let runStartedAt: number;
+    let run: VerifyGatesAggregateRun | undefined;
     try {
+      if (gateBatterySlots !== undefined) {
+        const firstAttemptAt = nowMs();
+        let waitLineEmitted = false;
+        for (;;) {
+          let acquisition: GateBatterySlotAcquisition;
+          try {
+            acquisition = gateBatterySlots.acquire({ changeRef: ref, limit });
+          } catch (error) {
+            return unavailable("slot store", error);
+          }
+          if (acquisition.ok) {
+            gateLease = acquisition;
+            waitedMs = nowMs() - firstAttemptAt;
+            break;
+          }
+          if (acquisition.reason === "unavailable") {
+            return unavailable("slot store", new Error(acquisition.detail));
+          }
+          if (!waitLineEmitted) {
+            try {
+              quality.writeWaitLine?.(formatGateBatteryWaitLine(limit, acquisition.heldBy));
+            } catch {
+              // The waiting line is advisory; never change the outcome.
+            }
+            waitLineEmitted = true;
+          }
+          try {
+            await sleep(GATE_BATTERY_POLL_INTERVAL_MS);
+          } catch (error) {
+            return unavailable("slot wait", error);
+          }
+        }
+      }
+      runStartedAt = runtime.nowMs();
       run = await quality.runAggregate(
         {
           file: command.file,
@@ -973,6 +1047,17 @@ export const createVerifyGatesQualityHandler = (
       );
     } catch (error) {
       return unavailable("run", error);
+    } finally {
+      if (gateLease !== undefined) {
+        try {
+          gateBatterySlots?.release(gateLease);
+        } catch {
+          // Release is best-effort; a stale live file is reaped after exit.
+        }
+      }
+    }
+    if (run === undefined) {
+      return unavailable("run", new Error("the aggregate returned no result"));
     }
     const runEndedAt = runtime.nowMs();
     const elapsedMs =
@@ -1045,6 +1130,7 @@ export const createVerifyGatesQualityHandler = (
               // A later verdict at the same head supersedes the earlier one;
               // the same verdict at the same head keeps one idempotent key.
               eventKey: capsuleGateEventKey(`${gateSet}:${verdict}`, headSha),
+              waitSeconds: gateBatteryWaitSeconds(waitedMs),
             });
     } catch (error) {
       // The capsule is non-gating: a throwing append is one bounded disclosure.
