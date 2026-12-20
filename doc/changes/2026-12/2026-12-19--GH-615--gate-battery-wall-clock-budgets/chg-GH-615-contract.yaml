@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-615"
-revision: 20
+revision: 21
 generatedBy: "contract revise@0.1.0"
 title: "Serialize wall-clock budget tests, declare test timeouts and inject the park clock"
 kind: "fix"
@@ -147,7 +147,7 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Declare per-test process timeouts and check"
-      goal: "Every test under the test tree that spawns a process or invokes a build declares its own explicit positive per-test timeout with no reliance on Bun's 5 s default; a check case in tests/gate/gate-wiring-invariants.test.ts scans the tree, fails naming each offending test and fails on a planted timeout-less negative control; no test is skipped and no latency budget is widened."
+      goal: "Every test under the test tree that spawns a process or invokes a build declares its own explicit positive per-test timeout in either Bun form (`{ timeout: n }` option or positional third argument) with no reliance on Bun's 5 s default; a check case in tests/gate/gate-wiring-invariants.test.ts scans the tree lexically, accepts both forms (71 positional and 22 option-form declarations already exist; TDR-0097 lexical scan reports 104 spawn-naming files with none), fails naming each offending test and fails on a planted timeout-less negative control; a new declaration is at least 30 000 ms as a judgment floor (six times the default) not a measured slow-down ratio; no test is skipped and no latency budget is widened."
       criteria: ["AC-02"]
       paths:
         - "tests/gate/gate-wiring-invariants.test.ts"
@@ -160,15 +160,15 @@ work:
         - "tests/structure/"
       steps:
         - id: "PH-02-S01"
-          action: "Add the GH-615 timeout-policy check case (TC-02) to tests/gate/gate-wiring-invariants.test.ts: scan tests/**/*.test.ts (and packages/*/test/** when present) for process-spawning or build-invoking calls (node:child_process spawn/exec APIs, Bun.spawn, Bun.$ and build invocations), require an explicit positive per-test timeout declaration on every test that can reach one, fail naming file and test, and include a planted timeout-less process-spawning negative-control fixture proving the scan fails; run cmd-gate-wiring to observe base-red findings."
+          action: "Add the GH-615 timeout-policy check case (TC-02) to tests/gate/gate-wiring-invariants.test.ts: scan tests/**/*.test.ts (and packages/*/test/** when present) lexically for process-spawning or build-invoking calls (node:child_process spawn/exec APIs, Bun.spawn, Bun.$ and build invocations), require an explicit positive per-test timeout declaration in either Bun form (`{ timeout: n }` option or positional third argument) on every test that can reach one, fail naming file and test, and include a planted timeout-less process-spawning negative-control fixture proving the scan fails; run cmd-gate-wiring to observe base-red findings (TDR-0097 lexical scan reports 104 spawn-naming files with none and 26 support files that may carry spawns the lexical reach sees only as far as its rules follow imports)."
           paths:
             - "tests/gate/gate-wiring-invariants.test.ts"
           verify: [{cite: "cmd-gate-wiring"}]
         - id: "PH-02-S02"
-          action: "Remediate every process-spawning or build-invoking test the check reports across the tests directories by adding an explicit positive per-test timeout (at least 30 000 ms when no timeout is declared; preserve existing declared timeouts and daemon latency's 60 000 ms) without changing assertions, sleeps, latency budgets, or skipping tests; keep any test-local spawn options as they are and never add a bunfig global timeout."
+          action: "Remediate every process-spawning or build-invoking test the check reports across the tests directories by adding an explicit positive per-test timeout in either existing Bun form (at least 30 000 ms when no timeout is declared — a judgment floor at six times the default, not a measured ratio; preserve existing declared timeouts and daemon latency's 60 000 ms) without changing assertions, sleeps, latency budgets, or skipping tests; keep any test-local spawn options as they are and never add a bunfig global timeout."
           verify: [{cite: "cmd-gate-wiring"}, {cite: "cmd-gate-run"}]
         - id: "PH-02-S03"
-          action: "Re-run cmd-gate-wiring, cmd-gate-run and cmd-typecheck green; confirm the planted negative control fails by name and the live tree scan reports zero missing timeout declarations; confirm no test is skipped and no existing budget was widened."
+          action: "Re-run cmd-gate-wiring, cmd-gate-run and cmd-typecheck green; confirm the planted negative control fails by name, the live tree scan reports zero missing timeout declarations and both timeout forms are accepted; confirm no test is skipped, no existing budget is widened and tests that wait without spawning keep the default as out-of-scope."
           paths:
             - "tests/gate/gate-wiring-invariants.test.ts"
           verify: [{cite: "cmd-gate-wiring"}, {cite: "cmd-typecheck"}]
