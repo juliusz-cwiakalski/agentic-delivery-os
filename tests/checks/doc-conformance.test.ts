@@ -3847,8 +3847,8 @@ const CHG520_PAGES = [
   {
     page: "doc/spec/features/feature-capsule.md",
     required: [
-      "| `gate.outcome` | `gateSet`, `headSha`, `gates` | `tier`, `productTreeHash`, `baseTreeHash`, `toolchainHash`, `reusedFromSha` |",
-      "The five optional `gate.outcome` keys are the outcome's provenance",
+      "| `gate.outcome` | `gateSet`, `headSha`, `gates` | `tier`, `productTreeHash`, `baseTreeHash`, `toolchainHash`, `reusedFromSha`, `waitSeconds` |",
+      "The five optional provenance gate.outcome keys are the outcome's provenance, and waitSeconds is a wait record, not provenance.",
       "a payload carrying a key outside the required and optional sets is still an undeclared payload key",
       "from the gate set, the head SHA and the three hashes when they are present",
     ],
@@ -3870,6 +3870,7 @@ const CHG520_PAGES = [
       "| `verify.tiers` | `{ fast, full }`, each an ordered list of step identifiers | absent |",
       "| `verify.evidence-paths` | `string[]` | absent |",
       "are refused `config.value.invalid` before any reuse is computed",
+      "No capacity, bandwidth, concurrency, or CI-slot key is declared or reserved in the queue branch.",
     ],
   },
   {
@@ -7703,7 +7704,7 @@ const GH595_ROWS: readonly Gh595Row[] = [
   {
     page: "doc/spec/features/feature-config-layer.md",
     required: [
-      "The production catalog declares a typed `verify` branch with four keys:",
+      "The production catalog declares a typed `verify` branch with five keys:",
       "| `verify.preflight-max-concurrent-commands` | integer >= 1 (catalog type `number`) | `2` |",
       "The shipped default is 2 and applies under an absent `verify` branch or a partial `verify` declaration; a declared integer >= 1 is honored.",
       "A declared value that is not an integer >= 1 (zero, negative or fractional) is refused `config.value.invalid` at `verify.preflight-max-concurrent-commands` before any check runs, and a non-number is refused at the configuration schema layer as `config.value.invalid`.",
@@ -7715,6 +7716,7 @@ const GH595_ROWS: readonly Gh595Row[] = [
     ],
     stale: [
       "The production catalog declares a typed `verify` branch with three keys:",
+      "The production catalog declares a typed `verify` branch with four keys:",
       "rules. A declare-once projection turns a validated declaration into the ordered plan",
     ],
   },
@@ -9343,5 +9345,242 @@ describe("GH-616 TC-06 the five-package minor changeset shape is pinned", () => 
     expect(gh616ChangesetViolations("no front matter").join("\n")).toContain(
       "no parseable front matter",
     );
+  });
+});
+
+/**
+ * GH-582 TC-05 — the six current-truth pages state the recorder-scoped
+ * gate-battery concurrency limit: `verify.max-concurrent-gate-batteries`
+ * (integer >= 1, shipped default 2), numbered exclusive-create slot admission
+ * under the resolved host root with stale dead-pid reaping and no
+ * count-then-claim race, dead-pid release in a finally, the one waiting line
+ * naming the limit and holder lane change refs within 1 s, a 5000 ms poll
+ * floor, `waitSeconds` as the optional sixth wait-record key while the five
+ * provenance keys stay unchanged, the precise provenance sentence, the
+ * queue-branch-qualified config sentence and the uncoordinated unchanged
+ * merge battery, `--head`, `verify gate-run` including `--tier full`, direct
+ * `pnpm check` and green-outcome reuse. Planted stale no-limit, old-five-only
+ * and unqualified queue wording fails by name.
+ */
+type Gh582Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH582_PAGES = [
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-capsule.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/planning/oss-tooling/cli-command-registry.md",
+  "doc/guides/change-lifecycle.md",
+] as const;
+
+const GH582_COMMON = [
+  "`verify.max-concurrent-gate-batteries`",
+  "integer >= 1",
+  "shipped default 2",
+  "numbered slot file",
+  "`slot-01` to `slot-<limit>`",
+  "`<hostRoot>/gate-battery-slots/`",
+  "resolved host root",
+  "exclusive create",
+  "no count-then-claim race",
+  "reaps stale dead-pid holder records",
+  "live holder pid is never reaped",
+  "`finally`",
+  "slot-store read or write failure refuses `verify.gates.unavailable` before the aggregate runs and appends no `gate.outcome`",
+  "one waiting line",
+  "naming the limit and the holder lane change refs",
+  "within 1 s",
+  "`GATE_BATTERY_WAIT_LINE_BOUND_MS`",
+  "polls no faster than 5000 ms",
+  "`GATE_BATTERY_POLL_INTERVAL_MS`",
+  "`waitSeconds`",
+  "optional sixth wait-record key",
+  "five provenance keys",
+  "unchanged",
+  "merge battery",
+  "`--head`",
+  "`verify gate-run` including `--tier full`",
+  "direct `pnpm check`",
+  "green-outcome reuse",
+  "uncoordinated",
+  "recorder limit",
+] as const;
+
+const GH582_STALE = [
+  "The lifecycle quality-gates recorder has no limit",
+  "the lifecycle recorder has no limit",
+  "no limit on concurrent gate batteries",
+  "No capacity, bandwidth, concurrency, or CI-slot key is declared or reserved.",
+  "The five optional `gate.outcome` keys are the outcome's provenance",
+  "the only optional `gate.outcome` keys",
+] as const;
+
+const GH582_ROWS: readonly Gh582Row[] = [
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    required: [
+      ...GH582_COMMON,
+      "### The lifecycle quality-gates recorder (`--quality-gates`)",
+      "not a host-wide guarantee for every battery starter",
+    ],
+    stale: [...GH582_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      ...GH582_COMMON,
+      "The production catalog declares a typed `verify` branch with five keys:",
+      "| `verify.max-concurrent-gate-batteries` | integer >= 1 (catalog type `number`) | `2` |",
+      "`config.value.invalid` at `verify.max-concurrent-gate-batteries` before any slot acquisition or aggregate start",
+      "`validateGateBatteryLimit`",
+      "No capacity, bandwidth, concurrency, or CI-slot key is declared or reserved in the queue branch.",
+    ],
+    stale: [...GH582_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-capsule.md",
+    required: [
+      ...GH582_COMMON,
+      "| `gate.outcome` | `gateSet`, `headSha`, `gates` | `tier`, `productTreeHash`, `baseTreeHash`, `toolchainHash`, `reusedFromSha`, `waitSeconds` |",
+      "The five optional provenance gate.outcome keys are the outcome's provenance, and waitSeconds is a wait record, not provenance.",
+    ],
+    stale: [...GH582_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    required: [
+      ...GH582_COMMON,
+      "Lifecycle quality-gates recording (F-10)",
+      "Recorder concurrency is capped by `verify.max-concurrent-gate-batteries`",
+      "the limit is a recorder limit and not a host-wide guarantee",
+    ],
+    stale: [...GH582_STALE],
+  },
+  {
+    page: "doc/planning/oss-tooling/cli-command-registry.md",
+    required: [...GH582_COMMON, "| `ados verify gates` |", "GH-582"],
+    stale: [...GH582_STALE],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    required: [
+      ...GH582_COMMON,
+      "`verify gates <workItemRef> --quality-gates`",
+      "the limit is a recorder limit and not a host-wide guarantee",
+    ],
+    stale: [...GH582_STALE],
+  },
+];
+
+export const gh582Violations = (
+  rows: readonly Gh582Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH582_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-582 page set is not the declared six current-truth pages");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-582 TC-05 the current truth states the recorder gate-battery concurrency limit", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the six declared pages state the limit, slot admission, waiting line, poll floor, waitSeconds and uncoordinated surfaces", () => {
+    expect(gh582Violations(GH582_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh582Violations(GH582_ROWS.slice(0, 5), pageText).join("\n")).toContain(
+      "GH-582 page set is not the declared six current-truth pages",
+    );
+    const failures: string[] = [];
+    for (const row of GH582_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh582Violations(GH582_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  }, 30000);
+
+  test("planted stale no-limit, old-five-only and unqualified queue wording fails by name", () => {
+    const verifyPage = "doc/spec/features/feature-verify-gates.md";
+    const verifyOriginal = pageText(verifyPage) ?? "";
+    const noLimit = (page: string): string | undefined =>
+      page === verifyPage
+        ? `${verifyOriginal}\nThe lifecycle quality-gates recorder has no limit\n`
+        : pageText(page);
+    expect(gh582Violations(GH582_ROWS, noLimit).join("\n")).toContain(
+      "stale phrase present: The lifecycle quality-gates recorder has no limit",
+    );
+
+    const capsulePage = "doc/spec/features/feature-capsule.md";
+    const capsuleOriginal = pageText(capsulePage) ?? "";
+    const oldFiveOnly = (page: string): string | undefined =>
+      page === capsulePage
+        ? `${capsuleOriginal}\nThe five optional \`gate.outcome\` keys are the outcome's provenance\n`
+        : pageText(page);
+    expect(gh582Violations(GH582_ROWS, oldFiveOnly).join("\n")).toContain(
+      "stale phrase present: The five optional `gate.outcome` keys are the outcome's provenance",
+    );
+
+    const configPage = "doc/spec/features/feature-config-layer.md";
+    const configOriginal = pageText(configPage) ?? "";
+    const unqualifiedQueue = (page: string): string | undefined =>
+      page === configPage
+        ? `${configOriginal}\nNo capacity, bandwidth, concurrency, or CI-slot key is declared or reserved.\n`
+        : pageText(page);
+    expect(gh582Violations(GH582_ROWS, unqualifiedQueue).join("\n")).toContain(
+      "stale phrase present: No capacity, bandwidth, concurrency, or CI-slot key is declared or reserved.",
+    );
+
+    const failures: string[] = [];
+    for (const phrase of GH582_STALE) {
+      const injected = (page: string): string | undefined =>
+        page === verifyPage ? `${verifyOriginal}\n${phrase}\n` : pageText(page);
+      const found = gh582Violations(GH582_ROWS, injected).join("\n");
+      if (!found.includes(`stale phrase present: ${phrase}`)) {
+        failures.push(`injected stale phrase was not detected: ${phrase}`);
+      }
+    }
+    expect(failures).toEqual([]);
   });
 });
