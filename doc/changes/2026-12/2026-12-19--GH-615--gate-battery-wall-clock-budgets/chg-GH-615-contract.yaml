@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-615"
-revision: 55
+revision: 56
 generatedBy: "contract path-sync@0.1.0"
 title: "Serialize wall-clock budget tests, declare test timeouts and inject the park clock"
 kind: "fix"
@@ -227,6 +227,7 @@ work:
       criteria: ["AC-04"]
       paths:
         - "tests/behaviour/daemon-foreground-stop-latency.test.ts"
+        - "tests/behaviour/projects-performance.test.ts"
       steps:
         - id: "PH-04-S01"
           action: "Characterization first: run cmd-daemon-latency and cmd-projects-performance green on base. In tests/behaviour/daemon-foreground-stop-latency.test.ts keep the five-sample shape and 250 ms/1 000 ms budgets, declare a 60 000 ms timeout and make both failure messages name measured maximum, budget and timeout with per-sample JSON; in tests/behaviour/projects-performance.test.ts keep the 120 000 ms timeout and p95 budgets, and make each p95 failure message name measured p95, budget and timeout. Keep dispatch-parity-battery's 60 000 ms timeouts unchanged and re-run both commands green."
