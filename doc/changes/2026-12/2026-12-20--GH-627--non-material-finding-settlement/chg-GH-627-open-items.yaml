@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-627"
-revision: 1
+revision: 2
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-21d92ea34b159471aabdd8052703a3ed"
+  key: "idem-778f7f42eda824366f5a0465b62f2ec0"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Readiness pre-code reading round 1 is blocked: the readiness-reviewer seat (zai-coding-plan/glm-5.4) failed twice with Weekly/Monthly Limit Exhausted, reset 2026-12-25 13:53:15. Raise quota or run the readiness seat on the paid deepseek profile, then resume the lane."
-    owner: "owner"
-    askedAt: "2026-12-20T09:39:53.468Z"
-    expires: "2026-12-25T14:00:00Z"
-    default: "Run the readiness-reviewer seat on the paid deepseek/deepseek-flash profile (or wait for quota reset 2026-12-25 13:53:15Z), then resume GH-627 at pre_code_read."
+questions: []
 decisions: []
