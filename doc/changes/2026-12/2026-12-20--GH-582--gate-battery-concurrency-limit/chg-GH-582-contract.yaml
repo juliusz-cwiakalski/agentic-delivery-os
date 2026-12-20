@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-582"
-revision: 20
+revision: 21
 generatedBy: "contract path-sync@0.1.0"
 title: "Limit lifecycle gate battery concurrency to two"
 kind: "feature"
@@ -201,6 +201,7 @@ work:
         - "doc/guides/change-lifecycle.md"
         - "tests/checks/doc-conformance.test.ts"
         - "tests/checks/t5-current-truth.test.ts"
+        - {path: "doc/spec/features/feature-result-contract.md", access: "read"}
       steps:
         - id: "PH-03-S01"
           action: "Reconcile the six docs per DEC-03, DEC-04, DEC-06, RFIND-07 and RFIND-08: feature-verify-gates lifecycle recorder states numbered atomic slot admission, dead-pid reaping, live-holder safety, fail-closed refusal and uncoordinated starters (verify gate-run including --tier full, direct pnpm check, merge battery, --head); feature-config-layer adds the key and qualifies the queue sentence to the queue branch; feature-capsule gate.outcome adds waitSeconds and moves its provenance sentence to `The five optional provenance gate.outcome keys are the outcome's provenance, and waitSeconds is a wait record, not provenance.`; feature-quality-gates-and-pr, cli-command-registry and change-lifecycle state recorder limit default 2, slots under host root, waiting line within 1 s, 5000 ms poll floor, waitSeconds key and unchanged merge/head/reuse."
