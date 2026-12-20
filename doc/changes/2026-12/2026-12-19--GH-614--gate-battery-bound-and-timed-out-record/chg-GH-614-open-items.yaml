@@ -1,10 +1,14 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-614"
-revision: 4
+revision: 5
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-e40b65ce1be18e37eb06d9d11ad26a7a"
+  key: "idem-400fbea97bee5dba90bbefb6ca7249f9"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "Reviewer round 2 (reviewer seat, model zai-coding-plan/glm-5.4) is blocked: the Z.AI Coding Plan quota reports 'Weekly/Monthly Limit Exhausted. Your limit will reset at 2026-12-25 13:53:15'. All round-1 findings RFIND-23..28,31,32 are resolved with candidate proofs 13/13 PASS (head 8b788d111; events commit 6e20a4fa0); state is review and round 2 is earned. Owner action: restore the z.ai coding-plan quota or authorize the configured paid fallback profile (deepseek/deepseek-flash) for the reviewer seat, then resume the lane to run reviewer round 2."
+    owner: "owner"
+    askedAt: "2026-12-20T08:05:00.066Z"
 decisions: []
