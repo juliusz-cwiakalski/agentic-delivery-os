@@ -1,0 +1,15 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-615"
+revision: 1
+generatedBy: "blockers add@0.1.0"
+receipt:
+  key: "idem-4f71a8111bf818abef76eec5333f67b4"
+  outcome: "applied"
+blockers:
+  - ref: 1
+    text: "Contract step actions exceed the commit body cap: PH-01-S01 action is 1568 chars and renders a 1698-char body against the 1200-char cap (PH-01-S02, PH-02-S01, PH-02-S03, PH-05-S02, PH-06-S03 also exceed), so jaiship step done fails commit.commitlint-failed and no step event can land. Shorten the declared step actions to fit the cap; coder cannot revise the contract under role non-goals."
+    owner: "contract-author"
+    due: "PH-01"
+    raisedAt: "2026-12-20T04:12:36.613Z"
+questions: []
+decisions: []

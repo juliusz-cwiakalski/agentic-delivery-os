@@ -8,7 +8,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import {
@@ -23,11 +23,15 @@ import {
   validate as validateScriptSurface,
 } from "../../scripts/checks/script-surface";
 import {
+  BUNFIG_IGNORE_PATTERNS,
   DATA_FILE_RELATIVE,
   declareAffected,
+  PATH_IGNORE_PATTERNS_FLAG,
   renderTable,
   TIMING_FLAGS,
   TIMING_PATH_RELATIVE,
+  WALL_CLOCK_BUDGET_SUITES,
+  wallClockIgnorePatterns,
 } from "../../scripts/gate/battery-durations";
 
 const ROOT = process.cwd();
@@ -86,6 +90,20 @@ const sorted = (values: readonly string[]): string[] =>
   [...values].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
 
 const sourceOfTool = (): string => read(TOOL_PATH);
+
+const bunfigIgnorePatterns = (): string[] => {
+  const match = /pathIgnorePatterns\s*=\s*\[([^\]]*)\]/u.exec(read("bunfig.toml"));
+  if (match === null) throw new Error("bunfig.toml declares no pathIgnorePatterns");
+  return [...(match[1] ?? "").matchAll(/"([^"]*)"/g)].map((entry) => entry[1] ?? "");
+};
+
+const runBatterySource = (): string => {
+  const source = sourceOfTool();
+  const start = source.indexOf("export const runBattery");
+  const end = source.indexOf("export const renderBattery");
+  if (start < 0 || end <= start) throw new Error("runBattery source not found");
+  return source.slice(start, end);
+};
 
 const importSpecifiers = (source: string): string[] =>
   [...source.matchAll(/(?:from|import)\s+"([^"]+)"/g)].map((match) => match[1] ?? "");
@@ -466,5 +484,114 @@ describe("TC-07 the declared fast tier is a subset of the unchanged aggregate ch
         }
       }
     }
+  });
+});
+
+describe("GH-615 the battery runner's declared wall-clock serial section", () => {
+  test("the declared list holds the three ticket suites and state-fence-wait stays outside", () => {
+    expect([...WALL_CLOCK_BUDGET_SUITES]).toEqual([
+      "tests/behaviour/daemon-foreground-stop-latency.test.ts",
+      "tests/behaviour/projects-performance.test.ts",
+      "tests/conformance/dispatch/dispatch-parity-battery.test.ts",
+    ]);
+    expect(WALL_CLOCK_BUDGET_SUITES).not.toContain("tests/behaviour/state-fence-wait.test.ts");
+    expect(WALL_CLOCK_BUDGET_SUITES.length).toBe(3);
+    for (const suite of WALL_CLOCK_BUDGET_SUITES) {
+      expect(suite.endsWith(".test.ts"), suite).toBe(true);
+    }
+  });
+
+  test("the main child restates bunfig's ignore patterns one glob per occurrence and excludes the declared suites", () => {
+    expect(bunfigIgnorePatterns()).toEqual(["tmp/**", "node_modules/**", "**/dist/**"]);
+    expect([...BUNFIG_IGNORE_PATTERNS]).toEqual(bunfigIgnorePatterns());
+    expect(wallClockIgnorePatterns()).toEqual([
+      ...bunfigIgnorePatterns(),
+      ...WALL_CLOCK_BUDGET_SUITES,
+    ]);
+    expect(new Set(wallClockIgnorePatterns()).size).toBe(wallClockIgnorePatterns().length);
+    const source = sourceOfTool();
+    expect(PATH_IGNORE_PATTERNS_FLAG).toBe("--path-ignore-patterns");
+    expect(source).toMatch(/PATH_IGNORE_PATTERNS_FLAG\}=\$\{pattern\}/u);
+    expect(source).toContain("wallClockIgnorePatterns().map");
+    expect(source).not.toMatch(/path-ignore-patterns[^\n]*join\(/u);
+    const runSource = runBatterySource();
+    expect(runSource).toContain("...pathIgnoreArguments()");
+    expect(runSource).toMatch(/const childArguments = \[[\s\S]*?\.\.\.pathIgnoreArguments\(\)/u);
+    // A join rule: a new elapsed-time budget suite added to the declaration joins
+    // the main child's exclusions through wallClockIgnorePatterns without a second list.
+    const marker = "tests/behaviour/new-elapsed-time-suite.test.ts";
+    const simulated = [...wallClockIgnorePatterns(), marker];
+    expect(simulated).toContain(marker);
+    expect(simulated.slice(0, -1)).toEqual(wallClockIgnorePatterns());
+    expect(runSource).toContain(`...pathIgnoreArguments()`);
+    expect(source).toContain("...BUNFIG_IGNORE_PATTERNS,");
+    expect(source).toContain("...WALL_CLOCK_BUDGET_SUITES,");
+    expect(source).toContain("export const wallClockIgnorePatterns =");
+  });
+
+  test("the existence seam is checked before the final serial child and a missing path is refused by name", () => {
+    const source = sourceOfTool();
+    const runSource = runBatterySource();
+    expect(source).toContain("export type PathExists");
+    expect(source).toContain("readonly pathExists?: PathExists");
+    expect(source).toContain("options.pathExists ?? defaultPathExists(root)");
+    expect(source).toContain("missingDeclaredSuites(WALL_CLOCK_BUDGET_SUITES, pathExists)");
+    expect(source).toContain("missingDeclaredPathDiagnostic(missing)");
+    expect(source).toContain("declared wall-clock budget suite path(s) missing:");
+    expect(source).toContain('export const PATH_IGNORE_PATTERNS_FLAG = "--path-ignore-patterns"');
+    expect(runSource).toContain('"--max-concurrency=1"');
+    expect(runSource).toContain("...WALL_CLOCK_BUDGET_SUITES");
+    const mainIndex = runSource.indexOf("const mainChild = await childRunner");
+    const existsIndex = runSource.indexOf("const pathExists = options.pathExists");
+    const finalArgsIndex = runSource.indexOf("const finalChildArguments =");
+    const finalIndex = runSource.indexOf("const finalChild = await childRunner");
+    expect(mainIndex).toBeGreaterThanOrEqual(0);
+    expect(existsIndex).toBeGreaterThan(mainIndex);
+    expect(finalArgsIndex).toBeGreaterThan(existsIndex);
+    expect(finalIndex).toBeGreaterThan(finalArgsIndex);
+    expect(runSource).toContain("mainChild.code !== 0 ? mainChild.code : finalChild.code");
+  });
+
+  test("one pre-check before any child, one timing truncation, merged report and observable declared order", () => {
+    const runSource = runBatterySource();
+    expect(runSource.split("options.preCheck({ root })").length - 1).toBe(1);
+    expect(
+      runSource.split("writeTimingText(timingAbsolute, EMPTY_TIMING_DOCUMENT)").length - 1,
+    ).toBe(1);
+    expect(runSource.indexOf("options.preCheck({ root })")).toBeLessThan(
+      runSource.indexOf("const mainChild = await childRunner"),
+    );
+    expect(
+      runSource.indexOf("writeTimingText(timingAbsolute, EMPTY_TIMING_DOCUMENT)"),
+    ).toBeLessThan(runSource.indexOf("const mainChild = await childRunner"));
+    expect(runSource).toContain("declared order, not Bun's sorted execution order");
+    expect(runSource).toContain("WALL_CLOCK_BUDGET_SUITES.join(");
+    expect(runSource).toMatch(/TIMING_FLAGS\[0\]\}=\$\{TIMING_PATH_RELATIVE\}/u);
+    const source = sourceOfTool();
+    expect(source).toContain(
+      'const finalArguments = ["test", "--max-concurrency=1", ...budgetRemainder]',
+    );
+    expect(source).toContain("missingDeclaredSuites(budgetRemainder, pathExists)");
+  });
+
+  test("bunfig.toml is unchanged and the declared suites exist without a skip or widened budget", () => {
+    const bunfig = read("bunfig.toml");
+    expect(bunfig).toContain('pathIgnorePatterns = ["tmp/**", "node_modules/**", "**/dist/**"]');
+    expect(bunfig).not.toContain("timeout");
+    for (const suite of WALL_CLOCK_BUDGET_SUITES) {
+      expect(existsSync(join(ROOT, suite)), suite).toBe(true);
+    }
+    const daemon = read("tests/behaviour/daemon-foreground-stop-latency.test.ts");
+    expect(daemon).toContain("toBeLessThanOrEqual(250)");
+    expect(daemon).toContain("toBeLessThanOrEqual(1_000)");
+    expect(daemon).not.toContain("test.skip");
+    const projects = read("tests/behaviour/projects-performance.test.ts");
+    expect(projects).toContain("toBeLessThanOrEqual(500)");
+    expect(projects).toContain("toBeLessThanOrEqual(4_000)");
+    expect(projects).toContain("toBeLessThanOrEqual(10)");
+    expect(projects).not.toContain("test.skip");
+    const parity = read("tests/conformance/dispatch/dispatch-parity-battery.test.ts");
+    expect(parity).toContain("timeout: 60_000");
+    expect(parity).not.toContain("test.skip");
   });
 });
