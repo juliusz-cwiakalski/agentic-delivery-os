@@ -1,10 +1,15 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-615"
-revision: 2
+revision: 3
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-954353e76322b96df2c5871167df1d72"
+  key: "idem-7a341a6f9c5b97957b03e1acd91ba378"
   outcome: "applied"
-blockers: []
+blockers:
+  - ref: 1
+    text: "PH-05-S02 step done is refused by commit message validation (message.subject.path: 'the subject is a path or update <path>'): the derived step subject truncates to 'fix(commit): update doc/spec/features/feature-quality-gates-and-pr.md', matching the path-like rule. Reword PH-05-S02 action to begin with a non-path verb (e.g., 'Reconcile doc/spec/features/feature-quality-gates-and-pr.md ...') keeping scope unchanged; coder cannot revise the contract under role non-goals."
+    owner: "contract-author"
+    due: "PH-05"
+    raisedAt: "2026-12-20T05:02:42.644Z"
 questions: []
 decisions: []
