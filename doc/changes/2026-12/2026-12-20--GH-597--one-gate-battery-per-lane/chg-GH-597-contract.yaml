@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-597"
-revision: 7
+revision: 8
 generatedBy: "contract revise@0.1.0"
 title: "One gate battery per lane at a time, started by the runner"
 kind: "feature"
@@ -96,9 +96,9 @@ decisions:
    why: "DEC-02 and API-1 keep the refused call free of any record or capsule append; the ticket's observability requirement is met by naming the lane and the unrecorded battery in the lane's command-result record while leaving gate outcome payloads and the data-flagged state contract unchanged; recording a capsule event or telemetry would expand scope and change pinned capsule/state contracts.", consequences: ["The refusal is traceable in the lane's returned error envelope with lane, unrecorded battery and remediation hint", "No persisted refusal record is added (NG-06); gate outcome payloads stay unchanged", "A persisted refusal record or alert remains a later option if operators need one"], status: "accepted"}
   openQuestions:
   - {id: "OQ-01", question: "Should an abandoned in-flight battery marker be recovered automatically by process-liveness or a time-to-live instead of requiring operator removal?",
-   default: "No for this change: the refusal names the lane and the unrecorded battery and the marker is never stolen, matching the delivered change-lock staleness posture; automatic recovery is left to a follow-up if operators ask for it."}
-  - {id: "OQ-02", question: "Should the `verify gate-run` tier verb and other future battery starters be guarded by the same per-lane in-flight marker?",
-   default: "Not in this change: the guard covers the battery-starting modes of `verify gates` named by the ticket (`verify gates` merge battery and `--quality-gates`); `--head` starts no battery and `verify gate-run` stays unchanged; align it with GH-582 or a follow-up if it becomes a lane battery starter."}
+   default: "No automatic steal for this change: a marker older than `VERIFY_GATES_BATTERY_STALE_MS` (1,800,000 ms) is reported as `overStale: true` with ageMs, the refusal summary and remediationHint name the marker path, and `feature-verify-gates.md` documents operator removal of that named marker file after confirming no battery is running; this differs from the change lock (`change.lock.busy` retryable true with ageMs/overStale) because the reused `verify.gates.unavailable` row is non-retryable and its hint is overridden per refusal (DEC-02); automatic recovery is a follow-up if operators ask."}
+  - {id: "OQ-02", question: "Should the `verify gate-run` tier verb (including the dispatch engine open-lane sync leg that calls `runGateRun`), the direct `/check` and `/check-fix` aggregate runs and other future battery starters be guarded by the same per-lane in-flight marker?",
+   default: "Not in this change: the guard covers the battery-starting modes of `verify gates` named by the ticket (merge battery single-target and member-set, and `--quality-gates`); `--head` starts no battery; `verify gate-run` (including the dispatch open-lane sync leg at production.ts lines 11235-11243), `/check` and `/check-fix` direct aggregate runs stay unchanged; align them with GH-582 or a follow-up ticket if a lane battery starter needs the guard."}
   - {id: "OQ-03", question: "Should a second unrecorded-battery refusal carry its own error-table identity instead of reusing `verify.gates.unavailable`?",
    default: "No for this change: reuse `verify.gates.unavailable` so no error-table identity count or taxonomy document changes; revisit only if operators need to distinguish concurrency refusal from unreadable gate evidence."}
 proofs:
