@@ -952,10 +952,7 @@ const observeTail = (
     // An empty tail bridges (branch b) only when the reader verified the
     // empty window: the dispatch-family observer does not receive evidence,
     // and its successful reader already carries the verified-empty contract.
-    if (
-      evidence !== undefined &&
-      (!evidence.verifiedEmpty || evidence.recordCount !== 0)
-    ) {
+    if (evidence !== undefined && (!evidence.verifiedEmpty || evidence.recordCount !== 0)) {
       tracker.allEmptyVerified = false;
     }
     return;
