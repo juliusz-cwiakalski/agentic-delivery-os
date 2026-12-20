@@ -347,7 +347,7 @@ work:
     - {path: "tests/types/cross-repository-report.type-test.ts", reason: "existing reference to pre-existing identifier CrossRepositoryDefinitionOfDone from declared source path packages/core/src/contracts/verify-gates.ts; GH-597 leaves its behavior unchanged while adding the per-lane gate-battery guard"}
     - {path: "tests/types/verify-gates-suite-map.type-test.ts", reason: "existing reference to pre-existing identifier VerifyGateCitation from declared source path packages/core/src/contracts/verify-gates.ts; GH-597 leaves its behavior unchanged while adding the per-lane gate-battery guard"}
 flags:
-  active: ["contract"]
+  active: ["contract", "thin-coverage"]
   removed: []
   risks: []
 notes:
