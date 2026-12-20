@@ -239,7 +239,7 @@ export type VerifyGatesCommandRuntime = {
     readonly changeRef: string;
     readonly headSha: string;
     readonly overall: string;
-  }) => Promise<void> | void;
+  }) => Promise<readonly string[] | void> | readonly string[] | void;
 };
 
 const SHARED_GATE_REASON = "shared: see first gate";
@@ -358,8 +358,16 @@ const appendGateCapsule = (
   }
 };
 
-type VerifyGatesFailure = { readonly ok: false; readonly error: Record<string, unknown> };
-type VerifyGatesSuccess = { readonly ok: true; readonly data: Record<string, unknown> };
+type VerifyGatesFailure = {
+  readonly ok: false;
+  readonly error: Record<string, unknown>;
+  readonly warnings?: readonly string[];
+};
+type VerifyGatesSuccess = {
+  readonly ok: true;
+  readonly data: Record<string, unknown>;
+  readonly warnings?: readonly string[];
+};
 
 const GRAMMAR_SUMMARY = "result=failed; variant=unknown; missing=-";
 
@@ -735,13 +743,17 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
       headSha: record.headSha,
       gates: evaluated.gates,
     });
+    let landingWarnings: readonly string[] = [];
     if (runtime.afterBatteryEvaluation !== undefined) {
       try {
-        await runtime.afterBatteryEvaluation({
+        const hook = await runtime.afterBatteryEvaluation({
           changeRef: ref,
           headSha: record.headSha,
           overall: evaluated.overall,
         });
+        if (Array.isArray(hook)) {
+          landingWarnings = hook.filter((entry): entry is string => typeof entry === "string");
+        }
       } catch {
         // The held-landing evaluator is non-gating on the verify outcome.
       }
@@ -757,7 +769,11 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
         ...breadthFields(citation),
         ...(capsule === undefined ? {} : { capsule }),
       };
-      return { ok: true, data } satisfies VerifyGatesSuccess;
+      return {
+        ok: true,
+        data,
+        ...(landingWarnings.length === 0 ? {} : { warnings: landingWarnings }),
+      } satisfies VerifyGatesSuccess;
     }
     const summary = renderVerifyGatesFailureSummary(evaluated);
     const failed = (kind: string, code: string): VerifyGatesFailure => ({
@@ -768,6 +784,7 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
         summary,
         ...(capsule === undefined ? {} : { capsule }),
       },
+      ...(landingWarnings.length === 0 ? {} : { warnings: landingWarnings }),
     });
     if (evaluated.overall === "fail") {
       return failed("verify", "verify.gates.failed");

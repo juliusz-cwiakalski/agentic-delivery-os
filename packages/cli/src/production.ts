@@ -177,8 +177,14 @@ import type {
 import {
   type AuthorityEvidence,
   aggregateProjectMemberOutcomes,
+  LANDING_WAKE_BRIEF_MAX_CHARS,
+  LANDING_WAKE_QUESTION_OPTIONS,
+  LANDING_WAKE_VERIFICATION_MAX_CHARS,
+  landingWakeQuestionId,
+  type LandingActionOutcome,
   type LandingAppendResult,
   type LandingCiFact,
+  type LandingClassification,
   type LandingDecisionRecordsRead,
   type LandingFindingsFact,
   type LandingHeadRead,
@@ -477,6 +483,7 @@ import type {
 } from "@delivery-os/core/contracts";
 import {
   type AdapterContract,
+  BLOCKER_MAX_QUESTION_CHARS,
   BLOCKER_QUESTION_PAYLOAD_SCHEMA,
   type BlockerQuestionRecord,
   type BrandIdentity,
@@ -6052,7 +6059,24 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const read = await client.readWorkflowRunEvidence(sha, MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT, {
           failingChecks: options.failingChecks,
         });
-        return read.ok ? { ok: true, value: read.value } : { ok: false, code: read.code };
+        if (read.ok) return { ok: true, value: read.value };
+        // A provider without an Actions runs read (404) contributes no workflow-run
+        // evidence; the check-run page remains the decisive red/green fact.
+        if (read.code === "provider.not-found") {
+          return {
+            ok: true,
+            value: {
+              runs: [],
+              workflowStartFailed: false,
+              startupFailureWorkflows: [],
+              rerunPassedChecks: [],
+              pageItemCount: 0,
+              truncated: false,
+              requestsUsed: 1,
+            },
+          };
+        }
+        return { ok: false, code: read.code };
       },
     });
 
@@ -6334,6 +6358,192 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
     };
 
+    /** Append the deterministic landing wake question once; an existing id is success. */
+    const appendLandingWakeQuestionOnce = (
+      question: BlockerQuestionRecord,
+    ): LandingAppendResult => {
+      try {
+        const current = readBlockerLedger(store);
+        if (!current.ok) return { ok: false, code: current.error.code };
+        if (current.value.questions.some((entry) => entry.id === question.id)) {
+          return { ok: true };
+        }
+        const appended = appendBlockerQuestion(store, {
+          record: question,
+          fenceToken: newFenceToken(),
+          current: current.value,
+        });
+        if (appended.ok) return { ok: true };
+        const again = readBlockerLedger(store);
+        if (again.ok && again.value.questions.some((entry) => entry.id === question.id)) {
+          return { ok: true };
+        }
+        return { ok: false, code: appended.error.code };
+      } catch {
+        return { ok: false, code: "state.unreadable" };
+      }
+    };
+
+    /** The bounded gate-wake question, brief and verification payload for one change/head. */
+    const landingGateWakeFor = (input: {
+      readonly changeRef: string;
+      readonly headSha: string;
+      readonly nowIso: string;
+      readonly classification: LandingClassification & { readonly kind: "classified" };
+    }): {
+      readonly question: BlockerQuestionRecord;
+      readonly wake: import("@delivery-os/core/contracts").MergeLandingWake;
+    } => {
+      const questionId = landingWakeQuestionId(input.changeRef, input.headSha);
+      const rawQuestion = `Owner gate open for ${input.changeRef}: choose sign, waive with recorded reason, or bounce?`;
+      const question =
+        Array.from(rawQuestion).length <= BLOCKER_MAX_QUESTION_CHARS
+          ? rawQuestion
+          : `${Array.from(rawQuestion).slice(0, BLOCKER_MAX_QUESTION_CHARS - 1).join("")}…`;
+      const rawBrief = `${input.changeRef} is at pr with an open owner gate; the engine never lands a gate change. Choose sign the owner gate, waive with recorded reason, or bounce with resume prompt.`;
+      const brief =
+        Array.from(rawBrief).length <= LANDING_WAKE_BRIEF_MAX_CHARS
+          ? rawBrief
+          : `${Array.from(rawBrief).slice(0, LANDING_WAKE_BRIEF_MAX_CHARS - 1).join("")}…`;
+      const sources =
+        input.classification.ownerGates.length === 0
+          ? "owner-gate"
+          : input.classification.ownerGates.join(",");
+      const rawVerification = `head=${input.headSha.slice(0, 12)} gateSet=${input.classification.verdict.gateSet.schemaVersion} result=${input.classification.verdict.result} owner-gate=${sources}`;
+      const verification =
+        Array.from(rawVerification).length <= LANDING_WAKE_VERIFICATION_MAX_CHARS
+          ? rawVerification
+          : `${Array.from(rawVerification).slice(0, LANDING_WAKE_VERIFICATION_MAX_CHARS - 1).join("")}…`;
+      return {
+        question: {
+          schemaId: BLOCKER_QUESTION_PAYLOAD_SCHEMA,
+          id: questionId,
+          type: "decision-needed",
+          audience: "owner",
+          lane: input.changeRef,
+          ref: input.changeRef,
+          question,
+          options: [...LANDING_WAKE_QUESTION_OPTIONS],
+          askedAt: input.nowIso,
+        },
+        wake: { questionId, wokenAt: input.nowIso, brief, verification },
+      };
+    };
+
+    /** The bounded failure outcome text for an unfinished landing decision. */
+    const landingFailureOutcomeOf = (failure: {
+      readonly evidence: {
+        readonly requestState?: string;
+        readonly detail?: string;
+      };
+    }): string => {
+      const candidate = failure.evidence.requestState ?? failure.evidence.detail;
+      return typeof candidate === "string" && candidate.length > 0 ? candidate : "refused";
+    };
+
+    /** Run the flag-on landing action for one classification. */
+    const performLandingAction = async (input: {
+      readonly changeRef: string;
+      readonly headSha: string;
+      readonly nowIso: string;
+      readonly nowMs: number;
+      readonly classification: LandingClassification;
+      readonly engineOwned: boolean;
+    }): Promise<LandingActionOutcome> => {
+      if (!input.engineOwned || input.classification.kind !== "classified") {
+        return { applied: false, engineOwned: input.engineOwned };
+      }
+      const { classification } = input;
+      if (classification.class === "held") {
+        return { applied: false, engineOwned: true };
+      }
+      if (classification.class === "gate") {
+        const built = landingGateWakeFor({
+          changeRef: input.changeRef,
+          headSha: input.headSha,
+          nowIso: input.nowIso,
+          classification,
+        });
+        const appended = appendLandingWakeQuestionOnce(built.question);
+        if (!appended.ok) {
+          return {
+            applied: false,
+            engineOwned: true,
+            ...(appended.code === undefined
+              ? {}
+              : { reportedCode: appended.code, reportedOutcome: "wake-append-failed" }),
+          };
+        }
+        return { applied: false, engineOwned: true, wake: built.wake };
+      }
+      // Ready / land only; a gate or held classification never reaches the transaction.
+      if (classification.class !== "ready" || classification.action !== "land") {
+        return { applied: false, engineOwned: true };
+      }
+      try {
+        const configRead = merge.readConfig(input.changeRef);
+        if (!configRead.ok) {
+          return {
+            applied: false,
+            engineOwned: true,
+            failure: { code: configRead.code, outcome: "config-refused" },
+            reportedCode: configRead.code,
+            reportedOutcome: "config-refused",
+          };
+        }
+        const run = () =>
+          runMergeTransaction({
+            changeRef: input.changeRef,
+            dryRun: false,
+            reland: false,
+            waiverDeclarations: [],
+            config: configRead.config,
+            ports: merge.createPorts(input.changeRef),
+          });
+        const outcome = merge.runSerialized
+          ? await merge.runSerialized(input.changeRef, run)
+          : await run();
+        if (outcome.kind === "merged") {
+          merge.releasePeakParks?.(input.changeRef);
+          return {
+            applied: true,
+            engineOwned: true,
+            landing: {
+              transactionKey: `merge.transaction:${input.changeRef}`,
+              ...(outcome.report.squashSha.length === 0
+                ? {}
+                : { squashSha: outcome.report.squashSha }),
+            },
+          };
+        }
+        if (outcome.kind === "refused") {
+          const outcomeText = landingFailureOutcomeOf(outcome.failure);
+          return {
+            applied: false,
+            engineOwned: true,
+            failure: { code: outcome.failure.code, outcome: outcomeText },
+            reportedCode: outcome.failure.code,
+            reportedOutcome: outcomeText,
+          };
+        }
+        return {
+          applied: false,
+          engineOwned: true,
+          failure: { code: "merge.landing-unverified", outcome: "dry-run" },
+          reportedCode: "merge.landing-unverified",
+          reportedOutcome: "dry-run",
+        };
+      } catch {
+        return {
+          applied: false,
+          engineOwned: true,
+          failure: { code: "merge.transaction-aborted", outcome: "unexpected" },
+          reportedCode: "merge.transaction-aborted",
+          reportedOutcome: "unexpected",
+        };
+      }
+    };
+
     /** The verified landing-decision read for one change. */
     const readLandingDecisionsPort = (changeRef: string): LandingDecisionRecordsRead => {
       const read = readMergeLandingDecisions(store, changeRef);
@@ -6385,12 +6595,30 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             readOwnerGates: landingOwnerGatesFor,
             readLandingDecisions: readLandingDecisionsPort,
             appendLandingDecision: appendLandingDecisionPort,
+            appendWakeQuestion: appendLandingWakeQuestionOnce,
+            performAction: performLandingAction,
             serializationKey: landingSerializationKey,
           },
         );
       } catch {
         return undefined;
       }
+    };
+
+    /** Bounded warning disclosure for an unfinished engine-owned landing. */
+    const landingWarningsOf = (result: unknown): readonly string[] => {
+      const failure = (
+        result as
+          | {
+              readonly record?: {
+                readonly failure?: { readonly code?: string; readonly outcome?: string };
+              };
+            }
+          | undefined
+      )?.record?.failure;
+      if (failure?.code === undefined) return [];
+      const outcome = failure.outcome ?? "unfinished";
+      return [`landing.engine-owned: outcome=failed; condition=${failure.code}; state=${outcome}`];
     };
 
     /** The resident-daemon landing duty: bounded open-request enumeration, folded pr only. */
@@ -6490,10 +6718,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       readShape: workflowShapeOf,
       afterBatteryEvaluation: async ({ changeRef, headSha }) => {
         await runHeldLandingEvaluation(changeRef);
-        await runLandingPass(
+        const landed = await runLandingPass(
           changeRef,
           /^[0-9a-f]{40}$/iu.test(headSha) ? { headSha } : undefined,
         );
+        return landingWarningsOf(landed);
       },
       // GH-388 (DEC-1, F-1): the shipped composition supplies the delivered
       // fenced, post-append-verified merge-ledger append as the verify-gates

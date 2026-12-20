@@ -734,3 +734,182 @@ describe("GH-565 AC-03 bounded landing pass shadow record", () => {
     expect(records).toHaveLength(0);
   });
 });
+
+describe("GH-565 AC-04/AC-05/AC-07 flag-on bounded pass actions", () => {
+  const HEAD = "d".repeat(40);
+  const NOW = "2026-12-20T12:00:00.000Z";
+  const GATE_SET = {
+    schemaVersion: "delivery.merge.gates.v1",
+    ids: ["lifecycle-finalization", "ci-green", "push-parity", "owner-gate", "squash-preflight", "tracker-freshness"],
+  };
+  const portsFor = (options: {
+    readonly records: Record<string, unknown>[];
+    readonly classification?: {
+      readonly openItemsOwnerGate?: boolean;
+      readonly ci?: { readonly ok: true; readonly green: boolean };
+      readonly findings?: { readonly ok: true; readonly findings: readonly { id: string; status: string }[] };
+    };
+    readonly action?: (input: Record<string, unknown>) => Record<string, unknown>;
+  }) => {
+    const calls: Record<string, unknown>[] = [];
+    const ports = {
+      readWorkflowState: () => "pr",
+      readConfig: () => ({ ok: true as const, engineOwned: true, gateSet: GATE_SET }),
+      readHead: () => ({ ok: true as const, headSha: HEAD }),
+      readVerdict: () => ({
+        ok: true as const,
+        ready: true,
+        result: "verified",
+        verifiedAt: NOW,
+        headSha: HEAD,
+        gateSet: GATE_SET,
+      }),
+      readCi: () => options.classification?.ci ?? { ok: true as const, green: true },
+      readFindings: () =>
+        options.classification?.findings ?? { ok: true as const, findings: [] },
+      readOwnerGates: () => ({
+        ok: true,
+        openItemsOwnerGate: options.classification?.openItemsOwnerGate === true,
+        activeFlags: [],
+        signedFlags: [],
+        touchesMap: false,
+        trackerLabels: [],
+      }),
+      readLandingDecisions: () => ({ ok: true as const, records: options.records as never }),
+      appendLandingDecision: (record: unknown) => {
+        options.records.push(record as Record<string, unknown>);
+        return { ok: true as const };
+      },
+      performAction: (input: Record<string, unknown>) => {
+        calls.push(input);
+        return (options.action ?? (() => ({ applied: false, engineOwned: true })))(input);
+      },
+    };
+    return { ports, calls };
+  };
+
+  test("ready flag-on lands once, records applied true and the landing reference, and replays with no second action", async () => {
+    const records: Record<string, unknown>[] = [];
+    const { ports, calls } = portsFor({
+      records,
+      action: () => ({
+        applied: true,
+        engineOwned: true,
+        landing: { transactionKey: "merge.transaction:GH-565", squashSha: "c".repeat(40) },
+      }),
+    });
+    const first = await evaluateMergeLanding(
+      { changeRef: "GH-565", nowMs: Date.parse(NOW), nowIso: NOW },
+      ports as never,
+    );
+    expect(first.outcome).toBe("recorded");
+    expect(calls).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      class: "ready",
+      action: "land",
+      applied: true,
+      engineOwned: true,
+      landing: { transactionKey: "merge.transaction:GH-565", squashSha: "c".repeat(40) },
+    });
+    const repeat = await evaluateMergeLanding(
+      { changeRef: "GH-565", nowMs: Date.parse(NOW), nowIso: NOW },
+      ports as never,
+    );
+    expect(repeat.outcome).toBe("unchanged");
+    expect(calls).toHaveLength(1);
+    expect(records).toHaveLength(1);
+  });
+
+  test("gate flag-on records the bounded wake once and never applies a landing", async () => {
+    const records: Record<string, unknown>[] = [];
+    const wake = {
+      questionId: `q-landing-GH-565-${HEAD.slice(0, 12)}`,
+      wokenAt: NOW,
+      brief: "GH-565 gate",
+      verification: `head=${HEAD.slice(0, 12)} owner-gate=open-items`,
+    };
+    const { ports, calls } = portsFor({
+      records,
+      classification: { openItemsOwnerGate: true },
+      action: () => ({ applied: false, engineOwned: true, wake }),
+    });
+    const result = await evaluateMergeLanding(
+      { changeRef: "GH-565", nowMs: Date.parse(NOW), nowIso: NOW },
+      ports as never,
+    );
+    expect(result.outcome).toBe("recorded");
+    expect(calls).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      class: "gate",
+      action: "wake",
+      applied: false,
+      engineOwned: true,
+      wake,
+    });
+    expect(records[0]).not.toHaveProperty("landing");
+    const repeat = await evaluateMergeLanding(
+      { changeRef: "GH-565", nowMs: Date.parse(NOW), nowIso: NOW },
+      ports as never,
+    );
+    expect(repeat.outcome).toBe("unchanged");
+    expect(calls).toHaveLength(1);
+  });
+
+  test("held flag-on records applied false with no wake and handoff action is called once", async () => {
+    const records: Record<string, unknown>[] = [];
+    const { ports, calls } = portsFor({
+      records,
+      classification: { ci: { ok: true, green: false } },
+      action: () => ({ applied: false, engineOwned: true }),
+    });
+    const result = await evaluateMergeLanding(
+      { changeRef: "GH-565", nowMs: Date.parse(NOW), nowIso: NOW },
+      ports as never,
+    );
+    expect(result.outcome).toBe("recorded");
+    expect(calls).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      class: "held",
+      reason: "ci-not-green",
+      action: "hold",
+      applied: false,
+      engineOwned: true,
+    });
+    expect(records[0]).not.toHaveProperty("wake");
+    expect(records[0]).not.toHaveProperty("landing");
+    expect(records[0]).not.toHaveProperty("failure");
+  });
+
+  test("an unfinished landing records the closed failure and repeat performs no retry", async () => {
+    const records: Record<string, unknown>[] = [];
+    const { ports, calls } = portsFor({
+      records,
+      action: () => ({
+        applied: false,
+        engineOwned: true,
+        failure: { code: "merge.landing-unverified", outcome: "landing-unverified" },
+        reportedCode: "merge.landing-unverified",
+        reportedOutcome: "landing-unverified",
+      }),
+    });
+    const result = await evaluateMergeLanding(
+      { changeRef: "GH-565", nowMs: Date.parse(NOW), nowIso: NOW },
+      ports as never,
+    );
+    expect(result.outcome).toBe("recorded");
+    expect(records[0]).toMatchObject({
+      class: "ready",
+      action: "land",
+      applied: false,
+      engineOwned: true,
+      failure: { code: "merge.landing-unverified", outcome: "landing-unverified" },
+    });
+    const repeat = await evaluateMergeLanding(
+      { changeRef: "GH-565", nowMs: Date.parse(NOW), nowIso: NOW },
+      ports as never,
+    );
+    expect(repeat.outcome).toBe("unchanged");
+    expect(calls).toHaveLength(1);
+    expect(records).toHaveLength(1);
+  });
+});

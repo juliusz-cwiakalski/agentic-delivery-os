@@ -177,6 +177,23 @@ export const landingDecisionMatches = (
   existing.engineOwned === candidate.engineOwned &&
   existing.failure?.code === candidate.failure?.code;
 
+/** True when an existing decision already covers this classification mode. */
+const landingDecisionCovers = (
+  existing: MergeLandingDecisionRecord,
+  input: {
+    readonly changeRef: string;
+    readonly headSha: string;
+    readonly classification: LandingClassification & { readonly kind: "classified" };
+    readonly engineOwned: boolean;
+  },
+): boolean =>
+  existing.changeRef === input.changeRef &&
+  existing.headSha === input.headSha &&
+  existing.class === input.classification.class &&
+  existing.reason === input.classification.reason &&
+  existing.action === input.classification.action &&
+  existing.engineOwned === input.engineOwned;
+
 /** The closed shadow record for one classification at one head. */
 export const landingShadowRecord = (input: {
   readonly changeRef: string;
@@ -255,15 +272,13 @@ export const evaluateMergeLanding = async (
         engineOwned: config.engineOwned,
       };
     }
-    const candidate = landingShadowRecord({
-      changeRef: input.changeRef,
-      headSha,
-      classification,
-      engineOwned: config.engineOwned,
-      recordedAt: input.nowIso,
-    });
     const existing = existingRead.records.find((record) =>
-      landingDecisionMatches(record, candidate),
+      landingDecisionCovers(record, {
+        changeRef: input.changeRef,
+        headSha,
+        classification,
+        engineOwned: config.engineOwned,
+      }),
     );
     if (existing !== undefined) {
       return {
@@ -276,6 +291,43 @@ export const evaluateMergeLanding = async (
         engineOwned: config.engineOwned,
       };
     }
+    let action: LandingActionOutcome | undefined;
+    if (config.engineOwned && ports.performAction !== undefined) {
+      action = await ports.performAction({
+        changeRef: input.changeRef,
+        headSha,
+        nowIso: input.nowIso,
+        nowMs: input.nowMs,
+        classification,
+        engineOwned: config.engineOwned,
+      });
+    }
+    const candidate: MergeLandingDecisionRecord = config.engineOwned
+      ? {
+          schema: MERGE_LANDING_DECISION_SCHEMA,
+          changeRef: input.changeRef,
+          headSha,
+          class: classification.class,
+          ...(classification.reason === undefined ? {} : { reason: classification.reason }),
+          action: classification.action,
+          applied:
+            classification.class === "ready" && classification.action === "land"
+              ? action?.applied === true
+              : false,
+          engineOwned: true,
+          verdict: classification.verdict,
+          ...(action?.wake === undefined ? {} : { wake: action.wake }),
+          ...(action?.landing === undefined ? {} : { landing: action.landing }),
+          ...(action?.failure === undefined ? {} : { failure: action.failure }),
+          recordedAt: input.nowIso,
+        }
+      : landingShadowRecord({
+          changeRef: input.changeRef,
+          headSha,
+          classification,
+          engineOwned: false,
+          recordedAt: input.nowIso,
+        });
     const appended = await ports.appendLandingDecision(candidate);
     if (!appended.ok) return unavailable(input.changeRef, appended.code);
     return {
