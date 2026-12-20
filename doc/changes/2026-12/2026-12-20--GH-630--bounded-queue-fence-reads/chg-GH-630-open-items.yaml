@@ -1,0 +1,14 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-630"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-36645418d040e75bfe1bebaafb39e1ec"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "Pre-code reading round 1 for GH-630 is blocked: two @readiness-reviewer delegations failed with the agent-provider error 'Weekly/Monthly Limit Exhausted. Your limit will reset at 2026-12-25 13:53:15' producing zero findings, verdict or commits. Contract revision 11 passes lint and preflight (8 checks, 0 misses); head b60fdf17f. Owner action: restore the readiness-reviewer provider quota or configure a fallback model, then resume the lane to run pre_code_read round 1 before any coder phase."
+    owner: "owner"
+    askedAt: "2026-12-20T09:48:43.101Z"
+decisions: []
