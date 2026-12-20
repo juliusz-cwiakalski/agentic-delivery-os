@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-615"
-revision: 21
+revision: 22
 generatedBy: "contract revise@0.1.0"
 title: "Serialize wall-clock budget tests, declare test timeouts and inject the park clock"
 kind: "fix"
@@ -217,25 +217,33 @@ work:
         nextInputs: []
     - id: "PH-05"
       title: "Reconcile peak, gate and testing docs"
-      goal: "doc/spec/features/feature-peak-pausing.md, doc/spec/features/feature-quality-gates-and-pr.md, doc/spec/nonfunctional.md and .ai/rules/testing-strategy.md state the wall-clock budget serial section, explicit per-test timeout policy, injected-clock park determinism coverage and observability requirement, with front matter last_updated: 2026-12-19 and related_changes including GH-615 where declared."
+      goal: "The four docs state the wall-clock budget serial section (main child restating bunfig ignore patterns plus final serial child, declared order not execution, host residual), explicit per-test timeout policy accepting both forms with the 30 000 ms judgment floor, injected-clock park determinism coverage and observability, cite TDR-0097 where they state the policy, with front matter last_updated: 2026-12-19 and related_changes including GH-615 where declared; the companion record doc/decisions/TDR-0097-serial-wall-clock-budget-section-and-test-timeouts.md (Proposed) and its row/paragraph in doc/decisions/00-index.md are declared for PM commit and left unchanged by implementation."
       criteria: ["AC-05"]
       paths:
         - "doc/spec/features/feature-peak-pausing.md"
         - "doc/spec/features/feature-quality-gates-and-pr.md"
         - "doc/spec/nonfunctional.md"
         - ".ai/rules/testing-strategy.md"
+        - {path: "doc/decisions/TDR-0097-serial-wall-clock-budget-section-and-test-timeouts.md", edit: "add"}
+        - "doc/decisions/00-index.md"
       steps:
         - id: "PH-05-S01"
-          action: "Update feature-peak-pausing.md section 10 testing table to state the injected-clock park decision coverage (including TC-POL-CFG-003 in tests/behaviour/provider-policy-adoption.test.ts and peak-pause hermeticity) and the wall-clock budget serial section/timeout policy; reconcile front matter last_updated: 2026-12-19 and links.related_changes including GH-615."
+          action: "Update feature-peak-pausing.md section 10 testing table to state the injected-clock park decision coverage (including TC-POL-CFG-003 in tests/behaviour/provider-policy-adoption.test.ts and peak-pause hermeticity) and the wall-clock budget serial section/timeout policy including the host/load residual and state-fence-wait outside the list; cite TDR-0097 where it states the policy; reconcile front matter last_updated: 2026-12-19 and links.related_changes including GH-615."
           paths:
             - "doc/spec/features/feature-peak-pausing.md"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-05-S02"
-          action: "Update feature-quality-gates-and-pr.md to describe the two-phase battery (main child excluding declared wall-clock budget suites then one final serial child with --max-concurrency=1, one pre-check before any child, merged timing report, combined exit code) and the explicit per-test timeout policy, reconcile front matter last_updated: 2026-12-19 and related_changes including GH-615; update nonfunctional.md NFR-TOOL-003 with the serial wall-clock budget section, explicit timeout policy and failure observability statement and add GH-615 to related_changes; update .ai/rules/testing-strategy.md battery reporting and timeout rule accordingly."
+          action: "Update feature-quality-gates-and-pr.md to describe the two-phase battery (main child excluding declared wall-clock budget suites and restating bunfig's tmp/**, node_modules/** and **/dist/** ignores as repeated --path-ignore-patterns occurrences one glob per occurrence, then one final serial child with --max-concurrency=1, one pre-check before any child, timing file truncated once and both children's rows merged, first non-zero exit code, declared order not execution order, host load residual) and the explicit per-test timeout policy accepting both Bun forms with the 30 000 ms judgment floor, citing TDR-0097; reconcile front matter last_updated: 2026-12-19 and related_changes including GH-615; update nonfunctional.md NFR-TOOL-003 with the serial wall-clock budget section, explicit timeout policy, failure observability and host residual and add GH-615 and TDR-0097 reference; update .ai/rules/testing-strategy.md battery reporting and timeout rule (both forms, floor judgment, host residual) and cite TDR-0097."
           paths:
             - "doc/spec/features/feature-quality-gates-and-pr.md"
             - "doc/spec/nonfunctional.md"
             - ".ai/rules/testing-strategy.md"
+          verify: [{cite: "cmd-docs"}]
+        - id: "PH-05-S03"
+          action: "Confirm the companion record doc/decisions/TDR-0097-serial-wall-clock-budget-section-and-test-timeouts.md (Proposed; owner acceptance at the GH-615 pull-request review) and its one row and paragraph in doc/decisions/00-index.md are committed by PM through `jaiship commit GH-615 --wait-ms 120000`; implementation edits neither file's content. Ensure the four reconciled docs cite TDR-0097 and state the corrected mechanics (bunfig ignore restatement, declared order not execution, host residual, both timeout forms, 30 000 ms judgment floor); run cmd-docs green."
+          paths:
+            - {path: "doc/decisions/TDR-0097-serial-wall-clock-budget-section-and-test-timeouts.md", edit: "add"}
+            - "doc/decisions/00-index.md"
           verify: [{cite: "cmd-docs"}]
       verify: [{cite: "cmd-docs"}]
       dependsOn: ["PH-03", "PH-04"]
