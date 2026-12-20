@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-582"
-revision: 19
+revision: 20
 generatedBy: "contract path-sync@0.1.0"
 title: "Limit lifecycle gate battery concurrency to two"
 kind: "feature"
@@ -172,6 +172,7 @@ work:
         - {path: "tests/behaviour/verify-gates-lifecycle.test.ts", access: "read"}
         - {path: "tests/checks/config-default-positions.test.ts", access: "read"}
         - {path: "tests/acceptance/gh-582-gate-battery-concurrency-limit.acceptance.test.ts", access: "read"}
+        - {path: "tests/behaviour/gh-582-gate-battery-slot-contention.test.ts", edit: "add"}
       steps:
         - id: "PH-02-S01"
           action: "Record the characterization baseline before any source edit: run cmd-pins (including port-contract-inventory, operator-contract-invariance and queue-bounds) and cmd-typecheck green on the tree with the PH-01 acceptance tests added, pinning the delivered capsule optional five-key set, the delivered verify branch four-key order, configurationKeyCount 137, the inventory allowances and the queue-bounds forbidden-word guard; edit no file in this step."
