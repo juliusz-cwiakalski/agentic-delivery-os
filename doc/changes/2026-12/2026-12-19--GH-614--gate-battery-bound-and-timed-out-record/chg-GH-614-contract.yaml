@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 82
+revision: 83
 generatedBy: "contract revise@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
@@ -336,7 +336,7 @@ work:
             - {path: "tests/acceptance/capsule-additive-keys.acceptance.test.ts", access: "read"}
           verify: [{cite: "cmd-quality-gates-evidence"}, {cite: "cmd-suite-map-contract"}, {cite: "cmd-operator-invariance"}, {cite: "cmd-capsule-contract"}, {cite: "cmd-preflight-pass"}, {cite: "cmd-acceptance"}, {cite: "cmd-t5-current-truth"}, {cite: "cmd-gates-output"}, {cite: "cmd-gates-persistence"}, {cite: "cmd-gates-lifecycle"}, {cite: "cmd-content-inventory"}, {cite: "cmd-port-inventory"}, {cite: "cmd-docs"}, {cite: "cmd-typecheck"}]
         - id: "PH-05-S02"
-          action: "Confirm the release and spec-reconciliation obligations: the declared aggregate command scripts.check and its step list are unchanged, the release changeset `.changeset/gh-614-quality-gates-bound-minor.md` lists the five fixed-group packages at minor so the aggregate changeset-precheck step 4 passes, the gate-set identity delivery.quality-gates.v1, reasons aggregate-check-passed/aggregate-check-failed/aggregate-check-timed-out and merge identity delivery.merge.gates.v1 are unchanged, packages/core/src/contracts/error-table.ts has no new row, the operator contract baseline configurationKeyCount is 138, CAPSULE_PAYLOAD_FIELDS['gate.outcome'].optional contains elapsedMs and steps with tests/structure/capsule-contract.test.ts and tests/behaviour/preflight-pass.test.ts green, tests/acceptance/capsule-additive-keys.acceptance.test.ts is green and no coder phase edited it, doc/spec/features/feature-capsule.md states seven optional keys with doc-conformance and t5-current-truth green, the seven reconciled docs including feature-state-layer.md and its quality-gates-runs.jsonl pin are current and the aggregate ts-aggregate gate passes over the completed change."
+          action: "Confirm release and spec-reconciliation obligations: declared aggregate command scripts.check and its step list unchanged; release changeset `.changeset/gh-614-quality-gates-bound-minor.md` lists five fixed-group packages at minor so changeset-precheck step 4 passes; gate-set identity delivery.quality-gates.v1, reasons aggregate-check-passed/aggregate-check-failed/aggregate-check-timed-out and merge identity delivery.merge.gates.v1 unchanged; packages/core/src/contracts/error-table.ts has no new row; operator baseline configurationKeyCount 138; CAPSULE_PAYLOAD_FIELDS['gate.outcome'].optional contains elapsedMs and steps with capsule-contract and preflight-pass tests green; acceptance test green and not edited by coder phases; feature-capsule.md states seven optional keys with doc-conformance and t5-current-truth green; seven reconciled docs including feature-state-layer.md and quality-gates-runs.jsonl pin current; aggregate ts-aggregate gate passes."
           paths:
             - {path: "package.json", access: "read"}
             - {path: "doc/spec/features/feature-verify-gates.md", access: "read"}
