@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-597"
-revision: 23
-generatedBy: "contract path-sync@0.1.0"
+revision: 24
+generatedBy: "contract set@0.1.0"
 title: "One gate battery per lane at a time, started by the runner"
 kind: "feature"
 changeType: "feat"
@@ -305,6 +305,31 @@ work:
       handover:
         required: false
         nextInputs: []
+    - id: "PH-05"
+      title: "Remediate review round 1 findings"
+      goal: "Reviewer round 1 RFIND-17 and RFIND-18 are remediated: a dedicated dependency-free test `tests/structure/gh-597-changeset.test.ts` asserts the exact GH-597 changeset file `.changeset/gh-597-one-gate-battery-per-lane-minor.md` exists with the five fixed packages at minor, testkit absent and a non-empty body, so cmd-changeset-gh597 is red on the dependency-less base leg and is killed when a removal revert deletes the changeset or the test file; `createVerifyGatesBatteryGuard` release in `packages/cli/src/production.ts` re-reads the marker and unlinks it only when it still matches this admission's lane, mode and startedAtMs, leaving a missing, unreadable, corrupt or different-identity marker untouched, with lifecycle cases proving an earlier admission's release preserves a later admission's marker."
+      criteria: ["AC-02", "AC-06"]
+      paths:
+        - {path: "tests/structure/gh-597-changeset.test.ts", edit: "add"}
+        - "packages/cli/src/production.ts"
+        - "tests/behaviour/verify-gates-lifecycle.test.ts"
+      steps:
+        - id: "PH-05-S01"
+          action: "Add `tests/structure/gh-597-changeset.test.ts` importing only `bun:test`, `node:fs` and `node:path` so it runs in the dependency-less base tree: read `.changeset/gh-597-one-gate-battery-per-lane-minor.md`, fail when the file is absent, parse the front matter between the `---` fences and assert exactly `@delivery-os/core`, `@delivery-os/adapters`, `@delivery-os/cli`, `@delivery-os/mcp` and `@delivery-os/opencode` at `minor` with `@delivery-os/testkit` absent, and assert a non-empty body; verify with cmd-changeset-gh597."
+          paths:
+            - {path: "tests/structure/gh-597-changeset.test.ts", edit: "add"}
+          verify: [{cite: "cmd-changeset-gh597"}]
+        - id: "PH-05-S02"
+          action: "Fix `createVerifyGatesBatteryGuard` release in `packages/cli/src/production.ts`: before unlinking `markerPath`, read and parse the marker and unlink it only when it is still a `delivery.gate-battery.v1` record whose `lane`, `mode` and `startedAtMs` match this admission; a missing marker is a no-op and an unreadable, corrupt or different-identity marker is left untouched. Extend `tests/behaviour/verify-gates-lifecycle.test.ts`: admission A acquires at startedAtMs T1, the marker is externally removed, admission B acquires at startedAtMs T2, `A.release()` leaves B's marker intact, `B.release()` removes it, and releasing a missing marker throws nothing; run cmd-verify-gates-lifecycle, cmd-verify-gates-owner-composition and cmd-typecheck."
+          paths:
+            - "packages/cli/src/production.ts"
+            - "tests/behaviour/verify-gates-lifecycle.test.ts"
+          verify: [{cite: "cmd-verify-gates-lifecycle"}, {cite: "cmd-verify-gates-owner-composition"}, {cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-changeset-gh597"}, {cite: "cmd-changeset"}, {cite: "cmd-verify-gates-lifecycle"}, {cite: "cmd-verify-gates-owner-composition"}, {cite: "cmd-typecheck"}]
+      dependsOn: ["PH-04"]
+      handover:
+        required: false
+        nextInputs: []
   commands:
     - {name: "cmd-verify-gates-lifecycle", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/behaviour/verify-gates-lifecycle.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-verify-gates-corpus", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/behaviour/verify-gates-corpus.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
@@ -319,6 +344,7 @@ work:
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-verify-gates-head-mode", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/behaviour/verify-gates-head-mode.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-verify-gates-owner-composition", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/behaviour/verify-gates-owner-composition.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-changeset-gh597", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/structure/gh-597-changeset.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
   impactAnswers:
     - {path: "tests/behaviour/verify-gates-head-mode.test.ts", reason: "existing reference to pre-existing identifier createVerifyGatesHeadHandler from declared source path packages/cli/src/commands/verify-gates.ts; GH-597 leaves its behavior unchanged while adding the per-lane gate-battery guard"}
     - {path: "tests/structure/cli-edge-seam.test.ts", reason: "existing reference to pre-existing identifier createVerifyGatesHeadHandler from declared source path packages/cli/src/commands/verify-gates.ts; GH-597 leaves its behavior unchanged while adding the per-lane gate-battery guard"}
