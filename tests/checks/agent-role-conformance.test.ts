@@ -593,3 +593,107 @@ describe("GH-616 AC-05 the coder turn-discipline asks once for a longer wait", (
     }
   });
 });
+
+/** GH-627 PH-01 — non-material finding settlement in PM and contract-author definitions. */
+describe("GH-627 non-material finding settlement definitions", () => {
+  const contractAuthorSource = read(".opencode/agents/contract-author.md");
+  const contractAuthorGenerated = read(".ados-claude/agents/contract-author.md");
+  const pmGenerated = read(".ados-claude/agents/pm.md");
+  const GENERATED_HEADER = "# GENERATED FILE — DO NOT EDIT DIRECTLY.";
+  const SETTLEMENT_SENTENCE =
+    "Settle every useful or cosmetic finding with jaiship review finding accept <workItemRef> <RFIND-nn> --by pm --reason <text> --expires <YYYY-MM-DD> or jaiship review finding withdraw <workItemRef> <RFIND-nn> --by <role>; do not reopen a state or delegate a contract revision for a non-material finding; re-delegate to the matching author or run jaiship workflow reopen only for a material finding.";
+  const DISPOSITION_SENTENCE =
+    "A contract revision names the material finding it answers (RFIND-<nn>); a non-material finding (useful or cosmetic) is deferred with its reason and never written.";
+  const STEP_8_SENTENCE =
+    "name the material finding the revision answers and defer any non-material finding with its reason, never write it";
+
+  const pmStepSection = (text: string, stepId: 5 | 7): string => {
+    const match = text.match(new RegExp(`<step id="${stepId}">([\\s\\S]*?)</step>`, "u"));
+    if (!match?.[1]) throw new Error(`missing PM definition step ${stepId}`);
+    return flat(match[1]);
+  };
+
+  const tagSection = (text: string, tag: string): string => {
+    const match = text.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, "u"));
+    if (!match?.[1]) throw new Error(`missing <${tag}> section`);
+    return flat(match[1]);
+  };
+
+  const processStep = (text: string, step: number): string => {
+    const process = text.match(/<process>([\s\S]*?)<\/process>/u)?.[1];
+    if (!process) throw new Error("missing <process> section");
+    const match = process.match(new RegExp(`^${step}\\. ([^\\n]+)$`, "mu"));
+    if (!match?.[1]) throw new Error(`missing process step ${step}`);
+    return flat(match[1]);
+  };
+
+  test("TC-01 both PM definitions settle non-material findings in step 5 and step 7 and qualify reopen on material findings", () => {
+    for (const [name, text] of [
+      [".opencode/agents/pm.md", pm],
+      [".ados-claude/agents/pm.md", pmGenerated],
+    ] as const) {
+      for (const stepId of [5, 7] as const) {
+        const section = pmStepSection(text, stepId);
+        expect(section, `${name} step ${stepId}`).toContain(flat(SETTLEMENT_SENTENCE));
+        expect(section, `${name} step ${stepId}`).toContain("every useful or cosmetic finding");
+        expect(section, `${name} step ${stepId}`).toContain(
+          "jaiship review finding accept <workItemRef> <RFIND-nn> --by pm --reason <text> --expires <YYYY-MM-DD>",
+        );
+        expect(section, `${name} step ${stepId}`).toContain(
+          "jaiship review finding withdraw <workItemRef> <RFIND-nn> --by <role>",
+        );
+        expect(section, `${name} step ${stepId}`).toContain(
+          "do not reopen a state or delegate a contract revision for a non-material finding",
+        );
+        expect(section, `${name} step ${stepId}`).toContain(
+          "re-delegate to the matching author or run jaiship workflow reopen only for a material finding",
+        );
+      }
+      const readiness = pmStepSection(text, 5);
+      expect(readiness, `${name} step 5`).toContain("On `NOT_READY` for a material finding");
+      expect(readiness, `${name} step 5`).toContain(
+        "A non-material finding never reopens a state or earns a contract revision.",
+      );
+      const review = pmStepSection(text, 7);
+      expect(review, `${name} step 7`).toContain(
+        "On `Status=FAIL` or added remediation for a material finding",
+      );
+      expect(review, `${name} step 7`).toContain(
+        "A non-material finding never reopens a state, earns a contract revision or changes code.",
+      );
+    }
+  });
+
+  test("TC-02 both contract-author definitions name the material finding a revision answers and defer non-material findings", () => {
+    for (const [name, text] of [
+      [".opencode/agents/contract-author.md", contractAuthorSource],
+      [".ados-claude/agents/contract-author.md", contractAuthorGenerated],
+    ] as const) {
+      const disposition = tagSection(text, "finding_disposition");
+      expect(disposition, `${name} <finding_disposition>`).toContain(flat(DISPOSITION_SENTENCE));
+      const stepEight = processStep(text, 8);
+      expect(stepEight, `${name} process step 8`).toContain(flat(STEP_8_SENTENCE));
+    }
+  });
+
+  test("TC-05 generated Claude counterparts carry the GENERATED FILE header and the same GH-627 settlement sentences", () => {
+    expect(pmGenerated).toContain(GENERATED_HEADER);
+    expect(pmGenerated).toContain("# Source of truth: .opencode/agents/pm.md");
+    expect(contractAuthorGenerated).toContain(GENERATED_HEADER);
+    expect(contractAuthorGenerated).toContain(
+      "# Source of truth: .opencode/agents/contract-author.md",
+    );
+    for (const stepId of [5, 7] as const) {
+      expect(pmStepSection(pmGenerated, stepId)).toBe(pmStepSection(pm, stepId));
+      expect(pmStepSection(pmGenerated, stepId)).toContain(flat(SETTLEMENT_SENTENCE));
+    }
+    expect(tagSection(contractAuthorGenerated, "finding_disposition")).toBe(
+      tagSection(contractAuthorSource, "finding_disposition"),
+    );
+    expect(tagSection(contractAuthorGenerated, "finding_disposition")).toContain(
+      flat(DISPOSITION_SENTENCE),
+    );
+    expect(processStep(contractAuthorGenerated, 8)).toBe(processStep(contractAuthorSource, 8));
+    expect(processStep(contractAuthorGenerated, 8)).toContain(flat(STEP_8_SENTENCE));
+  });
+});
