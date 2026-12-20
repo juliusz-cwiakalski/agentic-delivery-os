@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-630"
-revision: 7
+revision: 8
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-9a0d33a560e592a496da8e10f032b29e"
+  key: "idem-24320b9b7d6f0d4ad6a6ff348f6736e8"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Owner flag confirmation required for GH-630: aggregate pnpm check at PH-03-S03 fails tests/checks/surface-map-ci-check.test.ts TC-06 because .changeset/gh-630-bounded-queue-fence-reads-minor.md maps to the owner-only irreversible flag on the surface map and the contract does not carry it (scripts/checks/surface-map.ts change.map.protected). No waiver invented; PH-03-S03 remains open. Owner action: answer this gate with --flag irreversible (signature) so the irreversible flag is confirmed, then the lane re-runs the aggregate gate and completes PH-03-S03."
-    owner: "owner"
-    askedAt: "2026-12-20T13:50:57.920Z"
+questions: []
 decisions: []
