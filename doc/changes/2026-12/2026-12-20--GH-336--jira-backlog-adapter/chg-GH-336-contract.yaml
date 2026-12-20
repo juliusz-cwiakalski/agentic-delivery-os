@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-336"
-revision: 12
-generatedBy: "contract revise@0.1.0"
+revision: 13
+generatedBy: "contract path-sync@0.1.0"
 title: "Deliver the MCP-first Jira backlog adapter with configurable workflow mapping"
 kind: "feature"
 changeType: "feat"
@@ -153,7 +153,6 @@ work:
       goal: "Add the production `jira` config branch with literal JIRA_TOKEN credential default and per-issue-key-prefix workflow mapping, `resolveJiraSettings` fail-closed validation wired into production `resolveConfig` startup, updated catalog/default/baseline and dispatch config-branch pins and core inventory allowances."
       criteria: ["AC-01"]
       paths:
-        - {path: "packages/core/src/config/jira.ts", edit: "add"}
         - "packages/core/src/config/catalog.ts"
         - "packages/core/src/config/defaults.ts"
         - "packages/core/src/config/resolver.ts"
@@ -170,7 +169,6 @@ work:
         - id: "PH-01-S01"
           action: "Add packages/core/src/config/jira.ts: JiraSettings + resolveJiraSettings(values, origins) validating non-empty prefix/states, unique nativeStatus/deliveryState, closed six aliases/four mechanisms, done row; returns {credentialSourceKey, per-prefix WorkflowMap}, failures config.value.invalid naming jira.workflows.<prefix>.... In packages/core/src/config/catalog.ts add jira after github mirroring github.credential (nodes + eight CREDENTIAL_SOURCE_KEY_FIELDS) plus jira.workflows; in config/defaults.ts add literal JIRA_TOKEN and {} jira defaults after github; call resolveJiraSettings from resolveConfig (fail-closed startup); export via config/index.ts + packages/core/src/index.ts; update tests/structure/ inventory.json + content-inventory.test.ts and tests/fixtures/dispatch/operator/contract-baseline.ts configurationKeyCount 138→150 + log; regenerate packed config artifacts (bun run scripts/checks/exports-parity.ts --generate-config-artifacts); keep tests/checks/config-default-positions.test.ts green."
           paths:
-            - {path: "packages/core/src/config/jira.ts", edit: "add"}
             - "packages/core/src/config/catalog.ts"
             - "packages/core/src/config/defaults.ts"
             - "packages/core/src/config/resolver.ts"
@@ -198,57 +196,24 @@ work:
       goal: "Add the Jira MCP transport, selection and composition helper/notice, client workflow maps and refusals, 4/6 capability posture, exact confinement comment and clean boundary control, updated export/child-site/inventory pins and the existing Jira closeout-capability posture pin, with TC-02, TC-04, TC-05, TC-06 and TC-12; no production composition constructs or wires a Jira client in this change."
       criteria: ["AC-02", "AC-04", "AC-05", "AC-06", "AC-13"]
       paths:
-        - {path: "packages/adapters/src/jira/mcp-transport.ts", edit: "add"}
-        - "packages/adapters/src/jira/client.ts"
-        - "packages/adapters/src/jira/workflow-map.ts"
-        - "packages/adapters/src/jira/capabilities.ts"
-        - "packages/adapters/src/jira/index.ts"
-        - "packages/cli/src/production.ts"
-        - "tests/behaviour/providers/gitlab-transport-selection.test.ts"
-        - "tests/behaviour/providers/jira-closeout.test.ts"
-        - "tests/behaviour/providers/provider-capabilities.test.ts"
-        - "tests/behaviour/closeout-capabilities.test.ts"
         - {path: "tests/behaviour/providers/jira-trap.test.ts", access: "read"}
         - {path: "tests/behaviour/providers/jira-queries.test.ts", access: "read"}
         - {path: "tests/behaviour/providers/provider-credentials.test.ts", access: "read"}
-        - "tests/fixtures/ports/capabilities.ts"
-        - "tests/structure/provider-surface.test.ts"
-        - "tests/structure/adapter-operation-consumers.test.ts"
-        - "tests/structure/harness-imports.test.ts"
         - "tests/structure/inventory.json"
         - "tests/structure/content-inventory.test.ts"
-        - ".dependency-cruiser.cjs"
-        - "tests/boundaries/fixtures/cases.ts"
       steps:
         - id: "PH-02-S01"
           action: "Under packages/adapters/src/jira/: add mcp-transport.ts implementing ProviderTransport over fixed-argv no-shell MCP stdio JSON-RPC child via injectable JiraChildRunner (prod execFile), default uvx/mcp-atlassian, protocol version const, declared six-operation tool map, closed JIRA_MCP_REFUSAL_CODES, bounded initialize/notifications/initialized/tools-list probe, JIRA_TRANSPORT_POLICIES prefer-mcp/api-only, resolveJiraTransportSelection; env only injected PATH, absolute TMPDIR, baseUrl→JIRA_URL, JIRA_USER→JIRA_USERNAME, CredentialPort→JIRA_API_TOKEN; extend index.ts exports; client.ts: optional workflowMaps by prefix (fail-closed construction refusing ops with zero requests), all-alias transitionWorkItem + optional current labels, planJiraTransition-driven transitions, carrier-free writeComment POST /rest/api/2/issue/<key>/comment → {commentId}, preserving link/label/custom-field/absence semantics; workflow-map.ts: planJiraTransition + map validation; capabilities.ts: 4 supported/6 provider-unsupported gaps incl. close-milestone."
-          paths:
-            - {path: "packages/adapters/src/jira/mcp-transport.ts", edit: "add"}
-            - "packages/adapters/src/jira/client.ts"
-            - "packages/adapters/src/jira/workflow-map.ts"
-            - "packages/adapters/src/jira/capabilities.ts"
-            - "packages/adapters/src/jira/index.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-02-S02"
           action: "Add resolveJiraCompositionTransportSelection, optional jiraTransportSelection fact and one `Jira MCP transport unavailable (<code>); using the API transport.` notice to packages/cli/src/production.ts. Update .dependency-cruiser.cjs jira comment (bounded fixed-argv no-shell MCP stdio child), keeping `^packages/adapters/src/jira/` pathNot entry + asserted text. Add tests/boundaries/fixtures/cases.ts control for `node:child_process` under jira path (registry/azure/ci negatives denied). Pins: tests/structure/ provider-surface.test.ts exports; harness-imports.test.ts DECLARED_CHILD_PROCESS_SITES + packages/adapters/src/jira/mcp-transport.ts; adapter-operation-consumers.test.ts + tests/fixtures/ports/capabilities.ts 4/6 gaps close-milestone provider-unsupported; inventory.json + content-inventory.test.ts new source/exports incl. CLI helper + planJiraTransition; tests/behaviour/closeout-capabilities.test.ts TC-CLOSE-054 4/6 gaps, `write-comment` supported, `comment-resolution` skipped (resolve-delivery-thread gapped)."
           paths:
-            - "packages/cli/src/production.ts"
-            - "tests/structure/provider-surface.test.ts"
-            - "tests/structure/harness-imports.test.ts"
-            - "tests/structure/adapter-operation-consumers.test.ts"
-            - "tests/fixtures/ports/capabilities.ts"
             - "tests/structure/inventory.json"
             - "tests/structure/content-inventory.test.ts"
-            - ".dependency-cruiser.cjs"
-            - "tests/boundaries/fixtures/cases.ts"
-            - "tests/behaviour/closeout-capabilities.test.ts"
           verify: [{cite: "cmd-jira"}, {gate: "ts-typecheck"}]
         - id: "PH-02-S03"
           action: "Extend tests/behaviour/providers/gitlab-transport-selection.test.ts with TC-02 Jira MCP transport/probe/selection/composition-notice cases; extend tests/behaviour/providers/jira-closeout.test.ts with TC-04 configured/fallback workflow maps, invalid map zero-request refusals, planJiraTransition mechanisms and label-swap preservation, all-alias transitionWorkItem, a configured all-api-transition map executing all six delivery aliases at the adapter boundary (the offline adapter-level TC-M3-JIRA-001 configured-mapping/refusal arms) and intact seed, and TC-05 writeComment/commentId/refusals/carrier-free link-shaped PR/MR body posted through writeComment (adapter-level; no lifecycle consumer posts it)/link normalization and closed operation set; extend tests/behaviour/providers/provider-capabilities.test.ts with TC-06 4/6 Jira posture assertions; keep existing provider/Jira tests green."
           paths:
-            - "tests/behaviour/providers/gitlab-transport-selection.test.ts"
-            - "tests/behaviour/providers/jira-closeout.test.ts"
-            - "tests/behaviour/providers/provider-capabilities.test.ts"
             - {path: "tests/behaviour/providers/jira-trap.test.ts", access: "read"}
             - {path: "tests/behaviour/providers/jira-queries.test.ts", access: "read"}
             - {path: "tests/behaviour/providers/provider-credentials.test.ts", access: "read"}
@@ -263,14 +228,6 @@ work:
       goal: "Update the Jira conformance adapter registration, parity cell/register census, observation/adjudication records and Jira mock tenant so Jira write-comment executes offline as same-as-reference with unchanged traps/families/flows/taxonomy and runtime-neutral testkit, and extend conformance/parity/taxonomy suites for TC-03, TC-07, TC-08 and TC-11."
       criteria: ["AC-03", "AC-07", "AC-08", "AC-12"]
       paths:
-        - "packages/testkit/src/conformance/adapters.ts"
-        - "packages/testkit/src/conformance/parity.ts"
-        - "tests/fixtures/providers/conformance/jira/tenant.json"
-        - "tests/fixtures/providers/conformance/parity/observation-record.json"
-        - "tests/fixtures/providers/conformance/parity/adjudication.json"
-        - "tests/conformance/mock-conformance.test.ts"
-        - "tests/conformance/parity-gate.test.ts"
-        - "tests/conformance/tracker-taxonomy.test.ts"
         - {path: "tests/conformance/stateful-double.test.ts", access: "read"}
         - {path: "tests/conformance/family-classification.test.ts", access: "read"}
         - {path: "tests/structure/conformance-family-accounting.test.ts", access: "read"}
@@ -280,25 +237,9 @@ work:
       steps:
         - id: "PH-03-S01"
           action: "Add writeComment to the Jira conformance adapter builder in packages/testkit/src/conformance/adapters.ts over the tenant issue key and carrier-free body; change packages/testkit/src/conformance/parity.ts Jira write-comment cell to same-as-reference keeping register at 3 entries; add the Jira mock tenant POST /rest/api/2/issue/TRACK-101/comment route and expected change-lifecycle.comment {commentId}; add Jira write-comment observations to observation-record.json matching GitHub's observations and add the same-as-reference Jira write-comment entry to adjudication.json so it is total over 9 intersections; keep stateful-double, flows, traps and family accounting data unchanged and testkit ambient scans clean."
-          paths:
-            - "packages/testkit/src/conformance/adapters.ts"
-            - "packages/testkit/src/conformance/parity.ts"
-            - "tests/fixtures/providers/conformance/jira/tenant.json"
-            - "tests/fixtures/providers/conformance/parity/observation-record.json"
-            - "tests/fixtures/providers/conformance/parity/adjudication.json"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-03-S02"
           action: "Update tests/conformance/parity-gate.test.ts for the 30/11/19/10/9 census with 6 Jira gaps, Jira write-comment same-as-reference replay and observation/adjudication assertions, 9 arms and a corrected PMUT-006 contradiction mutation on a still-gapped Jira operation (TC-07); update tests/conformance/mock-conformance.test.ts so Jira write-comment executes, its carrier step is capability-absent/no-declared-carrier, Jira gap steps keep provider-unsupported and coverage mutations fail as asserted (TC-08); extend tests/conformance/tracker-taxonomy.test.ts with TC-03 status-less MCP failure classification, unchanged four-class taxonomy/register and missing-credential preservation; keep family-classification/stateful-double/conformance-coverage/trap-catalog/closeout-milestone expectations green including TC-11."
-          paths:
-            - "tests/conformance/parity-gate.test.ts"
-            - "tests/conformance/mock-conformance.test.ts"
-            - "tests/conformance/tracker-taxonomy.test.ts"
-            - {path: "tests/conformance/stateful-double.test.ts", access: "read"}
-            - {path: "tests/conformance/family-classification.test.ts", access: "read"}
-            - {path: "tests/structure/conformance-family-accounting.test.ts", access: "read"}
-            - {path: "tests/structure/conformance-coverage.test.ts", access: "read"}
-            - {path: "tests/structure/trap-catalog.test.ts", access: "read"}
-            - {path: "tests/structure/closeout-milestone-contract.test.ts", access: "read"}
           verify: [{cite: "cmd-conformance"}, {gate: "ts-typecheck"}]
       verify: [{cite: "cmd-conformance"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-02"]
@@ -310,54 +251,15 @@ work:
       goal: "Reconcile the seven current-truth spec pages and three overview pages with the delivered Jira MCP transport, runtime-confinement child invocation, configurable workflow mapping, closeout matrix, capability and parity counts, 150 config key count and the offline-vs-EC-5 boundary; update the doc-conformance and operation-count-page pins; add TDR-0097 with index/register rows and the five-package minor changeset; extend the reference-behavior proof; verify secret/runtime boundaries, spec reconciliation, release artifacts and rollback in this final phase."
       criteria: ["AC-09", "AC-10", "AC-11"]
       paths:
-        - "doc/spec/features/feature-provider-client-seeds.md"
-        - "doc/spec/features/feature-adapter-reference-behavior.md"
-        - "doc/spec/features/feature-adapter-ports.md"
-        - "doc/spec/features/feature-adapter-conformance.md"
-        - "doc/spec/features/feature-config-layer.md"
-        - "doc/spec/features/feature-closeout.md"
-        - "doc/spec/features/feature-monorepo-scaffold-toolchain.md"
-        - "doc/overview/glossary.md"
-        - "doc/overview/architecture-overview.md"
-        - "doc/overview/tech-stack.md"
-        - {path: "doc/decisions/TDR-0097-jira-mcp-transport-and-workflow-mapping.md", edit: "add"}
-        - "doc/decisions/00-index.md"
-        - "doc/decisions/00-register.md"
-        - "tests/structure/reference-behavior.test.ts"
-        - "tests/checks/doc-conformance.test.ts"
-        - "tests/checks/operation-count-pages.test.ts"
         - {path: "tests/checks/secret-read-boundary.test.ts", access: "read"}
         - {path: "tests/structure/content-inventory.test.ts", access: "read"}
         - {path: "tests/structure/changeset-additivity.test.ts", access: "read"}
-        - {path: ".changeset/gh-336-jira-backlog-adapter-minor.md", edit: "add"}
       steps:
         - id: "PH-04-S01"
           action: "Reconcile docs/decision record per notes `doc-and-parity-targets`/`mcp-wire-and-commands`: seven spec + three overview pages, doc/decisions/00-index.md + 00-register.md to truth: MCP-first transport/selection/notice/external-MCP boundary; jira bounded fixed-argv no-shell MCP stdio child under `packages/adapters/src/jira/` confinement, allowlist 5; per-prefix mapping/startup validation/JIRA_WORKFLOW_MAP fallback; 4/6 `provider-unsupported` gaps; write-comment/PR-link/link-read policy + closeout matrix; parity 30/11/19/10/9; jira after github, 150 keys; offline-vs-EC-5 boundary (no prod Jira client/WORKFLOW_TRACKER_COLUMNS mirror/PR-link consumer, M3-S6/EC-5 owed). GH-336 in related_changes, TDR-0097 in related_decisions; add doc/decisions/TDR-0097-jira-mcp-transport-and-workflow-mapping.md Proposed (Cloud-first/Server-DC-unsupported, status-less failure, TDR-0032/TDR-0085 precedent, ADR-0005 unedited) + index/register rows; drop stale github-and-gitlab-only claims (seeds/ports/monorepo/glossary); keep pinned phrases."
-          paths:
-            - "doc/spec/features/feature-provider-client-seeds.md"
-            - "doc/spec/features/feature-adapter-reference-behavior.md"
-            - "doc/spec/features/feature-adapter-ports.md"
-            - "doc/spec/features/feature-adapter-conformance.md"
-            - "doc/spec/features/feature-config-layer.md"
-            - "doc/spec/features/feature-closeout.md"
-            - "doc/spec/features/feature-monorepo-scaffold-toolchain.md"
-            - "doc/overview/glossary.md"
-            - "doc/overview/architecture-overview.md"
-            - "doc/overview/tech-stack.md"
-            - {path: "doc/decisions/TDR-0097-jira-mcp-transport-and-workflow-mapping.md", edit: "add"}
-            - "doc/decisions/00-index.md"
-            - "doc/decisions/00-register.md"
           verify: [{cite: "cmd-docs"}, {gate: "ts-typecheck"}]
         - id: "PH-04-S02"
           action: "Extend tests/structure/reference-behavior.test.ts TC-10: seven spec + three overview pages carry Jira MCP/confinement/config/parity/link/closeout statements with GH-336/TDR-0097 links; capability table matches JIRA_ADAPTER_CONTRACT 4/6 gaps; feature-config-layer.md states jira after github and 150 keys; offline-vs-EC-5 boundary in feature-provider-client-seeds.md, feature-adapter-conformance.md, feature-closeout.md; TDR-0097 Proposed with one index + one register row recording boundary/DEC-09. Update tests/checks/doc-conformance.test.ts GH-568 count 135→150 keeping other rows; tests/checks/operation-count-pages.test.ts line pins/carries for reconciled seeds/architecture (remove Jira adapter-not-implemented carry, move seeds/architecture pins). Add .changeset/gh-336-jira-backlog-adapter-minor.md: @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp, @delivery-os/opencode at minor, @delivery-os/testkit absent, no sixth package, non-empty body; keep secret-read-boundary clean; run cmd-docs + cmd-changeset."
-          paths:
-            - "tests/structure/reference-behavior.test.ts"
-            - "tests/checks/doc-conformance.test.ts"
-            - "tests/checks/operation-count-pages.test.ts"
-            - {path: "tests/checks/secret-read-boundary.test.ts", access: "read"}
-            - {path: "tests/structure/content-inventory.test.ts", access: "read"}
-            - {path: "tests/structure/changeset-additivity.test.ts", access: "read"}
-            - {path: ".changeset/gh-336-jira-backlog-adapter-minor.md", edit: "add"}
           verify: [{cite: "cmd-docs"}, {cite: "cmd-changeset"}, {gate: "ts-typecheck"}]
         - id: "PH-04-S03"
           action: "Verify the final release and spec-reconciliation obligations: the seven current-truth spec pages, three overview pages and TDR-0097/index/register match delivered behavior; the operator contract baseline, feature-config-layer.md and doc-conformance agree on 150 configuration keys and the operation-count-page pins are updated; the changeset has the five-package minor shape with testkit absent; cmd-config, cmd-jira, cmd-conformance, cmd-docs, cmd-changeset, the ts-typecheck gate and ts-aggregate gate are green and the reconciled pages and TDR-0097 record the offline-vs-EC-5 boundary (no production Jira client composition, M3-S6/EC-5 owed); record that rollback reverts the config, adapter, CLI, conformance/fixtures, docs/TDR, pin and changeset commits together with no stored-data, state-schema or migration change and no feature flag, and that no secret or absolute host path is persisted."
