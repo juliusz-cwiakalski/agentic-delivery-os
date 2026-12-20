@@ -3587,8 +3587,7 @@ export const claimDispatchLease = async (
       };
     const contention =
       result.kind === "state" &&
-      (result.code === "state.lock.busy" ||
-        (resuming && result.code === "state.store.torn"));
+      (result.code === "state.lock.busy" || (resuming && result.code === "state.store.torn"));
     if (!contention) return claimRefusalOf(result);
     staleConfirmation = undefined;
     const remaining = budgetMs - waitedMs;
