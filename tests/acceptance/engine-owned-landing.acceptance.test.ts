@@ -40,13 +40,16 @@
  *     at most one landing and one deterministic wake question.
  */
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createDaemonCommandDefinition } from "../../packages/cli/src/commands/daemon";
 import { createDaemonCommandRuntime } from "../../packages/cli/src/daemon-compose";
 import { createMergeCommandRuntime } from "../../packages/cli/src/edge";
+import { runCli } from "../../packages/cli/src/index";
+import { createProductionComposer } from "../../packages/cli/src/production";
 import { createDaemonRuntime } from "../../packages/core/src/app/index";
 import { PRODUCTION_CATALOG, resolveConfig } from "../../packages/core/src/index";
+import type { StateStorePort } from "../../packages/core/src/contracts/index";
 import {
   appendBlockerAnswer,
   appendBlockerQuestion,
@@ -60,10 +63,19 @@ import { createMountHarness, mountComposition } from "../fixtures/daemon/mount-h
 import { appendHeartbeat, appendInstance, scopeOf } from "../fixtures/daemon/mount-states";
 import { CONTRACT_BASELINE } from "../fixtures/dispatch/operator/contract-baseline";
 import { transactionRecord, waiverRecord } from "../fixtures/merge/harness";
+import { brandOf, stateOverrideVariable } from "../fixtures/projects/state-scope";
+import {
+  createBareOrigin,
+  createRepository,
+  git,
+  removeDirectory,
+} from "../fixtures/projects/temp-repos";
 import {
   createVerifyGatesProductionHarness,
   type VerifyGatesProductionHarness,
+  type VerifyGatesProductionRun,
   type VerifyGatesProviderReply,
+  type VerifyGatesTransportRequest,
   VG_PROD_JOBS,
   VG_PROD_REF,
 } from "../fixtures/verify-gates/production-composition";
@@ -297,11 +309,13 @@ const verifyHarness = (
     readonly withPrState?: boolean;
     readonly withOpenGate?: boolean;
     readonly withContract?: boolean;
+    readonly stateStoreWrap?: (store: StateStorePort) => StateStorePort;
   } = {},
 ): VerifyGatesProductionHarness => {
   const harness = createVerifyGatesProductionHarness({
     label,
     ...(options.configYaml === undefined ? {} : { configYaml: options.configYaml }),
+    ...(options.stateStoreWrap === undefined ? {} : { stateStoreWrap: options.stateStoreWrap }),
   });
   if (options.withOpenGate === true) {
     writeOpenOwnerGate(harness);
@@ -496,6 +510,319 @@ const withVerifyHarness = async (
   } finally {
     harness.dispose();
   }
+};
+
+// ---------------------------------------------------------------------------
+// Command-composition probe for workflow-next and PR-tail push hooks.
+// ---------------------------------------------------------------------------
+
+const PROBE_BRANCH = "fix/GH-388/verify-gates-persistence";
+
+const capsuleEventLine = (
+  sequence: number,
+  kind: string,
+  writer: string,
+  payload: JsonRecord,
+): string =>
+  `${JSON.stringify({
+    schemaId: "delivery.capsule.event.v3",
+    sequence,
+    eventKey: `acceptance-seed-${String(sequence)}`,
+    workItemRef: REF,
+    runId: "acceptance-seed",
+    kind,
+    writer,
+    occurredAt: "2026-11-23T09:00:00.000Z",
+    payload,
+  })}\n`;
+
+const probeEvents = (includePr: boolean): string => {
+  const lines = [
+    capsuleEventLine(1, "capsule.opened", "contract", {
+      contractVersion: "delivery.capsule.v1",
+      workItemRef: REF,
+    }),
+    capsuleEventLine(2, "change.classified", "contract", {
+      flag: "",
+      flags: [],
+      revision: 1,
+      reason: "confirmed none; removed none; kind feature; shape 1 phase",
+      changeRef: REF,
+    }),
+  ];
+  const states = [
+    "intake",
+    "contract",
+    "preflight",
+    "pre_code_read",
+    "delivery",
+    "review",
+    "gates",
+    "dod",
+    ...(includePr ? ["pr"] : []),
+  ];
+  for (const [index, state] of states.entries()) {
+    lines.push(
+      capsuleEventLine(index + 3, "phase.transition", "phase", {
+        phaseId: state,
+        operation: "complete",
+        outcome: "landed",
+      }),
+    );
+  }
+  return lines.join("");
+};
+
+const probePmNotes = (): string =>
+  [
+    `change_id: ${REF}`,
+    'title: "Acceptance probe GH-388"',
+    "delivery_mode: autonomous",
+    `branch: "${PROBE_BRANCH}"`,
+    "phases:",
+    '  clarify_scope: { started: null, completed: "2026-11-23T09:00:00.000Z" }',
+    '  specification: { started: null, completed: "2026-11-23T09:00:00.000Z" }',
+    '  test_planning: { started: null, completed: "2026-11-23T09:00:00.000Z" }',
+    '  delivery_planning: { started: null, completed: "2026-11-23T09:00:00.000Z" }',
+    '  dor_check: { started: null, completed: "2026-11-23T09:00:00.000Z" }',
+    '  delivery: { started: null, completed: "2026-11-23T09:00:00.000Z" }',
+    "open_questions: []",
+    "blockers: []",
+    "notes:",
+    '  - text: "pull request https://example.test/owner/verify-gates-persistence/pull/388 is open"',
+    "    type: info",
+    '    date: "2026-11-23"',
+    "",
+  ].join("\n");
+
+const probeProviderReply =
+  (input: { readonly branch: string; readonly headSha: string }) =>
+  (url: string): VerifyGatesProviderReply => {
+    if (url.includes("/issues?")) return { status: 200, body: [] };
+    if (url.includes("/issues/")) {
+      const number = Number(/issues\/(\d+)/u.exec(url)?.[1] ?? 388);
+      return {
+        status: 200,
+        body: {
+          number,
+          title: "Acceptance probe GH-388",
+          state: "open",
+          labels: [],
+          updated_at: "2026-11-23T09:00:00Z",
+        },
+      };
+    }
+    if (url.includes("/check-runs")) {
+      return {
+        status: 200,
+        body: {
+          check_runs: VG_PROD_JOBS.map((name, index) => ({
+            id: 8401 + index,
+            name,
+            status: "completed",
+            conclusion: "success",
+          })),
+        },
+      };
+    }
+    if (url.includes("/pulls?")) {
+      return {
+        status: 200,
+        body: [
+          {
+            number: 388,
+            state: "open",
+            head: { ref: input.branch, sha: input.headSha },
+            base: { ref: "main-tools" },
+            commits: 1,
+            changed_files: 1,
+          },
+        ],
+      };
+    }
+    if (url.includes("/graphql")) return { status: 200, body: { data: {} } };
+    if (url.endsWith("/merge")) return { status: 200, body: { merged: false } };
+    if (url.includes("/pulls/")) {
+      return {
+        status: 200,
+        body: {
+          number: 388,
+          state: "open",
+          draft: false,
+          head: { ref: input.branch, sha: input.headSha },
+          base: { ref: "main-tools" },
+          commits: 1,
+          changed_files: 1,
+          mergeable: true,
+          mergeable_state: "clean",
+        },
+      };
+    }
+    if (url.includes("/commits/")) return { status: 200, body: { sha: input.headSha } };
+    if (url.includes("/git/ref") || url.includes("/branches/")) {
+      return { status: 200, body: { object: { sha: input.headSha } } };
+    }
+    return { status: 404, body: {} };
+  };
+
+type LandingCommandProbe = {
+  readonly branch: string;
+  readonly headSha: string;
+  readonly store: () => StoreLike;
+  readonly transportRequests: readonly VerifyGatesTransportRequest[];
+  readonly run: (argv: readonly string[]) => Promise<VerifyGatesProductionRun>;
+  readonly dispose: () => void;
+};
+
+const createLandingCommandProbe = (
+  label: string,
+  options: { readonly includePr: boolean },
+): LandingCommandProbe => {
+  mkdirSync(join(process.cwd(), "tmp", "tmpdir"), { recursive: true });
+  const base = mkdtempSync(join(process.cwd(), "tmp", "tmpdir", `${label}-`));
+  const envKeys = [
+    "GIT_AUTHOR_NAME",
+    "GIT_AUTHOR_EMAIL",
+    "GIT_COMMITTER_NAME",
+    "GIT_COMMITTER_EMAIL",
+    "GIT_CONFIG_GLOBAL",
+    "GIT_CONFIG_SYSTEM",
+  ] as const;
+  const previousEnv = new Map<string, string | undefined>();
+  for (const key of envKeys) previousEnv.set(key, process.env[key]);
+  process.env.GIT_AUTHOR_NAME = "GH-565 fixture";
+  process.env.GIT_AUTHOR_EMAIL = "fixture@example.invalid";
+  process.env.GIT_COMMITTER_NAME = "GH-565 fixture";
+  process.env.GIT_COMMITTER_EMAIL = "fixture@example.invalid";
+  process.env.GIT_CONFIG_GLOBAL = "/dev/null";
+  process.env.GIT_CONFIG_SYSTEM = "/dev/null";
+  const repo = createRepository(base, "checkout");
+  const brand = brandOf();
+  git(repo, ["branch", "-m", "main-tools"]);
+  const landingConfigText = "landing:\n  engine-owned: true\nlane:\n  ci-wait: 0\n";
+  mkdirSync(join(repo, brand.configDirectoryName), { recursive: true });
+  writeFileSync(join(repo, brand.configDirectoryName, "config.yaml"), landingConfigText, "utf8");
+  mkdirSync(join(repo, ".jaiship"), { recursive: true });
+  writeFileSync(join(repo, ".jaiship", "config.yaml"), landingConfigText, "utf8");
+  mkdirSync(join(repo, ".github", "workflows"), { recursive: true });
+  writeFileSync(
+    join(repo, ".github", "workflows", "ci.yml"),
+    ["jobs:", ...VG_PROD_JOBS.map((name) => `  '${name}':\n    steps: [echo]`), ""].join("\n"),
+    "utf8",
+  );
+  git(repo, ["add", "-A"]);
+  git(repo, ["commit", "-m", "chore: seed landing probe base"]);
+  git(repo, ["checkout", "-B", PROBE_BRANCH, "main-tools"]);
+  const folder = join(repo, FOLDER);
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, `chg-${REF}-contract.yaml`), fixtureContractText(REF), "utf8");
+  writeFileSync(join(folder, `chg-${REF}-pm-notes.yaml`), probePmNotes(), "utf8");
+  writeFileSync(join(folder, "events.jsonl"), probeEvents(options.includePr), "utf8");
+  git(repo, ["add", "-A"]);
+  git(repo, ["commit", "-m", `feat: fixture work (${REF})`]);
+  const headSha = git(repo, ["rev-parse", "HEAD"]).trim();
+  const remote = createBareOrigin(base, "remote");
+  git(repo, ["remote", "add", "origin", remote]);
+  const home = join(base, "home");
+  mkdirSync(home, { recursive: true });
+  const hostRoot = join(base, "host");
+  mkdirSync(hostRoot, { recursive: true });
+  const requests: VerifyGatesTransportRequest[] = [];
+  const reply = probeProviderReply({ branch: PROBE_BRANCH, headSha });
+  let capturedStore: StoreLike | undefined;
+  const environment = {
+    HOME: home,
+    PATH: process.env.PATH ?? "/usr/bin:/bin",
+    [stateOverrideVariable(brand)]: hostRoot,
+    GIT_AUTHOR_NAME: "GH-565 fixture",
+    GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+    GIT_COMMITTER_NAME: "GH-565 fixture",
+    GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_SYSTEM: "/dev/null",
+  };
+  const program = createProductionComposer({
+    harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+    environment,
+    cwd: repo,
+    homeDirectory: home,
+    workingName: brand.binaryName,
+    repositoryFacts: { originUrl: "https://github.com/owner/verify-gates-persistence" },
+    harnessSpawnRunner: async () => ({ stdout: "", stderr: "", status: 0, timedOut: false }),
+    credentials: {
+      resolve: () => ({ ok: true, material: { value: "synthetic-acceptance-read" } }),
+    },
+    githubTransport: {
+      send: async (request) => {
+        const recorded: VerifyGatesTransportRequest = {
+          method: request.method,
+          url: request.url,
+          ...(request.body === undefined ? {} : { body: request.body }),
+        };
+        requests.push(recorded);
+        const result = reply(request.url);
+        if ("throw" in result) throw new Error("synthetic transport failure");
+        return { status: result.status, body: result.body };
+      },
+    },
+    clock: {
+      nowMs: () => Date.parse("2026-11-23T10:00:00.000Z"),
+      nowIso: () => "2026-11-23T10:00:00.000Z",
+    },
+    stateStoreWrap: (opened: StateStorePort): StateStorePort => {
+      capturedStore = opened as unknown as StoreLike;
+      return opened;
+    },
+  } as never);
+  let ordinal = 0;
+  const run = async (argv: readonly string[]): Promise<VerifyGatesProductionRun> => {
+    const out: string[] = [];
+    const err: string[] = [];
+    ordinal += 1;
+    const exitCode = await runCli(
+      argv,
+      {
+        stdout: { write: (chunk: string) => out.push(chunk) },
+        stderr: { write: (chunk: string) => err.push(chunk) },
+      },
+      {
+        brand,
+        clock: { now: () => Date.parse("2026-11-23T10:00:00.000Z") },
+        newRunId: () => `run-acceptance-${String(ordinal)}`,
+        secrets: [],
+        program: program(brand),
+      },
+    );
+    const stdout = out.join("");
+    const stderr = err.join("");
+    const trimmed = stdout.trim();
+    return {
+      exitCode,
+      stdout,
+      stderr,
+      ...(trimmed.startsWith("{") && trimmed.endsWith("}")
+        ? { envelope: JSON.parse(trimmed) as Record<string, unknown> }
+        : {}),
+    };
+  };
+  return {
+    branch: PROBE_BRANCH,
+    headSha,
+    store: () => {
+      if (capturedStore === undefined) throw new Error("the probe store was not captured");
+      return capturedStore;
+    },
+    transportRequests: requests,
+    run,
+    dispose: () => {
+      removeDirectory(base);
+      for (const key of envKeys) {
+        const value = previousEnv.get(key);
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    },
+  };
 };
 
 // ---------------------------------------------------------------------------
@@ -843,7 +1170,19 @@ describe("AC-05 gate class never lands and wakes once through the owner-audience
         expect(verification.length).toBeGreaterThan(0);
         expect(verification.length).toBeLessThanOrEqual(400);
         expect(verification).toContain(harness.headSha.slice(0, 12));
+        const verdict = asRecord(record.verdict);
+        const verifiedAt = asString(verdict.verifiedAt);
+        expect(verifiedAt).toBeDefined();
+        expect(verification).toContain(String(verifiedAt));
+        const verdictGateSet = asRecord(verdict.gateSet);
+        const verdictGateIds = Array.isArray(verdictGateSet.ids)
+          ? (verdictGateSet.ids as readonly unknown[]).map((value) => String(value))
+          : [];
+        expect(verdictGateIds.length).toBeGreaterThan(0);
+        for (const gateId of verdictGateIds) expect(verification).toContain(gateId);
+        // Failing gate ids and reasons ride the bounded verification output.
         expect(verification.toLowerCase()).toContain("owner-gate");
+        expect(verification).toContain("open-items");
 
         // Mode A's next-iteration status read observes the one open ask in the
         // delivered typed-questions section.
@@ -876,6 +1215,84 @@ describe("AC-05 gate class never lands and wakes once through the owner-audience
         expect(readLandingDecisions(harness.store)).toHaveLength(1);
       },
     );
+  });
+
+  test("wake-append failure is carried in the decision failure fields and warned, and a wake-less gate record does not cover a later retry", async () => {
+    let failWakeAppend = true;
+    const harness = verifyHarness("gh565-gate-wake-append-fails", {
+      configYaml: landingConfig(true),
+      withOpenGate: true,
+      stateStoreWrap: (inner) =>
+        ({
+          ...inner,
+          append: (handle: unknown, request: JsonRecord) => {
+            if (failWakeAppend && request.kind === "blocker.question") {
+              return {
+                ok: false as const,
+                error: {
+                  kind: "state" as const,
+                  code: "state.write.failed" as const,
+                  consequence: "not_landed" as const,
+                  location: { path: "synthetic-store" },
+                },
+              };
+            }
+            return inner.append(handle as never, request as never);
+          },
+        }) as unknown as StateStorePort,
+    });
+    try {
+      let landingCalls = 0;
+      harness.setReply((url) => {
+        if (url.endsWith("/merge")) landingCalls += 1;
+        return harness.defaultReply(url);
+      });
+      const expectedId = `q-landing-${REF}-${harness.headSha.slice(0, 12)}`;
+      const first = await harness.run(["verify", "gates", REF, "--json"]);
+      expect(first.exitCode, first.stderr).toBe(0);
+      expect(landingCalls).toBe(0);
+      expect(readTransactions(harness.store)).toHaveLength(0);
+      expect(landingQuestionOf(harness.store)).toHaveLength(0);
+
+      const failedDecisions = readLandingDecisions(harness.store);
+      expect(failedDecisions).toHaveLength(1);
+      const failedRecord = failedDecisions[0] ?? {};
+      expect(failedRecord).toMatchObject({
+        changeRef: REF,
+        headSha: harness.headSha,
+        class: "gate",
+        action: "wake",
+      });
+      const failure = asRecord(failedRecord.failure);
+      const failureCode = asString(failure.code);
+      expect(typeof failureCode).toBe("string");
+      expect((failureCode ?? "").length).toBeGreaterThan(0);
+      const failureOutcome = asString(failure.outcome);
+      expect(typeof failureOutcome).toBe("string");
+      expect((failureOutcome ?? "").length).toBeGreaterThan(0);
+      expect(asRecord(failedRecord.wake).questionId).toBeUndefined();
+      // The failure is disclosed through the delivered warning channel.
+      expect(first.stderr).toContain(failureCode ?? "state.write.failed");
+
+      // A wake-less gate record must not cover the next pass: the retry
+      // attempts the wake again and appends the deterministic question once.
+      failWakeAppend = false;
+      const retry = await harness.run(["verify", "gates", REF, "--json"]);
+      expect(retry.exitCode, retry.stderr).toBe(0);
+      expect(landingCalls).toBe(0);
+      const questions = landingQuestionOf(harness.store);
+      expect(questions).toHaveLength(1);
+      expect(questions[0]?.id).toBe(expectedId);
+      const retriedDecisions = readLandingDecisions(harness.store);
+      expect(retriedDecisions.length).toBeGreaterThan(1);
+      const wakeRecord = retriedDecisions.find(
+        (record) => asRecord(record.wake).questionId === expectedId,
+      );
+      expect(wakeRecord).toBeDefined();
+      expect(asString(asRecord(wakeRecord?.failure).code)).toBeUndefined();
+    } finally {
+      harness.dispose();
+    }
   });
 });
 
@@ -974,7 +1391,7 @@ describe("AC-07 unfinished landing keeps the delivered merge-transaction state a
         expect(asString(failure.code)).toBe("merge.landing-unverified");
         expect(asString(failure.outcome)).toBeDefined();
         const combined = `${run.stdout}\n${run.stderr}`;
-        expect(combined).toContain("merge.landing-unverified");
+        expect(run.stderr).toContain("merge.landing-unverified");
         expect(combined).not.toContain("result=merged");
 
         // The recorded unverified transaction is terminal: a repeat invocation
@@ -984,6 +1401,60 @@ describe("AC-07 unfinished landing keeps the delivered merge-transaction state a
         expect(readTransactions(harness.store)).toHaveLength(1);
       },
     );
+  });
+
+  test("workflow-next pr completion surfaces the unfinished landing failure on the warning channel", async () => {
+    const probe = createLandingCommandProbe("gh565-workflow-next-unfinished", {
+      includePr: false,
+    });
+    try {
+      const run = await probe.run(["workflow", "next", REF, "--json"]);
+      expect(run.exitCode, run.stderr).toBe(0);
+      const data = asRecord(run.envelope?.data);
+      expect(data.completed).toMatchObject({ state: "pr", verdict: "pass" });
+      const store = probe.store();
+      const transactions = readTransactions(store);
+      expect(transactions).toHaveLength(1);
+      expect(transactions[0]).toMatchObject({ changeRef: REF, result: "landing-unverified" });
+      const decisions = readLandingDecisions(store).filter(
+        (record) => record.changeRef === REF && record.headSha === probe.headSha,
+      );
+      expect(decisions.length).toBeGreaterThanOrEqual(1);
+      const failure = asRecord(decisions.at(-1)?.failure);
+      expect(asString(failure.code)).toBe("merge.landing-unverified");
+      expect(run.stderr).toContain("merge.landing-unverified");
+      expect(probe.transportRequests.filter((request) => request.url.endsWith("/merge"))).toHaveLength(
+        1,
+      );
+    } finally {
+      probe.dispose();
+    }
+  });
+
+  test("PR-tail push surfaces the unfinished landing failure on the warning channel while keeping the pushed verdict", async () => {
+    const probe = createLandingCommandProbe("gh565-push-unfinished", { includePr: true });
+    try {
+      const run = await probe.run(["push", REF, "--json"]);
+      expect(run.exitCode, run.stderr).toBe(0);
+      const data = asRecord(run.envelope?.data);
+      expect(asRecord(data.lanePush).verdict).toBe("pushed");
+      const store = probe.store();
+      const transactions = readTransactions(store);
+      expect(transactions).toHaveLength(1);
+      expect(transactions[0]).toMatchObject({ changeRef: REF, result: "landing-unverified" });
+      const decisions = readLandingDecisions(store).filter(
+        (record) => record.changeRef === REF && record.headSha === probe.headSha,
+      );
+      expect(decisions.length).toBeGreaterThanOrEqual(1);
+      const failure = asRecord(decisions.at(-1)?.failure);
+      expect(asString(failure.code)).toBe("merge.landing-unverified");
+      expect(run.stderr).toContain("merge.landing-unverified");
+      expect(probe.transportRequests.filter((request) => request.url.endsWith("/merge"))).toHaveLength(
+        1,
+      );
+    } finally {
+      probe.dispose();
+    }
   });
 
   test("a definite 409 sync-required refusal appends no transaction, records the closed failure, reports it and makes no second landing call", async () => {
