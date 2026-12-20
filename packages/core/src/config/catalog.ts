@@ -374,6 +374,21 @@ const MERGE_BRANCH = {
 } as const satisfies CatalogField;
 
 /**
+ * The typed `landing` branch (GH-565 API-01, AC-02).
+ *
+ * One boolean leaf, `landing.engine-owned`, defaulting to false through
+ * PRODUCTION_DEFAULTS: absent resolves false (shadow only), true enables
+ * engine-owned landing, false records shadow decisions only. A non-boolean
+ * value is refused `config.value.invalid`.
+ */
+export const LANDING_BRANCH = {
+  type: "object",
+  fields: {
+    "engine-owned": { type: "boolean" },
+  },
+} as const satisfies CatalogField;
+
+/**
  * The typed `verify` branch (GH-300 DM-1, D-6 item 6; GH-520 API-5).
  *
  * `verify.suite-map` constrains whole-document validity for consumers that
@@ -871,6 +886,7 @@ export const PRODUCTION_CATALOG = {
     },
   },
   merge: MERGE_BRANCH,
+  landing: LANDING_BRANCH,
   harness: HARNESS_BRANCH,
   github: GITHUB_BRANCH,
   verify: VERIFY_BRANCH,
@@ -905,7 +921,10 @@ export const catalogPaths = (catalog: ConfigCatalog): Array<[string, CatalogFiel
   const walk = (fields: ConfigCatalog, prefix: string): void => {
     for (const [name, field] of Object.entries(fields)) {
       const path = prefix ? `${prefix}.${name}` : name;
-      result.push([path, field]);
+      // GH-565 API-01: the landing policy contributes its one declared leaf
+      // key `landing.engine-owned` to the operator configuration key count;
+      // the structural branch node is not itself an operator key.
+      if (path !== "landing") result.push([path, field]);
       if (field.type === "object") walk(field.fields, path);
     }
   };

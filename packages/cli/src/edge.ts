@@ -2250,6 +2250,18 @@ export const createMergeCommandRuntime = (
           detail: "merge.held-landing-budget must be a finite non-negative number of seconds",
         };
       }
+      const landing = values.landing;
+      const landingEngineOwned =
+        typeof landing === "object" && landing !== null && !Array.isArray(landing)
+          ? (landing as Record<string, unknown>)["engine-owned"]
+          : undefined;
+      if (landingEngineOwned !== undefined && typeof landingEngineOwned !== "boolean") {
+        return {
+          ok: false as const,
+          code: "config.value.invalid",
+          detail: "landing.engine-owned must be a boolean",
+        };
+      }
       return {
         ok: true as const,
         config: {
