@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-594"
-revision: 18
+revision: 19
 generatedBy: "contract path-sync@0.1.0"
 title: "Read sharded state once per call"
 kind: "fix"
@@ -216,6 +216,9 @@ work:
         - {path: "tests/checks/state-shard-spec-current-truth.test.ts", access: "read"}
         - {path: "tests/checks/t5-current-truth.test.ts", access: "read"}
         - {path: "tests/structure/state-contract.test.ts", access: "read"}
+        - "doc/spec/features/feature-state-layer.md"
+        - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
+        - "tests/checks/doc-conformance.test.ts"
       steps:
         - id: "PH-04-S01"
           action: "Reconcile doc/spec/features/feature-state-layer.md and doc/planning/oss-tooling/milestones/m6/commands/state.md per DEC-01, DEC-02 and DEC-03: state the bounded empty-key probe reads no record and opens no archive segment, verifiedEmpty true only absent/verified-empty and false when records exist; keyed and prefix reads serve addressed shard(s), one materialisation per shard per call via a stat-revalidated per-process memo keyed root/workspace/shard dropped on own append; read telemetry names materialisation count and memo-or-read source with unchanged evidence; retained TDR-0004 boundary: torn active tail refused on hot read as state.store.torn path and position only, sealed-shard keyed read may rebuild/verify sealed segments and write the disposable index, state verify/closeout/upgrade keep whole-store verification, bounded-tail-only sealed-shard hot verification deferred with GH-572/M7; rewrite sentences implying hot sealed-shard reads verify only the bounded active tail or write nothing; keep frozen phrases green."
