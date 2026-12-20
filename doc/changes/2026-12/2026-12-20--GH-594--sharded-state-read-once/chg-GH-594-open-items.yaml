@@ -1,0 +1,15 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-594"
+revision: 1
+generatedBy: "blockers add@0.1.0"
+receipt:
+  key: "idem-440df7a26f23b7f62bbfa18bffcd9c4a"
+  outcome: "applied"
+blockers:
+  - ref: 1
+    text: "Shorten contract step actions that overflow the step commit body cap (PH-01-S01 1766 chars, PH-02-S02 1347, PH-04-S01 1132; derived body cap 1200) so step done can record them"
+    owner: "contract-author"
+    due: "PH-01"
+    raisedAt: "2026-12-20T16:51:51.972Z"
+questions: []
+decisions: []
