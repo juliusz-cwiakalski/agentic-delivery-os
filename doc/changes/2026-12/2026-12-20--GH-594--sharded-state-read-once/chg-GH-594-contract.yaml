@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-594"
-revision: 17
+revision: 18
 generatedBy: "contract path-sync@0.1.0"
 title: "Read sharded state once per call"
 kind: "fix"
@@ -193,6 +193,9 @@ work:
         - {path: "packages/cli/src/commands/workflow.ts", access: "read"}
         - {path: "packages/core/src/state/service/client.ts", access: "read"}
         - {path: "tests/acceptance/gh-594-sharded-state-read-once.acceptance.test.ts", access: "read"}
+        - "packages/cli/src/production.ts"
+        - "tests/behaviour/state-read-latency.test.ts"
+        - "tests/behaviour/state-shard-history-latency.test.ts"
       steps:
         - id: "PH-03-S01"
           action: "Wire the read composition in packages/cli/src/production.ts per DEC-01, DEC-03 and DEC-05: let productionStateOptions forward an optional injected readTelemetry sink without creating a default file, keep workflow status, next, reopen and brief change callers on the single probe/keyed-read evidence path and keep INDEXED_READ_COMMANDS exactly workflow and brief; leave edge.ts, workflow.ts, registry/parks/profile-lifecycle probe sites and service/client.ts unchanged (read scope) because the empty-key evidence preserves the delivered probe assumptions, and expand scope via path-sync only if a repeated probe fan-out genuinely requires it; do not edit the PH-01 acceptance carrier or any contracts file."
