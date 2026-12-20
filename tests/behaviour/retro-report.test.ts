@@ -4,24 +4,24 @@
  * null retro success, tamper handling, and scope selection.
  */
 import { describe, expect, test } from "bun:test";
-import { collectRetro, reportRetro } from "../../packages/core/src/domain/retro";
 import {
   BLOCKER_ANSWER_PAYLOAD_SCHEMA,
   BLOCKER_QUESTION_PAYLOAD_SCHEMA,
+  type BlockerAnswerRecord,
+  type BlockerQuestionRecord,
   MERGE_HELD_LANDING_SCHEMA,
   MERGE_LANDING_DECISION_SCHEMA,
   MERGE_TRANSACTION_SCHEMA,
   MERGE_WAIVER_SCHEMA,
-  RETRO_MAX_HELD_EPISODES,
-  RETRO_MAX_LANDING_SHADOWS,
-  type BlockerAnswerRecord,
-  type BlockerQuestionRecord,
   type MergeHeldLandingRecord,
   type MergeLandingDecisionRecord,
   type MergeTransactionRecord,
   type MergeWaiverRecord,
+  RETRO_MAX_HELD_EPISODES,
+  RETRO_MAX_LANDING_SHADOWS,
 } from "../../packages/core/src/contracts/index";
 import type { RetroLandingShadowEvidenceRead } from "../../packages/core/src/domain/retro";
+import { collectRetro, reportRetro } from "../../packages/core/src/domain/retro";
 import {
   auditOutcome,
   auditRecord,
@@ -433,7 +433,11 @@ describe("GH-565 window report landing-shadow comparison listing", () => {
       capabilitySource: "adapter-declared",
     },
   });
-  const held = (changeRef: string, headSha: string, recordedAt: string): MergeHeldLandingRecord => ({
+  const held = (
+    changeRef: string,
+    headSha: string,
+    recordedAt: string,
+  ): MergeHeldLandingRecord => ({
     schema: MERGE_HELD_LANDING_SCHEMA,
     changeRef,
     headSha,
@@ -473,7 +477,13 @@ describe("GH-565 window report landing-shadow comparison listing", () => {
   };
   const listingOf = (
     outcome: ReturnType<typeof reportRetro>,
-  ): { readonly data: Extract<NonNullable<ReturnType<typeof reportRetro> extends { ok: true; data: infer D } ? D : never>, { level: unknown }>; readonly entries: readonly Record<string, unknown>[] } => {
+  ): {
+    readonly data: Extract<
+      NonNullable<ReturnType<typeof reportRetro> extends { ok: true; data: infer D } ? D : never>,
+      { level: unknown }
+    >;
+    readonly entries: readonly Record<string, unknown>[];
+  } => {
     if (!outcome.ok || !("landingShadow" in outcome.data)) {
       throw new Error("expected window landingShadow report data");
     }
@@ -489,21 +499,19 @@ describe("GH-565 window report landing-shadow comparison listing", () => {
     const at = (minute: number): string =>
       new Date(Date.parse("2026-12-16T10:00:00.000Z") + minute * 60_000).toISOString();
     // Precedence: merged transaction before waiver, question and held record.
-    evidence.decisions.push(
-      shadow({ ref: "GH-1", headSha: headOf("1"), recordedAt: at(0) }),
-    );
+    evidence.decisions.push(shadow({ ref: "GH-1", headSha: headOf("1"), recordedAt: at(0) }));
     evidence.transactions.push(transaction("GH-1", at(1)));
     evidence.waivers.push(waiver("GH-1", at(1)));
     evidence.questions.push(question("q-landing-GH-1-111111111111", "GH-1", gateOptions, at(0)));
     evidence.answers.push(answer("q-landing-GH-1-111111111111", "sign the owner gate", at(1)));
     evidence.heldLandings.push(held("GH-1", headOf("1"), at(1)));
     // Waiver precedes questions and held records.
-    evidence.decisions.push(
-      shadow({ ref: "GH-2", headSha: headOf("2"), recordedAt: at(2) }),
-    );
+    evidence.decisions.push(shadow({ ref: "GH-2", headSha: headOf("2"), recordedAt: at(2) }));
     evidence.waivers.push(waiver("GH-2", at(2)));
     evidence.questions.push(question("q-landing-GH-2-222222222222", "GH-2", gateOptions, at(2)));
-    evidence.answers.push(answer("q-landing-GH-2-222222222222", "bounce with resume prompt", at(3)));
+    evidence.answers.push(
+      answer("q-landing-GH-2-222222222222", "bounce with resume prompt", at(3)),
+    );
     evidence.heldLandings.push(held("GH-2", headOf("2"), at(3)));
     // Every q-landing choice.
     for (const [index, choice] of [
@@ -635,12 +643,7 @@ describe("GH-565 window report landing-shadow comparison listing", () => {
         const heldChoice = cls === "held";
         const id = `${heldChoice ? "q-held" : "q-landing"}-${ref}-${headOf(digit).slice(0, 12)}`;
         evidence.questions.push(
-          question(
-            id,
-            ref,
-            heldChoice ? heldOptions : gateOptions,
-            "2026-12-16T10:00:00.000Z",
-          ),
+          question(id, ref, heldChoice ? heldOptions : gateOptions, "2026-12-16T10:00:00.000Z"),
         );
         evidence.answers.push(answer(id, choice, "2026-12-16T10:01:00.000Z"));
       }
