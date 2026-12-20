@@ -33,6 +33,7 @@ import {
   type StateStorePort,
   VERIFY_GATES_MAX_CITATION_NAMES,
 } from "../../packages/core/src/contracts/index";
+import { payloadFieldViolations } from "../../packages/core/src/domain/capsule";
 import { resolveMergeGateSet } from "../../packages/core/src/domain/merge-gate-set";
 import {
   parseQualityGatesRunDurations,
@@ -85,6 +86,13 @@ const rowExit = (code: string): number => {
 
 const errorOf = (run: { envelope?: Record<string, unknown> }): Record<string, unknown> =>
   (run.envelope?.error as Record<string, unknown> | undefined) ?? {};
+
+const failureReportOf = (run: {
+  readonly envelope?: Record<string, unknown>;
+}): Record<string, unknown> | undefined => {
+  const detail = run.envelope?.detail as { readonly report?: Record<string, unknown> } | undefined;
+  return detail?.report;
+};
 
 /** The real fenced append over one fixture store, counting every seam call. */
 const countedRealAppend =
@@ -497,12 +505,51 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
     capsule: CapsuleProducerPort,
     reads: { lifecycle: number; provider: number; verification: number },
     overrides: {
-      readonly runAggregate?: () => Promise<{
+      readonly readAggregateCommand?: () =>
+        | {
+            readonly ok: true;
+            readonly file: string;
+            readonly args: readonly string[];
+            readonly cwd: string;
+            readonly steps?: readonly string[];
+          }
+        | { readonly ok: false; readonly code: string; readonly detail?: string };
+      readonly runAggregate?: (
+        command: {
+          readonly file: string;
+          readonly args: readonly string[];
+          readonly cwd: string;
+          readonly steps?: readonly string[];
+        },
+        options: { readonly timeoutMs: number },
+      ) => Promise<{
         readonly stdout: string;
         readonly stderr: string;
         readonly status: number;
         readonly timedOut: boolean;
+        readonly finishedSteps?: readonly {
+          readonly step: string;
+          readonly verdict: "pass" | "fail";
+        }[];
       }>;
+      readonly readBound?: () =>
+        | {
+            readonly ok: true;
+            readonly boundMs: number;
+            readonly origin: "configured" | "adaptive" | "default";
+          }
+        | {
+            readonly ok: false;
+            readonly code: string;
+            readonly detail?: string;
+            readonly field?: string;
+          };
+      readonly recordRun?: (record: {
+        readonly changeRef: string;
+        readonly elapsedMs: number;
+        readonly timedOut: boolean;
+      }) => void;
+      readonly nowMs?: () => number;
       readonly readLocalSuites?: () => readonly string[];
       readonly readHeadSha?: () => Promise<string | undefined>;
     } = {},
@@ -542,17 +589,21 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
           reads.verification += 1;
           throw new Error("no merge record may be written");
         },
-        nowMs: () => 1,
+        nowMs: overrides.nowMs ?? (() => 1),
         qualityGates: {
-          readAggregateCommand: () => ({
-            ok: true as const,
-            file: "bun",
-            args: ["run", "check"],
-            cwd: ".",
-          }),
+          readAggregateCommand:
+            overrides.readAggregateCommand ??
+            (() => ({
+              ok: true as const,
+              file: "bun",
+              args: ["run", "check"],
+              cwd: ".",
+            })),
           runAggregate:
             overrides.runAggregate ??
             (async () => ({ stdout: "", stderr: "", status: 0, timedOut: false })),
+          ...(overrides.readBound === undefined ? {} : { readBound: overrides.readBound }),
+          ...(overrides.recordRun === undefined ? {} : { recordRun: overrides.recordRun }),
           readLocalSuites: overrides.readLocalSuites ?? (() => ["tests", "lint"]),
           readHeadSha: overrides.readHeadSha ?? (async () => "0".repeat(40)),
           capsule,
@@ -713,6 +764,179 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
     expect(data.capsule?.appended).toBe(false);
     expect(data.capsule?.code).toBe("capsule.append-failed");
   });
+
+  const finishedQualitySteps = [
+    { step: "pnpm lint", verdict: "pass" },
+    { step: "pnpm format:check", verdict: "pass" },
+  ] as const;
+
+  const strictGateCapsule = (requests: CapsuleProducerRequest[]): CapsuleProducerPort => {
+    const seen = new Set<string>();
+    return {
+      append: (request) => {
+        expect(payloadFieldViolations("gate.outcome", request.payload)).toEqual([]);
+        if (seen.has(request.eventKey)) {
+          return {
+            ok: true,
+            appended: false,
+            sequence: requests.length,
+            eventKey: request.eventKey,
+            reason: "duplicate",
+          };
+        }
+        seen.add(request.eventKey);
+        requests.push(request);
+        return {
+          ok: true,
+          appended: true,
+          sequence: requests.length,
+          eventKey: request.eventKey,
+        };
+      },
+    };
+  };
+
+  test("a timeout after finished steps records elapsedMs and steps, and a repeat appends no second gate.outcome", async () => {
+    const requests: CapsuleProducerRequest[] = [];
+    const capsule = strictGateCapsule(requests);
+    const runs: {
+      readonly changeRef: string;
+      readonly elapsedMs: number;
+      readonly timedOut: boolean;
+    }[] = [];
+    const aggregateCommands: { readonly steps?: readonly string[] }[] = [];
+    const aggregateOptions: { readonly timeoutMs: number }[] = [];
+    let clock = 1_000;
+    const runtime = qualityRuntime(
+      capsule,
+      { lifecycle: 0, provider: 0, verification: 0 },
+      {
+        nowMs: () => clock,
+        readAggregateCommand: () => ({
+          ok: true as const,
+          file: "bun",
+          args: ["run", "check"],
+          cwd: ".",
+          steps: ["pnpm lint", "pnpm format:check"],
+        }),
+        readBound: () => ({ ok: true, boundMs: 4_200_000, origin: "configured" }),
+        recordRun: (record) => {
+          runs.push(record);
+        },
+        runAggregate: async (command, options) => {
+          aggregateCommands.push(command);
+          aggregateOptions.push(options);
+          clock += 3_000_000;
+          return {
+            stdout: "",
+            stderr: "",
+            status: 143,
+            timedOut: true,
+            finishedSteps: finishedQualitySteps,
+          };
+        },
+      },
+    );
+
+    const first = await run(["verify", "gates", "GH-517", "--quality-gates"], runtime);
+    expect(first.exitCode).toBe(1);
+    expect(first.envelope?.data).toBeUndefined();
+    expect(errorOf(first).code).toBe("verify.gates.failed");
+    expect(String(errorOf(first).summary)).toContain("timed out");
+    const firstReport = failureReportOf(first);
+    expect(firstReport?.boundMs).toBe(4_200_000);
+    expect(firstReport?.boundOrigin).toBe("configured");
+    expect(firstReport?.elapsedMs).toBe(3_000_000);
+    expect(firstReport?.steps).toEqual([...finishedQualitySteps]);
+    expect(aggregateCommands[0]?.steps).toEqual(["pnpm lint", "pnpm format:check"]);
+    expect(aggregateOptions[0]?.timeoutMs).toBe(4_200_000);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toEqual({
+      changeRef: "GH-517",
+      elapsedMs: 3_000_000,
+      timedOut: true,
+    });
+    expect(requests).toHaveLength(1);
+    const payload = requests[0]?.payload ?? {};
+    expect(payloadFieldViolations("gate.outcome", payload)).toEqual([]);
+    expect(payload.gateSet).toBe("delivery.quality-gates.v1:tests,lint");
+    expect(payload.elapsedMs).toBe(3_000_000);
+    expect(payload.steps).toEqual([...finishedQualitySteps]);
+    expect(payload.gates).toEqual([
+      { gateId: "tests", verdict: "fail", reason: "aggregate-check-timed-out" },
+      { gateId: "lint", verdict: "fail", reason: "aggregate-check-timed-out" },
+    ]);
+
+    const repeat = await run(["verify", "gates", "GH-517", "--quality-gates"], runtime);
+    expect(repeat.exitCode).toBe(1);
+    expect(repeat.envelope?.data).toBeUndefined();
+    expect(errorOf(repeat).code).toBe("verify.gates.failed");
+    const repeatReport = failureReportOf(repeat);
+    expect(repeatReport?.elapsedMs).toBe(3_000_000);
+    expect(repeatReport?.steps).toEqual([...finishedQualitySteps]);
+    expect(requests).toHaveLength(1);
+    expect(runs).toHaveLength(2);
+    expect(runs[1]).toEqual({
+      changeRef: "GH-517",
+      elapsedMs: 3_000_000,
+      timedOut: true,
+    });
+  });
+
+  test("a completed run records elapsedMs and pass steps in green data and the gate.outcome payload", async () => {
+    const requests: CapsuleProducerRequest[] = [];
+    const capsule = strictGateCapsule(requests);
+    const runs: {
+      readonly changeRef: string;
+      readonly elapsedMs: number;
+      readonly timedOut: boolean;
+    }[] = [];
+    let clock = 5_000;
+    const runtime = qualityRuntime(
+      capsule,
+      { lifecycle: 0, provider: 0, verification: 0 },
+      {
+        nowMs: () => clock,
+        readAggregateCommand: () => ({
+          ok: true as const,
+          file: "bun",
+          args: ["run", "check"],
+          cwd: ".",
+          steps: ["pnpm lint", "pnpm format:check"],
+        }),
+        readBound: () => ({ ok: true, boundMs: 4_200_000, origin: "configured" }),
+        recordRun: (record) => {
+          runs.push(record);
+        },
+        runAggregate: async () => {
+          clock += 1_500_000;
+          return {
+            stdout: "",
+            stderr: "",
+            status: 0,
+            timedOut: false,
+            finishedSteps: finishedQualitySteps,
+          };
+        },
+      },
+    );
+
+    const outcome = await run(["verify", "gates", "GH-517", "--quality-gates"], runtime);
+    expect(outcome.exitCode).toBe(0);
+    const data = outcome.envelope?.data as Record<string, unknown>;
+    expect(data.elapsedMs).toBe(1_500_000);
+    expect(data.steps).toEqual([...finishedQualitySteps]);
+    expect(runs).toEqual([{ changeRef: "GH-517", elapsedMs: 1_500_000, timedOut: false }]);
+    expect(requests).toHaveLength(1);
+    const payload = requests[0]?.payload ?? {};
+    expect(payloadFieldViolations("gate.outcome", payload)).toEqual([]);
+    expect(payload.elapsedMs).toBe(1_500_000);
+    expect(payload.steps).toEqual([...finishedQualitySteps]);
+    expect(payload.gates).toEqual([
+      { gateId: "tests", verdict: "pass", reason: "aggregate-check-passed" },
+      { gateId: "lint", verdict: "pass", reason: "aggregate-check-passed" },
+    ]);
+  });
 });
 
 describe("GH-614 production quality-gates bound, run records and concurrency rehearsal", () => {
@@ -734,20 +958,43 @@ describe("GH-614 production quality-gates bound, run records and concurrency reh
       ...(bound === undefined ? [] : [`  quality-gates-bound-ms: ${bound}`]),
       "",
     ].join("\n");
-  const runFileOf = (harness: {
-    readonly stateLocation: string;
-  }): string => join(harness.stateLocation, QUALITY_GATES_RUNS_FILE_NAME);
+  const runFileOf = (harness: { readonly stateLocation: string }): string =>
+    join(harness.stateLocation, QUALITY_GATES_RUNS_FILE_NAME);
 
-  const recordingSpawnRunner = (
-    calls: { readonly file: string; readonly args: readonly string[]; readonly timeout: number }[],
-  ): HarnessSpawnRunner => async (file, args, options) => {
-    calls.push({ file, args, timeout: options.timeout });
-    return { stdout: aggregateCounts, stderr: "", status: 0, timedOut: false };
+  const gateOutcomePayloads = (harness: {
+    readonly checkout: string;
+  }): readonly Record<string, unknown>[] => {
+    const eventsFile = join(
+      harness.checkout,
+      `doc/changes/2026-11/2026-11-23--${VG_PROD_REF}--verify-gates-persistence/events.jsonl`,
+    );
+    return readFileSync(eventsFile, "utf8")
+      .split("\n")
+      .filter((line) => line.length > 0)
+      .map((line) => JSON.parse(line) as { readonly kind?: string; readonly payload?: unknown })
+      .filter((event) => event.kind === "gate.outcome")
+      .map((event) => (event.payload as Record<string, unknown> | undefined) ?? {});
   };
 
+  const recordingSpawnRunner =
+    (
+      calls: {
+        readonly file: string;
+        readonly args: readonly string[];
+        readonly timeout: number;
+      }[],
+    ): HarnessSpawnRunner =>
+    async (file, args, options) => {
+      calls.push({ file, args, timeout: options.timeout });
+      return { stdout: aggregateCounts, stderr: "", status: 0, timedOut: false };
+    };
+
   test("a configured bound is passed as the aggregate timeout, printed and recorded per run", async () => {
-    const calls: { readonly file: string; readonly args: readonly string[]; readonly timeout: number }[] =
-      [];
+    const calls: {
+      readonly file: string;
+      readonly args: readonly string[];
+      readonly timeout: number;
+    }[] = [];
     const harness = createVerifyGatesProductionHarness({
       label: "gh614-bound-configured",
       packageJson,
@@ -788,8 +1035,11 @@ describe("GH-614 production quality-gates bound, run records and concurrency reh
   });
 
   test("an absent configured bound uses the 3600000 ms floor with origin default", async () => {
-    const calls: { readonly file: string; readonly args: readonly string[]; readonly timeout: number }[] =
-      [];
+    const calls: {
+      readonly file: string;
+      readonly args: readonly string[];
+      readonly timeout: number;
+    }[] = [];
     const harness = createVerifyGatesProductionHarness({
       label: "gh614-bound-default",
       packageJson,
@@ -816,8 +1066,11 @@ describe("GH-614 production quality-gates bound, run records and concurrency reh
   });
 
   test("recorded non-timed-out durations feed the adaptive 2.5x median bound", async () => {
-    const calls: { readonly file: string; readonly args: readonly string[]; readonly timeout: number }[] =
-      [];
+    const calls: {
+      readonly file: string;
+      readonly args: readonly string[];
+      readonly timeout: number;
+    }[] = [];
     const harness = createVerifyGatesProductionHarness({
       label: "gh614-bound-adaptive",
       packageJson,
@@ -882,8 +1135,11 @@ describe("GH-614 production quality-gates bound, run records and concurrency reh
 
   test("an invalid configured bound is refused config.value.invalid naming the field before any step spawns", async () => {
     for (const configured of ["0", "1.5", '"not-a-number"']) {
-      const calls: { readonly file: string; readonly args: readonly string[]; readonly timeout: number }[] =
-        [];
+      const calls: {
+        readonly file: string;
+        readonly args: readonly string[];
+        readonly timeout: number;
+      }[] = [];
       const harness = createVerifyGatesProductionHarness({
         label: `gh614-bound-invalid-${configured.replace(/[^a-z0-9]/giu, "")}`,
         packageJson,
@@ -906,6 +1162,143 @@ describe("GH-614 production quality-gates bound, run records and concurrency reh
       } finally {
         harness.dispose();
       }
+    }
+  });
+
+  test("production runs the three declared scripts.check steps in order and stops on timeout recording finished steps", async () => {
+    const calls: {
+      readonly file: string;
+      readonly args: readonly string[];
+      readonly timeout: number;
+    }[] = [];
+    let now = 10_000;
+    const spawnRunner: HarnessSpawnRunner = async (file, args, options) => {
+      calls.push({ file, args, timeout: options.timeout });
+      if (calls.length === 1) {
+        now += 60_000;
+        return { stdout: aggregateCounts, stderr: "", status: 0, timedOut: false };
+      }
+      if (calls.length === 2) {
+        now += 2_940_000;
+        return { stdout: "", stderr: "timed out", status: 143, timedOut: true };
+      }
+      throw new Error(`unexpected step ${file}`);
+    };
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh614-step-timeout",
+      packageJson: { scripts: { check: "cmd-one && cmd-two && cmd-three" } },
+      configYaml: qualityConfigYaml("4200000"),
+      clockMs: () => now,
+      clockIso: () => "2026-11-23T10:00:00.000Z",
+      spawnRunner,
+    });
+    try {
+      const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(json.exitCode, json.stderr).toBe(1);
+      expect(json.envelope?.data).toBeUndefined();
+      expect(errorOf(json).code).toBe("verify.gates.failed");
+      expect(calls.map((call) => call.file)).toEqual(["cmd-one", "cmd-two"]);
+      expect(calls[0]?.args).toEqual([]);
+      expect(calls[1]?.args).toEqual([]);
+      expect(calls[0]?.timeout).toBe(4_200_000);
+      expect(calls[1]?.timeout).toBe(4_140_000);
+      const report = failureReportOf(json);
+      expect(report?.boundMs).toBe(4_200_000);
+      expect(report?.elapsedMs).toBe(3_000_000);
+      expect(report?.steps).toEqual([{ step: "cmd-one", verdict: "pass" }]);
+
+      const payloads = gateOutcomePayloads(harness);
+      expect(payloads).toHaveLength(1);
+      const payload = payloads[0] ?? {};
+      expect(payloadFieldViolations("gate.outcome", payload)).toEqual([]);
+      expect(payload.gateSet).toBe("delivery.quality-gates.v1:tests,lint");
+      expect(payload.elapsedMs).toBe(3_000_000);
+      expect(payload.steps).toEqual([{ step: "cmd-one", verdict: "pass" }]);
+      const gates = (payload.gates as readonly Record<string, unknown>[] | undefined) ?? [];
+      expect(gates).toHaveLength(2);
+      for (const gate of gates) {
+        expect(gate.verdict).toBe("fail");
+        expect(String(gate.reason)).toContain("aggregate-check-timed-out");
+      }
+
+      const lines = readFileSync(runFileOf(harness), "utf8").trimEnd().split("\n");
+      expect(lines).toHaveLength(1);
+      expect(JSON.parse(lines[0] ?? "{}")).toMatchObject({
+        schemaId: QUALITY_GATES_RUNS_SCHEMA_ID,
+        changeRef: VG_PROD_REF,
+        elapsedMs: 3_000_000,
+        timedOut: true,
+      });
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("production stops on a non-zero declared step and records pass and fail finished steps", async () => {
+    const calls: {
+      readonly file: string;
+      readonly args: readonly string[];
+      readonly timeout: number;
+    }[] = [];
+    let now = 20_000;
+    const spawnRunner: HarnessSpawnRunner = async (file, args, options) => {
+      calls.push({ file, args, timeout: options.timeout });
+      if (calls.length === 1) {
+        now += 100_000;
+        return { stdout: aggregateCounts, stderr: "", status: 0, timedOut: false };
+      }
+      if (calls.length === 2) {
+        now += 400_000;
+        return { stdout: "", stderr: "step failed", status: 2, timedOut: false };
+      }
+      throw new Error(`unexpected step ${file}`);
+    };
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh614-step-nonzero",
+      packageJson: { scripts: { check: "cmd-one && cmd-two && cmd-three" } },
+      configYaml: qualityConfigYaml("4200000"),
+      clockMs: () => now,
+      clockIso: () => "2026-11-23T10:00:00.000Z",
+      spawnRunner,
+    });
+    try {
+      const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(json.exitCode, json.stderr).toBe(1);
+      expect(json.envelope?.data).toBeUndefined();
+      expect(errorOf(json).code).toBe("verify.gates.failed");
+      expect(calls.map((call) => call.file)).toEqual(["cmd-one", "cmd-two"]);
+      expect(calls[0]?.timeout).toBe(4_200_000);
+      expect(calls[1]?.timeout).toBe(4_100_000);
+      const report = failureReportOf(json);
+      expect(report?.elapsedMs).toBe(500_000);
+      expect(report?.steps).toEqual([
+        { step: "cmd-one", verdict: "pass" },
+        { step: "cmd-two", verdict: "fail" },
+      ]);
+
+      const payload = gateOutcomePayloads(harness)[0] ?? {};
+      expect(payloadFieldViolations("gate.outcome", payload)).toEqual([]);
+      expect(payload.elapsedMs).toBe(500_000);
+      expect(payload.steps).toEqual([
+        { step: "cmd-one", verdict: "pass" },
+        { step: "cmd-two", verdict: "fail" },
+      ]);
+      const gates = (payload.gates as readonly Record<string, unknown>[] | undefined) ?? [];
+      expect(gates).toHaveLength(2);
+      for (const gate of gates) {
+        expect(gate.verdict).toBe("fail");
+        expect(String(gate.reason)).toContain("aggregate-check-failed");
+      }
+      const lines = readFileSync(runFileOf(harness), "utf8").trimEnd().split("\n");
+      expect(lines).toHaveLength(1);
+      expect(JSON.parse(lines[0] ?? "{}")).toMatchObject({
+        schemaId: QUALITY_GATES_RUNS_SCHEMA_ID,
+        changeRef: VG_PROD_REF,
+        elapsedMs: 500_000,
+        timedOut: false,
+      });
+    } finally {
+      harness.dispose();
     }
   });
 

@@ -110,7 +110,15 @@ export const CAPSULE_PAYLOAD_FIELDS = {
     required: ["gateSet", "headSha", "gates"],
     // GH-520 DEC-01: the declared provenance keys stay optional, so a delivered
     // three-key payload parses unchanged and an undeclared key is still refused.
-    optional: ["tier", "productTreeHash", "baseTreeHash", "toolchainHash", "reusedFromSha"],
+    optional: [
+      "tier",
+      "productTreeHash",
+      "baseTreeHash",
+      "toolchainHash",
+      "reusedFromSha",
+      "elapsedMs",
+      "steps",
+    ],
   },
   "review.verdict": {
     required: ["iteration", "verdict"],
@@ -471,6 +479,13 @@ export type CapsuleGatePayload = {
   readonly toolchainHash?: string;
   /** The recorded head whose outcome a reuse appended. */
   readonly reusedFromSha?: string;
+  /** The elapsed duration of the aggregate quality-gates run in milliseconds (GH-614). */
+  readonly elapsedMs?: number;
+  /** The finished declared aggregate quality-gates steps and their verdicts (GH-614). */
+  readonly steps?: readonly {
+    readonly step: string;
+    readonly verdict: "pass" | "fail";
+  }[];
 };
 
 /** The review-verdict event payload (F-3). */

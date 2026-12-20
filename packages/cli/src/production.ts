@@ -3573,6 +3573,46 @@ export const appendQualityGatesRunRecord = (
   );
 };
 
+/**
+ * Split a flat `&&` scripts.check chain into its ordered declared step
+ * strings. A command with no `&&` chain, or with an empty segment, yields no
+ * steps so the delivered single-spawn fallback runs unchanged (GH-614 API-3).
+ */
+const declaredAggregateStepsOf = (command: string): readonly string[] | undefined => {
+  const segments = command.split("&&").map((segment) => segment.trim());
+  if (segments.length < 2 || segments.some((segment) => segment.length === 0)) return undefined;
+  return segments;
+};
+
+/** Split one declared flat step command into an executable and its arguments. */
+const commandTokensOf = (command: string): readonly string[] | undefined => {
+  const tokens: string[] = [];
+  let current = "";
+  let quote: '"' | "'" | undefined;
+  for (const character of command) {
+    if (quote !== undefined) {
+      if (character === quote) quote = undefined;
+      else current += character;
+      continue;
+    }
+    if (character === '"' || character === "'") {
+      quote = character;
+      continue;
+    }
+    if (/\s/u.test(character)) {
+      if (current.length > 0) {
+        tokens.push(current);
+        current = "";
+      }
+      continue;
+    }
+    current += character;
+  }
+  if (quote !== undefined) return undefined;
+  if (current.length > 0) tokens.push(current);
+  return tokens.length === 0 ? undefined : tokens;
+};
+
 export const createProductionComposer = (facts: ProductionCompositionFacts): EntrypointComposer => {
   return (brand: BrandIdentity, invocation?: EntrypointInvocationFact) => {
     const environment = facts.environment;
@@ -6160,7 +6200,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               detail: `package.json scripts.${QUALITY_GATES_SCRIPT_NAME} is absent`,
             };
           }
-          return { ok: true as const, file: "bun", args: ["run", QUALITY_GATES_SCRIPT_NAME], cwd };
+          const steps = declaredAggregateStepsOf(command);
+          return {
+            ok: true as const,
+            file: "bun",
+            args: ["run", QUALITY_GATES_SCRIPT_NAME],
+            cwd,
+            ...(steps === undefined ? {} : { steps }),
+          };
         },
         readBound: () => {
           let recordedDurationsMs: number[] = [];
@@ -6203,11 +6250,69 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           for (const [key, value] of Object.entries(facts.environment)) {
             if (typeof value === "string") environment[key] = value;
           }
-          return harnessSpawnRunner(command.file, [...command.args], {
-            cwd: command.cwd,
-            env: environment,
-            timeout: options.timeoutMs,
-          });
+          const runSingle = () =>
+            harnessSpawnRunner(command.file, [...command.args], {
+              cwd: command.cwd,
+              env: environment,
+              timeout: options.timeoutMs,
+            });
+          if (command.steps === undefined || command.steps.length === 0) {
+            return runSingle();
+          }
+          const parsedSteps: {
+            readonly step: string;
+            readonly file: string;
+            readonly args: readonly string[];
+          }[] = [];
+          for (const step of command.steps) {
+            const tokens = commandTokensOf(step);
+            const file = tokens?.[0];
+            if (tokens === undefined || file === undefined) return runSingle();
+            parsedSteps.push({ step, file, args: tokens.slice(1) });
+          }
+          const startedAt = nowMs();
+          const stdoutParts: string[] = [];
+          const stderrParts: string[] = [];
+          const finishedSteps: {
+            readonly step: string;
+            readonly verdict: "pass" | "fail";
+          }[] = [];
+          let status = 0;
+          let timedOut = false;
+          for (const step of parsedSteps) {
+            const elapsedMs = Math.max(0, Math.trunc(nowMs() - startedAt));
+            const remainingMs = options.timeoutMs - elapsedMs;
+            if (remainingMs <= 0) {
+              timedOut = true;
+              status = 1;
+              break;
+            }
+            const result = await harnessSpawnRunner(step.file, [...step.args], {
+              cwd: command.cwd,
+              env: environment,
+              timeout: remainingMs,
+            });
+            stdoutParts.push(result.stdout);
+            stderrParts.push(result.stderr);
+            if (result.timedOut) {
+              timedOut = true;
+              status = result.status;
+              break;
+            }
+            if (result.status !== 0) {
+              status = result.status;
+              finishedSteps.push({ step: step.step, verdict: "fail" });
+              break;
+            }
+            finishedSteps.push({ step: step.step, verdict: "pass" });
+          }
+          return {
+            stdout: stdoutParts.join(""),
+            stderr: stderrParts.join(""),
+            status,
+            timedOut,
+            finishedSteps,
+          };
         },
         readLocalSuites: () => {
           const map = readSuiteMap();

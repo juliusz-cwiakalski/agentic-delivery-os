@@ -83,6 +83,8 @@ export type VerifyGatesProductionHarnessOptions = {
   readonly stateStoreWrap?: (store: StateStorePort) => StateStorePort;
   /** The clock the composed program reads; defaults to a fixed instant. */
   readonly clockIso?: () => string;
+  /** The composed program's epoch-millisecond clock; defaults from clockIso. */
+  readonly clockMs?: () => number;
   /** Replace the composed harness spawn runner (GH-614 production cases). */
   readonly spawnRunner?: HarnessSpawnRunner;
   /** Write a package.json into the checkout root before the seed commit. */
@@ -425,7 +427,10 @@ export const createVerifyGatesProductionHarness = (
         },
       },
       configurationFs,
-      clock: { nowMs: () => Date.parse(composedClockIso()), nowIso: () => composedClockIso() },
+      clock: {
+        nowMs: () => options.clockMs?.() ?? Date.parse(composedClockIso()),
+        nowIso: () => composedClockIso(),
+      },
       ...(options.stateStoreWrap === undefined ? {} : { stateStoreWrap: options.stateStoreWrap }),
     });
     return composer(brand);
