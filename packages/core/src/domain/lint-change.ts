@@ -26,15 +26,8 @@ import {
 import { acceptancePhaseOrderInputOf, acceptancePhaseOrderViolation } from "./acceptance-guard.js";
 import { identifierViolations } from "./change-open-items.js";
 import { decideCommandPolicy } from "./command-policy.js";
-import { changeFolderRecoveryGuidance } from "./contract-compatibility.js";
-import {
-  evaluateImpactPins,
-  type ImpactFacts,
-  impactBoundsDetail,
-  impactInputOf,
-  impactPinDetail,
-} from "./impact-scan.js";
 import { checkStepPaths, compactContract, effectiveStepPaths } from "./contract-compact-form.js";
+import { changeFolderRecoveryGuidance } from "./contract-compatibility.js";
 import {
   type ContractYamlPort,
   checkContractBytes,
@@ -44,6 +37,13 @@ import {
 } from "./contract-document.js";
 import { parseStepIdentifier } from "./contract-identifiers.js";
 import { contractScanStrings, mechanicalFinding } from "./contract-write.js";
+import {
+  evaluateImpactPins,
+  type ImpactFacts,
+  impactBoundsDetail,
+  impactInputOf,
+  impactPinDetail,
+} from "./impact-scan.js";
 import { parseLandingHeader } from "./merge-landing-subject.js";
 import { obligationGuardIssues } from "./obligation-status.js";
 import { globToRegExp } from "./plan-paths.js";
@@ -875,12 +875,12 @@ const pathStep = (
   for (const { entry, field, phase } of declared) {
     // A glob exists when it matches at least one path; the injected
     // `pathExists` is the production walk that answers that (F-20).
-    if (entry.edit !== "add" && !runtime.pathExists(entry.path)) {
+    if (entry.edit !== "add" && entry.edit !== "delete" && !runtime.pathExists(entry.path)) {
       findings.push({
         code: "change.ref.unresolved",
         field: `${field}.path`,
         identifier: phase,
-        detail: `the declared path ${entry.path} exists nowhere and is not declared add`,
+        detail: `the declared path ${entry.path} exists nowhere and is not declared add or delete`,
       });
     }
   }

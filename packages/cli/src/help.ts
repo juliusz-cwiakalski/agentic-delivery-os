@@ -1558,13 +1558,17 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> contract set <ref> [--from-file <form>] --role <role>",
       "<binary> contract add <ref> --section <id> --from-file <item> --role <role> [--id <id>]",
       "<binary> contract revise <ref> --reason <text> --from-file <form> --role <role> [--finding RFIND-<nn>]",
-      "<binary> contract path-sync <ref> --from-file <form> --role <role>",
+      "<binary> contract path-sync <ref> (--from-file <form> | --from-diff) --role <role>",
       "<binary> contract classify <ref> [--paths <path,...>] (--confirm <flags> | --remove <flag> --reason <text>) --role <role>",
       "<binary> contract show <ref> [--since-revision <n>]",
       "<binary> contract ids <ref>",
     ],
     [
       ["--from-file <path>", "The form or item the write reads; never stdin"],
+      [
+        "--from-diff",
+        "Reconcile declared paths from the committed diff after a path-only lint failure",
+      ],
       ["--section <id>", "The section the write addresses"],
       ["--id <id>", "An existing identifier to update; never renumbered"],
       ["--reason <text>", "Why the revision or the removal happened"],

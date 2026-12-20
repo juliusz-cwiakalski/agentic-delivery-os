@@ -1,0 +1,45 @@
+===== PROOF-01 candidate =====
+{
+ "status": "PASS",
+ "obligationId": "PROOF-01",
+ "leg": "candidate",
+ "command": [
+  "bun",
+  "test",
+  "tests/structure/contract-production-composition.test.ts"
+ ],
+ "durationMs": 39598,
+ "candidate": "796012babf142edf7b373227c3cd6beaabfb7d82",
+ "tree": "3e9676151c3915234e281e1a55a595a4a6cd9743"
+}
+exitCode 0
+===== PROOF-02 candidate =====
+{
+ "status": "PASS",
+ "obligationId": "PROOF-02",
+ "leg": "candidate",
+ "command": [
+  "bun",
+  "test",
+  "tests/structure/contract-production-composition.test.ts"
+ ],
+ "durationMs": 35615,
+ "candidate": "796012babf142edf7b373227c3cd6beaabfb7d82",
+ "tree": "3e9676151c3915234e281e1a55a595a4a6cd9743"
+}
+exitCode 0
+===== PROOF-03 candidate =====
+{
+ "status": "PASS",
+ "obligationId": "PROOF-03",
+ "leg": "candidate",
+ "command": [
+  "bun",
+  "test",
+  "tests/behaviour/state-fence-wait.test.ts"
+ ],
+ "durationMs": 14476,
+ "candidate": "796012babf142edf7b373227c3cd6beaabfb7d82",
+ "tree": "3e9676151c3915234e281e1a55a595a4a6cd9743"
+}
+exitCode 0

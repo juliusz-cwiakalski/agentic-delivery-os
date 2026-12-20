@@ -480,6 +480,13 @@
         "impactAnswers": {
           "type": "array",
           "items": { "$ref": "#/$defs/impactAnswer" }
+        },
+        "staticChecks": {
+          "description": "The optional ordered subset of cheap static checks that replaces the default four at delivery completion (GH-581).",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["lint", "format:check", "check:boundaries", "new-code-naming"] }
         }
       }
     },

@@ -1,0 +1,9 @@
+=== final tree: bun run scripts/checks/privacy-literals.ts (2026-12-19T22:36:30Z) ===
+OK privacy-literals: 7111 file(s) scanned, 7 rule(s), 0 distinct length(s), 0 violation(s)
+  class private-literal: 0 entries (vacuous: Owner population is out-of-band after landing (OQ-1); the mechanism ships with no project-private literal so no raw value is committed.)
+  class cloud-term: 0 entries (vacuous: Mechanism-only until the owner supplies hosted-product digests out-of-band (OQ-1); the class ships empty so no raw term is committed and is reported as explicitly vacuous.)
+exit=0
+=== bun test ./tests/checks/privacy-literals.test.ts ./tests/checks/privacy-ci-wiring.test.ts ===
+ 53 pass
+ 0 fail
+Ran 53 tests across 2 files. [30.71s]

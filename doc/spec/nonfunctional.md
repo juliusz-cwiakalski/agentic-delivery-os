@@ -6,7 +6,7 @@ last_updated: 2026-12-19
 owners: [engineering]
 ados_distribution: internal
 links:
-  related_changes: [GH-200, GH-222, GH-221, GH-227, GH-228, GH-229, GH-224, GH-231, GH-225, GH-251, GH-233, GH-232, GH-243, GH-230, GH-235, GH-238, GH-242, GH-275, GH-291, GH-320, GH-296, GH-287, GH-299, GH-335, GH-339, GH-346, GH-366, GH-375, GH-412, GH-413, GH-416, GH-422, GH-426, GH-464, GH-487, GH-489, GH-520, GH-542, GH-591, GH-585]
+  related_changes: [GH-200, GH-222, GH-221, GH-227, GH-228, GH-229, GH-224, GH-231, GH-225, GH-251, GH-233, GH-232, GH-243, GH-230, GH-235, GH-238, GH-242, GH-275, GH-291, GH-320, GH-296, GH-287, GH-299, GH-335, GH-339, GH-346, GH-366, GH-375, GH-412, GH-413, GH-416, GH-422, GH-426, GH-464, GH-487, GH-489, GH-520, GH-542, GH-581, GH-585, GH-591]
 summary: "Cross-cutting index of implemented tooling quality contracts and separately proposed validation targets."
 ---
 
@@ -372,11 +372,11 @@ while nothing but the delivered launcher is at that path. See
   adds no ambient-environment read and no secret-read allowlist entry;
   `harness.spawn.variable-missing` classifies a declared-but-absent variable and a
   credential-port failure keeps `config.credential.missing` unchanged. The host
-  module (`packages/adapters/src/host/index.ts`) carries the harness seam's
-  one-shot runner and streaming spawn starter and is a pinned entry in the exact
-  repository-wide `node:child_process` allowlist; the streaming starter keeps the
-  16 MiB stdout bound, applies a bounded handle-acquisition wait with no default
-  whole-session cap, and kills an abandoned child idempotently.
+  module (`packages/adapters/src/host/index.ts`) carries the harness seam's one-shot
+  runner, streaming spawn starter and process-group tree runner (with CLI signal
+  forwarding) and is a pinned `node:child_process` allowlist entry; the streaming
+  starter keeps the 16 MiB stdout bound, applies a bounded handle-acquisition
+  wait with no default whole-session cap, and kills an abandoned child idempotently.
 - The [retro pipeline](features/feature-retro-pipeline.md) passes evidence,
   findings, reports, and export bundles through the same redaction chokepoint and
   keeps the sidecar chaining key out of records, output, configuration, and lane

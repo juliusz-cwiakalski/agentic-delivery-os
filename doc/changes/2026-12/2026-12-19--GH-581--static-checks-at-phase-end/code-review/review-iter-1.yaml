@@ -1,0 +1,238 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-581
+branch: feat/GH-581/static-checks-at-phase-end
+status: FAIL
+summary: >-
+  Local review round 1 of GH-581 at contract revision 10 (bundle
+  sha256:bf3e9611), merge base 9ac2460e1, head 7ed238c0a (source outside
+  doc/changes byte-identical to d7245f56f). The reviewer re-ran the four default
+  static checks green on the merge candidate (pnpm lint 1.9 s, pnpm format:check
+  1.3 s, pnpm check:boundaries 6.6 s, new-code-naming 1.0 s), all 13 cited
+  commands green (cmd-typecheck included), test-doc-distribution green, and
+  recorded fresh candidate-leg PASS for PROOF-01..08 and PROOF-10 at 7ed238c0a
+  (20/30/39/127/15 tests). AC-03, AC-04, AC-05, AC-06 and AC-08 are met; the
+  scope audit found 34 changed paths outside doc/changes and none outside the
+  declared phase paths; verify-gates.ts, error-table.ts, scripts/gate/**, ci.yml
+  and the lifecycle pin suite are unchanged. Three material findings fail the
+  round, each reproduced outside the committed fixtures: RFIND-17 the delivered
+  failing-file extraction names a non-failing file on the repository's real
+  `pnpm lint` output (466 pre-existing warnings/infos precede the error; the
+  historical GH-581 lint error is reported as
+  `packages/cli/src/commands/message.ts`); RFIND-18 the production default
+  runner's budget timeout never bounds a real check because the host spawn
+  runner signals only the direct child and resolves on `close` (timeout 1500 ms
+  resolved after 20188 ms against `pnpm run slow`); RFIND-19 the PROOF-08/TC-13
+  test over recorded real outputs that the contract and PH-02-S02 declare does
+  not exist. Five useful process findings record the delivery deviations and the
+  reviewer instruments that were refused (plan diff, mutate on test-method
+  proofs, dependency-less base leg). The aggregate gate record (sequence 126,
+  16878/16878 at d7245f56f) was read, not re-run: it was produced under a
+  timeout-lifting PATH wrapper and is weighed non-material because CI is the
+  authority.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 2
+  low: 5
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+plan_gaps: [EVIDENCE_MISSING, CHECKED_BUT_MISSING]
+plan_gap_detail: >-
+  EVIDENCE_MISSING: no derived phase commit for PH-02, PH-04 and PH-05 (commit
+  --from-phase refused empty staging after step commits; PH-02 source sits in
+  d352c6159) - RFIND-20. CHECKED_BUT_MISSING: step.done PH-02-S02 is recorded
+  while its declared real-output extraction test is absent - RFIND-19.
+  OPEN_PHASES: none (13/13 step.done). SCOPE_DEVIATION: none.
+obligations: >-
+  Candidate leg at 7ed238c0a (reviewer-requested run, gate.run sequences 131-139):
+  PROOF-01, 02, 03, 04, 05, 06, 07, 08, 10 PASS, each body retrieved with
+  `jaiship evidence get` (b3e72dc66e8e227f PROOF-01/02/05/08/10, 20 tests;
+  ebbce72e4b7fbe30 PROOF-03, 30; 2a98adfea8afab2c PROOF-04, 39;
+  10e75c9f7f6cddf1 PROOF-06, 127; 8fa04b91ffe297e4 PROOF-07, 15; all
+  tool-observed, none expired). PROOF-09 is a command-kind gate read from the
+  delivery.quality-gates.v1 record (sequence 126, pass at d7245f56f) with the
+  accommodation recorded as RFIND-21. Base leg: --scope acceptance answers 'no
+  obligation matches' (no acceptance set declared); --leg base --id PROOF-01
+  records ERROR unresolved-import (sequence 140, evidence 4ca3cee4c3db7ec4,
+  RFIND-24), so expected-on-base red is unproven by the base leg.
+  Mutation/removal: refused for every test-method proof (RFIND-23); the contract
+  carries nine test-method proofs and its one command proof (PROOF-09) is a
+  gate, so no recorded mutant leg exists. The three material findings rest on
+  reviewer probes in ignored scratch space (tmp/review-r1/probe) that never
+  touched the source tree; both probes were re-run after the verdict with the
+  same result (extraction packages/cli/src/commands/message.ts over the real
+  failing lint output; timeout 1500 ms resolved after 20218 ms and 12006 ms).
+test_coverage_gaps: >-
+  TC-13 over recorded real outputs of the four default checks (declared,
+  absent); a multi-diagnostic Biome lint fixture; a real-child timeout through
+  the production default runner; the FAIL workspace-entrypoints '<path>: import'
+  shape.
+findings:
+  - id: RFIND-17
+    severity: high
+    confidence: high
+    category: code
+    materiality: material
+    location: packages/core/src/domain/static-checks.ts:121
+    message: >-
+      extractFirstFailingFile returns the first diagnostic-shaped line whatever its
+      severity, so on this repository's real `pnpm lint` output (466 pre-existing
+      warnings/infos, 20 shown, first header
+      packages/cli/src/commands/message.ts:65:28) a lint failure is refused naming a
+      non-failing file; reproduced by running the delivered helper over a real
+      failing `pnpm run lint` output (same biome.json, Biome 2.6.4) carrying the
+      historical noControlCharactersInRegex error at
+      packages/core/src/domain/static-checks.ts:98: extracted
+      packages/cli/src/commands/message.ts, and the 512-char tail is pnpm's
+      ELIFECYCLE footer. AC-01 and the ticket's 'names the check and the file' are
+      false in production for the first default check; the committed fake-child case
+      emits one diagnostic, and the FAIL workspace-entrypoints '<path>: import'
+      shape is not read either.
+    suggestion: >-
+      Pair each Biome header with its severity marker (x/!/i) and extract only error
+      diagnostics, or carry the failing diagnostic's own block into the refusal; pin
+      it with a multi-diagnostic real-output test.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-18
+    severity: medium
+    confidence: high
+    category: code
+    materiality: material
+    location: packages/cli/src/production.ts:12568
+    message: >-
+      The production default static-check runner passes timeout: context.timeoutMs
+      to createHostSpawnRunner, which signals only the direct child and resolves on
+      `close`, so the 180 000 ms budget never bounds a real process tree: with the
+      same call shape and timeout 1500, `pnpm run slow` (sleep 20) resolved after
+      20188 ms and `sh -c 'sleep 12'` after 12006 ms, timedOut true only once the
+      orphaned descendant released the pipes. A hung or overloaded check stalls
+      `workflow next` instead of refusing verify.gates.failed 'timed out' (API-2,
+      DEC-03, the under-two-minute NFR); no test exercises a real-child timeout
+      through the production runner; the exhausted-budget branch names a check that
+      never ran with an empty tail.
+    suggestion: >-
+      Start each check in its own process group, kill the group at the deadline and
+      resolve at the deadline (or compose a tree-aware runner), and add a real-child
+      timeout test over a budget seam.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-19
+    severity: medium
+    confidence: high
+    category: coverage
+    materiality: material
+    location: tests/behaviour/workflow-guard-completion.test.ts:1688
+    message: >-
+      PROOF-08/TC-13 (AC-07) and the PH-02-S02 action declare failing-file
+      extraction over recorded real outputs of Biome lint, Biome format, depcruise
+      and new-code-naming, but no such test exists: extractFirstFailingFile is
+      referenced by no test file and the GH-581 describe block asserts extraction
+      only through one Biome-lint-shaped line from the fake pnpm child, so the
+      candidate PASS recorded for PROOF-08 establishes nothing for the other shapes,
+      absolute or redacted skipping, or no-fabrication; step.done PH-02-S02 was
+      recorded without it.
+    suggestion: >-
+      Add TC-13 over recorded real outputs of the four default checks, including a
+      multi-diagnostic lint output.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-20
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: doc/changes/2026-12/2026-12-19--GH-581--static-checks-at-phase-end/events.jsonl
+    message: >-
+      Delivery attribution deviates from the plan's evidence model: PH-02 source and
+      test edits landed inside contract-revise commit d352c6159 and no derived phase
+      commit exists for PH-02, PH-04 or PH-05 (commit --from-phase refused empty
+      staging after step commits). All 13 steps carry step.done and every phase note
+      names commits and test results.
+    suggestion: >-
+      Land contract revisions before coder edits in a shared worktree and derive the
+      phase commit before its step commits, or state the attribution loss in the PR
+      description.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-21
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: doc/changes/2026-12/2026-12-19--GH-581--static-checks-at-phase-end/events.jsonl:126
+    message: >-
+      The delivery.quality-gates.v1 PASS record (sequence 126, head d7245f56f,
+      16878/16878) was produced with a PATH wrapper adding --timeout 30000 to the
+      battery's bun test, signing-free git config and a repo-local TMPDIR, none of
+      which the record carries; the unmodified aggregate on the same head failed 1
+      of 16878 under peer-lane contention (sequence 125). Weighed non-material:
+      source outside doc/changes is byte-identical at HEAD, the reviewer re-ran the
+      static checks and all cited commands green, and CI ts-aggregate is the
+      authority.
+    suggestion: >-
+      Confirm the aggregate through CI on the pushed head (or one unmodified verify
+      gates --quality-gates on a quiet host) and state the accommodation in the PR
+      evidence.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-22
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/cli/src/commands/plan.ts:142
+    message: >-
+      Out of scope: jaiship plan diff GH-581 --against main-tools refuses
+      input.value.rejected 'repository diff for GH-581 could not be read'; scope
+      conformance was audited against a read-only git diff --name-only (34 changed
+      paths outside doc/changes, 0 outside declared phase paths). A ticket must be
+      filed if none tracks it.
+    suggestion: >-
+      Repair the plan diff readDiff seam and file a ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-23
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/core/src/domain/obligation-mutate.ts:222
+    message: >-
+      Out of scope: obligation mutate refuses every test-method proof ('cites no
+      command') because resolveMutationObligation reads only obligation.command, so
+      none of GH-581's nine test-method proofs can be mutated or removal-checked. A
+      ticket must be filed if none tracks it.
+    suggestion: >-
+      Resolve a test-method obligation to its cited test path command and file a
+      ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-24
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/adapters/src/host/obligation-runner.ts:160
+    message: >-
+      Out of scope: the base leg records ERROR unresolved-import because
+      materializeBase checks out the merge-base tree with only the test files and no
+      dependencies, so the expected-on-base red cannot be shown for a test that
+      imports a package. A ticket must be filed if none tracks it.
+    suggestion: >-
+      Provision dependencies in the materialized base tree and file a ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-19T11:35:00Z
+next_step: RETURN_TO_DELIVERY

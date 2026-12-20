@@ -514,3 +514,82 @@ describe("GH-574 PH-04 the current-truth guide, spec pages and README", () => {
     }
   });
 });
+
+describe("GH-581 static-check rule and release boundary", () => {
+  const STATIC_LINE_FRAGMENT =
+    "At the end of the delivery phase the repository's static checks run before review";
+  const CHANGESET = ".changeset/gh-581-static-checks-at-phase-end-minor.md";
+  const FIVE_PACKAGES = [
+    "@delivery-os/adapters",
+    "@delivery-os/cli",
+    "@delivery-os/core",
+    "@delivery-os/mcp",
+    "@delivery-os/opencode",
+  ];
+
+  test("the coder definition carries the one-line static-check rule beside the narrowest-check rule", () => {
+    const lines = coder.split("\n");
+    const narrowestIndex = lines.findIndex((line) =>
+      line.includes("Iterate with the narrowest check that covers the edit"),
+    );
+    expect(narrowestIndex).toBeGreaterThanOrEqual(0);
+    expect(lines[narrowestIndex + 1]).toContain(STATIC_LINE_FRAGMENT);
+    expect(lines[narrowestIndex + 1]).toContain(
+      "a failure stops the lane naming the check and the file",
+    );
+    expect(lines[narrowestIndex + 1]).toContain(
+      "the full battery stays in the gates state and belongs to `@runner`",
+    );
+    expect(coder.split(STATIC_LINE_FRAGMENT)).toHaveLength(2);
+  });
+
+  test("the regenerated plugin carries the static-check rule", () => {
+    const generated = read(".ados-claude/agents/coder.md");
+    expect(flat(generated)).toContain(STATIC_LINE_FRAGMENT);
+    expect(generated.split(STATIC_LINE_FRAGMENT)).toHaveLength(2);
+  });
+
+  test("the changeset declares exactly the five fixed packages at minor with a non-empty body", () => {
+    const lines = read(CHANGESET).split("\n");
+    expect(lines[0]).toBe("---");
+    const close = lines.indexOf("---", 1);
+    expect(close).toBeGreaterThan(1);
+    const parsed: unknown = parseYaml(lines.slice(1, close).join("\n"));
+    if (!isRecord(parsed)) throw new Error("the changeset front matter is not a mapping");
+    expect(Object.keys(parsed).sort()).toEqual([...FIVE_PACKAGES]);
+    expect(parsed["@delivery-os/testkit"]).toBeUndefined();
+    for (const pkg of FIVE_PACKAGES) expect(parsed[pkg]).toBe("minor");
+    expect(
+      lines
+        .slice(close + 1)
+        .join("\n")
+        .trim().length,
+    ).toBeGreaterThan(0);
+  });
+});
+
+/** GH-616 PH-03 AC-05 — both coder definitions ask once for a longer wait on state.lock.busy. */
+describe("GH-616 AC-05 the coder turn-discipline asks once for a longer wait", () => {
+  const definitions = [
+    [".opencode/agents/coder.md", flat(coder)],
+    [".ados-claude/agents/coder.md", flat(read(".ados-claude/agents/coder.md"))],
+  ] as const;
+
+  test("TC-05 both files instruct asking once for a longer wait and a typed blocker on a second refusal", () => {
+    for (const [name, body] of definitions) {
+      expect(body, name).toContain("`state.lock.busy`");
+      expect(body, name).toContain(
+        "ask for a longer wait once with `--wait-ms` up to 30000 ms or `JAISHIP_STATE_FENCE_WAIT_MS`",
+      );
+      expect(body, name).toContain("rerun the command with that wait");
+      expect(body, name).toContain("a second refusal is a typed blocker");
+      expect(body, name).toContain("never loop on the refusal");
+    }
+  });
+
+  test("TC-05 both files reject the old same-command-once-more retry-loop wording", () => {
+    for (const [name, body] of definitions) {
+      expect(body, name).not.toMatch(/same command once more/iu);
+    }
+  });
+});
