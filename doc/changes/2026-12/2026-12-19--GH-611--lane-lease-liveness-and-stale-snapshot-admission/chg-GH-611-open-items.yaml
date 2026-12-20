@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-611"
-revision: 5
+revision: 6
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-4b1eabd57a63bb92f3a34f940ddb3d79"
+  key: "idem-b76bb97ab8d675ce553666c8dfbe337b"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "sync GH-611 refuses merge.transaction-aborted (wrong-branch): readLane finds no GH-611 dispatch lane record so runLaneSync resolves branch as HEAD instead of the pm-notes branch declaration fix/GH-611/lane-lease-liveness-and-stale-snapshot-admission; the branch is behind main-tools and cannot merge, so the pr-state tail stopped with no pull request. Operator must register or repair the GH-611 dispatch lane record for this managed worktree or reconcile sync branch resolution, then re-run jaiship sync GH-611."
-    owner: "owner"
-    askedAt: "2026-12-20T05:59:18.875Z"
+questions: []
 decisions: []
