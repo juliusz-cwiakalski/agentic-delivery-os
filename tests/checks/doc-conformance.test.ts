@@ -8914,3 +8914,549 @@ describe("GH-581 TC-06 the current truth states the delivery-completion static c
     expect(policy).toContain("outside the authored-command policy");
   });
 });
+
+/**
+ * GH-615 TC-04 — the declared wall-clock budget suites keep their timeouts,
+ * preserved budgets and failure observability naming measured max/p95, budget
+ * and timeout, dispatch-parity-battery keeps both 60_000 ms timeouts, and the
+ * battery runner declares the three suites in declared order with
+ * state-fence-wait outside and bunfig's ignore patterns restated through one
+ * `--path-ignore-patterns` occurrence per glob and the runner-side existence
+ * seam.
+ */
+type Gh615LatencyKey = "daemon" | "projects" | "parity";
+
+type Gh615LatencyRow = {
+  readonly key: Gh615LatencyKey;
+  readonly file: string;
+  readonly required: readonly string[];
+};
+
+const GH615_DECLARED_SUITES = [
+  "tests/behaviour/daemon-foreground-stop-latency.test.ts",
+  "tests/behaviour/projects-performance.test.ts",
+  "tests/conformance/dispatch/dispatch-parity-battery.test.ts",
+] as const;
+
+const GH615_BUNFIG_PATTERNS = ["tmp/**", "node_modules/**", "**/dist/**"] as const;
+
+const GH615_LATENCY_ROWS: readonly Gh615LatencyRow[] = [
+  {
+    key: "daemon",
+    file: "tests/behaviour/daemon-foreground-stop-latency.test.ts",
+    required: [
+      "const cancellationMax = Math.max(...cancellations);",
+      "const stopMax = Math.max(...stops);",
+      "expect(cancellations).toHaveLength(5);",
+      "expect(stops).toHaveLength(5);",
+      "measured maximum cancellation " +
+        "$" +
+        "{cancellationMax.toFixed(2)} ms exceeds budget 250 ms (declared timeout 60_000 ms)",
+      "measured maximum stop " +
+        "$" +
+        "{stopMax.toFixed(2)} ms exceeds budget 1_000 ms (declared timeout 60_000 ms)",
+      "toBeLessThanOrEqual(250)",
+      "toBeLessThanOrEqual(1_000)",
+      "samples: 5",
+      "console.log(JSON.stringify(recorded));",
+      "}, 60_000);",
+    ],
+  },
+  {
+    key: "projects",
+    file: "tests/behaviour/projects-performance.test.ts",
+    required: [
+      "measured p95 text " +
+        "$" +
+        "{textP95.toFixed(2)} ms exceeds budget 500 ms (declared timeout 120_000 ms)",
+      "measured p95 json " +
+        "$" +
+        "{jsonP95.toFixed(2)} ms exceeds budget 500 ms (declared timeout 120_000 ms)",
+      "measured p95 200-entry list " +
+        "$" +
+        "{samplesP95.toFixed(2)} ms exceeds budget 4_000 ms (declared timeout 120_000 ms)",
+      "measured p95 maintenance " +
+        "$" +
+        "{maintenanceP95.toFixed(2)} ms exceeds budget 10 ms (declared timeout 120_000 ms)",
+      "toBeLessThanOrEqual(500)",
+      "toBeLessThanOrEqual(4_000)",
+      "toBeLessThanOrEqual(10)",
+      "}, 120_000);",
+    ],
+  },
+  {
+    key: "parity",
+    file: "tests/conformance/dispatch/dispatch-parity-battery.test.ts",
+    required: ["timeout: 60_000", "no injected canary appears in any envelope or record"],
+  },
+];
+
+const GH615_DURATION_PHRASES: readonly string[] = [
+  "export const wallClockIgnorePatterns",
+  "wallClockIgnorePatterns().map((pattern) =>",
+  "$" + "{PATH_IGNORE_PATTERNS_FLAG}=$" + "{pattern}",
+  "const pathExists = options.pathExists ?? defaultPathExists(root);",
+  "const missing = missingDeclaredSuites(WALL_CLOCK_BUDGET_SUITES, pathExists);",
+  "battery-durations: declared wall-clock budget suite path(s) missing:",
+  "wall-clock budget suites (declared order, not Bun's sorted execution order):",
+  '"--max-concurrency=1"',
+];
+
+export type Gh615LatencySources = {
+  readonly daemon: string;
+  readonly projects: string;
+  readonly parity: string;
+  readonly durations: string;
+};
+
+const gh615StringArrayLiteral = (source: string, name: string): readonly string[] | undefined => {
+  const match = new RegExp(`export const ${name} = \\[([\\s\\S]*?)\\] as const;`, "u").exec(source);
+  if (match === null) return undefined;
+  return [...(match[1] ?? "").matchAll(/"([^"]+)"/gu)].map((entry) => entry[1] ?? "");
+};
+
+export const gh615LatencyViolations = (sources: Gh615LatencySources): string[] => {
+  const failures: string[] = [];
+  const files: Readonly<Record<Gh615LatencyKey, string>> = {
+    daemon: flatDocText(sources.daemon),
+    projects: flatDocText(sources.projects),
+    parity: flatDocText(sources.parity),
+  };
+  for (const row of GH615_LATENCY_ROWS) {
+    const text = files[row.key];
+    for (const phrase of row.required) {
+      if (!text.includes(flatDocText(phrase))) {
+        failures.push(`${row.file}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  const parityTimeouts = (files.parity.match(/timeout: 60_000/gu) ?? []).length;
+  if (parityTimeouts < 2) {
+    failures.push(
+      "tests/conformance/dispatch/dispatch-parity-battery.test.ts: the two 60_000 ms timeout declarations are not preserved",
+    );
+  }
+  const projectsTimeouts = (files.projects.match(/\}, 120_000\);/gu) ?? []).length;
+  if (projectsTimeouts < 2) {
+    failures.push(
+      "tests/behaviour/projects-performance.test.ts: the two 120_000 ms timeout declarations are not preserved",
+    );
+  }
+  const suites = gh615StringArrayLiteral(sources.durations, "WALL_CLOCK_BUDGET_SUITES");
+  if (suites === undefined) {
+    failures.push("scripts/gate/battery-durations.ts: WALL_CLOCK_BUDGET_SUITES is not declared");
+  } else {
+    if (JSON.stringify(suites) !== JSON.stringify([...GH615_DECLARED_SUITES])) {
+      failures.push(
+        "scripts/gate/battery-durations.ts: the declared wall-clock budget suites are not the three declared suites in declared order",
+      );
+    }
+    if (suites.includes("tests/behaviour/state-fence-wait.test.ts")) {
+      failures.push(
+        "scripts/gate/battery-durations.ts: state-fence-wait is inside the declared wall-clock budget list",
+      );
+    }
+  }
+  const patterns = gh615StringArrayLiteral(sources.durations, "BUNFIG_IGNORE_PATTERNS");
+  if (patterns === undefined) {
+    failures.push("scripts/gate/battery-durations.ts: BUNFIG_IGNORE_PATTERNS is not declared");
+  } else if (JSON.stringify(patterns) !== JSON.stringify([...GH615_BUNFIG_PATTERNS])) {
+    failures.push(
+      "scripts/gate/battery-durations.ts: the bunfig ignore patterns are not restated exactly",
+    );
+  }
+  const flatDurations = flatDocText(sources.durations);
+  for (const phrase of GH615_DURATION_PHRASES) {
+    if (!flatDurations.includes(flatDocText(phrase))) {
+      failures.push(`scripts/gate/battery-durations.ts: missing required phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-615 TC-04 the declared wall-clock budget suites keep timeouts, observability and the serial declaration", () => {
+  const sources = (): Gh615LatencySources => ({
+    daemon: read("tests/behaviour/daemon-foreground-stop-latency.test.ts"),
+    projects: read("tests/behaviour/projects-performance.test.ts"),
+    parity: read("tests/conformance/dispatch/dispatch-parity-battery.test.ts"),
+    durations: read("scripts/gate/battery-durations.ts"),
+  });
+
+  const mutatedSource = (
+    originals: Gh615LatencySources,
+    key: Gh615LatencyKey,
+    mutate: (value: string) => string,
+  ): Gh615LatencySources =>
+    key === "daemon"
+      ? { ...originals, daemon: mutate(originals.daemon) }
+      : key === "projects"
+        ? { ...originals, projects: mutate(originals.projects) }
+        : { ...originals, parity: mutate(originals.parity) };
+
+  test("timeouts, preserved budgets, failure messages, parity timeouts and the runner declaration hold", () => {
+    expect(gh615LatencyViolations(sources())).toEqual([]);
+  });
+
+  test("every required latency source phrase fails by name when removed", () => {
+    const originals = sources();
+    const failures: string[] = [];
+    for (const row of GH615_LATENCY_ROWS) {
+      for (const phrase of row.required) {
+        const mutated = mutatedSource(originals, row.key, (value) => value.split(phrase).join(""));
+        const found = gh615LatencyViolations(mutated).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.file}: removed phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every required battery-runner phrase and declaration fails by name when removed", () => {
+    const originals = sources();
+    const failures: string[] = [];
+    for (const phrase of GH615_DURATION_PHRASES) {
+      const mutated = {
+        ...originals,
+        durations: originals.durations.split(phrase).join(""),
+      };
+      const found = gh615LatencyViolations(mutated).join("\n");
+      if (!found.includes(`missing required phrase: ${phrase}`)) {
+        failures.push(
+          `scripts/gate/battery-durations.ts: removed phrase was not detected: ${phrase}`,
+        );
+      }
+    }
+    const withStateFence = gh615LatencyViolations({
+      ...originals,
+      durations: originals.durations.replace(
+        '"tests/behaviour/daemon-foreground-stop-latency.test.ts",',
+        '"tests/behaviour/state-fence-wait.test.ts",',
+      ),
+    }).join("\n");
+    if (
+      !withStateFence.includes("state-fence-wait is inside the declared wall-clock budget list")
+    ) {
+      failures.push("state-fence-wait inside the declared list was not detected");
+    }
+    const withBadPattern = gh615LatencyViolations({
+      ...originals,
+      durations: originals.durations.replace(
+        '["tmp/**", "node_modules/**", "**/dist/**"]',
+        '["tmp/**", "node_modules/**", "dist/**"]',
+      ),
+    }).join("\n");
+    if (!withBadPattern.includes("the bunfig ignore patterns are not restated exactly")) {
+      failures.push("a changed bunfig ignore pattern was not detected");
+    }
+    const withWidenedParity = gh615LatencyViolations({
+      ...originals,
+      parity: originals.parity.split("timeout: 60_000").join("timeout: 30_000"),
+    }).join("\n");
+    if (!withWidenedParity.includes("the two 60_000 ms timeout declarations are not preserved")) {
+      failures.push("a changed parity timeout was not detected");
+    }
+    const withWidenedProjects = gh615LatencyViolations({
+      ...originals,
+      projects: originals.projects.split("}, 120_000);").join("}, 60_000);"),
+    }).join("\n");
+    if (
+      !withWidenedProjects.includes("the two 120_000 ms timeout declarations are not preserved")
+    ) {
+      failures.push("a changed projects-performance timeout was not detected");
+    }
+    expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * GH-615 TC-05 — the four reconciled documents state the two-phase battery
+ * (bunfig ignore restatement, runner-side missing-path check, declared order
+ * not execution, host residual, state-fence-wait outside the list), the
+ * per-test timeout policy (both forms, import reach, 30 000 ms floor,
+ * observability), injected-clock park coverage and the TDR-0097 citation,
+ * with last_updated: 2026-12-19 and related_changes including GH-615.
+ */
+const GH615_DOC_PAGES = [
+  "doc/spec/features/feature-peak-pausing.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/nonfunctional.md",
+  ".ai/rules/testing-strategy.md",
+] as const;
+
+const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
+  {
+    page: "doc/spec/features/feature-peak-pausing.md",
+    required: [
+      "provider-policy-adoption (TC-POL-CFG-003)",
+      "An injected fixed clock { nowMs, nowIso } passed through createProductionComposer governs the park decision independently of host wall time",
+      "paired provider resolve --json invocations are byte-identical at an inside-window instant (Friday 2026-11-20T07:00:00Z, parked with the injected decision timestamps) and at an outside-window instant (2026-11-20T12:00:00Z, selected)",
+      "The peak-pause hermeticity scan covers tests/behaviour/provider-policy-adoption.test.ts",
+      "Wall-clock budget suites and test timeouts.",
+      "the three declared suites are tests/behaviour/daemon-foreground-stop-latency.test.ts, tests/behaviour/projects-performance.test.ts and tests/conformance/dispatch/dispatch-parity-battery.test.ts",
+      "tests/behaviour/state-fence-wait.test.ts stays outside the declared list and in the main child as a documented residual",
+      "restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences (one glob per occurrence)",
+      "the runner's injectable existence check refuses a missing declared path by name before the final serial child spawns",
+      "one pre-check runs before any child",
+      "both children's timing rows merge into one report with every file once",
+      "the first non-zero child code is the run's exit code",
+      "The declared order is declaration, argument and printed-output order, not Bun's sorted execution order",
+      "--max-concurrency=1 binds only concurrent tests",
+      "sibling-lane host load and each budget's own margin remain residual",
+      "directly or through a transitive relative import under tests/**, packages/testkit/src/** or scripts/build-binary.ts",
+      "including relative .js/.mjs/.cjs specifiers mapped to their TypeScript sources and literal dynamic import() specifiers, while computed dynamic imports remain stated residue",
+      "declares its own explicit positive per-test timeout in either Bun form ({ timeout: n } or positional third argument)",
+      "never relies on Bun's 5 000 ms default",
+      "at least 30 000 ms — a judgment at six times the default, not a measured slow-down ratio — against a fixed declared baseline of five preserved 20 000 ms files",
+      "a failed bound names the measured value (maximum or p95), its budget and its declared timeout while preserving the per-sample JSON output",
+      "daemon cancellation 250 ms and stop 1 000 ms over five samples under a 60 000 ms timeout",
+      "projects-performance p95 500 ms (text/json), 4 000 ms (200-entry) and 10 ms (maintenance) under a 120 000 ms timeout",
+      "dispatch-parity-battery under its 60 000 ms timeout",
+      "TDR-0097-serial-wall-clock-budget-section-and-test-timeouts.md",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    required: [
+      "one pre-check before any child",
+      "restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences (the flag replaces bunfig's list and takes one glob per occurrence)",
+      "Before spawning the final serial child, the runner verifies every declared suite path exists through an injectable existence seam and fails non-zero naming any missing declared path",
+      "The final child runs bun test --max-concurrency=1 over exactly the three declared suites (tests/behaviour/daemon-foreground-stop-latency.test.ts, tests/behaviour/projects-performance.test.ts and tests/conformance/dispatch/dispatch-parity-battery.test.ts)",
+      "both children's rows merge into one timing report with every test file once",
+      "the first non-zero child exit code is the run's exit code",
+      "The declared order is declaration, argument and printed-output order, not Bun's sorted execution order",
+      "sibling-lane host load and each budget's margin remain residual",
+      "tests/behaviour/state-fence-wait.test.ts stays outside the declared list in the main child as a documented residual",
+      "run-affected routes a selected declared suite to the same final serial child",
+      "directly or through transitive relative imports under tests/**, packages/testkit/src/** and scripts/build-binary.ts",
+      "including relative .js/.mjs/.cjs specifiers mapped to their TypeScript sources and literal string dynamic import() specifiers, while computed dynamic imports remain stated residue",
+      "declares its own explicit positive per-test timeout in either Bun form ({ timeout: n } or positional third argument)",
+      "never relies on Bun's 5 000 ms default",
+      "enforces a 30 000 ms floor on every new declaration against a fixed declared baseline of five preserved 20 000 ms files held by the check (never read from the scanned tree)",
+      "the 30 000 ms floor is a judgment at six times the default, not a measured slow-down ratio",
+      "a failed bound names the measured value (maximum or p95), the budget and the declared timeout while preserving the per-sample JSON output",
+      "daemon cancellation 250 ms and stop 1 000 ms over five samples under a 60 000 ms timeout",
+      "projects-performance p95 500 ms (text/json), 4 000 ms (200-entry) and 10 ms (maintenance) under a 120 000 ms timeout",
+      "dispatch-parity-battery under its 60 000 ms timeout",
+      "TDR-0097-serial-wall-clock-budget-section-and-test-timeouts.md",
+    ],
+  },
+  {
+    page: "doc/spec/nonfunctional.md",
+    required: [
+      "Gate battery wall-clock budget serial section and per-test timeout policy",
+      "the aggregate test step runs its three declared wall-clock budget suites in one final serial child (bun test --max-concurrency=1) after the main bun test child excludes them and restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences",
+      "the runner verifies every declared path exists through an injectable existence seam and fails naming a missing declared path before spawning the final child",
+      "runs the pre-check once before any child",
+      "merges both children's rows into one timing report with every file once",
+      "exits with the first non-zero child code",
+      "the declared order is declaration/argument/output order, not Bun's sorted execution order",
+      "sibling-lane host load and each budget's own margin remain residual",
+      "tests/behaviour/state-fence-wait.test.ts stays outside the declared list in the main child",
+      "directly or through transitive relative imports under tests/**, packages/testkit/src/** or scripts/build-binary.ts",
+      "including relative .js/.mjs/.cjs specifier mapping to TypeScript sources and literal string dynamic import()",
+      "declares its own explicit positive per-test timeout in either Bun form ({ timeout: n } or positional third argument)",
+      "never relies on Bun's 5 000 ms default",
+      "a new declaration is at least 30 000 ms — a judgment at six times the default, not a measured slow-down ratio — against a fixed declared baseline of five preserved 20 000 ms files held by the tree-scanning check in tests/gate/gate-wiring-invariants.test.ts",
+      "a failed bound names the measured value (maximum or p95), the budget and the declared timeout",
+      "daemon cancellation 250 ms and stop 1 000 ms over five samples under a 60 000 ms timeout",
+      "projects-performance p95 500 ms (text/json), 4 000 ms (200-entry) and 10 ms (maintenance) under a 120 000 ms timeout",
+      "dispatch-parity-battery under its 60 000 ms timeout",
+      "TDR-0097-serial-wall-clock-budget-section-and-test-timeouts.md",
+    ],
+  },
+  {
+    page: ".ai/rules/testing-strategy.md",
+    required: [
+      "The test step runs Bun's own runner over the whole tree in one two-phase battery through bun run scripts/gate/battery-durations.ts run.",
+      "It truncates tmp/tmpdir/gate-battery-timings.json once before the first child and runs a main bun test child",
+      "the main child restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences (the flag replaces bunfig's list and takes one glob per occurrence)",
+      "Before the final serial child spawns, the runner verifies every declared suite path exists through its injectable existence seam and fails naming any missing declared path",
+      "The final child runs bun test --max-concurrency=1 with the timing flags over exactly the three declared suites",
+      "The printed per-file duration table merges both children's rows once, names the ten slowest files in minutes, and exits with the first non-zero child code",
+      "The declared order is declaration, argument and printed-output order, not Bun's sorted execution order",
+      "sibling-lane host load and each budget's own margin remain residual",
+      "tests/behaviour/state-fence-wait.test.ts stays outside the declared list in the main child",
+      "run-affected routes a selected declared wall-clock budget suite to the same final serial child",
+      "Per-test timeout rule for process-spawning and build-invoking tests.",
+      "directly, or through transitive relative imports under tests/**, packages/testkit/src/** or scripts/build-binary.ts",
+      "including relative .js/.mjs/.cjs specifiers mapped to their TypeScript sources",
+      "literal string dynamic import() specifiers, while computed dynamic imports remain stated residue",
+      "declares its own explicit positive per-test timeout in either Bun form ({ timeout: n } or positional third argument)",
+      "never relies on Bun's 5 000 ms default",
+      "A new declaration is at least 30 000 ms — a judgment at six times the default, not a measured slow-down ratio — with the five preserved 20 000 ms files held as a fixed declared baseline in the check, never derived from the scanned tree.",
+      "The declared wall-clock budget assertions keep their budgets and a failed bound names the measured value (maximum or p95), the budget and the declared timeout",
+      "the daemon test keeps 250 ms cancellation and 1 000 ms stop over five samples under a 60 000 ms timeout",
+      "projects-performance keeps its 120 000 ms timeouts and p95 budgets of 500 ms (text/json), 4 000 ms (200-entry) and 10 ms (maintenance)",
+      "dispatch-parity-battery keeps its 60 000 ms timeout",
+      "TDR-0097",
+    ],
+  },
+];
+
+const GH615_FRONT_MATTER_PAGES = [
+  { page: "doc/spec/features/feature-peak-pausing.md", relatedDecisions: true },
+  { page: "doc/spec/features/feature-quality-gates-and-pr.md", relatedDecisions: true },
+  { page: "doc/spec/nonfunctional.md", relatedDecisions: false },
+] as const;
+
+const gh615DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+const gh615FrontMatterOf = (text: string): Record<string, unknown> | undefined => {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---/u.exec(text);
+  if (match === null) return undefined;
+  try {
+    const parsed = parseYaml(match[1] ?? "");
+    return parsed !== null && typeof parsed === "object"
+      ? (parsed as Record<string, unknown>)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+export const gh615DocViolations = (
+  rows: readonly Gh615PhraseRow[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH615_DOC_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-615 page set is not the declared four");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh615DocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(gh615DocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh615FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH615_FRONT_MATTER_PAGES) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.last_updated) !== "2026-12-19") {
+      failures.push(`${row.page}: last_updated is not 2026-12-19`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-615")) {
+      failures.push(`${row.page}: related_changes does not include GH-615`);
+    }
+    if (row.relatedDecisions) {
+      const relatedDecisions = Array.isArray(links.related_decisions)
+        ? links.related_decisions.map(String)
+        : [];
+      if (!relatedDecisions.includes("TDR-0097")) {
+        failures.push(`${row.page}: related_decisions does not include TDR-0097`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-615 TC-05 the reconciled docs state the battery, timeout policy, injected-clock coverage and TDR-0097", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the four pages state the reconciled policy and cite TDR-0097 with reconciled front matter", () => {
+    expect(gh615DocViolations(GH615_DOC_ROWS, pageText)).toEqual([]);
+    expect(gh615FrontMatterViolations(pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required phrase fails by name when removed", () => {
+    expect(gh615DocViolations(GH615_DOC_ROWS.slice(0, 3), pageText).join("\n")).toContain(
+      "GH-615 page set is not the declared four",
+    );
+    const failures: string[] = [];
+    for (const row of GH615_DOC_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const mutated = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original.replace(/`/gu, ""), phrase) : pageText(page);
+        const found = gh615DocViolations(GH615_DOC_ROWS, mutated).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter reconciliation fails by name on stale update date, missing GH-615 and missing TDR-0097", () => {
+    const failures: string[] = [];
+    const page = "doc/spec/features/feature-peak-pausing.md";
+    const original = pageText(page) ?? "";
+    const staleDate = (target: string): string | undefined =>
+      target === page
+        ? original.replace("last_updated: 2026-12-19", "last_updated: 2026-12-18")
+        : pageText(target);
+    if (
+      !gh615FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-19")
+    ) {
+      failures.push("a stale last_updated was not detected");
+    }
+    const missingChange = (target: string): string | undefined =>
+      target === page ? original.split("GH-615").join("GH-000") : pageText(target);
+    if (
+      !gh615FrontMatterViolations(missingChange)
+        .join("\n")
+        .includes("related_changes does not include GH-615")
+    ) {
+      failures.push("a missing GH-615 related_changes entry was not detected");
+    }
+    const missingDecision = (target: string): string | undefined =>
+      target === page ? original.split('"TDR-0097"').join('"TDR-0098"') : pageText(target);
+    if (
+      !gh615FrontMatterViolations(missingDecision)
+        .join("\n")
+        .includes("related_decisions does not include TDR-0097")
+    ) {
+      failures.push("a missing TDR-0097 related_decisions entry was not detected");
+    }
+    const missingPage = (target: string): string | undefined =>
+      target === page ? undefined : pageText(target);
+    if (!gh615FrontMatterViolations(missingPage).join("\n").includes("page does not exist")) {
+      failures.push("a missing page was not detected");
+    }
+    const noFrontMatter = (target: string): string | undefined =>
+      target === page ? original.replace(/^---[\s\S]*?\n---\r?\n/u, "") : pageText(target);
+    if (
+      !gh615FrontMatterViolations(noFrontMatter)
+        .join("\n")
+        .includes("front matter is missing or does not parse")
+    ) {
+      failures.push("a missing front matter was not detected");
+    }
+    expect(failures).toEqual([]);
+  });
+});
