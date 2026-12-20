@@ -3902,6 +3902,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "cli/src/help/prompt-required-commands.ts": ["PROMPT_REQUIRED_COMMANDS"],
   "cli/src/production.ts": [
+    "createVerifyGatesBatteryGuard",
     "MERGE_COMPOSITION_EMITTABLE_CODES",
     "MERGE_COMPOSITION_GATE_FAMILY",
     "appendQualityGatesRunRecord",
@@ -4334,6 +4335,9 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "QUALITY_GATES_RUNS_SCHEMA_ID",
     "QUALITY_GATES_SCRIPT_NAME",
     "QUALITY_GATES_TIMEOUT_MS",
+    "VERIFY_GATES_BATTERY_DIRECTORY",
+    "VERIFY_GATES_BATTERY_GUARD_SCHEMA",
+    "VERIFY_GATES_BATTERY_STALE_MS",
     "VERIFY_GATES_CI_READINGS",
     "VERIFY_GATES_CI_RUN_LIMIT",
     "VERIFY_GATES_CI_WORKFLOW_PATH",

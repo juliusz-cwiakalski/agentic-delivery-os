@@ -352,9 +352,12 @@ describe("GH-574 PH-02 the lane post-fix affected selection", () => {
       expect(body).toContain("does not add a whole-battery run of its own");
       expect(body).toContain("the PM then takes one fresh full record");
       expect(body).toContain("out-of-scope follow-ups");
-      expect(body).toContain("`pm.md:459`");
-      expect(body).toContain("`doc/guides/change-lifecycle.md` line 410");
+      expect(body).toContain("gates-state conventions run");
+      expect(body).toContain("@pm invokes @runner");
+      expect(body).toContain("Delegate to @runner to run builds/tests/lint per repo conventions");
       expect(body).toContain("one-run cap");
+      expect(body).not.toContain("pm.md:459");
+      expect(body).not.toContain("line 410");
     }
   });
 
@@ -470,10 +473,15 @@ describe("GH-574 PH-04 the current-truth guide, spec pages and README", () => {
     expect(guideWindow).toContain("full battery runs before claiming green");
     expect(guideWindow).toContain("`FAIL_OPEN_CONDITIONS`");
     for (const condition of FAIL_OPEN_CONDITIONS) expect(guideWindow).toContain(condition);
-    expect(guideWindow).toContain("`pm.md:459`");
+    expect(guideWindow).toContain("`@pm invokes @runner`");
+    expect(guideWindow).toContain(
+      "`Delegate to @runner to run builds/tests/lint per repo conventions` instruction in `pm.md` step 8",
+    );
     expect(guideWindow).toContain("gates-state conventions run");
     expect(guideWindow).toContain("one-run cap");
     expect(guideWindow).toContain("out-of-scope follow-ups");
+    expect(guideWindow).not.toContain("pm.md:459");
+    expect(guideWindow).not.toContain("line 410");
   });
 
   const truthDocs = [
@@ -695,5 +703,93 @@ describe("GH-627 non-material finding settlement definitions", () => {
     );
     expect(processStep(contractAuthorGenerated, 8)).toBe(processStep(contractAuthorSource, 8));
     expect(processStep(contractAuthorGenerated, 8)).toContain(flat(STEP_8_SENTENCE));
+  });
+});
+
+/** GH-597 — the runner starts every gate battery, the orchestrator starts none, and anchors are phrase-based. */
+describe("GH-597 the gate-battery starter rule and phrase-based anchors", () => {
+  const ORCHESTRATOR_RULE =
+    "The orchestrator delegates every gate run to `@runner` and starts none itself";
+  const STARTER_RULE = "`@runner` is the role that starts a gate battery";
+  const HEAD_READ_RULE =
+    "CI-only `jaiship verify gates <workItemRef> --head <sha>` read remains a read, not a battery";
+  const ORCHESTRATOR_SURFACES = [
+    ".opencode/agents/pm.md",
+    ".opencode/agents/coder.md",
+    ".opencode/commands/run-plan.md",
+  ] as const;
+  const GENERATED_ORCHESTRATOR_SURFACES = [
+    { path: ".ados-claude/agents/pm.md", text: read(".ados-claude/agents/pm.md") },
+    { path: ".ados-claude/agents/coder.md", text: read(".ados-claude/agents/coder.md") },
+    {
+      path: ".ados-claude/skills/run-plan/SKILL.md",
+      text: read(".ados-claude/skills/run-plan/SKILL.md"),
+    },
+  ] as const;
+
+  test("TC-03 pm, coder and run-plan delegate every gate run to the runner and keep --head a read", () => {
+    for (const path of ORCHESTRATOR_SURFACES) {
+      const text = read(path);
+      expect(text, path).toContain(ORCHESTRATOR_RULE);
+      expect(text, path).toContain(STARTER_RULE);
+      expect(text, path).toContain(HEAD_READ_RULE);
+    }
+    for (const { path, text } of GENERATED_ORCHESTRATOR_SURFACES) {
+      expect(text, path).toContain(ORCHESTRATOR_RULE);
+      expect(text, path).toContain(STARTER_RULE);
+      expect(text, path).toContain(HEAD_READ_RULE);
+    }
+  });
+
+  test("TC-03 the runner definition is the gate-battery starter and stays a neutral executor for requested commands", () => {
+    const runnerText = read(".opencode/agents/runner.md");
+    const genRunner = read(".ados-claude/agents/runner.md");
+    for (const [path, text] of [
+      [".opencode/agents/runner.md", runnerText],
+      [".ados-claude/agents/runner.md", genRunner],
+    ] as const) {
+      expect(text, path).toContain("You are the role that starts a gate battery");
+      expect(text, path).toContain("You stay a neutral executor for requested commands");
+      expect(text, path).toContain(
+        "the orchestrator delegates every gate run to `@runner` and starts none itself",
+      );
+      expect(text, path).not.toContain("changeset before the first gate run");
+    }
+  });
+
+  test("TC-03 fixer and the generated counterpart replace stale anchors with phrase-based anchors and keep the follow-up boundary", () => {
+    for (const [path, text] of [
+      [".opencode/agents/fixer.md", flat(read(".opencode/agents/fixer.md"))],
+      [".ados-claude/agents/fixer.md", flat(read(".ados-claude/agents/fixer.md"))],
+    ] as const) {
+      expect(text, path).toContain("@pm invokes @runner");
+      expect(text, path).toContain(
+        "Delegate to @runner to run builds/tests/lint per repo conventions",
+      );
+      expect(text, path).toContain("gates-state conventions run");
+      expect(text, path).toContain("one-run cap");
+      expect(text, path).toContain("out-of-scope follow-ups");
+      expect(text, path).not.toContain("pm.md:459");
+      expect(text, path).not.toContain("line 410");
+    }
+  });
+
+  test("TC-03 the guide and testing-strategy rule carry the same phrase-based anchors and the runner rule", () => {
+    for (const [path, text] of [
+      ["doc/guides/change-lifecycle.md", flat(read("doc/guides/change-lifecycle.md"))],
+      [".ai/rules/testing-strategy.md", flat(read(".ai/rules/testing-strategy.md"))],
+    ] as const) {
+      expect(text, path).toContain(ORCHESTRATOR_RULE);
+      expect(text, path).toContain(STARTER_RULE);
+      expect(text, path).toContain("@pm invokes @runner");
+      expect(text, path).toContain(
+        "Delegate to @runner to run builds/tests/lint per repo conventions",
+      );
+      expect(text, path).toContain("gates-state conventions run");
+      expect(text, path).toContain("one-run cap");
+      expect(text, path).toContain("out-of-scope follow-ups");
+      expect(text, path).not.toContain("pm.md:459");
+      expect(text, path).not.toContain("line 410");
+    }
   });
 });

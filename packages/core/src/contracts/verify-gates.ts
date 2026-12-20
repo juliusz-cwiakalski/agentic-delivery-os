@@ -230,6 +230,27 @@ export type GateBatterySlotPort = {
 };
 
 /**
+ * The per-lane in-flight gate-battery marker vocabulary (GH-597).
+ *
+ * The marker is host-local project state under
+ * `<projectRoot>/gate-batteries/<changeRef>.json`, never a state-ledger record.
+ * Its staleness window sits ten minutes above the sixty-minute aggregate
+ * timeout, so a live aggregate run is never reported `overStale`; a stale
+ * marker is reported and never stolen.
+ */
+export const VERIFY_GATES_BATTERY_GUARD_SCHEMA = "delivery.gate-battery.v1" as const;
+export const VERIFY_GATES_BATTERY_STALE_MS = 4_200_000 as const;
+export const VERIFY_GATES_BATTERY_DIRECTORY = "gate-batteries" as const;
+
+/** One lane's unrecorded in-flight gate battery, as persisted in the marker. */
+export type VerifyGatesBatteryInFlight = {
+  readonly schema: typeof VERIFY_GATES_BATTERY_GUARD_SCHEMA;
+  readonly lane: string;
+  readonly mode: "merge" | "quality-gates";
+  readonly startedAtMs: number;
+};
+
+/**
  * The lifecycle quality-gates execution-evidence rule (GH-438 PH-06, #93).
  *
  * The recorder reads the aggregate run's test-execution counts and every
