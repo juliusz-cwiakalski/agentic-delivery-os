@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-336"
-revision: 16
+revision: 17
 generatedBy: "contract revise@0.1.0"
 title: "Deliver the MCP-first Jira backlog adapter with configurable workflow mapping"
 kind: "feature"
@@ -263,6 +263,14 @@ work:
       goal: "Update the Jira conformance adapter registration, parity cell/register census, observation/adjudication records and Jira mock tenant so Jira write-comment executes offline as same-as-reference with unchanged traps/families/flows/taxonomy and runtime-neutral testkit, and extend conformance/parity/taxonomy suites for TC-03, TC-07, TC-08 and TC-11."
       criteria: ["AC-03", "AC-07", "AC-08", "AC-12"]
       paths:
+        - "packages/testkit/src/conformance/adapters.ts"
+        - "packages/testkit/src/conformance/parity.ts"
+        - "tests/fixtures/providers/conformance/jira/tenant.json"
+        - "tests/fixtures/providers/conformance/parity/observation-record.json"
+        - "tests/fixtures/providers/conformance/parity/adjudication.json"
+        - "tests/conformance/mock-conformance.test.ts"
+        - "tests/conformance/parity-gate.test.ts"
+        - "tests/conformance/tracker-taxonomy.test.ts"
         - {path: "tests/conformance/stateful-double.test.ts", access: "read"}
         - {path: "tests/conformance/family-classification.test.ts", access: "read"}
         - {path: "tests/structure/conformance-family-accounting.test.ts", access: "read"}
@@ -272,9 +280,25 @@ work:
       steps:
         - id: "PH-03-S01"
           action: "Add writeComment to the Jira conformance adapter builder in packages/testkit/src/conformance/adapters.ts over the tenant issue key and carrier-free body; change packages/testkit/src/conformance/parity.ts Jira write-comment cell to same-as-reference keeping register at 3 entries; add the Jira mock tenant POST /rest/api/2/issue/TRACK-101/comment route and expected change-lifecycle.comment {commentId}; add Jira write-comment observations to observation-record.json matching GitHub's observations and add the same-as-reference Jira write-comment entry to adjudication.json so it is total over 9 intersections; keep stateful-double, flows, traps and family accounting data unchanged and testkit ambient scans clean."
+          paths:
+            - "packages/testkit/src/conformance/adapters.ts"
+            - "packages/testkit/src/conformance/parity.ts"
+            - "tests/fixtures/providers/conformance/jira/tenant.json"
+            - "tests/fixtures/providers/conformance/parity/observation-record.json"
+            - "tests/fixtures/providers/conformance/parity/adjudication.json"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-03-S02"
           action: "Update tests/conformance/parity-gate.test.ts for the 30/11/19/10/9 census with 6 Jira gaps, Jira write-comment same-as-reference replay and observation/adjudication assertions, 9 arms and a corrected PMUT-006 contradiction mutation on a still-gapped Jira operation (TC-07); update tests/conformance/mock-conformance.test.ts so Jira write-comment executes, its carrier step is capability-absent/no-declared-carrier, Jira gap steps keep provider-unsupported and coverage mutations fail as asserted (TC-08); extend tests/conformance/tracker-taxonomy.test.ts with TC-03 status-less MCP failure classification, unchanged four-class taxonomy/register and missing-credential preservation; keep family-classification/stateful-double/conformance-coverage/trap-catalog/closeout-milestone expectations green including TC-11."
+          paths:
+            - "tests/conformance/parity-gate.test.ts"
+            - "tests/conformance/mock-conformance.test.ts"
+            - "tests/conformance/tracker-taxonomy.test.ts"
+            - {path: "tests/conformance/stateful-double.test.ts", access: "read"}
+            - {path: "tests/conformance/family-classification.test.ts", access: "read"}
+            - {path: "tests/structure/conformance-family-accounting.test.ts", access: "read"}
+            - {path: "tests/structure/conformance-coverage.test.ts", access: "read"}
+            - {path: "tests/structure/trap-catalog.test.ts", access: "read"}
+            - {path: "tests/structure/closeout-milestone-contract.test.ts", access: "read"}
           verify: [{cite: "cmd-conformance"}, {gate: "ts-typecheck"}]
       verify: [{cite: "cmd-conformance"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-02"]
