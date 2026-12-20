@@ -25,3 +25,9 @@ notes:
   - text: "Retro: calling jaiship workflow next GH-630 twice in one shell invocation (after lint to complete contract, then preflight) advanced the fold from pre_code_read straight to delivery with zero readiness findings because the pre_code_read guard evaluates vacuously when no round is open (jaiship review rounds allowed still reports round 1 runs for every flagged or phased change). Prevention: after reaching pre_code_read, run the pre-code reader round before invoking workflow next again; PM still delegates @readiness-reviewer round 1 now and does not dispatch any coder phase until the round verdict is PASS."
     type: retro
     date: "2026-12-20"
+  - text: "Pre-code reading round 1 blocked: two @readiness-reviewer delegations (sessions ses_d6d280c2fffec9TToChHsgBEpv and ses_d6d26efbbffe0Z9vkH7EZuDmbM) failed with the agent-provider error 'Weekly/Monthly Limit Exhausted. Your limit will reset at 2026-12-25 13:53:15' and produced zero findings, zero verdict and zero commits (jaiship review finding list GH-630: findings 0). No coder phase was dispatched and the readiness gate was not skipped; the contract remains revision 11, preflight pass, lint pass, head eafb58bc7. Typed question published to the owner: restore the readiness-reviewer provider quota/fallback or provide another route; lane stops here for supervisor resume."
+    type: info
+    date: "2026-12-20"
+  - text: "Retro: readiness-reviewer delegation could not run because the subagent provider returned Weekly/Monthly Limit Exhausted (reset 2026-12-25 13:53:15) on both attempts; no gate was bypassed. Prevention: lane dispatch should check per-seat provider quota/fallback before admitting a lane whose gating reader seat has an exhausted plan; the harness needs a configured fallback model for the readiness-reviewer seat."
+    type: retro
+    date: "2026-12-20"
