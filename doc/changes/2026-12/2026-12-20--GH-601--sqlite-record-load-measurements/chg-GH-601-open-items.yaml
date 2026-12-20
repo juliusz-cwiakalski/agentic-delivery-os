@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-601"
-revision: 1
+revision: 2
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-1e4924409fdb1985c549ec215879d03f"
+  key: "idem-78837fc969ce263fb9ea2b617690ac27"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Review round 1 for GH-601 could not start: the reviewer seat model zai-coding-plan/glm-5.4 returned Weekly/Monthly Limit Exhausted (reset 2026-12-25 13:53:15Z). No findings, verdict, or review report were recorded; workflow remains in review round 1. Authorize running the reviewer seat on the configured paid fallback deepseek/deepseek-flash now, or wait for the zai quota reset?"
-    owner: "owner"
-    askedAt: "2026-12-20T20:10:46.967Z"
-    expires: "2026-12-25T14:00:00Z"
-    default: "Park the lane at review round 1 and resume with the reviewer seat after the zai-coding-plan quota resets at 2026-12-25T13:53:15Z, unless the owner authorizes the configured paid fallback seat deepseek/deepseek-flash sooner."
+questions: []
 decisions: []
