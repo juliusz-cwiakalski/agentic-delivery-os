@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-597"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "One gate battery per lane at a time, started by the runner"
 kind: "feature"
 changeType: "feat"
@@ -104,7 +104,7 @@ proofs:
     - {id: "TC-04", path: "tests/checks/doc-conformance.test.ts", case: "GH-597 the reconciled verify-gates spec, lifecycle guide, agents-and-commands and quality-gates specs and .opencode README state the per-lane unrecorded-battery guard, the runner-starts-every-gate-battery rule, the narrowed runner-neutral wording and the preserved out-of-scope conventions-run boundary"}
     - {id: "TC-05", path: "tests/checks/prompt-conformance.test.ts", case: "GH-597 the prompt inventory requires the gate-battery rule on the edited lifecycle prompts and the live prompt scan is clean"}
     - {id: "TC-06", path: "tests/checks/contract-plugin-current.test.ts", case: "a regeneration changes no byte and the generated plugin carries the edited definitions"}
-    - {id: "TC-07", path: "tests/checks/content-inventory.test.ts", case: "the additive verify-gates contract marker exports are recorded in the content-inventory allowance and reachable from the contracts index"}
+    - {id: "TC-07", path: "tests/structure/content-inventory.test.ts", case: "the additive verify-gates contract marker exports are recorded in the content-inventory allowance and reachable from the contracts index"}
     - {id: "TC-08", path: "tests/structure/changeset-additivity.test.ts", case: "the five-package minor changeset declares @delivery-os/testkit absent and a non-empty body"}
 work:
   phases:
