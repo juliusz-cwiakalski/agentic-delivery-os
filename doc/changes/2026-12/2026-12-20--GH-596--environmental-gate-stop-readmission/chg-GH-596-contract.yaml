@@ -1,12 +1,12 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-596"
-revision: 1
+revision: 2
 generatedBy: "contract set@0.1.0"
 title: "Re-admit environmental gate stops when the host is quiet"
 kind: "feature"
 changeType: "feat"
 deliveryRequest:
-  title: "Re-admit environmental gate stops when the host is quiet"
+  title: "feat(GH-596): re-admit environmental gate stops when the host is quiet"
   description: "A lane that stops at the gates state on an environmental gate outcome\nrecords a typed stop cause, park reason and eligible-at condition on its\nlane record, is re-admitted by the engine when the host is quiet or the\ndeclared cool-down elapses, at most twice, and publishes one typed blocker\nwhen the bound is spent. Non-environmental stops keep their existing\nbehaviour, the peak-window park/resume path, lease rules and gate battery\nverdicts are unchanged, and the host load threshold and cool-down are\ndeclared configuration keys with shipped defaults. The dispatch engine,\nverify gates, config-layer, peak-pausing, scheduling-engine and lifecycle\ncurrent-truth pages are reconciled and a five-package minor changeset is\nincluded.\n"
   closes: true
 squash:
