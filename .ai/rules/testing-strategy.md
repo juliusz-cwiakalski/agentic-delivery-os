@@ -55,15 +55,62 @@ in the data file before it gets a narrow run.
 
 ## Battery reporting and affected selection
 
-- The `test` step runs Bun's own runner over the whole tree once, through
-  `bun run scripts/gate/battery-durations.ts run`. It truncates
-  `tmp/tmpdir/gate-battery-timings.json`, runs exactly one `bun test` child with
-  the wrapper-owned `--timings` and `--update-timings` flags, prints a per-file
-  duration table from that timing file, names the ten slowest files in minutes,
-  and exits with the child's own code on green and on red. A changeset pre-check
+- The `test` step runs Bun's own runner over the whole tree in one two-phase
+  battery through `bun run scripts/gate/battery-durations.ts run`. It truncates
+  `tmp/tmpdir/gate-battery-timings.json` once before the first child and runs a
+  main `bun test` child with the wrapper-owned `--timings` and `--update-timings`
+  flags; the main child restates `bunfig.toml`'s `tmp/**`, `node_modules/**`
+  and `**/dist/**` ignore patterns as repeated `--path-ignore-patterns`
+  occurrences (the flag replaces bunfig's list and takes one glob per
+  occurrence) beside the declared wall-clock budget suites it excludes. Before
+  the final serial child spawns, the runner verifies every declared suite path
+  exists through its injectable existence seam and fails naming any missing
+  declared path, because Bun treats a non-matching named path as a filter when
+  another named file matches. The final child runs `bun test --max-concurrency=1`
+  with the timing flags over exactly the three declared suites
+  (`tests/behaviour/daemon-foreground-stop-latency.test.ts`,
+  `tests/behaviour/projects-performance.test.ts` and
+  `tests/conformance/dispatch/dispatch-parity-battery.test.ts`). The printed
+  per-file duration table merges both children's rows once, names the ten
+  slowest files in minutes, and exits with the first non-zero child code on
+  green and on red. The declared order is declaration, argument and
+  printed-output order, not Bun's sorted execution order: Bun runs named files
+  in its own order and `--max-concurrency=1` binds only concurrent tests. The
+  fresh final process removes the battery's own heap and process-state
+  contribution; sibling-lane host load and each budget's own margin remain
+  residual (#582; TDR-0096), and `tests/behaviour/state-fence-wait.test.ts`
+  stays outside the declared list in the main child. A changeset pre-check
   refusal stops the run before any child is spawned: exit 1 for a missing
   changeset (which on that arm also means a gate precondition failed and no test
-  ran) and exit 2 for cannot-classify.
+  ran) and exit 2 for cannot-classify; a satisfied pre-check runs once before
+  any child. `run-affected` routes a selected declared wall-clock budget suite
+  to the same final serial child.
+- **Per-test timeout rule for process-spawning and build-invoking tests.** Every
+  test under `tests/**` (and `packages/*/test/**` when present) that spawns a
+  process or invokes a build — directly, or through transitive relative imports
+  under `tests/**`, `packages/testkit/src/**` or `scripts/build-binary.ts`,
+  including relative `.js`/`.mjs`/`.cjs` specifiers mapped to their TypeScript
+  sources (`./foo.js` -> `./foo.ts`) and literal string dynamic `import()`
+  specifiers, while computed dynamic imports remain stated residue — declares
+  its own explicit positive per-test timeout in either Bun form
+  (`{ timeout: n }` or positional third argument) and never relies on Bun's
+  5 000 ms default. A new declaration is at least 30 000 ms — a judgment at six
+  times the default, not a measured slow-down ratio — with the five preserved
+  20 000 ms files held as a fixed declared baseline in the check, never derived
+  from the scanned tree. The check in `tests/gate/gate-wiring-invariants.test.ts`
+  follows that import closure, accepts both forms, fails naming each offending
+  file and test, and carries planted negative controls (direct, helper-imported
+  through a `.js`-suffixed specifier and literal dynamic import, support-root
+  and sub-floor); tests reaching a spawn only through product code or another
+  script outside the three roots are outside the check and not claimed. The
+  declared wall-clock budget assertions keep their budgets and a failed bound
+  names the measured value (maximum or p95), the budget and the declared
+  timeout: the daemon test keeps 250 ms cancellation and 1 000 ms stop over five
+  samples under a 60 000 ms timeout, projects-performance keeps its 120 000 ms
+  timeouts and p95 budgets of 500 ms (text/json), 4 000 ms (200-entry) and 10 ms
+  (maintenance), and dispatch-parity-battery keeps its 60 000 ms timeout. The
+  policy and its limits are recorded in
+  [TDR-0097](../../doc/decisions/TDR-0097-serial-wall-clock-budget-section-and-test-timeouts.md).
 - The table carries a report-only target from `budgetMs` in
   `scripts/gate/affected-tests.yaml`: a row whose raw duration exceeds it is
   marked `over` and never changes the verdict or the exit code. Before a measured
