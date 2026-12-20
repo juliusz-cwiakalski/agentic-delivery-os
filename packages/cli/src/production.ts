@@ -6418,7 +6418,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         wakeInput.classification.ownerGates.length === 0
           ? "owner-gate"
           : wakeInput.classification.ownerGates.join(",");
-      const rawVerification = `head=${wakeInput.headSha.slice(0, 12)} gateSet=${wakeInput.classification.verdict.gateSet.schemaVersion} result=${wakeInput.classification.verdict.result} owner-gate=${sources}`;
+      const failingGateIds = wakeInput.classification.failingGateIds;
+      const failingGateReasons = wakeInput.classification.failingGateReasons;
+      const failingGates = failingGateIds.map((gateId, index) => {
+        const reason = failingGateReasons[index];
+        return reason === undefined || reason.length === 0 ? gateId : `${gateId}:${reason}`;
+      });
+      const rawVerification = `head=${wakeInput.headSha.slice(0, 12)} verifiedAt=${wakeInput.classification.verdict.verifiedAt} gateSet=${wakeInput.classification.verdict.gateSet.schemaVersion} ids=${wakeInput.classification.verdict.gateSet.ids.join(",")} result=${wakeInput.classification.verdict.result} failing=${failingGates.join(",")} owner-gate=${sources}`;
       const verification =
         Array.from(rawVerification).length <= LANDING_WAKE_VERIFICATION_MAX_CHARS
           ? rawVerification
@@ -6477,12 +6483,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         });
         const appended = appendLandingWakeQuestionOnce(built.question);
         if (!appended.ok) {
+          const failureCode = appended.code ?? "merge.landing-wake-append-failed";
           return {
             applied: false,
             engineOwned: true,
-            ...(appended.code === undefined
-              ? {}
-              : { reportedCode: appended.code, reportedOutcome: "wake-append-failed" }),
+            failure: { code: failureCode, outcome: "wake-append-failed" },
+            reportedCode: failureCode,
+            reportedOutcome: "wake-append-failed",
           };
         }
         return { applied: false, engineOwned: true, wake: built.wake };
@@ -7371,9 +7378,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       afterMergeOutcome: async (
         changeRef: string,
         outcome: { readonly dryRun: boolean },
-      ): Promise<void> => {
-        if (outcome.dryRun) return;
-        await runLandingPass(changeRef);
+      ): Promise<readonly string[]> => {
+        if (outcome.dryRun) return [];
+        const landed = await runLandingPass(changeRef);
+        return landingWarningsOf(landed);
       },
       readConfig: (changeRef: string) => {
         const configuration = mergeConfiguration();
@@ -11731,15 +11739,19 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           },
           { ref: changeRef },
         );
+        let landingWarnings: readonly string[] = [];
         if (result.kind === "answered" && result.data.lanePush.verdict === "pushed") {
           try {
             await observeHeldLandingAfterPush(changeRef, result.data.lanePush.head);
-            await runLandingPass(changeRef, { headSha: result.data.lanePush.head });
+            const landed = await runLandingPass(changeRef, {
+              headSha: result.data.lanePush.head,
+            });
+            landingWarnings = landingWarningsOf(landed);
           } catch {
             // The PR-tail bounded observation is non-gating on the push verdict.
           }
         }
-        return result;
+        return landingWarnings.length === 0 ? result : { ...result, warnings: landingWarnings };
       },
     };
 
@@ -14533,7 +14545,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       compaction: compactionBoundarySeam,
       afterPrCompletion: async (changeRef) => {
         await runHeldLandingEvaluation(changeRef);
-        await runLandingPass(changeRef);
+        const landed = await runLandingPass(changeRef);
+        return landingWarningsOf(landed);
       },
     };
     const reviewRuntime: import("./commands/review.js").ReviewCommandRuntime = {

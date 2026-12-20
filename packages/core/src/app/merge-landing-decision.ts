@@ -186,7 +186,10 @@ const landingDecisionCovers = (
   existing.class === input.classification.class &&
   existing.reason === input.classification.reason &&
   existing.action === input.classification.action &&
-  existing.engineOwned === input.engineOwned;
+  existing.engineOwned === input.engineOwned &&
+  (input.classification.class !== "gate" ||
+    input.classification.action !== "wake" ||
+    existing.wake !== undefined);
 
 /** The closed shadow record for one classification at one head. */
 export const landingShadowRecord = (input: {

@@ -3262,10 +3262,16 @@ describe("GH-565 AC-03 flag-off landing classification writes one shadow decisio
       expect(record?.wake?.brief.length).toBeGreaterThan(0);
       expect(record?.wake?.brief.length).toBeLessThanOrEqual(400);
       expect(record?.wake?.brief).toContain(VG_PROD_REF);
-      expect(record?.wake?.verification.length).toBeGreaterThan(0);
-      expect(record?.wake?.verification.length).toBeLessThanOrEqual(400);
-      expect(record?.wake?.verification).toContain(harness.headSha.slice(0, 12));
-      expect(record?.wake?.verification.toLowerCase()).toContain("owner-gate");
+      const verification = record?.wake?.verification ?? "";
+      expect(verification.length).toBeGreaterThan(0);
+      expect(verification.length).toBeLessThanOrEqual(400);
+      expect(verification).toContain(harness.headSha.slice(0, 12));
+      expect(verification).toContain(String(record?.verdict.verifiedAt));
+      for (const gateId of record?.verdict.gateSet.ids ?? []) {
+        expect(verification).toContain(gateId);
+      }
+      expect(verification.toLowerCase()).toContain("owner-gate");
+      expect(verification).toContain("open-items");
 
       const statusRun = await harness.run(["--json", "status"]);
       expect(statusRun.exitCode, statusRun.stderr).toBe(0);
@@ -3446,6 +3452,78 @@ describe("GH-565 AC-03 flag-off landing classification writes one shadow decisio
       expect(decisions.ok && decisions.records).toHaveLength(1);
       if (decisions.ok) {
         expect(decisions.records[0]).toMatchObject({ class: "gate", action: "wake" });
+      }
+      expect(guard.calls).toEqual([]);
+    } finally {
+      guard.restore();
+      harness.dispose();
+    }
+  });
+
+  test("AC-05 wake-append failure records closed failure fields and warns, and a wake-less gate record retries on the next pass", async () => {
+    const guard = createNoNetworkGuard();
+    let failWakeAppend = true;
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh565-production-wake-append-failed",
+      configYaml: landingConfigYaml(true),
+      stateStoreWrap: (inner) =>
+        ({
+          ...inner,
+          append: (handle, request) => {
+            if (failWakeAppend && request.kind === "blocker.question") {
+              return {
+                ok: false as const,
+                error: {
+                  kind: "state" as const,
+                  code: "state.write.failed" as const,
+                  consequence: "not_landed" as const,
+                  location: { path: "synthetic-store" },
+                },
+              };
+            }
+            return inner.append(handle as never, request as never);
+          },
+        }) as unknown as StateStorePort,
+    });
+    seedPrContract(harness);
+    seedOpenOwnerGate(harness);
+    try {
+      let landingCalls = 0;
+      const base = harness.defaultReply;
+      harness.setReply((url) => {
+        if (url.endsWith("/merge")) landingCalls += 1;
+        return base(url);
+      });
+      const first = await harness.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(first.exitCode, first.stderr).toBe(0);
+      expect(landingCalls).toBe(0);
+      expect(landingQuestionsOf(harness)).toEqual([]);
+      const firstDecisions = readMergeLandingDecisions(harness.store, VG_PROD_REF);
+      expect(firstDecisions.ok && firstDecisions.records).toHaveLength(1);
+      if (firstDecisions.ok) {
+        const failed = firstDecisions.records[0];
+        expect(failed?.failure).toMatchObject({
+          code: "state.write.failed",
+          outcome: "wake-append-failed",
+        });
+        expect(failed?.wake).toBeUndefined();
+      }
+      expect(first.stderr).toContain("state.write.failed");
+
+      failWakeAppend = false;
+      const retry = await harness.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(retry.exitCode, retry.stderr).toBe(0);
+      expect(landingCalls).toBe(0);
+      const questions = landingQuestionsOf(harness);
+      expect(questions).toHaveLength(1);
+      const expectedId = `q-landing-${VG_PROD_REF}-${harness.headSha.slice(0, 12)}`;
+      expect(questions[0]?.id).toBe(expectedId);
+      const retried = readMergeLandingDecisions(harness.store, VG_PROD_REF);
+      expect(retried.ok && retried.records.length).toBeGreaterThan(1);
+      if (retried.ok) {
+        const wakeRecord = retried.records.find((record) => record.wake?.questionId === expectedId);
+        expect(wakeRecord).toBeDefined();
+        expect(wakeRecord?.failure).toBeUndefined();
       }
       expect(guard.calls).toEqual([]);
     } finally {

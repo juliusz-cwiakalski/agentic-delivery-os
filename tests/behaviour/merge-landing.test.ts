@@ -9,6 +9,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  MERGE_LANDING_DECISION_SCHEMA,
   MERGE_TRANSACTION_SCHEMA,
   type MergeGateSetIdentity,
   type MergeTransactionRecord,
@@ -885,6 +886,61 @@ describe("GH-565 AC-04/AC-05/AC-07 flag-on bounded pass actions", () => {
     );
     expect(repeat.outcome).toBe("unchanged");
     expect(calls).toHaveLength(1);
+  });
+
+  test("a wake-less gate record does not cover a later pass: the wake action retries and a wake record lands", async () => {
+    const wake = {
+      questionId: `q-landing-GH-565-${HEAD.slice(0, 12)}`,
+      wokenAt: NOW,
+      brief: "GH-565 gate",
+      verification: `head=${HEAD.slice(0, 12)} verifiedAt=${NOW} owner-gate=open-items`,
+    };
+    const records: Record<string, unknown>[] = [
+      {
+        schema: MERGE_LANDING_DECISION_SCHEMA,
+        changeRef: "GH-565",
+        headSha: HEAD,
+        class: "gate",
+        action: "wake",
+        applied: false,
+        engineOwned: true,
+        verdict: {
+          gateSet: GATE_SET,
+          verifiedAt: NOW,
+          headSha: HEAD,
+          result: "verified",
+        },
+        failure: { code: "state.write.failed", outcome: "wake-append-failed" },
+        recordedAt: NOW,
+      },
+    ];
+    const { ports, calls } = portsFor({
+      records,
+      classification: { openItemsOwnerGate: true },
+      action: () => ({ applied: false, engineOwned: true, wake }),
+    });
+    const result = await evaluateMergeLanding(
+      { changeRef: "GH-565", nowMs: Date.parse(NOW), nowIso: NOW },
+      ports as never,
+    );
+    expect(result.outcome).toBe("recorded");
+    expect(calls).toHaveLength(1);
+    expect(records).toHaveLength(2);
+    expect(records[1]).toMatchObject({
+      class: "gate",
+      action: "wake",
+      applied: false,
+      engineOwned: true,
+      wake,
+    });
+    expect(records[1]).not.toHaveProperty("failure");
+    const repeat = await evaluateMergeLanding(
+      { changeRef: "GH-565", nowMs: Date.parse(NOW), nowIso: NOW },
+      ports as never,
+    );
+    expect(repeat.outcome).toBe("unchanged");
+    expect(calls).toHaveLength(1);
+    expect(records).toHaveLength(2);
   });
 
   test("held flag-on records applied false with no wake and handoff action is called once", async () => {
