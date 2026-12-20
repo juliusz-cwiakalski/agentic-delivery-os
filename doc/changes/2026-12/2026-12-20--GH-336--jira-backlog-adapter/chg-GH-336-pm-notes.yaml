@@ -52,3 +52,12 @@ notes:
   - text: "retro: two more contract revisions r18-r19 were needed because step actions beginning `Update <path>` render a step.done subject rejected by message.subject.path; contract authors must verify the rendered step.done subject (action lower-cased, one line) is not a path and not `update <path>` — start action with `Add`, `Extend`, `Reconcile` or `Verify` followed by context, never `Update <path>`. Also note step done commits only the change-folder event; new untracked source files are staged by the phase commit (`commit --from-phase`) not the step commit, so the coder should not stop when a step commit is event-only."
     type: retro
     date: "2026-12-20"
+  - text: "Phase PH-01 complete (config-shape). Steps: PH-01-S01 b75e02b4a, PH-01-S02 860bd37e2 (event commit after contract revise r18 reworded the action to Extend); phase commit e38027d0d landed packages/core/src/config/jira.ts and the PH-01 config/catalog/defaults/resolver/inventory/baseline changes (deviation: its body lists PH-01-S01 only because S02's event landed afterwards). Verify: cmd-config 72 pass / 0 fail; pnpm typecheck exit 0."
+    type: info
+    date: "2026-12-20"
+  - text: "Phase PH-02 complete (Jira MCP adapter and transitions). Steps: PH-02-S01 c785494b3, PH-02-S02 42b48a1c3, PH-02-S03 5f085dc5f; phase commit e51ab84f9 landed untracked packages/adapters/src/jira/mcp-transport.ts and all PH-02 scope. Verify: cmd-jira 130 pass / 0 fail; pnpm typecheck exit 0. Contract paths/mapping: 4 supported / 6 provider-unsupported gaps, write-comment supported, close-milestone still gap; no production Jira composition wired (offline-vs-EC-5 boundary DEC-09)."
+    type: info
+    date: "2026-12-20"
+  - text: "Phase PH-03 complete (conformance and parity for Jira). Steps: PH-03-S01 cc86c1e7e, PH-03-S02 e4778f0bc (step commits carried the PH-03 tracked file edits too, each with Phase: PH-03 trailer). Deviation: `jaiship commit GH-336 --from-phase PH-03` refused commit.staging-blocked-untracked (nothing pending; no untracked PH-03 files) — dry-run confirmed commitSkipped skipped-no-pending-work, so no separate phase commit exists; PH-03 edits are in cc86c1e7e/e4778f0bc. Verify: cmd-conformance 265 pass / 0 fail (9 files); pnpm typecheck exit 0."
+    type: info
+    date: "2026-12-20"
