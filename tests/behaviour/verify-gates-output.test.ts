@@ -447,10 +447,7 @@ describe("GH-614 quality-gates human and machine output", () => {
           runAggregate: async (command, options) => {
             input.spawned?.push(command);
             input.runOptions?.push(options);
-            return input.runAggregate(
-              { ...command, ok: true as const },
-              options,
-            );
+            return input.runAggregate({ ...command, ok: true as const }, options);
           },
           readLocalSuites: () => ["tests", "lint"],
           readHeadSha: async () => "d".repeat(40),

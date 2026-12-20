@@ -198,15 +198,44 @@ describe("GH-614 quality-gates bound resolution and run-record parsing", () => {
 
   test("the parser reads only valid non-timed-out run records and skips malformed and torn lines", () => {
     const lines = [
-      serializeQualityGatesRunRecord({ changeRef: "GH-614", elapsedMs: 1_000_000, timedOut: false }),
+      serializeQualityGatesRunRecord({
+        changeRef: "GH-614",
+        elapsedMs: 1_000_000,
+        timedOut: false,
+      }),
       serializeQualityGatesRunRecord({ changeRef: "GH-614", elapsedMs: 2_000_000, timedOut: true }),
       "{malformed",
-      JSON.stringify({ schemaId: "other.schema", changeRef: "GH-614", elapsedMs: 9, timedOut: false }),
-      serializeQualityGatesRunRecord({ changeRef: "GH-614", elapsedMs: 3_000_000, timedOut: false }),
-      serializeQualityGatesRunRecord({ changeRef: "GH-614", elapsedMs: 4_000_000, timedOut: false }),
-      serializeQualityGatesRunRecord({ changeRef: "GH-614", elapsedMs: 5_000_000, timedOut: false }),
-      serializeQualityGatesRunRecord({ changeRef: "GH-614", elapsedMs: 6_000_000, timedOut: false }),
-      serializeQualityGatesRunRecord({ changeRef: "GH-614", elapsedMs: 7_000_000, timedOut: false }),
+      JSON.stringify({
+        schemaId: "other.schema",
+        changeRef: "GH-614",
+        elapsedMs: 9,
+        timedOut: false,
+      }),
+      serializeQualityGatesRunRecord({
+        changeRef: "GH-614",
+        elapsedMs: 3_000_000,
+        timedOut: false,
+      }),
+      serializeQualityGatesRunRecord({
+        changeRef: "GH-614",
+        elapsedMs: 4_000_000,
+        timedOut: false,
+      }),
+      serializeQualityGatesRunRecord({
+        changeRef: "GH-614",
+        elapsedMs: 5_000_000,
+        timedOut: false,
+      }),
+      serializeQualityGatesRunRecord({
+        changeRef: "GH-614",
+        elapsedMs: 6_000_000,
+        timedOut: false,
+      }),
+      serializeQualityGatesRunRecord({
+        changeRef: "GH-614",
+        elapsedMs: 7_000_000,
+        timedOut: false,
+      }),
       '{"schemaId":"delivery.quality-gates.run.v1","changeRef":"GH-614","elapsedMs":',
     ];
     expect(parseQualityGatesRunDurations(lines.join("\n"))).toEqual([

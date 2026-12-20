@@ -909,8 +909,7 @@ export const createVerifyGatesQualityHandler = (
         return failure("config", "config.value.invalid", undefined, {
           ...(bound.detail === undefined ? {} : { cause: bound.detail }),
           detail: {
-            field:
-              bound.field === undefined ? QUALITY_GATES_BOUND_CONFIG_KEY : bound.field,
+            field: bound.field === undefined ? QUALITY_GATES_BOUND_CONFIG_KEY : bound.field,
           },
         });
       }
