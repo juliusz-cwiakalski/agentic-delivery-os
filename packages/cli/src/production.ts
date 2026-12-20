@@ -3683,7 +3683,33 @@ export const createVerifyGatesBatteryGuard = (
       return {
         ok: true,
         release: () => {
-          unlinkSync(markerPath);
+          let text: string;
+          try {
+            text = readFileSync(markerPath, "utf8");
+          } catch {
+            // A missing or unreadable marker is not this admission's marker.
+            return;
+          }
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(text);
+          } catch {
+            return;
+          }
+          if (!isVerifyGatesBatteryInFlight(parsed)) return;
+          if (
+            parsed.lane !== lane ||
+            parsed.mode !== record.mode ||
+            parsed.startedAtMs !== startedAtMs
+          ) {
+            return;
+          }
+          try {
+            unlinkSync(markerPath);
+          } catch (error) {
+            if (batteryMarkerErrorCode(error) === "ENOENT") return;
+            throw error;
+          }
         },
       };
     },

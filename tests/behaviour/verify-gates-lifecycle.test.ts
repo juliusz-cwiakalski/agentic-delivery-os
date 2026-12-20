@@ -8,6 +8,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -1166,6 +1167,107 @@ describe("GH-597 TC-01 real-filesystem marker lifecycle and fail-closed states",
       expect(VERIFY_GATES_BATTERY_DIRECTORY).toBe("gate-batteries");
       expect(VERIFY_GATES_BATTERY_STALE_MS).toBe(4_200_000);
       expect(VERIFY_GATES_BATTERY_STALE_MS).toBeGreaterThan(QUALITY_GATES_TIMEOUT_MS);
+    } finally {
+      temp.dispose();
+    }
+  });
+
+  test("release re-reads the marker and preserves a later admission's marker after external removal", () => {
+    const temp = tempProjectRoot("marker-ownership");
+    try {
+      const t1 = Date.parse("2026-12-20T10:00:00Z");
+      const t2 = t1 + 5000;
+      let now = t1;
+      const guard = createVerifyGatesBatteryGuard({
+        projectRoot: temp.projectRoot,
+        nowMs: () => now,
+      });
+      const markerPath = markerPathOf(temp.projectRoot, BATTERY_LANE);
+      const admissionA = guard.acquire({ lane: BATTERY_LANE, mode: "merge" });
+      expect(admissionA.ok).toBe(true);
+      if (!admissionA.ok) return;
+
+      // External removal drops A's marker; a later admission B acquires one.
+      unlinkSync(markerPath);
+      now = t2;
+      const admissionB = guard.acquire({ lane: BATTERY_LANE, mode: "quality-gates" });
+      expect(admissionB.ok).toBe(true);
+      if (!admissionB.ok) return;
+      const markerB = readFileSync(markerPath, "utf8");
+      expect(JSON.parse(markerB)).toEqual({
+        schema: VERIFY_GATES_BATTERY_GUARD_SCHEMA,
+        lane: BATTERY_LANE,
+        mode: "quality-gates",
+        startedAtMs: t2,
+      });
+
+      // A's release must not delete B's marker.
+      admissionA.release();
+      expect(existsSync(markerPath)).toBe(true);
+      expect(readFileSync(markerPath, "utf8")).toBe(markerB);
+
+      // B's release removes its own marker; releasing a missing marker is a no-op.
+      admissionB.release();
+      expect(existsSync(markerPath)).toBe(false);
+      expect(() => admissionA.release()).not.toThrow();
+      expect(() => admissionB.release()).not.toThrow();
+      expect(existsSync(markerPath)).toBe(false);
+    } finally {
+      temp.dispose();
+    }
+  });
+
+  test("release leaves corrupt, foreign-identity and unreadable markers untouched", () => {
+    const temp = tempProjectRoot("marker-foreign");
+    try {
+      const startedAtMs = Date.parse("2026-12-20T10:00:00Z");
+      const guard = createVerifyGatesBatteryGuard({
+        projectRoot: temp.projectRoot,
+        nowMs: () => startedAtMs,
+      });
+      const markerPath = markerPathOf(temp.projectRoot, BATTERY_LANE);
+      const held = guard.acquire({ lane: BATTERY_LANE, mode: "merge" });
+      expect(held.ok).toBe(true);
+      if (!held.ok) return;
+
+      const corrupt = "{not valid json";
+      writeFileSync(markerPath, corrupt, "utf8");
+      expect(() => held.release()).not.toThrow();
+      expect(readFileSync(markerPath, "utf8")).toBe(corrupt);
+
+      const foreignRecords = [
+        {
+          schema: VERIFY_GATES_BATTERY_GUARD_SCHEMA,
+          lane: OTHER_LANE,
+          mode: "merge",
+          startedAtMs,
+        },
+        {
+          schema: VERIFY_GATES_BATTERY_GUARD_SCHEMA,
+          lane: BATTERY_LANE,
+          mode: "quality-gates",
+          startedAtMs,
+        },
+        {
+          schema: VERIFY_GATES_BATTERY_GUARD_SCHEMA,
+          lane: BATTERY_LANE,
+          mode: "merge",
+          startedAtMs: startedAtMs + 1,
+        },
+      ];
+      for (const record of foreignRecords) {
+        const text = JSON.stringify(record);
+        writeFileSync(markerPath, text, "utf8");
+        expect(() => held.release()).not.toThrow();
+        expect(readFileSync(markerPath, "utf8")).toBe(text);
+      }
+
+      // An unreadable marker (a directory at the marker path) is left untouched.
+      unlinkSync(markerPath);
+      mkdirSync(markerPath, { recursive: true });
+      expect(() => held.release()).not.toThrow();
+      expect(existsSync(markerPath)).toBe(true);
+      expect(statSync(markerPath).isDirectory()).toBe(true);
     } finally {
       temp.dispose();
     }
