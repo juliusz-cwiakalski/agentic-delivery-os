@@ -310,7 +310,7 @@ work:
     - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "Existing test or fixture references pre-existing MergeCompositionEmittableFamily from a declared source path; GH-594 changes only the sharded state read probe, keyed read and memo path, leaving its export list and behavior unchanged."}
     - {path: "tests/structure/provider-budgets-contract.test.ts", reason: "Existing test or fixture references pre-existing createAnnouncementRecord from a declared source path; GH-594 changes only the sharded state read probe, keyed read and memo path, leaving its export list and behavior unchanged."}
 flags:
-  active: ["thin-coverage", "data"]
+  active: ["thin-coverage", "data", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "Torn-ledger detection could regress when the hot read stops scanning every sealed segment: a torn active tail must still be refused on read and a tear deeper in a sealed segment must still be caught by `state verify`, closeout and upgrade.", mitigation: "DEC-02 keeps TDR-0004 verify-then-rebuild, refuses a torn active tail on read as `state.store.torn` naming path and record position only with no payload or checksum bytes, and keeps whole-store verification for `state verify`, closeout and upgrade; TC-03 and the acceptance carrier TC-06 test both the active-tail tear and a tampered sealed segment or manifest."}
