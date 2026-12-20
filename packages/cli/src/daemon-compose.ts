@@ -178,6 +178,8 @@ export type DaemonComposition = {
   readonly newInstanceId: () => string;
   readonly nowIso?: () => string;
   readonly mergeCodePath?: "absent" | "present";
+  /** The injected resident-daemon landing duty (GH-565 AC-13); absent keeps it uncomposed. */
+  readonly landingPass?: () => Promise<unknown> | unknown;
   readonly runtime?: ReturnType<typeof createDaemonRuntime>;
   /** The platform supervisor adapter; absent composes the real systemd adapter on Linux. */
   readonly supervisor?: SupervisorPort;

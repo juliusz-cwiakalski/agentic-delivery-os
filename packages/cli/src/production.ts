@@ -177,6 +177,14 @@ import type {
 import {
   type AuthorityEvidence,
   aggregateProjectMemberOutcomes,
+  type LandingAppendResult,
+  type LandingCiFact,
+  type LandingDecisionRecordsRead,
+  type LandingFindingsFact,
+  type LandingHeadRead,
+  type LandingOwnerGateFacts,
+  type LandingOwnerGateWaiverFact,
+  type LandingVerdictFact,
   appendDispatchLanePush,
   appendDispatchLaneSync,
   appendEffectsOnly,
@@ -186,6 +194,7 @@ import {
   bindingEnvironmentRecords,
   bindingInvocationArgs,
   branchConvention,
+  authorizeMergeWaiver,
   buildFindingRaise,
   buildHarnessSpawnEnvironment,
   buildLifecyclePrompt,
@@ -208,6 +217,8 @@ import {
   computeDeliveryOrder,
   computeSpendReport,
   contractConflictFlagsOf,
+  evaluateHeadCi,
+  evaluateMergeLanding,
   corroborateDelivery,
   createDispatchLogSink,
   createOutboxConsumer,
@@ -416,6 +427,7 @@ import {
   runGateRun,
   runLaneSync,
   runObservationOf,
+  runMergeTransaction,
   runOpenSync,
   runStateApply,
   type SeatBindingCoverage,
@@ -640,6 +652,7 @@ import {
   appendEconomicsRestartEvent,
   appendMergeGateVerification,
   appendMergeHeldLanding,
+  appendMergeLandingDecision,
   createDaemonLockPort,
   createNodeStateEdge,
   createStateStore,
@@ -653,7 +666,9 @@ import {
   readLoopRecords,
   readMergeGateVerifications,
   readMergeHeldLandings,
+  readMergeLandingDecisions,
   readMergeTransactions,
+  readMergeWaivers,
   readSpendLedger,
   restoreShard,
   rollbackSplit,
@@ -4148,6 +4163,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      */
     const daemonDirectory = stateDirectory;
     const daemonConfiguration = readDaemonConfiguration(daemonDirectory);
+    let runDaemonLandingDuty: (() => Promise<unknown>) | undefined;
     const daemonRuntime = ((): DaemonCommandRuntime => {
       if (daemonConfiguration === undefined) {
         return unavailableDaemonRuntime();
@@ -4206,6 +4222,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         newLockToken: () => globalThis.crypto.randomUUID(),
         newInstanceId: () => globalThis.crypto.randomUUID(),
         nowIso,
+        landingPass: async () =>
+          runDaemonLandingDuty === undefined ? { ok: true } : await runDaemonLandingDuty(),
       });
       // With no absolute `XDG_CONFIG_HOME` and no home the user configuration
       // root is unresolvable: `install` AND `uninstall` refuse with
@@ -6031,6 +6049,325 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         runHeldLandingEvaluationUnserialized(changeRef, options),
       );
 
+    /** The resolved `landing.engine-owned` policy boolean (absent resolves false). */
+    const landingEngineOwnedNow = (): boolean => {
+      const configuration = mergeConfiguration();
+      if (!configuration.ok) return false;
+      const landing = configuration.values.landing;
+      const raw =
+        typeof landing === "object" && landing !== null && !Array.isArray(landing)
+          ? (landing as Record<string, unknown>)["engine-owned"]
+          : undefined;
+      return raw === true;
+    };
+
+    /** The per-change landing-pass serialization key over the store identity. */
+    const landingSerializationKey = (changeRef: string): string => {
+      const identity = (
+        store as {
+          readonly identity?: { readonly stateDirectory?: string; readonly workspaceId?: string };
+        }
+      ).identity;
+      return `landing:${identity?.stateDirectory ?? "-"}:${identity?.workspaceId ?? "-"}:${changeRef}`;
+    };
+
+    /** Resolve the resolved head from the bounded open-request read. */
+    const landingHeadFromOpenRequest = async (changeRef: string): Promise<LandingHeadRead> => {
+      const open = await readHeldLandingOpenRequests();
+      if (!open.ok) return { ok: false, ...(open.code === undefined ? {} : { code: open.code }) };
+      const pattern = branchConvention(changeRef);
+      const own = open.items.find(
+        (item): item is typeof item =>
+          typeof item.sourceRef === "string" && pattern.test(item.sourceRef),
+      );
+      const head = own?.sourceHeadSha;
+      if (typeof head === "string" && /^[0-9a-f]{40}$/iu.test(head)) {
+        return { ok: true, headSha: head };
+      }
+      return { ok: true };
+    };
+
+    /** The delivered merge dry-run verdict evaluation under the resolved gate set. */
+    const landingVerdictFor = async (input: {
+      readonly changeRef: string;
+      readonly headSha: string;
+      readonly nowIso: string;
+      readonly nowMs: number;
+    }): Promise<LandingVerdictFact> => {
+      try {
+        const configRead = merge.readConfig(input.changeRef);
+        if (!configRead.ok) {
+          return { ok: false, code: configRead.code };
+        }
+        const gateSet = {
+          schemaVersion: configRead.config.gateSet.schemaVersion,
+          ids: [...configRead.config.gateSet.ids],
+        };
+        const outcome = await runMergeTransaction({
+          changeRef: input.changeRef,
+          dryRun: true,
+          reland: false,
+          waiverDeclarations: [],
+          config: configRead.config,
+          ports: merge.createPorts(input.changeRef),
+        });
+        if (outcome.kind === "dry-run") {
+          const report = outcome.report;
+          return {
+            ok: true,
+            ready: report.result === "verified",
+            result: report.result,
+            verifiedAt: input.nowIso,
+            headSha: report.headSha.length > 0 ? report.headSha : input.headSha,
+            gateSet,
+          };
+        }
+        if (outcome.kind === "refused") {
+          const failure = outcome.failure;
+          if (
+            failure.code === "merge.state-unverified" ||
+            failure.code === "config.credential.missing" ||
+            failure.code === "provider.auth.rejected" ||
+            failure.code === "provider.outage"
+          ) {
+            return { ok: false, code: failure.code };
+          }
+          const failingGateIds =
+            failure.evidence.gateId === undefined ? [] : [failure.evidence.gateId];
+          const failingGateReasons =
+            failure.evidence.detail === undefined ? [failure.code] : [failure.evidence.detail];
+          return {
+            ok: true,
+            ready: false,
+            result: failure.code,
+            verifiedAt: input.nowIso,
+            headSha: input.headSha,
+            gateSet,
+            refusalCode: failure.code,
+            ...(failingGateIds.length === 0 ? {} : { failingGateIds }),
+            ...(failingGateReasons.length === 0 ? {} : { failingGateReasons }),
+          };
+        }
+        return { ok: false, code: "merge.state-unverified" };
+      } catch {
+        return { ok: false, code: "state.unreadable" };
+      }
+    };
+
+    /** The delivered CI-green evaluation at the resolved head. */
+    const landingCiFor = async (input: {
+      readonly changeRef: string;
+      readonly headSha: string;
+    }): Promise<LandingCiFact> => {
+      try {
+        const page = await client.readPipelineRun(input.headSha, VERIFY_GATES_CI_RUN_LIMIT);
+        if (!page.ok) return { ok: false, code: page.code };
+        const workflow = await mergeCiWorkflow();
+        const evaluated = evaluateHeadCi(
+          { items: page.value.items, pageItemCount: page.value.pageItemCount },
+          {
+            ...(workflow.outcome === "read" && workflow.names.length > 0
+              ? { expectedJobs: workflow.names }
+              : {}),
+            ...(page.value.pageItemCount >= VERIFY_GATES_CI_RUN_LIMIT ? { truncated: true } : {}),
+          },
+        );
+        const failingChecks = page.value.items
+          .flatMap((run) => run.jobs)
+          .filter((job) => job.jobState === "failed")
+          .map((job) => job.jobName);
+        const green = evaluated.verdict === "pass";
+        return {
+          ok: true,
+          green,
+          ...(green
+            ? {}
+            : {
+                failingChecks:
+                  failingChecks.length > 0 ? failingChecks : [String(evaluated.reason)],
+              }),
+          reason: String(evaluated.reason),
+        };
+      } catch {
+        return { ok: false, code: "state.unreadable" };
+      }
+    };
+
+    /** The delivered finding projection at the change. */
+    const landingFindingsFor = (changeRef: string): LandingFindingsFact => {
+      const events = readChangeEvents(changeRef);
+      if (!events.ok) return { ok: false, code: events.code };
+      const folded = foldFindings(events.events);
+      return {
+        ok: true,
+        findings: folded.map((finding) => ({ id: finding.id, status: finding.status })),
+      };
+    };
+
+    /** The open-owner-gate source facts over the open-items store, add-ons, labels and waivers. */
+    const landingOwnerGatesFor = async (
+      changeRef: string,
+    ): Promise<LandingOwnerGateFacts> => {
+      try {
+        const contract = contractRead(changeRef);
+        if (!contract.ok) return { ok: false };
+        const activeFlags = contract.document.flags.active;
+        let signedFlags: readonly string[] = [];
+        let touchesMap = false;
+        if (activeFlags.length > 0) {
+          const addOnInputs = await ownerAddOnInputsOf(changeRef);
+          if (addOnInputs === undefined) return { ok: false };
+          signedFlags = addOnInputs.signedFlags;
+          touchesMap = addOnInputs.touchesMap;
+        }
+        const located = contractStore.resolve(changeRef);
+        if (!located.ok) return { ok: false };
+        let openItemsOwnerGate = false;
+        const file = `${located.folder}/chg-${changeRef}-open-items.yaml`;
+        if (existsSync(file)) {
+          const parsed = parseOpenItemsValue(decodeChangeDocument(readFileSync(file, "utf8")));
+          if (!parsed.ok) return { ok: false };
+          openItemsOwnerGate = parsed.document.questions.some(
+            (item) =>
+              item.default === undefined && item.expires === undefined && item.answer === undefined,
+          );
+        }
+        const workItem = await mergeWorkItem(changeRef);
+        if (!workItem.ok) return { ok: false };
+        const configRead = merge.readConfig(changeRef);
+        if (!configRead.ok) return { ok: false };
+        const waivers = readMergeWaivers(store, changeRef);
+        if (!waivers.ok) return { ok: false };
+        const newestWaiver = waivers.records.filter((record) => record.gateId === "owner-gate").at(-1);
+        let waiver: LandingOwnerGateWaiverFact | undefined;
+        if (newestWaiver !== undefined) {
+          const entry =
+            configRead.config.gateSet.enforcedMergeEntries.find(
+              (candidate) => candidate.id === "owner-gate",
+            ) ??
+            configRead.config.gateSet.mergeEntries.find((candidate) => candidate.id === "owner-gate");
+          const verdict = authorizeMergeWaiver({
+            declaration: {
+              gateId: "owner-gate",
+              authorizer: newestWaiver.authorizer,
+              ...(newestWaiver.reason === undefined ? {} : { reason: newestWaiver.reason }),
+            },
+            changeRef,
+            entry,
+            policy: configRead.config.policy,
+            ownerPrincipal: configRead.config.ownerPrincipal,
+            authorizedAt: nowIso(),
+          });
+          waiver = {
+            gateId: newestWaiver.gateId,
+            authorizer: newestWaiver.authorizer,
+            authorized: verdict.ok,
+            ...(newestWaiver.authorizedAt === undefined
+              ? {}
+              : { authorizedAt: newestWaiver.authorizedAt }),
+            ...(newestWaiver.reason === undefined ? {} : { reason: newestWaiver.reason }),
+          };
+        }
+        return {
+          ok: true,
+          openItemsOwnerGate,
+          activeFlags,
+          signedFlags,
+          touchesMap,
+          trackerLabels: workItem.item.labels,
+          ...(waiver === undefined ? {} : { waiver }),
+        };
+      } catch {
+        return { ok: false };
+      }
+    };
+
+    /** The verified landing-decision read for one change. */
+    const readLandingDecisionsPort = (changeRef: string): LandingDecisionRecordsRead => {
+      const read = readMergeLandingDecisions(store, changeRef);
+      return read.ok ? { ok: true, records: read.records } : { ok: false, code: read.code };
+    };
+
+    /** The fenced landing-decision append. */
+    const appendLandingDecisionPort = (
+      record: import("@delivery-os/core/contracts").MergeLandingDecisionRecord,
+    ): LandingAppendResult => {
+      const appended = appendMergeLandingDecision(store, {
+        record,
+        fenceToken: newFenceToken(),
+      });
+      return appended.ok ? { ok: true } : { ok: false, code: appended.error.code };
+    };
+
+    /** One non-gating landing pass; any fault yields undefined. */
+    const runLandingPass = async (
+      changeRef: string,
+      options?: { readonly headSha?: string },
+    ): Promise<unknown> => {
+      try {
+        return await evaluateMergeLanding(
+          {
+            changeRef,
+            nowMs: nowMs(),
+            nowIso: nowIso(),
+            ...(options?.headSha === undefined ? {} : { headSha: options.headSha }),
+          },
+          {
+            readWorkflowState: () => foldedStateOf(changeRef),
+            readConfig: () => {
+              const configRead = merge.readConfig(changeRef);
+              if (!configRead.ok) return { ok: false, code: configRead.code };
+              return {
+                ok: true,
+                engineOwned: landingEngineOwnedNow(),
+                gateSet: {
+                  schemaVersion: configRead.config.gateSet.schemaVersion,
+                  ids: [...configRead.config.gateSet.ids],
+                },
+              };
+            },
+            readHead: landingHeadFromOpenRequest,
+            readVerdict: landingVerdictFor,
+            readCi: landingCiFor,
+            readFindings: landingFindingsFor,
+            readOwnerGates: landingOwnerGatesFor,
+            readLandingDecisions: readLandingDecisionsPort,
+            appendLandingDecision: appendLandingDecisionPort,
+            serializationKey: landingSerializationKey,
+          },
+        );
+      } catch {
+        return undefined;
+      }
+    };
+
+    /** The resident-daemon landing duty: bounded open-request enumeration, folded pr only. */
+    runDaemonLandingDuty = async () => {
+      try {
+        const read = await client.listDeliveryRequests(STATUS_SOURCE_ITEM_LIMIT);
+        if (!read.ok) return { ok: false as const, code: read.code };
+        const refOfSource = (sourceRef: string): string | undefined => {
+          const match = /^[a-z][a-z0-9-]*\/([A-Z][A-Z0-9]*-\d+)\/.+$/u.exec(sourceRef);
+          if (match === null) return undefined;
+          const ref = match[1];
+          if (ref === undefined) return undefined;
+          return branchConvention(ref).test(sourceRef) ? ref : undefined;
+        };
+        const results: unknown[] = [];
+        for (const item of read.value.items) {
+          const changeRef = refOfSource(item.sourceRef);
+          if (changeRef === undefined) continue;
+          const head = item.sourceHeadSha;
+          if (typeof head !== "string" || !/^[0-9a-f]{40}$/iu.test(head)) continue;
+          if (foldedStateOf(changeRef) !== "pr") continue;
+          results.push((await runLandingPass(changeRef, { headSha: head })) ?? { outcome: "unavailable" });
+        }
+        return { ok: true as const, evaluated: results.length, results };
+      } catch {
+        return { ok: false as const, code: "state.unreadable" };
+      }
+    };
+
     /**
      * The PR-tail push bounded observation and budget wait (GH-568 API-07):
      * polls the pushed head's check-run page within `lane.ci-wait` until a
@@ -6118,8 +6455,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       nowMs,
       readSuiteMap,
       readShape: workflowShapeOf,
-      afterBatteryEvaluation: async ({ changeRef }) => {
+      afterBatteryEvaluation: async ({ changeRef, headSha }) => {
         await runHeldLandingEvaluation(changeRef);
+        await runLandingPass(
+          changeRef,
+          /^[0-9a-f]{40}$/iu.test(headSha) ? { headSha } : undefined,
+        );
       },
       // GH-388 (DEC-1, F-1): the shipped composition supplies the delivered
       // fenced, post-append-verified merge-ledger append as the verify-gates
@@ -6754,6 +7095,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       ...(mergeRuntimeBase.runSerialized === undefined
         ? {}
         : { runSerialized: mergeRuntimeBase.runSerialized }),
+      afterMergeOutcome: async (
+        changeRef: string,
+        outcome: { readonly dryRun: boolean },
+      ): Promise<void> => {
+        if (outcome.dryRun) return;
+        await runLandingPass(changeRef);
+      },
       readConfig: (changeRef: string) => {
         const configuration = mergeConfiguration();
         if (!configuration.ok) {
@@ -11113,6 +11461,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         if (result.kind === "answered" && result.data.lanePush.verdict === "pushed") {
           try {
             await observeHeldLandingAfterPush(changeRef, result.data.lanePush.head);
+            await runLandingPass(changeRef, { headSha: result.data.lanePush.head });
           } catch {
             // The PR-tail bounded observation is non-gating on the push verdict.
           }
@@ -12771,7 +13120,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * (GH-517 API-4, API-6, DEC-04). An unreadable base, diff or map is absent,
      * never a fabricated clear.
      */
-    const ownerAddOnReportOf = async (ref: string): Promise<OwnerAddOnReport | undefined> => {
+    const ownerAddOnInputsOf = async (
+      ref: string,
+    ): Promise<
+      | {
+          readonly activeFlags: ContractDocument["flags"]["active"];
+          readonly signedFlags: readonly string[];
+          readonly touchesMap: boolean;
+        }
+      | undefined
+    > => {
       const read = contractRead(ref);
       if (!read.ok) return undefined;
       const base = await mergeBaseOf();
@@ -12784,11 +13142,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         revision.revision.map === undefined
           ? false
           : protectedTouches(revision.revision.map, changed).length > 0;
-      return ownerAddOnsOf({
+      return {
         activeFlags: read.document.flags.active,
-        state: foldedStateOf(ref),
         signedFlags: signedFlagsOf(ref),
         touchesMap,
+      };
+    };
+    const ownerAddOnReportOf = async (ref: string): Promise<OwnerAddOnReport | undefined> => {
+      const inputs = await ownerAddOnInputsOf(ref);
+      if (inputs === undefined) return undefined;
+      return ownerAddOnsOf({
+        activeFlags: inputs.activeFlags,
+        state: foldedStateOf(ref),
+        signedFlags: inputs.signedFlags,
+        touchesMap: inputs.touchesMap,
       });
     };
     const changeBriefRuntime: import("./commands/brief.js").ChangeBriefRuntime = {
@@ -13893,6 +14260,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       compaction: compactionBoundarySeam,
       afterPrCompletion: async (changeRef) => {
         await runHeldLandingEvaluation(changeRef);
+        await runLandingPass(changeRef);
       },
     };
     const reviewRuntime: import("./commands/review.js").ReviewCommandRuntime = {
