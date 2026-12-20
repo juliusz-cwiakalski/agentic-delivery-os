@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 86
+revision: 87
 generatedBy: "contract revise@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
@@ -264,7 +264,7 @@ work:
         - "doc/spec/features/feature-state-layer.md"
       steps:
         - id: "PH-04-S01"
-          action: "Reconcile feature-verify-gates.md: QUALITY_GATES_TIMEOUT_MS 3 600 000 ms floor/default (fix 1 800 000 ms), verify.quality-gates-bound-ms, 2.5x median of last five non-timed-out durations, excluded-timeout consequence/escape, printed bound/origin and machine boundMs/boundOrigin/elapsedMs/steps, host-local quality-gates-runs.jsonl, failure-detail/gate.outcome carrier, unchanged-head duplicate behavior, one spawn per scripts.check step with single-spawn fallback. Reconcile feature-capsule.md (seven optional gate.outcome keys including elapsedMs and steps; closed-set and three-key payload unchanged). Reconcile feature-state-layer.md ('is not a state record' bullet for <projectStateRoot>/quality-gates-runs.jsonl; delivery.quality-gates.run.v1, repository-shared, atomic single-line append, reader skips torn/malformed lines). doc-conformance.test.ts: update recorder phrase to per-declared-step plus fallback, CHG520_PAGES capsule row and five-optional phrase to seven keys, pin floor and state-layer bullet; t5-current-truth.test.ts update capsule seven-optional phrase."
+          action: "Update feature-verify-gates.md (QUALITY_GATES_TIMEOUT_MS floor 3600000 (fix 1800000); verify.quality-gates-bound-ms; 2.5x median last 5 non-timeout; excluded-timeout consequence/escape; boundMs/boundOrigin/elapsedMs/steps; quality-gates-runs.jsonl; failure detail/gate.outcome; unchanged-head duplicate; per-step spawn fallback), feature-capsule.md (seven gate.outcome keys incl elapsedMs/steps; closed set/triple unchanged) and feature-state-layer.md (non-state-store bullet; delivery.quality-gates.run.v1, atomic append, skip torn lines); update doc-conformance.test.ts recorder/capsule/CHG520_PAGES/floor/state-layer and t5-current-truth phrase."
           paths:
             - "doc/spec/features/feature-verify-gates.md"
             - "tests/checks/doc-conformance.test.ts"
@@ -273,7 +273,7 @@ work:
             - "doc/spec/features/feature-state-layer.md"
           verify: [{cite: "cmd-docs"}, {cite: "cmd-t5-current-truth"}]
         - id: "PH-04-S02"
-          action: "Reconcile doc/spec/features/feature-config-layer.md (verify branch five-key table row for verify.quality-gates-bound-ms, positive integer > 0, adaptive default and config.value.invalid refusal), doc/spec/features/feature-quality-gates-and-pr.md (recorder bound, printed bound, failure-detail/payload elapsed and finished steps with unchanged-head duplicate behavior), doc/guides/change-lifecycle.md quality_gates section and doc/planning/oss-tooling/cli-command-registry.md verify gates row; extend tests/checks/doc-conformance.test.ts with GH-614 assertions and update the existing catalog key-count phrases for the fifth key while keeping unaffected phrases; confirm reconciled feature-capsule table, state-layer bullet and phrase pins pass in doc-conformance and t5-current-truth."
+          action: "Reconcile feature-config-layer.md (verify five-key row: verify.quality-gates-bound-ms, integer >0, adaptive default, config.value.invalid), feature-quality-gates-and-pr.md (bound, printed bound, failure-detail/payload elapsed and steps, duplicate unchanged-head), change-lifecycle.md quality_gates and cli-command-registry.md verify gates row; extend doc-conformance.test.ts with change assertions and update catalog key-count phrases for the fifth key; confirm capsule/state-layer pins pass in doc-conformance and t5-current-truth."
           paths:
             - "doc/spec/features/feature-config-layer.md"
             - "doc/spec/features/feature-quality-gates-and-pr.md"
