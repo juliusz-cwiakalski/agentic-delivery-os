@@ -40,3 +40,6 @@ notes:
   - text: "Pre-code-reader round 3 PASS (reader pre-code-reader, round 3, verdict pass; closed RFIND-01..07, RFIND-10..15, RFIND-17..19 after resolve claims; RFIND-20/21 withdrawn; RFIND-08/09/16/22 accepted by PM). Contract revised to revision 79: added doc/spec/features/feature-state-layer.md to goal.docs and PH-04/05 (RFIND-18), revised the concurrency rehearsal to independent bun writer processes against the shared quality-gates-runs.jsonl append (RFIND-19); lint change exit 0, preflight PASS 8/0 86 slots, plan validate valid. No material finding stands. Next: workflow next to leave pre_code_read, then delivery per contract phases."
     type: info
     date: "2026-12-20"
+  - text: "Delivery PH-01 complete: acceptance-author step PH-01-S01 landed commit 0919d05c5; wrote tests/acceptance/capsule-additive-keys.acceptance.test.ts (strict capsule gate.outcome elapsedMs/steps acceptance and timed-out carrier cases; expected-red on base 10 pass/2 fail of 12 selected/12 executed). Acceptance base leg PROOF-11 (AC-03) recorded FAIL redKind assertion-failure, evidence f3c0b081ed5aaeb6aa3ef571994673e643c8ea93757591af7814bb0329d21177, merge base f801a06484347b777473d9c4743c274e4ae98ba7; pnpm typecheck exit 0; handover not required; phase commit skipped-no-pending-work; working tree clean. Next phase PH-02 coder."
+    type: info
+    date: "2026-12-20"
