@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-615"
-revision: 5
+revision: 6
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-8515c9707520f73a698130ea6b68f2cf"
+  key: "idem-c06b9cdfc2d949c9a3038820c9d0c43a"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "jaiship sync GH-615 refuses twice with jaiship: merge.transaction-aborted / summary: sync merge precondition unmet: wrong-branch: sync --check --json reports branch HEAD because the newest dispatch.lane record is not readable for GH-615 (jaiship lanes list --json shows GH-615 with no worktreePath while sibling lanes carry one), although pm-notes declares branch fix/GH-615/gate-battery-wall-clock-budgets at HEAD (lint conforms) and git symbolic-ref returns that branch. RFIND-11 remediation requires merging main-tools (092680a09; 3 commits ahead: GH-616, GH-585, GH-617) into the change branch: conflicts in tests/checks/doc-conformance.test.ts and tests/behaviour/verify-gates-persistence.test.ts plus 16 post-sync missing timeouts in tests/behaviour/state-fence-wait.test.ts and tests/checks/error-table-sync.test.ts. Needed: record/restore a dispatch.lane record for GH-615 in the state store or run the sync/main-tools merge from an operator or dispatched lane worktree, then resume the lane for conflict remediation, reviewer round 2, gates, DoD and PR. Remediation PH-01-S04..PH-06-S05 complete (1942e9956; delivery complete cc2032e12); RFIND-10/12/13/17 resolved pending round 2."
-    owner: "owner"
-    askedAt: "2026-12-20T07:58:44.314Z"
+questions: []
 decisions: []
