@@ -10615,9 +10615,9 @@ describe("GH-594 TC-04 the current truth states the sharded read shape and retai
   });
 
   test("the page set is exact and every required arm fails by name", () => {
-    expect(
-      gh594Violations(GH594_ROWS.slice(0, 1), pageText).join("\n"),
-    ).toContain("GH-594 page set is not the declared two state-layer pages");
+    expect(gh594Violations(GH594_ROWS.slice(0, 1), pageText).join("\n")).toContain(
+      "GH-594 page set is not the declared two state-layer pages",
+    );
     const failures: string[] = [];
     for (const row of GH594_ROWS) {
       const original = pageText(row.page) ?? "";
@@ -10663,5 +10663,74 @@ describe("GH-594 TC-04 the current truth states the sharded read shape and retai
         pageText,
       ).join("\n"),
     ).toContain("no stale phrase declared");
+  });
+});
+
+/**
+ * GH-594 AC-07 — the release changeset places exactly the five fixed-group
+ * packages at minor, names no testkit entry and carries a non-empty body.
+ */
+const GH594_CHANGESET = ".changeset/gh-594-sharded-state-read-once-minor.md";
+
+export const gh594ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH594_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseYaml(match[1] ?? "") as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH616_CHANGESET_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH616_CHANGESET_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if ((match[2] ?? "").trim().length === 0) {
+    failures.push("the changeset body is empty");
+  }
+  return failures;
+};
+
+describe("GH-594 the five-package minor changeset shape is pinned", () => {
+  test("the five fixed packages sit at minor with testkit absent and a non-empty body", () => {
+    const changeset = existsSync(join(ROOT, GH594_CHANGESET)) ? read(GH594_CHANGESET) : undefined;
+    expect(gh594ChangesetViolations(changeset)).toEqual([]);
+    expect(gh594ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh594ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/core at minor");
+    expect(
+      gh594ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    expect(
+      gh594ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/sixth": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    const frontMatter = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(changeset ?? "")?.[0] ?? "";
+    expect(gh594ChangesetViolations(`${frontMatter}\n  \n`).join("\n")).toContain(
+      "the changeset body is empty",
+    );
+    expect(gh594ChangesetViolations("no front matter").join("\n")).toContain(
+      "no parseable front matter",
+    );
   });
 });
