@@ -124,6 +124,46 @@ const GITHUB_BRANCH = {
   },
 } as const satisfies CatalogField;
 
+const JIRA_WORKFLOW_STATE_FIELD = {
+  type: "object",
+  required: true,
+  fields: {
+    nativeStatus: { type: "string", required: true },
+    deliveryState: { type: "string", required: true },
+    transitionMechanism: { type: "string", required: true },
+  },
+} as const satisfies CatalogField;
+
+/**
+ * The Jira tracker branch (GH-336 DEC-01): the declarable credential reference
+ * mirroring `github.credential` plus the per-issue-key-prefix workflow map
+ * record validated at startup by `resolveJiraSettings`.
+ */
+const JIRA_BRANCH = {
+  type: "object",
+  fields: {
+    credential: {
+      type: "object",
+      fields: {
+        sourceKey: {
+          type: "object",
+          required: true,
+          fields: CREDENTIAL_SOURCE_KEY_FIELDS,
+        },
+      },
+    },
+    workflows: {
+      type: "record",
+      value: {
+        type: "object",
+        fields: {
+          states: { type: "array", items: JIRA_WORKFLOW_STATE_FIELD },
+        },
+      },
+    },
+  },
+} as const satisfies CatalogField;
+
 const PROVIDER_PEAK = {
   type: "object",
   fields: {
@@ -873,6 +913,7 @@ export const PRODUCTION_CATALOG = {
   merge: MERGE_BRANCH,
   harness: HARNESS_BRANCH,
   github: GITHUB_BRANCH,
+  jira: JIRA_BRANCH,
   verify: VERIFY_BRANCH,
   commandPolicy: COMMAND_POLICY_BRANCH,
   metrics: METRICS_BRANCH,

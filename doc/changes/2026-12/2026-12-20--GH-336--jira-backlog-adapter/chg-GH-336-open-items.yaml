@@ -1,0 +1,15 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-336"
+revision: 1
+generatedBy: "blockers add@0.1.0"
+receipt:
+  key: "idem-f842e6defbc7a8d0cbbc826d54ccce51"
+  outcome: "applied"
+blockers:
+  - ref: 1
+    text: "Delivery blocked: contract step actions exceed the step.done commit body cap (1200 chars). jaiship step done GH-336 PH-01-S01 refuses commit.commitlint-failed with body 1603 chars (PH-01-S01 action is 1473 chars; wrapping plus verify evidence makes 1603). Also over cap: PH-02-S01 (1395), PH-02-S02 (1639), PH-04-S01 (3159), PH-04-S02 (1362). Event is rolled back, so no step can land and PH-01 code stays uncommitted. Shorten affected step action texts (rendered body must be <=1200) or amend the cap in a separate tool change; coder cannot edit the contract."
+    owner: "contract-author"
+    due: "PH-01"
+    raisedAt: "2026-12-20T20:04:36.628Z"
+questions: []
+decisions: []

@@ -4617,6 +4617,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "LANE_DEFAULTS",
   ],
   "core/src/config/defaults.ts": ["PRODUCTION_DEFAULTS", "defaultsFor"],
+  "core/src/config/jira.ts": ["resolveJiraSettings"],
   "core/src/config/provenance.ts": ["descendants", "removeOrigins", "copyOrigins", "originLabel"],
   "core/src/config/resolver.ts": ["resolveConfig"],
   "core/src/config/schema.ts": [

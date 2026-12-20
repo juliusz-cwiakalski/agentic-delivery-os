@@ -45,6 +45,7 @@
     "src/config/defaults.ts",
     "src/config/harness.ts",
     "src/config/index.ts",
+    "src/config/jira.ts",
     "src/config/provenance.ts",
     "src/config/resolver.ts",
     "src/config/schema.ts",
