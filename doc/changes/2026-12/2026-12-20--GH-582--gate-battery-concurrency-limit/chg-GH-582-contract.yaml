@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-582"
-revision: 18
+revision: 19
 generatedBy: "contract path-sync@0.1.0"
 title: "Limit lifecycle gate battery concurrency to two"
 kind: "feature"
@@ -223,6 +223,14 @@ work:
         - {path: ".changeset/gh-582-gate-battery-concurrency-limit-minor.md", edit: "add"}
         - "packages/cli/src/index.ts"
         - "tests/behaviour/workflow-guard-completion.test.ts"
+        - {path: "doc/spec/features/feature-audit-ledger.md", access: "read"}
+        - {path: "tests/behaviour/action-audit.test.ts", access: "read"}
+        - {path: "tests/behaviour/audit-run-support.ts", access: "read"}
+        - {path: "tests/behaviour/credential-composition-proof.test.ts", access: "read"}
+        - {path: "tests/behaviour/credential-redaction-live-registry.test.ts", access: "read"}
+        - {path: "tests/fixtures/action/run.ts", access: "read"}
+        - {path: "tests/fixtures/events/surface-harness.ts", access: "read"}
+        - {path: "tests/golden/helpers.ts", access: "read"}
       steps:
         - id: "PH-04-S01"
           action: "Run tests/acceptance/gh-582-gate-battery-concurrency-limit.acceptance.test.ts inline and record green as step evidence; add .changeset/gh-582-gate-battery-concurrency-limit-minor.md with exactly the five packages core, adapters, cli, mcp and opencode at minor, testkit absent and a non-empty body; add the GH-582 changeset-shape assertion to tests/checks/doc-conformance.test.ts; run cmd-docs, cmd-pins and cmd-typecheck."
