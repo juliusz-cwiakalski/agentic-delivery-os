@@ -51,11 +51,14 @@ import {
   type PhaseTransitionRecord,
   type PlanMemberDeclaration,
   type PmNotesParseFailure,
+  QUALITY_GATES_BOUND_CONFIG_KEY,
   QUALITY_GATES_GATE_SET,
   QUALITY_GATES_PAYLOAD_CAP_BYTES,
   type ReviewObservation,
   type StateFailure,
+  QUALITY_GATES_TIMEOUT_MS,
   VERIFY_GATES_CI_RUN_LIMIT,
+  VERIFY_GATES_MAX_NAME_CHARS,
   VERIFY_GATES_MAX_MEMBERS,
   VERIFY_GATES_OPEN_PR_LIMIT,
   VERIFY_GATES_SCHEMA_VERSION,
@@ -113,6 +116,12 @@ export type VerifyGatesMemberRuntime = {
   readonly readReviewObservations?: (changeRef: string) => readonly ReviewObservation[];
 };
 
+/** One finished declared aggregate step and its verdict (GH-614 API-2). */
+export type VerifyGatesFinishedStep = {
+  readonly step: string;
+  readonly verdict: "pass" | "fail";
+};
+
 /** The resolved aggregate quality command the lifecycle recorder runs once. */
 export type VerifyGatesAggregateCommand =
   | {
@@ -120,6 +129,8 @@ export type VerifyGatesAggregateCommand =
       readonly file: string;
       readonly args: readonly string[];
       readonly cwd: string;
+      /** The declared ordered `scripts.check` steps when derivable (GH-614). */
+      readonly steps?: readonly string[];
     }
   | { readonly ok: false; readonly code: string; readonly detail?: string };
 
@@ -128,6 +139,29 @@ export type VerifyGatesAggregateRun = {
   readonly stdout: string;
   readonly stderr: string;
   readonly status: number;
+  readonly timedOut: boolean;
+  /** Finished declared steps in execution order (GH-614 API-2). */
+  readonly finishedSteps?: readonly VerifyGatesFinishedStep[];
+};
+
+/** The resolved quality-gates bound or its classified refusal (GH-614 API-2). */
+export type VerifyGatesBoundRead =
+  | {
+      readonly ok: true;
+      readonly boundMs: number;
+      readonly origin: "configured" | "adaptive" | "default";
+    }
+  | {
+      readonly ok: false;
+      readonly code: string;
+      readonly detail?: string;
+      readonly field?: string;
+    };
+
+/** One completed quality-gates run record supplied to the host-local store. */
+export type VerifyGatesQualityRunRecord = {
+  readonly changeRef: string;
+  readonly elapsedMs: number;
   readonly timedOut: boolean;
 };
 
@@ -141,11 +175,25 @@ export type VerifyGatesAggregateRun = {
  */
 export type VerifyGatesQualityRuntime = {
   readonly readAggregateCommand: () => VerifyGatesAggregateCommand;
-  readonly runAggregate: (command: {
-    readonly file: string;
-    readonly args: readonly string[];
-    readonly cwd: string;
-  }) => Promise<VerifyGatesAggregateRun>;
+  readonly runAggregate: (
+    command: {
+      readonly file: string;
+      readonly args: readonly string[];
+      readonly cwd: string;
+      readonly steps?: readonly string[];
+    },
+    options: { readonly timeoutMs: number },
+  ) => Promise<VerifyGatesAggregateRun>;
+  /**
+   * The resolved aggregate bound (GH-614 API-2). Absent keeps the delivered
+   * 3_600_000 ms floor with origin default.
+   */
+  readonly readBound?: () => VerifyGatesBoundRead;
+  /**
+   * The non-gating host-local run-record append point (GH-614 DEC-02). A throw
+   * never changes the gate verdict.
+   */
+  readonly recordRun?: (record: VerifyGatesQualityRunRecord) => void;
   readonly readLocalSuites: () => readonly string[];
   readonly readHeadSha: () => Promise<string | undefined>;
   /** The non-gating `gate.outcome` append point; absent appends no event. */
@@ -239,6 +287,17 @@ const utf8JsonBytes = (value: unknown): number =>
  * marker; when even one copy is too large, the first reason is truncated to
  * fit the cap. A payload already within the cap is returned unchanged.
  */
+const boundedFinishedSteps = (
+  steps: readonly VerifyGatesFinishedStep[] | undefined,
+): readonly VerifyGatesFinishedStep[] =>
+  (steps ?? []).map((entry) => ({
+    step:
+      entry.step.length > VERIFY_GATES_MAX_NAME_CHARS
+        ? entry.step.slice(0, VERIFY_GATES_MAX_NAME_CHARS)
+        : entry.step,
+    verdict: entry.verdict === "pass" ? "pass" : "fail",
+  }));
+
 const boundedGatePayload = (input: {
   readonly gateSet: string;
   readonly headSha: string;
@@ -247,10 +306,14 @@ const boundedGatePayload = (input: {
     readonly verdict: string;
     readonly reason: string;
   }[];
+  readonly elapsedMs?: number;
+  readonly steps?: readonly VerifyGatesFinishedStep[];
 }): {
   readonly gateSet: string;
   readonly headSha: string;
   readonly gates: readonly Readonly<Record<string, unknown>>[];
+  readonly elapsedMs?: number;
+  readonly steps?: readonly VerifyGatesFinishedStep[];
 } => {
   const gateList = input.gates;
   const payloadOf = (
@@ -259,6 +322,8 @@ const boundedGatePayload = (input: {
     readonly gateSet: string;
     readonly headSha: string;
     readonly gates: readonly Readonly<Record<string, unknown>>[];
+    readonly elapsedMs?: number;
+    readonly steps?: readonly VerifyGatesFinishedStep[];
   } => ({
     gateSet: input.gateSet,
     headSha: input.headSha,
@@ -267,6 +332,8 @@ const boundedGatePayload = (input: {
       verdict: gate.verdict,
       reason: reasons[index] ?? "",
     })),
+    ...(input.elapsedMs === undefined ? {} : { elapsedMs: input.elapsedMs }),
+    ...(input.steps === undefined ? {} : { steps: boundedFinishedSteps(input.steps) }),
   });
   const full = payloadOf(gateList.map((gate) => gate.reason));
   if (utf8JsonBytes(full) <= CAPSULE_MAX_EVENT_PAYLOAD_BYTES) return full;
@@ -303,6 +370,8 @@ const appendGateCapsule = (
       readonly verdict: string;
       readonly reason: string;
     }[];
+    readonly elapsedMs?: number;
+    readonly steps?: readonly VerifyGatesFinishedStep[];
     /** The recorder's per-verdict key; absent keeps the shared merge-path key. */
     readonly eventKey?: string;
   },
@@ -320,6 +389,8 @@ const appendGateCapsule = (
           gateSet: input.gateSet,
           headSha: input.headSha,
           gates: input.gates,
+          ...(input.elapsedMs === undefined ? {} : { elapsedMs: input.elapsedMs }),
+          ...(input.steps === undefined ? {} : { steps: input.steps }),
         }),
       }),
       eventKey,
@@ -822,16 +893,69 @@ export const createVerifyGatesQualityHandler = (
         detail: { cause: "the declared local suite set is empty, so no gate can be recorded" },
       });
     }
+    let boundMs: number = QUALITY_GATES_TIMEOUT_MS;
+    let boundOrigin: "configured" | "adaptive" | "default" = "default";
+    if (quality.readBound !== undefined) {
+      let bound: VerifyGatesBoundRead;
+      try {
+        bound = quality.readBound();
+      } catch (error) {
+        return failure("config", "config.value.invalid", undefined, {
+          cause: boundedError(error),
+          detail: { field: QUALITY_GATES_BOUND_CONFIG_KEY },
+        });
+      }
+      if (!bound.ok) {
+        return failure("config", "config.value.invalid", undefined, {
+          ...(bound.detail === undefined ? {} : { cause: bound.detail }),
+          detail: {
+            field:
+              bound.field === undefined ? QUALITY_GATES_BOUND_CONFIG_KEY : bound.field,
+          },
+        });
+      }
+      if (
+        typeof bound.boundMs !== "number" ||
+        !Number.isFinite(bound.boundMs) ||
+        !Number.isInteger(bound.boundMs) ||
+        bound.boundMs <= 0
+      ) {
+        return failure("config", "config.value.invalid", undefined, {
+          cause: `${QUALITY_GATES_BOUND_CONFIG_KEY} must be a positive integer number of milliseconds`,
+          detail: { field: QUALITY_GATES_BOUND_CONFIG_KEY },
+        });
+      }
+      boundMs = bound.boundMs;
+      boundOrigin = bound.origin;
+    }
+    const runStartedAt = runtime.nowMs();
     let run: VerifyGatesAggregateRun;
     try {
-      run = await quality.runAggregate({
-        file: command.file,
-        args: command.args,
-        cwd: command.cwd,
-      });
+      run = await quality.runAggregate(
+        {
+          file: command.file,
+          args: command.args,
+          cwd: command.cwd,
+          ...(command.steps === undefined ? {} : { steps: command.steps }),
+        },
+        { timeoutMs: boundMs },
+      );
     } catch (error) {
       return unavailable("run", error);
     }
+    const runEndedAt = runtime.nowMs();
+    const elapsedMs =
+      Number.isFinite(runStartedAt) && Number.isFinite(runEndedAt)
+        ? Math.max(0, Math.trunc(runEndedAt - runStartedAt))
+        : 0;
+    if (quality.recordRun !== undefined) {
+      try {
+        quality.recordRun({ changeRef: ref, elapsedMs, timedOut: run.timedOut });
+      } catch {
+        // The host-local run record is non-gating (GH-614 DEC-02).
+      }
+    }
+    const finishedSteps = boundedFinishedSteps(run.finishedSteps);
     let evidenceEvaluation: VerifyGatesQualityEvidenceEvaluation | undefined;
     if (quality.readExecutionEvidence !== undefined) {
       let readings: readonly VerifyGatesQualityObligationEvidence[];
@@ -880,6 +1004,8 @@ export const createVerifyGatesQualityHandler = (
               gateSet,
               headSha,
               gates,
+              elapsedMs,
+              steps: finishedSteps,
               // A later verdict at the same head supersedes the earlier one;
               // the same verdict at the same head keeps one idempotent key.
               eventKey: capsuleGateEventKey(`${gateSet}:${verdict}`, headSha),
@@ -903,6 +1029,10 @@ export const createVerifyGatesQualityHandler = (
       command: [command.file, ...command.args].join(" "),
       status: run.status,
       timedOut: run.timedOut,
+      boundMs,
+      boundOrigin,
+      elapsedMs,
+      steps: finishedSteps,
       summary: {
         gates: gates.length,
         passed: verdict === "pass" ? gates.length : 0,
@@ -934,6 +1064,14 @@ export const createVerifyGatesQualityHandler = (
             ? `the aggregate quality command exited ${String(run.status)}${run.timedOut ? " (timed out)" : ""}`
             : evidenceEvaluation.reason,
         ...(capsule === undefined ? {} : { capsule }),
+        detail: {
+          report: {
+            boundMs,
+            boundOrigin,
+            elapsedMs,
+            steps: finishedSteps,
+          },
+        },
       },
     };
   };

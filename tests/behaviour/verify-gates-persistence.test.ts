@@ -15,7 +15,7 @@
  * handler-level authority and are not re-run here.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createVerifyCommandDefinition } from "../../packages/cli/src/commands/verify";
 import type { CommandProgram } from "../../packages/cli/src/index";
@@ -25,11 +25,19 @@ import {
   type CapsuleProducerPort,
   type CapsuleProducerRequest,
   ERROR_TABLE,
+  type HarnessSpawnRunner,
   MERGE_GATE_VERIFICATION_SCHEMA,
+  QUALITY_GATES_BOUND_CONFIG_KEY,
+  QUALITY_GATES_RUNS_FILE_NAME,
+  QUALITY_GATES_RUNS_SCHEMA_ID,
   type StateStorePort,
   VERIFY_GATES_MAX_CITATION_NAMES,
 } from "../../packages/core/src/contracts/index";
 import { resolveMergeGateSet } from "../../packages/core/src/domain/merge-gate-set";
+import {
+  parseQualityGatesRunDurations,
+  serializeQualityGatesRunRecord,
+} from "../../packages/core/src/domain/verify-gates";
 import {
   appendMergeGateVerification,
   readMergeGateVerifications,
@@ -704,5 +712,275 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
     expect(data.gates?.every((gate) => gate.verdict === "pass")).toBe(true);
     expect(data.capsule?.appended).toBe(false);
     expect(data.capsule?.code).toBe("capsule.append-failed");
+  });
+});
+
+describe("GH-614 production quality-gates bound, run records and concurrency rehearsal", () => {
+  const aggregateCounts = "2 pass\n0 fail\n\nRan 2 tests across 1 file.\n";
+  const packageJson = { scripts: { check: "pnpm lint" } };
+  const qualityConfigYaml = (bound?: string): string =>
+    [
+      "verify:",
+      "  suite-map:",
+      "    schemaVersion: delivery.verify.suite-map.v1",
+      "    jobs:",
+      "      - job: local",
+      "        suites:",
+      "          - tests",
+      "          - lint",
+      "    local:",
+      "      - tests",
+      "      - lint",
+      ...(bound === undefined ? [] : [`  quality-gates-bound-ms: ${bound}`]),
+      "",
+    ].join("\n");
+  const runFileOf = (harness: {
+    readonly stateLocation: string;
+  }): string => join(harness.stateLocation, QUALITY_GATES_RUNS_FILE_NAME);
+
+  const recordingSpawnRunner = (
+    calls: { readonly file: string; readonly args: readonly string[]; readonly timeout: number }[],
+  ): HarnessSpawnRunner => async (file, args, options) => {
+    calls.push({ file, args, timeout: options.timeout });
+    return { stdout: aggregateCounts, stderr: "", status: 0, timedOut: false };
+  };
+
+  test("a configured bound is passed as the aggregate timeout, printed and recorded per run", async () => {
+    const calls: { readonly file: string; readonly args: readonly string[]; readonly timeout: number }[] =
+      [];
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh614-bound-configured",
+      packageJson,
+      configYaml: qualityConfigYaml("4200000"),
+      spawnRunner: recordingSpawnRunner(calls),
+    });
+    try {
+      const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(json.exitCode, json.stderr).toBe(0);
+      const data = json.envelope?.data as Record<string, unknown>;
+      expect(data.boundMs).toBe(4_200_000);
+      expect(data.boundOrigin).toBe("configured");
+      expect(typeof data.elapsedMs).toBe("number");
+      expect(Array.isArray(data.steps)).toBe(true);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.timeout).toBe(4_200_000);
+      expect(calls[0]?.file).toBe("bun");
+      expect(calls[0]?.args).toEqual(["run", "check"]);
+
+      const file = runFileOf(harness);
+      const firstLines = readFileSync(file, "utf8").trimEnd().split("\n");
+      expect(firstLines).toHaveLength(1);
+      expect(JSON.parse(firstLines[0] ?? "{}")).toMatchObject({
+        schemaId: QUALITY_GATES_RUNS_SCHEMA_ID,
+        changeRef: VG_PROD_REF,
+        timedOut: false,
+      });
+
+      const human = await harness.run(["verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(human.exitCode, human.stderr).toBe(0);
+      expect(human.stdout).toContain("boundMs=4200000 origin=configured");
+      expect(calls).toHaveLength(2);
+      expect(calls[1]?.timeout).toBe(4_200_000);
+      expect(readFileSync(file, "utf8").trimEnd().split("\n")).toHaveLength(2);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("an absent configured bound uses the 3600000 ms floor with origin default", async () => {
+    const calls: { readonly file: string; readonly args: readonly string[]; readonly timeout: number }[] =
+      [];
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh614-bound-default",
+      packageJson,
+      configYaml: qualityConfigYaml(),
+      spawnRunner: recordingSpawnRunner(calls),
+    });
+    try {
+      const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(json.exitCode, json.stderr).toBe(0);
+      const data = json.envelope?.data as Record<string, unknown>;
+      expect(data.boundMs).toBe(3_600_000);
+      expect(data.boundOrigin).toBe("default");
+      expect(calls[0]?.timeout).toBe(3_600_000);
+      const lines = readFileSync(runFileOf(harness), "utf8").trimEnd().split("\n");
+      expect(lines).toHaveLength(1);
+      expect(JSON.parse(lines[0] ?? "{}")).toMatchObject({
+        schemaId: QUALITY_GATES_RUNS_SCHEMA_ID,
+        changeRef: VG_PROD_REF,
+        timedOut: false,
+      });
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("recorded non-timed-out durations feed the adaptive 2.5x median bound", async () => {
+    const calls: { readonly file: string; readonly args: readonly string[]; readonly timeout: number }[] =
+      [];
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh614-bound-adaptive",
+      packageJson,
+      configYaml: qualityConfigYaml(),
+      spawnRunner: recordingSpawnRunner(calls),
+    });
+    try {
+      const file = runFileOf(harness);
+      mkdirSync(harness.stateLocation, { recursive: true });
+      const seeded = [
+        serializeQualityGatesRunRecord({
+          changeRef: VG_PROD_REF,
+          elapsedMs: 2_000_000,
+          timedOut: false,
+        }),
+        serializeQualityGatesRunRecord({
+          changeRef: VG_PROD_REF,
+          elapsedMs: 3_000_000,
+          timedOut: false,
+        }),
+        serializeQualityGatesRunRecord({
+          changeRef: VG_PROD_REF,
+          elapsedMs: 4_000_000,
+          timedOut: false,
+        }),
+        serializeQualityGatesRunRecord({
+          changeRef: VG_PROD_REF,
+          elapsedMs: 5_000_000,
+          timedOut: false,
+        }),
+        serializeQualityGatesRunRecord({
+          changeRef: VG_PROD_REF,
+          elapsedMs: 6_000_000,
+          timedOut: false,
+        }),
+        serializeQualityGatesRunRecord({
+          changeRef: VG_PROD_REF,
+          elapsedMs: 999_000_000,
+          timedOut: true,
+        }),
+      ].join("");
+      writeFileSync(file, seeded, "utf8");
+
+      const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(json.exitCode, json.stderr).toBe(0);
+      const data = json.envelope?.data as Record<string, unknown>;
+      // Last five completed durations: 2,3,4,5,6 (millions); median 4M * 2.5 = 10M.
+      expect(data.boundMs).toBe(10_000_000);
+      expect(data.boundOrigin).toBe("adaptive");
+      expect(calls[0]?.timeout).toBe(10_000_000);
+      const lines = readFileSync(file, "utf8").trimEnd().split("\n");
+      expect(lines).toHaveLength(7);
+      expect(JSON.parse(lines.at(-1) ?? "{}")).toMatchObject({
+        schemaId: QUALITY_GATES_RUNS_SCHEMA_ID,
+        changeRef: VG_PROD_REF,
+        timedOut: false,
+      });
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("an invalid configured bound is refused config.value.invalid naming the field before any step spawns", async () => {
+    for (const configured of ["0", "1.5", '"not-a-number"']) {
+      const calls: { readonly file: string; readonly args: readonly string[]; readonly timeout: number }[] =
+        [];
+      const harness = createVerifyGatesProductionHarness({
+        label: `gh614-bound-invalid-${configured.replace(/[^a-z0-9]/giu, "")}`,
+        packageJson,
+        configYaml: qualityConfigYaml(configured),
+        spawnRunner: recordingSpawnRunner(calls),
+      });
+      try {
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
+        expect(json.exitCode, `${configured}: ${json.stderr}`).toBe(1);
+        expect(errorOf(json).code).toBe("config.value.invalid");
+        const detail = json.envelope?.detail as { readonly field?: string } | undefined;
+        expect(detail?.field).toBe(QUALITY_GATES_BOUND_CONFIG_KEY);
+        expect(calls).toHaveLength(0);
+      } finally {
+        harness.dispose();
+      }
+    }
+  });
+
+  test("multiple independent bun writer processes append complete JSONL lines atomically and a torn trailing line is skipped", async () => {
+    const harness = createVerifyGatesProductionHarness({ label: "gh614-run-record-rehearsal" });
+    try {
+      const stateDirectory = harness.stateLocation;
+      const file = runFileOf(harness);
+      const writers = 6;
+      const perWriter = 40;
+      const total = writers * perWriter;
+      const script = [
+        'import { appendQualityGatesRunForRehearsal } from "./tests/fixtures/verify-gates/production-composition.ts";',
+        'const stateDirectory = process.env.GH614_STATE_DIR ?? "";',
+        'const writer = Number(process.env.GH614_WRITER ?? "0");',
+        'const count = Number(process.env.GH614_COUNT ?? "0");',
+        "for (let index = 0; index < count; index += 1) {",
+        "  appendQualityGatesRunForRehearsal({",
+        "    stateDirectory,",
+        '    changeRef: "GH-614",',
+        "    elapsedMs: 1_000_000 + writer * 100_000 + index,",
+        "    timedOut: false,",
+        "  });",
+        "}",
+      ].join("\n");
+      const processes = Array.from({ length: writers }, (_, writer) =>
+        Bun.spawn(["bun", "-e", script], {
+          cwd: process.cwd(),
+          env: {
+            ...process.env,
+            GH614_STATE_DIR: stateDirectory,
+            GH614_WRITER: String(writer),
+            GH614_COUNT: String(perWriter),
+          },
+          stdout: "pipe",
+          stderr: "pipe",
+        }),
+      );
+      const outcomes = await Promise.all(
+        processes.map(async (child) => ({
+          exitCode: await child.exited,
+          stderr: await new Response(child.stderr).text(),
+          stdout: await new Response(child.stdout).text(),
+        })),
+      );
+      for (const outcome of outcomes) {
+        expect(outcome.exitCode, outcome.stderr).toBe(0);
+        expect(outcome.stderr).toBe("");
+      }
+
+      const text = readFileSync(file, "utf8");
+      const lines = text.split("\n").filter((line) => line.length > 0);
+      expect(lines).toHaveLength(total);
+      const elapsedValues = new Set<number>();
+      for (const line of lines) {
+        expect(line.includes("}{")).toBe(false);
+        const parsed = JSON.parse(line) as Record<string, unknown>;
+        expect(parsed.schemaId).toBe(QUALITY_GATES_RUNS_SCHEMA_ID);
+        expect(parsed.changeRef).toBe("GH-614");
+        expect(parsed.timedOut).toBe(false);
+        expect(typeof parsed.elapsedMs).toBe("number");
+        elapsedValues.add(parsed.elapsedMs as number);
+      }
+      expect(elapsedValues.size).toBe(total);
+      const expectedCorpus = lines.map(
+        (line) => (JSON.parse(line) as { readonly elapsedMs: number }).elapsedMs,
+      );
+
+      const torn = '{"schemaId":"delivery.quality-gates.run.v1","changeRef":"GH-614","elapsedMs":';
+      appendFileSync(file, torn, { flag: "a", encoding: "utf8" });
+      const afterTorn = readFileSync(file, "utf8");
+      expect(afterTorn.endsWith(torn)).toBe(true);
+      expect(parseQualityGatesRunDurations(afterTorn)).toEqual(expectedCorpus.slice(-5));
+    } finally {
+      harness.dispose();
+    }
   });
 });

@@ -345,6 +345,7 @@ import {
   parseOpenItemsValue,
   parsePlanMembers,
   parseProjectIdentityMarker,
+  parseQualityGatesRunDurations,
   parseSurfaceMap,
   planCloseoutMeasurement,
   planLogAppend,
@@ -402,6 +403,7 @@ import {
   resolveObligationRunCommand,
   resolveOwnerHoldFact,
   resolveProjectGroupMember,
+  resolveQualityGatesBoundMs,
   resolveQueueSettings,
   reversibilityOf,
   reviewRoundsAllowed,
@@ -427,6 +429,7 @@ import {
   selectProjectGroups,
   serializeHostIndexDocument,
   serializeIdentityMarker,
+  serializeQualityGatesRunRecord,
   spawnTitleFor,
   spendChangeOutboxGap,
   spendChangeOutboxGapIsEmpty,
@@ -575,9 +578,10 @@ import {
   type ProviderSleep,
   type ProviderWorkItemRefResolution,
   type ProviderZoneFacts,
+  QUALITY_GATES_BOUND_CONFIG_KEY,
   QUALITY_GATES_GATE_SET,
+  QUALITY_GATES_RUNS_FILE_NAME,
   QUALITY_GATES_SCRIPT_NAME,
-  QUALITY_GATES_TIMEOUT_MS,
   QUEUE_DEFAULT_NEXT_ACTIONS,
   QUEUE_PARK_RECORD_KIND,
   QUEUE_REF_PATTERN,
@@ -3546,6 +3550,29 @@ export const createProductionImpactFacts = (options: ProductionImpactFactsOption
   };
 };
 
+/**
+ * Append one compact `delivery.quality-gates.run.v1` JSONL record to the
+ * host-local `<stateDirectory>/quality-gates-runs.jsonl` store with one atomic
+ * append write (GH-614 DEC-02, API-4). The call is one write with the append
+ * flag and no read-modify-write, so concurrent processes cannot interleave
+ * lines.
+ */
+export const appendQualityGatesRunRecord = (
+  stateDirectory: string,
+  record: {
+    readonly changeRef: string;
+    readonly elapsedMs: number;
+    readonly timedOut: boolean;
+  },
+): void => {
+  mkdirSync(stateDirectory, { recursive: true });
+  appendFileSync(
+    join(stateDirectory, QUALITY_GATES_RUNS_FILE_NAME),
+    serializeQualityGatesRunRecord(record),
+    { flag: "a" },
+  );
+};
+
 export const createProductionComposer = (facts: ProductionCompositionFacts): EntrypointComposer => {
   return (brand: BrandIdentity, invocation?: EntrypointInvocationFact) => {
     const environment = facts.environment;
@@ -6135,7 +6162,43 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           }
           return { ok: true as const, file: "bun", args: ["run", QUALITY_GATES_SCRIPT_NAME], cwd };
         },
-        runAggregate: async (command) => {
+        readBound: () => {
+          let recordedDurationsMs: number[] = [];
+          try {
+            recordedDurationsMs = parseQualityGatesRunDurations(
+              readFileSync(join(stateDirectory, QUALITY_GATES_RUNS_FILE_NAME), "utf8"),
+            );
+          } catch {
+            recordedDurationsMs = [];
+          }
+          const boundField = QUALITY_GATES_BOUND_CONFIG_KEY.replace(/^verify\./u, "");
+          let configured: unknown = verifyConfigurationNode(boundField);
+          if (configured === undefined) {
+            const { acquired } = projectConfigurationOnce;
+            if (acquired.ok) {
+              for (const source of [...acquired.sources].reverse()) {
+                if (source.layer === "defaults") continue;
+                const verify = source.values.verify;
+                if (isRecord(verify) && Object.hasOwn(verify, boundField)) {
+                  configured = verify[boundField];
+                  break;
+                }
+              }
+            }
+          }
+          return resolveQualityGatesBoundMs({
+            ...(configured === undefined ? {} : { configured }),
+            recordedDurationsMs,
+          });
+        },
+        recordRun: (record) => {
+          try {
+            appendQualityGatesRunRecord(stateDirectory, record);
+          } catch {
+            // The host-local run record is non-gating (GH-614 DEC-02).
+          }
+        },
+        runAggregate: async (command, options) => {
           const environment: Record<string, string> = {};
           for (const [key, value] of Object.entries(facts.environment)) {
             if (typeof value === "string") environment[key] = value;
@@ -6143,7 +6206,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           return harnessSpawnRunner(command.file, [...command.args], {
             cwd: command.cwd,
             env: environment,
-            timeout: QUALITY_GATES_TIMEOUT_MS,
+            timeout: options.timeoutMs,
           });
         },
         readLocalSuites: () => {

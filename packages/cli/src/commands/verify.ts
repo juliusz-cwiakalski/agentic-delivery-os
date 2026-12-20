@@ -184,6 +184,99 @@ const renderHeadHuman = (data: {
     ...(data.remedy === undefined ? [] : [`remedy=${data.remedy}`]),
   ].join("\n") + "\n";
 
+type QualityGatesFinishedStep = {
+  readonly step: string;
+  readonly verdict: string;
+};
+
+type QualityGatesHumanData = {
+  readonly target: "gates";
+  readonly mode: "quality-gates";
+  readonly changeRef: string;
+  readonly gateSet?: string;
+  readonly boundMs?: number;
+  readonly boundOrigin?: string;
+  readonly elapsedMs?: number;
+  readonly steps?: readonly QualityGatesFinishedStep[];
+  readonly gates?: readonly {
+    readonly id: string;
+    readonly verdict: string;
+    readonly reason: string;
+  }[];
+  readonly summary?: {
+    readonly gates?: number;
+    readonly passed?: number;
+  };
+};
+
+const isQualityGatesReport = (data: unknown): data is QualityGatesHumanData =>
+  typeof data === "object" &&
+  data !== null &&
+  !Array.isArray(data) &&
+  (data as { readonly target?: unknown }).target === "gates" &&
+  (data as { readonly mode?: unknown }).mode === "quality-gates";
+
+const qualityGatesStepLines = (steps: readonly QualityGatesFinishedStep[]): string[] =>
+  steps.map((entry) => `step=${entry.step} verdict=${entry.verdict}`);
+
+const renderQualityGatesReportHuman = (data: QualityGatesHumanData, brand: string): string => {
+  const failed =
+    data.summary?.gates === undefined ? 0 : data.summary.gates - (data.summary.passed ?? 0);
+  const verdict = failed > 0 ? "fail" : "pass";
+  const total = data.summary?.gates ?? data.gates?.length ?? 0;
+  const passed = data.summary?.passed ?? (verdict === "pass" ? total : 0);
+  const lines = [
+    `${brand} verify gates ${data.changeRef}  quality-gates  ${verdict}  ${String(passed)}/${String(total)}`,
+    `boundMs=${String(data.boundMs ?? 0)} origin=${data.boundOrigin ?? "default"}`,
+    `elapsedMs=${String(data.elapsedMs ?? 0)}`,
+    ...qualityGatesStepLines(data.steps ?? []),
+    ...(data.gates ?? []).map((gate) => `${gate.id}  ${gate.verdict}  reason=${gate.reason}`),
+  ];
+  return `${lines.join("\n")}\n`;
+};
+
+const renderQualityGatesHuman = (
+  data: QualityGatesHumanData,
+  brand: { readonly binaryName: string },
+): string => renderQualityGatesReportHuman(data, brand.binaryName);
+
+const renderQualityGatesFailureHuman = (error: unknown): string | undefined => {
+  if (typeof error !== "object" || error === null || Array.isArray(error)) return undefined;
+  const record = error as Record<string, unknown>;
+  if (record.code !== "verify.gates.failed") return undefined;
+  const detail = record.detail;
+  if (typeof detail !== "object" || detail === null || Array.isArray(detail)) return undefined;
+  const report = (detail as Record<string, unknown>).report;
+  if (typeof report !== "object" || report === null || Array.isArray(report)) return undefined;
+  const facts = report as Record<string, unknown>;
+  if (
+    typeof facts.boundMs !== "number" ||
+    typeof facts.boundOrigin !== "string" ||
+    typeof facts.elapsedMs !== "number"
+  ) {
+    return undefined;
+  }
+  const steps = Array.isArray(facts.steps)
+    ? facts.steps.filter(
+        (entry): entry is QualityGatesFinishedStep =>
+          typeof entry === "object" &&
+          entry !== null &&
+          !Array.isArray(entry) &&
+          typeof (entry as Record<string, unknown>).step === "string" &&
+          typeof (entry as Record<string, unknown>).verdict === "string",
+      )
+    : [];
+  const lines = [
+    "target=gates",
+    "mode=quality-gates",
+    "verdict=fail",
+    `boundMs=${String(facts.boundMs)} origin=${facts.boundOrigin}`,
+    `elapsedMs=${String(facts.elapsedMs)}`,
+    ...qualityGatesStepLines(steps),
+  ];
+  return `${lines.join("\n")}\n`;
+};
+
 const isGatesReport = (data: unknown): data is VerifyGatesReport =>
   typeof data === "object" &&
   data !== null &&
@@ -229,11 +322,14 @@ export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): Co
           ? renderHeadHuman(data)
           : isCrossRepositoryVerifyGatesReport(data)
             ? renderCrossRepositoryVerifyGatesHuman(data, brand)
-            : isGatesReport(data)
-              ? renderVerifyGatesHuman(data, brand)
-              : isDeployReport(data)
-                ? renderDeployHuman(data, brand)
-                : undefined,
+            : isQualityGatesReport(data)
+              ? renderQualityGatesHuman(data, brand)
+              : isGatesReport(data)
+                ? renderVerifyGatesHuman(data, brand)
+                : isDeployReport(data)
+                  ? renderDeployHuman(data, brand)
+                  : undefined,
+    humanFailureText: (error) => renderQualityGatesFailureHuman(error),
     handler: (invocation) => {
       const grammar = parseGrammar(invocation.positionals);
       if ("ok" in grammar && grammar.ok === false) {

@@ -6,7 +6,12 @@
 import { describe, expect, test } from "bun:test";
 import type { VerifyGatesQualityObligationEvidence } from "../../packages/core/src/contracts/index";
 import { parseObligationCounts } from "../../packages/core/src/domain/obligation-run";
-import { evaluateQualityGateEvidence } from "../../packages/core/src/domain/verify-gates";
+import {
+  evaluateQualityGateEvidence,
+  parseQualityGatesRunDurations,
+  resolveQualityGatesBoundMs,
+  serializeQualityGatesRunRecord,
+} from "../../packages/core/src/domain/verify-gates";
 
 const obligation = (
   overrides: Partial<VerifyGatesQualityObligationEvidence> = {},
@@ -141,5 +146,87 @@ describe("evaluateQualityGateEvidence (GH-438 AC-13)", () => {
     });
     expect(timedOut.verdict).toBe("fail");
     expect(timedOut.reason.toLowerCase()).toContain("timed out");
+  });
+});
+
+describe("GH-614 quality-gates bound resolution and run-record parsing", () => {
+  test("a configured positive integer wins as origin configured", () => {
+    expect(
+      resolveQualityGatesBoundMs({ configured: 4_200_000, recordedDurationsMs: [2_000_000] }),
+    ).toEqual({ ok: true, boundMs: 4_200_000, origin: "configured" });
+  });
+
+  test("an absent configured value with completed durations resolves the 2.5x median of the last five", () => {
+    const durations = [
+      1_000_000, 2_000_000, 3_000_000, 4_000_000, 5_000_000, 8_000_000, 10_000_000,
+    ];
+    // Last five: 3, 4, 5, 8, 10 (millions); median 5M * 2.5 = 12.5M.
+    expect(resolveQualityGatesBoundMs({ recordedDurationsMs: durations })).toEqual({
+      ok: true,
+      boundMs: 12_500_000,
+      origin: "adaptive",
+    });
+    expect(resolveQualityGatesBoundMs({ recordedDurationsMs: [2_000_000, 3_000_000] })).toEqual({
+      ok: true,
+      boundMs: 6_250_000,
+      origin: "adaptive",
+    });
+  });
+
+  test("an absent configured value with no completed durations uses the floor and origin default", () => {
+    expect(resolveQualityGatesBoundMs({ recordedDurationsMs: [] })).toEqual({
+      ok: true,
+      boundMs: 3_600_000,
+      origin: "default",
+    });
+    expect(resolveQualityGatesBoundMs({ recordedDurationsMs: [1_000_000] })).toEqual({
+      ok: true,
+      boundMs: 3_600_000,
+      origin: "adaptive",
+    });
+  });
+
+  test("invalid configured values are refused config.value.invalid naming the key", () => {
+    for (const configured of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "5000", null]) {
+      const resolved = resolveQualityGatesBoundMs({ configured });
+      expect(resolved.ok).toBe(false);
+      if (resolved.ok) continue;
+      expect(resolved.code).toBe("config.value.invalid");
+      expect(resolved.detail).toContain("verify.quality-gates-bound-ms");
+    }
+  });
+
+  test("the parser reads only valid non-timed-out run records and skips malformed and torn lines", () => {
+    const lines = [
+      serializeQualityGatesRunRecord({ changeRef: "GH-614", elapsedMs: 1_000_000, timedOut: false }),
+      serializeQualityGatesRunRecord({ changeRef: "GH-614", elapsedMs: 2_000_000, timedOut: true }),
+      "{malformed",
+      JSON.stringify({ schemaId: "other.schema", changeRef: "GH-614", elapsedMs: 9, timedOut: false }),
+      serializeQualityGatesRunRecord({ changeRef: "GH-614", elapsedMs: 3_000_000, timedOut: false }),
+      serializeQualityGatesRunRecord({ changeRef: "GH-614", elapsedMs: 4_000_000, timedOut: false }),
+      serializeQualityGatesRunRecord({ changeRef: "GH-614", elapsedMs: 5_000_000, timedOut: false }),
+      serializeQualityGatesRunRecord({ changeRef: "GH-614", elapsedMs: 6_000_000, timedOut: false }),
+      serializeQualityGatesRunRecord({ changeRef: "GH-614", elapsedMs: 7_000_000, timedOut: false }),
+      '{"schemaId":"delivery.quality-gates.run.v1","changeRef":"GH-614","elapsedMs":',
+    ];
+    expect(parseQualityGatesRunDurations(lines.join("\n"))).toEqual([
+      3_000_000, 4_000_000, 5_000_000, 6_000_000, 7_000_000,
+    ]);
+  });
+
+  test("the serializer emits one compact single-line JSONL record with a trailing newline", () => {
+    const line = serializeQualityGatesRunRecord({
+      changeRef: "GH-614",
+      elapsedMs: 1234,
+      timedOut: false,
+    });
+    expect(line.endsWith("\n")).toBe(true);
+    expect(line.trimEnd().includes("\n")).toBe(false);
+    expect(JSON.parse(line)).toEqual({
+      schemaId: "delivery.quality-gates.run.v1",
+      changeRef: "GH-614",
+      elapsedMs: 1234,
+      timedOut: false,
+    });
   });
 });

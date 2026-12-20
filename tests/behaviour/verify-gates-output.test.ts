@@ -20,9 +20,16 @@ import {
 } from "../fixtures/verify-gates/cases/facts";
 import {
   combinedRuntime,
+  gatesRuntime,
   runVerify,
   SYNTHETIC_BRAND,
 } from "../fixtures/verify-gates/cases/harness";
+import type {
+  VerifyGatesAggregateCommand,
+  VerifyGatesAggregateRun,
+  VerifyGatesBoundRead,
+} from "../../packages/cli/src/commands/verify-gates";
+import type { VerifyCommandRuntime } from "../../packages/cli/src/commands/verify";
 
 const ROOT = process.cwd();
 const GOLDEN = join(ROOT, "tests/fixtures/verify-gates/golden/verify-change-human.txt");
@@ -408,5 +415,169 @@ describe("TC-VGATES-040/041/042 citation and summary negative controls", () => {
       expect(human.stdout).not.toContain(canary);
       expect(human.stderr).not.toContain(canary);
     }
+  });
+});
+
+describe("GH-614 quality-gates human and machine output", () => {
+  const qualityOutputRuntime = (input: {
+    readonly readBound: () => VerifyGatesBoundRead;
+    readonly runAggregate: (
+      command: VerifyGatesAggregateCommand & { readonly ok: true },
+      options: { readonly timeoutMs: number },
+    ) => Promise<VerifyGatesAggregateRun>;
+    readonly now: { current: number };
+    readonly spawned?: VerifyGatesAggregateCommand[];
+    readonly runOptions?: { readonly timeoutMs?: number }[];
+  }): VerifyCommandRuntime => {
+    const base = combinedRuntime();
+    const gates = gatesRuntime({ nowMs: () => input.now.current });
+    return {
+      ...base,
+      gates: {
+        ...gates,
+        qualityGates: {
+          readAggregateCommand: () => ({
+            ok: true as const,
+            file: "bun",
+            args: ["run", "check"],
+            cwd: ".",
+            steps: ["pnpm lint", "pnpm format:check"],
+          }),
+          readBound: input.readBound,
+          runAggregate: async (command, options) => {
+            input.spawned?.push(command);
+            input.runOptions?.push(options);
+            return input.runAggregate(
+              { ...command, ok: true as const },
+              options,
+            );
+          },
+          readLocalSuites: () => ["tests", "lint"],
+          readHeadSha: async () => "d".repeat(40),
+        },
+      },
+    };
+  };
+
+  test("human and machine green output print the bound, elapsed time, finished steps and suite lines", async () => {
+    const now = { current: 1_000 };
+    const spawned: VerifyGatesAggregateCommand[] = [];
+    const runOptions: { readonly timeoutMs?: number }[] = [];
+    const runtime = qualityOutputRuntime({
+      now,
+      readBound: () => ({ ok: true, boundMs: 4_200_000, origin: "configured" }),
+      spawned,
+      runOptions,
+      runAggregate: async () => {
+        now.current += 3_000_000;
+        return {
+          stdout: "",
+          stderr: "",
+          status: 0,
+          timedOut: false,
+          finishedSteps: [
+            { step: "pnpm lint", verdict: "pass" },
+            { step: "pnpm format:check", verdict: "pass" },
+          ],
+        };
+      },
+    });
+    const human = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"], {
+      json: false,
+    });
+    expect(human.exitCode).toBe(0);
+    const lines = human.stdout.trimEnd().split("\n");
+    expect(lines[0]).toContain("verify gates GH-178");
+    expect(lines).toContain("boundMs=4200000 origin=configured");
+    expect(lines).toContain("elapsedMs=3000000");
+    expect(lines).toContain("step=pnpm lint verdict=pass");
+    expect(lines).toContain("step=pnpm format:check verdict=pass");
+    expect(lines).toContain("tests  pass  reason=aggregate-check-passed");
+    expect(lines).toContain("lint  pass  reason=aggregate-check-passed");
+    expect(spawned[0]?.steps).toEqual(["pnpm lint", "pnpm format:check"]);
+    expect(runOptions[0]?.timeoutMs).toBe(4_200_000);
+
+    const machine = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"]);
+    expect(machine.exitCode).toBe(0);
+    const data = machine.envelope?.data as Record<string, unknown>;
+    expect(data.boundMs).toBe(4_200_000);
+    expect(data.boundOrigin).toBe("configured");
+    expect(data.elapsedMs).toBe(3_000_000);
+    expect(data.steps).toEqual([
+      { step: "pnpm lint", verdict: "pass" },
+      { step: "pnpm format:check", verdict: "pass" },
+    ]);
+  });
+
+  test("machine timed-out failure carries the report detail and human output prints the bound, elapsed and finished steps", async () => {
+    const now = { current: 2_000 };
+    const runtime = qualityOutputRuntime({
+      now,
+      readBound: () => ({ ok: true, boundMs: 4_200_000, origin: "adaptive" }),
+      runAggregate: async () => {
+        now.current += 3_000_000;
+        return {
+          stdout: "",
+          stderr: "",
+          status: 143,
+          timedOut: true,
+          finishedSteps: [
+            { step: "pnpm lint", verdict: "pass" },
+            { step: "pnpm format:check", verdict: "pass" },
+          ],
+        };
+      },
+    });
+    const machine = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"]);
+    expect(machine.exitCode).toBe(1);
+    expect(machine.envelope?.data).toBeUndefined();
+    expect((machine.envelope?.error as { code?: string } | undefined)?.code).toBe(
+      "verify.gates.failed",
+    );
+    const detail = machine.envelope?.detail as
+      | { readonly report?: Record<string, unknown> }
+      | undefined;
+    expect(detail?.report?.boundMs).toBe(4_200_000);
+    expect(detail?.report?.boundOrigin).toBe("adaptive");
+    expect(detail?.report?.elapsedMs).toBe(3_000_000);
+    expect(detail?.report?.steps).toEqual([
+      { step: "pnpm lint", verdict: "pass" },
+      { step: "pnpm format:check", verdict: "pass" },
+    ]);
+
+    const human = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"], {
+      json: false,
+    });
+    expect(human.exitCode).toBe(1);
+    const lines = human.stdout.trimEnd().split("\n");
+    expect(lines).toContain("boundMs=4200000 origin=adaptive");
+    expect(lines).toContain("elapsedMs=3000000");
+    expect(lines).toContain("step=pnpm lint verdict=pass");
+    expect(lines).toContain("step=pnpm format:check verdict=pass");
+  });
+
+  test("an invalid bound is refused config.value.invalid naming the field before any run", async () => {
+    const now = { current: 0 };
+    let ran = 0;
+    const runtime = qualityOutputRuntime({
+      now,
+      readBound: () => ({
+        ok: false,
+        code: "config.value.invalid",
+        detail: "verify.quality-gates-bound-ms must be a positive integer number of milliseconds",
+      }),
+      runAggregate: async () => {
+        ran += 1;
+        return { stdout: "", stderr: "", status: 0, timedOut: false };
+      },
+    });
+    const result = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"]);
+    expect(result.exitCode).toBe(1);
+    expect((result.envelope?.error as { code?: string } | undefined)?.code).toBe(
+      "config.value.invalid",
+    );
+    const detail = result.envelope?.detail as { readonly field?: string } | undefined;
+    expect(detail?.field).toBe("verify.quality-gates-bound-ms");
+    expect(ran).toBe(0);
   });
 });
