@@ -1,0 +1,301 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-616
+branch: fix/GH-616/step-done-fence-wait-lift
+status: PASS
+summary: 'Fix-phase review, seat reviewer, round 1, on contract revision 19 at merge candidate 796012bab (merge base 3d6be51dd). The lift is delivered as the contract states: an explicit --wait-ms or JAISHIP_STATE_FENCE_WAIT_MS ask on step done is honoured up to the 30000 ms cap, the unasked default stays 2500 ms, path-only refusals keep their location and printed line, ten pages carry the qualifier beside the frozen GH-543 sentence, and the coder guidance asks once for a longer wait. Eight merge-required obligations have a fresh recorded candidate PASS with an available evidence body; AC-07 is the ts-aggregate gate and stays owed to phase 9. On the merge base every proof is red without the fix (manual removal) and seven of eight manual faults are killed; no test pins the direct-composition default for a step verb other than done. No material finding stands: nine useful or cosmetic findings (RFIND-11..19), none names a flag, none fails the round, no further round is requested. The typed round verdict was refused twice by state.lock.busy and is not recorded yet; see round.typed_verdict_note.'
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 5
+  low: 3
+  info: 1
+materiality:
+  material: 0
+  useful: 8
+  cosmetic: 1
+spec_compliance: PASS
+spec_compliance_note: 'AC-01..AC-06, AC-08 and AC-09 are each established by a recorded candidate PASS at 796012bab. AC-07 is not established by an obligation run: PROOF-07 is the repository gate ts-aggregate (requiredForMerge false) and `obligation run GH-616 --leg candidate --id PROOF-07` answers `change.ref.unresolved: cites the repository gate ts-aggregate, which is not a policy vector`; it is owed to phase 9 and CI on the pushed head. The acceptance base leg recorded ERROR twice instead of the expected red (RFIND-12); the reviewer reproduced the red by hand.'
+plan_compliance: PASS
+plan_status: ALL_STEPS_DONE
+plan_gaps:
+  OPEN_PHASES: []
+  EVIDENCE_MISSING: []
+  SCOPE_DEVIATION: []
+plan_compliance_detail:
+- '`jaiship plan validate GH-616`: verdict valid, artifact chg-GH-616-contract.yaml, tier full.'
+- 'Scope, re-derived mechanically: `git diff --name-only 3d6be51dd...796012bab` lists 35 files; the 25 outside doc/changes/ are all covered by a declared phase path, a proofs.tests path or a goal.docs path, and every declared path changed. No scope deviation.'
+- 'Steps: 5 phases (PH-01..PH-05), 11 steps, 11 `step.done` events in the capsule.'
+- 'Evidence: chg-GH-616-pm-notes.yaml carries, for each of PH-01..PH-05, `notes:` entries naming the phase id, a phase commit and a test result.'
+- 'Acceptance first: the acceptance file landed in 39602d49c and a2b803cc4 (Step PH-01-S05, Role acceptance-author) before every coder-phase commit.'
+round:
+  reader: reviewer
+  number: 1
+  verdict: pass
+  material_findings: 0
+  further_round_requested: false
+  second_seat: none - the active flags (contract, thin-coverage, data, protected-path, irreversible) carry no security flag
+  findings_commit: 2d97e68f3bb48a557b42911eb3e28c28fdfaa568
+  typed_verdict_recorded: false
+  typed_verdict_command: jaiship review verdict GH-616 --reader reviewer --round 1 --verdict pass --wait-ms 30000
+  typed_verdict_note: 'The command above was refused twice (about 22:25 and 22:27 UTC), each time `state.lock.busy; bound 30000; waited 30000 ms; attempts 64`, consequence not_landed. `jaiship state fence status` read `held true, stale false`: a live writer held the clone state fence while sibling lanes (GH-611, GH-614) ran a gate battery and a preflight on this host. The agreed rule - retry once - was used and the refusal was not looped on. The capsule holds no reviewer `review.verdict` event for round 1; `jaiship review finding list GH-616` names this command as nextCommand.'
+contract_revision: 19
+bundle: sha256:6a94bc82ea7085d493033fb750704367fcffb056b4b9ef4169cdb1842d8179ec
+merge_base: 3d6be51dda242ff0b7263b794a8be0b9d86d4959
+reviewed_head: 796012babf142edf7b373227c3cd6beaabfb7d82
+candidate_note: The diff and the candidate-leg runs were read at 796012bab. The findings commit 2d97e68f3 changed only doc/changes/**/events.jsonl.
+criteria:
+  AC-01: 'ESTABLISHED - PROOF-01 candidate PASS (evidence 7f596e1e). Red without the fix: the TC-01 case fails on the merge base.'
+  AC-02: 'ESTABLISHED - PROOF-02 candidate PASS (evidence daf7edf9). Red without the fix: both TC-02 cases. Fault F4 (explicit ask re-clamped to 2500) is killed by them.'
+  AC-03: 'ESTABLISHED - PROOF-03 candidate PASS (evidence d42a6f4c). Red without the fix: TC-03 and both TC-04 cases. Fault F3 (every invocation gets the 2500 default) is killed by the GH-518 AC-03 case.'
+  AC-04: ESTABLISHED - PROOF-04 candidate PASS, 12 of 12 (evidence 4f853bb2). Faults F2 (edge.ts drops maxWaitMs), F6 (core reports the bound as maxWaitMs) and F7 (envelope drops error.maxWaitMs) are each killed by TC-04.
+  AC-05: 'ESTABLISHED - PROOF-05 candidate PASS, 29 of 29 (evidence 13fd3608). Red without the fix: both TC-05 cases. Protected-path deep review: see protected_path_deep_review. Residual wording: RFIND-18 (cosmetic).'
+  AC-06: 'ESTABLISHED - PROOF-06 candidate PASS, 146 of 146 (evidence 67860704). Red without the fix: both TC-06 cases and the changeset-shape case. `bash scripts/.tests/test-doc-distribution.sh`: no drift, exit 0.'
+  AC-07: 'NOT ESTABLISHED by a recorded run - PROOF-07 is the ts-aggregate repository gate (requiredForMerge false); owed to phase 9 (`jaiship verify gates GH-616 --head <sha>`) and CI on the pushed head. Local reproduction: see quality_gate_reproduction.'
+  AC-08: 'ESTABLISHED - PROOF-08 candidate PASS, 7 of 7 (evidence 2c1f11ab). Base leg: typed ERROR twice (RFIND-12); by hand 0 pass / 7 fail on the merge-base copy.'
+  AC-09: ESTABLISHED - PROOF-09 candidate PASS, 7 of 7 (evidence f469148e). Base leg as AC-08.
+obligations:
+- id: PROOF-01
+  criterion: AC-01
+  candidate: PASS at 796012bab, 21:37:31Z, evidence 7f596e1e, body available
+  command: bun test tests/structure/contract-production-composition.test.ts
+  base: no typed base leg (the typed base leg is the acceptance set); manual removal red
+- id: PROOF-02
+  criterion: AC-02
+  candidate: PASS at 796012bab, 21:38:07Z, evidence daf7edf9, body available
+  command: bun test tests/structure/contract-production-composition.test.ts
+  base: manual removal red (2 cases)
+- id: PROOF-03
+  criterion: AC-03
+  candidate: PASS at 796012bab, 21:38:22Z, evidence d42a6f4c, body available
+  command: bun test tests/behaviour/state-fence-wait.test.ts
+  base: manual removal red (3 cases)
+- id: PROOF-04
+  criterion: AC-04
+  candidate: PASS at 796012bab, 12 of 12, 21:38:42Z, evidence 4f853bb2, body available
+  command: bun test tests/behaviour/state-fence-wait.test.ts
+  base: manual removal red
+- id: PROOF-05
+  criterion: AC-05
+  candidate: PASS at 796012bab, 29 of 29, 21:38:49Z, evidence 13fd3608, body available
+  command: bun test tests/checks/agent-role-conformance.test.ts
+  base: manual removal red (2 cases)
+- id: PROOF-06
+  criterion: AC-06
+  candidate: PASS at 796012bab, 146 of 146, 21:38:58Z, evidence 67860704, body available
+  command: bun test tests/checks/doc-conformance.test.ts
+  base: manual removal red (3 cases)
+- id: PROOF-07
+  criterion: AC-07
+  candidate: 'not runnable as an obligation: `cites the repository gate ts-aggregate, which is not a policy vector`; requiredForMerge false'
+  base: not applicable
+- id: PROOF-08
+  criterion: AC-08
+  candidate: PASS at 796012bab, 7 of 7, 21:39:52Z, evidence 2c1f11ab, body available
+  command: bun test tests/acceptance/gh-616-step-done-fence-wait-lift.acceptance.test.ts
+  base: typed acceptance base leg ERROR twice (gate.run 62, 63, 67, 68; unresolved-import); by hand 0 pass / 7 fail
+- id: PROOF-09
+  criterion: AC-09
+  candidate: PASS at 796012bab, 7 of 7, 21:40:46Z, evidence f469148e, body available
+  command: bun test tests/acceptance/gh-616-step-done-fence-wait-lift.acceptance.test.ts
+  base: as PROOF-08
+acceptance_base_leg: '`jaiship obligation run GH-616 --leg base --scope acceptance` was attempted twice by PH-01-S06 (gate.run 62 and 63 at d5db8e755, 67 and 68 at 586fa88d6): status ERROR, kind unresolved-import, never a FAIL and never a PASS; reported, not accepted (RFIND-12). The reviewer''s manual base copy answers the expected red: 0 pass / 7 fail / 94 expect() calls in 24.50 s.'
+mutation_and_removal:
+  typed: '`obligation mutate GH-616 --id PROOF-02|03|04 --removal --role reviewer` refused each with `change.ref.unresolved: cites no command; a mutation needs one to run`; no typed mutant leg exists for this change (RFIND-11).'
+  manual_removal: 'merge-base source 3d6be51dd plus the HEAD test files, in a git-ignored scratch copy since deleted: every proof file red - state-fence-wait 9 pass / 3 fail; contract-production-composition 38 / 3; state-scope 12 / 1 (TC-STATE-023); agent-role-conformance 27 / 2; doc-conformance 143 / 3; acceptance 0 pass / 7 fail.'
+  manual_faults: 'HEAD copy, control 57 pass / 0 fail. Killed: F2 edge.ts drops maxWaitMs; F3 entrypoint.ts drops the step-done conditional; F4 production.ts re-clamps explicit asks to 2500; F5 production.ts drops the direct-composition step done default (GH-543 TC-11); F6 core/state/index.ts reports the bound as maxWaitMs; F7 index.ts drops error.maxWaitMs. Survived: F10 production.ts applies the 2500 default to every step verb (41 pass) - RFIND-13.'
+  note: A survived mutation is a material coverage finding when an obligation goes unproven. Here no criterion depends on the direct-composition default of a non-done step verb (NG-01 only says such verbs are unchanged), so RFIND-13 is useful.
+protected_path_deep_review:
+  path: .opencode/agents/coder.md (protected by the surface map; RSK-02 schedules this review for review_fix)
+  change: One bullet, line 98, and its generated twin `.ados-claude/agents/coder.md`, one line each, in the same commit 20c7805fc through the commit primitive.
+  behaviour: On a transient `state.lock.busy` the coder asks for a longer wait once with `--wait-ms` up to 30000 ms or `JAISHIP_STATE_FENCE_WAIT_MS`, reruns with that wait, and treats a second refusal as a typed blocker; never loop, never rerun without a longer wait. This matches the delivered resolution order, the 30000 ms cap and DEC-03, and the turn-discipline bullets around it are untouched.
+  rules:
+  - 'Current-state prompt text (AGENTS.md): the changed bullet carries no evolution wording (formerly, previously, no longer, was replaced, now).'
+  - 'Generated plugin: regenerated in the same commit; `contract-plugin-current` parity and `prompt-conformance` 32 pass / 0 fail.'
+  - '`agent-role-conformance` TC-05 pins both files (29 pass; red on the merge base).'
+  - '`v1-frontmatter`, `prompt-conformance` and `help-guide-coverage` checks: exit 0. Frontmatter and model assignment are untouched.'
+  residual: 'RFIND-18 (cosmetic): no branch for a first refusal already at the cap; the environment form is named without `=<n>`.'
+  owner_gate: 'Open. `jaiship lint change GH-616` stops at `change.map.protected` for this path; no gate item is materialized yet (`blockers list GH-616`: revision 4, no items). The reviewer reports it and does not clear it.'
+quality_gate_reproduction: '`pnpm check` in the lane worktree (TMPDIR under tmp/, BUN_OPTIONS --timeout=60000), 1852 s for the test step on a host shared with another gate battery and a preflight: exit 1 - 16998 pass / 3 fail / 219955 expect() calls / 17001 tests across 1985 files. The chain reached `pnpm test`, so lint, format:check, typecheck and changeset-precheck exited 0. The three failures (TC-PRIVACY-020, TC-WIRE-002 twice) are the privacy scan reading this review''s own in-flight log, which then carried the absolute host path of the worktree; after sanitizing it the scan reports 0 violations and the two files run 53 pass / 0 fail. The 16 steps after `pnpm test` ran individually, each exit 0. One uninterrupted green `pnpm check` was not observed; phase 9 owns it. Digest: code-review/evidence-r1-pnpm-check-digest.txt.'
+escalation_flags_named: none
+escalation_note: No material finding exists, so no category or materiality names a flag. The five active flags stay as declared; declaring or removing one is the PM's or the owner's act.
+open_items:
+- item: Typed round verdict
+  owner: pm
+  detail: not recorded - state.lock.busy twice at bound 30000; rerun round.typed_verdict_command, or send the reviewer one follow-up
+- item: protected-path owner gate
+  owner: owner via pm
+  detail: '`.opencode/agents/coder.md` is in the diff; `lint change` answers change.map.protected. Route: `jaiship blockers sync GH-616`, then `jaiship blockers answer GH-616 <item-ref> --flag protected-path`. RSK-02 expects it to materialize at dod.'
+- item: irreversible owner gate
+  owner: owner via pm
+  detail: '`.changeset/gh-616-step-done-fence-wait-lift-minor.md` is in the diff; the sign-off carries the rollback plan add-on. RSK-04 expects it to materialize at dod.'
+- item: AC-07 / PROOF-07
+  owner: runner, then pm
+  detail: read the ts-aggregate CI job on the pushed head with `jaiship verify gates GH-616 --head <sha>`; a refusal or a missing job is never a pass
+- item: Nine open findings RFIND-11..19
+  owner: pm
+  detail: definitionOfDone.met is false until each is closed, withdrawn or accepted. RFIND-13 and RFIND-14 route to the coder; RFIND-15..18 to the contract author through the PM; RFIND-11, RFIND-12 and RFIND-19 to the PM (each needs a ticket)
+- item: Uncommitted review artifacts
+  owner: pm
+  detail: 'doc/changes/.../code-review/ is untracked: this report, the evidence digest and 21 small evidence files (124 KB). The two raw gate logs and the batch input sit in the git-ignored .local/review-r1/.'
+test_coverage_gaps:
+- 'RFIND-13: no test pins the direct-composition default (8000 ms) of a step verb other than done; fault F10 survived.'
+writes_by_this_review: 'Through the review, obligation and lint families only: eight `gate.run` candidate events (capsule sequences 86 to 93) with eight evidence records, one `gate.outcome` from `lint change`, and nine `review.finding` events in commit 2d97e68f3. The three refused mutation calls and the two refused verdict calls wrote nothing. No source, contract, pm-notes or test file was edited; the scratch copies lived under git-ignored tmp/ and were deleted.'
+findings:
+- id: F-1
+  rfind: RFIND-11
+  category: process
+  materiality: useful
+  severity: low
+  confidence: high
+  route: pm
+  location: packages/core/src/domain/obligation-mutate.ts:222
+  message: 'Out of scope, pre-existing: `jaiship obligation mutate` refuses every test-method obligation because resolveMutationObligation (packages/core/src/domain/obligation-mutate.ts:214-223) requires obligation.command while a test obligation carries method test + test TC-nn; 6 of 532 test-method obligations across 57 contracts declare one, so `obligation mutate GH-616 --id PROOF-02|03|04 --removal --role reviewer` answered change.ref.unresolved ''cites no command; a mutation needs one to run'' and no typed mutation evidence can exist for PROOF-01..06/08/09; no ticket tracks it, one must be filed (derive the vector from proofs.tests[].path as obligation-run.ts:132 does). Reviewer substitute: manual removal and fault runs in scratch copies, see code-review/evidence-r1-manual-removal.log, evidence-r1-manual-removal-acceptance.log and evidence-r1-manual-faults.log.'
+  suggestion: Derive the mutation vector from `proofs.tests[].path`, as `packages/core/src/domain/obligation-run.ts:132` does, or let `obligation mutate --id <PROOF-nn>` take the test files explicitly. Until then a reviewer records manual removal and fault runs as this round does. No ticket tracks it; one must be filed.
+  evidence: '`jaiship obligation mutate GH-616 --id PROOF-02 --removal --role reviewer` (also PROOF-03, PROOF-04): exit 1, `change.ref.unresolved` - the obligation cites no command; a mutation needs one to run. Survey of the 57 contracts under doc/changes: 532 test-method obligations, 6 declare `command`. Manual substitute, removal copy = merge-base source 3d6be51dd + HEAD tests: state-fence-wait 9 pass / 3 fail, contract-production-composition 38 / 3, state-scope 12 / 1, agent-role-conformance 27 / 2, doc-conformance 143 / 3, acceptance 0 pass / 7 fail / 94 expect() calls / 24.50 s (evidence-r1-manual-removal.log, evidence-r1-manual-removal-acceptance.log).'
+  cites: PROOF-01,PROOF-02,PROOF-03,PROOF-04,PROOF-05,PROOF-06,PROOF-08,PROOF-09
+  escalation: none - category and materiality name no flag
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-2
+  rfind: RFIND-12
+  category: process
+  materiality: useful
+  severity: low
+  confidence: high
+  route: pm
+  location: packages/core/src/domain/obligation-run.ts:607
+  message: 'Out of scope, pre-existing: the acceptance base leg records ERROR (unresolved-import) instead of the expected red because `obligation run --leg base --scope acceptance` materializes the merge-base tree through tree.materializeBase (packages/core/src/domain/obligation-run.ts:605-609) without node_modules or a build, so gate.run 62/63/67/68 carry no base FAIL for PROOF-08/09; reproduced by hand on a merge-base copy with the HEAD tests added, installed offline and built: 0 pass / 7 fail / 94 expect() calls in 24.5 s, matching the PH-01 inline record (code-review/evidence-r1-manual-removal-acceptance.log). #587 tracks only path sanitization of these error results; a ticket for the base-leg dependency contract must be filed or #587 extended.'
+  suggestion: 'Give the materialized merge-base tree the dependencies the test needs (offline install from the committed lockfile and a build, or the candidate''s installed modules) so the leg can record the expected red, or let the contract declare the leg''s environment. Extend #587 (which tracks only path sanitization of these error results) or file a dedicated ticket.'
+  evidence: 'Capsule `gate.run` 62, 63, 67 and 68: leg base, status ERROR, evidence ceef3f1a and 318f4952 (bodies available). Manual base copy with an offline install and a build: `bun test tests/acceptance/gh-616-step-done-fence-wait-lift.acceptance.test.ts` -> 0 pass / 7 fail / 94 expect() calls / 24.50 s, the expected red that PH-01-S06 recorded inline.'
+  cites: PROOF-08,PROOF-09,PH-01-S06
+  escalation: none - category and materiality name no flag
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-3
+  rfind: RFIND-13
+  category: coverage
+  materiality: useful
+  severity: medium
+  confidence: high
+  route: coder
+  location: packages/cli/src/production.ts:3857
+  message: 'No test pins that a direct production composition with no fenceWaitMs of a step verb other than done keeps the store default, although the scope says ''step reopen and other commands are unchanged'' (NG-01, DEC-01 consequence): manual fault F10 at packages/cli/src/production.ts:3857 (drop `&& invocation.stepVerb === "done"`) survived tests/structure/contract-production-composition.test.ts with 41 pass (code-review/evidence-r1-manual-faults.log), the one suite that composes the production store directly; the delivered code is correct by reading and by the RFIND-36 case at a resolved 2600 ms bound, only the direct-composition default is unpinned.'
+  suggestion: Add one case to `tests/structure/contract-production-composition.test.ts` that composes the production store directly with no `fenceWaitMs` for a step verb other than `done` and asserts the refusal reports `bound 8000`; it kills fault F10. No obligation is unproven; the delivered code is correct.
+  evidence: 'Fault F10 at `packages/cli/src/production.ts:3857` (drop `&& invocation.stepVerb === "done"`): `tests/structure/contract-production-composition.test.ts` 41 pass / 0 fail with the fault in place; the control copy ran 57 pass / 0 fail across state-fence-wait, state-fence-cli and contract-production-composition (evidence-r1-manual-faults.log).'
+  cites: NG-01,DEC-01,PROOF-02
+  escalation: none - category and materiality name no flag
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-4
+  rfind: RFIND-14
+  category: code
+  materiality: useful
+  severity: medium
+  confidence: high
+  route: coder
+  location: packages/cli/src/entrypoint.ts:86
+  message: 'Comments still describe the removed step done clamp as a bound: packages/cli/src/entrypoint.ts:83-86 says stepVerb is ''used only to scope the `step done` fence-wait clamp''; packages/cli/src/index.ts:855-856 says ''effective clamped bound''; packages/core/src/contracts/step.ts:93 says ''The per-acquisition step done fence wait bound within the state write bound'' although the constant is now the unasked default (the ticket lists that file in scope and no phase declares it).'
+  suggestion: 'Reword the three comments to the current contract: `stepVerb` selects the unasked `step done` default (`STEP_DONE_FENCE_WAIT_MS` 2500 ms), `index.ts` describes the 30000 ms cap and not a clamp, and the constant is the unasked default rather than a per-acquisition bound. Comments are current-state text under `.ai/rules/typescript.md`.'
+  evidence: 'Read at HEAD 796012bab: `packages/cli/src/entrypoint.ts:83-86`, `packages/cli/src/index.ts:855-856`, `packages/core/src/contracts/step.ts:93`.'
+  cites: DEC-01,API-1
+  escalation: none - category and materiality name no flag
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-5
+  rfind: RFIND-15
+  category: contract
+  materiality: useful
+  severity: medium
+  confidence: high
+  route: contract-author
+  location: doc/changes/2026-12/2026-12-19--GH-616--step-done-fence-wait-lift/chg-GH-616-contract.yaml:119
+  message: 'PROOF-01 declares expectedOnBase green, but its test TC-01 asserts error.maxWaitMs 30000 (tests/structure/contract-production-composition.test.ts, GH-616 TC-01) and is red on the merge base: the removal run fails TC-01 beside the two TC-02 cases with 38 pass / 3 fail (code-review/evidence-r1-manual-removal.log); only the pre-existing held-fence case is green on base.'
+  suggestion: A contract revision sets PROOF-01 `expectedOnBase` to `red` (or `unknown` if the pre-existing held-fence case was what the value meant). A revision is the contract author's act through the PM (`jaiship contract revise GH-616 --reason RFIND-15 ...`).
+  evidence: 'Removal run on the merge-base copy: contract-production-composition 38 pass / 3 fail - the TC-01 case and the two TC-02 cases (evidence-r1-manual-removal.log lines 11-20). Contract line 119: PROOF-01 `expectedOnBase: green`.'
+  cites: PROOF-01,TC-01
+  escalation: none - category and materiality name no flag
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-6
+  rfind: RFIND-16
+  category: contract
+  materiality: useful
+  severity: medium
+  confidence: high
+  route: contract-author
+  location: packages/cli/src/index.ts:851
+  message: 'API-2, DEC-02, the scope statement and all ten pages say path-only state.lock.busy refusals are unchanged, but packages/cli/src/index.ts:851 adds error.maxWaitMs 30000 to every state.lock.busy JSON envelope, path-only ones included: a runCli probe (deps.fenceWaitMs 8000, path-only location) answers `bound 8000, maxWaitMs 30000` while the printed line stays `state.lock.busy` (code-review/evidence-r1-path-only-envelope-probe.txt); only the location and the printed detail are unchanged. State the envelope fallback where the pages say unchanged, or drop the fallback.'
+  suggestion: 'Either state the fallback where the pages say path-only refusals are unchanged (one sentence in API-2, DEC-02 and the ten pages: every `state.lock.busy` JSON envelope, path-only ones included, carries `maxWaitMs 30000`), or drop the fallback so path-only envelopes stay as they were. Either way a revision request through the PM.'
+  evidence: '`runCli` probe with `fenceWaitMs: 8000` and a path-only `state.lock.busy` location: JSON envelope `bound 8000, maxWaitMs 30000`; the human line stays `state.lock.busy` (evidence-r1-path-only-envelope-probe.txt). `path-only` occurs 10 times in the contract and once in each of the ten pages.'
+  cites: DEC-02,API-2,AC-04
+  escalation: none - category and materiality name no flag
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-7
+  rfind: RFIND-17
+  category: design
+  materiality: useful
+  severity: medium
+  confidence: high
+  route: contract-author
+  location: packages/cli/src/commands/step.ts:753
+  message: 'An explicit step done wait lengthens the window in which the appended step.done capsule event sits uncommitted in the working tree: packages/cli/src/commands/step.ts appends at :699 and only a returned failure runs rollback (:676), so an interrupt or crash while runtime.commit (:753) waits up to 30000 ms per acquisition leaves an un-rolled-back event that a rerun reads as alreadyDone (:536-558) with no commit; pre-existing at 2500 ms and widened twelvefold by the lift, absent from RSK-01..05 and OQ-01..03.'
+  suggestion: Record it in the contract (an RSK or an OQ) and name the recovery - a rerun answers `alreadyDone` and makes no commit, the next lifecycle commit in the worktree carries the event - or roll the appended event back when the process is interrupted during the commit's fence wait. A revision request through the PM.
+  evidence: 'Read at HEAD 796012bab: `packages/cli/src/commands/step.ts:676` (rollback), `:699` (append), `:753` (commit), `:536-558` (alreadyDone). No SIGINT or SIGTERM handling on this path; `signalHost` is wired only in `packages/cli/src/production.ts` near line 9201.'
+  cites: DEC-05,RSK-01,NG-02
+  escalation: none - category and materiality name no flag
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-8
+  rfind: RFIND-18
+  category: design
+  materiality: cosmetic
+  severity: info
+  confidence: high
+  route: contract-author
+  location: .opencode/agents/coder.md:98
+  message: '.opencode/agents/coder.md:98 gives no branch for a first refusal already at the cap (bound 30000 equals maxWaitMs 30000): asking for a longer wait is then impossible while rerunning without a longer wait is forbidden, and the JAISHIP_STATE_FENCE_WAIT_MS form is named without `=<n>`; one clause (''when the refusal''s bound is below its maxWaitMs, otherwise the refusal is the typed blocker'') closes it. The generated .ados-claude counterpart matches its source (contract-plugin-current and prompt-conformance: 32 pass).'
+  suggestion: 'One clause closes it: ask for a longer wait when the refusal''s bound is below its `maxWaitMs`, otherwise the refusal is the typed blocker; write the environment form as `JAISHIP_STATE_FENCE_WAIT_MS=<n>`. Edit the `.opencode/` source and regenerate `.ados-claude/agents/coder.md` with `scripts/build-claude-plugin.sh` in the same commit; the path is protected, so the owner''s `protected-path` sign-off is owed.'
+  evidence: 'Read at `.opencode/agents/coder.md:98` (the changed bullet, 370 columns): no branch for a first refusal whose bound already equals `maxWaitMs 30000`; the environment form is named without `=<n>`. The generated `.ados-claude/agents/coder.md` matches its source: `bun test ./tests/checks/contract-plugin-current.test.ts ./tests/checks/prompt-conformance.test.ts` -> 32 pass / 0 fail.'
+  cites: AC-05,DEC-03
+  escalation: none - category and materiality name no flag
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-9
+  rfind: RFIND-19
+  category: process
+  materiality: useful
+  severity: low
+  confidence: high
+  route: pm
+  location: packages/cli/src/help.ts:44
+  message: 'Out of scope, pre-existing: the global `--wait-ms <n>` and `--no-wait` flags are absent from the root help global-flag table (packages/cli/src/help.ts:44-47 lists only --json, --verbose, --pretty and --no-service), so `jaiship --help` and `jaiship step --help` do not name the flag that AC-05''s coder guidance and the M6 step, workflow and state reference pages now direct agents to; no ticket tracks it, one must be filed.'
+  suggestion: Add `--wait-ms <n>` and `--no-wait` to the root global-flag table with the 30000 ms cap and the environment name, so `jaiship --help` and `jaiship step --help` name what the coder guidance directs agents to. No ticket tracks it; one must be filed.
+  evidence: '`bun packages/cli/bin/jaiship.ts --help` lists the global flags `--json`, `--verbose`, `--pretty`, `--no-service` only (`packages/cli/src/help.ts:44-47`); the M6 step, workflow and state reference pages under doc/planning/oss-tooling/milestones/m6/commands/ document `--wait-ms`.'
+  cites: AC-05
+  escalation: none - category and materiality name no flag
+  suppressed: false
+  published_url: null
+  published_at: null
+evidence_files: 'code-review/: evidence-r1-pnpm-check-digest.txt, evidence-r1-evidence-records.txt, evidence-r1-manual-removal.log, evidence-r1-manual-removal-acceptance.log, evidence-r1-manual-faults.log, evidence-r1-path-only-envelope-probe.txt, evidence-r1-mutate-removal-PROOF-02..04.json, evidence-r1-candidate-*.json/.txt, evidence-r1-plan-lint-verify.txt, evidence-r1-doc-distribution.txt, evidence-r1-privacy-literals.txt, evidence-r1-privacy-rerun.txt. .local/review-r1/ (git-ignored): the two raw pnpm check logs and findings-round-1.yaml.'
+structured_report:
+  Status: PASS
+  Round Verdict: pass (typed write pending - see round)
+  Findings Count: 9 issues (0c / 0h / 5m / 3l / 1i); 0 material
+  Plan Status: ALL_STEPS_DONE
+  Plan Gaps: 'none: OPEN_PHASES [], EVIDENCE_MISSING [], SCOPE_DEVIATION []'
+  Test Coverage Gaps: RFIND-13 only
+  Next Step: PROCEED
+reviewed_at: '2026-12-19T22:35:46Z'
+next_step: PROCEED
+next_step_note: 'No material finding stands and round 2 is not requested. The nine findings stay on the definition-of-done list until the coder resolves them or the PM accepts them with a reason and an expiry. Before the change can complete: record the round verdict, the two owner sign-offs, and AC-07 on the pushed head.'

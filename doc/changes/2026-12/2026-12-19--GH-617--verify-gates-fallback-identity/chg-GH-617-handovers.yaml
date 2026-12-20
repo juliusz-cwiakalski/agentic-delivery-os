@@ -1,0 +1,14 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-617"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-03"
+    done:
+      - "PH-03-S01: reconciled the three current-truth specs."
+      - "Added warning identity, detail.underlying and failure telemetry."
+    deviations: []
+    openRisks: []
+    nextInputs:
+      - "Reconciled pages feature-verify-gates.md, feature-result-contract.md and feature-state-layer.md read back by PH-04"
+    evidence: []

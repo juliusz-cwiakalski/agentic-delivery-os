@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-QUEUE-READY
 status: Current
 created: 2026-10-31
-last_updated: 2026-12-16
+last_updated: 2026-12-19
 owners: ["engineering"]
 service: delivery-os
-summary: "The read-only queue-ready ready-set command: the `queue ready` grammar and canonical-ref bounds, the six closed tri-state readiness conditions and their declared sources, the all-six-satisfied ready rule with named blocking conditions, provider-agnostic identity resolution and the numeric suffix bridge, close association and classification by the repository branch convention, deterministic class ranking, the six-group bounded reason vocabulary, the nine provider-derived output caps with the single `value-clamped` marker and deterministic byte-budget reduction, the bounded `delivery.queue-ready.v1` machine payload and human digest, the read-only and credential boundary posture, error-identity reuse, the dispatch claim's in-claim admission order — declared-path overlap admission from a pre-fence live-scope read with the fail-closed unreadable-scope rule, the retained numeric cap for a claim composed without a scope reader, and the per-requesting-ref sync budget skipped only for a recorded-lane resume while a fresh dispatch keeps the refusal — beside the unchanged sibling `queue claim` renewal and its `repo-exclusive` repository exclusivity, and the fixture corpus plus opt-in live-smoke evidence model."
+summary: "The read-only queue-ready ready-set command: the `queue ready` grammar and canonical-ref bounds, the six closed tri-state readiness conditions and their declared sources, the all-six-satisfied ready rule with named blocking conditions, provider-agnostic identity resolution and the numeric suffix bridge, close association and classification by the repository branch convention, deterministic class ranking, the six-group bounded reason vocabulary, the nine provider-derived output caps with the single `value-clamped` marker and deterministic byte-budget reduction, the bounded `delivery.queue-ready.v1` machine payload and human digest, the read-only and credential boundary posture, error-identity reuse, the dispatch claim's in-claim admission order — declared-path overlap admission from a pre-fence live-scope read with the fail-closed unreadable-scope rule, the retained numeric cap for a claim composed without a scope reader, the recorded-lane resume's live-scope re-resolution outside the fence with budget-alone retry of `state.store.torn` and `state.lock.busy` through the claim-fence delay until the queue lease TTL 90 000 ms is spent across lane resolution, pre-fence scope resolution and claim, overlap refusal naming the overlap, and tolerance of another lane's unreadable lease or declared-scope record while a refusal for the requesting lane's own unreadable record names its lane and bounded record key, and the per-requesting-ref sync budget skipped only for a recorded-lane resume while a fresh dispatch keeps the refusal — beside the unchanged sibling `queue claim` renewal and its `repo-exclusive` repository exclusivity, and the fixture corpus plus opt-in live-smoke evidence model."
 links:
-  related_changes: ["GH-176", "GH-183", "GH-238", "GH-338", "GH-347", "GH-349", "GH-404", "GH-412", "GH-413", "GH-472", "GH-497", "GH-541"]
+  related_changes: ["GH-176", "GH-183", "GH-238", "GH-338", "GH-347", "GH-349", "GH-404", "GH-412", "GH-413", "GH-472", "GH-497", "GH-541", "GH-585", "GH-611"]
   related_decisions: ["ADR-0003", "ADR-0004", "ADR-0006", "ADR-0007", "ODR-0003", "TDR-0032", "TDR-0050", "TDR-0080"]
   contracts:
     - "packages/core/src/contracts/queue-ready.ts"
@@ -402,20 +402,37 @@ The dispatch claim decides its admission verdicts **inside** the claim,
 from the live lease it observes atomically with its append (TDR-0050), in one
 fixed order: a live lease recording the requested ref refuses
 `queue.single-flight` with the holder at
-the failure-envelope root; an overlapping live lane's declared paths, or a live
-lane whose contract or plan cannot be read or does not validate, refuse
-`queue.lease-conflict` — a live `repo-exclusive` lease refuses every lane — while
-a disjoint scope is admitted independent of the numeric cap; a claim composed
-without a live-scope reader keeps the numeric-cap refusal at or above
-`lane.max-concurrent-lanes` (above cap `1` the bounded detail appends `cap:<n>;
-live:<n>`); a declared budget that cannot fund the lane refuses
+the failure-envelope root, and a stale same-ref lease younger than two TTLs
+whose recorded session's run is in flight refuses `queue.single-flight` under
+either holder after the recorded session's published run state is read once
+outside the fence through the delivered session-introspection seam, bound to the
+fence entry it precedes (idle, unknown, a harness declaring no
+session-introspection, or a lease at least two TTLs old takes the delivered
+renewed or taken-over arm, never refused indefinitely); an overlapping live
+lane's declared paths, a live lane whose contract or plan cannot be read or does
+not validate, a live `repo-exclusive` lease (which refuses every lane), or an
+unresolved snapshot mismatch that outlives the lease-TTL re-resolution budget
+refuses `queue.lease-conflict`, the bounded detail naming
+`overlap:<refs>; shared:<paths>`, `scope:unreadable; ref:<ref>`,
+`scope:repo-exclusive; ref:<ref>`, or `scope:unresolved; ref:<ref>;
+cause:retry-exhausted` (`cause:snapshot-fixed` for a fixed snapshot with no
+resolver) — while a disjoint scope is admitted independent of the numeric cap; a
+claim composed without a live-scope reader keeps the numeric-cap refusal at or
+above `lane.max-concurrent-lanes`, naming `lane-cap` at every cap (above cap `1`
+the bounded detail appends `cap:<n>; live:<n>`) and appending
+`requesting-scope:unreadable` when the requesting ref's own declared scope is
+unreadable; a declared budget that cannot fund the lane refuses
 `queue.budget-unmet`; the requesting ref's own consumed sync iteration refuses
 `queue.sync-budget-exhausted` on a fresh dispatch, never another live ref's (a
 recorded-lane resume skips only that refusal); otherwise the claim
 acquires the `worktree`-scope lane lease under `queue.leases:<repository>#<ref>`,
 or takes over a stale one with incident evidence.
 
-Recorded-lane resume predicate: `--resume-prompt` plus a resolved recorded lane carrying a session identity skips only the consumed-iteration refusal; a fresh dispatch keeps `queue.sync-budget-exhausted` with `lane:<ref>; iteration:<n>` projected into `error.summary`, while the admission order, the unreadable-family fail-closed refusal, per-ref scope, and the unchanged error identity and table stay in place, with no CLI help or grammar change. An engine open-sync record carries the additive optional `trigger: "open-sync"` and no `iteration`, so the per-requesting-ref sync budget reads only lane-owned records carrying `iteration`; repeated landings re-sync the same open lane without spending or restoring its lane-owned iteration. The engine budget calls TDR-0080's second-sync-merge revisit trigger and re-decides the interim spend bound as two budgets while the lane-owned bound stays unchanged.
+Recorded-lane resume predicate: `--resume-prompt` plus a resolved recorded lane carrying a session identity skips only the consumed-iteration refusal; a fresh dispatch keeps `queue.sync-budget-exhausted` with `lane:<ref>; iteration:<n>` projected into `error.summary`, while the admission order, the unreadable-family fail-closed refusal, per-ref scope, and the unchanged error identity and table stay in place, with no CLI help or grammar change. The recorded-lane resume's skips-only scope is the sync-iteration verdict alone: every other admission verdict (single flight, declared-path overlap, unreadable scope, repository exclusivity, declared budget and the numeric-cap fallback) still applies to a resuming lane. An engine open-sync record carries the additive optional `trigger: "open-sync"` and no `iteration`, so the per-requesting-ref sync budget reads only lane-owned records carrying `iteration`; repeated landings re-sync the same open lane without spending or restoring its lane-owned iteration. The engine budget calls TDR-0080's second-sync-merge revisit trigger and re-decides the interim spend bound as two budgets while the lane-owned bound stays unchanged.
+
+**Resuming-lane concurrent admission.** Only a recorded-lane resume (the claim receives `lane.resume: true` from `--resume-prompt` plus a resolved recorded lane carrying a session identity) takes the tolerant path; a fresh dispatch stays fail-closed. The live declared-scope read stays outside the fence: a live lease observed inside the fence whose ref is not in the pre-fence declared-scope list returns an internal retryable non-refusal signal (`resume.scope-refresh`) — never surfaced as a refusal, never `queue.lease-conflict scope:unresolved` — and the production `claimLease` composition re-resolves all live lane declared scopes outside the fence from each lane's recorded worktree and re-calls the claim; a repeated live-scope miss that exhausts the budget returns the typed `queue.lease-conflict scope:unresolved` refusal naming the offending live lane, never `fallback.internal`. Every `state.store.torn` or `state.lock.busy` observed while resolving lane facts, resolving scopes or claiming a resuming lane is retried through the injected delay with reason `claim-fence` within a cumulative wait never greater than the queue lease TTL (`ttlMs` default `QUEUE_DEFAULT_LEASE_TTL_MS` 90 000 ms), at `claimDispatchLease`, pre-fence scope resolution in `laneDeclaredScope`/`claimLease`, and lane resolution in `existingLane`/`resolveDispatchLane` before answering no lane; a tear outliving the budget returns typed `state.store.torn` state failure, never no lane or a fresh dispatch, while a readable no-lane ledger still resolves `undefined`. The rule is decided by budget alone because the stable observation also returns torn at its fifth-observation attempt bound while the observation moved or a live fence is held.
+
+For a resuming lane, another live lane's unreadable lease record (wrong kind or invalid payload under `queue.leases:<repository>#<ref>`) or unreadable declared-scope record (missing lane record, absent recorded worktree, unreadable or unparseable contract or plan) is attributed to that lane and contributes no readable lease or scope instead of refusing or tearing the read; resolved disjoint scopes are admitted independent of the numeric cap; resolved overlapping scopes still refuse `queue.lease-conflict` naming the overlap in the bounded detail (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<sorted refs>; shared:<sorted paths>`). A refusal concerning the requesting lane's own unreadable lease or declared-scope record names that lane ref and the bounded relative record key or source it could not read (`ref:<requesting ref>; record:<bounded key or source>`, no host path or secret). Fresh-dispatch admission stays fail-closed: the `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record, repo-exclusive, single-flight and numeric-cap fallback are unchanged, and the park is unchanged.
 
 Each live lane's declared scope is resolved **before** the fence: the
 composition resolves the lease's `(repository, ref)` to that lane's recorded
@@ -423,7 +440,17 @@ worktree — an in-checkout lane reads the invoking checkout — and reads the r
 contract projection or plan artifact there, alongside the requesting ref's own
 paths. Only the resolved paths cross into the fence, where the pure plan-overlap
 comparison and the live-lease read decide admission, so the state fence holds no
-filesystem read. A ref with no contract and no plan file at all is a prep lane,
+filesystem read. A live lease the fenced read finds and the pre-fence snapshot
+lacks — stale at the snapshot and renewed before the fenced read, or acquired or
+taken over during the claimant's own bounded fence wait — is re-resolved outside
+the fence between fence holds inside the same single claim invocation: each
+mismatch round waits one `claim-fence` step, resolves only the leases the fenced
+read found live and the snapshot lacks through the composition's resolver, and
+re-enters the fence, so no filesystem read runs under the fence and entries
+resolved earlier in the claim stand; a mismatch that outlives the lease-TTL
+budget refuses `queue.lease-conflict` with `scope:unresolved; ref:<ref>;
+cause:retry-exhausted` (or `cause:snapshot-fixed` for a fixed snapshot with no
+resolver). A ref with no contract and no plan file at all is a prep lane,
 contributes no paths and never blocks; a live lane whose contract or plan exists
 but cannot be read fails closed, so a delivery claimant is refused rather than
 admitted on a scope nobody could read.
@@ -448,7 +475,9 @@ park.
 
 The sibling `queue claim` is unchanged: it is the only path where renewal
 exists, renewing the caller's own holder's same-ref lease, and it keeps its
-`repo-exclusive` lease, repository exclusivity, and its TTL. The scheduler's
+`repo-exclusive` lease, repository exclusivity, and its TTL; its other-ref live
+lease refusal carries the delivered prefix with `scope:repo-exclusive; ref:<ref>`
+appended. The scheduler's
 per-pass capacity and the `repo-free` readiness condition above are different
 controls: in the scheduler's own readiness pass `repo-free` reports the
 repository's free lane slots — satisfied when the candidate holds one, or when the

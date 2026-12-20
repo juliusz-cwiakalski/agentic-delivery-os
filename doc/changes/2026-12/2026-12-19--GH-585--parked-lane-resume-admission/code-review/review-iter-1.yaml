@@ -1,0 +1,335 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-585
+branch: fix/GH-585/parked-lane-resume-admission
+status: PASS
+round:
+  reader: reviewer
+  number: 1
+  verdict: pass
+  verdict_commit: 7c0c69a51d37ab634e14031cfec2935bff56a502
+  findings_commit: "4cfbeb9c7104366d61572ea0f0ea86c1de4dc728 (RFIND-15..21) and 68379b65ceb6583dd337733cfff744b45dd999db (RFIND-22)"
+  further_round_allowed: "not requested"
+  further_round_reason: "review rounds allowed GH-585 --reader reviewer --round 2 answers allowed=yes material_findings=3 large=yes ceiling=3 escalation=yes; the three material findings are the pre-code reader closed round-1 findings, the reviewer round 1 carries none (RFIND-22), and no second round was requested"
+  second_seat: none
+  second_seat_reason: the change's flags are thin-coverage, irreversible and contract; only security adds a second seat
+candidate: b3c8765bec29ba7001a9a0ef0fbdcd883246232d
+merge_base: 0e6500ed9c4ba75cd2624b766756e9542633347d
+summary: >-
+  Round 1 on candidate b3c8765be: the 28 changed paths equal the 20 declared phase paths plus the tool-owned change
+  folder, and the resuming-lane admission rule holds on reproduction. Ten test proofs record candidate PASS through
+  the obligation tool with available tool-observed evidence bodies (overlap suite 37 pass, stable over 25 repeats and
+  on a from-scratch export build); the candidate overlap suite is 25 pass / 12 fail on a merge-base export, exactly
+  the contract's expectedOnBase; the twelve pages and TDR-0080 D11 carry the rule under doc-conformance's own removal
+  checks; fresh admission and the park stay green; every static component of the aggregate gate exits 0 and the full
+  test battery is 17 017 pass / 1 fail, the one failure a signing-host timeout in a fixture the change does not touch.
+  No material finding
+  stands; eight useful or cosmetic findings are recorded, led by a reproduced accounting gap in which a claim call's
+  own fence wait before the internal refresh signal is spent outside the composition's shared budget (91 000 ms and
+  140 000 ms of claim-fence waits against the documented 90 000 ms).
+criteria:
+  AC-01: PASS
+  AC-02: PASS
+  AC-03: PASS
+  AC-04: PASS
+  AC-05: PASS
+  AC-06: PASS
+  AC-07: PASS
+criteria_notes:
+  AC-01: >-
+    PROOF-01, PROOF-10, PROOF-11 candidate PASS. The deterministic core-seam arm is among the 12 merge-base failures.
+    The concurrent arm drives two composed production programs over one real offline state root with Promise.all and
+    is green on base: in one process no await separates the pre-fence snapshot from the fence, so it cannot produce
+    the race and the deterministic arms carry the discrimination.
+  AC-02: "PROOF-02 candidate PASS; the overlap refusal predates the change, the resuming vector is new."
+  AC-03: >-
+    PROOF-03 candidate PASS with five arms red on the merge-base export; the own-record refusal carries a relative
+    record key or source only (tests assert no host path).
+  AC-04: >-
+    PROOF-05 and PROOF-06 candidate PASS. Fresh admission is byte-equivalent by read (declaredScopeRefusal with
+    resuming false, strict readActiveLeases and claimQueueLease). The exported readQueueLeases reader is widened
+    beyond the resume fact with no production caller (RFIND-16). PROOF-04 cites the repository gate, which the
+    obligation tool refuses as not a policy vector; the reviewer ran the gate's components instead (see evidence).
+  AC-05: >-
+    PROOF-07 and PROOF-08 candidate PASS; the twelve pages, TDR-0080 D11 and the changeset were read in the diff;
+    each pinned phrase carries its own removal check in tests/checks/doc-conformance.test.ts.
+  AC-06: "PROOF-09 candidate PASS (TC-08: transient tear retried, persistent tear spends 90 000 ms, lock-busy retry retained, fresh tear unretried)."
+  AC-07: >-
+    PROOF-10 and PROOF-11 candidate PASS (TC-09, TC-10). The shared budget is not shared across a claim call's own
+    wait on the refresh path (RFIND-15, non-material).
+spec_compliance: PASS
+plan_compliance: PASS
+plan_audit:
+  open_phases: []
+  evidence_missing: []
+  scope_deviation: []
+  notes:
+    - "step.done recorded for PH-01-S01, PH-02-S01..S02 and PH-03-S01..S04; workflow status reads state review with the diff-complete guard met."
+    - "pm-notes carry one notes entry per phase naming the phase id, the step commits and the test result (PH-01 0ba7837c7 with the test file in 9b477fb3f, PH-02 42d6f9635 and 8cbba858f, PH-03 b2cd9f4a5, cdbb03a5c, e23f400a1, 1bf770178 and phase commit 117086b4e)."
+    - "Changed paths equal the declared phase paths plus the change folder; jaiship plan validate GH-585 answers valid (yaml contract, tier full)."
+test_coverage_gaps:
+  - "The internal refresh signal's positive shape and the budget-exhausted refresh refusal are unpinned (RFIND-17)."
+  - "No case covers a claim call that waits and then returns the refresh signal (RFIND-15)."
+test_coverage_note: >-
+  Every criterion has a declared test that records candidate PASS; the gaps are additions, not unproven criteria.
+obligations:
+  PROOF-01: candidate PASS (evidence db1b5e6a6ee9, tool-observed, body available)
+  PROOF-02: candidate PASS (evidence fed73b25de36, tool-observed, body available)
+  PROOF-03: candidate PASS (evidence 7a76a123e9c3, tool-observed, body available)
+  PROOF-04: "tool refusal (gate ts-aggregate is not a policy vector); the reviewer ran the gate components: all exit 0 except pnpm test at 17 017 pass / 1 fail, where the one failure is the signing-host timeout RFIND-20 describes in a file the change does not touch"
+  PROOF-05: candidate PASS (evidence 4cb6917a6226, tool-observed, body available)
+  PROOF-06: candidate PASS (evidence 3f6233a5d2c4, tool-observed, body available)
+  PROOF-07: candidate PASS (evidence 47e3aa01f220, tool-observed, body available)
+  PROOF-08: candidate PASS (evidence 4b43603e7a61, tool-observed, body available)
+  PROOF-09: candidate PASS (evidence 7a192491c954, tool-observed, body available)
+  PROOF-10: candidate PASS (evidence a3cce52a5e85, tool-observed, body available)
+  PROOF-11: candidate PASS (evidence 723bd51a9afb, tool-observed, body available)
+base_leg: >-
+  The change carries no acceptance obligation (no security or data flag), so the acceptance base leg answers
+  change.ref.unresolved. Base-red was reproduced outside the tree instead: the candidate
+  tests/behaviour/dispatch-lane-overlap-admission.test.ts on a git archive export of merge base 0e6500ed9 built from
+  scratch ran 25 pass / 12 fail (TC-01 core-seam, TC-03 five arms, TC-08 two, TC-09 two, TC-10 two).
+mutation: refused-by-tool
+mutation_note: >-
+  jaiship obligation mutate GH-585 --id PROOF-01 --removal --role reviewer refuses change.ref.unresolved because a
+  test-method obligation cites no command slot (RFIND-19); no source file was edited to simulate a fault.
+watchlist:
+  touched:
+    - packages/cli/src/edge.ts (import)
+    - packages/cli/src/production.ts (import)
+    - packages/core/src/app/dispatch-lane.ts (import)
+    - packages/core/src/app/queue.ts (import)
+    - tests/behaviour/dispatch-lane-overlap-admission.test.ts (test)
+  owner_gate: none (no CI workflow or test configuration touch)
+evidence:
+  - command: "jaiship review finding list GH-585; jaiship plan validate GH-585; jaiship context bundle GH-585 --for reviewer --ref GH-585; jaiship workflow status GH-585"
+    result: "14 findings all settled from the DoR rounds; plan valid (yaml contract, tier full); bundle revision 27, shape phased, flags thin-coverage, irreversible, contract; the handover section is absent from the bundle (exit 1) while the PH-03 handover exists in the handovers file; state review, diff-complete guard met."
+  - command: "jaiship obligation run GH-585 --leg candidate --id PROOF-01..11"
+    result: "ten PASS records (PROOF-01, 02, 03, 05, 06, 07, 08, 09, 10, 11) on candidate b3c8765be, tree aa42666280, tool-observed, bodies available; PROOF-04 refused as a gate outside the policy vectors."
+  - command: "bun test tests/behaviour/dispatch-lane-overlap-admission.test.ts (25 repeats, worktree build)"
+    result: "37 pass / 0 fail on every repeat; the same suite on a from-scratch git archive export of the candidate is 37 pass / 0 fail."
+  - command: "bun test tests/behaviour/dispatch-lane-overlap-admission.test.ts on a git archive export of merge base 0e6500ed9"
+    result: "25 pass / 12 fail, matching the contract's expectedOnBase per proof."
+  - command: "bun test over six lease/harness consumer suites; tests/behaviour/lane-admission-spec-current-truth.test.ts; 25-repeat flake loop"
+    result: "67 pass; 14 pass; 0 failures across the repeats."
+  - command: "bun test over 309 queue, dispatch, supervision, lease, peak, lane, structure, conformance and check files (2 482 tests, 440 s)"
+    result: "2 481 pass / 1 fail. The failure is TC-SYNCTAIL-004 in tests/behaviour/dispatch-sync-gate-verdicts.test.ts, a 5 004 ms timeout in a file the change does not touch; three isolated reruns pass 3/3 (RFIND-20)."
+  - command: "pnpm lint; pnpm format:check; pnpm typecheck; bun run scripts/checks/changeset-precheck.ts"
+    result: "all exit 0; 4 033 files formatted, 220 pre-existing lint warnings, one changeset satisfied against origin/main-tools over 28 paths."
+  - command: "pnpm check:boundaries and the fifteen remaining pnpm check components after the test battery (allowlist-tripwire, memory, forbidden-literals, new-code-naming, vocabulary-prose, namespace-tree, id-prefix-register, harness-seat-binding, prompt-conformance, v1-frontmatter, help-guide-coverage, contract-schema-examples, surface-map, retired-phase-callers, exports-parity)"
+    result: "all exit 0."
+  - command: "pnpm test (full gate battery)"
+    result: "17 017 pass / 1 fail across 1 984 files (1 731 s). The failure is TC-CHGSET-030 in tests/checks/changeset-precheck.test.ts, a 5 001 ms timeout: the fixture inherits the host global commit.gpgsign and signs every commit, so the file fails 1 to 2 of 13 in each isolated run on this host and passes 13/13 in 1.5 s with commit.gpgsign=false (RFIND-20). tests/checks/ci-baseline-parity.test.ts passes 1/1 with TMPDIR on the worktree filesystem. The full battery was not rerun with signing disabled."
+  - command: "./scripts/lint-commit-range.sh --base 0e6500ed9 (read-only preview of the phase 9 range gate)"
+    result: "VERDICT PASS, 82 commits in range, 0 offending."
+  - command: "reviewer scratch reproduction outside the tree: the suite's TC-10 fixture with the sibling lease hidden from the pre-fence read, the fence busy for N steps, then the sibling revealed and a persistent in-fence tear"
+    result: "N=1: 91 claim-fence waits summing 91 000 ms, exit 2, state.store.torn; N=50: 140 waits summing 140 000 ms; the suite's persistent arm spends exactly 90 000 ms (RFIND-15). Source kept under the change's .local/review-r1 scope."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 2
+  low: 5
+  info: 1
+materiality:
+  material: 0
+  useful: 6
+  cosmetic: 2
+escalation_flags_named: none
+escalation_note: >-
+  No material finding exists, so no category or materiality names a flag; the contract's flags stay thin-coverage,
+  irreversible and contract.
+open_items:
+  - id: RFIND-15
+    materiality: useful
+    category: code
+    route: coder
+  - id: RFIND-16
+    materiality: useful
+    category: code
+    route: coder
+  - id: RFIND-17
+    materiality: useful
+    category: coverage
+    route: coder
+  - id: RFIND-18
+    materiality: cosmetic
+    category: code
+    route: coder
+  - id: RFIND-19
+    materiality: useful
+    category: process
+    route: pm
+  - id: RFIND-20
+    materiality: useful
+    category: process
+    route: pm
+  - id: RFIND-21
+    materiality: cosmetic
+    category: process
+    route: pm
+  - id: RFIND-22
+    materiality: useful
+    category: process
+    route: pm
+  - id: OI-0
+    text: >-
+      RFIND-15..22 are open and the definition of done reads not met until the PM accepts the non-material findings
+      with a reason and an expiry, as the DoR findings were accepted, or they are otherwise settled.
+  - id: OI-4
+    text: >-
+      ts-aggregate cannot go green on a signing workstation until the ticket for RFIND-20 lands; run the battery
+      there with commit.gpgsign=false in the environment and read CI as the authority.
+  - id: OI-1
+    text: >-
+      PROOF-04 has no recorded obligation run because the gate is outside the policy vectors; ts-aggregate is read
+      again at phase 9 and in CI, and the PM confirms it at dod_check.
+  - id: OI-2
+    text: >-
+      The bundle served no handover section while the PH-03 handover exists in chg-GH-585-handovers.yaml.
+  - id: OI-3
+    text: >-
+      jaiship workflow status reads state review until the PM's workflow next GH-585 records the review completion.
+findings:
+  - id: F-1
+    rfind: RFIND-15
+    severity: medium
+    materiality: useful
+    confidence: high
+    category: correctness
+    location: packages/cli/src/production.ts:8840
+    message: >-
+      The composition's shared retry budget does not subtract a claim call's own wait before the internal refresh
+      signal: claimDispatchLease keeps its waits in a call-local waitedMs and returns only liveRef with the internal
+      outcome, while claimLease credits only its own waits and hands the next call ttlMs minus that partial total.
+      Reproduced over createProductionComposer: 91 claim-fence waits summing 91 000 ms (one busy step) and 140 waits
+      summing 140 000 ms (fifty), both ending state.store.torn, where DEC-02 clause (2), feature-dispatch-engine.md
+      and TDR-0080 C-16/B-3 state one cumulative wait never greater than the queue lease TTL.
+    suggestion: >-
+      Return the consumed wait with the internal outcome, or count every claim-fence delay in one composition-level
+      total, and add the reproduced scenario as a test.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-16
+    severity: low
+    materiality: useful
+    confidence: high
+    category: correctness
+    location: packages/core/src/app/queue.ts:791
+    message: >-
+      The exported readQueueLeases reader is now unconditionally tolerant of a malformed per-lane lease record for
+      every caller, beyond the resume-keyed rule in DEC-01, DEC-03 and TDR-0080 C-14, and the contract, the thirteen
+      pages and the changeset never name it. No production path calls it, so fresh admission stays strict; its only
+      consumer is the test helper that observes a claimed lease beside a malformed sibling record.
+    suggestion: >-
+      Keep the exported history reader strict and observe the claimed lease through the resuming readActiveLeases
+      option or the raw records, or declare the widened reader in the contract and its pages.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-17
+    severity: low
+    materiality: useful
+    confidence: high
+    category: coverage
+    location: tests/behaviour/dispatch-lane-overlap-admission.test.ts:770
+    message: >-
+      TC-01's core-seam arm pins the internal refresh signal by negative space only, so a regression returning a
+      typed state failure from the stale-snapshot claim still passes, nothing asserts kind internal, code
+      resume.scope-refresh or liveRef, and the documented budget-exhausted refresh refusal has no case.
+    suggestion: >-
+      Assert the exact outcome fields in the core-seam arm and add a budget-exhausted refresh case.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-18
+    severity: low
+    materiality: cosmetic
+    confidence: high
+    category: correctness
+    location: packages/core/src/app/queue.ts:3007
+    message: >-
+      The JSDoc on DispatchLeaseClaimOutcome and claimDispatchLease still denies an internal outcome, the ownRecord
+      branch in readActiveLeases is unreachable with refuseOwnMalformed false, and claimLease's fresh guard on the
+      internal outcome cannot fire.
+    suggestion: "Reword the two JSDoc blocks and drop or assert the dead branches."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-19
+    severity: low
+    materiality: useful
+    confidence: high
+    category: process
+    location: packages/core/src/domain/obligation-mutate.ts:218
+    message: >-
+      Out of scope, a ticket must be filed: obligation mutate refuses every test-method obligation because it reads
+      only the command slot while obligation run resolves the same obligation, and the gate method is outside the
+      policy vectors, so the removal check was reproduced on a merge-base export instead.
+    suggestion: >-
+      Let obligation mutate resolve a test-method obligation the way obligation run does and file the ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-20
+    severity: low
+    materiality: useful
+    confidence: high
+    category: process
+    location: tests/checks/changeset-support.ts:68
+    message: >-
+      Out of scope: two fixture repositories inherit the global commit.gpgsign of the host, so on a signing
+      workstation every fixture commit is signed; TC-CHGSET-030 then times out deterministically and TC-SYNCTAIL-004
+      timed out once under battery load. Both files are untouched by this change and both pass with signing disabled.
+    suggestion: >-
+      Pin commit.gpgsign false in createReleaseRepo and in the commitlint repository fixture as
+      tests/checks/fixture-repo.ts does, and file the ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    rfind: RFIND-21
+    severity: info
+    materiality: cosmetic
+    confidence: high
+    category: process
+    location: packages/core/src/messages/registry.ts:261
+    message: >-
+      A step commit does not carry the files its subject names: the first step commit of a phase swept the whole
+      pending work of the phase, the PH-01 test file rode the blocker-publish commit, five subjects are a bare verb or
+      a fragment, and the later step commits carry events only. The read-only range gate passes (82 commits,
+      0 offending) and the PH-03 handover records the sweep.
+    suggestion: >-
+      Land the files of each step with its own step commit, and open a step action with a clause or make the summary
+      rule refuse a subject that is a lone verb.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    rfind: RFIND-22
+    severity: medium
+    materiality: useful
+    confidence: high
+    category: process
+    location: packages/core/src/domain/review-rounds.ts:96
+    message: >-
+      Out of scope: the review-round fold is blind to the reading seat. The rounds read counts the closed round-1
+      material findings of the pre-code reader for the round 2 of the reviewer, and the workflow guard keeps the
+      highest verdict iteration over both seats, so elsewhere a failed review round can read as pass. On this change
+      the guard still closes because the pre-code rounds reached 3.
+    suggestion: >-
+      Fold verdicts and round-earned findings per reader, carry the seat in the verdict payload, and file the ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-19T23:23:49Z
+next_step: PROCEED
+next_step_note: >-
+  No material finding stands. The PM records the review completion with workflow next GH-585; the useful and
+  cosmetic findings wait for the PM's accept decision or a follow-up ticket and never earn a round.

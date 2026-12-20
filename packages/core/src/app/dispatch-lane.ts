@@ -11,10 +11,13 @@
  * `undefined` — the classified "no lane" state, never a fabricated one.
  */
 import {
+  type DispatchDelay,
   type DispatchLaneFacts,
   type DispatchLaneRecord,
   HARNESS_KINDS,
   type HarnessKind,
+  QUEUE_DEFAULT_LEASE_TTL_MS,
+  type StateFailureCode,
   type StateStorePort,
 } from "#contracts";
 import { readDaemonLanes } from "./daemon.js";
@@ -35,7 +38,16 @@ export type DispatchLaneResolutionInput = {
   readonly restartCount: (ref: string) => number;
   /** The adapter's declared resume-injection capability, injected as data. */
   readonly supportsResumeInjection: (kind: HarnessKind) => boolean;
+  /** GH-585: the one injected claim-fence delay for bounded ledger-read retry. */
+  readonly delay?: DispatchDelay;
+  /** GH-585: the retry budget; defaults to the queue lease TTL (90 000 ms). */
+  readonly ttlMs?: number;
 };
+
+const isRetryableLaneReadCode = (
+  code: StateFailureCode,
+): code is "state.store.torn" | "state.lock.busy" =>
+  code === "state.store.torn" || code === "state.lock.busy";
 
 type Candidate = {
   readonly sessionId: string;
@@ -63,24 +75,80 @@ const dispatchCandidate = (record: DispatchLaneRecord): Candidate => ({
 /**
  * Resolve the lane for a ref, or the classified absence.
  *
- * The two readers are consulted independently; an unreadable ledger resolves
- * `undefined` (the same "no lane" outcome) so a resume never fabricates a
- * session from a partial read.
+ * The two readers are consulted independently; a non-retryable unreadable
+ * ledger still resolves `undefined` (the same "no lane" outcome) so a resume
+ * never fabricates a session from a partial read. GH-585: a transient
+ * `state.store.torn` or `state.lock.busy` read is retried through the injected
+ * `claim-fence` delay within the queue lease TTL; a tear outliving the budget
+ * returns a typed `state.*` failure, never the "no lane" answer.
  */
-export const resolveDispatchLane = (
+export const resolveDispatchLane = async (
   store: StateStorePort,
   input: DispatchLaneResolutionInput,
-): DispatchLaneFacts | undefined => {
+): Promise<
+  | DispatchLaneFacts
+  | undefined
+  | {
+      readonly ok: false;
+      readonly kind: "state";
+      readonly code: "state.store.torn" | "state.lock.busy";
+      readonly summary: string;
+    }
+> => {
   const candidates: Candidate[] = [];
+  const budgetMs = input.ttlMs ?? QUEUE_DEFAULT_LEASE_TTL_MS;
+  let waitedMs = 0;
+  const readWithRetry = async <T>(
+    read: () =>
+      | { readonly ok: true; readonly records: readonly T[] }
+      | { readonly ok: false; readonly code: StateFailureCode },
+  ): Promise<
+    | { readonly ok: true; readonly records: readonly T[] }
+    | { readonly ok: false; readonly ignored: true }
+    | {
+        readonly ok: false;
+        readonly exhausted: true;
+        readonly code: "state.store.torn" | "state.lock.busy";
+      }
+  > => {
+    for (;;) {
+      const result = read();
+      if (result.ok) return result;
+      if (!isRetryableLaneReadCode(result.code)) return { ok: false, ignored: true };
+      const remaining = budgetMs - waitedMs;
+      if (remaining <= 0) return { ok: false, exhausted: true, code: result.code };
+      const step = Math.min(1_000, remaining);
+      await (input.delay === undefined ? Promise.resolve() : input.delay(step, "claim-fence"));
+      waitedMs += step;
+    }
+  };
 
-  const dispatchLanes = readDispatchLanes(store);
-  if (dispatchLanes.ok) {
+  const dispatchLanes = await readWithRetry(() => readDispatchLanes(store));
+  if (!dispatchLanes.ok) {
+    if ("exhausted" in dispatchLanes) {
+      return {
+        ok: false,
+        kind: "state",
+        code: dispatchLanes.code,
+        summary: `state failure (${dispatchLanes.code})`,
+      };
+    }
+  } else {
     const latest = latestDispatchLaneFor(dispatchLanes.records, input.ref);
     if (latest !== undefined) candidates.push(dispatchCandidate(latest));
   }
 
-  const daemonLanes = readDaemonLanes(store);
-  if (daemonLanes.ok) {
+  const daemonLanes = await readWithRetry(() => readDaemonLanes(store));
+  if (!daemonLanes.ok) {
+    if ("exhausted" in daemonLanes) {
+      return {
+        ok: false,
+        kind: "state",
+        code: daemonLanes.code,
+        summary: `state failure (${daemonLanes.code})`,
+      };
+    }
+  } else {
     const resumable = [...daemonLanes.records]
       .reverse()
       .find(

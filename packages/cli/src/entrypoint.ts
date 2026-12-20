@@ -20,6 +20,7 @@ import {
   PRE_FREEZE_WORKING_NAME_ENVIRONMENT_VARIABLE,
   PRIOR_WORKING_NAME_ENVIRONMENT_VARIABLE,
   resolveWorkingNameOverride,
+  STEP_DONE_FENCE_WAIT_MS,
 } from "@delivery-os/core/contracts";
 import { STATE_DEFAULT_FENCE_WAIT_MS, STATE_FENCE_WAIT_CAP_MS } from "@delivery-os/core/state";
 import { type BuildIdentity, buildTokenOf, fallbackVersion } from "./build-identity.js";
@@ -310,16 +311,18 @@ const fenceWaitEnvironmentName = (brand: BrandIdentity): string =>
   `${brand.environmentPrefix}STATE_FENCE_WAIT_MS`;
 
 /**
- * Resolve the offline fence wait (GH-518 DEC-03, API-3): the flag wins, then
- * the environment value, then the declared 8,000 ms default. The resolved bound
- * is clamped to the 30,000 ms cap, and the `--no-wait` zero stays one attempt.
- * The state tier performs no configuration read, so this one resolution is what
- * every offline writer receives as its injected option.
+ * Resolve the offline fence wait (GH-518 DEC-03, API-3; GH-616 DEC-01): the
+ * flag wins, then the environment value, then the invocation default (step
+ * done asks 2,500 ms; other commands keep the declared 8,000 ms default). The
+ * resolved bound is clamped to the 30,000 ms cap, and the `--no-wait` zero
+ * stays one attempt. The state tier performs no configuration read, so this
+ * one resolution is what every offline writer receives as its injected option.
  */
 export const resolveFenceWait = (
   explicit: number | undefined,
   environment: Readonly<Record<string, string | undefined>>,
   brand: BrandIdentity,
+  invocationDefault: number = DEFAULT_FENCE_WAIT_MS,
 ): number => {
   if (explicit !== undefined) {
     return explicit === 0 ? 0 : Math.min(explicit, FENCE_WAIT_CAP_MS);
@@ -331,7 +334,7 @@ export const resolveFenceWait = (
       return Math.min(Math.trunc(parsed), FENCE_WAIT_CAP_MS);
     }
   }
-  return DEFAULT_FENCE_WAIT_MS;
+  return invocationDefault;
 };
 
 /**
@@ -423,8 +426,12 @@ export const selectPromptRequiredProgram = (program: CommandProgram): CommandPro
     (name) => !(PROMPT_REQUIRED_COMMANDS as readonly string[]).includes(name),
   );
   // Extra registrations are dropped, never advertised: the entrypoint claims
-  // exactly the prompt-required set.
-  return extra.length === 0 ? program : { commands };
+  // exactly the prompt-required set. The optional failure telemetry sink
+  // (GH-617 API-2) survives command selection.
+  if (extra.length === 0) return program;
+  return program.failureTelemetry === undefined
+    ? { commands }
+    : { commands, failureTelemetry: program.failureTelemetry };
 };
 
 /**
@@ -584,12 +591,16 @@ export const runEntrypoint = async (
     return emitNoIdentityContainment(first, options, argv.includes("--json"));
   }
   const entrypoint = createEntrypoint(options);
+  const stepVerb = first === "step" ? stepVerbOf(tokens) : undefined;
   // The offline fence-wait bound is resolved once, after the brand is known and
-  // before any command parser runs (GH-518 DEC-03).
+  // before any command parser runs (GH-518 DEC-03, GH-616 DEC-01). The unasked
+  // step done default is the declared 2,500 ms; every other invocation keeps
+  // the 8,000 ms default.
   const fenceWaitMs = resolveFenceWait(
     fenceWait.fenceWaitMs,
     options.environment,
     entrypoint.brand,
+    first === "step" && stepVerb === "done" ? STEP_DONE_FENCE_WAIT_MS : DEFAULT_FENCE_WAIT_MS,
   );
 
   if (first === "--version") {
@@ -631,7 +642,6 @@ export const runEntrypoint = async (
       : commandArgv;
 
   const command = first;
-  const stepVerb = command === "step" ? stepVerbOf(tokens) : undefined;
   // One run identity per invocation, generated before composition so capture
   // paths composed for this command can join the audit ledger's record.
   const runId = (options.newRunId ?? (() => globalThis.crypto.randomUUID()))();

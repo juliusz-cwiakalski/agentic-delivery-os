@@ -1,0 +1,44 @@
+=================== REMOVAL COPY (merge-base source 3d6be51dd + HEAD test files): bun test tests/behaviour/state-fence-wait.test.ts
+error: expect(received).toBe(expected)
+(fail) GH-616 TC-03 resolveFenceWait invocation default table > step done default 2500, other command default 8000, flag over environment, cap 30000, zero and invalid fallback [0.42ms]
+error: expect(received).toBe(expected)
+(fail) GH-616 TC-04 state.lock.busy names effective bound and maxWaitMs 30000 > central acquireFence refusal location carries bound 2500 and maxWaitMs 30000 read directly [0.69ms]
+error: expect(received).toBe(expected)
+(fail) GH-616 TC-04 state.lock.busy names effective bound and maxWaitMs 30000 > step done envelope and printed refusal name effective bound, waited, attempts and maxWaitMs 30000; --no-wait reads bound 0 and maxWaitMs 30000 distinctly [2639.76ms]
+ 9 pass
+ 3 fail
+Ran 12 tests across 1 file. [12.01s]
+=================== REMOVAL COPY (merge-base source 3d6be51dd + HEAD test files): bun test tests/structure/contract-production-composition.test.ts
+error: expect(received).toBe(expected)
+(fail) GH-616 step done fence wait lift (TC-01, TC-02) > no --wait-ms and no JAISHIP_STATE_FENCE_WAIT_MS keeps the 2500 ms default bound and refuses state.lock.busy within stateWriteMs 6000 ms with no partial state or commit [2567.52ms]
+error: step done failed: {"code":"state.lock.busy","category":"transient","retryable":true,"consequence":"not_landed","remediationHint":"Wait for the current writer to release the state fence, then acquire and retry.","summary":"state.lock.busy; bound 2500; waited 2500 ms; attempts 10","bound":2500,"attempts":10,"elapsedMs":2500
+(fail) GH-616 step done fence wait lift (TC-01, TC-02) > --wait-ms 5000 waits past 2500 ms against a held fence released before 5000 ms and lands one step.done event and one commit [3283.20ms]
+error: step done failed: {"code":"state.lock.busy","category":"transient","retryable":true,"consequence":"not_landed","remediationHint":"Wait for the current writer to release the state fence, then acquire and retry.","summary":"state.lock.busy; bound 2500; waited 2500 ms; attempts 10","bound":2500,"attempts":10,"elapsedMs":2500
+(fail) GH-616 step done fence wait lift (TC-01, TC-02) > JAISHIP_STATE_FENCE_WAIT_MS=5000 waits past 2500 ms against a held fence released before 5000 ms and lands one step.done event and one commit [3286.74ms]
+ 38 pass
+ 3 fail
+Ran 41 tests across 1 file. [36.52s]
+=================== REMOVAL COPY (merge-base source 3d6be51dd + HEAD test files): bun test tests/structure/state-scope.test.ts
+error: expect(received).toEqual(expected)
+(fail) TC-STATE-023 foundation scope > state consumers are exactly the documented GH-179 surface [9.48ms]
+ 12 pass
+ 1 fail
+Ran 13 tests across 1 file. [437.00ms]
+=================== REMOVAL COPY (merge-base source 3d6be51dd + HEAD test files): bun test tests/checks/agent-role-conformance.test.ts
+error: .opencode/agents/coder.md
+(fail) GH-616 AC-05 the coder turn-discipline asks once for a longer wait > TC-05 both files instruct asking once for a longer wait and a typed blocker on a second refusal [1.55ms]
+error: .opencode/agents/coder.md
+(fail) GH-616 AC-05 the coder turn-discipline asks once for a longer wait > TC-05 both files reject the old same-command-once-more retry-loop wording [0.34ms]
+ 27 pass
+ 2 fail
+Ran 29 tests across 1 file. [78.00ms]
+=================== REMOVAL COPY (merge-base source 3d6be51dd + HEAD test files): bun test tests/checks/doc-conformance.test.ts
+error: expect(received).toEqual(expected)
+(fail) GH-616 TC-06 the ten current-truth pages pin the step done fence wait lift > the ten declared pages carry every required phrase and no stale denial [9.95ms]
+error: expect(received).toEqual(expected)
+(fail) GH-616 TC-06 the ten current-truth pages pin the step done fence wait lift > the stale arms are non-vacuous, fail by name, and never flag the frozen sentence [690.89ms]
+error: expect(received).toEqual(expected)
+(fail) GH-616 TC-06 the five-package minor changeset shape is pinned > the five fixed packages sit at minor with testkit absent and a non-empty body [0.92ms]
+ 143 pass
+ 3 fail
+Ran 146 tests across 1 file. [7.79s]

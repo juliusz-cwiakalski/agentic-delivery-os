@@ -509,6 +509,38 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
     return { capsule, requests };
   };
 
+  const runHuman = async (
+    argv: readonly string[],
+    runtime: Parameters<typeof createVerifyCommandDefinition>[0],
+    options: {
+      readonly overrideHumanText?: () => string | undefined;
+    } = {},
+  ): Promise<{ readonly exitCode: number; readonly stdout: string; readonly stderr: string }> => {
+    const stdout = bufferSink();
+    const stderr = bufferSink();
+    const definition = createVerifyCommandDefinition(runtime);
+    const program: CommandProgram = {
+      commands: {
+        verify:
+          options.overrideHumanText === undefined
+            ? definition
+            : { ...definition, humanText: options.overrideHumanText },
+      },
+    };
+    const exitCode = await runCli(
+      argv,
+      { stdout, stderr },
+      {
+        brand: SYNTHETIC_BRAND,
+        clock: { now: () => 1 },
+        newRunId: () => "run-quality-gates",
+        secrets: [],
+        program,
+      },
+    );
+    return { exitCode, stdout: stdout.value, stderr: stderr.value };
+  };
+
   const qualityRuntime = (
     capsule: CapsuleProducerPort,
     reads: { lifecycle: number; provider: number; verification: number },
@@ -772,6 +804,132 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
     expect(data.gates?.every((gate) => gate.verdict === "pass")).toBe(true);
     expect(data.capsule?.appended).toBe(false);
     expect(data.capsule?.code).toBe("capsule.append-failed");
+  });
+
+  test("GH-617 a green post-record human render failure exits 0 with the post-success warning", async () => {
+    const { capsule, requests } = recorder();
+    const reads = { lifecycle: 0, provider: 0, verification: 0 };
+    const thrownMessage = "planted post-record render failure";
+    const outcome = await runHuman(
+      ["verify", "gates", "GH-617", "--quality-gates"],
+      qualityRuntime(capsule, reads),
+      {
+        overrideHumanText: () => {
+          throw new TypeError(thrownMessage);
+        },
+      },
+    );
+    expect(outcome.exitCode).toBe(0);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.kind).toBe("gate.outcome");
+    expect(requests[0]?.payload).toMatchObject({
+      gateSet: "delivery.quality-gates.v1:tests,lint",
+      gates: [
+        { gateId: "tests", verdict: "pass" },
+        { gateId: "lint", verdict: "pass" },
+      ],
+    });
+    expect(outcome.stderr).toContain(
+      `${SYNTHETIC_BRAND.binaryName}: warning: post-success-render-failed`,
+    );
+    expect(outcome.stderr).not.toContain("fallback.internal");
+    expect(outcome.stderr).not.toContain(thrownMessage);
+    expect(outcome.stdout).not.toContain("fallback.internal");
+    expect(outcome.stdout).not.toContain(thrownMessage);
+    expect(JSON.parse(outcome.stdout)).toMatchObject({
+      target: "gates",
+      mode: "quality-gates",
+      gateSet: "delivery.quality-gates.v1:tests,lint",
+      summary: { gates: 2, passed: 2, failed: 0, unknown: 0 },
+      gates: [
+        { id: "tests", verdict: "pass", reason: "aggregate-check-passed" },
+        { id: "lint", verdict: "pass", reason: "aggregate-check-passed" },
+      ],
+    });
+  });
+
+  test("GH-617 the delivered quality-gates human render prints the bounded summary", async () => {
+    const { capsule, requests } = recorder();
+    const reads = { lifecycle: 0, provider: 0, verification: 0 };
+    const outcome = await runHuman(
+      ["verify", "gates", "GH-617", "--quality-gates"],
+      qualityRuntime(capsule, reads),
+    );
+    expect(outcome.exitCode).toBe(0);
+    expect(requests).toHaveLength(1);
+    expect(outcome.stderr).toBe("");
+    expect(outcome.stdout).toBe(
+      [
+        `${SYNTHETIC_BRAND.binaryName} verify gates GH-617  quality-gates  pass  2/2`,
+        "boundMs=3600000 origin=default",
+        "elapsedMs=0",
+        "tests  pass  reason=aggregate-check-passed",
+        "lint  pass  reason=aggregate-check-passed",
+      ].join("\n") + "\n",
+    );
+  });
+
+  test("GH-617 a post-success render failure on user-validation data preserves the projection and data", async () => {
+    const stdout = bufferSink();
+    const stderr = bufferSink();
+    const thrownMessage = "planted non-success render failure";
+    const payload = { verdict: "fail", marker: "preserved-user-validation-data" };
+    const program: CommandProgram = {
+      commands: {
+        probe: {
+          humanSuccess: true,
+          handler: () => ({ data: payload }),
+          exitProjection: () => "user-validation",
+          humanText: () => {
+            throw new TypeError(thrownMessage);
+          },
+        },
+      },
+    };
+    const exitCode = await runCli(
+      ["probe"],
+      { stdout, stderr },
+      {
+        brand: SYNTHETIC_BRAND,
+        clock: { now: () => 1 },
+        newRunId: () => "run-gh617-projection",
+        secrets: [],
+        program,
+      },
+    );
+    expect(exitCode).toBe(1);
+    expect(JSON.parse(stdout.value)).toEqual(payload);
+    expect(stderr.value).toContain(
+      `${SYNTHETIC_BRAND.binaryName}: warning: post-success-render-failed`,
+    );
+    expect(stdout.value + stderr.value).not.toContain("fallback.internal");
+    expect(stdout.value + stderr.value).not.toContain(thrownMessage);
+  });
+
+  test("GH-617 the delivered quality-gates human run discloses a failed capsule append", async () => {
+    const throwingCapsule: CapsuleProducerPort = {
+      append: () => {
+        throw new Error("the capsule is offline");
+      },
+    };
+    const reads = { lifecycle: 0, provider: 0, verification: 0 };
+    const outcome = await runHuman(
+      ["verify", "gates", "GH-617", "--quality-gates"],
+      qualityRuntime(throwingCapsule, reads),
+    );
+    expect(outcome.exitCode).toBe(0);
+    expect(outcome.stderr).toBe("");
+    expect(outcome.stdout).toBe(
+      [
+        `${SYNTHETIC_BRAND.binaryName} verify gates GH-617  quality-gates  pass  2/2`,
+        "boundMs=3600000 origin=default",
+        "elapsedMs=0",
+        "tests  pass  reason=aggregate-check-passed",
+        "lint  pass  reason=aggregate-check-passed",
+        "capsule: not appended (capsule.append-failed)",
+      ].join("\n") + "\n",
+    );
+    expect(outcome.stdout.split("capsule: not appended (capsule.append-failed)")).toHaveLength(2);
   });
 
   const finishedQualitySteps = [

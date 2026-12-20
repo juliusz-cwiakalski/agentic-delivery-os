@@ -1,0 +1,73 @@
+GH-616 readiness round 2 — delta and verification evidence (pre-code-reader, 2026-12-19)
+
+## Delta read
+- contract revision 5 (commit 2defe055d, the round-1 read) -> revision 15 (HEAD 50dbed9bf at read time).
+- Between them: e0588a939 (contract reopen), nine `contract revise` / `contract set` commits, fd2b59536
+  (publish blockers), ff006b770 (blockers answer), 4d5a5ff61 (pm-notes), 50dbed9bf (contract complete).
+- `git diff --stat 2defe055d..HEAD -- packages tests scripts doc/spec doc/guides .opencode .changeset`
+  -> empty: no source or system-spec delta. Merge base 3d6be51dd unchanged.
+- Leaf comparison of the two contract revisions (parsed YAML): 90 leaves added, 0 removed, 76 changed, in
+  goal.statement, goal.scope.in[2], API-2, API-4, squash.commitMessage, deliveryRequest.description,
+  VFACT-06, AC-04, AC-06, AC-08, DEC-02, DEC-04, DEC-06, DEC-07, PROOF-02, PROOF-04, PROOF-06, PROOF-08,
+  TC-02, TC-04, TC-06, TC-07, PH-01-S04, PH-01-S05, PH-02 (goal, paths, verify), PH-02-S03, PH-02-S04,
+  PH-02-S05, PH-04-S03, PH-05-S01, PH-05-S02, command cmd-state-contract (added), 37 impactAnswers (added),
+  RSK-02, RSK-04, RSK-05 and all three notes. flags.active, goal.docs, PH-03, PH-04 paths and PH-05 paths
+  are unchanged.
+- Ticket GH-616: updatedAt 2026-12-19T11:43:32Z, zero comments, four acceptance criteria unchanged.
+
+## Gates recorded on the capsule (events.jsonl)
+- sequence 41  change.lint.v1       head ce1ee9103  all gates pass (paths, commands, measures: warn)
+- sequence 42  change.preflight.v1  head 4d5a5ff61  citations, versions, commands, literals, gates,
+                                                   obligations, impact: pass; typed-block: skipped
+                                                   (the tracker could not be read)
+- .ai/local/pm-notes-preflight-r2.log: `preflight GH-616 verdict=pass checks=8 misses=0`,
+  `check=commands status=pass checked=50` (every command exit 0, including the new
+  `bun test tests/structure/state-contract.test.ts`), `EXIT:0`.
+
+## Read-only commands run this round
+- jaiship context bundle GH-616 --for pre-code-reader --ref GH-616 -> revision=15, shape=phased,
+  flags contract, thin-coverage, data, protected-path, irreversible, state=pre_code_read, missing: none.
+- jaiship plan validate GH-616 -> verdict=valid artifact=yaml:chg-GH-616-contract.yaml tier=full
+  readyForDevelopment=true
+- jaiship review rounds allowed GH-616 --reader pre-code-reader --round 2 -> allowed=yes
+- jaiship review finding list GH-616 -> 8 raised before the round; 10 after it.
+- jaiship blockers list GH-616 -> revision 2 (questions: [], decisions: []).
+- jaiship brief change GH-616 -> `irreversible  unmet: a rollback plan, sign-off`;
+  owner add-ons: irreversible/sign-off due pr (unmet), protected-path owner gate due pr (not applicable).
+- bun test tests/structure/state-contract.test.ts -> 29 pass, 0 fail at 50dbed9bf.
+
+## Facts verified against the source (unchanged since round 1)
+- The refusal detail a caller reads is built once:
+  packages/cli/src/edge.ts:1274-1283 stateBatchDetail -> :1371 detail ->
+  packages/cli/src/production.ts:11067-11072 and :11157-11162 (code, detail, location) ->
+  packages/cli/src/commands/step.ts:237-245 refusalOf, used at :771 and :869 ->
+  packages/cli/src/index.ts:812-853 (human text and the busy envelope projection).
+  stateBatchDetail is a module-private const; nothing else builds `; bound ...; waited ... ms; attempts`.
+- No test under tests/ pins the `; bound` / `waited N ms` summary format; no page under doc/ states it.
+- The ten goal.docs pages contain exactly the nine GH543_PAGES pages
+  (tests/checks/doc-conformance.test.ts:4975-4985), each carrying GH543_BOUNDARY once;
+  doc/planning/oss-tooling/milestones/m6/commands/state.md carries none. The GH-543 stale list
+  (:5002-5010) names admission-guard and inline-execution wording only, so the adjacent qualifier
+  sentence does not collide with it.
+- Owner add-on rule: packages/core/src/domain/change-brief.ts:471-508 — the irreversible sign-off is
+  applicable whenever the flag is active and met only by a recorded `irreversible` signature; the
+  protected-path owner gate is applicable only when the diff touches the map.
+  `blockers sync` (packages/cli/src/commands/blockers.ts:702-760) materializes every applicable unmet
+  gate that is not already stored as a question.
+  Guards: packages/core/src/domain/workflow-state.ts:491-492 (dod and pr read ownerGatesCleared).
+  Signatures: packages/cli/src/production.ts:11531-11545 (revision-less change.classified events).
+- This change's owner-gate history:
+  fd2b59536 2026-12-19 18:47:26 +0100 feat(change): publish blockers -> chg-GH-616-open-items.yaml
+    revision 1, question 1 `owner gate: irreversible requires sign-off`, owner `owner`,
+    askedAt 2026-12-19T17:47:20.497Z (no .changeset path in the diff).
+  ff006b770 2026-12-19 18:50:00 +0100 feat(change): blockers answer -> `Answer: CEO-agent approved under
+    user-delegated autonomous authority. ...`, revision 2, questions []. No `--flag irreversible`, so no
+    new change.classified event (events.jsonl still holds sequences 10 and 11 only, both revision 3).
+  contract.written revision 8 (decisions) at 17:57:35Z, after both commits.
+
+## Live refusals met while recording this round
+- 20 `review finding withdraw` attempts at `--wait-ms 30000`: 7 landed, 13 refused with
+  `jaiship: state.lock.busy / summary: state.lock.busy; bound 30000; waited 30000 ms; attempts 64` while
+  six other lanes wrote on this host. RFIND-03 was refused four times and stays raised.
+- At the cap the printed refusal states the bound it waited but not that 30000 ms is the largest askable
+  wait, which is the ticket's case.

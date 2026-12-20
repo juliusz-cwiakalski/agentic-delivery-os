@@ -208,6 +208,11 @@ type QualityGatesHumanData = {
   readonly summary?: {
     readonly gates?: number;
     readonly passed?: number;
+    readonly failed?: number;
+  };
+  readonly capsule?: {
+    readonly appended?: boolean;
+    readonly code?: string;
   };
 };
 
@@ -230,12 +235,17 @@ const renderQualityGatesReportHuman = (data: QualityGatesHumanData, brand: strin
   const verdict = failed > 0 ? "fail" : "pass";
   const total = data.summary?.gates ?? data.gates?.length ?? 0;
   const passed = data.summary?.passed ?? (verdict === "pass" ? total : 0);
+  const capsule =
+    data.capsule?.appended === false
+      ? [`capsule: not appended (${data.capsule.code ?? "unknown"})`]
+      : [];
   const lines = [
     `${brand} verify gates ${data.changeRef}  quality-gates  ${verdict}  ${String(passed)}/${String(total)}`,
     `boundMs=${String(data.boundMs ?? 0)} origin=${data.boundOrigin ?? "default"}`,
     `elapsedMs=${String(data.elapsedMs ?? 0)}`,
     ...qualityGatesStepLines(data.steps ?? []),
     ...qualityGatesGateLines(data.gates ?? []),
+    ...capsule,
   ];
   return `${lines.join("\n")}\n`;
 };

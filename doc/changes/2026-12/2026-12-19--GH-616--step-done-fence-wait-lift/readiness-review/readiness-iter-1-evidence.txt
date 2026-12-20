@@ -1,0 +1,54 @@
+# GH-616 readiness round 1 — reproduction and base-green evidence (pre-code-reader, 2026-12-19)
+
+## Scratch reproduction (bun test over a scratch file outside the repository; GH-543 scratch scaffolding copied from tests/structure/contract-production-composition.test.ts; writes only under tmp/tmpdir and the session temp dir)
+
+REPRO A invocation-fact fenceWaitMs=10000 (composer) | exit=2 | wallMs=2548 | code=state.lock.busy | bound=2500 | attempts=10 | elapsedMs=2500 | maxWaitMs=undefined | errorKeys=["code","category","retryable","consequence","remediationHint","summary","bound","attempts","elapsedMs"]
+REPRO B --wait-ms 10000 (entrypoint) | exit=2 | wallMs=2530 | code=state.lock.busy | bound=2500 | attempts=10 | elapsedMs=2500 | maxWaitMs=undefined | errorKeys=["code","category","retryable","consequence","remediationHint","summary","bound","attempts","elapsedMs"]
+REPRO C env STATE_FENCE_WAIT_MS=10000 (entrypoint) | exit=2 | wallMs=2520 | code=state.lock.busy | bound=2500 | attempts=10 | elapsedMs=2500 | maxWaitMs=undefined | errorKeys=["code","category","retryable","consequence","remediationHint","summary","bound","attempts","elapsedMs"]
+REPRO D unasked (entrypoint) | exit=2 | wallMs=2527 | code=state.lock.busy | bound=2500 | attempts=10 | elapsedMs=2501 | maxWaitMs=undefined | errorKeys=["code","category","retryable","consequence","remediationHint","summary","bound","attempts","elapsedMs"]
+ 4 pass
+ 0 fail
+Ran 4 tests across 1 file. [10.85s]
+exit=0
+REPRO E human exit=2
+REPRO E human stdout<<<
+REPRO E human stderr<<<
+ 1 pass
+ 0 fail
+Ran 1 test across 1 file. [3.00s]
+exit=0
+
+## Human (non-JSON) rendering
+REPRO E human stderr<<<
+example-product: state.lock.busy
+summary: state.lock.busy; bound 2500; waited 2500 ms; attempts 10
+no resident state service is live: using the offline O(1) file path
+
+
+## Base-green runs on the merge base (3d6be51dd, worktree HEAD cca23a37d)
+- bun test tests/behaviour/state-fence-wait.test.ts tests/behaviour/state-telemetry.test.ts tests/checks/agent-role-conformance.test.ts tests/checks/contract-plugin-current.test.ts tests/structure/content-inventory.test.ts
+ 75 pass
+ 0 fail
+ 737 expect() calls
+Ran 75 tests across 5 files. [14.47s]
+exit=0
+- bun test tests/checks/doc-conformance.test.ts
+ 140 pass
+ 0 fail
+ 863 expect() calls
+Ran 140 tests across 1 file. [6.27s]
+exit=0
+- bun test tests/structure/contract-production-composition.test.ts -t 'GH-543 production step done bounded fence wait|GH-543 fence-wait clamp is scoped to step done'
+ 36 filtered out
+ 0 fail
+ 31 expect() calls
+Ran 2 tests across 1 file. [5.82s]
+exit=0
+- pnpm typecheck
+packages/cli typecheck: Done
+exit=0
+
+## Live refusal met while recording this round (jaiship review finding add-batch --wait-ms 30000, first attempt)
+jaiship: state.lock.busy
+summary: state.lock.busy; bound 30000; waited 30000 ms; attempts 64
+no resident state service is live: using the offline O(1) file path
