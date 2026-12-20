@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-628"
-revision: 3
+revision: 4
 generatedBy: "contract revise@0.1.0"
 title: "Land one finding's coherent contract revise set in one call with named form refusals"
 kind: "fix"
@@ -98,7 +98,7 @@ proofs:
     - {id: "TC-01", path: "tests/behaviour/contract-cli-revise.test.ts", case: "one `sections` revise form edits two or more sections and two or more existing items in one call, returns arm contract, bumps revision by one, reports both written sections, creates one commit and one contract.written event, and preserves every existing identifier"}
     - {id: "TC-02", path: "tests/behaviour/contract-write-refusals.test.ts", case: "a multi-section revise form with one invalid item is refused whole at the invariant-gate field with zero bytes, no event and no commit, and the corrected form later lands one revision while the existing write-transaction suite stays green"}
     - {id: "TC-03", path: "tests/behaviour/contract-write-refusals.test.ts", case: "with injected ImpactFacts a multi-section revise leaving an impact pin undeclared is refused change.impact.undeclared with zero side effects while the same multi-section set declaring the pinning path in work lands one revision"}
-    - {id: "TC-04", path: "tests/behaviour/contract-cli-revise.test.ts", case: "human stderr and --json envelope summary name the failing field/key and accepted values for an undeclared form key, a revise form with no section and an unknown section name, with zero bytes written"}
+    - {id: "TC-04", path: "tests/behaviour/contract-cli-revise.test.ts", case: "human stderr and --json envelope summary name the failing field/key and accepted values for an undeclared top-level form key, an undeclared field inside a revise form item parsed by contract-document.ts, a revise form with no section and an unknown section name, with zero bytes written"}
     - {id: "TC-05", path: "tests/behaviour/contract-cli-revise.test.ts", case: "legacy single-section revise forms with section/supersedes and --section/--id keep today's revision, reason, finding, supersede and replay behaviour and existing tests stay green"}
     - {id: "TC-06", path: "tests/behaviour/contract-cli-revise.test.ts", case: "whitespace-normalized .opencode/agents/contract-author.md and .ados-claude/agents/contract-author.md contain the multi-section `sections` revise-form wording in <finding_disposition>, process step 8 and the notes bullet and contain no `where the grammar permits`"}
     - {id: "TC-07", path: "tests/behaviour/contract-cli-revise.test.ts", case: "whitespace-normalized doc/spec/features/feature-contract.md names the multi-section `sections` revise form, one revision preserving identifiers, the named refusal shape and unchanged single-section form, and contains no `where the grammar permits`"}
