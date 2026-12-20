@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 67
+revision: 68
 generatedBy: "contract revise@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
@@ -47,7 +47,7 @@ criteria:
   - {id: "AC-02", type: "example", statement: "Given a resolved bound, when quality-gates runs, then it is passed as timeout and printed; production reads the key and shared run file, appends one JSONL line atomically, independent writer processes append concurrently without interleaved or torn lines, and the parser skips malformed or torn lines."}
   - {id: "AC-03", type: "example", statement: "Given a finished step before a later timeout or failure, when the run ends, then no data returns while green data and accepted gate.outcome carry elapsedMs and finished {step, verdict} entries, gate identity and exit 1 stay, and an unchanged-head repeat appends no second gate.outcome event."}
   - {id: "AC-04", type: "example", statement: "Existing verify-gates, quality-gates, inventory and operator-invariance suites stay green, and gate identity, reason vocabulary, error table, declared step list and merge battery remain unchanged."}
-  - {id: "AC-05", type: "example", statement: "Given the reconciled docs, when doc-conformance runs, then feature-verify-gates states the 3600000 ms floor, key, formula, printed bound and timed-out carrier, feature-config-layer tables five verify keys, and the updated recorder and key-count pins pass."}
+  - {id: "AC-05", type: "example", statement: "Given the reconciled docs, when doc-conformance runs, then feature-verify-gates states the 3600000 ms floor, key, formula, printed bound and timed-out carrier, feature-config-layer tables five verify keys, feature-state-layer lists the repository-shared quality-gates-runs.jsonl store and torn-line skip, and the updated phrase pins pass."}
   - {id: "AC-06", type: "example", statement: "Given the completed change, when the aggregate gate runs, then `.changeset/gh-614-quality-gates-bound-minor.md` lists the five fixed-group packages at minor, changeset-precheck passes, and ts-aggregate exits 0."}
   - {id: "AC-07", type: "example", statement: "Given the extended gate.outcome allowlist, when capsule-contract and preflight-pass run, then required three and optional seven keys include elapsedMs and steps, strict append accepts the extended payload, undeclared keys refuse capsule.invalid-vocabulary, and preflight's three-key payload stays accepted."}
   - {id: "AC-08", type: "example", statement: "Given the reconciled capsule docs, when doc-conformance and t5-current-truth run, then feature-capsule states seven optional gate.outcome keys including elapsedMs and steps with the closed set preserved, and the updated capsule phrase pins pass."}
