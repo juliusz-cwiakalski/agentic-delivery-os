@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-629"
-revision: 1
+revision: 2
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-241eac94eea7ef94188e9c3c8a77e780"
+  key: "idem-ce49db9450396757bde7f5d65e954664"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Readiness-reviewer seat model (zai-coding-plan/glm-5.4) is exhausted until 2026-12-25 13:53:15; two pre-code reading round-1 delegations failed with Weekly/Monthly Limit Exhausted. Restore readiness-reviewer capacity (wait for reset or move the seat to an available model) and resume the lane at pre_code_read round 1."
-    owner: "owner"
-    askedAt: "2026-12-20T09:25:25.264Z"
-    expires: "2026-12-26T00:00:00Z"
-    default: "Wait for the zai-coding-plan quota reset at 2026-12-25T13:53:15 and resume the GH-629 lane at pre_code_read round 1; contract revision 3 and lint/plan/preflight are green."
+questions: []
 decisions: []
