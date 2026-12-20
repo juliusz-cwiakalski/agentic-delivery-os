@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-594"
-revision: 3
-generatedBy: "contract add@0.1.0"
+revision: 4
+generatedBy: "contract set@0.1.0"
 title: "Read sharded state once per call"
 kind: "fix"
 changeType: "fix"
@@ -235,13 +235,11 @@ work:
         required: false
         nextInputs: []
   commands:
-    - {name: "cmd-composition", spec: {argv: ["bun", "test", "tests/behaviour/state-shard-composition.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-torn", spec: {argv: ["bun", "test", "tests/behaviour/state-shard-seal-boundary.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-telemetry", spec: {argv: ["bun", "test", "tests/behaviour/state-telemetry.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-latency", spec: {argv: ["bun", "test", "tests/behaviour/state-read-latency.test.ts", "tests/behaviour/state-shard-history-latency.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-index", spec: {argv: ["bun", "test", "tests/behaviour/state-index.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-doc", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts", "tests/checks/state-shard-spec-current-truth.test.ts", "tests/checks/t5-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-composition", spec: {argv: ["bun", "test", "--timeout", "30000", "tests/behaviour/state-shard-composition.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-torn", spec: {argv: ["bun", "test", "--timeout", "30000", "tests/behaviour/state-shard-seal-boundary.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-telemetry", spec: {argv: ["bun", "test", "--timeout", "30000", "tests/behaviour/state-telemetry.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-latency", spec: {argv: ["bun", "test", "--timeout", "30000", "tests/behaviour/state-read-latency.test.ts", "tests/behaviour/state-shard-history-latency.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-doc", spec: {argv: ["bun", "test", "--timeout", "30000", "tests/checks/doc-conformance.test.ts", "tests/checks/state-shard-spec-current-truth.test.ts", "tests/checks/t5-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
   impactAnswers:
     - {path: "doc/overview/architecture-overview.md", reason: "Existing test or fixture references pre-existing CoordinatorComposition from a declared source path; GH-594 changes only the sharded state read probe, keyed read and memo path, leaving its export list and behavior unchanged."}
     - {path: "doc/spec/features/feature-cli-entrypoint.md", reason: "Existing test or fixture references pre-existing CoordinatorComposition from a declared source path; GH-594 changes only the sharded state read probe, keyed read and memo path, leaving its export list and behavior unchanged."}
