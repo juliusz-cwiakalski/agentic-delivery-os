@@ -23,7 +23,10 @@
         "contract projection",
         "light change",
         "second reviewer seat",
-        "review rounds allowed"
+        "review rounds allowed",
+        "The orchestrator delegates every gate run to `@runner` and starts none itself",
+        "`@runner` is the role that starts a gate battery",
+        "CI-only `jaiship verify gates <workItemRef> --head <sha>` read remains a read, not a battery"
       ],
       "forbidden": [
         "Record decisions as they happen",
@@ -49,9 +52,22 @@
         "contract projection",
         "light change",
         "first reader",
-        "obligation mutate"
+        "obligation mutate",
+        "The orchestrator delegates every gate run to `@runner` and starts none itself",
+        "`@runner` is the role that starts a gate battery",
+        "CI-only `jaiship verify gates <workItemRef> --head <sha>` read remains a read, not a battery"
       ],
       "forbidden": ["chg-<workItemRef>-plan.yaml"]
+    },
+    {
+      "path": ".opencode/agents/runner.md",
+      "kind": "lifecycle",
+      "required": [
+        "You are the role that starts a gate battery",
+        "You stay a neutral executor for requested commands",
+        "the orchestrator delegates every gate run to `@runner` and starts none itself"
+      ],
+      "forbidden": ["changeset before the first gate run"]
     },
     {
       "path": ".opencode/agents/committer.md",
@@ -78,7 +94,10 @@
         "preflight <workItemRef>",
         "contract projection",
         "light change",
-        "carries the ticket and the card"
+        "carries the ticket and the card",
+        "The orchestrator delegates every gate run to `@runner` and starts none itself",
+        "`@runner` is the role that starts a gate battery",
+        "CI-only `jaiship verify gates <workItemRef> --head <sha>` read remains a read, not a battery"
       ],
       "forbidden": ["commit per task", "chg-<workItemRef>-plan.yaml", "/write-plan"]
     },
