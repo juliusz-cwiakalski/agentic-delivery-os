@@ -108,8 +108,20 @@ in the data file before it gets a narrow run.
   is required before the pull request. After a red record the fixer verifies
   with the affected selection and does not add a whole-battery run of its own;
   the PM then takes one fresh full record. The PM's gates-state conventions run
-  (at `pm.md:459` / `doc/guides/change-lifecycle.md` line 410) and a true
-  one-run cap are recorded as out-of-scope follow-ups.
+  (the `@pm invokes @runner` line in the `quality_gates` section of
+  `doc/guides/change-lifecycle.md` and the `Delegate to @runner to run
+  builds/tests/lint per repo conventions` instruction in `pm.md` step 8) and a
+  true one-run cap are recorded as out-of-scope follow-ups.
+- The orchestrator delegates every gate run to `@runner` and starts none
+  itself; `@runner` is the role that starts a gate battery while staying a
+  neutral executor for requested commands except this gate-battery starter rule.
+  A battery-starting `verify gates` call acquires the per-lane unrecorded-battery
+  marker at `<roots.projectRoot>/gate-batteries/<changeRef>.json` before the
+  first battery read or spawn, refuses a second call for the same lane with
+  `verify.gates.unavailable` at exit `2`, reports a stale marker `overStale`
+  with liveness-confirmed operator-removal recovery and never steals it, and
+  exempts the `--head` read and the unguarded `verify gate-run`, `/check` and
+  `/check-fix` runs.
 
 ## Conventions
 

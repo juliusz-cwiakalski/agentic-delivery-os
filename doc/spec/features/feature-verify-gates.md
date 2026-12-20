@@ -6,9 +6,9 @@ created: 2026-10-31
 last_updated: 2026-12-20
 owners: ["engineering"]
 service: delivery-os
-summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the additive non-head `--quality-gates` lifecycle recorder that runs `package.json` `scripts.check` once, reads parsed test-execution counts and recorded obligation statuses for the execution-evidence gate when composed, and appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite while writing no merge record and reading no ledger or CI, its green post-record exit `0` with a bounded deterministic `--quality-gates` human summary and the `post-success-render-failed` warning identity on a post-record presentation failure, the two-leg obligation runner and its closed statuses and red kinds, audited obligation waivers, the obligation watchlist and its owner gates, the reviewer's fault-set and removal mutation check, and the host-level evidence vault with provenance, trust levels, retention, caps and availability, the declared fast and full gate tiers with their gate-set identities, the product tree, merge-base and toolchain identities with their exclusion rule, the identity-scoped reuse of a green full-tier outcome, and the `verify gate-run` verb, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits."
+summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the per-lane in-flight gate-battery guard over `<roots.projectRoot>/gate-batteries/<changeRef>.json` (exclusive acquire `wx` mode `0600`, `4,200,000` ms staleness above the `3,600,000` ms aggregate timeout, fail-closed I/O and corrupt refusal, `overStale` liveness-confirmed operator-removal recovery, refusal summary plus wait/removal `remediationHint`, zero persisted record and telemetry) guarding the battery-starting `verify gates` modes while `--head`, `verify gate-run`, `/check` and `/check-fix` stay exempt or unguarded, the additive non-head `--quality-gates` lifecycle recorder that runs `package.json` `scripts.check` once, reads parsed test-execution counts and recorded obligation statuses for the execution-evidence gate when composed, and appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite while writing no merge record and reading no ledger or CI, its green post-record exit `0` with a bounded deterministic `--quality-gates` human summary and the `post-success-render-failed` warning identity on a post-record presentation failure, the two-leg obligation runner and its closed statuses and red kinds, audited obligation waivers, the obligation watchlist and its owner gates, the reviewer's fault-set and removal mutation check, and the host-level evidence vault with provenance, trust levels, retention, caps and availability, the declared fast and full gate tiers with their gate-set identities, the product tree, merge-base and toolchain identities with their exclusion rule, the identity-scoped reuse of a green full-tier outcome, and the `verify gate-run` verb, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits."
 links:
-  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-582", "GH-617"]
+  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-597", "GH-617", "GH-582"]
   related_decisions: ["ADR-0003", "ADR-0006", "TDR-0005", "TDR-0032", "TDR-0094"]
   contracts:
     - "packages/core/src/contracts/verify-gates.ts"
@@ -140,7 +140,7 @@ envelope, so it can never be consumed as merge evidence. `merge` and
 evidence. It resolves the repository's declared aggregate quality command — the
 root `package.json` `scripts.check` entry the `verify.suite-map` local suite set
 pins — and runs it once as `bun run check` through the delivered bounded spawn
-(`QUALITY_GATES_TIMEOUT_MS` 1 800 000 ms with `QUALITY_GATES_PAYLOAD_CAP_BYTES`
+(`QUALITY_GATES_TIMEOUT_MS` 3 600 000 ms with `QUALITY_GATES_PAYLOAD_CAP_BYTES`
 1 048 576 bytes of captured payload). It reads the declared local suite set from
 `verify.suite-map`; an absent declaration or an empty local set is
 `config.value.invalid` with no gate recorded.
@@ -246,6 +246,54 @@ slot, emit no waiting line and are uncoordinated and unchanged. Different host
 roots (for example an isolated `JAISHIP_STATE_DIR`) do not coordinate with each
 other, so the rule is a recorder limit and not a host-wide guarantee for every
 battery starter.
+
+### Per-lane in-flight gate-battery guard
+
+A lane has at most one gate battery in flight at a time. Every battery-starting
+`verify gates` call acquires a per-lane marker before the first battery read or
+spawn: the default merge battery (single-target and member-set) and the
+`--quality-gates` lifecycle recorder. The marker is a host-local file at
+`<roots.projectRoot>/gate-batteries/<changeRef>.json` (schema
+`delivery.gate-battery.v1`, carrying `lane`, `mode` and `startedAtMs`), keyed
+strictly on `roots.projectRoot` — the clone-keyed project state root
+`<hostRoot>/projects/<cloneKey>` for a project scope, or `<hostRoot>/unbound`
+for an unbound scope (never `projects/unbound`). It lives outside the change
+folder and is never a state-ledger record kind. Acquisition creates the marker
+directory and the marker file exclusively (`wx`, mode `0600`); a concurrent
+call for the same lane fails closed.
+
+When the marker already exists, the guard reads it and computes
+`ageMs = nowMs - startedAtMs` and `overStale = ageMs > VERIFY_GATES_BATTERY_STALE_MS`.
+The staleness window `VERIFY_GATES_BATTERY_STALE_MS` is `4,200,000` ms, ten
+minutes above the `QUALITY_GATES_TIMEOUT_MS` `3,600,000` ms aggregate timeout,
+so a live aggregate run is never reported stale. The call
+is refused before any battery read, aggregate spawn, verification record, gate
+outcome, capsule event or telemetry append, with `verify.gates.unavailable` at
+exit `2`. The returned refusal envelope is the lane's record: its bounded
+`error.summary` names the lane, the unrecorded battery's `mode`, `startedAtMs`,
+`ageMs`, `overStale` and marker path, and its explicit `remediationHint` names
+wait-then-re-run for a live marker or, when `overStale` is true, confirms no
+gate battery is still running for the lane and then removes the named stale
+marker file before re-running. A marker is never stolen automatically. A marker
+I/O failure or a corrupt or unreadable marker refuses fail-closed with the same
+identity and exit, naming the marker condition; a corrupt marker's hint names
+the corrupt marker file. A refused call writes zero persisted record, zero
+capsule event and zero host-local telemetry, creates no new marker and leaves
+the existing held or stale marker untouched.
+
+The marker is released on every terminal path of a started battery: after the
+verification record or `gate.outcome` is appended on a green or red outcome,
+and on an errored terminal path that records nothing. A release failure leaves
+the marker for the next call to report stale. A different lane is unaffected
+and starts normally while a lane holds its marker. Automatic liveness or TTL
+takeover remains a follow-up; operator recovery is the liveness-confirmed
+removal of the named marker file above only after confirming no gate battery
+is still running for the lane.
+
+The guard covers the battery-starting `verify gates` modes only. The CI-only
+`verify gates <ref> --head <sha>` read starts no battery and is exempt;
+`verify gate-run` (including the dispatch engine's open-lane sync leg), direct
+`/check` and `/check-fix` aggregate runs are out of scope and run unguarded.
 
 ### Held-landing evaluation
 
@@ -360,7 +408,7 @@ header line only on the member-declaring path), names the local breadth in
 | Code | Domain kind | Category | Retryable | Consequence | Projection class | Exit | Emitted when |
 |---|---|---|---|---|---|---|---|
 | `verify.gates.failed` | `verify` | user | `false` | `not_landed` | `user-validation` | `1` | The overall result is `fail`. |
-| `verify.gates.unavailable` | `verify` | platform | `false` | `not_landed` | `platform-provider` | `2` | The overall result is `unknown` and no first-unknown gate carries a resolvable error-table identity. |
+| `verify.gates.unavailable` | `verify` | platform | `false` | `not_landed` | `platform-provider` | `2` | The overall result is `unknown` and no first-unknown gate carries a resolvable error-table identity, or a battery-starting `verify gates` call is refused by a held, stale, corrupt or unreadable per-lane gate-battery marker. |
 | `verify.narrowed-scope` | `verify` | user | `false` | `not_landed` | `user-validation` | `1` | The declared local suite set is a strict subset of the mirrored CI job's declared suite set, so the run cannot report full green. |
 
 The `verify.narrowed-scope` row is the additive member; the two delivered
@@ -400,8 +448,11 @@ and the run appends neither the verification record nor the capsule event.
 | `VERIFY_GATES_MAX_MEMBERS` | 8 | Maximum declared members evaluated in one cross-repository report; `blockingMembers[]` is never truncated. |
 | `QUALITY_GATES_GATE_SET` | `delivery.quality-gates.v1` | The lifecycle quality-gates identity the non-head recorder writes and `gatesGreen` accepts beside the merge identity. |
 | `QUALITY_GATES_SCRIPT_NAME` | `check` | The root `package.json` script the recorder resolves and runs once. |
-| `QUALITY_GATES_TIMEOUT_MS` | 1 800 000 | The declared bound for the one aggregate run. |
+| `QUALITY_GATES_TIMEOUT_MS` | 3 600 000 | The declared bound for the one aggregate run. |
 | `QUALITY_GATES_PAYLOAD_CAP_BYTES` | 1 048 576 | The declared stdout/stderr cap for the one aggregate run. |
+| `VERIFY_GATES_BATTERY_GUARD_SCHEMA` | `delivery.gate-battery.v1` | The per-lane in-flight gate-battery marker schema. |
+| `VERIFY_GATES_BATTERY_STALE_MS` | 4 200 000 | The marker staleness window, ten minutes above the 3 600 000 ms aggregate timeout. |
+| `VERIFY_GATES_BATTERY_DIRECTORY` | `gate-batteries` | The marker directory under `roots.projectRoot`. |
 | `VERIFY_SUITE_MAP_SCHEMA_VERSION` | `delivery.verify.suite-map.v1` | The declared suite-to-job map schema. |
 | `VERIFY_SUITE_MAP_CONFIG_KEY` | `verify.suite-map` | The declaration key. |
 | `VERIFY_SUITE_MAP_MAX_JOBS` | 64 | Maximum declared `jobs[]` entries. |

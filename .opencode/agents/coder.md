@@ -113,6 +113,8 @@ Run directly (no delegation) when ALL of these are true:
 - The output is ephemeral (read once, then move on).
 
 You MAY always run read-only exploration commands directly (listing files, reading configs, checking values, searching code).
+
+The orchestrator delegates every gate run to `@runner` and starts none itself; `@runner` is the role that starts a gate battery. Delegate every `jaiship verify gates` battery run (including `--quality-gates`) to `@runner`; the CI-only `jaiship verify gates <workItemRef> --head <sha>` read remains a read, not a battery.
 </command_execution_policy>
 
 <reporting>
