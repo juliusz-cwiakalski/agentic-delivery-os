@@ -34,6 +34,109 @@ const LIFENESS = 30_000;
 const status = (renewed: Awaited<ReturnType<typeof renewLane>>) =>
   renewed.ok ? "renewed" : "result" in renewed ? renewed.result : renewed.code;
 
+const START_ISO = "2026-11-08T10:00:00.000Z";
+const START_MS = Date.parse(START_ISO);
+const RETRY_STEP_MS = 11_250;
+
+type LadderAttempt = {
+  readonly startMs: number;
+  readonly returnedAtMs: number;
+  readonly outcome: string;
+};
+
+const runRenewalLadder = async (options: {
+  readonly label?: string;
+  readonly livenessIntervalMs: number;
+  readonly leaseTtlMs?: number;
+  readonly failureCount: number;
+  readonly failureCostMs?: number;
+  readonly failureCode?: "state.lock.busy" | "state.store.torn";
+  readonly collectAfterPolls: number;
+}) => {
+  let clockMs = START_MS;
+  const attempts: LadderAttempt[] = [];
+  const waits: number[] = [];
+  const pollTimes: number[] = [];
+  let renewals = 0;
+  const scenario = createCommandScenario({
+    label: `gh611-tc03-${options.label ?? "ladder"}`,
+    evidence: COMPLETED_EVIDENCE,
+    livenessIntervalMs: options.livenessIntervalMs,
+    leaseTtlMs: options.leaseTtlMs ?? TTL,
+    nowIso: () => new Date(clockMs).toISOString(),
+    claim: { ok: true, leaseId: "lease-1", heartbeatAt: START_ISO },
+    renewLease: () => {
+      const startMs = clockMs;
+      renewals += 1;
+      const failureCode = options.failureCode ?? "state.lock.busy";
+      if (renewals <= options.failureCount) {
+        const cost = options.failureCostMs ?? 0;
+        clockMs += cost;
+        attempts.push({
+          startMs: startMs - START_MS,
+          returnedAtMs: clockMs - START_MS,
+          outcome: failureCode,
+        });
+        if (failureCode === "state.store.torn") {
+          return { ok: false, kind: "state", code: "state.store.torn" };
+        }
+        return { ok: false, kind: "state", code: "state.lock.busy" };
+      }
+      attempts.push({
+        startMs: startMs - START_MS,
+        returnedAtMs: startMs - START_MS,
+        outcome: "renewed",
+      });
+      return {
+        ok: true,
+        result: "renewed",
+        heartbeatAt: new Date(clockMs).toISOString(),
+        leaseId: "lease-1",
+      };
+    },
+    livenessOf: (poll) => {
+      pollTimes.push(clockMs - START_MS);
+      return {
+        readings: [
+          {
+            kind: "session-traffic",
+            status: "sourced",
+            value: poll,
+            observedAt: new Date(clockMs).toISOString(),
+          },
+          {
+            kind: "process",
+            status: "sourced",
+            value: poll,
+            observedAt: new Date(clockMs).toISOString(),
+          },
+        ],
+      };
+    },
+    collectAfterPolls: options.collectAfterPolls,
+    waitForCadence: (ms) => {
+      waits.push(ms);
+      clockMs += ms;
+      return { promise: Promise.resolve(), cancel: () => {} };
+    },
+  });
+  try {
+    const run = await scenario.invoke(["dispatch", REF, "--json"]);
+    const read = readDispatchAttempts(scenario.state.store);
+    if (!read.ok) throw new Error("attempt read failed");
+    return {
+      exit: run.exit,
+      attempts,
+      waits,
+      pollTimes,
+      livenessPolls: scenario.scripted.livenessPolls(),
+      evidenceRefs: read.records[0]?.evidenceRefs ?? [],
+    };
+  } finally {
+    scenario.dispose();
+  }
+};
+
 describe("TC-PEAK-010 the renewal cadence is min(liveness, TTL/2)", () => {
   test("the default interval keeps the liveness cadence and an interval above the TTL halves", () => {
     expect(dispatchRenewalCadenceMs(30_000, 90_000)).toBe(30_000);
@@ -167,7 +270,7 @@ describe("TC-PEAK-010 heartbeat ownership is the invocation's own last write", (
     }
   });
 
-  test("a same-holder re-dispatch preserves the lease id; the earlier invocation loses ownership", async () => {
+  test("a same-holder re-dispatch over a stale lease preserves the lease id when no run is in flight or the harness lacks session-introspection; the earlier invocation loses ownership", async () => {
     const single = singleFlightStore("gh413-redispatch", REF);
     try {
       const t0 = single.nowMs();
@@ -176,7 +279,9 @@ describe("TC-PEAK-010 heartbeat ownership is the invocation's own last write", (
       if (!claimed.ok) return;
       const firstHeartbeat = claimed.heartbeatAt as string;
       const firstLeaseId = claimed.leaseId;
-      // After the TTL a second dispatch takes the delivered `renewed` arm.
+      // After the TTL a second dispatch takes the delivered `renewed` arm: no
+      // session-introspection is composed and no in-flight run is recorded, so
+      // GH-611's stale same-ref confirmation supplies no refusal.
       single.setNowMs(t0 + TTL + 1_000);
       const successor = await claimLane(single, REF);
       expect(successor.ok).toBe(true);
@@ -211,7 +316,7 @@ describe("TC-PEAK-010 the renewal never passes the owner-hold gate", () => {
   });
 });
 
-describe("TC-PEAK-010 the engine surfaces a renewal failure and retries the next cadence", () => {
+describe("TC-PEAK-010 the engine surfaces a renewal failure; state.lock.busy retries one derived step and other state failures retry the next cadence", () => {
   const sourced = (value: number): HarnessLivenessReport => ({
     readings: [
       { kind: "session-traffic", status: "sourced", value, observedAt: "2026-11-08T10:00:00.000Z" },
@@ -219,49 +324,39 @@ describe("TC-PEAK-010 the engine surfaces a renewal failure and retries the next
     ],
   });
 
-  test("one failing renewal is bounded evidence and the next cadence succeeds", async () => {
-    const startedAt = Date.parse("2026-11-08T10:00:00.000Z");
-    let clockMs = startedAt;
-    let renewals = 0;
-    const scenario = createCommandScenario({
-      evidence: COMPLETED_EVIDENCE,
+  test("one failing state.lock.busy renewal is bounded evidence and retries one derived step after it returns", async () => {
+    const result = await runRenewalLadder({
+      label: "busy-retry",
       livenessIntervalMs: LIFENESS,
-      leaseTtlMs: TTL,
-      nowIso: () => {
-        clockMs += 5_000;
-        return new Date(clockMs).toISOString();
-      },
-      claim: {
-        ok: true,
-        leaseId: "lease-1",
-        heartbeatAt: new Date(clockMs).toISOString(),
-      },
-      renewLease: () => {
-        renewals += 1;
-        return renewals === 1
-          ? { ok: false, kind: "state", code: "state.lock.busy" }
-          : {
-              ok: true,
-              result: "renewed",
-              heartbeatAt: new Date(clockMs).toISOString(),
-              leaseId: "lease-1",
-            };
-      },
-      livenessOf: (poll) => sourced(poll),
-      collectAfterPolls: 6,
-      restartBudget: 3,
+      failureCount: 1,
+      failureCostMs: 0,
+      collectAfterPolls: 4,
     });
-    try {
-      const run = await scenario.invoke(["dispatch", REF, "--json"]);
-      expect(run.exit).toBe(0);
-      expect(renewals).toBeGreaterThanOrEqual(2);
-      const read = readDispatchAttempts(scenario.state.store);
-      expect(read.ok).toBe(true);
-      if (!read.ok) return;
-      expect(read.records[0]?.evidenceRefs).toContain("lease:renewal-failed");
-    } finally {
-      scenario.dispose();
-    }
+    expect(result.exit).toBe(0);
+    expect(result.attempts.slice(0, 2).map((attempt) => attempt.startMs)).toEqual([30_000, 41_250]);
+    expect(result.attempts[0]?.outcome).toBe("state.lock.busy");
+    expect(result.attempts[1]?.outcome).toBe("renewed");
+    expect(result.evidenceRefs.filter((ref) => ref === "lease:renewal-failed")).toEqual([
+      "lease:renewal-failed",
+    ]);
+  });
+
+  test("a non-contention state failure is bounded evidence and retries the next cadence", async () => {
+    const result = await runRenewalLadder({
+      label: "torn-next-cadence",
+      livenessIntervalMs: LIFENESS,
+      failureCount: 1,
+      failureCostMs: 0,
+      failureCode: "state.store.torn",
+      collectAfterPolls: 4,
+    });
+    expect(result.exit).toBe(0);
+    expect(result.attempts.slice(0, 2).map((attempt) => attempt.startMs)).toEqual([30_000, 60_000]);
+    expect(result.attempts[0]?.outcome).toBe("state.store.torn");
+    expect(result.attempts[1]?.outcome).toBe("renewed");
+    expect(result.evidenceRefs.filter((ref) => ref === "lease:renewal-failed")).toEqual([
+      "lease:renewal-failed",
+    ]);
   });
 
   test("a lost lease takes no owner act and returns with lease:not-owned", async () => {
@@ -496,6 +591,166 @@ describe("TC-PEAK-010 a lease lost inside the withhold returns before the deriva
       expect(lanes.ok).toBe(true);
       if (!lanes.ok) return;
       expect(lanes.records.some((record) => record.state === "terminal")).toBe(false);
+    } finally {
+      scenario.dispose();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-611 TC-03 — state.lock.busy renewal retry ladders and bounded evidence  */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-611 TC-03 state.lock.busy renewal retry ladders", () => {
+  const expectRetryBound = (attempts: readonly LadderAttempt[]) => {
+    for (let index = 1; index < attempts.length; index += 1) {
+      const previous = attempts[index - 1];
+      const next = attempts[index];
+      if (previous === undefined || next === undefined) continue;
+      expect(next.startMs - previous.returnedAtMs).toBeLessThanOrEqual(RETRY_STEP_MS);
+    }
+  };
+
+  test("at the defaults with the 8,000 ms fence wait three refusals are survived: 30,000, 49,250, 68,500 and 87,750 ms", async () => {
+    const result = await runRenewalLadder({
+      label: "default-8s",
+      livenessIntervalMs: LIFENESS,
+      failureCount: 3,
+      failureCostMs: 8_000,
+      collectAfterPolls: 4,
+    });
+    expect(result.exit).toBe(0);
+    expect(result.attempts.map((attempt) => attempt.startMs)).toEqual([
+      30_000, 49_250, 68_500, 87_750,
+    ]);
+    expect(result.attempts.map((attempt) => attempt.outcome)).toEqual([
+      "state.lock.busy",
+      "state.lock.busy",
+      "state.lock.busy",
+      "renewed",
+    ]);
+    expect(result.attempts.every((attempt) => attempt.startMs < TTL)).toBe(true);
+    expectRetryBound(result.attempts);
+    expect(result.pollTimes).toEqual([0, 30_000, 60_000, 90_000]);
+    expect(result.evidenceRefs.filter((ref) => ref === "lease:renewal-failed")).toEqual([
+      "lease:renewal-failed",
+    ]);
+  });
+
+  test("at the defaults with zero wait five refusals are survived: 30,000, 41,250, 52,500, 63,750, 75,000 and 86,250 ms", async () => {
+    const result = await runRenewalLadder({
+      label: "default-0s",
+      livenessIntervalMs: LIFENESS,
+      failureCount: 5,
+      failureCostMs: 0,
+      collectAfterPolls: 4,
+    });
+    expect(result.exit).toBe(0);
+    expect(result.attempts.map((attempt) => attempt.startMs)).toEqual([
+      30_000, 41_250, 52_500, 63_750, 75_000, 86_250,
+    ]);
+    expect(result.attempts[result.attempts.length - 1]?.outcome).toBe("renewed");
+    expect(result.attempts.every((attempt) => attempt.startMs < TTL)).toBe(true);
+    expectRetryBound(result.attempts);
+    expect(result.evidenceRefs.filter((ref) => ref === "lease:renewal-failed")).toEqual([
+      "lease:renewal-failed",
+    ]);
+  });
+
+  test("at the widest 45,000 ms cadence with the 8,000 ms fence wait two refusals are survived: 45,000, 64,250 and 83,500 ms", async () => {
+    const result = await runRenewalLadder({
+      label: "widest-8s",
+      livenessIntervalMs: 120_000,
+      failureCount: 2,
+      failureCostMs: 8_000,
+      collectAfterPolls: 2,
+    });
+    expect(result.exit).toBe(0);
+    expect(dispatchRenewalCadenceMs(120_000, TTL)).toBe(45_000);
+    expect(result.attempts.map((attempt) => attempt.startMs)).toEqual([45_000, 64_250, 83_500]);
+    expect(result.attempts[result.attempts.length - 1]?.outcome).toBe("renewed");
+    expect(result.attempts.every((attempt) => attempt.startMs < TTL)).toBe(true);
+    expectRetryBound(result.attempts);
+    // The renewal-only wakes at 64,250 and 83,500 ms advance no observation count.
+    expect(result.pollTimes).toEqual([0, 120_000]);
+    expect(result.evidenceRefs.filter((ref) => ref === "lease:renewal-failed")).toEqual([
+      "lease:renewal-failed",
+    ]);
+  });
+
+  test("at the widest 45,000 ms cadence with zero wait three refusals are survived: 45,000, 56,250, 67,500 and 78,750 ms", async () => {
+    const result = await runRenewalLadder({
+      label: "widest-0s",
+      livenessIntervalMs: 120_000,
+      failureCount: 3,
+      failureCostMs: 0,
+      collectAfterPolls: 2,
+    });
+    expect(result.exit).toBe(0);
+    expect(result.attempts.map((attempt) => attempt.startMs)).toEqual([
+      45_000, 56_250, 67_500, 78_750,
+    ]);
+    expect(result.attempts[result.attempts.length - 1]?.outcome).toBe("renewed");
+    expect(result.attempts.every((attempt) => attempt.startMs < TTL)).toBe(true);
+    expectRetryBound(result.attempts);
+    expect(result.pollTimes).toEqual([0, 120_000]);
+  });
+
+  test("at the 30,000 ms cap fence wait one refusal is survived: 30,000 and 71,250 ms", async () => {
+    const result = await runRenewalLadder({
+      label: "cap-30s",
+      livenessIntervalMs: LIFENESS,
+      failureCount: 1,
+      failureCostMs: 30_000,
+      collectAfterPolls: 4,
+    });
+    expect(result.exit).toBe(0);
+    expect(result.attempts.map((attempt) => attempt.startMs)).toEqual([30_000, 71_250]);
+    expect(result.attempts[0]?.outcome).toBe("state.lock.busy");
+    expect(result.attempts[1]?.outcome).toBe("renewed");
+    expect(result.attempts.every((attempt) => attempt.startMs < TTL)).toBe(true);
+    expectRetryBound(result.attempts);
+    expect(result.evidenceRefs.filter((ref) => ref === "lease:renewal-failed")).toEqual([
+      "lease:renewal-failed",
+    ]);
+  });
+
+  test("a renewal-only wake advances no withhold span or observation count", async () => {
+    const startMs = Date.parse("2026-11-12T11:00:00.000Z");
+    const attemptStarts: number[] = [];
+    let renewals = 0;
+    const { peak, scenario } = createPeakScenario({
+      label: "gh611-tc03-withhold-counts",
+      startMs,
+      rules: { delivery: undefined },
+      nomination: "delivery",
+      watchEnabled: false,
+      livenessIntervalMs: 120_000,
+      leaseTtlMs: TTL,
+      collectAfterPolls: 2,
+      claim: {
+        ok: true,
+        leaseId: "lease-1",
+        heartbeatAt: new Date(startMs).toISOString(),
+      },
+      renewLease: () => {
+        renewals += 1;
+        attemptStarts.push(peak.clock.nowMs() - startMs);
+        return { ok: false, kind: "state", code: "state.lock.busy" };
+      },
+    });
+    try {
+      const run = await scenario.invoke(["dispatch", REF, "--json"]);
+      expect(run.exit).toBe(0);
+      // Observation: poll at 0 and 120,000 ms only. Withhold: ceil((20,000 + 120,000) / 45,000) = 4 own spans of 45,000 ms.
+      expect(peak.clock.nowMs() - startMs).toBe(120_000 + 4 * 45_000);
+      expect(renewals).toBeGreaterThan(4);
+      for (let index = 1; index < attemptStarts.length; index += 1) {
+        const previous = attemptStarts[index - 1];
+        const next = attemptStarts[index];
+        if (previous === undefined || next === undefined) continue;
+        expect(next - previous).toBe(RETRY_STEP_MS);
+      }
     } finally {
       scenario.dispose();
     }

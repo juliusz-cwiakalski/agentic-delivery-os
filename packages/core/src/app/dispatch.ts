@@ -32,10 +32,10 @@ import {
   type DispatchHandoverState,
   type DispatchLaneSeats,
   type DispatchLaneSyncRecord,
+  type DispatchObservedRun,
   type DispatchPhaseLedger,
   type DispatchPushParityPort,
   type DispatchPushParityReading,
-  type DispatchObservedRun,
   type DispatchResumeMode,
   type DispatchResumeNotStartedReason,
   type DispatchTranscriptRead,
@@ -75,14 +75,6 @@ import {
 } from "../domain/dispatch-comparison.js";
 import { lanePushEvidenceRefsOf, newestLanePushForAttempt } from "../domain/dispatch-lane-push.js";
 import {
-  decideLadder,
-  decideRunEnd,
-  decideRunStart,
-  resumeStartBudget,
-  type RunObservationRead,
-  runObservationOf,
-} from "../domain/dispatch-resume-observation.js";
-import {
   type DispatchLivenessReading,
   type DispatchLivenessVerdict,
   dispatchStallShortCircuit,
@@ -97,6 +89,14 @@ import {
   deriveDispatchResult,
 } from "../domain/dispatch-result.js";
 import { admissionRefusalPair, admitDispatchRestart } from "../domain/dispatch-resume.js";
+import {
+  decideLadder,
+  decideRunEnd,
+  decideRunStart,
+  type RunObservationRead,
+  resumeStartBudget,
+  runObservationOf,
+} from "../domain/dispatch-resume-observation.js";
 import {
   appendDispatchAttempt,
   appendDispatchDivergence,
@@ -1197,7 +1197,7 @@ const runDispatchOnce = async (
     }
     return `${base})`;
   };
-  let lastRenewalAtMs =
+  const lastRenewalAtMs =
     claimed.heartbeatAt === undefined
       ? Date.parse(ports.nowIso())
       : Date.parse(claimed.heartbeatAt);
@@ -1205,6 +1205,14 @@ const runDispatchOnce = async (
     ports.livenessIntervalMs ?? 30_000,
     ports.leaseTtlMs ?? 90_000,
   );
+  const renewalTtlMs = ports.leaseTtlMs ?? 90_000;
+  // GH-611 TDR-0078 D10 A-2: a state.lock.busy refusal retries one derived
+  // retry step after the refusal returns; every other failure keeps the next
+  // cadence, and a landed renewal returns to the cadence.
+  const renewalRetryStepMs = Math.max(1, Math.floor(renewalTtlMs / 8));
+  let renewalDueAtMs = Number.isFinite(lastRenewalAtMs)
+    ? lastRenewalAtMs + renewalCadenceMs
+    : Number.NEGATIVE_INFINITY;
   /**
    * Renew at most once per renewal cadence through the delivered path
    * (DEC-13): a no-op when the live lease's latest heartbeat is not this
@@ -1215,8 +1223,8 @@ const runDispatchOnce = async (
     if (renew === undefined || leaseHeartbeatAt === undefined || leaseLost) return;
     const nowMs = Date.parse(ports.nowIso());
     if (!Number.isFinite(nowMs)) return;
-    if (Number.isFinite(lastRenewalAtMs) && nowMs - lastRenewalAtMs < renewalCadenceMs) return;
-    lastRenewalAtMs = nowMs;
+    if (nowMs < renewalDueAtMs) return;
+    const attemptStartMs = nowMs;
     const outcome = await renew({
       ref: ports.ref,
       repository: ports.repository,
@@ -1224,15 +1232,87 @@ const runDispatchOnce = async (
     });
     if (outcome.ok) {
       leaseHeartbeatAt = outcome.heartbeatAt;
+      renewalDueAtMs = attemptStartMs + renewalCadenceMs;
       return;
     }
     if ("result" in outcome) {
       leaseLost = true;
       return;
     }
-    // A renewal failure is retried at the next cadence and surfaced as bounded
-    // lease evidence; the run does not silently continue on a stale lease.
+    // A renewal failure is surfaced as bounded lease evidence; the run does
+    // not silently continue on a stale lease.
     leaseRenewalFailure = outcome.code;
+    if (outcome.code === "state.lock.busy") {
+      const returnedAtMs = Date.parse(ports.nowIso());
+      const baseMs = Number.isFinite(returnedAtMs) ? returnedAtMs : attemptStartMs;
+      renewalDueAtMs = baseMs + renewalRetryStepMs;
+    } else {
+      renewalDueAtMs = attemptStartMs + renewalCadenceMs;
+    }
+  };
+  type RenewalAwareWait = {
+    readonly promise: Promise<void>;
+    readonly cancel?: () => void;
+  };
+  /**
+   * Spend one loop-owned wait, waking early for a renewal deadline and
+   * re-waiting the remainder. A wake that only renews advances no owned count
+   * and shortens no delivered wait (TDR-0078 D10 A-2, C-8).
+   */
+  const waitForOwnSpan = async (
+    ownMs: number,
+    beginWait: (ms: number) => RenewalAwareWait | undefined,
+    options: {
+      readonly isStopped?: () => boolean;
+      readonly onWait?: (cancel?: () => void) => void;
+    } = {},
+  ): Promise<boolean> => {
+    let remaining = Math.max(1, ownMs);
+    let lastNow = Date.parse(ports.nowIso());
+    const consumeClock = (instant: number): void => {
+      if (Number.isFinite(lastNow) && Number.isFinite(instant) && instant > lastNow) {
+        remaining = Math.max(0, remaining - (instant - lastNow));
+      }
+      if (Number.isFinite(instant)) lastNow = instant;
+    };
+    for (;;) {
+      if (options.isStopped?.() === true) return true;
+      await maybeRenewLease();
+      consumeClock(Date.parse(ports.nowIso()));
+      if (options.isStopped?.() === true) return true;
+      if (remaining <= 0) return true;
+      const now = Date.parse(ports.nowIso());
+      let waitMs = Math.max(1, Math.ceil(remaining));
+      if (
+        ports.renewLease !== undefined &&
+        leaseHeartbeatAt !== undefined &&
+        !leaseLost &&
+        Number.isFinite(now) &&
+        Number.isFinite(renewalDueAtMs)
+      ) {
+        const renewalRemaining = renewalDueAtMs - now;
+        waitMs =
+          renewalRemaining > 0 ? Math.min(waitMs, Math.max(1, Math.ceil(renewalRemaining))) : 1;
+      }
+      const wait = beginWait(waitMs);
+      if (wait === undefined) return false;
+      options.onWait?.(wait.cancel);
+      await wait.promise;
+      options.onWait?.(undefined);
+      if (options.isStopped?.() === true) return true;
+      const after = Date.parse(ports.nowIso());
+      const advanced = Number.isFinite(lastNow) && Number.isFinite(after) && after > lastNow;
+      if (advanced) {
+        remaining = Math.max(0, remaining - (after - lastNow));
+        lastNow = after;
+      } else {
+        // A deterministic fake wait that resolves without advancing the
+        // injected clock still spends the bounded wait it was asked for.
+        remaining = Math.max(0, remaining - waitMs);
+        if (Number.isFinite(after)) lastNow = after;
+      }
+      if (remaining <= 0) return true;
+    }
   };
   try {
     // GH-495 F-1: mint the attempt identity BEFORE provisioning, so the
@@ -1911,12 +1991,12 @@ const runDispatchOnce = async (
             // The budget's waits are spent: the expiry decision is the answer.
             return notObservedAnswer("not-started");
           }
-          await maybeRenewLease();
-          const wait = ports.waitForCadence?.(observationCadenceMs);
-          if (wait === undefined) {
+          const waitedOwn = await waitForOwnSpan(observationCadenceMs, (ms) =>
+            ports.waitForCadence?.(ms),
+          );
+          if (!waitedOwn) {
             return notObservedAnswer("not-started");
           }
-          await wait.promise;
         }
       }
 
@@ -2021,22 +2101,26 @@ const runDispatchOnce = async (
               if (Number.isFinite(nowMs)) lastObservedAtMs = nowMs;
               if (stopped) return;
             }
-            await maybeRenewLease();
             if (stopped) return;
             const nowMs = Date.parse(ports.nowIso());
             const observedAt = lastObservedAtMs ?? nowMs;
             const observationWait = Number.isFinite(nowMs)
               ? Math.max(1, livenessMs - (nowMs - observedAt))
               : livenessMs;
-            const renewalWait =
-              ports.renewLease === undefined || !Number.isFinite(nowMs)
-                ? livenessMs
-                : Math.max(1, renewalCadenceMs - (nowMs - lastRenewalAtMs));
-            const waitMs = Math.max(1, Math.min(observationWait, renewalWait));
-            const wait = ports.waitForCadence?.(waitMs);
-            if (wait === undefined) return;
-            cancelWait = wait.cancel;
-            await wait.promise;
+            const waitedOwn = await waitForOwnSpan(
+              observationWait,
+              (ms) => ports.waitForCadence?.(ms),
+              {
+                isStopped: () => stopped,
+                onWait: (cancel) => {
+                  cancelWait = cancel;
+                },
+              },
+            );
+            if (!waitedOwn || stopped) return;
+            // The loop-owned wait elapsed: the next wake observes again, even
+            // when an injected clock's renewal-only wakes consumed no span.
+            lastObservedAtMs = undefined;
           }
         })();
         stopWatching = () => {
@@ -2098,16 +2182,14 @@ const runDispatchOnce = async (
           const steps = Math.max(1, Math.ceil(withholdMs / cadence));
           for (let step = 0; step < steps; step += 1) {
             // F-9: renew inside the withhold, so the heartbeat never reaches
-            // the TTL across a session end.
-            await maybeRenewLease();
-            // The delivered injected delay seam advances the clock instantly in
-            // the battery and binds a real timer in production.
-            if (ports.delay !== undefined) await ports.delay(cadence, "terminate-grace");
-            else {
-              const wait = ports.waitForCadence?.(cadence);
-              if (wait === undefined) break;
-              await wait.promise;
-            }
+            // the TTL across a session end. A renewal-only wake spends no
+            // withhold step (GH-611 TDR-0078 D10 A-2).
+            const waitedOwn = await waitForOwnSpan(cadence, (ms) =>
+              ports.delay !== undefined
+                ? { promise: ports.delay(ms, "terminate-grace") }
+                : ports.waitForCadence?.(ms),
+            );
+            if (!waitedOwn) break;
           }
         }
         const latestPark = [...ports.peak.parks()]
@@ -2212,9 +2294,10 @@ const runDispatchOnce = async (
                     escalate: peak.escalate,
                   });
                   if (outcome.outcome !== "waiting") return outcome;
-                  const wait = ports.waitForCadence?.(renewalCadenceMs);
-                  if (wait === undefined) return { outcome: "none" } as const;
-                  await wait.promise;
+                  const waitedOwn = await waitForOwnSpan(renewalCadenceMs, (ms) =>
+                    ports.waitForCadence?.(ms),
+                  );
+                  if (!waitedOwn) return { outcome: "none" } as const;
                 }
               })();
         if (waitOutcome.outcome === "resumed") {
@@ -2414,10 +2497,10 @@ const runDispatchOnce = async (
             return notObservedAnswer("activity-unobservable");
           }
           if (waited >= holdBound) break;
-          await maybeRenewLease();
-          const endWait = ports.waitForCadence?.(observationCadenceMs);
-          if (endWait === undefined) break;
-          await endWait.promise;
+          const waitedOwn = await waitForOwnSpan(observationCadenceMs, (ms) =>
+            ports.waitForCadence?.(ms),
+          );
+          if (!waitedOwn) break;
           waited += 1;
         }
       }

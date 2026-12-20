@@ -1,0 +1,294 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-611
+branch: fix/GH-611/lane-lease-liveness-and-stale-snapshot-admission
+status: FAIL
+round_verdict: fail
+round: 1
+reviewed_at: 2026-12-19T22:50:24Z
+merge_candidate: 0d90409fcdda84fe49bd21e6904fcb7bf1e18bf5
+merge_base: 0e6500ed9c4ba75cd2624b766756e9542633347d
+base_tip_observed: f801a06484347b777473d9c4743c274e4ae98ba7
+contract_revision: 31
+bundle_hash: sha256:6df551cb0102fe01255ac1df864d177615ffb51ef8e7513fdc7a90242f4f5569
+shape: phased
+flags: [thin-coverage, irreversible]
+review_writes:
+  findings: 086b2e20463aaca0b6be906d0534641135a956c0
+  verdict: 3e959d019736c736b957f3e79d7eaada85c80bf2
+  late_finding: 47a5d76e0a1380bc7f1618b96285e72be78eede0
+summary: >-
+  The lease renewal retry, the lazy stale-snapshot re-resolution, the stale same-ref in-flight refusal and the
+  refusal-detail deltas are delivered as the contract describes, and the seven runnable proofs are fresh PASS on the
+  merge candidate. The round fails on one reproduced regression: the API-1 detail suffixes carry no bound, the
+  operator queue-claim refusal now reads 179 characters against the declared QUEUE_MAX_DETAIL_CHARS of 160, and the
+  unchanged structure test TC-F6-010 is red, so AC-07 (the existing suite stays green) is false at the merge
+  candidate (RFIND-17). The aggregate had never completed before PH-03-S03 was recorded done. The contract that
+  shipped was also never linted against the delivered diff: one declared write path is unchanged (RFIND-18). No base
+  or mutant evidence exists for any proof: every base leg is ERROR and mutation is refused for test-method
+  obligations (RFIND-23); neither is caused by this change.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 4
+  low: 4
+  info: 0
+materiality_breakdown:
+  material: 1
+  useful: 5
+  cosmetic: 3
+spec_compliance: FAIL
+spec_compliance_detail:
+  AC-01: >-
+    PASS - PROOF-01 fresh PASS on the candidate (41/41); the resumed lane is admitted on its first attempt with six
+    disjoint live lanes and an in-fence lease absent from the pre-fence snapshot.
+  AC-02: >-
+    PASS - PROOF-02 fresh PASS (41/41); the production-composition parity case drives the composed claimLease
+    resolver, and the core cases cover the stale-then-renewed lease, the fixed snapshot and the budget causes with
+    one claim invocation and no filesystem read under the fence.
+  AC-03: >-
+    PASS - PROOF-03 fresh PASS (21/21); the floor(queue.lease-ttl / 8) retry ladders at the default, zero and cap
+    fence waits and the widest cadence were re-derived against waitForOwnSpan (dispatch.ts:1263-1317); the renewal
+    call's own duration is consumed from the owned span; one lease:renewal-failed reference, as TDR-0078 D10 A-2
+    states it.
+  AC-04: >-
+    PASS - PROOF-04 fresh PASS (41/41); production claimLease supplies the session read and the capability
+    predicate (production.ts:8787-8805); the confirmation is bound to one fence entry and re-read after a wait.
+  AC-05: >-
+    PASS - PROOF-05 fresh PASS (146/146); the guide row names five conditions with remedies, and the D1-D6 and
+    S1-S3 pins are present in the reconciled pages.
+  AC-06: >-
+    FAIL - PROOF-06 is fresh PASS (41/41) for the suffix tokens, but API-1 calls the suffix "bounded" and names no
+    bound: the delivered tokens push the queue-claim other-ref detail to 179 characters against the declared 160
+    (RFIND-17).
+  AC-07: >-
+    FAIL - the existing suite is red at the merge candidate: TC-F6-010 in tests/structure/queue-bounds.test.ts
+    (RFIND-17). No green ts-aggregate run exists for this head; the 16 non-test sub-gates of pnpm check pass when
+    run directly.
+  AC-08: >-
+    PASS - PROOF-08 fresh PASS (41/41) for the idle, no-capability and two-TTL arms; its expectedOnBase green is
+    unobserved because the base leg is ERROR (RFIND-23).
+  base_legs: >-
+    ERROR unresolved-import for PROOF-01..06 and 08 (seven recorded runs); expectedOnBase red is therefore
+    unobserved for PROOF-01..06 and is inferred from the merge-base core source and CI, not from a recorded run.
+plan_compliance: FAIL
+plan_compliance_detail:
+  plan_artifact: >-
+    yaml:chg-GH-611-contract.yaml at revision 31 (plan validate: valid, tier full); plan diff refuses to read the
+    repository diff, so scope was audited against git diff 0e6500ed9...HEAD.
+  phases: PH-01 (4 steps), PH-02 (2 steps), PH-03 (3 steps); every declared step has a step.done event.
+  evidence: >-
+    pm-notes carry a notes entry per phase naming the phase commits (PH-01 82aac0a74, PH-02
+    5ab665a96a72ca4a6dc5ded7be0b9a6a2e727846 and 2d23047f7, PH-03 1ec277cc9) and the test results; the PH-03 entry
+    records honestly that pnpm check timed out.
+  scope: >-
+    22 changed paths, none outside the declared phases (lint change reports no change.paths.out-of-scope); one
+    declared write path is unchanged (RFIND-18). No .github/workflows, test-configuration, .jaiship/config.yaml or
+    .opencode edit.
+  gaps: >-
+    EVIDENCE_MISSING - PH-03-S03 declares ts-aggregate in its verify set and was recorded done without a completed
+    aggregate run; the completed run is red (RFIND-17). OPEN_PHASES and SCOPE_DEVIATION are empty.
+watchlist:
+  touches: 6 (3 import, 3 test), all inside declared phase paths.
+  owner_gate: >-
+    none - ownerGateRequired false; no CI workflow or test-configuration path touched.
+obligations:
+  PROOF-01: {status: PASS, leg: candidate, command: "bun test tests/behaviour/dispatch-lane-overlap-admission.test.ts", counts: "41/41", evidence: 05c8630e7630c802}
+  PROOF-02: {status: PASS, leg: candidate, command: "bun test tests/behaviour/dispatch-lane-overlap-admission.test.ts", counts: "41/41", evidence: 4fd4494507e83872}
+  PROOF-03: {status: PASS, leg: candidate, command: "bun test tests/behaviour/dispatch-lease-liveness.test.ts", counts: "21/21", evidence: c83c0098c73f9824}
+  PROOF-04: {status: PASS, leg: candidate, command: "bun test tests/behaviour/dispatch-lane-overlap-admission.test.ts", counts: "41/41", evidence: 618d579a3d7a74bb}
+  PROOF-05: {status: PASS, leg: candidate, command: "bun test tests/checks/doc-conformance.test.ts", counts: "146/146", evidence: db9bdb8e3c781714}
+  PROOF-06: {status: PASS, leg: candidate, command: "bun test tests/behaviour/dispatch-lane-overlap-admission.test.ts", counts: "41/41", evidence: 6b28ff831bafef68}
+  PROOF-07: {status: "FAIL by direct reproduction - not runnable per id (refused: the obligation cites the repository gate ts-aggregate, which is not a policy vector); pnpm check exit 1 at the merge candidate", leg: na}
+  PROOF-08: {status: PASS, leg: candidate, command: "bun test tests/behaviour/dispatch-lane-overlap-admission.test.ts", counts: "41/41", evidence: 76d3d9d4c9867399}
+  candidate_tree: 87c2e1a37f55
+  base_per_id: >-
+    refused as a set (no obligation matches leg base scope acceptance; the contract declares no acceptance
+    obligations) and ERROR unresolved-import per id for PROOF-01..06 and 08 (RFIND-23).
+  mutation: >-
+    refused for PROOF-01 (cites no command; every proof is test-method), not retried for the others (RFIND-23).
+reproduction:
+  declared_commands: >-
+    cmd-overlap-admission 41/0; cmd-lease-liveness 21/0; cmd-single-flight 4/0; cmd-docs 146/0;
+    cmd-lane-admission-truth 14/0; cmd-changeset 12/0; queue-lane-lease 7/0; queue-lease-conflict golden 2/0;
+    pnpm typecheck exit 0.
+  aggregate: >-
+    pnpm check at 0d90409fc ran 27m42s and exited 1. Lint, format:check, typecheck and changeset-precheck passed
+    (the four biome warnings on the changed files sit on lines this change did not add). bun test gave 17021 pass
+    and 5 fail across 1984 files: TC-F6-010 is the change's regression (RFIND-17); CI baseline parity is the lane's
+    cross-device tmpdir (RFIND-24); TC-PRIVACY-008, TC-PRIVACY-020 and TC-CHGSET-030 hit their 5 s budgets under a
+    concurrent battery, are green in isolation (privacy-literals 39/39, changeset-precheck 13/13) and belong to the
+    tracked shared-host budget problem (#615), so they raise no finding here. The 16
+    sub-gates after pnpm test never ran in the chain and pass when run directly (boundaries, allowlist-tripwire,
+    memory, forbidden-literals, new-code-naming, vocabulary-prose, namespace-tree, id-prefix-register,
+    harness-seat-binding, prompt-conformance, v1-frontmatter, help-guide-coverage, contract-schema-examples,
+    surface-map, retired-phase-callers, exports-parity).
+  regression_base_check: >-
+    TC-F6-010 scenario through the core seam: the merge-base source emits a 145-character detail and the candidate
+    179; the test file is unchanged in the diff; CI run 50512108230 on the merge base has TS tests green.
+  artifact_checks: >-
+    plan validate valid; lint change fail (RFIND-18); verify change answers verify.ledger.incomplete with every
+    phase listed missing (RFIND-25).
+  tickets_checked: >-
+    No open ticket tracks RFIND-23's two root causes, RFIND-24 or RFIND-25; #587 covers only the host paths in
+    base-leg error results and #615 the shared-host wall-clock budgets.
+  tree_after_review: >-
+    clean; the review wrote change artifacts only (086b2e204, 3e959d019, 47a5d76e0); no source, test, contract or
+    doc byte changed.
+findings:
+  - id: F-1
+    rfind: RFIND-17
+    severity: high
+    confidence: high
+    materiality: material
+    review_category: code
+    category: correctness
+    location: packages/core/src/app/queue.ts:2808
+    message: >-
+      The API-1 suffixes are appended with no bound, so the operator queue-claim other-ref refusal reads
+      "; scope:repo-exclusive; ref:<ref>" on a 145-character detail and reaches 179 characters against
+      QUEUE_MAX_DETAIL_CHARS 160. The unchanged tests/structure/queue-bounds.test.ts:148 (TC-F6-010) is red at the
+      merge candidate and AC-07 is false.
+    reproduction: >-
+      bun test tests/structure/queue-bounds.test.ts at 0d90409fc gave 3 pass, 1 fail (Expected <= 160, Received
+      179). The same call through the merge-base core source emits 145. With fixture values the dispatch lane-cap
+      arm is 174 characters at cap 2 and 203 with requesting-scope:unreadable.
+    suggestion: >-
+      Decide the bound with the contract author: keep every arm inside 160, or raise the declared bound through a
+      decision together with the TC-F6-010 pin. Land the fix on a declared plan step and run the aggregate to
+      completion before the step is recorded done.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-18
+    severity: medium
+    confidence: high
+    materiality: useful
+    review_category: contract
+    category: plan-compliance
+    location: doc/changes/2026-12/2026-12-19--GH-611--lane-lease-liveness-and-stale-snapshot-admission/chg-GH-611-contract.yaml:126
+    message: >-
+      work.phases[0].paths[7] declares tests/golden/queue-lease-conflict.test.ts as a write path but the diff
+      changes only its fixture, so lint change refuses with change.paths.unmodified at the merge candidate. No lint
+      was recorded after path-sync revision 31.
+    reproduction: "jaiship lint change GH-611 gave exit 1, verdict fail, reachedStep paths, one finding."
+    suggestion: Narrow PH-01 to the paths the change touches and re-run lint change.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-19
+    severity: low
+    confidence: high
+    materiality: useful
+    review_category: code
+    category: correctness
+    location: packages/core/src/app/queue.ts:2094
+    message: >-
+      QueueDeclaredScope.requestedScopeUnreadable has no producer, so the half of the disjunction at queue.ts:2561
+      that reads it is unreachable in production and untested; laneDeclaredScope reports the fact at request level.
+    suggestion: Remove the field and that half of the disjunction, or carry the flag on the snapshot and cover it.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-20
+    severity: low
+    confidence: medium
+    materiality: useful
+    review_category: code
+    category: correctness
+    location: tests/behaviour/dispatch-lane-overlap-admission.test.ts:1052
+    message: >-
+      The proof test adds eight unjustified "as never" casts (1052, 1107, 1139, 1406, 1431, 1465, 1500, 1525)
+      where the merge-base file has none; .ai/rules/typescript.md section 0 forbids an as cast that silences a
+      type error, and these switch off the check that the sessionActivityRead fakes conform to the port.
+    suggestion: >-
+      Remove the casts or type the fakes; a cast-free copy could not be type-checked out of tree.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-21
+    severity: low
+    confidence: high
+    materiality: cosmetic
+    review_category: code
+    category: documentation
+    location: packages/core/src/app/queue.ts:2162
+    message: >-
+      The doc block above type DeclaredScopeVerdict still says a missing scope entry "fails CLOSED", and in
+      production.ts the GH-472 block now sits on resolveLiveDeclaredScopes while laneDeclaredScope has no doc.
+    suggestion: Move each block onto what it describes and state the mismatch arm.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-22
+    severity: low
+    confidence: high
+    materiality: cosmetic
+    review_category: code
+    category: correctness
+    location: packages/core/src/app/dispatch.ts:1228
+    message: "lastRenewalAtMs = nowMs is a dead store; the variable is read once, to seed renewalDueAtMs."
+    suggestion: Drop the assignment or the variable.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    rfind: RFIND-23
+    severity: medium
+    confidence: high
+    materiality: useful
+    review_category: process
+    category: process
+    location: packages/adapters/src/host/obligation-runner.ts:179
+    message: >-
+      Outside this change's scope: the base tree is a git worktree add with no node_modules, so every base leg is
+      ERROR unresolved-import, and mutate refuses test-method obligations. No base or mutant evidence can exist
+      for any proof here.
+    suggestion: "File a ticket for both root causes; #587 covers only the host paths in the error results."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    rfind: RFIND-24
+    severity: medium
+    confidence: high
+    materiality: useful
+    review_category: process
+    category: environment
+    location: tests/checks/ci-baseline-parity.test.ts:58
+    message: >-
+      Outside this change's scope: git clone --local hardlinks objects across filesystems in a managed lane
+      worktree (root filesystem against a tmpfs TMPDIR), so the aggregate cannot go green in the lane.
+    reproduction: "0 pass 1 fail with TMPDIR=/tmp; 1 pass with a TMPDIR on the worktree filesystem."
+    suggestion: "File a ticket; run the lane battery with a same-filesystem TMPDIR until it lands."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-9
+    rfind: RFIND-25
+    severity: medium
+    confidence: high
+    materiality: useful
+    review_category: process
+    category: process
+    location: packages/core/src/domain/verify-change.ts:345
+    message: >-
+      Outside this change's scope: verify change answers verify.ledger.incomplete and lists every phase as missing
+      although the capsule carries the phase transitions, so the reviewer's artifact validation has no verdict.
+    suggestion: "File a ticket; none was found."
+    suppressed: false
+    published_url: null
+    published_at: null
+open_items:
+  - "RFIND-17 material, route coder: the change returns to delivery (PM runs jaiship workflow reopen GH-611 delivery with reason RFIND-17)."
+  - "RFIND-18 useful, route contract-author: a revision request through the PM (jaiship contract revise GH-611 with reason RFIND-18); the same revision can carry the bound decision RFIND-17 needs and the declared path of any test it touches."
+  - "RFIND-19..22 useful or cosmetic, route coder: ride the remediation step or stay recorded; they fail nothing."
+  - "RFIND-23..25 useful process, route PM: tickets to file; none fails the round."
+  - "A second round is earned by RFIND-17 and is requested before it starts (jaiship review rounds allowed GH-611 --reader reviewer --round 2)."
+next_step: RETURN_TO_DELIVERY
