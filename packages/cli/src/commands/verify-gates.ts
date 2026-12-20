@@ -435,9 +435,7 @@ const batteryGuardRefusal = (refusal: VerifyGatesBatteryGuardRefusal): VerifyGat
   return failure("verify", "verify.gates.unavailable", summary, { remediationHint });
 };
 
-type BatteryAdmission =
-  | { readonly ok: true; readonly release: () => void }
-  | VerifyGatesFailure;
+type BatteryAdmission = { readonly ok: true; readonly release: () => void } | VerifyGatesFailure;
 
 /** Acquire the optional per-lane battery marker; absent seam admits unguarded. */
 const admitBattery = (

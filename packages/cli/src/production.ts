@@ -3608,7 +3608,12 @@ export const createVerifyGatesBatteryGuard = (
     acquire: ({ lane, mode }) => {
       const markerPath = join(markerDirectory, `${lane}.json`);
       if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(lane) || lane.includes("..")) {
-        return ioRefusal(lane, markerDirectory, "io", "the lane identifier is not a safe marker name");
+        return ioRefusal(
+          lane,
+          markerDirectory,
+          "io",
+          "the lane identifier is not a safe marker name",
+        );
       }
       const startedAtMs = options.nowMs();
       const record: VerifyGatesBatteryInFlight = {
