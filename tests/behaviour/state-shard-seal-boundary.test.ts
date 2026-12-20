@@ -457,9 +457,7 @@ describe("GH-594 TC-03 retained TDR-0004 read boundary and sealed-shard memo reu
       expect(second.ok).toBe(true);
       if (!second.ok) return;
       expect(second.value.records).toEqual(first.value.records);
-      expect(
-        rec.reads.slice(readCount).filter((path) => path.includes("/archive/")),
-      ).toEqual([]);
+      expect(rec.reads.slice(readCount).filter((path) => path.includes("/archive/"))).toEqual([]);
       expect(rec.writes.slice(writeCount)).toEqual([]);
       expect(readFileSync(indexFile)).toEqual(indexBytes);
 

@@ -730,12 +730,10 @@ describe("GH-594 TC-05 state read telemetry and the retained disposable-index wr
       rebuildRec.writes.length = 0;
       const rebuilt = rebuildStore.readRecords(prefix);
       expect(rebuilt.ok).toBe(true);
-      expect(
-        rebuildRec.writes.every((path) => /\/index\.[^/]+\.sqlite(\.tmp)?$/u.test(path)),
-      ).toBe(true);
-      expect(existsSync(join(shardDirectory(rebuildRoot, ref), "index.default.sqlite"))).toBe(
+      expect(rebuildRec.writes.every((path) => /\/index\.[^/]+\.sqlite(\.tmp)?$/u.test(path))).toBe(
         true,
       );
+      expect(existsSync(join(shardDirectory(rebuildRoot, ref), "index.default.sqlite"))).toBe(true);
       expect(readFileSync(ledgerPath, "utf8")).toBe(ledgerBefore);
     } finally {
       removeRoot(root);

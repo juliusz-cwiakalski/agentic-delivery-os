@@ -3,25 +3,33 @@
  * shard's atSeq, replays identically from that pin map, and discloses an
  * unreadable shard instead of omitting it. No gating verdict composes.
  */
-import { describe, expect, test } from "bun:test";
-import {
-  append,
-  acquire,
-  identityFor,
-  ledgerIn,
-  makeRoot,
-  openStore,
-  removeRoot,
-  shardDirectory,
-  tamperChecksumAt,
-} from "../fixtures/state/shard-harness";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { STATE_SCHEMA_VERSION } from "../../packages/core/src/contracts/index";
 import {
   createNodeStateEdge,
   createSingleStateStore,
   createStateStore,
   type StateReadTelemetryEntry,
   type StateRuntimeEdge,
+  sealActiveSegment,
 } from "../../packages/core/src/state/index";
+import { buildRecord, serializeRecord } from "../../packages/core/src/state/ledger";
+import {
+  acquire,
+  append,
+  identityFor,
+  ledgerIn,
+  makeRoot,
+  openStore,
+  removeRoot,
+  runState,
+  shardDirectory,
+  tamperChecksumAt,
+} from "../fixtures/state/shard-harness";
+
+setDefaultTimeout(120_000);
 
 const REF = "GH-487";
 const OTHER = "GH-999";
@@ -283,6 +291,246 @@ describe("GH-594 TC-02 sharded keyed parity, probe evidence and the stat-revalid
       });
     } finally {
       removeRoot(root);
+    }
+  });
+});
+
+describe("GH-594 TC-08 shared-root concurrency rehearsal", () => {
+  const testRef = "GH-594";
+
+  const seedSealedShard = (label: string) => {
+    const root = makeRoot(label);
+    const shard = shardDirectory(root, testRef);
+    mkdirSync(shard, { recursive: true, mode: 0o700 });
+    const edge = createNodeStateEdge();
+    const header = `${JSON.stringify({ schemaVersion: STATE_SCHEMA_VERSION })}\n`;
+    writeFileSync(join(root, "header.default.json"), header, { mode: 0o600 });
+    writeFileSync(join(shard, "header.default.json"), header, { mode: 0o600 });
+    let sequence = 1;
+    for (let segment = 0; segment < 2; segment += 1) {
+      const records = [1, 2].map(() => {
+        const record = buildRecord(
+          "phase.transition",
+          `phase.transitions:${testRef}:s${String(sequence)}`,
+          sequence,
+          { changeRef: testRef },
+        );
+        sequence += 1;
+        return record;
+      });
+      writeFileSync(join(shard, "ledger.default.jsonl"), records.map(serializeRecord).join(""), {
+        mode: 0o600,
+      });
+      const sealed = sealActiveSegment({
+        edge,
+        storeDirectory: shard,
+        workspaceId: "default",
+        shard: testRef,
+        reason: "bound",
+        schemaVersion: STATE_SCHEMA_VERSION,
+      });
+      if (!sealed.sealed) throw new Error("fixture: seal refused");
+    }
+    writeFileSync(
+      join(shard, "ledger.default.jsonl"),
+      serializeRecord(
+        buildRecord(
+          "phase.transition",
+          `phase.transitions:${testRef}:s${String(sequence)}`,
+          sequence,
+          { changeRef: testRef },
+        ),
+      ),
+      { mode: 0o600 },
+    );
+    return root;
+  };
+
+  const writerSource = (): string => {
+    const stateModulePath = join(process.cwd(), "packages/core/src/state/index.ts");
+    return [
+      `import { createNodeStateEdge, createStateStore } from ${JSON.stringify(stateModulePath)};`,
+      "const [root, writerId, appends, targetRef, startAt] = process.argv.slice(2);",
+      "const delay = Number(startAt) - Date.now();",
+      "if (delay > 0) Bun.sleepSync(delay);",
+      "const store = createStateStore(",
+      "  {",
+      '    level: "local",',
+      '    workspaceId: "default",',
+      '    fenceNamespace: "cli",',
+      '    schemaVersion: "delivery.state.v1",',
+      "    stateDirectory: root,",
+      "  },",
+      '  { driver: "jsonl", edge: createNodeStateEdge(), fenceWaitMs: 30000 },',
+      ");",
+      "const records = [];",
+      "let torn = null;",
+      "for (let index = 0; index < Number(appends); index += 1) {",
+      "  const token = 'w' + writerId + '-' + index;",
+      "  const acquired = store.acquireFence(token, targetRef);",
+      "  if (!acquired.ok) { torn = acquired.error.code; break; }",
+      "  const key = 'phase.transitions:' + targetRef + ':w' + writerId + '-' + index;",
+      "  const transition = { changeRef: targetRef, phaseId: 'PH-01', operation: 'complete', timestamp: '2026-12-20T00:00:00.000Z', outcome: 'landed' };",
+      "  const payload = { ...transition, transitions: [transition], writer: Number(writerId), index };",
+      "  const appended = store.append(acquired.value.handle, {",
+      "    kind: 'phase.transition',",
+      "    recordKey: key,",
+      "    payload,",
+      "    workItemRef: targetRef,",
+      "  });",
+      "  store.releaseFence(acquired.value.handle);",
+      "  if (!appended.ok) { torn = appended.error.code; break; }",
+      "  records.push({ sequence: appended.value.sequence, key, checksum: appended.value.checksum });",
+      "}",
+      "console.log(JSON.stringify({ ok: torn === null, code: torn, records }));",
+    ].join("\n");
+  };
+
+  test("four concurrent writers append eight unique records each while a reader observes tear-free snapshots and the committed records after exit", async () => {
+    const root = seedSealedShard("gh594-tc08-concurrency");
+    const scriptDir = makeRoot("gh594-tc08-script");
+    try {
+      const scriptPath = join(scriptDir, "writer.ts");
+      writeFileSync(scriptPath, writerSource());
+      const entries: StateReadTelemetryEntry[] = [];
+      const reader = createStateStore(identityFor(root), {
+        driver: "jsonl",
+        edge: createNodeStateEdge(),
+        readTelemetry: (entry) => entries.push(entry),
+      });
+      const startAt = Date.now() + 1_200;
+      const children = [0, 1, 2, 3].map((writerId) =>
+        Bun.spawn(
+          [process.execPath, scriptPath, root, String(writerId), "8", testRef, String(startAt)],
+          { cwd: process.cwd(), stdout: "pipe", stderr: "pipe" },
+        ),
+      );
+      const failures: string[] = [];
+      const lastKeyed = { value: 0 };
+      const lastPrefix = { value: 0 };
+      const checkSnapshot = (
+        records: readonly { readonly sequence: number; readonly key: string }[],
+        label: string,
+        last: { value: number },
+      ): void => {
+        if (records.length < last.value) {
+          failures.push(`${label}: snapshot went backwards`);
+        }
+        last.value = records.length;
+        for (let index = 0; index < records.length; index += 1) {
+          if (records[index]?.sequence !== index + 1) {
+            failures.push(`${label}: non-contiguous sequence at ${String(index + 1)}`);
+            break;
+          }
+        }
+        if (new Set(records.map((record) => record.key)).size !== records.length) {
+          failures.push(`${label}: duplicate key in snapshot`);
+        }
+      };
+      let iterations = 0;
+      while (children.some((child) => child.exitCode === null)) {
+        const probe = reader.read({ requiredKeys: [] });
+        if (!probe.ok) failures.push(`probe: ${probe.error.code}`);
+        else if (probe.value.evidence.verifiedEmpty) {
+          failures.push("probe: populated store reported verifiedEmpty");
+        }
+        const keyed = reader.readRecords(`phase.transitions:${testRef}`);
+        if (!keyed.ok) failures.push(`keyed: ${keyed.error.code}`);
+        else checkSnapshot(keyed.value.records, "keyed", lastKeyed);
+        const prefix = reader.readRecords("phase.transitions:");
+        if (!prefix.ok) failures.push(`prefix: ${prefix.error.code}`);
+        else checkSnapshot(prefix.value.records, "prefix", lastPrefix);
+        iterations += 1;
+        await Bun.sleep(10);
+      }
+      const outputs = await Promise.all(
+        children.map(async (child) => ({
+          exitCode: await child.exited,
+          stdout: await new Response(child.stdout).text(),
+          stderr: await new Response(child.stderr).text(),
+        })),
+      );
+      for (const output of outputs) expect(output.exitCode).toBe(0);
+      const reports = outputs.map((output) => {
+        const lines = output.stdout
+          .split("\n")
+          .map((line) => line.trim())
+          .filter((line) => line !== "");
+        const last = lines.at(-1) ?? "";
+        try {
+          return JSON.parse(last) as {
+            readonly ok?: boolean;
+            readonly code?: string | null;
+            readonly records?: readonly {
+              readonly sequence: number;
+              readonly key: string;
+              readonly checksum: string;
+            }[];
+          };
+        } catch {
+          throw new Error(`child printed no JSON: ${last} ${output.stderr}`);
+        }
+      });
+      for (const report of reports) {
+        expect({ ok: report.ok, code: report.code }).toEqual({ ok: true, code: null });
+        expect(report.records).toHaveLength(8);
+      }
+      expect(iterations).toBeGreaterThan(0);
+      expect(failures).toEqual([]);
+      const written = reports.flatMap((report) => [...(report.records ?? [])]);
+      expect(written).toHaveLength(32);
+      expect(new Set(written.map((record) => record.key)).size).toBe(32);
+      const initialCount = 5;
+      expect(written.map((record) => record.sequence).sort((a, b) => a - b)).toEqual(
+        Array.from({ length: 32 }, (_, index) => initialCount + index + 1),
+      );
+
+      const freshScan = createSingleStateStore(
+        { ...identityFor(root), stateDirectory: shardDirectory(root, testRef) },
+        { driver: "jsonl", edge: createNodeStateEdge() },
+      ).readRecords();
+      expect(freshScan.ok).toBe(true);
+      if (!freshScan.ok) return;
+      expect(freshScan.value.records).toHaveLength(initialCount + 32);
+      expect(freshScan.value.records.map((record) => record.sequence)).toEqual(
+        Array.from({ length: initialCount + 32 }, (_, index) => index + 1),
+      );
+      expect(new Set(freshScan.value.records.map((record) => record.key)).size).toBe(
+        initialCount + 32,
+      );
+      const byKey = new Map(freshScan.value.records.map((record) => [record.key, record]));
+      for (const record of written) {
+        expect(byKey.get(record.key)?.checksum).toBe(record.checksum);
+      }
+
+      const settled = await runState(["--shard", testRef], reader);
+      expect(settled.exitCode).toBe(0);
+      const finalKeyed = reader.readRecords(`phase.transitions:${testRef}`);
+      expect(finalKeyed.ok).toBe(true);
+      if (!finalKeyed.ok) return;
+      expect(finalKeyed.value.records).toEqual(
+        freshScan.value.records.filter((record) =>
+          record.key.startsWith(`phase.transitions:${testRef}`),
+        ),
+      );
+      expect(entries.length).toBeGreaterThan(0);
+      expect(
+        entries.some(
+          (entry) =>
+            entry.materialisationCount === 0 &&
+            entry.shards.every((shard) => shard.source !== "read"),
+        ),
+      ).toBe(true);
+      for (const entry of entries) {
+        expect(entry.materialisationCount).toBeGreaterThanOrEqual(0);
+        for (const shard of entry.shards) {
+          expect(["memo", "read"]).toContain(shard.source);
+          expect(shard.shard).toBe(testRef);
+        }
+      }
+    } finally {
+      removeRoot(root);
+      removeRoot(scriptDir);
     }
   });
 });
