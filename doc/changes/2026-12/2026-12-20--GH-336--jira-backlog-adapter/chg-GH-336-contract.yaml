@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-336"
-revision: 8
+revision: 9
 generatedBy: "contract set@0.1.0"
 title: "Deliver the MCP-first Jira backlog adapter with configurable workflow mapping"
 kind: "feature"
@@ -137,8 +137,8 @@ proofs:
     - {id: "TC-01", path: "tests/behaviour/config-schema.test.ts", case: "GH-336 TC-01 production jira branch order, credential literal JIRA_TOKEN default, workflows {} default, resolveJiraSettings valid/invalid per-prefix maps naming jira.workflows.<prefix>... and resolveConfig startup refusal"}
     - {id: "TC-02", path: "tests/behaviour/providers/gitlab-transport-selection.test.ts", case: "GH-336 TC-02 Jira MCP transport/probe/selection/composition notice cases: fixed-argv no-shell injected runner, default uvx mcp-atlassian, protocol version constant, six-tool map, closed refusal codes, env built from injected data and CredentialPort, prefer-mcp/api-only selection and exactly one degraded notice"}
     - {id: "TC-03", path: "tests/conformance/tracker-taxonomy.test.ts", case: "GH-336 TC-03 Jira over failing MCP transport returns status-less provider.payload.invalid classified tracker.transport.failed with unchanged four-class taxonomy and missing credential returns config.credential.missing with zero runner calls"}
-    - {id: "TC-04", path: "tests/behaviour/providers/jira-closeout.test.ts", case: "GH-336 TC-04 configured per-prefix workflow maps and delivered fallback, invalid map zero-request refusals, planJiraTransition mechanism handling, label-swap preservation, all-alias transitionWorkItem and intact delivered seed"}
-    - {id: "TC-05", path: "tests/behaviour/providers/jira-closeout.test.ts", case: "GH-336 TC-05 Jira writeComment POST comment route and commentId parsing, empty key/body and missing identity refusals, PR/MR link comment, unchanged link normalization and closed operation set, unnamed-label/custom-field/absence preservation"}
+    - {id: "TC-04", path: "tests/behaviour/providers/jira-closeout.test.ts", case: "GH-336 TC-04 configured per-prefix workflow maps and delivered fallback, invalid map zero-request refusals, planJiraTransition mechanism handling, label-swap preservation, a configured all-api-transition map executing all six delivery aliases at the adapter boundary (the offline adapter-level TC-M3-JIRA-001 configured-mapping/refusal arms), all-alias transitionWorkItem and intact delivered seed"}
+    - {id: "TC-05", path: "tests/behaviour/providers/jira-closeout.test.ts", case: "GH-336 TC-05 Jira writeComment POST comment route and commentId parsing, empty key/body and missing identity refusals, carrier-free link-shaped PR/MR comment body posted through writeComment (adapter-level; no lifecycle consumer posts it), unchanged link normalization and closed operation set, unnamed-label/custom-field/absence preservation"}
     - {id: "TC-06", path: "tests/behaviour/providers/provider-capabilities.test.ts", case: "GH-336 TC-06 JIRA_ADAPTER_CONTRACT four supported operations, six provider-unsupported gaps with close-milestone gapped, empty carriers and client method agreement"}
     - {id: "TC-07", path: "tests/conformance/parity-gate.test.ts", case: "GH-336 TC-07 parity matrix Jira write-comment same-as-reference, register 3, census 30/11/19/10/9, Jira observation/adjudication entries, comment replay and mutation responses"}
     - {id: "TC-08", path: "tests/conformance/mock-conformance.test.ts", case: "GH-336 TC-08 offline production mock conformance executes all Jira supported operations including write-comment, carrier capability-absent, gap reasons and fail-closed coverage mutations with unchanged 3/15/7 registry"}
@@ -244,7 +244,7 @@ work:
             - "tests/behaviour/closeout-capabilities.test.ts"
           verify: [{cite: "cmd-jira"}, {gate: "ts-typecheck"}]
         - id: "PH-02-S03"
-          action: "Extend tests/behaviour/providers/gitlab-transport-selection.test.ts with TC-02 Jira MCP transport/probe/selection/composition-notice cases; extend tests/behaviour/providers/jira-closeout.test.ts with TC-04 configured/fallback workflow maps, invalid map zero-request refusals, planJiraTransition mechanisms and label-swap preservation, all-alias transitionWorkItem and intact seed, and TC-05 writeComment/commentId/refusals/PR-link comment/link normalization and closed operation set; extend tests/behaviour/providers/provider-capabilities.test.ts with TC-06 4/6 Jira posture assertions; keep existing provider/Jira tests green."
+          action: "Extend tests/behaviour/providers/gitlab-transport-selection.test.ts with TC-02 Jira MCP transport/probe/selection/composition-notice cases; extend tests/behaviour/providers/jira-closeout.test.ts with TC-04 configured/fallback workflow maps, invalid map zero-request refusals, planJiraTransition mechanisms and label-swap preservation, all-alias transitionWorkItem, a configured all-api-transition map executing all six delivery aliases at the adapter boundary (the offline adapter-level TC-M3-JIRA-001 configured-mapping/refusal arms) and intact seed, and TC-05 writeComment/commentId/refusals/carrier-free link-shaped PR/MR body posted through writeComment (adapter-level; no lifecycle consumer posts it)/link normalization and closed operation set; extend tests/behaviour/providers/provider-capabilities.test.ts with TC-06 4/6 Jira posture assertions; keep existing provider/Jira tests green."
           paths:
             - "tests/behaviour/providers/gitlab-transport-selection.test.ts"
             - "tests/behaviour/providers/jira-closeout.test.ts"
