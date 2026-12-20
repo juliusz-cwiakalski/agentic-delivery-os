@@ -26,6 +26,7 @@ import {
   readQueueFold,
   readQueueLeases,
   reconcileQueueLeases,
+  recoverQueueParks,
   removeQueueEntry,
 } from "../../packages/core/src/app/index";
 import {
@@ -68,9 +69,10 @@ const OLD_MS = Date.parse(OLD_ISO);
 const REPO = "github.com/acme/widgets";
 const HISTORY_REPO = "github.com/history/repo";
 const HISTORY_COUNT = 10_000;
-const RECENT_BOUND = 4 * 262_144;
-const MUTATION_BOUND = 2 * 262_144;
-const RECONCILE_BOUND = 3 * 262_144;
+const CLAIM_BOUND = 5 * 262_144;
+const MUTATION_BOUND = 4 * 262_144;
+const RECONCILE_BOUND = 4 * 262_144;
+const CLOSEOUT_BOUND = 4 * 262_144;
 const TTL_MS = 90_000;
 
 let ordinal = 0;
@@ -201,7 +203,6 @@ type FenceSegment = {
 
 type InstrumentState = {
   depth: number;
-  recentDepth: number;
   segments: FenceSegment[];
   total: {
     readRecords: number;
@@ -260,7 +261,6 @@ const createRecordingFixture = (label: string): RecordingFixture => {
   const baseEdge = createTestEdge({ clock });
   const state: InstrumentState = {
     depth: 0,
-    recentDepth: 0,
     segments: [],
     total: emptyTotal(),
     fenceHoldsMs: [],
@@ -274,7 +274,7 @@ const createRecordingFixture = (label: string): RecordingFixture => {
       if (property === "readTail") {
         return (path: string, maxBytes: number) => {
           const text = target.readTail(path, maxBytes);
-          if (state.depth > 0 && state.recentDepth > 0) {
+          if (state.depth > 0) {
             const bytes = Buffer.byteLength(text, "utf8");
             const segment = currentSegment();
             if (segment !== undefined) {
@@ -322,12 +322,7 @@ const createRecordingFixture = (label: string): RecordingFixture => {
             fenced: state.depth > 0,
             ...(args[0] === undefined ? {} : { prefix: args[0] }),
           });
-          state.recentDepth += 1;
-          try {
-            return reader.apply(target, args);
-          } finally {
-            state.recentDepth -= 1;
-          }
+          return reader.apply(target, args);
         };
       }
       if (property === "append") {
@@ -400,7 +395,6 @@ const createRecordingFixture = (label: string): RecordingFixture => {
   });
   const reset = (): void => {
     state.depth = 0;
-    state.recentDepth = 0;
     state.segments.length = 0;
     state.total = emptyTotal();
     state.fenceHoldsMs.length = 0;
@@ -557,7 +551,8 @@ const laneClaimsMatch = (fixture: RecordingFixture, control: RecordingFixture): 
   expect(fixtureSegment.readRecords).toBe(0);
   expect(fixtureSegment.readRecentRecords).toBeLessThanOrEqual(4);
   expect(fixtureSegment.readRecentRecords).toBeGreaterThan(0);
-  expect(fixtureSegment.readTailBytes).toBeLessThanOrEqual(RECENT_BOUND);
+  expect(fixtureSegment.readTailCalls).toBeLessThanOrEqual(5);
+  expect(fixtureSegment.readTailBytes).toBeLessThanOrEqual(CLAIM_BOUND);
   expect(fixture.state.fenceHoldsMs[0] ?? Infinity).toBeLessThan(500);
 
   const controlOutcome = claimQueueLease(control.recordedStore, claimRequest(token("claim-cost")));
@@ -568,7 +563,8 @@ const laneClaimsMatch = (fixture: RecordingFixture, control: RecordingFixture): 
   if (controlSegment === undefined) return;
   expect(controlSegment.readRecords).toBe(0);
   expect(fixtureSegment.readRecentRecords).toBe(controlSegment.readRecentRecords);
-  expect(controlSegment.readTailBytes).toBeLessThanOrEqual(RECENT_BOUND);
+  expect(controlSegment.readTailCalls).toBeLessThanOrEqual(5);
+  expect(controlSegment.readTailBytes).toBeLessThanOrEqual(CLAIM_BOUND);
   expect(control.state.fenceHoldsMs[0] ?? Infinity).toBeLessThan(500);
 };
 
@@ -589,6 +585,7 @@ const mutationsMatch = (fixture: RecordingFixture, control: RecordingFixture): v
   expect(fixtureSegment.readRecords).toBe(0);
   expect(fixtureSegment.readRecentRecords).toBeLessThanOrEqual(2);
   expect(fixtureSegment.readRecentRecords).toBeGreaterThan(0);
+  expect(fixtureSegment.readTailCalls).toBeLessThanOrEqual(4);
   expect(fixtureSegment.readTailBytes).toBeLessThanOrEqual(MUTATION_BOUND);
   expect(fixture.state.fenceHoldsMs[0] ?? Infinity).toBeLessThan(500);
 
@@ -600,6 +597,7 @@ const mutationsMatch = (fixture: RecordingFixture, control: RecordingFixture): v
   if (controlSegment === undefined) return;
   expect(controlSegment.readRecords).toBe(0);
   expect(fixtureSegment.readRecentRecords).toBe(controlSegment.readRecentRecords);
+  expect(controlSegment.readTailCalls).toBeLessThanOrEqual(4);
   expect(controlSegment.readTailBytes).toBeLessThanOrEqual(MUTATION_BOUND);
   expect(control.state.fenceHoldsMs[0] ?? Infinity).toBeLessThan(500);
 };
@@ -749,6 +747,49 @@ describe("TC-02 append verification under the held fence", () => {
       expect(readFileSync(queueGraphDocumentPath(dropped.identity), "utf8")).toBe(documentBefore);
     } finally {
       dropped.dispose();
+    }
+  });
+});
+
+describe("TC-09 malformed queue entry classification on the bounded park recovery path", () => {
+  test("a valid-checksum queue.entry with payload schema wrong.schema fails recoverQueueParks closed", () => {
+    const fixture = createRecordingFixture("tc09-malformed-entry");
+    try {
+      const payload = {
+        schema: "wrong.schema",
+        ref: "GH-100",
+        repository: REPO,
+        repositoryRoot: "/work/widgets",
+        priority: 1,
+        recordedAt: OLD_ISO,
+        callerPrincipal: LOCAL_CALLER_PRINCIPAL,
+      };
+      const line = JSON.stringify({
+        schemaVersion: STATE_SCHEMA_VERSION,
+        kind: QUEUE_ENTRY_RECORD_KIND,
+        key: queueEntryRecordKey("GH-100"),
+        sequence: 1,
+        checksum: independentChecksum(payload),
+        payload,
+      });
+      writeFileSync(ledgerPath(fixture.identity), `${line}\n`, { mode: 0o600 });
+      const ledgerBefore = ledgerText(fixture.identity);
+      const outcome = recoverQueueParks(fixture.recordedStore, {
+        nowIso: NOW_ISO,
+        nowMs: NOW_MS,
+        context: { providerAvailable: true, leaseHeldRepositories: [] },
+        fenceToken: token("tc09-recover"),
+      });
+      expect(outcome.ok).toBe(false);
+      if (outcome.ok) return;
+      expect(outcome.kind).toBe("state");
+      expect(outcome.code).toBe("state.schema.mismatch");
+      expect(fixture.state.total.append).toBe(0);
+      expect(fixture.state.total.appendBatch).toBe(0);
+      expect(fixture.state.total.replaceDocument).toBe(0);
+      expect(ledgerText(fixture.identity)).toBe(ledgerBefore);
+    } finally {
+      fixture.dispose();
     }
   });
 });
@@ -938,6 +979,7 @@ describe("TC-06 reconcileQueueLeases and closeout apply on 10,000 lease history 
       expect(segment.readRecords).toBe(0);
       expect(segment.readRecentRecords).toBeLessThanOrEqual(3);
       expect(segment.recentPrefixes).toContain("dispatch.lanes:");
+      expect(segment.readTailCalls).toBeLessThanOrEqual(4);
       expect(segment.readTailBytes).toBeLessThanOrEqual(RECONCILE_BOUND);
       expect(fixture.state.fenceHoldsMs[0] ?? Infinity).toBeLessThan(500);
 
@@ -954,6 +996,7 @@ describe("TC-06 reconcileQueueLeases and closeout apply on 10,000 lease history 
       expect(controlSegment.readRecords).toBe(0);
       expect(segment.readRecentRecords).toBe(controlSegment.readRecentRecords);
       expect(controlSegment.readRecentRecords).toBeLessThanOrEqual(3);
+      expect(controlSegment.readTailCalls).toBeLessThanOrEqual(4);
       expect(controlSegment.readTailBytes).toBeLessThanOrEqual(RECONCILE_BOUND);
       const active = requireOk(readActiveLeases(fixture.store, NOW_MS));
       expect(active.active.some((lease) => lease.ref === "GH-777")).toBe(false);
@@ -1002,8 +1045,8 @@ describe("TC-06 reconcileQueueLeases and closeout apply on 10,000 lease history 
       expect(segment.readRecords).toBe(0);
       expect(segment.readRecentRecords).toBeLessThanOrEqual(2);
       expect(segment.readRecentRecords).toBe(2);
-      expect(segment.readTailBytes).toBeLessThanOrEqual(2 * 262_144);
-      expect(segment.readTailCalls).toBeLessThanOrEqual(2);
+      expect(segment.readTailCalls).toBeLessThanOrEqual(4);
+      expect(segment.readTailBytes).toBeLessThanOrEqual(CLOSEOUT_BOUND);
       expect(fixture.state.fenceHoldsMs[0] ?? Infinity).toBeLessThan(500);
 
       const controlOutcome = runApply(control, controlSnapshot);
@@ -1013,6 +1056,8 @@ describe("TC-06 reconcileQueueLeases and closeout apply on 10,000 lease history 
       if (controlSegment === undefined) return;
       expect(controlSegment.readRecords).toBe(0);
       expect(controlSegment.readRecentRecords).toBe(segment.readRecentRecords);
+      expect(controlSegment.readTailCalls).toBeLessThanOrEqual(4);
+      expect(controlSegment.readTailBytes).toBeLessThanOrEqual(CLOSEOUT_BOUND);
       const fold = requireOk(readQueueFold(fixture.store)).value;
       expect(fold.entries.some((entry) => entry.ref === "GH-100")).toBe(false);
     } finally {

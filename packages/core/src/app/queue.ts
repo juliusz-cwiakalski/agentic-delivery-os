@@ -5283,6 +5283,16 @@ export const recoverQueueParks = (
         if (!snapshot.ok) {
           return { ok: false, outcome: intentReadFailure(store, snapshot.error) };
         }
+        // Restore the delivered pre-fence fold classification on the bounded
+        // path: malformed queue.entry and queue.dependency payloads fail closed
+        // exactly as readQueueFold does (GH-630 AC-08).
+        const fold = foldFromVerifiedSnapshot(
+          snapshotOfRaw(snapshot.value.raw, snapshot.value.evidence),
+          store.identity.stateDirectory,
+        );
+        if (!fold.ok) {
+          return { ok: false, outcome: fold };
+        }
         return { ok: true, snapshot: snapshot.value, extra: undefined };
       },
       onAcquireFailure: (error) => stateFailureOf(error),
