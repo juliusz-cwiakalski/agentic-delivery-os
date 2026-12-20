@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-597"
-revision: 19
+revision: 20
 generatedBy: "contract revise@0.1.0"
 title: "One gate battery per lane at a time, started by the runner"
 kind: "feature"
@@ -123,7 +123,7 @@ work:
   phases:
     - id: "PH-01"
       title: "Guard verify gates per lane against an unrecorded battery"
-      goal: "The verify gates marker vocabulary (`VERIFY_GATES_BATTERY_GUARD_SCHEMA = delivery.gate-battery.v1`, `VERIFY_GATES_BATTERY_STALE_MS = 1800000`, `gate-batteries`, `VerifyGatesBatteryInFlight`) is declared, re-exported and inventoried; the optional `batteryGuard` admission seam is composed at edge and production over the clone-keyed `<projectStateRoot>/gate-batteries/<changeRef>.json` marker; every battery-starting `verify gates` call (merge single-target and member-set, `--quality-gates`; `--head` exempt) acquires exclusively before the first battery read/spawn, refuses a held/corrupt/unwritable marker fail-closed with `verify.gates.unavailable` exit 2, summary naming lane and unrecorded battery (mode, startedAtMs, ageMs, overStale) and wait/removal remediationHint, writes no persisted record/capsule/telemetry and leaves no marker, reports stale markers never stolen with operator-removal recovery, releases on every terminal path including red and errored no-record paths, and lets another lane proceed; existing characterization suites run green before the edit and tests prove all refusal/release/marker/composition cases."
+      goal: "The verify gates marker vocabulary (`VERIFY_GATES_BATTERY_GUARD_SCHEMA = delivery.gate-battery.v1`, `VERIFY_GATES_BATTERY_STALE_MS = 4200000`, `gate-batteries`, `VerifyGatesBatteryInFlight`) is declared, re-exported and inventoried; the optional `batteryGuard` admission seam is composed at edge and production over the `<roots.projectRoot>/gate-batteries/<changeRef>.json` marker keyed on `roots.projectRoot` (`<hostRoot>/projects/<cloneKey>`, or `<hostRoot>/unbound` for an unbound scope); every battery-starting `verify gates` call (merge single-target and member-set, `--quality-gates`; `--head` exempt) acquires exclusively before the first battery read/spawn, refuses a held/corrupt/unwritable marker fail-closed with `verify.gates.unavailable` exit 2, summary naming lane and unrecorded battery (mode, startedAtMs, ageMs, overStale) and wait/liveness-confirmed-removal remediationHint, writes no persisted record/capsule/telemetry, creates no new marker and leaves the existing marker untouched, reports stale markers never stolen with liveness-confirmed operator-removal recovery, releases on every terminal path including red and errored no-record paths, and lets another lane proceed; existing characterization suites run green before the edit and tests prove all refusal/release/marker/composition cases."
       criteria: ["AC-02", "AC-03"]
       paths:
         - "packages/core/src/contracts/verify-gates.ts"
@@ -137,7 +137,7 @@ work:
         - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Add `VERIFY_GATES_BATTERY_GUARD_SCHEMA = delivery.gate-battery.v1`, `VERIFY_GATES_BATTERY_STALE_MS = 1800000`, the `gate-batteries` marker directory segment and the closed `VerifyGatesBatteryInFlight` `{schema, lane, mode, startedAtMs}` type to `packages/core/src/contracts/verify-gates.ts`; re-export through `packages/core/src/contracts/index.ts`; record the new exports in `tests/fixtures/ports/v1-contract-inventory.json` and the content-inventory allowance; run cmd-ports, cmd-inventory, cmd-typecheck."
+          action: "Add `VERIFY_GATES_BATTERY_GUARD_SCHEMA = delivery.gate-battery.v1`, `VERIFY_GATES_BATTERY_STALE_MS = 4200000` (above `QUALITY_GATES_TIMEOUT_MS = 3600000`), the `gate-batteries` marker directory segment and the closed `VerifyGatesBatteryInFlight` `{schema, lane, mode, startedAtMs}` type to `packages/core/src/contracts/verify-gates.ts`; re-export through `packages/core/src/contracts/index.ts`; record the new exports in `tests/fixtures/ports/v1-contract-inventory.json` and the content-inventory allowance; run cmd-ports, cmd-inventory, cmd-typecheck."
           paths:
             - "packages/core/src/contracts/verify-gates.ts"
             - "packages/core/src/contracts/index.ts"
@@ -151,17 +151,17 @@ work:
             - "packages/cli/src/edge.ts"
           verify: [{cite: "cmd-verify-gates-lifecycle"}, {cite: "cmd-verify-gates-corpus"}, {cite: "cmd-verify-gates-persistence"}, {cite: "cmd-verify-gates-head-mode"}, {cite: "cmd-typecheck"}]
         - id: "PH-01-S03"
-          action: "Compose `batteryGuard` in `packages/cli/src/production.ts` over the real file system at `<projectStateRoot>/gate-batteries/<changeRef>.json` (`stateDirectory` = roots.projectRoot, clone-keyed; unbound fallback), using exclusive create `wx` 0600, reading ageMs/overStale against `VERIFY_GATES_BATTERY_STALE_MS`, failing closed on create/read error or corrupt JSON, and removing the marker on release; never steal a stale marker, never place it in the change folder or a state ledger; verify cmd-ports and cmd-typecheck."
+          action: "Compose `batteryGuard` in `packages/cli/src/production.ts` over the real file system at `<roots.projectRoot>/gate-batteries/<changeRef>.json` (`stateDirectory = roots.projectRoot`: `<hostRoot>/projects/<cloneKey>` for a project scope, `<hostRoot>/unbound` for an unbound scope), exclusive create `wx` 0600, ageMs/overStale against `VERIFY_GATES_BATTERY_STALE_MS` (4,200,000 ms > 3,600,000 ms aggregate timeout), fail-closed on create/read error or corrupt JSON, remove on release; never steal stale, never in change folder or state ledger; verify cmd-ports and cmd-typecheck."
           paths:
             - "packages/cli/src/production.ts"
           verify: [{cite: "cmd-ports"}, {cite: "cmd-typecheck"}]
         - id: "PH-01-S04"
-          action: "Extend `tests/behaviour/verify-gates-lifecycle.test.ts` with GH-597 cases: held-open second-call refusal for merge single-target, member-set and `--quality-gates` (exit 2, verify.gates.unavailable, summary+hint, zero read/spawn/record/capsule/telemetry); cross-lane independence; release after green, red and errored no-record paths; real temp-dir marker acquire, refuse, release, re-acquire, stale overStale never stolen, corrupt/unwritable fail-closed; keep existing cases green; run cmd-verify-gates-lifecycle."
+          action: "Extend `tests/behaviour/verify-gates-lifecycle.test.ts` with GH-597 cases: held-open refusal in merge single-target, member-set, `--quality-gates` (exit 2, verify.gates.unavailable, summary+hint, zero read/spawn/record/capsule/telemetry, creates no new marker, leaves the held marker untouched); cross-lane independence; release after green, red and errored no-record paths; real temp-dir marker acquire, refuse, release, re-acquire, stale past 4,200,000 ms reports overStale, never stolen, corrupt/unwritable fail-closed; existing cases green; run cmd-verify-gates-lifecycle."
           paths:
             - "tests/behaviour/verify-gates-lifecycle.test.ts"
           verify: [{cite: "cmd-verify-gates-lifecycle"}]
         - id: "PH-01-S05"
-          action: "Extend `tests/behaviour/verify-gates-owner-composition.test.ts` with GH-597 assertions that `VerifyGatesRuntimeOptions` accepts optional `batteryGuard`, the edge runtime exposes it when supplied, an absent seam keeps existing runtime literals valid, and `production.ts` composes the guard over `<projectStateRoot>/gate-batteries/<changeRef>.json`; run cmd-verify-gates-owner-composition and cmd-typecheck."
+          action: "Extend `tests/behaviour/verify-gates-owner-composition.test.ts` with GH-597 assertions that `VerifyGatesRuntimeOptions` accepts optional `batteryGuard`, the edge runtime exposes it when supplied, an absent seam keeps existing runtime literals valid, and `production.ts` composes the guard strictly on `roots.projectRoot` at `<roots.projectRoot>/gate-batteries/<changeRef>.json` (project `<hostRoot>/projects/<cloneKey>`, unbound `<hostRoot>/unbound`); run cmd-verify-gates-owner-composition and cmd-typecheck."
           paths:
             - "tests/behaviour/verify-gates-owner-composition.test.ts"
           verify: [{cite: "cmd-verify-gates-owner-composition"}, {cite: "cmd-typecheck"}]
@@ -221,7 +221,7 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Reconcile docs, anchors and conformance pins"
-      goal: "`doc/spec/features/feature-verify-gates.md` documents the per-lane guard (marker path, exclusive acquire, 1,800,000 ms staleness, fail-closed I/O/corrupt refusal, overStale reporting and operator-removal recovery, summary plus wait/removal remediationHint on the returned refusal envelope, zero persisted record/telemetry, exempt `--head` and unguarded `verify gate-run`/`/check`); `doc/guides/change-lifecycle.md`, `doc/spec/features/feature-agents-and-commands.md`, `doc/spec/features/feature-quality-gates-and-pr.md` and `.opencode/README.md` state the runner gate-battery rule and narrow the runner-neutral wording; `doc/guides/change-lifecycle.md`, `.ai/rules/testing-strategy.md` and `.opencode/agents/fixer.md` replace stale `line 410`/`pm.md:459` anchors with phrase-based anchors while preserving the conventions-run/one-run-cap follow-ups; `tests/checks/doc-conformance.test.ts` and `tests/checks/agent-role-conformance.test.ts` pin the new statements and corrected anchors while preserving every existing required phrase."
+      goal: "`doc/spec/features/feature-verify-gates.md` documents the per-lane guard (marker path, exclusive acquire, 4,200,000 ms staleness above the 3,600,000 ms aggregate timeout, fail-closed I/O/corrupt refusal, overStale reporting and liveness-confirmed operator-removal recovery, summary plus wait/removal remediationHint on the returned refusal envelope, zero persisted record/telemetry, exempt `--head` and unguarded `verify gate-run`/`/check`); `doc/guides/change-lifecycle.md`, `doc/spec/features/feature-agents-and-commands.md`, `doc/spec/features/feature-quality-gates-and-pr.md` and `.opencode/README.md` state the runner gate-battery rule and narrow the runner-neutral wording; `doc/guides/change-lifecycle.md` and `.ai/rules/testing-strategy.md` replace stale `line 410`/`pm.md:459` anchors with phrase-based anchors while preserving the conventions-run/one-run-cap follow-ups and `.opencode/agents/fixer.md` (corrected in PH-02 and regenerated into `.ados-claude/agents/fixer.md`) carries the same phrase-based anchors; `tests/checks/doc-conformance.test.ts` and `tests/checks/agent-role-conformance.test.ts` pin the new statements and corrected anchors while preserving every existing required phrase."
       criteria: ["AC-01", "AC-05"]
       paths:
         - "doc/spec/features/feature-verify-gates.md"
@@ -234,7 +234,7 @@ work:
         - "tests/checks/agent-role-conformance.test.ts"
       steps:
         - id: "PH-03-S01"
-          action: "Reconcile the six docs: verify-gates spec adds marker path, exclusive acquire, 1,800,000 ms staleness, fail-closed I/O/corrupt refusal, overStale operator-removal recovery, summary plus wait/removal remediationHint on the returned refusal envelope, zero persisted record/telemetry and `--head`/`verify gate-run`/`/check` exemptions; guide/agents/quality-gates/README add the runner rule and narrow neutral wording; guide/testing-strategy replace stale anchors with phrase anchors; preserve pinned phrases; run cmd-docs."
+          action: "Reconcile the six docs: verify-gates spec documents `<roots.projectRoot>/gate-batteries/<changeRef>.json`, exclusive acquire, 4,200,000 ms staleness above the 60-min aggregate timeout, fail-closed I/O/corrupt refusal, overStale liveness-confirmed removal recovery, summary plus wait/removal remediationHint, zero persisted record/telemetry and `--head`/`verify gate-run`/`/check` exemptions; guide/agents/quality-gates/README add runner rule and narrow neutral wording; guide/testing-strategy replace stale anchors with phrase anchors; preserve pinned phrases; run cmd-docs."
           paths:
             - "doc/spec/features/feature-verify-gates.md"
             - "doc/guides/change-lifecycle.md"
@@ -244,7 +244,7 @@ work:
             - ".ai/rules/testing-strategy.md"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-03-S02"
-          action: "Extend `tests/checks/doc-conformance.test.ts` with GH-597 doc assertions for the guard/marker semantics, runner rule, narrowed wording and phrase anchors; extend `tests/checks/agent-role-conformance.test.ts` with role-rule assertions and replace the stale `pm.md:459`/`line 410` pins with phrase-based assertions; preserve every existing pinned phrase; run cmd-docs, cmd-roles, cmd-prompt, cmd-plugin."
+          action: "Extend `tests/checks/doc-conformance.test.ts` with GH-597 doc assertions for the guard/marker semantics, runner rule, narrowed wording and phrase anchors; extend `tests/checks/agent-role-conformance.test.ts` with role-rule assertions and replace the stale `pm.md:459`/`line 410` pins with phrase-based assertions (including the fixer.md anchors corrected in PH-02); preserve every existing pinned phrase; run cmd-docs, cmd-roles, cmd-prompt, cmd-plugin."
           paths:
             - "tests/checks/doc-conformance.test.ts"
             - "tests/checks/agent-role-conformance.test.ts"
