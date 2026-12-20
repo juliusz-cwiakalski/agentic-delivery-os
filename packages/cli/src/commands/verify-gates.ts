@@ -818,7 +818,7 @@ export const createVerifyGatesQualityHandler = (
         "config",
         limitValidation.code,
         `result=failed; condition=${limitValidation.code}; key=${limitValidation.key}`,
-        { cause: limitValidation.detail },
+        { cause: limitValidation.detail, detail: { field: limitValidation.key } },
       );
     }
     const limit = limitValidation.value;
