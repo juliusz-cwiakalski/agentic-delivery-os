@@ -3,8 +3,9 @@
 Discovery report for GH-601: SQLite under a realistic record load — table
 layout, query plans for every read pattern of the store port, commit cost,
 restart time and the arrival pattern of CLI calls. PH-01 records the four
-declared change-folder artifacts; PH-02 (`doc-syncer`) owns documentation
-reconciliation and is not performed here.
+declared change-folder artifacts; PH-02 (`doc-syncer`) records the
+current-truth documentation reconciliation and scope confirmation in the PH-02
+section below.
 
 ## Scope, method and privacy statements
 
@@ -320,3 +321,54 @@ the **avoided append cost**.
 | Workspace typecheck | `pnpm typecheck` | exit 0 |
 | Measurement harness modes | `bun run …/measurement-harness.ts --mode layout|plans|identity|commit|restart|arrival|checksum|lease --out tmp/tmpdir/gh601-measure` | exit 0 for every mode; results under `<worktree>/tmp/tmpdir/gh601-measure/results/` |
 | Privacy literal scan | `bun run scripts/checks/privacy-literals.ts` | exit 0; `OK privacy-literals: 7233 file(s) scanned, 7 rule(s), 0 distinct length(s), 0 violation(s)` |
+
+## PH-02 current-truth documentation reconciliation and scope confirmation
+
+### Current-truth spec reconciliation (PH-02-S01)
+
+- **No current-truth spec page changes:** `doc/spec/features/feature-state-layer.md`
+  was read against the discovery findings. The spec already states the observed
+  current truth — an append-only, schema-versioned JSONL ledger as single
+  durable truth with FNV-1a 64-bit payload checksums and contiguous per-shard
+  sequences; the disposable `sqlite` driver index serving `read` and prefix
+  `readRecords` in O(result) with size-fresh rebuild from verified ledger truth;
+  the 63 delivered record kinds routed to 15 change-shard kinds, 46 group-store
+  kinds, `state.salvage` and `document`; and host-local read telemetry outside
+  record kinds. The discovery measures that delivered model (table layouts,
+  query plans, identity fields, commit cost, restart, telemetry arrivals and
+  checksum cost) and recommends a layout without changing any behaviour. This
+  discovery is production-untouched (no production code, store port signature or
+  existing ledger change; contract `goal.docs` is `none`), so no current-truth
+  spec page needs an edit in this change.
+- **Follow-up documentation handoff (proposed ticket only):** any follow-up
+  documentation handoff is proposed as a ticket only and is never a `doc/spec`
+  edit in this change. If a future change adopts the measured layout (rowid
+  table with the unique `(key, sequence)` index, the `idx_records_sequence`
+  fixing index for family-wide reads, generated identity columns with
+  `idx_records_identity`, or the latest-wins lease row overwrite) in production,
+  that change reconciles `doc/spec/features/feature-state-layer.md` with the
+  delivered behaviour; no tracker ticket is created or updated by this change
+  (PM files any follow-up after review).
+
+### Branch-diff scope confirmation (PH-02-S02)
+
+- **Changed paths:** `git diff --name-only` against the merge base
+  (`origin/main-tools...HEAD`) lists only the declared change-folder artifacts
+  under `doc/changes/2026-12/2026-12-20--GH-601--sqlite-record-load-measurements/`:
+  `fixture-generator.ts`, `fixture-distribution.test.ts`,
+  `measurement-harness.ts`, `measurements.md` and the tool-written change files
+  (`chg-GH-601-contract.yaml`, `chg-GH-601-handovers.yaml`,
+  `chg-GH-601-pm-notes.yaml`, `events.jsonl`).
+- **No out-of-scope paths:** no `packages/`, `tests/`, `scripts/`, `schemas/`,
+  `.opencode/`, `.github/`, `package.json`, `.changeset/` or listed read-only
+  context path is changed; no production code, store port signature, existing
+  ledger or existing behaviour test is edited; no changeset is added
+  (documentation-only change-folder paths).
+- **Stated scope and method constraints confirmed in this report:** one lane,
+  size **M**; local-only aggregate figures; no credential or network; production
+  untouched; accessibility **N/A**; migration **N/A**; privacy-safe placeholders
+  (`<worktree>`, `<state-root>`) with no absolute host path and no real record
+  payload; every measurement states its method, host and run count;
+  `fixture-generator.ts` and `measurement-harness.ts` are committed for reuse;
+  and item 9 states the latest-wins lease rule and reports the bound fallback as
+  a named follow-up after items 1 to 8 are complete.
