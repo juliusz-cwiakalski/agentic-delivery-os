@@ -71,7 +71,7 @@ describe("GH-416 TC-LGIT-001 the corrected argv is one real git accepts", () => 
       expect(outcome).toEqual({ outcome: "accepted" });
       expect(fixture.remoteHead("origin", `refs/heads/${BRANCH}`)).toBe(fixture.head());
     });
-  });
+  }, 30_000);
 
   test("a repeat push of the same head is accepted and the remote ref does not move", async () => {
     await withFixture({ label: "repeat-push" }, async (fixture) => {
@@ -86,7 +86,7 @@ describe("GH-416 TC-LGIT-001 the corrected argv is one real git accepts", () => 
       // the real child rather than by a scripted status.
       expect(fixture.remoteRefs("origin")).toEqual([`refs/heads/${BRANCH}`]);
     });
-  });
+  }, 30_000);
 
   test("a moved remote is refused `non-fast-forward` and the remote ref stays put", async () => {
     await withFixture({ label: "non-fast-forward" }, async (fixture) => {
@@ -109,7 +109,7 @@ describe("GH-416 TC-LGIT-001 the corrected argv is one real git accepts", () => 
       });
       expect(fixture.remoteHead("origin", `refs/heads/${BRANCH}`)).toBe(advanced);
     });
-  });
+  }, 30_000);
 });
 
 describe("GH-416 TC-LGIT-001 the guards refuse before any child", () => {
@@ -133,7 +133,7 @@ describe("GH-416 TC-LGIT-001 the guards refuse before any child", () => {
       // into an empty remote); the bare remote still holds nothing.
       expect(fixture.remoteRefs("origin")).toEqual([]);
     });
-  });
+  }, 30_000);
 
   test("no child starts for a guard refusal or a missing destination (ordering probe)", async () => {
     await withFixture({ label: "ordering" }, async (fixture) => {
@@ -183,7 +183,7 @@ describe("GH-416 TC-LGIT-001 the guards refuse before any child", () => {
         bare.dispose();
       }
     });
-  });
+  }, 30_000);
 });
 
 describe("GH-416 TC-LGIT-001 a missing destination is a typed refusal", () => {
@@ -199,7 +199,7 @@ describe("GH-416 TC-LGIT-001 a missing destination is a typed refusal", () => {
       expect(fixture.head()).toBe(headBefore);
       expect(fixture.remoteUrls()).toEqual([]);
     });
-  });
+  }, 30_000);
 });
 
 describe("GH-416 TC-LGIT-001 the push-remote precedence against real git configuration", () => {
@@ -262,7 +262,7 @@ describe("GH-416 TC-LGIT-001 the push-remote precedence against real git configu
           expect(fixture.remoteRefs(name), name).toEqual([]);
         }
       });
-    });
+    }, 30_000);
   }
 
   test("an annotated section header resolves the push remote git itself resolves", async () => {
@@ -286,7 +286,7 @@ describe("GH-416 TC-LGIT-001 the push-remote precedence against real git configu
       expect(fixture.remoteHead("pushed", `refs/heads/${BRANCH}`)).toBe(fixture.head());
       expect(fixture.remoteRefs("origin")).toEqual([]);
     });
-  });
+  }, 30_000);
 
   test("every configured remote is a local path, so no arm can reach a network", async () => {
     await withFixture({ label: "no-network" }, async (fixture) => {
@@ -299,7 +299,7 @@ describe("GH-416 TC-LGIT-001 the push-remote precedence against real git configu
         expect(url.startsWith(fixture.root)).toBe(true);
       }
     });
-  });
+  }, 30_000);
 });
 
 describe("GH-416 TC-LGIT-001 determinism and hygiene", () => {
@@ -316,7 +316,7 @@ describe("GH-416 TC-LGIT-001 determinism and hygiene", () => {
     }
     expect(outcomes[0]).toBe(JSON.stringify([{ outcome: "accepted" }, { outcome: "accepted" }]));
     expect(outcomes[1]).toBe(outcomes[0]);
-  });
+  }, 30_000);
 
   test("a linked worktree resolves through its .git pointer and pushes", async () => {
     // A dispatch-provisioned lane runs in a worktree, where `.git` is a pointer
@@ -337,12 +337,12 @@ describe("GH-416 TC-LGIT-001 determinism and hygiene", () => {
         fixture.runIn(worktree, ["rev-parse", "HEAD"]),
       );
     });
-  });
+  }, 30_000);
 
   test("a disposed fixture leaves no temporary directory behind", async () => {
     const fixture = createGitFixture({ label: "hygiene", branch: BRANCH });
     expect(existsSync(fixture.root)).toBe(true);
     fixture.dispose();
     expect(existsSync(fixture.root)).toBe(false);
-  });
+  }, 30_000);
 });

@@ -114,7 +114,7 @@ describe("license CI binding", () => {
       scripts: Record<string, string>;
     };
     expect(manifest.scripts.check).toBe(PINNED_CHECK);
-  });
+  }, 30_000);
 
   test("TC-LICREG-021 CI topology, bindingness, supply-chain, and surface invariants are green", () => {
     expect(validateTopology(ROOT)).toEqual([]);
@@ -129,14 +129,14 @@ describe("license CI binding", () => {
       });
       expect(result.status, `${script}: ${result.stderr ?? ""}`).toBe(0);
     }
-  });
+  }, 30_000);
 
   test("TC-LICREG-028 dependency surface matches the supply-chain invariant", () => {
     // Tree invariant instead of a base-diff: the supply-chain check owns the
     // pin/dependency surface, and a diff against a moving base branch is only
     // meaningful at the PR that introduced it.
     expect(validateSupplyChain(ROOT)).toEqual([]);
-  });
+  }, 30_000);
 
   test("TC-LICREG-029 license-audit coverage never shrinks", () => {
     // Tree invariant: the audit suite must keep at least the coverage floor
@@ -148,5 +148,5 @@ describe("license CI binding", () => {
     expect(titles.length).toBeGreaterThanOrEqual(23);
     expect(delivered).not.toContain("test.skip");
     expect(delivered).not.toContain("test.only");
-  });
+  }, 30_000);
 });

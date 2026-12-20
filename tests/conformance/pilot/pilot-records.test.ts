@@ -49,7 +49,7 @@ describe("TC-PILOT-006 durable records", () => {
       const record = read.value.transitions.find((transition) => transition.phaseId === phaseId);
       expect(record?.commitIntent).toBe("record-only");
     }
-  });
+  }, 30_000);
 
   test("commit.telemetry records bind the delivery phase to the landed commit", () => {
     const transitions = readChangeTransitionsTolerant(fixture().store, PILOT_REF);
@@ -65,7 +65,7 @@ describe("TC-PILOT-006 durable records", () => {
     );
     expect(matching).toBeDefined();
     expect(matching?.landedAt).toBe(fixture().nowIso);
-  });
+  }, 30_000);
 
   test("merge, closeout, and blocker-answer records exist with expected keys", () => {
     const transactions = readMergeTransactions(fixture().store, PILOT_REF);
@@ -95,7 +95,7 @@ describe("TC-PILOT-006 durable records", () => {
       expect(answer?.choice).toBe("lite");
       expect(answer?.answeredAt).toBe(fixture().nowIso);
     }
-  });
+  }, 30_000);
 
   test("every seeded queue entry carries the pair and the pilot seed key", () => {
     const entries = readQueueEntries(fixture().store);
@@ -108,5 +108,5 @@ describe("TC-PILOT-006 durable records", () => {
         `/pilot/${PILOT_REPOSITORY}`,
       );
     }
-  });
+  }, 30_000);
 });

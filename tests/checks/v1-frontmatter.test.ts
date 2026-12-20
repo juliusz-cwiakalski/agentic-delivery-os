@@ -70,13 +70,13 @@ describe("TC-GH418-001 the delivered tree is wholly V2", () => {
       golden.commands.map((command) => `${command.name}.md`).sort(),
     );
     expect(scanFrontmatter(ROOT).scanned).toHaveLength(42);
-  });
+  }, 30_000);
 
   test("no definition file carries a V1 frontmatter key", () => {
     const report = scanFrontmatter(ROOT);
     expect(report.keys).toEqual([]);
     expect(report.layout).toEqual([]);
-  });
+  }, 30_000);
 
   test("the applied fields are kept: mode, description, steps and the claude block", () => {
     for (const agent of golden.agents) {
@@ -87,7 +87,7 @@ describe("TC-GH418-001 the delivered tree is wholly V2", () => {
     }
     const ceoAssistant = frontmatterOf(`${AGENT_ROOT}/ceo-assistant.md`);
     expect(ceoAssistant.steps).toBe(150);
-  });
+  }, 30_000);
 });
 
 describe("TC-GH418-002 the command booleans survive the conversion", () => {
@@ -99,7 +99,7 @@ describe("TC-GH418-002 the command booleans survive the conversion", () => {
     expect(subagent).toHaveLength(11);
     expect(subagent.filter((command) => command.subagent === true)).toHaveLength(10);
     expect(commands.filter((command) => "agent" in command)).toHaveLength(17);
-  });
+  }, 30_000);
 });
 
 describe("TC-GH418-003 no file sets a name key", () => {
@@ -109,7 +109,7 @@ describe("TC-GH418-003 no file sets a name key", () => {
         expect("name" in frontmatterOf(`${directory}/${entry}`), entry).toBe(false);
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH418-010 the check is green and deterministic", () => {
@@ -118,7 +118,7 @@ describe("TC-GH418-010 the check is green and deterministic", () => {
     const second = scanFrontmatter(ROOT);
     expect(second).toEqual(first);
     expect(first.scanned).toHaveLength(42);
-  });
+  }, 30_000);
 });
 
 describe("TC-GH418-011 two injected keys yield exactly two findings", () => {
@@ -142,7 +142,7 @@ describe("TC-GH418-011 two injected keys yield exactly two findings", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH418-012 the six layout arms", () => {
@@ -186,7 +186,7 @@ describe("TC-GH418-012 the six layout arms", () => {
         rmSync(root, { recursive: true, force: true });
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH418-012 the unparseable block is a layout finding", () => {
@@ -213,7 +213,7 @@ describe("TC-GH418-012 the unparseable block is a layout finding", () => {
         rmSync(root, { recursive: true, force: true });
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH418-013 a V1 key introduced through a YAML merge key", () => {
@@ -275,7 +275,7 @@ describe("TC-GH418-013 a V1 key introduced through a YAML merge key", () => {
         rmSync(root, { recursive: true, force: true });
       }
     }
-  });
+  }, 30_000);
 
   test("an untouched copy of the delivered definitions stays green", () => {
     const root = withTree((directory) => {
@@ -297,7 +297,7 @@ describe("TC-GH418-013 a V1 key introduced through a YAML merge key", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH418-013 the per-key table and its negative controls", () => {
@@ -330,7 +330,7 @@ describe("TC-GH418-013 the per-key table and its negative controls", () => {
         rmSync(root, { recursive: true, force: true });
       }
     }
-  });
+  }, 30_000);
 
   test("a quoted agent key and a quoted permission key are detected by their parsed names", () => {
     const arms: readonly { readonly name: string; readonly line: string; readonly key: string }[] =
@@ -355,7 +355,7 @@ describe("TC-GH418-013 the per-key table and its negative controls", () => {
         rmSync(root, { recursive: true, force: true });
       }
     }
-  });
+  }, 30_000);
 
   test("a quoted command subtask is detected in a command file", () => {
     const root = withTree((directory) => {
@@ -369,7 +369,7 @@ describe("TC-GH418-013 the per-key table and its negative controls", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a flow-mapping frontmatter is detected through its parsed keys", () => {
     const root = withTree((directory) => {
@@ -387,7 +387,7 @@ describe("TC-GH418-013 the per-key table and its negative controls", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the seven negative controls never fire", () => {
     const controls = ["description", "mode", "steps", "claude", "hidden", "permissions", "agent"];
@@ -402,7 +402,7 @@ describe("TC-GH418-013 the per-key table and its negative controls", () => {
         rmSync(root, { recursive: true, force: true });
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH418-011 the printed message shape", () => {
@@ -431,5 +431,5 @@ describe("TC-GH418-011 the printed message shape", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

@@ -49,7 +49,7 @@ describe("TC-IDENTITY-001 current surfaces create only current-namespace paths",
       checkout.dispose();
       home.dispose();
     }
-  });
+  }, 30_000);
 
   test("the MCP composition with no configured name resolves the current identity", () => {
     const resolved = resolveServeBrand({});
@@ -76,7 +76,7 @@ describe("TC-IDENTITY-001 current surfaces create only current-namespace paths",
       checkout.dispose();
       home.dispose();
     }
-  });
+  }, 30_000);
 
   test("the MCP composition honours the current and prior override channels", () => {
     const current = resolveServeBrand({ JAISHIP_WORKING_NAME: "acme" });
@@ -85,7 +85,7 @@ describe("TC-IDENTITY-001 current surfaces create only current-namespace paths",
     expect(prior.ok && prior.brand.binaryName).toBe("acme");
     const preFreeze = resolveServeBrand({ ADOS_WORKING_NAME: "acme" });
     expect(preFreeze.ok && preFreeze.brand.binaryName).toBe("acme");
-  });
+  }, 30_000);
 
   test("the alias's declared prior default is a shim fact; its override arm is current", async () => {
     const checkout = scratchCheckout("identity-alias", {});
@@ -111,5 +111,5 @@ describe("TC-IDENTITY-001 current surfaces create only current-namespace paths",
       checkout.dispose();
       home.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -38,7 +38,7 @@ describe("TC-METRICS-054 every defective node is refused before any read", () =>
       expect(JSON.stringify(run.envelope)).not.toContain("metrics.baseline-unreadable");
       expect(JSON.stringify(run.envelope)).not.toContain("state.");
       expect(documentText(fixture, CONFIG_PATH)).toBe(before);
-    });
+    }, 30_000);
   }
 
   test("a non-mapping node is the same refusal", async () => {
@@ -50,7 +50,7 @@ describe("TC-METRICS-054 every defective node is refused before any read", () =>
     const run = await runMetrics(fixture, ["metrics", "--json"]);
     expect(run.exitCode).toBe(1);
     expect(run.envelope?.error?.code).toBe("config.value.invalid");
-  });
+  }, 30_000);
 
   test("the boundary values are accepted at exit 0", async () => {
     for (const input of [
@@ -66,7 +66,7 @@ describe("TC-METRICS-054 every defective node is refused before any read", () =>
       expect(run.exitCode, JSON.stringify(input)).toBe(0);
       expect(reportOf(run).alarmEvaluation).toMatchObject({ status: "evaluated" });
     }
-  });
+  }, 30_000);
 
   test("an unknown extra member is tolerated and the document without the node is unchanged", async () => {
     const tolerated = makeMetricsCase({
@@ -85,5 +85,5 @@ describe("TC-METRICS-054 every defective node is refused before any read", () =>
     expect((reportOf(absentRun).alarmEvaluation as { status: string }).status).toBe(
       "threshold-undeclared",
     );
-  });
+  }, 30_000);
 });

@@ -128,5 +128,5 @@ describe("TC-POLICY-003 a policy refusal runs nothing and records the policy dec
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });

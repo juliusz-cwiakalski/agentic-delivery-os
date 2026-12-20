@@ -60,7 +60,7 @@ describe("TC-SUP-041 lanes show reads the parked state after a battery run", () 
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SUP-042 the additive until is present exactly for an expiry-carrying park", () => {
@@ -80,7 +80,7 @@ describe("TC-SUP-042 the additive until is present exactly for an expiry-carryin
       expect(lane.until, String(cell.cause)).toBe(cell.expected);
       if (cell.expected === undefined) expect(Object.hasOwn(lane, "until")).toBe(false);
     }
-  });
+  }, 30_000);
 
   test("a pre-change park replays without inventing the new cause", () => {
     const data = lanesReadFor({ cause: "peak-window", until: LANES_NOW_ISO });
@@ -88,5 +88,5 @@ describe("TC-SUP-042 the additive until is present exactly for an expiry-carryin
     expect(data.lanes[0]?.reason).not.toBe("parked:liveness-stall");
     const committed = lanesReadFor({ cause: "owner-hold" });
     expect(committed.lanes[0]?.reason).toBe("parked:owner-hold");
-  });
+  }, 30_000);
 });

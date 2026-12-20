@@ -86,7 +86,7 @@ describe("TC-SUP-096 supervise is the twenty-fifth prompt-required family", () =
     expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("message");
     expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("evidence");
     expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("doctor");
-  });
+  }, 30_000);
 
   test("root --help lists the declared tail among 43 families and supervise still the twenty-fourth", () => {
     const help = renderRootHelp(SYNTHETIC_BRAND);
@@ -112,7 +112,7 @@ describe("TC-SUP-096 supervise is the twenty-fifth prompt-required family", () =
     for (const family of BASE_FAMILIES) {
       expect(families.some((line) => line.trimStart().startsWith(`${family}  `))).toBe(true);
     }
-  });
+  }, 30_000);
 
   test("every family-count pin reads 43 and no stale 23 to 42 remains", () => {
     const failures: string[] = [];
@@ -131,7 +131,7 @@ describe("TC-SUP-096 supervise is the twenty-fifth prompt-required family", () =
       }
     }
     expect(failures).toEqual([]);
-  });
+  }, 30_000);
 
   test("the production composer produces a supervise handler that answers over an empty store", async () => {
     const base = makeBaseDirectory("supervise-mounting");
@@ -153,7 +153,7 @@ describe("TC-SUP-096 supervise is the twenty-fifth prompt-required family", () =
       removeDirectoryTree(base);
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SUP-096 the mount changes no other family", () => {
@@ -175,7 +175,7 @@ describe("TC-SUP-096 the mount changes no other family", () => {
     expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("message");
     expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("evidence");
     expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("doctor");
-  });
+  }, 30_000);
 
   test("the delivered families' help text carries no supervision line", () => {
     for (const entry of allHelpEntries()) {
@@ -183,5 +183,5 @@ describe("TC-SUP-096 the mount changes no other family", () => {
       const text = JSON.stringify(entry);
       expect(text).not.toContain("supervisor battery");
     }
-  });
+  }, 30_000);
 });

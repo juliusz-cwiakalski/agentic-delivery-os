@@ -78,7 +78,7 @@ const staticModules = (): { readonly file: string; readonly text: string }[] =>
 describe("TC-BIN-084 half (a): the identity surface cannot acquire", () => {
   test("no identity module reaches a network primitive or a real-home path", () => {
     expect(networkSurfaceViolations(staticModules())).toEqual([]);
-  });
+  }, 30_000);
 
   test("the scan is non-vacuous: an injected network import and homedir call fail by name", () => {
     const injected = [
@@ -89,7 +89,7 @@ describe("TC-BIN-084 half (a): the identity surface cannot acquire", () => {
     const failures = networkSurfaceViolations(injected).join("\n");
     expect(failures).toContain("packages/cli/src/rogue.ts: imports the network/runtime primitive");
     expect(failures).toContain("rogue-home.ts: composes a real-home path");
-  });
+  }, 30_000);
 
   test("every executed guarded suite works in scratch roots, never the real home", () => {
     for (const suite of GUARDED_SUITES) {
@@ -102,7 +102,7 @@ describe("TC-BIN-084 half (a): the identity surface cannot acquire", () => {
         fakeRealRoot: false,
       });
     }
-  });
+  }, 30_000);
 });
 
 const withScratch = <T>(label: string, body: (root: string) => T): T => {

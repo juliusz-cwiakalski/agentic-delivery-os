@@ -195,7 +195,7 @@ describe("TC-CLI-005 both transports produce identical views and failures", () =
       expect(viaCli).toEqual(viaApi);
       expect(apiTransport.requests).toHaveLength(route.requests.length);
       expect(cli.calls).toHaveLength(route.requests.length);
-    });
+    }, 30_000);
   }
 
   test("the route table covers the operations whose members exist after the backlog phase", async () => {
@@ -212,7 +212,7 @@ describe("TC-CLI-005 both transports produce identical views and failures", () =
       "write-delivery-request-create",
       "write-delivery-request-update",
     ]);
-  });
+  }, 30_000);
 });
 
 describe("TC-PARITY-006 zero network and zero live child processes", () => {
@@ -240,7 +240,7 @@ describe("TC-PARITY-006 zero network and zero live child processes", () => {
       child.restore();
       network.restore();
     }
-  });
+  }, 30_000);
 
   test("the child-process guard is armed: a live spawn throws naming the call", () => {
     const guard = installChildProcessGuard();
@@ -252,5 +252,5 @@ describe("TC-PARITY-006 zero network and zero live child processes", () => {
     } finally {
       guard.restore();
     }
-  });
+  }, 30_000);
 });

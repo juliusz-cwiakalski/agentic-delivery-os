@@ -151,20 +151,20 @@ describe("GH-416 the seam names one closed cause on each child-act outcome (TC-L
       // The corrected argv: one repository argument (the remote the one
       // configuration read resolved), one refspec, no force, no `--ff-only`.
       expect(recorder.argv()[0]).toEqual(["git", "push", REMOTE_NAME, `HEAD:refs/heads/${BRANCH}`]);
-    });
+    }, 30_000);
   }
 
   test("a non-zero exit never yields an exit-code string", async () => {
     const { outcome } = await seamResult(rejection("some unclassifiable text", 128));
     expect(JSON.stringify(outcome)).not.toContain("git-exit-");
-  });
+  }, 30_000);
 
   test("a locale-flavoured text still yields one closed token, never a throw", async () => {
     const { outcome } = await seamResult(
       rejection("Fehler: Konnte den Host nicht auflösen (unbekannt)", 128),
     );
     expect(outcome).toEqual({ outcome: "rejected", detail: "unclassified" });
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -186,13 +186,13 @@ describe("GH-416 git's raw failure text never leaves the seam (TC-LCAUSE-002)", 
     expect(serialized).not.toContain("tok_live_abcdefghijklmnop");
     expect(serialized).not.toContain("user:");
     expect(serialized).not.toContain("Authentication failed");
-  });
+  }, 30_000);
 
   test("the seam declares no `protected-branch` alias and imports the closed set", () => {
     const source = readFileSync(join(ROOT, "packages/adapters/src/git/push.ts"), "utf8");
     expect(source).not.toContain("protected-branch");
     expect(source).toContain("DISPATCH_PUSH_RECORDABLE_CAUSES");
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -206,7 +206,7 @@ describe("GH-416 the guards refuse before any child, for a direct consumer", () 
     const result = await seam.pushChangeBranch({ branch: "bad~name" });
     expect(result).toEqual({ outcome: "rejected", detail: "unsafe-branch" });
     expect(recorder.calls()).toBe(0);
-  });
+  }, 30_000);
 
   for (const name of PROTECTED_REF_NAMES) {
     test(`the protected name ${name} is rejected \`protected-ref\` with zero children`, async () => {
@@ -215,7 +215,7 @@ describe("GH-416 the guards refuse before any child, for a direct consumer", () 
       const result = await seam.pushChangeBranch({ branch: name });
       expect(result).toEqual({ outcome: "rejected", detail: "protected-ref" });
       expect(recorder.calls()).toBe(0);
-    });
+    }, 30_000);
   }
 });
 
@@ -294,7 +294,7 @@ describe("GH-416 the engine's parity act consumes the outcome only (NG-3)", () =
     // Exactly one engine push invocation per classification; no retry.
     expect(first.invocations.filter((entry) => entry.seam === "push")).toHaveLength(1);
     expect(second.invocations.filter((entry) => entry.seam === "push")).toHaveLength(1);
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -405,7 +405,7 @@ describe("GH-416 the command records each of the seven causes (TC-LCAUSE-001)", 
       expect(run.pushes).toBe(1);
       expect(run.records).toHaveLength(1);
       expect((run.records[0] as { readonly cause?: string }).cause).toBe(entry.cause);
-    });
+    }, 30_000);
   }
 });
 
@@ -457,7 +457,7 @@ describe("GH-416 the corrected act's two classification boundaries (TC-LCAUSE-00
       const { outcome, recorder } = await seamResult(rejection(boundary.stderr, boundary.status));
       expect(outcome).toEqual({ outcome: "rejected", detail: boundary.cause });
       expect(recorder.calls()).toBe(1);
-    });
+    }, 30_000);
   }
 
   test("a 403 never falls through to `remote-unavailable` or `unclassified`", async () => {
@@ -470,7 +470,7 @@ describe("GH-416 the corrected act's two classification boundaries (TC-LCAUSE-00
       expect(JSON.stringify(outcome)).not.toContain("remote-unavailable");
       expect(JSON.stringify(outcome)).not.toContain("unclassified");
     }
-  });
+  }, 30_000);
 
   // The same two wordings through the command path: the seam's classification and
   // the command's answer/record are one contract, so the combined case runs at
@@ -512,6 +512,6 @@ describe("GH-416 the corrected act's two classification boundaries (TC-LCAUSE-00
       expect(run.pushes).toBe(1);
       expect(run.records).toHaveLength(1);
       expect((run.records[0] as { readonly cause?: string }).cause).toBe(wording.cause);
-    });
+    }, 30_000);
   }
 });

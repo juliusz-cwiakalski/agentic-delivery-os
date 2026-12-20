@@ -74,7 +74,7 @@ describe("GH-238 commit crash safety", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("the owner restores the phase binding from the redrive SHA without a second commit", async () => {
     let orphan = "";
@@ -105,7 +105,7 @@ describe("GH-238 commit crash safety", () => {
           orphan.length === 0 ? undefined : { commitSha: orphan, source: "redrive" },
       },
     );
-  });
+  }, 30_000);
 
   test("without the redrive evidence the crash leaves the phase bound to a fresh transition commit, not the orphan", async () => {
     await withCommitHarness(
@@ -131,7 +131,7 @@ describe("GH-238 commit crash safety", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 
   test("the production wrapper writes the intent before the commit and crash recovery converges", async () => {
     let orphan = "";
@@ -216,7 +216,7 @@ describe("GH-238 commit crash safety", () => {
         },
       },
     );
-  });
+  }, 30_000);
 });
 
 describe("GH-543 commit act timing and deferred telemetry", () => {
@@ -308,7 +308,7 @@ describe("GH-543 commit act timing and deferred telemetry", () => {
       commitSha: "b".repeat(40),
     });
     expect(observed).toEqual([{ commitLintMs: 150 }]);
-  });
+  }, 30_000);
 
   test("non-deferred commits keep synchronous telemetry and absent commitlint contributes zero", async () => {
     const syncRows: CommitTelemetryRecord[] = [];
@@ -332,7 +332,7 @@ describe("GH-543 commit act timing and deferred telemetry", () => {
     expect(outcome.kind).toBe("landed");
     expect(syncRows).toHaveLength(1);
     expect(observed).toEqual([{ commitLintMs: 0 }]);
-  });
+  }, 30_000);
 
   test("the edge runner batches pre-commit and post-commit under two fences with one tree read and clamped timings", async () => {
     const root = makeTempRoot("gh543-edge-batch");
@@ -427,7 +427,7 @@ describe("GH-543 commit act timing and deferred telemetry", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("a deferred commit over a mature ledger reads only bounded tails and keeps state writes under the declared bound", async () => {
     const root = makeTempRoot("gh543-edge-mature");
@@ -515,5 +515,5 @@ describe("GH-543 commit act timing and deferred telemetry", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });

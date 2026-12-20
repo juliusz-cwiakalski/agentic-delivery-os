@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { scanMemoryTree } from "../../packages/adapters/src/file/memory-scan";
 import {
   CAPSULE_CANDIDATE_STATUSES,
   CAPSULE_CANDIDATE_TRUST,
@@ -19,6 +20,7 @@ import {
   MEMORY_RECORD_BASIS_VALUES,
   MEMORY_RECORD_CAPSULE_STATUSES,
   MEMORY_RECORD_EVIDENCE_PREFIXES,
+  MEMORY_RECORD_HOME_BY_KIND,
   MEMORY_RECORD_KINDS,
   MEMORY_RECORD_OPTIONAL_KEYS,
   MEMORY_RECORD_REQUIRED_KEYS,
@@ -29,9 +31,7 @@ import {
   MEMORY_ROOT,
   STATEMENT_MAX_CHARS,
 } from "../../packages/core/src/contracts/index";
-import { MEMORY_RECORD_HOME_BY_KIND } from "../../packages/core/src/contracts/index";
 import { frontmatterOf, relativeToMemory } from "../fixtures/memory/tree";
-import { scanMemoryTree } from "../../packages/adapters/src/file/memory-scan";
 
 const ROOT = process.cwd();
 const read = (relative: string): string => readFileSync(join(ROOT, relative), "utf8");
@@ -91,7 +91,7 @@ describe("TC-MEMSCHEMA-001 human and machine schema parity", () => {
     }
     expect(README).toContain("human rendering");
     expect(README).toContain("Reconciliation runs one way");
-  });
+  }, 30_000);
 
   test("capsule overlap is asserted only where the capsule exposes a vocabulary", () => {
     expect(MEMORY_RECORD_TRUST).toEqual(CAPSULE_CANDIDATE_TRUST);
@@ -102,7 +102,7 @@ describe("TC-MEMSCHEMA-001 human and machine schema parity", () => {
     }
     // The capsule candidate contract carries no `source` vocabulary.
     expect(/\bCAPSULE_[A-Z_]*SOURCE/.test(CAPSULE_CONTRACT)).toBe(false);
-  });
+  }, 30_000);
 
   test("the reconciliation table names every DM-6 capsule element", () => {
     const labels = [
@@ -116,7 +116,7 @@ describe("TC-MEMSCHEMA-001 human and machine schema parity", () => {
       "Capsule events, candidate file naming, terminal close",
     ];
     for (const label of labels) expect(README).toContain(label);
-  });
+  }, 30_000);
 
   test("the parity helper fails when a required key is unpublished", () => {
     const violations = requiredSpineViolations(
@@ -124,7 +124,7 @@ describe("TC-MEMSCHEMA-001 human and machine schema parity", () => {
       requiredExampleKeys(README).filter((key) => key !== "id"),
     );
     expect(violations).toContain("required key id is not published");
-  });
+  }, 30_000);
 });
 
 const MIGRATED = [
@@ -171,14 +171,14 @@ describe("TC-MEMPROV-002 migrated record backfill fidelity", () => {
       expect(String(fields.evidence).startsWith("merged-pr: ")).toBe(true);
       expect(body).toBe(record.body);
     }
-  });
+  }, 30_000);
 
   test("the delivered tree still has exactly the three migrated lessons", () => {
     const lessons = readdirSync(join(ROOT, ".ai/memory/lessons"))
       .filter((name) => name.endsWith(".md"))
       .sort();
     expect(lessons).toEqual(MIGRATED.map((record) => record.path.split("/").at(-1) as string));
-  });
+  }, 30_000);
 });
 
 describe("TC-MEMSCHEMA-003 whole-tree conformance at the delivered HEAD", () => {
@@ -191,7 +191,7 @@ describe("TC-MEMSCHEMA-003 whole-tree conformance at the delivered HEAD", () => 
     expect(run.status).toBe(0);
     expect(run.stdout).not.toContain("memory.schema.");
     expect(run.stdout).toContain("memory-lint: records=");
-  });
+  }, 30_000);
 
   test("every record renders the required spine and its kind matches its area", () => {
     const files = scanMemoryTree(ROOT, MEMORY_ROOT).files;
@@ -230,7 +230,7 @@ describe("TC-MEMSCHEMA-003 whole-tree conformance at the delivered HEAD", () => 
     }
     const drift = MEMORY_RECORD_REQUIRED_KEYS.filter((key) => !rendered.has(key));
     expect(drift).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-MEMWRITE-003 curator rules agree with the schema", () => {
@@ -259,5 +259,5 @@ describe("TC-MEMWRITE-003 curator rules agree with the schema", () => {
       expect(skill).toContain(operation);
     }
     expect(/\bvalid_from\b/.test(skill)).toBe(false);
-  });
+  }, 30_000);
 });

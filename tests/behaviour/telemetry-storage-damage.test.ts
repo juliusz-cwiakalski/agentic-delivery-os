@@ -99,7 +99,7 @@ describe("TC-TELEMETRY-012 malformed and unknown records classify as state error
     });
     const read = readTelemetrySteps(store, TELEMETRY_REF);
     expectTorn(read, ledgerPath(identity));
-  });
+  }, 30_000);
 
   test("an unknown record kind under the step key is torn, never silently skipped", () => {
     const { store, identity } = seeded("unknown-kind");
@@ -108,7 +108,7 @@ describe("TC-TELEMETRY-012 malformed and unknown records classify as state error
       payload: { schemaId: "delivery.harness.telemetry.step.v1", marker: "canary" },
     });
     expectTorn(readTelemetrySteps(store, TELEMETRY_REF), ledgerPath(identity));
-  });
+  }, 30_000);
 
   test("a torn framing byte sequence is the delivered torn identity", () => {
     const { identity } = seeded("torn");
@@ -117,7 +117,7 @@ describe("TC-TELEMETRY-012 malformed and unknown records classify as state error
     writeFileSync(path, `{not-framed\n${text.split("\n").slice(1).join("\n")}`);
     const read = readTelemetrySteps(openStore(identity).store, TELEMETRY_REF);
     expectTorn(read, path);
-  });
+  }, 30_000);
 
   test("a repaired store reads clean again (paired control)", () => {
     const { identity } = seeded("repaired");
@@ -131,7 +131,7 @@ describe("TC-TELEMETRY-012 malformed and unknown records classify as state error
     if (!repaired.ok) return;
     expect(repaired.value.records).toHaveLength(1);
     expect(repaired.value.records[0]?.tokens.input).toBe(11);
-  });
+  }, 30_000);
 
   test("a baseline family with a wrong kind is torn under the baseline key", () => {
     const { store, identity } = seeded("baseline-kind");
@@ -148,5 +148,5 @@ describe("TC-TELEMETRY-012 malformed and unknown records classify as state error
     if (read.ok) return;
     expect(read.error.code).toBe("state.store.torn");
     expect(read.error.location.path).toBe(ledgerPath(identity));
-  });
+  }, 30_000);
 });

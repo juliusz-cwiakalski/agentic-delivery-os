@@ -96,7 +96,7 @@ describe("TC-WIRE-001 binding ts-invariants invocation", () => {
     expect(scanBindingness(workflowText())).toEqual([]);
     expect(jobBlock(workflowText(), "ts-invariants")).toContain(GUARD_COMMAND);
     expect(jobBlock(workflowText(), "ts-invariants")).not.toContain("continue-on-error");
-  });
+  }, 30_000);
 
   test("workflow removals stay inside the DEC-7 bash-tests allowance", () => {
     const base = execFileSync("git", ["show", "origin/main-tools:.github/workflows/ci.yml"], {
@@ -109,7 +109,7 @@ describe("TC-WIRE-001 binding ts-invariants invocation", () => {
       { cwd: ROOT, encoding: "utf8" },
     );
     expect(removedLineViolations(base, diff)).toEqual([]);
-  });
+  }, 30_000);
 
   test("mutation controls are caught by name", () => {
     const text = workflowText();
@@ -131,7 +131,7 @@ describe("TC-WIRE-001 binding ts-invariants invocation", () => {
 
     const extraJob = `${text}\n  ts-privacy-extra:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo extra\n`;
     expect(validateGuardWiring(extraJob).length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test("failure propagation: the guard fails on a planted tree and passes on a clean one", () => {
     const value = RULE_POSITIVES[4]?.value as string;
@@ -146,7 +146,7 @@ describe("TC-WIRE-001 binding ts-invariants invocation", () => {
       planted.cleanup();
       clean.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the aggregate check string is byte-unchanged and does not chain the guard", () => {
     const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
@@ -155,7 +155,7 @@ describe("TC-WIRE-001 binding ts-invariants invocation", () => {
     expect(manifest.scripts.check).toBe(AGGREGATE);
     expect(manifest.scripts.check).not.toContain("privacy");
     expect(manifest.scripts["check:privacy-literals"]).toBe(GUARD_COMMAND);
-  });
+  }, 30_000);
 });
 
 describe("TC-WIRE-002 local command is offline, build-free, and count-reporting", () => {
@@ -169,7 +169,7 @@ describe("TC-WIRE-002 local command is offline, build-free, and count-reporting"
     expect(output).toContain("class cloud-term");
     expect(output).toContain("vacuous");
     expect(output).toContain("distinct length(s)");
-  });
+  }, 30_000);
 
   test("the import graph is build-free and external-dependency-free", () => {
     const source = readFileSync(join(ROOT, "scripts/checks/privacy-literals.ts"), "utf8");
@@ -183,7 +183,7 @@ describe("TC-WIRE-002 local command is offline, build-free, and count-reporting"
       expect(specifier).not.toContain("dist/");
       expect(specifier).not.toContain("@delivery-os/");
     }
-  });
+  }, 30_000);
 
   test("the guard runs from a temp clone with no dist and from a planted copy", () => {
     const clean = createPrivacyRepo({});
@@ -216,7 +216,7 @@ describe("TC-WIRE-002 local command is offline, build-free, and count-reporting"
       clean.cleanup();
       planted.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the command is read-only, deterministic, and unaffected by a throwing fetch", () => {
     const before = snapshotTree(ROOT);
@@ -254,7 +254,7 @@ describe("TC-WIRE-003 new suites run under the binding test job", () => {
     for (const bypass of ["--bail", "--passWithNoTests", "--filter", "|| true"]) {
       expect(manifest.scripts.test).not.toContain(bypass);
     }
-  });
+  }, 30_000);
 
   test("bunfig discovery covers the new suites and excludes none of them", () => {
     const bunfig = readFileSync(join(ROOT, "bunfig.toml"), "utf8");
@@ -264,7 +264,7 @@ describe("TC-WIRE-003 new suites run under the binding test job", () => {
       if (!existsSync(join(ROOT, suite))) continue;
       expect(readFileSync(join(ROOT, suite), "utf8").length).toBeGreaterThan(0);
     }
-  });
+  }, 30_000);
 
   const SUITE_FILTERS: Record<string, string> = {
     "tests/checks/privacy-literals.test.ts": "each rule fires exactly once",
@@ -306,7 +306,7 @@ describe("TC-WIRE-003 new suites run under the binding test job", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a temp copy of one suite with an injected failing case fails by file name", () => {
     const root = mkdtempSync(join(tmpdir(), "privacy-suite-copy-"));

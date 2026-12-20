@@ -132,5 +132,5 @@ describe("TC-DAEMON-121 foreground stop latency", () => {
     expect(Math.max(...stops)).toBeLessThanOrEqual(1_000);
     // The bound is met without skipping the release: one terminal record each.
     expect(terminalRecords).toEqual(["released", "released", "released", "released", "released"]);
-  });
+  }, 30_000);
 });

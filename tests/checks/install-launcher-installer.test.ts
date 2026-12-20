@@ -706,7 +706,7 @@ describe("GH-346 TC-INST-091 the installer refuses when anything but the deliver
       } finally {
         s.dispose();
       }
-    });
+    }, 30_000);
   }
 
   test("a directory or a foreign non-launcher content is refused too", () => {
@@ -723,7 +723,7 @@ describe("GH-346 TC-INST-091 the installer refuses when anything but the deliver
     } finally {
       s.dispose();
     }
-  });
+  }, 30_000);
 
   test("a NUL-containing binary is refused without a shell warning and stays byte-untouched", () => {
     const s = scratch("guard-nul");
@@ -750,7 +750,7 @@ describe("GH-346 TC-INST-091 the installer refuses when anything but the deliver
     } finally {
       s.dispose();
     }
-  });
+  }, 30_000);
 
   test("the delivered launcher and an absent path are still owned by this step", () => {
     const s = scratch("guard-allow");
@@ -763,7 +763,7 @@ describe("GH-346 TC-INST-091 the installer refuses when anything but the deliver
     } finally {
       s.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /**
@@ -904,7 +904,7 @@ describe("GH-415 the global mode writes only the selected harness", () => {
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-415 the global mode delegates to an equal artifact and withholds a managed seed", () => {
@@ -934,7 +934,7 @@ describe("GH-415 the global mode delegates to an equal artifact and withholds a 
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("a managed install withholds the seed and names the one command", () => {
     const fixture = globalFixture("managed", HEAD);
@@ -951,7 +951,7 @@ describe("GH-415 the global mode delegates to an equal artifact and withholds a 
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 const managedInstall = (fixture: GlobalFixture): void => {
@@ -992,7 +992,7 @@ describe("TC-GH415-SHELL-012 a managed install still writes a selected Claude pr
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("--tool all writes .claude and still withholds the OpenCode seed", () => {
     const fixture = globalFixture("managed-all", HEAD);
@@ -1007,7 +1007,7 @@ describe("TC-GH415-SHELL-012 a managed install still writes a selected Claude pr
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-SHELL-013 a delegated artifact runs its install only for OpenCode", () => {
@@ -1025,7 +1025,7 @@ describe("TC-GH415-SHELL-013 a delegated artifact runs its install only for Open
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("--tool all writes .claude and runs the equal artifact's install", () => {
     const fixture = globalFixture("delegated-all", HEAD);
@@ -1039,5 +1039,5 @@ describe("TC-GH415-SHELL-013 a delegated artifact runs its install only for Open
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });

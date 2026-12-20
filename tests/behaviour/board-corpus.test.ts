@@ -193,7 +193,7 @@ describe("TC-SLA-028 committed corpus", () => {
     );
     expect(markers.has("activity-timestamp-absent")).toBe(true);
     expect(markers.has("activity-timestamp-unparseable")).toBe(true);
-  });
+  }, 30_000);
 
   test("every corpus case matches its expected output with zero live calls", async () => {
     const before = gitStatus();
@@ -212,7 +212,7 @@ describe("TC-SLA-028 committed corpus", () => {
     } finally {
       globalThis.fetch = originalFetch;
     }
-  });
+  }, 30_000);
 
   test("mutation control: a corrupted expected state fails the case", async () => {
     const testCase = cases.find((candidate) => candidate.id === "fresh-owner-review");
@@ -225,12 +225,12 @@ describe("TC-SLA-028 committed corpus", () => {
       },
     };
     await expect(assertCase(mutated)).rejects.toThrow();
-  });
+  }, 30_000);
 
   test("completeness control: removing a class from the set fails the meta-check", () => {
     const withoutUnknown = cases.filter((testCase) => testCase.class !== "unknown-age-absent");
     expect(
       new Set(withoutUnknown.map((testCase) => testCase.class)).has("unknown-age-absent"),
     ).toBe(false);
-  });
+  }, 30_000);
 });

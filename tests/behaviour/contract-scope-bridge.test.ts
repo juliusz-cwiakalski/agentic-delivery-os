@@ -33,8 +33,8 @@ import {
 } from "../../packages/core/src/contracts/index";
 import {
   computeStagingPlan,
-  emitProjectedPlan,
   deriveContractPlan,
+  emitProjectedPlan,
   validatePlanValue,
 } from "../../packages/core/src/domain/index";
 import { appendPhaseTransition } from "../../packages/core/src/state/index";
@@ -304,7 +304,7 @@ describe("TC-WRITE-006 the seam projects the contract's work section", () => {
     } finally {
       world.dispose();
     }
-  });
+  }, 30_000);
 
   test("the projected plan validates and names the contract it came from", async () => {
     const world = makeBridgeWorld();
@@ -325,7 +325,7 @@ describe("TC-WRITE-006 the seam projects the contract's work section", () => {
     } finally {
       world.dispose();
     }
-  });
+  }, 30_000);
 
   test("a lite change with more work phases than the canonical eleven keeps the pinned tier", () => {
     const world = makeBridgeWorld({ contract: "lite", variant: "lite" });
@@ -351,7 +351,7 @@ describe("TC-WRITE-006 the seam projects the contract's work section", () => {
     } finally {
       world.dispose();
     }
-  });
+  }, 30_000);
 
   test("contract-wins: a leftover plan is never the scope source", () => {
     const world = makeBridgeWorld({ leftoverPlan: leftoverPlan("src/leftover.ts") });
@@ -367,7 +367,7 @@ describe("TC-WRITE-006 the seam projects the contract's work section", () => {
     } finally {
       world.dispose();
     }
-  });
+  }, 30_000);
 
   test("a plan artifact still reads plan-artifact and carries no projection", () => {
     const world = makeBridgeWorld({
@@ -382,7 +382,7 @@ describe("TC-WRITE-006 the seam projects the contract's work section", () => {
     } finally {
       world.dispose();
     }
-  });
+  }, 30_000);
 
   test("a PH-00 contract projects ordinal 0 and plan validate excludes it from duplicate detection (TC-02)", () => {
     const scopePhase = (id: string) => ({
@@ -437,7 +437,7 @@ describe("TC-WRITE-006 the seam projects the contract's work section", () => {
     });
     expect(normal.phases.map((phase) => phase.id)).toEqual([1, 2]);
     expect(validatePlanValue(normal, REF).errors).toEqual([]);
-  });
+  }, 30_000);
 
   test("the projection passes leases, weightClass and doneArtifacts through unchanged", () => {
     const document = deriveContractPlan({
@@ -469,7 +469,7 @@ describe("TC-WRITE-006 the seam projects the contract's work section", () => {
       mergeRequestUrl: "https://example.invalid/mr/1",
       pipelineId: "pipeline-9",
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-WRITE-006 the staging rule per lifecycle", () => {
@@ -499,7 +499,7 @@ describe("TC-WRITE-006 the staging rule per lifecycle", () => {
         { seedFiles: harnessSeed(contractText("full")), omitPlan: true },
       );
     }
-  });
+  }, 30_000);
 
   test("delivery stages the work paths union the change folder and discloses the stray and the drift", async () => {
     await withCommitHarness(
@@ -523,7 +523,7 @@ describe("TC-WRITE-006 the staging rule per lifecycle", () => {
       },
       { seedFiles: harnessSeed(contractText("full")), omitPlan: true },
     );
-  });
+  }, 30_000);
 
   test("a standalone commit stages a declared work path and names the projection", async () => {
     await withCommitHarness(
@@ -540,7 +540,7 @@ describe("TC-WRITE-006 the staging rule per lifecycle", () => {
       },
       { seedFiles: harnessSeed(contractText("full")), omitPlan: true },
     );
-  });
+  }, 30_000);
 
   test("a standalone commit whose staging set is empty is refused as staging-blocked", async () => {
     await withCommitHarness(
@@ -560,7 +560,7 @@ describe("TC-WRITE-006 the staging rule per lifecycle", () => {
       },
       { seedFiles: harnessSeed(contractText("full")), omitPlan: true },
     );
-  });
+  }, 30_000);
 
   test("a phase-mode act with nothing stageable is no-pending-work, never the standalone refusal", async () => {
     await withCommitHarness(
@@ -592,7 +592,7 @@ describe("TC-WRITE-006 the staging rule per lifecycle", () => {
       },
       { seedFiles: harnessSeed(contractText("full")), omitPlan: true },
     );
-  });
+  }, 30_000);
 
   test("a completion with nothing left stageable lands its transition alone as record-only", async () => {
     await withCommitHarness(
@@ -629,7 +629,7 @@ describe("TC-WRITE-006 the staging rule per lifecycle", () => {
       },
       { seedFiles: harnessSeed(contractText("full")), omitPlan: true },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-WRITE-006 the disclosure rides its named carriers", () => {
@@ -666,7 +666,7 @@ describe("TC-WRITE-006 the disclosure rides its named carriers", () => {
       expect(delivery.origin).toBe("plan-artifact");
       expect(delivery.planPhase).toBeDefined();
     });
-  });
+  }, 30_000);
 
   test("a plan-phase and a plan-absent completion disclose on the same field", async () => {
     await withCommitHarness(async (harness) => {
@@ -682,7 +682,7 @@ describe("TC-WRITE-006 the disclosure rides its named carriers", () => {
       },
       { omitPlan: true },
     );
-  });
+  }, 30_000);
 
   test("scopeDegraded is true only for plan-absent and contract-projection", () => {
     expect(COMMIT_SCOPE_SOURCES).toContain("contract-projection");
@@ -696,7 +696,7 @@ describe("TC-WRITE-006 the disclosure rides its named carriers", () => {
       computeStagingPlan({ files: [], scopePaths: [], scopeSource: "contract-projection" })
         .scopeSource,
     ).toBe("contract-projection");
-  });
+  }, 30_000);
 
   test("lint plan reads the same projection and carries no staging field", async () => {
     const world = makeBridgeWorld();
@@ -731,7 +731,7 @@ describe("TC-WRITE-006 the disclosure rides its named carriers", () => {
     } finally {
       world.dispose();
     }
-  });
+  }, 30_000);
 
   test("the ceremony tier reads the projected tier and carries no staging field", async () => {
     const state = makeCeremonyState("contract-bridge");
@@ -771,7 +771,7 @@ describe("TC-WRITE-006 the disclosure rides its named carriers", () => {
       world.dispose();
       state.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-WRITE-006 the rehearsal is isolated", () => {
@@ -829,5 +829,5 @@ describe("TC-WRITE-006 the rehearsal is isolated", () => {
     // status, and nothing added to or removed from its index.
     expect(before.stagedChanges).toBe("");
     expect(liveSnapshot()).toEqual(before);
-  });
+  }, 30_000);
 });

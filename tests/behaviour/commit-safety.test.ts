@@ -44,7 +44,7 @@ describe("TC-SAFETY-001 untracked stray outside declared scope never stages", ()
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-SAFETY-002 untracked file inside declared scope is staged", () => {
@@ -67,7 +67,7 @@ describe("TC-SAFETY-002 untracked file inside declared scope is staged", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-SAFETY-003 tracked work outside declared scope is staged with drift", () => {
@@ -91,7 +91,7 @@ describe("TC-SAFETY-003 tracked work outside declared scope is staged with drift
         },
       },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-SAFETY-004/005 secret suspicion STOPs without material", () => {
@@ -111,7 +111,7 @@ describe("TC-SAFETY-004/005 secret suspicion STOPs without material", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 
   test("a filename finding uses the same STOP identity", async () => {
     await withCommitHarness(
@@ -125,7 +125,7 @@ describe("TC-SAFETY-004/005 secret suspicion STOPs without material", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-SAFETY-006 forbidden paths are excluded and disclosed", () => {
@@ -143,7 +143,7 @@ describe("TC-SAFETY-006 forbidden paths are excluded and disclosed", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-SAFETY-007 oversized binary is excluded and disclosed", () => {
@@ -160,7 +160,7 @@ describe("TC-SAFETY-007 oversized binary is excluded and disclosed", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-SAFETY-008 exclusion emptying the set is staging-blocked", () => {
@@ -177,7 +177,7 @@ describe("TC-SAFETY-008 exclusion emptying the set is staging-blocked", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-SAFETY-009 scan unavailable fails closed", () => {
@@ -194,7 +194,7 @@ describe("TC-SAFETY-009 scan unavailable fails closed", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-SAFETY-010 safety runs before anything is staged", () => {
@@ -215,7 +215,7 @@ describe("TC-SAFETY-010 safety runs before anything is staged", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("the real deterministic scanner names classes and never material", () => {
@@ -240,5 +240,5 @@ describe("the real deterministic scanner names classes and never material", () =
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

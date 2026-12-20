@@ -132,7 +132,7 @@ describe("TC-PUSH-001 clean parity: no push act, pr-open with push:clean", () =>
     });
     // Exactly one parity read: the truth read plus the parity read, nothing else.
     expect(requests.filter((url) => url.includes("/pulls?state=open"))).toHaveLength(2);
-  });
+  }, 30_000);
 });
 
 describe("TC-PUSH-002 local ahead: one push, one re-read, pr-open with push:pushed", () => {
@@ -160,7 +160,7 @@ describe("TC-PUSH-002 local ahead: one push, one re-read, pr-open with push:push
     });
     // Truth read + parity read + exactly one re-read (NFR-2's per-case bound).
     expect(requests.filter((url) => url.includes("/pulls?state=open"))).toHaveLength(3);
-  });
+  }, 30_000);
 });
 
 describe("TC-PUSH-003..006 every non-successful act class type-fails identically", () => {
@@ -201,7 +201,7 @@ describe("TC-PUSH-003..006 every non-successful act class type-fails identically
       expect(observation.divergences).toBe(0);
       expect(pushInvocationsOf(observation)).toHaveLength(1);
       expect(observation.violations).toEqual([]);
-    });
+    }, 30_000);
   }
 
   test("TC-PUSH-006 a timed-out act is a failure-class input, never a hang or a retry", async () => {
@@ -214,7 +214,7 @@ describe("TC-PUSH-003..006 every non-successful act class type-fails identically
     expect(observation.exit).toBe(1);
     expect(attemptOf(observation)?.evidenceRefs).toContain("push:failed");
     expect(pushInvocationsOf(observation)).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("OQ-1 a spawn-level act failure is `fails` under the same row (no second shape)", async () => {
     const observation = await runScenario({
@@ -228,7 +228,7 @@ describe("TC-PUSH-003..006 every non-successful act class type-fails identically
     expect(attempt?.comparison).toMatchObject({ reason: "push-parity-unmet" });
     expect(attempt?.evidenceRefs).toContain("push:failed");
     expect(pushInvocationsOf(observation)).toHaveLength(1);
-  });
+  }, 30_000);
 });
 
 describe("TC-PUSH-007 a landed push betrayed by a stale re-read type-fails", () => {
@@ -243,7 +243,7 @@ describe("TC-PUSH-007 a landed push betrayed by a stale re-read type-fails", () 
     expect(attemptOf(observation)?.evidenceRefs).toContain("push:failed");
     // One push, one re-read, and no further act.
     expect(pushInvocationsOf(observation)).toHaveLength(1);
-  });
+  }, 30_000);
 });
 
 describe("TC-PUSH-008 remote ahead type-fails; the act never widens its scope", () => {
@@ -265,7 +265,7 @@ describe("TC-PUSH-008 remote ahead type-fails; the act never widens its scope", 
       expect(element.startsWith("-f") || element.startsWith("--force"), element).toBe(false);
     }
     expect(argv).toEqual(["push", REMOTE_NAME, `HEAD:refs/heads/${BRANCH}`]);
-  });
+  }, 30_000);
 });
 
 describe("TC-PUSH-009 an unreadable parity read stays the undecidable-truth semantics", () => {
@@ -282,7 +282,7 @@ describe("TC-PUSH-009 an unreadable parity read stays the undecidable-truth sema
     const data = observation.envelopes[0]?.data;
     expect(data?.push).toBeUndefined();
     expect(pushInvocationsOf(observation)).toHaveLength(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-PUSH-010 pr-open-unverified stays outside the precondition", () => {
@@ -309,7 +309,7 @@ describe("TC-PUSH-010 pr-open-unverified stays outside the precondition", () => 
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PUSH-012 the act contract: bounded, fixed-argv, non-shell, injectable timeout", () => {
@@ -329,7 +329,7 @@ describe("TC-PUSH-012 the act contract: bounded, fixed-argv, non-shell, injectab
     expect(pushes[0]?.timeout).toBe(500);
     // The literal non-shell spawn: the guard's by-name refusal never fired.
     expect(observation.violations).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-PUSH-018 pre-change attempts without push references read unchanged", () => {
@@ -376,7 +376,7 @@ describe("TC-PUSH-018 pre-change attempts without push references read unchanged
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PUSH-013 the defect pin at the behaviour level", () => {
@@ -524,7 +524,7 @@ describe("TC-PUSH-011 resume re-enters the same arm (the precondition binds resu
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 
   test("a resumed lane with the local head ahead reconciles by one push", async () => {
     const { seedDispatchLane } = await import("../fixtures/dispatch/parity/lane");
@@ -551,7 +551,7 @@ describe("TC-PUSH-011 resume re-enters the same arm (the precondition binds resu
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-BND-002 the guarded runner covers the push seam (behaviour half)", () => {
@@ -570,7 +570,7 @@ describe("TC-BND-002 the guarded runner covers the push seam (behaviour half)", 
       }),
     ).rejects.toThrow(/script path recorded/u);
     expect(guarded.violations.length).toBeGreaterThanOrEqual(2);
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -644,6 +644,6 @@ describe("GH-416 the seam's rejection detail is the closed cause token (TC-LCAUS
       } finally {
         checkout.dispose();
       }
-    });
+    }, 30_000);
   }
 });

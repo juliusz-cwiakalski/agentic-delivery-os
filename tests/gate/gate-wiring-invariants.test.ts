@@ -8,8 +8,17 @@
  */
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, posix } from "node:path";
+import ts from "typescript";
 import { parse as parseYaml } from "yaml";
 import {
   FAST_TIER_STEP_IDS,
@@ -118,14 +127,14 @@ describe("TC-GWIRE-001 scripts.test invokes the tool over the whole tree", () =>
     expect(testScript).not.toContain("--no-verify");
     expect(testScript).not.toContain("tests/");
     expect(testScript).not.toContain("--changed");
-  });
+  }, 30_000);
 
   test("pretest still builds and the script names no suite or aggregate", () => {
     expect(scripts().pretest).toBe("pnpm build");
     expect(scripts().test).not.toContain("pnpm check");
     expect(scripts().test).not.toContain("tests/");
     expect(sourceOfTool().length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-GWIRE-002 the aggregate check keeps its pins and script-surface is green", () => {
@@ -154,7 +163,7 @@ describe("TC-GWIRE-002 the aggregate check keeps its pins and script-surface is 
       cursor = index;
     }
     expect(aggregate).not.toContain("scripts/gate/");
-  });
+  }, 30_000);
 
   test("script-surface validates and the aggregate pins hold", () => {
     expect(validateScriptSurface(ROOT)).toEqual([]);
@@ -162,7 +171,7 @@ describe("TC-GWIRE-002 the aggregate check keeps its pins and script-surface is 
     const ci = read(CI);
     expect(ci).toContain("pnpm check");
     expect(ci).toContain("bun test tests/structure");
-  });
+  }, 30_000);
 
   test("the two affected entry points are additive", () => {
     expect(scripts()["test:affected"]).toBe(AFFECTED_DECLARATION);
@@ -170,7 +179,7 @@ describe("TC-GWIRE-002 the aggregate check keeps its pins and script-surface is 
     const aggregate = scripts().check ?? "";
     expect(aggregate).not.toContain("test:affected");
     expect(validateScriptSurface(ROOT)).toEqual([]);
-  });
+  }, 30_000);
 
   test("the selective run builds first through an additive pretest hook", () => {
     expect(scripts()["pretest:affected:run"]).toBe("pnpm build");
@@ -179,7 +188,7 @@ describe("TC-GWIRE-002 the aggregate check keeps its pins and script-surface is 
     expect(scripts().test).toBe(TOOL_INVOCATION);
     expect(scripts().check ?? "").not.toContain("pretest:affected:run");
     expect(validateScriptSurface(ROOT)).toEqual([]);
-  });
+  }, 30_000);
 });
 
 /** The preserved property identifiers, each bound to the suite that asserts it. */
@@ -244,13 +253,13 @@ describe("TC-GWIRE-003 the four scripts.test pins are re-pinned with intent pres
         }
       }
     }
-  });
+  }, 30_000);
 
   test("the parity test name no longer claims the script is exactly `bun test`", () => {
     const source = read("tests/checks/parity-gate-wiring.test.ts");
     expect(source).not.toContain("and the script is exactly `bun test`");
     expect(source).toContain("the test step runs Bun's runner over the whole tree");
-  });
+  }, 30_000);
 
   test("no fifth suite pins scripts.test to the bare runner", () => {
     const files = readdirSync(join(ROOT, "tests/checks")).filter((name) =>
@@ -262,7 +271,7 @@ describe("TC-GWIRE-003 the four scripts.test pins are re-pinned with intent pres
       const pinsBareRunner = source.includes("scripts.test") && source.includes('"bun test"');
       expect(pinsBareRunner, name).toBe(false);
     }
-  });
+  }, 30_000);
 
   test("the current tree carries the tool invocation, the discovery root, and CI pnpm test", () => {
     expect(scripts().test).toBe(TOOL_INVOCATION);
@@ -276,7 +285,7 @@ describe("TC-GWIRE-003 the four scripts.test pins are re-pinned with intent pres
         expect(read(file), file).not.toContain(`scripts.test).toContain("${token}")`);
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GWIRE-004 the new entry points are additive and name no suite", () => {
@@ -293,7 +302,7 @@ describe("TC-GWIRE-004 the new entry points are additive and name no suite", () 
     const serialized = JSON.stringify(scripts());
     expect(serialized).not.toContain("milestone");
     expect(serialized).not.toContain(".github/workflows/");
-  });
+  }, 30_000);
 });
 
 describe("TC-GWIRE-005 no new dependency and `yaml` is the one non-builtin import", () => {
@@ -311,7 +320,7 @@ describe("TC-GWIRE-005 no new dependency and `yaml` is the one non-builtin impor
       sorted(DELIVERED_DEV_DEPENDENCIES),
     );
     expect(manifest().devDependencies?.yaml).toBe("2.9.1");
-  });
+  }, 30_000);
 
   test("the tool imports only node builtins and the existing `yaml`", () => {
     const specifiers = importSpecifiers(sourceOfTool());
@@ -324,7 +333,7 @@ describe("TC-GWIRE-005 no new dependency and `yaml` is the one non-builtin impor
         forbidden,
       ).toBe(false);
     }
-  });
+  }, 30_000);
 
   test("the timing document is JSON and the map is YAML; no hand-rolled second parser", () => {
     const source = sourceOfTool();
@@ -333,7 +342,7 @@ describe("TC-GWIRE-005 no new dependency and `yaml` is the one non-builtin impor
     expect(source).toContain("parseYaml(source.text)");
     expect(importSpecifiers(source).filter((specifier) => specifier === "yaml").length).toBe(1);
     expect(source).not.toContain("node:readline");
-  });
+  }, 30_000);
 });
 
 describe("TC-RENDER-005 source scan: no clock, no locale, no Intl", () => {
@@ -343,7 +352,7 @@ describe("TC-RENDER-005 source scan: no clock, no locale, no Intl", () => {
     expect(source).not.toContain("new Date(");
     expect(source).not.toContain("toLocaleString");
     expect(source).not.toContain("Intl.");
-  });
+  }, 30_000);
 });
 
 describe("TC-RENDER-006 import scan: no process surface in the renderer path", () => {
@@ -354,7 +363,7 @@ describe("TC-RENDER-006 import scan: no process surface in the renderer path", (
     }
     expect(sourceOfTool()).not.toContain("fetch(");
     expect(specifiers).toContain("node:child_process");
-  });
+  }, 30_000);
 });
 
 describe("TC-GHYG-001 the scratch file is ignored and every emitted byte is relative", () => {
@@ -367,7 +376,7 @@ describe("TC-GHYG-001 the scratch file is ignored and every emitted byte is rela
     const bunfig = read("bunfig.toml");
     expect(bunfig).toContain('"tmp/**"');
     expect(TIMING_FLAGS.length).toBe(2);
-  });
+  }, 30_000);
 
   test("the rendered table and a declaration output carry no absolute path or secret shape", () => {
     const rendered = renderTable({
@@ -399,7 +408,7 @@ describe("TC-GHYG-001 the scratch file is ignored and every emitted byte is rela
       expect(line).not.toMatch(/ghp_[A-Za-z0-9]{10,}/);
       expect(line).not.toContain("BEGIN PRIVATE KEY");
     }
-  });
+  }, 30_000);
 
   test("the data file holds only repository-relative prefixes and suite filters", () => {
     const lock = parseYaml(read(DATA_FILE_RELATIVE)) as {
@@ -413,7 +422,7 @@ describe("TC-GHYG-001 the scratch file is ignored and every emitted byte is rela
         expect(value).not.toContain("://");
       }
     }
-  });
+  }, 30_000);
 });
 
 const TIER_CONFIG = (): unknown => parseYaml(read(".jaiship/config.yaml"));
@@ -439,7 +448,7 @@ describe("TC-07 the declared fast tier is a subset of the unchanged aggregate ch
     expect(tiers.ok).toBe(true);
     expect(scripts()["check:fast"]).toBe("bun run scripts/gate/tier.ts fast");
     expect(read("scripts/gate/tier.ts")).toContain("gateTierPlan");
-  });
+  }, 30_000);
 
   test("the aggregate chain keeps its twenty-one declared argv vectors in order", () => {
     const chain = scripts().check?.split(" && ") ?? [];
@@ -447,7 +456,7 @@ describe("TC-07 the declared fast tier is a subset of the unchanged aggregate ch
     expect(chain.length).toBe(21);
     expect(scripts().check?.includes("check:fast")).toBe(false);
     expect(scripts().check?.includes("scripts/gate/tier.ts")).toBe(false);
-  });
+  }, 30_000);
 
   test("the fast tier projects ten steps including the structure step and no chain member is added", () => {
     expect(tiers.ok).toBe(true);
@@ -467,7 +476,7 @@ describe("TC-07 the declared fast tier is a subset of the unchanged aggregate ch
     const full = gateTierPlan(tiers.value, "full");
     expect(full.ok).toBe(true);
     if (full.ok) expect(full.plan.map((step) => step.identifier)).toEqual([...GATE_CHAIN_STEP_IDS]);
-  });
+  }, 30_000);
 
   test("every declared step's input paths avoid every declared evidence prefix", () => {
     const document = TIER_CONFIG() as Readonly<Record<string, unknown>>;
@@ -484,8 +493,451 @@ describe("TC-07 the declared fast tier is a subset of the unchanged aggregate ch
         }
       }
     }
-  });
+  }, 30_000);
 });
+
+/** The explicit per-test floor for a new process-spawning or build-invoking test. */
+export const PROCESS_TIMEOUT_FLOOR_MS = 30_000;
+
+/** The fixed declared baseline of preserved 20 000 ms test declarations. */
+export const FIXED_SUB_FLOOR_BASELINE: ReadonlyArray<{
+  readonly file: string;
+  readonly declaration: string;
+  readonly timeoutMs: number;
+}> = [
+  {
+    file: "tests/checks/daemon-bounds.test.ts",
+    declaration: "excess lanes are reported truncated, never silently dropped",
+    timeoutMs: 20_000,
+  },
+  {
+    file: "tests/golden/watchdog-output.test.ts",
+    declaration: "${" + "entry.id} matches its committed golden",
+    timeoutMs: 20_000,
+  },
+  {
+    file: "tests/behaviour/watchdog-envelope.test.ts",
+    declaration: "every grammar failure resolves to an existing identity and performs no lane read",
+    timeoutMs: 20_000,
+  },
+  {
+    file: "tests/behaviour/watchdog-envelope.test.ts",
+    declaration: "all three probes classify input.value.rejected with no mutation",
+    timeoutMs: 20_000,
+  },
+  {
+    file: "tests/behaviour/dispatch-production-worktree.test.ts",
+    declaration: "scenario 2 — resume after the lane created its delivery branch is accepted",
+    timeoutMs: 20_000,
+  },
+  {
+    file: "tests/behaviour/dispatch-production-worktree.test.ts",
+    declaration:
+      "scenario 7b — GH-528 AC-03 context scopes resolves linked worktrees and shared files survive closeout",
+    timeoutMs: 20_000,
+  },
+  {
+    file: "tests/behaviour/dispatch-production-worktree.test.ts",
+    declaration: "scenario 8 — a second lane of the same ref sweeps again without wedging (F-18)",
+    timeoutMs: 20_000,
+  },
+  {
+    file: "tests/behaviour/watchdog-teardown.test.ts",
+    declaration:
+      "the checkout returns to base, residue is removed, and the delivered commit stays reachable",
+    timeoutMs: 20_000,
+  },
+  {
+    file: "tests/behaviour/watchdog-teardown.test.ts",
+    declaration: "stray work is preserved-and-reported and the checkout returns to base",
+    timeoutMs: 20_000,
+  },
+  {
+    file: "tests/behaviour/watchdog-teardown.test.ts",
+    declaration: "a stranded detached commit is preserved through the attributed ref and named",
+    timeoutMs: 20_000,
+  },
+  {
+    file: "tests/behaviour/watchdog-teardown.test.ts",
+    declaration:
+      "a clean checkout still reports nothing-to-restore with evidence and is idempotent",
+    timeoutMs: 20_000,
+  },
+  {
+    file: "tests/behaviour/watchdog-teardown.test.ts",
+    declaration: "notes.local survives and is named",
+    timeoutMs: 20_000,
+  },
+  {
+    file: "tests/behaviour/watchdog-teardown.test.ts",
+    declaration: "an injected restore failure exits 1 with one classified failure envelope",
+    timeoutMs: 20_000,
+  },
+  {
+    file: "tests/behaviour/watchdog-teardown.test.ts",
+    declaration: "an unresolvable base exits non-zero with a classified identity",
+    timeoutMs: 20_000,
+  },
+  {
+    file: "tests/behaviour/watchdog-teardown.test.ts",
+    declaration: "a swallow-and-exit-0 mutant is distinguishable from the delivered failure",
+    timeoutMs: 20_000,
+  },
+];
+
+const SPAWN_OR_BUILD_NAMES: ReadonlySet<string> = new Set([
+  "spawnSync",
+  "spawn",
+  "execSync",
+  "execFileSync",
+  "execFile",
+  "fork",
+  "compileArtifact",
+  "captureBuildIdentity",
+]);
+
+const BUN_SPAWN_MEMBERS: ReadonlySet<string> = new Set(["spawnSync", "spawn", "$", "build"]);
+
+export type TimeoutPolicyFinding = {
+  readonly file: string;
+  readonly testName: string;
+  readonly line: number;
+  readonly kind: "missing-timeout" | "sub-floor";
+  readonly timeoutMs?: number;
+};
+
+export type TimeoutPolicyScan = {
+  readonly scannedFiles: readonly string[];
+  readonly reachedFiles: readonly string[];
+  readonly findings: readonly TimeoutPolicyFinding[];
+};
+
+const isAllowedSupportPath = (relativePath: string): boolean =>
+  relativePath.startsWith("tests/") ||
+  relativePath.startsWith("packages/testkit/src/") ||
+  relativePath === "scripts/build-binary.ts";
+
+const sourceFileCache = new Map<string, ts.SourceFile>();
+
+const sourceFileFor = (root: string, relativePath: string): ts.SourceFile | undefined => {
+  const cacheKey = `${root}::${relativePath}`;
+  const cached = sourceFileCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+  const absolute = join(root, relativePath);
+  if (!existsSync(absolute)) return undefined;
+  const text = readFileSync(absolute, "utf8");
+  const source = ts.createSourceFile(
+    relativePath,
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS,
+  );
+  sourceFileCache.set(cacheKey, source);
+  return source;
+};
+
+const relativeSpecifiersOf = (source: ts.SourceFile): readonly string[] => {
+  const specifiers = new Set<string>();
+  const visit = (node: ts.Node): void => {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier !== undefined &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      specifiers.add(node.moduleSpecifier.text);
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      node.arguments.length === 1
+    ) {
+      const argument = node.arguments[0];
+      if (argument !== undefined && ts.isStringLiteralLike(argument)) {
+        specifiers.add(argument.text);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return [...specifiers].filter((specifier) => specifier.startsWith("."));
+};
+
+const resolveRelativeImport = (
+  root: string,
+  importerRelative: string,
+  specifier: string,
+): string | undefined => {
+  const base = posix.normalize(posix.join(posix.dirname(importerRelative), specifier));
+  const candidates: string[] = [];
+  if (/\.(?:js|mjs|cjs)$/u.test(base)) {
+    candidates.push(base.replace(/\.(?:js|mjs|cjs)$/u, ".ts"));
+  } else if (posix.extname(base).length > 0) {
+    candidates.push(base);
+  } else {
+    candidates.push(`${base}.ts`, `${base}/index.ts`);
+  }
+  for (const candidate of candidates) {
+    if (!isAllowedSupportPath(candidate)) continue;
+    if (existsSync(join(root, candidate))) return candidate;
+  }
+  return undefined;
+};
+
+const namesSpawnOrBuild = (source: ts.SourceFile): boolean => {
+  let found = false;
+  const visit = (node: ts.Node): void => {
+    if (found) return;
+    if (
+      ts.isPropertyAccessExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "Bun" &&
+      BUN_SPAWN_MEMBERS.has(node.name.text)
+    ) {
+      found = true;
+      return;
+    }
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression;
+      if (ts.isIdentifier(callee) && SPAWN_OR_BUILD_NAMES.has(callee.text)) {
+        found = true;
+        return;
+      }
+      if (ts.isPropertyAccessExpression(callee) && SPAWN_OR_BUILD_NAMES.has(callee.name.text)) {
+        found = true;
+        return;
+      }
+    }
+    if (ts.isStringLiteral(node) && node.text === "--compile") {
+      found = true;
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+};
+
+const numericValueOf = (
+  expression: ts.Expression,
+  constants: ReadonlyMap<string, number>,
+): number | undefined => {
+  if (ts.isParenthesizedExpression(expression))
+    return numericValueOf(expression.expression, constants);
+  if (ts.isNumericLiteral(expression)) return Number(expression.text.replaceAll("_", ""));
+  if (ts.isIdentifier(expression)) return constants.get(expression.text);
+  if (ts.isPrefixUnaryExpression(expression) && expression.operator === ts.SyntaxKind.MinusToken) {
+    const value = numericValueOf(expression.operand, constants);
+    return value === undefined ? undefined : -value;
+  }
+  return undefined;
+};
+
+const numericConstantsOf = (source: ts.SourceFile): ReadonlyMap<string, number> => {
+  const constants = new Map<string, number>();
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.initializer !== undefined &&
+      ts.isNumericLiteral(node.initializer)
+    ) {
+      constants.set(node.name.text, Number(node.initializer.text.replaceAll("_", "")));
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return constants;
+};
+
+const timeoutPropertyOf = (
+  object: ts.ObjectLiteralExpression,
+  constants: ReadonlyMap<string, number>,
+): number | undefined => {
+  for (const property of object.properties) {
+    if (!ts.isPropertyAssignment(property)) continue;
+    const name = property.name;
+    const key = ts.isIdentifier(name)
+      ? name.text
+      : ts.isStringLiteral(name)
+        ? name.text
+        : undefined;
+    if (key === "timeout" || key === "timeoutMs") {
+      return numericValueOf(property.initializer, constants);
+    }
+  }
+  return undefined;
+};
+
+type TestDeclaration = {
+  readonly name: string;
+  readonly line: number;
+  readonly timeoutMs: number | undefined;
+};
+
+const timeoutOfTestCall = (
+  call: ts.CallExpression,
+  constants: ReadonlyMap<string, number>,
+): number | undefined => {
+  const args = call.arguments;
+  const second = args[1];
+  if (second !== undefined && ts.isObjectLiteralExpression(second)) {
+    const fromOptions = timeoutPropertyOf(second, constants);
+    if (fromOptions !== undefined) return fromOptions;
+  }
+  if (args.length >= 3) {
+    const third = args[2];
+    if (third === undefined) return undefined;
+    if (ts.isObjectLiteralExpression(third)) return timeoutPropertyOf(third, constants);
+    return numericValueOf(third, constants);
+  }
+  return undefined;
+};
+
+const isTestDeclarationCall = (call: ts.CallExpression): boolean => {
+  const callee = call.expression;
+  if (ts.isIdentifier(callee)) return callee.text === "test" || callee.text === "it";
+  if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression)) {
+    const owner = callee.expression.text;
+    const member = callee.name.text;
+    if (owner === "test" || owner === "it") {
+      return ["only", "skip", "todo", "concurrent", "failing"].includes(member);
+    }
+  }
+  if (ts.isCallExpression(callee) && ts.isPropertyAccessExpression(callee.expression)) {
+    const chain = callee.expression;
+    return (
+      ts.isIdentifier(chain.expression) &&
+      (chain.expression.text === "test" || chain.expression.text === "it") &&
+      (chain.name.text === "each" || chain.name.text === "for")
+    );
+  }
+  return false;
+};
+
+const testNameOf = (source: ts.SourceFile, call: ts.CallExpression): string => {
+  const first = call.arguments[0];
+  if (first === undefined) return "<unnamed>";
+  return first.getText(source).replace(/^["'`]|["'`]$/gu, "");
+};
+
+const testDeclarationsOf = (source: ts.SourceFile): readonly TestDeclaration[] => {
+  const constants = numericConstantsOf(source);
+  const declarations: TestDeclaration[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && isTestDeclarationCall(node)) {
+      declarations.push({
+        name: testNameOf(source, node),
+        line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
+        timeoutMs: timeoutOfTestCall(node, constants),
+      });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return declarations;
+};
+
+const walkTestFiles = (root: string): string[] => {
+  const found: string[] = [];
+  const walk = (relativeDirectory: string): void => {
+    const absoluteDirectory = join(root, relativeDirectory);
+    if (!existsSync(absoluteDirectory)) return;
+    for (const entry of readdirSync(absoluteDirectory, { withFileTypes: true })) {
+      const child = posix.join(relativeDirectory, entry.name);
+      if (entry.isDirectory()) {
+        walk(child);
+      } else if (entry.isFile() && entry.name.endsWith(".test.ts")) {
+        found.push(child);
+      }
+    }
+  };
+  walk("tests");
+  const packagesDirectory = join(root, "packages");
+  if (existsSync(packagesDirectory)) {
+    for (const entry of readdirSync(packagesDirectory, { withFileTypes: true })) {
+      if (entry.isDirectory()) walk(`packages/${entry.name}/test`);
+    }
+  }
+  return found.sort();
+};
+
+const baselineKey = (file: string, declaration: string, timeoutMs: number): string =>
+  `${file}::${declaration}::${String(timeoutMs)}`;
+const baselineKeys = new Set(
+  FIXED_SUB_FLOOR_BASELINE.map((entry) =>
+    baselineKey(entry.file, entry.declaration, entry.timeoutMs),
+  ),
+);
+
+const reachesSpawnOrBuild = (root: string, testFile: string): boolean => {
+  const pending = [testFile];
+  const seen = new Set<string>();
+  while (pending.length > 0) {
+    const current = pending.pop();
+    if (current === undefined || seen.has(current)) continue;
+    seen.add(current);
+    const source = sourceFileFor(root, current);
+    if (source === undefined) continue;
+    if (namesSpawnOrBuild(source)) return true;
+    for (const specifier of relativeSpecifiersOf(source)) {
+      const resolved = resolveRelativeImport(root, current, specifier);
+      if (resolved !== undefined && !seen.has(resolved)) pending.push(resolved);
+    }
+  }
+  return false;
+};
+
+export const scanTimeoutPolicy = (root: string): TimeoutPolicyScan => {
+  const scannedFiles = walkTestFiles(root);
+  const reachedFiles: string[] = [];
+  const findings: TimeoutPolicyFinding[] = [];
+  for (const testFile of scannedFiles) {
+    if (!reachesSpawnOrBuild(root, testFile)) continue;
+    reachedFiles.push(testFile);
+    const source = sourceFileFor(root, testFile);
+    if (source === undefined) continue;
+    for (const declaration of testDeclarationsOf(source)) {
+      if (declaration.timeoutMs === undefined || declaration.timeoutMs <= 0) {
+        findings.push({
+          file: testFile,
+          testName: declaration.name,
+          line: declaration.line,
+          kind: "missing-timeout",
+        });
+        continue;
+      }
+      if (declaration.timeoutMs < PROCESS_TIMEOUT_FLOOR_MS) {
+        const allowed = baselineKeys.has(
+          baselineKey(testFile, declaration.name, declaration.timeoutMs),
+        );
+        if (!allowed) {
+          findings.push({
+            file: testFile,
+            testName: declaration.name,
+            line: declaration.line,
+            kind: "sub-floor",
+            timeoutMs: declaration.timeoutMs,
+          });
+        }
+      }
+    }
+  }
+  return { scannedFiles, reachedFiles, findings };
+};
+
+export const formatTimeoutFindings = (findings: readonly TimeoutPolicyFinding[]): string =>
+  findings
+    .map(
+      (finding) =>
+        `${finding.file}:${String(finding.line)} [${finding.kind}] ${finding.testName}${finding.timeoutMs === undefined ? "" : ` (${String(finding.timeoutMs)}ms)`}`,
+    )
+    .join("\n");
+
+const writePlantedFile = (root: string, relativePath: string, text: string): void => {
+  const absolute = join(root, relativePath);
+  mkdirSync(dirname(absolute), { recursive: true });
+  writeFileSync(absolute, text, "utf8");
+};
 
 describe("GH-615 the battery runner's declared wall-clock serial section", () => {
   test("the declared list holds the three ticket suites and state-fence-wait stays outside", () => {
@@ -499,7 +951,7 @@ describe("GH-615 the battery runner's declared wall-clock serial section", () =>
     for (const suite of WALL_CLOCK_BUDGET_SUITES) {
       expect(suite.endsWith(".test.ts"), suite).toBe(true);
     }
-  });
+  }, 30_000);
 
   test("the main child restates bunfig's ignore patterns one glob per occurrence and excludes the declared suites", () => {
     expect(bunfigIgnorePatterns()).toEqual(["tmp/**", "node_modules/**", "**/dist/**"]);
@@ -527,7 +979,7 @@ describe("GH-615 the battery runner's declared wall-clock serial section", () =>
     expect(source).toContain("...BUNFIG_IGNORE_PATTERNS,");
     expect(source).toContain("...WALL_CLOCK_BUDGET_SUITES,");
     expect(source).toContain("export const wallClockIgnorePatterns =");
-  });
+  }, 30_000);
 
   test("the existence seam is checked before the final serial child and a missing path is refused by name", () => {
     const source = sourceOfTool();
@@ -550,7 +1002,7 @@ describe("GH-615 the battery runner's declared wall-clock serial section", () =>
     expect(finalArgsIndex).toBeGreaterThan(existsIndex);
     expect(finalIndex).toBeGreaterThan(finalArgsIndex);
     expect(runSource).toContain("mainChild.code !== 0 ? mainChild.code : finalChild.code");
-  });
+  }, 30_000);
 
   test("one pre-check before any child, one timing truncation, merged report and observable declared order", () => {
     const runSource = runBatterySource();
@@ -572,7 +1024,7 @@ describe("GH-615 the battery runner's declared wall-clock serial section", () =>
       'const finalArguments = ["test", "--max-concurrency=1", ...budgetRemainder]',
     );
     expect(source).toContain("missingDeclaredSuites(budgetRemainder, pathExists)");
-  });
+  }, 30_000);
 
   test("bunfig.toml is unchanged and the declared suites exist without a skip or widened budget", () => {
     const bunfig = read("bunfig.toml");
@@ -593,5 +1045,137 @@ describe("GH-615 the battery runner's declared wall-clock serial section", () =>
     const parity = read("tests/conformance/dispatch/dispatch-parity-battery.test.ts");
     expect(parity).toContain("timeout: 60_000");
     expect(parity).not.toContain("test.skip");
-  });
+  }, 30_000);
+});
+
+describe("GH-615 per-test process timeout declarations and tree scan", () => {
+  test("TC-02/TC-06/TC-07 planted direct, helper (#.js and literal dynamic import), support-root and sub-floor controls fail by name while explicit siblings pass", async () => {
+    const root = mkdtempSync(join(ROOT, "tmp/tmpdir/gate-615-timeout-"));
+    try {
+      writePlantedFile(
+        root,
+        "tests/behaviour/planted-helper.ts",
+        'export const marker = () => import("node:child_process");\nimport { spawnSync } from "node:child_process";\nexport const run = () => spawnSync("true");\n',
+      );
+      writePlantedFile(
+        root,
+        "tests/behaviour/planted-js-helper.ts",
+        'import { execFileSync } from "node:child_process";\nexport const runJs = () => execFileSync("true", []);\n',
+      );
+      writePlantedFile(
+        root,
+        "tests/behaviour/planted-dynamic-helper.ts",
+        'import { spawn } from "node:child_process";\nexport const runDynamic = () => spawn("true", []);\n',
+      );
+      writePlantedFile(
+        root,
+        "tests/behaviour/planted-direct.test.ts",
+        'import { spawnSync } from "node:child_process";\nimport { test } from "bun:test";\ntest("planted direct timeout-less", () => { spawnSync("true"); });\n',
+      );
+      writePlantedFile(
+        root,
+        "tests/behaviour/planted-helper.test.ts",
+        'import { test } from "bun:test";\nimport { run } from "./planted-helper";\ntest("planted helper timeout-less", () => { run(); });\ntest("planted helper with positional timeout", () => { run(); }, 30_000);\n',
+      );
+      writePlantedFile(
+        root,
+        "tests/behaviour/planted-js.test.ts",
+        'import { test } from "bun:test";\nimport { runJs } from "./planted-js-helper.js";\ntest("planted js-specifier timeout-less", () => { runJs(); });\ntest("planted js-specifier with option timeout", { timeout: 30_000 }, () => { runJs(); });\n',
+      );
+      writePlantedFile(
+        root,
+        "tests/behaviour/planted-dynamic.test.ts",
+        'import { test } from "bun:test";\ntest("planted literal dynamic import timeout-less", async () => { await import("./planted-dynamic-helper"); });\ntest("planted literal dynamic import with timeout", async () => { await import("./planted-dynamic-helper"); }, 30_000);\n',
+      );
+      writePlantedFile(
+        root,
+        "tests/behaviour/planted-non-literal.test.ts",
+        'import { test } from "bun:test";\nconst helperName = "./planted-helper";\ntest("computed dynamic import stays residue", async () => { await import(helperName); });\n',
+      );
+      writePlantedFile(
+        root,
+        "packages/testkit/src/commit/git-repo.ts",
+        'import { execFileSync } from "node:child_process";\nexport const runGit = () => execFileSync("git", []);\n',
+      );
+      writePlantedFile(
+        root,
+        "packages/testkit/src/commit/index.ts",
+        'export { runGit } from "./git-repo.js";\n',
+      );
+      writePlantedFile(
+        root,
+        "scripts/build-binary.ts",
+        'import { execFileSync } from "node:child_process";\nexport const compile = () => execFileSync("bun", ["build"]);\n',
+      );
+      writePlantedFile(
+        root,
+        "tests/behaviour/planted-support-git.test.ts",
+        'import { test } from "bun:test";\nimport { runGit } from "../../packages/testkit/src/commit";\ntest("planted testkit helper timeout-less", () => { runGit(); });\n',
+      );
+      writePlantedFile(
+        root,
+        "tests/behaviour/planted-support-build.test.ts",
+        'import { test } from "bun:test";\nimport { compile } from "../../scripts/build-binary";\ntest("planted build entry timeout-less", () => { compile(); }, { timeout: 30_000 });\n',
+      );
+      writePlantedFile(
+        root,
+        "tests/behaviour/planted-subfloor.test.ts",
+        'import { test } from "bun:test";\nimport { spawnSync } from "node:child_process";\ntest("planted sub-floor five seconds", () => { spawnSync("true"); }, 5_000);\ntest("planted sub-floor twenty seconds", () => { spawnSync("true"); }, 20_000);\n',
+      );
+
+      const planted = scanTimeoutPolicy(root);
+      const rendered = formatTimeoutFindings(planted.findings);
+      expect(rendered).toContain(
+        "tests/behaviour/planted-direct.test.ts:3 [missing-timeout] planted direct timeout-less",
+      );
+      expect(rendered).toContain(
+        "tests/behaviour/planted-helper.test.ts:3 [missing-timeout] planted helper timeout-less",
+      );
+      expect(rendered).toContain(
+        "tests/behaviour/planted-js.test.ts:3 [missing-timeout] planted js-specifier timeout-less",
+      );
+      expect(rendered).toContain(
+        "tests/behaviour/planted-dynamic.test.ts:2 [missing-timeout] planted literal dynamic import timeout-less",
+      );
+      expect(rendered).toContain(
+        "tests/behaviour/planted-support-git.test.ts:3 [missing-timeout] planted testkit helper timeout-less",
+      );
+      expect(rendered).toContain(
+        "tests/behaviour/planted-subfloor.test.ts:3 [sub-floor] planted sub-floor five seconds (5000ms)",
+      );
+      expect(rendered).toContain(
+        "tests/behaviour/planted-subfloor.test.ts:4 [sub-floor] planted sub-floor twenty seconds (20000ms)",
+      );
+      expect(rendered).not.toContain("planted helper with positional timeout");
+      expect(rendered).not.toContain("planted js-specifier with option timeout");
+      expect(rendered).not.toContain("planted literal dynamic import with timeout");
+      expect(rendered).not.toContain("planted-non-literal.test.ts");
+      expect(rendered).not.toContain("planted-support-build.test.ts");
+      expect(planted.reachedFiles).toContain("tests/behaviour/planted-direct.test.ts");
+      expect(planted.reachedFiles).not.toContain("tests/behaviour/planted-non-literal.test.ts");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  test("TC-02/TC-06 the live tree scan reaches the test tree and support roots with zero findings", () => {
+    expect(PROCESS_TIMEOUT_FLOOR_MS).toBe(30_000);
+    const baselineFiles = new Set(FIXED_SUB_FLOOR_BASELINE.map((entry) => entry.file));
+    expect([...baselineFiles].sort()).toEqual([
+      "tests/behaviour/dispatch-production-worktree.test.ts",
+      "tests/behaviour/watchdog-envelope.test.ts",
+      "tests/behaviour/watchdog-teardown.test.ts",
+      "tests/checks/daemon-bounds.test.ts",
+      "tests/golden/watchdog-output.test.ts",
+    ]);
+    expect(FIXED_SUB_FLOOR_BASELINE.every((entry) => entry.timeoutMs === 20_000)).toBe(true);
+    expect(FIXED_SUB_FLOOR_BASELINE.length).toBe(15);
+    const live = scanTimeoutPolicy(ROOT);
+    expect(live.scannedFiles.length).toBeGreaterThan(1000);
+    expect(live.reachedFiles.length).toBeGreaterThan(0);
+    expect(live.reachedFiles).toContain("tests/gate/gate-wiring-invariants.test.ts");
+    expect(live.reachedFiles).toContain("tests/checks/artifact-identity.test.ts");
+    expect(live.reachedFiles).toContain("tests/golden/watchdog-output.test.ts");
+    expect(formatTimeoutFindings(live.findings)).toBe("");
+  }, 30_000);
 });

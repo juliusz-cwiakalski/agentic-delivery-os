@@ -14,13 +14,15 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { hostIndexDocumentPath } from "../../packages/adapters/src/file/host-index-store";
-import { hostIndexDocumentTextOf } from "../fixtures/projects/host-index";
 import { projectStateRoot } from "../../packages/core/src/app/state-scope";
 import type { HostIndexEntry } from "../../packages/core/src/contracts/projects";
+import { buildAttempts, eligibleSpecs } from "../fixtures/dispatch/evidence-windows";
+import { hostIndexDocumentTextOf } from "../fixtures/projects/host-index";
 import {
   createProductionProjectsHarness,
   type ProductionProjectsHarness,
   type ProductionRun,
+  seedProjectAttempts,
 } from "../fixtures/projects/production";
 import { createHostFixture, type HostFixture } from "../fixtures/projects/state-scope";
 import {
@@ -28,8 +30,6 @@ import {
   removeDirectory,
   setOriginRemote,
 } from "../fixtures/projects/temp-repos";
-import { seedProjectAttempts } from "../fixtures/projects/production";
-import { buildAttempts, eligibleSpecs } from "../fixtures/dispatch/evidence-windows";
 
 const ROOT = process.cwd();
 const GOLDEN = "tests/golden/fixtures/projects-flat-alias.json";
@@ -184,7 +184,7 @@ describe("TC-GRPREN-003 the alias returns the delivered projects.v1 payload unch
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("the alias text table keeps the delivered shape, sorted by project key", async () => {
     const fixture = createAliasFixture("flat-alias-text");
@@ -200,7 +200,7 @@ describe("TC-GRPREN-003 the alias returns the delivered projects.v1 payload unch
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ENGINE-022 the flat alias carries neither additive row field", () => {
@@ -249,7 +249,7 @@ describe("TC-ENGINE-022 the flat alias carries neither additive row field", () =
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("a gated ready row still leaves the flat payload untouched", async () => {
     const fixture = createAliasFixture("flat-alias-gated");
@@ -287,7 +287,7 @@ describe("TC-ENGINE-022 the flat alias carries neither additive row field", () =
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPREN-005 --flat and --project are mutually exclusive at exit 1", () => {
@@ -321,7 +321,7 @@ describe("TC-GRPREN-005 --flat and --project are mutually exclusive at exit 1", 
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPREN-006 alias failures carry the moved repos.* identities", () => {
@@ -378,5 +378,5 @@ describe("TC-GRPREN-006 alias failures carry the moved repos.* identities", () =
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });

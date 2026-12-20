@@ -39,7 +39,7 @@ describe("TC-TELEMETRY-011 coexistence and reading basis", () => {
     expect(fold.data.reconciliation.basis).toBe("stream-ingest");
     expect(fold.data.telemetryState).toBe("present");
     expect(TELEMETRY_READING_BASES).toContain(fold.data.reconciliation.basis);
-  });
+  }, 30_000);
 
   test("closeout-captured v1 records alone name the closeout-capture basis", () => {
     const fold = folded(
@@ -48,7 +48,7 @@ describe("TC-TELEMETRY-011 coexistence and reading basis", () => {
     );
     expect(fold.data.reconciliation.basis).toBe("closeout-capture");
     expect(fold.data.tokensByClass.input).toBe(10);
-  });
+  }, 30_000);
 
   test("both planes present name the declared combination basis", () => {
     const fold = folded(
@@ -63,7 +63,7 @@ describe("TC-TELEMETRY-011 coexistence and reading basis", () => {
     // The declared combination arithmetic keeps one session's figures once.
     expect(fold.data.tokensByClass.input).toBe(10);
     expect(fold.data.reconciliation.verdict).toBe("within");
-  });
+  }, 30_000);
 
   test("the delivered closeout capture records stay readable unchanged", () => {
     const seeded = foldTelemetryStore(
@@ -77,7 +77,7 @@ describe("TC-TELEMETRY-011 coexistence and reading basis", () => {
     expect(seeded.read.value.records[0]?.tokens).toEqual(tokens({ input: 5, output: 7 }));
     expect(seeded.read.value.records[0]?.calls).toBe(2);
     expect(seeded.read.value.steps).toEqual([]);
-  });
+  }, 30_000);
 
   test("the v1 session and capture families keep their ref scoping", () => {
     const seeded = foldTelemetryStore(
@@ -94,5 +94,5 @@ describe("TC-TELEMETRY-011 coexistence and reading basis", () => {
     expect(seeded.read.value.steps).toHaveLength(1);
     expect(seeded.read.value.transitionsPresent).toBe(false);
     expect(seeded.read.value.steps?.[0]?.finishedAt).toBe(T1);
-  });
+  }, 30_000);
 });

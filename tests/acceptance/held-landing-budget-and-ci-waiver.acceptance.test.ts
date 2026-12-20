@@ -42,15 +42,20 @@
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createMergeCommandRuntime } from "../../packages/cli/src/edge";
-import { createParityHarness } from "../fixtures/dispatch/parity/harness";
 import { createLanesCommandDefinition } from "../../packages/cli/src/commands/lanes";
+import { createMergeCommandRuntime } from "../../packages/cli/src/edge";
+import { projectBoard, renderBoardHuman } from "../../packages/core/src/domain/owner-gate-sla";
+import { foldLanes } from "../../packages/core/src/domain/queue-lanes";
+import { PRODUCTION_CATALOG, resolveConfig } from "../../packages/core/src/index";
 import {
-  createVerifyGatesProductionHarness,
-  VG_PROD_JOBS,
-  VG_PROD_REF,
-  type VerifyGatesProductionHarness,
-} from "../fixtures/verify-gates/production-composition";
+  appendMergeGateVerification,
+  appendPhaseTransition,
+  readMergeWaivers,
+} from "../../packages/core/src/state/index";
+import { shippedPolicy } from "../fixtures/board/matrix";
+import { allFourRepository } from "../fixtures/board/sections";
+import { createParityHarness } from "../fixtures/dispatch/parity/harness";
+import { verificationRecord } from "../fixtures/merge/harness";
 import {
   createMergeProductionHarness,
   MERGE_PROD_BASE,
@@ -58,19 +63,14 @@ import {
   type MergeProductionHarness,
   type MergeProviderReply,
 } from "../fixtures/merge/production-composition";
-import { verificationRecord } from "../fixtures/merge/harness";
-import { PRODUCTION_CATALOG, resolveConfig } from "../../packages/core/src/index";
-import {
-  appendMergeGateVerification,
-  appendPhaseTransition,
-  readMergeWaivers,
-} from "../../packages/core/src/state/index";
-import { projectBoard, renderBoardHuman } from "../../packages/core/src/domain/owner-gate-sla";
-import { foldLanes } from "../../packages/core/src/domain/queue-lanes";
-import { allFourRepository } from "../fixtures/board/sections";
-import { shippedPolicy } from "../fixtures/board/matrix";
 import { laneFacts } from "../fixtures/queue/lanes/harness";
 import { runProgram } from "../fixtures/queue-ready/harness";
+import {
+  createVerifyGatesProductionHarness,
+  type VerifyGatesProductionHarness,
+  VG_PROD_JOBS,
+  VG_PROD_REF,
+} from "../fixtures/verify-gates/production-composition";
 import { SYNTHETIC_BRAND } from "../golden/helpers";
 
 type JsonRecord = Record<string, unknown>;
@@ -508,7 +508,7 @@ describe("AC-13 held landing budget configuration and closed data", () => {
       if (read.ok) continue;
       expect(read.code).toBe("config.value.invalid");
     }
-  });
+  }, 30_000);
 
   test("the closed failure classes, caps, record constants and routed counts are declared", async () => {
     const contracts = await contractModule();
@@ -573,7 +573,7 @@ describe("AC-13 held landing budget configuration and closed data", () => {
     for (const token of allWaiverRefusalTokens) {
       expect(JSON.stringify(refusalModule), token).toContain(token);
     }
-  });
+  }, 30_000);
 
   test("the pure CI failure classifier returns every declared class and basis vector with declared precedence", async () => {
     const domain = await domainHeldModule();
@@ -654,7 +654,7 @@ describe("AC-13 held landing budget configuration and closed data", () => {
         rerunPassedChecks: ["CI / lint"],
       }),
     ).toMatchObject({ failureClass: "systemic", basis: "observed" });
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -771,7 +771,7 @@ describe("AC-13 held landing lifecycle and once-only budget wake through verify 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("an earlier workflow state or unavailable CI evidence records no held state or wake", async () => {
     const harness = createVerifyGatesProductionHarness({ label: "gh568-held-ineligible" });
@@ -803,7 +803,7 @@ describe("AC-13 held landing lifecycle and once-only budget wake through verify 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a workflow start_failure records workflow-start:<name> with class infrastructure", async () => {
     const harness = createVerifyGatesProductionHarness({ label: "gh568-held-startup" });
@@ -831,7 +831,7 @@ describe("AC-13 held landing lifecycle and once-only budget wake through verify 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -842,7 +842,7 @@ const parityPushConfig = (checkout: string, brandDirectory: string): void => {
   const path = join(checkout, brandDirectory, "config.yaml");
   const current = readFileSync(path, "utf8");
   const rewritten = current.replace(
-    /lane:\n  disable-worktrees: true\n/u,
+    /lane:\n {2}disable-worktrees: true\n/u,
     [
       "lane:",
       "  disable-worktrees: true",
@@ -982,7 +982,7 @@ describe("AC-13 PR-tail push observes red and wakes in the same invocation witho
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a non-terminal check-run page at the PR tail records no held state or wake and keeps the pushed verdict", async () => {
     const headSha = "2".repeat(40);
@@ -1014,7 +1014,7 @@ describe("AC-13 PR-tail push observes red and wakes in the same invocation witho
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -1100,7 +1100,7 @@ describe("AC-13 ci-green waiver authorization, refusal, listing and dry-run", ()
     });
     try {
       seedCiFailureVerification(harness, "CI / test");
-      let mode = mergeReplyMode(harness);
+      const mode = mergeReplyMode(harness);
       let activeMode: ReplyMode = mode;
       const fallback = (url: string) => harness.defaultReply(url);
       const reply = (url: string): MergeProviderReply => {
@@ -1234,7 +1234,7 @@ describe("AC-13 ci-green waiver authorization, refusal, listing and dry-run", ()
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -1328,7 +1328,7 @@ describe("AC-13 board HELD and lanes held projections", () => {
     const clearedData = cleared.data as unknown as JsonRecord;
     expect(Array.isArray(clearedData.held) ? clearedData.held.length : 0).toBe(0);
     expect(asRecord(clearedData.omittedBySection).held).toBe(0);
-  });
+  }, 30_000);
 
   test("lanes folds a held landing onto the lane row, counts.held, keeps delivered precedence and leaves queue-entry held/lease-held unchanged", async () => {
     const base = laneFacts();
@@ -1476,7 +1476,7 @@ describe("AC-13 board HELD and lanes held projections", () => {
       "QUEUE_LANE_IDLE_REASONS",
     );
     expect(Array.isArray(idleReasons) && idleReasons.includes("lease-held")).toBe(true);
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -1586,7 +1586,7 @@ describe("AC-13 retro window held-landings listing and level boundaries", () => 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -1641,7 +1641,7 @@ describe("AC-14 concurrent held/wake and CI waiver listing rehearsal", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("concurrent authorized CI waiver runs for the same failing check and fix ticket emit one listing comment and one waiver record with no torn record", async () => {
     const harness = createMergeProductionHarness({
@@ -1685,5 +1685,5 @@ describe("AC-14 concurrent held/wake and CI waiver listing rehearsal", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

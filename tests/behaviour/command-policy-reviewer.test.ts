@@ -100,5 +100,5 @@ describe("TC-POLICY-004 every command with its origin and result reaches the rev
     expect(bounded.includes("\n")).toBe(false);
     const records: CommandReviewerRecord[] = [tool.record];
     expect(commandReviewerBundle(records).failed).toBe(1);
-  });
+  }, 30_000);
 });

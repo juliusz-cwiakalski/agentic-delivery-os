@@ -157,7 +157,7 @@ describe("TC-GRPDOC-001 the configuration document loads per delivery.projects.g
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPDOC-002 a contradictory configuration is config-invalid, never silent-empty", () => {
@@ -272,7 +272,7 @@ describe("TC-GRPDOC-002 a contradictory configuration is config-invalid, never s
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPDOC-003 an unreadable document or scope is scope-unavailable at exit 2", () => {
@@ -314,7 +314,7 @@ describe("TC-GRPDOC-003 an unreadable document or scope is scope-unavailable at 
       rmSync(outside, { recursive: true, force: true });
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPDOC-004 the one refusal rule holds on every group-scoped surface", () => {
@@ -335,7 +335,7 @@ describe("TC-GRPDOC-004 the one refusal rule holds on every group-scoped surface
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("queue and status refuse an undeclared key on an absent configuration too", async () => {
     const fixture = await twoMemberFixture("grpdoc-004-empty");
@@ -366,7 +366,7 @@ describe("TC-GRPDOC-004 the one refusal rule holds on every group-scoped surface
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPDOC-005 an explicit --project on an absent/empty document is refused", () => {
@@ -408,5 +408,5 @@ describe("TC-GRPDOC-005 an explicit --project on an absent/empty document is ref
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -229,7 +229,7 @@ describe("TC-VGATES-071 the shipped composition persists one fenced record with 
       guard.restore();
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the append-fault negative control on a FRESH STORE ROOT is classified and never consumable", async () => {
     const guard = createNoNetworkGuard();
@@ -278,7 +278,7 @@ describe("TC-VGATES-071 the shipped composition persists one fenced record with 
       guard.restore();
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-VGATES-072 counting: one record per non-refused evaluation, none on refusals", () => {
@@ -303,7 +303,7 @@ describe("TC-VGATES-072 counting: one record per non-refused evaluation, none on
       guard.restore();
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the member evaluation appends exactly one member-projected record and one capsule event", async () => {
     const fixture = makeAuditStore("vg-persistence-member");
@@ -351,7 +351,7 @@ describe("TC-VGATES-072 counting: one record per non-refused evaluation, none on
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("a narrowed-scope refusal appends neither record nor capsule event", async () => {
     const fixture = makeAuditStore("vg-persistence-narrowed");
@@ -376,7 +376,7 @@ describe("TC-VGATES-072 counting: one record per non-refused evaluation, none on
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("a configuration refusal that precedes evaluation appends nothing", async () => {
     const fixture = makeAuditStore("vg-persistence-config");
@@ -401,7 +401,7 @@ describe("TC-VGATES-072 counting: one record per non-refused evaluation, none on
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-08 the shipped composition persists the request asserted source head", () => {
@@ -441,7 +441,7 @@ describe("TC-08 the shipped composition persists the request asserted source hea
       harness.dispose();
       guard.restore();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
@@ -579,7 +579,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
       ],
     });
     expect(reads).toEqual({ lifecycle: 0, provider: 0, verification: 0 });
-  });
+  }, 30_000);
 
   test("an undeclared flag is refused before the handler and the flag is scoped to gates", async () => {
     const { capsule } = recorder();
@@ -601,7 +601,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
       "input.value.rejected",
     );
     expect(reads).toEqual({ lifecycle: 0, provider: 0, verification: 0 });
-  });
+  }, 30_000);
 
   test("a timed-out aggregate yields verify.gates.failed with the timed-out reason", async () => {
     const { capsule, requests } = recorder();
@@ -623,7 +623,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
         { gateId: "lint", verdict: "fail", reason: "aggregate-check-timed-out" },
       ],
     });
-  });
+  }, 30_000);
 
   test("a throwing head read yields verify.gates.unavailable, never fallback.internal", async () => {
     const { capsule, requests } = recorder();
@@ -642,7 +642,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
     expect(error.code).not.toBe("fallback.internal");
     expect(String(error.summary)).toContain("head read failed");
     expect(requests).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("a fail then a pass at the same head supersedes, and a repeated pass is idempotent", async () => {
     const seen = new Set<string>();
@@ -683,7 +683,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
     const replay = await run(["verify", "gates", "GH-517", "--quality-gates"], runtime);
     expect(replay.exitCode).toBe(0);
     expect(requests).toHaveLength(2);
-  });
+  }, 30_000);
 
   test("a throwing capsule is a disclosure and the gate verdict is unchanged", async () => {
     const throwingCapsule: CapsuleProducerPort = {
@@ -704,5 +704,5 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
     expect(data.gates?.every((gate) => gate.verdict === "pass")).toBe(true);
     expect(data.capsule?.appended).toBe(false);
     expect(data.capsule?.code).toBe("capsule.append-failed");
-  });
+  }, 30_000);
 });

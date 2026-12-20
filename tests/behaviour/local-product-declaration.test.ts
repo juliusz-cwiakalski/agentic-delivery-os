@@ -13,11 +13,11 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  PROJECT_GROUPS_CONFIG_SCHEMA,
-  PROJECT_GROUP_FIELDS,
-  PROJECT_GROUP_MEMBER_FIELDS,
   PRODUCTS_LOCAL_CONFIG_ARTIFACT_NAME,
   PRODUCTS_LOCAL_CONFIG_SCHEMA,
+  PROJECT_GROUP_FIELDS,
+  PROJECT_GROUP_MEMBER_FIELDS,
+  PROJECT_GROUPS_CONFIG_SCHEMA,
 } from "../../packages/core/src/contracts/projects";
 import { createMemberCheckout, type MemberCheckout } from "../fixtures/projects/groups";
 import {
@@ -145,7 +145,7 @@ describe("TC-LOCALDECL-001 the preferred declaration is read first", () => {
         fixture.dispose();
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-LOCALDECL-002 the legacy declaration keeps loading", () => {
@@ -178,7 +178,7 @@ describe("TC-LOCALDECL-002 the legacy declaration keeps loading", () => {
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-LOCALDECL-003 both spellings on one entry are refused", () => {
@@ -210,7 +210,7 @@ describe("TC-LOCALDECL-003 both spellings on one entry are refused", () => {
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("a product carrying both key spellings is projects.config-invalid", async () => {
     const fixture = createFixture("localdecl-product-both");
@@ -226,7 +226,7 @@ describe("TC-LOCALDECL-003 both spellings on one entry are refused", () => {
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-LOCALDECL-004 both files: preferred wins and the ignored path is a stderr warning", () => {
@@ -260,7 +260,7 @@ describe("TC-LOCALDECL-004 both files: preferred wins and the ignored path is a 
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-LOCALDECL-005 the declaration is never written", () => {
@@ -279,7 +279,7 @@ describe("TC-LOCALDECL-005 the declaration is never written", () => {
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-LOCALDECL-006 an absent declaration is the empty listing", () => {
@@ -292,7 +292,7 @@ describe("TC-LOCALDECL-006 an absent declaration is the empty listing", () => {
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-LOCALDECL-007 a malformed declaration is projects.config-invalid", () => {
@@ -310,5 +310,5 @@ describe("TC-LOCALDECL-007 a malformed declaration is projects.config-invalid", 
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });

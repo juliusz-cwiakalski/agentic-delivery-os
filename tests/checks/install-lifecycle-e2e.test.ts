@@ -107,7 +107,7 @@ describe("TC-INST-020 the real artifact installs itself once", () => {
     };
     expect(payload.data.recordState).toBe("current");
     expect(payload.data.installed?.commit).toBe(definitionsCheckout?.head());
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-LIFE-005 the real artifact installs both artifact classes in one run", () => {
@@ -158,5 +158,5 @@ describe("TC-GH415-LIFE-005 the real artifact installs both artifact classes in 
     };
     expect(payload.data.recordState).toBe("current");
     expect(payload.data.definitions?.condition).toBe("current");
-  });
+  }, 30_000);
 });

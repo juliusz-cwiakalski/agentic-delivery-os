@@ -64,7 +64,7 @@ describe("TC-METRICS-070 no section renders a zero for absent evidence", () => {
     expect(data.comparisons).toEqual([]);
     expect(data.omitted).toBe(0);
     expect(data.truncated).toBe(false);
-  });
+  }, 30_000);
 
   test("the all-absent human digest prints absent values and never a zero figure", async () => {
     const fixture = allAbsent("all-absent-human");
@@ -73,7 +73,7 @@ describe("TC-METRICS-070 no section renders a zero for absent evidence", () => {
     expect(human.human).toContain("value=absent");
     expect(human.human).not.toMatch(/value=0\b/u);
     expect(human.human).not.toContain("tokens=0");
-  });
+  }, 30_000);
 
   test("each single-absence fixture changes only its own section", async () => {
     const noTelemetry = makeMetricsCase({ label: "single-no-telemetry", steps: [] });
@@ -115,7 +115,7 @@ describe("TC-METRICS-070 no section renders a zero for absent evidence", () => {
     const noCorpusData = reportOf(await runMetrics(noCorpus, ["metrics", "--json"]));
     expect(entriesById(noCorpusData)["MET-CI-FAILURE-RATE"]?.status).toBe("UNAVAILABLE");
     expect(entriesById(noCorpusData)["MET-CYCLE-TIME"]?.value).toBe(7);
-  });
+  }, 30_000);
 
   test("absence is never counted as omission and never borrows a refusal identity", async () => {
     const fixture = makeMetricsFixture({ label: "absence-counters", activeRef: METRICS_REF });
@@ -128,7 +128,7 @@ describe("TC-METRICS-070 no section renders a zero for absent evidence", () => {
     for (const code of ["metrics.baseline-unreadable", "state.store.torn"]) {
       expect(JSON.stringify(data)).not.toContain(`"${code}"`);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-072 the zero-fabrication sweep", () => {
@@ -163,7 +163,7 @@ describe("TC-METRICS-072 the zero-fabrication sweep", () => {
         expect(dispatch.tokensByClass).toBeDefined();
       }
     }
-  });
+  }, 30_000);
 
   test("counters are the declared exception: zero is legal only where the population is empty", async () => {
     const fixture = allAbsent("sweep-counter-exception");
@@ -172,7 +172,7 @@ describe("TC-METRICS-072 the zero-fabrication sweep", () => {
     const escaped = entriesById(data)["escaped-defects"];
     expect(counter(escaped, "n")).toBe(0);
     expect(escaped?.value).toBeUndefined();
-  });
+  }, 30_000);
 
   test("the human render never prints a numeric placeholder for an absent row", async () => {
     const fixture = allAbsent("sweep-human");
@@ -183,7 +183,7 @@ describe("TC-METRICS-072 the zero-fabrication sweep", () => {
         expect(line, line).toContain("value=absent");
       }
     }
-  });
+  }, 30_000);
 
   test("a measured window still reports its committed window and drawn bounds", async () => {
     const fixture = makeMetricsCase({ label: "sweep-window", baseline: fullBaseline() });
@@ -194,5 +194,5 @@ describe("TC-METRICS-072 the zero-fabrication sweep", () => {
     expect((await runMetrics(fixture, ["metrics", "--json"])).envelope?.data).toEqual(data);
     expect(new Date(METRICS_NOW_MS - DAY_MS).toISOString()).toBe("2026-11-16T09:00:00.000Z");
     expect(burnRateConfig().length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 });

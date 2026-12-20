@@ -16,7 +16,6 @@ import {
   DISPATCH_LOG_FILE_CAP_BYTES,
   type HarnessExecutionEnvironmentDescriptor,
 } from "../../../packages/core/src/contracts/index";
-import { createGuardedRunner } from "../../fixtures/dispatch/parity/process-runner";
 import {
   createArtifactObservation,
   createOperatorHarness,
@@ -24,6 +23,7 @@ import {
   OPERATOR_REF,
 } from "../../fixtures/dispatch/operator/harness";
 import { sessionLine, stepFinishLine } from "../../fixtures/dispatch/operator/streams";
+import { createGuardedRunner } from "../../fixtures/dispatch/parity/process-runner";
 
 const DESCRIPTOR: HarnessExecutionEnvironmentDescriptor = {
   kind: "host",
@@ -81,7 +81,7 @@ describe("TC-PERSIST the artifact write path", () => {
     } finally {
       obs.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-PERSIST-002 every yielded value is written with exactly one LF, decoded or not", async () => {
     const values = [
@@ -112,7 +112,7 @@ describe("TC-PERSIST the artifact write path", () => {
     } finally {
       obs.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-PERSIST-003 file names sort in creation order across a restart and two concurrent streams", async () => {
     const obs = createArtifactObservation({
@@ -152,7 +152,7 @@ describe("TC-PERSIST the artifact write path", () => {
     } finally {
       obs.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-PERSIST-004 two refs never share a directory or file, and a one-shot adapter creates none", async () => {
     const obs = createArtifactObservation({
@@ -220,7 +220,7 @@ describe("TC-PERSIST the artifact write path", () => {
     } finally {
       obs.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-PERSIST-008 a written file is never modified: one append per value, mode and bytes intact", async () => {
     const values = Array.from({ length: 40 }, (_, index) => `value-${index}`);
@@ -252,7 +252,7 @@ describe("TC-PERSIST the artifact write path", () => {
     } finally {
       obs.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-PERSIST-007 retention keeps the newest two files and removes the oldest after the new file exists", async () => {
     // A stream body larger than two caps needs a third segment.
@@ -286,7 +286,7 @@ describe("TC-PERSIST the artifact write path", () => {
     } finally {
       obs.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-PERSIST-009 a killed writer leaves at most one torn tail and the reader drops only that tail", async () => {
     const obs = createArtifactObservation({
@@ -328,7 +328,7 @@ describe("TC-PERSIST the artifact write path", () => {
       reader.dispose();
       obs.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-PERSIST-011 the artifact holds only the declared transformation and no log content reaches any record", async () => {
     const familyRoot = join(process.cwd(), "tmp", "tmpdir", "gh354-persist-011-family");
@@ -379,7 +379,7 @@ describe("TC-PERSIST the artifact write path", () => {
       h.dispose();
       rmSync(familyRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("TC-PERSIST-010 a sink fault is observational: token, exit, records and evidence are identical", async () => {
     const baseline = createOperatorHarness({ label: "persist-baseline" });
@@ -418,5 +418,5 @@ describe("TC-PERSIST the artifact write path", () => {
     expect(faultyToken).toBe(healthyToken);
     expect(faultyExit).toBe(healthyExit);
     expect(faultyAttempts).toBe(healthyAttempts);
-  });
+  }, 30_000);
 });

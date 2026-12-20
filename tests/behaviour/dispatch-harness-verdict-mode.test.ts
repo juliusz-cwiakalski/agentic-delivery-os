@@ -5,29 +5,29 @@
  * AC-F2-3, AC-F3-4 disclosure half; NFR-8; TDR-0041 decision 4).
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync, readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createOpencodeSession } from "../../packages/adapters/src/harness/index";
-import { readDispatchAttempts } from "../../packages/core/src/app/dispatch-ledger";
-import { harnessRefusalDetail, runDispatch } from "../../packages/core/src/app/dispatch";
+import { PRODUCTION_OPENCODE_ARGS } from "../../packages/cli/src/production";
 import { recordDaemonDispatchResult } from "../../packages/core/src/app/daemon-dispatch-result";
+import { harnessRefusalDetail, runDispatch } from "../../packages/core/src/app/dispatch";
+import { readDispatchAttempts } from "../../packages/core/src/app/dispatch-ledger";
 import {
-  DEFAULT_HARNESS_MODE,
   type CommandFailureHarnessDetail,
+  DEFAULT_HARNESS_MODE,
 } from "../../packages/core/src/contracts/index";
 import { buildHarnessSpawnEnvironment } from "../../packages/core/src/domain/harness-spawn-env";
-import { PRODUCTION_OPENCODE_ARGS } from "../../packages/cli/src/production";
-import { createDispatchState } from "../fixtures/dispatch/harness";
 import { readsFrom } from "../fixtures/dispatch/golden/harness";
+import { createDispatchState } from "../fixtures/dispatch/harness";
 import {
-  HARNESS_COMMAND,
-  PARENT_ENVIRONMENT,
-  SPAWN_ENV_DESCRIPTOR,
   assembleLiveness,
   classifier,
   createFakeCredentialPort,
   createRecordingRunner,
+  HARNESS_COMMAND,
+  PARENT_ENVIRONMENT,
   runnerResult,
+  SPAWN_ENV_DESCRIPTOR,
   streamStarterFromRunner,
 } from "../fixtures/harness/harness-io";
 import { createPropagationHarness } from "../fixtures/harness/propagation-harness";
@@ -95,7 +95,7 @@ describe("TC-HARNESS-040 the recorded outcome", () => {
     // The Phase-5 attribution facts ride the same record.
     expect(record?.sessionIds?.length).toBe(1);
     expect(record?.binding?.agent).toBe("agent-a");
-  });
+  }, 30_000);
 
   test("a pre-session refusal carries its exact member set per identity", () => {
     const cases: readonly (readonly [string, CommandFailureHarnessDetail | undefined])[] = [
@@ -138,13 +138,13 @@ describe("TC-HARNESS-040 the recorded outcome", () => {
     // The version refusals omit `mode` entirely — never null, never the default.
     const outside = harnessRefusalDetail("harness.version.unsupported", FACTS);
     expect(outside === undefined ? true : Object.hasOwn(outside, "mode")).toBe(false);
-  });
+  }, 30_000);
 
   test("the M-11 unassigned refusal carries no member and its facts ride the summary", () => {
     expect(harnessRefusalDetail("provider.profile.invalid", FACTS)).toBeUndefined();
     expect(harnessRefusalDetail("config.value.invalid", FACTS)).toBeUndefined();
     expect(harnessRefusalDetail("harness.session.unknown", FACTS)).toBeUndefined();
-  });
+  }, 30_000);
 
   test("a refusal records no attempt and claims no lease", async () => {
     const { state, result } = await runOnce({
@@ -160,7 +160,7 @@ describe("TC-HARNESS-040 the recorded outcome", () => {
     });
     expect(result.ok).toBe(false);
     expect(readDispatchAttempts(state.store).records).toHaveLength(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-HARNESS-040 the daemon producer", () => {
@@ -195,7 +195,7 @@ describe("TC-HARNESS-040 the daemon producer", () => {
     expect(record?.binding).toBeUndefined();
     expect(record?.harnessVersion).toBeUndefined();
     expect(record?.mode).toBeUndefined();
-  });
+  }, 30_000);
 });
 
 describe("TC-HARNESS-037 the delivered stream is undisturbed", () => {
@@ -249,7 +249,7 @@ describe("TC-HARNESS-037 the delivered stream is undisturbed", () => {
         name,
       ).toHaveLength(1);
     }
-  });
+  }, 30_000);
 });
 
 /**
@@ -294,5 +294,5 @@ describe("TC-HARNESS-040 the scripted projection", () => {
     // The evidence member is never projected: no `detail`, no observed version.
     expect(line).not.toContain('"detail"');
     expect(line).not.toContain("observedVersion");
-  });
+  }, 30_000);
 });

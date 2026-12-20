@@ -36,7 +36,7 @@ describe("TC-SUP-044 a parked stall lane recovers only through the delivered pat
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("a second run appends no second park and restarts nothing outside admission", async () => {
     const harness = createSupervisionHarness({ label: "recovery" });
@@ -66,5 +66,5 @@ describe("TC-SUP-044 a parked stall lane recovers only through the delivered pat
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });

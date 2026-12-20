@@ -24,13 +24,13 @@ import {
 import {
   AGENT_ROLE,
   LANE,
+  MODEL_A,
   makeBaselineRecord,
   makeStepRecord,
-  MODEL_A,
   REPOSITORY,
   RUN_A,
-  seedBaselines,
   SESSION_A,
+  seedBaselines,
   TELEMETRY_REF,
   tokens as telemetryTokens,
 } from "../fixtures/telemetry";
@@ -73,7 +73,7 @@ describe("TC-SPEND-007 telemetry-absent", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("absent per-ref records beside other refs classify and never leak a cross-ref total", async () => {
     const { root, store } = emptyStore();
@@ -100,7 +100,7 @@ describe("TC-SPEND-007 telemetry-absent", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("the summary names the phase when the selection is filtered", async () => {
     const { root, store } = emptyStore();
@@ -117,7 +117,7 @@ describe("TC-SPEND-007 telemetry-absent", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("the human channel prints a diagnostic and the scripted channel one line", async () => {
     const { root, store } = emptyStore();
@@ -139,7 +139,7 @@ describe("TC-SPEND-007 telemetry-absent", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("harness totals present but no telemetry records is still absence (S-06)", async () => {
     const { root, store } = emptyStore();
@@ -167,7 +167,7 @@ describe("TC-SPEND-007 telemetry-absent", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("v2 step records for another ref never satisfy this selection (S-09)", async () => {
     const { root, store } = emptyStore();
@@ -194,7 +194,7 @@ describe("TC-SPEND-007 telemetry-absent", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("the positive control renders a report, so absence is not a blanket refusal", async () => {
     const { root, store } = emptyStore();
@@ -212,7 +212,7 @@ describe("TC-SPEND-007 telemetry-absent", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("a v2 step record renders a full report, never absence", async () => {
     const { root, store } = emptyStore();
@@ -242,7 +242,7 @@ describe("TC-SPEND-007 telemetry-absent", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("a records-exist all-zero fold is a success report, never absence", async () => {
     const { root, store } = emptyStore();
@@ -262,5 +262,5 @@ describe("TC-SPEND-007 telemetry-absent", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });

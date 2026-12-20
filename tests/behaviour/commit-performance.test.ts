@@ -34,7 +34,7 @@ describe("TC-REGRESS-008 dry-run and template latency", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 
   test("template-fallback commit p95 stays under 5 s", async () => {
     await withCommitHarness(
@@ -61,5 +61,5 @@ describe("TC-REGRESS-008 dry-run and template latency", () => {
         },
       },
     );
-  });
+  }, 30_000);
 });

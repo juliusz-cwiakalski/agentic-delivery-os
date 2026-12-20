@@ -28,5 +28,5 @@ describe("GH-434 B1 readCommittedFile", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 });

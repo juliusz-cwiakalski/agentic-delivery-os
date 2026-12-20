@@ -96,7 +96,7 @@ describe("TC-ENV-001 success envelopes match committed normalized goldens", () =
       } finally {
         harness.cleanup();
       }
-    });
+    }, 30_000);
   }
 });
 
@@ -154,7 +154,7 @@ describe("TC-ENV-002 the six commit failures project exactly", () => {
         harness.cleanup();
       }
     }
-  });
+  }, 30_000);
 
   test("scan-unavailable and atomic-abort exit 2", async () => {
     const scan = scenarioHarness("commit-success");
@@ -180,7 +180,7 @@ describe("TC-ENV-002 the six commit failures project exactly", () => {
     } finally {
       abort.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ENV-003 containment and broken invocation yield one valid envelope", () => {
@@ -217,7 +217,7 @@ describe("TC-ENV-003 containment and broken invocation yield one valid envelope"
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("normalization keeps goldens free of product literals and absolute paths", () => {
@@ -228,5 +228,5 @@ describe("normalization keeps goldens free of product literals and absolute path
       expect(text).not.toContain("/home/");
       expect(text).not.toContain("example-product");
     }
-  });
+  }, 30_000);
 });

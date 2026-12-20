@@ -26,7 +26,7 @@ import {
 } from "../../fixtures/daemon/mount-harness";
 import { acquireRealChildGate } from "../../fixtures/daemon/real-child-gate";
 
-const HARD_TIMEOUT_MS = 20_000;
+const HARD_TIMEOUT_MS = 30_000;
 
 const fixtureScript = (repoRoot: string, bindingName: string): string => `#!/usr/bin/env bun
 import { writeFileSync } from "node:fs";

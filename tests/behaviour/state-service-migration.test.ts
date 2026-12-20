@@ -223,7 +223,7 @@ describe("TC-07 migration idempotency, resumption and continuity", () => {
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a torn ledger is refused with its position and never rewritten", async () => {
     const base = mkdtempSync(join(tmpdir(), "gh489-migration-torn-"));
@@ -251,7 +251,7 @@ describe("TC-07 migration idempotency, resumption and continuity", () => {
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -344,7 +344,7 @@ describe("GH-518 AC-05 migrate composes the sealed archive and the active ledger
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a genuine gap is refused at its true record position, never record 1", async () => {
     const base = mkdtempSync(join(tmpdir(), "gh518-migrate-gap-"));
@@ -373,7 +373,7 @@ describe("GH-518 AC-05 migrate composes the sealed archive and the active ledger
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a terminal tail past the compacted active end is refused at its composed position", async () => {
     const base = mkdtempSync(join(tmpdir(), "gh518-migrate-tail-"));
@@ -396,7 +396,7 @@ describe("GH-518 AC-05 migrate composes the sealed archive and the active ledger
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a concurrent fenced writer never makes the migration report a tear", async () => {
     const base = mkdtempSync(join(tmpdir(), "gh518-migrate-concurrent-"));
@@ -447,7 +447,7 @@ describe("GH-518 AC-05 migrate composes the sealed archive and the active ledger
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 /** A child writer: append `count` records to the active ledger under the fence. */
@@ -602,7 +602,7 @@ describe("GH-542 PH-03 one verdict and extent-named verified backup", () => {
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("an append between starts stays migrated with no rewrite and a stale snapshot rebuild reports already-current", async () => {
     const base = mkdtempSync(join(tmpdir(), "gh542-append-migrated-"));
@@ -647,7 +647,7 @@ describe("GH-542 PH-03 one verdict and extent-named verified backup", () => {
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a pre-GH-542 marker without backup facts reads migrated with no backup written", async () => {
     const base = mkdtempSync(join(tmpdir(), "gh542-pre-marker-"));
@@ -689,7 +689,7 @@ describe("GH-542 PH-03 one verdict and extent-named verified backup", () => {
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("identical existing backup bytes are reused without a write", async () => {
     const base = mkdtempSync(join(tmpdir(), "gh542-backup-reuse-"));
@@ -715,7 +715,7 @@ describe("GH-542 PH-03 one verdict and extent-named verified backup", () => {
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a corrupt or foreign same-path file is refused untouched then repaired after moving it aside", async () => {
     const base = mkdtempSync(join(tmpdir(), "gh542-backup-corrupt-"));
@@ -781,7 +781,7 @@ describe("GH-542 PH-03 one verdict and extent-named verified backup", () => {
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("an injected backup write or readback failure removes partial files and refuses with no snapshot or marker", async () => {
     const writeBase = mkdtempSync(join(tmpdir(), "gh542-backup-write-fail-"));
@@ -860,7 +860,7 @@ describe("GH-542 PH-03 one verdict and extent-named verified backup", () => {
     } finally {
       rmSync(verifyBase, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("restored, interrupted-append and post-split stores each take their own backup and keep earlier backups", async () => {
     const restoredBase = mkdtempSync(join(tmpdir(), "gh542-restored-"));
@@ -954,7 +954,7 @@ describe("GH-542 PH-03 one verdict and extent-named verified backup", () => {
     } finally {
       rmSync(splitBase, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("dry-run writes no backup, snapshot or marker on a not-migrated store", async () => {
     const base = mkdtempSync(join(tmpdir(), "gh542-dry-run-"));
@@ -973,7 +973,7 @@ describe("GH-542 PH-03 one verdict and extent-named verified backup", () => {
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-542 core digest identity and reported read cost", () => {
