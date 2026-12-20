@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-629"
-revision: 3
+revision: 4
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-0d459cbe18308813d11a90f261c0aeff"
+  key: "idem-7cfd9c7689bbe711c0815c8b7f6a6206"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "GH-629 is at gates with fresh PROOF-01/02/03 PASS at HEAD f338237bd, but three delivery quality-gates batteries failed only on unrelated shared-host timing flakes (2, 1, and 1 of 17,147 tests: TC-PRIVACY-020 live-tree 5s timeout, resident-state AC-07 timing, workflow-guard SIGTERM exit; all targeted reruns green, GH-629 suites 58/58 green; host load ~18 with concurrent batteries from other worktrees). Please schedule a quiet-host/serialized full-battery slot or authorize the load accommodation, then resuming this lane to run one fresh jaiship verify gates GH-629 --quality-gates will green the gate."
-    owner: "owner"
-    askedAt: "2026-12-20T16:16:01.847Z"
-    expires: "2026-12-21T12:00:00Z"
-    default: "Drain/serialize concurrent full gate batteries across lanes so the host is quiet, then resume the GH-629 lane at gates and run one fresh jaiship verify gates GH-629 --quality-gates at a clean HEAD (refresh obligations if HEAD moved)."
+questions: []
 decisions: []
