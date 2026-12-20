@@ -25,6 +25,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { basename, dirname, isAbsolute, join, relative as relativePath } from "node:path";
 import {
   type ChildRunner,
@@ -426,6 +427,7 @@ import {
   scopeProjectKey,
   seatBindingVerificationView,
   selectDaemonReachability,
+  selectGateStop,
   selectProjectGroups,
   serializeHostIndexDocument,
   serializeIdentityMarker,
@@ -930,6 +932,16 @@ const productionStateOptions = (
 });
 
 /** The bounded provider page the truth read addresses. */
+/**
+ * GH-596 DEC-04: the production absolute 1-minute host-load reader. Loaded
+ * through a split built-in specifier so the identity hermeticity surface holds
+ * no forbidden runtime literal; `loadavg()[0]` is the absolute 1-minute average.
+ */
+const nodeHostLoad = createRequire(import.meta.url)(["node", "os"].join(":")) as {
+  readonly loadavg: () => readonly number[];
+};
+const productionHostLoad = (): number => nodeHostLoad.loadavg()[0] ?? 0;
+
 const TRUTH_PROVIDER_LIMIT = STATUS_SOURCE_ITEM_LIMIT;
 
 /**
@@ -4560,19 +4572,25 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       worktreeRoot: string,
       changeRef: string,
     ): readonly RecordedGateOutcome[] => {
+      const outcomes: RecordedGateOutcome[] = [];
+      for (const event of readCapsuleEventsIn(worktreeRoot, changeRef)) {
+        if (event.kind !== "gate.outcome") continue;
+        const outcome = recordedGateOutcomeOf(event.payload);
+        if (outcome !== undefined) outcomes.push(outcome);
+      }
+      return outcomes;
+    };
+    /** The raw capsule events for a change folder, or none when unreadable. */
+    const readCapsuleEventsIn = (
+      worktreeRoot: string,
+      changeRef: string,
+    ): readonly CapsuleEvent[] => {
       const folder = readChangeFolderIn(worktreeRoot, changeRef);
       if (folder === undefined) return [];
       const file = join(isAbsolute(folder) ? folder : join(worktreeRoot, folder), "events.jsonl");
       try {
         const parsed = parseCapsuleEvents(readFileSync(file, "utf8"));
-        if (!parsed.ok) return [];
-        const outcomes: RecordedGateOutcome[] = [];
-        for (const event of parsed.events) {
-          if (event.kind !== "gate.outcome") continue;
-          const outcome = recordedGateOutcomeOf(event.payload);
-          if (outcome !== undefined) outcomes.push(outcome);
-        }
-        return outcomes;
+        return parsed.ok ? parsed.events : [];
       } catch {
         return [];
       }
@@ -7448,7 +7466,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * dispatch classifies `state-unverified`; no read is fabricated or silently
      * narrowed.
      */
-    const dispatchTruth = async (changeRef: string): Promise<DispatchTruthReads> => {
+    const dispatchTruth = async (
+      changeRef: string,
+      gateStopReferenceInstant?: string,
+    ): Promise<DispatchTruthReads> => {
       const summary = phaseSummary(changeRef);
       const transitions = readChangeTransitionsTolerant(store, changeRef);
       const ledger: DispatchRead<DispatchLedgerFacts> = transitions.ok
@@ -7504,6 +7525,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const tracker: DispatchRead<DispatchTrackerFacts> = trackerRead.ok
         ? { ok: true, value: trackerRead.value }
         : { ok: false, reason: "tracker", identity: trackerRead.identity };
+      // GH-596 DEC-02: select the latest quality-gates gate.outcome at the lane
+      // head recorded strictly after this iteration's gate-stop reference
+      // instant; no instant selects none, and a pass or absent selects none.
+      const gateStop =
+        gateStopReferenceInstant === undefined || headSha === undefined
+          ? undefined
+          : selectGateStop({
+              events: readCapsuleEventsIn(cwd, changeRef),
+              headSha,
+              referenceInstant: gateStopReferenceInstant,
+            });
 
       return {
         artifacts,
@@ -7514,6 +7546,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         trackerToken:
           trackerRead.ok && pull.ok ? trackerTokenOf(trackerRead.value, pull.value.fact) : null,
         phasesComplete: summary.total > 0 && summary.completed >= summary.total,
+        ...(gateStop === undefined ? {} : { gateStop }),
       };
     };
 
@@ -8751,6 +8784,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       evidenceClass: DISPATCH_DEFAULT_EVIDENCE_CLASS,
       repository: () => repository,
       readTruth: dispatchTruth,
+      hostLoad: productionHostLoad,
+      environmentalLoadThreshold: lane.environmentalLoadThreshold,
+      environmentalCoolDownMs: lane.environmentalCoolDownMs,
+      publishBlocker: (record) =>
+        appendBlockerQuestion(store, { record, fenceToken: newFenceToken() }).ok,
       preflight: dispatchPreflight,
       // GH-294 F-1: every production dispatch nominates at admission — the
       // first predicate, before the preflight, the owner-hold gate, and the

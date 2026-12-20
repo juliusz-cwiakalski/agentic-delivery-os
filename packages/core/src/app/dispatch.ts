@@ -8,6 +8,8 @@
  * no exit literal, and no token literal lives here.
  */
 import {
+  BLOCKER_QUESTION_PAYLOAD_SCHEMA,
+  type BlockerQuestionRecord,
   boundedLaneSeats,
   type CommandFailureHarnessDetail,
   type CredentialFailureReason,
@@ -19,17 +21,20 @@ import {
   DISPATCH_LANE_PAYLOAD_SCHEMA,
   DISPATCH_LANE_SYNC_RECORD_OUTCOMES,
   DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA,
+  DISPATCH_MAX_ENVIRONMENTAL_READMISSIONS,
   DISPATCH_MAX_ERROR_DETAIL_CHARS,
   DISPATCH_MAX_EVIDENCE_REFS,
   DISPATCH_MAX_LAST_MESSAGE_CHARS,
   type DispatchAttemptRecord,
   type DispatchDelay,
+  type DispatchEligibleAt,
   type DispatchEnvelopeData,
   type DispatchEnvelopeError,
   type DispatchEnvelopePushBlock,
   type DispatchEpisodeFact,
   type DispatchEvidenceClass,
   type DispatchHandoverState,
+  type DispatchLaneRecord,
   type DispatchLaneSeats,
   type DispatchLaneSyncRecord,
   type DispatchPhaseLedger,
@@ -37,6 +42,8 @@ import {
   type DispatchPushParityReading,
   type DispatchObservedRun,
   type DispatchResumeMode,
+  type DispatchStopCause,
+  type DispatchStopParkReason,
   type DispatchResumeNotStartedReason,
   type DispatchTranscriptRead,
   dispatchLaneSyncCauseEvidenceRef,
@@ -96,7 +103,13 @@ import {
   type DispatchTrackerFacts,
   deriveDispatchResult,
 } from "../domain/dispatch-result.js";
-import { admissionRefusalPair, admitDispatchRestart } from "../domain/dispatch-resume.js";
+import {
+  admissionRefusalPair,
+  admitDispatchRestart,
+  evaluateGateStop,
+  isGateStopEligible,
+} from "../domain/dispatch-resume.js";
+import type { RecordedGateOutcome } from "../domain/gate-reuse.js";
 import {
   appendDispatchAttempt,
   appendDispatchDivergence,
@@ -108,6 +121,7 @@ import {
   readDispatchDivergences,
   readDispatchLanePushes,
   readDispatchLaneSyncs,
+  readDispatchLanes,
   readDispatchSeatBindings,
 } from "./dispatch-ledger.js";
 import {
@@ -225,6 +239,17 @@ export type DispatchTruthReads = {
   /** The independently derived tracker truth token, when one was observed. */
   readonly trackerToken: DeliveryResultToken | null;
   readonly phasesComplete: boolean;
+  /**
+   * GH-596 (TDR-0097, API-04): the selected failed quality-gates gate-stop
+   * fact, additive and optional. Present only when selection found a failed
+   * quality-gates outcome recorded after the iteration's gate-stop reference
+   * instant; absent for a pass, an absent or stale outcome, or no instant.
+   */
+  readonly gateStop?: {
+    readonly outcome: RecordedGateOutcome;
+    readonly recordedAt: string;
+    readonly workflowState: "gates";
+  };
 };
 
 /** The admission decision computed before any spawn or resume. */
@@ -534,7 +559,9 @@ export type DispatchPorts = {
   readonly baseRef?: string;
   readonly newAttemptId: () => string;
   readonly newDivergenceId: () => string;
-  readonly readTruth: () => Promise<DispatchTruthReads>;
+  readonly readTruth: (input?: {
+    readonly gateStopReferenceInstant?: string;
+  }) => Promise<DispatchTruthReads>;
   readonly claimLease: () => DispatchLeaseClaim | Promise<DispatchLeaseClaim>;
   readonly releaseLease: (cause: "completed" | "aborted", expectedHeartbeatAt?: string) => boolean;
   /**
@@ -674,6 +701,21 @@ export type DispatchPorts = {
    * that declares no act (the daemon lane and pre-change compositions).
    */
   readonly pushParity?: DispatchPushParityPort;
+  /**
+   * GH-596 (DEC-02/DEC-04): the injected absolute host-load reader and the
+   * resolved `lane.environmental-load-threshold` / `lane.environmental-cool-down`
+   * values. Absent host load means only the cool-down arm can establish the
+   * eligible-at condition; production supplies the reader and resolved values.
+   */
+  readonly hostLoad?: () => number;
+  readonly environmentalLoadThreshold?: number;
+  readonly environmentalCoolDownMs?: number;
+  /**
+   * GH-596 (DEC-03, API-03): the typed blocker publication port used only at
+   * the third environmental stop; absent leaves the terminal classification
+   * with no published blocker.
+   */
+  readonly publishBlocker?: (record: BlockerQuestionRecord) => boolean | Promise<boolean>;
 };
 
 /** The run result: classified data, or a pre-session/state refusal. */
@@ -1307,6 +1349,32 @@ const runDispatchOnce = async (
         : { ...ports.descriptor, workDirectory: provisionedWorktree.worktreePath };
     const now = ports.nowIso();
     let restarts = ports.initialRestarts ?? 0;
+    // GH-596 (DEC-03): readmissionCount is lane-scoped, read once from the
+    // newest lane record for this repository and ref (absent 0), carried on
+    // each later lane record and never reset by a prompt resume.
+    let readmissionCount = 0;
+    const laneRead = readDispatchLanes(ports.store);
+    if (laneRead.ok) {
+      for (let index = laneRead.records.length - 1; index >= 0; index -= 1) {
+        const candidate: DispatchLaneRecord | undefined = laneRead.records[index];
+        if (
+          candidate !== undefined &&
+          candidate.repository === ports.repository &&
+          candidate.ref === ports.ref
+        ) {
+          readmissionCount = candidate.readmissionCount ?? 0;
+          break;
+        }
+      }
+    }
+    /** The terminal stop fields of the final classification (non-env or the bound). */
+    let terminalStop:
+      | {
+          readonly stopCause: DispatchStopCause;
+          readonly parkReason: DispatchStopParkReason;
+          readonly eligibleAt?: DispatchEligibleAt;
+        }
+      | undefined;
     // Whether this invocation has already acquired a session: a LATER
     // acquisition is a qualifying write moment for the recorded pass, the first
     // one is not (GH-422 F-5, DEC-8, NFR-4).
@@ -1523,6 +1591,21 @@ const runDispatchOnce = async (
           ...(laneWorktreePath === undefined ? {} : { worktreePath: laneWorktreePath }),
           ...laneSeatsFact(),
           ...versionWindowMembers(ports.harnessFacts?.()),
+          // GH-596: a stop-carrying terminal record keeps its typed cause,
+          // reason and optional eligibleAt; readmissionCount rides whenever the
+          // lane has readmissions or a terminal stop fact.
+          ...(terminalStop === undefined && readmissionCount === 0
+            ? {}
+            : { readmissionCount }),
+          ...(terminalStop === undefined
+            ? {}
+            : {
+                stopCause: terminalStop.stopCause,
+                parkReason: terminalStop.parkReason,
+                ...(terminalStop.eligibleAt === undefined
+                  ? {}
+                  : { eligibleAt: terminalStop.eligibleAt }),
+              }),
           lastToken: input.token,
           lastOutcome: input.outcome,
           recordedAt: now,
@@ -1720,6 +1803,8 @@ const runDispatchOnce = async (
 
     let handle: HarnessSessionHandle | undefined = ports.existingHandle;
     let spawnPrompt: string | undefined = ports.resumePrompt;
+    /** Whether the next resume is an automatic gate-stop re-admission (lifecycle prompt). */
+    let automaticReadmission = false;
     for (let iteration = 1; ; iteration += 1) {
       iterationOrdinal = iteration;
       // GH-426 F-1: a resume iteration captures one reference instant from the
@@ -1739,6 +1824,11 @@ const runDispatchOnce = async (
       /** Whether the terminate act already ran for this iteration (DEC-16). */
       let actAlreadyRun = false;
       const iterationTerminationRefs: string[] = [];
+      // GH-596 DEC-02: capture the gate-stop reference instant from the injected
+      // clock immediately before EVERY harness call, spawn or resume, on every
+      // iteration including a fresh spawn. This is separate from the ladder's
+      // resume-only reference instant above.
+      const gateStopReferenceInstant = ports.nowIso();
       const session = await (async () => {
         const propagation = {
           ...(ports.harnessAgent === undefined ? {} : { agent: ports.harnessAgent }),
@@ -1747,10 +1837,11 @@ const runDispatchOnce = async (
         if (handle !== undefined) {
           // A restart resumes the recorded session (a fresh spawn only when no
           // session was ever recorded). An operator resume keeps its text; an
-          // automatic restart re-enters with the lifecycle prompt.
+          // automatic restart or gate-stop re-admission re-enters with the
+          // lifecycle prompt ports.prompt (never the operator resumePrompt).
           return ports.harness.resume({
             handle,
-            prompt: ports.resumePrompt ?? ports.prompt,
+            prompt: automaticReadmission ? ports.prompt : (ports.resumePrompt ?? ports.prompt),
             descriptor: laneDescriptor,
             streamContext: { attemptId, iterationOrdinal },
             ...propagation,
@@ -1842,6 +1933,7 @@ const runDispatchOnce = async (
           // every consumer reads; a lane with no binding set appends none.
           ...laneSeatsFact(),
           ...versionWindowMembers(ports.harnessFacts?.()),
+          ...(readmissionCount > 0 ? { readmissionCount } : {}),
           recordedAt: now,
         });
         if (!active.ok) laneAppendFailed = true;
@@ -2802,7 +2894,135 @@ const runDispatchOnce = async (
       const classification = ports.harness.classify(evidence);
       const harnessToken = classification.token;
 
-      const reads = await ports.readTruth();
+      const reads = await ports.readTruth({ gateStopReferenceInstant });
+      // GH-596 (TDR-0097, DEC-02/DEC-03): a clean exit stays terminal except
+      // for an environmental gate stop below the two-re-admission bound.
+      const gateStopEvaluation = evaluateGateStop({
+        ...(reads.gateStop === undefined ? {} : { gateStop: reads.gateStop }),
+        referenceInstant: gateStopReferenceInstant,
+      });
+      if (gateStopEvaluation !== undefined) {
+        if (gateStopEvaluation.cause === "environmental") {
+          const stopInstantMs = Date.parse(ports.nowIso());
+          const coolDownMs = ports.environmentalCoolDownMs ?? 300_000;
+          const eligibleAt: DispatchEligibleAt = {
+            hostLoadBelow: ports.environmentalLoadThreshold ?? 4,
+            coolDownUntil: new Date(stopInstantMs + coolDownMs).toISOString(),
+          };
+          if (readmissionCount < DISPATCH_MAX_ENVIRONMENTAL_READMISSIONS) {
+            readmissionCount += 1;
+            // The continuing environmental stop appends exactly one active stop
+            // record with no token and no outcome, before any wait or resume.
+            if (ports.laneOwner !== undefined) {
+              const activeStop = appendDispatchLane(ports.store, ports.fenceToken, {
+                schema: DISPATCH_LANE_PAYLOAD_SCHEMA,
+                ref: ports.ref,
+                repository: ports.repository,
+                attemptId,
+                sessionId: session.value.sessionId,
+                harnessKind: ports.harnessKind,
+                owner: ports.laneOwner,
+                iterationOrdinal,
+                restartsConsumed: restarts - persistedRestarts,
+                state: "active",
+                ...(laneWorktreePath === undefined ? {} : { worktreePath: laneWorktreePath }),
+                ...(nomination === undefined ? {} : { providerProfile: nomination.profile }),
+                ...(ports.baseRef === undefined ? {} : { baseRef: ports.baseRef }),
+                ...laneSeatsFact(),
+                ...versionWindowMembers(ports.harnessFacts?.()),
+                stopCause: "environmental",
+                parkReason: "environmental",
+                eligibleAt,
+                readmissionCount,
+                recordedAt: new Date(stopInstantMs).toISOString(),
+              });
+              if (!activeStop.ok) laneAppendFailed = true;
+            }
+            // Wait without re-admission while host load is at or above the
+            // threshold and the cool-down has not elapsed; the lease keeps
+            // renewing at the delivered cadence and no gate battery starts.
+            let gateStopEligible = isGateStopEligible(eligibleAt, {
+              ...(ports.hostLoad === undefined ? {} : { hostLoad: ports.hostLoad() }),
+              nowMs: Date.parse(ports.nowIso()),
+            });
+            while (!gateStopEligible) {
+              await maybeRenewLease();
+              if (leaseLost) {
+                const lostReads = staleReads();
+                return record({
+                  token: su,
+                  outcome: O_FAILED,
+                  errorCode: "dispatch.state-unverified",
+                  comparison: comparisonFor({
+                    token: su,
+                    errorCode: "dispatch.state-unverified",
+                    reads: lostReads,
+                    urlResolved: false,
+                  }),
+                  corroboration: buildCorroborationRecord({ token: su }),
+                  falseSuccess: false,
+                  prUrl: "",
+                  urlResolved: false,
+                  lastMessage:
+                    "the lease was no longer this invocation's during the gate-stop wait; no owner act was taken",
+                  evidenceRefs: [],
+                });
+              }
+              const wait = ports.waitForCadence?.(renewalCadenceMs);
+              if (wait === undefined) break;
+              await wait.promise;
+              gateStopEligible = isGateStopEligible(eligibleAt, {
+                ...(ports.hostLoad === undefined ? {} : { hostLoad: ports.hostLoad() }),
+                nowMs: Date.parse(ports.nowIso()),
+              });
+            }
+            if (gateStopEligible) {
+              // A re-admission is a continuation, not a restart: same handle,
+              // attempt and worktree, lifecycle prompt, zero restart ordinal.
+              handle = session.value;
+              automaticReadmission = true;
+              spawnPrompt = undefined;
+              continue;
+            }
+            // No wait seam was composed: end with the environmental stop fact
+            // rather than re-admitting while ineligible.
+            terminalStop = {
+              stopCause: "environmental",
+              parkReason: "environmental",
+              eligibleAt,
+            };
+          } else {
+            // At the bound: publish exactly one typed blocker question and
+            // return the delivered terminal classification, never a third resume.
+            terminalStop = {
+              stopCause: "environmental",
+              parkReason: "environmental",
+              eligibleAt,
+            };
+            if (ports.publishBlocker !== undefined) {
+              const blocker: BlockerQuestionRecord = {
+                schemaId: BLOCKER_QUESTION_PAYLOAD_SCHEMA,
+                id: `dispatch-gate-stop-${ports.ref}-${attemptId}`,
+                type: "decision-needed",
+                audience: "owner",
+                lane: "dispatch",
+                ref: ports.ref,
+                question: `environmental gate stop reached the re-admission bound for ${ports.ref}; no third re-admission`,
+                options: ["re-admit-later", "stop-lane"],
+                askedAt: ports.nowIso(),
+              };
+              await ports.publishBlocker(blocker);
+            }
+          }
+        } else {
+          // A non-environmental stop stays terminal: typed cause and reason,
+          // no eligibleAt, no active stop record and no re-admission.
+          terminalStop = {
+            stopCause: "non-environmental",
+            parkReason: "non-environmental",
+          };
+        }
+      }
       const derivationInput = {
         harness: {
           ok: true as const,

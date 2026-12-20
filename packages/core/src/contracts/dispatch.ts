@@ -740,6 +740,28 @@ export const DISPATCH_LANE_STATES = ["active", "terminal"] as const;
 
 export type DispatchLaneState = (typeof DISPATCH_LANE_STATES)[number];
 
+/**
+ * The closed dispatch gate-stop cause and stop-reason vocabularies (GH-596
+ * DEC-01, TDR-0097). Separate from the queue park causes and the `parked:`
+ * queue projection grammar: these values are never queue parked reasons.
+ */
+export const DISPATCH_STOP_CAUSES = ["environmental", "non-environmental"] as const;
+
+export type DispatchStopCause = (typeof DISPATCH_STOP_CAUSES)[number];
+
+export const DISPATCH_STOP_PARK_REASONS = ["environmental", "non-environmental"] as const;
+
+export type DispatchStopParkReason = (typeof DISPATCH_STOP_PARK_REASONS)[number];
+
+/** The environmental stop's eligible-at condition (GH-596 DEC-02/DEC-04). */
+export type DispatchEligibleAt = {
+  readonly hostLoadBelow: number;
+  readonly coolDownUntil: string;
+};
+
+/** The fixed bound on environmental gate-stop re-admissions (GH-596 DEC-03). */
+export const DISPATCH_MAX_ENVIRONMENTAL_READMISSIONS = 2 as const;
+
 /** The advisory owner facts carried on a lane record; never an exclusion mechanism. */
 export type DispatchLaneOwner = {
   readonly processId: number;
@@ -801,6 +823,19 @@ export type DispatchLaneRecord = {
    */
   readonly versionWindow?: readonly string[];
   readonly versionWindowOrigin?: HarnessVersionWindowOrigin;
+  /**
+   * GH-596 (TDR-0097): the additive typed gate-stop fields. A continuing
+   * environmental stop below the bound appends one state active stop record
+   * carrying the environmental cause, reason, eligible-at condition and
+   * readmissionCount; a terminal record carries the stop fields at final
+   * classification and readmissionCount on every later record. A pre-change
+   * record omits them and reads as unknown/non-environmental with zero
+   * readmissions and no migration.
+   */
+  readonly stopCause?: DispatchStopCause;
+  readonly parkReason?: DispatchStopParkReason;
+  readonly eligibleAt?: DispatchEligibleAt;
+  readonly readmissionCount?: number;
   readonly recordedAt: string;
 };
 
