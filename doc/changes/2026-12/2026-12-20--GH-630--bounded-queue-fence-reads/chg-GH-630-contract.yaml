@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-630"
-revision: 21
-generatedBy: "contract revise@0.1.0"
+revision: 22
+generatedBy: "contract set@0.1.0"
 title: "Bound queue claim and mutation fence reads to live queue state"
 kind: "fix"
 changeType: "fix"
@@ -13,7 +13,7 @@ squash:
   commitMessage: "Bound every root-fence-held queue claim and queue mutation to live queue state: take the live snapshot outside the fence and reconcile under it with the existing bounded recent-record tail read (continuity-checked against the snapshot, refreshing outside on an incomplete window, delivered prefix fallback only when the store lacks the recent reader), so no whole-ledger readRecords(\"queue.\") scan runs under the root fence on a file store. Verify appended records under the held fence from one bounded post-append tail read with no second whole-ledger read, keeping state.store.torn on a dropped or mismatched append before any replaceDocument. Keep every admission verdict inside the fence from the reconciled live lease and leave single-flight, repository-exclusive, lane-lease, declared-scope, budget and cycle refusals, lease TTL, incident evidence, the root fence and lease history unchanged. Extend tests/behaviour/queue-lane-lease-read-cost.test.ts with the 10,000-lease-history bounded-read and fence-hold case, the append-verification read-count case and the competing-lease single-flight case, pin the reconciled queue spec read rule in tests/checks/doc-conformance.test.ts, reconcile doc/spec/features/feature-queue-ready.md and add the five-package minor lockstep changeset. Also bound the orphan-lease reconcile lane read and the composed closeout apply removal, define the tail-bridge predicate from snapshot sequence evidence with fail-closed handling for unbridged tails, and update the existing pinning observers for bounded reads."
 milestone: "M6: Efficient change delivery"
 goal:
-  statement: "Make every root-fence-held queue claim, queue mutation, orphan-lease reconcile and closeout queue removal read only live queue state through a bounded recent-record tail reconciled against its pre-fence snapshot, verify appended records under the held fence without a second whole-ledger read, and keep every admission verdict inside the fence and every existing refusal, lease TTL and incident-evidence rule unchanged."
+  statement: "Make every root-fence-held queue claim, queue mutation, orphan-lease reconcile and composed closeout queue removal read only live queue state through a bounded recent-record tail reconciled against its pre-fence snapshot, verify appended records under the held fence without a second whole-ledger read, and keep every admission verdict inside the fence and every existing refusal, lease TTL and incident-evidence rule unchanged."
   docs:
     - "doc/spec/features/feature-queue-ready.md"
   scope:
