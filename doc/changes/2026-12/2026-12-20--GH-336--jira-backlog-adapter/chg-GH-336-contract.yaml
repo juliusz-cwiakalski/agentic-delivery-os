@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-336"
-revision: 13
-generatedBy: "contract path-sync@0.1.0"
+revision: 14
+generatedBy: "contract revise@0.1.0"
 title: "Deliver the MCP-first Jira backlog adapter with configurable workflow mapping"
 kind: "feature"
 changeType: "feat"
@@ -153,6 +153,7 @@ work:
       goal: "Add the production `jira` config branch with literal JIRA_TOKEN credential default and per-issue-key-prefix workflow mapping, `resolveJiraSettings` fail-closed validation wired into production `resolveConfig` startup, updated catalog/default/baseline and dispatch config-branch pins and core inventory allowances."
       criteria: ["AC-01"]
       paths:
+        - {path: "packages/core/src/config/jira.ts", edit: "add"}
         - "packages/core/src/config/catalog.ts"
         - "packages/core/src/config/defaults.ts"
         - "packages/core/src/config/resolver.ts"
@@ -169,6 +170,7 @@ work:
         - id: "PH-01-S01"
           action: "Add packages/core/src/config/jira.ts: JiraSettings + resolveJiraSettings(values, origins) validating non-empty prefix/states, unique nativeStatus/deliveryState, closed six aliases/four mechanisms, done row; returns {credentialSourceKey, per-prefix WorkflowMap}, failures config.value.invalid naming jira.workflows.<prefix>.... In packages/core/src/config/catalog.ts add jira after github mirroring github.credential (nodes + eight CREDENTIAL_SOURCE_KEY_FIELDS) plus jira.workflows; in config/defaults.ts add literal JIRA_TOKEN and {} jira defaults after github; call resolveJiraSettings from resolveConfig (fail-closed startup); export via config/index.ts + packages/core/src/index.ts; update tests/structure/ inventory.json + content-inventory.test.ts and tests/fixtures/dispatch/operator/contract-baseline.ts configurationKeyCount 138→150 + log; regenerate packed config artifacts (bun run scripts/checks/exports-parity.ts --generate-config-artifacts); keep tests/checks/config-default-positions.test.ts green."
           paths:
+            - {path: "packages/core/src/config/jira.ts", edit: "add"}
             - "packages/core/src/config/catalog.ts"
             - "packages/core/src/config/defaults.ts"
             - "packages/core/src/config/resolver.ts"
