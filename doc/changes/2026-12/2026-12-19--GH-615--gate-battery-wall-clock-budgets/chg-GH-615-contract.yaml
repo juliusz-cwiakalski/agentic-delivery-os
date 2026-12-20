@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-615"
-revision: 29
+revision: 30
 generatedBy: "contract revise@0.1.0"
 title: "Serialize wall-clock budget tests, declare test timeouts and inject the park clock"
 kind: "fix"
@@ -253,7 +253,7 @@ work:
       executor: "doc-syncer"
     - id: "PH-06"
       title: "Pin docs, add changeset and verify release"
-      goal: "tests/checks/doc-conformance.test.ts pins the GH-615 corrected wall-clock serial section (bunfig ignore restatement, declared order not execution, host residual), daemon latency timeout/observability, per-test timeout policy accepting both forms and the 30 000 ms judgment floor, reconciled docs citing TDR-0097 and the declared companion record/index paths; .changeset/gh-615-gate-battery-wall-clock-budgets-minor.md declares the five fixed packages at minor; the release and spec-reconciliation obligations are verified through cmd-docs, cmd-typecheck and the aggregate ts-aggregate gate green."
+      goal: "tests/checks/doc-conformance.test.ts pins the GH-615 corrected wall-clock serial section (bunfig ignore restatement, declared order not execution, host residual), daemon latency timeout/observability, per-test timeout policy accepting both forms and the 30 000 ms judgment floor, reconciled docs citing TDR-0097 and the declared companion record (edit:add for PM commit) and index (read-only, already landed) paths; .changeset/gh-615-gate-battery-wall-clock-budgets-minor.md declares the five fixed packages at minor; the release and spec-reconciliation obligations are verified through cmd-docs, cmd-typecheck and the aggregate ts-aggregate gate green."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06"]
       paths:
         - {path: ".changeset/gh-615-gate-battery-wall-clock-budgets-minor.md", edit: "add"}
@@ -279,7 +279,7 @@ work:
             - "tests/checks/doc-conformance.test.ts"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-06-S03"
-          action: "Verify the release and spec-reconciliation obligations: run cmd-gate-suite, cmd-park-clock, cmd-daemon-latency, cmd-peak-suite, cmd-docs and cmd-typecheck green, confirm the changeset declares the five fixed packages at minor with testkit absent and a non-empty body, confirm TDR-0097 and its doc/decisions/00-index.md row are committed by PM and unchanged, confirm the changed docs reconcile the runner/timeout/park behaviour and cite TDR-0097, and run the aggregate ts-aggregate command (pnpm check) to exit 0; rollback reverts runner, tests, docs, decision record and changeset commits together with no schema, state or product behaviour effect."
+          action: "Verify the release and spec-reconciliation obligations: run cmd-gate-suite, cmd-park-clock, cmd-daemon-latency, cmd-peak-suite, cmd-docs and cmd-typecheck green, confirm the changeset declares the five fixed packages at minor with testkit absent and a non-empty body, confirm TDR-0097 is committed by PM and its already-landed doc/decisions/00-index.md row is unchanged, confirm the changed docs reconcile the runner/timeout/park behaviour and cite TDR-0097, and run the aggregate ts-aggregate command (pnpm check) to exit 0; rollback reverts runner, tests, docs, decision record and changeset commits together with no schema, state or product behaviour effect."
           paths:
             - {path: ".changeset/gh-615-gate-battery-wall-clock-budgets-minor.md", access: "read"}
             - {path: "doc/spec/features/feature-peak-pausing.md", access: "read"}
