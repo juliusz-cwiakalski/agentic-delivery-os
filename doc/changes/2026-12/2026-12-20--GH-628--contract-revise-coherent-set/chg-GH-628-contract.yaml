@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-628"
-revision: 1
-generatedBy: "contract classify@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "Land one finding's coherent contract revise set in one call with named form refusals"
 kind: "fix"
 changeType: "fix"
@@ -37,8 +37,8 @@ goal:
 criteria:
   - {id: "AC-01", type: "example", statement: "Given a stored contract carrying at least two sections with existing items, when one `jaiship contract revise` form carries a `sections` list editing two or more sections and two or more existing items in one call, then exactly one new revision lands with one `contract.written` event whose sections list the written sections, one commit is created, and every pre-existing identifier is unchanged."}
   - {id: "AC-02", type: "example", statement: "Given a multi-section revise form with one invalid item, when the revise runs, then the whole write is refused at the named field with zero bytes written, no event and no commit, and the write-time invariant gate and impact scan evaluate the whole resulting document so a gate violation in any entry refuses the set and a pin undeclared by the whole set refuses while a set that declares the pinning path lands."}
-  - {id: "AC-03", type: "example", statement: "Given a refused contract form, when its refusal is read from human stderr and the `--json` envelope summary, then the summary names the failing field or key and the accepted values: an undeclared form key names the key and accepted revise form keys, a revise form with no section names the accepted section keys `goal, criteria, facts, decisions, proofs, work, flags`, and an unknown section name names the value and accepted section keys, with zero bytes written."}
-  - {id: "AC-04", type: "example", statement: "Given the completed change, when single-section revise forms run and the existing suites `tests/behaviour/contract-cli-revise.test.ts`, `tests/behaviour/contract-write-refusals.test.ts` and `tests/behaviour/contract-write-transaction.test.ts` and the `ts-aggregate` gate run, then single-section revise behaviour is unchanged and every suite and gate step is green."}
+  - {id: "AC-03", type: "example", statement: "Given a refused contract form or a document-level item carrying an undeclared field, when its refusal is read from human stderr and the `--json` envelope summary, then the summary names the failing field or key and the accepted values: an undeclared form key names the key and accepted revise form keys, a document-level undeclared field names the field and its accepted keys, a revise form with no section names the accepted section keys `goal, criteria, facts, decisions, proofs, work, flags`, and an unknown section name names the value and accepted section keys, with zero bytes written."}
+  - {id: "AC-04", type: "example", statement: "Given the completed change, when single-section revise forms run and the existing suites `tests/behaviour/contract-cli-revise.test.ts`, `tests/behaviour/contract-write-refusals.test.ts` and `tests/behaviour/contract-write-transaction.test.ts` and the `ts-aggregate` gate run, then single-section revise landed-write behaviour is unchanged, its refusals keep their codes and existing detail substrings while gaining the named field and accepted keys required by AC-03, and every suite and gate step is green."}
   - {id: "AC-05", type: "example", statement: "Given the completed change, when `.opencode/agents/contract-author.md`, its generated `.ados-claude/agents/contract-author.md` counterpart and `doc/spec/features/feature-contract.md` are read, then `<finding_disposition>`, process step 8 and the notes bullet name the multi-section `sections` revise form and contain no `where the grammar permits`, and the spec names the multi-section/multi-item form and the named refusal shape."}
 facts:
   - {id: "VFACT-01", statement: "Ticket GH-628 is attached to milestone M6: Efficient change delivery and its intake records the scope, acceptance criteria out-of-scope list and non-goals this contract carries.",
