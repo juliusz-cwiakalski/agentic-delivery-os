@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-628"
 revision: 1
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Land one finding's coherent contract revise set in one call with named form refusals"
 kind: "fix"
 changeType: "fix"
@@ -241,7 +241,7 @@ work:
     - {path: "tests/structure/content-inventory.test.ts", reason: "Existing structure check pins the contract-write executable export allowlist, which this change does not extend."}
     - {path: "doc/spec/features/feature-preflight.md", reason: "Existing spec prose names mechanicalFinding, an unchanged contract-write export; this change does not alter the mechanical finding derivation."}
 flags:
-  active: []
+  active: ["thin-coverage", "protected-path", "irreversible"]
   removed: []
   risks: []
 notes:
