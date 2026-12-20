@@ -151,3 +151,6 @@ notes:
   - text: "Retro (review round 3): `jaiship review rounds allowed --allow` records a synthetic review.verdict pass event that nextReviewerRound counts as round 3 before the reviewer runs (RFIND-20); accepted as out-of-scope tooling process finding and follow-up ticket proposed to owner. Prevent: the --allow ceiling raise should not synthesize a verdict event."
     type: retro
     date: "2026-12-20"
+  - text: "Range lint gate (before gates state): VERDICT PASS — base=main-tools merge-base=092680a0989a9526c5c90cf37070c194c9827f00 head=c6924c918956518c7a25e2a4e099768e5c8277be commits=182 offending=0 mode=none binary=node_modules/.bin/commitlint origin=repository-local ref=refs/remotes/origin/main-tools."
+    type: info
+    date: "2026-12-20"
