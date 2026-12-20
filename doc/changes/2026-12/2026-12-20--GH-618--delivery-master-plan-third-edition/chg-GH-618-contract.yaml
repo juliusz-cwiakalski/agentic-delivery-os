@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-618"
 revision: 9
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Publish the delivery master plan third edition: the 2026-12-19 bottleneck fixes lead M6 ahead of the rest"
 kind: "docs"
 changeType: "docs"
@@ -162,7 +162,7 @@ work:
     - {name: "cmd-34", spec: {argv: ["git", "diff", "--no-index", "--exit-code", "-G", "2026-12-20: .*third edition", "/dev/null", "doc/planning/oss-tooling/delivery-master-plan.md"], cwd: ".", origin: "author", expect: {exit: 1}}}
     - {name: "cmd-35", spec: {argv: ["git", "diff", "--no-index", "--exit-code", "-G", "GH-627 is already delivered", "/dev/null", "doc/planning/oss-tooling/delivery-master-plan.md"], cwd: ".", origin: "author", expect: {exit: 1}}}
 flags:
-  active: []
+  active: ["contract"]
   removed: []
   risks: []
 notes:
