@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-627"
-revision: 3
+revision: 4
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-35614a2ecae9bb31340b8aef9d48165d"
+  key: "idem-aefb4af6f89e123ca17b7c915b6bf246"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Delivery PH-01 is blocked: the toolsmith seat (zai-coding-plan/glm-5.4) failed with Weekly/Monthly Limit Exhausted, reset 2026-12-25 13:53:15. Authorize paid fallback deepseek/deepseek-flash for the toolsmith and reviewer seats until the quota resets, then resume GH-627 at delivery PH-01."
-    owner: "owner"
-    askedAt: "2026-12-20T09:52:39.969Z"
-    expires: "2026-12-25T14:00:00Z"
-    default: "Authorize paid deepseek/deepseek-flash fallback for toolsmith and reviewer seats until 2026-12-25 13:53:15Z, then resume GH-627 delivery PH-01."
+questions: []
 decisions: []
