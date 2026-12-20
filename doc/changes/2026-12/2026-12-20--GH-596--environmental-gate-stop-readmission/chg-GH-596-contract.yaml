@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-596"
-revision: 7
-generatedBy: "contract add@0.1.0"
+revision: 8
+generatedBy: "contract path-sync@0.1.0"
 title: "Re-admit environmental gate stops when the host is quiet"
 kind: "feature"
 changeType: "feat"
@@ -216,6 +216,8 @@ work:
         - "tests/checks/dispatch-contract-invariance.test.ts"
         - "tests/structure/dispatch-contract.test.ts"
         - "tests/structure/content-inventory.test.ts"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "tests/fixtures/dispatch/operator/contract-baseline.ts"
       steps:
         - id: "PH-02-S01"
           action: "In packages/core/src/contracts/dispatch.ts add DISPATCH_STOP_CAUSES, DISPATCH_STOP_PARK_REASONS (environmental and non-environmental, no parked: prefix), DispatchEligibleAt, DISPATCH_MAX_ENVIRONMENTAL_READMISSIONS and optional DispatchLaneRecord fields stopCause, parkReason, eligibleAt and readmissionCount with active stop-record write point; export through contracts/index.ts; in domain/dispatch-resume.ts add pure eligibility, evaluation, RecordedGateOutcome-anchored selection and classification helpers; in app/dispatch-ledger.ts validate the new optional fields; leave app/dispatch-gate.ts handover module and verify-gates.ts unchanged."

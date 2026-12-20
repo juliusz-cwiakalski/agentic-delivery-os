@@ -234,8 +234,7 @@ export const classifyGateStopOutcome = (
   if (outcome === undefined) return undefined;
   if (isGreenGateOutcome(outcome)) return undefined;
   const failed = outcome.gates.filter(
-    (gate) =>
-      gate.verdict !== "pass" && gate.verdict !== "green" && gate.verdict !== "skipped",
+    (gate) => gate.verdict !== "pass" && gate.verdict !== "green" && gate.verdict !== "skipped",
   );
   if (failed.length === 0) return undefined;
   const timedOutPrefix = "aggregate-check-timed-out";
@@ -308,9 +307,7 @@ export const isGateStopEligible = (
     input.hostLoad < eligibleAt.hostLoadBelow;
   const coolDownMs = Date.parse(eligibleAt.coolDownUntil);
   const coolDownElapsed =
-    Number.isFinite(coolDownMs) &&
-    Number.isFinite(input.nowMs) &&
-    input.nowMs >= coolDownMs;
+    Number.isFinite(coolDownMs) && Number.isFinite(input.nowMs) && input.nowMs >= coolDownMs;
   return loadBelow || coolDownElapsed;
 };
 

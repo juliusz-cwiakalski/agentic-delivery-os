@@ -1594,9 +1594,7 @@ const runDispatchOnce = async (
           // GH-596: a stop-carrying terminal record keeps its typed cause,
           // reason and optional eligibleAt; readmissionCount rides whenever the
           // lane has readmissions or a terminal stop fact.
-          ...(terminalStop === undefined && readmissionCount === 0
-            ? {}
-            : { readmissionCount }),
+          ...(terminalStop === undefined && readmissionCount === 0 ? {} : { readmissionCount }),
           ...(terminalStop === undefined
             ? {}
             : {
