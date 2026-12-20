@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-582"
-revision: 16
+revision: 17
 generatedBy: "contract path-sync@0.1.0"
 title: "Limit lifecycle gate battery concurrency to two"
 kind: "feature"
@@ -220,6 +220,7 @@ work:
       paths:
         - "tests/checks/doc-conformance.test.ts"
         - {path: "tests/acceptance/gh-582-gate-battery-concurrency-limit.acceptance.test.ts", access: "read"}
+        - {path: ".changeset/gh-582-gate-battery-concurrency-limit-minor.md", edit: "add"}
       steps:
         - id: "PH-04-S01"
           action: "Run tests/acceptance/gh-582-gate-battery-concurrency-limit.acceptance.test.ts inline and record green as step evidence; add .changeset/gh-582-gate-battery-concurrency-limit-minor.md with exactly the five packages core, adapters, cli, mcp and opencode at minor, testkit absent and a non-empty body; add the GH-582 changeset-shape assertion to tests/checks/doc-conformance.test.ts; run cmd-docs, cmd-pins and cmd-typecheck."
