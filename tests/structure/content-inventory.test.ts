@@ -3865,7 +3865,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "readDeclaredScopePaths",
     "readLiveDeclaredScope",
   ],
-  "cli/src/index.ts": ["runCli", "createSecretRegistry", "secretValuesOf"],
+  "cli/src/index.ts": ["runCli", "createSecretRegistry", "secretValuesOf", "writeNoticeLine"],
   "cli/bin/delivery-os.ts": ["completion"],
   "cli/bin/jaiship.ts": ["completion"],
   "cli/src/bin-launcher.ts": ["resolveReentryEntryPath", "runBinLauncher"],

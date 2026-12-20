@@ -721,8 +721,12 @@ import type { EntrypointComposer, EntrypointInvocationFact } from "./entrypoint.
 import { workingNameEnvironmentVariable } from "./entrypoint.js";
 import { PROMPT_REQUIRED_COMMANDS } from "./help/prompt-required-commands.js";
 import type { CommandDefinition, CommandProgram } from "./index.js";
-import { createSecretRegistry, type SecretRegistry } from "./index.js";
-import { redact } from "./output/serialize.js";
+import {
+  type CliSink,
+  createSecretRegistry,
+  type SecretRegistry,
+  writeNoticeLine,
+} from "./index.js";
 import { createBehindClosures } from "./production-behind.js";
 import { createStateServiceRuntime } from "./service-main.js";
 
@@ -1623,7 +1627,7 @@ export type ProductionCompositionFacts = {
    * (GH-582 DEC-03). Absent emits no visible waiting line; the line is redacted
    * before it reaches the sink and never enters the stdout JSON envelope.
    */
-  readonly writeWaitLine?: (line: string) => void;
+  readonly waitLineSink?: CliSink;
   /**
    * The live redaction registry the resolver's register-on-materialize hook
    * feeds (DM-7). The entrypoint path hands the invocation's registry here;
@@ -6173,9 +6177,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           });
         })(),
         writeWaitLine: (line) => {
-          const sink = facts.writeWaitLine;
+          const sink = facts.waitLineSink;
           if (sink === undefined) return;
-          sink(redact(line, registeredSecrets ?? []));
+          writeNoticeLine(sink, line, registeredSecrets ?? []);
         },
         // GH-438 PH-06 (#93): the quality recorder reads every required proof
         // obligation's latest candidate gate.run and vault body so a green

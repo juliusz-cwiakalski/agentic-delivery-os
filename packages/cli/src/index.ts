@@ -36,7 +36,13 @@ import {
 } from "@delivery-os/core/contracts";
 import { STATE_FENCE_WAIT_CAP_MS } from "@delivery-os/core/state";
 import { classifyThrown, resolveAppErrorCode } from "./classify.js";
-import { type CliStreams, redact, serializeStreamLine, writeOutput } from "./output/serialize.js";
+import {
+  type CliSink,
+  type CliStreams,
+  redact,
+  serializeStreamLine,
+  writeOutput,
+} from "./output/serialize.js";
 import { projectExitCode } from "./projection.js";
 
 // The one offline fence-wait resolution (GH-518 API-3): the precedence of the
@@ -140,6 +146,11 @@ export const createSecretRegistry = (initial?: readonly string[]): SecretRegistr
     },
     values: (): readonly string[] => [...values],
   };
+};
+
+/** Write one redacted advisory notice line to an injected sink (GH-582 DEC-03). */
+export const writeNoticeLine = (sink: CliSink, line: string, secrets: readonly string[]): void => {
+  sink.write(`${redact(line, secrets)}\n`);
 };
 
 /**

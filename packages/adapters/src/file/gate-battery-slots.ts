@@ -23,7 +23,7 @@ import type {
 } from "@delivery-os/core/contracts";
 
 /** The slot directory segment under the resolved host root. */
-export const GATE_BATTERY_SLOT_DIRECTORY = "gate-battery-slots";
+export const GATE_BATTERY_SLOT_DIRECTORY = "gate-battery-slots" as const;
 
 /** Construction facts for the file slot store. */
 export type GateBatterySlotStoreOptions = {
