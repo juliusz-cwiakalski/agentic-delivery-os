@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-628"
-revision: 6
+revision: 7
 generatedBy: "contract revise@0.1.0"
 title: "Land one finding's coherent contract revise set in one call with named form refusals"
 kind: "fix"
@@ -142,7 +142,7 @@ work:
         - {path: "tests/behaviour/contract-write-budget.test.ts", access: "read"}
       steps:
         - id: "PH-02-S01"
-          action: "In packages/core/src/domain/contract-write.ts extend ContractWriteForm and parseContractWriteForm with a `sections` ordered list of edit entries each accepting `{section, list, item, items, supersedes}` and close the revise form key set so an undeclared top-level or entry key is refused change.schema.invalid at form.<key> or form.sections[<i>].<key> naming the key and accepted keys; make a missing section name the accepted section keys and an unknown section name the value and accepted section keys; apply entries in order against one working document inside the single write transaction, preserve every existing identifier, allocate new ones above history, bump the revision once, record sections as distinct written section names in first-written order, and run the existing parse, invariant gate and impact scan over the resulting whole document. In packages/core/src/domain/contract-document.ts make createValidator.object's undeclared-field refusal detail name the undeclared field and its accepted keys. Preserve single-section revise landed-write results, refusal codes and existing detail substrings while adding the named field and accepted-key summary context required by AC-03 and DEC-02."
+          action: "In packages/core/src/domain/contract-write.ts: extend ContractWriteForm and parseContractWriteForm with ordered `sections` entries `{section, list, item, items, supersedes}`; close the revise form key set so undeclared keys are refused change.schema.invalid at form.<key> or form.sections[<i>].<key> naming the key and accepted keys; missing section names accepted section keys; unknown section names the value and accepted keys; apply entries in order to one working document in the single write transaction, preserve existing identifiers, allocate above history, bump revision once, record distinct written sections in first-written order, and run the existing parse, invariant gate and impact scan over the whole document. In packages/core/src/domain/contract-document.ts make createValidator.object's undeclared-field detail name the undeclared field and accepted keys. Preserve single-section results and details."
           paths:
             - "packages/core/src/domain/contract-write.ts"
             - "packages/core/src/domain/contract-document.ts"

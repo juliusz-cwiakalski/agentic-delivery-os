@@ -13,6 +13,7 @@ import {
   impactInputOf,
   impactPinDetail,
   parseContractDocument,
+  runContractWrite,
   sourceIdentifiersOf,
 } from "@delivery-os/core";
 import {
