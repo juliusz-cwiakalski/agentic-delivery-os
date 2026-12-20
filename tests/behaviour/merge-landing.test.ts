@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   MERGE_TRANSACTION_SCHEMA,
+  type MergeGateSetIdentity,
   type MergeTransactionRecord,
 } from "../../packages/core/src/contracts/index";
 import { appendMergeTransaction, readMergeTransactions } from "../../packages/core/src/state/index";
@@ -24,6 +25,7 @@ import {
   verificationRecord,
 } from "../fixtures/merge/harness";
 import { makeAuditStore, removeRoot } from "../fixtures/state/harness";
+import { evaluateLandingClass } from "../../packages/core/src/index";
 
 const ROOT = process.cwd();
 const MINUTE = 60_000;
@@ -395,6 +397,229 @@ describe("TC-F1-012 the widened domain round-trips and a legacy boolean still re
       }
     } finally {
       removeRoot(fixture.root);
+    }
+  });
+});
+
+
+// GH-565 AC-01: the pure landing-classification table vectors.
+describe("GH-565 AC-01 pure landing-class evaluator vectors", () => {
+  const HEAD = "a".repeat(40);
+  const NOW = "2026-12-20T10:00:00.000Z";
+  const GATE_SET: MergeGateSetIdentity = {
+    schemaVersion: "delivery.merge.gates.v1",
+    ids: [
+      "lifecycle-finalization",
+      "ci-green",
+      "push-parity",
+      "owner-gate",
+      "squash-preflight",
+      "tracker-freshness",
+    ],
+  };
+  const base = (overrides: Record<string, unknown> = {}) =>
+    ({
+      changeRef: "GH-565",
+      workflowState: "pr",
+      headSha: HEAD,
+      nowIso: NOW,
+      gateSet: GATE_SET,
+      verdict: {
+        ok: true,
+        ready: true,
+        result: "verified",
+        verifiedAt: NOW,
+        headSha: HEAD,
+        gateSet: GATE_SET,
+      },
+      ci: { ok: true, green: true },
+      findings: { ok: true, findings: [] },
+      ownerGates: {
+        ok: true,
+        openItemsOwnerGate: false,
+        activeFlags: [],
+        signedFlags: [],
+        touchesMap: false,
+        trackerLabels: [],
+      },
+      ...overrides,
+    }) as never;
+  const classified = (result: ReturnType<typeof evaluateLandingClass>) => {
+    if (result.kind !== "classified") throw new Error("expected a classification");
+    return result;
+  };
+
+  test("ready requires verdict ready, CI green, no open finding and no open gate", () => {
+    const result = classified(evaluateLandingClass(base()));
+    expect(result.class).toBe("ready");
+    expect(result.action).toBe("land");
+    expect(result.reason).toBeUndefined();
+    expect(result.verdict).toEqual({
+      gateSet: GATE_SET,
+      verifiedAt: NOW,
+      headSha: HEAD,
+      result: "verified",
+    });
+  });
+
+  test("owner gate yields gate before verdict, CI and finding reasons and clears by authorized waiver", () => {
+    const precedence = classified(
+      evaluateLandingClass(
+        base({
+          ownerGates: { ok: true, openItemsOwnerGate: true, activeFlags: [], signedFlags: [], touchesMap: false, trackerLabels: [] },
+          verdict: { ok: true, ready: false, result: "merge.gate.ci-green.failed", verifiedAt: NOW, headSha: HEAD, gateSet: GATE_SET },
+          ci: { ok: true, green: false, failingChecks: ["test"] },
+          findings: { ok: true, findings: [{ id: "RFIND-01", status: "raised" }] },
+        }),
+      ),
+    );
+    expect(precedence.class).toBe("gate");
+    expect(precedence.action).toBe("wake");
+    expect(precedence.failingGateIds).toContain("owner-gate");
+    expect(precedence.ownerGates).toContain("open-items");
+
+    const waived = classified(
+      evaluateLandingClass(
+        base({
+          ownerGates: {
+            ok: true,
+            openItemsOwnerGate: true,
+            activeFlags: [],
+            signedFlags: [],
+            touchesMap: false,
+            trackerLabels: [],
+            waiver: { gateId: "owner-gate", authorizer: "owner", authorized: true },
+          },
+        }),
+      ),
+    );
+    expect(waived.class).toBe("ready");
+    expect(waived.action).toBe("land");
+
+    const unauthorized = classified(
+      evaluateLandingClass(
+        base({
+          ownerGates: {
+            ok: true,
+            openItemsOwnerGate: true,
+            activeFlags: [],
+            signedFlags: [],
+            touchesMap: false,
+            trackerLabels: [],
+            waiver: { gateId: "owner-gate", authorizer: "someone", authorized: false },
+          },
+        }),
+      ),
+    );
+    expect(unauthorized.class).toBe("gate");
+  });
+
+  test("owner add-on and tracker attention labels are owner gate sources", () => {
+    const addOn = classified(
+      evaluateLandingClass(
+        base({
+          ownerGates: {
+            ok: true,
+            openItemsOwnerGate: false,
+            activeFlags: ["irreversible"],
+            signedFlags: [],
+            touchesMap: false,
+            trackerLabels: [],
+          },
+        }),
+      ),
+    );
+    expect(addOn.class).toBe("gate");
+    expect(addOn.ownerGates.some((source) => source.startsWith("owner-addon:"))).toBe(true);
+    const signed = classified(
+      evaluateLandingClass(
+        base({
+          ownerGates: {
+            ok: true,
+            openItemsOwnerGate: false,
+            activeFlags: ["irreversible"],
+            signedFlags: ["irreversible"],
+            touchesMap: false,
+            trackerLabels: [],
+          },
+        }),
+      ),
+    );
+    expect(signed.class).toBe("ready");
+    const tracker = classified(
+      evaluateLandingClass(
+        base({
+          ownerGates: {
+            ok: true,
+            openItemsOwnerGate: false,
+            activeFlags: [],
+            signedFlags: [],
+            touchesMap: false,
+            trackerLabels: ["hand-back"],
+          },
+        }),
+      ),
+    );
+    expect(tracker.class).toBe("gate");
+    expect(tracker.ownerGates).toContain("tracker-label:hand-back");
+  });
+
+  test("held reasons follow finding-open, ci-not-green, verdict-not-ready and evidence-unavailable", () => {
+    const finding = classified(
+      evaluateLandingClass(base({ findings: { ok: true, findings: [{ id: "RFIND-01", status: "raised" }] } })),
+    );
+    expect(finding).toMatchObject({ class: "held", reason: "finding-open", action: "hold" });
+    expect(finding.findings).toEqual(["RFIND-01"]);
+    for (const status of ["closed", "withdrawn", "accepted"]) {
+      const settled = classified(
+        evaluateLandingClass(base({ findings: { ok: true, findings: [{ id: "RFIND-01", status }] } })),
+      );
+      expect(settled.class).toBe("ready");
+    }
+    const ci = classified(
+      evaluateLandingClass(base({ ci: { ok: true, green: false, failingChecks: ["test"] } })),
+    );
+    expect(ci).toMatchObject({ class: "held", reason: "ci-not-green", action: "hold" });
+    expect(ci.failingChecks).toEqual(["test"]);
+    const verdict = classified(
+      evaluateLandingClass(
+        base({
+          verdict: {
+            ok: true,
+            ready: false,
+            result: "merge.gate.owner-gate.failed",
+            verifiedAt: NOW,
+            headSha: HEAD,
+            gateSet: GATE_SET,
+            refusalCode: "merge.gate.owner-gate.failed",
+            failingGateIds: ["owner-gate"],
+            failingGateReasons: ["owner-gate-present"],
+          },
+        }),
+      ),
+    );
+    expect(verdict).toMatchObject({ class: "held", reason: "verdict-not-ready", action: "hold" });
+    expect(verdict.failingGateIds).toEqual(["owner-gate"]);
+    for (const unavailable of [
+      { verdict: { ok: false, code: "merge.state-unverified" } },
+      { ci: { ok: false } },
+      { ownerGates: { ok: false } },
+    ]) {
+      const heldUnavailable = classified(evaluateLandingClass(base(unavailable)));
+      expect(heldUnavailable).toMatchObject({
+        class: "held",
+        reason: "evidence-unavailable",
+        action: "hold",
+      });
+    }
+  });
+
+  test("a change not at pr records no class and takes no action", () => {
+    for (const state of ["review", "gates", "dod", "intake", "delivery"]) {
+      expect(evaluateLandingClass(base({ workflowState: state }))).toEqual({
+        kind: "skipped",
+        reason: "skip-not-pr",
+      });
     }
   });
 });

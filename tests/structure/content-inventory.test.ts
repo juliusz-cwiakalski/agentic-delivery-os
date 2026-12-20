@@ -3279,6 +3279,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "mergeEvidenceRequestPlan",
     "resolveHeldLandingBudgetSeconds",
   ],
+  "core/src/domain/merge-landing-decision.ts": ["evaluateLandingClass"],
   "core/src/domain/merge-freshness.ts": [
     "evaluateMergeFreshness",
     "isStaleAge",
