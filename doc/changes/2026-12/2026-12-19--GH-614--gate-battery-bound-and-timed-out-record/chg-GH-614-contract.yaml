@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 83
+revision: 84
 generatedBy: "contract revise@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
@@ -159,7 +159,7 @@ work:
         - "tests/behaviour/verify-gates-persistence.test.ts"
         - "tests/fixtures/verify-gates/production-composition.ts"
         - "tests/fixtures/dispatch/operator/contract-baseline.ts"
-        - "tests/checks/operator-contract-invariance.test.ts"
+        - {path: "tests/checks/operator-contract-invariance.test.ts", access: "read"}
       steps:
         - id: "PH-02-S01"
           action: "In packages/core/src/contracts/verify-gates.ts keep QUALITY_GATES_TIMEOUT_MS = 3_600_000 as floor/default; export QUALITY_GATES_BOUND_CONFIG_KEY = \"verify.quality-gates-bound-ms\", QUALITY_GATES_BOUND_MULTIPLIER = 2.5, QUALITY_GATES_BOUND_SAMPLE_SIZE = 5, QUALITY_GATES_RUNS_FILE_NAME = \"quality-gates-runs.jsonl\" and QUALITY_GATES_RUNS_SCHEMA_ID = \"delivery.quality-gates.run.v1\" with doc comments; re-export in contracts/index.ts and core/src/index.ts; add quality-gates-bound-ms: {type: \"number\"} to VERIFY_BRANCH in packages/core/src/config/catalog.ts with absent-key adaptive default doc comment; add exports to v1-contract-inventory.json and content-inventory.test.ts EXECUTABLE_ALLOWANCES; raise contract-baseline.ts configurationKeyCount 137 to 138 with new leaf row and comment log entry; extend verify-gates-suite-map-contract.test.ts pinned verify keys to five and assert quality-gates-bound-ms type number and undefined default; keep operator-contract-invariance green."
@@ -172,7 +172,7 @@ work:
             - "tests/structure/content-inventory.test.ts"
             - "tests/structure/verify-gates-suite-map-contract.test.ts"
             - "tests/fixtures/dispatch/operator/contract-baseline.ts"
-            - "tests/checks/operator-contract-invariance.test.ts"
+            - {path: "tests/checks/operator-contract-invariance.test.ts", access: "read"}
           verify: [{cite: "cmd-suite-map-contract"}, {cite: "cmd-operator-invariance"}, {cite: "cmd-content-inventory"}, {cite: "cmd-port-inventory"}, {cite: "cmd-typecheck"}]
         - id: "PH-02-S02"
           action: "In core/domain/verify-gates.ts add helpers (re-export via index files): resolveQualityGatesBoundMs uses positive-integer configured, else max(3_600_000, ceil(2.5*median last five positive durations)), else 3_600_000, returning bound/origin or config.value.invalid naming verify.quality-gates-bound-ms; parseQualityGatesRunDurations(text) reads delivery.quality-gates.run.v1 JSONL, skips malformed/torn trailing lines, returns elapsedMs last five timedOut=false; serializer emits compact schemaId/changeRef/elapsedMs/timedOut line. Extend command types: VerifyGatesAggregateCommand steps, VerifyGatesAggregateRun finishedSteps, VerifyGatesQualityRuntime readBound/recordRun, runAggregate timeoutMs. Handler resolves bound, refuses invalid config.value.invalid, passes timeoutMs, measures elapsedMs via nowMs, adds boundMs/boundOrigin/elapsedMs/steps to green data and gate.outcome; failure/timeout no data, detail carries them and bounded finished steps; calls recordRun non-gatingly every run including duplicate gateSet:verdict unchanged head. Update inventory allowances."
