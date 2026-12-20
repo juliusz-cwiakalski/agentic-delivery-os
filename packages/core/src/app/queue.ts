@@ -2160,28 +2160,24 @@ type ConflictDetailOptions = {
 
 const CONFLICT_TRUNCATION_MARKER = "..." as const;
 
-const conflictPrefixVariants = (prefix: ConflictDetailPrefix): readonly string[] => {
-  const segments = (include: {
-    readonly lease: boolean;
-    readonly heartbeat: boolean;
-    readonly earliest: boolean;
-  }): string => {
-    const parts = [`holder:${prefix.holder}`];
-    if (prefix.leaseId !== undefined && include.lease) parts.push(`lease:${prefix.leaseId}`);
-    if (prefix.heartbeatAgeMs !== undefined && include.heartbeat) {
-      parts.push(`heartbeatAgeMs:${String(prefix.heartbeatAgeMs)}`);
-    }
-    if (prefix.earliestTakeoverAt !== undefined && include.earliest) {
-      parts.push(`earliestTakeoverAt:${prefix.earliestTakeoverAt}`);
-    }
-    return parts.join("; ");
-  };
-  return [
-    segments({ lease: true, heartbeat: true, earliest: true }),
-    segments({ lease: true, heartbeat: true, earliest: false }),
-    segments({ lease: true, heartbeat: false, earliest: false }),
-    segments({ lease: false, heartbeat: false, earliest: false }),
-  ];
+const shortenConflictFieldValue = (value: string, maxLength: number): string => {
+  if (maxLength >= value.length) return value;
+  if (maxLength <= 0) return "";
+  if (maxLength < 3) return value.slice(0, maxLength);
+  return `${value.slice(0, maxLength - 3)}${CONFLICT_TRUNCATION_MARKER}`;
+};
+
+const renderConflictPrefix = (
+  holder: string,
+  lease: string | undefined,
+  age: string | undefined,
+  earliest: string | undefined,
+): string => {
+  const parts = [`holder:${holder}`];
+  if (lease !== undefined) parts.push(`lease:${lease}`);
+  if (age !== undefined) parts.push(`heartbeatAgeMs:${age}`);
+  if (earliest !== undefined) parts.push(`earliestTakeoverAt:${earliest}`);
+  return parts.join("; ");
 };
 
 const renderOptionalConflictList = (items: readonly string[], keep: number): string => {
@@ -2224,33 +2220,79 @@ const overlapConflictSuffix = (
  * The one bounded `queue.lease-conflict` detail builder (GH-611 API-1, DEC-09).
  *
  * A detail that already fits within `QUEUE_MAX_DETAIL_CHARS` is byte-identical.
- * Otherwise optional overlap refs and shared paths are sorted and cut to the
- * largest fitting whole-item prefix with a deterministic marker, then the
- * stable prefix fields are shortened from `earliestTakeoverAt`, then
- * `heartbeatAgeMs`, then `lease`, preserving `holder` and the required
- * condition, ref and cause tokens.
+ * Otherwise the stable prefix field values are shortened in place from
+ * `earliestTakeoverAt`, then `heartbeatAgeMs`, then `lease`, preserving
+ * `holder`, each field key and the required condition, ref and cause tokens.
+ * When an overlap arm's sorted refs and shared paths still do not fit, both
+ * comma lists are cut to the largest fitting whole-item prefix with a
+ * deterministic marker, preserving both `overlap:` and `shared:` tokens.
  */
 const boundedConflictDetail = (
   prefix: ConflictDetailPrefix,
   options: ConflictDetailOptions = {},
 ): string => {
-  const variants = conflictPrefixVariants(prefix);
+  let lease = prefix.leaseId;
+  let age = prefix.heartbeatAgeMs === undefined ? undefined : String(prefix.heartbeatAgeMs);
+  let earliest = prefix.earliestTakeoverAt;
+  const rendered = (): string => renderConflictPrefix(prefix.holder, lease, age, earliest);
   if (options.overlap !== undefined) {
     const refs = [...new Set(options.overlap.refs)].sort(compareText);
     const shared = [...new Set(options.overlap.shared)].sort(compareText);
-    for (const variant of variants) {
-      const suffix = overlapConflictSuffix(variant.length, refs, shared);
-      if (suffix !== undefined) return `${variant}${suffix}`;
-    }
-    const minimal = `${variants[variants.length - 1] ?? ""}; overlap:${CONFLICT_TRUNCATION_MARKER}; shared:${CONFLICT_TRUNCATION_MARKER}`;
-    return minimal.slice(0, QUEUE_MAX_DETAIL_CHARS);
+    const fullSuffix = `; overlap:${refs.join(",")}; shared:${shared.join(",")}`;
+    const fitsOrTruncates = (): string | undefined => {
+      const value = rendered();
+      if (value.length + fullSuffix.length <= QUEUE_MAX_DETAIL_CHARS) {
+        return `${value}${fullSuffix}`;
+      }
+      return undefined;
+    };
+    const initial = fitsOrTruncates();
+    if (initial !== undefined) return initial;
+    const shorten = (value: string | undefined, set: (next: string) => void): void => {
+      if (value === undefined) return;
+      const excess = rendered().length + fullSuffix.length - QUEUE_MAX_DETAIL_CHARS;
+      if (excess <= 0) return;
+      set(shortenConflictFieldValue(value, Math.max(0, value.length - excess)));
+    };
+    shorten(earliest, (next) => {
+      earliest = next;
+    });
+    const afterEarliest = fitsOrTruncates();
+    if (afterEarliest !== undefined) return afterEarliest;
+    shorten(age, (next) => {
+      age = next;
+    });
+    const afterAge = fitsOrTruncates();
+    if (afterAge !== undefined) return afterAge;
+    shorten(lease, (next) => {
+      lease = next;
+    });
+    const afterLease = fitsOrTruncates();
+    if (afterLease !== undefined) return afterLease;
+    const value = rendered();
+    const suffix = overlapConflictSuffix(value.length, refs, shared);
+    if (suffix !== undefined) return `${value}${suffix}`;
+    return `${value}; overlap:${CONFLICT_TRUNCATION_MARKER}; shared:${CONFLICT_TRUNCATION_MARKER}`.slice(
+      0,
+      QUEUE_MAX_DETAIL_CHARS,
+    );
   }
   const suffix = options.suffix ?? "";
-  for (const variant of variants) {
-    const detail = `${variant}${suffix}`;
-    if (detail.length <= QUEUE_MAX_DETAIL_CHARS) return detail;
+  const full = `${rendered()}${suffix}`;
+  if (full.length <= QUEUE_MAX_DETAIL_CHARS) return full;
+  for (const field of ["earliest", "age", "lease"] as const) {
+    const excess = rendered().length + suffix.length - QUEUE_MAX_DETAIL_CHARS;
+    if (excess <= 0) break;
+    if (field === "earliest" && earliest !== undefined) {
+      earliest = shortenConflictFieldValue(earliest, Math.max(0, earliest.length - excess));
+    } else if (field === "age" && age !== undefined) {
+      age = shortenConflictFieldValue(age, Math.max(0, age.length - excess));
+    } else if (field === "lease" && lease !== undefined) {
+      lease = shortenConflictFieldValue(lease, Math.max(0, lease.length - excess));
+    }
   }
-  return `${variants[variants.length - 1] ?? ""}${suffix}`.slice(0, QUEUE_MAX_DETAIL_CHARS);
+  const detail = `${rendered()}${suffix}`;
+  return detail.length <= QUEUE_MAX_DETAIL_CHARS ? detail : detail.slice(0, QUEUE_MAX_DETAIL_CHARS);
 };
 
 /** The bounded conflict envelope for one live lease (the stable fields). */

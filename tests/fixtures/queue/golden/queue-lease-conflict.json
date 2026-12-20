@@ -11,6 +11,6 @@
     "retryable": true,
     "consequence": "not_landed",
     "remediationHint": "Wait for the named holder to release the repository lease or for its heartbeat age to reach the lease TTL, then retry; the live lease was not taken over.",
-    "summary": "holder:holder-a; lease:github.com/owner/repo-alpha#holder-a@2026-11-07T10:00:00.000Z; heartbeatAgeMs:0; scope:repo-exclusive; ref:GH-320"
+    "summary": "holder:holder-a; lease:github.com/owner/repo-alpha#holder-a@2026-11-07T10:00:00.000Z; heartbeatAgeMs:0; earliestTakeoverAt:...; scope:repo-exclusive; ref:GH-320"
   }
 }
