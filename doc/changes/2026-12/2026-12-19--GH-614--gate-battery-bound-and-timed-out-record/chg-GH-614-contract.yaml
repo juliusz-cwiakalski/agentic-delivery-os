@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 78
+revision: 79
 generatedBy: "contract revise@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
@@ -250,7 +250,7 @@ work:
         nextInputs: []
     - id: "PH-04"
       title: "Reconcile the quality-gates truth"
-      goal: "The ticket-named spec and the current-truth config, quality-gates, capsule, lifecycle and command-registry pages state the delivered behavior, correcting the documented QUALITY_GATES_TIMEOUT_MS value to 3 600 000 ms and documenting verify.quality-gates-bound-ms, the adaptive formula, the printed bound, the elapsed/step timed-out record and the seven optional gate.outcome keys; doc-conformance pins the new statements and updates the phrases TC-08 names, preserving every other required phrase."
+      goal: "The ticket-named spec and the current-truth config, quality-gates, capsule, state-layer, lifecycle and command-registry pages state the delivered behavior, correcting the documented QUALITY_GATES_TIMEOUT_MS value to 3 600 000 ms and documenting verify.quality-gates-bound-ms, the adaptive formula, the printed bound, the elapsed/step timed-out record and the seven optional gate.outcome keys; doc-conformance pins the new statements and updates the phrases TC-08 names, preserving every other required phrase."
       criteria: ["AC-05", "AC-08"]
       paths:
         - "doc/spec/features/feature-verify-gates.md"
