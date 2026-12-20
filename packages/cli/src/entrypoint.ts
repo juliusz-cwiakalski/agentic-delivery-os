@@ -426,8 +426,12 @@ export const selectPromptRequiredProgram = (program: CommandProgram): CommandPro
     (name) => !(PROMPT_REQUIRED_COMMANDS as readonly string[]).includes(name),
   );
   // Extra registrations are dropped, never advertised: the entrypoint claims
-  // exactly the prompt-required set.
-  return extra.length === 0 ? program : { commands };
+  // exactly the prompt-required set. The optional failure telemetry sink
+  // (GH-617 API-2) survives command selection.
+  if (extra.length === 0) return program;
+  return program.failureTelemetry === undefined
+    ? { commands }
+    : { commands, failureTelemetry: program.failureTelemetry };
 };
 
 /**

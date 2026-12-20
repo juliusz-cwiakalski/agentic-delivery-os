@@ -719,7 +719,7 @@ import {
 import type { EntrypointComposer, EntrypointInvocationFact } from "./entrypoint.js";
 import { workingNameEnvironmentVariable } from "./entrypoint.js";
 import { PROMPT_REQUIRED_COMMANDS } from "./help/prompt-required-commands.js";
-import type { CommandDefinition, CommandProgram } from "./index.js";
+import type { CliFailureTelemetryRecord, CommandDefinition, CommandProgram } from "./index.js";
 import { createSecretRegistry, type SecretRegistry } from "./index.js";
 import { createBehindClosures } from "./production-behind.js";
 import { createStateServiceRuntime } from "./service-main.js";
@@ -1878,6 +1878,15 @@ const createLateBoundStateStore = (
   };
 };
 
+/** Preserve the optional failure telemetry sink across a program rewrite (GH-617). */
+const withPreservedFailureTelemetry = (
+  program: CommandProgram,
+  commands: Record<string, CommandDefinition>,
+): CommandProgram =>
+  program.failureTelemetry === undefined
+    ? { commands }
+    : { commands, failureTelemetry: program.failureTelemetry };
+
 /** Append one lazy warning to a handler outcome when the predicate became true. */
 const withLazyWarning = (
   program: CommandProgram,
@@ -1895,7 +1904,7 @@ const withLazyWarning = (
       },
     };
   }
-  return { commands };
+  return withPreservedFailureTelemetry(program, commands);
 };
 
 /** Append the bounded scope warnings to every composed handler's outcome. */
@@ -1915,7 +1924,7 @@ const withScopeWarnings = (
       },
     };
   }
-  return { commands };
+  return withPreservedFailureTelemetry(program, commands);
 };
 
 /**
@@ -3847,6 +3856,23 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             recordedAt: nowIso(),
             ...entry,
           })}\n`,
+          { mode: 0o600 },
+        );
+      } catch {
+        // Best effort: an unwritable artifact changes no exit code or payload.
+      }
+    };
+    // The host-local failure telemetry artifact (GH-617 DEC-03): one append-only
+    // JSONL line per runCli-derived fallback.internal report, beside the other
+    // host-local telemetry files and never a ledger record. Best effort: a
+    // missing or unwritable path changes no exit code or payload.
+    const failureTelemetryArtifactPath = `${stateDirectory}/failure-telemetry.${encodeURIComponent(workspaceId)}.jsonl`;
+    const failureTelemetry = (record: CliFailureTelemetryRecord): void => {
+      try {
+        if (!existsSync(stateDirectory)) return;
+        appendFileSync(
+          failureTelemetryArtifactPath,
+          `${JSON.stringify({ ...record, recordedAt: nowIso() })}\n`,
           { mode: 0o600 },
         );
       } catch {
@@ -15301,6 +15327,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         closeout: createCloseoutCommandDefinition(closeoutWithMeasurement),
         message: createMessageCommandDefinition(messageRuntime),
       },
+      failureTelemetry,
     };
     // An invocation outside every checkout keeps the declared `unbound` scope,
     // its exit code, and nothing registered: only one bounded warning changes.

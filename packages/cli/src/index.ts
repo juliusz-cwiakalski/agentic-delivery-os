@@ -21,6 +21,7 @@ import {
   type CommandResultDetail,
   type CommandResultError,
   type CommandResultReport,
+  DOMAIN_KINDS,
   type ErrorTableEntry,
   FALLBACK_INTERNAL_CODE,
   FALLBACK_INVOCATION_CODE,
@@ -104,9 +105,30 @@ export type CommandDefinition = {
   readonly stream?: (invocation: CommandInvocation) => AsyncIterable<string>;
 };
 
+/**
+ * One closed host-local failure telemetry record (GH-617 DEC-03).
+ *
+ * Identifiers only: the record carries the envelope `runId`, the containment
+ * `identity`, the bounded `underlying` token and the exit code — never a command
+ * line, argv, raw message, stack or secret value.
+ */
+export type CliFailureTelemetryRecord = {
+  readonly schemaId: "delivery.failure.telemetry.v1";
+  readonly runId: string;
+  readonly identity: typeof FALLBACK_INTERNAL_CODE;
+  readonly underlying: string;
+  readonly exitCode: number;
+};
+
 /** The injected command program. */
 export type CommandProgram = {
   readonly commands: Readonly<Record<string, CommandDefinition>>;
+  /**
+   * Optional best-effort failure telemetry sink (GH-617 API-2). `runCli`
+   * invokes it once per `runCli`-derived `fallback.internal` outcome; a
+   * handler-returned `(fallback, fallback.internal)` refusal invokes no sink.
+   */
+  readonly failureTelemetry?: (record: CliFailureTelemetryRecord) => void;
 };
 
 /** Injected clock facts (A-T3). */
@@ -208,6 +230,12 @@ type Outcome =
       readonly detail?: CommandResultDetail;
       /** The one bounded identifier-only cause payload (GH-300 DEC-16). */
       readonly cause?: string;
+      /**
+       * The bounded identifier-only underlying token projected only on a
+       * `runCli`-derived `fallback.internal` failure (GH-617 DEC-02); carried
+       * beside the detail for the failure telemetry sink.
+       */
+      readonly underlying?: string;
       /** Safe structured notices; emitted once each on stderr in every mode. */
       readonly warnings?: readonly string[];
     };
@@ -488,6 +516,71 @@ const explicitGateOutcome = (value: unknown): CommandResultDetail["gateOutcome"]
   };
 };
 
+/** The bounded identifier-only shape `detail.underlying` must match (GH-617). */
+const FAILURE_UNDERLYING_TOKEN = /^[A-Za-z][A-Za-z0-9._:-]{0,127}$/u;
+
+const validUnderlyingToken = (value: unknown): string | undefined =>
+  typeof value === "string" &&
+  value.length > 0 &&
+  value.length <= COMMAND_FAILURE_DETAIL_MAX_CHARS &&
+  FAILURE_UNDERLYING_TOKEN.test(value)
+    ? value
+    : undefined;
+
+/** Read an explicit `detail.underlying` member when it validates (GH-617 DEC-02). */
+const explicitUnderlying = (value: unknown): string | undefined => {
+  if (!isRecord(value) || !isRecord(value.detail)) return undefined;
+  return validUnderlyingToken(value.detail.underlying);
+};
+
+/** The closed standard JavaScript error name allowlist (GH-617 DEC-02). */
+const STANDARD_ERROR_NAMES: ReadonlySet<string> = new Set([
+  "Error",
+  "EvalError",
+  "RangeError",
+  "ReferenceError",
+  "SyntaxError",
+  "TypeError",
+  "URIError",
+  "AggregateError",
+]);
+
+type UnderlyingStructuralToken = "malformed-result" | "output-serialization";
+
+/**
+ * Derive the safe bounded identifier-only underlying token for a `runCli`-derived
+ * `fallback.internal` outcome (GH-617 DEC-02). Priority: a valid explicit
+ * `detail.underlying`, a declared code resolved through the error table, a
+ * standard error constructor name (any other error name maps to `Error`), a
+ * declared kind (`kind:<kind>`), then a closed structural token. Raw messages,
+ * stacks, summaries, argv and arbitrary undeclared kind/code text are never read.
+ */
+const derivedUnderlyingToken = (value: unknown, structural?: UnderlyingStructuralToken): string => {
+  if (structural !== undefined) return structural;
+  const explicit = explicitUnderlying(value);
+  if (explicit !== undefined) return explicit;
+  if (isRecord(value) && typeof value.code === "string") {
+    if (resolveAppErrorCode(value.code).ok) return value.code;
+  }
+  if (value instanceof Error) {
+    const name = value.name;
+    return STANDARD_ERROR_NAMES.has(name) ? name : "Error";
+  }
+  if (isRecord(value)) {
+    if ("kind" in value) {
+      const kind = value.kind;
+      if (typeof kind === "string" && (DOMAIN_KINDS as readonly string[]).includes(kind)) {
+        return `kind:${kind}`;
+      }
+      if (kind !== "fallback") return "undeclared-kind";
+      return "unclassified";
+    }
+    return "unclassified";
+  }
+  if (typeof value === "object" && value !== null) return "unclassified";
+  return "non-error";
+};
+
 /** The derived bounds of the one bounded cause line (GH-300 DEC-16). */
 const CAUSE_MIRROR_MAX_CHARS = 14 + VERIFY_GATES_MAX_EXPECTED_JOB_NAME_CHARS;
 const CAUSE_BREADTH_MAX_CHARS = 15 + 8 * VERIFY_SUITE_MAX_ID_CHARS + 7 + 9 + 2;
@@ -535,7 +628,22 @@ const explicitCausePayload = (value: unknown): string | undefined => {
 const trustedCredentialRefusal = (value: unknown): boolean =>
   isRecord(value) && value.trustedRefusal === true && value.code === "config.credential.missing";
 
-const failureOutcome = (entry: ErrorTableEntry, value?: unknown): Outcome => {
+type FailureDerivationOptions = {
+  /**
+   * Whether `runCli` itself derived this failure (GH-617 DEC-02): a thrown
+   * value, a malformed handler result, output-serialization containment, or a
+   * returned refusal that does not declare `(fallback, fallback.internal)`.
+   * `false` keeps a handler-returned containment refusal byte-stable.
+   */
+  readonly derived: boolean;
+  readonly structural?: UnderlyingStructuralToken;
+};
+
+const failureOutcome = (
+  entry: ErrorTableEntry,
+  value?: unknown,
+  options: FailureDerivationOptions = { derived: true },
+): Outcome => {
   // No untrusted config summary, even when the discriminator was malformed and
   // classification contained it as fallback.internal. The one exception is the
   // engine's marked credential refusal, whose prose is identifier-only.
@@ -548,7 +656,12 @@ const failureOutcome = (entry: ErrorTableEntry, value?: unknown): Outcome => {
   const summary = suppressed ? undefined : explicitSummary(value);
   const hint = suppressed ? undefined : explicitRemediationHint(value);
   const resolved = hint === undefined ? entry : { ...entry, remediationHint: hint };
-  const detail = explicitDetail(value);
+  const underlying =
+    entry.code === FALLBACK_INTERNAL_CODE && options.derived
+      ? derivedUnderlyingToken(value, options.structural)
+      : undefined;
+  const explicit = explicitDetail(value);
+  const detail = underlying === undefined ? explicit : { ...(explicit ?? {}), underlying };
   const cause = resolved.code === "config.value.invalid" ? explicitCausePayload(value) : undefined;
   return {
     type: "failure",
@@ -556,6 +669,7 @@ const failureOutcome = (entry: ErrorTableEntry, value?: unknown): Outcome => {
     ...(summary === undefined ? {} : { summary }),
     ...(detail === undefined ? {} : { detail }),
     ...(cause === undefined ? {} : { cause }),
+    ...(underlying === undefined ? {} : { underlying }),
     ...(value === undefined ? {} : { value }),
   };
 };
@@ -566,10 +680,21 @@ const invocationFailure = (reason: string): Outcome => ({
   message: reason,
 });
 
-const internalFailure = (summary?: string): Outcome =>
-  summary === undefined
-    ? failureOutcome(entryFor(FALLBACK_INTERNAL_CODE))
-    : { type: "failure", entry: entryFor(FALLBACK_INTERNAL_CODE), summary };
+const internalFailure = (summary?: string, structural?: UnderlyingStructuralToken): Outcome => {
+  if (summary === undefined) {
+    return failureOutcome(entryFor(FALLBACK_INTERNAL_CODE), undefined, {
+      derived: true,
+      ...(structural === undefined ? {} : { structural }),
+    });
+  }
+  const underlying = structural;
+  return {
+    type: "failure",
+    entry: entryFor(FALLBACK_INTERNAL_CODE),
+    summary,
+    ...(underlying === undefined ? {} : { detail: { underlying }, underlying }),
+  };
+};
 
 /**
  * The success/refusal contract every command handler answers (F-1, Q-2).
@@ -580,18 +705,33 @@ const internalFailure = (summary?: string): Outcome =>
  * so a landed conversion is success data and `--dry-run` prints its mapping.
  */
 const outcomeFromResult = (result: unknown): Outcome => {
-  if (!isRecord(result)) return failureOutcome(entryFor(FALLBACK_INTERNAL_CODE));
+  if (!isRecord(result)) {
+    return failureOutcome(entryFor(FALLBACK_INTERNAL_CODE), undefined, {
+      derived: true,
+      structural: "malformed-result",
+    });
+  }
   const hasData = Object.hasOwn(result, "data");
   const hasError = Object.hasOwn(result, "error");
   if (hasData === hasError) {
-    return failureOutcome(entryFor(FALLBACK_INTERNAL_CODE));
+    return failureOutcome(entryFor(FALLBACK_INTERNAL_CODE), undefined, {
+      derived: true,
+      structural: "malformed-result",
+    });
   }
   if (hasError) {
     const failure = result.error;
     const failureWarnings = Array.isArray(result.warnings)
       ? result.warnings.filter((warning): warning is string => typeof warning === "string")
       : [];
-    const outcome = failureOutcome(classifyThrown(failure), failure);
+    // GH-617 DEC-02: a handler-returned refusal declaring the containment pair
+    // `(fallback, fallback.internal)` keeps its delivered bytes with no
+    // `detail.underlying` and invokes no telemetry sink.
+    const declaresContainmentPair =
+      isRecord(failure) && failure.kind === "fallback" && failure.code === FALLBACK_INTERNAL_CODE;
+    const outcome = failureOutcome(classifyThrown(failure), failure, {
+      derived: !declaresContainmentPair,
+    });
     return failureWarnings.length === 0 ? outcome : { ...outcome, warnings: failureWarnings };
   }
   const warnings = Array.isArray(result.warnings)
@@ -783,41 +923,56 @@ export async function runCli(
       const definition = deps.program.commands[parsed.command];
       if (definition === undefined) throw new Error("command definition disappeared");
       humanSuccess = definition.humanSuccess === true;
+      const invocation: CommandInvocation = {
+        command: parsed.command,
+        flags: parsed.flags,
+        argv: parsed.tokens,
+        positionals: parsed.positionals,
+        brand: deps.brand,
+      };
       try {
-        const invocation: CommandInvocation = {
-          command: parsed.command,
-          flags: parsed.flags,
-          argv: parsed.tokens,
-          positionals: parsed.positionals,
-          brand: deps.brand,
-        };
         const result = await definition.handler(invocation);
         outcome = outcomeFromResult(result);
-        if (outcome.type === "success") {
+      } catch (thrown) {
+        outcome = failureOutcome(classifyThrown(thrown), thrown, { derived: true });
+      }
+      if (outcome.type === "success") {
+        // GH-617 DEC-01: success presentation (exit projection, human text and
+        // stream creation) runs outside the handler catch. A presentation
+        // failure is a warning on the successful outcome: data and exit 0 stay
+        // intact and no fallback.internal reclassifies the recorded success.
+        const success = outcome;
+        try {
           successProjection =
             definition.exitProjection === undefined
               ? "success"
-              : definition.exitProjection(outcome.data, deps.brand);
-          if (definition.humanText !== undefined && !emitEnvelope) {
-            humanText = definition.humanText(outcome.data, deps.brand, { verbose });
-          }
+              : definition.exitProjection(success.data, deps.brand);
+          const rendered =
+            definition.humanText !== undefined && !emitEnvelope
+              ? definition.humanText(success.data, deps.brand, { verbose })
+              : undefined;
+          humanText = rendered;
           if (definition.stream !== undefined) {
             stream = definition.stream(invocation);
           }
+        } catch {
+          humanText = undefined;
+          stream = undefined;
+          outcome = {
+            type: "success",
+            data: success.data,
+            warnings: [
+              ...(success.warnings ?? []),
+              `${deps.brand.binaryName}: warning: post-success-render-failed`,
+            ],
+          };
         }
-      } catch (thrown) {
-        outcome = failureOutcome(classifyThrown(thrown), thrown);
-      }
-      if (
-        outcome.type === "failure" &&
-        definition.humanFailureText !== undefined &&
-        !emitEnvelope
-      ) {
+      } else if (definition.humanFailureText !== undefined && !emitEnvelope) {
         humanText = definition.humanFailureText(outcome.value, deps.brand);
       }
     }
   } catch (thrown) {
-    outcome = failureOutcome(classifyThrown(thrown), thrown);
+    outcome = failureOutcome(classifyThrown(thrown), thrown, { derived: true });
   }
 
   const finishedAt = deps.clock.now();
@@ -901,6 +1056,7 @@ export async function runCli(
     .filter((entry): entry is string => entry !== undefined)
     .join("");
   let exitCode = envelope.exitCode;
+  let finalUnderlying = outcome.type === "failure" ? outcome.underlying : undefined;
 
   try {
     writeOutput(
@@ -919,12 +1075,8 @@ export async function runCli(
       },
     );
   } catch {
-    const fallback = buildEnvelope(
-      internalFailure("Output serialization failed."),
-      runId,
-      timing,
-      "success",
-    );
+    const fallbackOutcome = internalFailure("Output serialization failed.", "output-serialization");
+    const fallback = buildEnvelope(fallbackOutcome, runId, timing, "success");
     writeOutput(
       streams,
       fallback,
@@ -933,6 +1085,21 @@ export async function runCli(
       true,
     );
     exitCode = fallback.exitCode;
+    finalUnderlying = fallbackOutcome.type === "failure" ? fallbackOutcome.underlying : undefined;
+  }
+
+  if (finalUnderlying !== undefined && deps.program.failureTelemetry !== undefined) {
+    try {
+      deps.program.failureTelemetry({
+        schemaId: "delivery.failure.telemetry.v1",
+        runId,
+        identity: FALLBACK_INTERNAL_CODE,
+        underlying: redact(finalUnderlying, secretValuesOf(deps.secrets)),
+        exitCode,
+      });
+    } catch {
+      // Best effort: a sink error changes no exit code or payload.
+    }
   }
 
   if (exitCode === 0 && outcome.type === "success" && stream !== undefined) {
