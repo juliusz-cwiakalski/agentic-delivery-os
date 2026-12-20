@@ -3,6 +3,8 @@
  * renumbering (AC-F2-3, AC-G1-6, DM-1, DM-3).
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { commitTypeForPhase, derivePhaseCommitMessage } from "@delivery-os/core";
 import { COMMIT_MAX_SUBJECT_CHARS } from "@delivery-os/core/contracts";
 import {
@@ -462,6 +464,50 @@ describe("TC-CLI-003 a revise patch of the parent phase cannot revive a dropped 
       "PH-01-S01",
     ]);
   });
+});
+
+describe("TC-06 contract-author definitions name the multi-section sections revise form", () => {
+  const DEFINITIONS = [
+    ".opencode/agents/contract-author.md",
+    ".ados-claude/agents/contract-author.md",
+  ] as const;
+  const normalize = (text: string): string => text.replace(/\s+/gu, " ").trim();
+  const between = (text: string, start: string, end: string): string => {
+    const from = text.indexOf(start);
+    if (from < 0) throw new Error(`missing start marker ${start}`);
+    const rest = text.slice(from + start.length);
+    const to = rest.indexOf(end);
+    if (to < 0) throw new Error(`missing end marker ${end}`);
+    return rest.slice(0, to);
+  };
+
+  for (const definition of DEFINITIONS) {
+    test(`${definition} names the multi-section sections revise form in each carrier`, () => {
+      const text = readFileSync(join(process.cwd(), definition), "utf8");
+      expect(normalize(text)).not.toContain("where the grammar permits");
+
+      const disposition = normalize(
+        between(text, "<finding_disposition>", "</finding_disposition>"),
+      );
+      expect(disposition).toContain("`jaiship contract revise`");
+      expect(disposition).toContain("multi-section `sections`");
+      expect(disposition).toContain("one revision");
+
+      const processLines = between(text, "<process>", "</process>").split("\n");
+      const stepEight = processLines.find((line) => line.trimStart().startsWith("8. "));
+      expect(stepEight ?? "").not.toBe("");
+      const normalizedStepEight = normalize(stepEight ?? "");
+      expect(normalizedStepEight).toContain("`jaiship contract revise`");
+      expect(normalizedStepEight).toContain("multi-section `sections`");
+
+      const notesLines = between(text, "<notes>", "</notes>").split("\n");
+      const reviseBullet = notesLines.find((line) => line.includes("`jaiship contract revise`"));
+      expect(reviseBullet ?? "").not.toBe("");
+      const normalizedBullet = normalize(reviseBullet ?? "");
+      expect(normalizedBullet).toContain("`jaiship contract revise`");
+      expect(normalizedBullet).toContain("multi-section `sections`");
+    });
+  }
 });
 
 describe("TC-CLI-003 a revise patch that carries one step identifier twice is refused (T-7)", () => {
