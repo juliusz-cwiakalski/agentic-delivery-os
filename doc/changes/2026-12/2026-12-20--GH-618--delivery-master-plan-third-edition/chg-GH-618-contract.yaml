@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-618"
-revision: 5
-generatedBy: "contract revise@0.1.0"
+revision: 6
+generatedBy: "state apply@0.1.0"
 title: "Publish the delivery master plan third edition: the 2026-12-19 bottleneck fixes lead M6 ahead of the rest"
 kind: "docs"
 changeType: "docs"
