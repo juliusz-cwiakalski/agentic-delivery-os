@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-615"
-revision: 58
-generatedBy: "contract set@0.1.0"
+revision: 59
+generatedBy: "contract path-sync@0.1.0"
 title: "Serialize wall-clock budget tests, declare test timeouts and inject the park clock"
 kind: "fix"
 changeType: "fix"
@@ -285,6 +285,8 @@ work:
         - {path: "doc/changes/2026-12/2026-12-19--GH-615--gate-battery-wall-clock-budgets/readiness-review/readiness-iter-2-findings.yaml", access: "read"}
         - {path: "doc/changes/2026-12/2026-12-19--GH-615--gate-battery-wall-clock-budgets/readiness-review/readiness-iter-3.md", access: "read"}
         - {path: "doc/changes/2026-12/2026-12-19--GH-615--gate-battery-wall-clock-budgets/readiness-review/readiness-iter-3-findings.yaml", access: "read"}
+        - {path: ".changeset/gh-615-gate-battery-wall-clock-budgets-minor.md", edit: "add"}
+        - "tests/checks/doc-conformance.test.ts"
       steps:
         - id: "PH-06-S01"
           action: "Add .changeset/gh-615-gate-battery-wall-clock-budgets-minor.md declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body covering the serial budget section, per-test timeout policy with 30 000 ms floor, injected park clock and reconciled docs/TDR-0097; do not hand-edit package versions."
