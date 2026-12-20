@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-628"
-revision: 7
+revision: 8
 generatedBy: "contract revise@0.1.0"
 title: "Land one finding's coherent contract revise set in one call with named form refusals"
 kind: "fix"
@@ -142,7 +142,7 @@ work:
         - {path: "tests/behaviour/contract-write-budget.test.ts", access: "read"}
       steps:
         - id: "PH-02-S01"
-          action: "In packages/core/src/domain/contract-write.ts: extend ContractWriteForm and parseContractWriteForm with ordered `sections` entries `{section, list, item, items, supersedes}`; close the revise form key set so undeclared keys are refused change.schema.invalid at form.<key> or form.sections[<i>].<key> naming the key and accepted keys; missing section names accepted section keys; unknown section names the value and accepted keys; apply entries in order to one working document in the single write transaction, preserve existing identifiers, allocate above history, bump revision once, record distinct written sections in first-written order, and run the existing parse, invariant gate and impact scan over the whole document. In packages/core/src/domain/contract-document.ts make createValidator.object's undeclared-field detail name the undeclared field and accepted keys. Preserve single-section results and details."
+          action: "extend ContractWriteForm and parseContractWriteForm in packages/core/src/domain/contract-write.ts with ordered `sections` entries `{section, list, item, items, supersedes}`; close the revise form key set so undeclared keys are refused change.schema.invalid at form.<key> or form.sections[<i>].<key> naming the key and accepted keys; missing section names accepted section keys; unknown section names the value and accepted keys; apply entries in order to one working document in the single write transaction, preserve existing identifiers, allocate above history, bump revision once, record distinct written sections in first-written order, and run the existing parse, invariant gate and impact scan over the whole document. In packages/core/src/domain/contract-document.ts make createValidator.object's undeclared-field detail name the undeclared field and accepted keys. Preserve single-section results and details."
           paths:
             - "packages/core/src/domain/contract-write.ts"
             - "packages/core/src/domain/contract-document.ts"
