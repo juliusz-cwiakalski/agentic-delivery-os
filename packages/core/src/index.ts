@@ -2880,6 +2880,17 @@ export {
   wrapMessageText,
 } from "./messages/index.js";
 export { envRecordNameForAgent } from "./provider/profile-env-record.js";
+// GH-565: the engine-owned landing decision ledger over the injected store.
+export {
+  appendMergeLandingDecision,
+  MERGE_LANDING_DECISION_RECORD_KEY_PREFIX,
+  type MergeStateAppend,
+  type MergeStateRead,
+  type MergeStateReadReason,
+  mergeLandingDecisionRecordKey,
+  readAllMergeLandingDecisions,
+  readMergeLandingDecisions,
+} from "./state/merge.js";
 // GH-299: the verified metrics read composition over the delivered seams.
 export {
   type MetricsLedgerComposition,
