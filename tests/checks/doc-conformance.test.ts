@@ -10009,3 +10009,79 @@ describe("GH-585 TC-06 the current truth states the resuming-lane admission rule
     ).toContain("does not summarize");
   });
 });
+
+/* ------------------------------------------------------------------------- */
+/* GH-630 TC-05 — the queue spec states the bounded fenced read rule and     */
+/* preserves the existing GH-585/GH-611 pinned phrases.                      */
+/* ------------------------------------------------------------------------- */
+
+const GH630_QUEUE_SPEC = "doc/spec/features/feature-queue-ready.md";
+
+const GH630_READ_RULE_SENTENCES = [
+  'Under the root fence a queue claim or mutation reads only live queue state, namely current entries, dependencies and removals and at most the latest lease per repository or lane, from a bounded recent-record tail reconciled against the pre-fence snapshot, never a whole-ledger `readRecords("queue.")` scan.',
+  "Append verification checks the appended records under the held fence from the bounded tail without a second whole-ledger read.",
+  "Every admission verdict is still decided inside the fence from the live lease observed atomically with its append.",
+  "A store without the bounded recent-record reader keeps the delivered prefix read fallback.",
+] as const;
+
+const GH630_PRESERVED_PHRASES = [
+  "Resuming-lane concurrent admission",
+  "The live declared-scope read stays outside the fence",
+  "internal retryable non-refusal signal (`resume.scope-refresh`)",
+  "repeated live-scope miss that exhausts the budget returns the typed `queue.lease-conflict scope:unresolved` refusal naming the offending live lane, never `fallback.internal`",
+  "retried through the injected delay with reason `claim-fence` within a cumulative wait never greater than the queue lease TTL (`ttlMs` default `QUEUE_DEFAULT_LEASE_TTL_MS` 90 000 ms), at `claimDispatchLease`, pre-fence scope resolution in `laneDeclaredScope`/`claimLease`, and lane resolution in `existingLane`/`resolveDispatchLane` before answering no lane",
+  "another live lane's unreadable lease record (wrong kind or invalid payload under `queue.leases:<repository>#<ref>`) or unreadable declared-scope record",
+  "resolved overlapping scopes still refuse `queue.lease-conflict` naming the overlap in the bounded detail (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<sorted refs>; shared:<sorted paths>`)",
+  "A refusal concerning the requesting lane's own unreadable lease or declared-scope record names that lane ref and the bounded relative record key or source it could not read (`ref:<requesting ref>; record:<bounded key or source>`, no host path or secret)",
+  "Fresh-dispatch admission stays fail-closed: the `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record",
+  "the park is unchanged",
+  "The recorded-lane resume's skips-only scope is the sync-iteration verdict alone",
+  "a stale same-ref lease younger than two TTLs whose recorded session's run is in flight refuses `queue.single-flight` under either holder",
+  "`scope:unresolved; ref:<ref>; cause:retry-exhausted` (`cause:snapshot-fixed` for a fixed snapshot with no resolver)",
+  "naming `lane-cap` at every cap",
+  "`requesting-scope:unreadable` when the requesting ref's own declared scope is unreadable",
+  "`scope:repo-exclusive; ref:<ref>`",
+  "A live lease the fenced read finds and the pre-fence snapshot lacks — stale at the snapshot and renewed before the fenced read, or acquired or taken over during the claimant's own bounded fence wait — is re-resolved outside the fence between fence holds inside the same single claim invocation",
+] as const;
+
+export const gh630Violations = (pageText: string | undefined): string[] => {
+  if (pageText === undefined) return [`missing queue spec page: ${GH630_QUEUE_SPEC}`];
+  const normalized = flatDocText(pageText);
+  const failures: string[] = [];
+  for (const sentence of GH630_READ_RULE_SENTENCES) {
+    if (!normalized.includes(flatDocText(sentence))) {
+      failures.push(`${GH630_QUEUE_SPEC}: missing read-rule sentence: ${sentence}`);
+    }
+  }
+  for (const phrase of GH630_PRESERVED_PHRASES) {
+    if (!normalized.includes(flatDocText(phrase))) {
+      failures.push(`${GH630_QUEUE_SPEC}: missing preserved pinned phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-630 TC-05 the queue spec states the bounded fenced read rule and preserves the existing pins", () => {
+  test("the four read-rule sentences and GH-585/GH-611 pinned phrases are present", () => {
+    expect(gh630Violations(read(GH630_QUEUE_SPEC))).toEqual([]);
+    expect(gh630Violations(undefined).join("\n")).toContain("missing queue spec page");
+  });
+
+  test("removing any read-rule sentence or preserved pinned phrase fails by name", () => {
+    const text = read(GH630_QUEUE_SPEC);
+    const failures: string[] = [];
+    for (const sentence of GH630_READ_RULE_SENTENCES) {
+      const found = gh630Violations(withoutPhrase(text, sentence)).join("\n");
+      if (!found.includes(`missing read-rule sentence: ${sentence}`)) {
+        failures.push(`removed read-rule sentence was not detected: ${sentence}`);
+      }
+    }
+    for (const phrase of GH630_PRESERVED_PHRASES) {
+      const found = gh630Violations(withoutPhrase(text, phrase)).join("\n");
+      if (!found.includes(`missing preserved pinned phrase: ${phrase}`)) {
+        failures.push(`removed pinned phrase was not detected: ${phrase}`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+});
