@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-336"
-revision: 17
+revision: 18
 generatedBy: "contract revise@0.1.0"
 title: "Deliver the MCP-first Jira backlog adapter with configurable workflow mapping"
 kind: "feature"
@@ -181,7 +181,7 @@ work:
             - "tests/structure/content-inventory.test.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-01-S02"
-          action: "Update tests/behaviour/config-schema.test.ts, tests/structure/config-contract.test.ts and tests/checks/dispatch-contract-invariance.test.ts for the jira key order after github and add TC-01 assertions covering the credential/workflows defaults, valid per-prefix map resolution, invalid maps (duplicate nativeStatus, duplicate deliveryState, unknown alias or mechanism, missing done row, empty states, empty prefix) refusing config.value.invalid naming jira.workflows.<prefix>..., resolveConfig failing at startup for an invalid production jira.workflows branch, and tests/checks/dispatch-contract-invariance.test.ts expecting 15 sorted resolved config branches including `jira` after `github`, while existing config tests stay green and tests/checks/operator-contract-invariance.test.ts agrees with the updated baseline count 150."
+          action: "Extend tests/behaviour/config-schema.test.ts, tests/structure/config-contract.test.ts and tests/checks/dispatch-contract-invariance.test.ts for the jira key order after github and add TC-01 assertions covering the credential/workflows defaults, valid per-prefix map resolution, invalid maps (duplicate nativeStatus, duplicate deliveryState, unknown alias or mechanism, missing done row, empty states, empty prefix) refusing config.value.invalid naming jira.workflows.<prefix>..., resolveConfig failing at startup for an invalid production jira.workflows branch, and tests/checks/dispatch-contract-invariance.test.ts expecting 15 sorted resolved config branches including `jira` after `github`, while existing config tests stay green and tests/checks/operator-contract-invariance.test.ts agrees with the updated baseline count 150."
           paths:
             - "tests/behaviour/config-schema.test.ts"
             - "tests/structure/config-contract.test.ts"
