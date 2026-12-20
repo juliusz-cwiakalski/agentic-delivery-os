@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-615"
-revision: 56
+revision: 57
 generatedBy: "contract path-sync@0.1.0"
 title: "Serialize wall-clock budget tests, declare test timeouts and inject the park clock"
 kind: "fix"
@@ -244,6 +244,10 @@ work:
       paths:
         - {path: "doc/decisions/TDR-0097-serial-wall-clock-budget-section-and-test-timeouts.md", access: "read"}
         - {path: "doc/decisions/00-index.md", access: "read"}
+        - "doc/spec/features/feature-peak-pausing.md"
+        - "doc/spec/features/feature-quality-gates-and-pr.md"
+        - "doc/spec/nonfunctional.md"
+        - ".ai/rules/testing-strategy.md"
       steps:
         - id: "PH-05-S01"
           action: "Update doc/spec/features/feature-peak-pausing.md section 10 to state the injected-clock park decision coverage (TC-POL-CFG-003 in tests/behaviour/provider-policy-adoption.test.ts and peak-pause hermeticity) and the wall-clock budget serial section/timeout policy including the runner-side existence check, import-reached timeout rule, host/load residual and state-fence-wait outside the list; cite TDR-0097 and reconcile front matter last_updated: 2026-12-19 and links.related_changes including GH-615."
