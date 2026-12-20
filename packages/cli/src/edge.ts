@@ -7508,8 +7508,8 @@ export const createRetroCommandRuntime = (
         readLandingShadow: () => {
           const decisions = readAllMergeLandingDecisions(options.store);
           if (!decisions.ok) return { ok: false, code: decisions.code };
-          const blockers = readBlockerLedger(options.store);
-          if (!blockers.ok) return { ok: false, code: blockers.error.code };
+          const blockerLedger = readBlockerLedger(options.store);
+          if (!blockerLedger.ok) return { ok: false, code: blockerLedger.error.code };
           const waivers = readAllMergeWaivers(options.store);
           if (!waivers.ok) return { ok: false, code: waivers.code };
           const held = readAllMergeHeldLandings(options.store);
@@ -7526,8 +7526,8 @@ export const createRetroCommandRuntime = (
             decisions: decisions.records,
             transactions,
             waivers: waivers.records,
-            questions: blockers.value.questions,
-            answers: blockers.value.answers,
+            questions: blockerLedger.value.questions,
+            answers: blockerLedger.value.answers,
             heldLandings: held.records,
           };
         },

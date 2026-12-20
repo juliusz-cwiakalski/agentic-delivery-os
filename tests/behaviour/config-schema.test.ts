@@ -521,7 +521,9 @@ describe("TC-MERGE-003 merge config branch origin and classified validation", ()
     const resolved = resolveConfig();
     expect(resolved.ok).toBe(true);
     if (resolved.ok) {
-      expect((resolved.value.values.landing as Record<string, unknown>)["engine-owned"]).toBe(false);
+      expect((resolved.value.values.landing as Record<string, unknown>)["engine-owned"]).toBe(
+        false,
+      );
       expect(resolved.value.origins["landing.engine-owned"]).toMatchObject({ layer: "defaults" });
     }
     for (const value of [true, false] as const) {

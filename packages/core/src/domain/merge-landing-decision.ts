@@ -142,9 +142,7 @@ const verdictOf = (input: LandingEvaluationInput): MergeLandingVerdict =>
  * Classify one change at folded state `pr` from injected facts. Pure and
  * total: every fact is read from the input and no side effect exists.
  */
-export const evaluateLandingClass = (
-  input: LandingEvaluationInput,
-): LandingClassification => {
+export const evaluateLandingClass = (input: LandingEvaluationInput): LandingClassification => {
   if (input.workflowState !== "pr") {
     return { kind: "skipped", reason: LANDING_SKIP_REASON_NOT_PR };
   }
@@ -188,8 +186,7 @@ export const evaluateLandingClass = (
     ownerGateSources.push(`tracker-label:${label}`);
   }
   const waiver = input.ownerGates.waiver;
-  const waiverClears =
-    waiver !== undefined && waiver.authorized && waiver.gateId === OWNER_GATE_ID;
+  const waiverClears = waiver !== undefined && waiver.authorized && waiver.gateId === OWNER_GATE_ID;
   if (ownerGateSources.length > 0 && !waiverClears) {
     const gateIds = [...failingGateIds];
     const gateReasons = [...failingGateReasons];

@@ -1549,8 +1549,7 @@ const controlHandlers = (
         linger: false,
       }),
       mergeCodePath:
-        composition.mergeCodePath ??
-        (composition.landingPass === undefined ? "absent" : "present"),
+        composition.mergeCodePath ?? (composition.landingPass === undefined ? "absent" : "present"),
       degraded: [],
     });
     if (!read.ok) return { ok: false as const, code: read.code };

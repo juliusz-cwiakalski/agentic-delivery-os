@@ -3605,7 +3605,10 @@ export const enumerateDaemonLandingPass = async (input: {
     changeRef: string,
     options?: { readonly headSha?: string },
   ) => Promise<unknown>;
-}): Promise<{ readonly ok: true; readonly evaluated: number; readonly results: readonly unknown[] } | { readonly ok: false; readonly code: string }> => {
+}): Promise<
+  | { readonly ok: true; readonly evaluated: number; readonly results: readonly unknown[] }
+  | { readonly ok: false; readonly code: string }
+> => {
   try {
     const read = await input.listOpenRequests(STATUS_SOURCE_ITEM_LIMIT);
     if (!read.ok) return { ok: false, code: read.code };
@@ -6281,9 +6284,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /** The open-owner-gate source facts over the open-items store, add-ons, labels and waivers. */
-    const landingOwnerGatesFor = async (
-      changeRef: string,
-    ): Promise<LandingOwnerGateFacts> => {
+    const landingOwnerGatesFor = async (changeRef: string): Promise<LandingOwnerGateFacts> => {
       try {
         const contract = contractRead(changeRef);
         if (!contract.ok) return { ok: false };
@@ -6314,14 +6315,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         if (!configRead.ok) return { ok: false };
         const waivers = readMergeWaivers(store, changeRef);
         if (!waivers.ok) return { ok: false };
-        const newestWaiver = waivers.records.filter((record) => record.gateId === "owner-gate").at(-1);
+        const newestWaiver = waivers.records
+          .filter((record) => record.gateId === "owner-gate")
+          .at(-1);
         let waiver: LandingOwnerGateWaiverFact | undefined;
         if (newestWaiver !== undefined) {
           const entry =
             configRead.config.gateSet.enforcedMergeEntries.find(
               (candidate) => candidate.id === "owner-gate",
             ) ??
-            configRead.config.gateSet.mergeEntries.find((candidate) => candidate.id === "owner-gate");
+            configRead.config.gateSet.mergeEntries.find(
+              (candidate) => candidate.id === "owner-gate",
+            );
           const verdict = authorizeMergeWaiver({
             declaration: {
               gateId: "owner-gate",
@@ -6385,7 +6390,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /** The bounded gate-wake question, brief and verification payload for one change/head. */
-    const landingGateWakeFor = (input: {
+    const landingGateWakeFor = (wakeInput: {
       readonly changeRef: string;
       readonly headSha: string;
       readonly nowIso: string;
@@ -6394,39 +6399,45 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       readonly question: BlockerQuestionRecord;
       readonly wake: import("@delivery-os/core/contracts").MergeLandingWake;
     } => {
-      const questionId = landingWakeQuestionId(input.changeRef, input.headSha);
-      const rawQuestion = `Owner gate open for ${input.changeRef}: choose sign, waive with recorded reason, or bounce?`;
+      const questionId = landingWakeQuestionId(wakeInput.changeRef, wakeInput.headSha);
+      const rawQuestion = `Owner gate open for ${wakeInput.changeRef}: choose sign, waive with recorded reason, or bounce?`;
       const question =
         Array.from(rawQuestion).length <= BLOCKER_MAX_QUESTION_CHARS
           ? rawQuestion
-          : `${Array.from(rawQuestion).slice(0, BLOCKER_MAX_QUESTION_CHARS - 1).join("")}…`;
-      const rawBrief = `${input.changeRef} is at pr with an open owner gate; the engine never lands a gate change. Choose sign the owner gate, waive with recorded reason, or bounce with resume prompt.`;
+          : `${Array.from(rawQuestion)
+              .slice(0, BLOCKER_MAX_QUESTION_CHARS - 1)
+              .join("")}…`;
+      const rawBrief = `${wakeInput.changeRef} is at pr with an open owner gate; the engine never lands a gate change. Choose sign the owner gate, waive with recorded reason, or bounce with resume prompt.`;
       const brief =
         Array.from(rawBrief).length <= LANDING_WAKE_BRIEF_MAX_CHARS
           ? rawBrief
-          : `${Array.from(rawBrief).slice(0, LANDING_WAKE_BRIEF_MAX_CHARS - 1).join("")}…`;
+          : `${Array.from(rawBrief)
+              .slice(0, LANDING_WAKE_BRIEF_MAX_CHARS - 1)
+              .join("")}…`;
       const sources =
-        input.classification.ownerGates.length === 0
+        wakeInput.classification.ownerGates.length === 0
           ? "owner-gate"
-          : input.classification.ownerGates.join(",");
-      const rawVerification = `head=${input.headSha.slice(0, 12)} gateSet=${input.classification.verdict.gateSet.schemaVersion} result=${input.classification.verdict.result} owner-gate=${sources}`;
+          : wakeInput.classification.ownerGates.join(",");
+      const rawVerification = `head=${wakeInput.headSha.slice(0, 12)} gateSet=${wakeInput.classification.verdict.gateSet.schemaVersion} result=${wakeInput.classification.verdict.result} owner-gate=${sources}`;
       const verification =
         Array.from(rawVerification).length <= LANDING_WAKE_VERIFICATION_MAX_CHARS
           ? rawVerification
-          : `${Array.from(rawVerification).slice(0, LANDING_WAKE_VERIFICATION_MAX_CHARS - 1).join("")}…`;
+          : `${Array.from(rawVerification)
+              .slice(0, LANDING_WAKE_VERIFICATION_MAX_CHARS - 1)
+              .join("")}…`;
       return {
         question: {
           schemaId: BLOCKER_QUESTION_PAYLOAD_SCHEMA,
           id: questionId,
           type: "decision-needed",
           audience: "owner",
-          lane: input.changeRef,
-          ref: input.changeRef,
+          lane: wakeInput.changeRef,
+          ref: wakeInput.changeRef,
           question,
           options: [...LANDING_WAKE_QUESTION_OPTIONS],
-          askedAt: input.nowIso,
+          askedAt: wakeInput.nowIso,
         },
-        wake: { questionId, wokenAt: input.nowIso, brief, verification },
+        wake: { questionId, wokenAt: wakeInput.nowIso, brief, verification },
       };
     };
 
@@ -6442,7 +6453,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /** Run the flag-on landing action for one classification. */
-    const performLandingAction = async (input: {
+    const performLandingAction = async (actionInput: {
       readonly changeRef: string;
       readonly headSha: string;
       readonly nowIso: string;
@@ -6450,18 +6461,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       readonly classification: LandingClassification;
       readonly engineOwned: boolean;
     }): Promise<LandingActionOutcome> => {
-      if (!input.engineOwned || input.classification.kind !== "classified") {
-        return { applied: false, engineOwned: input.engineOwned };
+      if (!actionInput.engineOwned || actionInput.classification.kind !== "classified") {
+        return { applied: false, engineOwned: actionInput.engineOwned };
       }
-      const { classification } = input;
+      const { classification } = actionInput;
       if (classification.class === "held") {
         return { applied: false, engineOwned: true };
       }
       if (classification.class === "gate") {
         const built = landingGateWakeFor({
-          changeRef: input.changeRef,
-          headSha: input.headSha,
-          nowIso: input.nowIso,
+          changeRef: actionInput.changeRef,
+          headSha: actionInput.headSha,
+          nowIso: actionInput.nowIso,
           classification,
         });
         const appended = appendLandingWakeQuestionOnce(built.question);
@@ -6481,7 +6492,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return { applied: false, engineOwned: true };
       }
       try {
-        const configRead = merge.readConfig(input.changeRef);
+        const configRead = merge.readConfig(actionInput.changeRef);
         if (!configRead.ok) {
           return {
             applied: false,
@@ -6493,23 +6504,23 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }
         const run = () =>
           runMergeTransaction({
-            changeRef: input.changeRef,
+            changeRef: actionInput.changeRef,
             dryRun: false,
             reland: false,
             waiverDeclarations: [],
             config: configRead.config,
-            ports: merge.createPorts(input.changeRef),
+            ports: merge.createPorts(actionInput.changeRef),
           });
         const outcome = merge.runSerialized
-          ? await merge.runSerialized(input.changeRef, run)
+          ? await merge.runSerialized(actionInput.changeRef, run)
           : await run();
         if (outcome.kind === "merged") {
-          merge.releasePeakParks?.(input.changeRef);
+          merge.releasePeakParks?.(actionInput.changeRef);
           return {
             applied: true,
             engineOwned: true,
             landing: {
-              transactionKey: `merge.transaction:${input.changeRef}`,
+              transactionKey: `merge.transaction:${actionInput.changeRef}`,
               ...(outcome.report.squashSha.length === 0
                 ? {}
                 : { squashSha: outcome.report.squashSha }),

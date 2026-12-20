@@ -552,7 +552,7 @@ describe("AC-13 held landing budget configuration and closed data", () => {
       asNumber(requireExport(contracts, ["RETRO_MAX_HELD_EPISODES"], "RETRO_MAX_HELD_EPISODES")),
     ).toBe(100);
     const routed = requireExport(contracts, ["STATE_ROUTED_KIND_COUNT"], "STATE_ROUTED_KIND_COUNT");
-    expect(routed).toBe(63);
+    expect(routed).toBe(64);
     const changeKinds = requireExport(
       contracts,
       ["STATE_CHANGE_SHARD_KINDS"],
@@ -560,7 +560,7 @@ describe("AC-13 held landing budget configuration and closed data", () => {
     );
     expect(Array.isArray(changeKinds)).toBe(true);
     if (Array.isArray(changeKinds)) {
-      expect(changeKinds.length).toBe(15);
+      expect(changeKinds.length).toBe(16);
       expect(changeKinds).toContain(HELD_KIND);
     }
     const allWaiverRefusalTokens = [

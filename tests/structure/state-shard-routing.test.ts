@@ -502,7 +502,13 @@ describe("GH-565 PH-02-S00 characterization: pre-change routed kind baseline", (
     expect(STATE_ROUTED_KIND_COUNT).toBe(64);
     expect(STATE_CHANGE_SHARD_KINDS).toHaveLength(16);
     expect(STATE_CHANGE_SHARD_KINDS).toContain("merge.landing-decision");
-    expect(routeRecord({ kind: "merge.held-landing", recordKey: `merge.held-landing:${REF}`, workItemRef: REF })).toEqual({
+    expect(
+      routeRecord({
+        kind: "merge.held-landing",
+        recordKey: `merge.held-landing:${REF}`,
+        workItemRef: REF,
+      }),
+    ).toEqual({
       ok: true,
       target: { class: "change", key: REF },
     });

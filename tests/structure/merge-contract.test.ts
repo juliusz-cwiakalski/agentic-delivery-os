@@ -523,7 +523,10 @@ describe("GH-568 PH-02-S00 characterization: delivered owner-gate and non-waivab
 
 describe("GH-565 PH-02 landing vocabulary and record kind baseline", () => {
   test("the landing decision kind, schema, closed vocabularies and bounds are declared while delivered held-landing constants stay pinned", async () => {
-    const contracts = (await import("../../packages/core/src/contracts/index")) as Record<string, unknown>;
+    const contracts = (await import("../../packages/core/src/contracts/index")) as Record<
+      string,
+      unknown
+    >;
     expect(contracts.MERGE_LANDING_DECISION_RECORD_KIND).toBe("merge.landing-decision");
     expect(contracts.MERGE_LANDING_DECISION_SCHEMA).toBe("delivery.merge.landing-decision.v1");
     expect(contracts.LANDING_CLASSES).toEqual(["ready", "gate", "held"]);

@@ -236,9 +236,7 @@ const heldLandingEntryOf = (
   };
 };
 
-type LandingShadowEntry = NonNullable<
-  RetroReportData["landingShadow"]
->[number];
+type LandingShadowEntry = NonNullable<RetroReportData["landingShadow"]>[number];
 type LandingShadowCeoDecision = LandingShadowEntry["ceoDecision"];
 type LandingShadowAgreement = LandingShadowEntry["agreement"];
 

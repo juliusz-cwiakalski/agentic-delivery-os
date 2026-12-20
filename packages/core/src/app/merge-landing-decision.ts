@@ -134,10 +134,7 @@ export type MergeLandingEvaluationResult = {
 
 const landingPassQueues = new Map<string, Promise<void>>();
 
-const serializeLandingPass = async <T>(
-  key: string,
-  run: () => Promise<T>,
-): Promise<T> => {
+const serializeLandingPass = async <T>(key: string, run: () => Promise<T>): Promise<T> => {
   const previous = landingPassQueues.get(key) ?? Promise.resolve();
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
@@ -154,10 +151,7 @@ const serializeLandingPass = async <T>(
   }
 };
 
-const unavailable = (
-  changeRef: string,
-  code?: string,
-): MergeLandingEvaluationResult => ({
+const unavailable = (changeRef: string, code?: string): MergeLandingEvaluationResult => ({
   outcome: "unavailable",
   changeRef,
   ...(code === undefined ? {} : { code }),

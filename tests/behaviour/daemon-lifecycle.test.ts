@@ -2128,7 +2128,6 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
   });
 });
 
-
 // ---------------------------------------------------------------------------
 // GH-565 AC-13 / TC-13 — resident-daemon landing duty cadence and composed
 // mergeCodePath, bounded open-request enumeration, and daemon merge-absence.
@@ -2221,9 +2220,9 @@ describe("GH-565 resident-daemon landing duty", () => {
       const withoutRuntime = createDaemonCommandRuntime(compositionFor(false));
       const withoutStatus = await withoutRuntime.status({ live: false });
       expect(withoutStatus).toHaveProperty("data");
-      expect(
-        (withoutStatus as { data?: { mergeCodePath?: string } }).data?.mergeCodePath,
-      ).toBe("absent");
+      expect((withoutStatus as { data?: { mergeCodePath?: string } }).data?.mergeCodePath).toBe(
+        "absent",
+      );
     } finally {
       removeRoot(root);
     }

@@ -162,7 +162,7 @@ describe("TC-CONTRACT-001 the closed dispatch surface is unchanged", () => {
     expect(DISPATCH_ATTEMPT_PAYLOAD_SCHEMA).toBe("delivery.dispatch.attempt.v1");
   });
 
-  test("the configuration branches are exactly the eleven declared ones", () => {
+  test("the configuration branches are exactly the fifteen declared ones", () => {
     const resolved = resolveConfig({ sources: [] });
     expect(resolved.ok).toBe(true);
     if (!resolved.ok) return;
@@ -173,6 +173,7 @@ describe("TC-CONTRACT-001 the closed dispatch surface is unchanged", () => {
       "daemon",
       "github",
       "harness",
+      "landing",
       "lane",
       "merge",
       "message",

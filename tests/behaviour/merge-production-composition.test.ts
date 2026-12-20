@@ -2985,7 +2985,6 @@ describe("GH-541 TC-14 unlanded lane facts resolve in the lane worktree", () => 
   });
 });
 
-
 // ---------------------------------------------------------------------------
 // GH-565 AC-03 — the flag-off shadow pass through the production composition.
 // ---------------------------------------------------------------------------
@@ -3080,9 +3079,7 @@ describe("GH-565 AC-03 flag-off landing classification writes one shadow decisio
       const run = await harness.run(["--json", "verify", "gates", VG_PROD_REF]);
       expect(run.exitCode, run.stderr).toBe(0);
       expect(
-        harness.transportRequests
-          .slice(before)
-          .filter((request) => request.url.endsWith("/merge")),
+        harness.transportRequests.slice(before).filter((request) => request.url.endsWith("/merge")),
       ).toHaveLength(0);
       const transactions = readMergeTransactions(harness.store, VG_PROD_REF);
       expect(transactions.ok && transactions.records).toEqual([]);
@@ -3250,11 +3247,7 @@ describe("GH-565 AC-03 flag-off landing classification writes one shadow decisio
         id: expectedId,
         type: "decision-needed",
         audience: "owner",
-        options: [
-          "sign the owner gate",
-          "waive with recorded reason",
-          "bounce with resume prompt",
-        ],
+        options: ["sign the owner gate", "waive with recorded reason", "bounce with resume prompt"],
       });
       expect(String(question?.question).length).toBeLessThanOrEqual(120);
       expect(String(question?.question)).toContain(VG_PROD_REF);
@@ -3448,9 +3441,7 @@ describe("GH-565 AC-03 flag-off landing classification writes one shadow decisio
       expect(transactions.ok && transactions.records).toEqual([]);
       const questions = landingQuestionsOf(harness);
       expect(questions).toHaveLength(1);
-      expect(questions[0]?.id).toBe(
-        `q-landing-${VG_PROD_REF}-${harness.headSha.slice(0, 12)}`,
-      );
+      expect(questions[0]?.id).toBe(`q-landing-${VG_PROD_REF}-${harness.headSha.slice(0, 12)}`);
       const decisions = readMergeLandingDecisions(harness.store, VG_PROD_REF);
       expect(decisions.ok && decisions.records).toHaveLength(1);
       if (decisions.ok) {

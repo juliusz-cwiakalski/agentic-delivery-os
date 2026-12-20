@@ -10555,7 +10555,9 @@ const GH565_PLUGIN_PAGE = ".ados-claude/agents/ceo.md" as const;
 const GH565_CHANGESET = ".changeset/gh-565-engine-owned-landing-minor.md" as const;
 const GH565_CHANGED_PACKAGES = [
   "@delivery-os/core",
+  "@delivery-os/adapters",
   "@delivery-os/cli",
+  "@delivery-os/mcp",
   "@delivery-os/opencode",
 ] as const;
 
@@ -10979,7 +10981,7 @@ export const gh565ChangesetViolations = (changesetText: string | undefined): str
   const keys = Object.keys(parsed).sort();
   if (JSON.stringify(keys) !== JSON.stringify([...GH565_CHANGED_PACKAGES].sort())) {
     failures.push(
-      "the changeset does not name exactly @delivery-os/core, @delivery-os/cli and @delivery-os/opencode",
+      "the changeset does not name exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode",
     );
   }
   for (const pkg of GH565_CHANGED_PACKAGES) {
@@ -11045,7 +11047,7 @@ describe("GH-565 TC-09 the reconciled pages, CEO rule, generated plugin and chan
     expect(failures).toEqual([]);
   }, 30000);
 
-  test("the minor changeset names core, cli and opencode and states the DEC-07 rollback plan", () => {
+  test("the minor changeset names core, adapters, cli, mcp and opencode and states the DEC-07 rollback plan", () => {
     const changeset = existsSync(join(ROOT, GH565_CHANGESET)) ? read(GH565_CHANGESET) : undefined;
     expect(gh565ChangesetViolations(changeset)).toEqual([]);
     expect(gh565ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
@@ -11062,7 +11064,7 @@ describe("GH-565 TC-09 the reconciled pages, CEO rule, generated plugin and chan
         ),
       ).join("\n"),
     ).toContain(
-      "does not name exactly @delivery-os/core, @delivery-os/cli and @delivery-os/opencode",
+      "does not name exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode",
     );
     expect(
       gh565ChangesetViolations(`${changeset ?? ""}`.replace(/\n---\n[\s\S]*$/, "\n---\n")).join(

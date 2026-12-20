@@ -401,7 +401,6 @@ describe("TC-F1-012 the widened domain round-trips and a legacy boolean still re
   });
 });
 
-
 // GH-565 AC-01: the pure landing-classification table vectors.
 describe("GH-565 AC-01 pure landing-class evaluator vectors", () => {
   const HEAD = "a".repeat(40);
@@ -466,8 +465,22 @@ describe("GH-565 AC-01 pure landing-class evaluator vectors", () => {
     const precedence = classified(
       evaluateLandingClass(
         base({
-          ownerGates: { ok: true, openItemsOwnerGate: true, activeFlags: [], signedFlags: [], touchesMap: false, trackerLabels: [] },
-          verdict: { ok: true, ready: false, result: "merge.gate.ci-green.failed", verifiedAt: NOW, headSha: HEAD, gateSet: GATE_SET },
+          ownerGates: {
+            ok: true,
+            openItemsOwnerGate: true,
+            activeFlags: [],
+            signedFlags: [],
+            touchesMap: false,
+            trackerLabels: [],
+          },
+          verdict: {
+            ok: true,
+            ready: false,
+            result: "merge.gate.ci-green.failed",
+            verifiedAt: NOW,
+            headSha: HEAD,
+            gateSet: GATE_SET,
+          },
           ci: { ok: true, green: false, failingChecks: ["test"] },
           findings: { ok: true, findings: [{ id: "RFIND-01", status: "raised" }] },
         }),
@@ -566,13 +579,17 @@ describe("GH-565 AC-01 pure landing-class evaluator vectors", () => {
 
   test("held reasons follow finding-open, ci-not-green, verdict-not-ready and evidence-unavailable", () => {
     const finding = classified(
-      evaluateLandingClass(base({ findings: { ok: true, findings: [{ id: "RFIND-01", status: "raised" }] } })),
+      evaluateLandingClass(
+        base({ findings: { ok: true, findings: [{ id: "RFIND-01", status: "raised" }] } }),
+      ),
     );
     expect(finding).toMatchObject({ class: "held", reason: "finding-open", action: "hold" });
     expect(finding.findings).toEqual(["RFIND-01"]);
     for (const status of ["closed", "withdrawn", "accepted"]) {
       const settled = classified(
-        evaluateLandingClass(base({ findings: { ok: true, findings: [{ id: "RFIND-01", status }] } })),
+        evaluateLandingClass(
+          base({ findings: { ok: true, findings: [{ id: "RFIND-01", status }] } }),
+        ),
       );
       expect(settled.class).toBe("ready");
     }
@@ -624,13 +641,19 @@ describe("GH-565 AC-01 pure landing-class evaluator vectors", () => {
   });
 });
 
-
 describe("GH-565 AC-03 bounded landing pass shadow record", () => {
   const HEAD = "b".repeat(40);
   const NOW = "2026-12-20T11:00:00.000Z";
   const GATE_SET = {
     schemaVersion: "delivery.merge.gates.v1",
-    ids: ["lifecycle-finalization", "ci-green", "push-parity", "owner-gate", "squash-preflight", "tracker-freshness"],
+    ids: [
+      "lifecycle-finalization",
+      "ci-green",
+      "push-parity",
+      "owner-gate",
+      "squash-preflight",
+      "tracker-freshness",
+    ],
   };
   test("appends one closed shadow record, appends nothing on repeat, and performs no landing or wake", async () => {
     const records: Record<string, unknown>[] = [];
@@ -740,14 +763,24 @@ describe("GH-565 AC-04/AC-05/AC-07 flag-on bounded pass actions", () => {
   const NOW = "2026-12-20T12:00:00.000Z";
   const GATE_SET = {
     schemaVersion: "delivery.merge.gates.v1",
-    ids: ["lifecycle-finalization", "ci-green", "push-parity", "owner-gate", "squash-preflight", "tracker-freshness"],
+    ids: [
+      "lifecycle-finalization",
+      "ci-green",
+      "push-parity",
+      "owner-gate",
+      "squash-preflight",
+      "tracker-freshness",
+    ],
   };
   const portsFor = (options: {
     readonly records: Record<string, unknown>[];
     readonly classification?: {
       readonly openItemsOwnerGate?: boolean;
       readonly ci?: { readonly ok: true; readonly green: boolean };
-      readonly findings?: { readonly ok: true; readonly findings: readonly { id: string; status: string }[] };
+      readonly findings?: {
+        readonly ok: true;
+        readonly findings: readonly { id: string; status: string }[];
+      };
     };
     readonly action?: (input: Record<string, unknown>) => Record<string, unknown>;
   }) => {
@@ -765,8 +798,7 @@ describe("GH-565 AC-04/AC-05/AC-07 flag-on bounded pass actions", () => {
         gateSet: GATE_SET,
       }),
       readCi: () => options.classification?.ci ?? { ok: true as const, green: true },
-      readFindings: () =>
-        options.classification?.findings ?? { ok: true as const, findings: [] },
+      readFindings: () => options.classification?.findings ?? { ok: true as const, findings: [] },
       readOwnerGates: () => ({
         ok: true,
         openItemsOwnerGate: options.classification?.openItemsOwnerGate === true,

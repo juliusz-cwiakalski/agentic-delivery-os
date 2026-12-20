@@ -722,7 +722,6 @@ describe("GH-568 held-landing evaluator pass and recorded ci-green failure hook"
   });
 });
 
-
 describe("GH-565 AC-06 flag-on held classification hands off without a landing wake", () => {
   test("held flag-on records applied false and calls the handoff action without wake or landing", async () => {
     const head = "a".repeat(40);
