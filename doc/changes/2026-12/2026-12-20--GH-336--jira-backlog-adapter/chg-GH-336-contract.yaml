@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-336"
-revision: 14
+revision: 15
 generatedBy: "contract revise@0.1.0"
 title: "Deliver the MCP-first Jira backlog adapter with configurable workflow mapping"
 kind: "feature"
@@ -198,24 +198,57 @@ work:
       goal: "Add the Jira MCP transport, selection and composition helper/notice, client workflow maps and refusals, 4/6 capability posture, exact confinement comment and clean boundary control, updated export/child-site/inventory pins and the existing Jira closeout-capability posture pin, with TC-02, TC-04, TC-05, TC-06 and TC-12; no production composition constructs or wires a Jira client in this change."
       criteria: ["AC-02", "AC-04", "AC-05", "AC-06", "AC-13"]
       paths:
+        - {path: "packages/adapters/src/jira/mcp-transport.ts", edit: "add"}
+        - "packages/adapters/src/jira/client.ts"
+        - "packages/adapters/src/jira/workflow-map.ts"
+        - "packages/adapters/src/jira/capabilities.ts"
+        - "packages/adapters/src/jira/index.ts"
+        - "packages/cli/src/production.ts"
+        - "tests/behaviour/providers/gitlab-transport-selection.test.ts"
+        - "tests/behaviour/providers/jira-closeout.test.ts"
+        - "tests/behaviour/providers/provider-capabilities.test.ts"
+        - "tests/behaviour/closeout-capabilities.test.ts"
         - {path: "tests/behaviour/providers/jira-trap.test.ts", access: "read"}
         - {path: "tests/behaviour/providers/jira-queries.test.ts", access: "read"}
         - {path: "tests/behaviour/providers/provider-credentials.test.ts", access: "read"}
+        - "tests/fixtures/ports/capabilities.ts"
+        - "tests/structure/provider-surface.test.ts"
+        - "tests/structure/adapter-operation-consumers.test.ts"
+        - "tests/structure/harness-imports.test.ts"
         - "tests/structure/inventory.json"
         - "tests/structure/content-inventory.test.ts"
+        - ".dependency-cruiser.cjs"
+        - "tests/boundaries/fixtures/cases.ts"
       steps:
         - id: "PH-02-S01"
           action: "Under packages/adapters/src/jira/: add mcp-transport.ts implementing ProviderTransport over fixed-argv no-shell MCP stdio JSON-RPC child via injectable JiraChildRunner (prod execFile), default uvx/mcp-atlassian, protocol version const, declared six-operation tool map, closed JIRA_MCP_REFUSAL_CODES, bounded initialize/notifications/initialized/tools-list probe, JIRA_TRANSPORT_POLICIES prefer-mcp/api-only, resolveJiraTransportSelection; env only injected PATH, absolute TMPDIR, baseUrl→JIRA_URL, JIRA_USER→JIRA_USERNAME, CredentialPort→JIRA_API_TOKEN; extend index.ts exports; client.ts: optional workflowMaps by prefix (fail-closed construction refusing ops with zero requests), all-alias transitionWorkItem + optional current labels, planJiraTransition-driven transitions, carrier-free writeComment POST /rest/api/2/issue/<key>/comment → {commentId}, preserving link/label/custom-field/absence semantics; workflow-map.ts: planJiraTransition + map validation; capabilities.ts: 4 supported/6 provider-unsupported gaps incl. close-milestone."
+          paths:
+            - {path: "packages/adapters/src/jira/mcp-transport.ts", edit: "add"}
+            - "packages/adapters/src/jira/client.ts"
+            - "packages/adapters/src/jira/workflow-map.ts"
+            - "packages/adapters/src/jira/capabilities.ts"
+            - "packages/adapters/src/jira/index.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-02-S02"
           action: "Add resolveJiraCompositionTransportSelection, optional jiraTransportSelection fact and one `Jira MCP transport unavailable (<code>); using the API transport.` notice to packages/cli/src/production.ts. Update .dependency-cruiser.cjs jira comment (bounded fixed-argv no-shell MCP stdio child), keeping `^packages/adapters/src/jira/` pathNot entry + asserted text. Add tests/boundaries/fixtures/cases.ts control for `node:child_process` under jira path (registry/azure/ci negatives denied). Pins: tests/structure/ provider-surface.test.ts exports; harness-imports.test.ts DECLARED_CHILD_PROCESS_SITES + packages/adapters/src/jira/mcp-transport.ts; adapter-operation-consumers.test.ts + tests/fixtures/ports/capabilities.ts 4/6 gaps close-milestone provider-unsupported; inventory.json + content-inventory.test.ts new source/exports incl. CLI helper + planJiraTransition; tests/behaviour/closeout-capabilities.test.ts TC-CLOSE-054 4/6 gaps, `write-comment` supported, `comment-resolution` skipped (resolve-delivery-thread gapped)."
           paths:
+            - "packages/cli/src/production.ts"
+            - "tests/structure/provider-surface.test.ts"
+            - "tests/structure/harness-imports.test.ts"
+            - "tests/structure/adapter-operation-consumers.test.ts"
+            - "tests/fixtures/ports/capabilities.ts"
             - "tests/structure/inventory.json"
             - "tests/structure/content-inventory.test.ts"
+            - ".dependency-cruiser.cjs"
+            - "tests/boundaries/fixtures/cases.ts"
+            - "tests/behaviour/closeout-capabilities.test.ts"
           verify: [{cite: "cmd-jira"}, {gate: "ts-typecheck"}]
         - id: "PH-02-S03"
           action: "Extend tests/behaviour/providers/gitlab-transport-selection.test.ts with TC-02 Jira MCP transport/probe/selection/composition-notice cases; extend tests/behaviour/providers/jira-closeout.test.ts with TC-04 configured/fallback workflow maps, invalid map zero-request refusals, planJiraTransition mechanisms and label-swap preservation, all-alias transitionWorkItem, a configured all-api-transition map executing all six delivery aliases at the adapter boundary (the offline adapter-level TC-M3-JIRA-001 configured-mapping/refusal arms) and intact seed, and TC-05 writeComment/commentId/refusals/carrier-free link-shaped PR/MR body posted through writeComment (adapter-level; no lifecycle consumer posts it)/link normalization and closed operation set; extend tests/behaviour/providers/provider-capabilities.test.ts with TC-06 4/6 Jira posture assertions; keep existing provider/Jira tests green."
           paths:
+            - "tests/behaviour/providers/gitlab-transport-selection.test.ts"
+            - "tests/behaviour/providers/jira-closeout.test.ts"
+            - "tests/behaviour/providers/provider-capabilities.test.ts"
             - {path: "tests/behaviour/providers/jira-trap.test.ts", access: "read"}
             - {path: "tests/behaviour/providers/jira-queries.test.ts", access: "read"}
             - {path: "tests/behaviour/providers/provider-credentials.test.ts", access: "read"}
