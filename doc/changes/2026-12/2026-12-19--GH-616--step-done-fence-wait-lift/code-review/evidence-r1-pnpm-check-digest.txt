@@ -1,0 +1,46 @@
+GH-616 review round 1 - reproduction of the aggregate gate (reviewer, seat: reviewer)
+=====================================================================================
+Command : TMPDIR=$PWD/tmp/tmpdir BUN_OPTIONS=--timeout=60000 pnpm check   (run in the lane worktree)
+Tree    : HEAD 796012bab + uncommitted tool-written doc/changes/.../events.jsonl + untracked doc/changes/.../code-review/
+Duration: 1852 s for `pnpm test`; host shared with one other gate battery (lane GH-611) and one `jaiship preflight` (lane GH-614)
+Result  : exit 1 - 16998 pass / 3 fail / 219955 expect() calls / 17001 tests across 1985 files
+
+Chain steps, in order (pnpm check = lint && format:check && typecheck && changeset-precheck && test && 16 checks)
+  lint             biome lint .      Checked 4182 files in 1627ms. No fixes applied. (219 warnings, 250 infos)   exit 0
+  format:check     biome format .    Checked 4034 files in 1066ms. No fixes applied.                          exit 0
+  typecheck        pnpm -r build, pnpm -r typecheck, tests/types, tests/acceptance verification-evidence       exit 0
+  changeset-precheck                 satisfied: 1 changeset(s) added against origin/main-tools, 52 changed path(s)   exit 0
+  test             bun run scripts/gate/battery-durations.ts run -> bun test --update-timings                    exit 1 (3 fail)
+  -> the chain stopped here; the 16 steps after `test` did not run inside this invocation and were run one by one afterwards (below).
+
+The 3 failures - one cause, attributable to this review, not to the change
+  (fail) TC-PRIVACY-020 live-tree green and non-vacuous scope reporting > the live tree is green with a non-vacuous summary
+  (fail) TC-WIRE-002 local command is offline, build-free, and count-reporting > the local command exits 0 with the required counts
+  (fail) TC-WIRE-002 local command is offline, build-free, and count-reporting > the command is read-only, deterministic, and unaffected by a throwing fetch
+  Cause: scripts/checks/privacy-literals.ts (rule private.absolute-user-path) scans tracked and untracked-not-ignored files and read
+  code-review/evidence-r1-pnpm-check.log - this very log - while it was being written. The build lines it had captured so far carried the
+  absolute host path of the worktree. Expected -1 / Received +68 diff lines; every flagged entry names that one file
+  (evidence-r1-privacy-literals.txt).
+
+After the log was sanitized (absolute host paths replaced by <worktree> / <home>)
+  bun run scripts/checks/privacy-literals.ts
+    OK privacy-literals: 7108 file(s) scanned, 7 rule(s), 0 distinct length(s), 0 violation(s)      exit 0
+  bun test ./tests/checks/privacy-literals.test.ts ./tests/checks/privacy-ci-wiring.test.ts
+    53 pass / 0 fail / Ran 53 tests across 2 files. [32.60s]                                     (evidence-r1-privacy-rerun.txt)
+
+The 16 steps after `pnpm test`, run individually in chain order on the same tree (full output: .local/review-r1/evidence-r1-pnpm-check-rest-of-chain.log)
+  pnpm check:boundaries 0 | allowlist-tripwire.ts 0 | pnpm check:memory 0 | pnpm check:forbidden-literals 0 | new-code-naming.ts 0
+  pnpm check:vocabulary-prose 0 | pnpm check:namespace-tree 0 | id-prefix-register.ts 0 | harness-seat-binding.ts 0 | prompt-conformance.ts 0
+  v1-frontmatter.ts 0 | help-guide-coverage.ts 0 | contract-schema-examples.ts 0 | surface-map.ts 0 | retired-phase-callers.ts 0 | exports-parity.ts 0
+
+Other reproductions on the same tree
+  bash scripts/.tests/test-doc-distribution.sh   no drift - 96 in-scope docs; install set matches ados_distribution markers   exit 0
+  bun test ./tests/checks/contract-plugin-current.test.ts ./tests/checks/prompt-conformance.test.ts   32 pass / 0 fail
+
+What this evidence does and does not show
+  Shown : every chain step is green on this tree except the three privacy tests, which were red only on this review's own in-flight log and
+          are green once the log is sanitized.
+  Not shown: one uninterrupted `pnpm check` exiting 0. Phase 9 (quality_gates, `jaiship verify gates GH-616`) owns that run on the pushed head.
+  Note  : evidence logs written inside the change folder must carry no absolute host path while any gate battery shares the tree.
+
+Raw log: .local/review-r1/evidence-r1-pnpm-check.log (git-ignored per-change scratch, 2886 lines).

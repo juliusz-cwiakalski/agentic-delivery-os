@@ -184,11 +184,7 @@ an additive `delivery.command.telemetry.v1` record with the eight-part split
 median budget and 90000 ms p90 target, `bounds` and a `breaches` array naming
 any part or `totalMs` over its bound. The commitlint default timeout is 15000 ms
 and a timeout reports `commitlint could not be executed: timeout after 15000 ms`
-as a bounded `commit.commitlint-failed` refusal with no retry loop. Each step
-done fence acquisition waits at most `STEP_DONE_FENCE_WAIT_MS` 2500 ms within
-`stateWriteMs` 6000 ms; contention beyond the bound refuses `state.lock.busy`
-without retry loop or partial write, with the effective clamped bound 2500 and
-`attempts` and `elapsedMs` in the refusal envelope; hooks and signing are
+as a bounded `commit.commitlint-failed` refusal with no retry loop. An unasked `step done` with no `--wait-ms` flag and no valid `JAISHIP_STATE_FENCE_WAIT_MS` keeps the `STEP_DONE_FENCE_WAIT_MS` 2500 ms default within `stateWriteMs` 6000 ms, while an explicit `--wait-ms` or valid `JAISHIP_STATE_FENCE_WAIT_MS` ask lifts the wait up to `STATE_FENCE_WAIT_CAP_MS` 30000 ms with the flag winning over the environment, `0` and `--no-wait` making one attempt, and other commands keeping the 8000 ms default; contention beyond the bound refuses `state.lock.busy` without retry loop or partial write. The central state-store `acquireFence` `state.lock.busy` refusal names the effective bound and the largest askable wait `maxWaitMs` 30000 beside `attempts` and `elapsedMs` in the store failure location, the CLI JSON error envelope, and the human printed refusal detail and `error.summary` (for example `state.lock.busy; bound 2500; waited <ms> ms; attempts <n>; maxWaitMs 30000`), with path-only `state.lock.busy` refusals unchanged; `.opencode/agents/coder.md` carries the one-time wait-ask guidance to ask for a longer wait once with `--wait-ms` up to 30000 ms or `JAISHIP_STATE_FENCE_WAIT_MS`, rerun, and treat a second refusal as a typed blocker, with no retry loop in `step done`; hooks and signing are
 bypassed with `--no-verify` and `--no-gpg-sign` and report zero duration;
 commit telemetry is deferred to one async outbox intent drained idempotently;
 and step done closes its commit effect in at most two fenced `appendBatch`
@@ -214,7 +210,7 @@ recoverable. The record is appended
 best-effort under
 `<projectStateRoot>/command-telemetry/<changeRef>/command-telemetry.jsonl`,
 and an append or validation failure is non-gating with `recorded: false` and a
-disclosure. **Step done boundary.** Recorded-outcome admission executes no inline cited command execution; `alreadyDone` is checked before admission; rendered step verify verdicts are executor-attested with preflight, coder/step evidence, verify gates and the merge transaction backing verification; the eight-part `delivery.command.telemetry.v1` split reports bounds and breaches; commitlint keeps its 15000 ms default timeout; the 2500 ms per-batch fence wait bound (`STEP_DONE_FENCE_WAIT_MS`) sits within `stateWriteMs` 6000 ms; hooks and signing are bypassed with zero hook and signing bypass durations; commit telemetry is async; and two-batch state closure lands in at most two fenced `appendBatch` state writes with one tree read.
+disclosure. **Step done boundary.** Recorded-outcome admission executes no inline cited command execution; `alreadyDone` is checked before admission; rendered step verify verdicts are executor-attested with preflight, coder/step evidence, verify gates and the merge transaction backing verification; the eight-part `delivery.command.telemetry.v1` split reports bounds and breaches; commitlint keeps its 15000 ms default timeout; the 2500 ms per-batch fence wait bound (`STEP_DONE_FENCE_WAIT_MS`) sits within `stateWriteMs` 6000 ms; hooks and signing are bypassed with zero hook and signing bypass durations; commit telemetry is async; and two-batch state closure lands in at most two fenced `appendBatch` state writes with one tree read. The 2500 ms per-batch fence wait bound applies to a caller asking nothing, while an explicit or environment ask raises it up to 30000 ms.
 
 Re-verification on a moved base belongs to `verify gates` and the
 merge transaction.

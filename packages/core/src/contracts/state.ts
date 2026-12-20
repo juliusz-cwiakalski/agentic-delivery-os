@@ -79,6 +79,11 @@ export type StateSafeLocation = {
   readonly missingKeys?: readonly string[];
   readonly attempts?: number;
   readonly bound?: number;
+  /**
+   * The largest askable fence wait (GH-616 DEC-02): additive on the central
+   * acquireFence `state.lock.busy` refusal beside the effective `bound`.
+   */
+  readonly maxWaitMs?: number;
   /** The wait the refused acquisition actually spent, in milliseconds. */
   readonly elapsedMs?: number;
   /** The encoded size of a refused line (GH-487 AC-20 over-bound evidence). */

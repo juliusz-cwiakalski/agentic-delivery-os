@@ -1,0 +1,34 @@
+=================== REMOVAL COPY (merge-base source 3d6be51dd + HEAD acceptance test): bun test tests/acceptance/gh-616-step-done-fence-wait-lift.acceptance.test.ts
+624 |     expect(error).toBeDefined();
+626 |     expect(error.bound).toBe(2500);
+627 |     expect(error.maxWaitMs).toBe(30000);
+error: expect(received).toBe(expected)
+(fail) AC-08 command-level step done fence wait refusal and lift > default step done refuses state.lock.busy with bound 2500 and maxWaitMs 30000, names both in error.summary and writes nothing [3099.73ms]
+658 |     expect({ exitCode: run.exitCode }).toEqual({ exitCode: 2 });
+660 |     expect(text).toContain("state.lock.busy");
+661 |     expect(text).toContain("bound 2500");
+662 |     expect(text).toContain("maxWaitMs 30000");
+error: expect(received).toContain(expected)
+(fail) AC-08 command-level step done fence wait refusal and lift > default step done printed refusal detail names bound 2500 and maxWaitMs 30000 [3038.78ms]
+687 |     expect(error).toBeDefined();
+689 |     expect(error.bound).toBe(0);
+690 |     expect(error.maxWaitMs).toBe(30000);
+error: expect(received).toBe(expected)
+(fail) AC-08 command-level step done fence wait refusal and lift > --no-wait refuses state.lock.busy with bound 0 and maxWaitMs 30000 in envelope and printed detail with no partial state or commit [581.57ms]
+587 |   expect({ exitCode: run.exitCode, stdout: run.stdout, stderr: run.stderr }).toMatchObject({
+error: expect(received).toMatchObject(expected)
+(fail) AC-08 command-level step done fence wait refusal and lift > explicit --wait-ms 5000 waits past 2500 ms and lands one step.done event and one commit [3773.43ms]
+587 |   expect({ exitCode: run.exitCode, stdout: run.stdout, stderr: run.stderr }).toMatchObject({
+error: expect(received).toMatchObject(expected)
+(fail) AC-08 command-level step done fence wait refusal and lift > JAISHIP_STATE_FENCE_WAIT_MS=5000 waits past 2500 ms and lands one step.done event and one commit [3871.40ms]
+776 |     expect(error).toBeDefined();
+778 |     expect(error.bound).toBe(30000);
+error: expect(received).toBe(expected)
+(fail) AC-08 command-level step done fence wait refusal and lift > one production --wait-ms 60000 refusal is the single 30 s cap case reporting bound 30000 and maxWaitMs 30000 [3071.56ms]
+587 |   expect({ exitCode: run.exitCode, stdout: run.stdout, stderr: run.stderr }).toMatchObject({
+error: expect(received).toMatchObject(expected)
+(fail) AC-09 bounded data concurrency rehearsal and explicit 5000 ms lift > 8 concurrent fenced writers on one scratch shard land unique contiguous records without refusal and an explicit --wait-ms 5000 lift lands without a torn record [6960.19ms]
+ 0 pass
+ 7 fail
+ 94 expect() calls
+Ran 7 tests across 1 file. [24.50s]

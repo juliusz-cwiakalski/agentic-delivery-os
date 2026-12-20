@@ -1280,6 +1280,9 @@ const stateBatchDetail = (failure: StateFailure): string => {
   if (failure.location.attempts !== undefined) {
     facts.push(`attempts ${String(failure.location.attempts)}`);
   }
+  if (failure.location.maxWaitMs !== undefined) {
+    facts.push(`maxWaitMs ${String(failure.location.maxWaitMs)}`);
+  }
   return facts.join("; ");
 };
 
