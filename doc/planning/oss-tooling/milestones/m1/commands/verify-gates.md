@@ -103,6 +103,27 @@ appends one owner-audience `decision-needed` question with deterministic id
 held state and no wake. The pass needs no supervisor, coordinator tick or loop
 cycle and never changes the battery record or verdicts.
 
+## Engine-owned landing after the battery
+
+The `verify gates` battery path is also one of the delivered write-capable
+command paths that run the pure engine-owned landing pass once as a non-gating
+hook after a full battery evaluation appends its gate-verification record; a
+hook failure never changes the verdict, output or exit. The pass classifies a
+change at folded state `pr` into `ready`, `gate` or `held` and appends one
+`merge.landing-decision` record for the change and evaluated head. With
+`landing.engine-owned` false (the default) the record is shadow-only and no
+landing or wake occurs. With the flag true a `ready` class lands through the
+delivered merge transaction; a `gate` class never lands and wakes once through
+the delivered owner-audience `decision-needed` question
+`q-landing-<changeRef>-<headSha12>` with the three ordered options `sign the
+owner gate`, `waive with recorded reason`, and `bounce with resume prompt`; a
+`held` class hands off to the delivered GH-568 held-landing evaluator and its
+`merge.held-landing-budget` `q-held-<changeRef>-<headSha12>` wake. The gate
+question surfaces on `jaiship status` typed-questions, the board ASKS section,
+the lane brief and `blockers list`, and Mode A `@ceo` observes it on its next
+status typed-questions iteration. The pass reads no landing class of its own,
+adds no flag, and preserves the delivered battery verdicts and exit projection.
+
 ## ERRORS
 
 `verify.gate.<id>.failed`, `verify.ci.vacuous-green`,

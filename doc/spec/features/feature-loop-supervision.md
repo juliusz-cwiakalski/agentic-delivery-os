@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-LOOP-SUPERVISION
 status: Current
 created: 2026-11-19
-last_updated: 2026-12-17
+last_updated: 2026-12-20
 owners: ["engineering"]
 service: delivery-os
 summary: "CEO loop supervision: the `loop` start/stop/status/log/reset family as a composition profile over the delivered supervision engine under the distinct supervisor identity `loop-main`, the preserved shell parity of six status keys plus the additive key block and its per-key source table, the engine-reuse boundary (lease, per-epoch restart budget, stuck record pair, identity-verified kill, six coordinator keys, per-identity verified state read shared; the coordinator cycle, artifact-evidence predicate, wake path, and escalation not shared), the CEO spawn identity with the per-spawn single-seat binding and the deterministic `ceo-loop-<stamp>` title, the two-signal stuck verdict over sourced progress, artifact advance, and the read-only delivery corroborator with its D1-D6 and M1-M6 evidence classes, F0-F3 fold, pid-only owner-liveness rule and deliberate pid-reuse residual risk, the restart-reason compromise over the delivered closed token `stuck-artifact-evidence`, the declared backoff schedule and the at-bound history reference, the durable identity-scoped `loop.stop` and its `reset`, the bounded identifier-only operational log, the single-instance rule with session re-find, the two additive record kinds `loop.session` and `loop.stop`, and the published proof boundary of nine proven and six not-proven surfaces."
 links:
-  related_changes: ["GH-348", "GH-541", "GH-568"]
+  related_changes: ["GH-348", "GH-541", "GH-568", "GH-565"]
   related_decisions: ["TDR-0056", "TDR-0057", "TDR-0017", "TDR-0051"]
   contracts:
     - "packages/core/src/contracts/loop.ts"
@@ -162,6 +162,16 @@ itself once at `merge.held-landing-budget` with no supervisor, loop cycle or
 coordinator tick. The loop neither reads nor writes `merge.held-landing`
 records and never appends a held-landing wake question; TDR-0056 C-8 is
 preserved unchanged.
+
+The same boundary applies to the engine-owned landing pass under the typed
+`landing.engine-owned` flag (default false): the loop does not evaluate landing
+classes, writes no `merge.landing-decision` record, and performs no loop-cycle
+question publication. A gate change's owner-audience
+`q-landing-<changeRef>-<headSha12>` wake is a durable blocker question observed
+by Mode A `@ceo` on its next status typed-questions iteration, never published
+or started by the loop, and a held landing remains the delivered
+held-landing evaluator's handoff. No supervisor, loop cycle or coordinator tick
+is required, and TDR-0056 C-8 stays preserved.
 
 ## 5. CEO session spawn and the durable session record
 

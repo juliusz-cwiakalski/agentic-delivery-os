@@ -9,7 +9,7 @@ service: delivery-os
 ados_distribution: internal
 summary: "The implemented seven-layer configuration system: ordered defaults, platform and repository sources, environment and CLI facts, a trusted draft-07 partial/final schema, the typed provider catalog branch with dynamic-name record maps (including the central `provider.peakDefaults` catalog and the spend-ceiling budgets branch), profile `peakPolicy` effective resolution and shipped overridable defaults, declarable credential source keys over the closed four-style vocabulary (literal, environment-prefixed, command, harness-store) with load-time slot-grammar validation and the declarable tracker credential reference (github.credential, shipped default literal GITHUB_TOKEN), per-repository provider policy over the five layers that can declare a provider value, the typed commit branch with the phase-commit disable key, the typed merge branch (freshness bound, held-landing budget, declared gate set, deploy expectations), the typed verify branch (the declared suite-to-job map, the two declared gate tiers and the evidence-path list), the typed metrics branch (the burn-rate threshold declaration), the typed surface-map branch (the per-flag pattern lists, the protected list, and the coverage threshold), the typed message branch (the message-template override document and the tracker prefix set the single-change-ref rule reads), the typed harness branch (selected kind, declared integration mode with its origin, the optional declared supported-version window with its shipped default and origin, execution kind, store locations reconciled with the harness data directory and its store override, deny-by-default environment allowlist with the variable-only optional and record-only markers and their mutual-exclusion refusal), the typed lane branch (liveness interval, restart budget, the lane worktree root, the disable-worktrees and disable-peak-pausing exceptions, the per-repository lane cap that decides admission only for a claim composed without a live-scope reader, the declared budget floor and paid balance, the sync CI bound, the resume-start bound, and the fresh-lane provisioning bound), the typed queue branch (lease TTL and per-condition-type park recheck), the typed daemon branch (eleven cadence, transport, and socket keys), the typed coordinator branch (six supervision policy keys), and the typed poll branch (per-platform base, maximum, and minimum spacing), the typed compaction branch (enabled, number soft-limit-tokens, boundary flags, and role/profile/model override maps with a scope-selecting fail-closed resolver), source restrictions, reset and warning semantics, real origin evidence, the config inspection command in human and machine modes, the per-layer prior-identity read fallback for the two repository-owned layers, and nine classified config errors."
 links:
-  related_changes: ["GH-173", "GH-181", "GH-182", "GH-175", "GH-176", "GH-227", "GH-224", "GH-225", "GH-251", "GH-233", "GH-234", "GH-235", "GH-237", "GH-238", "GH-241", "GH-277", "GH-280", "GH-286", "GH-288", "GH-300", "GH-320", "GH-299", "GH-335", "GH-347", "GH-348", "GH-350", "GH-365", "GH-394", "GH-404", "GH-412", "GH-413", "GH-419", "GH-422", "GH-426", "GH-464", "GH-436", "GH-427", "GH-437", "GH-472", "GH-480", "GH-482", "GH-520", "GH-521", "GH-528", "GH-529", "GH-532", "GH-541", "GH-568", "GH-571", "GH-582"]
+  related_changes: ["GH-173", "GH-181", "GH-182", "GH-175", "GH-176", "GH-227", "GH-224", "GH-225", "GH-251", "GH-233", "GH-234", "GH-235", "GH-237", "GH-238", "GH-241", "GH-277", "GH-280", "GH-286", "GH-288", "GH-300", "GH-320", "GH-299", "GH-335", "GH-347", "GH-348", "GH-350", "GH-365", "GH-394", "GH-404", "GH-412", "GH-413", "GH-419", "GH-422", "GH-426", "GH-464", "GH-436", "GH-427", "GH-437", "GH-472", "GH-480", "GH-482", "GH-520", "GH-521", "GH-528", "GH-529", "GH-532", "GH-541", "GH-568", "GH-571", "GH-582", "GH-565"]
   related_decisions: ["ADR-0003", "ADR-0008", "TDR-0003", "TDR-0021", "TDR-0042", "TDR-0050", "TDR-0051", "PDR-0006", "TDR-0056", "TDR-0057", "TDR-0059", "TDR-0082", "TDR-0089", "TDR-0091", "TDR-0094"]
 ---
 
@@ -344,6 +344,16 @@ The production catalog declares a typed `merge` branch:
 
 Every merge key reports its own per-value origin evidence, and a declared list replaces the earlier list. See
 [Merge and Verify Deploy](feature-merge-verify-deploy.md).
+
+## The landing configuration branch
+
+The production catalog declares a typed landing branch with one boolean leaf:
+`landing.engine-owned`, with default false: absent resolves false (shadow
+decisions only, no landing or wake), true enables engine-owned landing and the
+gate wake, and a non-boolean value is refused `config.value.invalid` at
+`landing.engine-owned`. The landing branch contributes exactly one operator key
+so the operator configuration key count is 139; no other configuration key or
+branch is added. See [Merge and Verify Deploy](feature-merge-verify-deploy.md).
 
 ## The verify configuration branch
 
