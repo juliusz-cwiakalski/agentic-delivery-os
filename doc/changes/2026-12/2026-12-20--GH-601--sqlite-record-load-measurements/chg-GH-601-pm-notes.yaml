@@ -40,3 +40,6 @@ notes:
   - text: "Gates range-lint verdict before the quality-gates battery: `./scripts/lint-commit-range.sh --base main-tools` -> VERDICT PASS, 22 commits in range at head 173f4abef895bf9ce777e1b8d114d99ca1e6c3f0, 0 offending commits, 0 rules hit, mode none; commitlint binary node_modules/.bin/commitlint origin repository-local, merge-base 4018df2080442b8d1ea17dc72dacae70c552b3f7 ref refs/remotes/origin/main-tools. Next: single quality-gates battery via @runner."
     type: info
     date: "2026-12-20"
+  - text: "Gates quality-gates outcome PASS at head 63f384179f10b2216f419241a8b48df114bd17a3 (delivery.quality-gates.v1 recorded by @runner via `jaiship verify gates GH-601 --quality-gates`): aggregate selected/executed/passed 17220/17220/17220, failed 0, skipped 0; all 8 gates pass (tests, lint, format, typecheck, boundaries, prompt-conformance, help-guide-coverage, exports-parity). Accommodations without changing tests or budgets: TMPDIR=$PWD/tmp/tmpdir, GIT_CONFIG_GLOBAL=/dev/null with commit.gpgsign=false/tag.gpgsign=false, BUN_OPTIONS='--timeout=60000 --max-concurrency=8', JAISHIP_STATE_FENCE_WAIT_MS=30000. Log tmp/tmpdir/gh601-logs/2026-12-20/212009-verify-gates-GH-601.log. Range-lint PASS recorded separately. Next: workflow next to complete gates and enter dod."
+    type: info
+    date: "2026-12-20"
