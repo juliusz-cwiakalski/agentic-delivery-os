@@ -735,7 +735,7 @@ export const DISPATCH_LANE_RECORD_KIND = "dispatch.lane" as const;
 export const DISPATCH_LANE_PAYLOAD_SCHEMA = "delivery.dispatch.lane.v1" as const;
 export const DISPATCH_LANE_KEY_PREFIX = "dispatch.lanes:" as const;
 
-/** The closed lane states: one active record per acquisition, one terminal per classification. */
+/** The closed lane states: one active record per acquisition, one further active stop record when a lane stops at gates and continues, and one terminal per final classification (GH-596, TDR-0097). */
 export const DISPATCH_LANE_STATES = ["active", "terminal"] as const;
 
 export type DispatchLaneState = (typeof DISPATCH_LANE_STATES)[number];

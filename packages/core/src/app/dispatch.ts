@@ -1761,7 +1761,9 @@ const runDispatchOnce = async (
     }
 
     // GH-347 F-6, DEC-5, TDR-0052 — the in-process bounded loop. One dispatch
-    // owns one or more iterations; a clean session exit is ALWAYS terminal, and
+    // owns one or more iterations; a clean session exit is ALWAYS terminal
+    // except a recorded environmental gate stop, re-admitted at most twice and
+    // counted only by readmissionCount, never as a restart (GH-596, TDR-0097);
     // only a corroborated liveness stall or a harness-reported timeout is
     // restart-eligible. Each restarted iteration appends its active lane record
     // and one `economics.restart`, never an attempt record.
