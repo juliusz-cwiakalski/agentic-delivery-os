@@ -28,16 +28,15 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { parseDocument } from "yaml";
 import {
   capsulePhaseEventKey,
   DELIVERY_STATIC_CHECK_BUDGET_MS,
+  evidenceVaultRules,
   extractFirstFailingFile,
   failingDiagnosticExcerpt,
   gateRunOutputTail,
   obligationEnvironmentFingerprint,
 } from "@delivery-os/core";
-import { evidenceVaultRules } from "@delivery-os/core";
 import type {
   BrandIdentity,
   CapsuleEvent,
@@ -45,6 +44,7 @@ import type {
   ContractYamlPort,
   CredentialPort,
 } from "@delivery-os/core/contracts";
+import { parseDocument } from "yaml";
 import { createNodeEvidenceVaultStore } from "../../packages/adapters/src/host/evidence-vault";
 import {
   createWorkflowCommandDefinition,
@@ -778,6 +778,7 @@ describe("TC-43 the tool records each state completion when its guard passes", (
         { gateId: "tests", verdict: "pass", reason: evidenceReason },
         { gateId: "lint", verdict: "pass", reason: evidenceReason },
       ],
+      waitSeconds: 0,
     });
 
     // The real fold completes gates over the recorded outcome. The completion

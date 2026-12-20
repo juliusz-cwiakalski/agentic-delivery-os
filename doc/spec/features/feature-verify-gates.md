@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the additive non-head `--quality-gates` lifecycle recorder that runs `package.json` `scripts.check` once, reads parsed test-execution counts and recorded obligation statuses for the execution-evidence gate when composed, and appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite while writing no merge record and reading no ledger or CI, its green post-record exit `0` with a bounded deterministic `--quality-gates` human summary and the `post-success-render-failed` warning identity on a post-record presentation failure, the two-leg obligation runner and its closed statuses and red kinds, audited obligation waivers, the obligation watchlist and its owner gates, the reviewer's fault-set and removal mutation check, and the host-level evidence vault with provenance, trust levels, retention, caps and availability, the declared fast and full gate tiers with their gate-set identities, the product tree, merge-base and toolchain identities with their exclusion rule, the identity-scoped reuse of a green full-tier outcome, and the `verify gate-run` verb, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits."
 links:
-  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-617"]
+  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-582", "GH-617"]
   related_decisions: ["ADR-0003", "ADR-0006", "TDR-0005", "TDR-0032", "TDR-0094"]
   contracts:
     - "packages/core/src/contracts/verify-gates.ts"
@@ -195,6 +195,57 @@ outcome. The two identities stay distinct: the merge transaction still requires
 its own fresh full `delivery.merge.gates.v1` battery, and a green
 `delivery.quality-gates.v1` outcome never satisfies the merge's freshness
 envelope ([Merge and Verify Deploy](feature-merge-verify-deploy.md)).
+
+**Recorder concurrency limit and slot admission.** The recorder caps concurrent
+lifecycle quality-gates batteries on one host root under
+`verify.max-concurrent-gate-batteries` (integer >= 1, shipped default 2; an
+absent or partial `verify` declaration resolves to 2, a non-integer or value
+below 1 is refused `config.value.invalid` at that key before any slot
+acquisition or aggregate start, and a non-number is refused at the configuration
+schema layer as `config.value.invalid`). The limit governs only the lifecycle
+recorder `verify gates <ref> --quality-gates`. A slot is one numbered slot file,
+`slot-01` to `slot-<limit>`, under `<hostRoot>/gate-battery-slots/` under the
+resolved host root, shared by lifecycle recorder invocations on that host using
+that host root. A per-directory exclusive `.lock` file serializes stale
+reaping, claiming and release across recorder processes: the lock records the
+owner pid and a token, its acquisition waits up to 30 s, and a lock whose owner
+pid is dead or an unparseable lock older than 5 s is stolen through a verified
+atomic-rename swap that compares the observed lock content and restores a
+fresher lock. Acquisition claims a numbered slot with an exclusive create
+(`wx`, mode 0600) that is itself the admission, so there is no count-then-claim
+race; an `EEXIST` moves to the next numbered slot. Its holder `{ changeRef, pid,
+acquiredAt }` is published through a temporary file and atomic rename, so a
+written holder is complete and visible in the `heldBy` holder list and the
+waiting line. Each acquisition first reaps stale dead-pid holder records whose
+recorded pid is not alive through the injected process-liveness check, while a
+live holder pid is never reaped, and reaps a corrupt or empty holder file only
+after a 30 s grace (30 000 ms); release removes the claimed holder file in a
+`finally` around the aggregate on pass, fail, timeout and throw. A lock failure
+or slot-store read or write failure refuses `verify.gates.unavailable` before
+the aggregate runs and appends no `gate.outcome`.
+
+When no numbered slot can be claimed because the configured limit of live
+holders is reached, the recorder emits exactly one waiting line before its
+first sleep, within 1 s (`GATE_BATTERY_WAIT_LINE_BOUND_MS` 1000 ms) of first
+being blocked, in the format `waiting for a gate battery slot (limit <limit>;
+held by <sorted holder lane change refs joined by ", ">)`, naming the limit and
+the holder lane change refs (the resolved configured value); production writes
+one redacted line to the invocation's stderr stream keeping stdout JSON valid. The line is not repeated when holders change and no maximum wait timeout
+is added. The recorder uses `GATE_BATTERY_POLL_INTERVAL_MS` 5000 ms and polls no
+faster than 5000 ms between acquisition attempts. Waiting duration is
+measured with the injected clock from before the first acquisition attempt to
+acquisition, and the lifecycle `gate.outcome` payload records `waitSeconds` as
+`Math.round(waitedMs / 1000)`, a non-negative integer, 0 for an immediate call
+that emits no waiting line; `waitSeconds` is the optional sixth wait-record key
+while the five provenance keys `tier`, `productTreeHash`, `baseTreeHash`,
+`toolchainHash` and `reusedFromSha` stay unchanged.
+
+The merge battery `verify gates <ref>`, the `--head` read, `verify gate-run`
+including `--tier full`, a direct `pnpm check` and green-outcome reuse take no
+slot, emit no waiting line and are uncoordinated and unchanged. Different host
+roots (for example an isolated `JAISHIP_STATE_DIR`) do not coordinate with each
+other, so the rule is a recorder limit and not a host-wide guarantee for every
+battery starter.
 
 ### Held-landing evaluation
 

@@ -71,6 +71,7 @@ describe("TC-SMAP-001 the suite constants are declared exactly once", () => {
       "tiers",
       "evidence-paths",
       "preflight-max-concurrent-commands",
+      "max-concurrent-gate-batteries",
     ]);
     const mapField = verify.fields["suite-map"];
     expect(mapField?.type).toBe("object");
@@ -94,6 +95,9 @@ describe("TC-SMAP-001 the suite constants are declared exactly once", () => {
     const preflightCapField = verify.fields["preflight-max-concurrent-commands"];
     expect(preflightCapField?.type).toBe("number");
     expect(preflightCapField?.default).toBeUndefined();
+    const gateBatteryLimitField = verify.fields["max-concurrent-gate-batteries"];
+    expect(gateBatteryLimitField?.type).toBe("number");
+    expect(gateBatteryLimitField?.default).toBeUndefined();
     const text = read("packages/core/src/config/catalog.ts");
     expect(text.split("verify: VERIFY_BRANCH").length - 1).toBe(1);
   });
