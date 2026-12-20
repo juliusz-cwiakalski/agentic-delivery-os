@@ -9200,10 +9200,12 @@ describe("GH-615 TC-04 the declared wall-clock budget suites keep timeouts, obse
 /**
  * GH-615 TC-05 — the four reconciled documents state the two-phase battery
  * (bunfig ignore restatement, runner-side missing-path check, declared order
- * not execution, host residual, state-fence-wait outside the list), the
- * per-test timeout policy (both forms, import reach, 30 000 ms floor,
- * observability), injected-clock park coverage and the TDR-0097 citation,
- * with last_updated: 2026-12-19 and related_changes including GH-615.
+ * not execution, host residual, state-fence-wait outside the list, and the
+ * affected-tests map exact/directory suite selection excluding declared tests
+ * from the regular step-two child into the final serial child), the per-test
+ * timeout policy (both forms, import reach, 30 000 ms floor, observability),
+ * injected-clock park coverage and the TDR-0097 citation, with
+ * last_updated: 2026-12-19 and related_changes including GH-615.
  */
 const GH615_DOC_PAGES = [
   "doc/spec/features/feature-peak-pausing.md",
@@ -9247,6 +9249,9 @@ const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
       "fixed declared baseline of six preserved 20 000 ms files",
       "tests/conformance/daemon-mount/real-reentry.test.ts",
       "restored HARD_TIMEOUT_MS = 20_000 is passed positionally to TC-DAEMON-039",
+      "When a changed path's affected-tests map entry selects an exact declared suite path or a directory suite containing a declared wall-clock budget test",
+      "every selected declared wall-clock budget test is excluded from the regular step-two child and runs only in the final serial child with --max-concurrency=1 and the declared existence check on both run-affected arms",
+      "the regular step-two child carries repeated --path-ignore-patterns occurrences for the bunfig ignore patterns and the declared suites",
     ],
   },
   {
@@ -9279,6 +9284,9 @@ const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
       "fixed declared baseline of six preserved 20 000 ms files",
       "tests/conformance/daemon-mount/real-reentry.test.ts",
       "restored HARD_TIMEOUT_MS = 20_000 is passed positionally to TC-DAEMON-039",
+      "When a changed path's affected-tests map entry selects an exact declared suite path or a directory suite containing a declared wall-clock budget test",
+      "every selected declared wall-clock budget test is excluded from the regular step-two child and runs only in the final serial child with --max-concurrency=1 and the declared existence check on both run-affected arms",
+      "the regular step-two child carries repeated --path-ignore-patterns occurrences for the bunfig ignore patterns and the declared suites",
     ],
   },
   {
@@ -9309,6 +9317,9 @@ const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
       "fixed declared baseline of six preserved 20 000 ms files",
       "tests/conformance/daemon-mount/real-reentry.test.ts",
       "restored HARD_TIMEOUT_MS = 20_000 is passed positionally to TC-DAEMON-039",
+      "When a changed path's affected-tests map entry selects an exact declared suite path or a directory suite containing a declared wall-clock budget test",
+      "every selected declared wall-clock budget test is excluded from the regular step-two child and runs only in the final serial child with --max-concurrency=1 and the declared existence check on both run-affected arms",
+      "the regular step-two child carries repeated --path-ignore-patterns occurrences for the bunfig ignore patterns and the declared suites",
     ],
   },
   {
@@ -9342,6 +9353,9 @@ const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
       "six preserved 20 000 ms files held as a fixed declared baseline in the check, never derived from the scanned tree",
       "tests/conformance/daemon-mount/real-reentry.test.ts",
       "restored HARD_TIMEOUT_MS = 20_000 is passed positionally to TC-DAEMON-039",
+      "When a changed path's affected-tests map entry selects an exact declared suite path or a directory suite containing a declared wall-clock budget test",
+      "every selected declared wall-clock budget test is excluded from the regular step-two child and runs only in the final serial child with --max-concurrency=1 and the declared existence check on both run-affected arms",
+      "the regular step-two child carries repeated --path-ignore-patterns occurrences for the bunfig ignore patterns and the declared suites",
     ],
   },
 ];
