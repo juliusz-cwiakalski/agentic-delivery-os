@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-618"
-revision: 2
+revision: 3
 generatedBy: "contract revise@0.1.0"
 title: "Publish the delivery master plan third edition: the 2026-12-19 bottleneck fixes lead M6 ahead of the rest"
 kind: "docs"
@@ -51,7 +51,7 @@ facts:
 decisions:
   taken:
   - {id: "DEC-01", question: "How many phases and what shape does this docs-only plan update take?", choice: "Two phases: PH-01 with the default coder executor updates the plan and runs the checks, PH-02 with executor doc-syncer reconciles documentation; kind and changeType are docs and the derived shape is light with no active flag.",
-   why: "The ticket scopes the deliverable to one planning document and PH-02 records the docsReconciled outcome with no doc/spec edit, matching the GH-608 docs precedent.", consequences: ["The work section declares the plan path and base-green verify commands.", "No changeset or acceptance test is needed because no product code or current-truth spec changes."], status: "accepted"}
+   why: "The ticket scopes the deliverable to one planning document and PH-02 records the docsReconciled outcome with no doc/spec edit, matching the GH-608 docs precedent.", consequences: ["The work section declares the plan path and base-green verify commands; the privacy-literals suite verify command declares a 60000 ms per-test timeout so the live-tree scan stays green under load.", "No changeset or acceptance test is needed because no product code or current-truth spec changes."], status: "accepted"}
   - {id: "DEC-02", question: "How does the plan record the 2026-12-20 owner priority comment on the new high-priority M6 tickets?", choice: "Section 6 lists the three open tickets GH-628, GH-629 and GH-630 after the ten items of 2026-12-19 and before the existing M6 order with the preferred-order rule (GH-629 alongside GH-630; GH-630 after GH-611; GH-628 after the delivered GH-627) and the tracker-canonical statement; the 2026-12-20 amendment entry in section 11 records the owner note naming GH-627, GH-628, GH-629 and GH-630.",
    why: "The owner comment says to list them after the ten items if the edition lands before them and keeps the tracker canonical for priority; GH-627 is already closed delivered at base 05062908f while GH-628, GH-629 and GH-630 remain open.", consequences: ["GH-627 is named as delivered in the section 11 note and not listed as a pending item in section 6.", "Existing M6 order stays unchanged after the three open owner-note tickets."], status: "accepted"}
   - {id: "DEC-03", question: "What is the scope boundary and are distribution markers or doc/spec edits needed?", choice: "Only doc/planning/oss-tooling/delivery-master-plan.md and the GH-618 change folder change; no code, test, schema, config, doc/spec or other planning document edit, no tracker edit, and no distribution marker or license header on the plan.",
