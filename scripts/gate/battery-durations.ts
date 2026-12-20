@@ -1228,6 +1228,7 @@ export type SelectiveRunOptions = {
   readonly loadMap?: (path: string) => string | undefined;
   readonly childRunner?: ChildRunner;
   readonly pathExists?: PathExists;
+  readonly preCheck?: PreCheck;
   readonly ensureDirectory?: (absolutePath: string) => void;
   readonly writeTimingText?: (absolutePath: string, text: string) => void;
   readonly readTimingText?: (absolutePath: string) => string | undefined;
@@ -1281,6 +1282,15 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
   const childRunner = options.childRunner ?? defaultSpawnChild;
   const invocations: string[][] = [];
 
+  if (options.preCheck !== undefined) {
+    const answer = options.preCheck({ root });
+    if (answer.verdict !== "satisfied") {
+      writeDiagnostic(answer.message);
+      return { exitCode: answer.exitCode, executed: [], remainder: [], invocations };
+    }
+    if (answer.message.length > 0) writeDiagnostic(answer.message);
+  }
+
   const evaluation = evaluateDeclaration({ ...options, base });
   const runWholeBattery = async (reason: string): Promise<SelectiveRunOutcome> => {
     write(`whole battery will run: ${reason}`);
@@ -1294,25 +1304,55 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
       writeDiagnostic(diagnostic);
       return { exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, executed: [], remainder: [], invocations };
     }
-    const childArguments = ["test", `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`, TIMING_FLAGS[1]];
+    const timingArguments = [`${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`, TIMING_FLAGS[1]];
+    const childArguments = ["test", ...timingArguments, ...pathIgnoreArguments()];
     invocations.push([...childArguments]);
-    const child = await childRunner({
+    const mainChild = await childRunner({
       arguments: childArguments,
       timingPath: TIMING_PATH_RELATIVE,
       root,
     });
+    const pathExists = options.pathExists ?? defaultPathExists(root);
+    const missing = missingDeclaredSuites(WALL_CLOCK_BUDGET_SUITES, pathExists);
+    if (missing.length > 0) {
+      const diagnostic = missingDeclaredPathDiagnostic(missing);
+      writeDiagnostic(diagnostic);
+      return {
+        exitCode: mainChild.code !== 0 ? mainChild.code : PRE_SPAWN_FAILURE_EXIT_CODE,
+        ...(evaluation.failOpen === undefined ? {} : { failOpen: evaluation.failOpen }),
+        executed: [],
+        remainder: [],
+        invocations,
+      };
+    }
+    const finalChildArguments = [
+      "test",
+      "--max-concurrency=1",
+      ...timingArguments,
+      ...WALL_CLOCK_BUDGET_SUITES,
+    ];
+    invocations.push([...finalChildArguments]);
+    const finalChild = await childRunner({
+      arguments: finalChildArguments,
+      timingPath: TIMING_PATH_RELATIVE,
+      root,
+    });
+    const exitCode = mainChild.code !== 0 ? mainChild.code : finalChild.code;
+    write(
+      `wall-clock budget suites (declared order, not Bun's sorted execution order): ${WALL_CLOCK_BUDGET_SUITES.join(", ")}`,
+    );
     reportTiming({
       root,
       timingRelative: TIMING_PATH_RELATIVE,
       mapText: (options.loadMap ?? defaultLoadMap(root))(DATA_FILE_RELATIVE),
       budgetOverrideMs: undefined,
-      childCode: child.code,
+      childCode: exitCode,
       readTimingText,
       write,
       writeDiagnostic,
     });
     return {
-      exitCode: child.code,
+      exitCode,
       ...(evaluation.failOpen === undefined ? {} : { failOpen: evaluation.failOpen }),
       executed: [],
       remainder: [],
@@ -1341,6 +1381,7 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
     `--changed=${base}`,
     `${TIMING_FLAG_PREFIX}${AFFECTED_TIMING_PATH_RELATIVE}`,
     TIMING_FLAGS[1],
+    ...pathIgnoreArguments(),
   ];
   invocations.push([...stepOneArguments]);
   const stepOne = await childRunner({
@@ -1350,7 +1391,11 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
   });
 
   const executedReport = readExecutedSuites(readTimingText(stepOneAbsolute));
-  const executed = executedReport.readable ? executedReport.suites : [];
+  const executed = executedReport.readable
+    ? executedReport.suites.filter(
+        (suite) => !(WALL_CLOCK_BUDGET_SUITES as readonly string[]).includes(suite),
+      )
+    : [];
   const plan = planSelection({ declared, executed });
 
   if (executedReport.readable && executed.length > 0) {

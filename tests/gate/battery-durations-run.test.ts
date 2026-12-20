@@ -851,7 +851,15 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
       });
       expect(outcome.exitCode).toBe(0);
       expect(calls.length).toBe(2);
-      expect(calls[0]).toContain("--changed=refs/heads/example-base");
+      const stepOne = calls[0] ?? [];
+      expect(stepOne).toContain("--changed=refs/heads/example-base");
+      const stepOneIgnores = stepOne.filter((token) =>
+        token.startsWith(`${PATH_IGNORE_PATTERNS_FLAG}=`),
+      );
+      expect(stepOneIgnores).toEqual(
+        wallClockIgnorePatterns().map((pattern) => `${PATH_IGNORE_PATTERNS_FLAG}=${pattern}`),
+      );
+      expect(stepOne).toContain(`${PATH_IGNORE_PATTERNS_FLAG}=${suite}`);
       expect(calls[1]).toEqual(["test", "--max-concurrency=1", suite]);
       expect(outcome.remainder).toEqual([suite]);
     } finally {
@@ -884,6 +892,129 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
       expect(diagnostics.join("\n")).toContain(suite);
     } finally {
       rmSync(missingRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("the fail-open whole-battery arm runs the same two children with exclusions, existence seam, one pre-check and merged timing", async () => {
+    const root = scratchRoot();
+    try {
+      const calls: string[][] = [];
+      const events: string[] = [];
+      const existsCalls: string[] = [];
+      const lines: string[] = [];
+      let preChecks = 0;
+      const outcome = await runAffected({
+        base: "refs/heads/example-base",
+        root,
+        git: (arguments_) => ({
+          status: 0,
+          stdout: arguments_[2]?.endsWith("...HEAD") ? "docs/unplaced.md\n" : "",
+        }),
+        loadMap: loadMapOf(DECLARED_MAP),
+        pathExists: (suite) => {
+          existsCalls.push(suite);
+          events.push(`exists-${String(existsCalls.length)}`);
+          return true;
+        },
+        preCheck: () => {
+          preChecks += 1;
+          events.push("precheck");
+          return { verdict: "satisfied", exitCode: 0, message: "satisfied" };
+        },
+        childRunner: (input) => {
+          events.push(`child-${String(calls.length)}`);
+          calls.push([...input.arguments]);
+          if (calls.length === 1) {
+            mergeTiming(input.root, input.timingPath, {
+              "tests/behaviour/main-only.test.ts": 1200,
+            });
+          } else {
+            mergeTiming(input.root, input.timingPath, {
+              "tests/behaviour/daemon-foreground-stop-latency.test.ts": 3000,
+            });
+          }
+          return { code: 0 };
+        },
+        write: (line) => lines.push(line),
+        writeDiagnostic: () => undefined,
+      });
+
+      expect(outcome.failOpen).toBe("unplaced-path");
+      expect(preChecks).toBe(1);
+      expect(events[0]).toBe("precheck");
+      expect(events.filter((event) => event === "precheck")).toHaveLength(1);
+      expect(calls.length).toBe(2);
+      expect(existsCalls).toEqual([...WALL_CLOCK_BUDGET_SUITES]);
+      expect(events.indexOf("child-0")).toBeLessThan(events.indexOf("exists-1"));
+      expect(events.indexOf("exists-3")).toBeLessThan(events.indexOf("child-1"));
+      expect(outcome.exitCode).toBe(0);
+
+      const main = calls[0] ?? [];
+      expect(main[0]).toBe("test");
+      expect(main).not.toContain("--changed=refs/heads/example-base");
+      expect(main).toContain(`${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`);
+      expect(main).toContain(TIMING_FLAGS[1]);
+      const ignoreTokens = main.filter((token) =>
+        token.startsWith(`${PATH_IGNORE_PATTERNS_FLAG}=`),
+      );
+      expect(ignoreTokens).toEqual(
+        wallClockIgnorePatterns().map((pattern) => `${PATH_IGNORE_PATTERNS_FLAG}=${pattern}`),
+      );
+      expect(main).not.toContain("tests/behaviour/state-fence-wait.test.ts");
+
+      const final = calls[1] ?? [];
+      expect(final).toEqual([
+        "test",
+        "--max-concurrency=1",
+        `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
+        TIMING_FLAGS[1],
+        ...WALL_CLOCK_BUDGET_SUITES,
+      ]);
+      expect(outcome.invocations).toEqual([main, final]);
+
+      const output = lines.join("\n");
+      expect(output).toContain("whole battery will run: ");
+      expect(output).toContain("declared order");
+      const table = lines.find((line) => line.includes("Per-file test durations")) ?? "";
+      const rows = mainRows(table);
+      expect(rows.filter((row) => row[1] === "tests/behaviour/main-only.test.ts")).toHaveLength(1);
+      expect(
+        rows.filter((row) => row[1] === "tests/behaviour/daemon-foreground-stop-latency.test.ts"),
+      ).toHaveLength(1);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("the fail-open whole-battery arm refuses a missing declared path by name before the final child", async () => {
+    const missingSuite = "tests/behaviour/projects-performance.test.ts";
+    const root = scratchRoot();
+    try {
+      const calls: string[][] = [];
+      const diagnostics: string[] = [];
+      const outcome = await runAffected({
+        base: "refs/heads/example-base",
+        root,
+        git: (arguments_) => ({
+          status: 0,
+          stdout: arguments_[2]?.endsWith("...HEAD") ? "docs/unplaced.md\n" : "",
+        }),
+        loadMap: loadMapOf(DECLARED_MAP),
+        pathExists: (suite) => suite !== missingSuite,
+        childRunner: (input) => {
+          calls.push([...input.arguments]);
+          return { code: 0 };
+        },
+        write: () => undefined,
+        writeDiagnostic: (line) => diagnostics.push(line),
+      });
+      expect(calls.length).toBe(1);
+      expect(calls[0]).not.toContain("--changed=refs/heads/example-base");
+      expect(outcome.exitCode).not.toBe(0);
+      expect(diagnostics.join("\n")).toContain(missingSuite);
+      expect(outcome.failOpen).toBe("unplaced-path");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

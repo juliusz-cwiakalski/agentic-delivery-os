@@ -114,6 +114,14 @@ const runBatterySource = (): string => {
   return source.slice(start, end);
 };
 
+const runAffectedSource = (): string => {
+  const source = sourceOfTool();
+  const start = source.indexOf("export const runAffected");
+  const end = source.indexOf("export const parseBaseArguments");
+  if (start < 0 || end <= start) throw new Error("runAffected source not found");
+  return source.slice(start, end);
+};
+
 const importSpecifiers = (source: string): string[] =>
   [...source.matchAll(/(?:from|import)\s+"([^"]+)"/g)].map((match) => match[1] ?? "");
 
@@ -1020,6 +1028,37 @@ describe("GH-615 the battery runner's declared wall-clock serial section", () =>
     expect(runSource).toContain("WALL_CLOCK_BUDGET_SUITES.join(");
     expect(runSource).toMatch(/TIMING_FLAGS\[0\]\}=\$\{TIMING_PATH_RELATIVE\}/u);
     const source = sourceOfTool();
+    expect(source).toContain(
+      'const finalArguments = ["test", "--max-concurrency=1", ...budgetRemainder]',
+    );
+    expect(source).toContain("missingDeclaredSuites(budgetRemainder, pathExists)");
+  }, 30_000);
+
+  test("both run-affected arms route declared suites through the two-phase serial section", () => {
+    const source = sourceOfTool();
+    const affectedSource = runAffectedSource();
+    expect(affectedSource).toContain(
+      'const childArguments = ["test", ...timingArguments, ...pathIgnoreArguments()]',
+    );
+    expect(affectedSource).toContain("missingDeclaredSuites(WALL_CLOCK_BUDGET_SUITES, pathExists)");
+    expect(affectedSource).toContain("options.preCheck({ root })");
+    const preCheckIndex = affectedSource.indexOf("options.preCheck({ root })");
+    const mainIndex = affectedSource.indexOf("const mainChild = await childRunner");
+    const existsIndex = affectedSource.indexOf(
+      "missingDeclaredSuites(WALL_CLOCK_BUDGET_SUITES, pathExists)",
+    );
+    const finalIndex = affectedSource.indexOf("const finalChild = await childRunner");
+    expect(preCheckIndex).toBeGreaterThanOrEqual(0);
+    expect(mainIndex).toBeGreaterThan(preCheckIndex);
+    expect(existsIndex).toBeGreaterThan(mainIndex);
+    expect(finalIndex).toBeGreaterThan(existsIndex);
+    expect(affectedSource).toContain("mainChild.code !== 0 ? mainChild.code : finalChild.code");
+    expect(affectedSource).toMatch(
+      /const stepOneArguments = \[[\s\S]*?\.\.\.pathIgnoreArguments\(\)/u,
+    );
+    expect(affectedSource).toContain(
+      "!(WALL_CLOCK_BUDGET_SUITES as readonly string[]).includes(suite)",
+    );
     expect(source).toContain(
       'const finalArguments = ["test", "--max-concurrency=1", ...budgetRemainder]',
     );
