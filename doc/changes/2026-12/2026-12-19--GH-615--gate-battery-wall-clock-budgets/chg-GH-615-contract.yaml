@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-615"
-revision: 54
+revision: 55
 generatedBy: "contract path-sync@0.1.0"
 title: "Serialize wall-clock budget tests, declare test timeouts and inject the park clock"
 kind: "fix"
@@ -290,14 +290,12 @@ work:
         - id: "PH-06-S03"
           action: "Verify release and spec reconciliation: run cmd-gate-suite, cmd-park-clock, cmd-daemon-latency, cmd-projects-performance, cmd-peak-suite, cmd-docs and cmd-typecheck green; confirm the five-package minor changeset with testkit absent; confirm TDR-0097 and its 00-index row committed in 41744fcbd are unchanged and read-only; confirm the changed docs reconcile the behaviour and cite TDR-0097; confirm readiness-review iter-1 (cef33375e), iter-2 (eeae884f) and iter-3 (f98812782) artifacts stay unchanged and read-only; run ts-aggregate (pnpm check) exit 0; rollback reverts runner, tests, docs and changeset commits without rewriting TDR-0097 or its index row."
           paths:
-            - {path: ".changeset/gh-615-gate-battery-wall-clock-budgets-minor.md", access: "read"}
             - {path: "doc/spec/features/feature-peak-pausing.md", access: "read"}
             - {path: "doc/spec/features/feature-quality-gates-and-pr.md", access: "read"}
             - {path: "doc/spec/nonfunctional.md", access: "read"}
             - {path: ".ai/rules/testing-strategy.md", access: "read"}
             - {path: "doc/decisions/TDR-0097-serial-wall-clock-budget-section-and-test-timeouts.md", access: "read"}
             - {path: "doc/decisions/00-index.md", access: "read"}
-            - {path: "tests/checks/doc-conformance.test.ts", access: "read"}
             - {path: "doc/changes/2026-12/2026-12-19--GH-615--gate-battery-wall-clock-budgets/readiness-review/readiness-iter-1.md", access: "read"}
             - {path: "doc/changes/2026-12/2026-12-19--GH-615--gate-battery-wall-clock-budgets/readiness-review/readiness-iter-1-findings.yaml", access: "read"}
             - {path: "doc/changes/2026-12/2026-12-19--GH-615--gate-battery-wall-clock-budgets/readiness-review/readiness-iter-2.md", access: "read"}
