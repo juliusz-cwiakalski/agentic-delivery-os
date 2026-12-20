@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-629"
-revision: 1
+revision: 2
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -15,4 +15,12 @@ handovers:
       - "Tail-window fold counts only recent pending on a mature shard."
     nextInputs:
       - "PH-02 reconciles feature-state-layer.md; PH-03 adds changeset."
+    evidence: []
+  - phase: "PH-02"
+    done:
+      - "PH-02-S01: reconcile async outbox bounded tail spec."
+    deviations: []
+    openRisks: []
+    nextInputs:
+      - "PH-03 adds changeset and confirms gates."
     evidence: []
