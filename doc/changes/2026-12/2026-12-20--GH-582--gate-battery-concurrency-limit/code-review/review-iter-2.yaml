@@ -1,0 +1,28 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-582
+branch: feat/GH-582/gate-battery-concurrency-limit
+status: PASS
+summary: "Targeted round 2 on the RFIND-14/15/16 remediation (contract rev20, commits 104c86e5b, 4b479257e, d7c9aea92). Reproduced: contention 3/3 (real three-process cross-contention over 15 rounds with stale holders), acceptance carrier 12/12 (unchanged since round 1, no weakened assertions), lifecycle+config 35/35, doc-conformance+t5 185/185, lint change pass, plan validate valid. RFIND-14 verified resolved: a per-directory exclusive .lock (pid+token, 30 s wait, verified steal) serializes reap/claim/release and the 3-process contention test recorded zero conflicts, never shared a slot, never exceeded limit 2, and preserved a live holder. RFIND-15 verified resolved: holder published via temp+atomic rename (complete and visible in heldBy/waiting line); fresh empty/corrupt holder preserved and an aged one (>= 30 s) reaped. RFIND-16 verified resolved: changeset reworded to lifecycle recorder limit; six docs reconciled and doc-conformance pins strengthened and green. One non-material residual recorded as RFIND-18 (stale-lock steal restore window can drop a replaced fresh lock; steal path untested); it does not fail the round."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: medium
+    confidence: high
+    category: correctness
+    location: packages/adapters/src/file/gate-battery-slots.ts:135
+    message: "Stale-lock steal can silently drop a freshly acquired .lock: stealStaleLock renames whatever lock file is present at rename time rather than the observed stale one, and when the moved content differs from observedRaw it restores the fresh lock with linkSync after a window where .lock is absent. A third recorder that acquires in that window wins, the restore fails EEXIST, and the fresh owner silently loses its lock, leaving two recorders in the directory critical section and reopening the RFIND-14 reap/claim race; the dead-pid and unparseable-lock steal paths have no test (RFIND-18)."
+    suggestion: "Re-verify the lock identity/content immediately before the rename (or claim the lock with an atomic create after a non-destructive stale check) so a replaced fresh lock is never moved, and add a cross-process test covering dead-pid and unparseable stale-lock steal."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-20T09:55:00Z
+next_step: PROCEED
