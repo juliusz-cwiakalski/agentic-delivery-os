@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 88
-generatedBy: "contract revise@0.1.0"
+revision: 89
+generatedBy: "contract path-sync@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
 changeType: "fix"
@@ -303,7 +303,6 @@ work:
         - {path: "doc/guides/change-lifecycle.md", access: "read"}
         - {path: "doc/planning/oss-tooling/cli-command-registry.md", access: "read"}
         - {path: "package.json", access: "read"}
-        - {path: ".changeset/gh-614-quality-gates-bound-minor.md", edit: "add"}
         - {path: "tests/checks/operator-contract-invariance.test.ts", access: "read"}
         - {path: "tests/fixtures/dispatch/operator/contract-baseline.ts", access: "read"}
         - {path: "tests/structure/capsule-contract.test.ts", access: "read"}
@@ -325,7 +324,6 @@ work:
             - {path: "doc/spec/features/feature-verify-gates.md", access: "read"}
             - {path: "doc/spec/features/feature-state-layer.md", access: "read"}
             - {path: "package.json", access: "read"}
-            - {path: ".changeset/gh-614-quality-gates-bound-minor.md", edit: "add"}
             - {path: "tests/checks/operator-contract-invariance.test.ts", access: "read"}
             - {path: "tests/fixtures/dispatch/operator/contract-baseline.ts", access: "read"}
             - {path: "tests/structure/capsule-contract.test.ts", access: "read"}
