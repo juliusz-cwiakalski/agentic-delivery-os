@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 108
+revision: 109
 generatedBy: "contract revise@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
@@ -139,7 +139,7 @@ work:
       executor: "acceptance-author"
     - id: "PH-02"
       title: "Declare and resolve the adaptive quality-gates bound"
-      goal: "The typed verify catalog branch declares verify.quality-gates-bound-ms as a number; the pure resolver and host run-record parser resolve configured, adaptive (2.5x median of last five completed durations) and floor (3 600 000 ms) bounds and refuse invalid configured values config.value.invalid; the recorder reads the bound, passes it as the aggregate timeout, measures elapsedMs on the injected clock, prints boundMs and origin in a dedicated human renderer and machine data, and production reads the config key and host-local quality-gates-runs.jsonl run records and appends one compact JSON line per run atomically so parallel writers never interleave while the parser skips malformed or torn trailing lines; unit, catalog, CLI output, production-shape and multi-process concurrency-rehearsal tests cover the bound paths."
+      goal: "The typed verify catalog branch declares verify.quality-gates-bound-ms as a number; the pure resolver and host run-record parser resolve configured, adaptive (2.5x median of last five green verdict-pass completed durations, excluding failed, timed-out and legacy verdict-less records) and floor (3 600 000 ms) bounds and refuse invalid configured values config.value.invalid; the recorder reads the bound, passes it as the aggregate timeout, measures elapsedMs on the injected clock, prints boundMs and origin in a dedicated human renderer and machine data, and production reads the config key and host-local quality-gates-runs.jsonl run records and appends one compact JSON line with computed verdict per run atomically so parallel writers never interleave while the parser skips malformed, torn, failed, timed-out and legacy verdict-less lines; unit, catalog, CLI output, production-shape and multi-process concurrency-rehearsal tests cover the bound paths."
       criteria: ["AC-01", "AC-02"]
       paths:
         - "packages/core/src/contracts/verify-gates.ts"
@@ -175,7 +175,7 @@ work:
             - {path: "tests/checks/operator-contract-invariance.test.ts", access: "read"}
           verify: [{cite: "cmd-suite-map-contract"}, {cite: "cmd-operator-invariance"}, {cite: "cmd-content-inventory"}, {cite: "cmd-port-inventory"}, {cite: "cmd-typecheck"}]
         - id: "PH-02-S02"
-          action: "core/domain/verify-gates.ts: add re-exported resolveQualityGatesBoundMs(config, recordedDurationsMs) (positive configured else max(3600000, ceil(2.5*median last five positive durations)); invalid config.value.invalid naming verify.quality-gates-bound-ms), parseQualityGatesRunDurations(text) (delivery.quality-gates.run.v1 JSONL, skip torn lines, last five timedOut=false elapsedMs), and serializer; extend verify-gates command types/seams (steps, finishedSteps, readBound, recordRun, timeoutMs) and handler elapsedMs/boundMs/boundOrigin/steps in green data/gate.outcome and no-data failure detail; recordRun non-gating every run; update inventory."
+          action: "core/domain/verify-gates.ts: add exported resolveQualityGatesBoundMs(config, recordedDurationsMs) (positive configured else max(3600000, ceil(2.5*median last five green verdict-pass durations)); invalid config.value.invalid naming verify.quality-gates-bound-ms), parseQualityGatesRunDurations(text) (delivery.quality-gates.run.v1 JSONL; sample verdict pass + timedOut=false only; skip failed/legacy verdict-less/torn lines; last five elapsedMs), and verdict serializer; extend types/seams (steps, finishedSteps, readBound, recordRun verdict, timeoutMs) and handler green data/gate.outcome/no-data detail; recordRun non-gating every run; inventory."
           paths:
             - "packages/core/src/domain/verify-gates.ts"
             - "packages/core/src/domain/index.ts"
@@ -184,14 +184,14 @@ work:
             - "tests/structure/content-inventory.test.ts"
           verify: [{cite: "cmd-content-inventory"}, {cite: "cmd-typecheck"}]
         - id: "PH-02-S03"
-          action: "In packages/cli/src/commands/verify.ts add quality-gates human renderer (target=gates mode=quality-gates) printing boundMs/origin, elapsedMs, finished steps and suite verdict/reason without absent citation fields; extend tests/behaviour/quality-gates-execution-evidence.test.ts (resolver median/floor/sample limit/timed-out exclusion/malformed lines/invalid config) and tests/behaviour/verify-gates-output.test.ts (human/machine bound, elapsed and timed-out detail) keeping existing assertions."
+          action: "In packages/cli/src/commands/verify.ts add quality-gates human renderer (target=gates mode=quality-gates) printing boundMs/origin, elapsedMs, finished steps and suite verdict/reason without absent citation fields; extend tests/behaviour/quality-gates-execution-evidence.test.ts (resolver median/floor/sample limit, timed-out/failed/legacy exclusion, malformed lines, invalid config) and verify-gates-output.test.ts (human/machine bound, elapsed and timed-out detail) keeping existing assertions."
           paths:
             - "packages/cli/src/commands/verify.ts"
             - "tests/behaviour/quality-gates-execution-evidence.test.ts"
             - "tests/behaviour/verify-gates-output.test.ts"
           verify: [{cite: "cmd-quality-gates-evidence"}, {cite: "cmd-gates-output"}, {cite: "cmd-typecheck"}]
         - id: "PH-02-S04"
-          action: "Wire production.ts seams: read verify.quality-gates-bound-ms and <stateDirectory>/quality-gates-runs.jsonl via parseQualityGatesRunDurations/readBound (invalid config.value.invalid); append delivery.quality-gates.run.v1 via recordRun non-gating every run (incl unchanged-head timeout) with atomic appendFileSync append write. Extend production-composition.ts (spawnRunner/packageJson/state) and verify-gates-persistence.test.ts: bound cases and multi-process rehearsal spawning independent `bun` child processes via recordRun concurrently appending, asserting exact count, parseable lines, no interleaving/corruption, torn trailing line skipped."
+          action: "Wire production.ts: read verify.quality-gates-bound-ms and <stateDirectory>/quality-gates-runs.jsonl via parseQualityGatesRunDurations/readBound (invalid config.value.invalid); append delivery.quality-gates.run.v1 verdict via recordRun non-gating every run (incl unchanged-head timeout) in atomic appendFileSync append write. Extend production-composition.ts (spawnRunner/packageJson/state) and verify-gates-persistence.test.ts: green-only adaptive, failed/legacy exclusion, and multi-process rehearsal spawning independent `bun` children via recordRun concurrently appending verdicts, asserting exact count, parseable non-interleaved, torn skip."
           paths:
             - "packages/cli/src/production.ts"
             - "tests/fixtures/verify-gates/production-composition.ts"
