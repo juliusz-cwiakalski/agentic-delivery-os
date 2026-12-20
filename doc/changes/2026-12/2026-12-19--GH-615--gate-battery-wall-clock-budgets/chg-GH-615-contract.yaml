@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-615"
-revision: 57
-generatedBy: "contract path-sync@0.1.0"
+revision: 58
+generatedBy: "contract set@0.1.0"
 title: "Serialize wall-clock budget tests, declare test timeouts and inject the park clock"
 kind: "fix"
 changeType: "fix"
@@ -253,7 +253,7 @@ work:
           action: "Update doc/spec/features/feature-peak-pausing.md section 10 to state the injected-clock park decision coverage (TC-POL-CFG-003 in tests/behaviour/provider-policy-adoption.test.ts and peak-pause hermeticity) and the wall-clock budget serial section/timeout policy including the runner-side existence check, import-reached timeout rule, host/load residual and state-fence-wait outside the list; cite TDR-0097 and reconcile front matter last_updated: 2026-12-19 and links.related_changes including GH-615."
           verify: [{cite: "cmd-docs"}]
         - id: "PH-05-S02"
-          action: "Update doc/spec/features/feature-quality-gates-and-pr.md for the two-phase battery (main child restating bunfig tmp/**, node_modules/** and **/dist/** via repeated --path-ignore-patterns, runner existence check, final --max-concurrency=1 child, one pre-check, merged timing rows, first non-zero exit, declared order not execution, host residual) and timeout policy (both forms, import reach, 30 000 ms floor, TDR-0097). Update doc/spec/nonfunctional.md NFR-TOOL-003 with the serial section, timeout policy, observability and host residual, and .ai/rules/testing-strategy.md battery reporting and timeout rule. Reconcile last_updated: 2026-12-19 and related_changes including GH-615; cite TDR-0097."
+          action: "Reconcile doc/spec/features/feature-quality-gates-and-pr.md for the two-phase battery (main child restating bunfig tmp/**, node_modules/** and **/dist/** via repeated --path-ignore-patterns, runner existence check, final --max-concurrency=1 child, one pre-check, merged timing rows, first non-zero exit, declared order not execution, host residual) and timeout policy (both forms, import reach, 30 000 ms floor, TDR-0097). Update doc/spec/nonfunctional.md NFR-TOOL-003 with the serial section, timeout policy, observability and host residual, and .ai/rules/testing-strategy.md battery reporting and timeout rule. Set last_updated: 2026-12-19 and related_changes including GH-615; cite TDR-0097."
           verify: [{cite: "cmd-docs"}]
         - id: "PH-05-S03"
           action: "Confirm the already-committed doc/decisions/TDR-0097-serial-wall-clock-budget-section-and-test-timeouts.md (Proposed; fourth reading matching contract rev50 at 41744fcbd) and its row/paragraph in doc/decisions/00-index.md (updated in 41744fcbd) remain unchanged and read-only; implementation edits neither file. Ensure the four reconciled docs cite TDR-0097 and state the corrected mechanics (runner-side missing-path check, bunfig ignore restatement, declared order not execution, host residual, both timeout forms, import reach, 30 000 ms floor, observability); run cmd-docs green."
