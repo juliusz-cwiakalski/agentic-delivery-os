@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-336"
-revision: 18
+revision: 19
 generatedBy: "contract revise@0.1.0"
 title: "Deliver the MCP-first Jira backlog adapter with configurable workflow mapping"
 kind: "feature"
@@ -288,7 +288,7 @@ work:
             - "tests/fixtures/providers/conformance/parity/adjudication.json"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-03-S02"
-          action: "Update tests/conformance/parity-gate.test.ts for the 30/11/19/10/9 census with 6 Jira gaps, Jira write-comment same-as-reference replay and observation/adjudication assertions, 9 arms and a corrected PMUT-006 contradiction mutation on a still-gapped Jira operation (TC-07); update tests/conformance/mock-conformance.test.ts so Jira write-comment executes, its carrier step is capability-absent/no-declared-carrier, Jira gap steps keep provider-unsupported and coverage mutations fail as asserted (TC-08); extend tests/conformance/tracker-taxonomy.test.ts with TC-03 status-less MCP failure classification, unchanged four-class taxonomy/register and missing-credential preservation; keep family-classification/stateful-double/conformance-coverage/trap-catalog/closeout-milestone expectations green including TC-11."
+          action: "Extend tests/conformance/parity-gate.test.ts for the 30/11/19/10/9 census with 6 Jira gaps, Jira write-comment same-as-reference replay and observation/adjudication assertions, 9 arms and a corrected PMUT-006 contradiction mutation on a still-gapped Jira operation (TC-07); update tests/conformance/mock-conformance.test.ts so Jira write-comment executes, its carrier step is capability-absent/no-declared-carrier, Jira gap steps keep provider-unsupported and coverage mutations fail as asserted (TC-08); extend tests/conformance/tracker-taxonomy.test.ts with TC-03 status-less MCP failure classification, unchanged four-class taxonomy/register and missing-credential preservation; keep family-classification/stateful-double/conformance-coverage/trap-catalog/closeout-milestone expectations green including TC-11."
           paths:
             - "tests/conformance/parity-gate.test.ts"
             - "tests/conformance/mock-conformance.test.ts"
