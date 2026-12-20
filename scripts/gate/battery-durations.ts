@@ -518,6 +518,35 @@ export const wallClockIgnorePatterns = (): readonly string[] => [
   ...WALL_CLOCK_BUDGET_SUITES,
 ];
 
+/**
+ * True when a selected suite names a declared wall-clock budget test exactly or
+ * is a directory suite containing one (for example `tests/behaviour`).
+ */
+export const suiteSelectsWallClockBudgetTest = (suite: string, declared: string): boolean => {
+  const normalized = suite.endsWith("/") ? suite.slice(0, -1) : suite;
+  return (
+    normalized.length > 0 &&
+    (declared === normalized || declared.startsWith(`${normalized}/`))
+  );
+};
+
+/**
+ * The declared wall-clock budget tests selected by the affected-tests map, a
+ * diff path or the step-one `--changed` run, in declaration order. A directory
+ * suite such as `tests/behaviour` selects every declared test beneath it so the
+ * regular step-two child can exclude them and the final serial child can run them.
+ */
+export const selectedWallClockBudgetTests = (input: {
+  readonly mapSuites: readonly string[];
+  readonly changedPaths: readonly string[];
+  readonly executed: readonly string[];
+}): readonly string[] =>
+  WALL_CLOCK_BUDGET_SUITES.filter((declared) =>
+    [...input.mapSuites, ...input.changedPaths, ...input.executed].some((selected) =>
+      suiteSelectsWallClockBudgetTest(selected, declared),
+    ),
+  );
+
 const pathIgnoreArguments = (): string[] =>
   wallClockIgnorePatterns().map((pattern) => `${PATH_IGNORE_PATTERNS_FLAG}=${pattern}`);
 
@@ -1429,16 +1458,18 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
   write(`declared remainder (${String(plan.remainder.length)}):`);
   for (const suite of plan.remainder) write(`  ${suite}`);
 
-  const budgetRemainder = plan.remainder.filter((suite) =>
-    (WALL_CLOCK_BUDGET_SUITES as readonly string[]).includes(suite),
-  );
+  const budgetRemainder = selectedWallClockBudgetTests({
+    mapSuites: declared,
+    changedPaths: evaluation.changedPaths,
+    executed: executedReport.readable ? executedReport.suites : [],
+  });
   const regularRemainder = plan.remainder.filter(
     (suite) => !(WALL_CLOCK_BUDGET_SUITES as readonly string[]).includes(suite),
   );
 
   let stepTwoCode = 0;
   if (regularRemainder.length > 0) {
-    const stepTwoArguments = ["test", ...regularRemainder];
+    const stepTwoArguments = ["test", ...pathIgnoreArguments(), ...regularRemainder];
     invocations.push([...stepTwoArguments]);
     const stepTwo = await childRunner({
       arguments: stepTwoArguments,

@@ -895,6 +895,179 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
     }
   });
 
+  test("affected selection routes declared tests from a directory affected-tests map suite out of the regular step-two into the final serial child", async () => {
+    const daemon = "tests/behaviour/daemon-foreground-stop-latency.test.ts";
+    const projects = "tests/behaviour/projects-performance.test.ts";
+    const mapText =
+      'version: 1\nbudgetMs: 300000\nentries:\n  - prefix: "packages/"\n    suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]\n';
+    const directories = ["tests/behaviour", "tests/boundaries", "tests/structure"];
+    const root = scratchRoot();
+    try {
+      const calls: string[][] = [];
+      const existsCalls: string[] = [];
+      const outcome = await runAffected({
+        base: "refs/heads/example-base",
+        root,
+        git: (arguments_) => ({
+          status: 0,
+          stdout: arguments_[2]?.endsWith("...HEAD") ? "packages/core/src/x.ts\n" : "",
+        }),
+        loadMap: loadMapOf(mapText),
+        pathExists: (suite) => {
+          existsCalls.push(suite);
+          return true;
+        },
+        childRunner: (input) => {
+          calls.push([...input.arguments]);
+          if (calls.length === 1) {
+            writeFileSync(resolve(input.root, input.timingPath), EMPTY_TIMING_DOCUMENT, "utf8");
+          }
+          return { code: 0 };
+        },
+        write: () => undefined,
+        writeDiagnostic: () => undefined,
+      });
+      expect(outcome.exitCode).toBe(0);
+      expect(calls.length).toBe(3);
+      const ignoreTokens = wallClockIgnorePatterns().map(
+        (pattern) => `${PATH_IGNORE_PATTERNS_FLAG}=${pattern}`,
+      );
+      const stepOne = calls[0] ?? [];
+      expect(stepOne).toContain("--changed=refs/heads/example-base");
+      expect(stepOne.filter((token) => token.startsWith(`${PATH_IGNORE_PATTERNS_FLAG}=`))).toEqual(
+        ignoreTokens,
+      );
+
+      const stepTwo = calls[1] ?? [];
+      expect(stepTwo[0]).toBe("test");
+      expect(stepTwo).not.toContain("--max-concurrency=1");
+      expect(stepTwo.filter((token) => token.startsWith(`${PATH_IGNORE_PATTERNS_FLAG}=`))).toEqual(
+        ignoreTokens,
+      );
+      expect(stepTwo).toContain(`${PATH_IGNORE_PATTERNS_FLAG}=${daemon}`);
+      expect(stepTwo).toContain(`${PATH_IGNORE_PATTERNS_FLAG}=${projects}`);
+      expect(
+        stepTwo
+          .filter((token) => token !== "test" && !token.startsWith(`${PATH_IGNORE_PATTERNS_FLAG}=`))
+          .sort(),
+      ).toEqual(directories);
+
+      const final = calls[2] ?? [];
+      expect(final).toEqual(["test", "--max-concurrency=1", daemon, projects]);
+      expect(existsCalls).toEqual([daemon, projects]);
+      expect(outcome.remainder).toEqual(directories);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+
+    const missingRoot = scratchRoot();
+    try {
+      const calls: string[][] = [];
+      const diagnostics: string[] = [];
+      const outcome = await runAffected({
+        base: "refs/heads/example-base",
+        root: missingRoot,
+        git: (arguments_) => ({
+          status: 0,
+          stdout: arguments_[2]?.endsWith("...HEAD") ? "packages/core/src/x.ts\n" : "",
+        }),
+        loadMap: loadMapOf(mapText),
+        pathExists: (path) => path !== projects,
+        childRunner: (input) => {
+          calls.push([...input.arguments]);
+          if (calls.length === 1) {
+            writeFileSync(resolve(input.root, input.timingPath), EMPTY_TIMING_DOCUMENT, "utf8");
+          }
+          return { code: 0 };
+        },
+        write: () => undefined,
+        writeDiagnostic: (line) => diagnostics.push(line),
+      });
+      expect(outcome.exitCode).not.toBe(0);
+      expect(diagnostics.join("\n")).toContain(projects);
+      expect(calls.some((call) => call.includes("--max-concurrency=1"))).toBe(false);
+    } finally {
+      rmSync(missingRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("affected selection planted controls route an exact map declared suite to the final child and leave non-declared suites regular", async () => {
+    const daemon = "tests/behaviour/daemon-foreground-stop-latency.test.ts";
+    const exactMap =
+      'version: 1\nbudgetMs: 300000\nentries:\n  - prefix: "packages/"\n    suites: ["tests/behaviour/daemon-foreground-stop-latency.test.ts"]\n';
+    const exactRoot = scratchRoot();
+    try {
+      const calls: string[][] = [];
+      const existsCalls: string[] = [];
+      const outcome = await runAffected({
+        base: "refs/heads/example-base",
+        root: exactRoot,
+        git: (arguments_) => ({
+          status: 0,
+          stdout: arguments_[2]?.endsWith("...HEAD") ? "packages/core/src/x.ts\n" : "",
+        }),
+        loadMap: loadMapOf(exactMap),
+        pathExists: (suite) => {
+          existsCalls.push(suite);
+          return true;
+        },
+        childRunner: (input) => {
+          calls.push([...input.arguments]);
+          if (calls.length === 1) {
+            writeFileSync(resolve(input.root, input.timingPath), EMPTY_TIMING_DOCUMENT, "utf8");
+          }
+          return { code: 0 };
+        },
+        write: () => undefined,
+        writeDiagnostic: () => undefined,
+      });
+      expect(outcome.exitCode).toBe(0);
+      expect(calls.length).toBe(2);
+      expect(calls[1]).toEqual(["test", "--max-concurrency=1", daemon]);
+      expect(existsCalls).toEqual([daemon]);
+    } finally {
+      rmSync(exactRoot, { recursive: true, force: true });
+    }
+
+    const regularMap =
+      'version: 1\nbudgetMs: 300000\nentries:\n  - prefix: "packages/"\n    suites: ["tests/checks", "tests/behaviour/state-fence-wait.test.ts"]\n';
+    const regularRoot = scratchRoot();
+    try {
+      const calls: string[][] = [];
+      const existsCalls: string[] = [];
+      const outcome = await runAffected({
+        base: "refs/heads/example-base",
+        root: regularRoot,
+        git: (arguments_) => ({
+          status: 0,
+          stdout: arguments_[2]?.endsWith("...HEAD") ? "packages/core/src/x.ts\n" : "",
+        }),
+        loadMap: loadMapOf(regularMap),
+        pathExists: (suite) => {
+          existsCalls.push(suite);
+          return true;
+        },
+        childRunner: (input) => {
+          calls.push([...input.arguments]);
+          if (calls.length === 1) {
+            writeFileSync(resolve(input.root, input.timingPath), EMPTY_TIMING_DOCUMENT, "utf8");
+          }
+          return { code: 0 };
+        },
+        write: () => undefined,
+        writeDiagnostic: () => undefined,
+      });
+      expect(outcome.exitCode).toBe(0);
+      expect(calls.length).toBe(2);
+      expect(calls.some((call) => call.includes("--max-concurrency=1"))).toBe(false);
+      expect(existsCalls).toEqual([]);
+      expect(calls[1]).toContain("tests/checks");
+      expect(calls[1]).toContain("tests/behaviour/state-fence-wait.test.ts");
+    } finally {
+      rmSync(regularRoot, { recursive: true, force: true });
+    }
+  });
+
   test("the fail-open whole-battery arm runs the same two children with exclusions, existence seam, one pre-check and merged timing", async () => {
     const root = scratchRoot();
     try {

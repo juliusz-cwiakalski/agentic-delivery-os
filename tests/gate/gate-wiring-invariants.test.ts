@@ -1118,6 +1118,17 @@ describe("GH-615 the battery runner's declared wall-clock serial section", () =>
       'const finalArguments = ["test", "--max-concurrency=1", ...budgetRemainder]',
     );
     expect(source).toContain("missingDeclaredSuites(budgetRemainder, pathExists)");
+    expect(source).toContain("export const suiteSelectsWallClockBudgetTest");
+    expect(source).toContain("export const selectedWallClockBudgetTests");
+    expect(affectedSource).toContain("selectedWallClockBudgetTests({");
+    expect(affectedSource).toContain("mapSuites: declared,");
+    expect(affectedSource).toContain("changedPaths: evaluation.changedPaths,");
+    expect(affectedSource).toContain(
+      'const stepTwoArguments = ["test", ...pathIgnoreArguments(), ...regularRemainder]',
+    );
+    expect(source).toMatch(
+      /declared === normalized \|\| declared\.startsWith\(`\$\{normalized\}\//u,
+    );
   }, 30_000);
 
   test("bunfig.toml is unchanged and the declared suites exist without a skip or widened budget", () => {
