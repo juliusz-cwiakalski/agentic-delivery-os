@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-618"
-revision: 4
+revision: 5
 generatedBy: "contract revise@0.1.0"
 title: "Publish the delivery master plan third edition: the 2026-12-19 bottleneck fixes lead M6 ahead of the rest"
 kind: "docs"
@@ -129,7 +129,7 @@ work:
         - id: "PH-02-S01"
           action: "Read the branch diff and doc/spec pages, confirm no doc/spec page references the plan and no path outside the plan and change folder changed, and record the reconciliation."
           verify: [{cite: "cmd-04"}, {cite: "cmd-05"}, {cite: "cmd-06"}]
-      verify: [{cite: "cmd-03"}, {cite: "cmd-04"}, {cite: "cmd-05"}, {cite: "cmd-06"}]
+      verify: [{cite: "cmd-04"}, {cite: "cmd-05"}, {cite: "cmd-06"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
