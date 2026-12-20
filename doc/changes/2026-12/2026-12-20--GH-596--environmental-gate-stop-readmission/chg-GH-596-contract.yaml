@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-596"
-revision: 8
+revision: 9
 generatedBy: "contract path-sync@0.1.0"
 title: "Re-admit environmental gate stops when the host is quiet"
 kind: "feature"
@@ -288,6 +288,7 @@ work:
         - {path: "doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/readiness-review/findings-iter-1.yaml", access: "read"}
         - {path: "doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/readiness-review/readiness-iter-2.md", access: "read"}
         - {path: "doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/readiness-review/findings-iter-2.yaml", access: "read"}
+        - {path: "doc/spec/features/feature-monorepo-scaffold-toolchain.md", access: "read"}
       steps:
         - id: "PH-03-S01"
           action: "Reconcile the eight current-truth pages per AC-06, DEC-02, DEC-03, DEC-04, DEC-05 and TDR-0097: apply the scoped clean-exit qualifier to feature-dispatch-engine.md, feature-session-lifecycle-economics.md and test-spec-dispatch-engine.md; in feature-dispatch-engine.md step 5 keep the resume-only ladder capture sentence and add one sentence that a gate-stop reference instant is captured from the injected clock before every harness call, spawn or resume and is not the ladder's instant, with lane.resume-start-bound unchanged per TDR-0097 D-5; state the active stop record, stop reasons separated from queue parked:<cause>, eligible-at condition, two-re-admission bound, third-stop blocker, RecordedGateOutcome selection rule, new absolute 1-minute host-load reader and lane keys on the named pages, cite TDR-0097, sync the dispatch.ts comment and dispatch.ts state comment, and preserve every existing doc-conformance required phrase."
