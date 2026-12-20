@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-565"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "Landing owned by the engine: land on a green verdict, wake the CEO for an open gate"
 kind: "feature"
 changeType: "feat"
@@ -353,8 +353,8 @@ work:
         nextInputs: []
     - id: "PH-06"
       title: "Reconcile specs and publish the changeset"
-      goal: "The named current-truth specs, six command references and doc/guides/engine-first-operations.md section on landing.engine-owned state the policy flag default false, classes, closed reasons, merge.landing-decision record, engine-owned ready landing and unfinished state, gate wake brief and held handoff, and shadow window comparison; documentation conformance, doc distribution guard and the aggregate test battery are green."
-      criteria: ["AC-09"]
+      goal: "The named current-truth specs, six command references and doc/guides/engine-first-operations.md section on landing.engine-owned state the policy flag default false, classes, closed reasons, merge.landing-decision record, engine-owned ready landing and unfinished state, gate wake brief and held handoff, and shadow window comparison; the PH-01 acceptance suite passes when run inline and under the aggregate test battery, and documentation conformance, doc distribution guard and ts-aggregate are green."
+      criteria: ["AC-09", "AC-10"]
       paths:
         - "doc/spec/features/feature-merge-verify-deploy.md"
         - "doc/spec/features/feature-verify-gates.md"
@@ -384,7 +384,7 @@ work:
           action: "Reconcile feature-merge-verify-deploy.md, feature-verify-gates.md, feature-workflow-family.md, feature-owner-gate-sla.md, feature-autonomous-delivery.md, feature-loop-supervision.md, feature-blockers.md, feature-dispatch-engine.md, feature-config-layer.md, feature-state-layer.md, feature-result-contract.md, feature-event-taxonomy.md, feature-retro-pipeline.md and feature-brief.md with the landing.engine-owned policy flag default false, landing classes and closed reasons, merge.landing-decision record kind/schema/prefix and routed counts 64 and 16, engine-owned ready landing through the merge transaction and unfinished state, the single owner-audience q-landing wake with bounded brief and verification output, the held handoff to GH-568, the retro window landingShadow comparison and the unchanged error table."
           verify: [{cite: "cmd-doc-conformance"}, {gate: "doc-distribution-guard"}]
         - id: "PH-06-S02"
-          action: "Add the section on landing.engine-owned (default false, shadow then hand-over, classes, gate wake and held handoff) to doc/guides/engine-first-operations.md and reconcile the six command reference pages merge.md, retro.md, status.md, push.md, workflow.md and verify-gates.md; run cmd-doc-conformance, doc-distribution-guard and ts-aggregate."
+          action: "Add the section on landing.engine-owned (default false, shadow then hand-over, classes, gate wake and held handoff) to doc/guides/engine-first-operations.md and reconcile the six command reference pages merge.md, retro.md, status.md, push.md, workflow.md and verify-gates.md; run tests/acceptance/engine-owned-landing.acceptance.test.ts inline (bun test on that file) and confirm every case passes, then run cmd-doc-conformance, doc-distribution-guard and ts-aggregate."
           verify: [{cite: "cmd-doc-conformance"}, {gate: "doc-distribution-guard"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-doc-conformance"}, {gate: "doc-distribution-guard"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-05"]
