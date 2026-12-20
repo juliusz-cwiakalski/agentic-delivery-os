@@ -49,6 +49,27 @@ notes:
   - text: "Retro (delivery PH-01): contract step actions were authored up to 2564 chars while the commit primitive body cap is 1200, so every step done was refused before an event landed and PH-01 code had to sit in the blocker-publish commit 5e52d774e until rev53 shortened actions. Prevent: contract-author keeps step actions concise (<= ~700 chars) and checks rendered commit body cap; PM should not require `lint change` green during mid-delivery contract revisions for non-path changes because mid-delivery path gate red flags not-yet-touched future paths, and the delivered `contract path-sync --from-diff` flow owns that reconciliation. This rework cost one contract revision cycle plus a blocker round-trip."
     type: retro
     date: "2026-12-20"
+  - text: "PH-01 completed (Add wall-clock serial section to the battery). Landed in commit 5e52d774e (implementation in the blocker-publish commit; no separate phase commit); gate-suite bun test tests/gate/battery-durations-run.test.ts tests/gate/gate-wiring-invariants.test.ts 52 pass / 0 fail, pnpm typecheck exit 0. Deviation: step-done cap blocker fixed by contract rev53 before steps recorded."
+    type: info
+    date: "2026-12-20"
+  - text: "PH-02 completed (Declare per-test process timeouts and check). Phase commit 6369380f5; gate-suite 52 pass / 0 fail, pnpm typecheck exit 0. Deviation: 3,359 explicit timeouts across 372 files; secret fixture split."
+    type: info
+    date: "2026-12-20"
+  - text: "PH-03 completed (Fix park decision with injected clock). Phase commit f5c08560c; provider-policy-adoption 38 pass / 0 fail, peak-pause suites 14 pass / 0 fail. No deviation."
+    type: info
+    date: "2026-12-20"
+  - text: "PH-04 completed (Harden declared budget latency observability). Phase commit a5b31bbdb; daemon-foreground-stop-latency 1 pass / 0 fail, projects-performance 2 pass / 0 fail. No deviation."
+    type: info
+    date: "2026-12-20"
+  - text: "PH-05 completed (Reconcile peak, gate and testing docs; executor doc-syncer). Phase commit 365dcdc68 (steps f3a1a5ae, 3241efc5); doc-conformance 158 pass / 0 fail. Deviation: PH-05-S02 blocker resolved via contract revision 58 reword."
+    type: info
+    date: "2026-12-20"
+  - text: "Retro (PH-05-S02): the declared action began `Update doc/spec/features/feature-quality-gates-and-pr.md ...`, so the derived step commit subject truncated to a path-like `fix(commit): update doc/spec/...` and commitlint `message.subject.path` refused step done; contract rev58 reworded it to begin `Reconcile doc/spec/...`. Prevent: contract-author checks every step action's rendered commit subject for path-like starts up front, not only at failure."
+    type: retro
+    date: "2026-12-20"
+  - text: "PH-06 completed (Pin docs, add changeset and verify release). Phase commit e67012a0f; gate-suite 52/0, park 38/0, daemon 1/0, projects 2/0, peak 14/0, docs 158/0, pnpm typecheck exit 0. Deviation: full pnpm check aggregate not run in delivery (deferred to lifecycle gates state); PH-06-S02 retried after state.lock.busy. Candidate obligations on e67012a0f: PROOF-01 PASS 0f26e74e..., PROOF-02/07/08 PASS 3cd22cfd..., PROOF-03 PASS 5b2f82e8..., PROOF-04/05 PASS 9a425f5e..., PROOF-06 not selected (requiredForMerge false). Delivery completed; workflow recorded review state at 6686b8fda."
+    type: info
+    date: "2026-12-20"
   - text: "Delivery PH-01 complete. Steps PH-01-S01/S02/S03 landed in 13bc5e87f/8e415f9ff/7967b51b5; implementation in 5e52d774e (scripts/gate/battery-durations.ts two-child serial wall-clock section with bunfig pattern restatement, injectable declared-path existence seam, merged timing rows; tests/gate/battery-durations-run.test.ts TC-01; tests/gate/gate-wiring-invariants.test.ts pins). Verification: bun test tests/gate = 50 pass/0 fail at completion (gate-wiring later 30 pass gate-run 22 pass after PH-02); pnpm typecheck green. Deviation: PH-01 source landed in blocker-publish commit 5e52d774e before rev53 shortened step actions; tests/gate/changeset-precheck-wiring.test.ts adapted to two-child runner and declared-suite paths inside PH-02."
     type: info
     date: "2026-12-20"
