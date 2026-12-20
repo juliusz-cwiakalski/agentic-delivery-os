@@ -1,9 +1,24 @@
 import { describe, expect, test } from "bun:test";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import { createGateBatterySlotStore } from "../../packages/adapters/src/file/gate-battery-slots";
+import type { VerifyGatesAggregateRun } from "../../packages/cli/src/commands/verify-gates";
+import type {
+  CapsuleProducerPort,
+  CapsuleProducerRequest,
+} from "../../packages/core/src/contracts/index";
 import {
   type DefaultPositionManifest,
   PRODUCTION_CATALOG,
+  PRODUCTION_DEFAULTS,
   resolveConfig,
   resolveLaneSettings,
 } from "../../packages/core/src/index";
@@ -13,6 +28,7 @@ import {
   generateConfigArtifacts,
 } from "../../scripts/checks/exports-parity";
 import { fileFacts } from "../fixtures/config/facts";
+import { combinedRuntime, type Run, runVerify } from "../fixtures/verify-gates/cases/harness";
 
 const ROOT = process.cwd();
 
@@ -290,5 +306,328 @@ describe("TC-BACKLOG-009 the shipped defaults carry no adapter or github node", 
     expect(catalogKeys.filter((key) => /adapter/iu.test(key))).toEqual([]);
     expect(catalogKeys).toContain("github");
     expect(Object.keys(shipped.positions)).toContain("github");
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-582 TC-03 — resolved verify.max-concurrent-gate-batteries limit.       */
+/* Drives the real verify command over the real file slot adapter in a temp  */
+/* host root with deferred aggregates and an injected clock/sleep. On base   */
+/* the adapter module and seams are absent, so the suite classifies ERROR.   */
+/* ------------------------------------------------------------------------- */
+
+type Gh582ConfigClock = {
+  readonly nowMs: () => number;
+  readonly sleep: (ms: number) => Promise<void>;
+  readonly wake: () => number;
+  readonly pendingSleeps: () => number;
+  readonly sleeps: readonly number[];
+};
+
+const gh582ConfigClock = (startMs = 7_000_000): Gh582ConfigClock => {
+  let now = startMs;
+  const sleeps: number[] = [];
+  const pending: Array<() => void> = [];
+  return {
+    nowMs: () => now,
+    sleep: (ms: number) => {
+      sleeps.push(ms);
+      now += ms;
+      return new Promise<void>((resolve) => {
+        pending.push(resolve);
+      });
+    },
+    wake: () => {
+      const ready = pending.splice(0, pending.length);
+      for (const resolve of ready) resolve();
+      return ready.length;
+    },
+    pendingSleeps: () => pending.length,
+    sleeps,
+  };
+};
+
+const gh582ConfigFlush = async (turns = 60): Promise<void> => {
+  for (let turn = 0; turn < turns; turn += 1) {
+    await Promise.resolve();
+  }
+};
+
+type Gh582ConfigHandle = {
+  readonly ref: string;
+  readonly result: Promise<Run>;
+  readonly requests: readonly CapsuleProducerRequest[];
+  readonly acquireCalls: () => number;
+  readonly aggregateCalls: () => number;
+  readonly resolveAggregate: (run: VerifyGatesAggregateRun) => void;
+};
+
+const GH582_PASSING_RUN: VerifyGatesAggregateRun = {
+  stdout: "2 pass\n0 fail\n\nRan 2 tests across 1 file.\n",
+  stderr: "",
+  status: 0,
+  timedOut: false,
+};
+
+const gh582ConfigStart = (input: {
+  readonly ref: string;
+  readonly hostRoot: string;
+  readonly pid: number;
+  readonly limit: number;
+  readonly clock: Gh582ConfigClock;
+  readonly waitLines: Array<{ readonly line: string; readonly ref: string }>;
+}): Gh582ConfigHandle => {
+  const requests: CapsuleProducerRequest[] = [];
+  const capsule: CapsuleProducerPort = {
+    append: (request) => {
+      requests.push(request);
+      return {
+        ok: true,
+        appended: true,
+        sequence: requests.length,
+        eventKey: request.eventKey,
+      };
+    },
+  };
+  const store = createGateBatterySlotStore({
+    hostRoot: input.hostRoot,
+    pid: input.pid,
+    isAlive: () => true,
+  });
+  let acquireCalls = 0;
+  const gateBatterySlots = {
+    acquire: (request: { readonly changeRef: string; readonly limit: number }) => {
+      acquireCalls += 1;
+      return store.acquire(request);
+    },
+    release: (lease: {
+      readonly slot: string;
+      readonly path: string;
+      readonly changeRef: string;
+    }) => store.release(lease),
+  };
+  let resolveFn: ((value: VerifyGatesAggregateRun) => void) | undefined;
+  const pending = new Promise<VerifyGatesAggregateRun>((resolve) => {
+    resolveFn = resolve;
+  });
+  let aggregateCalls = 0;
+  const runAggregate = () => {
+    aggregateCalls += 1;
+    return pending;
+  };
+  const base = combinedRuntime();
+  const gates = base.gates;
+  if (gates === undefined) throw new Error("combined runtime is missing the gates member");
+  const runtime = {
+    ...base,
+    gates: {
+      ...gates,
+      qualityGates: {
+        readAggregateCommand: () => ({
+          ok: true as const,
+          file: "bun",
+          args: ["run", "check"],
+          cwd: ".",
+        }),
+        runAggregate,
+        readLocalSuites: () => ["tests"],
+        readHeadSha: async () => "a".repeat(40),
+        capsule,
+        maxConcurrentGateBatteries: input.limit,
+        gateBatterySlots,
+        writeWaitLine: (line: string) => {
+          input.waitLines.push({ line, ref: input.ref });
+        },
+        nowMs: input.clock.nowMs,
+        sleep: input.clock.sleep,
+      },
+    },
+  };
+  const result = runVerify(runtime, ["gates", input.ref, "--quality-gates"]);
+  return {
+    ref: input.ref,
+    result,
+    requests,
+    acquireCalls: () => acquireCalls,
+    aggregateCalls: () => aggregateCalls,
+    resolveAggregate: (run: VerifyGatesAggregateRun) => {
+      if (resolveFn !== undefined) resolveFn(run);
+    },
+  };
+};
+
+describe("GH-582 TC-03 resolved verify.max-concurrent-gate-batteries configuration", () => {
+  test("absent resolves to default 2 with defaults origin, explicit 3 resolves with repository-committed origin, non-number fails the schema layer, and .jaiship/config.yaml does not declare the key", () => {
+    const defaults = resolveConfig();
+    expect(defaults.ok).toBe(true);
+    if (!defaults.ok) return;
+    const verifyNode = defaults.value.values.verify;
+    expect(typeof verifyNode).toBe("object");
+    expect(verifyNode).not.toBeNull();
+    if (typeof verifyNode !== "object" || verifyNode === null || Array.isArray(verifyNode)) return;
+    expect(verifyNode["max-concurrent-gate-batteries"]).toBe(2);
+    expect(defaults.value.origins["verify.max-concurrent-gate-batteries"]).toMatchObject({
+      layer: "defaults",
+    });
+
+    const explicit = resolveConfig({
+      sources: [
+        fileFacts("repository-committed", { verify: { "max-concurrent-gate-batteries": 3 } }, 30),
+      ],
+    });
+    expect(explicit.ok).toBe(true);
+    if (!explicit.ok) return;
+    const explicitVerify = explicit.value.values.verify;
+    if (
+      typeof explicitVerify !== "object" ||
+      explicitVerify === null ||
+      Array.isArray(explicitVerify)
+    ) {
+      throw new Error("the resolved verify node is not an object");
+    }
+    expect(explicitVerify["max-concurrent-gate-batteries"]).toBe(3);
+    expect(explicit.value.origins["verify.max-concurrent-gate-batteries"]).toMatchObject({
+      layer: "repository-committed",
+    });
+
+    const nonNumber = resolveConfig({
+      sources: [
+        fileFacts(
+          "repository-committed",
+          { verify: { "max-concurrent-gate-batteries": "three" } },
+          31,
+        ),
+      ],
+    });
+    expect(nonNumber.ok).toBe(false);
+    if (!nonNumber.ok) {
+      expect(nonNumber.error.code).toBe("config.value.invalid");
+      expect(nonNumber.error.layer).toBe("repository-committed");
+      expect(nonNumber.error).not.toHaveProperty("key");
+    }
+
+    const productionVerify = PRODUCTION_DEFAULTS.verify;
+    expect(productionVerify).toMatchObject({ "max-concurrent-gate-batteries": 2 });
+    const verifyBranch = PRODUCTION_CATALOG.verify;
+    expect(verifyBranch.type).toBe("object");
+    if (verifyBranch.type === "object") {
+      const field = verifyBranch.fields["max-concurrent-gate-batteries"];
+      expect(field?.type).toBe("number");
+    }
+    const committed = readFileSync(join(ROOT, ".jaiship/config.yaml"), "utf8");
+    expect(committed).not.toContain("max-concurrent-gate-batteries");
+  });
+
+  test("0, -1 and 1.5 refuse config.value.invalid at the key before slot acquisition or runAggregate with no gate.outcome", async () => {
+    for (const invalid of [0, -1, 1.5]) {
+      const directory = mkdtempSync(join(ROOT, "tmp", "tmpdir", "gh-582-config-"));
+      try {
+        const resolved = resolveConfig({
+          sources: [
+            fileFacts(
+              "repository-committed",
+              { verify: { "max-concurrent-gate-batteries": invalid } },
+              32,
+            ),
+          ],
+        });
+        expect(resolved.ok, String(invalid)).toBe(true);
+        if (!resolved.ok) continue;
+        const verifyNode = resolved.value.values.verify;
+        if (typeof verifyNode !== "object" || verifyNode === null || Array.isArray(verifyNode)) {
+          throw new Error("the resolved verify node is not an object");
+        }
+        const configuredLimit = verifyNode["max-concurrent-gate-batteries"];
+        expect(configuredLimit, String(invalid)).toBe(invalid);
+        if (typeof configuredLimit !== "number") throw new Error("limit is not a number");
+        const handle = gh582ConfigStart({
+          ref: "GH-CONFIG-BAD",
+          hostRoot: directory,
+          pid: 6101,
+          limit: configuredLimit,
+          clock: gh582ConfigClock(),
+          waitLines: [],
+        });
+        await gh582ConfigFlush();
+        const result = await handle.result;
+        expect(result.exitCode, String(invalid)).toBe(1);
+        const error = result.envelope?.error;
+        expect(error, String(invalid)).toMatchObject({ code: "config.value.invalid" });
+        expect(JSON.stringify(error), String(invalid)).toContain(
+          "verify.max-concurrent-gate-batteries",
+        );
+        expect(handle.acquireCalls(), String(invalid)).toBe(0);
+        expect(handle.aggregateCalls(), String(invalid)).toBe(0);
+        expect(handle.requests, String(invalid)).toHaveLength(0);
+        // No slot file was acquired before the refusal.
+        expect(existsSync(join(directory, "gate-battery-slots", "slot-01")), String(invalid)).toBe(
+          false,
+        );
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    }
+  });
+
+  test("a configured limit of 1 governs slot admission and names limit 1 and the holder ref in the waiting line", async () => {
+    const directory = mkdtempSync(join(ROOT, "tmp", "tmpdir", "gh-582-config-"));
+    try {
+      const resolved = resolveConfig({
+        sources: [
+          fileFacts("repository-committed", { verify: { "max-concurrent-gate-batteries": 1 } }, 33),
+        ],
+      });
+      expect(resolved.ok).toBe(true);
+      if (!resolved.ok) return;
+      const verifyNode = resolved.value.values.verify;
+      if (typeof verifyNode !== "object" || verifyNode === null || Array.isArray(verifyNode)) {
+        throw new Error("the resolved verify node is not an object");
+      }
+      const limit = verifyNode["max-concurrent-gate-batteries"];
+      expect(limit).toBe(1);
+      if (typeof limit !== "number") throw new Error("limit is not a number");
+
+      const waitLines: Array<{ readonly line: string; readonly ref: string }> = [];
+      const holderClock = gh582ConfigClock();
+      const waiterClock = gh582ConfigClock();
+      const holder = gh582ConfigStart({
+        ref: "GH-HOLDER",
+        hostRoot: directory,
+        pid: 6102,
+        limit,
+        clock: holderClock,
+        waitLines,
+      });
+      await gh582ConfigFlush();
+      expect(holder.aggregateCalls()).toBe(1);
+
+      const waiter = gh582ConfigStart({
+        ref: "GH-WAITER",
+        hostRoot: directory,
+        pid: 6103,
+        limit,
+        clock: waiterClock,
+        waitLines,
+      });
+      await gh582ConfigFlush();
+      expect(waiter.aggregateCalls()).toBe(0);
+      expect(waitLines).toHaveLength(1);
+      expect(waitLines[0]?.line).toBe(
+        "waiting for a gate battery slot (limit 1; held by GH-HOLDER)",
+      );
+      expect(waitLines[0]?.line).toContain("limit 1");
+      expect(waitLines[0]?.line).toContain("GH-HOLDER");
+      for (const ms of waiterClock.sleeps) expect(ms).toBeGreaterThanOrEqual(5000);
+
+      holder.resolveAggregate(GH582_PASSING_RUN);
+      expect((await holder.result).exitCode).toBe(0);
+      waiterClock.wake();
+      await gh582ConfigFlush();
+      expect(waiter.aggregateCalls()).toBe(1);
+      waiter.resolveAggregate(GH582_PASSING_RUN);
+      expect((await waiter.result).exitCode).toBe(0);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 });
