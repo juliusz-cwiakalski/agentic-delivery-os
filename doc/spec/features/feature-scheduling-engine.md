@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-SCHEDULING-ENGINE
 status: Current
 created: 2026-11-07
-last_updated: 2026-12-17
+last_updated: 2026-12-19
 owners: ["engineering"]
 service: delivery-os
 summary: "The daemon-free scheduling engine: one fenced, replay-idempotent queue graph; per-member entries for a cross-repository change keyed by the derived `<canonicalChangeRef>@<repoKey>` ref with one lane per member, per-member dependency edges, release, and landing removal, and the landed-ref release of a standing `peak-window` park at the merge command edge, and the additive `data.members[]` on `queue add`; readiness re-derived on the delivered six-condition model with scheduler sources; a global owner-hold gate that outranks parks and provider windows; repo-exclusive and per-lane (`worktree`) leases with a fence-token claim, release, and evidenced stale takeover, under the per-repository lane cap and the declared budget; build weight as a per-runner resource class; producer-before-consumer batching with a producer-bound deploy-verified gate; a declared total precedence in which closing beats opening; parks with per-type recheck, a durable clear-observed marker, recovery incidents, and the classified stuck finding, over the closed six-cause park vocabulary (`peak-window`, `owner-hold`, and the supervised-stall cause `liveness-stall` riding the delivered condition types, battery-written only and refused by name on the operator path); the complete queue lifecycle — reason-bearing append-only removal whose append position decides presence, the `dep add`/`dep remove` edge grammar, the per-ref single-flight admission refusal that names the holder at the envelope root, and bounded tracker-truth reconciliation; the queue and lanes command surfaces with bounded payloads, closed vocabularies, truthful daemon-down degradation, the `peakEnforcement` machine read, the additive `leaseHolder`, `until`, `worktreePath`, `behind`, `seatBounds`, and per-seat read fields, and truthful read-surface exits, with `queue list`, `queue add` and `lanes list` reading only `queue.`, `dispatch.*` and `daemon.*` family prefixes over the live resident state service; and the additive record kinds, error rows, collector ids, and typed configuration branch, all synchronized in-change; seven proof-backed integrity properties (claim, park, reconcile, CRUD, reason-bearing removal, single-flight, append-position presence) each with a declared control and no behaviour widening; the typed dispatch engine claims and releases a per-lane lease for one-shot execution."
 links:
-  related_changes: ["GH-435", "GH-237", "GH-176", "GH-222", "GH-225", "GH-226", "GH-235", "GH-182", "GH-240", "GH-238", "GH-242", "GH-239", "GH-273", "GH-280", "GH-286", "GH-288", "GH-292", "GH-294", "GH-295", "GH-309", "GH-310", "GH-297", "GH-347", "GH-349", "GH-404", "GH-410", "GH-412", "GH-413", "GH-422", "GH-436", "GH-495", "GH-531", "GH-541", "GH-545", "GH-568"]
+  related_changes: ["GH-435", "GH-237", "GH-176", "GH-222", "GH-225", "GH-226", "GH-235", "GH-182", "GH-240", "GH-238", "GH-242", "GH-239", "GH-273", "GH-280", "GH-286", "GH-288", "GH-292", "GH-294", "GH-295", "GH-309", "GH-310", "GH-297", "GH-347", "GH-349", "GH-404", "GH-410", "GH-412", "GH-413", "GH-422", "GH-436", "GH-495", "GH-531", "GH-541", "GH-545", "GH-568", "GH-585"]
   related_decisions: ["ADR-0003", "TDR-0005", "ODR-0003", "TDR-0026", "TDR-0027", "TDR-0030", "TDR-0050", "TDR-0080", "TDR-0082"]
   contracts:
     - "packages/core/src/contracts/queue.ts"
@@ -106,7 +106,18 @@ than discovering work by hand.
   conditions decided inside the same claim (a recorded-lane resume skips only the
   consumed-iteration refusal while a fresh dispatch keeps the refusal, and engine
   open-sync records carrying `trigger: "open-sync"` with no `iteration` never
-  consume the lane's iteration), and the
+  consume the lane's iteration). The recorded-lane resume's skips-only scope is the
+  sync-iteration verdict alone: every other admission verdict (single flight,
+  declared-path overlap, unreadable scope, repository exclusivity, declared budget
+  and the numeric-cap fallback) still applies to a resuming lane; a recorded-lane
+  resume re-resolves live declared scopes outside the fence, retries every
+  `state.store.torn` and `state.lock.busy` through the injected `claim-fence` delay
+  until the queue lease TTL 90 000 ms is spent (at `claimDispatchLease`, pre-fence
+  scope resolution and lane resolution before answering no lane, with a tear
+  outliving the budget returning typed `state.store.torn`, never no lane or a fresh
+  dispatch), refuses an overlap naming the overlap, and tolerates another lane's
+  unreadable lease or declared-scope record while a refusal for the requesting
+  lane's own unreadable record names its lane ref and bounded record key, and the
   operator and daemon scope is unchanged ([Dispatch Engine](feature-dispatch-engine.md#lane-lease-and-admission)).
 - **Release and park under one fence.** `queue release <ref> [--holder <id>]
   [--park <cause>] [--until <iso>]` releases the recorded holder's lease;
@@ -363,7 +374,29 @@ than discovering work by hand.
   detail above cap `1`); a budget that cannot fund the lane refuses
   `queue.budget-unmet`; and a fresh dispatch whose requesting ref's own
   lane-sync family carries a consumed iteration refuses
-  `queue.sync-budget-exhausted` (a recorded-lane resume skips only that refusal).
+  `queue.sync-budget-exhausted` (a recorded-lane resume skips only that refusal;
+  that skips-only scope is the sync-iteration verdict alone, and every other
+  admission verdict still applies to a resuming lane). For a recorded-lane resume
+  (`lane.resume` true), live-scope re-resolution runs outside the fence: a live
+  lease observed inside the fence whose ref is not in the pre-fence declared-scope
+  list returns an internal retryable non-refusal signal (`resume.scope-refresh`) —
+  never surfaced as a refusal or as `queue.lease-conflict scope:unresolved` — and
+  the production `claimLease` composition re-resolves all live lane declared scopes
+  outside the fence and re-calls the claim; every `state.store.torn` or
+  `state.lock.busy` during lane resolution (`existingLane`/`resolveDispatchLane`),
+  pre-fence scope resolution (`laneDeclaredScope`/`claimLease`) or the claim
+  (`claimDispatchLease`) is retried through the injected delay with reason
+  `claim-fence` until the queue lease TTL (`ttlMs` default 90 000 ms) is spent,
+  budget-alone, returning typed `state.store.torn` only when spent, never no lane
+  or a fresh dispatch, while a readable no-lane ledger still resolves `undefined`.
+  Another live lane's unreadable lease record or declared-scope record contributes
+  no scope to a resuming lane; resolved overlapping scopes refuse
+  `queue.lease-conflict` naming the overlap in the bounded detail
+  (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>;
+  overlap:<sorted refs>; shared:<sorted paths>`), while a refusal concerning the
+  requesting lane's own unreadable record names `ref:<requesting ref>;
+  record:<bounded key or source>`. Fresh-dispatch fail-closed admission, a readable
+  no-lane resolution and the park stay unchanged.
   No refusal appends a lease, attempt, lane, or queue record, starts a session,
   or publishes an event. The dispatch caller passes the no-renewal flag, so a live
   same-ref lease is a refusal under any holder — including its own — and never a
@@ -625,7 +658,7 @@ lease, worktree, or record; the budget admits a further lane only when
 the sync-iteration condition refuses a fresh dispatch when any record in the
 requesting ref's own `dispatch.lane-sync` family carries `iteration` (an unreadable
 family fails closed with the delivered `state.*` identity). A recorded-lane
-resume skips only that consumed-iteration refusal. Once a one-shot lane holds the lease, its
+resume skips only that consumed-iteration refusal; that skips-only scope is the sync-iteration verdict alone, and every other admission verdict (single flight, declared-path overlap, unreadable scope, repository exclusivity, declared budget and the numeric-cap fallback) still applies to a resuming lane. Once a one-shot lane holds the lease, its
 run path keeps the lease live for the whole run and park through the delivered
 renewal path at `min(lane.liveness-interval, queue.lease-ttl / 2)`, so a running
 lane stays single-flight across every TTL boundary; a second dispatch of the same
@@ -662,8 +695,8 @@ rides the capacity facts in the same bounded detail; `queue.budget-unmet` names
 the floor, the required total, and the declared balance or its absence; and
 `queue.sync-budget-exhausted` names the requesting ref with detail
 `lane:<ref>; iteration:<n>` projected into the dispatch `error.summary` on a
-fresh dispatch; a recorded-lane resume skips only that refusal.
-Recorded-lane resume predicate: `--resume-prompt` plus a resolved recorded lane carrying a session identity skips only the consumed-iteration refusal; a fresh dispatch keeps `queue.sync-budget-exhausted` with `lane:<ref>; iteration:<n>` projected into `error.summary`, while the admission order, the unreadable-family fail-closed refusal, per-ref scope, and the unchanged error identity and table stay in place, with no CLI help or grammar change. The engine open-sync budget is separate: a `dispatch.lane-sync` record carrying the additive optional `trigger: "open-sync"` and no `iteration` records an engine re-sync after a landing, so the lane-owned consumption predicate, the `consumed` answer member and `queue.sync-budget-exhausted` admission read only records carrying `iteration`; repeated landings can re-sync the same open lane without spending or restoring its lane-owned iteration, and `sync <ref>` on a spent lane keeps the delivered `sync-budget-exhausted` answer with no merge and no record. The lane-owned one-completed-merge lifetime bound is unchanged; the engine budget calls TDR-0080's second-sync-merge revisit trigger and re-decides the interim spend bound as two budgets.
+fresh dispatch; a recorded-lane resume skips only that refusal; that skips-only scope is the sync-iteration verdict alone.
+Recorded-lane resume predicate: `--resume-prompt` plus a resolved recorded lane carrying a session identity skips only the consumed-iteration refusal; a fresh dispatch keeps `queue.sync-budget-exhausted` with `lane:<ref>; iteration:<n>` projected into `error.summary`, while the admission order, the unreadable-family fail-closed refusal, per-ref scope, and the unchanged error identity and table stay in place, with no CLI help or grammar change. The recorded-lane resume's skips-only scope is the sync-iteration verdict alone: every other admission verdict (single flight, declared-path overlap, unreadable scope, repository exclusivity, declared budget and the numeric-cap fallback) still applies to a resuming lane, and the resuming-lane concurrent admission rules above apply. The engine open-sync budget is separate: a `dispatch.lane-sync` record carrying the additive optional `trigger: "open-sync"` and no `iteration` records an engine re-sync after a landing, so the lane-owned consumption predicate, the `consumed` answer member and `queue.sync-budget-exhausted` admission read only records carrying `iteration`; repeated landings can re-sync the same open lane without spending or restoring its lane-owned iteration, and `sync <ref>` on a spent lane keeps the delivered `sync-budget-exhausted` answer with no merge and no record. The lane-owned one-completed-merge lifetime bound is unchanged; the engine budget calls TDR-0080's second-sync-merge revisit trigger and re-decides the interim spend bound as two budgets.
 
 ## Queue integrity proofs
 
@@ -949,7 +982,9 @@ fund a further lane; and `queue.sync-budget-exhausted` is raised on a fresh
 `dispatch <ref>` when the requesting ref's own lane-sync family carries a
 consumed iteration (a recorded-lane resume with `--resume-prompt` plus a resolved
 recorded lane carrying a session identity skips only that refusal; the error
-identity and table are unchanged). The capacity
+identity and table are unchanged). That skips-only scope is the sync-iteration
+verdict alone, so every other admission verdict still applies to a resuming lane.
+The capacity
 refusal above cap `1` reuses the delivered `queue.lease-conflict` row and carries
 `cap:<n>; live:<n>` only in its bounded detail.
 Retryability — a second dispatch succeeds once the holding lane ends — does not
