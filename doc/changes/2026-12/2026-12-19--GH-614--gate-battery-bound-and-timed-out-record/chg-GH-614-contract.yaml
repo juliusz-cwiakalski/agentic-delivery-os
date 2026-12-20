@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 80
+revision: 81
 generatedBy: "contract revise@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
@@ -220,7 +220,7 @@ work:
         - "tests/behaviour/preflight-pass.test.ts"
       steps:
         - id: "PH-03-S01"
-          action: "Extend CapsuleGatePayload in packages/core/src/contracts/capsule.ts (the shared declaration of the gate.outcome payload) and add elapsedMs and steps to CAPSULE_PAYLOAD_FIELDS[\"gate.outcome\"].optional in packages/core/src/contracts/capsule.ts alongside tier, productTreeHash, baseTreeHash, toolchainHash and reusedFromSha; the strict append path packages/adapters/src/file/capsule.ts validates payloads through rules.payloadFieldViolations, so it accepts the extended payload only when both keys are declared; extend boundedGatePayload/appendGateCapsule in packages/cli/src/commands/verify-gates.ts to carry elapsedMs and steps with each step label bounded to 120 characters while keeping the CAPSULE_MAX_EVENT_PAYLOAD_BYTES cap by shrinking per-suite reasons first as before; update tests/structure/capsule-contract.test.ts pinned sets to required three and optional seven keys including elapsedMs and steps and extend its extended-payload append case to carry elapsedMs and steps through the strict runtime and assert the append succeeds and parsed payload preserves them while an undeclared key is still refused; include elapsedMs and steps in the gate.outcome payload and data for quality-gates runs, keeping gateSet delivery.quality-gates.v1:<suites> and aggregate-check-passed/failed/timed-out unchanged; update port inventory if any new exported type/constant is added; a repeated gateSet:verdict event key at an unchanged headSha leaves the existing gate.outcome unchanged; update tests/behaviour/preflight-pass.test.ts expected CAPSULE_PAYLOAD_FIELDS['gate.outcome'].optional list to the seven keys including elapsedMs and steps while keeping the sorted required three and its payloadFieldViolations assertions."
+          action: "Extend CapsuleGatePayload (packages/core/src/contracts/capsule.ts), adding elapsedMs, steps to CAPSULE_PAYLOAD_FIELDS[\"gate.outcome\"].optional (seven keys); strict append in packages/adapters/src/file/capsule.ts uses rules.payloadFieldViolations so both keys must be declared. Extend boundedGatePayload/appendGateCapsule in packages/cli/src/commands/verify-gates.ts to carry elapsedMs and steps (step label max 120 chars), keeping CAPSULE_MAX_EVENT_PAYLOAD_BYTES by shrinking per-suite reasons first. Extend capsule-contract.test.ts pinned required three/optional seven keys plus strict extended-payload case preserving both fields and refusing undeclared keys. Include elapsedMs and steps in gate.outcome payload and data, keep gateSet delivery.quality-gates.v1:<suites> and aggregate-check-passed/failed/timed-out unchanged; update port inventory for new exports; repeated gateSet:verdict key at unchanged headSha leaves gate.outcome unchanged. Update preflight-pass.test.ts optional list to seven including elapsedMs and steps, keeping required three and violations."
           paths:
             - "packages/core/src/contracts/capsule.ts"
             - "packages/core/src/contracts/verify-gates.ts"
