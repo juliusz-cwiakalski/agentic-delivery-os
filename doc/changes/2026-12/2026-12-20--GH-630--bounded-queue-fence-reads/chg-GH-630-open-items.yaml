@@ -1,15 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-630"
-revision: 3
+revision: 4
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-eb79084eacf38db54f6cda047112ce04"
+  key: "idem-1d321d2eb40cd6316834d660a1385f17"
   outcome: "applied"
-blockers:
-  - ref: 1
-    text: "PH-01-S01 and PH-01-S02 cannot land: step done refuses message.body.too-long (body 43 lines, cap 40) because the contract work actions for those steps are 2764 and 3057 chars with the PH-01 goal; contract-author must shorten the step action text so the derived commit body fits 40 lines. PH-01-S03 and PH-01-S04 are landed; implementation and tests are complete and green."
-    owner: "pm"
-    due: "PH-01"
-    raisedAt: "2026-12-20T11:27:33.365Z"
+blockers: []
 questions: []
 decisions: []
