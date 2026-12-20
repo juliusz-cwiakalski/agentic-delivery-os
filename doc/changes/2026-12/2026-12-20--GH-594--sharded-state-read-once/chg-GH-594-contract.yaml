@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-594"
-revision: 15
-generatedBy: "contract add@0.1.0"
+revision: 16
+generatedBy: "contract path-sync@0.1.0"
 title: "Read sharded state once per call"
 kind: "fix"
 changeType: "fix"
@@ -154,15 +154,10 @@ work:
       goal: "Implement the sharded empty-key evidence contract, probe and keyed read shape, the stat-revalidated per-process shard memo, the retained verification boundary, state read telemetry and the concurrency-rehearsal coverage for AC-01, AC-02, AC-03, AC-06 and AC-11: an empty-key read returns evidence reading no record and opening no archive segment, with verifiedEmpty true only when every participating shard is absent or zero-byte active with no sealed segment and false whenever records exist, positive metadata-derived recordCount and per-shard atSeq when non-empty, verification carrying only performed classes, and no rebuild/repair/recovery/unreadable; keyed and prefix reads select only the addressed shard(s), match the verified scan record for record and materialise each shard at most once per call; the memo is keyed by root, workspace and shard, stat-revalidated every reuse and dropped on the own append; a hot read that materialises a shard verifies the bounded active tail and refuses a torn active tail while a sealed-shard keyed read may rebuild/verify sealed segments and write the disposable index under retained TDR-0004 and state verify/closeout/upgrade keep whole-store verification; optional readTelemetry on StateStoreOptions delivers materialisationCount and per-shard memo/read source with evidence fields unchanged and unchanged write telemetry. Leave the probe sites in registry.ts, parks.ts, profile-lifecycle.ts and edge.ts unchanged (read scope) because the empty-key evidence preserves verifiedEmpty, recordCount, atSeq and verification semantics; extend TC-08 to rehearse concurrent writers and a reader on one shared root; keep helpers module-private, add no executable export, contracts file change, ledger format, record schema, checksum or index file change, and do not edit PH-01 paths."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-06", "AC-11"]
       paths:
-        - "packages/core/src/state/shard/composition.ts"
-        - "packages/core/src/state/index.ts"
         - {path: "packages/core/src/state/registry.ts", access: "read"}
         - {path: "packages/core/src/provider/parks.ts", access: "read"}
         - {path: "packages/core/src/provider/profile-lifecycle.ts", access: "read"}
         - {path: "packages/core/src/state/service/client.ts", access: "read"}
-        - "tests/behaviour/state-shard-composition.test.ts"
-        - "tests/behaviour/state-shard-seal-boundary.test.ts"
-        - "tests/behaviour/state-telemetry.test.ts"
         - {path: "tests/acceptance/gh-594-sharded-state-read-once.acceptance.test.ts", access: "read"}
       steps:
         - id: "PH-02-S01"
@@ -189,10 +184,7 @@ work:
       paths:
         - {path: "packages/cli/src/edge.ts", access: "read"}
         - {path: "packages/cli/src/commands/workflow.ts", access: "read"}
-        - "packages/cli/src/production.ts"
         - {path: "packages/core/src/state/service/client.ts", access: "read"}
-        - "tests/behaviour/state-read-latency.test.ts"
-        - "tests/behaviour/state-shard-history-latency.test.ts"
         - {path: "tests/acceptance/gh-594-sharded-state-read-once.acceptance.test.ts", access: "read"}
       steps:
         - id: "PH-03-S01"
@@ -211,9 +203,6 @@ work:
       goal: "Reconcile the two current-truth pages for AC-07: doc/spec/features/feature-state-layer.md and doc/planning/oss-tooling/milestones/m6/commands/state.md state the bounded empty-key probe reading no record and opening no archive segment with unchanged verifiedEmpty semantics, keyed and prefix reads serving the addressed shard(s) with one materialisation per shard per call through a stat-revalidated per-process shard memo keyed root/workspace/shard and dropped on own append, state read telemetry naming materialisation count and memo-or-read source with unchanged evidence, and the retained TDR-0004 verify-then-rebuild boundary: a torn active tail is refused on hot read as state.store.torn naming path and record position only, a sealed-shard hot keyed read may rebuild/verify sealed segments and write the disposable index, state verify/closeout/upgrade keep whole-store verification, and bounded-tail-only hot verification on sealed shards is deferred with the closed GH-572/M7 direction; tests/checks/doc-conformance.test.ts carries the GH-594 read-shape assertions, detects planted stale wording claiming bounded-tail-only sealed-shard hot reads or zero writes on sealed-shard reads, and keeps existing frozen doc-conformance, state-shard-spec-current-truth and t5-current-truth pins green."
       criteria: ["AC-07"]
       paths:
-        - "doc/spec/features/feature-state-layer.md"
-        - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
-        - "tests/checks/doc-conformance.test.ts"
         - {path: "tests/checks/state-shard-spec-current-truth.test.ts", access: "read"}
         - {path: "tests/checks/t5-current-truth.test.ts", access: "read"}
         - {path: "tests/structure/state-contract.test.ts", access: "read"}
@@ -235,8 +224,6 @@ work:
       goal: "Release and close the change: add the five-package minor changeset .changeset/gh-594-sharded-state-read-once-minor.md with @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor and testkit absent, add its shape assertion to tests/checks/doc-conformance.test.ts, run the acceptance carrier inline green including the concurrency rehearsal after the coder phases, confirm the two docs are reconciled to the retained boundary and record the measurable Done-boundary fallback result alone with the index-freshness-dependent zero-write and p50/maxRSS criteria named not measurable and owner defaults retained, then run ts-aggregate last so pnpm check exits 0 with changeset-precheck, typecheck, tests including the acceptance carrier, updated pins and remaining aggregate checks green."
       criteria: ["AC-04", "AC-05", "AC-08", "AC-09", "AC-10"]
       paths:
-        - {path: ".changeset/gh-594-sharded-state-read-once-minor.md", edit: "add"}
-        - "tests/checks/doc-conformance.test.ts"
         - {path: "tests/acceptance/gh-594-sharded-state-read-once.acceptance.test.ts", access: "read"}
       steps:
         - id: "PH-05-S01"
