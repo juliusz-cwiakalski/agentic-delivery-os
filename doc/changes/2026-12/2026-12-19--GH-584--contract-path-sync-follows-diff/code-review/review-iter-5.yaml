@@ -1,0 +1,143 @@
+version: 1
+iteration: 5
+mode: local
+work_item_ref: GH-584
+branch: feat/GH-584/contract-path-sync-follows-diff
+base_ref: 9ac2460e1d50a77bc945fa6720bd9240694965f0
+head_sha: 7123277226e2a595a79a8e26f276bfa16d3b83a4
+contract_revision: 43
+status: PASS
+scope: >-
+  Targeted closure check, not a full reread: round 4 passed (verdict commit ee6a2b2e2) and this round
+  verifies only the three resolved non-material findings RFIND-22, RFIND-37 and RFIND-41 and their
+  fixes. The round was requested through `jaiship review rounds allowed GH-584 --reader reviewer
+  --round 5`, whose answer is refused by the RFIND-35 defect although the PM's raise for round 5 is
+  recorded (commit 10bfd8680, capsule sequence 366); round 5 is the raised round and the verdict is
+  recorded on it.
+summary: >-
+  RFIND-37 is fixed and closed: revision 41 (commit 224469658) declares
+  doc/spec/features/feature-monorepo-scaffold-toolchain.md as a read path on PH-03, revision 43
+  (commit 2e0538d57) sets PROOF-08 requiredForMerge false after the GH-542, GH-571 and GH-576
+  precedent, and the reviewer re-ran lint change (pass, nine steps, no change.impact.undeclared),
+  plan validate (valid) and preflight (pass, 8 checks) at revision 43 on head 712327722. RFIND-41 is
+  fixed and closed: pm-notes note at file line 106 names 323a055c6 as the commit carrying the
+  round-3 remediation source, and git show confirms it. RFIND-22 is fixed and closed: the lifecycle
+  quality-gates outcome (sequence 363) is green at 87dcdebeb with 16885 of 16885 tests, the tree
+  outside the change folder is byte-identical from 87dcdebeb to the head, the PH-03 steps stand in
+  order after the last re-landing (sequences 294-296) and the 16 declared doc pages are all in the
+  diff. No material finding stands, so the round passes. One new useful process finding (RFIND-44)
+  records that every base leg errors before an assertion on an unresolvable workspace import.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 1
+  info: 0
+spec_compliance: PASS
+spec_compliance_note: >-
+  Not re-audited in full. Recorded statuses read at the head: candidate legs PROOF-01..07, 09 and 10
+  PASS at 87dcdebeb (sequences 354-362, evidence bodies available, trust tool-observed) and STALE at
+  the head because lifecycle commits changed the whole-tree hash while the tree outside doc/changes
+  is unchanged; base legs 9 x ERROR, redKind unresolved-import (not red, RFIND-44); PROOF-08
+  UNATTEMPTED with an unattempted base leg and not required for merge at revision 43, its criterion
+  enforced by the lifecycle quality-gates outcome and CI.
+plan_compliance: PASS
+plan_compliance_note: Not re-audited; no plan or source change since round 4 (only doc/changes files differ from 37cc31d52).
+closure:
+  - id: RFIND-37
+    verified: >-
+      `git diff` of the stored contract: revision 40 to 41 adds the read path on PH-03 (sections
+      [work], sequence 325); 41 to 42 refreshes VFACT-19 (sequence 328); 42 to 43 flips PROOF-08
+      requiredForMerge to false (sequence 342); the head contract is byte-identical to revision 43.
+      The three revisions landed through `contract revise` with Role contract-author. The precedent
+      holds: GH-542 revision 55, GH-571 revision 49/50 and GH-576 revision 24 each record the same
+      ts-aggregate gate-slot refusal. Reviewer re-runs at head 712327722: lint change exit 0 (0
+      findings, 15 non-gating warnings, sequence 368), plan validate valid with
+      readyForDevelopment true, preflight exit 0 (8 checks, 181 checked, 0 misses, 25 commands ran, 0
+      failed, sequence 369).
+  - id: RFIND-41
+    verified: >-
+      pm-notes note at file line 106 names 323a055c6 for PH-01-S02, PH-01-S04, PH-02-S01 and
+      PH-02-S02 and the follow-up. `git show --stat`: 323a055c6 carries production.ts (94),
+      contract-write.ts (264), both core barrels, lint-change.test.ts (235) and
+      contract-production-composition.test.ts (313) with no Step or Phase trailer; 90740db97,
+      94af10e77, a1a7e2c0a and f3bd9d4cb each add one events.jsonl line. No handover artifact
+      exists for this change (no chg-GH-584-handovers.yaml in the folder or its history; the bundle
+      reports the handover section missing), so the brief's "handover statements are corrected" had
+      nothing to verify; the corrected statement is the pm-notes note.
+  - id: RFIND-22
+    verified: >-
+      (a) gate.outcome sequence 363, delivery.quality-gates.v1 at 87dcdebeb: 8 of 8 gates pass,
+      tests gate 16885 selected, executed and passed, 0 failed; `verify gates --quality-gates` runs
+      the aggregate command once by contract. The tree outside doc/changes is byte-identical from
+      37cc31d52, where the round-4 reviewer hand-ran the aggregate green, through the head.
+      (b) PH-03 step.done after the last reopen: S01, S02, S03 in order (sequences 294-296); the 16
+      write doc pages declared on PH-03 are all in the diff. (c) The owner gate was materialized as
+      questions#1 (commit 82ec38211) and is now answered: commit 712327722 removes it and records
+      the irreversible signature as capsule sequence 367. Base legs 345-353 ERROR and candidate legs
+      354-362 PASS are recorded at 87dcdebeb.
+owner_gate: >-
+  Reported, not cleared by the reviewer. The irreversible owner gate (owner=owner) was answered at
+  commit 712327722 during this check, while the brief still described it as awaiting the owner. The
+  signature text (sequence 367) reads "CEO-agent approved under user-delegated autonomous
+  authority" and names the changeset, the additive mode, the admission change, the reconciled docs
+  and the rollback plan. The reviewer cannot verify that delegation from the repository and does
+  not contest it; `jaiship blockers list GH-584` now shows no open item. The human owner's awareness
+  of an agent-given irreversible sign-off is left to the PM.
+round_mechanics: >-
+  The brief asked for a round-6 verdict with round 5 as the fallback. The reviewer read the source
+  first: buildReviewVerdict (packages/core/src/domain/finding-lifecycle.ts) validates only the
+  reader, the round and the verdict, and verdictHandler does not gate on the rounds answer, so a
+  round-6 verdict would have been accepted, not refused, and would have recorded a verdict on a
+  round no raise covers. `jaiship review rounds allowed GH-584 --reader reviewer --round 6` answers
+  allowed=false and the recorded raise is round 5 (commit 10bfd8680), so the verdict was recorded on
+  round 5 without attempting round 6, with verdict pass as instructed. As in round 4, no second
+  review.verdict event was appended because sequence 366 already holds that key with verdict pass
+  (RFIND-35, accepted); the verdict is evidenced by the commit trailers of 7721b29ce, the three
+  closure events (371-373) and this report.
+findings:
+- id: F-1
+  rfind: RFIND-44
+  severity: low
+  confidence: high
+  category: process
+  location: packages/adapters/src/host/obligation-runner.ts:160
+  message: >-
+    All nine base-leg runs recorded for GH-584 (gate.run sequences 345-353) end status ERROR with
+    redKind unresolved-import before any assertion: "Cannot find module '@delivery-os/adapters/git'"
+    from the merge-base copy under /tmp/opencode/gh584-oblig, although the ./git subpath export
+    exists at merge base 9ac2460e1. materializeBase creates the copy with `git worktree add
+    --detach` under the temp root and adds the test files with no dependency provisioning, so an
+    outside-home temp root cannot resolve workspace packages, while a temp root under the worktree
+    embeds the home path in gate.run results. Outside this change; it does not fail the round.
+  suggestion: >-
+    File a ticket to give the base-leg copy resolvable dependencies without a home path; the PM may
+    accept RFIND-44 with a reason and an expiry as with RFIND-24, RFIND-35 and RFIND-36.
+  suppressed: false
+  published_url: null
+  published_at: null
+  published_comment_id: null
+  published_thread_id: null
+review_commits:
+  - 2fb66e3b6f1a68de07c25fe9e72511c1aa96d26c — feat(review): raise review findings (RFIND-44; gate.outcome 368 and 369 from the reviewer's lint change and preflight runs)
+  - 7721b29ce125b6889e34a6ed1efa693d0c85930e — feat(review): record pass review verdict (Review-Round 5, Review-Verdict pass; closures 371-373)
+verification:
+  commands:
+  - jaiship context bundle GH-584 --for reviewer --ref GH-584 — shape phased; flags irreversible, contract, thin-coverage, first-of-a-kind; state dod; revision 43; bundle sha256:e4d75bf7426c9709
+  - jaiship context get GH-584 --section work|proofs|flags --role reviewer — served; handover not served (none committed)
+  - jaiship lint change GH-584 — exit 0, verdict pass, head 712327722
+  - jaiship plan validate GH-584 — exit 0, valid
+  - jaiship preflight GH-584 — exit 0, verdict pass, head 712327722
+  - jaiship review rounds allowed GH-584 --reader reviewer --round 6 and --round 5 — allowed=false for both (ceiling 3, the RFIND-35 answer); nothing recorded
+  - jaiship evidence show GH-584 fcce25f7… (candidate PROOF-01) and 027da165… (base PROOF-01) — both available, trust tool-observed, commit 87dcdebeb
+  - jaiship blockers list GH-584 — revision 6, no open item
+  - jaiship workflow status GH-584 — state dod; read only, `workflow next` not run
+  - ./scripts/lint-commit-range.sh --base 9ac2460e1 — VERDICT PASS, 193 commits at 712327722
+  - git diff --check 9ac2460e1...HEAD — clean
+reviewed_at: '2026-12-19T18:58:30Z'
+next_step: >-
+  PASS; PROCEED. RFIND-22, RFIND-37 and RFIND-41 are closed. For the PM: RFIND-44 is open and
+  non-material (accept with a reason and an expiry, or resolve); the obligations read STALE at the
+  head after the lifecycle commits, so re-run the candidate legs at the final head before
+  `workflow next GH-584`; code-review/review-iter-4.yaml and this report are untracked and land
+  through the commit primitive. This report is uncommitted; the reviewer performs no commit.

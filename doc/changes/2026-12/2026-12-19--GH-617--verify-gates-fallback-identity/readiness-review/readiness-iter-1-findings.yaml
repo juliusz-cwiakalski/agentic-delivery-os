@@ -1,0 +1,163 @@
+# GH-617 pre-code read round 1 — findings file (readiness-reviewer, 2026-12-19)
+# contract revision 1, bundle sha256:76c60b62860f52edefd60973d0867582e006f3adc75b0859fe9e435f0e07ce5b
+# Recorded through `jaiship review finding add-batch GH-617 --round 1 --reader pre-code-reader --from-file <this file>`.
+# Evidence: .ai/local/readiness-reviewer/GH-617.log (scratch reproduction /tmp/opencode/gh617-dor/repro.test.ts;
+# differential experiment /tmp/opencode/gh617-dor/exp, control vs treatment, 171 test files).
+round: 1
+reader: pre-code-reader
+findings:
+  - category: contract
+    materiality: material
+    path: tests/fixtures/entrypoint/alias-baseline.json
+    line: 19
+    cites: [DEC-02, DEC-04, PH-02-S01, PROOF-03, VFACT-06, AC-03]
+    summary: >-
+      PH-02-S01 (contract line 126) adds detail.underlying to the uncomposed-command and no-identity containment errors
+      and DEC-02's consequence says every fallback.internal envelope from entrypoint containment carries it, but the
+      alias pre-change byte baseline tests/fixtures/entrypoint/alias-baseline.json cell invalidOverrideStatusJson.stdout
+      (line 19) pins exactly that envelope without detail and its provenance note keeps every non-help cell
+      byte-unchanged; three suites pin the cell and none of the four paths is declared in work paths, proofs.tests,
+      goal.docs or impactAnswers, and no cited command runs them: tests/behaviour/entrypoint-two-bins.test.ts:179-187
+      (TC-BIN-002 'the invalid-override containment projection is unchanged'), tests/behaviour/identity-override.test.ts:239-241
+      (TC-BIN-012) and tests/checks/provider-alias-baseline.test.ts:190-212 (TC-MOUNT-008, the working cell also compared
+      with the pre-change baseline materialised from git d1fff222). Established: bun test of the three suites on base in the
+      worktree is 33 pass 0 fail; a scratch run (bun test, outside the tree) shows uncomposedDefinition('status') through
+      runCli reproduces the baseline cell and that any projected detail member on that error changes it; and an out-of-tree
+      differential run (control = pristine copy, treatment = the DEC-02/PH-02-S01 envelope projection simulated in
+      packages/cli/src/index.ts and entrypoint.ts; 171 files — every test file naming fallback.internal, all golden suites,
+      all envelope suites and the whole-envelope/detail-absence pin files — plus the two alias-baseline consumers run
+      afterwards; three files red in both arms with identical failing tests cancel as no-git copy noise) turns exactly
+      these tests red and nothing else beyond the planned unknown-failure golden: TC-BIN-002 'alias-baseline: the
+      invalid-override containment projection is unchanged', TC-BIN-012 'invalid-override: the positional-free command
+      yields the delivered containment', TC-MOUNT-008 'the rendered alias help and version cells match the working-tree
+      fixture' (plus TC-RESULT-003 unknown-failure, the fixture PH-02-S03 already updates). So PROOF-03's ts-aggregate
+      cannot exit 0 as planned, DEC-04's 'all other goldens
+      keep their bytes' is false, and doc/spec/features/feature-cli-entrypoint.md:36 describes the same projection without
+      being in goal.docs. Remediation (contract): either declare the fixture, the three suites and
+      feature-cli-entrypoint.md with a step that regenerates only that cell, appends its provenance clause, reconciles the
+      TC-MOUNT-008 comparison and cites those suites, and add them to PROOF-03's list; or keep the two entrypoint
+      containment envelopes byte-stable by removing uncomposed-command and no-working-identity from DEC-02 and the
+      uncomposedDefinition/no-identity clause from PH-02-S01, and scope goal and AC-02 to runCli-contained reports.
+  - category: contract
+    materiality: material
+    path: doc/changes/2026-12/2026-12-19--GH-617--verify-gates-fallback-identity/chg-GH-617-contract.yaml
+    line: 75
+    cites: [DEC-05, VFACT-07, PH-01, PH-04-S01, API-1]
+    summary: >-
+      DEC-05's why (line 75) says PM confirms contract, thin-coverage and irreversible flags after this write, but the
+      stored flags are active=[thin-coverage] (contract line 268; change.classified event sequence 6: 'confirmed
+      thin-coverage; removed none') and the pm-notes say the intake classify ran on the ticket paths; read over the
+      contract's own 18 declared work paths, `jaiship contract classify GH-617 --paths <declared paths>` (a read that
+      writes nothing) reports 'escalation inputs: 2 mapped path(s) the contract does not flag': contract
+      (packages/core/src/contracts/result.ts matches packages/core/src/contracts/**) and irreversible
+      (.changeset/gh-617-verify-gates-fallback-identity-minor.md matches .changeset/**). The irreversible sign-off with its
+      rollback add-on is an owner gate owed before completion (doc/spec/features/feature-contract.md:69), risks is empty,
+      and every precedent change that added a changeset (GH-569, GH-571, GH-574, GH-576, GH-591) carried irreversible with
+      a recorded signature. Remediation: PM runs `contract classify GH-617 --confirm contract --role pm`; the owner, or the
+      CEO under delegated authority, runs `contract classify GH-617 --confirm irreversible --role owner` or records a
+      `--remove` with the owner's answer; and DEC-05's why is corrected to the recorded state.
+  - category: coverage
+    materiality: material
+    path: tests/behaviour/error-classification.test.ts
+    cites: [AC-02, API-4, DEC-03, PROOF-02, PH-02-S02, TC-02, VFACT-05]
+    summary: >-
+      AC-02's telemetry half ('in one host-local failure telemetry record') and API-4 (the
+      failure-telemetry.<workspace>.jsonl artifact) have no proof that exercises the shipped composition: PROOF-02's
+      observable and predicate capture a record on an injected failureTelemetry sink driven through runCli with a bare
+      program, its notProven concedes it 'does not prove real filesystem telemetry delivery', and PH-02-S02 — the
+      production.ts sink (path, 0600 append, existsSync guard, recordedAt, and the field preserved through
+      withScopeWarnings, withLazyWarning and selectPromptRequiredProgram, the drop risk VFACT-05 names at
+      entrypoint.ts:413-428 and production.ts:1877-1913) — is verified only by cmd-verify-gates and cmd-typecheck, which
+      never reach it. If production never attaches the sink or a wrapper drops it, every proof passes while the ticket's
+      'telemetry carries the underlying identity' is unmet in the product. Remediation (contract): add a PROOF-02 case or
+      a proof that composes through createProductionComposer or runEntrypoint with a temporary state directory and a
+      failing command and asserts the JSONL line (schemaId delivery.failure.telemetry.v1, runId equal to the envelope's,
+      identity, the same underlying token, exitCode, recordedAt), file mode 0600, no planted canary, an unwritable sink
+      changing neither exit nor payload, and the sink surviving a program with extra commands; declare the test path
+      (precedent for the fence artifact: tests/behaviour/state-telemetry.test.ts).
+  - category: design
+    materiality: useful
+    nonMaterialReason: >-
+      Material only if PH-02-S03 cannot reach the bounded summary inside the declared paths without a new executable
+      export or an undeclared source edit; a test can compose production with a stubbed harnessSpawnRunner.
+    path: packages/cli/src/commands/verify.ts
+    line: 232
+    cites: [DEC-01, PROOF-01, AC-01, VFACT-01, DEC-04, PH-02-S02]
+    summary: >-
+      DEC-01 fixes the bounded summary as a production.ts wrap of the composed definition, but the defect's site is the
+      definition's own humanText dispatch: packages/cli/src/commands/verify.ts:232-233 routes target 'gates' data to
+      renderVerifyGatesHuman, whose humanLineFor dereferences the absent citation
+      (packages/core/src/domain/verify-gates.ts:1304-1307). After delivery the bare createVerifyCommandDefinition still
+      throws for quality-gates data (then exit 0 with only the post-success-render-failed warning and no summary), and
+      PROOF-01's observable ('the existing GH-517 quality-gates runtime ... invoked by runCli', the harness
+      verify-gates-persistence.test.ts:457-458 uses) cannot reach the production wrap: the wrap must stay non-exported
+      because the content-inventory allowances for cli/src/index.ts and cli/src/production.ts are closed lists
+      (tests/structure/content-inventory.test.ts:3857,3890), as DEC-04's consequence assumes, and the production aggregate
+      is stubbable only through the composer's harnessSpawnRunner seam (production.ts:1412,4427,5850-5859). Prefer a local
+      quality-gates branch in the definition's humanText (declare packages/cli/src/commands/verify.ts), or name the
+      production composition and that seam in PROOF-01.
+  - category: design
+    materiality: useful
+    nonMaterialReason: >-
+      Material only if the ticket owner requires the contract revise, path-sync and set reports to be distinguishable by
+      cause; the ticket scopes the contract revise logic out.
+    path: doc/changes/2026-12/2026-12-19--GH-617--verify-gates-fallback-identity/chg-GH-617-contract.yaml
+    line: 68
+    cites: [DEC-02, AC-02, PROOF-02, NG-02]
+    summary: >-
+      DEC-02 maps a plain thrown Error to the constant token Error (a non-allowlisted constructor name also maps to
+      Error) and an undeclared code to kind:<kind> or undeclared-kind, so the ticket's motivating reports (12 contract
+      revise, 1 contract path-sync, 1 contract set in the window) are not shown to become distinguishable by cause;
+      PROOF-02 proves a TypeError and a declared code only. Record the limit in AC-02/DEC-02, or propose a follow-up
+      ticket for handler-declared safe codes at the contract revise throw sites (out of scope under NG-02).
+  - category: contract
+    materiality: useful
+    nonMaterialReason: >-
+      Material only if the owner requires a telemetry record for composition and no-identity failures, which have no
+      composed program and, without a working identity, no workspace file name to write under.
+    path: doc/changes/2026-12/2026-12-19--GH-617--verify-gates-fallback-identity/chg-GH-617-contract.yaml
+    line: 41
+    cites: [AC-02, DEC-03, DEC-02, PROOF-02]
+    summary: >-
+      goal.statement and AC-02 claim every fallback.internal containment carries the identity in host-local failure
+      telemetry, but DEC-03 makes composition failures 'use the sink when the program supplied one' while the composition
+      catch yields {commands:{}} and emitNoIdentityContainment runs a synthetic program with no sink
+      (packages/cli/src/entrypoint.ts:544-571,671-680): uncomposed-command and no-working-identity reports get
+      detail.underlying and no telemetry record. Scope AC-02 and the goal to runCli-contained reports or state the two
+      exclusions.
+  - category: contract
+    materiality: useful
+    nonMaterialReason: >-
+      Material only if the step is delivered literally and turns the error-table suite red; the coder sees it at
+      cmd-error-table in the same step.
+    path: tests/checks/error-table-sync.test.ts
+    cites: [PH-04-S02, TC-03, VFACT-03]
+    summary: >-
+      PH-04-S02 asks TC-03 to 'assert result.ts and testkit result-conformance.ts expose and validate the same member
+      list', which is false on base and stays false after PH-01: CommandResultDetail declares seven members
+      (packages/core/src/contracts/result.ts:88-102) while FAILURE_OPTIONAL_DETAIL_MEMBERS admits three
+      (packages/testkit/src/result-conformance.ts:82,355-375), as VFACT-03 itself states, so a literal assertion is red on
+      delivery. Word it as 'both declare and validate underlying under the 128-character single-line rule'.
+  - category: process
+    materiality: useful
+    path: packages/testkit/src/result-conformance.ts
+    line: 82
+    summary: >-
+      Outside this change's declared scope: the testkit conformance validator admits only holder, suiteBreadth and harness
+      and reports field, finding, report and gateOutcome as 'unexpected detail field'
+      (packages/testkit/src/result-conformance.ts:82,367-374) while the core contract declares them
+      (packages/core/src/contracts/result.ts:88-102) and the CLI projects them (packages/cli/src/index.ts:430-444), so a
+      real dispatch-shaped failure envelope fails assertEnvelopeContract; GH-335's review noted the divergence and no
+      ticket tracks it (grep of doc/, tests/ and scripts/ finds none) — a ticket must be filed. GH-617 adds a fourth
+      admitted member without closing it.
+  - category: process
+    materiality: useful
+    path: packages/core/src/domain/flag-proposal.ts
+    line: 223
+    summary: >-
+      Outside this change's declared scope: `jaiship contract classify GH-617` in diff mode proposes first-of-a-kind from
+      history for the change's own contract document ('no delivered change declared
+      doc/changes/2026-12/2026-12-19--GH-617--verify-gates-fallback-identity/chg-GH-617-contract.yaml',
+      packages/core/src/domain/flag-proposal.ts:223), a path no earlier change can have declared, so every change's
+      review-time propose read carries one meaningless proposal; no ticket found — a ticket must be filed (skip the
+      change folder's own evidence paths in the history source).

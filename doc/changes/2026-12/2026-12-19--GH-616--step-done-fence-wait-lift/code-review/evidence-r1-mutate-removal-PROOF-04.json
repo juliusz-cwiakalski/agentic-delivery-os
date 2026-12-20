@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "delivery.result.v1",
+  "runId": "b62c1258-b5f0-44f4-9671-206a07b6fd2f",
+  "exitCode": 1,
+  "timing": {
+    "totalMs": 46
+  },
+  "error": {
+    "code": "change.ref.unresolved",
+    "category": "user",
+    "retryable": false,
+    "consequence": "not_landed",
+    "remediationHint": "Point the citation at an identifier the change declares, then re-run `lint change`; an unresolved reference writes no artifact byte.",
+    "summary": "the obligation PROOF-04 cites no command; a mutation needs one to run"
+  }
+}
+jaiship: change.ref.unresolved
+summary: the obligation PROOF-04 cites no command; a mutation needs one to run

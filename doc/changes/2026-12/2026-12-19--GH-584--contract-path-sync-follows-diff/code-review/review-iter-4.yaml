@@ -1,0 +1,299 @@
+version: 1
+iteration: 4
+mode: local
+work_item_ref: GH-584
+branch: feat/GH-584/contract-path-sync-follows-diff
+base_ref: 9ac2460e1d50a77bc945fa6720bd9240694965f0
+head_sha: 37cc31d52533fd1bb71e3b5b5cfe4fece0c0bc33
+contract_revision: 40
+status: PASS
+summary: >-
+  Round-4 review of GH-584 at candidate 37cc31d52 against the ticket, contract revision 40 and its plan projection
+  (the second ceiling round, raised for RFIND-32). RFIND-32 is fixed and closed: one exported evaluatePathSyncFromDiff
+  is the trigger's own evaluation over the recorded lint outcome and head, live map findings, impact pins on the
+  reconciled draft, net-result emptying after attributed additions and the 4 KiB payload cap; production admission
+  consumes it with no private predicate; the over-cap refusal names the --from-file route; TC-09 covers every refusal
+  class through the production composition and the nine runnable recorded obligations PASS on the candidate. RFIND-33
+  is closed. No material finding stands, so the round passes with seven useful or cosmetic findings. Two need a
+  decision before DoD: the stored contract fails lint change on the candidate (RFIND-37, one unanswered impact pin
+  introduced by the coder's revision-40 path-sync, after which no lint change or preflight ran), and --from-diff
+  persists a git-quoted path name for non-ASCII paths (RFIND-38). The aggregate gate's every step exits 0 on the
+  candidate when run by the reviewer under an isolated global git config without commit signing; PROOF-08 stays
+  unrecorded (RFIND-22), and with this workstation's global signing the battery's TC-CHGSET-030 exceeds its budget
+  (RFIND-36, outside the diff).
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 3
+  low: 3
+  info: 1
+spec_compliance: PASS
+spec_compliance_note: >-
+  PROOF-01..07, PROOF-09 and PROOF-10 are recorded PASS on the candidate with available evidence bodies. PROOF-08
+  (AC-08, ts-aggregate) has no recorded run, because the obligation run refuses the repository gate as a policy
+  vector; its observable was reproduced by hand and was green (see aggregate_gate). That gap is the standing RFIND-22
+  and is not new.
+plan_compliance: PASS
+review_commits:
+  - 91516e8d9aad89b234b84d1436e6e06cdd9cfce6 — feat(review): raise review findings (RFIND-37..43, gate.run 298-306, gate.outcome 307)
+  - ee6a2b2e246691d81a4a65dcce75272d3b3654b9 — feat(review): record pass review verdict (Review-Round 4, Review-Verdict pass)
+verification:
+  commands:
+  - >-
+    jaiship context bundle GH-584 --for reviewer --ref GH-584 — shape phased; flags irreversible, contract,
+    thin-coverage, first-of-a-kind; state gates; revision 40; bundle sha256:22bb0d50c15f; watchlist seven touches
+    (four imports, three tests), ownerGateRequired false
+  - jaiship plan validate GH-584 — valid; artifact yaml:chg-GH-584-contract.yaml; tier full; readyForDevelopment true
+  - >-
+    jaiship review rounds allowed GH-584 --reader reviewer --round 4 — allowed=no (ceiling 3, escalation=yes),
+    although the ceiling raise for round 4 is recorded as capsule sequence 297; the query is misled by RFIND-35 and
+    was not relied on
+  - >-
+    jaiship obligation run GH-584 --leg candidate --id PROOF-01..06, 09, 10 (per id) — PASS 31/31 for PROOF-01..06
+    and PROOF-09, PASS 129/129 for PROOF-07, PASS 42/42 for PROOF-10; candidate 37cc31d52, tree d7f94405fa49;
+    gate.run events 298-306; every evidence body available (trust tool-observed)
+  - >-
+    jaiship obligation run GH-584 --leg candidate --id PROOF-08 — refused: the obligation cites the repository gate
+    ts-aggregate, which is not a policy vector; the aggregate was run by hand, see aggregate_gate
+  - >-
+    jaiship obligation run GH-584 --leg base --scope acceptance — refused: no obligation matches leg base scope
+    acceptance
+  - >-
+    jaiship obligation mutate GH-584 --id PROOF-10 and PROOF-01 --removal --role reviewer — refused for each: the
+    obligation cites no command; a mutation needs one to run (RFIND-24 accepted)
+  - >-
+    jaiship lint change GH-584 at 37cc31d52 — exit 1: verdict fail at step paths, one finding
+    change.impact.undeclared at doc/spec/features/feature-monorepo-scaffold-toolchain.md through identifier
+    RuntimeAdapters, one warning change.impact.bounded (three oversized corpus files skipped, all oversized at the
+    base), the five later steps skipped; recorded as capsule sequence 307 and raised as RFIND-37
+  - ./scripts/lint-commit-range.sh --base 9ac2460e1 — VERDICT PASS (175 commits in range) at 37cc31d52
+  - >-
+    git diff 9ac2460e1...37cc31d52 --check — clean; scope audit — 39 changed files, 32 outside the change folder,
+    0 outside a declared path, every one of the 32 declared paths touched
+  - >-
+    jaiship review finding add-batch GH-584 --round 4 --reader reviewer — exit 0, 7 operations, commit 91516e8d9
+    (RFIND-37..43 plus this round's gate events)
+  - >-
+    jaiship review verdict GH-584 --reader reviewer --round 4 --verdict pass — exit 0, not refused: verdict pass,
+    round_earned=no, closed RFIND-32 and RFIND-33, appended 2 (capsule sequences 315 and 316), commit ee6a2b2e2. No
+    second review.verdict event was appended for the round: sequence 297, the ceiling raise for round 4, already
+    holds that key with verdict pass (the RFIND-35 behaviour, accepted by the PM). The round's real verdict is
+    evidenced by this commit's Review-Round and Review-Verdict trailers, the two closure events and this report.
+aggregate_gate: >-
+  Every step of pnpm check exits 0 at 37cc31d52 when the steps run in the script's order with TMPDIR under the
+  worktree: lint, format:check, typecheck, changeset-precheck, boundaries, allowlist-tripwire, memory,
+  forbidden-literals, new-code-naming, vocabulary-prose, namespace-tree, id-prefix-register, harness-seat-binding,
+  prompt-conformance, v1-frontmatter, help-guide-coverage, contract-schema-examples, surface-map,
+  retired-phase-callers and exports-parity (49 seconds together), then the battery pnpm test: exit 0, 16885 pass /
+  0 fail, 218230 expect() calls across 1983 files in 2053 seconds. The battery's per-file duration table lists 58
+  files above their duration targets; it is a report the step prints and the step exits 0. The battery ran with
+  GIT_CONFIG_GLOBAL pointed at a temporary file carrying only the user identity and commit.gpgsign=false, because
+  this workstation sets commit.gpgsign true globally and TC-CHGSET-030 then exceeds its 5000 ms budget (RFIND-36;
+  the file is outside the diff). So AC-08's observable is green on the candidate in an environment without global
+  commit signing, which is the gate's own environment, and is not green on this workstation as configured. This is
+  a hand-run reproduction, not a recorded obligation run and not a vault evidence body: PROOF-08 stays unproven in
+  the record (RFIND-22). No step of the chain was skipped. Logs: tmp/opencode/review-r4/aggregate-summary.log,
+  step-<name>.log and run-aggregate.sh.
+production_reproduction: >-
+  Read-only probes with the candidate's own code; no source file was edited. (1) The four refusal classes and the
+  clearable control run through the production composition in TC-09 (recorded PROOF-10 PASS): for net-result
+  emptying, a live change.map.protected finding, a surviving impact pin and an over-cap generated payload, a direct
+  --from-diff refuses whole with its landing route and lands nothing, and step done admits without naming
+  --from-diff; the clearable layout makes step done refuse naming --from-diff. (2) evaluateImpactPins over the
+  stored contract with the production impact facts reports exactly one undeclared pin (RFIND-37). (3) A phase left
+  with only a read path after a removal lands and lints green, so it is not a hidden refusal class. (4) A non-ASCII
+  diff path arrives from the real git seam as a C-quoted string and --from-diff stores that string as a declared
+  path (RFIND-38). (5) An emulation of the commit-trailer rule over this change's own 32 diff paths outside the
+  change folder (emulate-attribution.py, not the production function) attributes 30 to the phase that declares the
+  path, attributes packages/core/src/domain/preflight.ts through a PH-01 step commit although PH-02 declares it,
+  and falls back to the last declared phase for tests/structure/content-inventory.test.ts, which only a
+  contract-write commit and a commit without a trailer touch: the RSK-01 and OQ-03 consequence of the commit
+  primitive staging every pending change. (6) Thirty-nine per-path commit reads take 593 ms on this change's diff
+  (RFIND-40). Scripts and outputs: tmp/opencode/review-r4/probe-*.ts, emulate-attribution.py and their logs.
+owner_gate: >-
+  The diff touches the irreversible surface .changeset/gh-584-contract-path-sync-follows-diff-minor.md. The
+  open-items store is at revision 4 with blockers, questions and decisions empty, the capsule holds no blocker
+  event and no owner signature (every change.classified event carries a revision), so no owner gate is materialized
+  or signed for that touch, although the contract requires the signature before completion. This is the standing
+  RFIND-22: the reviewer reports the owner gate and does not clear it. The bundle's watchlist reports
+  ownerGateRequired false: the diff touches no CI workflow or test configuration file (it touches five files under
+  tests/, three of them watchlist test touches), so no owner gate opens from that side.
+resolved:
+  - >-
+    RFIND-32 — closed by the round-4 verdict (capsule sequence 315). packages/cli/src/production.ts builds
+    pathOnlyMissClearable from the one exported evaluatePathSyncFromDiff (contract-write.ts:1619-1817) and holds no
+    private predicate; the evaluation covers the lint outcome and head, live map findings, impact pins on the
+    reconciled draft, emptying on the net reconciled phase result and the generated payload under
+    CAPSULE_MAX_EVENT_PAYLOAD_BYTES; the over-cap refusal names jaiship contract path-sync <ref> --from-file --role
+    coder and the 32-entry split, and the appended capsule.payload-cap arm carries the same route for a --from-diff
+    write; TC-09 runs each class through the production composition (PROOF-10 PASS 42/42) and TC-04 covers the
+    over-cap and replacement cases at the domain level (PROOF-04 PASS).
+  - >-
+    RFIND-33 — closed by the round-4 verdict (capsule sequence 316). (a) emptiedPhaseOfNetResult judges removals
+    and attributed additions together, so a replacement already in the diff lands (TC-08 replaced variant, PROOF-09
+    PASS); (b) both refusals instruct the caller to include the replacement add path in the same --from-file form;
+    (c) the stale-lint-first order and its one-lint-per-step cost are recorded as intended in DEC-04, OQ-05, RSK-06
+    and the reconciled docs.
+plan_audit:
+  status: ALL_STEPS_DONE
+  open_phases: []
+  scope_deviation: []
+  evidence_missing: []
+  note: >-
+    Every declared step PH-01-S01..S04, PH-02-S01..S02 and PH-03-S01..S03 has a step.done event after its latest
+    reopen (sequences 276-280 and 294-296 for the round-3 re-landings); the pm-notes entries 24-28 (file lines
+    88-102) name each phase's commits and test results; the 32 changed files outside the change folder all sit
+    inside declared paths and every declared path is touched. The cited step commits carry only their step.done
+    event because the remediation's source landed in the contract path-sync commit 323a055c6; that is RFIND-41, not
+    a plan gap. The two core barrel files (packages/core/src/index.ts, packages/core/src/domain/index.ts) show about
+    980 reordered lines because the base files are not clean under biome 2.6.4's import organization and the
+    candidate files are; the reorder is formatting, with four and seven exports added and none removed.
+still_open_from_earlier_rounds: >-
+  RFIND-22 (process, useful, PM): no owner gate is signed for the irreversible .changeset touch, and PROOF-08 has no
+  recorded run because ts-aggregate is not a policy vector. The aggregate exits 0 on the candidate when run by hand
+  without global commit signing (see aggregate_gate). Reported, not re-raised. RFIND-34, RFIND-35 and RFIND-36 are
+  accepted by the PM; RFIND-35 is why review finding list points at round 5 and why the verdict appended no second
+  review.verdict event.
+findings:
+- id: F-1
+  rfind: RFIND-37
+  severity: medium
+  confidence: high
+  category: contract
+  location: doc/changes/2026-12/2026-12-19--GH-584--contract-path-sync-follows-diff/chg-GH-584-contract.yaml:162
+  message: >-
+    jaiship lint change GH-584 fails on the candidate: change.impact.undeclared at
+    doc/spec/features/feature-monorepo-scaffold-toolchain.md through RuntimeAdapters, because revision 40 (the coder's
+    contract path-sync --from-file, commit 323a055c6) declared packages/core/src/index.ts in PH-01 and no
+    work.impactAnswers entry answers that doc. The --from-file form runs no write-time impact scan, and no lint change
+    or preflight ran after that write: the last recorded passes sit at revision 39's head, and nine step.done events
+    admitted on those stale green outcomes. Reproduced with the installed CLI and with the candidate's own
+    evaluateImpactPins (exactly one pin). Not a stall: the red outcome is not path-only, so step done admission
+    returns to the green recorded preflight decision, and no workflow guard or CI job reads lint change.
+  suggestion: >-
+    @contract-author adds the impact answer (or declares the doc) through jaiship contract revise GH-584 --reason
+    <text> --finding RFIND-37 --from-file <form> --role contract-author, then lint change and preflight run at the new
+    head. Not material: one revise clears it and both commands verify it mechanically; it becomes material if DoD or
+    the PR proceeds while lint change is red.
+  suppressed: false
+  published_url: null
+  published_at: null
+  published_comment_id: null
+  published_thread_id: null
+- id: F-2
+  rfind: RFIND-38
+  severity: medium
+  confidence: high
+  category: correctness
+  location: packages/adapters/src/git/index.ts:683
+  message: >-
+    git C-quotes paths with non-ASCII bytes, a double quote or a backslash in `git diff --name-only` output, and
+    changedPathsSince (pre-existing) and the new deletedPathsSince keep the quoted text. --from-diff then stores the
+    quoted string as a declared path: reproduced with the real seam and the write harness (revision lands, the event
+    reason names the quoted form, lint change then reports change.ref.unresolved while the real path stays out of
+    scope).
+  suggestion: >-
+    Read both lists with -z or -c core.quotePath=false and split on NUL, with one test case for a non-ASCII path, or
+    refuse a quoted name as an unreadable diff. The root cause predates this change; the new mode is the first to
+    persist it.
+  suppressed: false
+  published_url: null
+  published_at: null
+  published_comment_id: null
+  published_thread_id: null
+- id: F-3
+  rfind: RFIND-39
+  severity: low
+  confidence: high
+  category: correctness
+  location: packages/core/src/domain/preflight.ts:343
+  message: >-
+    recordedAdmissionDecision's docstring still describes pathOnlyMissClearable as emptying-only (lines 342-345 and
+    357-359) although revision 40 defines it over four refusal classes; PH-02-S01 was re-landed for revision 40
+    without touching the file, so its only description of the fact contradicts the contract and the specs.
+  suggestion: State the four classes (net-result emptying, live map finding, surviving impact pin, 4 KiB cap) in both comment blocks.
+  suppressed: false
+  published_url: null
+  published_at: null
+  published_comment_id: null
+  published_thread_id: null
+- id: F-4
+  rfind: RFIND-40
+  severity: low
+  confidence: high
+  category: performance
+  location: packages/cli/src/production.ts:12509
+  message: >-
+    Production admission spawns one bounded `git log` per diff path whenever the latest lint outcome is path-only,
+    including the stale state where the decision never reads the fact, although only candidate additions consume the
+    messages. 39 reads take 593 ms on this change's diff; the reads fall inside the window step.ts measures as
+    admissionMs (bound 2000 ms), so a diff of roughly 130 paths or more breaches that bound on every step done.
+  suggestion: >-
+    Compute the move plan first and read only its additions, or return the clearability fact lazily after the stale
+    check.
+  suppressed: false
+  published_url: null
+  published_at: null
+  published_comment_id: null
+  published_thread_id: null
+- id: F-5
+  rfind: RFIND-41
+  severity: medium
+  confidence: high
+  category: process
+  location: doc/changes/2026-12/2026-12-19--GH-584--contract-path-sync-follows-diff/chg-GH-584-pm-notes.yaml:88
+  message: >-
+    The round-3 remediation evidence cites step commits that hold only the step.done event line (90740db97, 94af10e77,
+    a1a7e2c0a, f3bd9d4cb; 62be9ac3c adds 13 lines); the source itself landed in the contract path-sync commit 323a055c6,
+    which no note names, because the commit primitive stages every pending tracked change and the path-sync write ran
+    before any step was recorded done. The notes are the pm-notes entries 24, 25, 26 and 28; the finding's text names
+    them by file line (88, 91, 94).
+  suggestion: >-
+    One pm-notes note naming 323a055c6 as the commit carrying the round-3 remediation for PH-01-S02, PH-01-S04,
+    PH-02-S01 and PH-02-S02; as a follow-up, record a step before any contract write so its commit carries the work.
+  suppressed: false
+  published_url: null
+  published_at: null
+  published_comment_id: null
+  published_thread_id: null
+- id: F-6
+  rfind: RFIND-42
+  severity: low
+  confidence: high
+  category: correctness
+  location: packages/cli/src/commands/contract.ts:548
+  message: >-
+    pathSyncHandler keeps an unreachable branch: after the --from-diff return and the earlier refusal of an invocation
+    with both modes absent, the `fromFile === undefined` check at lines 548-552 can no longer hold.
+  suggestion: Delete the branch.
+  suppressed: false
+  published_url: null
+  published_at: null
+  published_comment_id: null
+  published_thread_id: null
+- id: F-7
+  rfind: RFIND-43
+  severity: info
+  confidence: high
+  category: correctness
+  location: packages/core/src/domain/contract-write.ts:1427
+  message: >-
+    coversRepositoryPath (contract-write.ts:1427-1432) duplicates lint-change.ts coversPath (493-500) line for line,
+    and declaredWritePathPhases re-implements lint's declaredPathsOf walk; the trigger must classify paths exactly as
+    lint change does, so the copies are edited in lockstep by hand.
+  suggestion: Move the predicate and the walk into a leaf module both domains import.
+  suppressed: false
+  published_url: null
+  published_at: null
+  published_comment_id: null
+  published_thread_id: null
+reviewed_at: '2026-12-19T14:41:17Z'
+next_step: >-
+  PASS; PROCEED. The round is closed and no further round is earned; the workflow stands at state gates (agent
+  runner) and its next act, jaiship workflow next GH-584, was not run by the reviewer. Decisions for the PM before
+  DoD: RFIND-37 is a revision request to @contract-author (one impact answer, then lint change and preflight at the
+  new head); because that revise lands after this verdict, the PM decides whether it lands in this change or is
+  accepted with a reason and an expiry. RFIND-38, RFIND-39, RFIND-40, RFIND-42 and RFIND-43 return to the coder
+  through the PM or are accepted with a reason. RFIND-41 is one pm-notes note for the PM. RFIND-22 stays with the PM
+  and the owner: the irreversible owner gate is unsigned and PROOF-08 has no recorded run. This report is
+  uncommitted; it is committed through the commit primitive by the command that runs this review.

@@ -1941,6 +1941,7 @@ export const createSingleStateStore = (
           path: fencePath,
           attempts,
           bound: boundMs,
+          maxWaitMs: STATE_FENCE_WAIT_CAP_MS,
           elapsedMs: Math.max(0, edge.now() - waitStartedAt),
         });
       }

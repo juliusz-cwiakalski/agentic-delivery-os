@@ -321,6 +321,9 @@ export const compactContract = (
       proofs: { ...document.proofs, obligations },
       work: {
         phases,
+        ...(document.work.staticChecks === undefined
+          ? {}
+          : { staticChecks: document.work.staticChecks }),
         ...(registry.definitions.length === 0 ? {} : { commands: registry.definitions }),
         ...(document.work.impactAnswers === undefined
           ? {}

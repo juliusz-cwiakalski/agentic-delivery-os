@@ -99,8 +99,9 @@ export const stateConfigViolations = (root: string): string[] => {
 
 /**
  * The documented GH-179 consumers (C-5, D3): the CLI edge composes the store and
- * the phase command folds verified transitions. Every other package/file stays
- * outside the state surface.
+ * the phase command folds verified transitions. GH-616 adds the CLI envelope
+ * projection in index.ts. Every other package/file stays outside the state
+ * surface.
  */
 export const STATE_CONSUMERS = [
   "packages/cli/src/commands/blockers.ts",
@@ -112,6 +113,7 @@ export const STATE_CONSUMERS = [
   "packages/cli/src/daemon-compose.ts",
   "packages/cli/src/edge.ts",
   "packages/cli/src/entrypoint.ts",
+  "packages/cli/src/index.ts",
   "packages/cli/src/production.ts",
   "packages/cli/src/service-main.ts",
   "packages/mcp/src/serve.ts",

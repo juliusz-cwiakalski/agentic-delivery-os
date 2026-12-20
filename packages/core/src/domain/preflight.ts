@@ -46,7 +46,11 @@ import {
   parseContractValue,
 } from "./contract-document.js";
 import { mechanicalFinding } from "./contract-write.js";
-import { type RecordedGateOutcome, recordedGateOutcomeOf } from "./gate-reuse.js";
+import {
+  type RecordedGateOutcome,
+  recordedGateOutcomeOf,
+  recordedPathOnlyLintOutcome,
+} from "./gate-reuse.js";
 import {
   evaluateImpactPins,
   type ImpactFacts,
@@ -59,6 +63,12 @@ import { sha256Hex } from "./sha256.js";
 
 /** The one gate-set identity a `preflight` run records (EVT-GATE-OUTCOME). */
 export const PREFLIGHT_GATE_SET = "change.preflight.v1" as const;
+
+/** The recorded lint gate-set identity admission reads beside preflight. */
+const LINT_CHANGE_GATE_SET = "change.lint.v1" as const;
+
+/** The two path-only lint reasons admission recognizes. */
+const LINT_PATH_REASONS = ["change.paths.unmodified", "change.paths.out-of-scope"] as const;
 
 /** The ordered checks, in the order the run reports them (Appendix D). */
 export const PREFLIGHT_CHECK_IDS = [
@@ -373,17 +383,43 @@ const configuredMaxConcurrentCommands = (runtime: PreflightRuntime): number | un
 
 /**
  * Decide step done admission from the latest recorded `change.preflight.v1`
- * gate outcome only (GH-543 DEC-01, API-3).
+ * gate outcome and, when it admits, the latest recorded `change.lint.v1`
+ * outcome (GH-543 DEC-01, API-3; GH-584 DEC-04).
  *
- * All recorded gates pass, are green or are skipped: admit. A non-passing gate
- * refuses with its recorded gate id, its recorded reason, a deterministic
- * mechanical RFIND- and the next command `jaiship preflight <ref>`. No matching
- * recorded outcome refuses `change.ref.unresolved` naming that command. The
- * decision reads capsule events alone and executes no cited command.
+ * All recorded preflight gates pass, are green or are skipped: then read the
+ * latest recorded lint outcome. A path-only red lint outcome (only non-passing
+ * gate is step paths with reason `change.paths.unmodified` or
+ * `change.paths.out-of-scope`) refuses `change.ref.unresolved` with a
+ * deterministic mechanical finding: at the current HEAD it names
+ * `jaiship contract path-sync <ref> --from-diff --role coder` when the optional
+ * `pathOnlyMissClearable` fact is not false, while a false fact admits under
+ * the preflight decision instead of naming a dead-end command; a stale
+ * recorded head or a contract.written event after the lint outcome names
+ * `jaiship lint change <ref>`. A non-passing preflight gate refuses with its
+ * recorded gate id, its recorded reason, a deterministic mechanical RFIND- and
+ * the next command `jaiship preflight <ref>`; no matching preflight outcome
+ * refuses `change.ref.unresolved` naming that command. The optional
+ * `currentHeadSha` fact production supplies enables the lint head comparison;
+ * absent skips only that comparison so preflight-only callers stay
+ * source-compatible. The optional `pathOnlyMissClearable` fact production
+ * supplies narrows the current-head path-sync refusal so an emptying
+ * reconciliation never advertises a dead-end command; absent keeps the
+ * existing path-only refusal. The decision reads capsule events alone and
+ * executes no cited command.
  */
 export const recordedAdmissionDecision = (input: {
   readonly changeRef: string;
   readonly events: readonly CapsuleEvent[];
+  /**
+   * The current HEAD SHA production supplies; absent skips only the head
+   * comparison so existing preflight-only callers stay source-compatible.
+   */
+  readonly currentHeadSha?: string;
+  /**
+   * Whether diff reconciliation can land the path-only miss without emptying a
+   * phase; false admits under the preflight decision, absent keeps refusing.
+   */
+  readonly pathOnlyMissClearable?: boolean;
 }): RecordedAdmissionDecision => {
   let latest: RecordedGateOutcome | undefined;
   let malformed = false;
@@ -439,7 +475,46 @@ export const recordedAdmissionDecision = (input: {
       finding,
     };
   }
-  if (nonPassing === undefined) return { ok: true };
+  if (nonPassing === undefined) {
+    const lint = recordedPathOnlyLintOutcome({
+      events: input.events,
+      gateSet: LINT_CHANGE_GATE_SET,
+      pathReasons: LINT_PATH_REASONS,
+    });
+    if (lint.status !== "path-only") return { ok: true };
+    const gateId =
+      typeof lint.blockingGateId === "string" && lint.blockingGateId.length > 0
+        ? lint.blockingGateId
+        : "paths";
+    const code =
+      typeof lint.blockingCode === "string" && lint.blockingCode.length > 0
+        ? lint.blockingCode
+        : "change.paths.unmodified";
+    const finding = mechanicalFinding({
+      check: `${LINT_CHANGE_GATE_SET}:admission`,
+      subject: gateId,
+      section: code,
+    });
+    const staleHead = input.currentHeadSha !== undefined && lint.headSha !== input.currentHeadSha;
+    if (staleHead || lint.contractWrittenAfter) {
+      const reason = lint.contractWrittenAfter
+        ? "a contract write follows the recorded lint outcome"
+        : `the recorded head ${lint.headSha ?? "<unknown>"} differs from the current head ${input.currentHeadSha ?? "<unknown>"}`;
+      return {
+        ok: false,
+        code: "change.ref.unresolved",
+        detail: `the latest recorded lint outcome for ${input.changeRef} is path-only red at gate ${gateId}: ${code} but stale (${reason}); next: jaiship lint change ${input.changeRef}`,
+        finding,
+      };
+    }
+    if (input.pathOnlyMissClearable === false) return { ok: true };
+    return {
+      ok: false,
+      code: "change.ref.unresolved",
+      detail: `the latest recorded lint outcome for ${input.changeRef} is path-only red at gate ${gateId}: ${code}; next: jaiship contract path-sync ${input.changeRef} --from-diff --role coder`,
+      finding,
+    };
+  }
   const gateId =
     typeof nonPassing.gateId === "string" && nonPassing.gateId.length > 0
       ? nonPassing.gateId

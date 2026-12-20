@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "delivery.result.v1",
+  "runId": "77b6492d-90c2-4c8f-bb80-d53f090ea322",
+  "exitCode": 1,
+  "timing": {
+    "totalMs": 60
+  },
+  "error": {
+    "code": "change.ref.unresolved",
+    "category": "user",
+    "retryable": false,
+    "consequence": "not_landed",
+    "remediationHint": "Point the citation at an identifier the change declares, then re-run `lint change`; an unresolved reference writes no artifact byte.",
+    "summary": "the obligation PROOF-07 cites the repository gate ts-aggregate, which is not a policy vector"
+  }
+}
+jaiship: change.ref.unresolved
+summary: the obligation PROOF-07 cites the repository gate ts-aggregate, which is not a policy vector

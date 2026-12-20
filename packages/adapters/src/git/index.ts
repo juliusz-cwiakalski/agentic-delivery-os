@@ -201,6 +201,15 @@ export type GitBranchSeam = {
     readonly maxBytes?: number;
   }) => Promise<readonly string[] | undefined>;
   /**
+   * The deleted paths since one ref (GH-584): one bounded fixed-argv
+   * `git diff --diff-filter=D --name-only` read, so a deleted diff path is
+   * stored as `edit: delete` rather than a write path that no longer exists.
+   */
+  readonly deletedPathsSince: (input: {
+    readonly ref: string;
+    readonly maxBytes?: number;
+  }) => Promise<readonly string[] | undefined>;
+  /**
    * The changed lines since one ref (GH-435 F-23): one bounded fixed-argv
    * `git diff --unified=0` read, so the changed-literal set includes literals
    * changed inside a file and not only the changed file names.
@@ -222,6 +231,16 @@ export type GitBranchSeam = {
     readonly path?: string;
     readonly maxBytes?: number;
   }) => Promise<string | undefined>;
+  /**
+   * The ordered commit messages touching one path, newest-first, bounded to at
+   * most 20 commits and a 64 KiB read cap (one fixed-argv `git log` read).
+   */
+  readonly readPathCommitMessages: (input: {
+    readonly ref: string;
+    readonly path: string;
+    readonly maxCommits?: number;
+    readonly maxBytes?: number;
+  }) => Promise<readonly string[] | undefined>;
   readonly resolveRef: (input: { readonly ref: string }) => Promise<boolean>;
   readonly restoreCheckout: (input: { readonly baseRef: string }) => Promise<GitMutationResult>;
   readonly deleteBranch: (input: {
@@ -661,6 +680,18 @@ export const createGitBranchSeam = (options: GitBranchSeamOptions = {}): GitBran
         .map((line) => line.trim())
         .filter((line) => line.length > 0);
     },
+    deletedPathsSince: async (input) => {
+      if (!isSafeRef(input.ref)) return undefined;
+      const result = await git(
+        ["diff", "--name-only", "--diff-filter=D", "--no-color", `${input.ref}...HEAD`],
+        input.maxBytes,
+      );
+      if (result.status !== 0) return undefined;
+      return result.stdout
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0);
+    },
     readCommitMessage: async (input) => {
       if (!isSafeRef(input.ref)) return undefined;
       const args = ["log", "-1", "--format=%B", input.ref];
@@ -679,6 +710,34 @@ export const createGitBranchSeam = (options: GitBranchSeamOptions = {}): GitBran
       }
       const result = await git(args, input.maxBytes);
       return result.status === 0 ? result.stdout : undefined;
+    },
+    readPathCommitMessages: async (input) => {
+      if (!isSafeRef(input.ref)) return undefined;
+      const path = input.path;
+      if (
+        path.length === 0 ||
+        path.startsWith("-") ||
+        path.includes(":") ||
+        path.includes("..") ||
+        path.includes("\\")
+      ) {
+        return undefined;
+      }
+      const limit = Math.max(1, Math.min(20, Math.trunc(input.maxCommits ?? 20)));
+      const maxBytes = input.maxBytes ?? 64 * 1024;
+      const result = await git(
+        ["log", "-n", String(limit), "--format=%x1e%B", input.ref, "--", `:(literal)${path}`],
+        maxBytes + 64 * 1024,
+      );
+      if (result.status !== 0) return undefined;
+      const encoded = Buffer.from(result.stdout, "utf8");
+      const text =
+        encoded.length > maxBytes ? encoded.subarray(0, maxBytes).toString("utf8") : result.stdout;
+      return text
+        .split("\x1e")
+        .map((message) => message.replace(/^\n+|\n+$/gu, ""))
+        .filter((message) => message.trim().length > 0)
+        .slice(0, limit);
     },
     changedDiffSince: async (input) => {
       if (!isSafeRef(input.ref)) return undefined;
@@ -761,6 +820,10 @@ export {
   type MergeGitSyncResult,
 } from "./merge.js";
 export {
+  createGitTreeReadPort,
+  type GitTreeReadPortOptions,
+} from "./product-tree.js";
+export {
   createGitPushSeam,
   type GitPushChildRunner,
   type GitPushOutcome,
@@ -775,10 +838,6 @@ export {
   type WatchdogGitSeam,
   type WatchdogGitSeamOptions,
 } from "./watchdog.js";
-export {
-  createGitTreeReadPort,
-  type GitTreeReadPortOptions,
-} from "./product-tree.js";
 
 /**
  * The synchronous local runner the install source reads consume (GH-415 DM-7).

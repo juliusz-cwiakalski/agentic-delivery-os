@@ -1,0 +1,11 @@
+bun test v1.4.4 (38afee6c8)
+
+ 3 pass
+ 38 filtered out
+ 0 fail
+ 39 expect() calls
+Ran 3 tests across 1 file. [9.71s]
+
+real	0m9,724s
+user	0m0,986s
+sys	0m0,260s

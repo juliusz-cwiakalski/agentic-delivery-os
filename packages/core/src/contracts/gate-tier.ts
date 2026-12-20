@@ -232,6 +232,26 @@ export const GATE_STEP_TABLE = {
 /** One declared step identifier. */
 export type GateStepIdentifier = keyof typeof GATE_STEP_TABLE;
 
+/**
+ * The ordered default cheap static check identifiers run at delivery
+ * completion, and the closed citable set for `work.staticChecks` (GH-581).
+ */
+export const DELIVERY_STATIC_CHECK_IDS = [
+  "lint",
+  "format:check",
+  "check:boundaries",
+  "new-code-naming",
+] as const satisfies readonly GateStepIdentifier[];
+
+/** One citable cheap static check identifier. */
+export type DeliveryStaticCheckId = (typeof DELIVERY_STATIC_CHECK_IDS)[number];
+
+/**
+ * The total wall-clock budget shared by the delivery static-check set, in
+ * milliseconds (GH-581).
+ */
+export const DELIVERY_STATIC_CHECK_BUDGET_MS = 180_000 as const;
+
 /** The delivered aggregate chain in its declared order; the full tier names exactly these steps. */
 export const GATE_CHAIN_STEP_IDS = [
   "lint",

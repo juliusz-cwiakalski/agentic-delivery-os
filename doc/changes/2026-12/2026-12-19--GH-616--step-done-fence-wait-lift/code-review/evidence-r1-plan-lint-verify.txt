@@ -1,0 +1,12 @@
+=== jaiship plan validate GH-616 ===
+verdict=valid
+artifact=yaml:chg-GH-616-contract.yaml
+tier=full
+readyForDevelopment=true
+=== jaiship lint change GH-616 ===
+jaiship: change.map.protected
+summary: <worktree>/doc/changes/2026-12/2026-12-19--GH-616--step-done-fence-wait-lift/chg-GH-616-contract.yaml: step paths raised change.map.protected at .opencode/agents/coder.md: the diff touches .opencode/agents/coder.md, which the surface map protects; record the owner's sign-off with `blockers answer <ref> <item-ref> --flag protected-path`, then declare the flag, and the owner gate opens until both are in place; finding RFIND-82
+exit=0
+=== jaiship verify change GH-616 ===
+jaiship: verify.ledger.incomplete
+summary: result=partial; variant=full; missing=clarify_scope,specification,test_planning,delivery_planning,dor_check,delivery,system_spec_update,review_fix,quality_gates,dod_check,pr_creation
