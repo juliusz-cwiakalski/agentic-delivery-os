@@ -154,3 +154,6 @@ notes:
   - text: "Range lint gate (before gates state): VERDICT PASS — base=main-tools merge-base=092680a0989a9526c5c90cf37070c194c9827f00 head=c6924c918956518c7a25e2a4e099768e5c8277be commits=182 offending=0 mode=none binary=node_modules/.bin/commitlint origin=repository-local ref=refs/remotes/origin/main-tools."
     type: info
     date: "2026-12-20"
+  - text: "Retro (quality gates run 1): `jaiship verify gates GH-615 --quality-gates` exited 1 (verify.gates.failed, 44.7m): aggregate-check-failed, failed 11 of 17116 executed tests; required obligation evidence PROOF-01/02/03/04/05/07/08 stale because the candidate/tree changed since ef6cde63 after change-doc/notes/verdict commits. The verify-gates envelope preserved only the 2-line summary, so failing test names must be reproduced from the aggregate run. Delegated reproduction/diagnosis/targeted fixes to @fixer; obligation evidence must be re-run on the final merge candidate after the gate is green. Prevent: capture the aggregate test output when verify gates fails (tooling improvement) and record obligations on the final candidate tree."
+    type: retro
+    date: "2026-12-20"
