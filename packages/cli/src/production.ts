@@ -719,7 +719,7 @@ import {
 import type { EntrypointComposer, EntrypointInvocationFact } from "./entrypoint.js";
 import { workingNameEnvironmentVariable } from "./entrypoint.js";
 import { PROMPT_REQUIRED_COMMANDS } from "./help/prompt-required-commands.js";
-import type { CommandDefinition, CommandProgram } from "./index.js";
+import type { CliFailureTelemetryRecord, CommandDefinition, CommandProgram } from "./index.js";
 import { createSecretRegistry, type SecretRegistry } from "./index.js";
 import { createBehindClosures } from "./production-behind.js";
 import { createStateServiceRuntime } from "./service-main.js";
@@ -919,25 +919,15 @@ const productionStateOptions = (
   additions: {
     readonly indexed?: boolean;
     readonly fenceWaitMs?: number;
-    /** The effective ceiling this invocation's store fence wait is clamped to. */
-    readonly maxFenceWaitMs?: number;
     readonly telemetry?: (entry: StateTelemetryEntry) => void;
   } = {},
-) => {
-  const requestedFenceWaitMs =
-    additions.maxFenceWaitMs === undefined
-      ? additions.fenceWaitMs
-      : Math.min(additions.fenceWaitMs ?? additions.maxFenceWaitMs, additions.maxFenceWaitMs);
-  return {
-    driver:
-      additions.indexed === true && edge.indexAvailable()
-        ? ("sqlite" as const)
-        : ("jsonl" as const),
-    edge,
-    ...(requestedFenceWaitMs === undefined ? {} : { fenceWaitMs: requestedFenceWaitMs }),
-    ...(additions.telemetry === undefined ? {} : { telemetry: additions.telemetry }),
-  };
-};
+) => ({
+  driver:
+    additions.indexed === true && edge.indexAvailable() ? ("sqlite" as const) : ("jsonl" as const),
+  edge,
+  ...(additions.fenceWaitMs === undefined ? {} : { fenceWaitMs: additions.fenceWaitMs }),
+  ...(additions.telemetry === undefined ? {} : { telemetry: additions.telemetry }),
+});
 
 /** The bounded provider page the truth read addresses. */
 const TRUTH_PROVIDER_LIMIT = STATUS_SOURCE_ITEM_LIMIT;
@@ -1888,6 +1878,15 @@ const createLateBoundStateStore = (
   };
 };
 
+/** Preserve the optional failure telemetry sink across a program rewrite (GH-617). */
+const withPreservedFailureTelemetry = (
+  program: CommandProgram,
+  commands: Record<string, CommandDefinition>,
+): CommandProgram =>
+  program.failureTelemetry === undefined
+    ? { commands }
+    : { commands, failureTelemetry: program.failureTelemetry };
+
 /** Append one lazy warning to a handler outcome when the predicate became true. */
 const withLazyWarning = (
   program: CommandProgram,
@@ -1905,7 +1904,7 @@ const withLazyWarning = (
       },
     };
   }
-  return { commands };
+  return withPreservedFailureTelemetry(program, commands);
 };
 
 /** Append the bounded scope warnings to every composed handler's outcome. */
@@ -1925,7 +1924,7 @@ const withScopeWarnings = (
       },
     };
   }
-  return { commands };
+  return withPreservedFailureTelemetry(program, commands);
 };
 
 /**
@@ -3863,6 +3862,23 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // Best effort: an unwritable artifact changes no exit code or payload.
       }
     };
+    // The host-local failure telemetry artifact (GH-617 DEC-03): one append-only
+    // JSONL line per runCli-derived fallback.internal report, beside the other
+    // host-local telemetry files and never a ledger record. Best effort: a
+    // missing or unwritable path changes no exit code or payload.
+    const failureTelemetryArtifactPath = `${stateDirectory}/failure-telemetry.${encodeURIComponent(workspaceId)}.jsonl`;
+    const failureTelemetry = (record: CliFailureTelemetryRecord): void => {
+      try {
+        if (!existsSync(stateDirectory)) return;
+        appendFileSync(
+          failureTelemetryArtifactPath,
+          `${JSON.stringify({ ...record, recordedAt: nowIso() })}\n`,
+          { mode: 0o600 },
+        );
+      } catch {
+        // Best effort: an unwritable artifact changes no exit code or payload.
+      }
+    };
     // GH-489 API-6: the invoking store is service-backed when a live service is
     // reachable on this shard, the O(1) file path with one warning when no
     // service is live, `--no-service` forces the file path, and a live lock
@@ -3875,6 +3891,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       schemaVersion: STATE_SCHEMA_VERSION,
       stateDirectory,
     };
+    // GH-616 DEC-01: an unasked step done keeps the declared 2,500 ms default
+    // even on a direct composition with no fenceWaitMs; an explicit or
+    // environment ask arrives already resolved and is honored up to the cap.
+    const resolvedFenceWaitMs =
+      invocation?.command === "step" && invocation.stepVerb === "done"
+        ? (invocation.fenceWaitMs ?? STEP_DONE_FENCE_WAIT_MS)
+        : invocation?.fenceWaitMs;
     const productionStoreFacts: ProductionStateStoreFacts = {
       identity: storeIdentity,
       hostRoot,
@@ -3892,12 +3915,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           storeIdentity,
           productionStateOptions(createNodeStateEdge(), {
             indexed: indexedInvokingCommand(invocation?.command),
-            ...(invocation?.fenceWaitMs === undefined
-              ? {}
-              : { fenceWaitMs: invocation.fenceWaitMs }),
-            ...(invocation?.command === "step" && invocation.stepVerb === "done"
-              ? { maxFenceWaitMs: STEP_DONE_FENCE_WAIT_MS }
-              : {}),
+            ...(resolvedFenceWaitMs === undefined ? {} : { fenceWaitMs: resolvedFenceWaitMs }),
             telemetry: telemetrySink,
           }),
         ),
@@ -8531,16 +8549,41 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const laneDeclaredScope = (
       repository: string,
       requestingRef: string,
-    ): QueueDeclaredScope | undefined => {
-      const activeRead = readActiveLeases(store, nowMs());
-      if (!activeRead.ok) return undefined;
+      resume: boolean,
+    ):
+      | { readonly ok: true; readonly scope: QueueDeclaredScope | undefined }
+      | { readonly ok: false; readonly kind: "state"; readonly code: string }
+      | {
+          readonly ok: false;
+          readonly kind: "queue";
+          readonly code: "queue.lease-conflict";
+          readonly detail: string;
+        } => {
+      const activeRead = resume
+        ? readActiveLeases(store, nowMs(), { resuming: { repository, ref: requestingRef } })
+        : readActiveLeases(store, nowMs());
+      if (!activeRead.ok) {
+        if (!resume) return { ok: true, scope: undefined };
+        return { ok: false, kind: "state", code: activeRead.code };
+      }
       const live = activeRead.active.filter(
         (lease) =>
           lease.repository === repository && !isLeaseStale(lease.heartbeatAgeMs, lease.ttlMs),
       );
       const requested = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, requestingRef);
-      if (requested.status === "unreadable") return undefined;
+      if (requested.status === "unreadable") {
+        if (!resume || requested.rootAbsent === true) return { ok: true, scope: undefined };
+        return {
+          ok: false,
+          kind: "queue",
+          code: "queue.lease-conflict",
+          detail: `ref:${requestingRef}; record:${requested.source ?? "doc/changes"}`,
+        };
+      }
       const lanes = readDispatchLanes(store);
+      if (resume && !lanes.ok) {
+        return { ok: false, kind: "state", code: lanes.code };
+      }
       const laneOf = (ref: string): { readonly worktreePath?: string } | undefined => {
         if (!lanes.ok) return undefined;
         let found: { readonly worktreePath?: string } | undefined;
@@ -8550,18 +8593,21 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return found;
       };
       return {
-        requestedScope: requested.scope,
-        // A live lane with no record yet (still provisioning) or whose recorded
-        // worktree is gone is unreadable and fails admission closed; an
-        // in-checkout lane reads the invoking checkout (RFIND-22).
-        live: live.map((lease) =>
-          readLiveDeclaredScope({
-            ref: lease.ref,
-            lane: laneOf(lease.ref),
-            checkoutRoot: cwd,
-            fs: notesFs,
-          }),
-        ),
+        ok: true,
+        scope: {
+          requestedScope: requested.scope,
+          // A live lane with no record yet (still provisioning) or whose recorded
+          // worktree is gone is unreadable and fails admission closed; an
+          // in-checkout lane reads the invoking checkout (RFIND-22).
+          live: live.map((lease) =>
+            readLiveDeclaredScope({
+              ref: lease.ref,
+              lane: laneOf(lease.ref),
+              checkoutRoot: cwd,
+              fs: notesFs,
+            }),
+          ),
+        },
       };
     };
 
@@ -8768,23 +8814,93 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       multiRepositoryRefusal: (ref: string) =>
         dispatchMultiRepositoryRefusalFrom(readPlanMembers, ref),
       baseRef: dispatchBaseBranch,
-      claimLease: (ref, _repository, resume) => {
-        const declaredScope = laneDeclaredScope(repository, ref);
-        return claimDispatchLease(store, {
-          ref,
-          nowIso,
-          nowMs,
-          fenceToken: newFenceToken(),
-          ownerHold: readOwnerHold(),
-          delay: dispatchDelay,
-          lane: {
-            maxConcurrentLanes: lane.maxConcurrentLanes,
-            minPaidBalancePerLane: lane.minPaidBalancePerLane,
-            ...(lane.paidBalance === undefined ? {} : { paidBalance: lane.paidBalance }),
-            resume,
-          },
-          ...(declaredScope === undefined ? {} : { declaredScope }),
-        });
+      claimLease: async (ref, _repository, resume) => {
+        const ttlMs = leaseTtlMs;
+        const isRetryableStateCode = (code: string): boolean =>
+          code === "state.store.torn" || code === "state.lock.busy";
+        let waitedMs = 0;
+        for (;;) {
+          const scopeResult = laneDeclaredScope(repository, ref, resume);
+          if (!scopeResult.ok) {
+            if (scopeResult.kind === "queue") {
+              return {
+                ok: false,
+                kind: "queue",
+                code: scopeResult.code,
+                summary: scopeResult.detail,
+              };
+            }
+            if (!resume || !isRetryableStateCode(scopeResult.code)) {
+              return {
+                ok: false,
+                kind: "state",
+                code: scopeResult.code,
+                summary: `state failure (${scopeResult.code})`,
+              };
+            }
+            const remaining = ttlMs - waitedMs;
+            if (remaining <= 0) {
+              return {
+                ok: false,
+                kind: "state",
+                code: scopeResult.code,
+                summary: `state failure (${scopeResult.code})`,
+              };
+            }
+            const step = Math.min(1_000, remaining);
+            await dispatchDelay(step, "claim-fence");
+            waitedMs += step;
+            continue;
+          }
+          const claim = await claimDispatchLease(store, {
+            ref,
+            nowIso,
+            nowMs,
+            fenceToken: newFenceToken(),
+            ownerHold: readOwnerHold(),
+            delay: dispatchDelay,
+            ttlMs,
+            ...(resume ? { retryBudgetMs: Math.max(0, ttlMs - waitedMs) } : {}),
+            lane: {
+              maxConcurrentLanes: lane.maxConcurrentLanes,
+              minPaidBalancePerLane: lane.minPaidBalancePerLane,
+              ...(lane.paidBalance === undefined ? {} : { paidBalance: lane.paidBalance }),
+              resume,
+            },
+            ...(scopeResult.scope === undefined ? {} : { declaredScope: scopeResult.scope }),
+          });
+          if (claim.ok) return claim;
+          if (claim.kind === "internal") {
+            if (!resume) {
+              return {
+                ok: false,
+                kind: "state",
+                code: "state.store.torn",
+                summary: "state failure (state.store.torn)",
+              };
+            }
+            const remaining = ttlMs - waitedMs;
+            if (remaining <= 0) {
+              return {
+                ok: false,
+                kind: "queue",
+                code: "queue.lease-conflict",
+                summary: `scope:unresolved; ref:${claim.liveRef ?? "unknown"}`,
+              };
+            }
+            const step = Math.min(1_000, remaining);
+            await dispatchDelay(step, "claim-fence");
+            waitedMs += step;
+            continue;
+          }
+          return {
+            ok: false,
+            kind: claim.kind,
+            code: claim.code,
+            ...(claim.summary === undefined ? {} : { summary: claim.summary }),
+            ...(claim.holder === undefined ? {} : { holder: claim.holder }),
+          };
+        }
       },
       renewLease: ({ repository: renewalRepository, ref, expectedHeartbeatAt }) =>
         renewDispatchLease(store, {
@@ -9043,6 +9159,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             const restarts = readEconomicsRecords(store, target);
             return restarts.ok ? restarts.restarts.length : 0;
           },
+          delay: dispatchDelay,
+          ttlMs: leaseTtlMs,
         }),
       ensureRestartExhaustion: ({ ref, runId, restarts, recordedAt }) => {
         const ensured = ensureEconomicsExhaustionRecord(store, newFenceToken(), {
@@ -15209,6 +15327,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         closeout: createCloseoutCommandDefinition(closeoutWithMeasurement),
         message: createMessageCommandDefinition(messageRuntime),
       },
+      failureTelemetry,
     };
     // An invocation outside every checkout keeps the declared `unbound` scope,
     // its exit code, and nothing registered: only one bounded warning changes.

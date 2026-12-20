@@ -41,6 +41,12 @@ prompts.
 - `--phase <PH-nn>` — the phase whose handover `handover` drafts; required by
   that verb.
 - `--handover <file>` — the confirmed entry the phase's last `done` lands.
+- `--wait-ms <n>` — bound the in-process fence wait to `n` milliseconds (the
+  invoking store only); `--no-wait` makes one attempt. An unasked `step done`
+  keeps `STEP_DONE_FENCE_WAIT_MS` 2500 ms, an explicit `--wait-ms` or valid
+  `JAISHIP_STATE_FENCE_WAIT_MS` ask is honored up to `STATE_FENCE_WAIT_CAP_MS`
+  30000 ms (the flag wins over the environment), and other commands keep the
+  8000 ms default.
 
 ## What lands
 
@@ -158,11 +164,10 @@ median budget and the 90000 ms p90 target; `breaches` lists every part key and
 
 The commitlint probe keeps its delivered 15000 ms default timeout; a timeout
 reports `commitlint could not be executed: timeout after 15000 ms` and
-becomes a bounded `commit.commitlint-failed` refusal with no retry loop. Each
-step done fence acquisition waits at most `STEP_DONE_FENCE_WAIT_MS` 2500 ms
-within `stateWriteMs` 6000 ms; contention beyond the bound refuses
-`state.lock.busy` without retry loop or partial write, with the effective
-clamped bound 2500 and `attempts` and `elapsedMs` in the refusal envelope. Step
+becomes a bounded `commit.commitlint-failed` refusal with no retry loop. An
+unasked `step done` with no `--wait-ms` flag and no valid `JAISHIP_STATE_FENCE_WAIT_MS` keeps the `STEP_DONE_FENCE_WAIT_MS` 2500 ms default within `stateWriteMs` 6000 ms, while an explicit `--wait-ms` or valid `JAISHIP_STATE_FENCE_WAIT_MS` ask lifts the wait up to `STATE_FENCE_WAIT_CAP_MS` 30000 ms with the flag winning over the environment, `0` and `--no-wait` making one attempt, and other commands keeping the 8000 ms default; contention beyond the bound refuses
+`state.lock.busy` without retry loop or partial write. The
+central state-store `acquireFence` `state.lock.busy` refusal names the effective bound and the largest askable wait `maxWaitMs` 30000 beside `attempts` and `elapsedMs` in the store failure location, the CLI JSON error envelope, and the human printed refusal detail and `error.summary` (for example `state.lock.busy; bound 2500; waited <ms> ms; attempts <n>; maxWaitMs 30000`), with path-only `state.lock.busy` refusals unchanged; `.opencode/agents/coder.md` carries the one-time wait-ask guidance to ask for a longer wait once with `--wait-ms` up to 30000 ms or `JAISHIP_STATE_FENCE_WAIT_MS`, rerun, and treat a second refusal as a typed blocker, with no retry loop in `step done`. Step
 done passes deferred commit telemetry so `runCommitAct` appends no
 `commit.telemetry` row synchronously and the edge queues one async outbox
 telemetry intent carrying the row, drained idempotently exactly once; non-step
@@ -193,7 +198,7 @@ best-effort to the host-local JSONL file
 an append or validation failure is non-gating and returns `recorded: false`
 with a disclosure, never changing the exit code or landing outcome.
 
-**Step done boundary.** Recorded-outcome admission executes no inline cited command execution; `alreadyDone` is checked before admission; rendered step verify verdicts are executor-attested with preflight, coder/step evidence, verify gates and the merge transaction backing verification; the eight-part `delivery.command.telemetry.v1` split reports bounds and breaches; commitlint keeps its 15000 ms default timeout; the 2500 ms per-batch fence wait bound (`STEP_DONE_FENCE_WAIT_MS`) sits within `stateWriteMs` 6000 ms; hooks and signing are bypassed with zero hook and signing bypass durations; commit telemetry is async; and two-batch state closure lands in at most two fenced `appendBatch` state writes with one tree read.
+**Step done boundary.** Recorded-outcome admission executes no inline cited command execution; `alreadyDone` is checked before admission; rendered step verify verdicts are executor-attested with preflight, coder/step evidence, verify gates and the merge transaction backing verification; the eight-part `delivery.command.telemetry.v1` split reports bounds and breaches; commitlint keeps its 15000 ms default timeout; the 2500 ms per-batch fence wait bound (`STEP_DONE_FENCE_WAIT_MS`) sits within `stateWriteMs` 6000 ms; hooks and signing are bypassed with zero hook and signing bypass durations; commit telemetry is async; and two-batch state closure lands in at most two fenced `appendBatch` state writes with one tree read. The 2500 ms per-batch fence wait bound applies to a caller asking nothing, while an explicit or environment ask raises it up to 30000 ms.
 
 ## Time
 

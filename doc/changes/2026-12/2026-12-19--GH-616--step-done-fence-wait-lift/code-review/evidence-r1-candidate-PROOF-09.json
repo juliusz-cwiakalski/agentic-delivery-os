@@ -1,0 +1,133 @@
+{
+  "schemaVersion": "delivery.result.v1",
+  "runId": "9ba26166-4b42-4ffd-a88c-ac3185620d77",
+  "exitCode": 0,
+  "timing": {
+    "totalMs": 53379
+  },
+  "data": {
+    "arm": "obligation-run",
+    "changeRef": "GH-616",
+    "leg": "candidate",
+    "status": "PASS",
+    "obligationId": "PROOF-09",
+    "criterion": "AC-09",
+    "counts": {
+      "selected": 7,
+      "executed": 7,
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "candidate": "796012babf142edf7b373227c3cd6beaabfb7d82",
+    "mergeBase": "3d6be51dda242ff0b7263b794a8be0b9d86d4959",
+    "tree": "3e9676151c3915234e281e1a55a595a4a6cd9743",
+    "command": [
+      "bun",
+      "test",
+      "tests/acceptance/gh-616-step-done-fence-wait-lift.acceptance.test.ts"
+    ],
+    "cwd": ".",
+    "origin": "tool",
+    "result": "exit 0: bun test v1.4.4 (38afee6c8)",
+    "decisionId": "cpol-9bc0ffcaab52",
+    "durationMs": 53107,
+    "environmentFingerprint": "6fa2bed805f2243a357726e4002452363bc97184c79eab83c04d6eecf0a85040",
+    "evidence": "f469148e107b585fb65eb31203efe7e4827f67efe5dd70714d40adee14df88bb",
+    "attempts": [
+      {
+        "outcome": "passed",
+        "exitCode": 0,
+        "counts": {
+          "selected": 7,
+          "executed": 7,
+          "passed": 7,
+          "failed": 0,
+          "skipped": 0
+        }
+      }
+    ],
+    "occurredAt": "2026-12-19T21:40:46.717Z",
+    "records": [
+      {
+        "schemaVersion": "delivery.obligation-run.v1",
+        "changeRef": "GH-616",
+        "obligationId": "PROOF-09",
+        "criterion": "AC-09",
+        "leg": "candidate",
+        "scope": "all",
+        "status": "PASS",
+        "counts": {
+          "selected": 7,
+          "executed": 7,
+          "passed": 7,
+          "failed": 0,
+          "skipped": 0
+        },
+        "candidate": "796012babf142edf7b373227c3cd6beaabfb7d82",
+        "mergeBase": "3d6be51dda242ff0b7263b794a8be0b9d86d4959",
+        "tree": "3e9676151c3915234e281e1a55a595a4a6cd9743",
+        "command": [
+          "bun",
+          "test",
+          "tests/acceptance/gh-616-step-done-fence-wait-lift.acceptance.test.ts"
+        ],
+        "cwd": ".",
+        "origin": "tool",
+        "result": "exit 0: bun test v1.4.4 (38afee6c8)",
+        "decisionId": "cpol-9bc0ffcaab52",
+        "durationMs": 53107,
+        "environmentFingerprint": "6fa2bed805f2243a357726e4002452363bc97184c79eab83c04d6eecf0a85040",
+        "evidence": "f469148e107b585fb65eb31203efe7e4827f67efe5dd70714d40adee14df88bb",
+        "occurredAt": "2026-12-19T21:40:46.717Z",
+        "attempts": [
+          {
+            "outcome": "passed",
+            "exitCode": 0,
+            "counts": {
+              "selected": 7,
+              "executed": 7,
+              "passed": 7,
+              "failed": 0,
+              "skipped": 0
+            }
+          }
+        ],
+        "eventKey": "ecd553173f69bc0159b6f4d967f5785098c616cb7da7e1d7fa376ad2308ac82e"
+      }
+    ],
+    "payloads": [
+      {
+        "subject": "PROOF-09",
+        "leg": "candidate",
+        "tree": "3e9676151c3915234e281e1a55a595a4a6cd9743",
+        "candidate": "796012babf142edf7b373227c3cd6beaabfb7d82",
+        "command": [
+          "bun",
+          "test",
+          "tests/acceptance/gh-616-step-done-fence-wait-lift.acceptance.test.ts"
+        ],
+        "status": "PASS",
+        "counts": {
+          "selected": 7,
+          "executed": 7,
+          "passed": 7,
+          "failed": 0,
+          "skipped": 0
+        },
+        "durationMs": 53107,
+        "environment": "6fa2bed805f2243a357726e4002452363bc97184c79eab83c04d6eecf0a85040",
+        "evidence": "f469148e107b585fb65eb31203efe7e4827f67efe5dd70714d40adee14df88bb",
+        "mergeBase": "3d6be51dda242ff0b7263b794a8be0b9d86d4959",
+        "obligationDigest": "fb788b36dc60d14c5b50e746b24b190b9d041be1f5f7330d1250bf038cf08885",
+        "watchlistDigest": "fb4fe9522803770072fc5c0d06e747e15e23af3d79022a24b9722925cf460526",
+        "origin": "tool",
+        "result": "exit 0: bun test v1.4.4 (38afee6c8)",
+        "decisionId": "cpol-9bc0ffcaab52"
+      }
+    ],
+    "eventKeys": [
+      "ecd553173f69bc0159b6f4d967f5785098c616cb7da7e1d7fa376ad2308ac82e"
+    ]
+  }
+}

@@ -1,0 +1,133 @@
+{
+  "schemaVersion": "delivery.result.v1",
+  "runId": "37862121-c395-4805-a3b2-c146a51dbc7b",
+  "exitCode": 0,
+  "timing": {
+    "totalMs": 9079
+  },
+  "data": {
+    "arm": "obligation-run",
+    "changeRef": "GH-616",
+    "leg": "candidate",
+    "status": "PASS",
+    "obligationId": "PROOF-06",
+    "criterion": "AC-06",
+    "counts": {
+      "selected": 146,
+      "executed": 146,
+      "passed": 146,
+      "failed": 0,
+      "skipped": 0
+    },
+    "candidate": "796012babf142edf7b373227c3cd6beaabfb7d82",
+    "mergeBase": "3d6be51dda242ff0b7263b794a8be0b9d86d4959",
+    "tree": "3e9676151c3915234e281e1a55a595a4a6cd9743",
+    "command": [
+      "bun",
+      "test",
+      "tests/checks/doc-conformance.test.ts"
+    ],
+    "cwd": ".",
+    "origin": "tool",
+    "result": "exit 0: bun test v1.4.4 (38afee6c8)",
+    "decisionId": "cpol-3f9540e92a8a",
+    "durationMs": 8761,
+    "environmentFingerprint": "6fa2bed805f2243a357726e4002452363bc97184c79eab83c04d6eecf0a85040",
+    "evidence": "678607043f786a03fe1c2fa57b12a30da573f409a70e3b44043f57e084dc8f3b",
+    "attempts": [
+      {
+        "outcome": "passed",
+        "exitCode": 0,
+        "counts": {
+          "selected": 146,
+          "executed": 146,
+          "passed": 146,
+          "failed": 0,
+          "skipped": 0
+        }
+      }
+    ],
+    "occurredAt": "2026-12-19T21:38:58.981Z",
+    "records": [
+      {
+        "schemaVersion": "delivery.obligation-run.v1",
+        "changeRef": "GH-616",
+        "obligationId": "PROOF-06",
+        "criterion": "AC-06",
+        "leg": "candidate",
+        "scope": "all",
+        "status": "PASS",
+        "counts": {
+          "selected": 146,
+          "executed": 146,
+          "passed": 146,
+          "failed": 0,
+          "skipped": 0
+        },
+        "candidate": "796012babf142edf7b373227c3cd6beaabfb7d82",
+        "mergeBase": "3d6be51dda242ff0b7263b794a8be0b9d86d4959",
+        "tree": "3e9676151c3915234e281e1a55a595a4a6cd9743",
+        "command": [
+          "bun",
+          "test",
+          "tests/checks/doc-conformance.test.ts"
+        ],
+        "cwd": ".",
+        "origin": "tool",
+        "result": "exit 0: bun test v1.4.4 (38afee6c8)",
+        "decisionId": "cpol-3f9540e92a8a",
+        "durationMs": 8761,
+        "environmentFingerprint": "6fa2bed805f2243a357726e4002452363bc97184c79eab83c04d6eecf0a85040",
+        "evidence": "678607043f786a03fe1c2fa57b12a30da573f409a70e3b44043f57e084dc8f3b",
+        "occurredAt": "2026-12-19T21:38:58.981Z",
+        "attempts": [
+          {
+            "outcome": "passed",
+            "exitCode": 0,
+            "counts": {
+              "selected": 146,
+              "executed": 146,
+              "passed": 146,
+              "failed": 0,
+              "skipped": 0
+            }
+          }
+        ],
+        "eventKey": "73069179e748fd19d0653dd7b9d86f7c9335b9d29b676d822003ebea5ad07ee7"
+      }
+    ],
+    "payloads": [
+      {
+        "subject": "PROOF-06",
+        "leg": "candidate",
+        "tree": "3e9676151c3915234e281e1a55a595a4a6cd9743",
+        "candidate": "796012babf142edf7b373227c3cd6beaabfb7d82",
+        "command": [
+          "bun",
+          "test",
+          "tests/checks/doc-conformance.test.ts"
+        ],
+        "status": "PASS",
+        "counts": {
+          "selected": 146,
+          "executed": 146,
+          "passed": 146,
+          "failed": 0,
+          "skipped": 0
+        },
+        "durationMs": 8761,
+        "environment": "6fa2bed805f2243a357726e4002452363bc97184c79eab83c04d6eecf0a85040",
+        "evidence": "678607043f786a03fe1c2fa57b12a30da573f409a70e3b44043f57e084dc8f3b",
+        "mergeBase": "3d6be51dda242ff0b7263b794a8be0b9d86d4959",
+        "obligationDigest": "8a7939c88d7c1e5c4e16d55194b51a810b4dcdc93197fb88ec0a0bb91678831b",
+        "watchlistDigest": "a57db75bdfee664643b026ce8bf0f4b1f8bc0f4bad7deb124f5ee745f28fefa2",
+        "origin": "tool",
+        "result": "exit 0: bun test v1.4.4 (38afee6c8)",
+        "decisionId": "cpol-3f9540e92a8a"
+      }
+    ],
+    "eventKeys": [
+      "73069179e748fd19d0653dd7b9d86f7c9335b9d29b676d822003ebea5ad07ee7"
+    ]
+  }
+}

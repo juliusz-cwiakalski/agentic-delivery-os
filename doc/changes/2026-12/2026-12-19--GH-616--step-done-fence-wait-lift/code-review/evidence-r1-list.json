@@ -1,0 +1,121 @@
+{
+  "schemaVersion": "delivery.result.v1",
+  "runId": "0f051421-0e53-44d4-9f3f-16155b4f6330",
+  "exitCode": 0,
+  "timing": {
+    "totalMs": 34
+  },
+  "data": {
+    "arm": "evidence",
+    "verb": "list",
+    "changeRef": "GH-616",
+    "records": [
+      {
+        "schemaVersion": "delivery.evidence.record.v1",
+        "identity": {
+          "repositoryId": "agentic-delivery-os-gh-288-2c548742",
+          "changeId": "agentic-delivery-os-gh-288-2c548742:GH-616",
+          "attemptId": "9a1afc2c-2387-4bfd-8237-420dd0c6001f",
+          "contentHash": "318f4952c4d633d4211bcababe71dc28324db4bd544ddfeb97c967c029e2aaf6"
+        },
+        "changeRef": "GH-616",
+        "kind": "test-execution",
+        "summary": "PROOF-08, PROOF-09 base ERROR",
+        "bodyBytes": 1164,
+        "producer": {
+          "role": "tool",
+          "command": "bun test tests/acceptance/gh-616-step-done-fence-wait-lift.acceptance.test.ts",
+          "toolVersion": "0.0.0"
+        },
+        "commit": "586fa88d6a07f4ed2315fcf9e6059ca11c904c34",
+        "tree": "9ea9813fa77a0208259dfb3575711b02ad76cbbbac3b14f19f4d8504fdd587eb",
+        "environmentFingerprint": "6fa2bed805f2243a357726e4002452363bc97184c79eab83c04d6eecf0a85040",
+        "trustLevel": "tool-observed",
+        "createdAt": "2026-12-19T19:38:05.037Z",
+        "evidenceRef": "318f4952c4d633d4211bcababe71dc28324db4bd544ddfeb97c967c029e2aaf6",
+        "bodyStatus": "available"
+      },
+      {
+        "schemaVersion": "delivery.evidence.record.v1",
+        "identity": {
+          "repositoryId": "agentic-delivery-os-gh-288-2c548742",
+          "changeId": "agentic-delivery-os-gh-288-2c548742:GH-616",
+          "attemptId": "ed6a87e2-c250-487e-ba8a-47cf8c793717",
+          "contentHash": "ceef3f1a1d19c7c0f3c8c6c9b15b9373babfad1a394c52785d7664b329c49e4e"
+        },
+        "changeRef": "GH-616",
+        "kind": "test-execution",
+        "summary": "PROOF-08, PROOF-09 base ERROR",
+        "bodyBytes": 1164,
+        "producer": {
+          "role": "tool",
+          "command": "bun test tests/acceptance/gh-616-step-done-fence-wait-lift.acceptance.test.ts",
+          "toolVersion": "0.0.0"
+        },
+        "commit": "d5db8e75556b8aa6bf2f23aa8b5c88dcbe64d3ce",
+        "tree": "089dad062fee28edfa473808649b5bff12dd85b9baa753bcae5404eeb7324ec7",
+        "environmentFingerprint": "6fa2bed805f2243a357726e4002452363bc97184c79eab83c04d6eecf0a85040",
+        "trustLevel": "tool-observed",
+        "createdAt": "2026-12-19T19:34:13.965Z",
+        "evidenceRef": "ceef3f1a1d19c7c0f3c8c6c9b15b9373babfad1a394c52785d7664b329c49e4e",
+        "bodyStatus": "available"
+      }
+    ],
+    "entries": [
+      {
+        "ref": "318f4952c4d633d4211bcababe71dc28324db4bd544ddfeb97c967c029e2aaf6",
+        "record": {
+          "schemaVersion": "delivery.evidence.record.v1",
+          "identity": {
+            "repositoryId": "agentic-delivery-os-gh-288-2c548742",
+            "changeId": "agentic-delivery-os-gh-288-2c548742:GH-616",
+            "attemptId": "9a1afc2c-2387-4bfd-8237-420dd0c6001f",
+            "contentHash": "318f4952c4d633d4211bcababe71dc28324db4bd544ddfeb97c967c029e2aaf6"
+          },
+          "changeRef": "GH-616",
+          "kind": "test-execution",
+          "summary": "PROOF-08, PROOF-09 base ERROR",
+          "bodyBytes": 1164,
+          "producer": {
+            "role": "tool",
+            "command": "bun test tests/acceptance/gh-616-step-done-fence-wait-lift.acceptance.test.ts",
+            "toolVersion": "0.0.0"
+          },
+          "commit": "586fa88d6a07f4ed2315fcf9e6059ca11c904c34",
+          "tree": "9ea9813fa77a0208259dfb3575711b02ad76cbbbac3b14f19f4d8504fdd587eb",
+          "environmentFingerprint": "6fa2bed805f2243a357726e4002452363bc97184c79eab83c04d6eecf0a85040",
+          "trustLevel": "tool-observed",
+          "createdAt": "2026-12-19T19:38:05.037Z"
+        },
+        "availability": "available"
+      },
+      {
+        "ref": "ceef3f1a1d19c7c0f3c8c6c9b15b9373babfad1a394c52785d7664b329c49e4e",
+        "record": {
+          "schemaVersion": "delivery.evidence.record.v1",
+          "identity": {
+            "repositoryId": "agentic-delivery-os-gh-288-2c548742",
+            "changeId": "agentic-delivery-os-gh-288-2c548742:GH-616",
+            "attemptId": "ed6a87e2-c250-487e-ba8a-47cf8c793717",
+            "contentHash": "ceef3f1a1d19c7c0f3c8c6c9b15b9373babfad1a394c52785d7664b329c49e4e"
+          },
+          "changeRef": "GH-616",
+          "kind": "test-execution",
+          "summary": "PROOF-08, PROOF-09 base ERROR",
+          "bodyBytes": 1164,
+          "producer": {
+            "role": "tool",
+            "command": "bun test tests/acceptance/gh-616-step-done-fence-wait-lift.acceptance.test.ts",
+            "toolVersion": "0.0.0"
+          },
+          "commit": "d5db8e75556b8aa6bf2f23aa8b5c88dcbe64d3ce",
+          "tree": "089dad062fee28edfa473808649b5bff12dd85b9baa753bcae5404eeb7324ec7",
+          "environmentFingerprint": "6fa2bed805f2243a357726e4002452363bc97184c79eab83c04d6eecf0a85040",
+          "trustLevel": "tool-observed",
+          "createdAt": "2026-12-19T19:34:13.965Z"
+        },
+        "availability": "available"
+      }
+    ]
+  }
+}

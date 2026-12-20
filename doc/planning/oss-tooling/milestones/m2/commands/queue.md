@@ -66,7 +66,26 @@ fresh dispatch's spent sync iteration refuse `queue.budget-unmet` and
 `queue.sync-budget-exhausted` (a recorded-lane resume skips only the
 consumed-iteration refusal; the admission order, unreadable-family fail-closed
 refusal, per-ref scope, and error identity and table are unchanged, with no CLI
-help or grammar change). A
+help or grammar change). The recorded-lane resume's skips-only scope is the
+sync-iteration verdict alone: every other admission verdict (single flight,
+declared-path overlap, unreadable scope, repository exclusivity, declared budget
+and the numeric-cap fallback) still applies to a resuming lane. On the dispatch
+claim's recorded-lane resume path, live-scope re-resolution runs outside the fence
+(a live lease observed inside the fence whose ref is not in the pre-fence
+declared-scope list returns an internal retryable non-refusal signal, never
+surfaced as a refusal), every `state.store.torn` and `state.lock.busy` during lane
+resolution (`existingLane`/`resolveDispatchLane`), pre-fence scope resolution
+(`laneDeclaredScope`/`claimLease`) or the claim (`claimDispatchLease`) is retried
+through the injected `claim-fence` delay until the queue lease TTL (90 000 ms
+default) is spent, with a tear outliving the budget returning typed
+`state.store.torn` (never no lane, a scope-less refusal or a fresh dispatch),
+resolved overlap refuses `queue.lease-conflict` naming the overlap
+(`holder`/`lease`/`heartbeatAgeMs`/`earliestTakeoverAt`/`overlap`/`shared`
+detail), and another live lane's unreadable lease or declared-scope record is
+tolerated while a refusal for the requesting lane's own unreadable record names
+the requesting lane ref and bounded relative record key (`ref:<lane>; record:<bounded
+key or source>`, no host path or secret); fresh-dispatch fail-closed admission,
+readable no-lane resolution and the park stay unchanged. A
 stale lease (heartbeat age at or over the TTL) is not active and keeps the
 delivered takeover. This is distinct from the scheduling engine's per-pass
 capacity (at most the repository's remaining lane capacity per pass).
@@ -220,7 +239,7 @@ $ <binary> queue reconcile --json
 | `queue.precondition.unmet` | A removal or claim blocked by a precondition (`lease-held`, owner hold); names the holder, appends nothing | 1 |
 | `queue.lease-conflict` | A claim for another ref while a live lease is held in one repository, or a filled lane cap; above cap `1` the bounded summary reads `cap:<n>; live:<n>` and names the newest other-ref live lease | 1 |
 | `queue.budget-unmet` | A `dispatch <ref>` admission the declared budget cannot fund; names the floor, the required total, and the declared balance or its absence | 1 |
-| `queue.sync-budget-exhausted` | A fresh `dispatch <ref>` admission refused because the requesting ref already consumed its one sync iteration (a recorded-lane resume skips only this refusal); names the requesting ref with `lane:<ref>; iteration:<n>` in `error.summary` | 1 |
+| `queue.sync-budget-exhausted` | A fresh `dispatch <ref>` admission refused because the requesting ref already consumed its one sync iteration (a recorded-lane resume skips only this refusal); names the requesting ref with `lane:<ref>; iteration:<n>` in `error.summary`. That skips-only scope is the sync-iteration verdict alone: every other admission verdict still applies to a resuming lane | 1 |
 | `input.value.rejected` | An out-of-vocabulary `--reason` value, a non-canonical ref, or a malformed grammar token | 1 |
 | `provider.auth.rejected` | Reconcile: the tracker credential was rejected | 1 |
 | `provider.outage`, `provider.quota.exceeded` | Reconcile: the tracker is unreadable or quota-exhausted; nothing is appended and nothing is removed | 2 |

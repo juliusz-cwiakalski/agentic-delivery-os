@@ -1,0 +1,43 @@
+--- path-only: exit=2
+{
+  "schemaVersion": "delivery.result.v1",
+  "runId": "run-gh616-review-probe",
+  "exitCode": 2,
+  "timing": {
+    "totalMs": 0
+  },
+  "error": {
+    "code": "state.lock.busy",
+    "category": "transient",
+    "retryable": true,
+    "consequence": "not_landed",
+    "remediationHint": "Wait for the current writer to release the state fence, then acquire and retry.",
+    "summary": "The state store is locked by another writer.",
+    "bound": 8000,
+    "maxWaitMs": 30000
+  }
+}
+--- central(without maxWaitMs): exit=2
+{
+  "schemaVersion": "delivery.result.v1",
+  "runId": "run-gh616-review-probe",
+  "exitCode": 2,
+  "timing": {
+    "totalMs": 0
+  },
+  "error": {
+    "code": "state.lock.busy",
+    "category": "transient",
+    "retryable": true,
+    "consequence": "not_landed",
+    "remediationHint": "Wait for the current writer to release the state fence, then acquire and retry.",
+    "summary": "The state store is locked by another writer.",
+    "bound": 2500,
+    "maxWaitMs": 30000,
+    "attempts": 10,
+    "elapsedMs": 2500
+  }
+}
+--- path-only human: exit=2
+
+example-product: state.lock.busy
