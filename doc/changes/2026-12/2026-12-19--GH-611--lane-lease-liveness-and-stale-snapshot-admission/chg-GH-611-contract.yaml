@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-611"
-revision: 50
+revision: 51
 generatedBy: "contract revise@0.1.0"
 title: "Keep lane leases live under lock contention and resolve stale-snapshot admission"
 kind: "fix"
@@ -249,7 +249,7 @@ work:
             - {path: "doc/changes/2026-12/2026-12-19--GH-611--lane-lease-liveness-and-stale-snapshot-admission/readiness-review/readiness-iter-3.md", access: "read"}
           verify: [{cite: "cmd-overlap-admission"}, {cite: "cmd-single-flight"}, {cite: "cmd-lease-liveness"}, {gate: "ts-typecheck"}]
         - id: "PH-04-S02"
-          action: "Clear cleanup findings without behaviour change: RFIND-19 remove unproduced QueueDeclaredScope.requestedScopeUnreadable and the unreachable declaredScope?.requestedScopeUnreadable half-disjunction in packages/core/src/app/queue.ts, keeping the request-level fact; RFIND-20 remove the eight as never casts in tests/behaviour/dispatch-lane-overlap-admission.test.ts or type the fakes; RFIND-21 correct the stale DeclaredScopeVerdict doc block in queue.ts to state the mismatch arm and move the misplaced GH-472 doc block in packages/cli/src/production.ts onto laneDeclaredScope; RFIND-22 drop the dead lastRenewalAtMs assignment in packages/core/src/app/dispatch.ts. Keep existing tests and exports unchanged."
+          action: "Clear cleanup findings without behaviour change: RFIND-19 remove unproduced QueueDeclaredScope.requestedScopeUnreadable and the unreachable declaredScope?.requestedScopeUnreadable half-disjunction in packages/core/src/app/queue.ts, keeping the request-level fact; RFIND-20 remove the eight as never casts in tests/behaviour/dispatch-lane-overlap-admission.test.ts or type the fakes; RFIND-21 correct the stale DeclaredScopeVerdict doc block in queue.ts to state the mismatch arm and move the misplaced earlier ticket's doc block in packages/cli/src/production.ts onto laneDeclaredScope; RFIND-22 drop the dead lastRenewalAtMs assignment in packages/core/src/app/dispatch.ts. Keep existing tests and exports unchanged."
           paths:
             - "packages/core/src/app/queue.ts"
             - "packages/cli/src/production.ts"
