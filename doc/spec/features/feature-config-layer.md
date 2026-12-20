@@ -357,16 +357,24 @@ The production catalog declares a typed `verify` branch with five keys:
 | `verify.preflight-max-concurrent-commands` | integer >= 1 (catalog type `number`) | `2` | The maximum number of cited commands in flight when the preflight `commands` check runs. The shipped default is 2 and applies under an absent `verify` branch or a partial `verify` declaration; a declared integer >= 1 is honored. A declared value that is not an integer >= 1 (zero, negative or fractional) is refused `config.value.invalid` at `verify.preflight-max-concurrent-commands` before any check runs, and a non-number is refused at the configuration schema layer as `config.value.invalid`. At the preflight command envelope an invalid declared cap is refused `config.value.invalid` with its registered config kind (never `fallback.internal`), runs zero checks, and records a non-admitting `gate.outcome` whose gates each carry verdict `error` and reason `config.value.invalid` while the payload keys stay `gateSet`, `headSha` and `gates`, so step-done admission and the workflow `preflightPassed` guard do not read it as passing. Each child keeps its 120-second per-command default bound, and `.jaiship/config.yaml` is unchanged. |
 | `verify.max-concurrent-gate-batteries` | integer >= 1 (catalog type `number`) | `2` | The maximum number of lifecycle quality-gates recorder batteries (`verify gates <ref> --quality-gates`) running at once on one host root. The shipped default 2 applies under an absent `verify` branch or a partial `verify` declaration; a declared integer >= 1 is honored and governs slot admission, and the waiting line names the limit (the resolved configured value). A declared value that is not an integer >= 1 (zero, negative or fractional) is refused `config.value.invalid` at `verify.max-concurrent-gate-batteries` before any slot acquisition or aggregate start, and a non-number is refused at the configuration schema layer as `config.value.invalid`. The resolved limit governs only the lifecycle recorder: the merge battery, the `--head` read, `verify gate-run` including `--tier full`, a direct `pnpm check` and green-outcome reuse are uncoordinated and unchanged. `.jaiship/config.yaml` is unchanged. |
 
-The lifecycle recorder admits a run by claiming one numbered slot file `slot-01`
-to `slot-<limit>` under `<hostRoot>/gate-battery-slots/` under the resolved host
-root with an exclusive create (`wx`, mode 0600) that is itself the admission, so
-there is no count-then-claim race; an `EEXIST` moves to the next numbered slot.
-Each acquisition first reaps stale dead-pid holder records whose recorded pid is
-dead through the injected process-liveness check, while a live holder pid is never reaped;
-each claimed slot records the holder `{ changeRef, pid, acquiredAt }` and
-release removes the holder file in a `finally` around the aggregate on pass,
-fail, timeout and throw. A slot-store read or write failure refuses
-`verify.gates.unavailable` before the aggregate runs and appends no
+A per-directory exclusive `.lock` file serializes stale reaping, claiming and
+release across recorder processes: the lock records the owner pid and a token,
+its acquisition waits up to 30 s, and a lock whose owner pid is dead or an
+unparseable lock older than 5 s is stolen through a verified atomic-rename swap
+that compares the observed lock content and restores a fresher lock. The
+lifecycle recorder admits a run by claiming one numbered slot file `slot-01` to
+`slot-<limit>` under `<hostRoot>/gate-battery-slots/` under the resolved host
+root with an exclusive create (`wx`, mode 0600) that is itself the admission,
+so there is no count-then-claim race; an `EEXIST` moves to the next numbered
+slot. Its holder `{ changeRef, pid, acquiredAt }` is published through a
+temporary file and atomic rename, so a written holder is complete and visible
+in the `heldBy` holder list and the waiting line. Each acquisition first reaps
+stale dead-pid holder records whose recorded pid is dead through the injected
+process-liveness check, while a live holder pid is never reaped, and reaps a
+corrupt or empty holder file only after a 30 s grace (30 000 ms); release
+removes the claimed holder file in a `finally` around the aggregate on pass,
+fail, timeout and throw. A lock failure or slot-store read or write failure
+refuses `verify.gates.unavailable` before the aggregate runs and appends no
 `gate.outcome`. When the configured limit of live holders is reached, the
 recorder emits exactly one waiting line naming the limit and the holder lane
 change refs within 1 s (`GATE_BATTERY_WAIT_LINE_BOUND_MS` 1000 ms), polls no

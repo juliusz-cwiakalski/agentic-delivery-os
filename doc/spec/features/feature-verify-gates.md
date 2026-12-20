@@ -185,15 +185,23 @@ schema layer as `config.value.invalid`). The limit governs only the lifecycle
 recorder `verify gates <ref> --quality-gates`. A slot is one numbered slot file,
 `slot-01` to `slot-<limit>`, under `<hostRoot>/gate-battery-slots/` under the
 resolved host root, shared by lifecycle recorder invocations on that host using
-that host root. Acquisition claims a numbered slot with an exclusive create
+that host root. A per-directory exclusive `.lock` file serializes stale
+reaping, claiming and release across recorder processes: the lock records the
+owner pid and a token, its acquisition waits up to 30 s, and a lock whose owner
+pid is dead or an unparseable lock older than 5 s is stolen through a verified
+atomic-rename swap that compares the observed lock content and restores a
+fresher lock. Acquisition claims a numbered slot with an exclusive create
 (`wx`, mode 0600) that is itself the admission, so there is no count-then-claim
-race; an `EEXIST` moves to the next numbered slot. Each acquisition first reaps
-stale dead-pid holder records whose recorded pid is not alive through the
-injected process-liveness check, while a live holder pid is never reaped; each claimed
-slot records the holder `{ changeRef, pid, acquiredAt }`, and release removes
-the holder file in a `finally` around the aggregate on pass, fail, timeout and
-throw. A slot-store read or write failure refuses `verify.gates.unavailable`
-before the aggregate runs and appends no `gate.outcome`.
+race; an `EEXIST` moves to the next numbered slot. Its holder `{ changeRef, pid,
+acquiredAt }` is published through a temporary file and atomic rename, so a
+written holder is complete and visible in the `heldBy` holder list and the
+waiting line. Each acquisition first reaps stale dead-pid holder records whose
+recorded pid is not alive through the injected process-liveness check, while a
+live holder pid is never reaped, and reaps a corrupt or empty holder file only
+after a 30 s grace (30 000 ms); release removes the claimed holder file in a
+`finally` around the aggregate on pass, fail, timeout and throw. A lock failure
+or slot-store read or write failure refuses `verify.gates.unavailable` before
+the aggregate runs and appends no `gate.outcome`.
 
 When no numbered slot can be claimed because the configured limit of live
 holders is reached, the recorder emits exactly one waiting line before its
