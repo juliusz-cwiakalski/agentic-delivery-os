@@ -3550,6 +3550,9 @@ export const createProductionImpactFacts = (options: ProductionImpactFactsOption
   };
 };
 
+/** The mode for a newly created quality-gates run record file (umask-safe). */
+const QUALITY_GATES_RUNS_FILE_MODE = 0o600;
+
 /**
  * Append one compact `delivery.quality-gates.run.v1` JSONL record to the
  * host-local `<stateDirectory>/quality-gates-runs.jsonl` store with one atomic
@@ -3563,54 +3566,176 @@ export const appendQualityGatesRunRecord = (
     readonly changeRef: string;
     readonly elapsedMs: number;
     readonly timedOut: boolean;
+    readonly verdict: "pass" | "fail";
   },
 ): void => {
-  mkdirSync(stateDirectory, { recursive: true });
+  mkdirSync(stateDirectory, { recursive: true, mode: 0o700 });
   appendFileSync(
     join(stateDirectory, QUALITY_GATES_RUNS_FILE_NAME),
     serializeQualityGatesRunRecord(record),
-    { flag: "a" },
+    { flag: "a", encoding: "utf8", mode: QUALITY_GATES_RUNS_FILE_MODE },
   );
 };
 
-/**
- * Split a flat `&&` scripts.check chain into its ordered declared step
- * strings. A command with no `&&` chain, or with an empty segment, yields no
- * steps so the delivered single-spawn fallback runs unchanged (GH-614 API-3).
- */
-const declaredAggregateStepsOf = (command: string): readonly string[] | undefined => {
-  const segments = command.split("&&").map((segment) => segment.trim());
-  if (segments.length < 2 || segments.some((segment) => segment.length === 0)) return undefined;
-  return segments;
-};
+/** Shell syntax characters the direct (shell-less) spawner cannot reproduce. */
+const SHELL_SYNTAX_CHARACTERS: ReadonlySet<string> = new Set([
+  "|",
+  "&",
+  ";",
+  "<",
+  ">",
+  "(",
+  ")",
+  "$",
+  "`",
+  "*",
+  "?",
+  "[",
+  "]",
+  "{",
+  "}",
+  "~",
+  "#",
+  "!",
+  "\n",
+  "\r",
+]);
 
-/** Split one declared flat step command into an executable and its arguments. */
+/** Shell builtins and reserved words a direct executable spawn cannot run. */
+const SHELL_BUILTINS: ReadonlySet<string> = new Set([
+  ".",
+  "alias",
+  "bg",
+  "bind",
+  "break",
+  "builtin",
+  "caller",
+  "case",
+  "cd",
+  "command",
+  "compgen",
+  "complete",
+  "continue",
+  "declare",
+  "dirs",
+  "disown",
+  "do",
+  "done",
+  "elif",
+  "else",
+  "enable",
+  "esac",
+  "eval",
+  "exec",
+  "exit",
+  "export",
+  "fc",
+  "fg",
+  "fi",
+  "for",
+  "function",
+  "getopts",
+  "hash",
+  "help",
+  "history",
+  "if",
+  "in",
+  "jobs",
+  "let",
+  "local",
+  "logout",
+  "mapfile",
+  "popd",
+  "pushd",
+  "read",
+  "readarray",
+  "readonly",
+  "return",
+  "select",
+  "set",
+  "shift",
+  "shopt",
+  "source",
+  "suspend",
+  "then",
+  "time",
+  "times",
+  "trap",
+  "type",
+  "typeset",
+  "ulimit",
+  "umask",
+  "unalias",
+  "unset",
+  "until",
+  "wait",
+  "while",
+]);
+
+/**
+ * Split one declared flat step command into an executable and its arguments
+ * only when the direct spawner reproduces the shell command exactly. Shell
+ * syntax, expansions, globs, redirections, assignments and builtins yield no
+ * tokens so the declared chain falls back to one unchanged spawn.
+ */
 const commandTokensOf = (command: string): readonly string[] | undefined => {
+  if (command.length === 0 || command.includes("\\")) return undefined;
   const tokens: string[] = [];
   let current = "";
   let quote: '"' | "'" | undefined;
+  let tokenStarted = false;
   for (const character of command) {
     if (quote !== undefined) {
-      if (character === quote) quote = undefined;
-      else current += character;
+      if (character === quote) {
+        quote = undefined;
+        continue;
+      }
+      if (quote === '"' && (character === "$" || character === "`")) return undefined;
+      current += character;
+      tokenStarted = true;
       continue;
     }
     if (character === '"' || character === "'") {
       quote = character;
+      tokenStarted = true;
       continue;
     }
     if (/\s/u.test(character)) {
-      if (current.length > 0) {
+      if (tokenStarted) {
+        if (current.length === 0) return undefined;
         tokens.push(current);
         current = "";
+        tokenStarted = false;
       }
       continue;
     }
+    if (SHELL_SYNTAX_CHARACTERS.has(character)) return undefined;
     current += character;
+    tokenStarted = true;
   }
   if (quote !== undefined) return undefined;
-  if (current.length > 0) tokens.push(current);
-  return tokens.length === 0 ? undefined : tokens;
+  if (tokenStarted) {
+    if (current.length === 0) return undefined;
+    tokens.push(current);
+  }
+  const executable = tokens[0];
+  if (executable === undefined) return undefined;
+  if (/^[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?\+?=/u.test(executable)) return undefined;
+  if (SHELL_BUILTINS.has(executable)) return undefined;
+  return tokens;
+};
+
+/**
+ * Split a flat `&&` scripts.check chain into its ordered declared step
+ * strings. A command with no `&&` chain, an empty segment, or a segment the
+ * direct spawner cannot reproduce yields no steps so the delivered
+ * single-spawn fallback runs unchanged (GH-614 API-4).
+ */
+const declaredAggregateStepsOf = (command: string): readonly string[] | undefined => {
+  const segments = command.split("&&").map((segment) => segment.trim());
+  if (segments.length < 2 || segments.some((segment) => segment.length === 0)) return undefined;
+  if (segments.some((segment) => commandTokensOf(segment) === undefined)) return undefined;
+  return segments;
 };
 
 export const createProductionComposer = (facts: ProductionCompositionFacts): EntrypointComposer => {

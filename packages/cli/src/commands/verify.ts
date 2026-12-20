@@ -189,6 +189,12 @@ type QualityGatesFinishedStep = {
   readonly verdict: string;
 };
 
+type QualityGatesHumanGate = {
+  readonly id: string;
+  readonly verdict: string;
+  readonly reason: string;
+};
+
 type QualityGatesHumanData = {
   readonly target: "gates";
   readonly mode: "quality-gates";
@@ -198,11 +204,7 @@ type QualityGatesHumanData = {
   readonly boundOrigin?: string;
   readonly elapsedMs?: number;
   readonly steps?: readonly QualityGatesFinishedStep[];
-  readonly gates?: readonly {
-    readonly id: string;
-    readonly verdict: string;
-    readonly reason: string;
-  }[];
+  readonly gates?: readonly QualityGatesHumanGate[];
   readonly summary?: {
     readonly gates?: number;
     readonly passed?: number;
@@ -219,6 +221,9 @@ const isQualityGatesReport = (data: unknown): data is QualityGatesHumanData =>
 const qualityGatesStepLines = (steps: readonly QualityGatesFinishedStep[]): string[] =>
   steps.map((entry) => `step=${entry.step} verdict=${entry.verdict}`);
 
+const qualityGatesGateLines = (gates: readonly QualityGatesHumanGate[]): string[] =>
+  gates.map((gate) => `${gate.id}  ${gate.verdict}  reason=${gate.reason}`);
+
 const renderQualityGatesReportHuman = (data: QualityGatesHumanData, brand: string): string => {
   const failed =
     data.summary?.gates === undefined ? 0 : data.summary.gates - (data.summary.passed ?? 0);
@@ -230,7 +235,7 @@ const renderQualityGatesReportHuman = (data: QualityGatesHumanData, brand: strin
     `boundMs=${String(data.boundMs ?? 0)} origin=${data.boundOrigin ?? "default"}`,
     `elapsedMs=${String(data.elapsedMs ?? 0)}`,
     ...qualityGatesStepLines(data.steps ?? []),
-    ...(data.gates ?? []).map((gate) => `${gate.id}  ${gate.verdict}  reason=${gate.reason}`),
+    ...qualityGatesGateLines(data.gates ?? []),
   ];
   return `${lines.join("\n")}\n`;
 };
@@ -240,7 +245,10 @@ const renderQualityGatesHuman = (
   brand: { readonly binaryName: string },
 ): string => renderQualityGatesReportHuman(data, brand.binaryName);
 
-const renderQualityGatesFailureHuman = (error: unknown): string | undefined => {
+const renderQualityGatesFailureHuman = (
+  error: unknown,
+  brand: { readonly binaryName: string },
+): string | undefined => {
   if (typeof error !== "object" || error === null || Array.isArray(error)) return undefined;
   const record = error as Record<string, unknown>;
   if (record.code !== "verify.gates.failed") return undefined;
@@ -266,14 +274,40 @@ const renderQualityGatesFailureHuman = (error: unknown): string | undefined => {
           typeof (entry as Record<string, unknown>).verdict === "string",
       )
     : [];
-  const lines = [
-    "target=gates",
-    "mode=quality-gates",
-    "verdict=fail",
-    `boundMs=${String(facts.boundMs)} origin=${facts.boundOrigin}`,
-    `elapsedMs=${String(facts.elapsedMs)}`,
-    ...qualityGatesStepLines(steps),
-  ];
+  const gates = Array.isArray(facts.gates)
+    ? facts.gates.filter(
+        (entry): entry is QualityGatesHumanGate =>
+          typeof entry === "object" &&
+          entry !== null &&
+          !Array.isArray(entry) &&
+          typeof (entry as Record<string, unknown>).id === "string" &&
+          typeof (entry as Record<string, unknown>).verdict === "string" &&
+          typeof (entry as Record<string, unknown>).reason === "string",
+      )
+    : [];
+  const timedOut = facts.timedOut === true;
+  const changeRef = typeof facts.changeRef === "string" ? facts.changeRef : undefined;
+  const lines =
+    changeRef !== undefined && gates.length > 0
+      ? [
+          `${brand.binaryName} verify gates ${changeRef}  quality-gates  fail  ${String(
+            gates.filter((gate) => gate.verdict === "pass").length,
+          )}/${String(gates.length)}`,
+          `boundMs=${String(facts.boundMs)} origin=${facts.boundOrigin}`,
+          `elapsedMs=${String(facts.elapsedMs)}`,
+          ...(timedOut ? ["timedOut=true"] : []),
+          ...qualityGatesStepLines(steps),
+          ...qualityGatesGateLines(gates),
+        ]
+      : [
+          "target=gates",
+          "mode=quality-gates",
+          "verdict=fail",
+          `boundMs=${String(facts.boundMs)} origin=${facts.boundOrigin}`,
+          `elapsedMs=${String(facts.elapsedMs)}`,
+          ...(timedOut ? ["timedOut=true"] : []),
+          ...qualityGatesStepLines(steps),
+        ];
   return `${lines.join("\n")}\n`;
 };
 
@@ -329,7 +363,7 @@ export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): Co
                 : isDeployReport(data)
                   ? renderDeployHuman(data, brand)
                   : undefined,
-    humanFailureText: (error) => renderQualityGatesFailureHuman(error),
+    humanFailureText: (error, brand) => renderQualityGatesFailureHuman(error, brand),
     handler: (invocation) => {
       const grammar = parseGrammar(invocation.positionals);
       if ("ok" in grammar && grammar.ok === false) {

@@ -54,12 +54,12 @@ import {
   QUALITY_GATES_BOUND_CONFIG_KEY,
   QUALITY_GATES_GATE_SET,
   QUALITY_GATES_PAYLOAD_CAP_BYTES,
+  QUALITY_GATES_TIMEOUT_MS,
   type ReviewObservation,
   type StateFailure,
-  QUALITY_GATES_TIMEOUT_MS,
   VERIFY_GATES_CI_RUN_LIMIT,
-  VERIFY_GATES_MAX_NAME_CHARS,
   VERIFY_GATES_MAX_MEMBERS,
+  VERIFY_GATES_MAX_NAME_CHARS,
   VERIFY_GATES_OPEN_PR_LIMIT,
   VERIFY_GATES_SCHEMA_VERSION,
   type VerifyGatesQualityEvidenceEvaluation,
@@ -158,11 +158,15 @@ export type VerifyGatesBoundRead =
       readonly field?: string;
     };
 
+/** The largest timeout a Node/Bun timer can represent without overflowing (2^31 - 1). */
+const QUALITY_GATES_MAX_TIMER_MS = 2_147_483_647;
+
 /** One completed quality-gates run record supplied to the host-local store. */
 export type VerifyGatesQualityRunRecord = {
   readonly changeRef: string;
   readonly elapsedMs: number;
   readonly timedOut: boolean;
+  readonly verdict: "pass" | "fail";
 };
 
 /**
@@ -278,15 +282,7 @@ const SHARED_GATE_REASON = "shared: see first gate";
 const utf8JsonBytes = (value: unknown): number =>
   new TextEncoder().encode(JSON.stringify(value)).length;
 
-/**
- * Bound a `gate.outcome` payload under the capsule event cap while keeping
- * `gateSet`, `headSha`, one entry per gate with its id and verdict, and the
- * detailed reason text (including cited evidence references) at least once.
- * When repeating the same detailed reason per gate would breach the cap, the
- * first gate carries the detailed reason and the remaining gates share a
- * marker; when even one copy is too large, the first reason is truncated to
- * fit the cap. A payload already within the cap is returned unchanged.
- */
+/** Clamp finished step labels to the declared name bound and normalize verdicts. */
 const boundedFinishedSteps = (
   steps: readonly VerifyGatesFinishedStep[] | undefined,
 ): readonly VerifyGatesFinishedStep[] =>
@@ -298,6 +294,16 @@ const boundedFinishedSteps = (
     verdict: entry.verdict === "pass" ? "pass" : "fail",
   }));
 
+/**
+ * Bound a `gate.outcome` payload under the capsule event cap while keeping
+ * `gateSet`, `headSha`, one entry per gate with its id and verdict, and
+ * `elapsedMs`. When repeating the same detailed reason per gate would breach
+ * the cap, the first gate carries the detailed reason and the remaining gates
+ * share a marker; when even one copy is too large, the first reason is
+ * truncated, then the remaining reasons are spent. If the finished step entries
+ * still breach the cap, steps are dropped from the end to the longest prefix
+ * that fits. A payload already within the cap is returned unchanged.
+ */
 const boundedGatePayload = (input: {
   readonly gateSet: string;
   readonly headSha: string;
@@ -316,8 +322,10 @@ const boundedGatePayload = (input: {
   readonly steps?: readonly VerifyGatesFinishedStep[];
 } => {
   const gateList = input.gates;
+  const normalizedSteps = input.steps === undefined ? undefined : boundedFinishedSteps(input.steps);
   const payloadOf = (
     reasons: readonly string[],
+    steps: readonly VerifyGatesFinishedStep[] | undefined = normalizedSteps,
   ): {
     readonly gateSet: string;
     readonly headSha: string;
@@ -333,22 +341,45 @@ const boundedGatePayload = (input: {
       reason: reasons[index] ?? "",
     })),
     ...(input.elapsedMs === undefined ? {} : { elapsedMs: input.elapsedMs }),
-    ...(input.steps === undefined ? {} : { steps: boundedFinishedSteps(input.steps) }),
+    ...(normalizedSteps === undefined || steps === undefined ? {} : { steps }),
   });
+  const fits = (payload: ReturnType<typeof payloadOf>): boolean =>
+    utf8JsonBytes(payload) <= CAPSULE_MAX_EVENT_PAYLOAD_BYTES;
   const full = payloadOf(gateList.map((gate) => gate.reason));
-  if (utf8JsonBytes(full) <= CAPSULE_MAX_EVENT_PAYLOAD_BYTES) return full;
+  if (fits(full)) return full;
   const reasonsWithShared = (firstReason: string): readonly string[] =>
     gateList.map((_, index) => (index === 0 ? firstReason : SHARED_GATE_REASON));
   const firstReason = gateList[0]?.reason ?? "";
   const shared = payloadOf(reasonsWithShared(firstReason));
-  if (utf8JsonBytes(shared) <= CAPSULE_MAX_EVENT_PAYLOAD_BYTES) return shared;
+  if (fits(shared)) return shared;
+  const emptyReasons = gateList.map(() => "");
+  const noFirstReason = payloadOf(reasonsWithShared(""));
+  if (fits(noFirstReason)) {
+    let low = 0;
+    let high = firstReason.length - 1;
+    let best = noFirstReason;
+    while (low <= high) {
+      const mid = Math.floor((low + high) / 2);
+      const candidate = payloadOf(reasonsWithShared(firstReason.slice(0, mid)));
+      if (fits(candidate)) {
+        best = candidate;
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return best;
+  }
+  const reasonsSpent = payloadOf(emptyReasons);
+  if (fits(reasonsSpent)) return reasonsSpent;
+  if (normalizedSteps === undefined || normalizedSteps.length === 0) return reasonsSpent;
   let low = 0;
-  let high = firstReason.length;
-  let best = payloadOf(reasonsWithShared(""));
+  let high = normalizedSteps.length - 1;
+  let best = payloadOf(emptyReasons, []);
   while (low <= high) {
     const mid = Math.floor((low + high) / 2);
-    const candidate = payloadOf(reasonsWithShared(firstReason.slice(0, mid)));
-    if (utf8JsonBytes(candidate) <= CAPSULE_MAX_EVENT_PAYLOAD_BYTES) {
+    const candidate = payloadOf(emptyReasons, normalizedSteps.slice(0, mid));
+    if (fits(candidate)) {
       best = candidate;
       low = mid + 1;
     } else {
@@ -917,10 +948,11 @@ export const createVerifyGatesQualityHandler = (
         typeof bound.boundMs !== "number" ||
         !Number.isFinite(bound.boundMs) ||
         !Number.isInteger(bound.boundMs) ||
-        bound.boundMs <= 0
+        bound.boundMs <= 0 ||
+        bound.boundMs > QUALITY_GATES_MAX_TIMER_MS
       ) {
         return failure("config", "config.value.invalid", undefined, {
-          cause: `${QUALITY_GATES_BOUND_CONFIG_KEY} must be a positive integer number of milliseconds`,
+          cause: `${QUALITY_GATES_BOUND_CONFIG_KEY} must be a positive integer number of milliseconds no greater than ${String(QUALITY_GATES_MAX_TIMER_MS)}`,
           detail: { field: QUALITY_GATES_BOUND_CONFIG_KEY },
         });
       }
@@ -947,13 +979,6 @@ export const createVerifyGatesQualityHandler = (
       Number.isFinite(runStartedAt) && Number.isFinite(runEndedAt)
         ? Math.max(0, Math.trunc(runEndedAt - runStartedAt))
         : 0;
-    if (quality.recordRun !== undefined) {
-      try {
-        quality.recordRun({ changeRef: ref, elapsedMs, timedOut: run.timedOut });
-      } catch {
-        // The host-local run record is non-gating (GH-614 DEC-02).
-      }
-    }
     const finishedSteps = boundedFinishedSteps(run.finishedSteps);
     let evidenceEvaluation: VerifyGatesQualityEvidenceEvaluation | undefined;
     if (quality.readExecutionEvidence !== undefined) {
@@ -977,6 +1002,18 @@ export const createVerifyGatesQualityHandler = (
           ? "pass"
           : "fail"
         : evidenceEvaluation.verdict;
+    if (quality.recordRun !== undefined) {
+      try {
+        quality.recordRun({
+          changeRef: ref,
+          elapsedMs,
+          timedOut: run.timedOut,
+          verdict,
+        });
+      } catch {
+        // The host-local run record is non-gating (GH-614 DEC-02).
+      }
+    }
     const reason =
       evidenceEvaluation === undefined
         ? verdict === "pass"
@@ -1065,10 +1102,14 @@ export const createVerifyGatesQualityHandler = (
         ...(capsule === undefined ? {} : { capsule }),
         detail: {
           report: {
+            changeRef: ref,
+            gateSet,
+            timedOut: run.timedOut,
             boundMs,
             boundOrigin,
             elapsedMs,
             steps: finishedSteps,
+            gates,
           },
         },
       },

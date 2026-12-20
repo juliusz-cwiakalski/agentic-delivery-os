@@ -38,9 +38,9 @@ import {
 import { streamStarterFromRunner } from "../harness/stream";
 import {
   brandOf,
+  cloneScopeFor,
   createHostFixture,
   type HostFixture,
-  cloneScopeFor,
   stateOverrideVariable,
 } from "../projects/state-scope";
 import { createRepository, git, removeDirectory } from "../projects/temp-repos";
@@ -101,11 +101,13 @@ export const appendQualityGatesRunForRehearsal = (input: {
   readonly changeRef: string;
   readonly elapsedMs: number;
   readonly timedOut: boolean;
+  readonly verdict: "pass" | "fail";
 }): void => {
   appendQualityGatesRunRecord(input.stateDirectory, {
     changeRef: input.changeRef,
     elapsedMs: input.elapsedMs,
     timedOut: input.timedOut,
+    verdict: input.verdict,
   });
 };
 

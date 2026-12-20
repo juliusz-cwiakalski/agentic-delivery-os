@@ -150,10 +150,15 @@ describe("evaluateQualityGateEvidence (GH-438 AC-13)", () => {
 });
 
 describe("GH-614 quality-gates bound resolution and run-record parsing", () => {
-  test("a configured positive integer wins as origin configured", () => {
+  test("a configured positive integer wins as origin configured up to the timer ceiling", () => {
     expect(
       resolveQualityGatesBoundMs({ configured: 4_200_000, recordedDurationsMs: [2_000_000] }),
     ).toEqual({ ok: true, boundMs: 4_200_000, origin: "configured" });
+    expect(resolveQualityGatesBoundMs({ configured: 2_147_483_647 })).toEqual({
+      ok: true,
+      boundMs: 2_147_483_647,
+      origin: "configured",
+    });
   });
 
   test("an absent configured value with completed durations resolves the 2.5x median of the last five", () => {
@@ -184,10 +189,25 @@ describe("GH-614 quality-gates bound resolution and run-record parsing", () => {
       boundMs: 3_600_000,
       origin: "adaptive",
     });
+    expect(resolveQualityGatesBoundMs({ recordedDurationsMs: [1_000_000_000] })).toEqual({
+      ok: true,
+      boundMs: 2_147_483_647,
+      origin: "adaptive",
+    });
   });
 
   test("invalid configured values are refused config.value.invalid naming the key", () => {
-    for (const configured of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "5000", null]) {
+    for (const configured of [
+      0,
+      -1,
+      1.5,
+      2_147_483_648,
+      10_000_000_000,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      "5000",
+      null,
+    ]) {
       const resolved = resolveQualityGatesBoundMs({ configured });
       expect(resolved.ok).toBe(false);
       if (resolved.ok) continue;
@@ -196,45 +216,69 @@ describe("GH-614 quality-gates bound resolution and run-record parsing", () => {
     }
   });
 
-  test("the parser reads only valid non-timed-out run records and skips malformed and torn lines", () => {
+  test("the parser reads only green verdict-pass non-timed-out run records and skips malformed, failed, legacy and torn lines", () => {
     const lines = [
       serializeQualityGatesRunRecord({
         changeRef: "GH-614",
         elapsedMs: 1_000_000,
         timedOut: false,
+        verdict: "pass",
       }),
-      serializeQualityGatesRunRecord({ changeRef: "GH-614", elapsedMs: 2_000_000, timedOut: true }),
+      serializeQualityGatesRunRecord({
+        changeRef: "GH-614",
+        elapsedMs: 2_000_000,
+        timedOut: true,
+        verdict: "fail",
+      }),
       "{malformed",
       JSON.stringify({
         schemaId: "other.schema",
         changeRef: "GH-614",
         elapsedMs: 9,
         timedOut: false,
+        verdict: "pass",
+      }),
+      JSON.stringify({
+        schemaId: "delivery.quality-gates.run.v1",
+        changeRef: "GH-614",
+        elapsedMs: 9_000_000,
+        timedOut: false,
+      }),
+      serializeQualityGatesRunRecord({
+        changeRef: "GH-614",
+        elapsedMs: 2_100_000,
+        timedOut: false,
+        verdict: "fail",
       }),
       serializeQualityGatesRunRecord({
         changeRef: "GH-614",
         elapsedMs: 3_000_000,
         timedOut: false,
+        verdict: "pass",
       }),
       serializeQualityGatesRunRecord({
         changeRef: "GH-614",
         elapsedMs: 4_000_000,
         timedOut: false,
+        verdict: "pass",
       }),
       serializeQualityGatesRunRecord({
         changeRef: "GH-614",
         elapsedMs: 5_000_000,
         timedOut: false,
+        verdict: "pass",
       }),
       serializeQualityGatesRunRecord({
         changeRef: "GH-614",
         elapsedMs: 6_000_000,
         timedOut: false,
+        verdict: "pass",
       }),
       serializeQualityGatesRunRecord({
         changeRef: "GH-614",
         elapsedMs: 7_000_000,
         timedOut: false,
+        verdict: "pass",
       }),
       '{"schemaId":"delivery.quality-gates.run.v1","changeRef":"GH-614","elapsedMs":',
     ];
@@ -243,11 +287,12 @@ describe("GH-614 quality-gates bound resolution and run-record parsing", () => {
     ]);
   });
 
-  test("the serializer emits one compact single-line JSONL record with a trailing newline", () => {
+  test("the serializer emits one compact single-line JSONL record with a trailing newline and verdict", () => {
     const line = serializeQualityGatesRunRecord({
       changeRef: "GH-614",
       elapsedMs: 1234,
       timedOut: false,
+      verdict: "pass",
     });
     expect(line.endsWith("\n")).toBe(true);
     expect(line.trimEnd().includes("\n")).toBe(false);
@@ -256,6 +301,7 @@ describe("GH-614 quality-gates bound resolution and run-record parsing", () => {
       changeRef: "GH-614",
       elapsedMs: 1234,
       timedOut: false,
+      verdict: "pass",
     });
   });
 });

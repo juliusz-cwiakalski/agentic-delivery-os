@@ -2,7 +2,13 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { VerifyCommandRuntime } from "../../packages/cli/src/commands/verify";
 import { createVerifyCommandDefinition } from "../../packages/cli/src/commands/verify";
+import type {
+  VerifyGatesAggregateCommand,
+  VerifyGatesAggregateRun,
+  VerifyGatesBoundRead,
+} from "../../packages/cli/src/commands/verify-gates";
 import {
   evaluateVerifyGates,
   renderVerifyGatesFailureSummary,
@@ -24,12 +30,6 @@ import {
   runVerify,
   SYNTHETIC_BRAND,
 } from "../fixtures/verify-gates/cases/harness";
-import type {
-  VerifyGatesAggregateCommand,
-  VerifyGatesAggregateRun,
-  VerifyGatesBoundRead,
-} from "../../packages/cli/src/commands/verify-gates";
-import type { VerifyCommandRuntime } from "../../packages/cli/src/commands/verify";
 
 const ROOT = process.cwd();
 const GOLDEN = join(ROOT, "tests/fixtures/verify-gates/golden/verify-change-human.txt");
@@ -506,7 +506,7 @@ describe("GH-614 quality-gates human and machine output", () => {
     ]);
   });
 
-  test("machine timed-out failure carries the report detail and human output prints the bound, elapsed and finished steps", async () => {
+  test("machine timed-out failure carries the report detail and human output prints the header, bound, elapsed, steps, timed-out marker and suite lines", async () => {
     const now = { current: 2_000 };
     const runtime = qualityOutputRuntime({
       now,
@@ -531,6 +531,9 @@ describe("GH-614 quality-gates human and machine output", () => {
     expect((machine.envelope?.error as { code?: string } | undefined)?.code).toBe(
       "verify.gates.failed",
     );
+    expect(
+      String((machine.envelope?.error as { summary?: string } | undefined)?.summary),
+    ).toContain("timed out");
     const detail = machine.envelope?.detail as
       | { readonly report?: Record<string, unknown> }
       | undefined;
@@ -541,16 +544,52 @@ describe("GH-614 quality-gates human and machine output", () => {
       { step: "pnpm lint", verdict: "pass" },
       { step: "pnpm format:check", verdict: "pass" },
     ]);
+    expect(detail?.report?.changeRef).toBe("GH-178");
+    expect(detail?.report?.timedOut).toBe(true);
 
     const human = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"], {
       json: false,
     });
     expect(human.exitCode).toBe(1);
     const lines = human.stdout.trimEnd().split("\n");
+    expect(lines[0]).toContain("verify gates GH-178  quality-gates  fail  0/2");
     expect(lines).toContain("boundMs=4200000 origin=adaptive");
     expect(lines).toContain("elapsedMs=3000000");
+    expect(lines).toContain("timedOut=true");
     expect(lines).toContain("step=pnpm lint verdict=pass");
     expect(lines).toContain("step=pnpm format:check verdict=pass");
+    expect(lines).toContain("tests  fail  reason=aggregate-check-timed-out");
+    expect(lines).toContain("lint  fail  reason=aggregate-check-timed-out");
+  });
+
+  test("non-zero human failure prints the fail header and suite lines with the failed reason and no timed-out marker", async () => {
+    const now = { current: 4_000 };
+    const runtime = qualityOutputRuntime({
+      now,
+      readBound: () => ({ ok: true, boundMs: 4_200_000, origin: "configured" }),
+      runAggregate: async () => {
+        now.current += 500_000;
+        return {
+          stdout: "",
+          stderr: "step failed",
+          status: 2,
+          timedOut: false,
+          finishedSteps: [{ step: "pnpm lint", verdict: "fail" }],
+        };
+      },
+    });
+    const human = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"], {
+      json: false,
+    });
+    expect(human.exitCode).toBe(1);
+    const lines = human.stdout.trimEnd().split("\n");
+    expect(lines[0]).toContain("verify gates GH-178  quality-gates  fail  0/2");
+    expect(lines).toContain("boundMs=4200000 origin=configured");
+    expect(lines).toContain("elapsedMs=500000");
+    expect(lines).not.toContain("timedOut=true");
+    expect(lines).toContain("step=pnpm lint verdict=fail");
+    expect(lines).toContain("tests  fail  reason=aggregate-check-failed");
+    expect(lines).toContain("lint  fail  reason=aggregate-check-failed");
   });
 
   test("an invalid bound is refused config.value.invalid naming the field before any run", async () => {
