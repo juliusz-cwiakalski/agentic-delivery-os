@@ -3865,7 +3865,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "readDeclaredScopePaths",
     "readLiveDeclaredScope",
   ],
-  "cli/src/index.ts": ["runCli", "createSecretRegistry", "secretValuesOf"],
+  "cli/src/index.ts": ["runCli", "createSecretRegistry", "secretValuesOf", "writeNoticeLine"],
   "cli/bin/delivery-os.ts": ["completion"],
   "cli/bin/jaiship.ts": ["completion"],
   "cli/src/bin-launcher.ts": ["resolveReentryEntryPath", "runBinLauncher"],
@@ -3899,6 +3899,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "cli/src/help/prompt-required-commands.ts": ["PROMPT_REQUIRED_COMMANDS"],
   "cli/src/production.ts": [
+    "createVerifyGatesBatteryGuard",
     "MERGE_COMPOSITION_EMITTABLE_CODES",
     "MERGE_COMPOSITION_GATE_FAMILY",
     "composeProductionStateStore",
@@ -4319,10 +4320,15 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "WATCHDOG_VERDICTS",
   ],
   "core/src/contracts/verify-gates.ts": [
+    "GATE_BATTERY_POLL_INTERVAL_MS",
+    "GATE_BATTERY_WAIT_LINE_BOUND_MS",
     "QUALITY_GATES_GATE_SET",
     "QUALITY_GATES_PAYLOAD_CAP_BYTES",
     "QUALITY_GATES_SCRIPT_NAME",
     "QUALITY_GATES_TIMEOUT_MS",
+    "VERIFY_GATES_BATTERY_DIRECTORY",
+    "VERIFY_GATES_BATTERY_GUARD_SCHEMA",
+    "VERIFY_GATES_BATTERY_STALE_MS",
     "VERIFY_GATES_CI_READINGS",
     "VERIFY_GATES_CI_RUN_LIMIT",
     "VERIFY_GATES_CI_WORKFLOW_PATH",
@@ -5402,6 +5408,16 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "renderWorkflowNextText",
     "renderWorkflowReopenText",
     "renderWorkflowStatusText",
+  ],
+  "adapters/src/file/gate-battery-slots.ts": [
+    "createGateBatterySlotStore",
+    "GATE_BATTERY_SLOT_DIRECTORY",
+  ],
+  "core/src/domain/gate-battery.ts": [
+    "GATE_BATTERY_LIMIT_KEY",
+    "formatGateBatteryWaitLine",
+    "gateBatteryWaitSeconds",
+    "validateGateBatteryLimit",
   ],
 };
 

@@ -1,24 +1,64 @@
 /** TC-VGATES-013..017, 062 — lifecycle finalization from structured evidence. */
 import { describe, expect, test } from "bun:test";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createGateBatterySlotStore } from "../../packages/adapters/src/file/gate-battery-slots";
+import type { VerifyCommandRuntime } from "../../packages/cli/src/commands/verify";
 import type {
+  VerifyGatesAggregateRun,
+  VerifyGatesBatteryGuard,
+  VerifyGatesCommandRuntime,
   VerifyGatesPmNotesRead,
   VerifyGatesRegistryRead,
 } from "../../packages/cli/src/commands/verify-gates";
+import { createVerifyGatesBatteryGuard } from "../../packages/cli/src/production";
 import {
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
+  CAPSULE_PAYLOAD_FIELDS,
   type CapsuleProducerPort,
   type CapsuleProducerRequest,
   QUALITY_GATES_GATE_SET,
+  QUALITY_GATES_TIMEOUT_MS,
+  VERIFY_GATES_BATTERY_DIRECTORY,
+  VERIFY_GATES_BATTERY_GUARD_SCHEMA,
+  VERIFY_GATES_BATTERY_STALE_MS,
   type VerifyGatesQualityObligationEvidence,
 } from "../../packages/core/src/contracts/index";
 import {
   evaluateVerifyGates,
   isGreenGateOutcome,
+  payloadFieldViolations,
   recordedGateOutcomeOf,
   verifyGatesUnknownIdentity,
 } from "../../packages/core/src/domain/index";
-import { baseFacts, CHANGE_REF, clone, lifecycle } from "../fixtures/verify-gates/cases/facts";
-import { combinedRuntime, runVerify } from "../fixtures/verify-gates/cases/harness";
+import { API_MEMBER } from "../fixtures/cross-repository/constants";
+import {
+  declaredMember,
+  greenMemberReads,
+  landingObservation,
+  type MemberGatesWorld,
+  memberGatesRuntime,
+  reviewObservation,
+} from "../fixtures/cross-repository/facts";
+import {
+  baseFacts,
+  CHANGE_REF,
+  clone,
+  lifecycle,
+  workItem,
+} from "../fixtures/verify-gates/cases/facts";
+import { combinedRuntime, type Run, runVerify } from "../fixtures/verify-gates/cases/harness";
 import { fullBase } from "./verify-support";
 
 const lifecycleRecord = (facts: ReturnType<typeof baseFacts>) =>
@@ -466,5 +506,1560 @@ describe("GH-438 AC-13 quality gates consume execution evidence", () => {
     const outcome = recordedGateOutcomeOf(payload);
     expect(outcome).toBeDefined();
     if (outcome !== undefined) expect(isGreenGateOutcome(outcome)).toBe(true);
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-582 — lifecycle gate battery limit (TC-01, TC-02, TC-04, TC-07).       */
+/* The tests drive the real verify command over the real file slot adapter    */
+/* in a temporary host root with deferred aggregates, injected clock, sleep,  */
+/* process liveness and a recording wait-line sink. On the base the new      */
+/* adapter module and runtime seams are absent, so the suite classifies      */
+/* ERROR with redKind unresolved-import or missing-symbol.                   */
+/* ------------------------------------------------------------------------- */
+
+const GH582_BASE_TIME_MS = 5_000_000;
+const GH582_POLL_FLOOR_MS = 5000;
+const GH582_WAIT_LINE_BOUND_MS = 1000;
+
+type Gh582SlotLease = {
+  readonly slot: string;
+  readonly path: string;
+  readonly changeRef: string;
+};
+
+type Gh582SlotAcquisition =
+  | ({ readonly ok: true } & Gh582SlotLease)
+  | { readonly ok: false; readonly reason: "full"; readonly heldBy: readonly string[] }
+  | { readonly ok: false; readonly reason: "unavailable"; readonly detail: string };
+
+type Gh582SlotPort = {
+  readonly acquire: (input: {
+    readonly changeRef: string;
+    readonly limit: number;
+  }) => Gh582SlotAcquisition;
+  readonly release: (lease: Gh582SlotLease) => void;
+};
+
+const gh582IsRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const gh582TempHostRoot = (): string =>
+  mkdtempSync(join(process.cwd(), "tmp", "tmpdir", "gh-582-lifecycle-"));
+
+const gh582SlotDirectory = (hostRoot: string): string => join(hostRoot, "gate-battery-slots");
+
+const gh582SlotPath = (hostRoot: string, ordinal: number): string =>
+  join(hostRoot, "gate-battery-slots", `slot-${String(ordinal).padStart(2, "0")}`);
+
+const gh582SlotFiles = (hostRoot: string): readonly string[] => {
+  const directory = gh582SlotDirectory(hostRoot);
+  if (!existsSync(directory)) return [];
+  return readdirSync(directory)
+    .filter((name) => name.startsWith("slot-"))
+    .sort();
+};
+
+const gh582ReadHolder = (path: string): Record<string, unknown> => {
+  const value: unknown = JSON.parse(readFileSync(path, "utf8"));
+  if (!gh582IsRecord(value)) throw new Error(`holder file ${path} is not an object`);
+  return value;
+};
+
+const gh582SeedHolder = (
+  hostRoot: string,
+  ordinal: number,
+  holder: { readonly changeRef: string; readonly pid: number; readonly acquiredAt: string },
+): string => {
+  mkdirSync(gh582SlotDirectory(hostRoot), { recursive: true });
+  const file = gh582SlotPath(hostRoot, ordinal);
+  writeFileSync(file, JSON.stringify(holder), { mode: 0o600 });
+  return file;
+};
+
+const gh582Flush = async (turns = 60): Promise<void> => {
+  for (let turn = 0; turn < turns; turn += 1) {
+    await Promise.resolve();
+  }
+};
+
+type Gh582FakeClock = {
+  readonly nowMs: () => number;
+  readonly sleep: (ms: number) => Promise<void>;
+  readonly wake: (extraAdvanceMs?: number) => number;
+  readonly pendingSleeps: () => number;
+  readonly sleeps: readonly number[];
+};
+
+const gh582Clock = (startMs = GH582_BASE_TIME_MS): Gh582FakeClock => {
+  let now = startMs;
+  const sleeps: number[] = [];
+  const pending: Array<() => void> = [];
+  return {
+    nowMs: () => now,
+    sleep: (ms: number) => {
+      sleeps.push(ms);
+      now += ms;
+      return new Promise<void>((resolve) => {
+        pending.push(resolve);
+      });
+    },
+    wake: (extraAdvanceMs = 0) => {
+      now += extraAdvanceMs;
+      const ready = pending.splice(0, pending.length);
+      for (const resolve of ready) resolve();
+      return ready.length;
+    },
+    pendingSleeps: () => pending.length,
+    sleeps,
+  };
+};
+
+type Gh582Deferred<T> = {
+  readonly promise: Promise<T>;
+  readonly resolve: (value: T) => void;
+  readonly reject: (reason?: unknown) => void;
+};
+
+const gh582Deferred = <T>(): Gh582Deferred<T> => {
+  let resolveFn: ((value: T) => void) | undefined;
+  let rejectFn: ((reason?: unknown) => void) | undefined;
+  const promise = new Promise<T>((resolve, reject) => {
+    resolveFn = resolve;
+    rejectFn = reject;
+  });
+  return {
+    promise,
+    resolve: (value: T) => {
+      if (resolveFn !== undefined) resolveFn(value);
+    },
+    reject: (reason?: unknown) => {
+      if (rejectFn !== undefined) rejectFn(reason);
+    },
+  };
+};
+
+const gh582PassingRun = (): VerifyGatesAggregateRun => ({
+  stdout: "2 pass\n0 fail\n\nRan 2 tests across 1 file.\n",
+  stderr: "",
+  status: 0,
+  timedOut: false,
+});
+
+type Gh582WaitLine = { readonly line: string; readonly atMs: number; readonly ref: string };
+
+type Gh582Handle = {
+  readonly ref: string;
+  readonly result: Promise<Run>;
+  readonly requests: readonly CapsuleProducerRequest[];
+  readonly aggregateCalls: () => number;
+  readonly releaseCalls: () => number;
+  readonly resolveAggregate: (run?: VerifyGatesAggregateRun) => void;
+  readonly rejectAggregate: (error?: unknown) => void;
+};
+
+const gh582Start = (input: {
+  readonly ref: string;
+  readonly hostRoot: string;
+  readonly pid: number;
+  readonly limit: number;
+  readonly clock: Gh582FakeClock;
+  readonly waitLines: Gh582WaitLine[];
+  readonly isAlive?: (pid: number) => boolean;
+  readonly aggregate?: () => Promise<VerifyGatesAggregateRun>;
+  readonly onAggregateStart?: () => void;
+  readonly onAggregateSettled?: () => void;
+}): Gh582Handle => {
+  const requests: CapsuleProducerRequest[] = [];
+  const capsule: CapsuleProducerPort = {
+    append: (request) => {
+      requests.push(request);
+      return {
+        ok: true,
+        appended: true,
+        sequence: requests.length,
+        eventKey: request.eventKey,
+      };
+    },
+  };
+  const store = createGateBatterySlotStore({
+    hostRoot: input.hostRoot,
+    pid: input.pid,
+    isAlive: input.isAlive ?? (() => true),
+  });
+  let releaseCalls = 0;
+  const gateBatterySlots: Gh582SlotPort = {
+    acquire: (request) => store.acquire(request),
+    release: (lease) => {
+      releaseCalls += 1;
+      store.release(lease);
+    },
+  };
+  const pending = gh582Deferred<VerifyGatesAggregateRun>();
+  let aggregateCalls = 0;
+  const runAggregate = () => {
+    aggregateCalls += 1;
+    input.onAggregateStart?.();
+    const promise = input.aggregate === undefined ? pending.promise : input.aggregate();
+    return promise.then(
+      (value) => {
+        input.onAggregateSettled?.();
+        return value;
+      },
+      (error: unknown) => {
+        input.onAggregateSettled?.();
+        throw error;
+      },
+    );
+  };
+  const base = combinedRuntime();
+  const gates = base.gates;
+  if (gates === undefined) throw new Error("combined runtime is missing the gates member");
+  const runtime = {
+    ...base,
+    gates: {
+      ...gates,
+      qualityGates: {
+        readAggregateCommand: () => ({
+          ok: true as const,
+          file: "bun",
+          args: ["run", "check"],
+          cwd: ".",
+        }),
+        runAggregate,
+        readLocalSuites: () => ["tests"],
+        readHeadSha: async () => "a".repeat(40),
+        capsule,
+        maxConcurrentGateBatteries: input.limit,
+        gateBatterySlots,
+        writeWaitLine: (line: string) => {
+          input.waitLines.push({ line, atMs: input.clock.nowMs(), ref: input.ref });
+        },
+        nowMs: input.clock.nowMs,
+        sleep: input.clock.sleep,
+      },
+    },
+  };
+  const result = runVerify(runtime, ["gates", input.ref, "--quality-gates"]);
+  return {
+    ref: input.ref,
+    result,
+    requests,
+    aggregateCalls: () => aggregateCalls,
+    releaseCalls: () => releaseCalls,
+    resolveAggregate: (run = gh582PassingRun()) => pending.resolve(run),
+    rejectAggregate: (error: unknown = new Error("the aggregate rejected")) =>
+      pending.reject(error),
+  };
+};
+
+const gh582ErrorOf = (result: Run): Record<string, unknown> => {
+  const error = result.envelope?.error;
+  if (gh582IsRecord(error)) return error;
+  throw new Error("the verify envelope carries no error object");
+};
+
+const gh582PayloadOf = (request: CapsuleProducerRequest | undefined): Record<string, unknown> => {
+  if (request === undefined) throw new Error("no capsule request was appended");
+  if (!gh582IsRecord(request.payload)) throw new Error("the capsule payload is not an object");
+  return request.payload;
+};
+
+const gh582WithHostRoot = async (body: (hostRoot: string) => Promise<void>): Promise<void> => {
+  const hostRoot = gh582TempHostRoot();
+  try {
+    await body(hostRoot);
+  } finally {
+    rmSync(hostRoot, { recursive: true, force: true });
+  }
+};
+
+describe("GH-582 TC-01 two held lifecycle batteries and two simultaneous waiters", () => {
+  test("waiters announce limit 2 and holders GH-A, GH-B within 1 s and exactly one claims the freed slot", async () => {
+    await gh582WithHostRoot(async (hostRoot) => {
+      const waits: Gh582WaitLine[] = [];
+      const active = { current: 0, max: 0 };
+      const onStart = () => {
+        active.current += 1;
+        active.max = Math.max(active.max, active.current);
+      };
+      const onSettled = () => {
+        active.current -= 1;
+      };
+      const holderA = gh582Start({
+        ref: "GH-A",
+        hostRoot,
+        pid: 1001,
+        limit: 2,
+        clock: gh582Clock(),
+        waitLines: waits,
+        onAggregateStart: onStart,
+        onAggregateSettled: onSettled,
+      });
+      await gh582Flush();
+      expect(holderA.aggregateCalls()).toBe(1);
+      expect(gh582ReadHolder(gh582SlotPath(hostRoot, 1))).toMatchObject({
+        changeRef: "GH-A",
+        pid: 1001,
+      });
+
+      const holderB = gh582Start({
+        ref: "GH-B",
+        hostRoot,
+        pid: 1002,
+        limit: 2,
+        clock: gh582Clock(),
+        waitLines: waits,
+        onAggregateStart: onStart,
+        onAggregateSettled: onSettled,
+      });
+      await gh582Flush();
+      expect(holderB.aggregateCalls()).toBe(1);
+      expect(gh582ReadHolder(gh582SlotPath(hostRoot, 2))).toMatchObject({
+        changeRef: "GH-B",
+        pid: 1002,
+      });
+      expect(active.current).toBe(2);
+
+      const clockC = gh582Clock();
+      const clockG = gh582Clock();
+      const waiterC = gh582Start({
+        ref: "GH-C",
+        hostRoot,
+        pid: 2003,
+        limit: 2,
+        clock: clockC,
+        waitLines: waits,
+      });
+      const waiterG = gh582Start({
+        ref: "GH-G",
+        hostRoot,
+        pid: 2007,
+        limit: 2,
+        clock: clockG,
+        waitLines: waits,
+      });
+      await gh582Flush();
+
+      expect(waiterC.aggregateCalls()).toBe(0);
+      expect(waiterG.aggregateCalls()).toBe(0);
+      expect(active.max).toBeLessThanOrEqual(2);
+      expect(waits).toHaveLength(2);
+      const expectedLine = "waiting for a gate battery slot (limit 2; held by GH-A, GH-B)";
+      for (const record of waits) {
+        expect(record.line).toBe(expectedLine);
+        expect(record.atMs - GH582_BASE_TIME_MS).toBeGreaterThanOrEqual(0);
+        expect(record.atMs - GH582_BASE_TIME_MS).toBeLessThanOrEqual(GH582_WAIT_LINE_BOUND_MS);
+      }
+      for (const clock of [clockC, clockG]) {
+        expect(clock.sleeps.length).toBeGreaterThanOrEqual(1);
+        for (const ms of clock.sleeps) expect(ms).toBeGreaterThanOrEqual(GH582_POLL_FLOOR_MS);
+      }
+      expect(gh582SlotFiles(hostRoot)).toEqual(["slot-01", "slot-02"]);
+
+      holderA.resolveAggregate(gh582PassingRun());
+      expect((await holderA.result).exitCode).toBe(0);
+      expect(gh582SlotFiles(hostRoot)).toEqual(["slot-02"]);
+      expect(active.current).toBe(1);
+
+      clockC.wake();
+      clockG.wake();
+      await gh582Flush();
+      expect(active.max).toBeLessThanOrEqual(2);
+      const started = [waiterC, waiterG].filter((handle) => handle.aggregateCalls() === 1);
+      expect(started).toHaveLength(1);
+      const winner = started[0];
+      if (winner === undefined) throw new Error("no waiter claimed the freed slot");
+      const other = winner.ref === waiterC.ref ? waiterG : waiterC;
+      const otherClock = other === waiterC ? clockC : clockG;
+      expect(other.aggregateCalls()).toBe(0);
+      expect(gh582ReadHolder(gh582SlotPath(hostRoot, 1))).toMatchObject({ changeRef: winner.ref });
+      expect(gh582ReadHolder(gh582SlotPath(hostRoot, 2))).toMatchObject({ changeRef: "GH-B" });
+      expect(waits).toHaveLength(2);
+      expect(otherClock.sleeps.length).toBeGreaterThanOrEqual(2);
+
+      winner.resolveAggregate(gh582PassingRun());
+      expect((await winner.result).exitCode).toBe(0);
+      expect(gh582SlotFiles(hostRoot)).toEqual(["slot-02"]);
+
+      otherClock.wake();
+      await gh582Flush();
+      expect(other.aggregateCalls()).toBe(1);
+      other.resolveAggregate(gh582PassingRun());
+      expect((await other.result).exitCode).toBe(0);
+      expect(active.current).toBe(1);
+
+      holderB.resolveAggregate(gh582PassingRun());
+      expect((await holderB.result).exitCode).toBe(0);
+      expect(gh582SlotFiles(hostRoot)).toEqual([]);
+      expect(active.max).toBeLessThanOrEqual(2);
+      expect(waits).toHaveLength(2);
+    });
+  });
+});
+
+describe("GH-582 TC-02 immediate starts on free slots", () => {
+  test("two concurrent calls start at once and a later post-release call starts at once with waitSeconds 0", async () => {
+    await gh582WithHostRoot(async (hostRoot) => {
+      const waits: Gh582WaitLine[] = [];
+      const active = { current: 0, max: 0 };
+      const onStart = () => {
+        active.current += 1;
+        active.max = Math.max(active.max, active.current);
+      };
+      const onSettled = () => {
+        active.current -= 1;
+      };
+      const clockD = gh582Clock();
+      const clockE = gh582Clock();
+      const first = gh582Start({
+        ref: "GH-D",
+        hostRoot,
+        pid: 3004,
+        limit: 2,
+        clock: clockD,
+        waitLines: waits,
+        onAggregateStart: onStart,
+        onAggregateSettled: onSettled,
+      });
+      const second = gh582Start({
+        ref: "GH-E",
+        hostRoot,
+        pid: 3005,
+        limit: 2,
+        clock: clockE,
+        waitLines: waits,
+        onAggregateStart: onStart,
+        onAggregateSettled: onSettled,
+      });
+      await gh582Flush();
+      expect(first.aggregateCalls()).toBe(1);
+      expect(second.aggregateCalls()).toBe(1);
+      expect(active.max).toBe(2);
+      expect(waits).toEqual([]);
+      expect(clockD.sleeps).toHaveLength(0);
+      expect(clockE.sleeps).toHaveLength(0);
+
+      first.resolveAggregate(gh582PassingRun());
+      second.resolveAggregate(gh582PassingRun());
+      expect((await first.result).exitCode).toBe(0);
+      expect((await second.result).exitCode).toBe(0);
+      expect(gh582SlotFiles(hostRoot)).toEqual([]);
+
+      const clockF = gh582Clock();
+      const later = gh582Start({
+        ref: "GH-F",
+        hostRoot,
+        pid: 3006,
+        limit: 2,
+        clock: clockF,
+        waitLines: waits,
+      });
+      await gh582Flush();
+      expect(later.aggregateCalls()).toBe(1);
+      expect(clockF.sleeps).toHaveLength(0);
+      expect(waits).toEqual([]);
+      later.resolveAggregate(gh582PassingRun());
+      expect((await later.result).exitCode).toBe(0);
+      expect(later.requests).toHaveLength(1);
+      expect(gh582PayloadOf(later.requests[0]).waitSeconds).toBe(0);
+      expect(payloadFieldViolations("gate.outcome", gh582PayloadOf(later.requests[0]))).toEqual([]);
+    });
+  });
+});
+
+describe("GH-582 TC-04 poll floor and waitSeconds on gate.outcome", () => {
+  const waitForOneSlot = async (
+    extraAdvanceMs: number,
+  ): Promise<{ readonly handle: Gh582Handle; readonly sleeps: readonly number[] }> => {
+    let captured: { readonly handle: Gh582Handle; readonly sleeps: readonly number[] } | undefined;
+    await gh582WithHostRoot(async (hostRoot) => {
+      const waits: Gh582WaitLine[] = [];
+      const holderClock = gh582Clock();
+      const waiterClock = gh582Clock();
+      const holder = gh582Start({
+        ref: "GH-HOLD",
+        hostRoot,
+        pid: 4010,
+        limit: 1,
+        clock: holderClock,
+        waitLines: waits,
+      });
+      await gh582Flush();
+      const waiter = gh582Start({
+        ref: "GH-WAIT",
+        hostRoot,
+        pid: 4011,
+        limit: 1,
+        clock: waiterClock,
+        waitLines: waits,
+      });
+      await gh582Flush();
+      expect(waiter.aggregateCalls()).toBe(0);
+      expect(waits).toHaveLength(1);
+      expect(waits[0]?.line).toBe("waiting for a gate battery slot (limit 1; held by GH-HOLD)");
+      for (const ms of waiterClock.sleeps) expect(ms).toBeGreaterThanOrEqual(GH582_POLL_FLOOR_MS);
+      holder.resolveAggregate(gh582PassingRun());
+      expect((await holder.result).exitCode).toBe(0);
+      waiterClock.wake(extraAdvanceMs);
+      await gh582Flush();
+      expect(waiter.aggregateCalls()).toBe(1);
+      waiter.resolveAggregate(gh582PassingRun());
+      expect((await waiter.result).exitCode).toBe(0);
+      captured = { handle: waiter, sleeps: [...waiterClock.sleeps] };
+    });
+    if (captured === undefined) throw new Error("the waiting recorder did not complete");
+    return captured;
+  };
+
+  test("a 5000 ms wait records integer waitSeconds 5 and a 5500 ms wait records 6", async () => {
+    const five = await waitForOneSlot(0);
+    expect(five.handle.requests).toHaveLength(1);
+    const fivePayload = gh582PayloadOf(five.handle.requests[0]);
+    expect(fivePayload.waitSeconds).toBe(5);
+    expect(Number.isInteger(fivePayload.waitSeconds)).toBe(true);
+    expect(five.sleeps.every((ms) => ms >= GH582_POLL_FLOOR_MS)).toBe(true);
+    expect(payloadFieldViolations("gate.outcome", fivePayload)).toEqual([]);
+
+    const six = await waitForOneSlot(500);
+    expect(six.handle.requests).toHaveLength(1);
+    const sixPayload = gh582PayloadOf(six.handle.requests[0]);
+    expect(sixPayload.waitSeconds).toBe(6);
+    expect(Number.isInteger(sixPayload.waitSeconds)).toBe(true);
+    expect(six.sleeps.every((ms) => ms >= GH582_POLL_FLOOR_MS)).toBe(true);
+    expect(payloadFieldViolations("gate.outcome", sixPayload)).toEqual([]);
+  });
+
+  test("an immediate call records waitSeconds 0 and the optional key list accepts waitSeconds sixth", async () => {
+    await gh582WithHostRoot(async (hostRoot) => {
+      const waits: Gh582WaitLine[] = [];
+      const clock = gh582Clock();
+      const immediate = gh582Start({
+        ref: "GH-IMM",
+        hostRoot,
+        pid: 4012,
+        limit: 2,
+        clock,
+        waitLines: waits,
+      });
+      await gh582Flush();
+      immediate.resolveAggregate(gh582PassingRun());
+      expect((await immediate.result).exitCode).toBe(0);
+      expect(clock.sleeps).toHaveLength(0);
+      expect(waits).toEqual([]);
+      expect(immediate.requests).toHaveLength(1);
+      const payload = gh582PayloadOf(immediate.requests[0]);
+      expect(payload.waitSeconds).toBe(0);
+      expect(payloadFieldViolations("gate.outcome", payload)).toEqual([]);
+    });
+
+    const optional = [...CAPSULE_PAYLOAD_FIELDS["gate.outcome"].optional];
+    expect(optional).toEqual([
+      "tier",
+      "productTreeHash",
+      "baseTreeHash",
+      "toolchainHash",
+      "reusedFromSha",
+      "waitSeconds",
+    ]);
+    expect(optional.indexOf("waitSeconds")).toBe(5);
+    expect(
+      payloadFieldViolations("gate.outcome", {
+        gateSet: "delivery.quality-gates.v1:tests",
+        headSha: "a".repeat(40),
+        gates: [],
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("GH-582 TC-07 reaping, live-holder safety, fail-closed refusal and finally release", () => {
+  test("a stale dead-pid holder is reaped before the next holder is admitted", async () => {
+    await gh582WithHostRoot(async (hostRoot) => {
+      gh582SeedHolder(hostRoot, 1, {
+        changeRef: "GH-STALE",
+        pid: 4242,
+        acquiredAt: "2026-12-20T00:00:00.000Z",
+      });
+      const handle = gh582Start({
+        ref: "GH-NEW",
+        hostRoot,
+        pid: 5001,
+        limit: 2,
+        clock: gh582Clock(),
+        waitLines: [],
+        isAlive: (pid) => pid !== 4242,
+      });
+      await gh582Flush();
+      expect(handle.aggregateCalls()).toBe(1);
+      const admitted = gh582ReadHolder(gh582SlotPath(hostRoot, 1));
+      expect(admitted).toMatchObject({
+        changeRef: "GH-NEW",
+        pid: 5001,
+      });
+      expect(typeof admitted.acquiredAt).toBe("string");
+      expect(Number.isFinite(Date.parse(String(admitted.acquiredAt)))).toBe(true);
+      expect(existsSync(gh582SlotPath(hostRoot, 2))).toBe(false);
+      handle.resolveAggregate(gh582PassingRun());
+      expect((await handle.result).exitCode).toBe(0);
+      expect(gh582SlotFiles(hostRoot)).toEqual([]);
+    });
+  });
+
+  test("a live holder pid is never reaped and admission moves to the next free slot", async () => {
+    await gh582WithHostRoot(async (hostRoot) => {
+      gh582SeedHolder(hostRoot, 1, {
+        changeRef: "GH-LIVE",
+        pid: 7777,
+        acquiredAt: "2026-12-20T00:00:00.000Z",
+      });
+      const handle = gh582Start({
+        ref: "GH-NEXT",
+        hostRoot,
+        pid: 5002,
+        limit: 2,
+        clock: gh582Clock(),
+        waitLines: [],
+        isAlive: (pid) => pid === 7777 || pid === 5002,
+      });
+      await gh582Flush();
+      expect(handle.aggregateCalls()).toBe(1);
+      expect(gh582ReadHolder(gh582SlotPath(hostRoot, 1))).toMatchObject({
+        changeRef: "GH-LIVE",
+        pid: 7777,
+      });
+      expect(gh582ReadHolder(gh582SlotPath(hostRoot, 2))).toMatchObject({
+        changeRef: "GH-NEXT",
+        pid: 5002,
+      });
+      handle.resolveAggregate(gh582PassingRun());
+      expect((await handle.result).exitCode).toBe(0);
+    });
+  });
+
+  test("a slot-store read or write failure refuses verify.gates.unavailable with no runAggregate and no gate.outcome", async () => {
+    await gh582WithHostRoot(async (hostRoot) => {
+      writeFileSync(gh582SlotDirectory(hostRoot), "not a directory\n");
+      const handle = gh582Start({
+        ref: "GH-FAIL-CLOSED",
+        hostRoot,
+        pid: 5003,
+        limit: 2,
+        clock: gh582Clock(),
+        waitLines: [],
+      });
+      await gh582Flush();
+      const result = await handle.result;
+      expect(result.exitCode).toBe(2);
+      expect(gh582ErrorOf(result).code).toBe("verify.gates.unavailable");
+      expect(handle.aggregateCalls()).toBe(0);
+      expect(handle.requests).toHaveLength(0);
+    });
+  });
+
+  test("aggregate reject, timeout and throw each remove the holder slot file in finally", async () => {
+    for (const scenario of ["reject", "timeout"] as const) {
+      await gh582WithHostRoot(async (hostRoot) => {
+        const handle = gh582Start({
+          ref: `GH-${scenario}`,
+          hostRoot,
+          pid: 5004,
+          limit: 2,
+          clock: gh582Clock(),
+          waitLines: [],
+        });
+        await gh582Flush();
+        expect(handle.aggregateCalls()).toBe(1);
+        expect(gh582ReadHolder(gh582SlotPath(hostRoot, 1))).toMatchObject({
+          changeRef: `GH-${scenario}`,
+        });
+        if (scenario === "reject") {
+          handle.rejectAggregate(new Error("aggregate rejected"));
+        } else {
+          handle.resolveAggregate({ stdout: "", stderr: "", status: 0, timedOut: true });
+        }
+        const result = await handle.result;
+        expect(result.exitCode, scenario).toBe(scenario === "reject" ? 2 : 1);
+        expect(gh582ErrorOf(result).code, scenario).toBe(
+          scenario === "reject" ? "verify.gates.unavailable" : "verify.gates.failed",
+        );
+        expect(gh582SlotFiles(hostRoot), scenario).toEqual([]);
+        expect(handle.releaseCalls(), scenario).toBeGreaterThanOrEqual(1);
+      });
+    }
+
+    await gh582WithHostRoot(async (hostRoot) => {
+      let slotExistedDuringAggregate = false;
+      const handle = gh582Start({
+        ref: "GH-THROW",
+        hostRoot,
+        pid: 5005,
+        limit: 2,
+        clock: gh582Clock(),
+        waitLines: [],
+        aggregate: () => {
+          slotExistedDuringAggregate = existsSync(gh582SlotPath(hostRoot, 1));
+          throw new Error("aggregate threw");
+        },
+      });
+      await gh582Flush();
+      const result = await handle.result;
+      expect(slotExistedDuringAggregate).toBe(true);
+      expect(result.exitCode).toBe(2);
+      expect(gh582ErrorOf(result).code).toBe("verify.gates.unavailable");
+      expect(handle.releaseCalls()).toBeGreaterThanOrEqual(1);
+      expect(gh582SlotFiles(hostRoot)).toEqual([]);
+    });
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-597 — per-lane in-flight gate-battery guard (AC-02, AC-03).             */
+/* ------------------------------------------------------------------------- */
+
+const BATTERY_LANE = "GH-597";
+const OTHER_LANE = "GH-596";
+const HEAD_SHA = "1".repeat(40);
+
+const deferred = (): { readonly promise: Promise<void>; readonly resolve: () => void } => {
+  let resolve: () => void = () => {};
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+};
+
+const tempProjectRoot = (
+  label: string,
+): { readonly root: string; readonly projectRoot: string; readonly dispose: () => void } => {
+  const root = mkdtempSync(join(tmpdir(), `verify-gates-battery-${label}-`));
+  return {
+    root,
+    projectRoot: join(root, "project-state"),
+    dispose: () => rmSync(root, { recursive: true, force: true }),
+  };
+};
+
+const markerPathOf = (projectRoot: string, lane: string): string =>
+  join(projectRoot, VERIFY_GATES_BATTERY_DIRECTORY, `${lane}.json`);
+
+const withGateOverrides = (
+  overrides: Partial<VerifyGatesCommandRuntime>,
+  base: VerifyCommandRuntime = combinedRuntime(),
+): VerifyCommandRuntime => {
+  const gates = base.gates;
+  if (gates === undefined) throw new Error("combined runtime is missing the gates member");
+  return { ...base, gates: { ...gates, ...overrides } };
+};
+
+type SpyCounts = {
+  lifecycle: number;
+  repository: number;
+  workflow: number;
+  openPr: number;
+  detail: number;
+  checkRuns: number;
+  workItem: number;
+  append: number;
+  capsule: number;
+  runAggregate: number;
+};
+
+const spyCounts = (): SpyCounts => ({
+  lifecycle: 0,
+  repository: 0,
+  workflow: 0,
+  openPr: 0,
+  detail: 0,
+  checkRuns: 0,
+  workItem: 0,
+  append: 0,
+  capsule: 0,
+  runAggregate: 0,
+});
+
+const spyRuntime = (
+  guard: VerifyGatesBatteryGuard,
+  counts: SpyCounts = spyCounts(),
+  base: VerifyCommandRuntime = combinedRuntime(),
+): VerifyCommandRuntime => {
+  const gates = base.gates;
+  if (gates === undefined) throw new Error("combined runtime is missing the gates member");
+  const capsule: CapsuleProducerPort = {
+    append: (request) => {
+      counts.capsule += 1;
+      return {
+        ok: true,
+        appended: true,
+        sequence: counts.capsule,
+        eventKey: request.eventKey,
+      };
+    },
+  };
+  return {
+    ...base,
+    gates: {
+      ...gates,
+      batteryGuard: guard,
+      readLifecycle: (changeRef) => {
+        counts.lifecycle += 1;
+        return gates.readLifecycle(changeRef);
+      },
+      readRepository: () => {
+        counts.repository += 1;
+        return gates.readRepository();
+      },
+      readWorkflow: () => {
+        counts.workflow += 1;
+        return gates.readWorkflow();
+      },
+      readOpenPullRequests: async (limit) => {
+        counts.openPr += 1;
+        return gates.readOpenPullRequests(limit);
+      },
+      readDeliveryRequestDetail: async (pullNumber) => {
+        counts.detail += 1;
+        return gates.readDeliveryRequestDetail(pullNumber);
+      },
+      readCheckRuns: async (sha, limit) => {
+        counts.checkRuns += 1;
+        return gates.readCheckRuns(sha, limit);
+      },
+      readWorkItem: async (changeRef) => {
+        counts.workItem += 1;
+        return gates.readWorkItem(changeRef);
+      },
+      appendVerification: (record) => {
+        counts.append += 1;
+        return gates.appendVerification(record);
+      },
+      capsule,
+    },
+  };
+};
+
+type ErrorEnvelope = {
+  readonly code?: string;
+  readonly summary?: string;
+  readonly remediationHint?: string;
+};
+
+const errorOf = (run: Awaited<ReturnType<typeof runVerify>>): ErrorEnvelope =>
+  (run.envelope?.error as ErrorEnvelope | undefined) ?? {};
+
+const memberWorld = (): MemberGatesWorld => ({
+  members: [declaredMember(API_MEMBER)],
+  reads: { [API_MEMBER.cloneKey]: greenMemberReads(API_MEMBER) },
+  landings: [landingObservation(API_MEMBER, false)],
+  reviews: [reviewObservation(API_MEMBER, ["pass"])],
+});
+
+const qualityRuntime = (
+  guard: VerifyGatesBatteryGuard,
+  counts: SpyCounts,
+  options: {
+    readonly runAggregate?: () => Promise<{
+      stdout: string;
+      stderr: string;
+      status: number;
+      timedOut: boolean;
+    }>;
+  } = {},
+): VerifyCommandRuntime => {
+  const base = spyRuntime(guard, counts);
+  const gates = base.gates;
+  if (gates === undefined) throw new Error("combined runtime is missing the gates member");
+  return {
+    ...base,
+    gates: {
+      ...gates,
+      qualityGates: {
+        readAggregateCommand: () => ({
+          ok: true as const,
+          file: "bun",
+          args: ["run", "check"],
+          cwd: ".",
+        }),
+        runAggregate: async () => {
+          counts.runAggregate += 1;
+          if (options.runAggregate !== undefined) return options.runAggregate();
+          return { stdout: "", stderr: "", status: 0, timedOut: false };
+        },
+        readLocalSuites: () => ["tests"],
+        readHeadSha: async () => "0".repeat(40),
+        capsule: {
+          append: (request) => {
+            counts.capsule += 1;
+            return {
+              ok: true,
+              appended: true,
+              sequence: counts.capsule,
+              eventKey: request.eventKey,
+            };
+          },
+        },
+      },
+    },
+  };
+};
+
+describe("GH-597 TC-01 held marker refuses every battery-starting path", () => {
+  test("merge single-target is refused before any battery read, record, capsule or marker change", async () => {
+    const temp = tempProjectRoot("merge-held");
+    try {
+      const now = Date.parse("2026-12-20T10:00:00Z");
+      const guard = createVerifyGatesBatteryGuard({
+        projectRoot: temp.projectRoot,
+        nowMs: () => now,
+      });
+      const held = guard.acquire({ lane: BATTERY_LANE, mode: "merge" });
+      expect(held.ok).toBe(true);
+      if (!held.ok) return;
+      try {
+        const markerPath = markerPathOf(temp.projectRoot, BATTERY_LANE);
+        const before = readFileSync(markerPath, "utf8");
+        const counts = spyCounts();
+        const result = await runVerify(spyRuntime(guard, counts), ["gates", BATTERY_LANE]);
+        expect(result.exitCode).toBe(2);
+        const error = errorOf(result);
+        expect(error.code).toBe("verify.gates.unavailable");
+        expect(error.summary).toContain(`lane ${BATTERY_LANE}`);
+        expect(error.summary).toContain("mode=merge");
+        expect(error.summary).toContain(`startedAtMs=${now}`);
+        expect(error.summary).toContain("ageMs=0");
+        expect(error.summary).toContain("overStale=false");
+        expect(error.remediationHint).toContain("Wait");
+        expect(error.remediationHint).toContain("re-run");
+        expect(counts).toEqual(spyCounts());
+        expect(readFileSync(markerPath, "utf8")).toBe(before);
+        expect(readdirSync(join(temp.projectRoot, VERIFY_GATES_BATTERY_DIRECTORY))).toEqual([
+          `${BATTERY_LANE}.json`,
+        ]);
+      } finally {
+        held.release();
+      }
+      expect(existsSync(markerPathOf(temp.projectRoot, BATTERY_LANE))).toBe(false);
+    } finally {
+      temp.dispose();
+    }
+  });
+
+  test("member-set is refused before any member or battery read", async () => {
+    const temp = tempProjectRoot("member-held");
+    try {
+      const now = Date.parse("2026-12-20T10:00:00Z");
+      const guard = createVerifyGatesBatteryGuard({
+        projectRoot: temp.projectRoot,
+        nowMs: () => now,
+      });
+      const held = guard.acquire({ lane: BATTERY_LANE, mode: "merge" });
+      expect(held.ok).toBe(true);
+      if (!held.ok) return;
+      try {
+        const world = memberWorld();
+        const memberBase = memberGatesRuntime(world);
+        const memberGates = memberBase.gates;
+        if (memberGates === undefined)
+          throw new Error("member runtime is missing the gates member");
+        const members = memberGates.members;
+        if (members === undefined) throw new Error("member runtime is missing the member seam");
+        let readMembersCalls = 0;
+        const base = withGateOverrides(
+          {
+            members: {
+              ...members,
+              readMembers: (ref) => {
+                readMembersCalls += 1;
+                return members.readMembers(ref);
+              },
+            },
+          },
+          memberBase,
+        );
+        const counts = spyCounts();
+        const markerPath = markerPathOf(temp.projectRoot, BATTERY_LANE);
+        const before = readFileSync(markerPath, "utf8");
+        const result = await runVerify(spyRuntime(guard, counts, base), ["gates", BATTERY_LANE]);
+        expect(result.exitCode).toBe(2);
+        const error = errorOf(result);
+        expect(error.code).toBe("verify.gates.unavailable");
+        expect(error.summary).toContain(`lane ${BATTERY_LANE}`);
+        expect(error.summary).toContain("mode=merge");
+        expect(error.summary).toContain("overStale=false");
+        expect(readMembersCalls).toBe(0);
+        expect(world.readLog ?? []).toEqual([]);
+        expect(counts).toEqual(spyCounts());
+        expect(readFileSync(markerPath, "utf8")).toBe(before);
+      } finally {
+        held.release();
+      }
+    } finally {
+      temp.dispose();
+    }
+  });
+
+  test("--quality-gates is refused before aggregate spawn and capsule append", async () => {
+    const temp = tempProjectRoot("quality-held");
+    try {
+      const now = Date.parse("2026-12-20T10:00:00Z");
+      const guard = createVerifyGatesBatteryGuard({
+        projectRoot: temp.projectRoot,
+        nowMs: () => now,
+      });
+      const held = guard.acquire({ lane: BATTERY_LANE, mode: "quality-gates" });
+      expect(held.ok).toBe(true);
+      if (!held.ok) return;
+      try {
+        const markerPath = markerPathOf(temp.projectRoot, BATTERY_LANE);
+        const before = readFileSync(markerPath, "utf8");
+        const counts = spyCounts();
+        const result = await runVerify(qualityRuntime(guard, counts), [
+          "gates",
+          BATTERY_LANE,
+          "--quality-gates",
+        ]);
+        expect(result.exitCode).toBe(2);
+        const error = errorOf(result);
+        expect(error.code).toBe("verify.gates.unavailable");
+        expect(error.summary).toContain(`lane ${BATTERY_LANE}`);
+        expect(error.summary).toContain("mode=quality-gates");
+        expect(error.summary).toContain(`startedAtMs=${now}`);
+        expect(error.summary).toContain("ageMs=0");
+        expect(error.summary).toContain("overStale=false");
+        expect(error.remediationHint).toContain("Wait");
+        expect(counts).toEqual(spyCounts());
+        expect(readFileSync(markerPath, "utf8")).toBe(before);
+        expect(readdirSync(join(temp.projectRoot, VERIFY_GATES_BATTERY_DIRECTORY))).toEqual([
+          `${BATTERY_LANE}.json`,
+        ]);
+      } finally {
+        held.release();
+      }
+    } finally {
+      temp.dispose();
+    }
+  });
+
+  test("a stale marker is reported overStale with liveness-confirmed removal hint and never stolen", async () => {
+    const temp = tempProjectRoot("stale-held");
+    try {
+      const baseTime = Date.parse("2026-12-20T10:00:00Z");
+      let now = baseTime;
+      const guard = createVerifyGatesBatteryGuard({
+        projectRoot: temp.projectRoot,
+        nowMs: () => now,
+      });
+      const held = guard.acquire({ lane: BATTERY_LANE, mode: "quality-gates" });
+      expect(held.ok).toBe(true);
+      if (!held.ok) return;
+      try {
+        const markerPath = markerPathOf(temp.projectRoot, BATTERY_LANE);
+        const before = readFileSync(markerPath, "utf8");
+        now = baseTime + VERIFY_GATES_BATTERY_STALE_MS;
+        const atBoundary = guard.acquire({ lane: BATTERY_LANE, mode: "merge" });
+        expect(atBoundary).toMatchObject({
+          ok: false,
+          condition: "held",
+          ageMs: VERIFY_GATES_BATTERY_STALE_MS,
+          overStale: false,
+        });
+        now = baseTime + VERIFY_GATES_BATTERY_STALE_MS + 1;
+        const counts = spyCounts();
+        const result = await runVerify(spyRuntime(guard, counts), ["gates", BATTERY_LANE]);
+        expect(result.exitCode).toBe(2);
+        const error = errorOf(result);
+        expect(error.code).toBe("verify.gates.unavailable");
+        expect(error.summary).toContain(`lane ${BATTERY_LANE}`);
+        expect(error.summary).toContain("mode=quality-gates");
+        expect(error.summary).toContain(`ageMs=${VERIFY_GATES_BATTERY_STALE_MS + 1}`);
+        expect(error.summary).toContain("overStale=true");
+        expect(error.remediationHint).toContain(
+          `Confirm no gate battery is still running for lane ${BATTERY_LANE}`,
+        );
+        expect(error.remediationHint).toContain(markerPath);
+        expect(error.remediationHint).toContain("remove the stale marker file");
+        expect(counts).toEqual(spyCounts());
+        expect(existsSync(markerPath)).toBe(true);
+        expect(readFileSync(markerPath, "utf8")).toBe(before);
+      } finally {
+        held.release();
+      }
+      expect(existsSync(markerPathOf(temp.projectRoot, BATTERY_LANE))).toBe(false);
+    } finally {
+      temp.dispose();
+    }
+  });
+});
+
+describe("GH-597 TC-02 cross-lane independence and terminal-path release", () => {
+  test("a held GH-597 battery lets GH-596 proceed, then releases after green and the next GH-597 starts", async () => {
+    const temp = tempProjectRoot("cross-lane");
+    try {
+      const now = Date.parse("2026-12-20T10:00:00Z");
+      const guard = createVerifyGatesBatteryGuard({
+        projectRoot: temp.projectRoot,
+        nowMs: () => now,
+      });
+      const base = combinedRuntime();
+      const baseGates = base.gates;
+      if (baseGates === undefined) throw new Error("combined runtime is missing the gates member");
+      const entered = deferred();
+      const gate = deferred();
+      const appendedLanes: string[] = [];
+      const capsuleLanes: string[] = [];
+      const firstRuntime = withGateOverrides(
+        {
+          batteryGuard: guard,
+          nowMs: () => now,
+          appendVerification: (record) => {
+            appendedLanes.push(record.changeRef);
+            return { ok: true };
+          },
+          capsule: {
+            append: (request) => {
+              capsuleLanes.push(request.changeRef);
+              return {
+                ok: true,
+                appended: true,
+                sequence: capsuleLanes.length,
+                eventKey: request.eventKey,
+              };
+            },
+          },
+          readOpenPullRequests: async (limit) => {
+            entered.resolve();
+            await gate.promise;
+            return baseGates.readOpenPullRequests(limit);
+          },
+        },
+        base,
+      );
+      const first = runVerify(firstRuntime, ["gates", BATTERY_LANE]);
+      await entered.promise;
+      const heldPath = markerPathOf(temp.projectRoot, BATTERY_LANE);
+      expect(existsSync(heldPath)).toBe(true);
+      const heldText = readFileSync(heldPath, "utf8");
+
+      const refused = await runVerify(spyRuntime(guard), ["gates", BATTERY_LANE]);
+      expect(refused.exitCode).toBe(2);
+      expect(errorOf(refused).code).toBe("verify.gates.unavailable");
+      expect(readFileSync(heldPath, "utf8")).toBe(heldText);
+
+      const otherCounts = spyCounts();
+      const other = await runVerify(spyRuntime(guard, otherCounts, combinedRuntime()), [
+        "gates",
+        OTHER_LANE,
+      ]);
+      expect(other.exitCode).toBe(0);
+      expect(otherCounts.append).toBe(1);
+      expect(otherCounts.capsule).toBe(1);
+      expect(existsSync(markerPathOf(temp.projectRoot, OTHER_LANE))).toBe(false);
+      expect(readFileSync(heldPath, "utf8")).toBe(heldText);
+
+      gate.resolve();
+      const firstResult = await first;
+      expect(firstResult.exitCode).toBe(0);
+      expect(appendedLanes).toEqual([BATTERY_LANE]);
+      expect(capsuleLanes).toEqual([BATTERY_LANE]);
+      expect(existsSync(heldPath)).toBe(false);
+
+      const nextCounts = spyCounts();
+      const next = await runVerify(spyRuntime(guard, nextCounts), ["gates", BATTERY_LANE]);
+      expect(next.exitCode).toBe(0);
+      expect(nextCounts.append).toBe(1);
+      expect(existsSync(heldPath)).toBe(false);
+    } finally {
+      temp.dispose();
+    }
+  });
+
+  test("a red recorded outcome releases the marker and the next call starts", async () => {
+    const temp = tempProjectRoot("red-release");
+    try {
+      const guard = createVerifyGatesBatteryGuard({
+        projectRoot: temp.projectRoot,
+        nowMs: () => Date.parse("2026-12-20T10:00:00Z"),
+      });
+      const markerPath = markerPathOf(temp.projectRoot, BATTERY_LANE);
+      const base = combinedRuntime({
+        facts: {
+          workItem: { ok: true, value: { item: workItem(["human-input-needed"]) } },
+        },
+      });
+      const counts = spyCounts();
+      const result = await runVerify(spyRuntime(guard, counts, base), ["gates", BATTERY_LANE]);
+      expect(result.exitCode).toBe(1);
+      expect(errorOf(result).code).toBe("verify.gates.failed");
+      expect(counts.append).toBe(1);
+      expect(counts.capsule).toBe(1);
+      expect(existsSync(markerPath)).toBe(false);
+
+      const next = await runVerify(withGateOverrides({ batteryGuard: guard }), [
+        "gates",
+        BATTERY_LANE,
+      ]);
+      expect(next.exitCode).toBe(0);
+      expect(existsSync(markerPath)).toBe(false);
+    } finally {
+      temp.dispose();
+    }
+  });
+
+  test("errored no-record terminal paths release the marker", async () => {
+    const temp = tempProjectRoot("error-release");
+    try {
+      const guard = createVerifyGatesBatteryGuard({
+        projectRoot: temp.projectRoot,
+        nowMs: () => Date.parse("2026-12-20T10:00:00Z"),
+      });
+      const markerPath = markerPathOf(temp.projectRoot, BATTERY_LANE);
+
+      const appendFail = await runVerify(
+        withGateOverrides({
+          batteryGuard: guard,
+          appendVerification: () => ({ ok: false, code: "state.store.torn" }),
+        }),
+        ["gates", BATTERY_LANE],
+      );
+      expect(appendFail.exitCode).not.toBe(0);
+      expect(errorOf(appendFail).code).toBe("state.store.torn");
+      expect(existsSync(markerPath)).toBe(false);
+      const mergeNext = await runVerify(withGateOverrides({ batteryGuard: guard }), [
+        "gates",
+        BATTERY_LANE,
+      ]);
+      expect(mergeNext.exitCode).toBe(0);
+      expect(existsSync(markerPath)).toBe(false);
+
+      const qualityCounts = spyCounts();
+      const qualityFail = await runVerify(
+        qualityRuntime(guard, qualityCounts, {
+          runAggregate: async () => {
+            throw new Error("spawn failed");
+          },
+        }),
+        ["gates", BATTERY_LANE, "--quality-gates"],
+      );
+      expect(qualityFail.exitCode).toBe(2);
+      expect(errorOf(qualityFail).code).toBe("verify.gates.unavailable");
+      expect(qualityCounts.runAggregate).toBe(1);
+      expect(qualityCounts.capsule).toBe(0);
+      expect(existsSync(markerPath)).toBe(false);
+
+      const qualityNextCounts = spyCounts();
+      const qualityNext = await runVerify(qualityRuntime(guard, qualityNextCounts), [
+        "gates",
+        BATTERY_LANE,
+        "--quality-gates",
+      ]);
+      expect(qualityNext.exitCode).toBe(0);
+      expect(qualityNextCounts.runAggregate).toBe(1);
+      expect(existsSync(markerPath)).toBe(false);
+    } finally {
+      temp.dispose();
+    }
+  });
+
+  test("a release failure leaves the outcome unchanged and the marker for the next call", async () => {
+    const temp = tempProjectRoot("release-failure");
+    try {
+      const guard = createVerifyGatesBatteryGuard({
+        projectRoot: temp.projectRoot,
+        nowMs: () => Date.parse("2026-12-20T10:00:00Z"),
+      });
+      const releaseFailGuard: VerifyGatesBatteryGuard = {
+        acquire: (input) => {
+          const acquired = guard.acquire(input);
+          if (!acquired.ok) return acquired;
+          return {
+            ok: true,
+            release: () => {
+              throw new Error("synthetic release failure");
+            },
+          };
+        },
+      };
+      const counts = spyCounts();
+      const result = await runVerify(spyRuntime(releaseFailGuard, counts), ["gates", BATTERY_LANE]);
+      expect(result.exitCode).toBe(0);
+      expect(counts.append).toBe(1);
+      expect(existsSync(markerPathOf(temp.projectRoot, BATTERY_LANE))).toBe(true);
+
+      const refusedCounts = spyCounts();
+      const refused = await runVerify(spyRuntime(guard, refusedCounts), ["gates", BATTERY_LANE]);
+      expect(refused.exitCode).toBe(2);
+      expect(errorOf(refused).code).toBe("verify.gates.unavailable");
+      expect(errorOf(refused).summary).toContain("overStale=false");
+      expect(refusedCounts).toEqual(spyCounts());
+    } finally {
+      temp.dispose();
+    }
+  });
+
+  test("clone-keyed project roots keep independent lane markers", () => {
+    const temp = tempProjectRoot("clone-roots");
+    try {
+      const hostRoot = join(temp.root, "host");
+      const projectA = join(hostRoot, "projects", "clone-a");
+      const projectB = join(hostRoot, "projects", "clone-b");
+      const guardA = createVerifyGatesBatteryGuard({
+        projectRoot: projectA,
+        nowMs: () => Date.parse("2026-12-20T10:00:00Z"),
+      });
+      const guardB = createVerifyGatesBatteryGuard({
+        projectRoot: projectB,
+        nowMs: () => Date.parse("2026-12-20T10:00:00Z"),
+      });
+      const heldA = guardA.acquire({ lane: BATTERY_LANE, mode: "merge" });
+      expect(heldA.ok).toBe(true);
+      if (!heldA.ok) return;
+      try {
+        const heldB = guardB.acquire({ lane: BATTERY_LANE, mode: "merge" });
+        expect(heldB.ok).toBe(true);
+        if (heldB.ok) heldB.release();
+        expect(existsSync(markerPathOf(projectA, BATTERY_LANE))).toBe(true);
+        expect(markerPathOf(projectA, BATTERY_LANE)).not.toBe(markerPathOf(projectB, BATTERY_LANE));
+      } finally {
+        heldA.release();
+      }
+    } finally {
+      temp.dispose();
+    }
+  });
+});
+
+describe("GH-597 TC-01 real-filesystem marker lifecycle and fail-closed states", () => {
+  test("acquire, refuse, release, re-acquire with mode 0600 and declared staleness window", () => {
+    const temp = tempProjectRoot("marker-lifecycle");
+    try {
+      const baseTime = Date.parse("2026-12-20T10:00:00Z");
+      let now = baseTime;
+      const guard = createVerifyGatesBatteryGuard({
+        projectRoot: temp.projectRoot,
+        nowMs: () => now,
+      });
+      const markerPath = markerPathOf(temp.projectRoot, BATTERY_LANE);
+      const first = guard.acquire({ lane: BATTERY_LANE, mode: "merge" });
+      expect(first.ok).toBe(true);
+      if (!first.ok) return;
+      expect(existsSync(markerPath)).toBe(true);
+      expect(JSON.parse(readFileSync(markerPath, "utf8"))).toEqual({
+        schema: VERIFY_GATES_BATTERY_GUARD_SCHEMA,
+        lane: BATTERY_LANE,
+        mode: "merge",
+        startedAtMs: baseTime,
+      });
+      expect(statSync(markerPath).mode & 0o777).toBe(0o600);
+
+      now = baseTime + 1500;
+      const second = guard.acquire({ lane: BATTERY_LANE, mode: "quality-gates" });
+      expect(second).toMatchObject({
+        ok: false,
+        condition: "held",
+        lane: BATTERY_LANE,
+        markerPath,
+        mode: "merge",
+        startedAtMs: baseTime,
+        ageMs: 1500,
+        overStale: false,
+      });
+      expect(readFileSync(markerPath, "utf8")).toContain(`"startedAtMs":${baseTime}`);
+
+      first.release();
+      expect(existsSync(markerPath)).toBe(false);
+      const third = guard.acquire({ lane: BATTERY_LANE, mode: "quality-gates" });
+      expect(third.ok).toBe(true);
+      if (third.ok) third.release();
+      expect(existsSync(markerPath)).toBe(false);
+
+      expect(VERIFY_GATES_BATTERY_DIRECTORY).toBe("gate-batteries");
+      expect(VERIFY_GATES_BATTERY_STALE_MS).toBe(4_200_000);
+      expect(VERIFY_GATES_BATTERY_STALE_MS).toBeGreaterThan(QUALITY_GATES_TIMEOUT_MS);
+    } finally {
+      temp.dispose();
+    }
+  });
+
+  test("release re-reads the marker and preserves a later admission's marker after external removal", () => {
+    const temp = tempProjectRoot("marker-ownership");
+    try {
+      const t1 = Date.parse("2026-12-20T10:00:00Z");
+      const t2 = t1 + 5000;
+      let now = t1;
+      const guard = createVerifyGatesBatteryGuard({
+        projectRoot: temp.projectRoot,
+        nowMs: () => now,
+      });
+      const markerPath = markerPathOf(temp.projectRoot, BATTERY_LANE);
+      const admissionA = guard.acquire({ lane: BATTERY_LANE, mode: "merge" });
+      expect(admissionA.ok).toBe(true);
+      if (!admissionA.ok) return;
+
+      // External removal drops A's marker; a later admission B acquires one.
+      unlinkSync(markerPath);
+      now = t2;
+      const admissionB = guard.acquire({ lane: BATTERY_LANE, mode: "quality-gates" });
+      expect(admissionB.ok).toBe(true);
+      if (!admissionB.ok) return;
+      const markerB = readFileSync(markerPath, "utf8");
+      expect(JSON.parse(markerB)).toEqual({
+        schema: VERIFY_GATES_BATTERY_GUARD_SCHEMA,
+        lane: BATTERY_LANE,
+        mode: "quality-gates",
+        startedAtMs: t2,
+      });
+
+      // A's release must not delete B's marker.
+      admissionA.release();
+      expect(existsSync(markerPath)).toBe(true);
+      expect(readFileSync(markerPath, "utf8")).toBe(markerB);
+
+      // B's release removes its own marker; releasing a missing marker is a no-op.
+      admissionB.release();
+      expect(existsSync(markerPath)).toBe(false);
+      expect(() => admissionA.release()).not.toThrow();
+      expect(() => admissionB.release()).not.toThrow();
+      expect(existsSync(markerPath)).toBe(false);
+    } finally {
+      temp.dispose();
+    }
+  });
+
+  test("release leaves corrupt, foreign-identity and unreadable markers untouched", () => {
+    const temp = tempProjectRoot("marker-foreign");
+    try {
+      const startedAtMs = Date.parse("2026-12-20T10:00:00Z");
+      const guard = createVerifyGatesBatteryGuard({
+        projectRoot: temp.projectRoot,
+        nowMs: () => startedAtMs,
+      });
+      const markerPath = markerPathOf(temp.projectRoot, BATTERY_LANE);
+      const held = guard.acquire({ lane: BATTERY_LANE, mode: "merge" });
+      expect(held.ok).toBe(true);
+      if (!held.ok) return;
+
+      const corrupt = "{not valid json";
+      writeFileSync(markerPath, corrupt, "utf8");
+      expect(() => held.release()).not.toThrow();
+      expect(readFileSync(markerPath, "utf8")).toBe(corrupt);
+
+      const foreignRecords = [
+        {
+          schema: VERIFY_GATES_BATTERY_GUARD_SCHEMA,
+          lane: OTHER_LANE,
+          mode: "merge",
+          startedAtMs,
+        },
+        {
+          schema: VERIFY_GATES_BATTERY_GUARD_SCHEMA,
+          lane: BATTERY_LANE,
+          mode: "quality-gates",
+          startedAtMs,
+        },
+        {
+          schema: VERIFY_GATES_BATTERY_GUARD_SCHEMA,
+          lane: BATTERY_LANE,
+          mode: "merge",
+          startedAtMs: startedAtMs + 1,
+        },
+      ];
+      for (const record of foreignRecords) {
+        const text = JSON.stringify(record);
+        writeFileSync(markerPath, text, "utf8");
+        expect(() => held.release()).not.toThrow();
+        expect(readFileSync(markerPath, "utf8")).toBe(text);
+      }
+
+      // An unreadable marker (a directory at the marker path) is left untouched.
+      unlinkSync(markerPath);
+      mkdirSync(markerPath, { recursive: true });
+      expect(() => held.release()).not.toThrow();
+      expect(existsSync(markerPath)).toBe(true);
+      expect(statSync(markerPath).isDirectory()).toBe(true);
+    } finally {
+      temp.dispose();
+    }
+  });
+
+  test("corrupt and unwritable markers refuse fail-closed without overwriting or stealing", async () => {
+    const temp = tempProjectRoot("marker-fail-closed");
+    try {
+      const markerDirectory = join(temp.projectRoot, VERIFY_GATES_BATTERY_DIRECTORY);
+      mkdirSync(markerDirectory, { recursive: true });
+      const markerPath = markerPathOf(temp.projectRoot, BATTERY_LANE);
+      writeFileSync(markerPath, "{not valid json", "utf8");
+      const before = readFileSync(markerPath, "utf8");
+      const guard = createVerifyGatesBatteryGuard({
+        projectRoot: temp.projectRoot,
+        nowMs: () => Date.parse("2026-12-20T10:00:00Z"),
+      });
+      const corrupt = guard.acquire({ lane: BATTERY_LANE, mode: "merge" });
+      expect(corrupt).toMatchObject({
+        ok: false,
+        condition: "corrupt",
+        lane: BATTERY_LANE,
+        markerPath,
+      });
+      expect(readFileSync(markerPath, "utf8")).toBe(before);
+
+      const counts = spyCounts();
+      const refused = await runVerify(spyRuntime(guard, counts), ["gates", BATTERY_LANE]);
+      expect(refused.exitCode).toBe(2);
+      const error = errorOf(refused);
+      expect(error.code).toBe("verify.gates.unavailable");
+      expect(error.summary).toContain(`lane ${BATTERY_LANE}`);
+      expect(error.summary).toContain("corrupt");
+      expect(error.remediationHint).toContain(markerPath);
+      expect(error.remediationHint).toContain("remove the corrupt marker file");
+      expect(counts).toEqual(spyCounts());
+      expect(readFileSync(markerPath, "utf8")).toBe(before);
+
+      // An unwritable marker path (a directory where the file belongs) fails
+      // closed instead of overwriting or starting a battery.
+      const blockingPath = markerPathOf(temp.projectRoot, OTHER_LANE);
+      mkdirSync(blockingPath, { recursive: true });
+      const blockedCounts = spyCounts();
+      const blocked = await runVerify(spyRuntime(guard, blockedCounts), ["gates", OTHER_LANE]);
+      expect(blocked.exitCode).toBe(2);
+      const blockedError = errorOf(blocked);
+      expect(blockedError.code).toBe("verify.gates.unavailable");
+      expect(blockedError.summary).toContain(`lane ${OTHER_LANE}`);
+      expect(blockedError.remediationHint).toContain(blockingPath);
+      expect(blockedCounts).toEqual(spyCounts());
+      expect(existsSync(blockingPath)).toBe(true);
+    } finally {
+      temp.dispose();
+    }
+  });
+
+  test("--head is exempt from the per-lane guard and leaves a held marker untouched", async () => {
+    const temp = tempProjectRoot("head-exempt");
+    try {
+      const guard = createVerifyGatesBatteryGuard({
+        projectRoot: temp.projectRoot,
+        nowMs: () => Date.parse("2026-12-20T10:00:00Z"),
+      });
+      const held = guard.acquire({ lane: BATTERY_LANE, mode: "merge" });
+      expect(held.ok).toBe(true);
+      if (!held.ok) return;
+      try {
+        const markerPath = markerPathOf(temp.projectRoot, BATTERY_LANE);
+        const before = readFileSync(markerPath, "utf8");
+        const result = await runVerify(withGateOverrides({ batteryGuard: guard }), [
+          "gates",
+          BATTERY_LANE,
+          "--head",
+          HEAD_SHA,
+        ]);
+        expect(result.exitCode).toBe(0);
+        expect((result.envelope?.data as Record<string, unknown> | undefined)?.mode).toBe("head");
+        expect(existsSync(markerPath)).toBe(true);
+        expect(readFileSync(markerPath, "utf8")).toBe(before);
+      } finally {
+        held.release();
+      }
+    } finally {
+      temp.dispose();
+    }
   });
 });

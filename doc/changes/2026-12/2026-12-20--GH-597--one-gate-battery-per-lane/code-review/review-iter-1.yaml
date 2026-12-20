@@ -1,0 +1,283 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-597
+branch: feat/GH-597/one-gate-battery-per-lane
+contract_revision: 23
+round:
+  reader: reviewer
+  number: 1
+  verdict: fail
+  verdict_commit: 3100e4ac0c689810eac17fcfa47812dfb3a1efd6
+  findings_commit: "7bffe171f05b4c8d84596e6560cf5a59e303480c (RFIND-17..24); e91bf03cc051c6167607ba4d5b98bf64f3430f78 (RFIND-16 withdrawal)"
+  further_round_allowed: "review rounds allowed GH-597 --reader reviewer --round 2 answers allowed=yes material_findings=4 large=yes ceiling=3 escalation=yes; round 2 is earned by material RFIND-17 and is not recorded here"
+  second_seat: none
+  second_seat_reason: "the change's flags are contract, thin-coverage, irreversible and protected-path; only security adds a second seat"
+candidate: 243116a3516e89e8631ccc9c4bcec4ece21f4669
+reviewed_tree: 68a3e823b0062892059514d00bad8eb591f42370
+merge_base: 092680a0989a9526c5c90cf37070c194c9827f00
+status: FAIL
+summary: >-
+  Local review round 1 of GH-597 at contract revision 23, candidate 243116a35
+  (merge base 092680a09, reviewed tree 68a3e823). One material coverage finding
+  (RFIND-17) fails the round: `obligation mutate GH-597 --id PROOF-06 --removal
+  --role reviewer` reports `survived` because reverting the change's declared
+  paths deletes `.changeset/gh-597-one-gate-battery-per-lane-minor.md` and the
+  cited `tests/structure/changeset-additivity.test.ts` still passes 12/12 (it
+  only requires >=1 added changeset over the 64-file pin, satisfied by 94 older
+  additions); the base leg is likewise PASS 12/12 instead of the contract's
+  expectedOnBase red, so AC-06's GH-597 changeset is not established by its
+  proof. The guard implementation and the accepted contract content otherwise
+  hold on reproduction: fresh candidate runs at 243116a35 recorded PASS for
+  PROOF-01 (36/36), PROOF-02 (27/27), PROOF-03 (27/27), PROOF-05 (167/167) and
+  PROOF-06 (12/12) with available tool-observed evidence bodies; PROOF-04 cites
+  the off-allowlist `ts-aggregate` gate (requiredForMerge false) and is owed to
+  phase 9/CI. Base legs ran at 092680a09: PROOF-01/02/03/05 ERROR
+  unresolved-import (dependency-less base materialization), PROOF-06 PASS 12/12.
+  Seven useful findings are recorded (one code, six process); RFIND-16 was
+  auto-recorded by `obligation mutate` at round 3 (max finding round + 1) and
+  withdrawn so the survived-removal finding stands in reviewer round 1 as
+  RFIND-17. Plan audit PASS (12/12 step.done, per-phase pm-notes entries, scope
+  audited by git diff after `plan diff` refused); the protected-path owner gate
+  at `.opencode/agents/coder.md` and the irreversible sign-off are reported
+  unmet and were not cleared. Next: RETURN_TO_DELIVERY for RFIND-17
+  remediation (and RFIND-18 optionally), PM/coder triage RFIND-19..24.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 1
+  low: 6
+  info: 0
+spec_compliance: FAIL
+spec_compliance_note: >-
+  AC-01..AC-05 are established by fresh candidate PASSes on 243116a35 with
+  available evidence bodies (PROOF-01 36/36 evidence ef7b9719; PROOF-02 27/27
+  7590a962; PROOF-03 27/27 db1cb307; PROOF-05 167/167 55ebef6c; PROOF-04
+  ts-aggregate off allowlist, requiredForMerge false, owed to phase 9/CI).
+  AC-06 fails: PROOF-06's cited command passes without the GH-597 changeset
+  (RFIND-17). Base-leg red is unproven for PROOF-01/02/03/05 because the base
+  materialization is dependency-less and records ERROR unresolved-import
+  (RFIND-19); PROOF-06's base leg is PASS 12/12, contradicting expectedOnBase.
+plan_compliance: PASS
+plan_status: ALL_STEPS_DONE
+plan_audit:
+  open_phases: []
+  evidence_missing: []
+  scope_deviation: []
+  notes:
+    - "All 12 declared steps (PH-01..PH-04) carry step.done events; pm-notes carry one notes entry per phase naming the phase id, step/phase commits and test results."
+    - "`jaiship plan validate GH-597` answers valid (yaml contract, tier full); `jaiship workflow status GH-597` reads state gates, pending reviewVerdictStands/gatesGreen facts after this round."
+    - "Scope audited by read-only `git diff --name-only main-tools...HEAD`: 38 changed paths, all declared in contract phases PH-01..PH-04 or inside the change folder; no undeclared path and no test-config/CI-workflow path."
+    - "`jaiship plan diff GH-597 --against main-tools` refuses `repository diff for GH-597 could not be read` (RFIND-24); the scope audit used git diff instead."
+obligations:
+  candidate_243116a35:
+    PROOF-01: "PASS 36/36 tests/checks/agent-role-conformance.test.ts, evidence ef7b971945f1026b881d9a252d42f4ba649f4e9a4bad5190bba1738316fb67be"
+    PROOF-02: "PASS 27/27 tests/behaviour/verify-gates-lifecycle.test.ts, evidence 7590a962985ab1b06ef3db257f8ce07ee762abf2fe11d30576ff71fb487e3b1f"
+    PROOF-03: "PASS 27/27 tests/behaviour/verify-gates-lifecycle.test.ts, evidence db1cb3071a046b682be9e4ac65456cac0fb7b3b07f581c2887e034fd94cab7ad"
+    PROOF-04: "UNATTEMPTED: cites repository gate ts-aggregate, not a policy vector; requiredForMerge=false"
+    PROOF-05: "PASS 167/167 tests/checks/doc-conformance.test.ts, evidence 55ebef6cb353eea53e532f32acb1ed6c877992cb31dc983bce49a52e91bafa94"
+    PROOF-06: "PASS 12/12 tests/structure/changeset-additivity.test.ts, evidence 9792828e20fdcd7b97b6209dc982d277b3052e722f390ae0f44cac74ce90c146"
+  base_leg_092680a09:
+    PROOF-01: "ERROR unresolved-import, evidence f1f227e66776656065b1fe0802fbdeadb3d3fe8ab42bfff3806f5348fa020298"
+    PROOF-02: "ERROR unresolved-import, evidence f5f22f64264c809dbf9d6e682022c6b01350784c5742087681d2137fdcaac64a"
+    PROOF-03: "ERROR unresolved-import, evidence 67a80680a5edcac7885463ba37a4e0b4092fc9990a20c0aca70888a535d29509"
+    PROOF-04: "refused: repository gate ts-aggregate is not a policy vector"
+    PROOF-05: "ERROR unresolved-import, evidence 4bdcb549d66adfe93a1adf1251493ef76e619f5af73c232eb2ce6d3337ffa5be"
+    PROOF-06: "PASS 12/12, evidence 5e304ebc713d5a0b5eff6bb5e796683c2631c19b7ceb19b57111e50869d88bd2 (expectedOnBase red not shown; RFIND-17)"
+mutation:
+  PROOF-06: "removal survived, exit 0, evidence de024c694b7ed5b5b3cad2977db7fd6b1d1ddbd27c12b5263a2bc636dc4b6f73 (RFIND-17)"
+  PROOF-01: "refused change.ref.unresolved: cites no command (RFIND-21); PROOF-02/03/05 are test-method proofs with the same refusal"
+  fault_set: "none requested; .jaiship/mutation/default.yaml mutates packages/adapters/src/git/merge.ts which the guard does not touch"
+watchlist:
+  touched:
+    - "tests/behaviour/verify-gates-lifecycle.test.ts (test; GH-597)"
+    - "tests/behaviour/verify-gates-owner-composition.test.ts (test; GH-597)"
+    - "tests/checks/agent-role-conformance.test.ts (test; GH-597)"
+    - "tests/checks/doc-conformance.test.ts (test; GH-597)"
+    - "tests/checks/prompt-conformance.test.ts (test; GH-597)"
+    - "tests/structure/content-inventory.test.ts (test; GH-597)"
+  owner_gate: "none from watchlist (no CI workflow or test configuration path changed)"
+owner_gates:
+  reported:
+    - "protected-path: `jaiship lint change GH-597` exits 1 change.map.protected at .opencode/agents/coder.md (surface map protects the path; owner sign-off not recorded); brief reads `protected-path unmet: an owner gate when the change touches the map`"
+    - "irreversible: brief reads `irreversible unmet: sign-off`"
+  blockers_list: "empty (chg-GH-597-open-items.yaml revision 2, blockers: [])"
+  cleared_by_reviewer: false
+escalations: []
+findings:
+  - id: RFIND-17
+    severity: high
+    confidence: high
+    category: coverage
+    materiality: material
+    location: tests/structure/changeset-additivity.test.ts:270
+    message: >-
+      Removal check survived PROOF-06: with the change's declared paths reverted
+      (including deletion of `.changeset/gh-597-one-gate-battery-per-lane-minor.md`)
+      `bun test --timeout 60000 tests/structure/changeset-additivity.test.ts`
+      stays green 12/12 because the live test only requires at least one added
+      changeset over the 64-file pin and 94 older additions satisfy it; the
+      recorded base leg is also PASS 12/12, contradicting the contract's
+      expectedOnBase red, so AC-06's GH-597 changeset is not established by its
+      proof.
+    suggestion: >-
+      Make the cited proof fail without `.changeset/gh-597-one-gate-battery-per-lane-minor.md`
+      (assert that exact file and its five-package minor front matter in the
+      cited test or cite a command that checks it) and correct
+      expectedOnBase/predicate to match.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-18
+    severity: medium
+    confidence: high
+    category: code
+    materiality: useful
+    location: packages/cli/src/production.ts:3686
+    message: >-
+      `createVerifyGatesBatteryGuard` releases by blindly calling
+      `unlinkSync(markerPath)` while its doc comment says release removes only
+      the marker this admission created: if the marker is removed externally
+      and another call acquires one before the first call releases, the first
+      release deletes the new marker and admits an overlapping battery.
+    suggestion: >-
+      Write a unique token or compare lane/mode/startedAtMs from the marker
+      before unlinking, and leave a marker owned by another admission
+      untouched.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-19
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/adapters/src/host/obligation-runner.ts:160
+    message: >-
+      Out of scope, pre-existing: base-leg materialization creates a detached
+      worktree of the merge base with only the cited test files and no
+      dependencies, so `obligation run GH-597 --leg base --id PROOF-01|02|03|05`
+      records ERROR unresolved-import (`Cannot find package 'yaml'`) and proves
+      no red by assertion; #587 covers only error-path sanitization, so a ticket
+      for the base-leg dependency contract must be filed or #587 extended.
+    suggestion: >-
+      Provision dependencies in the materialized merge-base tree or document the
+      base leg as dependency-free only, and file/extend the ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-20
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/core/src/domain/change-brief.ts:298
+    message: >-
+      Out of scope, pre-existing: the definition of done treats any attempted
+      non-stale base leg as proven, so the ERROR unresolved-import base legs
+      from the dependency-less materialization make PROOF-01/02/03/05 read
+      `proven=true` (baseLeg=ERROR) although no assertion ran.
+    suggestion: >-
+      Require an assertion-bearing base result (not ERROR/UNATTEMPTED) in
+      `obligationViewOf`/`definitionOfDoneOf` and file a ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-21
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/core/src/domain/obligation-mutate.ts:201
+    message: >-
+      Out of scope, pre-existing: `jaiship obligation mutate GH-597 --id
+      PROOF-01 --removal --role reviewer` refuses `change.ref.unresolved`
+      because `resolveMutationObligation` reads only `obligation.command`
+      although `obligation run` resolves test-method obligations through
+      `proofs.tests`, so PROOF-01/02/03/05 cannot be mutated or
+      removal-checked.
+    suggestion: >-
+      Resolve test-method obligations through the proofs test map as
+      `obligation run` does, and file a ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-22
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/adapters/src/host/mutation-runner.ts:218
+    message: >-
+      Out of scope, pre-existing: `revertToBase` reverts every changed path
+      matching declared phase paths, so for a change whose declared phases
+      include test files (GH-597 PH-01..04 declare tests/behaviour and
+      tests/checks files) a removal check reverts the distinguishing tests as
+      well as the source and can report `survived` for a proof that would be
+      killed.
+    suggestion: >-
+      Revert only non-test source paths (exclude `proofs.tests`/test paths) and
+      file a ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-23
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/cli/src/production.ts:14100
+    message: >-
+      Out of scope, pre-existing: on a survived mutation `obligation mutate`
+      auto-appends a `review.finding` with round `max(existing finding.round)+1`
+      instead of the active reviewer round and without a commit; on GH-597 it
+      recorded RFIND-16 at round 3 (the pre-code-reader's last round),
+      invisible to reviewer round 1 counts, so it had to be withdrawn and
+      re-raised.
+    suggestion: >-
+      Pass the active reviewer round to the auto-recorded finding (or do not
+      auto-record; the command already prints the manual `review finding add`
+      next step) and file a ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-24
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/cli/src/commands/plan.ts:142
+    message: >-
+      Out of scope, pre-existing: `jaiship plan diff GH-597 --against
+      main-tools` refuses `input.value.rejected` 'repository diff for GH-597
+      could not be read'; scope conformance was audited with a read-only `git
+      diff --name-only main-tools...HEAD` instead (all 38 changed paths are
+      declared or in the change folder); recorded before as GH-544
+      RFIND-19/GH-576 RFIND-17/GH-581 RFIND-22.
+    suggestion: >-
+      Compose a diff reader in the plan family (or fix the seam) and file a
+      ticket if none tracks it.
+    suppressed: false
+    published_url: null
+    published_at: null
+test_coverage_gaps:
+  - "AC-06 is uncovered in practice: the cited test passes on base and survives removal of the GH-597 changeset (RFIND-17)."
+  - "Red-on-base for PROOF-01/02/03/05 is unproven by the tool because the base leg cannot resolve workspace dependencies (RFIND-19)."
+test_coverage_note: >-
+  The guard, role-rule, docs and changeset behaviour suites are green on the
+  candidate (374 pass across the 12 cited suites at 97fb7002b; targeted
+  privacy/wire 53 pass; fresh obligation candidate runs at 243116a35 PASS for
+  PROOF-01/02/03/05/06). The gaps are AC-06's vacuous proof and the tooling
+  base-leg blindness, not unproven guard behaviour.
+reviewed_at: 2026-12-20T12:10:09Z
+next_step: RETURN_TO_DELIVERY
+next_step_detail: >-
+  Code remediation returns GH-597 to delivery for RFIND-17 (and optionally
+  RFIND-18): make the AC-06 proof fail when
+  `.changeset/gh-597-one-gate-battery-per-lane-minor.md` is absent and align the
+  proof's expectedOnBase/predicate; the runner must re-run candidate obligations
+  after the last commit before gates because the review commits changed the tree
+  and the recorded candidate evidence at 243116a35 now reads STALE. RFIND-19..24
+  are out-of-scope process findings that return to the PM (tickets must be
+  filed); the protected-path owner gate and irreversible sign-off stay reported
+  and open for the owner.

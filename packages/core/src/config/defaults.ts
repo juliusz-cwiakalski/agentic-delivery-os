@@ -81,6 +81,7 @@ export const PRODUCTION_DEFAULTS = {
   },
   verify: {
     "preflight-max-concurrent-commands": 2,
+    "max-concurrent-gate-batteries": 2,
   },
   harness: {
     kind: "opencode",
