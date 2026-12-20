@@ -130,7 +130,10 @@ export const appendEffectsOnly = (input: {
     return { ok: false, code: acquired.error.code, path: acquired.error.location.path };
   }
   const handle = acquired.value.handle;
-  const pending = foldOutboxLag(readShardIntents(input.store)).pending;
+  const intentRef = input.intents[0]?.ref ?? input.workItemRef;
+  const pending = foldOutboxLag(
+    readShardIntents(input.store, { recentOnly: true, prefix: `outbox.async:${intentRef}:` }),
+  ).pending;
   const decision = decideOutboxEnqueue({ pending, intents: input.intents });
   const accepted = new Set(decision.accepted.map((intent) => intent.effectId));
   const requests: StateAppendRequest[] = input.intents.map((intent) => {

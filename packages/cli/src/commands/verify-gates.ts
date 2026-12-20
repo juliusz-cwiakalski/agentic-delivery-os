@@ -180,6 +180,39 @@ export type VerifyGatesQualityRuntime = {
   readonly sleep?: (ms: number) => Promise<void>;
 };
 
+/** One lane's refused in-flight gate-battery marker admission (GH-597). */
+export type VerifyGatesBatteryGuardRefusal =
+  | {
+      readonly ok: false;
+      readonly condition: "held";
+      readonly lane: string;
+      readonly markerPath: string;
+      readonly mode: "merge" | "quality-gates";
+      readonly startedAtMs: number;
+      readonly ageMs: number;
+      readonly overStale: boolean;
+    }
+  | {
+      readonly ok: false;
+      readonly condition: "io" | "corrupt";
+      readonly lane: string;
+      readonly markerPath: string;
+      readonly detail: string;
+    };
+
+/** The admission outcome of the per-lane in-flight gate-battery marker (GH-597). */
+export type VerifyGatesBatteryGuardAcquisition =
+  | { readonly ok: true; readonly release: () => void }
+  | VerifyGatesBatteryGuardRefusal;
+
+/** The optional per-lane in-flight gate-battery admission/release seam (GH-597). */
+export type VerifyGatesBatteryGuard = {
+  readonly acquire: (input: {
+    readonly lane: string;
+    readonly mode: "merge" | "quality-gates";
+  }) => VerifyGatesBatteryGuardAcquisition;
+};
+
 /** Every gates read, injected; all I/O and provider access stays at the edge. */
 export type VerifyGatesCommandRuntime = {
   readonly readLifecycle: (changeRef: string) => {
@@ -230,6 +263,11 @@ export type VerifyGatesCommandRuntime = {
   readonly capsule?: CapsuleProducerPort;
   /** The lifecycle quality-gates recorder seam; absent means not composed. */
   readonly qualityGates?: VerifyGatesQualityRuntime;
+  /**
+   * The optional per-lane in-flight gate-battery admission seam (GH-597).
+   * Absent means no guard keeps every existing runtime literal valid.
+   */
+  readonly batteryGuard?: VerifyGatesBatteryGuard;
   /**
    * The non-gating post-evaluation held-landing hook (GH-568): invoked once
    * after the battery verification record is appended, on every outcome. A
@@ -370,6 +408,7 @@ const failure = (
   extra: {
     readonly cause?: string;
     readonly detail?: Readonly<Record<string, unknown>>;
+    readonly remediationHint?: string;
   } = {},
 ): VerifyGatesFailure => ({
   ok: false,
@@ -379,8 +418,82 @@ const failure = (
     ...(summary === undefined ? {} : { summary }),
     ...(extra.cause === undefined ? {} : { cause: extra.cause }),
     ...(extra.detail === undefined ? {} : { detail: extra.detail }),
+    ...(extra.remediationHint === undefined ? {} : { remediationHint: extra.remediationHint }),
   },
 });
+
+/** Collapse marker text to one bounded line for the refusal envelope. */
+const markerLine = (text: string, max: number): string => {
+  const line = text.replace(/\s+/gu, " ").trim();
+  return line.length <= max ? line : `${line.slice(0, max - 3)}...`;
+};
+
+/** Build the fail-closed `verify.gates.unavailable` refusal for a marker (GH-597). */
+const batteryGuardRefusal = (refusal: VerifyGatesBatteryGuardRefusal): VerifyGatesFailure => {
+  const lane = markerLine(refusal.lane, 120);
+  const markerPath = markerLine(refusal.markerPath, 240);
+  if (refusal.condition === "held") {
+    const summary = markerLine(
+      `lane ${lane} already has an unrecorded gate battery (mode=${refusal.mode}; startedAtMs=${String(refusal.startedAtMs)}; ageMs=${String(refusal.ageMs)}; overStale=${String(refusal.overStale)}; marker=${markerPath})`,
+      512,
+    );
+    const remediationHint = refusal.overStale
+      ? `Confirm no gate battery is still running for lane ${lane}, then remove the stale marker file ${markerPath} and re-run \`verify gates ${lane}\`.`
+      : `Wait for the unrecorded gate battery for lane ${lane} to finish, then re-run \`verify gates ${lane}\`.`;
+    return failure("verify", "verify.gates.unavailable", summary, { remediationHint });
+  }
+  const detail = markerLine(refusal.detail, 200);
+  if (refusal.condition === "corrupt") {
+    const summary = markerLine(
+      `lane ${lane} has a corrupt or unreadable gate-battery marker (marker=${markerPath}; condition=${detail})`,
+      512,
+    );
+    const remediationHint = `Confirm no gate battery is still running for lane ${lane}, remove the corrupt marker file ${markerPath}, and re-run \`verify gates ${lane}\`.`;
+    return failure("verify", "verify.gates.unavailable", summary, { remediationHint });
+  }
+  const summary = markerLine(
+    `lane ${lane} could not acquire its gate-battery marker (marker=${markerPath}; condition=${detail})`,
+    512,
+  );
+  const remediationHint = `Fix the gate-battery marker condition at ${markerPath} for lane ${lane} (${detail}), then re-run \`verify gates ${lane}\`.`;
+  return failure("verify", "verify.gates.unavailable", summary, { remediationHint });
+};
+
+type BatteryAdmission = { readonly ok: true; readonly release: () => void } | VerifyGatesFailure;
+
+/** Acquire the optional per-lane battery marker; absent seam admits unguarded. */
+const admitBattery = (
+  runtime: VerifyGatesCommandRuntime,
+  lane: string,
+  mode: "merge" | "quality-gates",
+): BatteryAdmission => {
+  const guard = runtime.batteryGuard;
+  if (guard === undefined) return { ok: true, release: () => {} };
+  let acquired: VerifyGatesBatteryGuardAcquisition;
+  try {
+    acquired = guard.acquire({ lane, mode });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "a non-error value was thrown";
+    return batteryGuardRefusal({
+      ok: false,
+      condition: "io",
+      lane,
+      markerPath: "-",
+      detail: `the marker guard threw: ${detail}`,
+    });
+  }
+  if (!acquired.ok) return batteryGuardRefusal(acquired);
+  return { ok: true, release: acquired.release };
+};
+
+/** Release the marker without changing the battery outcome (GH-597). */
+const releaseBattery = (release: () => void): void => {
+  try {
+    release();
+  } catch {
+    // A release failure leaves the marker for the next call to report stale.
+  }
+};
 
 /** Refuse a map-side breadth contradiction with the table's own config prose. */
 const mapRefusal = (
@@ -660,122 +773,130 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
         `result=failed; condition=${gateSet.code}${gateSet.detail === undefined ? "" : `; evidence=${gateSet.detail}`}`,
       );
     }
-    const members = runtime.members;
-    const declared = members?.readMembers(ref);
-    if (members !== undefined && declared !== undefined && declared.length > 0) {
-      // The one workflow read is hoisted above the breadth decision on this
-      // path and feeds corroboration and every member's CI gate (NFR-4).
-      const workflow = runtime.readWorkflow();
-      return crossRepositoryEvaluation(
-        runtime,
-        members,
-        ref,
-        declared,
-        gateSet.value,
-        map,
-        workflow,
-      );
-    }
-    const repository = runtime.readRepository();
-    const evaluation = lifecycleEvaluation(runtime, ref);
-    const workflow = runtime.readWorkflow();
-    const breadth = map === undefined ? undefined : resolveVerifySuiteBreadth({ map, workflow });
-    if (breadth?.kind === "unmirrored" || breadth?.kind === "uncorroborated") {
-      return mapRefusal(map as VerifySuiteMap, breadth);
-    }
-    const provider = await readProviderFacts(runtime, ref, repository);
-    const facts: VerifyGatesFacts = {
-      changeRef: ref,
-      lifecycle: { evaluation },
-      repository,
-      workflow,
-      ...provider,
-    };
-    const evaluated = evaluateDeclaredBattery(facts, gateSet.value.batteryEntries);
-    // The narrowed refusal precedes the verdict projection, the classified
-    // unknown reuse, and both appends (DEC-6, DEC-7).
-    if (breadth?.kind === "narrower") {
-      const summary = renderVerifyGatesNarrowedFailureSummary(evaluated, {
-        mirrorsJob: breadth.mirrorsJob,
-        mirrorBreadth: breadth.mirrorBreadth,
-      });
-      return narrowedRefusal(map as VerifySuiteMap, summary);
-    }
-    const citation = breadthCitation(breadth);
-    const ownerGate = evaluated.gates.find((gate) => gate.id === "owner-gate");
-    const ownerNames = ownerGate?.citation.names.find((list) => list.kind === "owner-labels");
-    // GH-493 API-05: bind the appended record head to the resolved single-request
-    // detail's asserted full-hex source head when it resolves; otherwise the
-    // local checkout head is the record head.
-    const assertedSourceHead =
-      provider.deliveryRequestDetail.ok &&
-      isFullHexSha(provider.deliveryRequestDetail.value.request.sourceHeadSha)
-        ? provider.deliveryRequestDetail.value.request.sourceHeadSha
-        : undefined;
-    const record: MergeGateVerificationRecord = {
-      schema: MERGE_GATE_VERIFICATION_SCHEMA,
-      changeRef: ref,
-      headSha: assertedSourceHead ?? repository.head.sha ?? "",
-      verifiedAt: new Date(runtime.nowMs()).toISOString(),
-      gateSet: { schemaVersion: gateSet.value.schemaVersion, ids: gateSet.value.ids },
-      gates: evaluated.gates,
-      trackerPosture: {
-        labels: [],
-        ownerLabels: ownerNames?.values ?? [],
-      },
-    };
-    const appended = runtime.appendVerification(record);
-    if (!appended.ok) {
-      return failure("state", appended.code, `result=error; condition=${appended.code}`);
-    }
-    const gateSetIdentity = `${gateSet.value.schemaVersion}:${gateSet.value.ids.join(",")}`;
-    const capsule = appendGateCapsule(runtime.capsule, {
-      changeRef: ref,
-      gateSet: gateSetIdentity,
-      headSha: record.headSha,
-      gates: evaluated.gates,
-    });
-    if (runtime.afterBatteryEvaluation !== undefined) {
-      try {
-        await runtime.afterBatteryEvaluation({
-          changeRef: ref,
-          headSha: record.headSha,
-          overall: evaluated.overall,
-        });
-      } catch {
-        // The held-landing evaluator is non-gating on the verify outcome.
+    // GH-597: acquire the per-lane marker after configuration/suite-map/gate-set
+    // validation and before the first battery read or spawn.
+    const admission = admitBattery(runtime, ref, "merge");
+    if (!admission.ok) return admission;
+    try {
+      const members = runtime.members;
+      const declared = members?.readMembers(ref);
+      if (members !== undefined && declared !== undefined && declared.length > 0) {
+        // The one workflow read is hoisted above the breadth decision on this
+        // path and feeds corroboration and every member's CI gate (NFR-4).
+        const workflow = runtime.readWorkflow();
+        return await crossRepositoryEvaluation(
+          runtime,
+          members,
+          ref,
+          declared,
+          gateSet.value,
+          map,
+          workflow,
+        );
       }
-    }
-    if (evaluated.overall === "pass") {
-      const data: Record<string, unknown> = {
-        schemaVersion: VERIFY_GATES_SCHEMA_VERSION,
+      const repository = runtime.readRepository();
+      const evaluation = lifecycleEvaluation(runtime, ref);
+      const workflow = runtime.readWorkflow();
+      const breadth = map === undefined ? undefined : resolveVerifySuiteBreadth({ map, workflow });
+      if (breadth?.kind === "unmirrored" || breadth?.kind === "uncorroborated") {
+        return mapRefusal(map as VerifySuiteMap, breadth);
+      }
+      const provider = await readProviderFacts(runtime, ref, repository);
+      const facts: VerifyGatesFacts = {
         changeRef: ref,
-        target: "gates",
-        overall: "pass",
-        summary: evaluated.summary,
-        gates: evaluated.gates,
-        ...breadthFields(citation),
-        ...(capsule === undefined ? {} : { capsule }),
+        lifecycle: { evaluation },
+        repository,
+        workflow,
+        ...provider,
       };
-      return { ok: true, data } satisfies VerifyGatesSuccess;
+      const evaluated = evaluateDeclaredBattery(facts, gateSet.value.batteryEntries);
+      // The narrowed refusal precedes the verdict projection, the classified
+      // unknown reuse, and both appends (DEC-6, DEC-7).
+      if (breadth?.kind === "narrower") {
+        const summary = renderVerifyGatesNarrowedFailureSummary(evaluated, {
+          mirrorsJob: breadth.mirrorsJob,
+          mirrorBreadth: breadth.mirrorBreadth,
+        });
+        return narrowedRefusal(map as VerifySuiteMap, summary);
+      }
+      const citation = breadthCitation(breadth);
+      const ownerGate = evaluated.gates.find((gate) => gate.id === "owner-gate");
+      const ownerNames = ownerGate?.citation.names.find((list) => list.kind === "owner-labels");
+      // GH-493 API-05: bind the appended record head to the resolved single-request
+      // detail's asserted full-hex source head when it resolves; otherwise the
+      // local checkout head is the record head.
+      const assertedSourceHead =
+        provider.deliveryRequestDetail.ok &&
+        isFullHexSha(provider.deliveryRequestDetail.value.request.sourceHeadSha)
+          ? provider.deliveryRequestDetail.value.request.sourceHeadSha
+          : undefined;
+      const record: MergeGateVerificationRecord = {
+        schema: MERGE_GATE_VERIFICATION_SCHEMA,
+        changeRef: ref,
+        headSha: assertedSourceHead ?? repository.head.sha ?? "",
+        verifiedAt: new Date(runtime.nowMs()).toISOString(),
+        gateSet: { schemaVersion: gateSet.value.schemaVersion, ids: gateSet.value.ids },
+        gates: evaluated.gates,
+        trackerPosture: {
+          labels: [],
+          ownerLabels: ownerNames?.values ?? [],
+        },
+      };
+      const appended = runtime.appendVerification(record);
+      if (!appended.ok) {
+        return failure("state", appended.code, `result=error; condition=${appended.code}`);
+      }
+      const gateSetIdentity = `${gateSet.value.schemaVersion}:${gateSet.value.ids.join(",")}`;
+      const capsule = appendGateCapsule(runtime.capsule, {
+        changeRef: ref,
+        gateSet: gateSetIdentity,
+        headSha: record.headSha,
+        gates: evaluated.gates,
+      });
+      if (runtime.afterBatteryEvaluation !== undefined) {
+        try {
+          await runtime.afterBatteryEvaluation({
+            changeRef: ref,
+            headSha: record.headSha,
+            overall: evaluated.overall,
+          });
+        } catch {
+          // The held-landing evaluator is non-gating on the verify outcome.
+        }
+      }
+      if (evaluated.overall === "pass") {
+        const data: Record<string, unknown> = {
+          schemaVersion: VERIFY_GATES_SCHEMA_VERSION,
+          changeRef: ref,
+          target: "gates",
+          overall: "pass",
+          summary: evaluated.summary,
+          gates: evaluated.gates,
+          ...breadthFields(citation),
+          ...(capsule === undefined ? {} : { capsule }),
+        };
+        return { ok: true, data } satisfies VerifyGatesSuccess;
+      }
+      const summary = renderVerifyGatesFailureSummary(evaluated);
+      const failed = (kind: string, code: string): VerifyGatesFailure => ({
+        ok: false,
+        error: {
+          kind,
+          code,
+          summary,
+          ...(capsule === undefined ? {} : { capsule }),
+        },
+      });
+      if (evaluated.overall === "fail") {
+        return failed("verify", "verify.gates.failed");
+      }
+      const identity = verifyGatesUnknownIdentity(evaluated);
+      return identity === undefined
+        ? failed("verify", "verify.gates.unavailable")
+        : failed(identity.domainKind, identity.code);
+    } finally {
+      releaseBattery(admission.release);
     }
-    const summary = renderVerifyGatesFailureSummary(evaluated);
-    const failed = (kind: string, code: string): VerifyGatesFailure => ({
-      ok: false,
-      error: {
-        kind,
-        code,
-        summary,
-        ...(capsule === undefined ? {} : { capsule }),
-      },
-    });
-    if (evaluated.overall === "fail") {
-      return failed("verify", "verify.gates.failed");
-    }
-    const identity = verifyGatesUnknownIdentity(evaluated);
-    return identity === undefined
-      ? failed("verify", "verify.gates.unavailable")
-      : failed(identity.domainKind, identity.code);
   };
 };
 
@@ -856,171 +977,179 @@ export const createVerifyGatesQualityHandler = (
         detail: { cause: "the declared local suite set is empty, so no gate can be recorded" },
       });
     }
-    const gateBatterySlots: GateBatterySlotPort | undefined = quality.gateBatterySlots;
-    const nowMs = quality.nowMs ?? runtime.nowMs;
-    const sleep =
-      quality.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-    let waitedMs = 0;
-    let gateLease: GateBatterySlotLease | undefined;
-    let run: VerifyGatesAggregateRun | undefined;
+    // GH-597: acquire the per-lane marker after aggregate-command/local-suite
+    // validation and before the aggregate battery spawns.
+    const admission = admitBattery(runtime, ref, "quality-gates");
+    if (!admission.ok) return admission;
     try {
-      if (gateBatterySlots !== undefined) {
-        const firstAttemptAt = nowMs();
-        let waitLineEmitted = false;
-        for (;;) {
-          let acquisition: GateBatterySlotAcquisition;
-          try {
-            acquisition = gateBatterySlots.acquire({ changeRef: ref, limit });
-          } catch (error) {
-            return unavailable("slot store", error);
-          }
-          if (acquisition.ok) {
-            gateLease = acquisition;
-            waitedMs = nowMs() - firstAttemptAt;
-            break;
-          }
-          if (acquisition.reason === "unavailable") {
-            return unavailable("slot store", new Error(acquisition.detail));
-          }
-          if (!waitLineEmitted) {
-            try {
-              quality.writeWaitLine?.(formatGateBatteryWaitLine(limit, acquisition.heldBy));
-            } catch {
-              // The waiting line is advisory; never change the outcome.
-            }
-            waitLineEmitted = true;
-          }
-          try {
-            await sleep(GATE_BATTERY_POLL_INTERVAL_MS);
-          } catch (error) {
-            return unavailable("slot wait", error);
-          }
-        }
-      }
-      run = await quality.runAggregate({
-        file: command.file,
-        args: command.args,
-        cwd: command.cwd,
-      });
-    } catch (error) {
-      return unavailable("run", error);
-    } finally {
-      if (gateLease !== undefined) {
-        try {
-          gateBatterySlots?.release(gateLease);
-        } catch {
-          // Release is best-effort; a stale live file is reaped after exit.
-        }
-      }
-    }
-    if (run === undefined) {
-      return unavailable("run", new Error("the aggregate returned no result"));
-    }
-    let evidenceEvaluation: VerifyGatesQualityEvidenceEvaluation | undefined;
-    if (quality.readExecutionEvidence !== undefined) {
-      let readings: readonly VerifyGatesQualityObligationEvidence[];
+      const gateBatterySlots: GateBatterySlotPort | undefined = quality.gateBatterySlots;
+      const nowMs = quality.nowMs ?? runtime.nowMs;
+      const sleep =
+        quality.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+      let waitedMs = 0;
+      let gateLease: GateBatterySlotLease | undefined;
+      let run: VerifyGatesAggregateRun | undefined;
       try {
-        readings = await quality.readExecutionEvidence(ref);
+        if (gateBatterySlots !== undefined) {
+          const firstAttemptAt = nowMs();
+          let waitLineEmitted = false;
+          for (;;) {
+            let acquisition: GateBatterySlotAcquisition;
+            try {
+              acquisition = gateBatterySlots.acquire({ changeRef: ref, limit });
+            } catch (error) {
+              return unavailable("slot store", error);
+            }
+            if (acquisition.ok) {
+              gateLease = acquisition;
+              waitedMs = nowMs() - firstAttemptAt;
+              break;
+            }
+            if (acquisition.reason === "unavailable") {
+              return unavailable("slot store", new Error(acquisition.detail));
+            }
+            if (!waitLineEmitted) {
+              try {
+                quality.writeWaitLine?.(formatGateBatteryWaitLine(limit, acquisition.heldBy));
+              } catch {
+                // The waiting line is advisory; never change the outcome.
+              }
+              waitLineEmitted = true;
+            }
+            try {
+              await sleep(GATE_BATTERY_POLL_INTERVAL_MS);
+            } catch (error) {
+              return unavailable("slot wait", error);
+            }
+          }
+        }
+        run = await quality.runAggregate({
+          file: command.file,
+          args: command.args,
+          cwd: command.cwd,
+        });
       } catch (error) {
-        return unavailable("execution evidence read", error);
+        return unavailable("run", error);
+      } finally {
+        if (gateLease !== undefined) {
+          try {
+            gateBatterySlots?.release(gateLease);
+          } catch {
+            // Release is best-effort; a stale live file is reaped after exit.
+          }
+        }
       }
-      const counts = parseObligationCounts(`${run.stdout}\n${run.stderr}`);
-      evidenceEvaluation = evaluateQualityGateEvidence({
+      if (run === undefined) {
+        return unavailable("run", new Error("the aggregate returned no result"));
+      }
+      let evidenceEvaluation: VerifyGatesQualityEvidenceEvaluation | undefined;
+      if (quality.readExecutionEvidence !== undefined) {
+        let readings: readonly VerifyGatesQualityObligationEvidence[];
+        try {
+          readings = await quality.readExecutionEvidence(ref);
+        } catch (error) {
+          return unavailable("execution evidence read", error);
+        }
+        const counts = parseObligationCounts(`${run.stdout}\n${run.stderr}`);
+        evidenceEvaluation = evaluateQualityGateEvidence({
+          status: run.status,
+          timedOut: run.timedOut,
+          ...(counts === undefined ? {} : { counts }),
+          obligations: readings,
+        });
+      }
+      const verdict =
+        evidenceEvaluation === undefined
+          ? run.status === 0 && !run.timedOut
+            ? "pass"
+            : "fail"
+          : evidenceEvaluation.verdict;
+      const reason =
+        evidenceEvaluation === undefined
+          ? verdict === "pass"
+            ? "aggregate-check-passed"
+            : run.timedOut
+              ? "aggregate-check-timed-out"
+              : "aggregate-check-failed"
+          : evidenceEvaluation.reason;
+      const gates = suites.map((suite) => ({ id: suite, verdict, reason }));
+      const gateSet = `${QUALITY_GATES_GATE_SET}:${suites.join(",")}`;
+      let headSha: string;
+      try {
+        headSha = (await quality.readHeadSha()) ?? "";
+      } catch (error) {
+        return unavailable("head read", error);
+      }
+      let capsule: CapsuleDisclosure | undefined;
+      try {
+        capsule =
+          quality.capsule === undefined
+            ? undefined
+            : appendGateCapsule(quality.capsule, {
+                changeRef: ref,
+                gateSet,
+                headSha,
+                gates,
+                // A later verdict at the same head supersedes the earlier one;
+                // the same verdict at the same head keeps one idempotent key.
+                eventKey: capsuleGateEventKey(`${gateSet}:${verdict}`, headSha),
+                waitSeconds: gateBatteryWaitSeconds(waitedMs),
+              });
+      } catch (error) {
+        // The capsule is non-gating: a throwing append is one bounded disclosure.
+        capsule = {
+          appended: false,
+          eventKey: "",
+          code: "capsule.append-failed",
+          detail: boundedError(error),
+        };
+      }
+      const data: Record<string, unknown> = {
+        schemaVersion: VERIFY_GATES_SCHEMA_VERSION,
+        changeRef: ref,
+        target: "gates",
+        mode: "quality-gates",
+        gateSet,
+        headSha,
+        command: [command.file, ...command.args].join(" "),
         status: run.status,
         timedOut: run.timedOut,
-        ...(counts === undefined ? {} : { counts }),
-        obligations: readings,
-      });
-    }
-    const verdict =
-      evidenceEvaluation === undefined
-        ? run.status === 0 && !run.timedOut
-          ? "pass"
-          : "fail"
-        : evidenceEvaluation.verdict;
-    const reason =
-      evidenceEvaluation === undefined
-        ? verdict === "pass"
-          ? "aggregate-check-passed"
-          : run.timedOut
-            ? "aggregate-check-timed-out"
-            : "aggregate-check-failed"
-        : evidenceEvaluation.reason;
-    const gates = suites.map((suite) => ({ id: suite, verdict, reason }));
-    const gateSet = `${QUALITY_GATES_GATE_SET}:${suites.join(",")}`;
-    let headSha: string;
-    try {
-      headSha = (await quality.readHeadSha()) ?? "";
-    } catch (error) {
-      return unavailable("head read", error);
-    }
-    let capsule: CapsuleDisclosure | undefined;
-    try {
-      capsule =
-        quality.capsule === undefined
-          ? undefined
-          : appendGateCapsule(quality.capsule, {
-              changeRef: ref,
-              gateSet,
-              headSha,
-              gates,
-              // A later verdict at the same head supersedes the earlier one;
-              // the same verdict at the same head keeps one idempotent key.
-              eventKey: capsuleGateEventKey(`${gateSet}:${verdict}`, headSha),
-              waitSeconds: gateBatteryWaitSeconds(waitedMs),
-            });
-    } catch (error) {
-      // The capsule is non-gating: a throwing append is one bounded disclosure.
-      capsule = {
-        appended: false,
-        eventKey: "",
-        code: "capsule.append-failed",
-        detail: boundedError(error),
-      };
-    }
-    const data: Record<string, unknown> = {
-      schemaVersion: VERIFY_GATES_SCHEMA_VERSION,
-      changeRef: ref,
-      target: "gates",
-      mode: "quality-gates",
-      gateSet,
-      headSha,
-      command: [command.file, ...command.args].join(" "),
-      status: run.status,
-      timedOut: run.timedOut,
-      summary: {
-        gates: gates.length,
-        passed: verdict === "pass" ? gates.length : 0,
-        failed: verdict === "pass" ? 0 : gates.length,
-        unknown: 0,
-      },
-      gates,
-      ...(evidenceEvaluation === undefined
-        ? {}
-        : {
-            evidence: {
-              verdict: evidenceEvaluation.verdict,
-              reason: evidenceEvaluation.reason,
-              references: [...evidenceEvaluation.references],
-              obligations: evidenceEvaluation.obligations,
-            },
-          }),
-      ...(capsule === undefined ? {} : { capsule }),
-      ...(run.stderr.length === 0 ? {} : { stderrTail: capped(run.stderr).slice(-2048) }),
-    };
-    if (verdict === "pass") return { ok: true, data };
-    return {
-      ok: false,
-      error: {
-        kind: "verify",
-        code: "verify.gates.failed",
-        summary:
-          evidenceEvaluation === undefined
-            ? `the aggregate quality command exited ${String(run.status)}${run.timedOut ? " (timed out)" : ""}`
-            : evidenceEvaluation.reason,
+        summary: {
+          gates: gates.length,
+          passed: verdict === "pass" ? gates.length : 0,
+          failed: verdict === "pass" ? 0 : gates.length,
+          unknown: 0,
+        },
+        gates,
+        ...(evidenceEvaluation === undefined
+          ? {}
+          : {
+              evidence: {
+                verdict: evidenceEvaluation.verdict,
+                reason: evidenceEvaluation.reason,
+                references: [...evidenceEvaluation.references],
+                obligations: evidenceEvaluation.obligations,
+              },
+            }),
         ...(capsule === undefined ? {} : { capsule }),
-      },
-    };
+        ...(run.stderr.length === 0 ? {} : { stderrTail: capped(run.stderr).slice(-2048) }),
+      };
+      if (verdict === "pass") return { ok: true, data };
+      return {
+        ok: false,
+        error: {
+          kind: "verify",
+          code: "verify.gates.failed",
+          summary:
+            evidenceEvaluation === undefined
+              ? `the aggregate quality command exited ${String(run.status)}${run.timedOut ? " (timed out)" : ""}`
+              : evidenceEvaluation.reason,
+          ...(capsule === undefined ? {} : { capsule }),
+        },
+      };
+    } finally {
+      releaseBattery(admission.release);
+    }
   };
 };
 
