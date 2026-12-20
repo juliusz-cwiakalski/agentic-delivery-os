@@ -9860,7 +9860,8 @@ const GH596_PACKAGES = [
   "@delivery-os/opencode",
 ] as const;
 
-const GH596_TDR = "doc/decisions/TDR-0097-environmental-gate-stop-readmission-amends-tdr-0052-c-1.md";
+const GH596_TDR =
+  "doc/decisions/TDR-0097-environmental-gate-stop-readmission-amends-tdr-0052-c-1.md";
 const GH596_INDEX = "doc/decisions/00-index.md";
 const GH596_CHANGESET = ".changeset/gh-596-environmental-gate-stop-readmission-minor.md";
 
@@ -9951,7 +9952,11 @@ export const gh596TdrViolations = (
     failures.push(`missing decision index: ${GH596_INDEX}`);
   } else {
     const index = flatDocText(indexText);
-    if (!index.includes("[TDR-0097](TDR-0097-environmental-gate-stop-readmission-amends-tdr-0052-c-1.md)")) {
+    if (
+      !index.includes(
+        "[TDR-0097](TDR-0097-environmental-gate-stop-readmission-amends-tdr-0052-c-1.md)",
+      )
+    ) {
       failures.push("decision index: missing TDR-0097 row");
     }
     if (!index.includes("| Proposed |")) failures.push("decision index: missing Proposed status");
@@ -10040,7 +10045,10 @@ describe("GH-596 the eight current-truth pages and release boundary are pinned",
     const failures: string[] = [];
     for (const row of GH596_ROWS) {
       for (const phrase of row.required) {
-        const mutated = { ...synthetic, [row.page]: withoutPhraseAnyCase(synthetic[row.page] ?? "", phrase) };
+        const mutated = {
+          ...synthetic,
+          [row.page]: withoutPhraseAnyCase(synthetic[row.page] ?? "", phrase),
+        };
         const found = gh596Violations(GH596_ROWS, (page) => mutated[page]).join("\n");
         if (!found.toLowerCase().includes(`missing required phrase: ${phrase}`.toLowerCase())) {
           failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
@@ -10055,7 +10063,9 @@ describe("GH-596 the eight current-truth pages and release boundary are pinned",
       const found = gh596Violations(GH596_ROWS, (page) =>
         page === row.page ? stripped : pageText(page),
       ).join("\n");
-      if (!found.toLowerCase().includes(`missing required phrase: ${row.required[0]}`.toLowerCase())) {
+      if (
+        !found.toLowerCase().includes(`missing required phrase: ${row.required[0]}`.toLowerCase())
+      ) {
         failures.push(`${row.page}: stripped real page was not rejected`);
       }
     }
@@ -10068,9 +10078,9 @@ describe("GH-596 the eight current-truth pages and release boundary are pinned",
     expect(gh596TdrViolations(tdr, index)).toEqual([]);
     expect(gh596TdrViolations(undefined, index).join("\n")).toContain("missing decision record");
     expect(gh596TdrViolations(tdr, undefined).join("\n")).toContain("missing decision index");
-    expect(
-      gh596TdrViolations(withoutPhrase(tdr, "status: Proposed"), index).join("\n"),
-    ).toContain("TDR-0097: missing required phrase: status: Proposed");
+    expect(gh596TdrViolations(withoutPhrase(tdr, "status: Proposed"), index).join("\n")).toContain(
+      "TDR-0097: missing required phrase: status: Proposed",
+    );
     expect(read("doc/decisions/TDR-0052-in-process-bounded-restart-loop.md")).toContain(
       "status: Proposed",
     );
@@ -10102,10 +10112,7 @@ describe("GH-596 the eight current-truth pages and release boundary are pinned",
       ),
     ).toContain("the changeset body is empty");
     expect(
-      gh596ChangesetViolations(
-        (changeset ?? "").replace(/Rollback plan:/, "Revert:"),
-      ).join("\n"),
+      gh596ChangesetViolations((changeset ?? "").replace(/Rollback plan:/, "Revert:")).join("\n"),
     ).toContain("does not summarize: rollback plan");
   });
 });
-

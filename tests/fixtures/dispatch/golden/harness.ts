@@ -360,9 +360,7 @@ export const createCommandScenario = (options: CommandScenarioOptions = {}): Com
     },
   };
 
-  const hostLoadReaderOf = (
-    value: number | readonly number[] | (() => number),
-  ): (() => number) => {
+  const hostLoadReaderOf = (value: number | readonly number[] | (() => number)): (() => number) => {
     if (typeof value === "function") return value;
     if (Array.isArray(value)) {
       const sequence = value as readonly number[];
@@ -514,9 +512,7 @@ export const createCommandScenario = (options: CommandScenarioOptions = {}): Com
           },
         }),
     ...(options.leaseTtlMs === undefined ? {} : { leaseTtlMs: options.leaseTtlMs }),
-    ...(options.hostLoad === undefined
-      ? {}
-      : { hostLoad: hostLoadReaderOf(options.hostLoad) }),
+    ...(options.hostLoad === undefined ? {} : { hostLoad: hostLoadReaderOf(options.hostLoad) }),
     ...(options.environmentalLoadThreshold === undefined
       ? {}
       : { environmentalLoadThreshold: options.environmentalLoadThreshold }),

@@ -363,9 +363,7 @@ describe("GH-438 AC-13 quality gates consume execution evidence", () => {
             readLocalSuites: () => suites,
             readHeadSha: async () => "0".repeat(40),
             capsule,
-            ...(withEvidence
-              ? { readExecutionEvidence: async () => obligations }
-              : {}),
+            ...(withEvidence ? { readExecutionEvidence: async () => obligations } : {}),
           },
         },
       },
@@ -485,24 +483,16 @@ describe("GH-438 AC-13 quality gates consume execution evidence", () => {
     const timedResult = await runVerify(timedOut.runtime, ["gates", "GH-438", "--quality-gates"]);
     expect(timedResult.exitCode).toBe(1);
     expect(timedOut.requests).toHaveLength(1);
-    const timedPayload = timedOut.requests[0]?.payload as
-      | Record<string, unknown>
-      | undefined;
+    const timedPayload = timedOut.requests[0]?.payload as Record<string, unknown> | undefined;
     expect(Object.keys(timedPayload ?? {}).sort()).toEqual(["gateSet", "gates", "headSha"]);
     const timedGates = timedPayload?.["gates"] as readonly Record<string, unknown>[];
     expect(timedGates[0]?.["reason"]).toBe("aggregate-check-timed-out");
     expect(Object.keys(timedGates[0] ?? {}).sort()).toEqual(["gateId", "reason", "verdict"]);
 
     const failedRun = harness("", [], ["acceptance"], { status: 1, timedOut: false }, false);
-    const failedResult = await runVerify(failedRun.runtime, [
-      "gates",
-      "GH-438",
-      "--quality-gates",
-    ]);
+    const failedResult = await runVerify(failedRun.runtime, ["gates", "GH-438", "--quality-gates"]);
     expect(failedResult.exitCode).toBe(1);
-    const failedPayload = failedRun.requests[0]?.payload as
-      | Record<string, unknown>
-      | undefined;
+    const failedPayload = failedRun.requests[0]?.payload as Record<string, unknown> | undefined;
     const failedGates = failedPayload?.["gates"] as readonly Record<string, unknown>[];
     expect(failedGates[0]?.["reason"]).toBe("aggregate-check-failed");
 
@@ -533,9 +523,7 @@ type GateStopFixture = {
   readonly workflowState: "gates";
 };
 
-const dispatchResumeExports = dispatchResumeModule as unknown as Readonly<
-  Record<string, unknown>
->;
+const dispatchResumeExports = dispatchResumeModule as unknown as Readonly<Record<string, unknown>>;
 
 const classifyGateStopOutcome = (
   outcome: RecordedGateOutcome | undefined,
@@ -544,10 +532,11 @@ const classifyGateStopOutcome = (
   if (typeof fn !== "function") {
     throw new Error("classifyGateStopOutcome is not exported by domain/dispatch-resume");
   }
-  return (fn as (value: RecordedGateOutcome | undefined) =>
-    | "environmental"
-    | "non-environmental"
-    | undefined)(outcome);
+  return (
+    fn as (
+      value: RecordedGateOutcome | undefined,
+    ) => "environmental" | "non-environmental" | undefined
+  )(outcome);
 };
 
 const selectGateStop = (input: {
@@ -622,9 +611,7 @@ describe("GH-596 TC-02 RecordedGateOutcome classification", () => {
       "upload failed",
       "overload",
     ]) {
-      expect(classifyGateStopOutcome(gateOutcomeRecord(reason)), reason).toBe(
-        "non-environmental",
-      );
+      expect(classifyGateStopOutcome(gateOutcomeRecord(reason)), reason).toBe("non-environmental");
     }
   });
 

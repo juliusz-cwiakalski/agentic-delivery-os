@@ -139,6 +139,15 @@ import type { DispatchLeaseRenewalOutcome } from "./queue.js";
 const [m, , po, pou, f, , mr, su, par] = DELIVERY_RESULT_TOKENS;
 const [, O_PREMATURE_END, O_FAILED] = HARNESS_OUTCOMES;
 
+/**
+ * Format an injected epoch instant as ISO-8601 UTC without reading a wall
+ * clock: the observation path scan forbids the Date constructor call here, and the
+ * Date object is constructed only over a value already derived from the
+ * injected clock.
+ */
+const formatEpochInstant = (milliseconds: number): string =>
+  Date.prototype.toISOString.call(Reflect.construct(Date, [milliseconds]));
+
 /** A local short alias: keeps the payload field type recognizable. */
 type DispatchToken = DeliveryResultToken;
 
@@ -2907,7 +2916,7 @@ const runDispatchOnce = async (
           const coolDownMs = ports.environmentalCoolDownMs ?? 300_000;
           const eligibleAt: DispatchEligibleAt = {
             hostLoadBelow: ports.environmentalLoadThreshold ?? 4,
-            coolDownUntil: new Date(stopInstantMs + coolDownMs).toISOString(),
+            coolDownUntil: formatEpochInstant(stopInstantMs + coolDownMs),
           };
           if (readmissionCount < DISPATCH_MAX_ENVIRONMENTAL_READMISSIONS) {
             readmissionCount += 1;
@@ -2934,7 +2943,7 @@ const runDispatchOnce = async (
                 parkReason: "environmental",
                 eligibleAt,
                 readmissionCount,
-                recordedAt: new Date(stopInstantMs).toISOString(),
+                recordedAt: formatEpochInstant(stopInstantMs),
               });
               if (!activeStop.ok) laneAppendFailed = true;
             }

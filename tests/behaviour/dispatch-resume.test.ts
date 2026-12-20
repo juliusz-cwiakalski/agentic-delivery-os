@@ -26,14 +26,8 @@ import { classifyHarnessEvidence } from "../../packages/core/src/domain/harness-
 import * as dispatchResumeModule from "../../packages/core/src/domain/dispatch-resume";
 import type { RecordedGateOutcome } from "../../packages/core/src/domain/gate-reuse";
 import { readBlockerLedger, readEconomicsRecords } from "../../packages/core/src/state/index";
-import {
-  createCommandScenario,
-  readsFrom,
-} from "../fixtures/dispatch/golden/harness";
-import {
-  COMPLETED_EVIDENCE,
-  createDispatchState,
-} from "../fixtures/dispatch/harness";
+import { createCommandScenario, readsFrom } from "../fixtures/dispatch/golden/harness";
+import { COMPLETED_EVIDENCE, createDispatchState } from "../fixtures/dispatch/harness";
 import { artifacts, readOk } from "../fixtures/dispatch/truth";
 
 describe("TC-RESUME-001 resume records re-entry mode and skips completed phases", () => {
@@ -138,17 +132,13 @@ const laneOutcome = (reason: string, verdict = "fail"): RecordedGateOutcome => (
   gates: [{ gateId: "acceptance", verdict, reason }],
 });
 
-const environmentalFact = (
-  recordedAt: string = STOP_RECORDED_AT,
-): GateStopFact => ({
+const environmentalFact = (recordedAt: string = STOP_RECORDED_AT): GateStopFact => ({
   outcome: laneOutcome("aggregate-check-timed-out"),
   recordedAt,
   workflowState: "gates",
 });
 
-const nonEnvironmentalFact = (
-  recordedAt: string = STOP_RECORDED_AT,
-): GateStopFact => ({
+const nonEnvironmentalFact = (recordedAt: string = STOP_RECORDED_AT): GateStopFact => ({
   outcome: laneOutcome("aggregate-check-failed"),
   recordedAt,
   workflowState: "gates",
@@ -199,9 +189,7 @@ const economicsOf = (scenario: ReturnType<typeof createCommandScenario>) => {
   return read;
 };
 
-const seedLaneRecord = (
-  overrides: Record<string, unknown> = {},
-): DispatchLaneRecord =>
+const seedLaneRecord = (overrides: Record<string, unknown> = {}): DispatchLaneRecord =>
   ({
     schema: DISPATCH_LANE_PAYLOAD_SCHEMA,
     ref: REF,
@@ -217,9 +205,7 @@ const seedLaneRecord = (
     ...overrides,
   }) as unknown as DispatchLaneRecord;
 
-const dispatchResumeExports = dispatchResumeModule as unknown as Readonly<
-  Record<string, unknown>
->;
+const dispatchResumeExports = dispatchResumeModule as unknown as Readonly<Record<string, unknown>>;
 
 const selectGateStop = (input: {
   readonly events: readonly CapsuleEvent[];
@@ -570,11 +556,7 @@ describe("TC-03 GH-596 eligible-at gating, two re-admissions and the third-stop 
         iterationOrdinal: 1,
       });
       expect(isDispatchLaneRecord(seed)).toBe(true);
-      const appended = appendDispatchLane(
-        scenario.state.store,
-        scenario.state.fenceToken,
-        seed,
-      );
+      const appended = appendDispatchLane(scenario.state.store, scenario.state.fenceToken, seed);
       expect(appended.ok).toBe(true);
       const run = await scenario.invoke([
         "dispatch",
@@ -663,9 +645,7 @@ describe("TC-04 GH-596 typed stop records, counts and the additive status gateSt
       });
       expect(envStatus.ok).toBe(true);
       if (!envStatus.ok) return;
-      expect(
-        (envStatus.data as unknown as { readonly gateStop?: unknown }).gateStop,
-      ).toEqual({
+      expect((envStatus.data as unknown as { readonly gateStop?: unknown }).gateStop).toEqual({
         cause: "environmental",
         parkReason: "environmental",
         eligibleAt: { hostLoadBelow: 4, coolDownUntil: COOL_DOWN_UNTIL },
@@ -715,9 +695,9 @@ describe("TC-04 GH-596 typed stop records, counts and the additive status gateSt
         lastToken: "pr-open",
         lastOutcome: "completed",
       });
-      expect(appendDispatchLane(preChangeState.store, preChangeState.fenceToken, preChange).ok).toBe(
-        true,
-      );
+      expect(
+        appendDispatchLane(preChangeState.store, preChangeState.fenceToken, preChange).ok,
+      ).toBe(true);
       const status = await readOperatorStatus({
         store: preChangeState.store,
         repository: REPOSITORY,
@@ -726,9 +706,7 @@ describe("TC-04 GH-596 typed stop records, counts and the additive status gateSt
       });
       expect(status.ok).toBe(true);
       if (!status.ok) return;
-      expect(
-        (status.data as unknown as { readonly gateStop?: unknown }).gateStop,
-      ).toBeUndefined();
+      expect((status.data as unknown as { readonly gateStop?: unknown }).gateStop).toBeUndefined();
     } finally {
       preChangeState.dispose();
     }
@@ -948,8 +926,7 @@ describe("TC-22 GH-596 gate-stop reference-instant negative", () => {
         const records = lanesOf(scenario);
         expect(
           records.filter(
-            (record) =>
-              record.state === "active" && stopView(record).stopCause === "environmental",
+            (record) => record.state === "active" && stopView(record).stopCause === "environmental",
           ),
         ).toHaveLength(0);
         const terminals = terminalRecordsOf(records);
@@ -1048,7 +1025,9 @@ describe("TC-24 GH-596 fresh-spawn first gate stop binding", () => {
   test("selectGateStop selects none when no gate-stop reference instant is supplied", () => {
     const events = [capsuleGateEvent(STOP_RECORDED_AT)];
     expect(selectGateStop({ events, headSha: HEAD_SHA })).toBeUndefined();
-    expect(selectGateStop({ events, headSha: HEAD_SHA, referenceInstant: undefined })).toBeUndefined();
+    expect(
+      selectGateStop({ events, headSha: HEAD_SHA, referenceInstant: undefined }),
+    ).toBeUndefined();
     const selected = selectGateStop({
       events,
       headSha: HEAD_SHA,
