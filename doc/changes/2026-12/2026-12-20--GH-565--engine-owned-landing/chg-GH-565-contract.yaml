@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-565"
-revision: 29
-generatedBy: "contract revise@0.1.0"
+revision: 30
+generatedBy: "contract path-sync@0.1.0"
 title: "Landing owned by the engine: land on a green verdict, wake the CEO for an open gate"
 kind: "feature"
 changeType: "feat"
@@ -219,8 +219,6 @@ work:
         - {path: "tests/structure/contract-production-composition.test.ts", access: "read"}
         - "tests/fixtures/dispatch/operator/contract-baseline.ts"
         - {path: "tests/checks/operator-contract-invariance.test.ts", access: "read"}
-        - "tests/checks/state-shard-spec-current-truth.test.ts"
-        - "tests/behaviour/state-service-spec-current-truth.test.ts"
         - "tests/fixtures/events/state-additivity-baseline.json"
         - "packages/cli/src/edge.ts"
       steps:
