@@ -234,6 +234,43 @@ lanes; the default is the raise when they are green.
 
 ## 6. The order
 
+### The order of 2026-12-19
+
+Two rules hold for this order: the lane count stays at six until GH-582 lands; tickets that share a
+declared path run one after the other (GH-585 after GH-611; GH-596 after GH-582).
+
+1. **GH-616: `step done` honours an explicit fence wait.** Measured reason: 980 `state.lock.busy`
+   answers in the window, 516 on `step done`. Rule: ahead of the existing M6 order; the lane count stays
+   at six until GH-582 lands.
+2. **GH-617: a command that fails after its work is done.** Measured reason: on 2 lanes `verify gates`
+   exited 2 after a green record. Rule: ahead of the existing M6 order; the lane count stays at six
+   until GH-582 lands.
+3. **GH-611: a lane keeps its lease live under load.** Measured reason: 36 refusals of one resume in 5
+   hours. Rule: ahead of the existing M6 order; the lane count stays at six until GH-582 lands.
+4. **GH-585: more than one resume after a peak window (same path as GH-611).** Measured reason: same
+   path as GH-611. Rule: runs after GH-611, because tickets that share a declared path run one after the
+   other.
+5. **GH-614: the hour bound of the gate battery follows the measured battery time.** Measured reason:
+   5 batteries lost to the bound on 2026-12-17. Rule: ahead of the existing M6 order; the lane count
+   stays at six until GH-582 lands.
+6. **GH-615: the other wall-clock budgets.** Measured reason: 13 of 22 recorded runs missed in the
+   window. Rule: ahead of the existing M6 order; the lane count stays at six until GH-582 lands.
+7. **GH-582: at most two batteries per host, then GH-596 re-admit after an environmental stop.**
+   Measured reason: 3 stops, 26.5 lane-hours, waited for a quiet host or a battery slot. Rule: GH-596
+   runs after GH-582, because tickets that share a declared path run one after the other; the lane count
+   stays at six until GH-582 lands.
+8. **GH-597: one battery per lane, started by the runner.** Measured reason: 93 `verify gates` calls
+   for 22 recorded runs. Rule: ahead of the existing M6 order; the lane count stays at six until GH-582
+   lands.
+9. **GH-594: the read path of the hot verbs.** Measured reason: the short verbs take 8 to 20 seconds
+   each. Rule: ahead of the existing M6 order; the lane count stays at six until GH-582 lands.
+10. Then the existing M6 order of the plan, unchanged.
+
+The 2026-12-20 owner priority note adds three open high-priority M6 tickets after these ten items and
+before the existing M6 order: GH-628, GH-629 and GH-630. Preferred order: GH-627 is already delivered;
+GH-628 runs after the delivered GH-627; GH-629 runs alongside GH-630; GH-630 runs after GH-611. The
+tracker stays canonical for priority.
+
 ### 6.1 The rule
 
 A lane stays on its stream, or its line, until that has no ready ticket. A lane that frees joins the first row of
