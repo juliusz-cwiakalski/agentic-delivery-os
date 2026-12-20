@@ -214,6 +214,12 @@ export const EXPECTED_ALLOWLIST: readonly ExpectedAllowlist[] = [
     path: "doc/changes/2026-12/2026-12-16--GH-545--queue-park-recovery-fence/events.jsonl",
     rules: ["private.absolute-user-path"],
   },
+  {
+    id: "gh-614-capsule-obligation-run-paths",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-19--GH-614--gate-battery-bound-and-timed-out-record/events.jsonl",
+    rules: ["private.absolute-user-path"],
+  },
 ];
 
 export const fixtureEntry = (index: number, className: string, length = 8): EntryLike => ({

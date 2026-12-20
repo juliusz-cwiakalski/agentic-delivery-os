@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 112
-generatedBy: "contract set@0.1.0"
+revision: 113
+generatedBy: "contract path-sync@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
 changeType: "fix"
@@ -316,6 +316,8 @@ work:
         - "packages/cli/src/commands/verify-gates.ts"
         - "tests/behaviour/workflow-guard-completion.test.ts"
         - "tests/fixtures/events/state-additivity-baseline.json"
+        - "scripts/checks/privacy-literals.registry.json"
+        - "tests/fixtures/privacy-literals/registry.ts"
       steps:
         - id: "PH-05-S01"
           action: "Create `.changeset/gh-614-quality-gates-bound-minor.md` listing @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp, @delivery-os/opencode at minor first; run all cited proof and invariant commands (cmd-quality-gates-evidence, cmd-suite-map-contract, cmd-operator-invariance, cmd-capsule-contract, cmd-preflight-pass, cmd-acceptance, cmd-t5-current-truth, cmd-gates-output, cmd-gates-persistence, cmd-gates-lifecycle, cmd-content-inventory, cmd-port-inventory, cmd-docs, cmd-typecheck) exit 0; confirm lifecycle/persistence green, operator baseline 138, reconciled docs (incl feature-state-layer) satisfy spec reconciliation."

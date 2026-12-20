@@ -1611,7 +1611,7 @@ export const evaluateQualityGateEvidence = (input: {
 /** Where the resolved quality-gates bound came from. */
 export type QualityGatesBoundOrigin = "configured" | "adaptive" | "default";
 
-/** The largest timeout a Node/Bun timer can represent without overflowing (2^31 - 1). */
+/** The largest timeout a runtime timer can represent without overflowing (2^31 - 1). */
 const QUALITY_GATES_MAX_TIMER_MS = 2_147_483_647;
 
 /** The pure quality-gates bound resolution result. */
