@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-597"
-revision: 13
+revision: 14
 generatedBy: "contract revise@0.1.0"
 title: "One gate battery per lane at a time, started by the runner"
 kind: "feature"
