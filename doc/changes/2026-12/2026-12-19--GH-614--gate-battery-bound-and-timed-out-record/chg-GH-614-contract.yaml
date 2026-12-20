@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 110
+revision: 111
 generatedBy: "contract revise@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
@@ -129,7 +129,7 @@ work:
         - "tests/acceptance/capsule-additive-keys.acceptance.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Extend tests/acceptance/capsule-additive-keys.acceptance.test.ts first with the data acceptance cases: a gate.outcome payload carrying required gateSet, headSha, gates plus elapsedMs and steps [{step, verdict}] is accepted by the strict capsule runtime and parsed preserving both fields while an undeclared key is refused capsule.invalid-vocabulary, and a timed-out quality-gates run carries elapsedMs and finished steps in the error detail and gate.outcome payload with unchanged-head duplicate behavior; the acceptance author edits only the declared acceptance test path and records the expected-red acceptance base leg once with jaiship obligation run GH-614 --leg base --scope acceptance."
+          action: "Extend tests/acceptance/capsule-additive-keys.acceptance.test.ts first with data acceptance cases: gate.outcome with required gateSet, headSha, gates plus elapsedMs and steps [{step, verdict}] accepted by strict capsule runtime and parsed preserving both while an undeclared key is refused capsule.invalid-vocabulary; a timed-out quality-gates run carries elapsedMs and finished steps in error detail and gate.outcome payload with unchanged-head duplicate; edit only the declared acceptance path and record expected-red base leg once with jaiship obligation run GH-614 --leg base --scope acceptance."
           verify: [{cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-typecheck"}]
       dependsOn: []
