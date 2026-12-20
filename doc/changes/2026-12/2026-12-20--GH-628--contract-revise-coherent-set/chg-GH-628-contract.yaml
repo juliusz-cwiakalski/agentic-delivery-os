@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-628"
-revision: 4
+revision: 5
 generatedBy: "contract revise@0.1.0"
 title: "Land one finding's coherent contract revise set in one call with named form refusals"
 kind: "fix"
@@ -130,21 +130,27 @@ work:
         nextInputs: ["Authored contract-author wording and generated counterpart read by PH-04 TC-06 verification"]
     - id: "PH-02"
       title: "Implement multi-section revise and named refusals"
-      goal: "The revise write accepts a `sections` list of section edits applied in order as one revision preserving every identifier beside the unchanged single-section form, one invalid item refuses the whole write with the invariant gate and impact scan over the whole set, and a refused contract form names the failing field or key and accepted values in the human and JSON summary; TC-01, TC-04 and TC-05 in tests/behaviour/contract-cli-revise.test.ts and TC-02 and TC-03 in tests/behaviour/contract-write-refusals.test.ts pin AC-01 through AC-04 while cmd-revise, cmd-refusals, cmd-tx and the ts-typecheck gate stay green."
+      goal: "The revise write accepts a `sections` list of section edits applied in order as one revision preserving every identifier beside the unchanged single-section form, one invalid item refuses the whole write with the invariant gate and impact scan over the whole set, and a refused contract form and document-level undeclared field name the failing field or key and accepted keys in the human and JSON summary; TC-01, TC-04 and TC-05 in tests/behaviour/contract-cli-revise.test.ts and TC-02 and TC-03 in tests/behaviour/contract-write-refusals.test.ts pin AC-01 through AC-04 while cmd-revise, cmd-refusals, cmd-tx and the ts-typecheck gate stay green."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04"]
       paths:
         - "packages/core/src/domain/contract-write.ts"
+        - "packages/core/src/domain/contract-document.ts"
         - "packages/cli/src/commands/contract.ts"
         - "tests/behaviour/contract-cli-revise.test.ts"
         - "tests/behaviour/contract-write-refusals.test.ts"
+        - {path: "tests/behaviour/contract-schema.test.ts", access: "read"}
+        - {path: "tests/behaviour/contract-write-budget.test.ts", access: "read"}
       steps:
         - id: "PH-02-S01"
-          action: "In packages/core/src/domain/contract-write.ts extend ContractWriteForm and parseContractWriteForm with a `sections` ordered list of edit entries each accepting `{section, list, item, items, supersedes}` and close the revise form key set so an undeclared top-level or entry key is refused change.schema.invalid at form.<key> or form.sections[<i>].<key> naming the key and accepted keys; make a missing section name the accepted section keys and an unknown section name the value and accepted section keys; apply entries in order against one working document inside the single write transaction, preserve every existing identifier, allocate new ones above history, bump the revision once, record sections as distinct written section names in first-written order, and run the existing parse, invariant gate and impact scan over the resulting whole document; keep single-section revise forms and messages unchanged."
+          action: "In packages/core/src/domain/contract-write.ts extend ContractWriteForm and parseContractWriteForm with a `sections` ordered list of edit entries each accepting `{section, list, item, items, supersedes}` and close the revise form key set so an undeclared top-level or entry key is refused change.schema.invalid at form.<key> or form.sections[<i>].<key> naming the key and accepted keys; make a missing section name the accepted section keys and an unknown section name the value and accepted section keys; apply entries in order against one working document inside the single write transaction, preserve every existing identifier, allocate new ones above history, bump the revision once, record sections as distinct written section names in first-written order, and run the existing parse, invariant gate and impact scan over the resulting whole document. In packages/core/src/domain/contract-document.ts make createValidator.object's undeclared-field refusal detail name the undeclared field and its accepted keys. Preserve single-section revise landed-write results, refusal codes and existing detail substrings while adding the named field and accepted-key summary context required by AC-03 and DEC-02."
           paths:
             - "packages/core/src/domain/contract-write.ts"
+            - "packages/core/src/domain/contract-document.ts"
+            - {path: "tests/behaviour/contract-schema.test.ts", access: "read"}
+            - {path: "tests/behaviour/contract-write-budget.test.ts", access: "read"}
           verify: [{cite: "cmd-refusals"}, {gate: "ts-typecheck"}]
         - id: "PH-02-S02"
-          action: "In packages/cli/src/commands/contract.ts update reviseHandler to pass the revise verb to the form parser, accept `sections` forms without --section or --id, refuse combining `sections` with --section or --id naming the accepted shape, include the accepted section keys on the missing-section refusal, and make refusalOf include the failing field in the error summary so human stderr and the --json envelope name the field or key and accepted values; keep single-section --section/--id revise unchanged."
+          action: "In packages/cli/src/commands/contract.ts update reviseHandler to pass the revise verb to the form parser, accept `sections` forms without --section or --id, refuse combining `sections` with --section or --id naming the accepted shape, include the accepted section keys on the missing-section refusal, and make refusalOf include the failing field in the error summary so human stderr and the --json envelope name the field or key and accepted values; preserve single-section --section/--id revise landed-write results, refusal codes and existing detail substrings while its refusals gain the named field and accepted-key summary context required by AC-03 and DEC-02."
           paths:
             - "packages/cli/src/commands/contract.ts"
           verify: [{cite: "cmd-revise"}, {cite: "cmd-refusals"}, {gate: "ts-typecheck"}]
@@ -159,7 +165,7 @@ work:
             - "tests/behaviour/contract-write-refusals.test.ts"
           verify: [{cite: "cmd-refusals"}, {cite: "cmd-tx"}, {gate: "ts-typecheck"}]
         - id: "PH-02-S05"
-          action: "Add TC-04 to tests/behaviour/contract-cli-revise.test.ts driving the shipped entrypoint in human and --json modes for an undeclared form key, a revise form with no section and an unknown section name, asserting each human stderr and --json envelope summary names the failing field or key and accepted revise form keys or accepted section keys `goal, criteria, facts, decisions, proofs, work, flags` while writing zero bytes."
+          action: "Add TC-04 to tests/behaviour/contract-cli-revise.test.ts driving the shipped entrypoint in human and --json modes for an undeclared form key, a revise form item carrying an undeclared field parsed by contract-document.ts, a revise form with no section and an unknown section name, asserting each human stderr and --json envelope summary names the failing field or key and accepted revise form keys or accepted item keys or accepted section keys `goal, criteria, facts, decisions, proofs, work, flags` while writing zero bytes."
           paths:
             - "tests/behaviour/contract-cli-revise.test.ts"
           verify: [{cite: "cmd-revise"}, {gate: "ts-typecheck"}]
