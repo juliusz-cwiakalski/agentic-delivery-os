@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-630"
-revision: 29
+revision: 30
 generatedBy: "contract revise@0.1.0"
 title: "Bound queue claim and mutation fence reads to live queue state"
 kind: "fix"
@@ -121,7 +121,7 @@ work:
             - "tests/behaviour/queue-lane-lease-read-cost.test.ts"
           verify: [{cite: "cmd-queue-bounded"}]
         - id: "PH-01-S02"
-          action: "Implement in packages/core/src/app/queue.ts the bounded fenced read per DEC-01/DEC-07: shared helper takes the pre-fence snapshot outside the fence (evidence.recordCount as ledger last sequence G) and reconciles under the fence via store.readRecentRecords (queue-routed prefixes; delivered prefix fallback only when absent) with one per-fence-evaluation window-alignment state; replace every fence-held whole-ledger read in mutateIntent, removals, claim/renew/release, reconcileQueueLeases and park paths; bridge exhaustion terminates claimDispatchLease via internal retry-stop signal while fence contention keeps retryBudgetMs; add optional snapshot inputs on removeQueueEntryWithinFence and queueRemovalForCloseout, wire packages/cli/src/edge.ts, add recent-read modes to readDispatchLaneSyncs (dispatch.lane-syncs:) and readDispatchLanes (dispatch.lanes:) in dispatch-ledger.ts; keep public history reads whole-ledger and verdicts in-fence."
+          action: "Implement in packages/core/src/app/queue.ts the bounded fenced read per DEC-01/DEC-07: shared helper takes the pre-fence snapshot outside the fence (evidence.recordCount as ledger last sequence G) and reconciles under it via store.readRecentRecords (queue-routed prefixes; prefix fallback only when absent) with one per-fence-evaluation alignment state; replace fence-held whole-ledger reads in mutateIntent, removals, claim/renew/release, reconcileQueueLeases and park paths; bridge exhaustion ends claimDispatchLease (internal retry-stop) while fence contention keeps retryBudgetMs; add optional snapshot inputs on removeQueueEntryWithinFence and queueRemovalForCloseout, wire packages/cli/src/edge.ts, add recent-read modes in dispatch-ledger.ts (dispatch.lane-syncs:, dispatch.lanes:); keep public history reads whole-ledger."
           paths:
             - "packages/core/src/app/queue.ts"
             - "packages/core/src/app/dispatch-ledger.ts"
