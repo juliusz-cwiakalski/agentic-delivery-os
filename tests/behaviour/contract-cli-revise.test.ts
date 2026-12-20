@@ -483,10 +483,29 @@ describe("TC-06 contract-author definitions name the multi-section sections revi
     if (to < 0) throw new Error(`missing end marker ${end}`);
     return rest.slice(0, to);
   };
+  // The plugin regeneration test deletes and rewrites the generated tree in
+  // place; wait for a complete generated file rather than reading it mid-write.
+  const readSettled = (relative: string): string => {
+    const path = join(process.cwd(), relative);
+    const deadline = Date.now() + 4_000;
+    let previous = "";
+    while (Date.now() < deadline) {
+      let current = "";
+      try {
+        current = readFileSync(path, "utf8");
+      } catch (error) {
+        if ((error as { readonly code?: unknown }).code !== "ENOENT") throw error;
+      }
+      if (current.length > 0 && current === previous) return current;
+      previous = current;
+      Bun.sleepSync(10);
+    }
+    return readFileSync(path, "utf8");
+  };
 
   for (const definition of DEFINITIONS) {
     test(`${definition} names the multi-section sections revise form in each carrier`, () => {
-      const text = readFileSync(join(process.cwd(), definition), "utf8");
+      const text = readSettled(definition);
       expect(normalize(text)).not.toContain("where the grammar permits");
 
       const disposition = normalize(
