@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-630"
-revision: 53
-generatedBy: "contract add@0.1.0"
+revision: 54
+generatedBy: "contract set@0.1.0"
 title: "Bound queue claim and mutation fence reads to live queue state"
 kind: "fix"
 changeType: "fix"
@@ -210,6 +210,7 @@ work:
         required: false
         nextInputs: []
   commands:
+    - {name: "cmd-queue-park", spec: {argv: ["bun", "test", "tests/behaviour/queue-park.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-queue-bounded", spec: {argv: ["bun", "test", "tests/behaviour/queue-lane-lease-read-cost.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-queue-regression", spec: {argv: ["bun", "test", "tests/behaviour/queue-lease.test.ts", "tests/behaviour/dispatch-lane-overlap-admission.test.ts", "tests/behaviour/queue-graph.test.ts", "tests/behaviour/queue-claim-single-flight.test.ts", "tests/behaviour/queue-remove-atomicity.test.ts", "tests/behaviour/closeout-queue-removal-cost.test.ts", "tests/behaviour/queue-lane-lease-read-cost.test.ts", "tests/behaviour/state-batch-fence.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
