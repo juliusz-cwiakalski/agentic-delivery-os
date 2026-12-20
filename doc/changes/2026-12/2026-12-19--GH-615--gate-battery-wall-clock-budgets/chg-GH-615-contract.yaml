@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-615"
-revision: 53
-generatedBy: "contract set@0.1.0"
+revision: 54
+generatedBy: "contract path-sync@0.1.0"
 title: "Serialize wall-clock budget tests, declare test timeouts and inject the park clock"
 kind: "fix"
 changeType: "fix"
@@ -164,7 +164,6 @@ work:
         - "tests/boundaries/"
         - "tests/checks/"
         - "tests/conformance/"
-        - "tests/fixtures/"
         - "tests/gate/"
         - "tests/golden/"
         - "tests/structure/"
@@ -228,7 +227,6 @@ work:
       criteria: ["AC-04"]
       paths:
         - "tests/behaviour/daemon-foreground-stop-latency.test.ts"
-        - "tests/behaviour/projects-performance.test.ts"
       steps:
         - id: "PH-04-S01"
           action: "Characterization first: run cmd-daemon-latency and cmd-projects-performance green on base. In tests/behaviour/daemon-foreground-stop-latency.test.ts keep the five-sample shape and 250 ms/1 000 ms budgets, declare a 60 000 ms timeout and make both failure messages name measured maximum, budget and timeout with per-sample JSON; in tests/behaviour/projects-performance.test.ts keep the 120 000 ms timeout and p95 budgets, and make each p95 failure message name measured p95, budget and timeout. Keep dispatch-parity-battery's 60 000 ms timeouts unchanged and re-run both commands green."
@@ -243,30 +241,17 @@ work:
       goal: "The four docs state the wall-clock budget serial section (main child restating bunfig ignore patterns plus final serial child, runner-side existence check for a missing declared path, declared order not execution, host residual), explicit per-test timeout policy covering direct and import-reached spawns, accepting both forms with the 30 000 ms floor on new declarations, injected-clock park determinism coverage and observability (measured value, budget and timeout for the declared wall-clock budget assertions), cite TDR-0097 where they state the policy, with front matter last_updated: 2026-12-19 and related_changes including GH-615 where declared; the already-committed companion record doc/decisions/TDR-0097-serial-wall-clock-budget-section-and-test-timeouts.md (Proposed) and its committed row/paragraph in doc/decisions/00-index.md are declared read-only and left unchanged by implementation."
       criteria: ["AC-05"]
       paths:
-        - "doc/spec/features/feature-peak-pausing.md"
-        - "doc/spec/features/feature-quality-gates-and-pr.md"
-        - "doc/spec/nonfunctional.md"
-        - ".ai/rules/testing-strategy.md"
         - {path: "doc/decisions/TDR-0097-serial-wall-clock-budget-section-and-test-timeouts.md", access: "read"}
         - {path: "doc/decisions/00-index.md", access: "read"}
       steps:
         - id: "PH-05-S01"
           action: "Update doc/spec/features/feature-peak-pausing.md section 10 to state the injected-clock park decision coverage (TC-POL-CFG-003 in tests/behaviour/provider-policy-adoption.test.ts and peak-pause hermeticity) and the wall-clock budget serial section/timeout policy including the runner-side existence check, import-reached timeout rule, host/load residual and state-fence-wait outside the list; cite TDR-0097 and reconcile front matter last_updated: 2026-12-19 and links.related_changes including GH-615."
-          paths:
-            - "doc/spec/features/feature-peak-pausing.md"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-05-S02"
           action: "Update doc/spec/features/feature-quality-gates-and-pr.md for the two-phase battery (main child restating bunfig tmp/**, node_modules/** and **/dist/** via repeated --path-ignore-patterns, runner existence check, final --max-concurrency=1 child, one pre-check, merged timing rows, first non-zero exit, declared order not execution, host residual) and timeout policy (both forms, import reach, 30 000 ms floor, TDR-0097). Update doc/spec/nonfunctional.md NFR-TOOL-003 with the serial section, timeout policy, observability and host residual, and .ai/rules/testing-strategy.md battery reporting and timeout rule. Reconcile last_updated: 2026-12-19 and related_changes including GH-615; cite TDR-0097."
-          paths:
-            - "doc/spec/features/feature-quality-gates-and-pr.md"
-            - "doc/spec/nonfunctional.md"
-            - ".ai/rules/testing-strategy.md"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-05-S03"
           action: "Confirm the already-committed doc/decisions/TDR-0097-serial-wall-clock-budget-section-and-test-timeouts.md (Proposed; fourth reading matching contract rev50 at 41744fcbd) and its row/paragraph in doc/decisions/00-index.md (updated in 41744fcbd) remain unchanged and read-only; implementation edits neither file. Ensure the four reconciled docs cite TDR-0097 and state the corrected mechanics (runner-side missing-path check, bunfig ignore restatement, declared order not execution, host residual, both timeout forms, import reach, 30 000 ms floor, observability); run cmd-docs green."
-          paths:
-            - {path: "doc/decisions/TDR-0097-serial-wall-clock-budget-section-and-test-timeouts.md", access: "read"}
-            - {path: "doc/decisions/00-index.md", access: "read"}
           verify: [{cite: "cmd-docs"}]
       verify: [{cite: "cmd-docs"}]
       dependsOn: ["PH-03", "PH-04"]
@@ -279,8 +264,6 @@ work:
       goal: "tests/checks/doc-conformance.test.ts pins the GH-615 corrected wall-clock serial section (bunfig ignore restatement, runner-side existence check for a missing declared path, declared order not execution, host residual), daemon and projects-performance latency timeout/observability, per-test timeout policy covering direct and import-reached spawns accepting both forms with the 30 000 ms floor on new declarations, reconciled docs citing TDR-0097 and the already-committed companion record/index declared read-only; .changeset/gh-615-gate-battery-wall-clock-budgets-minor.md declares the five fixed packages at minor; the release and spec-reconciliation obligations are verified through cmd-docs, cmd-typecheck and the aggregate ts-aggregate gate green; the readiness-review round-1 artifacts are already committed in cef33375e and declared read-only, the round-2 artifacts are already committed in eeae884f and declared read-only with content unchanged, and the round-3 artifacts are already committed in f98812782 and declared read-only with content unchanged."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06"]
       paths:
-        - {path: ".changeset/gh-615-gate-battery-wall-clock-budgets-minor.md", edit: "add"}
-        - "tests/checks/doc-conformance.test.ts"
         - {path: "doc/spec/features/feature-peak-pausing.md", access: "read"}
         - {path: "doc/spec/features/feature-quality-gates-and-pr.md", access: "read"}
         - {path: "doc/spec/nonfunctional.md", access: "read"}
@@ -300,13 +283,9 @@ work:
       steps:
         - id: "PH-06-S01"
           action: "Add .changeset/gh-615-gate-battery-wall-clock-budgets-minor.md declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body covering the serial budget section, per-test timeout policy with 30 000 ms floor, injected park clock and reconciled docs/TDR-0097; do not hand-edit package versions."
-          paths:
-            - {path: ".changeset/gh-615-gate-battery-wall-clock-budgets-minor.md", edit: "add"}
           verify: [{gate: "ts-aggregate"}]
         - id: "PH-06-S02"
           action: "Extend tests/checks/doc-conformance.test.ts with GH-615 cases (TC-04, TC-05) after PH-05: assert the four docs state the two-phase battery, timeout policy (both forms, import reach, 30 000 ms floor), injected-clock park coverage, observability and TDR-0097 citation, with reconciled front matter; assert the daemon 60 000 ms and projects-performance 120 000 ms timeouts, preserved budgets and failure messages naming measured max/p95, budget and timeout; assert parity's 60 000 ms timeout, the declared list with state-fence-wait outside and bunfig restatement; include negative controls and run cmd-docs green."
-          paths:
-            - "tests/checks/doc-conformance.test.ts"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-06-S03"
           action: "Verify release and spec reconciliation: run cmd-gate-suite, cmd-park-clock, cmd-daemon-latency, cmd-projects-performance, cmd-peak-suite, cmd-docs and cmd-typecheck green; confirm the five-package minor changeset with testkit absent; confirm TDR-0097 and its 00-index row committed in 41744fcbd are unchanged and read-only; confirm the changed docs reconcile the behaviour and cite TDR-0097; confirm readiness-review iter-1 (cef33375e), iter-2 (eeae884f) and iter-3 (f98812782) artifacts stay unchanged and read-only; run ts-aggregate (pnpm check) exit 0; rollback reverts runner, tests, docs and changeset commits without rewriting TDR-0097 or its index row."
