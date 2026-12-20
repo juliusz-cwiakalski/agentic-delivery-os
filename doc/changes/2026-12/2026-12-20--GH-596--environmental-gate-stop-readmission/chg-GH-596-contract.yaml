@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-596"
-revision: 3
-generatedBy: "contract set@0.1.0"
+revision: 4
+generatedBy: "contract revise@0.1.0"
 title: "Re-admit environmental gate stops when the host is quiet"
 kind: "feature"
 changeType: "feat"
@@ -276,7 +276,7 @@ work:
         - "tests/checks/doc-conformance.test.ts"
         - {path: ".changeset/gh-596-environmental-gate-stop-readmission-minor.md", edit: "add"}
         - {path: "doc/decisions/TDR-0097-environmental-gate-stop-readmission-amends-tdr-0052-c-1.md", edit: "add"}
-        - "doc/decisions/00-index.md"
+        - {path: "doc/decisions/00-index.md", access: "read"}
         - {path: "doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/readiness-review/readiness-iter-1.md", access: "read"}
         - {path: "doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/readiness-review/findings-iter-1.yaml", access: "read"}
       steps:
@@ -304,7 +304,7 @@ work:
           action: "Keep doc/decisions/TDR-0097-environmental-gate-stop-readmission-amends-tdr-0052-c-1.md and its doc/decisions/00-index.md row plus the readiness-review iteration 1 and findings files declared and staged for the artifact commit without rewriting TDR-0097's substance; the decision record remains Proposed and cites TDR-0052 C-1/DC-2 and TDR-0049 DC-2 amendments."
           paths:
             - {path: "doc/decisions/TDR-0097-environmental-gate-stop-readmission-amends-tdr-0052-c-1.md", edit: "add"}
-            - "doc/decisions/00-index.md"
+            - {path: "doc/decisions/00-index.md", access: "read"}
             - {path: "doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/readiness-review/readiness-iter-1.md", access: "read"}
             - {path: "doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/readiness-review/findings-iter-1.yaml", access: "read"}
           verify: [{cite: "cmd-docs"}]
