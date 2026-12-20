@@ -1,0 +1,151 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-597
+branch: feat/GH-597/one-gate-battery-per-lane
+contract_revision: 28
+round:
+  reader: reviewer
+  number: 2
+  verdict: pass
+  verdict_commit: b62dc071af7f6cc47c0b82a0e28a337738855c00
+  closed: [RFIND-17, RFIND-18]
+  further_round_allowed: "not requested; no material finding stands"
+  second_seat: none
+  second_seat_reason: "the change's flags are contract, thin-coverage, irreversible and protected-path; only security adds a second seat"
+candidate: 2b05fc15379cad092a9fca75f2e3e66818f6bebf
+reviewed_tree: c3a3fa8323f92197a2433433933341124b6dc91a
+verdict_tree: fb0fcaff50292b912e5cb1e86c2ec323f6b0c57b
+merge_base: 092680a0989a9526c5c90cf37070c194c9827f00
+status: PASS
+summary: >-
+  Local review round 2 of GH-597 at contract revision 28, candidate 2b05fc153
+  (merge base 092680a09, candidate tree c3a3fa83). Both round 1 findings are
+  fixed and closed by the round 2 pass verdict: RFIND-17 (material coverage) is
+  settled by the fresh candidate PASS of PROOF-06 (3/3, dedicated dependency-free
+  tests/structure/gh-597-changeset.test.ts asserting the exact GH-597 changeset
+  and five-package minor front matter), the fresh base leg FAIL red
+  (assertion-failure, expectedOnBase red), the killed removal mutation (exit 1
+  under `obligation mutate --removal`, not survived), and a direct rerun with the
+  test present and the changeset absent (0 pass / 3 fail); RFIND-18 (useful code)
+  is settled by the ownership-guarded release in createVerifyGatesBatteryGuard
+  (re-reads and parses the marker, unlinks only on matching lane/mode/startedAtMs,
+  missing no-op, unreadable/corrupt/foreign untouched) and its new lifecycle
+  cases. Fresh candidate obligations pass for PROOF-01 (36/36), PROOF-02 (29/29),
+  PROOF-03 (29/29), PROOF-05 (167/167) and PROOF-06 (3/3) with available
+  tool-observed evidence bodies; PROOF-04 cites off-allowlist ts-aggregate
+  (requiredForMerge false) and stays owed to phase 9/CI. No new findings; plan,
+  scope and docs conform, preflight exits 0, and the definition of done reads
+  met. Next: PROCEED to the gates battery via @runner.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+spec_compliance_note: >-
+  AC-01..AC-05 are established by fresh candidate PASSes on 2b05fc153 with
+  available evidence bodies (PROOF-01 36/36 1c31c0b5; PROOF-02 29/29 76f98011;
+  PROOF-03 29/29 98fbf0a9; PROOF-05 167/167 6e8909cc; PROOF-04 ts-aggregate off
+  allowlist, requiredForMerge false, owed to phase 9/CI). AC-06 is established:
+  PROOF-06 candidate PASS 3/3 6c1e1c98, base leg FAIL red assertion-failure
+  d8ee73a0 (expectedOnBase red), removal mutation killed d4d233ce (exit 1), and
+  a direct missing-changeset rerun fails 0 pass / 3 fail. Base legs for
+  PROOF-01/02/03/05 were not re-run in round 2 and remain the round-1 ERROR
+  unresolved-import (dependency-less base materialization, accepted out-of-scope
+  RFIND-19/RFIND-20); no criterion rests on them because each has a fresh
+  candidate PASS.
+plan_compliance: PASS
+plan_status: ALL_STEPS_DONE
+plan_audit:
+  open_phases: []
+  evidence_missing: []
+  scope_deviation: []
+  notes:
+    - "All 14 declared steps (PH-01..PH-05) carry step.done events; PH-05-S01 2026-12-20T12:45:31Z and PH-05-S02 2026-12-20T12:45:38Z. pm-notes carry per-phase entries naming each phase id, its commits and test results, including the revision 28 / PH-05 entry."
+    - "`jaiship plan validate GH-597` answers valid (yaml:chg-GH-597-contract.yaml, tier full, readyForDevelopment=true); `jaiship workflow status GH-597` and `workflow next GH-597` read state gates, agent runner, guards review verdict stands / gates green after this round."
+    - "Scope audited by read-only `git diff --name-only main-tools...HEAD` (40 changed paths): 32 outside the change folder, all declared in contract phases PH-01..PH-05; 8 inside the change folder (contract, open-items, pm-notes, events, three readiness records, review-iter-1); no undeclared path and no test-configuration or CI-workflow path."
+    - "Docs, prompts, generated plugin, rules and changeset are unchanged since the round-1-audited tree 243116a35 (`git diff --stat 243116a35..HEAD -- doc/spec doc/guides .opencode .ados-claude .ai .changeset` empty); remediation changed only contract rev 28, packages/cli/src/production.ts, tests/behaviour/verify-gates-lifecycle.test.ts, new tests/structure/gh-597-changeset.test.ts, events and pm-notes."
+    - "`jaiship plan diff GH-597 --against main-tools` still must not be used (RFIND-24 accepted); scope audited with git diff."
+    - "`jaiship preflight GH-597` exits 0 at 2b05fc153 (all cited commands exit 0, including cmd-changeset-gh597, cmd-changeset, cmd-verify-gates-lifecycle, cmd-verify-gates-owner-composition, cmd-typecheck); `jaiship lint change GH-597` exits 1 only with pre-existing change.map.protected at .opencode/agents/coder.md (owner sign-off not recorded; not cleared by reviewer)."
+obligations:
+  candidate_2b05fc153:
+    PROOF-01: "PASS 36/36 tests/checks/agent-role-conformance.test.ts, evidence 1c31c0b570bb4b8f85e3e8975ea5a149cc431cc9c807f36337c603beea1aadbe, body available, tool-observed"
+    PROOF-02: "PASS 29/29 tests/behaviour/verify-gates-lifecycle.test.ts, evidence 76f98011522aa07d35cf4d9dc98ec51af888851ca89147d4a1904a1f2c1f4d35, body available, tool-observed"
+    PROOF-03: "PASS 29/29 tests/behaviour/verify-gates-lifecycle.test.ts, evidence 98fbf0a9c208b5c52312f6f7386b87a9e60a4f75faf01cae310f3c4276551a97, body available, tool-observed"
+    PROOF-04: "UNATTEMPTED: cites repository gate ts-aggregate, not a policy vector; requiredForMerge=false"
+    PROOF-05: "PASS 167/167 tests/checks/doc-conformance.test.ts, evidence 6e8909cc8fe3085f7360fea6d29eacd0ea661a635f72467cfc40e4f415dc10bc, body available, tool-observed"
+    PROOF-06: "PASS 3/3 tests/structure/gh-597-changeset.test.ts, evidence 6c1e1c98d5ecff09d4f0936d002c12572532ed1f4035d8ef2de2053c2c484c19, body available, tool-observed"
+  base_leg_092680a09:
+    PROOF-06: "FAIL red, reason assertion-failure, exit 1 (test file absent in merge-base materialization, as the contract predicate expects), evidence d8ee73a02f4097515ea4f8450eff65f80593c741a17e1f3e2507d69fd48e5f49, body available, tool-observed; expectedOnBase red now met"
+    PROOF-01/02/03/05: "not re-run in round 2; round-1 statuses remain ERROR unresolved-import (dependency-less base materialization), accepted out-of-scope RFIND-19/RFIND-20"
+    PROOF-04: "refused: repository gate ts-aggregate is not a policy vector"
+mutation:
+  PROOF-06: "removal killed, status killed, exit 1, evidence d4d233ced190cd434bb86bcb8281aa60da5b8ff6cd4409bb1bb4ec7137bd0f70 (tree 2da06211), body available, tool-observed; RFIND-17 settled"
+  direct_missing_changeset: "copied tests/structure/gh-597-changeset.test.ts into an empty temp root under tmp/ with the changeset absent: exit 1, 0 pass / 3 fail (existsSync false and readChangeset missing-file error)"
+  fault_set: "none requested"
+watchlist:
+  touched:
+    - "packages/cli/src/commands/verify-gates.ts (import; PROOF-02, PROOF-03)"
+    - "packages/cli/src/edge.ts (import; PROOF-02, PROOF-03)"
+    - "packages/cli/src/production.ts (import; PROOF-02, PROOF-03)"
+    - "packages/core/src/contracts/index.ts (import; PROOF-02, PROOF-03)"
+    - "packages/core/src/contracts/verify-gates.ts (import; PROOF-02, PROOF-03)"
+    - "tests/behaviour/verify-gates-lifecycle.test.ts (test; PROOF-02, PROOF-03)"
+    - "tests/checks/agent-role-conformance.test.ts (test; PROOF-01)"
+    - "tests/checks/doc-conformance.test.ts (test; PROOF-05)"
+  owner_gate: "none from watchlist (ownerGateRequired=false; no CI workflow or test configuration path changed)"
+owner_gates:
+  reported:
+    - "protected-path: `jaiship lint change GH-597` exits 1 change.map.protected at .opencode/agents/coder.md (surface map protects the path; owner sign-off not recorded); brief reads `protected-path unmet: an owner gate when the change touches the map`"
+    - "irreversible: brief reads `irreversible unmet: sign-off`"
+  blockers_list: "empty (chg-GH-597-open-items.yaml revision 2, blockers: [])"
+  cleared_by_reviewer: false
+escalations: []
+findings: []
+settled_findings:
+  - id: RFIND-17
+    status: closed
+    category: coverage
+    materiality: material
+    round_1_severity: high
+    resolution: >-
+      Resolved by coder via PH-05-S01 (commit 62ecc9134; implementation 85f5bbcde)
+      and closed by the round 2 pass verdict b62dc071a. Fresh candidate PROOF-06
+      PASS 3/3 (6c1e1c98), base leg FAIL red (d8ee73a0), removal mutation killed
+      (d4d233ce), and direct missing-changeset rerun fails 3/3.
+  - id: RFIND-18
+    status: closed
+    category: code
+    materiality: useful
+    round_1_severity: medium
+    resolution: >-
+      Resolved by coder via PH-05-S02 (commit 600b92977; implementation 85f5bbcde)
+      and closed by the round 2 pass verdict b62dc071a. Release in
+      packages/cli/src/production.ts re-reads the marker and unlinks it only when
+      it is a valid delivery.gate-battery.v1 record with this admission's lane,
+      mode and startedAtMs; missing no-op; unreadable/corrupt/foreign untouched;
+      lifecycle test proves A's release preserves B's re-acquired marker and
+      releasing a missing marker throws nothing.
+test_coverage_gaps: []
+test_coverage_note: >-
+  Direct targeted runs at candidate 2b05fc153: tests/structure/gh-597-changeset.test.ts
+  + tests/structure/changeset-additivity.test.ts 15 pass / 0 fail;
+  tests/behaviour/verify-gates-lifecycle.test.ts + tests/behaviour/verify-gates-owner-composition.test.ts
+  42 pass / 0 fail; preflight GH-597 exit 0 (all cited commands exit 0 including
+  pnpm typecheck); plan validate valid. Remaining coverage boundary: PROOF-04
+  (ts-aggregate) is a repository gate off the command-policy allowlist
+  (requiredForMerge false) and is owed to phase 9/CI; base-leg red for
+  PROOF-01/02/03/05 is unproven by the tool's dependency-less base materialization
+  (accepted out-of-scope RFIND-19/RFIND-20).
+reviewed_at: 2026-12-20T12:55:43Z
+next_step: PROCEED
+next_step_detail: >-
+  No material finding stands; RFIND-17 and RFIND-18 are closed and the
+  definition of done reads met. Next: the runner starts the gates battery
+  (`jaiship verify gates GH-597 --quality-gates`) via @runner; the
+  protected-path owner gate at .opencode/agents/coder.md and the irreversible
+  sign-off remain open for the owner and were not cleared by the reviewer.
+  review-iter-2.yaml is written to the change folder and left for the command
+  to commit.
