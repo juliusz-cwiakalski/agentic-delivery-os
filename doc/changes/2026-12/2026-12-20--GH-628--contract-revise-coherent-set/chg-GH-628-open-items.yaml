@@ -1,10 +1,14 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-628"
-revision: 4
-generatedBy: "blockers sync@0.1.0"
+revision: 5
+generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-d434fc84d29024eb9bce526e17374a4f"
+  key: "idem-5a225a816c313517ee18934f6a563be0"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "Sync GH-628 to main-tools af250138 is refused: jaiship sync GH-628 exited 1 with sync-budget-exhausted (behind=true, baseHead=af25013824f9ddc52bf95229a88cf162bc5f494c, headBefore=50b764cf17d3adbc7ff2cc412e038c2a29b7fcd9, consumed=true, recorded=false) because the lane's one merge iteration was consumed at bb448195f. Raw git merge is outside the PM shell policy and sync --open would act on other lanes. Please provide the sanctioned sync path (engine open-sync for GH-628 or an operator sync/reset) so I can refresh obligations and take the fresh quality-gates record."
+    owner: "owner"
+    askedAt: "2026-12-21T13:38:00.146Z"
 decisions: []
