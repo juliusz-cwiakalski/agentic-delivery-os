@@ -1,0 +1,75 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-601
+branch: chore/GH-601/sqlite-record-load-measurements
+status: PASS
+summary: >-
+  Discovery spike meets every criterion AC-01..AC-10 and proof PROOF-01..PROOF-10: the fixture test
+  passes (3 pass, 198 expects; counts, pinned quantiles, same-seed determinism and materialized
+  SQLite stores asserted), all nine ticket exit items are reported honestly with method, host (H0)
+  and run count, item 9 is a named bound-fallback follow-up with the latest-wins lease rule after
+  items 1-8, both checksum p99 target misses are reported as not met, figures are aggregate-only and
+  privacy-safe, and the branch diff is change-folder-only (9 files, no production/test/script/
+  changeset edit). Checks re-run green: fixture test, state-conformance (5 pass), doc-conformance
+  (175 pass), privacy-literals (0 violations), pnpm typecheck exit 0, direct strict tsc on the three
+  new TS files exit 0, arrival and lease harness re-runs reproduced the recorded method/sample.
+  Three non-material findings recorded: hardcoded H0 host facts and default state root in the
+  reusable harness (RFIND-01), the recorded workspace typecheck does not cover the change-folder TS
+  artifacts (RFIND-02), and the PH-02 changed-path list omits open-items.yaml (RFIND-03); none fails
+  the round and no escalation flag is named.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 2
+  info: 1
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    ref: RFIND-01
+    severity: low
+    confidence: high
+    category: code
+    materiality: useful
+    location: doc/changes/2026-12/2026-12-20--GH-601--sqlite-record-load-measurements/measurement-harness.ts:41
+    message: >-
+      Reusable harness hardcodes the H0 environment: the HOST literal stamps any host with H0
+      facts, and arrival mode reads ~/.jaiship-state/projects instead of the <PREFIX>_STATE_DIR
+      override/default brand directory and silently emits an empty sample when absent while its
+      method text claims the configured state root. Recorded H0 numbers remain valid.
+    suggestion: >-
+      Detect host facts at runtime, resolve the state root with the state-scope rule, and disclose
+      an absent state root instead of emitting zero-count results.
+    suppressed: false
+  - id: F-2
+    ref: RFIND-02
+    severity: low
+    confidence: high
+    category: coverage
+    materiality: useful
+    location: doc/changes/2026-12/2026-12-20--GH-601--sqlite-record-load-measurements/measurements.md:321
+    message: >-
+      Recorded `pnpm typecheck` exit 0 does not cover the three new change-folder TS artifacts
+      because doc/changes/** belongs to no TS project; a direct strict tsc over them also exits 0,
+      so no hidden type errors exist, but the recorded gate evidence is vacuous for them.
+    suggestion: >-
+      Note the typecheck scope limit beside the recorded run or record a targeted tsc invocation.
+    suppressed: false
+  - id: F-3
+    ref: RFIND-03
+    severity: info
+    confidence: high
+    category: process
+    materiality: cosmetic
+    location: doc/changes/2026-12/2026-12-20--GH-601--sqlite-record-load-measurements/measurements.md:355
+    message: >-
+      The PH-02 changed-path list omits the tool-written chg-GH-601-open-items.yaml now in the
+      branch diff (added after PH-02 by blocker publish/answer commits); every changed path is
+      still change-folder-only.
+    suggestion: >-
+      Include open-items.yaml in the list or refer to tool-written change files generically.
+    suppressed: false
+reviewed_at: 2026-12-20T20:16:48Z
+next_step: PROCEED
