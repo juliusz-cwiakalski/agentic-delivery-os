@@ -1,0 +1,23 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-601"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-01"
+    done:
+      - "PH-01-S01: deterministic fixture generator (31 stores, 1M)"
+      - "PH-01-S02: fixture test 3 pass; counts/quantiles"
+      - "PH-01-S03: measurement harness modes for items 1-9"
+      - "PH-01-S04: measurements.md items 1-9; fallback named"
+      - "PH-01-S05: PROOF-01..10 self-check; all checks green"
+    deviations:
+      - "Item 9 named follow-up; latest-wins lease rule named"
+    openRisks: []
+    nextInputs:
+      - "Four artifacts for PH-02; feature-state-layer.md unchanged"
+    evidence:
+      - kind: "run"
+        digest: "488f554464c04ae39b29bfd05ce4c37dc9841596e241a83a628976cab394c090"
+        bytes: 209
+        runId: "step-write"
+        summary: "4 step event(s) recorded in PH-01"
