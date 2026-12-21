@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-546"
-revision: 1
-generatedBy: "contract classify@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "Archive each landed change as an annotated git tag (archive/<date>/<ref>) composed from the message templates"
 kind: "feature"
 changeType: "feat"
@@ -193,66 +193,27 @@ proofs:
 work:
   phases:
     - id: "PH-01"
-      title: "Add the archive tag message template and landing facts"
-      goal: "The message contract gains the tag channel, archive.tag operation kind, archive.tag.v1 shipped template, tag-name subject grammar and tag message trailer vocabulary; typed message context gains landing facts (squash sha, base sha, merged head sha, merged-at, branch name, change folder path, step commits with step trailers and commit count); message show archive.tag --effective --layers prints shipped and each layer diff in precedence order; message fixtures and base-green message suites pin rendering, validation, context and layers."
-      criteria: ["AC-03", "AC-09"]
+      title: "Write archive acceptance tests first"
+      goal: "Because data is active, PH-01 runs first with executor acceptance-author and dependsOn [] to author the declared acceptance carrier tests/acceptance/gh-546-archive-landed-change-tag.acceptance.test.ts (edit add, TC-29, PROOF-30, AC-17) before every coder phase, covering command-level acceptance for the capsule v5 archive.created writer and payload, credential-hit refusal with kept branch and owner blocker, merge report and event outcomes, idempotent rerun, conflicting-target refusal and archive retry/backfill outcomes; PH-01 verifies with the ts-typecheck gate only, runs the carrier inline, records the first-run base classification ERROR with unresolved-import or missing-symbol because the archive seams are absent on base (not FAIL assertion-failure), and records the acceptance base leg once with jaiship obligation run GH-546 --leg base --scope acceptance; no source file or coder path is edited and every coder phase keeps the declared acceptance path read-only."
+      criteria: ["AC-12"]
       paths:
-        - "packages/core/src/contracts/message.ts"
-        - "packages/core/src/messages/registry.ts"
-        - "packages/core/src/messages/validate.ts"
-        - "packages/core/src/messages/context.ts"
-        - "packages/core/src/messages/operation-kinds.ts"
-        - "packages/core/src/messages/render.ts"
-        - "packages/core/src/messages/layers.ts"
-        - "packages/cli/src/commands/message.ts"
-        - "tests/behaviour/message-command.test.ts"
-        - "tests/behaviour/message-context.test.ts"
-        - "tests/behaviour/message-registry.test.ts"
-        - "tests/behaviour/message-render.test.ts"
-        - "tests/behaviour/message-validation.test.ts"
-        - "tests/behaviour/message-references.test.ts"
-        - "tests/behaviour/message-landing.test.ts"
-        - "tests/behaviour/message-pr.test.ts"
-        - "tests/structure/message-registry-schema.test.ts"
-        - {path: "tests/fixtures/message/contexts/archive.tag.json", edit: "add"}
-        - {path: "tests/fixtures/message/rendered/archive.tag.md", edit: "add"}
+        - {path: "tests/acceptance/gh-546-archive-landed-change-tag.acceptance.test.ts", edit: "add"}
       steps:
         - id: "PH-01-S01"
-          action: "In packages/core/src/contracts/message.ts, packages/core/src/messages/operation-kinds.ts, registry.ts and context.ts add MESSAGE_CHANNELS tag, operation kind archive.tag, MESSAGE_OPERATION_CHANNELS archive.tag -> [tag], archive domain area names, tag message trailer keys (Change-Ref, Title, Branch, Branch-Head, Base, Squash, Request, Merged-At, Change-Folder, Steps, Commits), ArchiveTagPayload and the optional typed landing facts on MessageContext; register shipped template archive.tag.v1 whose subject renders the archive tag name and whose body/trailers render the tag message from landing facts; add tests/fixtures/message/contexts/archive.tag.json and rendered/archive.tag.md."
-          paths:
-            - "packages/core/src/contracts/message.ts"
-            - "packages/core/src/messages/operation-kinds.ts"
-            - "packages/core/src/messages/registry.ts"
-            - "packages/core/src/messages/context.ts"
-            - {path: "tests/fixtures/message/contexts/archive.tag.json", edit: "add"}
-            - {path: "tests/fixtures/message/rendered/archive.tag.md", edit: "add"}
-          verify: [{cite: "cmd-msg-registry"}, {cite: "cmd-msg-context"}, {cite: "cmd-typecheck"}]
+          action: "Author the acceptance carrier tests/acceptance/gh-546-archive-landed-change-tag.acceptance.test.ts (edit add) first before any coder phase; cover command-level acceptance for AC-17 across the capsule v5 archive.created writer and payload, credential-hit no-tag/keep-branch/owner-blocker, merge report and event outcomes, idempotent rerun, conflicting-target refusal and archive retry/backfill dry-run and apply; classify base-detecting assertions as ERROR with unresolved-import or missing-symbol; edit no source file."
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-01-S02"
-          action: "Update packages/core/src/messages/validate.ts, render.ts and layers.ts for the tag channel: subject is the rendered archive tag name matching archive/<YYYY-MM-DD>/<ref>(-N)?, require Change-Ref equal to the change ref and the declared tag message fields, keep conventional header/Refs rules for commit/pr/squash channels, keep layered resolution and message show --effective --layers behavior for archive.tag in packages/cli/src/commands/message.ts."
-          paths:
-            - "packages/core/src/messages/validate.ts"
-            - "packages/core/src/messages/render.ts"
-            - "packages/core/src/messages/layers.ts"
-            - "packages/cli/src/commands/message.ts"
-          verify: [{cite: "cmd-msg-render"}, {cite: "cmd-msg-validation"}, {cite: "cmd-msg-command"}]
+          action: "Run the acceptance carrier inline and record the first-run base classification (ERROR with unresolved-import or missing-symbol because the archive seams are absent on base, not FAIL assertion-failure) as PH-01 evidence; record the acceptance base leg once with jaiship obligation run GH-546 --leg base --scope acceptance on the merge-base tree by digest with the change test files added; cite no bun test command vector to the absent acceptance file and edit no source file."
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-01-S03"
-          action: "Extend the existing base-green message suites in place with GH-546 cases for message show archive.tag layers precedence (product and repository-committed), archive.tag.v1 rendering from landing facts, tag-channel validation refusals, context fixture and registry coverage; update pinned message tests where the channel/operation/template sets moved."
-          paths:
-            - "tests/behaviour/message-command.test.ts"
-            - "tests/behaviour/message-context.test.ts"
-            - "tests/behaviour/message-registry.test.ts"
-            - "tests/behaviour/message-render.test.ts"
-            - "tests/behaviour/message-validation.test.ts"
-            - "tests/behaviour/message-references.test.ts"
-            - "tests/behaviour/message-landing.test.ts"
-            - "tests/behaviour/message-pr.test.ts"
-            - "tests/structure/message-registry-schema.test.ts"
-          verify: [{cite: "cmd-msg-command"}, {cite: "cmd-msg-render"}, {cite: "cmd-msg-validation"}, {cite: "cmd-msg-context"}, {cite: "cmd-msg-registry"}]
-      verify: [{cite: "cmd-msg-command"}, {cite: "cmd-msg-render"}, {cite: "cmd-msg-validation"}, {cite: "cmd-msg-context"}, {cite: "cmd-msg-registry"}, {cite: "cmd-typecheck"}]
+          action: "Confirm the declared acceptance test path is accepted by the acceptance author only: coder phases PH-02 to PH-05 must not edit or commit tests/acceptance/gh-546-archive-landed-change-tag.acceptance.test.ts; record the read-only boundary as PH-01 evidence without editing source files."
+          verify: [{gate: "ts-typecheck"}]
+      verify: [{gate: "ts-typecheck"}]
       dependsOn: []
       handover:
         required: false
         nextInputs: []
+      executor: "acceptance-author"
     - id: "PH-02"
       title: "Declare the archive configuration keys"
       goal: "Add the archive branch with typed boolean archive.enabled default true and archive.sign default false to PRODUCTION_CATALOG before compaction and PRODUCTION_DEFAULTS; config resolution records layer origins so the disabling layer can be named and refuses wrong types or unknown keys; generated config artifacts and pinned key-order tests move with the catalog."
