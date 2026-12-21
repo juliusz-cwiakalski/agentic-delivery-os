@@ -1176,7 +1176,7 @@ describe("GH-556 TC-08 change-level context report", () => {
     ).not.toContain("doc/goal-only.md");
   });
 
-  test("window report aggregates latest collect runs per scope additively and preserves six keys when absent", () => {
+  test("window report aggregates latest collect runs per scope additively and preserves the delivered window keys when absent", () => {
     const fixture = makeRetroDir("report-context-window");
     fixture.scriptDeliveryChanges([
       change("GH-232", "2026-11-06T10:00:00Z"),
@@ -1411,7 +1411,7 @@ describe("GH-556 TC-08 change-level context report", () => {
       )
       .map((record) => record.traceId);
     expect(contextTraceIds.length).toBeGreaterThan(0);
-    expect(data.evidenceRefs).toEqual([...contextTraceIds, "landing-shadow:unreadable"]);
+    expect(data.evidenceRefs).toEqual(["landing-shadow:unreadable", ...contextTraceIds]);
 
     const omitted = makeRetroDir("report-context-window-omitted");
     omitted.scriptDeliveryChanges([change("GH-232", "2026-11-06T10:00:00Z")]);
