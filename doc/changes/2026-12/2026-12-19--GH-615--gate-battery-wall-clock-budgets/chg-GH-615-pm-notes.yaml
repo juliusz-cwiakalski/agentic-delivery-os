@@ -193,3 +193,6 @@ notes:
   - text: "Retro (gate run 9): verify gates inherited the stripped non-login PATH and failed exit 127 after a 35-minute slot wait; explicitly prepend the toolchain PATH (/home/juliusz/.local/bin:/home/juliusz/.bun/bin:/home/juliusz/.local/share/pnpm:/home/juliusz/.nvm/versions/node/v24.11.1/bin) to every gate invocation. A waiting gate invocation is cancelled as behind-base when main-tools advances, so re-sync before starting a long-waiting gate record."
     type: retro
     date: "2026-12-21"
+  - text: "Sync af2501382 (GH-601, current origin/main-tools) merged cleanly into branch at 04fae51ce (no conflicts; 10 files added). Sync merge complete. Base-leg obligations attempted on new merge base af2501382 for PROOF-01/02/03/04/05/07/08 (ERROR redKind unresolved-import \u2014 materialized base tree has no node_modules; recorded harness limitation); candidate obligations at 04fae51ce all PASS: PROOF-01=e2adb11d, PROOF-02=b2f7584a, PROOF-03=09305d22, PROOF-04=a1689c80, PROOF-05=02fe1b23, PROOF-07=bf2f67f7, PROOF-08=2e64fb17; criteriaProved=true. Pending events/notes committed before final refresh on the resulting HEAD, then exactly one fresh verify gates run with toolchain PATH + lane env/shim."
+    type: info
+    date: "2026-12-21"
