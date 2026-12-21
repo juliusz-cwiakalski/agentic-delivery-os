@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-639"
 revision: 3
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "A full gate battery finishes in at most 24 minutes through parallel test workers and slow-suite fixes"
 kind: "feature"
 changeType: "perf"
@@ -302,7 +302,7 @@ work:
     - {path: "doc/spec/features/feature-provider-engine.md", reason: "The word Placement in this provider-engine page is unrelated prose; scripts/gate/battery-durations.ts exports the affected-suite Placement type, so the page does not pin this change and is not modified."}
     - {path: "doc/spec/features/feature-dispatch-engine.md", reason: "The word Placement in this dispatch-engine page is unrelated prose; scripts/gate/battery-durations.ts exports the affected-suite Placement type, so the page does not pin this change and is not modified."}
 flags:
-  active: []
+  active: ["environment-bound"]
   removed: []
   risks: []
 notes:
