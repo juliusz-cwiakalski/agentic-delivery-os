@@ -742,8 +742,8 @@ const COMPACTION_OVERRIDE_FIELD = {
 const ARCHIVE_BRANCH = {
   type: "object",
   fields: {
-    enabled: { type: "boolean" },
-    sign: { type: "boolean" },
+    enabled: { type: "boolean", env: true, flag: "--archive-enabled" },
+    sign: { type: "boolean", env: true, flag: "--archive-sign" },
   },
 } as const satisfies CatalogField;
 

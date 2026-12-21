@@ -49,6 +49,8 @@ describe("TC-CONFIG-023 pure root API and unchanged composition declaration", ()
       "daemon",
       "coordinator",
       "poll",
+      // GH-546: the archive tag config branch before compaction.
+      "archive",
       "compaction",
     ]);
     expect(PRODUCTION_CATALOG.provider.type).toBe("object");
@@ -139,6 +141,8 @@ describe("TC-BACKLOG-009 no configuration surface is added for the mapping or th
       "daemon",
       "coordinator",
       "poll",
+      // GH-546: the archive tag config branch before compaction.
+      "archive",
       "compaction",
     ]);
     expect(Object.keys(PRODUCTION_CATALOG).filter((key) => /adapter/iu.test(key))).toEqual([]);
@@ -315,6 +319,25 @@ describe("TC-02 the typed tiers and evidence-path declarations refuse every ille
       if (!read.ok) expect(read.code).toBe("config.value.invalid");
     }
     expect(evidencePathViolations("doc/changes/").length).toBeGreaterThan(0);
+  });
+});
+
+describe("GH-546 archive config branch contract", () => {
+  test("the archive branch declares boolean enabled and sign keys and sits before compaction", () => {
+    const keys = Object.keys(PRODUCTION_CATALOG);
+    expect(keys.indexOf("archive")).toBeGreaterThan(-1);
+    expect(keys.indexOf("archive")).toBeLessThan(keys.indexOf("compaction"));
+    expect(keys.at(-1)).toBe("compaction");
+    const branch = PRODUCTION_CATALOG.archive;
+    expect(branch.type).toBe("object");
+    if (branch.type !== "object") return;
+    expect(Object.keys(branch.fields)).toEqual(["enabled", "sign"]);
+    expect(branch.fields.enabled?.type).toBe("boolean");
+    expect(branch.fields.sign?.type).toBe("boolean");
+    const resolved = resolveConfig();
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.value.values.archive).toEqual({ enabled: true, sign: false });
   });
 });
 
