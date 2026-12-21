@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-565"
-revision: 53
-generatedBy: "contract revise@0.1.0"
+revision: 54
+generatedBy: "contract set@0.1.0"
 title: "Landing owned by the engine: land on a green verdict, wake the CEO for an open gate"
 kind: "feature"
 changeType: "feat"
@@ -550,6 +550,7 @@ work:
     - {path: "tests/behaviour/verify-gates-output.test.ts", reason: "existing upstream GH-614 test references VerifyGatesAggregateCommand; the additive GH-565 landing hook in verify-gates leaves that delivered command contract unchanged"}
     - {path: "tests/fixtures/verify-gates/production-composition.ts", reason: "existing upstream GH-614 fixture references appendQualityGatesRunRecord; the additive GH-565 landing wiring in production leaves that delivered helper unchanged"}
     - {path: "doc/spec/features/feature-privacy-guard.md", reason: "existing doc references privacy.registry.v1; the additive GH-565 privacy allowlist entry and fixture mirror leave that delivered registry contract unchanged"}
+    - {path: "tests/behaviour/retro-privacy.test.ts", reason: "existing merged GH-556 test references RetroContextPathClass and classifyRetroContextPath from the declared retro contracts; the additive GH-565 landingShadow window combined with GH-556 contextTrace leaves these delivered identifiers and their privacy classification contract unchanged"}
 flags:
   active: ["thin-coverage", "contract", "data", "protected-path", "irreversible"]
   removed: []
