@@ -6,4 +6,4 @@
 "@delivery-os/opencode": minor
 ---
 
-Run the gate battery's three declared wall-clock budget suites in one final serial section and declare explicit per-test timeouts for process-spawning and build-invoking tests; inject the park clock so peak-pause decisions are deterministic, and reconcile the affected specs and testing rules with TDR-0097.
+Run the gate battery's three declared wall-clock budget suites in one final serial section and declare explicit per-test timeouts for process-spawning and build-invoking tests; inject the park clock so peak-pause decisions are deterministic, and reconcile the affected specs and testing rules with TDR-0098.

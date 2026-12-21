@@ -75,7 +75,7 @@ Your workflow:
 - When the affected selection fails open to the whole battery, the whole battery still runs, an unplaced path still runs the whole battery, and the runner record names the condition from the five `FAIL_OPEN_CONDITIONS`: `unplaced-path`, `absent-map`, `unparseable-map`, `unknown-version`, `unresolvable-base`.
 - Current quality-gates behavior: `verify gates <workItemRef> --quality-gates` runs the full battery on every record, and one green full quality-gates record is required before the pull request.
 - After a red record the fixer verifies with the affected selection and does not add a whole-battery run of its own; the PM then takes one fresh full record.
-- The PM's gates-state conventions run (at `pm.md:459` / `doc/guides/change-lifecycle.md` line 410) and a true one-run cap are recorded as out-of-scope follow-ups.
+- The PM's gates-state conventions run (the `@pm invokes @runner` line in the `quality_gates` section of `doc/guides/change-lifecycle.md` and the `Delegate to @runner to run builds/tests/lint per repo conventions` instruction in `pm.md` step 8) and a true one-run cap are recorded as out-of-scope follow-ups.
 
 # Reporting (Final Output)
 

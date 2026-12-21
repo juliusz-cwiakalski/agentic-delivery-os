@@ -94,6 +94,8 @@ Admission, once per invocation before the first selected phase: run `jaiship wor
 
 A light change's bundle carries the ticket and the card: when the card leaves a ticket check without an obligation, the run stops before implementation and names the uncovered check. The card goes back to its author, and no step is landed in its place.
 
+The orchestrator delegates every gate run to `@runner` and starts none itself; `@runner` is the role that starts a gate battery. Delegate every `jaiship verify gates` battery run (including `--quality-gates`) to `@runner`; the CI-only `jaiship verify gates <workItemRef> --head <sha>` read remains a read, not a battery.
+
 For each selected phase (a phase whose `executor` is not `coder` is handed to that executor — `@doc-syncer` for a document in `docs:`, `@acceptance-author` with `security` or `data` — and its report is the phase's evidence; an acceptance-author phase precedes every coder phase, and a definitions phase is authored by `@toolsmith` before the coder runs it, with `.ados-claude` regenerated and never hand-edited):
 
 1. Read the phase from `jaiship context bundle <workItemRef> --for coder --phase <PH-nn>`: its declared work, steps, criteria and proofs. If the phase has no pending step and its acceptance evidence already exists, treat it as completion-only.

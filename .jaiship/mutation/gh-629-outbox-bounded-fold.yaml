@@ -1,0 +1,5 @@
+name: gh-629-outbox-bounded-fold
+mutations:
+  - path: packages/core/src/app/outbox.ts
+    find: 'readShardIntents(input.store, { recentOnly: true, prefix: `outbox.async:${intentRef}:` })'
+    replace: 'readShardIntents(input.store, { recentOnly: true, prefix: "outbox.async:" })'

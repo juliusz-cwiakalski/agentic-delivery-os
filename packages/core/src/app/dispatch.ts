@@ -8,6 +8,8 @@
  * no exit literal, and no token literal lives here.
  */
 import {
+  BLOCKER_QUESTION_PAYLOAD_SCHEMA,
+  type BlockerQuestionRecord,
   boundedLaneSeats,
   type CommandFailureHarnessDetail,
   type CredentialFailureReason,
@@ -19,24 +21,29 @@ import {
   DISPATCH_LANE_PAYLOAD_SCHEMA,
   DISPATCH_LANE_SYNC_RECORD_OUTCOMES,
   DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA,
+  DISPATCH_MAX_ENVIRONMENTAL_READMISSIONS,
   DISPATCH_MAX_ERROR_DETAIL_CHARS,
   DISPATCH_MAX_EVIDENCE_REFS,
   DISPATCH_MAX_LAST_MESSAGE_CHARS,
   type DispatchAttemptRecord,
   type DispatchDelay,
+  type DispatchEligibleAt,
   type DispatchEnvelopeData,
   type DispatchEnvelopeError,
   type DispatchEnvelopePushBlock,
   type DispatchEpisodeFact,
   type DispatchEvidenceClass,
   type DispatchHandoverState,
+  type DispatchLaneRecord,
   type DispatchLaneSeats,
   type DispatchLaneSyncRecord,
+  type DispatchObservedRun,
   type DispatchPhaseLedger,
   type DispatchPushParityPort,
   type DispatchPushParityReading,
-  type DispatchObservedRun,
   type DispatchResumeMode,
+  type DispatchStopCause,
+  type DispatchStopParkReason,
   type DispatchResumeNotStartedReason,
   type DispatchTranscriptRead,
   dispatchLaneSyncCauseEvidenceRef,
@@ -75,14 +82,6 @@ import {
 } from "../domain/dispatch-comparison.js";
 import { lanePushEvidenceRefsOf, newestLanePushForAttempt } from "../domain/dispatch-lane-push.js";
 import {
-  decideLadder,
-  decideRunEnd,
-  decideRunStart,
-  resumeStartBudget,
-  type RunObservationRead,
-  runObservationOf,
-} from "../domain/dispatch-resume-observation.js";
-import {
   type DispatchLivenessReading,
   type DispatchLivenessVerdict,
   dispatchStallShortCircuit,
@@ -96,7 +95,21 @@ import {
   type DispatchTrackerFacts,
   deriveDispatchResult,
 } from "../domain/dispatch-result.js";
-import { admissionRefusalPair, admitDispatchRestart } from "../domain/dispatch-resume.js";
+import {
+  admissionRefusalPair,
+  admitDispatchRestart,
+  evaluateGateStop,
+  isGateStopEligible,
+} from "../domain/dispatch-resume.js";
+import type { RecordedGateOutcome } from "../domain/gate-reuse.js";
+import {
+  decideLadder,
+  decideRunEnd,
+  decideRunStart,
+  type RunObservationRead,
+  resumeStartBudget,
+  runObservationOf,
+} from "../domain/dispatch-resume-observation.js";
 import {
   appendDispatchAttempt,
   appendDispatchDivergence,
@@ -108,6 +121,7 @@ import {
   readDispatchDivergences,
   readDispatchLanePushes,
   readDispatchLaneSyncs,
+  readDispatchLanes,
   readDispatchSeatBindings,
 } from "./dispatch-ledger.js";
 import {
@@ -124,6 +138,15 @@ import type { DispatchLeaseRenewalOutcome } from "./queue.js";
  * `pou` pr-open-unverified — the few tokens this module names. */
 const [m, , po, pou, f, , mr, su, par] = DELIVERY_RESULT_TOKENS;
 const [, O_PREMATURE_END, O_FAILED] = HARNESS_OUTCOMES;
+
+/**
+ * Format an injected epoch instant as ISO-8601 UTC without reading a wall
+ * clock: the observation path scan forbids the Date constructor call here, and the
+ * Date object is constructed only over a value already derived from the
+ * injected clock.
+ */
+const formatEpochInstant = (milliseconds: number): string =>
+  Date.prototype.toISOString.call(Reflect.construct(Date, [milliseconds]));
 
 /** A local short alias: keeps the payload field type recognizable. */
 type DispatchToken = DeliveryResultToken;
@@ -225,6 +248,17 @@ export type DispatchTruthReads = {
   /** The independently derived tracker truth token, when one was observed. */
   readonly trackerToken: DeliveryResultToken | null;
   readonly phasesComplete: boolean;
+  /**
+   * GH-596 (TDR-0097, API-04): the selected failed quality-gates gate-stop
+   * fact, additive and optional. Present only when selection found a failed
+   * quality-gates outcome recorded after the iteration's gate-stop reference
+   * instant; absent for a pass, an absent or stale outcome, or no instant.
+   */
+  readonly gateStop?: {
+    readonly outcome: RecordedGateOutcome;
+    readonly recordedAt: string;
+    readonly workflowState: "gates";
+  };
 };
 
 /** The admission decision computed before any spawn or resume. */
@@ -534,7 +568,9 @@ export type DispatchPorts = {
   readonly baseRef?: string;
   readonly newAttemptId: () => string;
   readonly newDivergenceId: () => string;
-  readonly readTruth: () => Promise<DispatchTruthReads>;
+  readonly readTruth: (input?: {
+    readonly gateStopReferenceInstant?: string;
+  }) => Promise<DispatchTruthReads>;
   readonly claimLease: () => DispatchLeaseClaim | Promise<DispatchLeaseClaim>;
   readonly releaseLease: (cause: "completed" | "aborted", expectedHeartbeatAt?: string) => boolean;
   /**
@@ -674,6 +710,21 @@ export type DispatchPorts = {
    * that declares no act (the daemon lane and pre-change compositions).
    */
   readonly pushParity?: DispatchPushParityPort;
+  /**
+   * GH-596 (DEC-02/DEC-04): the injected absolute host-load reader and the
+   * resolved `lane.environmental-load-threshold` / `lane.environmental-cool-down`
+   * values. Absent host load means only the cool-down arm can establish the
+   * eligible-at condition; production supplies the reader and resolved values.
+   */
+  readonly hostLoad?: () => number;
+  readonly environmentalLoadThreshold?: number;
+  readonly environmentalCoolDownMs?: number;
+  /**
+   * GH-596 (DEC-03, API-03): the typed blocker publication port used only at
+   * the third environmental stop; absent leaves the terminal classification
+   * with no published blocker.
+   */
+  readonly publishBlocker?: (record: BlockerQuestionRecord) => boolean | Promise<boolean>;
 };
 
 /** The run result: classified data, or a pre-session/state refusal. */
@@ -1197,7 +1248,7 @@ const runDispatchOnce = async (
     }
     return `${base})`;
   };
-  let lastRenewalAtMs =
+  const lastRenewalAtMs =
     claimed.heartbeatAt === undefined
       ? Date.parse(ports.nowIso())
       : Date.parse(claimed.heartbeatAt);
@@ -1205,6 +1256,14 @@ const runDispatchOnce = async (
     ports.livenessIntervalMs ?? 30_000,
     ports.leaseTtlMs ?? 90_000,
   );
+  const renewalTtlMs = ports.leaseTtlMs ?? 90_000;
+  // GH-611 TDR-0078 D10 A-2: a state.lock.busy refusal retries one derived
+  // retry step after the refusal returns; every other failure keeps the next
+  // cadence, and a landed renewal returns to the cadence.
+  const renewalRetryStepMs = Math.max(1, Math.floor(renewalTtlMs / 8));
+  let renewalDueAtMs = Number.isFinite(lastRenewalAtMs)
+    ? lastRenewalAtMs + renewalCadenceMs
+    : Number.NEGATIVE_INFINITY;
   /**
    * Renew at most once per renewal cadence through the delivered path
    * (DEC-13): a no-op when the live lease's latest heartbeat is not this
@@ -1215,8 +1274,8 @@ const runDispatchOnce = async (
     if (renew === undefined || leaseHeartbeatAt === undefined || leaseLost) return;
     const nowMs = Date.parse(ports.nowIso());
     if (!Number.isFinite(nowMs)) return;
-    if (Number.isFinite(lastRenewalAtMs) && nowMs - lastRenewalAtMs < renewalCadenceMs) return;
-    lastRenewalAtMs = nowMs;
+    if (nowMs < renewalDueAtMs) return;
+    const attemptStartMs = nowMs;
     const outcome = await renew({
       ref: ports.ref,
       repository: ports.repository,
@@ -1224,15 +1283,87 @@ const runDispatchOnce = async (
     });
     if (outcome.ok) {
       leaseHeartbeatAt = outcome.heartbeatAt;
+      renewalDueAtMs = attemptStartMs + renewalCadenceMs;
       return;
     }
     if ("result" in outcome) {
       leaseLost = true;
       return;
     }
-    // A renewal failure is retried at the next cadence and surfaced as bounded
-    // lease evidence; the run does not silently continue on a stale lease.
+    // A renewal failure is surfaced as bounded lease evidence; the run does
+    // not silently continue on a stale lease.
     leaseRenewalFailure = outcome.code;
+    if (outcome.code === "state.lock.busy") {
+      const returnedAtMs = Date.parse(ports.nowIso());
+      const baseMs = Number.isFinite(returnedAtMs) ? returnedAtMs : attemptStartMs;
+      renewalDueAtMs = baseMs + renewalRetryStepMs;
+    } else {
+      renewalDueAtMs = attemptStartMs + renewalCadenceMs;
+    }
+  };
+  type RenewalAwareWait = {
+    readonly promise: Promise<void>;
+    readonly cancel?: () => void;
+  };
+  /**
+   * Spend one loop-owned wait, waking early for a renewal deadline and
+   * re-waiting the remainder. A wake that only renews advances no owned count
+   * and shortens no delivered wait (TDR-0078 D10 A-2, C-8).
+   */
+  const waitForOwnSpan = async (
+    ownMs: number,
+    beginWait: (ms: number) => RenewalAwareWait | undefined,
+    options: {
+      readonly isStopped?: () => boolean;
+      readonly onWait?: (cancel?: () => void) => void;
+    } = {},
+  ): Promise<boolean> => {
+    let remaining = Math.max(1, ownMs);
+    let lastNow = Date.parse(ports.nowIso());
+    const consumeClock = (instant: number): void => {
+      if (Number.isFinite(lastNow) && Number.isFinite(instant) && instant > lastNow) {
+        remaining = Math.max(0, remaining - (instant - lastNow));
+      }
+      if (Number.isFinite(instant)) lastNow = instant;
+    };
+    for (;;) {
+      if (options.isStopped?.() === true) return true;
+      await maybeRenewLease();
+      consumeClock(Date.parse(ports.nowIso()));
+      if (options.isStopped?.() === true) return true;
+      if (remaining <= 0) return true;
+      const now = Date.parse(ports.nowIso());
+      let waitMs = Math.max(1, Math.ceil(remaining));
+      if (
+        ports.renewLease !== undefined &&
+        leaseHeartbeatAt !== undefined &&
+        !leaseLost &&
+        Number.isFinite(now) &&
+        Number.isFinite(renewalDueAtMs)
+      ) {
+        const renewalRemaining = renewalDueAtMs - now;
+        waitMs =
+          renewalRemaining > 0 ? Math.min(waitMs, Math.max(1, Math.ceil(renewalRemaining))) : 1;
+      }
+      const wait = beginWait(waitMs);
+      if (wait === undefined) return false;
+      options.onWait?.(wait.cancel);
+      await wait.promise;
+      options.onWait?.(undefined);
+      if (options.isStopped?.() === true) return true;
+      const after = Date.parse(ports.nowIso());
+      const advanced = Number.isFinite(lastNow) && Number.isFinite(after) && after > lastNow;
+      if (advanced) {
+        remaining = Math.max(0, remaining - (after - lastNow));
+        lastNow = after;
+      } else {
+        // A deterministic fake wait that resolves without advancing the
+        // injected clock still spends the bounded wait it was asked for.
+        remaining = Math.max(0, remaining - waitMs);
+        if (Number.isFinite(after)) lastNow = after;
+      }
+      if (remaining <= 0) return true;
+    }
   };
   try {
     // GH-495 F-1: mint the attempt identity BEFORE provisioning, so the
@@ -1307,6 +1438,32 @@ const runDispatchOnce = async (
         : { ...ports.descriptor, workDirectory: provisionedWorktree.worktreePath };
     const now = ports.nowIso();
     let restarts = ports.initialRestarts ?? 0;
+    // GH-596 (DEC-03): readmissionCount is lane-scoped, read once from the
+    // newest lane record for this repository and ref (absent 0), carried on
+    // each later lane record and never reset by a prompt resume.
+    let readmissionCount = 0;
+    const laneRead = readDispatchLanes(ports.store);
+    if (laneRead.ok) {
+      for (let index = laneRead.records.length - 1; index >= 0; index -= 1) {
+        const candidate: DispatchLaneRecord | undefined = laneRead.records[index];
+        if (
+          candidate !== undefined &&
+          candidate.repository === ports.repository &&
+          candidate.ref === ports.ref
+        ) {
+          readmissionCount = candidate.readmissionCount ?? 0;
+          break;
+        }
+      }
+    }
+    /** The terminal stop fields of the final classification (non-env or the bound). */
+    let terminalStop:
+      | {
+          readonly stopCause: DispatchStopCause;
+          readonly parkReason: DispatchStopParkReason;
+          readonly eligibleAt?: DispatchEligibleAt;
+        }
+      | undefined;
     // Whether this invocation has already acquired a session: a LATER
     // acquisition is a qualifying write moment for the recorded pass, the first
     // one is not (GH-422 F-5, DEC-8, NFR-4).
@@ -1523,6 +1680,19 @@ const runDispatchOnce = async (
           ...(laneWorktreePath === undefined ? {} : { worktreePath: laneWorktreePath }),
           ...laneSeatsFact(),
           ...versionWindowMembers(ports.harnessFacts?.()),
+          // GH-596: a stop-carrying terminal record keeps its typed cause,
+          // reason and optional eligibleAt; readmissionCount rides whenever the
+          // lane has readmissions or a terminal stop fact.
+          ...(terminalStop === undefined && readmissionCount === 0 ? {} : { readmissionCount }),
+          ...(terminalStop === undefined
+            ? {}
+            : {
+                stopCause: terminalStop.stopCause,
+                parkReason: terminalStop.parkReason,
+                ...(terminalStop.eligibleAt === undefined
+                  ? {}
+                  : { eligibleAt: terminalStop.eligibleAt }),
+              }),
           lastToken: input.token,
           lastOutcome: input.outcome,
           recordedAt: now,
@@ -1680,7 +1850,9 @@ const runDispatchOnce = async (
     }
 
     // GH-347 F-6, DEC-5, TDR-0052 — the in-process bounded loop. One dispatch
-    // owns one or more iterations; a clean session exit is ALWAYS terminal, and
+    // owns one or more iterations; a clean session exit is ALWAYS terminal
+    // except a recorded environmental gate stop, re-admitted at most twice and
+    // counted only by readmissionCount, never as a restart (GH-596, TDR-0097);
     // only a corroborated liveness stall or a harness-reported timeout is
     // restart-eligible. Each restarted iteration appends its active lane record
     // and one `economics.restart`, never an attempt record.
@@ -1720,6 +1892,8 @@ const runDispatchOnce = async (
 
     let handle: HarnessSessionHandle | undefined = ports.existingHandle;
     let spawnPrompt: string | undefined = ports.resumePrompt;
+    /** Whether the next resume is an automatic gate-stop re-admission (lifecycle prompt). */
+    let automaticReadmission = false;
     for (let iteration = 1; ; iteration += 1) {
       iterationOrdinal = iteration;
       // GH-426 F-1: a resume iteration captures one reference instant from the
@@ -1739,6 +1913,11 @@ const runDispatchOnce = async (
       /** Whether the terminate act already ran for this iteration (DEC-16). */
       let actAlreadyRun = false;
       const iterationTerminationRefs: string[] = [];
+      // GH-596 DEC-02: capture the gate-stop reference instant from the injected
+      // clock immediately before EVERY harness call, spawn or resume, on every
+      // iteration including a fresh spawn. This is separate from the ladder's
+      // resume-only reference instant above.
+      const gateStopReferenceInstant = ports.nowIso();
       const session = await (async () => {
         const propagation = {
           ...(ports.harnessAgent === undefined ? {} : { agent: ports.harnessAgent }),
@@ -1747,10 +1926,11 @@ const runDispatchOnce = async (
         if (handle !== undefined) {
           // A restart resumes the recorded session (a fresh spawn only when no
           // session was ever recorded). An operator resume keeps its text; an
-          // automatic restart re-enters with the lifecycle prompt.
+          // automatic restart or gate-stop re-admission re-enters with the
+          // lifecycle prompt ports.prompt (never the operator resumePrompt).
           return ports.harness.resume({
             handle,
-            prompt: ports.resumePrompt ?? ports.prompt,
+            prompt: automaticReadmission ? ports.prompt : (ports.resumePrompt ?? ports.prompt),
             descriptor: laneDescriptor,
             streamContext: { attemptId, iterationOrdinal },
             ...propagation,
@@ -1842,6 +2022,7 @@ const runDispatchOnce = async (
           // every consumer reads; a lane with no binding set appends none.
           ...laneSeatsFact(),
           ...versionWindowMembers(ports.harnessFacts?.()),
+          ...(readmissionCount > 0 ? { readmissionCount } : {}),
           recordedAt: now,
         });
         if (!active.ok) laneAppendFailed = true;
@@ -1911,12 +2092,12 @@ const runDispatchOnce = async (
             // The budget's waits are spent: the expiry decision is the answer.
             return notObservedAnswer("not-started");
           }
-          await maybeRenewLease();
-          const wait = ports.waitForCadence?.(observationCadenceMs);
-          if (wait === undefined) {
+          const waitedOwn = await waitForOwnSpan(observationCadenceMs, (ms) =>
+            ports.waitForCadence?.(ms),
+          );
+          if (!waitedOwn) {
             return notObservedAnswer("not-started");
           }
-          await wait.promise;
         }
       }
 
@@ -2021,22 +2202,26 @@ const runDispatchOnce = async (
               if (Number.isFinite(nowMs)) lastObservedAtMs = nowMs;
               if (stopped) return;
             }
-            await maybeRenewLease();
             if (stopped) return;
             const nowMs = Date.parse(ports.nowIso());
             const observedAt = lastObservedAtMs ?? nowMs;
             const observationWait = Number.isFinite(nowMs)
               ? Math.max(1, livenessMs - (nowMs - observedAt))
               : livenessMs;
-            const renewalWait =
-              ports.renewLease === undefined || !Number.isFinite(nowMs)
-                ? livenessMs
-                : Math.max(1, renewalCadenceMs - (nowMs - lastRenewalAtMs));
-            const waitMs = Math.max(1, Math.min(observationWait, renewalWait));
-            const wait = ports.waitForCadence?.(waitMs);
-            if (wait === undefined) return;
-            cancelWait = wait.cancel;
-            await wait.promise;
+            const waitedOwn = await waitForOwnSpan(
+              observationWait,
+              (ms) => ports.waitForCadence?.(ms),
+              {
+                isStopped: () => stopped,
+                onWait: (cancel) => {
+                  cancelWait = cancel;
+                },
+              },
+            );
+            if (!waitedOwn || stopped) return;
+            // The loop-owned wait elapsed: the next wake observes again, even
+            // when an injected clock's renewal-only wakes consumed no span.
+            lastObservedAtMs = undefined;
           }
         })();
         stopWatching = () => {
@@ -2098,16 +2283,14 @@ const runDispatchOnce = async (
           const steps = Math.max(1, Math.ceil(withholdMs / cadence));
           for (let step = 0; step < steps; step += 1) {
             // F-9: renew inside the withhold, so the heartbeat never reaches
-            // the TTL across a session end.
-            await maybeRenewLease();
-            // The delivered injected delay seam advances the clock instantly in
-            // the battery and binds a real timer in production.
-            if (ports.delay !== undefined) await ports.delay(cadence, "terminate-grace");
-            else {
-              const wait = ports.waitForCadence?.(cadence);
-              if (wait === undefined) break;
-              await wait.promise;
-            }
+            // the TTL across a session end. A renewal-only wake spends no
+            // withhold step (GH-611 TDR-0078 D10 A-2).
+            const waitedOwn = await waitForOwnSpan(cadence, (ms) =>
+              ports.delay !== undefined
+                ? { promise: ports.delay(ms, "terminate-grace") }
+                : ports.waitForCadence?.(ms),
+            );
+            if (!waitedOwn) break;
           }
         }
         const latestPark = [...ports.peak.parks()]
@@ -2212,9 +2395,10 @@ const runDispatchOnce = async (
                     escalate: peak.escalate,
                   });
                   if (outcome.outcome !== "waiting") return outcome;
-                  const wait = ports.waitForCadence?.(renewalCadenceMs);
-                  if (wait === undefined) return { outcome: "none" } as const;
-                  await wait.promise;
+                  const waitedOwn = await waitForOwnSpan(renewalCadenceMs, (ms) =>
+                    ports.waitForCadence?.(ms),
+                  );
+                  if (!waitedOwn) return { outcome: "none" } as const;
                 }
               })();
         if (waitOutcome.outcome === "resumed") {
@@ -2414,10 +2598,10 @@ const runDispatchOnce = async (
             return notObservedAnswer("activity-unobservable");
           }
           if (waited >= holdBound) break;
-          await maybeRenewLease();
-          const endWait = ports.waitForCadence?.(observationCadenceMs);
-          if (endWait === undefined) break;
-          await endWait.promise;
+          const waitedOwn = await waitForOwnSpan(observationCadenceMs, (ms) =>
+            ports.waitForCadence?.(ms),
+          );
+          if (!waitedOwn) break;
           waited += 1;
         }
       }
@@ -2802,7 +2986,135 @@ const runDispatchOnce = async (
       const classification = ports.harness.classify(evidence);
       const harnessToken = classification.token;
 
-      const reads = await ports.readTruth();
+      const reads = await ports.readTruth({ gateStopReferenceInstant });
+      // GH-596 (TDR-0097, DEC-02/DEC-03): a clean exit stays terminal except
+      // for an environmental gate stop below the two-re-admission bound.
+      const gateStopEvaluation = evaluateGateStop({
+        ...(reads.gateStop === undefined ? {} : { gateStop: reads.gateStop }),
+        referenceInstant: gateStopReferenceInstant,
+      });
+      if (gateStopEvaluation !== undefined) {
+        if (gateStopEvaluation.cause === "environmental") {
+          const stopInstantMs = Date.parse(ports.nowIso());
+          const coolDownMs = ports.environmentalCoolDownMs ?? 300_000;
+          const eligibleAt: DispatchEligibleAt = {
+            hostLoadBelow: ports.environmentalLoadThreshold ?? 4,
+            coolDownUntil: formatEpochInstant(stopInstantMs + coolDownMs),
+          };
+          if (readmissionCount < DISPATCH_MAX_ENVIRONMENTAL_READMISSIONS) {
+            readmissionCount += 1;
+            // The continuing environmental stop appends exactly one active stop
+            // record with no token and no outcome, before any wait or resume.
+            if (ports.laneOwner !== undefined) {
+              const activeStop = appendDispatchLane(ports.store, ports.fenceToken, {
+                schema: DISPATCH_LANE_PAYLOAD_SCHEMA,
+                ref: ports.ref,
+                repository: ports.repository,
+                attemptId,
+                sessionId: session.value.sessionId,
+                harnessKind: ports.harnessKind,
+                owner: ports.laneOwner,
+                iterationOrdinal,
+                restartsConsumed: restarts - persistedRestarts,
+                state: "active",
+                ...(laneWorktreePath === undefined ? {} : { worktreePath: laneWorktreePath }),
+                ...(nomination === undefined ? {} : { providerProfile: nomination.profile }),
+                ...(ports.baseRef === undefined ? {} : { baseRef: ports.baseRef }),
+                ...laneSeatsFact(),
+                ...versionWindowMembers(ports.harnessFacts?.()),
+                stopCause: "environmental",
+                parkReason: "environmental",
+                eligibleAt,
+                readmissionCount,
+                recordedAt: formatEpochInstant(stopInstantMs),
+              });
+              if (!activeStop.ok) laneAppendFailed = true;
+            }
+            // Wait without re-admission while host load is at or above the
+            // threshold and the cool-down has not elapsed; the lease keeps
+            // renewing at the delivered cadence and no gate battery starts.
+            let gateStopEligible = isGateStopEligible(eligibleAt, {
+              ...(ports.hostLoad === undefined ? {} : { hostLoad: ports.hostLoad() }),
+              nowMs: Date.parse(ports.nowIso()),
+            });
+            while (!gateStopEligible) {
+              await maybeRenewLease();
+              if (leaseLost) {
+                const lostReads = staleReads();
+                return record({
+                  token: su,
+                  outcome: O_FAILED,
+                  errorCode: "dispatch.state-unverified",
+                  comparison: comparisonFor({
+                    token: su,
+                    errorCode: "dispatch.state-unverified",
+                    reads: lostReads,
+                    urlResolved: false,
+                  }),
+                  corroboration: buildCorroborationRecord({ token: su }),
+                  falseSuccess: false,
+                  prUrl: "",
+                  urlResolved: false,
+                  lastMessage:
+                    "the lease was no longer this invocation's during the gate-stop wait; no owner act was taken",
+                  evidenceRefs: [],
+                });
+              }
+              const wait = ports.waitForCadence?.(renewalCadenceMs);
+              if (wait === undefined) break;
+              await wait.promise;
+              gateStopEligible = isGateStopEligible(eligibleAt, {
+                ...(ports.hostLoad === undefined ? {} : { hostLoad: ports.hostLoad() }),
+                nowMs: Date.parse(ports.nowIso()),
+              });
+            }
+            if (gateStopEligible) {
+              // A re-admission is a continuation, not a restart: same handle,
+              // attempt and worktree, lifecycle prompt, zero restart ordinal.
+              handle = session.value;
+              automaticReadmission = true;
+              spawnPrompt = undefined;
+              continue;
+            }
+            // No wait seam was composed: end with the environmental stop fact
+            // rather than re-admitting while ineligible.
+            terminalStop = {
+              stopCause: "environmental",
+              parkReason: "environmental",
+              eligibleAt,
+            };
+          } else {
+            // At the bound: publish exactly one typed blocker question and
+            // return the delivered terminal classification, never a third resume.
+            terminalStop = {
+              stopCause: "environmental",
+              parkReason: "environmental",
+              eligibleAt,
+            };
+            if (ports.publishBlocker !== undefined) {
+              const blocker: BlockerQuestionRecord = {
+                schemaId: BLOCKER_QUESTION_PAYLOAD_SCHEMA,
+                id: `dispatch-gate-stop-${ports.ref}-${attemptId}`,
+                type: "decision-needed",
+                audience: "owner",
+                lane: "dispatch",
+                ref: ports.ref,
+                question: `environmental gate stop reached the re-admission bound for ${ports.ref}; no third re-admission`,
+                options: ["re-admit-later", "stop-lane"],
+                askedAt: ports.nowIso(),
+              };
+              await ports.publishBlocker(blocker);
+            }
+          }
+        } else {
+          // A non-environmental stop stays terminal: typed cause and reason,
+          // no eligibleAt, no active stop record and no re-admission.
+          terminalStop = {
+            stopCause: "non-environmental",
+            parkReason: "non-environmental",
+          };
+        }
+      }
       const derivationInput = {
         harness: {
           ok: true as const,

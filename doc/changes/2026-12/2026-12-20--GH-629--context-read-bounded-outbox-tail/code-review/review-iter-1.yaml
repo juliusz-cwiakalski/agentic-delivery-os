@@ -1,0 +1,86 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-629
+branch: fix/GH-629/context-read-bounded-outbox-tail
+status: FAIL
+summary: >-
+  The source change and its tests match the contract (appendEffectsOnly folds
+  readShardIntents with recentOnly true and the intent ref's outbox.async:<ref>:
+  prefix, fallback preserved, 10,000-intent bound/drop untouched, docs and
+  changeset present; candidate obligation runs PROOF-01/02/03 and the
+  doc-conformance/changeset-additivity suites pass). Round 1 fails on one
+  material coverage finding: the removal mutation of PROOF-03 survived because
+  the removal check reverted all declared phase paths including the PH-01 test
+  files along with outbox.ts. Two useful process findings record missing
+  pm-notes completion notes for PH-02/PH-03 (EVIDENCE_MISSING) and base-leg
+  ERROR unresolved-import due to the base temp tree lacking node_modules.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 1
+  low: 1
+  info: 0
+spec_compliance: PASS
+plan_compliance: FAIL
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: coverage
+    location: packages/core/src/domain/obligation-mutate.ts:334
+    message: >-
+      RFIND-04 (material, coverage, round 1): `jaiship obligation mutate GH-629
+      --id PROOF-03 --removal --role reviewer` survived (exit 0, leg mutant,
+      evidence 0f3ed24093bf9fd6787924c54d6e87364f4483ff85242d4758b01ca00b44ef20).
+      The removal revert set is changedPaths plus every declared phase path
+      (obligation-mutate.ts:333-343 and mutation-runner.ts:218-257), so the four
+      PH-01 test files were reverted to base content together with
+      packages/core/src/app/outbox.ts and TC-04 ran at base content. The
+      obligation has no observed red-on-removal check on the candidate; TC-01,
+      TC-02 and TC-04 assertions would fail on a source-only revert.
+    suggestion: >-
+      Restrict the removal check's revert set to changed source files (exclude
+      declared test paths) or add a declared fault set that mutates the bounded
+      fold, then record a killed PROOF-03 removal/mutant leg; the test
+      assertions themselves need no strengthening.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: medium
+    confidence: high
+    category: process
+    location: doc/changes/2026-12/2026-12-20--GH-629--context-read-bounded-outbox-tail/chg-GH-629-pm-notes.yaml:37
+    message: >-
+      RFIND-05 (useful, process, round 1): Plan audit EVIDENCE_MISSING —
+      completed plan phases PH-02 (commit 867f62cfa) and PH-03 (gate
+      confirmation commit 4b9bcc30e) have no pm-notes `notes:` entry naming the
+      phase id, the phase commit and the test result; the last completion note
+      is PH-01.
+    suggestion: >-
+      PM/ceo adds pm-notes `notes:` entries for PH-02 and PH-03 naming each
+      phase id, its phase commit and the cited test result.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: low
+    confidence: high
+    category: process
+    location: packages/adapters/src/host/obligation-runner.ts:160
+    message: >-
+      RFIND-06 (useful, process, round 1): obligation base legs for PROOF-01/02/03
+      ended status ERROR with redKind unresolved-import (evidence
+      d775c9c2..., f30ca0f5..., 2368d076...); the base git-worktree copy carries
+      no node_modules so bun cannot resolve @delivery-os/* or ajv. Not a red,
+      not a pass; PROOF-01's expectedOnBase red stays unobserved on base.
+    suggestion: >-
+      File or link a tooling ticket for base-leg dependency materialization
+      (link node_modules or run workspace install in the base copy); track
+      outside this change's declared scope.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-20T11:55:00Z
+next_step: RETURN_TO_DELIVERY

@@ -129,7 +129,7 @@ in the data file before it gets a narrow run.
   timeouts and p95 budgets of 500 ms (text/json), 4 000 ms (200-entry) and 10 ms
   (maintenance), and dispatch-parity-battery keeps its 60 000 ms timeout. The
   policy and its limits are recorded in
-  [TDR-0097](../../doc/decisions/TDR-0097-serial-wall-clock-budget-section-and-test-timeouts.md).
+  [TDR-0098](../../doc/decisions/TDR-0098-serial-wall-clock-budget-section-and-test-timeouts.md).
 - The table carries a report-only target from `budgetMs` in
   `scripts/gate/affected-tests.yaml`: a row whose raw duration exceeds it is
   marked `over` and never changes the verdict or the exit code. Before a measured
@@ -174,8 +174,20 @@ in the data file before it gets a narrow run.
   is required before the pull request. After a red record the fixer verifies
   with the affected selection and does not add a whole-battery run of its own;
   the PM then takes one fresh full record. The PM's gates-state conventions run
-  (at `pm.md:459` / `doc/guides/change-lifecycle.md` line 410) and a true
-  one-run cap are recorded as out-of-scope follow-ups.
+  (the `@pm invokes @runner` line in the `quality_gates` section of
+  `doc/guides/change-lifecycle.md` and the `Delegate to @runner to run
+  builds/tests/lint per repo conventions` instruction in `pm.md` step 8) and a
+  true one-run cap are recorded as out-of-scope follow-ups.
+- The orchestrator delegates every gate run to `@runner` and starts none
+  itself; `@runner` is the role that starts a gate battery while staying a
+  neutral executor for requested commands except this gate-battery starter rule.
+  A battery-starting `verify gates` call acquires the per-lane unrecorded-battery
+  marker at `<roots.projectRoot>/gate-batteries/<changeRef>.json` before the
+  first battery read or spawn, refuses a second call for the same lane with
+  `verify.gates.unavailable` at exit `2`, reports a stale marker `overStale`
+  with liveness-confirmed operator-removal recovery and never steals it, and
+  exempts the `--head` read and the unguarded `verify gate-run`, `/check` and
+  `/check-fix` runs.
 
 ## Conventions
 

@@ -778,6 +778,7 @@ describe("TC-43 the tool records each state completion when its guard passes", (
         { gateId: "tests", verdict: "pass", reason: evidenceReason },
         { gateId: "lint", verdict: "pass", reason: evidenceReason },
       ],
+      waitSeconds: 0,
     });
 
     // The real fold completes gates over the recorded outcome. The completion
