@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-573"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "Decide how several ready pull requests are verified once and landed in one CI period (ADR-0015)"
 kind: "docs"
 changeType: "docs"
@@ -117,7 +117,7 @@ work:
           action: "PM routes record authoring to @decision-advisor: investigate the merge path (packages/cli/src/commands/merge.ts, packages/cli/src/commands/sync.ts), the sync budget (packages/core/src/app/queue.ts and queue.sync-budget-exhausted), .github/workflows/ci.yml, the main-tools protection rule read through its API, and the platform merge queue; compute for each of the four ticket options the CI time of three ready pull requests (measured or estimated with the way it will be measured) and its effect on the three rules; author doc/decisions/ADR-0015-batch-landing-policy.md as one Proposed ADR with the template front matter, the canonical R2 section order, its relationship to ADR-0012, the branch-protection and merge-queue facts, the 2026-12-21 delivery-window evidence and ticket median, the chosen option with reasons for rejecting each other option, the explicit batch-of-three CI time with its measurement method and the statement that a real measurement needs a moment with three ready pull requests provided by the owner or delivery session."
           verify: [{cite: "cmd-01"}]
         - id: "PH-01-S02"
-          action: "Self-check ADR-0015 against AC-01 to AC-06 and AC-11 and PROOF-01 to PROOF-06 and PROOF-11: confirm every required front-matter key and section heading, one chosen option among the four, every option's CI time of three and effects on all three rules, option 1's tested-head rule for each landed head, option 2's required protection rule and merge method, the branch-protection and merge-queue facts, the explicit batch-of-three CI time with measurement method, status Proposed with decision_date null, the in-scope investigation surfaces, and the out-of-scope exclusions GH-565 and GH-541; record each manual proof verdict and return any gap to PH-01-S01."
+          action: "Self-check ADR-0015 against AC-01 to AC-06 and AC-11 and PROOF-01 to PROOF-06 and PROOF-11: confirm every required front-matter key and section heading, one chosen option among the four, every option's CI time of three and effects on all three rules, option 1's tested-head rule for each landed head, option 2's required protection rule and merge method, the branch-protection and merge-queue facts, the explicit batch-of-three CI time with measurement method, status Proposed with decision_date null, the in-scope investigation surfaces, and the out-of-scope exclusions (the two excluded separate tickets); record each manual proof verdict and return any gap to PH-01-S01."
           verify: [{cite: "cmd-01"}]
       verify: [{cite: "cmd-01"}]
       dependsOn: []
@@ -155,7 +155,7 @@ work:
             - {path: "doc/spec/features/feature-dispatch-engine.md", access: "read"}
           verify: [{gate: "doc-distribution-guard"}, {cite: "cmd-01"}]
         - id: "PH-02-S03"
-          action: "Verify the scope boundary and doc-distribution guard: confirm the diff against the merge base touches only doc/decisions/ADR-0015-batch-landing-policy.md, doc/decisions/00-index.md, doc/decisions/00-register.md only when its update rule requires an edit, doc/guides/delivery-modes.md, doc/guides/engine-first-operations.md and the change folder, never committed .ai/local, with no production code, test, CI workflow, branch-protection or merge-method change, no option implemented, and neither GH-565 nor GH-541 absorbed; run the doc-distribution guard."
+          action: "Verify the scope boundary and doc-distribution guard: confirm the diff against the merge base touches only doc/decisions/ADR-0015-batch-landing-policy.md, doc/decisions/00-index.md, doc/decisions/00-register.md only when its update rule requires an edit, doc/guides/delivery-modes.md, doc/guides/engine-first-operations.md and the change folder, never committed .ai/local, with no production code, test, CI workflow, branch-protection or merge-method change, no option implemented, and neither of the two excluded separate tickets absorbed; run the doc-distribution guard."
           paths:
             - "doc/decisions/00-index.md"
             - "doc/guides/delivery-modes.md"
