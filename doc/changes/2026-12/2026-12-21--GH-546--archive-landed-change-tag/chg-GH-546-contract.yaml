@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-546"
 revision: 1
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Archive each landed change as an annotated git tag (archive/<date>/<ref>) composed from the message templates"
 kind: "feature"
 changeType: "feat"
@@ -733,7 +733,7 @@ work:
     - {path: "tests/conformance/live/run-live.ts", reason: "existing test or fixture references pre-existing exports of a declared source path that GH-546 leaves unchanged"}
     - {path: "tests/conformance/stateful-double.test.ts", reason: "existing test or fixture references pre-existing exports of a declared source path that GH-546 leaves unchanged"}
 flags:
-  active: []
+  active: ["thin-coverage", "first-of-a-kind", "contract", "irreversible", "data"]
   removed: []
   risks: []
 notes:
