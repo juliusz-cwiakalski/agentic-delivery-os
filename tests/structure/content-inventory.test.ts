@@ -2833,6 +2833,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "RETRO_ENGINE_TRUTH_CHECKS",
     "RETRO_TARGET_SELECTION_ORDER",
     "attemptOutOfSeamEvidenceWrite",
+    "classifyRetroContextPath",
     "collectRetro",
     "evaluateRetroTruthChecks",
     "exportRetroEvidence",

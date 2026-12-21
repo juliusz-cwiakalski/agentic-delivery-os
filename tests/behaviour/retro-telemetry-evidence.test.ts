@@ -129,3 +129,98 @@ describe("TC-TELEMETRY-027 retro evidence citation", () => {
     expect(JSON.stringify(report.data.spend)).not.toContain("tokensByClass");
   });
 });
+
+describe("GH-556 TC-07 context-trace source additivity", () => {
+  test("context-trace schemas join the payload table while delivered ids stay unchanged", () => {
+    expect(RETRO_PAYLOAD_SCHEMAS.contextTrace).toBe("delivery.retro.context-trace.v1");
+    expect(RETRO_PAYLOAD_SCHEMAS.contextTraceAbsent).toBe("delivery.retro.context-trace-absent.v1");
+    expect(RETRO_PAYLOAD_SCHEMAS.spendTelemetry).toBe("delivery.retro.spend-telemetry.v1");
+  });
+
+  test("collect with readContext appends context records and report evidenceRefs cite them", () => {
+    const fixture = makeRetroDir("context-evidence");
+    fixture.scriptDeliveryChanges([change("GH-556")]);
+    fixture.scriptAudit(auditOutcome({ records: [auditRecord({ runId: "audit-GH-556" })] }));
+    fixture.scriptStateFamilies("GH-556", {
+      transitions: [transitionRecord({ changeRef: "GH-556" })],
+      closeouts: [{ outcome: "complete" }],
+      telemetry: [],
+    });
+    fixture.scriptNotes("GH-556", { retroNotes: [] });
+    fixture.scriptContext("GH-556", {
+      ok: true,
+      value: {
+        sessions: [
+          {
+            sessionId: "sess-context",
+            harness: "opencode",
+            agent: "pm",
+            model: "model-a",
+            sessionStartedAt: 1_700_000_000_000,
+            turns: 1,
+            firstWriteTurn: null,
+            readsTotal: 1,
+            reads: [
+              {
+                pathClass: "repository-file",
+                path: "packages/core/src/domain/retro.ts",
+                count: 1,
+              },
+            ],
+            readPathsOmitted: 0,
+            searches: 0,
+            unclassified: 0,
+            trackerReads: [],
+            edits: [],
+            tools: [{ tool: "read", calls: 1 }],
+          },
+        ],
+        absences: [{ reason: "no-readable-store", harness: "claude-code", sessions: 1 }],
+      },
+    });
+    expect(collectRetro(collectDeps(fixture)).ok).toBe(true);
+    const read = fixture.sidecar.read();
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    const contextRecords = read.value.records.filter((record) => record.source === "context-trace");
+    expect(contextRecords).toHaveLength(2);
+    expect(
+      contextRecords.some(
+        (record) => record.payloadSchemaId === RETRO_PAYLOAD_SCHEMAS.contextTraceAbsent,
+      ),
+    ).toBe(true);
+    const absent = contextRecords.find(
+      (record) => record.payloadSchemaId === RETRO_PAYLOAD_SCHEMAS.contextTraceAbsent,
+    );
+    expect(absent?.payloadRefs).toContain("context:state:absent");
+    expect(absent?.payloadRefs).toContain("context:code:context.trace-absent");
+    expect(absent?.payloadRefs).not.toContain("context:reads-total:0");
+
+    const report = reportRetro(reportDeps(fixture));
+    expect(report.ok).toBe(true);
+    if (!report.ok) return;
+    if (!("findings" in report.data)) throw new Error("not a report");
+    for (const record of contextRecords) {
+      expect(report.data.evidenceRefs).toContain(record.traceId);
+    }
+  });
+
+  test("collect without readContext leaves old fixtures with no context record or consumed source", () => {
+    const fixture = collected(presentEvidence);
+    const read = fixture.sidecar.read();
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.value.records.some((record) => record.source === "context-trace")).toBe(false);
+    const report = reportRetro(reportDeps(fixture));
+    expect(report.ok).toBe(true);
+    if (!report.ok) return;
+    if (!("findings" in report.data)) throw new Error("not a report");
+    expect(Object.keys(report.data).sort()).toEqual([
+      "evidenceRefs",
+      "findings",
+      "followThrough",
+      "level",
+      "spend",
+    ]);
+  });
+});

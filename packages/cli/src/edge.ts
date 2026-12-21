@@ -321,8 +321,8 @@ import {
   BOARD_MAX_LANES,
   BOARD_MAX_REPOSITORIES,
   type BoardActionFact,
-  type BoardHeldFact,
   type BoardAskFact,
+  type BoardHeldFact,
   type BoardLaneFact,
   type BoardOwnerHold,
   type BoardParkedFact,
@@ -398,8 +398,8 @@ import {
   type HarnessSeatBinding,
   type HarnessSessionPort,
   type HarnessTruncation,
-  type MergeHeldLandingRecord,
   type MergeDeliveryRequestInput,
+  type MergeHeldLandingRecord,
   type MetricsReadSeams,
   type MetricsStateRead,
   OWNER_GATE_SLA_POLICY,
@@ -620,11 +620,11 @@ import {
   type DispatchStatusRuntime,
 } from "./commands/dispatch.js";
 import { createDoctorCommandDefinition, type DoctorCommandRuntime } from "./commands/doctor.js";
+import { createEventsCommandDefinition, type EventsCommandRuntime } from "./commands/events.js";
 import {
   createEvidenceCommandDefinition,
   type EvidenceCommandRuntime,
 } from "./commands/evidence.js";
-import { createEventsCommandDefinition, type EventsCommandRuntime } from "./commands/events.js";
 import {
   type CoordinatorCommandRuntime,
   type CoordinatorSupervisorPorts,
@@ -3120,19 +3120,23 @@ const closeoutHarnessExtractor = (
 export const resolveSessionAttribution = (
   store: StateStorePort,
   workItemRef: string,
+  configuredHarness?: HarnessKind,
 ): {
   readonly heldSessionIds: readonly string[];
   readonly bindings: Readonly<Record<string, HarnessSeatBinding>>;
+  readonly harnessKinds: Readonly<Record<string, HarnessKind>>;
   readonly observedVersion?: string;
   readonly unattributedAttempts: number;
   readonly attemptTruncation?: HarnessTruncation;
 } => {
   const read = readDispatchAttempts(store);
   if (!read.ok) {
-    return { heldSessionIds: [], bindings: {}, unattributedAttempts: 0 };
+    return { heldSessionIds: [], bindings: {}, harnessKinds: {}, unattributedAttempts: 0 };
   }
   const identities = new Set<string>();
   const bindings: Record<string, HarnessSeatBinding> = {};
+  const harnessKinds: Record<string, HarnessKind> = {};
+  const fallbackHarness: HarnessKind = configuredHarness ?? "opencode";
   let unattributedAttempts = 0;
   for (const attempt of read.records) {
     if (attempt.ref !== workItemRef) continue;
@@ -3141,8 +3145,10 @@ export const resolveSessionAttribution = (
       unattributedAttempts += 1;
       continue;
     }
+    const kind: HarnessKind = attempt.harness ?? fallbackHarness;
     for (const sessionId of sessionIds) {
       identities.add(sessionId);
+      harnessKinds[sessionId] = kind;
       if (attempt.binding !== undefined) bindings[sessionId] = attempt.binding;
     }
   }
@@ -3155,6 +3161,7 @@ export const resolveSessionAttribution = (
   return {
     heldSessionIds: [...identities].sort(),
     bindings,
+    harnessKinds,
     ...(observedVersion === undefined ? {} : { observedVersion }),
     unattributedAttempts,
     ...(read.truncation === undefined
@@ -7221,6 +7228,12 @@ export type RetroCompositionOptions = {
   readonly identity?: import("@delivery-os/core/contracts").RetroClaimedIdentity;
   readonly context?: "collector" | "delivery-agent";
   readonly collectors?: import("@delivery-os/core/contracts").RetroCollectorRead;
+  /** The additive context-trace read seam (GH-556). */
+  readonly readContext?: (
+    changeRef: string,
+  ) => import("@delivery-os/core/contracts").RetroContextReadResult;
+  /** The additive served-path seam for context bundle comparison (GH-556). */
+  readonly readContextBundlePaths?: import("@delivery-os/core/contracts").RetroContextBundlePathsRead;
   readonly readChanges?: () => readonly import("@delivery-os/core/contracts").RetroChangeFacts[];
   readonly verifyArtifact?: (artifactRef: string) => boolean;
   /** The single redaction transform applied before evidence lands. */
@@ -7381,13 +7394,17 @@ export const createRetroCommandRuntime = (
       workspaceId: options.workspaceId,
     }),
   );
-  const collectors: import("@delivery-os/core/contracts").RetroCollectorRead =
+  const baseCollectors: import("@delivery-os/core/contracts").RetroCollectorRead =
     options.collectors ?? {
       readAuditLedger: (query) => readAuditLedger(options.store, query),
       readStateFamilies: (changeRef) => retroStateFamiliesFrom(options.store, changeRef),
       readNotes: (changeRef) => retroNotesFrom(options, changeRef),
       readSpend: (changeRef) => retroSpendFrom(options.store, changeRef),
     };
+  const collectors: import("@delivery-os/core/contracts").RetroCollectorRead =
+    options.readContext === undefined
+      ? baseCollectors
+      : { ...baseCollectors, readContext: options.readContext };
   let actionSeq = 0;
   let closureSeq = 0;
   const actionPort = createRetroActionRegistryPort(options.store);
@@ -7489,6 +7506,9 @@ export const createRetroCommandRuntime = (
         nowMs: options.clock.nowMs(),
         ...(options.verifyArtifact === undefined ? {} : { verifyArtifact: options.verifyArtifact }),
         readFollowThrough: (level) => registryFollowThroughFor(options.store, level),
+        ...(options.readContextBundlePaths === undefined
+          ? {}
+          : { readContextBundlePaths: options.readContextBundlePaths }),
         readHeldLandings: () => {
           const read = readAllMergeHeldLandings(options.store);
           return read.ok

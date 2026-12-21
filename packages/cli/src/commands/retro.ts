@@ -413,7 +413,7 @@ const handleAction = async (
 export const createRetroCommandDefinition = (
   runtime: RetroCommandRuntimeWithActions,
 ): CommandDefinition => ({
-  flags: [...new Set(["--level", ...actionDeclaredFlags])],
+  flags: [...new Set(["--level", "--change", ...actionDeclaredFlags])],
   positionals: { max: 16 },
   humanText: (data: unknown, _brand: BrandIdentity): string | undefined => renderHuman(data),
   humanFailureText: (error: unknown): string | undefined => renderFailure(error),
@@ -431,15 +431,24 @@ export const createRetroCommandDefinition = (
       }
       return handleAction(runtime.actions, tokens);
     }
-    const parsed = parseFlags(tokens, ["--level"], 2);
+    const parsed = parseFlags(tokens, ["--level", "--change"], 2);
     if (!parsed.ok) return reject(parsed.detail);
+    const changeRef = parsed.values["--change"];
+    if (subcommand === "report" && changeRef !== undefined) {
+      return reject('"--change" is accepted only by retro collect');
+    }
     const parsedLevel = parseLevel(parsed.values, {
       allowWindowReport: subcommand === "report",
     });
     if (!parsedLevel.ok) return { error: parsedLevel.error };
     const level = parsedLevel.level;
     const outcome =
-      subcommand === "collect" ? await runtime.collect({ level }) : await runtime.report({ level });
+      subcommand === "collect"
+        ? await runtime.collect({
+            level,
+            ...(changeRef === undefined ? {} : { changeRef }),
+          })
+        : await runtime.report({ level });
     return outcomeToHandler(outcome);
   },
 });

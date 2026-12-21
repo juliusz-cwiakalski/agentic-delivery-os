@@ -119,8 +119,11 @@ import {
 import {
   CLAUDE_CAPABILITIES,
   createBunSqliteStoreOpener,
+  createClaudeContextTraceExtractor,
   createClaudeInstance,
   createClaudeSession,
+  createNodeFileReader,
+  createOpencodeContextTraceExtractor,
   createOpencodeInstance,
   createOpencodeSeatProjection,
   createOpencodeSession,
@@ -620,9 +623,9 @@ import {
   VERIFY_GATES_BATTERY_DIRECTORY,
   VERIFY_GATES_BATTERY_GUARD_SCHEMA,
   VERIFY_GATES_BATTERY_STALE_MS,
-  type VerifyGatesBatteryInFlight,
   VERIFY_GATES_CI_RUN_LIMIT,
   VERIFY_GATES_INTEGRATION_BASE,
+  type VerifyGatesBatteryInFlight,
   type WorkflowFactSource,
   type WorkflowFactSourceMap,
   type WorkItem,
@@ -687,9 +690,9 @@ import type { ReposRuntimeRead } from "./commands/repos.js";
 import type { StepCommitOptions } from "./commands/step.js";
 import type { SyncCommandRuntime } from "./commands/sync.js";
 import {
+  VERIFY_GATES_CI_POLL_MS,
   type VerifyGatesBatteryGuard,
   type VerifyGatesBatteryGuardAcquisition,
-  VERIFY_GATES_CI_POLL_MS,
 } from "./commands/verify-gates.js";
 import { createDaemonCommandRuntime, resolveProjectDaemonSettings } from "./daemon-compose.js";
 import {
@@ -726,6 +729,7 @@ import {
   readLiveDeclaredScope,
   readRetroRegistryState,
   resolveAgentIdentity,
+  resolveSessionAttribution,
   unknownProviderPeakZone,
 } from "./edge.js";
 import type { EntrypointComposer, EntrypointInvocationFact } from "./entrypoint.js";
@@ -738,6 +742,7 @@ import {
   type SecretRegistry,
   writeNoticeLine,
 } from "./index.js";
+import { redact } from "./output/serialize.js";
 import { createBehindClosures } from "./production-behind.js";
 import { createStateServiceRuntime } from "./service-main.js";
 
@@ -14953,6 +14958,57 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         newActionId: () => globalThis.crypto.randomUUID(),
         newClosureId: () => globalThis.crypto.randomUUID(),
         newFenceToken,
+        readContext: (changeRef) => {
+          const resolution = resolveProductionHarnessSettings();
+          if (!resolution.ok) {
+            return {
+              ok: false as const,
+              error: {
+                kind: "input" as const,
+                code: "input.value.rejected" as const,
+                consequence: "not_landed" as const,
+                summary: `harness configuration rejected (${resolution.code})`,
+              },
+            };
+          }
+          const settings = resolution.settings;
+          const attribution = resolveSessionAttribution(store, changeRef, settings.kind);
+          const harnesses = new Set<HarnessKind>();
+          for (const sessionId of attribution.heldSessionIds) {
+            harnesses.add(attribution.harnessKinds[sessionId] ?? settings.kind);
+          }
+          if (harnesses.size === 0) harnesses.add(settings.kind);
+          const sessions: import("@delivery-os/core/contracts").RetroContextSessionTrace[] = [];
+          const absences: import("@delivery-os/core/contracts").RetroContextAbsence[] = [];
+          for (const kind of [...harnesses].sort()) {
+            const heldSessionIds = attribution.heldSessionIds.filter(
+              (sessionId) => (attribution.harnessKinds[sessionId] ?? settings.kind) === kind,
+            );
+            const capture =
+              kind === "claude-code"
+                ? createClaudeContextTraceExtractor({
+                    directory: settings.claudeCodeSessionDirectory,
+                    reader: createNodeFileReader(),
+                    now: nowIso,
+                    workspaceRoot: checkoutRoot,
+                  }).extract({ heldSessionIds })
+                : createOpencodeContextTraceExtractor({
+                    opener: createBunSqliteStoreOpener(),
+                    storePath: settings.opencodeDatabasePath,
+                    now: nowIso,
+                    workspaceRoot: checkoutRoot,
+                  }).extract({ heldSessionIds });
+            sessions.push(...capture.sessions.map((session) => ({ ...session, harness: kind })));
+            if (capture.absence !== undefined) {
+              absences.push({ ...capture.absence, harness: kind });
+            }
+          }
+          return {
+            ok: true as const,
+            value: { sessions, absences, bindings: attribution.bindings },
+          };
+        },
+        redact: (text) => redact(text, [...(registeredSecrets ?? []), ...secretRegistry.values()]),
       },
       ceremony: {
         store,

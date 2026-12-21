@@ -9,7 +9,7 @@
  */
 import type { AuditReadOutcome, AuditReadQuery, AuditReadResult } from "./audit.js";
 import type { ContextBundleRole } from "./context-bundle.js";
-import type { HarnessKind } from "./harness.js";
+import type { HarnessKind, HarnessSeatBinding } from "./harness.js";
 import type { Result } from "./index.js";
 import type { CiFailureClass, MergeHeldLandingStatus } from "./merge.js";
 import type { PhaseTransitionRecord } from "./registry.js";
@@ -475,6 +475,8 @@ export type RetroContextHarnessCapture = {
 export type RetroContextRead = {
   readonly sessions: readonly RetroContextSessionTrace[];
   readonly absences: readonly RetroContextAbsence[];
+  /** The recorded per-session seat bindings used for role/model attribution. */
+  readonly bindings?: Readonly<Record<string, HarnessSeatBinding>>;
 };
 
 /** A context read result: values or a classified failure. */
