@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-556"
-revision: 8
+revision: 9
 generatedBy: "contract add@0.1.0"
 title: "Context trace: record what each role read, searched and edited in a change, as a retro evidence source"
 kind: "feature"
@@ -267,7 +267,7 @@ work:
         - "tests/fixtures/ports/v1-contract-inventory.json"
       steps:
         - id: "PH-02-S01"
-          action: "Implement the read-only context collection fold in packages/core/src/domain/retro.ts for AC-01, AC-02, AC-05 and AC-09: take each resolveSessionAttribution held root session and the discovered delegate sessions of its tree, attribute role as the recorded binding seat when bound else RETRO_CONTEXT_ROLE_BY_AGENT[observed harness agent] else unattributed and model as binding resolvedModel else observed harness session model when non-empty else unattributed, harness from recording attempt else configured harness, fold turns capped at 512, firstWriteTurn, reads by pathClass and path with 50-entry bound and totals kept, searches, unclassified, structured trackerReads, structural edit sizes and tool counts, emit delivery.retro.context-trace.v1 summaries and delivery.retro.context-trace-absent.v1 one per harness and reason with discovered sessions count, resolve --change from all readChanges including completedAt absent with additive re-collect and input.value.rejected unknown refs, use nowMs minus 3_600_000 for in-flight windows, include source context-trace in the default list only when readContext is defined, apply deps.redact to every draft payloadRef and keep existing sources, record shape, chain and verified read unchanged."
+          action: "Implement the read-only context collection fold in packages/core/src/domain/retro.ts for AC-01, AC-02, AC-05, AC-09: over each resolveSessionAttribution held root and discovered delegates, attribute role from binding seat else RETRO_CONTEXT_ROLE_BY_AGENT[observed agent] else unattributed, model from binding resolvedModel else non-empty observed model else unattributed, harness from attempt else configured; fold turns cap 512, firstWriteTurn, reads by pathClass/path bound 50 keeping totals, searches, unclassified, trackerReads, edit sizes, tool counts; emit context-trace.v1 summaries and one context-trace-absent.v1 per harness/reason with session count; resolve --change from all readChanges including completedAt absent, additive re-collect, input.value.rejected unknown refs; nowMs minus 3_600_000 for in-flight; include context-trace in defaults only when readContext defined; redact draft payloadRefs via deps.redact; keep sources, record, chain and verified read unchanged."
           verify: [{cite: "cmd-retro-core"}, {gate: "ts-typecheck"}]
         - id: "PH-02-S02"
           action: "Apply the AC-04 path classification and privacy boundary in the context fold: normalize in-checkout absolute paths repository-relative, reduce outside, tilde and escaping paths to outside-declared-directories with path omitted, classify change-folder, documentation, configuration and repository-file, persist no content, command text, tool output or prompt text in summary or refs, and encode dynamic ref segments with URI components."
