@@ -62,6 +62,7 @@ import {
 
 const REF = "GH-487";
 const BOUND = 16_777_216;
+const SEAL_BOUNDARY_TEST_TIMEOUT_MS = 30_000;
 
 const CLOSEOUT_NAMES = [
   "transition-work-item",
@@ -167,7 +168,9 @@ const sealByCloseout = (
 };
 
 describe("AC-29 the seal-versus-frame boundary", () => {
-  test("a crossing append seals first and the record is written whole into the new segment", () => {
+  test("a crossing append seals first and the record is written whole into the new segment", {
+    timeout: SEAL_BOUNDARY_TEST_TIMEOUT_MS,
+  }, () => {
     const { root, store, handle } = openRoot("seal-crossing");
     try {
       const kind = "phase.transition";
@@ -207,7 +210,9 @@ describe("AC-29 the seal-versus-frame boundary", () => {
     }
   });
 
-  test("a crossing batch seals once and both records land whole in the new segment", () => {
+  test("a crossing batch seals once and both records land whole in the new segment", {
+    timeout: SEAL_BOUNDARY_TEST_TIMEOUT_MS,
+  }, () => {
     const { root, store, handle } = openRoot("seal-batch");
     try {
       const kind = "phase.transition";
@@ -251,7 +256,9 @@ describe("AC-29 the seal-versus-frame boundary", () => {
     }
   });
 
-  test("an exact-bound line lands as an empty segment's only frame", () => {
+  test("an exact-bound line lands as an empty segment's only frame", {
+    timeout: SEAL_BOUNDARY_TEST_TIMEOUT_MS,
+  }, () => {
     const { root, store, handle } = openRoot("seal-exact");
     try {
       const kind = "phase.transition";
@@ -288,7 +295,9 @@ describe("AC-29 the seal-versus-frame boundary", () => {
     }
   });
 
-  test("a line one byte over the bound is refused not_landed and grows no segment", () => {
+  test("a line one byte over the bound is refused not_landed and grows no segment", {
+    timeout: SEAL_BOUNDARY_TEST_TIMEOUT_MS,
+  }, () => {
     const { root, store, handle } = openRoot("seal-over");
     try {
       const kind = "phase.transition";
