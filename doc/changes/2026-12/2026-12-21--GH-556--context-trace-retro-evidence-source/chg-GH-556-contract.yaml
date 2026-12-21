@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-556"
-revision: 18
-generatedBy: "contract set@0.1.0"
+revision: 19
+generatedBy: "contract revise@0.1.0"
 title: "Context trace: record what each role read, searched and edited in a change, as a retro evidence source"
 kind: "feature"
 changeType: "feat"
@@ -331,6 +331,8 @@ work:
         - "doc/planning/oss-tooling/milestones/m1/commands/retro.md"
         - "doc/planning/oss-tooling/milestones/m2/commands/retro.md"
         - "tests/checks/doc-conformance.test.ts"
+        - "scripts/checks/privacy-literals.registry.json"
+        - "tests/fixtures/privacy-literals/registry.ts"
       steps:
         - id: "PH-04-S01"
           action: "Reconcile doc/spec/features/feature-retro-pipeline.md, feature-telemetry-v2.md, feature-harness-adapters.md and m1/m2 retro references for AC-10: state the eighth context-trace source, context-trace.v1 summary fields, delivery.retro.context-trace.v1 and -absent.v1 schemas and encoded refs, read-only collection over held root session trees and delegates, RETRO_CONTEXT_ROLE_BY_AGENT and RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT maps resolving readiness-reviewer to pre-code-reader, --change targeting including in-flight, four absence reasons and priority, 50/5/512/4 bounds, five path classes, privacy naming repository-relative paths as identity references in telemetry section 6, redaction, per-role report math, bundle comparison, window aggregation preserving delivered keys, both adapter grammars, session-tree discovery and agent/model propagation, shell grammar, unclassified and no-tool-source rules, additive human output, retro collect --change in m1 and m2, leaving feature-context-bundle.md unchanged."
