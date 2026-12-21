@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-546"
-revision: 69
+revision: 70
 generatedBy: "contract path-sync@0.1.0"
 title: "Archive each landed change as an annotated git tag (archive/<date>/<ref>) composed from the message templates"
 kind: "feature"
@@ -268,6 +268,7 @@ work:
         - "packages/core/src/messages/references.ts"
         - "packages/cli/src/help.ts"
         - "doc/planning/oss-tooling/milestones/m6/commands/message.md"
+        - "biome.json"
       steps:
         - id: "PH-02-S01"
           action: "Add archive: {type: object, fields: {enabled: boolean, sign: boolean}} to PRODUCTION_CATALOG in packages/core/src/config/catalog.ts before compaction and archive: {enabled: true, sign: false} to PRODUCTION_DEFAULTS in packages/core/src/config/defaults.ts; rely on existing resolver origin tracking so ConfigNodeOrigins records the layer for archive.enabled and archive.sign; run pnpm typecheck so core build regenerates packages/core/dist/config artifacts."

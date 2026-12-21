@@ -2,7 +2,7 @@ Archive of GH-521
 
 Change-Ref: GH-521
 Title: Compose commit, pull request and squash messages from one typed context and archive each landed change as an
-annotated tag on the merged head
+  annotated tag on the merged head
 Branch: feat/GH-521/message-composition-service
 Branch-Head: 3333333333333333333333333333333333333333
 Base: 2222222222222222222222222222222222222222
