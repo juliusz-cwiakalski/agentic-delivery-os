@@ -187,3 +187,9 @@ notes:
   - text: "Base leg diagnosis: `jaiship obligation run GH-615 --leg base --id PROOF-01` returned ERROR redKind unresolved-import: Cannot find package 'yaml' from '/home/juliusz/.jaiship-state/projects/agentic...'. Root cause is the obligation base-leg harness: materializeBase creates a git worktree of the merge-base tree with no node_modules and copies only test files, so bare dependency resolution (yaml via scripts/gate/battery-durations.ts) fails; not a GH-615 test defect and no safe test-side fix. Recorded as harness limitation; candidate legs target PASS with attempted base leg."
     type: retro
     date: "2026-12-21"
+  - text: "Quality gates run 9 (HEAD 1a2d641e1, fresh candidate proofs PROOF-01/02/03/04/05/07/08 PASS): `jaiship verify gates GH-615 --quality-gates` exited 1 after 35m05s including 2103s gate-battery slot wait (held by GH-628, GH-630): aggregate run exited 127, zero executed tests/counts unparsable, first gate aggregate-check-failed, all 8 gates failed shared. Cause: the non-login shell PATH lacked pnpm/bun/node after the tool-server update, so `pnpm check` was not found; not a code or test defect. Run 10 was re-dispatched with the toolchain PATH prepended; before it started a battery, origin/main-tools advanced to af250138 (GH-601 landed), so the owner cancelled it and removed the stale lane marker; branch must re-sync af250138 before the next quality-gates record."
+    type: info
+    date: "2026-12-21"
+  - text: "Retro (gate run 9): verify gates inherited the stripped non-login PATH and failed exit 127 after a 35-minute slot wait; explicitly prepend the toolchain PATH (/home/juliusz/.local/bin:/home/juliusz/.bun/bin:/home/juliusz/.local/share/pnpm:/home/juliusz/.nvm/versions/node/v24.11.1/bin) to every gate invocation. A waiting gate invocation is cancelled as behind-base when main-tools advances, so re-sync before starting a long-waiting gate record."
+    type: retro
+    date: "2026-12-21"
