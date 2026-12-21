@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-556"
-revision: 15
-generatedBy: "contract set@0.1.0"
+revision: 16
+generatedBy: "contract path-sync@0.1.0"
 title: "Context trace: record what each role read, searched and edited in a change, as a retro evidence source"
 kind: "feature"
 changeType: "feat"
@@ -211,8 +211,6 @@ work:
       paths:
         - "packages/core/src/contracts/retro.ts"
         - "packages/core/src/contracts/index.ts"
-        - "packages/adapters/src/harness/opencode.ts"
-        - "packages/adapters/src/harness/claude.ts"
         - "packages/adapters/src/harness/telemetry-opencode.ts"
         - "packages/adapters/src/harness/telemetry-claude.ts"
         - "packages/adapters/src/harness/index.ts"
@@ -252,8 +250,6 @@ work:
         - "packages/core/src/contracts/retro.ts"
         - "packages/core/src/contracts/index.ts"
         - "packages/core/src/domain/retro.ts"
-        - "packages/adapters/src/harness/opencode.ts"
-        - "packages/adapters/src/harness/claude.ts"
         - "packages/adapters/src/harness/telemetry-opencode.ts"
         - "packages/adapters/src/harness/telemetry-claude.ts"
         - "packages/adapters/src/harness/index.ts"
