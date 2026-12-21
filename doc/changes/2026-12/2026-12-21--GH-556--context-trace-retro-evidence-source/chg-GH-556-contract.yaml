@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-556"
-revision: 12
-generatedBy: "contract set@0.1.0"
+revision: 13
+generatedBy: "contract add@0.1.0"
 title: "Context trace: record what each role read, searched and edited in a change, as a retro evidence source"
 kind: "feature"
 changeType: "feat"
@@ -224,6 +224,8 @@ work:
         - "tests/structure/content-inventory.test.ts"
         - {path: "tests/structure/port-contract-inventory.test.ts", access: "read"}
         - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "tests/checks/seat-binding-boundary.test.ts"
+        - "tests/fixtures/events/state-additivity-baseline.json"
       steps:
         - id: "PH-01-S01"
           action: "Declare the additive context-trace contract vocabulary in packages/core/src/contracts/retro.ts and export it from contracts/index.ts for AC-03, AC-05, AC-09 and AC-11: append context-trace eighth in RETRO_EVIDENCE_SOURCES, add contextTrace and contextTraceAbsent payload schemas, summary schema context-trace.v1, closed constants 50 read paths, 5 top paths, 512 turns, 4 share decimals, five path classes, four absence reasons and code context.trace-absent, the closed RETRO_CONTEXT_ROLE_BY_AGENT map of the 24 roster agent names to same-named roles and the closed RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT map of the ten bundle role names plus readiness-reviewer to pre-code-reader, and closed data-only summary, absent, role report and context report shapes with optional report context and collector and report seam types, leaving delivered sources, fields, chain constants, CONTEXT_BUNDLE_ROLES, CONTEXT_BUNDLE_MANDATORY_SECTIONS and schema ids unchanged."
