@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-556"
-revision: 16
-generatedBy: "contract path-sync@0.1.0"
+revision: 17
+generatedBy: "contract set@0.1.0"
 title: "Context trace: record what each role read, searched and edited in a change, as a retro evidence source"
 kind: "feature"
 changeType: "feat"
@@ -432,6 +432,7 @@ work:
     - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "existing reference (MergeCompositionEmittableFamily) to the additive context trace change in packages/cli/src/production.ts; the delivered behavior is unchanged"}
     - {path: "tests/structure/state-scope.test.ts", reason: "existing reference (RETRO_RUN_RECORD_KEY_PREFIX) to the additive context trace change in packages/core/src/contracts/retro.ts; the delivered behavior is unchanged"}
     - {path: "doc/spec/features/feature-monorepo-scaffold-toolchain.md", reason: "existing reference (RuntimeAdapters) to the additive context trace change in packages/core/src/index.ts; the delivered behavior is unchanged"}
+    - {path: "tests/fixtures/verify-gates/production-composition.ts", reason: "existing reference (appendQualityGatesRunRecord) to the additive context trace change in packages/cli/src/production.ts; the delivered behavior is unchanged"}
 flags:
   active: ["contract", "thin-coverage", "first-of-a-kind", "irreversible"]
   removed: []
