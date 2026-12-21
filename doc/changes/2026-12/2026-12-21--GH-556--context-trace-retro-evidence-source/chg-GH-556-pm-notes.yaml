@@ -70,3 +70,6 @@ notes:
   - text: "Retro — state-write race: running two shell calls with `jaiship review finding accept` in parallel produced `commit.atomic-abort` on three accepts and left two reported as accepted but not persisted (only RFIND-07 remained); re-running them sequentially settled all six. Prevent recurrence: run state-writing jaiship commands strictly sequentially in one shell call, never in parallel."
     type: retro
     date: "2026-12-21"
+  - text: "Range lint gate PASS: `./scripts/lint-commit-range.sh --base main-tools` at HEAD d17ba65434f0b10baf7beb986ce76c46006c9a2f; base source explicit, merge-base bb448195fe4922ef5c6b80121db0a21135371c98, head d17ba65434f0b10baf7beb986ce76c46006c9a2f, commits 79, offending commits 0, distinct rules hit 0, mode none, commitlint binary node_modules/.bin/commitlint (origin repository-local, ref refs/remotes/origin/main-tools), verdict PASS exit 0."
+    type: info
+    date: "2026-12-21"
