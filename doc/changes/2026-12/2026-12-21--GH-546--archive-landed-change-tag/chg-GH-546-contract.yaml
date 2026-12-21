@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-546"
-revision: 35
+revision: 36
 generatedBy: "contract set@0.1.0"
 title: "Archive each landed change as an annotated git tag (archive/<date>/<ref>) composed from the message templates"
 kind: "feature"
@@ -408,6 +408,7 @@ work:
             - "packages/adapters/src/github/normalize.ts"
             - "packages/adapters/src/gitlab/normalize.ts"
             - "tests/behaviour/providers/gitlab-provider-shapes.test.ts"
+            - "tests/behaviour/providers/github-collection.test.ts"
           verify: [{cite: "cmd-provider-capabilities"}, {cite: "cmd-github-landing"}, {cite: "cmd-gitlab-landing"}, {cite: "cmd-typecheck"}, {cite: "cmd-provider-discovery"}]
         - id: "PH-03-S02"
           action: "Update packages/testkit/src/conformance flows, runner, parity, coverage, types and participation so the three flows have sixteen ordered steps covering all eleven closed operations including archive-tag and parity/control matrices have thirty-three cells (eleven per column); update tests/fixtures/ports capabilities and v1-contract-inventory and provider conformance/control/parity/tenant/route fixtures; update pinned operation-count consumers: error-table-sync (eleven operation rows), provider-surface (supported list appends archive-tag), registration-participation (ADAPTER_OPERATIONS list appends archive-tag), closeout-milestone-contract (length 11 and appended last), closeout-contract (length 11 with prior indexes preserved) and reference-behavior (archive-tag reference row and dynamic row counts); keep existing flow ids and prior operation order."
@@ -646,7 +647,7 @@ work:
         nextInputs: []
     - id: "PH-05"
       title: "Reconcile archive current truth and release change"
-      goal: "Reconcile all current-truth specs, guides, glossary, architecture overview, doc index, CLI command registry and the new feature-archive spec with the delivered archive tag behavior, template/layers/landing layout, config keys, adapter operation, capsule v5 event, merge report and CLI family; add the archive/** consumer exclusion and workflow guard; add feature-agents-and-commands, feature-install-lifecycle, feature-doctor, feature-autonomous-delivery, delivery-modes and the M1 doctor reference page to the reconciled set with the forty-four-family wording (archive last after doctor), update operation-count prose pages to eleven, update t4-current-truth, t5-current-truth and doc-conformance assertions, register the new pages in scripts/checks/forbidden-literals.registry.json; add the five-package minor changeset; prove the aggregate ts-aggregate gate and the final release/spec-reconciliation obligations."
+      goal: "Reconcile all current-truth specs, guides, glossary, architecture overview, doc index, CLI command registry and the new feature-archive spec with the delivered archive tag behavior, template/layers/landing layout, config keys, adapter operation, capsule v5 event, merge report and CLI family; add the archive/** consumer exclusion and workflow guard; add feature-agents-and-commands, feature-install-lifecycle, feature-doctor, feature-autonomous-delivery, feature-closeout, delivery-modes, tech-stack and the M1 doctor reference page to the reconciled set with the forty-four-family wording (archive last after doctor), update operation-count prose pages to eleven, update t4-current-truth, t5-current-truth and doc-conformance assertions, register the new pages in scripts/checks/forbidden-literals.registry.json; add the five-package minor changeset; prove the aggregate ts-aggregate gate and the final release/spec-reconciliation obligations."
       criteria: ["AC-07", "AC-08", "AC-14"]
       paths:
         - "doc/00-index.md"
@@ -679,9 +680,11 @@ work:
         - "doc/planning/oss-tooling/milestones/m1/commands/doctor.md"
         - "scripts/checks/forbidden-literals.registry.json"
         - "tests/checks/t4-current-truth.test.ts"
+        - "doc/spec/features/feature-closeout.md"
+        - "doc/overview/tech-stack.md"
       steps:
         - id: "PH-05-S01"
-          action: "Reconcile the current-truth specs and guides listed in goal.docs with the delivered behavior: archive tag naming/suffix/no-move/tagger/read-back/branch deletion, archive.tag.v1 template/layers/landing layout and tag line cap, landing facts, archive.enabled/sign config keys and disabling-layer reporting, credential-hit owner blocker, capsule v5 archive.created, archive-tag adapter operation and eleven-operation counts, archive CLI retry/backfill and bounded discovery, archive/** exclusion for tag-triggered workflows and changelog/version tools, and the new doc/spec/features/feature-archive.md; update the five added pages feature-agents-and-commands, feature-install-lifecycle, feature-doctor, feature-autonomous-delivery and delivery-modes plus the M1 doctor reference page, feature-cli-entrypoint, glossary and doc/00-index to state forty-four prompt-required families with archive last after doctor and doctor before archive; integrate with doc/planning/oss-tooling/cli-command-registry.md and register doc/spec/features/feature-archive.md in scripts/checks/forbidden-literals.registry.json."
+          action: "Reconcile the current-truth specs and guides listed in goal.docs with the delivered behavior: archive tag naming/suffix/no-move/tagger/read-back/branch deletion, archive.tag.v1 template/layers/landing layout and tag line cap, landing facts, archive.enabled/sign config keys and disabling-layer reporting, credential-hit owner blocker, capsule v5 archive.created, archive-tag adapter operation, eleven-operation counts and GitLab six supported operations with five plan-restriction gaps, archive CLI retry/backfill and bounded discovery, archive/** exclusion for tag-triggered workflows and changelog/version tools, and the new doc/spec/features/feature-archive.md; update the five added pages feature-agents-and-commands, feature-install-lifecycle, feature-doctor, feature-autonomous-delivery, feature-closeout, delivery-modes and tech-stack plus the M1 doctor reference page, feature-cli-entrypoint, glossary and doc/00-index to state forty-four prompt-required families with archive last after doctor and doctor before archive; integrate with doc/planning/oss-tooling/cli-command-registry.md and register doc/spec/features/feature-archive.md in scripts/checks/forbidden-literals.registry.json."
           paths:
             - "doc/00-index.md"
             - "doc/overview/glossary.md"
@@ -708,6 +711,8 @@ work:
             - "doc/guides/delivery-modes.md"
             - "doc/planning/oss-tooling/milestones/m1/commands/doctor.md"
             - "scripts/checks/forbidden-literals.registry.json"
+            - "doc/spec/features/feature-closeout.md"
+            - "doc/overview/tech-stack.md"
           verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-operation-pages"}, {cite: "cmd-t5-current"}]
         - id: "PH-05-S02"
           action: "Extend tests/checks/doc-conformance.test.ts with GH-546 archive assertions, five added page assertions and a workflow guard over .github/workflows tag triggers requiring archive/** exclusion, and update its pinned family phrases from forty-three/doctor-last to forty-four/archive-last with doctor before archive; extend tests/checks/operation-count-pages.test.ts to eleven operations naming archive-tag once; extend tests/checks/t5-current-truth.test.ts for capsule v5/archive.created, the forty-four prompt-required family (archive last, doctor -2, evidence -3, message -4), inventory/coverage counts 44 and updated phrases; extend tests/checks/t4-current-truth.test.ts and update its pinned feature-cli-entrypoint/glossary phrases to forty-four families and doctor before archive last; preserve every existing pinned phrase required by unaffected behavior and update the phrases moved by this change."
