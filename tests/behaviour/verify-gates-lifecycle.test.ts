@@ -25,6 +25,7 @@ import type {
 import { createVerifyGatesBatteryGuard } from "../../packages/cli/src/production";
 import {
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
+  type CapsuleEvent,
   CAPSULE_PAYLOAD_FIELDS,
   type CapsuleProducerPort,
   type CapsuleProducerRequest,
@@ -35,6 +36,8 @@ import {
   VERIFY_GATES_BATTERY_STALE_MS,
   type VerifyGatesQualityObligationEvidence,
 } from "../../packages/core/src/contracts/index";
+import * as dispatchResumeModule from "../../packages/core/src/domain/dispatch-resume";
+import type { RecordedGateOutcome } from "../../packages/core/src/domain/gate-reuse";
 import {
   evaluateVerifyGates,
   isGreenGateOutcome,
@@ -342,6 +345,11 @@ describe("GH-438 AC-13 quality gates consume execution evidence", () => {
     stdout: string,
     obligations: readonly VerifyGatesQualityObligationEvidence[],
     suites: readonly string[] = ["tests"],
+    run: { readonly status: number; readonly timedOut: boolean } = {
+      status: 0,
+      timedOut: false,
+    },
+    withEvidence = true,
   ): {
     readonly runtime: Parameters<typeof runVerify>[0];
     readonly requests: CapsuleProducerRequest[];
@@ -387,13 +395,13 @@ describe("GH-438 AC-13 quality gates consume execution evidence", () => {
             runAggregate: async () => ({
               stdout,
               stderr: "",
-              status: 0,
-              timedOut: false,
+              status: run.status,
+              timedOut: run.timedOut,
             }),
             readLocalSuites: () => suites,
             readHeadSha: async () => "0".repeat(40),
             capsule,
-            readExecutionEvidence: async () => obligations,
+            ...(withEvidence ? { readExecutionEvidence: async () => obligations } : {}),
           },
         },
       },
@@ -506,6 +514,281 @@ describe("GH-438 AC-13 quality gates consume execution evidence", () => {
     const outcome = recordedGateOutcomeOf(payload);
     expect(outcome).toBeDefined();
     if (outcome !== undefined) expect(isGreenGateOutcome(outcome)).toBe(true);
+  });
+
+  test("GH-596 the recorder keeps aggregate-check-timed-out and aggregate-check-failed reasons and gate.outcome keys unchanged", async () => {
+    const timedOut = harness("", [], ["acceptance"], { status: 1, timedOut: true }, false);
+    const timedResult = await runVerify(timedOut.runtime, ["gates", "GH-438", "--quality-gates"]);
+    expect(timedResult.exitCode).toBe(1);
+    expect(timedOut.requests).toHaveLength(1);
+    const timedPayload = timedOut.requests[0]?.payload as Record<string, unknown> | undefined;
+    expect(Object.keys(timedPayload ?? {}).sort()).toEqual([
+      "gateSet",
+      "gates",
+      "headSha",
+      "waitSeconds",
+    ]);
+    const timedGates = timedPayload?.["gates"] as readonly Record<string, unknown>[];
+    expect(timedGates[0]?.["reason"]).toBe("aggregate-check-timed-out");
+    expect(Object.keys(timedGates[0] ?? {}).sort()).toEqual(["gateId", "reason", "verdict"]);
+
+    const failedRun = harness("", [], ["acceptance"], { status: 1, timedOut: false }, false);
+    const failedResult = await runVerify(failedRun.runtime, ["gates", "GH-438", "--quality-gates"]);
+    expect(failedResult.exitCode).toBe(1);
+    const failedPayload = failedRun.requests[0]?.payload as Record<string, unknown> | undefined;
+    const failedGates = failedPayload?.["gates"] as readonly Record<string, unknown>[];
+    expect(failedGates[0]?.["reason"]).toBe("aggregate-check-failed");
+
+    // verify-gates.ts is unchanged and shares no classifier or selector predicate.
+    const source = readFileSync(
+      join(process.cwd(), "packages/cli/src/commands/verify-gates.ts"),
+      "utf8",
+    );
+    expect(source).not.toContain("classifyGateStopOutcome");
+    expect(source).not.toContain("selectGateStop");
+    expect(source).toContain("aggregate-check-timed-out");
+    expect(source).toContain("aggregate-check-failed");
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-596 — gate-outcome classification and gateStop selection (TC-02,       */
+/* TC-21). The new cases are red until PH-02 implements the helpers.          */
+/* ------------------------------------------------------------------------- */
+
+const GH596_HEAD = "a".repeat(40);
+const GH596_OTHER_HEAD = "b".repeat(40);
+const GH596_REFERENCE_INSTANT = "2026-11-08T10:00:00.000Z";
+
+type GateStopFixture = {
+  readonly outcome: RecordedGateOutcome;
+  readonly recordedAt: string;
+  readonly workflowState: "gates";
+};
+
+const dispatchResumeExports = dispatchResumeModule as unknown as Readonly<Record<string, unknown>>;
+
+const classifyGateStopOutcome = (
+  outcome: RecordedGateOutcome | undefined,
+): "environmental" | "non-environmental" | undefined => {
+  const fn = dispatchResumeExports["classifyGateStopOutcome"];
+  if (typeof fn !== "function") {
+    throw new Error("classifyGateStopOutcome is not exported by domain/dispatch-resume");
+  }
+  return (
+    fn as (
+      value: RecordedGateOutcome | undefined,
+    ) => "environmental" | "non-environmental" | undefined
+  )(outcome);
+};
+
+const selectGateStop = (input: {
+  readonly events: readonly CapsuleEvent[];
+  readonly headSha: string;
+  readonly referenceInstant?: string;
+}): GateStopFixture | undefined => {
+  const fn = dispatchResumeExports["selectGateStop"];
+  if (typeof fn !== "function") {
+    throw new Error("selectGateStop is not exported by domain/dispatch-resume");
+  }
+  return (fn as (value: typeof input) => GateStopFixture | undefined)(input);
+};
+
+const gateOutcomeRecord = (reason: string, verdict = "fail"): RecordedGateOutcome => ({
+  gateSet: `${QUALITY_GATES_GATE_SET}:acceptance`,
+  headSha: GH596_HEAD,
+  gates: [{ gateId: "acceptance", verdict, reason }],
+});
+
+let gateEventSequence = 0;
+
+const gateOutcomeEvent = (input: {
+  readonly occurredAt: string;
+  readonly gateSet?: string;
+  readonly headSha?: string;
+  readonly gates?: readonly {
+    readonly gateId: string;
+    readonly verdict: string;
+    readonly reason: string;
+  }[];
+}): CapsuleEvent => {
+  gateEventSequence += 1;
+  return {
+    schemaId: "delivery.capsule.event.v4",
+    sequence: gateEventSequence,
+    eventKey: `gate-event-${gateEventSequence}`,
+    workItemRef: "GH-596",
+    runId: "run-gh596",
+    kind: "gate.outcome",
+    writer: "verify",
+    occurredAt: input.occurredAt,
+    payload: {
+      gateSet: input.gateSet ?? QUALITY_GATES_GATE_SET,
+      headSha: input.headSha ?? GH596_HEAD,
+      gates: input.gates ?? [
+        { gateId: "acceptance", verdict: "fail", reason: "aggregate-check-timed-out" },
+      ],
+    },
+  };
+};
+
+describe("GH-596 TC-02 RecordedGateOutcome classification", () => {
+  test("aggregate-check-timed-out prefix and word-bounded timeout/timed-out/load tokens classify environmental", () => {
+    for (const reason of [
+      "aggregate-check-timed-out",
+      "aggregate-check-timed-out: 3600000 ms",
+      "gate timeout while running acceptance",
+      "the battery TIMED-OUT under load",
+      "host LOAD average too high",
+      "reason=timeout",
+    ]) {
+      expect(classifyGateStopOutcome(gateOutcomeRecord(reason)), reason).toBe("environmental");
+    }
+  });
+
+  test("aggregate-check-failed and payload/download substrings classify non-environmental", () => {
+    for (const reason of [
+      "aggregate-check-failed",
+      "the payload exceeded the cap",
+      "download of the archive failed",
+      "upload failed",
+      "overload",
+    ]) {
+      expect(classifyGateStopOutcome(gateOutcomeRecord(reason)), reason).toBe("non-environmental");
+    }
+  });
+
+  test("a passing or absent outcome yields no gateStop", () => {
+    expect(
+      classifyGateStopOutcome(gateOutcomeRecord("aggregate-check-timed-out", "pass")),
+    ).toBeUndefined();
+    expect(classifyGateStopOutcome(undefined)).toBeUndefined();
+  });
+});
+
+describe("GH-596 TC-21 gateStop selection over recorded gate.outcome events", () => {
+  test("selects the latest quality-gates outcome at lane head after the reference instant", () => {
+    const selectedGates = [
+      { gateId: "acceptance", verdict: "fail", reason: "aggregate-check-failed" },
+    ] as const;
+    const events = [
+      gateOutcomeEvent({
+        occurredAt: "2026-11-08T10:00:01.000Z",
+        gates: [{ gateId: "acceptance", verdict: "fail", reason: "aggregate-check-timed-out" }],
+      }),
+      gateOutcomeEvent({
+        occurredAt: "2026-11-08T10:00:02.000Z",
+        gateSet: "change.lint.v1",
+        gates: [{ gateId: "lint", verdict: "pass", reason: "clean" }],
+      }),
+      gateOutcomeEvent({
+        occurredAt: "2026-11-08T10:00:03.000Z",
+        gateSet: "change.preflight.v1",
+        gates: [{ gateId: "preflight", verdict: "pass", reason: "ok" }],
+      }),
+      gateOutcomeEvent({
+        occurredAt: "2026-11-08T10:00:04.000Z",
+        gateSet: `${QUALITY_GATES_GATE_SET}:acceptance`,
+        gates: selectedGates,
+      }),
+      gateOutcomeEvent({
+        occurredAt: "2026-11-08T10:00:05.000Z",
+        gateSet: "delivery.merge.gates.v1",
+        gates: [{ gateId: "merge", verdict: "pass", reason: "green" }],
+      }),
+      gateOutcomeEvent({
+        occurredAt: "2026-11-08T10:00:06.000Z",
+        headSha: GH596_OTHER_HEAD,
+        gates: [{ gateId: "acceptance", verdict: "fail", reason: "aggregate-check-timed-out" }],
+      }),
+      gateOutcomeEvent({
+        occurredAt: GH596_REFERENCE_INSTANT,
+        gates: [{ gateId: "acceptance", verdict: "fail", reason: "aggregate-check-timed-out" }],
+      }),
+      gateOutcomeEvent({
+        occurredAt: "2026-11-08T09:59:59.000Z",
+        gates: [{ gateId: "acceptance", verdict: "fail", reason: "aggregate-check-timed-out" }],
+      }),
+    ];
+    const selected = selectGateStop({
+      events,
+      headSha: GH596_HEAD,
+      referenceInstant: GH596_REFERENCE_INSTANT,
+    });
+    expect(selected?.recordedAt).toBe("2026-11-08T10:00:04.000Z");
+    expect(selected?.workflowState).toBe("gates");
+    expect(selected?.outcome).toEqual(
+      recordedGateOutcomeOf({
+        gateSet: `${QUALITY_GATES_GATE_SET}:acceptance`,
+        headSha: GH596_HEAD,
+        gates: selectedGates,
+      }),
+    );
+  });
+
+  test("accepts the exact quality-gates gate set and selects the latest qualifying outcome", () => {
+    const exact = gateOutcomeEvent({
+      occurredAt: "2026-11-08T10:00:01.000Z",
+      gateSet: QUALITY_GATES_GATE_SET,
+      gates: [{ gateId: "acceptance", verdict: "fail", reason: "aggregate-check-failed" }],
+    });
+    const later = gateOutcomeEvent({
+      occurredAt: "2026-11-08T10:00:02.000Z",
+      gateSet: `${QUALITY_GATES_GATE_SET}:unit`,
+      gates: [{ gateId: "unit", verdict: "fail", reason: "aggregate-check-timed-out" }],
+    });
+    const selected = selectGateStop({
+      events: [exact, later],
+      headSha: GH596_HEAD,
+      referenceInstant: GH596_REFERENCE_INSTANT,
+    });
+    expect(selected?.outcome.gateSet).toBe(`${QUALITY_GATES_GATE_SET}:unit`);
+    expect(selected?.recordedAt).toBe("2026-11-08T10:00:02.000Z");
+  });
+
+  test("a pass or an absent selected outcome yields no gateStop", () => {
+    const earlierFail = gateOutcomeEvent({
+      occurredAt: "2026-11-08T10:00:01.000Z",
+      gates: [{ gateId: "acceptance", verdict: "fail", reason: "aggregate-check-timed-out" }],
+    });
+    const laterPass = gateOutcomeEvent({
+      occurredAt: "2026-11-08T10:00:02.000Z",
+      gates: [{ gateId: "acceptance", verdict: "pass", reason: "aggregate-check-passed" }],
+    });
+    expect(
+      selectGateStop({
+        events: [earlierFail, laterPass],
+        headSha: GH596_HEAD,
+        referenceInstant: GH596_REFERENCE_INSTANT,
+      }),
+    ).toBeUndefined();
+    expect(
+      selectGateStop({
+        events: [],
+        headSha: GH596_HEAD,
+        referenceInstant: GH596_REFERENCE_INSTANT,
+      }),
+    ).toBeUndefined();
+    const lintOnly = gateOutcomeEvent({
+      occurredAt: "2026-11-08T10:00:01.000Z",
+      gateSet: "change.lint.v1",
+      gates: [{ gateId: "lint", verdict: "fail", reason: "aggregate-check-timed-out" }],
+    });
+    expect(
+      selectGateStop({
+        events: [lintOnly],
+        headSha: GH596_HEAD,
+        referenceInstant: GH596_REFERENCE_INSTANT,
+      }),
+    ).toBeUndefined();
+  });
+
+  test("no reference instant selects no outcome", () => {
+    const failed = gateOutcomeEvent({ occurredAt: "2026-11-08T10:00:01.000Z" });
+    expect(
+      selectGateStop({ events: [failed], headSha: GH596_HEAD, referenceInstant: undefined }),
+    ).toBeUndefined();
+    expect(selectGateStop({ events: [failed], headSha: GH596_HEAD })).toBeUndefined();
   });
 });
 

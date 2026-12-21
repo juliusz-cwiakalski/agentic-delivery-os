@@ -25,6 +25,7 @@ import {
   type DispatchSeatVerification,
   type DispatchSessionActivity,
   type DispatchStatusData,
+  type DispatchStatusGateStopFact,
   type DispatchStatusLanePushFact,
   type DispatchStatusParkFact,
 } from "#contracts";
@@ -202,6 +203,17 @@ export const buildStatusData = (input: {
 }): DispatchStatusData => {
   const record = input.record;
   const verdict = operatorLaneVerdictOf(record?.state, input.probe);
+  // GH-596 (API-03): the additive gate-stop fact comes from the newest lane
+  // record's typed stop cause/reason; a pre-change record carries none.
+  const gateStop: DispatchStatusGateStopFact | undefined =
+    record !== undefined && record.stopCause !== undefined && record.parkReason !== undefined
+      ? {
+          cause: record.stopCause,
+          parkReason: record.parkReason,
+          ...(record.eligibleAt === undefined ? {} : { eligibleAt: record.eligibleAt }),
+          readmissionCount: record.readmissionCount ?? 0,
+        }
+      : undefined;
   return {
     query: "status",
     ref: input.ref,
@@ -220,6 +232,7 @@ export const buildStatusData = (input: {
       ? {}
       : { worktreePath: record.worktreePath }),
     ...(input.park === undefined ? {} : { park: input.park }),
+    ...(gateStop === undefined ? {} : { gateStop }),
     // The lane's own push fact (GH-416 DM-3): carried verbatim from the newest
     // matching lane-push record; absent renders exactly as today.
     ...(input.lanePush === undefined ? {} : { lanePush: input.lanePush }),

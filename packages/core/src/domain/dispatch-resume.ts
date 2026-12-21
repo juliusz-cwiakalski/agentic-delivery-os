@@ -7,13 +7,22 @@
  * never choose an exit literal.
  */
 import {
+  type CapsuleEvent,
   DELIVERY_RESULT_TOKENS,
+  type DispatchEligibleAt,
   type DispatchResumeMode,
+  type DispatchStopCause,
   ECONOMICS_RESTART_SCHEMA_ID,
   type EconomicsRestartRecord,
   HARNESS_OUTCOMES,
+  QUALITY_GATES_GATE_SET,
 } from "#contracts";
 import { evaluateRestartBudget } from "./economics-budget.js";
+import {
+  isGreenGateOutcome,
+  type RecordedGateOutcome,
+  recordedGateOutcomeOf,
+} from "./gate-reuse.js";
 
 /** `f` failed, `mr` max-restarts, `su` state-unverified. */
 const [, , , , f, , mr, su] = DELIVERY_RESULT_TOKENS;
@@ -196,6 +205,138 @@ export const admissionRefusalPair = (
     outcome: O_FAILED,
     comparisonReason: "comparison-source-unavailable",
   };
+};
+
+/* ------------------------------------------------------------------------- */
+/* GH-596 — environmental gate-stop classification, selection and            */
+/* eligibility helpers (TDR-0097; DEC-02/DEC-04). Pure data and functions.    */
+/* ------------------------------------------------------------------------- */
+
+/** One selected failed quality-gates outcome at the gates workflow state. */
+export type GateStopFact = {
+  readonly outcome: RecordedGateOutcome;
+  readonly recordedAt: string;
+  readonly workflowState: "gates";
+};
+
+/**
+ * Classify one recorded quality-gates outcome (GH-596 DEC-02).
+ *
+ * A passing or absent outcome yields no gateStop. A failed outcome is
+ * environmental when any non-passing gate carries the `aggregate-check-timed-out`
+ * prefix or a case-insensitive word-bounded `timeout`, `timed-out` or `load`
+ * token; everything else (including `aggregate-check-failed` and `payload` /
+ * `download` / `upload` / `overload` substrings) is non-environmental.
+ */
+export const classifyGateStopOutcome = (
+  outcome: RecordedGateOutcome | undefined,
+): DispatchStopCause | undefined => {
+  if (outcome === undefined) return undefined;
+  if (isGreenGateOutcome(outcome)) return undefined;
+  const failed = outcome.gates.filter(
+    (gate) => gate.verdict !== "pass" && gate.verdict !== "green" && gate.verdict !== "skipped",
+  );
+  if (failed.length === 0) return undefined;
+  const timedOutPrefix = "aggregate-check-timed-out";
+  const tokenPattern = /\b(?:timeout|timed-out|load)\b/iu;
+  const environmental = failed.some((gate) => {
+    const reason = gate.reason;
+    if (typeof reason !== "string") return false;
+    return reason.startsWith(timedOutPrefix) || tokenPattern.test(reason);
+  });
+  return environmental ? "environmental" : "non-environmental";
+};
+
+/**
+ * Select the latest recorded quality-gates `gate.outcome` at the lane head
+ * recorded strictly after the gate-stop reference instant (GH-596 DEC-02).
+ * Interleaved lint/preflight/merge gate sets, wrong-head outcomes and outcomes
+ * at or before the instant are ignored; no reference instant selects nothing.
+ * A passing or unclassifiable selected outcome yields none.
+ */
+export const selectGateStop = (input: {
+  readonly events: readonly CapsuleEvent[];
+  readonly headSha: string;
+  readonly referenceInstant?: string;
+}): GateStopFact | undefined => {
+  if (input.referenceInstant === undefined) return undefined;
+  const referenceMs = Date.parse(input.referenceInstant);
+  if (!Number.isFinite(referenceMs)) return undefined;
+  let selected:
+    | {
+        readonly outcome: RecordedGateOutcome;
+        readonly occurredAt: string;
+        readonly atMs: number;
+      }
+    | undefined;
+  for (const event of input.events) {
+    if (event.kind !== "gate.outcome") continue;
+    const outcome = recordedGateOutcomeOf(event.payload);
+    if (outcome === undefined) continue;
+    const qualityGateSet =
+      outcome.gateSet === QUALITY_GATES_GATE_SET ||
+      outcome.gateSet.startsWith(`${QUALITY_GATES_GATE_SET}:`);
+    if (!qualityGateSet) continue;
+    if (outcome.headSha !== input.headSha) continue;
+    const atMs = Date.parse(event.occurredAt);
+    if (!Number.isFinite(atMs) || atMs <= referenceMs) continue;
+    if (selected === undefined || atMs >= selected.atMs) {
+      selected = { outcome, occurredAt: event.occurredAt, atMs };
+    }
+  }
+  if (selected === undefined) return undefined;
+  if (classifyGateStopOutcome(selected.outcome) === undefined) return undefined;
+  return {
+    outcome: selected.outcome,
+    recordedAt: selected.occurredAt,
+    workflowState: "gates",
+  };
+};
+
+/**
+ * The eligible-at condition (GH-596 DEC-03/DEC-04): host load strictly below
+ * `hostLoadBelow` OR the clock at or after `coolDownUntil`.
+ */
+export const isGateStopEligible = (
+  eligibleAt: DispatchEligibleAt,
+  input: { readonly hostLoad?: number; readonly nowMs: number },
+): boolean => {
+  const loadBelow =
+    input.hostLoad !== undefined &&
+    Number.isFinite(input.hostLoad) &&
+    input.hostLoad < eligibleAt.hostLoadBelow;
+  const coolDownMs = Date.parse(eligibleAt.coolDownUntil);
+  const coolDownElapsed =
+    Number.isFinite(coolDownMs) && Number.isFinite(input.nowMs) && input.nowMs >= coolDownMs;
+  return loadBelow || coolDownElapsed;
+};
+
+/** A truth-read gateStop fact as the runtime validates it (GH-596 API-04). */
+export type GateStopTruthFact = {
+  readonly outcome: RecordedGateOutcome;
+  readonly recordedAt: string;
+  readonly workflowState: string;
+};
+
+/**
+ * Evaluate one iteration's gateStop fact against its captured reference
+ * instant (GH-596 DEC-02/DEC-03): a gates-state failed outcome recorded
+ * strictly after the instant yields its cause; anything else yields none.
+ */
+export const evaluateGateStop = (input: {
+  readonly gateStop?: GateStopTruthFact;
+  readonly referenceInstant?: string;
+}): { readonly cause: DispatchStopCause; readonly recordedAt: string } | undefined => {
+  const fact = input.gateStop;
+  if (fact === undefined || input.referenceInstant === undefined) return undefined;
+  if (fact.workflowState !== "gates") return undefined;
+  const recordedMs = Date.parse(fact.recordedAt);
+  const referenceMs = Date.parse(input.referenceInstant);
+  if (!Number.isFinite(recordedMs) || !Number.isFinite(referenceMs)) return undefined;
+  if (recordedMs <= referenceMs) return undefined;
+  const cause = classifyGateStopOutcome(fact.outcome);
+  if (cause === undefined) return undefined;
+  return { cause, recordedAt: fact.recordedAt };
 };
 
 /* ------------------------------------------------------------------------- */

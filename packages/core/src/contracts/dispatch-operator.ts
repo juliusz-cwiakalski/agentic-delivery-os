@@ -9,12 +9,15 @@
  * domain tiers, and every I/O edge is injected.
  */
 import type {
+  DispatchEligibleAt,
   DispatchLaneOwner,
   DispatchLanePushVerdict,
   DispatchLaneRecord,
   DispatchLaneSeats,
   DispatchLaneState,
   DispatchPushRecordableCause,
+  DispatchStopCause,
+  DispatchStopParkReason,
   DispatchSeatBindingCounts,
   DispatchSeatBindingEntry,
   DispatchSeatBindingTruncation,
@@ -159,6 +162,19 @@ export type DispatchStatusParkFact = {
 };
 
 /**
+ * The additive gate-stop fact on a `status` answer (GH-596 API-03, DEC-01):
+ * projected from the newest lane record that carries a stop cause and stop
+ * reason. `eligibleAt` is present only for an environmental stop; a pre-change
+ * record yields no fact at all.
+ */
+export type DispatchStatusGateStopFact = {
+  readonly cause: DispatchStopCause;
+  readonly parkReason: DispatchStopParkReason;
+  readonly eligibleAt?: DispatchEligibleAt;
+  readonly readmissionCount: number;
+};
+
+/**
  * The additive lane-push fact on a `status` answer (GH-416 DM-3), carried
  * verbatim from the newest matching lane-push record: the verdict, branch, and
  * head the lane pushed, the instant it was recorded, and the closed cause when
@@ -256,6 +272,8 @@ export type DispatchStatusData = {
   readonly behind?: boolean;
   /** The open park's additive fact (GH-413 DM-3); absent when no park stands. */
   readonly park?: DispatchStatusParkFact;
+  /** GH-596: the newest lane record's additive gate-stop fact; absent pre-change. */
+  readonly gateStop?: DispatchStatusGateStopFact;
   /** The lane's own push fact (GH-416 DM-3); absent when none stands. */
   readonly lanePush?: DispatchStatusLanePushFact;
   /**
