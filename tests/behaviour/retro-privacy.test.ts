@@ -129,12 +129,7 @@ describe("GH-556 TC-05 path classification and context privacy", () => {
       const classified = classifyRetroContextPath(input, "/repo");
       expect(classified, input).toEqual({ pathClass, path });
     }
-    for (const input of [
-      "/etc/passwd",
-      "~/secret.txt",
-      "../../escape.ts",
-      HOME_LEDGER_PATH,
-    ]) {
+    for (const input of ["/etc/passwd", "~/secret.txt", "../../escape.ts", HOME_LEDGER_PATH]) {
       expect(classifyRetroContextPath(input, "/repo"), input).toEqual({
         pathClass: "outside-declared-directories",
       });
