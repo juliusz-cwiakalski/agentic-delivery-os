@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-639"
 revision: 6
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "A full gate battery finishes in at most 24 minutes through parallel test workers and slow-suite fixes"
 kind: "feature"
 changeType: "perf"
@@ -304,8 +304,9 @@ work:
     - {path: "doc/spec/features/feature-provider-engine.md", reason: "The word Placement in this provider-engine page is unrelated prose; scripts/gate/battery-durations.ts exports the affected-suite Placement type, so the page does not pin this change and is not modified."}
     - {path: "doc/spec/features/feature-dispatch-engine.md", reason: "The word Placement in this dispatch-engine page is unrelated prose; scripts/gate/battery-durations.ts exports the affected-suite Placement type, so the page does not pin this change and is not modified."}
 flags:
-  active: ["environment-bound"]
-  removed: []
+  active: []
+  removed:
+    - {flag: "environment-bound", reason: "VFACT-11: history-only from GH-615; no declared path matches an environment-bound surface-map pattern and the change touches no CI workflow, deploy plumbing, build image or environment configuration path"}
   risks: []
 notes:
   - {name: "measurement-and-proof-posture", readBy: ["coder", "doc-syncer", "readiness-reviewer", "reviewer", "pm"], text: "PH-01 measures on one fixed green head on the reference host using the delivered wrapper (`bun run scripts/gate/battery-durations.ts run` serial, and the same command with forwarded `--parallel=2`, `--parallel=3` and `--parallel=4` when time allows, because the base wrapper forwards unowned flags to the main child). Record wall seconds, executed test count, test-file/suite count, failures, CPU/load/memory, per-file timing table or run-log reference, no-skip/no-narrow confirmation, and the selected smallest worker count in committed `benchmark.md` with privacy-safe host placeholders and no absolute host path (privacy-literals scans doc/changes). PH-03 records two consecutive full quality-gates batteries at the same fixed green head through the wired default with no caller flags, each at most 1,440 s, matching the serial baseline's test count, suite set and verdicts, with no contention-only failure, the gate.outcome record(s) and run logs, plus GH-615 wall-clock suites and GH-591 spend-join-performance failure-count comparison without increase. Manual measurement proofs are `requiredForMerge: false` because the #93 execution-evidence gate accepts only runnable fresh PASS evidence and a 24-minute battery is not runnable under preflight/obligation command policy; every other criterion is machine-proven by existing base-green suites (tests/gate/battery-durations-run, affected-select, changeset-precheck-wiring, gate-wiring-invariants, battery-durations-render, tests/checks/doc-conformance) and the ts-aggregate gate."}
