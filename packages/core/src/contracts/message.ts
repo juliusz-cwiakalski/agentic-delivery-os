@@ -17,7 +17,7 @@ import type { CommitType } from "./commit.js";
 export const MESSAGE_CONTEXT_SCHEMA_NAME = "delivery.message.context.v1" as const;
 
 /** The channels a template may target. */
-export const MESSAGE_CHANNELS = ["commit", "pr", "squash"] as const;
+export const MESSAGE_CHANNELS = ["commit", "pr", "squash", "tag"] as const;
 export type MessageChannel = (typeof MESSAGE_CHANNELS)[number];
 
 /**
@@ -44,7 +44,8 @@ export type MessageOperationKind =
   | "blockers.published"
   | "blockers.answered"
   | "state.repair"
-  | "decision.recorded";
+  | "decision.recorded"
+  | "archive.tag";
 
 /**
  * The operation domains: valid scopes for a typed write that stages only the
@@ -120,6 +121,17 @@ export const MESSAGE_TRAILER_KEYS = [
   "Decision-Records",
   "Repaired-By",
   "Repaired-File",
+  "Change-Ref",
+  "Title",
+  "Branch",
+  "Branch-Head",
+  "Base",
+  "Squash",
+  "Request",
+  "Merged-At",
+  "Change-Folder",
+  "Steps",
+  "Commits",
 ] as const;
 export type MessageTrailerKey = (typeof MESSAGE_TRAILER_KEYS)[number];
 
@@ -139,6 +151,8 @@ export const MESSAGE_GLOBAL_LIMITS = {
   squashBodyMaxChars: 6000,
   prDescriptionMaxChars: 16384,
   trailerLineMax: 100,
+  tagSubjectMax: 120,
+  tagLineMax: 120,
 } as const;
 
 /** The five override layers, lowest to highest precedence. */
@@ -425,6 +439,33 @@ export type DecisionRecordedPayload = {
   readonly record?: string;
 };
 
+/** One archived step commit rendered in the archive tag message. */
+export type MessageLandingStep = {
+  readonly stepId: string;
+  readonly sha: string;
+};
+
+/** The optional typed landing facts the tag channel renders from. */
+export type MessageLandingFacts = {
+  readonly tagName: string;
+  readonly squashSha: string;
+  readonly baseSha: string;
+  readonly mergedHeadSha: string;
+  readonly mergedAt: string;
+  readonly branch: string;
+  readonly changeFolder: string;
+  readonly steps: readonly MessageLandingStep[];
+  readonly commitCount: number;
+};
+
+/** `archive.tag` payload (GH-546 DEC-01). */
+export type ArchiveTagPayload = {
+  readonly outcome: "created" | "already-present" | "skipped-disabled" | "refused";
+  readonly tagName?: string;
+  readonly targetSha?: string;
+  readonly reason?: string;
+};
+
 /** The discriminated payload union. */
 export type MessageOperationPayload =
   | ChangeIntakePayload
@@ -444,7 +485,8 @@ export type MessageOperationPayload =
   | BlockersPublishedPayload
   | BlockersAnsweredPayload
   | StateRepairPayload
-  | DecisionRecordedPayload;
+  | DecisionRecordedPayload
+  | ArchiveTagPayload;
 
 /** The one closed context every producer builds. */
 export type MessageContext = {
@@ -456,6 +498,7 @@ export type MessageContext = {
   readonly references: MessageReferences;
   readonly evidence?: MessageEvidence;
   readonly meta: MessageMeta;
+  readonly landing?: MessageLandingFacts;
 };
 
 /** One typed subject source: a context path plus transforms, or a constant. */
