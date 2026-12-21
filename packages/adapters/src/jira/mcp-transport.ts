@@ -73,10 +73,10 @@ export type JiraChildRunner = (
 ) => Promise<JiraChildRunnerResult>;
 
 /** The ONE declared MCP protocol version passed in `initialize`. */
-export const JIRA_MCP_PROTOCOL_VERSION = "2024-11-05";
+export const JIRA_MCP_PROTOCOL_VERSION = "2024-11-05" as const;
 
 /** The default external MCP server command and fixed argv (`uvx mcp-atlassian`). */
-export const JIRA_MCP_SERVER_COMMAND = "uvx";
+export const JIRA_MCP_SERVER_COMMAND = "uvx" as const;
 export const JIRA_MCP_SERVER_ARGS = ["mcp-atlassian"] as const;
 
 /**
