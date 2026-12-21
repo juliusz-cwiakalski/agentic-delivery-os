@@ -461,6 +461,12 @@ export const VERIFY_BRANCH = {
     },
     "evidence-paths": { type: "array", items: { type: "string" } },
     "preflight-max-concurrent-commands": { type: "number" },
+    // GH-614: the aggregate quality-gates bound in milliseconds. When absent
+    // the recorder resolves the adaptive default max(3_600_000, ceil(2.5 *
+    // median of the last five completed host run durations)).
+    "quality-gates-bound-ms": { type: "number" },
+    // GH-582: the maximum concurrent lifecycle gate-battery recorder runs on
+    // one host root.
     "max-concurrent-gate-batteries": { type: "number" },
   },
 } as const satisfies CatalogField;

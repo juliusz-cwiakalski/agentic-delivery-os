@@ -356,6 +356,7 @@ import {
   parseOpenItemsValue,
   parsePlanMembers,
   parseProjectIdentityMarker,
+  parseQualityGatesRunDurations,
   parseSurfaceMap,
   planCloseoutMeasurement,
   planLogAppend,
@@ -414,6 +415,7 @@ import {
   resolveObligationRunCommand,
   resolveOwnerHoldFact,
   resolveProjectGroupMember,
+  resolveQualityGatesBoundMs,
   resolveQueueSettings,
   reversibilityOf,
   reviewRoundsAllowed,
@@ -440,6 +442,7 @@ import {
   selectProjectGroups,
   serializeHostIndexDocument,
   serializeIdentityMarker,
+  serializeQualityGatesRunRecord,
   spawnTitleFor,
   spendChangeOutboxGap,
   spendChangeOutboxGapIsEmpty,
@@ -588,9 +591,10 @@ import {
   type ProviderSleep,
   type ProviderWorkItemRefResolution,
   type ProviderZoneFacts,
+  QUALITY_GATES_BOUND_CONFIG_KEY,
   QUALITY_GATES_GATE_SET,
+  QUALITY_GATES_RUNS_FILE_NAME,
   QUALITY_GATES_SCRIPT_NAME,
-  QUALITY_GATES_TIMEOUT_MS,
   QUEUE_DEFAULT_NEXT_ACTIONS,
   QUEUE_PARK_RECORD_KIND,
   QUEUE_REF_PATTERN,
@@ -3633,6 +3637,194 @@ export const createProductionImpactFacts = (options: ProductionImpactFactsOption
   };
 };
 
+/** The mode for a newly created quality-gates run record file (umask-safe). */
+const QUALITY_GATES_RUNS_FILE_MODE = 0o600;
+
+/**
+ * Append one compact `delivery.quality-gates.run.v1` JSONL record to the
+ * host-local `<stateDirectory>/quality-gates-runs.jsonl` store with one atomic
+ * append write (GH-614 DEC-02, API-4). The call is one write with the append
+ * flag and no read-modify-write, so concurrent processes cannot interleave
+ * lines.
+ */
+export const appendQualityGatesRunRecord = (
+  stateDirectory: string,
+  record: {
+    readonly changeRef: string;
+    readonly elapsedMs: number;
+    readonly timedOut: boolean;
+    readonly verdict: "pass" | "fail";
+  },
+): void => {
+  mkdirSync(stateDirectory, { recursive: true, mode: 0o700 });
+  appendFileSync(
+    join(stateDirectory, QUALITY_GATES_RUNS_FILE_NAME),
+    serializeQualityGatesRunRecord(record),
+    { flag: "a", encoding: "utf8", mode: QUALITY_GATES_RUNS_FILE_MODE },
+  );
+};
+
+/** Shell syntax characters the direct (shell-less) spawner cannot reproduce. */
+const SHELL_SYNTAX_CHARACTERS: ReadonlySet<string> = new Set([
+  "|",
+  "&",
+  ";",
+  "<",
+  ">",
+  "(",
+  ")",
+  "$",
+  "`",
+  "*",
+  "?",
+  "[",
+  "]",
+  "{",
+  "}",
+  "~",
+  "#",
+  "!",
+  "\n",
+  "\r",
+]);
+
+/** Shell builtins and reserved words a direct executable spawn cannot run. */
+const SHELL_BUILTINS: ReadonlySet<string> = new Set([
+  ".",
+  "alias",
+  "bg",
+  "bind",
+  "break",
+  "builtin",
+  "caller",
+  "case",
+  "cd",
+  "command",
+  "compgen",
+  "complete",
+  "continue",
+  "declare",
+  "dirs",
+  "disown",
+  "do",
+  "done",
+  "elif",
+  "else",
+  "enable",
+  "esac",
+  "eval",
+  "exec",
+  "exit",
+  "export",
+  "fc",
+  "fg",
+  "fi",
+  "for",
+  "function",
+  "getopts",
+  "hash",
+  "help",
+  "history",
+  "if",
+  "in",
+  "jobs",
+  "let",
+  "local",
+  "logout",
+  "mapfile",
+  "popd",
+  "pushd",
+  "read",
+  "readarray",
+  "readonly",
+  "return",
+  "select",
+  "set",
+  "shift",
+  "shopt",
+  "source",
+  "suspend",
+  "then",
+  "time",
+  "times",
+  "trap",
+  "type",
+  "typeset",
+  "ulimit",
+  "umask",
+  "unalias",
+  "unset",
+  "until",
+  "wait",
+  "while",
+]);
+
+/**
+ * Split one declared flat step command into an executable and its arguments
+ * only when the direct spawner reproduces the shell command exactly. Shell
+ * syntax, expansions, globs, redirections, assignments and builtins yield no
+ * tokens so the declared chain falls back to one unchanged spawn.
+ */
+const commandTokensOf = (command: string): readonly string[] | undefined => {
+  if (command.length === 0 || command.includes("\\")) return undefined;
+  const tokens: string[] = [];
+  let current = "";
+  let quote: '"' | "'" | undefined;
+  let tokenStarted = false;
+  for (const character of command) {
+    if (quote !== undefined) {
+      if (character === quote) {
+        quote = undefined;
+        continue;
+      }
+      if (quote === '"' && (character === "$" || character === "`")) return undefined;
+      current += character;
+      tokenStarted = true;
+      continue;
+    }
+    if (character === '"' || character === "'") {
+      quote = character;
+      tokenStarted = true;
+      continue;
+    }
+    if (/\s/u.test(character)) {
+      if (tokenStarted) {
+        if (current.length === 0) return undefined;
+        tokens.push(current);
+        current = "";
+        tokenStarted = false;
+      }
+      continue;
+    }
+    if (SHELL_SYNTAX_CHARACTERS.has(character)) return undefined;
+    current += character;
+    tokenStarted = true;
+  }
+  if (quote !== undefined) return undefined;
+  if (tokenStarted) {
+    if (current.length === 0) return undefined;
+    tokens.push(current);
+  }
+  const executable = tokens[0];
+  if (executable === undefined) return undefined;
+  if (/^[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?\+?=/u.test(executable)) return undefined;
+  if (SHELL_BUILTINS.has(executable)) return undefined;
+  return tokens;
+};
+
+/**
+ * Split a flat `&&` scripts.check chain into its ordered declared step
+ * strings. A command with no `&&` chain, an empty segment, or a segment the
+ * direct spawner cannot reproduce yields no steps so the delivered
+ * single-spawn fallback runs unchanged (GH-614 API-4).
+ */
+const declaredAggregateStepsOf = (command: string): readonly string[] | undefined => {
+  const segments = command.split("&&").map((segment) => segment.trim());
+  if (segments.length < 2 || segments.some((segment) => segment.length === 0)) return undefined;
+  if (segments.some((segment) => commandTokensOf(segment) === undefined)) return undefined;
+  return segments;
+};
+
 const batteryMarkerErrorCode = (error: unknown): string => {
   if (isRecord(error)) {
     const code = error.code;
@@ -6415,18 +6607,119 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               detail: `package.json scripts.${QUALITY_GATES_SCRIPT_NAME} is absent`,
             };
           }
-          return { ok: true as const, file: "bun", args: ["run", QUALITY_GATES_SCRIPT_NAME], cwd };
+          const steps = declaredAggregateStepsOf(command);
+          return {
+            ok: true as const,
+            file: "bun",
+            args: ["run", QUALITY_GATES_SCRIPT_NAME],
+            cwd,
+            ...(steps === undefined ? {} : { steps }),
+          };
         },
-        runAggregate: async (command) => {
+        readBound: () => {
+          let recordedDurationsMs: number[] = [];
+          try {
+            recordedDurationsMs = parseQualityGatesRunDurations(
+              readFileSync(join(stateDirectory, QUALITY_GATES_RUNS_FILE_NAME), "utf8"),
+            );
+          } catch {
+            recordedDurationsMs = [];
+          }
+          const boundField = QUALITY_GATES_BOUND_CONFIG_KEY.replace(/^verify\./u, "");
+          let configured: unknown = verifyConfigurationNode(boundField);
+          if (configured === undefined) {
+            const { acquired } = projectConfigurationOnce;
+            if (acquired.ok) {
+              for (const source of [...acquired.sources].reverse()) {
+                if (source.layer === "defaults") continue;
+                const verify = source.values.verify;
+                if (isRecord(verify) && Object.hasOwn(verify, boundField)) {
+                  configured = verify[boundField];
+                  break;
+                }
+              }
+            }
+          }
+          return resolveQualityGatesBoundMs({
+            ...(configured === undefined ? {} : { configured }),
+            recordedDurationsMs,
+          });
+        },
+        recordRun: (record) => {
+          try {
+            appendQualityGatesRunRecord(stateDirectory, record);
+          } catch {
+            // The host-local run record is non-gating (GH-614 DEC-02).
+          }
+        },
+        runAggregate: async (command, options) => {
           const environment: Record<string, string> = {};
           for (const [key, value] of Object.entries(facts.environment)) {
             if (typeof value === "string") environment[key] = value;
           }
-          return harnessSpawnRunner(command.file, [...command.args], {
-            cwd: command.cwd,
-            env: environment,
-            timeout: QUALITY_GATES_TIMEOUT_MS,
-          });
+          const runSingle = () =>
+            harnessSpawnRunner(command.file, [...command.args], {
+              cwd: command.cwd,
+              env: environment,
+              timeout: options.timeoutMs,
+            });
+          if (command.steps === undefined || command.steps.length === 0) {
+            return runSingle();
+          }
+          const parsedSteps: {
+            readonly step: string;
+            readonly file: string;
+            readonly args: readonly string[];
+          }[] = [];
+          for (const step of command.steps) {
+            const tokens = commandTokensOf(step);
+            const file = tokens?.[0];
+            if (tokens === undefined || file === undefined) return runSingle();
+            parsedSteps.push({ step, file, args: tokens.slice(1) });
+          }
+          const startedAt = nowMs();
+          const stdoutParts: string[] = [];
+          const stderrParts: string[] = [];
+          const finishedSteps: {
+            readonly step: string;
+            readonly verdict: "pass" | "fail";
+          }[] = [];
+          let status = 0;
+          let timedOut = false;
+          for (const step of parsedSteps) {
+            const elapsedMs = Math.max(0, Math.trunc(nowMs() - startedAt));
+            const remainingMs = options.timeoutMs - elapsedMs;
+            if (remainingMs <= 0) {
+              timedOut = true;
+              status = 1;
+              break;
+            }
+            const result = await harnessSpawnRunner(step.file, [...step.args], {
+              cwd: command.cwd,
+              env: environment,
+              timeout: remainingMs,
+            });
+            stdoutParts.push(result.stdout);
+            stderrParts.push(result.stderr);
+            if (result.timedOut) {
+              timedOut = true;
+              status = result.status;
+              break;
+            }
+            if (result.status !== 0) {
+              status = result.status;
+              finishedSteps.push({ step: step.step, verdict: "fail" });
+              break;
+            }
+            finishedSteps.push({ step: step.step, verdict: "pass" });
+          }
+          return {
+            stdout: stdoutParts.join(""),
+            stderr: stderrParts.join(""),
+            status,
+            timedOut,
+            finishedSteps,
+          };
         },
         readLocalSuites: () => {
           const map = readSuiteMap();

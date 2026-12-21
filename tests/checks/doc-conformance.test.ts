@@ -3847,7 +3847,8 @@ const CHG520_PAGES = [
   {
     page: "doc/spec/features/feature-capsule.md",
     required: [
-      "| `gate.outcome` | `gateSet`, `headSha`, `gates` | `tier`, `productTreeHash`, `baseTreeHash`, `toolchainHash`, `reusedFromSha`, `waitSeconds` |",
+      "| `gate.outcome` | `gateSet`, `headSha`, `gates` | `tier`, `productTreeHash`, `baseTreeHash`, `toolchainHash`, `reusedFromSha`, `elapsedMs`, `steps`, `waitSeconds` |",
+      "The eight optional `gate.outcome` keys are the five provenance keys",
       "The five optional provenance gate.outcome keys are the outcome's provenance, and waitSeconds is a wait record, not provenance.",
       "a payload carrying a key outside the required and optional sets is still an undeclared payload key",
       "from the gate set, the head SHA and the three hashes when they are present",
@@ -4005,10 +4006,11 @@ const GH517_ROWS: readonly Gh517Row[] = [
   },
   {
     page: "doc/spec/features/feature-verify-gates.md",
-    stale: ["`gates`-only value flag; `change` and `deploy`"],
+    stale: ["`gates`-only value flag; `change` and `deploy`", "runs it once as `bun run check`"],
     required: [
       "delivery.quality-gates.v1",
-      "runs it once as `bun run check`",
+      "runs each declared step once in declared order under one shared bound",
+      "single-spawn fallback",
       "no `merge.gate-verification` record",
       "never satisfies the merge's freshness",
     ],
@@ -6432,7 +6434,7 @@ const GH568_ROWS: readonly Gh568Row[] = [
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
-    required: ["merge.held-landing-budget", "1800", "152", "config.value.invalid"],
+    required: ["merge.held-landing-budget", "1800", "153", "config.value.invalid"],
   },
   {
     page: "doc/spec/features/feature-coordinator-supervision.md",
@@ -7702,7 +7704,9 @@ const GH595_ROWS: readonly Gh595Row[] = [
   {
     page: "doc/spec/features/feature-config-layer.md",
     required: [
-      "The production catalog declares a typed `verify` branch with five keys:",
+      "The production catalog declares a typed `verify` branch with six keys:",
+      "| `verify.quality-gates-bound-ms` | integer > 0 (catalog type `number`) | absent (adaptive; floor `3600000`) |",
+      "| `verify.max-concurrent-gate-batteries` | integer >= 1 (catalog type `number`) | `2` |",
       "| `verify.preflight-max-concurrent-commands` | integer >= 1 (catalog type `number`) | `2` |",
       "The shipped default is 2 and applies under an absent `verify` branch or a partial `verify` declaration; a declared integer >= 1 is honored.",
       "A declared value that is not an integer >= 1 (zero, negative or fractional) is refused `config.value.invalid` at `verify.preflight-max-concurrent-commands` before any check runs, and a non-number is refused at the configuration schema layer as `config.value.invalid`.",
@@ -7715,6 +7719,7 @@ const GH595_ROWS: readonly Gh595Row[] = [
     stale: [
       "The production catalog declares a typed `verify` branch with three keys:",
       "The production catalog declares a typed `verify` branch with four keys:",
+      "The production catalog declares a typed `verify` branch with five keys:",
       "rules. A declare-once projection turns a validated declaration into the ordered plan",
     ],
   },
@@ -10627,6 +10632,244 @@ describe("GH-585 TC-06 the current truth states the resuming-lane admission rule
   });
 });
 
+// --- GH-614: adaptive quality-gates bound, host run durations and elapsed/step record ---
+type Gh614Row = {
+  readonly page: string;
+  readonly stale: readonly string[];
+  readonly required: readonly string[];
+};
+
+const GH614_PAGES = [
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-capsule.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/guides/change-lifecycle.md",
+  "doc/planning/oss-tooling/cli-command-registry.md",
+] as const;
+
+const GH614_ROWS: readonly Gh614Row[] = [
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    stale: [
+      "`QUALITY_GATES_TIMEOUT_MS` 1 800 000 ms",
+      "| `QUALITY_GATES_TIMEOUT_MS` | 1 800 000 |",
+      "runs it once as `bun run check`",
+      "max(3 600 000, ceil(2.5 * median(last five completed recorded durations)))",
+      "a repeated timed-out run at an unchanged head appends no second `gate.outcome` event (duplicate)",
+    ],
+    required: [
+      "`QUALITY_GATES_TIMEOUT_MS` is the 3 600 000 ms floor and default of that bound.",
+      "`verify.quality-gates-bound-ms`",
+      "max(3 600 000, ceil(2.5 * median(last five green verdict-pass non-timed-out durations)))",
+      "clamped to the 2 147 483 647 ms timer ceiling",
+      "greater than the 2 147 483 647 ms timer maximum (2^31 - 1)",
+      "A host whose batteries never finish under the 3 600 000 ms floor therefore stays on that floor, and declaring `verify.quality-gates-bound-ms` is the operator escape.",
+      "the additive computed `verdict` (`pass` or `fail`; a timed-out or non-green run carries `fail`)",
+      "Legacy records without `verdict` remain readable but are skipped by the adaptive reader.",
+      "latest five green verdict-pass non-timed-out records with positive finite `elapsedMs`",
+      "the file is created with mode `0600`",
+      "`boundMs=<n> origin=<configured|adaptive|default>`",
+      "`timedOut=true` marker line when the run timed out",
+      "the suite verdict and reason lines",
+      "A non-green or timed-out result carries no `data` and reports `verify.gates.failed` at exit `1`; its error detail carries `boundMs`, `boundOrigin`, `elapsedMs` and the bounded finished `{ step, verdict }` entries.",
+      "a repeated same-verdict run at an unchanged head appends no second `gate.outcome` event (duplicate)",
+      "while a later different verdict at that head supersedes the earlier one and appends its own event",
+      "runs each declared step once in declared order under one shared bound",
+      "a single-spawn fallback runs the declared command unchanged (`bun run check`) when no flat `&&` chain can be derived",
+      "or when any `&&`-split segment carries shell syntax the direct shell-less spawner cannot reproduce",
+      "drops trailing `steps` entries to the longest prefix that fits while keeping `gateSet`, `headSha`, `gates` and `elapsedMs`",
+      "`<projectStateRoot>/quality-gates-runs.jsonl`",
+      "`delivery.quality-gates.run.v1`",
+      "the additive `elapsedMs` and `steps` entries",
+      "skips malformed or torn trailing lines",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-capsule.md",
+    stale: ["five optional `gate.outcome` keys"],
+    required: [
+      "| `gate.outcome` | `gateSet`, `headSha`, `gates` | `tier`, `productTreeHash`, `baseTreeHash`, `toolchainHash`, `reusedFromSha`, `elapsedMs`, `steps`, `waitSeconds` |",
+      "The eight optional `gate.outcome` keys are the five provenance keys",
+      "plus the lifecycle quality-gates recorder's `elapsedMs` (the aggregate run's elapsed milliseconds) and `steps`",
+      "a payload carrying a key outside the required and optional sets is still an undeclared payload key",
+      "a delivered payload carrying only `gateSet`, `headSha` and `gates` validates unchanged under the delivered event key",
+      "the `gateSet:verdict` event key means a repeated same-verdict run at an unchanged head keeps the key and appends no second event, while a later different verdict at that head supersedes the earlier one and appends its own event",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    stale: [],
+    required: [
+      "**Quality-gates run durations are not a state record:**",
+      "`<projectStateRoot>/quality-gates-runs.jsonl`",
+      "`delivery.quality-gates.run.v1`",
+      "the additive computed `verdict` (`pass` or `fail`; timed-out runs carry `fail`)",
+      "The file is created with mode `0600`",
+      "one atomic single-line append write with the append flag and no read-modify-write",
+      "skips malformed or torn trailing lines",
+      "sampling the latest five green verdict-pass non-timed-out durations with positive finite `elapsedMs` and skipping failed, timed-out and legacy verdict-less records",
+      "not a record kind, carries no key prefix",
+      "| `quality-gates-runs.jsonl` | the repository-shared host-local quality-gates run-duration store",
+      "created `0600` and appended atomically with no read-modify-write",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    stale: ["last five completed recorded durations"],
+    required: [
+      "The production catalog declares a typed `verify` branch with six keys:",
+      "| `verify.quality-gates-bound-ms` | integer > 0 (catalog type `number`) | absent (adaptive; floor `3600000`) |",
+      "max(3600000, ceil(2.5 * median(last five green verdict-pass non-timed-out recorded durations)))",
+      "up to the 2 147 483 647 ms timer ceiling",
+      "exceeds the 2 147 483 647 ms timer maximum",
+      "refused `config.value.invalid` naming `verify.quality-gates-bound-ms` before any aggregate step runs",
+      "over green verdict-pass non-timed-out durations",
+      "`resolveQualityGatesBoundMs`",
+      "3 600 000 ms floor",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    stale: [
+      "runs the declared aggregate command once",
+      "host's recorded completed run durations",
+      "a repeated timed-out run at an unchanged head appends no second `gate.outcome` event",
+    ],
+    required: [
+      "resolves the effective bound from `verify.quality-gates-bound-ms` or the host's recorded green verdict-pass non-timed-out run durations",
+      "max(3600000, ceil(2.5 * median(last five green verdict-pass non-timed-out durations)))",
+      "adaptive clamped to 2 147 483 647 ms",
+      "falling back to one unchanged single spawn when no chain is derivable or a segment carries shell syntax the shell-less spawner cannot reproduce",
+      "prints `boundMs=<n> origin=<configured|adaptive|default>` and `elapsedMs=<n>` with the finished steps",
+      "a non-green or timed-out run has no data, reports `verify.gates.failed` at exit `1`, and carries the bound, origin, elapsed time and finished steps in its error detail and the `gate.outcome` payload",
+      "a repeated same-verdict run at an unchanged head appends no second `gate.outcome` event (a later different verdict at that head supersedes the earlier one and appends) while still reporting elapsed and steps and appending its host-local run record",
+    ],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    stale: [
+      "max(3600000, ceil(2.5 * median(last five completed recorded host durations)))",
+      "a repeated timed-out run at an unchanged head appends no second `gate.outcome` event.",
+    ],
+    required: [
+      "prints the effective bound (`boundMs=<n> origin=<configured|adaptive|default>`) and `elapsedMs=<n>` with the finished steps",
+      "The bound resolves from the declared `verify.quality-gates-bound-ms` key (positive integer up to the 2 147 483 647 ms timer ceiling) or, when absent, `max(3600000, ceil(2.5 * median(last five green verdict-pass non-timed-out recorded host durations)))` with the 3 600 000 ms floor (adaptive clamped to the timer ceiling)",
+      "the host-local `<projectStateRoot>/quality-gates-runs.jsonl` store records each run's `elapsedMs`, `timedOut` and computed `verdict`, and failed, timed-out and legacy verdict-less runs are excluded from the sample",
+      "a repeated same-verdict run at an unchanged head appends no second `gate.outcome` event (a later different verdict at that head supersedes and appends)",
+      "while a repeated timed-out run still reports elapsed and steps and appends its host-local run record",
+      "a segment carries shell syntax the shell-less spawner cannot reproduce",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/cli-command-registry.md",
+    stale: [
+      "(avoiding a second event at an unchanged head)",
+      "last five completed host run durations",
+    ],
+    required: [
+      "the non-head `--quality-gates` mode is the lifecycle recorder",
+      "resolves the effective bound (`verify.quality-gates-bound-ms`, positive integer up to the 2 147 483 647 ms timer ceiling, or the adaptive 2.5x median of the last five green verdict-pass non-timed-out host run durations with a 3 600 000 ms floor)",
+      "runs the ordered declared `scripts.check` steps in order under that one shared bound with a single-spawn fallback",
+      "when no flat chain is derivable or a segment carries shell syntax the shell-less spawner cannot reproduce",
+      "prints `boundMs`/`origin`/`elapsedMs` and the finished steps",
+      "appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite plus additive `elapsedMs` and `steps` on the `gate.outcome` payload",
+      "a repeated same-verdict run at an unchanged head appends no second event; a later different verdict at that head supersedes and appends",
+    ],
+  },
+];
+
+export const gh614Violations = (
+  rows: readonly Gh614Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH614_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-614 page set is not the declared seven quality-gates pages");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-614 TC-08 the current truth states the adaptive bound, run store and elapsed/step record", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the seven declared pages state the bound, key, formula, store, elapsed/step record and seven optional keys", () => {
+    expect(gh614Violations(GH614_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh614Violations(GH614_ROWS.slice(0, 6), pageText).join("\n")).toContain(
+      "is not the declared seven quality-gates pages",
+    );
+    const failures: string[] = [];
+    for (const row of GH614_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh614Violations(GH614_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every stale arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH614_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh614Violations(GH614_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the floor phrase pin is the 3 600 000 ms floor and not the stale 1 800 000 ms value", () => {
+    const verifyGates = read("doc/spec/features/feature-verify-gates.md");
+    expect(verifyGates).toContain(
+      "`QUALITY_GATES_TIMEOUT_MS` is the 3 600 000 ms floor and default of that bound.",
+    );
+    expect(verifyGates).not.toContain("`QUALITY_GATES_TIMEOUT_MS` 1 800 000 ms");
+    expect(verifyGates).not.toContain("| `QUALITY_GATES_TIMEOUT_MS` | 1 800 000 |");
+  });
+});
+
 /**
 
 /**
@@ -10908,7 +11151,7 @@ const GH582_ROWS: readonly Gh582Row[] = [
     page: "doc/spec/features/feature-config-layer.md",
     required: [
       ...GH582_COMMON,
-      "The production catalog declares a typed `verify` branch with five keys:",
+      "The production catalog declares a typed `verify` branch with six keys:",
       "| `verify.max-concurrent-gate-batteries` | integer >= 1 (catalog type `number`) | `2` |",
       "`config.value.invalid` at `verify.max-concurrent-gate-batteries` before any slot acquisition or aggregate start",
       "`validateGateBatteryLimit`",
@@ -10920,7 +11163,7 @@ const GH582_ROWS: readonly Gh582Row[] = [
     page: "doc/spec/features/feature-capsule.md",
     required: [
       ...GH582_COMMON,
-      "| `gate.outcome` | `gateSet`, `headSha`, `gates` | `tier`, `productTreeHash`, `baseTreeHash`, `toolchainHash`, `reusedFromSha`, `waitSeconds` |",
+      "| `gate.outcome` | `gateSet`, `headSha`, `gates` | `tier`, `productTreeHash`, `baseTreeHash`, `toolchainHash`, `reusedFromSha`, `elapsedMs`, `steps`, `waitSeconds` |",
       "The five optional provenance gate.outcome keys are the outcome's provenance, and waitSeconds is a wait record, not provenance.",
     ],
     stale: [...GH582_STALE],
