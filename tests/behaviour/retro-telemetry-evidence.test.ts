@@ -27,6 +27,7 @@ const DELIVERED_SOURCES = [
   "commit-telemetry",
   "pm-notes",
   "memory-audit",
+  "spend-telemetry",
 ] as const;
 
 const change = (changeRef: string): RetroChangeFacts => ({
@@ -71,6 +72,7 @@ describe("TC-TELEMETRY-027 retro evidence citation", () => {
     ]);
     expect(RETRO_EVIDENCE_SOURCES).toContain("spend-telemetry");
     expect(RETRO_EVIDENCE_SOURCES).toHaveLength(DELIVERED_SOURCES.length + 1);
+    expect(RETRO_EVIDENCE_SOURCES[DELIVERED_SOURCES.length]).toBe("context-trace");
     expect(RETRO_PAYLOAD_SCHEMAS.spendTelemetry).toBe("delivery.retro.spend-telemetry.v1");
   });
 
