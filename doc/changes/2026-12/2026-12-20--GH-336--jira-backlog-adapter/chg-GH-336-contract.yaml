@@ -1,12 +1,12 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-336"
-revision: 33
+revision: 34
 generatedBy: "contract set@0.1.0"
 title: "Deliver the MCP-first Jira backlog adapter with configurable workflow mapping"
 kind: "feature"
 changeType: "feat"
 deliveryRequest:
-  title: "feat(GH-336): MCP-first Jira backlog adapter with configurable workflow mapping"
+  title: "feat(GH-336): add MCP-first Jira backlog adapter with configurable workflow mapping"
   description: "Deliver the Jira backlog adapter, MCP-first, behind the existing adapter contract.\n\n- Add the production `jira` configuration branch with the `jira.credential.sourceKey` literal `JIRA_TOKEN` default and the per-issue-key-prefix `jira.workflows` mapping, validated fail-closed at startup with `config.value.invalid` naming `jira.workflows.<prefix>...`.\n- Add the injectable MCP stdio JSON-RPC transport (`packages/adapters/src/jira/mcp-transport.ts`) with a fixed-argv no-shell child runner, bounded `initialize`/`notifications/initialized`/`tools/list` probe, closed adapter-local refusal codes, `prefer-mcp` default selection with `api-only` and direct API fallback, and the composition-edge notice.\n- Extend the Jira client with configurable per-prefix workflow maps, zero-I/O mechanism-scoped transition planning, the carrier-free `writeComment` path used for PR/MR links, and the delivered 4 supported / 6 `provider-unsupported` capability posture with `close-milestone` still `provider-unsupported`.\n- Update the conformance adapter registry, parity matrix/register/observation/adjudication fixtures, Jira mock tenant, and the existing Jira/config/conformance/structure suites for offline parity and the delivered taxonomy, keeping testkit runtime-neutral and the secret-read allowlist at exactly five entries.\n- Reconcile the seven current-truth spec pages, three overview pages and decision index/register, update the doc-conformance/operation-count-page pins and operator contract baseline (configurationKeyCount 141 to 153 after GH-614's verify.quality-gates-bound-ms key), add TDR-0099, and add the five-package minor changeset with testkit absent.\n"
 milestone: "M3: Harness and tracker integrations"
 goal:
