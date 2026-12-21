@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-546"
-revision: 7
+revision: 8
 generatedBy: "contract revise@0.1.0"
 title: "Archive each landed change as an annotated git tag (archive/<date>/<ref>) composed from the message templates"
 kind: "feature"
@@ -222,10 +222,29 @@ work:
         nextInputs: []
       executor: "acceptance-author"
     - id: "PH-02"
-      title: "Declare the archive configuration keys"
-      goal: "Add the archive branch with typed boolean archive.enabled default true and archive.sign default false to PRODUCTION_CATALOG before compaction and PRODUCTION_DEFAULTS; config resolution records layer origins so the disabling layer can be named and refuses wrong types or unknown keys; generated config artifacts and pinned key-order tests move with the catalog."
-      criteria: ["AC-10"]
+      title: "Add archive message template and config keys"
+      goal: "Add the tag channel, archive.tag operation kind, archive.tag.v1 shipped template, tag-name subject grammar, tag message trailer vocabulary and typed landing facts with fixtures, and declare the archive config branch archive.enabled default true and archive.sign default false before compaction; resolve both keys over the existing layers with origins naming the disabling layer, regenerate config artifacts through typecheck, and extend the base-green message and config suites in place so PH-02 verifies all message and config commands plus typecheck."
+      criteria: ["AC-03", "AC-09", "AC-10"]
       paths:
+        - "packages/core/src/contracts/message.ts"
+        - "packages/core/src/messages/registry.ts"
+        - "packages/core/src/messages/validate.ts"
+        - "packages/core/src/messages/context.ts"
+        - "packages/core/src/messages/operation-kinds.ts"
+        - "packages/core/src/messages/render.ts"
+        - "packages/core/src/messages/layers.ts"
+        - "packages/cli/src/commands/message.ts"
+        - "tests/behaviour/message-command.test.ts"
+        - "tests/behaviour/message-context.test.ts"
+        - "tests/behaviour/message-registry.test.ts"
+        - "tests/behaviour/message-render.test.ts"
+        - "tests/behaviour/message-validation.test.ts"
+        - "tests/behaviour/message-references.test.ts"
+        - "tests/behaviour/message-landing.test.ts"
+        - "tests/behaviour/message-pr.test.ts"
+        - "tests/structure/message-registry-schema.test.ts"
+        - {path: "tests/fixtures/message/contexts/archive.tag.json", edit: "add"}
+        - {path: "tests/fixtures/message/rendered/archive.tag.md", edit: "add"}
         - "packages/core/src/config/catalog.ts"
         - "packages/core/src/config/defaults.ts"
         - "tests/behaviour/config-schema.test.ts"
@@ -255,7 +274,38 @@ work:
             - "tests/checks/config-default-positions.test.ts"
             - "tests/acceptance/compaction-boundary.acceptance.test.ts"
           verify: [{cite: "cmd-config-schema"}, {cite: "cmd-config-resolver"}, {cite: "cmd-config-positions"}, {cite: "cmd-config-contract"}]
-      verify: [{cite: "cmd-config-schema"}, {cite: "cmd-config-resolver"}, {cite: "cmd-config-positions"}, {cite: "cmd-config-contract"}, {cite: "cmd-typecheck"}]
+        - id: "PH-02-S03"
+          action: "In packages/core/src/contracts/message.ts, packages/core/src/messages/operation-kinds.ts, registry.ts and context.ts add MESSAGE_CHANNELS tag, operation kind archive.tag, MESSAGE_OPERATION_CHANNELS archive.tag -> [tag], archive domain area names, tag message trailer keys (Change-Ref, Title, Branch, Branch-Head, Base, Squash, Request, Merged-At, Change-Folder, Steps, Commits), ArchiveTagPayload and the optional typed landing facts on MessageContext; register shipped template archive.tag.v1 whose subject renders the archive tag name and whose body/trailers render the tag message from landing facts; add tests/fixtures/message/contexts/archive.tag.json and rendered/archive.tag.md."
+          paths:
+            - "packages/core/src/contracts/message.ts"
+            - "packages/core/src/messages/operation-kinds.ts"
+            - "packages/core/src/messages/registry.ts"
+            - "packages/core/src/messages/context.ts"
+            - {path: "tests/fixtures/message/contexts/archive.tag.json", edit: "add"}
+            - {path: "tests/fixtures/message/rendered/archive.tag.md", edit: "add"}
+          verify: [{cite: "cmd-msg-registry"}, {cite: "cmd-msg-context"}, {cite: "cmd-typecheck"}]
+        - id: "PH-02-S04"
+          action: "Update packages/core/src/messages/validate.ts, render.ts and layers.ts for the tag channel: subject is the rendered archive tag name matching archive/<YYYY-MM-DD>/<ref>(-N)?, require Change-Ref equal to the change ref and the declared tag message fields, keep conventional header/Refs rules for commit/pr/squash channels, keep layered resolution and message show --effective --layers behavior for archive.tag in packages/cli/src/commands/message.ts."
+          paths:
+            - "packages/core/src/messages/validate.ts"
+            - "packages/core/src/messages/render.ts"
+            - "packages/core/src/messages/layers.ts"
+            - "packages/cli/src/commands/message.ts"
+          verify: [{cite: "cmd-msg-render"}, {cite: "cmd-msg-validation"}, {cite: "cmd-msg-command"}]
+        - id: "PH-02-S05"
+          action: "Extend the existing base-green message suites in place with GH-546 cases for message show archive.tag layers precedence (product and repository-committed), archive.tag.v1 rendering from landing facts, tag-channel validation refusals, context fixture and registry coverage; update pinned message tests where the channel/operation/template sets moved."
+          paths:
+            - "tests/behaviour/message-command.test.ts"
+            - "tests/behaviour/message-context.test.ts"
+            - "tests/behaviour/message-registry.test.ts"
+            - "tests/behaviour/message-render.test.ts"
+            - "tests/behaviour/message-validation.test.ts"
+            - "tests/behaviour/message-references.test.ts"
+            - "tests/behaviour/message-landing.test.ts"
+            - "tests/behaviour/message-pr.test.ts"
+            - "tests/structure/message-registry-schema.test.ts"
+          verify: [{cite: "cmd-msg-command"}, {cite: "cmd-msg-render"}, {cite: "cmd-msg-validation"}, {cite: "cmd-msg-context"}, {cite: "cmd-msg-registry"}]
+      verify: [{cite: "cmd-msg-command"}, {cite: "cmd-msg-render"}, {cite: "cmd-msg-validation"}, {cite: "cmd-msg-context"}, {cite: "cmd-msg-registry"}, {cite: "cmd-typecheck"}, {cite: "cmd-config-schema"}, {cite: "cmd-config-resolver"}, {cite: "cmd-config-positions"}, {cite: "cmd-config-contract"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
