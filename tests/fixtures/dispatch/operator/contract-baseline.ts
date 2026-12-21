@@ -179,7 +179,9 @@ export const CONTRACT_BASELINE: ContractBaseline = {
   // `verify.max-concurrent-gate-batteries` leaf under verify. GH-596 adds the
   // two environmental gate-stop leaves under lane. GH-565 adds the
   // `landing.engine-owned` leaf under the landing branch.
-  configurationKeyCount: 142,
+  // GH-336 adds the `jira` branch (the branch, its credential node, its
+  // source-key node, the eight per-style keys and the `jira.workflows` record).
+  configurationKeyCount: 154,
   opencode: {
     supportedOperations: [
       "spawn",

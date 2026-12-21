@@ -169,17 +169,19 @@ describe("TC-CONTRACT-001 the closed dispatch surface is unchanged", () => {
     expect(DISPATCH_ATTEMPT_PAYLOAD_SCHEMA).toBe("delivery.dispatch.attempt.v1");
   });
 
-  test("the configuration branches are exactly the fifteen declared ones", () => {
+  test("the configuration branches are exactly the sixteen declared ones", () => {
     const resolved = resolveConfig({ sources: [] });
     expect(resolved.ok).toBe(true);
     if (!resolved.ok) return;
-    expect(Object.keys(resolved.value.values).sort()).toEqual([
+    const branches = Object.keys(resolved.value.values).sort();
+    expect(branches).toEqual([
       "commit",
       "compaction",
       "coordinator",
       "daemon",
       "github",
       "harness",
+      "jira",
       "landing",
       "lane",
       "merge",
@@ -190,6 +192,10 @@ describe("TC-CONTRACT-001 the closed dispatch surface is unchanged", () => {
       "surfaceMap",
       "verify",
     ]);
+    // GH-336: the resolved branch order keeps `jira` directly after `github`.
+    expect(Object.keys(resolved.value.values).indexOf("jira")).toBe(
+      Object.keys(resolved.value.values).indexOf("github") + 1,
+    );
     // No terminate-grace, tracker, ladder, or attempt key exists anywhere.
     const serialized = JSON.stringify(resolved.value.values);
     for (const forbidden of ["terminate-grace", "tracker-ladder", "ladder-attempts"]) {

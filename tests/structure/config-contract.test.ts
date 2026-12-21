@@ -17,10 +17,10 @@ import {
   GATE_SET_FAST,
   GATE_SET_FULL,
   GATE_STEP_TABLE,
+  gateTierPlan,
   generateConfigSchema,
   PRODUCTION_CATALOG,
   catalogPaths,
-  gateTierPlan,
   resolveConfig,
   resolveVerifyEvidencePaths,
   resolveVerifyTiers,
@@ -39,6 +39,8 @@ describe("TC-CONFIG-023 pure root API and unchanged composition declaration", ()
       "harness",
       // GH-394 DM-5: the declarable tracker credential reference.
       "github",
+      // GH-336 DEC-01: the Jira credential reference and per-prefix workflow map.
+      "jira",
       "verify",
       // GH-435 DM-6: the command policy's per-repository allowlist.
       "commandPolicy",
@@ -130,6 +132,8 @@ describe("TC-BACKLOG-009 no configuration surface is added for the mapping or th
       // GH-394 DM-5: the declarable tracker credential reference. The branch
       // carries the credential source key only — no adapter surface.
       "github",
+      // GH-336 DEC-01: the Jira credential reference and per-prefix workflow map.
+      "jira",
       "verify",
       // GH-435 DM-6: the command policy's per-repository allowlist.
       "commandPolicy",
@@ -345,8 +349,8 @@ describe("GH-568 PH-02-S00 characterization: delivered merge configuration branc
 });
 
 describe("GH-565 PH-02 characterization: landing.engine-owned configuration baseline", () => {
-  test("landing.engine-owned is a typed boolean defaulting false, invalid values refuse config.value.invalid and the key count is 142", () => {
-    expect(catalogPaths(PRODUCTION_CATALOG).length).toBe(142);
+  test("landing.engine-owned is a typed boolean defaulting false, invalid values refuse config.value.invalid and the key count is 154", () => {
+    expect(catalogPaths(PRODUCTION_CATALOG).length).toBe(154);
     expect(Object.keys(PRODUCTION_CATALOG)).toContain("landing");
     const landing = PRODUCTION_CATALOG.landing;
     expect(landing.type).toBe("object");
