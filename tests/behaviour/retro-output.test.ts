@@ -316,3 +316,93 @@ describe("TC-ACTION-023 the report fold reads the registry through the edge comp
     }
   });
 });
+
+/* ---------------------------------------------------------------------- */
+/* GH-556: human context section is additive and absent stays unchanged    */
+/* ---------------------------------------------------------------------- */
+
+describe("GH-556 human context output", () => {
+  const baseFixture = (label: string): RetroFixture => {
+    const fixture = makeRetroDir(label);
+    fixture.scriptDeliveryChanges([
+      {
+        changeRef: "GH-232",
+        completedAt: "2026-11-06T12:00:00Z",
+        transitions: [transitionRecord({ changeRef: "GH-232", timestamp: "2026-11-06T12:00:00Z" })],
+      },
+    ]);
+    fixture.scriptAudit(auditOutcome({ records: [auditRecord()] }));
+    fixture.scriptStateFamilies("GH-232", {
+      transitions: [transitionRecord({ changeRef: "GH-232" })],
+      closeouts: [{ outcome: "complete" }],
+      telemetry: [],
+    });
+    fixture.scriptNotes("GH-232", { retroNotes: ["a retro note"] });
+    return fixture;
+  };
+
+  test("human report renders the context section only when context records exist", async () => {
+    const fixture = baseFixture("output-context-human");
+    fixture.scriptContext("GH-232", {
+      ok: true,
+      value: {
+        sessions: [
+          {
+            sessionId: "pm-human",
+            harness: "opencode",
+            agent: "pm",
+            model: "model-a",
+            sessionStartedAt: NOW_MS - 2000,
+            turns: 5,
+            firstWriteTurn: 3,
+            readsTotal: 5,
+            reads: [
+              { pathClass: "repository-file", path: "packages/core/src/domain/retro.ts", count: 2 },
+              { pathClass: "documentation", path: "doc/spec/feature.md", count: 1 },
+              { pathClass: "outside-declared-directories", count: 2 },
+            ],
+            readPathsOmitted: 0,
+            searches: 1,
+            unclassified: 0,
+            trackerReads: [],
+            edits: [
+              {
+                pathClass: "repository-file",
+                path: "packages/core/src/domain/retro.ts",
+                added: 2,
+                removed: 1,
+              },
+            ],
+            tools: [],
+          },
+        ],
+        absences: [{ reason: "no-tool-source", harness: "claude-code", sessions: 1 }],
+      },
+    });
+    const collected = await runRetro(["retro", "collect"], fixture, { target: "GH-232" });
+    expect(collected.exitCode).toBe(0);
+    const human = await runRetro(["retro", "report"], fixture, { mode: "interactive" });
+    expect(human.exitCode).toBe(0);
+    expect(human.stdout).toContain("context: 1 role(s)\n");
+    expect(human.stdout).toContain(
+      "- pm: sessions=1 turnsBeforeFirstWrite=2 paths=repository-file:packages/core/src/domain/retro.ts:2, documentation:doc/spec/feature.md:1 searchShare=0.1667 edits=repository-file:packages/core/src/domain/retro.ts:+2/-1 repeatSessions=0 repeatSessionReads=0 alreadyReadReads=0 alreadyReadShare=0 bundleComparison=unavailable\n",
+    );
+    expect(human.stdout).toContain("context absent: claude-code:no-tool-source:1\n");
+    expect(human.stdout).toContain("\nevidence: ");
+
+    const absentFixture = baseFixture("output-context-human-absent");
+    const absentCollected = await runRetro(["retro", "collect"], absentFixture, {
+      target: "GH-232",
+    });
+    expect(absentCollected.exitCode).toBe(0);
+    const absentHuman = await runRetro(["retro", "report"], absentFixture, {
+      mode: "interactive",
+    });
+    expect(absentHuman.exitCode).toBe(0);
+    expect(absentHuman.stdout).toBe(
+      "retro report: change\nfindings: 1\n- [retro-note] a retro note\nfollow-through: 0\n" +
+        absentHuman.stdout.slice(absentHuman.stdout.indexOf("evidence: ")),
+    );
+    expect(absentHuman.stdout).not.toContain("context");
+  });
+});

@@ -170,6 +170,39 @@ const reportHuman = (data: RetroReportData): string => {
       );
     }
   }
+  const context = data.context;
+  if (context !== undefined) {
+    lines.push(`context: ${String(context.roles.length)} role(s)`);
+    for (const role of context.roles) {
+      const paths =
+        role.mostReadPaths.length === 0
+          ? "none"
+          : role.mostReadPaths
+              .map((entry) => `${entry.pathClass}:${entry.path ?? ""}:${String(entry.count)}`)
+              .join(", ");
+      const edits =
+        role.edits.length === 0
+          ? "none"
+          : role.edits
+              .map(
+                (entry) =>
+                  `${entry.pathClass}:${entry.path ?? ""}:+${String(entry.added)}/-${String(entry.removed)}`,
+              )
+              .join(", ");
+      lines.push(
+        `- ${role.role}: sessions=${String(role.sessions)} turnsBeforeFirstWrite=${role.turnsBeforeFirstWrite === null ? "none" : String(role.turnsBeforeFirstWrite)} paths=${paths} searchShare=${String(role.searchShare)} edits=${edits} repeatSessions=${String(role.repeatSessions)} repeatSessionReads=${String(role.repeatSessionReads)} alreadyReadReads=${String(role.alreadyReadReads)} alreadyReadShare=${String(role.alreadyReadShare)} bundleComparison=${role.bundleComparison}${role.unservedPaths.length === 0 ? "" : ` unservedPaths=${role.unservedPaths.join(", ")}`}`,
+      );
+    }
+    if (context.absent.length > 0) {
+      const absent = context.absent
+        .map((entry) => `${entry.harness}:${entry.reason}:${String(entry.sessions)}`)
+        .join(", ");
+      lines.push(`context absent: ${absent}`);
+    }
+    if (context.changes !== undefined) {
+      lines.push(`context changes: ${context.changes.join(", ") || "none"}`);
+    }
+  }
   lines.push(`evidence: ${data.evidenceRefs.join(", ")}`);
   return `${lines.join("\n")}\n`;
 };

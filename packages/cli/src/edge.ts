@@ -358,6 +358,8 @@ import {
   type CloseoutWorktreeFacts,
   type CloseoutWriteOutcome,
   COMMAND_RECEIPT_PAYLOAD_SCHEMA,
+  CONTEXT_BUNDLE_MANDATORY_SECTIONS,
+  CONTEXT_BUNDLE_ROLES,
   CONTRACT_FILE_SUFFIX,
   type CommitGitPort,
   type CommitlintPort,
@@ -368,6 +370,8 @@ import {
   type CommitTransportAvailability,
   type ConfigFailure,
   type ConfigValue,
+  type ContextBundleRole,
+  type ContractDocument,
   type ControlTransport,
   type CredentialPort,
   type CrossRepositoryCloseoutObservation,
@@ -434,6 +438,7 @@ import {
   type QueueDegradationReason,
   type QueueTrackerRead,
   type QuotaTransport,
+  RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT,
   type Result,
   type RetroSpendEvidence,
   renderPriorIdentityNotice,
@@ -7204,6 +7209,71 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
     program: { commands },
     secrets,
   };
+};
+
+const isContextBundleRole = (value: string): value is ContextBundleRole =>
+  (CONTEXT_BUNDLE_ROLES as readonly string[]).includes(value);
+
+type RetroContextBundleContractSource = {
+  readonly goal: { readonly docs: readonly string[] | "none" };
+  readonly facts: readonly {
+    readonly check: { readonly kind: string; readonly target: string | readonly string[] };
+  }[];
+  readonly proofs: { readonly tests: readonly { readonly path: string }[] };
+  readonly work: {
+    readonly phases: readonly {
+      readonly paths: readonly { readonly path: string }[];
+      readonly steps: readonly { readonly paths?: readonly { readonly path: string }[] }[];
+    }[];
+  };
+};
+
+/**
+ * Derive the mandatory-bundle served paths for a stored role (GH-556 DEC-08).
+ *
+ * The stored role resolves through RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT; an
+ * unmapped role returns undefined. Only the mapped role's mandatory sections
+ * contribute paths: goal docs, read-check fact targets without anchors, proof
+ * test paths, and work phase and step paths; the result is deduplicated and
+ * sorted ascending.
+ */
+export const retroContextBundlePathsForRole = (
+  document: RetroContextBundleContractSource | ContractDocument,
+  role: string,
+): readonly string[] | undefined => {
+  const roleMap: Readonly<Record<string, string>> = RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT;
+  const mapped = roleMap[role];
+  if (mapped === undefined || !isContextBundleRole(mapped)) return undefined;
+  const mandatory: readonly string[] = CONTEXT_BUNDLE_MANDATORY_SECTIONS[mapped];
+  const paths = new Set<string>();
+  const add = (value: string | undefined): void => {
+    if (value === undefined) return;
+    const trimmed = value.trim();
+    if (trimmed.length > 0) paths.add(trimmed);
+  };
+  if (mandatory.includes("goal") && document.goal.docs !== "none") {
+    for (const doc of document.goal.docs) add(doc);
+  }
+  if (mandatory.includes("facts")) {
+    for (const fact of document.facts) {
+      if (fact.check.kind !== "read") continue;
+      const targets =
+        typeof fact.check.target === "string" ? [fact.check.target] : fact.check.target;
+      for (const target of targets) add(target.split("#")[0]);
+    }
+  }
+  if (mandatory.includes("proofs")) {
+    for (const test of document.proofs.tests) add(test.path);
+  }
+  if (mandatory.includes("work")) {
+    for (const phase of document.work.phases) {
+      for (const path of phase.paths) add(path.path);
+      for (const step of phase.steps) {
+        for (const path of step.paths ?? []) add(path.path);
+      }
+    }
+  }
+  return [...paths].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
 };
 
 /**

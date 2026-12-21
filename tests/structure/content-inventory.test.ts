@@ -3879,6 +3879,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "createWatchdogCommandRuntime",
     "readRetroRegistryState",
     "resolveAgentIdentity",
+    "retroContextBundlePathsForRole",
     "resolveCliMode",
     "createBlockersCommandRuntime",
     "createDispatchCommandRuntime",

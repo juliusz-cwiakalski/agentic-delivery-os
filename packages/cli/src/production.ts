@@ -730,6 +730,7 @@ import {
   readRetroRegistryState,
   resolveAgentIdentity,
   resolveSessionAttribution,
+  retroContextBundlePathsForRole,
   unknownProviderPeakZone,
 } from "./edge.js";
 import type { EntrypointComposer, EntrypointInvocationFact } from "./entrypoint.js";
@@ -15007,6 +15008,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ok: true as const,
             value: { sessions, absences, bindings: attribution.bindings },
           };
+        },
+        readContextBundlePaths: (changeRef, role) => {
+          const read = contractRead(changeRef);
+          return read.ok ? retroContextBundlePathsForRole(read.document, role) : undefined;
         },
         redact: (text) => redact(text, [...(registeredSecrets ?? []), ...secretRegistry.values()]),
       },
