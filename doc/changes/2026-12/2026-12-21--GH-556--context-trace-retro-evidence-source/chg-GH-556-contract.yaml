@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-556"
-revision: 11
-generatedBy: "contract add@0.1.0"
+revision: 12
+generatedBy: "contract set@0.1.0"
 title: "Context trace: record what each role read, searched and edited in a change, as a retro evidence source"
 kind: "feature"
 changeType: "feat"
@@ -218,6 +218,7 @@ work:
         - "packages/adapters/src/harness/index.ts"
         - "tests/behaviour/harness-telemetry-opencode.test.ts"
         - "tests/behaviour/harness-telemetry-claude.test.ts"
+        - "tests/behaviour/retro-telemetry-evidence.test.ts"
         - "tests/structure/retro-contract.test.ts"
         - {path: "tests/structure/retro-imports.test.ts", access: "read"}
         - "tests/structure/content-inventory.test.ts"
@@ -233,6 +234,9 @@ work:
         - id: "PH-01-S03"
           action: "Extend tests/behaviour/harness-telemetry-opencode.test.ts and harness-telemetry-claude.test.ts with the AC-03 grammar vectors, shell grammar, edit size, session-tree child discovery and observed agent/model cases and AC-05 absence classification cases using synthetic structured entries; extend tests/structure/retro-contract.test.ts with the AC-09 vocabulary, constants, role and bundle-role maps and closed shape assertions; update content-inventory allowances and tests/fixtures/ports/v1-contract-inventory.json for every new export for AC-11 while keeping retro-imports.test.ts and port-contract-inventory.test.ts read-only conformance suites green."
           verify: [{cite: "cmd-harness"}, {cite: "cmd-retro-contract"}, {gate: "ts-typecheck"}]
+        - id: "PH-01-S04"
+          action: "Revise the evidence-source expectation in tests/behaviour/retro-telemetry-evidence.test.ts for AC-09, AC-11 and AC-05 after the eighth context-trace source landed in PH-01-S01: keep the seven delivered sources in order, assert context-trace is appended as the eighth member of RETRO_EVIDENCE_SOURCES and leave delivered payload schema and spend-telemetry evidence expectations unchanged so cmd-retro-core passes."
+          verify: [{cite: "cmd-retro-core"}, {gate: "ts-typecheck"}]
       verify: [{cite: "cmd-harness"}, {cite: "cmd-retro-contract"}, {gate: "ts-typecheck"}]
       dependsOn: []
       handover:
@@ -359,10 +363,13 @@ work:
     - {path: "doc/spec/features/feature-spend.md", reason: "existing reference (SpendCompositionOptions) to the additive context trace change in packages/cli/src/edge.ts; the delivered behavior is unchanged"}
     - {path: "doc/spec/features/feature-state-layer.md", reason: "existing reference (delivery.retro.trigger.v1) to the additive context trace change in packages/core/src/contracts/retro.ts; the delivered behavior is unchanged"}
     - {path: "doc/spec/features/feature-steer.md", reason: "existing reference (SteerComposition) to the additive context trace change in packages/cli/src/edge.ts; the delivered behavior is unchanged"}
+    - {path: "tests/behaviour/action-cross-level.test.ts", reason: "existing reference (RETRO_LEVEL_NAMES) to the additive context trace change in packages/core/src/contracts/retro.ts; the delivered behavior is unchanged"}
     - {path: "tests/behaviour/action-follow-through.test.ts", reason: "existing reference (RetroFollowThroughEntry) to the additive context trace change in packages/core/src/contracts/retro.ts; the delivered behavior is unchanged"}
     - {path: "tests/behaviour/action-store-boundary.test.ts", reason: "existing reference (readActionRegistryState) to the additive context trace change in packages/cli/src/edge.ts; the delivered behavior is unchanged"}
     - {path: "tests/behaviour/blockers-edge-composition.test.ts", reason: "existing reference (BlockersComposition) to the additive context trace change in packages/cli/src/edge.ts; the delivered behavior is unchanged"}
     - {path: "tests/behaviour/board-waiver-recording.test.ts", reason: "existing reference (StatusTransport) to the additive context trace change in packages/cli/src/edge.ts; the delivered behavior is unchanged"}
+    - {path: "tests/behaviour/ceremony-nonregression.test.ts", reason: "existing reference (RETRO_IMPLEMENTED_LEVELS) to the additive context trace change in packages/core/src/contracts/retro.ts; the delivered behavior is unchanged"}
+    - {path: "tests/behaviour/closeout-composition-facts.test.ts", reason: "existing reference (RETRO_RUN_PAYLOAD_SCHEMA) to the additive context trace change in packages/core/src/contracts/retro.ts; the delivered behavior is unchanged"}
     - {path: "tests/behaviour/daemon-degradation-read-cost.test.ts", reason: "existing reference (createLanesCommandRuntime) to the additive context trace change in packages/cli/src/edge.ts; the delivered behavior is unchanged"}
     - {path: "tests/behaviour/daemon-start-detached.test.ts", reason: "existing reference (daemonReentryEnvironment) to the additive context trace change in packages/cli/src/production.ts; the delivered behavior is unchanged"}
     - {path: "tests/behaviour/dispatch-failure-worktree-cleanup.test.ts", reason: "existing reference (DispatchComposition) to the additive context trace change in packages/cli/src/edge.ts; the delivered behavior is unchanged"}
@@ -382,9 +389,13 @@ work:
     - {path: "tests/behaviour/providers/github-cli-transport.test.ts", reason: "existing reference (resolveCompositionTransportSelection) to the additive context trace change in packages/cli/src/production.ts; the delivered behavior is unchanged"}
     - {path: "tests/behaviour/providers/gitlab-transport-selection.test.ts", reason: "existing reference (resolveGitlabCompositionTransportSelection) to the additive context trace change in packages/cli/src/production.ts; the delivered behavior is unchanged"}
     - {path: "tests/behaviour/queue-plan-overlap.test.ts", reason: "existing reference (readDeclaredScopePaths) to the additive context trace change in packages/cli/src/edge.ts; the delivered behavior is unchanged"}
+    - {path: "tests/behaviour/retro-chain-mutations.test.ts", reason: "existing reference (RETRO_CANONICAL_FIELD_ORDER) to the additive context trace change in packages/core/src/contracts/retro.ts; the delivered behavior is unchanged"}
     - {path: "tests/behaviour/retro-denied.test.ts", reason: "existing reference (attemptOutOfSeamEvidenceWrite) to the additive context trace change in packages/core/src/domain/retro.ts; the delivered behavior is unchanged"}
+    - {path: "tests/behaviour/retro-export.test.ts", reason: "existing reference (RETRO_EXPORT_MAX_LIMIT) to the additive context trace change in packages/core/src/contracts/retro.ts; the delivered behavior is unchanged"}
     - {path: "tests/behaviour/retro-malformed.test.ts", reason: "existing reference (RetroLevelDeclaration) to the additive context trace change in packages/core/src/contracts/retro.ts; the delivered behavior is unchanged"}
     - {path: "tests/behaviour/retro-memory-audit.test.ts", reason: "existing reference (delivery.retro.memory-audit.v1, recordMemoryAuditRun) to the additive context trace change in packages/core/src/contracts/retro.ts, packages/core/src/domain/retro.ts; the delivered behavior is unchanged"}
+    - {path: "tests/behaviour/retro-performance.test.ts", reason: "existing reference (RETRO_APPEND_TIMEOUT_MS) to the additive context trace change in packages/core/src/contracts/retro.ts; the delivered behavior is unchanged"}
+    - {path: "tests/behaviour/retro-registry.test.ts", reason: "existing reference (RETRO_MEMORY_AUDIT_TRIGGER_CADENCE) to the additive context trace change in packages/core/src/contracts/retro.ts; the delivered behavior is unchanged"}
     - {path: "tests/behaviour/retro-truth-checks.test.ts", reason: "existing reference (delivery.retro.verified-empty.v1) to the additive context trace change in packages/core/src/contracts/retro.ts; the delivered behavior is unchanged"}
     - {path: "tests/behaviour/seat-binding-admission.test.ts", reason: "existing reference (composeSeatBindingCoverageGate) to the additive context trace change in packages/cli/src/production.ts; the delivered behavior is unchanged"}
     - {path: "tests/behaviour/seat-binding-hostile-env.test.ts", reason: "existing reference (sessionBindingEnvironmentEntries) to the additive context trace change in packages/cli/src/production.ts; the delivered behavior is unchanged"}
@@ -420,6 +431,7 @@ work:
     - {path: "tests/structure/dispatch-operator-composition.test.ts", reason: "existing reference (createDispatchOperatorRuntime) to the additive context trace change in packages/cli/src/edge.ts; the delivered behavior is unchanged"}
     - {path: "tests/structure/harness-contract.test.ts", reason: "existing reference (createClaudeInstance, createOpencodeInstance) to the additive context trace change in packages/adapters/src/harness/claude.ts, packages/adapters/src/harness/opencode.ts; the delivered behavior is unchanged"}
     - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "existing reference (MergeCompositionEmittableFamily) to the additive context trace change in packages/cli/src/production.ts; the delivered behavior is unchanged"}
+    - {path: "tests/structure/state-scope.test.ts", reason: "existing reference (RETRO_RUN_RECORD_KEY_PREFIX) to the additive context trace change in packages/core/src/contracts/retro.ts; the delivered behavior is unchanged"}
 flags:
   active: ["contract", "thin-coverage", "first-of-a-kind", "irreversible"]
   removed: []
