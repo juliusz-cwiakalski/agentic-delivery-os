@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-556"
-revision: 10
+revision: 11
 generatedBy: "contract add@0.1.0"
 title: "Context trace: record what each role read, searched and edited in a change, as a retro evidence source"
 kind: "feature"
@@ -330,7 +330,7 @@ work:
         - "tests/checks/doc-conformance.test.ts"
       steps:
         - id: "PH-04-S01"
-          action: "Reconcile doc/spec/features/feature-retro-pipeline.md, feature-telemetry-v2.md, feature-harness-adapters.md and the m1 and m2 retro command references for AC-10: state the eighth context-trace source, context-trace.v1 summary fields, delivery.retro.context-trace.v1 and delivery.retro.context-trace-absent.v1 payload schemas and encoded refs, read-only collection walking held root session trees including harness-spawned delegate child sessions, the declared RETRO_CONTEXT_ROLE_BY_AGENT store-agent-to-role mapping and RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT agent-to-bundle-role mapping resolving readiness-reviewer to pre-code-reader, --change targeting including in-flight changes, four absence reasons and priority, 50/5/512/4 bounds, five path classes, privacy naming repository-relative paths as identity references in telemetry section 6, redaction, per-role change report math, bundle comparison, window aggregation preserving delivered keys, both adapter grammars, session-tree discovery and observed agent/model propagation, shell grammar, unclassified rule, no-tool-source absence, additive human output and retro collect --change in both m1 and m2 retro references, leaving feature-context-bundle.md unchanged."
+          action: "Reconcile doc/spec/features/feature-retro-pipeline.md, feature-telemetry-v2.md, feature-harness-adapters.md and m1/m2 retro references for AC-10: state the eighth context-trace source, context-trace.v1 summary fields, delivery.retro.context-trace.v1 and -absent.v1 schemas and encoded refs, read-only collection over held root session trees and delegates, RETRO_CONTEXT_ROLE_BY_AGENT and RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT maps resolving readiness-reviewer to pre-code-reader, --change targeting including in-flight, four absence reasons and priority, 50/5/512/4 bounds, five path classes, privacy naming repository-relative paths as identity references in telemetry section 6, redaction, per-role report math, bundle comparison, window aggregation preserving delivered keys, both adapter grammars, session-tree discovery and agent/model propagation, shell grammar, unclassified and no-tool-source rules, additive human output, retro collect --change in m1 and m2, leaving feature-context-bundle.md unchanged."
           verify: [{gate: "ts-aggregate"}]
         - id: "PH-04-S02"
           action: "Add GH-556 conformance assertions to tests/checks/doc-conformance.test.ts for AC-10 covering the five pages, both payload schemas and refs, bounds, path classes, privacy sentence, delegate session tree capture, store-agent and agent-to-bundle-role mappings, adapter and shell grammars, report and window behavior, m1 and m2 retro references and the five-package minor changeset with testkit absent and a non-empty body."
