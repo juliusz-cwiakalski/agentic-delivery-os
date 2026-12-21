@@ -11282,7 +11282,10 @@ const GH556_ROWS: readonly Gh556Row[] = [
       "unreadable-store",
       "no-tool-source",
     ],
-    stale: ["declares no per-adapter read, write or search command grammar", "guesses the unclassified command"],
+    stale: [
+      "declares no per-adapter read, write or search command grammar",
+      "guesses the unclassified command",
+    ],
   },
   {
     page: "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
@@ -11429,9 +11432,7 @@ describe("GH-556 TC-14 the five pages and changeset state the context-trace evid
       const flatOriginal = flatDocText(original);
       for (const phrase of row.required) {
         const injected = (page: string): string | undefined =>
-          page === row.page
-            ? flatOriginal.split(flatDocText(phrase)).join("")
-            : pageText(page);
+          page === row.page ? flatOriginal.split(flatDocText(phrase)).join("") : pageText(page);
         const found = gh556Violations(GH556_ROWS, injected).join("\n");
         if (!found.includes(`missing required phrase: ${phrase}`)) {
           failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
@@ -11497,9 +11498,7 @@ describe("GH-556 TC-14 the five pages and changeset state the context-trace evid
     const normalized = flatDocText(section);
     expect(normalized).toContain("Repository-relative paths are identity references");
     expect(normalized).toContain("paths, counts, and structural line sizes only");
-    expect(normalized).toContain(
-      "no content, command text, tool output, prompt text",
-    );
+    expect(normalized).toContain("no content, command text, tool output, prompt text");
     expect(normalized).toContain("redaction chokepoint composes unchanged");
     expect(normalized).toContain(
       "outside-declared-directories paths are stored by class alone with the path omitted",
@@ -11555,9 +11554,7 @@ describe("GH-556 TC-14 the five pages and changeset state the context-trace evid
   });
 
   test("the release changeset names exactly the five fixed packages at minor with testkit absent and a non-empty body", () => {
-    const changeset = existsSync(join(ROOT, GH556_CHANGESET))
-      ? read(GH556_CHANGESET)
-      : undefined;
+    const changeset = existsSync(join(ROOT, GH556_CHANGESET)) ? read(GH556_CHANGESET) : undefined;
     expect(gh556ChangesetViolations(changeset)).toEqual([]);
     expect(gh556ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
     expect(
@@ -11583,9 +11580,7 @@ describe("GH-556 TC-14 the five pages and changeset state the context-trace evid
     ).toContain("the changeset names testkit");
     const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changeset ?? "");
     expect(
-      gh556ChangesetViolations(front === null ? undefined : `---\n${front[1]}\n---\n`).join(
-        "\n",
-      ),
+      gh556ChangesetViolations(front === null ? undefined : `---\n${front[1]}\n---\n`).join("\n"),
     ).toContain("the changeset body is empty");
   });
 });
