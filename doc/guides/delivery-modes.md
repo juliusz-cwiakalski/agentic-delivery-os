@@ -853,7 +853,7 @@ scripts/batch-deliver.sh GH-A GH-B GH-C
 
 ## Multi-PR landing policy (ADR-0015, Proposed)
 
-[ADR-0015 — Multi-PR Landing Policy Under Strict Up-to-Date Squash Landings](../decisions/ADR-0015-batch-landing-policy.md) (`Proposed`, change GH-573) records the landing policy for several ready pull requests under the integration branch's strict up-to-date squash landing. Its chosen option is **no batch**: keep one provider-side squash landing per CI run, one pull request per ticket, and one landing one verification, accepting about 22 landings in 17 hours; the alternatives evaluated are batch landing by the product, the platform merge queue, and stacked landings. The record is decision-only — it states a proposed policy, implements no option, and changes no merge authority, merge path or branch-protection setting described above — and it stays `Proposed` until the owner accepts it at pull-request review.
+[ADR-0015 — Multi-PR Landing Policy Under Strict Up-to-Date Squash Landings](../decisions/ADR-0015-batch-landing-policy.md) (`Proposed`, change GH-573) records the landing policy for several ready pull requests under the integration branch's strict up-to-date squash landing. Its chosen option is **no batch**: keep one provider-side squash landing per CI run, one pull request per ticket, and one landing one verification, accepting about 22 landings in 17 hours; the alternatives evaluated are batch landing by the tool, the platform merge queue, and stacked landings. The record is decision-only — it states a proposed policy, implements no option, and changes no merge authority, merge path or branch-protection setting described above — and it stays `Proposed` until the owner accepts it at pull-request review.
 
 ## Recovery semantics (why this converges)
 

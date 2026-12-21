@@ -65,7 +65,7 @@ no-work arm legitimately runs no gate, push or CI read for the already
 engine-published head, while a lane-owned merge records `iteration: 1` and keeps
 the delivered three-act tail.
 
-The multi-PR landing policy for ready pull requests under the integration branch's strict up-to-date squash landing is recorded in [ADR-0015 — Batch Landing Policy](../decisions/ADR-0015-batch-landing-policy.md) (`Proposed`, change GH-573). Its chosen option is **no batch**: keep the delivered one provider-side squash landing per CI run and one landing one verification, accepting about 22 landings in 17 hours, and reject batch landing by the product, the platform merge queue and stacked landings. The record is decision-only: it implements no option and leaves the merge, sync and landing behaviour described here unchanged, and it stays `Proposed` until the owner accepts it at pull-request review.
+The multi-PR landing policy for ready pull requests under the integration branch's strict up-to-date squash landing is recorded in [ADR-0015 — Batch Landing Policy](../decisions/ADR-0015-batch-landing-policy.md) (`Proposed`, change GH-573). Its chosen option is **no batch**: keep the delivered one provider-side squash landing per CI run and one landing one verification, accepting about 22 landings in 17 hours, and reject batch landing by the tool, the platform merge queue and stacked landings. The record is decision-only: it implements no option and leaves the merge, sync and landing behaviour described here unchanged, and it stays `Proposed` until the owner accepts it at pull-request review.
 
 `dispatch <ref>` appends exactly one real `pilot` attempt record per delivery with
 its outcome and corroboration. The lifecycle merge and closeout run through those
