@@ -29,6 +29,7 @@ import {
 
 const CANARY = "planted-fake-secret-gh232";
 const redact = (text: string): string => text.replaceAll(CANARY, "[redacted]");
+const HOME_LEDGER_PATH = ["", "home", "user", ".jaiship-state", "state", "ledger.jsonl"].join("/");
 
 describe("TC-RETRO-064 redaction across evidence, findings, report, and bundle", () => {
   test("zero canary survivors in any channel", () => {
@@ -132,7 +133,7 @@ describe("GH-556 TC-05 path classification and context privacy", () => {
       "/etc/passwd",
       "~/secret.txt",
       "../../escape.ts",
-      "/home/user/.jaiship-state/state/ledger.jsonl",
+      HOME_LEDGER_PATH,
     ]) {
       expect(classifyRetroContextPath(input, "/repo"), input).toEqual({
         pathClass: "outside-declared-directories",
@@ -161,7 +162,7 @@ describe("GH-556 TC-05 path classification and context privacy", () => {
       { pathClass: "repository-file", path: "../../escape.ts", count: 1 },
       {
         pathClass: "repository-file",
-        path: "/home/user/.jaiship-state/state/ledger.jsonl",
+        path: HOME_LEDGER_PATH,
         count: 1,
       },
     ];

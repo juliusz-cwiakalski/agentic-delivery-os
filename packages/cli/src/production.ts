@@ -391,6 +391,7 @@ import {
   releaseQueueLease,
   renderedCommitBody,
   renderLogLine,
+  replaceRegisteredCredentials,
   renewDispatchLease,
   reposHandoverGateOf,
   reposListDataOf,
@@ -743,7 +744,6 @@ import {
   type SecretRegistry,
   writeNoticeLine,
 } from "./index.js";
-import { redact } from "./output/serialize.js";
 import { createBehindClosures } from "./production-behind.js";
 import { createStateServiceRuntime } from "./service-main.js";
 
@@ -15013,7 +15013,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           const read = contractRead(changeRef);
           return read.ok ? retroContextBundlePathsForRole(read.document, role) : undefined;
         },
-        redact: (text) => redact(text, [...(registeredSecrets ?? []), ...secretRegistry.values()]),
+        redact: (text) =>
+          replaceRegisteredCredentials(text, [
+            ...(registeredSecrets ?? []),
+            ...secretRegistry.values(),
+          ]),
       },
       ceremony: {
         store,
