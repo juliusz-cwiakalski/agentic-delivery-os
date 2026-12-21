@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-546"
-revision: 31
+revision: 32
 generatedBy: "contract set@0.1.0"
 title: "Archive each landed change as an annotated git tag (archive/<date>/<ref>) composed from the message templates"
 kind: "feature"
@@ -40,6 +40,8 @@ goal:
     - "doc/spec/features/feature-autonomous-delivery.md"
     - "doc/guides/delivery-modes.md"
     - "doc/planning/oss-tooling/milestones/m1/commands/doctor.md"
+    - "doc/spec/features/feature-closeout.md"
+    - "doc/overview/tech-stack.md"
   scope:
     in:
       - "Message template system: add tag channel, MESSAGE_GLOBAL_LIMITS.tagLineMax=120, archive.tag operation kind, typed landing facts with landing.* paths and ArchiveTagPayload; ship archive.tag.v1 whose subject renders the tag ref name alone and whose annotated tag message starts with 'Archive of <changeRef>' followed by ordered fields Change-Ref, Title, Branch, Branch-Head, Base, Squash, Request, Merged-At, Change-Folder, one Steps line per step and Commits with two-space continuation wrapping within the tag line cap; expose layered overrides and message show archive.tag --effective --layers."
