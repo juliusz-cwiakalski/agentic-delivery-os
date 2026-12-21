@@ -21,6 +21,7 @@ import {
   type MessageValidationCode,
 } from "#contracts";
 import { messagePathExists } from "./context.js";
+import { messageChannelLimitCaps } from "./layers.js";
 import { foreignTrackerReferences } from "./references.js";
 import { MESSAGE_OPERATION_CHANNELS } from "./registry.js";
 import { MESSAGE_OPERATION_KINDS } from "./operation-kinds.js";
@@ -85,13 +86,11 @@ export const validateRenderedMessage = (
     failures.push({ code, summary, templateId: template.id, ...(field ? { field } : {}) });
   };
   const isTag = template.channel === "tag";
+  const channelCaps = messageChannelLimitCaps(template.channel);
   const bodyLines = body.length === 0 ? [] : body.split("\n");
   if (isTag) {
-    const tagSubjectMax = Math.min(
-      template.limits.subjectMax,
-      MESSAGE_GLOBAL_LIMITS.tagSubjectMax,
-    );
-    const tagLineMax = Math.min(template.limits.lineMax, MESSAGE_GLOBAL_LIMITS.tagLineMax);
+    const tagSubjectMax = Math.min(template.limits.subjectMax, channelCaps.subjectMax);
+    const tagLineMax = Math.min(template.limits.lineMax, channelCaps.lineMax);
     if (!TAG_NAME.test(subject)) {
       fail(
         "message.header.invalid",
@@ -163,7 +162,7 @@ export const validateRenderedMessage = (
       }
     }
   } else {
-    const subjectMax = Math.min(template.limits.subjectMax, MESSAGE_GLOBAL_LIMITS.subjectMax);
+    const subjectMax = Math.min(template.limits.subjectMax, channelCaps.subjectMax);
     if (!HEADER.test(subject)) {
       fail("message.header.invalid", "the subject is not a conventional lower-case header");
     }
@@ -312,24 +311,25 @@ export const lintMessageTemplates = (
       const cleaned = path.replace(/\[\]/gu, "");
       checkPath(template.id, template.operation, cleaned);
     }
+    const channelCaps = messageChannelLimitCaps(template.channel);
     const caps =
       template.channel === "tag"
         ? {
-            subjectMax: MESSAGE_GLOBAL_LIMITS.tagSubjectMax,
-            lineMax: MESSAGE_GLOBAL_LIMITS.tagLineMax,
+            subjectMax: channelCaps.subjectMax,
+            lineMax: channelCaps.lineMax,
             bodyMaxLines: MESSAGE_GLOBAL_LIMITS.bodyMaxLines,
             bodyMaxChars: MESSAGE_GLOBAL_LIMITS.bodyMaxChars,
           }
         : template.channel === "squash"
           ? {
-              subjectMax: MESSAGE_GLOBAL_LIMITS.subjectMax,
-              lineMax: MESSAGE_GLOBAL_LIMITS.lineMax,
+              subjectMax: channelCaps.subjectMax,
+              lineMax: channelCaps.lineMax,
               bodyMaxLines: MESSAGE_GLOBAL_LIMITS.squashBodyMaxLines,
               bodyMaxChars: MESSAGE_GLOBAL_LIMITS.squashBodyMaxChars,
             }
           : {
-              subjectMax: MESSAGE_GLOBAL_LIMITS.subjectMax,
-              lineMax: MESSAGE_GLOBAL_LIMITS.lineMax,
+              subjectMax: channelCaps.subjectMax,
+              lineMax: channelCaps.lineMax,
               bodyMaxLines: MESSAGE_GLOBAL_LIMITS.bodyMaxLines,
               bodyMaxChars: MESSAGE_GLOBAL_LIMITS.bodyMaxChars,
             };
