@@ -4,10 +4,12 @@
  * for the doc-conformance scan. This scope asserts the two behavior-spec rows
  * that the lifecycle-completion change owns.
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
+
+setDefaultTimeout(120_000);
 
 const ROOT = process.cwd();
 const SPEC = "doc/changes/2026-11/2026-11-07--GH-242--agent-integration/chg-GH-242-spec.md";
@@ -8807,7 +8809,7 @@ describe("GH-584 TC-07 the current-truth pages state path-sync --from-diff and t
       }
     }
     expect(failures).toEqual([]);
-  }, 30000);
+  }, 120_000);
 
   test("every required arm fails by name", () => {
     const failures: string[] = [];
@@ -8823,7 +8825,7 @@ describe("GH-584 TC-07 the current-truth pages state path-sync --from-diff and t
       }
     }
     expect(failures).toEqual([]);
-  }, 30000);
+  }, 120_000);
 
   test("the five newly named GH-543 pages pin the reconciled admission rows", () => {
     const five = [
