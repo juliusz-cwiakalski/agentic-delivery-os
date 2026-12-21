@@ -52,3 +52,6 @@ notes:
   - text: "Retro — repeated recurrence: `jaiship commit GH-556 --from-phase PH-nn` refuses commit.staging-blocked-untracked when the tree is clean after the last step done (seen in PH-01 and PH-02). Prevent recurrence: after the last step done of a phase, run a fresh `jaiship lint change GH-556` (records a gate.outcome event, making the events log pending) before `jaiship commit GH-556 --from-phase PH-nn`."
     type: retro
     date: "2026-12-21"
+  - text: "Plan phase PH-03 completed (criteria AC-06/AC-07/AC-08/AC-10/AC-11): steps PH-03-S01 58c8d3fc2, PH-03-S02 f9fe43177, PH-03-S03 dc38b2de6; phase commit 1fa2ac527c87f2cdc840f27f7125c55b11d3554b (`feat(commit): implement context reports and window aggregation`). @coder implemented the change-level context report fold and role math, window aggregation, edge/production wiring and report/output tests, and added the five-package minor lockstep changeset .changeset/gh-556-context-trace-retro-evidence-source-minor.md (staged in the phase commit). Test result: cmd-retro-core 68 pass/0 fail, cmd-retro-contract 58 pass/0 fail, pnpm typecheck exit 0, changeset-precheck satisfied exit 0. Fresh lint change before each step done stayed path-only red change.paths.unmodified (expected mid-delivery; no path-sync). Next: PH-04 (executor doc-syncer)."
+    type: info
+    date: "2026-12-21"
