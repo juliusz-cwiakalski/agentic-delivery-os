@@ -423,8 +423,12 @@ const DELIVERY_REQUEST_SHAPE: FieldShapeFixture = {
     },
     { name: "commitCount", optional: true, readonly: true, typeText: "number" },
     { name: "changedFileCount", optional: true, readonly: true, typeText: "number" },
-    // The one additive field this change declares.
     { name: "title", optional: true, readonly: true, typeText: "string" },
+    // GH-546 additive landing-fact fields.
+    { name: "requestUrl", optional: true, readonly: true, typeText: "string" },
+    { name: "mergedAt", optional: true, readonly: true, typeText: "string" },
+    { name: "baseSha", optional: true, readonly: true, typeText: "string" },
+    { name: "mergeCommitSha", optional: true, readonly: true, typeText: "string" },
   ],
 };
 
@@ -445,8 +449,11 @@ describe("TC-SYNC-004 the normalized request gains one additive optional title",
       "commitCount",
       "changedFileCount",
       "title",
+      "requestUrl",
+      "mergedAt",
+      "baseSha",
+      "mergeCommitSha",
     ]);
-    // Exactly one field moved: the additive optional title, and nothing else.
     expect(shape.filter((field) => field.optional).map((field) => field.name)).toEqual([
       "headSha",
       "sourceHeadSha",
@@ -454,6 +461,10 @@ describe("TC-SYNC-004 the normalized request gains one additive optional title",
       "commitCount",
       "changedFileCount",
       "title",
+      "requestUrl",
+      "mergedAt",
+      "baseSha",
+      "mergeCommitSha",
     ]);
     expect(shape.find((field) => field.name === "title")).toMatchObject({
       optional: true,

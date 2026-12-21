@@ -1812,7 +1812,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     ],
   ),
   // GH-542: the read-only doctor diagnosis family is mounted as the
-  // forty-third and last prompt-required family.
+  // forty-third prompt-required family, before archive.
   entry(
     ["doctor"],
     "Diagnose wiring problems across repo, tracker, provider, state and CI with fix hints",

@@ -729,8 +729,12 @@ describe("TC-FLOOR-007 the change respects the declared non-decisions", () => {
       "mergeableState",
       "commitCount",
       "changedFileCount",
-      // GH-349's one additive optional field.
       "title",
+      // GH-546 additive landing-fact fields.
+      "requestUrl",
+      "mergedAt",
+      "baseSha",
+      "mergeCommitSha",
     ]);
     const workItemStart = ports.indexOf("export type WorkItem = {");
     const workItemBlock = ports.slice(workItemStart, ports.indexOf("};", workItemStart));
