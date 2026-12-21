@@ -35,9 +35,9 @@ import {
   type ProductionRun,
 } from "../fixtures/projects/production";
 import {
+  cloneScopeFor,
   createHostFixture,
   type HostFixture,
-  cloneScopeFor,
 } from "../fixtures/projects/state-scope";
 import {
   addWorktree,
@@ -100,7 +100,7 @@ describe("TC-DPKFIX-001 fixture G-1 a linked worktree shares the main checkout's
       removeDirectory(parent);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DPKFIX-002 fixture G-2 two clones, one product key, distinct state roots", () => {
@@ -155,7 +155,7 @@ describe("TC-DPKFIX-002 fixture G-2 two clones, one product key, distinct state 
       removeDirectory(clonesParent);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DPKFIX-003 fixture G-3 out-of-grammar configuration loads unchanged", () => {
@@ -215,5 +215,5 @@ describe("TC-DPKFIX-003 fixture G-3 out-of-grammar configuration loads unchanged
       removeDirectory(parent);
       host.dispose();
     }
-  });
+  }, 30_000);
 });

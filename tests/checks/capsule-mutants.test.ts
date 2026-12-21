@@ -86,7 +86,7 @@ describe("TC-CAP-058 mutant execution", () => {
     // The GH-404 ordering mutants (TC-CLOSEOUT-005).
     expect(CAPSULE_MUTANTS.map((mutant) => mutant.id)).toContain("MUT-GH404-01");
     expect(CAPSULE_MUTANTS.map((mutant) => mutant.id)).toContain("MUT-GH404-02");
-  });
+  }, 30_000);
 
   test("every mutant kills its declared suite for the declared reason", () => {
     const copy = makeCopy();

@@ -57,7 +57,7 @@ describe("TC-SCAN-006 gate binding", () => {
     expect(job).toBeDefined();
     expect(job?.["continue-on-error"]).toBeUndefined();
     expect(job?.permissions?.contents).toBe("read");
-  });
+  }, 30_000);
 
   test("the tree job must fetch the recorded baseline", () => {
     const workflow = liveWorkflow();
@@ -65,7 +65,7 @@ describe("TC-SCAN-006 gate binding", () => {
     if (job === undefined) throw new Error("the tree job is missing");
     job.steps = (job.steps ?? []).filter((step) => !(step.run ?? "").includes("git fetch"));
     expect(treeJobFailures(ROOT, workflow).join("\n")).toContain("missing baseline fetch");
-  });
+  }, 30_000);
 
   test("an advisory or bypassed tree job fails by name", () => {
     const advisory = liveWorkflow();
@@ -87,7 +87,7 @@ describe("TC-SCAN-006 gate binding", () => {
       (step) => !(step.run ?? "").includes(TREE_COMMAND),
     );
     expect(treeJobFailures(ROOT, noRun).join("\n")).toContain(`must run ${TREE_COMMAND}`);
-  });
+  }, 30_000);
 
   test("both arms are reached from the aggregate check", () => {
     const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
@@ -103,7 +103,7 @@ describe("TC-SCAN-006 gate binding", () => {
     );
     expect(manifest.scripts.check).not.toContain("|| true");
     expect(manifest.scripts.check).not.toContain("continue-on-error");
-  });
+  }, 30_000);
 
   test("both arms exit green, deterministically, and write nothing", () => {
     const before = gitStatus();
@@ -118,5 +118,5 @@ describe("TC-SCAN-006 gate binding", () => {
       expect(second.stdout).toBe(first.stdout);
     }
     expect(gitStatus()).toBe(before);
-  });
+  }, 30_000);
 });

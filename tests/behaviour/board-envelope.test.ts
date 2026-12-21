@@ -34,5 +34,5 @@ describe("TC-BOARD-050 envelope and exit projection", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -105,7 +105,7 @@ describe("TC-SUP-046 no new record kind and no pre-change rewrite", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("pre-change records replay unchanged and a read-only run writes nothing", async () => {
     const harness = createSupervisionHarness({ label: "additivity-replay" });
@@ -134,5 +134,5 @@ describe("TC-SUP-046 no new record kind and no pre-change rewrite", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });

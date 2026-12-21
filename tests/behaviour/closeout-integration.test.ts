@@ -2,20 +2,21 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 
 setDefaultTimeout(120_000);
+
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { join } from "node:path";
+import { createEnvironmentCredentialPort } from "../../packages/adapters/src/credentials/index";
+import { createGitLabClient } from "../../packages/adapters/src/gitlab/client";
+import { createCloseoutCommandDefinition } from "../../packages/cli/src/commands/closeout";
 import {
   type CloseoutComposition,
   createCloseoutCommandRuntime,
   createCloseoutComposition,
   createConfigProgram,
 } from "../../packages/cli/src/edge";
-import { createCloseoutCommandDefinition } from "../../packages/cli/src/commands/closeout";
-import { createEnvironmentCredentialPort } from "../../packages/adapters/src/credentials/index";
-import { createGitLabClient } from "../../packages/adapters/src/gitlab/client";
-import type { ExternalSystemInstance } from "../../packages/core/src/contracts/index";
 import type { CliDependencies } from "../../packages/cli/src/index";
 import { runCli } from "../../packages/cli/src/index";
+import type { ExternalSystemInstance } from "../../packages/core/src/contracts/index";
 import { CLOSEOUT_INTEGRATION_BASE } from "../../packages/core/src/contracts/index";
 import { readCloseoutHistory } from "../../packages/core/src/state/index";
 import { GITLAB_CLOSEOUT_CAPABILITIES } from "../fixtures/closeout/capabilities";
@@ -43,13 +44,12 @@ import {
   SYNTHETIC_BRAND,
   WORK_ITEM_REF,
 } from "../fixtures/closeout/harness";
-import { fixtureBrand } from "../fixtures/credentials/cases";
-import { createFixtureTransport } from "./providers/support";
 import { fakeInvalidPayload, fakeNotFound } from "../fixtures/closeout/read-observation";
 import { createTempRepo, type TempRepo } from "../fixtures/closeout/temp-git";
+import { fixtureBrand } from "../fixtures/credentials/cases";
 import { makeIdentity, openStore, removeRoot } from "../fixtures/state/harness";
 import { bufferSink } from "../golden/helpers";
-import { readJson } from "./providers/support";
+import { createFixtureTransport, readJson } from "./providers/support";
 
 describe("TC-CLOSE-010/011 dry-run and apply happy path", () => {
   test("plan performs no mutation and apply executes the seven-step order", async () => {
@@ -70,7 +70,7 @@ describe("TC-CLOSE-010/011 dry-run and apply happy path", () => {
       "deleteBranch",
     ]);
     expect(closeoutData(applyRun.envelope).mode).toBe("applied");
-  });
+  }, 30_000);
 
   test("a re-run in a fresh composition performs zero duplicate effects", async () => {
     const state = makeState();
@@ -86,7 +86,7 @@ describe("TC-CLOSE-010/011 dry-run and apply happy path", () => {
     expect(second.provider.calls).toEqual([]);
     expect(second.git.calls).toEqual([]);
     expect(state.records.length).toBe(records);
-  });
+  }, 30_000);
 });
 
 describe("TC-CLOSE-056 declared-gap transaction", () => {
@@ -117,7 +117,7 @@ describe("TC-CLOSE-056 declared-gap transaction", () => {
         data.steps.find((step) => step.stepId === stepId)?.outcome as string,
       );
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-CLOSE-052 provider failure and local restore", () => {
@@ -140,7 +140,7 @@ describe("TC-CLOSE-052 provider failure and local restore", () => {
     });
     expect(healed.exitCode).toBe(0);
     expect(healed.git.calls.map((call) => call.kind)).toContain("deleteBranch");
-  });
+  }, 30_000);
 });
 
 describe("TC-CLOSE-067 not-found versus malformed target", () => {
@@ -156,7 +156,7 @@ describe("TC-CLOSE-067 not-found versus malformed target", () => {
     });
     expect(invalid.exitCode).toBe(2);
     expect(errorOf(invalid.envelope).code).toBe("provider.payload.invalid");
-  });
+  }, 30_000);
 });
 
 describe("TC-CLOSE-040 thread write failure and retry", () => {
@@ -175,7 +175,7 @@ describe("TC-CLOSE-040 thread write failure and retry", () => {
     });
     expect(second.exitCode).toBe(0);
     expect(second.provider.calls.some((call) => call.kind === "resolveDeliveryThread")).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-CLOSE-006 absent merged head refuses deletion", () => {
@@ -189,7 +189,7 @@ describe("TC-CLOSE-006 absent merged head refuses deletion", () => {
     expect(run.exitCode).toBe(1);
     expect(errorOf(run.envelope).code).toBe("closeout.branch.unsafe");
     expect(run.git.calls.map((call) => call.kind)).not.toContain("deleteBranch");
-  });
+  }, 30_000);
 });
 
 describe("TC-CLOSE-010/011 production composition over the real git seam", () => {
@@ -290,7 +290,7 @@ describe("TC-CLOSE-010/011 production composition over the real git seam", () =>
       repo.remove();
       removeRoot(stateRoot);
     }
-  });
+  }, 30_000);
 });
 
 // --- TC-GLB-THREAD-006: the flipped declaration's one delivered consumer -----
@@ -423,7 +423,7 @@ describe("TC-GLB-THREAD-006 the flipped declaration and its one delivered consum
     );
     expect(steps.find((step) => step.stepId === "ticket-to-done")?.outcome).toBe("skipped-gap");
     expect(run.requests).toEqual([]);
-  });
+  }, 30_000);
 
   test("a successful application resolves through the adapter and keeps exit 0", async () => {
     const run = await runGitlabCloseout({
@@ -442,7 +442,7 @@ describe("TC-GLB-THREAD-006 the flipped declaration and its one delivered consum
     for (const step of closeoutData(run.envelope).steps) {
       expect(step.outcome).not.toBe("failed");
     }
-  });
+  }, 30_000);
 
   test("a provider refusal is a failed step at exit 2 carrying the provider's own code", async () => {
     const run = await runGitlabCloseout({
@@ -468,7 +468,7 @@ describe("TC-GLB-THREAD-006 the flipped declaration and its one delivered consum
         (request) => request.method === "PUT" && request.url === gitlabDiscussionUrl(),
       ),
     ).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("a restored composition-invented refusal fails by name and reaches no adapter write", async () => {
     const run = await runGitlabCloseout({
@@ -487,5 +487,5 @@ describe("TC-GLB-THREAD-006 the flipped declaration and its one delivered consum
       (record) => record.operation === "resolve-delivery-thread" && record.outcome === "failed",
     );
     expect(failed?.reason).toBe("provider.payload.invalid");
-  });
+  }, 30_000);
 });

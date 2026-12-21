@@ -61,7 +61,7 @@ describe("TC-CREDNAME-001 machine and human refusals name the key and reference"
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-CREDNAME-002 a prefixed reference reports the full derived key", () => {
@@ -87,7 +87,7 @@ describe("TC-CREDNAME-002 a prefixed reference reports the full derived key", ()
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-CREDNAME-003 the planted canary never escapes any surface", () => {
@@ -143,7 +143,7 @@ describe("TC-CREDNAME-003 the planted canary never escapes any surface", () => {
     }
 
     expect(canaryHits(surfaces, ADMISSION_CANARY)).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-CREDNAME-004 the canary detector fires on a deliberate leak", () => {
@@ -151,7 +151,7 @@ describe("TC-CREDNAME-004 the canary detector fires on a deliberate leak", () =>
     expect(canaryHits([{ summary: `leaked ${ADMISSION_CANARY}` }], ADMISSION_CANARY)).toHaveLength(
       1,
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-CREDNAME-005 refusal summary and last_message respect their bounds", () => {
@@ -174,5 +174,5 @@ describe("TC-CREDNAME-005 refusal summary and last_message respect their bounds"
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

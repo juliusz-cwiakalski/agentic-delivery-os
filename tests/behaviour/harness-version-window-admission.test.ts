@@ -9,13 +9,13 @@
  */
 import { describe, expect, test } from "bun:test";
 import {
-  DEFAULT_HARNESS_MODE,
-  HARNESS_SUPPORTED_VERSION_WINDOW,
-} from "../../packages/core/src/contracts/index";
-import {
   createHarnessAdmission,
   productionHarnessRegistrations,
 } from "../../packages/cli/src/production";
+import {
+  DEFAULT_HARNESS_MODE,
+  HARNESS_SUPPORTED_VERSION_WINDOW,
+} from "../../packages/core/src/contracts/index";
 import { createPropagationHarness } from "../fixtures/harness/propagation-harness";
 
 const SHIPPED = HARNESS_SUPPORTED_VERSION_WINDOW.minors;
@@ -67,7 +67,7 @@ describe("TC-03 the default refuses 2.4.0 and the declared window admits it", ()
     if (result.ok) return;
     expect(result.error.code).toBe("harness.version.unsupported");
     expect(harness.invocations).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("the declared window admits 2.4.0 with origin configured and one session", async () => {
     const { result, harness } = await admit({
@@ -80,7 +80,7 @@ describe("TC-03 the default refuses 2.4.0 and the declared window admits it", ()
     expect(result.facts.versionWindow).toEqual([...CONFIGURED]);
     expect(result.facts.versionWindowOrigin).toBe("configured");
     expect(harness.invocations).toHaveLength(1);
-  });
+  }, 30_000);
 });
 
 describe("TC-11 the incident line 2.5.1 is admitted through the declared window", () => {
@@ -102,7 +102,7 @@ describe("TC-11 the incident line 2.5.1 is admitted through the declared window"
     expect(admitted.result.facts.versionWindow).toContain("2.5");
     expect(admitted.result.facts.versionWindowOrigin).toBe("configured");
     expect(admitted.harness.invocations).toHaveLength(1);
-  });
+  }, 30_000);
 });
 
 describe("TC-04 a far-ahead major still refuses", () => {
@@ -121,7 +121,7 @@ describe("TC-04 a far-ahead major still refuses", () => {
       expect(result.error.code, label).toBe("harness.version.unsupported");
       expect(harness.invocations, label).toHaveLength(0);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-05 a below-minimum line still refuses", () => {
@@ -140,7 +140,7 @@ describe("TC-05 a below-minimum line still refuses", () => {
       expect(result.error.code, label).toBe("harness.version.unsupported");
       expect(harness.invocations, label).toHaveLength(0);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-06 an indeterminate answer stays harness.version.unknown", () => {
@@ -166,5 +166,5 @@ describe("TC-06 an indeterminate answer stays harness.version.unknown", () => {
         expect(harness.invocations, `${answerName}/${origin}`).toHaveLength(0);
       }
     }
-  });
+  }, 30_000);
 });

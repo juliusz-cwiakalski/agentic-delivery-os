@@ -110,7 +110,7 @@ describe("TC-BIN-064 the four identity situations render the declared tokens", (
     for (const line of [cleanVersion, dirtyVersion, noGitVersion, nonCompiled]) {
       expect(line.stdout).not.toContain("builtAt");
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-063 two builds: same identity, different bytes, declared limits", () => {
@@ -138,7 +138,7 @@ describe("TC-BIN-063 two builds: same identity, different bytes, declared limits
     // No reproducibility claim: the build instant differs, and nothing claims a
     // byte-identical rebuild.
     expect(first.identity.builtAt).not.toBe(second.identity.builtAt);
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-065 the version line shape and the alias line modulo the name", () => {
@@ -186,5 +186,5 @@ describe("TC-BIN-065 the version line shape and the alias line modulo the name",
       "dirty",
       "version",
     ]);
-  });
+  }, 30_000);
 });

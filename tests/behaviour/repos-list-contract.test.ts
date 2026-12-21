@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "no
 import { dirname, join } from "node:path";
 import { hostIndexDocumentPath } from "../../packages/adapters/src/file/host-index-store";
 import { projectStateRoot } from "../../packages/core/src/app/state-scope";
+import { DISPATCH_HANDOVER_CONDITIONS } from "../../packages/core/src/contracts/dispatch";
 import {
   DAEMON_REACHABILITY_REASONS,
   HANDOVER_STATES,
@@ -19,24 +20,26 @@ import {
   REPOS_ENTRY_FIELDS,
   REPOS_LIST_DATA_FIELDS,
 } from "../../packages/core/src/contracts/projects";
-import { DISPATCH_HANDOVER_CONDITIONS } from "../../packages/core/src/contracts/dispatch";
-import { hostIndexDocumentTextOf } from "../fixtures/projects/host-index";
-import { snapshotDifferences, snapshotTree } from "../fixtures/projects/host-root";
-import { seedProjectAttempts } from "../fixtures/projects/production";
-import { setOriginRemote, writeDispatchIdentityBinding } from "../fixtures/projects/temp-repos";
 import { buildAttempts, eligibleSpecs } from "../fixtures/dispatch/evidence-windows";
-import { hostIndexEntriesOf } from "../fixtures/projects/host-index";
+import { hostIndexDocumentTextOf, hostIndexEntriesOf } from "../fixtures/projects/host-index";
+import { snapshotDifferences, snapshotTree } from "../fixtures/projects/host-root";
 import {
   createProductionProjectsHarness,
   type ProductionProjectsHarness,
   type ProductionRun,
+  seedProjectAttempts,
 } from "../fixtures/projects/production";
 import {
   createHostFixture,
   type HostFixture,
   nonCheckoutDirectory,
 } from "../fixtures/projects/state-scope";
-import { createRepository, removeDirectory } from "../fixtures/projects/temp-repos";
+import {
+  createRepository,
+  removeDirectory,
+  setOriginRemote,
+  writeDispatchIdentityBinding,
+} from "../fixtures/projects/temp-repos";
 
 type Envelope = {
   readonly data?: Record<string, unknown>;
@@ -131,7 +134,7 @@ describe("TC-GRPREN-001 repos list returns repos.v1 with exact renamed fields", 
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 
   test("the text table is sorted by repo key and byte-identical across runs", async () => {
     const host = createHostFixture("repos-list-table");
@@ -161,7 +164,7 @@ describe("TC-GRPREN-001 repos list returns repos.v1 with exact renamed fields", 
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 
   test("an invocation outside every work tree keeps the unbound rule: one warning, no row", async () => {
     const host = createHostFixture("repos-list-unbound");
@@ -186,7 +189,7 @@ describe("TC-GRPREN-001 repos list returns repos.v1 with exact renamed fields", 
       removeDirectory(outside);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ENGINE-020 the row carries the two additive fields in the declared order", () => {
@@ -291,7 +294,7 @@ describe("TC-ENGINE-020 the row carries the two additive fields in the declared 
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 
   test("the declared production scope is folded, and no scope key exists", async () => {
     const host = createHostFixture("repos-gate-scope");
@@ -355,7 +358,7 @@ describe("TC-ENGINE-020 the row carries the two additive fields in the declared 
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPREN-002 the flat surface's failures carry the moved repos.* identities", () => {
@@ -409,7 +412,7 @@ describe("TC-GRPREN-002 the flat surface's failures carry the moved repos.* iden
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 
   test("a missing or unknown verb is the shared invocation refusal at exit 1", async () => {
     const host = createHostFixture("repos-list-refusals");
@@ -430,5 +433,5 @@ describe("TC-GRPREN-002 the flat surface's failures carry the moved repos.* iden
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });

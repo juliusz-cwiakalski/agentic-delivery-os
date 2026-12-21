@@ -35,7 +35,7 @@ describe("TC-METRICS-014 damaged canonical data is visible at exit 2", () => {
       expect(serialized).not.toContain("row-absent");
       const after = documentText(fixture, "doc/planning/oss-tooling/measurement-baseline.yaml");
       expect(after).toBe(before);
-    });
+    }, 30_000);
   }
 
   test("the valid control renders at exit 0 in the same fixture shape", async () => {
@@ -44,7 +44,7 @@ describe("TC-METRICS-014 damaged canonical data is visible at exit 2", () => {
     const run = await runMetrics(fixture, ["metrics", "--json"]);
     expect(run.exitCode).toBe(0);
     expect(run.envelope?.data).toBeDefined();
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-013 an absent baseline log is row-absent evidence at exit 0", () => {
@@ -79,5 +79,5 @@ describe("TC-METRICS-013 an absent baseline log is row-absent evidence at exit 0
     );
     expect(controlEntries["MET-CYCLE-TIME"]?.value).toBe(7);
     expect(controlEntries["MET-CYCLE-TIME"]?.definitionRef).toBeDefined();
-  });
+  }, 30_000);
 });

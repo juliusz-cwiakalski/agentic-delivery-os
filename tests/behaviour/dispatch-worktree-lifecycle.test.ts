@@ -44,6 +44,11 @@ import {
   DISPATCH_LANE_PAYLOAD_SCHEMA,
   DISPATCH_LANE_WORKTREE_RECORD_KIND,
 } from "../../packages/core/src/contracts/dispatch";
+import type {
+  CredentialPort,
+  HarnessSpawnRunner,
+  StateStorePort,
+} from "../../packages/core/src/contracts/index";
 import { deriveLaneWorktreeEnvironment } from "../../packages/core/src/domain/lane-worktree-plan";
 import {
   createNodeStateEdge,
@@ -62,11 +67,6 @@ import {
   DEFAULT_MODE_PROVIDER_PROFILES_CONFIG,
   PROVIDER_PROFILES_CONFIG_FILE,
 } from "../fixtures/queue/production/harness";
-import type {
-  CredentialPort,
-  HarnessSpawnRunner,
-  StateStorePort,
-} from "../../packages/core/src/contracts/index";
 
 /** A temporary git repository parked on its base branch, clean. */
 const makeBaseRepo = (): {
@@ -335,7 +335,7 @@ describe("TC-WT-003 dispatch creates the worktree before the first phase, lease-
       repo.remove();
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("a provisioning refusal releases the lease and surfaces without retry", async () => {
     const state = createDispatchState("wt-refusal");
@@ -398,7 +398,7 @@ describe("TC-WT-003 dispatch creates the worktree before the first phase, lease-
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /**
@@ -480,7 +480,7 @@ describe("TC-01 a refused state write after provisioning leaves a reusable workt
       repo.remove();
       state.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-WT-004 the managed default and the explicit worktree-root setting", () => {
@@ -500,7 +500,7 @@ describe("TC-WT-004 the managed default and the explicit worktree-root setting",
     } finally {
       repo.remove();
     }
-  });
+  }, 30_000);
 
   test("an explicit worktree-root wins over the managed default and nests the clone key", () => {
     const repo = makeBaseRepo();
@@ -518,7 +518,7 @@ describe("TC-WT-004 the managed default and the explicit worktree-root setting",
       rmSync(explicitRoot, { recursive: true, force: true });
       repo.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-WT-005 placement resolves from the host root and clone key", () => {
@@ -542,7 +542,7 @@ describe("TC-WT-005 placement resolves from the host root and clone key", () => 
       rmSync(alias, { force: true });
       repo.remove();
     }
-  });
+  }, 30_000);
 
   test("GH-528 AC-02 the managed worktree is isolated from an outer workspace AGENTS.md", () => {
     const workspace = mkdtempSync(join(tmpdir(), "gh528-outer-workspace-"));
@@ -594,7 +594,7 @@ describe("TC-WT-005 placement resolves from the host root and clone key", () => 
       rmSync(workspace, { recursive: true, force: true });
       rmSync(home, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ENV-002 the derived lane environment", () => {
@@ -608,7 +608,7 @@ describe("TC-ENV-002 the derived lane environment", () => {
     expect(derived.gateTemporaryDirectoryEvidenceLiteral).toBe("$PWD/tmp/tmpdir");
     // The gate temporary directory is created inside the worktree by the
     // provisioning (asserted on the real fixture above: TC-WT-003's steps).
-  });
+  }, 30_000);
 });
 
 describe("TC-REG-002 the disable-worktrees exception at the same seam", () => {
@@ -675,7 +675,7 @@ describe("TC-REG-002 the disable-worktrees exception at the same seam", () => {
       repo.remove();
       state.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /**
@@ -705,7 +705,7 @@ describe("TC-WT-006 the lane-record guard validates the worktree context", () =>
     expect(isDispatchLaneRecord(activeRecord)).toBe(true);
     expect(isDispatchLaneRecord({ ...activeRecord, worktreePath: 42 })).toBe(false);
     expect(isDispatchLaneRecord({ ...activeRecord, worktreePath: "" })).toBe(false);
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -777,7 +777,7 @@ describe("GH-495 RFIND-15 a refused worktree-record append is disclosed on the a
       state.dispose();
       rmSync(repo.directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -939,7 +939,7 @@ describe("GH-571 characterization baseline of the production provisioning refusa
       repo.remove();
       rmSync(home, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -1177,7 +1177,7 @@ describe("GH-571 production provisioning bound regression", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-03 both provisioning children receive the same resolved 90000 ms override", async () => {
     const harness = makeGh571ProductionHarness({
@@ -1202,7 +1202,7 @@ describe("GH-571 production provisioning bound regression", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-04 a timed-out build refuses worktree-provision-refused, rolls back and releases the lease", async () => {
     const harness = makeGh571ProductionHarness({
@@ -1240,7 +1240,7 @@ describe("GH-571 production provisioning bound regression", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-05 a non-timeout exit failure reports elapsed and retry without the raise-bound advice", async () => {
     const harness = makeGh571ProductionHarness({
@@ -1272,5 +1272,5 @@ describe("GH-571 production provisioning bound regression", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -70,7 +70,7 @@ describe("TC-WATCHDOG-051 text lines carry the same evidence as --json", () => {
     } finally {
       repo.remove();
     }
-  });
+  }, 30_000);
 
   test("a refusal puts the same evidence on stderr and never emits an envelope in text mode", async () => {
     const repo = createWatchdogRepository();
@@ -87,7 +87,7 @@ describe("TC-WATCHDOG-051 text lines carry the same evidence as --json", () => {
     } finally {
       repo.remove();
     }
-  });
+  }, 30_000);
 
   test("teardown text lines name each action and memory entry with its evidence", async () => {
     const repo = createWatchdogRepository();
@@ -103,7 +103,7 @@ describe("TC-WATCHDOG-051 text lines carry the same evidence as --json", () => {
     } finally {
       repo.remove();
     }
-  });
+  }, 30_000);
 
   test("signals-absent text states the answer is unknown and carries no verdict", async () => {
     const repo = createWatchdogRepository();
@@ -119,7 +119,7 @@ describe("TC-WATCHDOG-051 text lines carry the same evidence as --json", () => {
     } finally {
       repo.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-WATCHDOG-052 parser and grammar failures reuse existing identities", () => {

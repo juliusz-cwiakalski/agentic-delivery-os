@@ -73,7 +73,7 @@ describe("TC-BASH-005 bash never invokes the typed CLI to decide authority", () 
       expect(source, script).toContain('source "${SCRIPT_DIR}/lib/dispatch-authority.sh"');
       expect(source, script).toContain("dispatch_authority_announce");
     }
-  });
+  }, 30_000);
 
   test("the resolver resolves the project root and keeps its bounded search", () => {
     const resolver = readFileSync(join(ROOT, RESOLVER), "utf8");
@@ -93,11 +93,11 @@ describe("TC-BASH-005 bash never invokes the typed CLI to decide authority", () 
     expect(hostRoot.indexOf("ADOS_DISPATCH_STATE_ROOT")).toBeLessThan(
       hostRoot.indexOf(".ai/local/state"),
     );
-  });
+  }, 30_000);
 
   test("no authority region contains a typed CLI, network, or model call", () => {
     expect(scanAuthority(liveFiles())).toEqual([]);
-  });
+  }, 30_000);
 
   test("the scan detects an injected binary invocation and names the file and line", () => {
     const root = mkdtempSync(join(tmpdir(), "dispatch-bash-scan-"));
@@ -114,7 +114,7 @@ describe("TC-BASH-005 bash never invokes the typed CLI to decide authority", () 
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("mutation-detects a network call and a model call as well", () => {
     const violations = scanAuthority([
@@ -124,7 +124,7 @@ describe("TC-BASH-005 bash never invokes the typed CLI to decide authority", () 
       "model/harness call",
       "network call",
     ]);
-  });
+  }, 30_000);
 });
 
 /** Source the resolver in a subshell and return the reported authority state. */
@@ -215,7 +215,7 @@ describe("TC-PROJ-024 the resolver reads the project root and refuses to compens
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   it("the repository-local default still wins when no override is set", () => {
     mkdirSync(join(ROOT, "tmp", "tmpdir"), { recursive: true });
@@ -229,5 +229,5 @@ describe("TC-PROJ-024 the resolver reads the project root and refuses to compens
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

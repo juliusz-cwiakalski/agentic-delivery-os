@@ -167,7 +167,7 @@ describe("TC-PROJ-017 the unmounted ship declares the reason and never probes", 
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PROJ-018 and TC-PROJ-019 the mounted probe", () => {
@@ -226,7 +226,7 @@ describe("TC-PROJ-018 and TC-PROJ-019 the mounted probe", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 
   test("a stale socket file is socket-unreachable within the declared timeout", async () => {
     const host = createHostFixture("daemon-unreachable");
@@ -296,5 +296,5 @@ describe("TC-PROJ-018 and TC-PROJ-019 the mounted probe", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });

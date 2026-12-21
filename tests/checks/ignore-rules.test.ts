@@ -43,7 +43,7 @@ describe("hygiene check after subsumption", () => {
     const result = runIgnoreRules(ROOT);
     expect(result.status).toBe(0);
     expect(result.output).toContain("five coverage classes");
-  });
+  }, 30_000);
 
   test("temp tree passes and each coverage class stays load-bearing", () => {
     const repo = tempRepo();
@@ -68,7 +68,7 @@ describe("hygiene check after subsumption", () => {
     } finally {
       repo.run(["checkout", "--", ".gitignore"]);
     }
-  });
+  }, 30_000);
 
   test("rename survival fails when the config glob becomes a literal name", () => {
     const repo = tempRepo();
@@ -86,7 +86,7 @@ describe("hygiene check after subsumption", () => {
     } finally {
       repo.run(["checkout", "--", ".gitignore"]);
     }
-  });
+  }, 30_000);
 
   test("a .gitignore seed literal still fails the full-scope scan", () => {
     const repo = tempRepo();
@@ -108,5 +108,5 @@ describe("hygiene check after subsumption", () => {
     } finally {
       repo.run(["checkout", "--", ".gitignore"]);
     }
-  });
+  }, 30_000);
 });

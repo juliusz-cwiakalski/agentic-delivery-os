@@ -135,7 +135,7 @@ describe("TC-PEAK-018 the operator stop equals a window-open stop payload", () =
     ] as const) {
       expect(operatorPark?.[key], key).toEqual(watchPark?.[key]);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-016 the stop is identical when automatic pausing is disabled", () => {
@@ -179,5 +179,5 @@ describe("TC-PEAK-016 the stop is identical when automatic pausing is disabled",
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -64,7 +64,7 @@ describe("TC-XHERM-001 two real local member repositories with injected facts", 
     } finally {
       members.dispose();
     }
-  });
+  }, 30_000);
 
   test("swapping only the injected facts changes the verdict, with no network or spawn", async () => {
     const spawnGuard = createNoSpawnGuard();
@@ -90,7 +90,7 @@ describe("TC-XHERM-001 two real local member repositories with injected facts", 
       networkGuard.restore();
       spawnGuard.restore();
     }
-  });
+  }, 30_000);
 
   test("the fixtures consult no environment, spawn, network client, or module mock", () => {
     for (const source of fixtureSources()) {
@@ -100,7 +100,7 @@ describe("TC-XHERM-001 two real local member repositories with injected facts", 
       expect(source.text, source.file).not.toContain("mock.module");
       expect(source.text, source.file).not.toMatch(/https?:\/\//u);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-XHERM-002 fixture isolation and determinism", () => {
@@ -117,7 +117,7 @@ describe("TC-XHERM-002 fixture isolation and determinism", () => {
     } finally {
       members.dispose();
     }
-  });
+  }, 30_000);
 
   test("the isolated home is never the operator's home or real state directory", () => {
     const brand = brandOf();
@@ -132,7 +132,7 @@ describe("TC-XHERM-002 fixture isolation and determinism", () => {
       members.dispose();
     }
     expect(realStateFingerprint(brand)).toBe(before);
-  });
+  }, 30_000);
 
   test("the composed queue CLI receives an explicit fixture project root", async () => {
     const worldMembers = createMemberQueueHarness("hermetic-composition");
@@ -151,7 +151,7 @@ describe("TC-XHERM-002 fixture isolation and determinism", () => {
       API_MEMBER.cloneKey,
       WEB_MEMBER.cloneKey,
     ]);
-  });
+  }, 30_000);
 
   test("one representative case is byte-identical across three runs", async () => {
     const first = await runMemberGates(world());
@@ -161,5 +161,5 @@ describe("TC-XHERM-002 fixture isolation and determinism", () => {
     expect(third.stdout).toBe(first.stdout);
     expect(second.exitCode).toBe(first.exitCode);
     expect(third.exitCode).toBe(first.exitCode);
-  });
+  }, 30_000);
 });

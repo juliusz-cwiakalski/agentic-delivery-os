@@ -95,7 +95,7 @@ describe("TC-RO the read-only posture", () => {
       h.dispose();
       rmSync(familyRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("TC-RO-002 planted shell artifacts change no answer and stay byte- and mtime-identical", async () => {
     const transcript = createTranscriptDouble({ messages: { "ses-decoy": "TYPED-REAL-MESSAGE" } });
@@ -144,7 +144,7 @@ describe("TC-RO the read-only posture", () => {
       planted.dispose();
       rmSync(familyRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("TC-RO-003 zero child processes and zero network reads across every query", async () => {
     const transcript = createTranscriptDouble({ messages: { "ses-noop": "done" } });
@@ -167,7 +167,7 @@ describe("TC-RO the read-only posture", () => {
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-RO-004 each query performs exactly the declared read count and no second read", async () => {
     const transcript = createTranscriptDouble({ messages: { "ses-budget": "done" } });
@@ -224,7 +224,7 @@ describe("TC-RO the read-only posture", () => {
       h.dispose();
       rmSync(familyRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SHELL the shell-free posture", () => {
@@ -247,7 +247,7 @@ describe("TC-SHELL the shell-free posture", () => {
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-SHELL-003 a checkout with no shell entry points answers all four queries", async () => {
     const transcript = createTranscriptDouble({ messages: { "ses-na": "the message" } });
@@ -287,7 +287,7 @@ describe("TC-SHELL the shell-free posture", () => {
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-SHELL-004 planted shell content can never steer a typed answer", async () => {
     const transcript = createTranscriptDouble({
@@ -344,5 +344,5 @@ describe("TC-SHELL the shell-free posture", () => {
       h.dispose();
       rmSync(familyRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

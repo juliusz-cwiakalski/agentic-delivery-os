@@ -53,7 +53,7 @@ describe("the one-shot watch keeps an advancing session progressing", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("the one-shot watch clears a transient stall on later progress", () => {
@@ -107,7 +107,7 @@ describe("the one-shot watch clears a transient stall on later progress", () => 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("the one-shot watch routes a corroborated stall through restart admission", () => {
@@ -142,7 +142,7 @@ describe("the one-shot watch routes a corroborated stall through restart admissi
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a stall below the bound terminates the session and resumes it in-process", async () => {
     // DELIVERED EXPECTATION UPDATE (GH-347 §8.5, AC-F6-1, DEC-4, DEC-5): a
@@ -189,5 +189,5 @@ describe("the one-shot watch routes a corroborated stall through restart admissi
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

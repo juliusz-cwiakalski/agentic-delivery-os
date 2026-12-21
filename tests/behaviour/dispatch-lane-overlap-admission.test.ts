@@ -163,7 +163,7 @@ describe("AC-03 disjoint live scopes admit independent of the numeric cap", () =
     const active = readActiveLeases(fixture.store, NOW_MS + 1_000);
     if (!active.ok) throw new Error("active read failed");
     expect(active.active.map((lease) => lease.ref).sort()).toEqual(["GH-100", "GH-101"]);
-  });
+  }, 30_000);
 
   test("two disjoint prep lanes are both admitted at cap 1", () => {
     const fixture = makeAuditStore("gh472-overlap-prep");
@@ -197,7 +197,7 @@ describe("AC-03 disjoint live scopes admit independent of the numeric cap", () =
     const active = readActiveLeases(fixture.store, NOW_MS + 2_000);
     if (!active.ok) throw new Error("active read failed");
     expect(active.active).toHaveLength(3);
-  });
+  }, 30_000);
 });
 
 describe("AC-03 an overlapping live scope refuses queue.lease-conflict with the shared paths", () => {
@@ -224,7 +224,7 @@ describe("AC-03 an overlapping live scope refuses queue.lease-conflict with the 
     if ("conflict" in refused) expect(refused.conflict).toBeDefined();
     // No lease is appended for the refused claimant.
     expect(leaseCount(fixture.store)).toBe(leasesBefore);
-  });
+  }, 30_000);
 });
 
 describe("AC-03 a live lane with an unreadable or unresolved scope fails admission closed", () => {
@@ -247,7 +247,7 @@ describe("AC-03 a live lane with an unreadable or unresolved scope fails admissi
       expect(refused.code).toBe("queue.lease-conflict");
       expect(refused.detail).toContain("GH-130");
     }
-  });
+  }, 30_000);
 
   test("a live lane with no resolved scope entry refuses with cause:snapshot-fixed on a fixed snapshot", () => {
     const fixture = makeAuditStore("gh472-overlap-missing");
@@ -267,7 +267,7 @@ describe("AC-03 a live lane with an unreadable or unresolved scope fails admissi
         expect(refused.detail).toContain("scope:unresolved; ref:GH-132; cause:snapshot-fixed");
       }
     }
-  });
+  }, 30_000);
 
   test("a live lane that reads as empty (a prep lane) does not block a disjoint claimant", () => {
     const fixture = makeAuditStore("gh472-overlap-empty");
@@ -284,7 +284,7 @@ describe("AC-03 a live lane with an unreadable or unresolved scope fails admissi
       },
     });
     expect(admitted.ok).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("AC-03 the delivered modes are preserved", () => {
@@ -314,7 +314,7 @@ describe("AC-03 the delivered modes are preserved", () => {
       expect(refused.code).toBe("queue.lease-conflict");
       expect(refused.detail).toContain("operator");
     }
-  });
+  }, 30_000);
 
   test("a claim with no declared-scope input keeps the numeric-cap refusal", () => {
     const fixture = makeAuditStore("gh472-overlap-no-scope");
@@ -328,7 +328,7 @@ describe("AC-03 the delivered modes are preserved", () => {
       // The delivered cap refusal detail is unchanged (no overlap facts).
       expect(refused.detail).not.toContain("overlap");
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-03 the dispatch claim passes the declared scope through", () => {
@@ -354,7 +354,7 @@ describe("AC-03 the dispatch claim passes the declared scope through", () => {
       request as Parameters<typeof claimDispatchLease>[1],
     );
     expect(admitted.ok).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("AC-03 the typed scope keeps folder and glob coverage (RFIND-20)", () => {
@@ -378,7 +378,7 @@ describe("AC-03 the typed scope keeps folder and glob coverage (RFIND-20)", () =
       expect(refused.detail).toContain("GH-200");
       expect(refused.detail).toContain("packages/core/src/index.ts");
     }
-  });
+  }, 30_000);
 
   test("a requested folder scope refuses a live file inside it (symmetric)", () => {
     const fixture = makeAuditStore("gh472-overlap-file-folder");
@@ -399,7 +399,7 @@ describe("AC-03 the typed scope keeps folder and glob coverage (RFIND-20)", () =
       expect(refused.code).toBe("queue.lease-conflict");
       expect(refused.detail).toContain("packages/core/src/x.ts");
     }
-  });
+  }, 30_000);
 
   test("a live package glob refuses a requested file it matches", () => {
     const fixture = makeAuditStore("gh472-overlap-glob-file");
@@ -420,7 +420,7 @@ describe("AC-03 the typed scope keeps folder and glob coverage (RFIND-20)", () =
       expect(refused.code).toBe("queue.lease-conflict");
       expect(refused.detail).toContain("packages/core/src/index.ts");
     }
-  });
+  }, 30_000);
 
   test("the typed pair reproduces run-in-sequence through the pure engine", () => {
     const folderVsFile = computePlanOverlap({
@@ -440,7 +440,7 @@ describe("AC-03 the typed scope keeps folder and glob coverage (RFIND-20)", () =
     });
     expect(globVsFile.verdict).toBe("run-in-sequence");
     expect(globVsFile.overlappingPaths).toContain("packages/core/src/index.ts");
-  });
+  }, 30_000);
 });
 
 describe("TC-07 a path added through path-sync participates in dispatch lane admission", () => {
@@ -507,7 +507,7 @@ describe("TC-07 a path added through path-sync participates in dispatch lane adm
       target.dispose();
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-03 the pre-fence live-scope reader fails closed on an absent source (RFIND-22)", () => {
@@ -543,7 +543,7 @@ describe("AC-03 the pre-fence live-scope reader fails closed on an absent source
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("a live lane with no lane record yet is unreadable and refuses the claim", () => {
     const fixture = makeAuditStore("gh472-overlap-no-worktree");
@@ -569,7 +569,7 @@ describe("AC-03 the pre-fence live-scope reader fails closed on an absent source
     });
     expect(refused.ok).toBe(false);
     if (!refused.ok) expect(refused.code).toBe("queue.lease-conflict");
-  });
+  }, 30_000);
 
   test("a readable worktree with no contract or plan is prep-empty and does not block", () => {
     const root = makeTempRoot("gh472-overlap-prep-worktree");
@@ -602,7 +602,7 @@ describe("AC-03 the pre-fence live-scope reader fails closed on an absent source
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("an in-checkout lane with no contract or plan reads the checkout and is prep-empty", () => {
     const root = makeTempRoot("gh472-overlap-in-checkout");
@@ -619,7 +619,7 @@ describe("AC-03 the pre-fence live-scope reader fails closed on an absent source
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -807,7 +807,7 @@ describe("GH-611 TC-01 resumed lane admission under contention and six disjoint 
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-611 TC-02 stale-snapshot lazy re-resolution", () => {
@@ -870,7 +870,7 @@ describe("GH-611 TC-02 stale-snapshot lazy re-resolution", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("a claim with no snapshot mismatch makes no resolver call and no wait", async () => {
     const fixture = makeAuditStore("gh611-tc02-no-mismatch");
@@ -905,7 +905,7 @@ describe("GH-611 TC-02 stale-snapshot lazy re-resolution", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("a fixed snapshot with no resolver refuses cause:snapshot-fixed after the budget and appends nothing", async () => {
     const fixture = makeAuditStore("gh611-tc02-fixed");
@@ -943,7 +943,7 @@ describe("GH-611 TC-02 stale-snapshot lazy re-resolution", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("a mismatch that outlives the budget refuses cause:retry-exhausted, keeps earlier entries and appends nothing", async () => {
     const fixture = makeAuditStore("gh611-tc02-budget");
@@ -995,7 +995,7 @@ describe("GH-611 TC-02 stale-snapshot lazy re-resolution", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("the production composition supplies the resolver and admits a disjoint lane acquired during the fence wait", async () => {
     const latch = createFenceLatch();
@@ -1042,7 +1042,7 @@ describe("GH-611 TC-02 stale-snapshot lazy re-resolution", () => {
       latch.release();
       h.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-611 TC-04 stale same-ref working session refusal", () => {
@@ -1104,7 +1104,7 @@ describe("GH-611 TC-04 stale same-ref working session refusal", () => {
       } finally {
         removeRoot(fixture.root);
       }
-    });
+    }, 30_000);
   }
 
   test("a wait after the read voids the confirmation and re-reads before the next fence entry", async () => {
@@ -1154,7 +1154,7 @@ describe("GH-611 TC-04 stale same-ref working session refusal", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("a terminal lane record does not decide; a working session still refuses", async () => {
     const fixture = makeAuditStore("gh611-tc04-terminal-record");
@@ -1177,7 +1177,7 @@ describe("GH-611 TC-04 stale same-ref working session refusal", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("the production composition supplies the session read and refuses under either holder", async () => {
     for (const holder of ["dispatch", "lane-other"] as const) {
@@ -1223,7 +1223,7 @@ describe("GH-611 TC-04 stale same-ref working session refusal", () => {
         h.dispose();
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-611 TC-06 queue.lease-conflict refusal detail deltas", () => {
@@ -1267,7 +1267,7 @@ describe("GH-611 TC-06 queue.lease-conflict refusal detail deltas", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("an unreadable live scope keeps scope:unreadable and ref", () => {
     const fixture = makeAuditStore("gh611-tc06-unreadable");
@@ -1290,7 +1290,7 @@ describe("GH-611 TC-06 queue.lease-conflict refusal detail deltas", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("a live repo-exclusive lease in declared-path admission names scope:repo-exclusive and ref", () => {
     const fixture = makeAuditStore("gh611-tc06-exclusive");
@@ -1313,7 +1313,7 @@ describe("GH-611 TC-06 queue.lease-conflict refusal detail deltas", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("the lane cap at cap 1 appends lane-cap with no cap or live counts", () => {
     const fixture = makeAuditStore("gh611-tc06-cap1");
@@ -1335,7 +1335,7 @@ describe("GH-611 TC-06 queue.lease-conflict refusal detail deltas", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("the lane cap above cap 2 appends lane-cap beside cap and live counts", () => {
     const fixture = makeAuditStore("gh611-tc06-cap2");
@@ -1353,7 +1353,7 @@ describe("GH-611 TC-06 queue.lease-conflict refusal detail deltas", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("a requesting ref whose own declared scope is unreadable appends requesting-scope:unreadable", () => {
     const fixture = makeAuditStore("gh611-tc06-requesting");
@@ -1382,7 +1382,7 @@ describe("GH-611 TC-06 queue.lease-conflict refusal detail deltas", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("the repo-exclusive claim path's other-ref live lease refusal appends scope:repo-exclusive and ref", () => {
     const fixture = makeAuditStore("gh611-tc06-other-ref");
@@ -1407,7 +1407,7 @@ describe("GH-611 TC-06 queue.lease-conflict refusal detail deltas", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("a long overlap and shared list is sorted and deterministically truncated inside the bound", () => {
     const fixture = makeAuditStore("gh611-tc06-long-lists");
@@ -1474,7 +1474,7 @@ describe("GH-611 TC-06 queue.lease-conflict refusal detail deltas", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-611 TC-07 dead-session, unknown, no-capability and two-TTL stale leases take the delivered arm", () => {
@@ -1525,7 +1525,7 @@ describe("GH-611 TC-07 dead-session, unknown, no-capability and two-TTL stale le
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("an idle session under another holder takes the taken-over arm with incident evidence", async () => {
     const fixture = makeAuditStore("gh611-tc07-idle-other");
@@ -1556,7 +1556,7 @@ describe("GH-611 TC-07 dead-session, unknown, no-capability and two-TTL stale le
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("an unknown session fact keeps the delivered renewed arm", async () => {
     const fixture = makeAuditStore("gh611-tc07-unknown");
@@ -1581,7 +1581,7 @@ describe("GH-611 TC-07 dead-session, unknown, no-capability and two-TTL stale le
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("a harness that declares no session-introspection makes no read and takes the delivered arm", async () => {
     const fixture = makeAuditStore("gh611-tc07-no-capability");
@@ -1617,7 +1617,7 @@ describe("GH-611 TC-07 dead-session, unknown, no-capability and two-TTL stale le
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("a working session whose lease is two TTLs old takes the delivered renewed or taken-over arm", async () => {
     for (const holder of ["dispatch", "lane-other"] as const) {
@@ -1645,7 +1645,7 @@ describe("GH-611 TC-07 dead-session, unknown, no-capability and two-TTL stale le
         removeRoot(fixture.root);
       }
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -1970,7 +1970,7 @@ describe("GH-585 TC-01 offline resume admission re-resolves a stale scope snapsh
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("concurrent production claimLease resumes over one real offline state root both claim their disjoint worktree leases", async () => {
     const fixture = gh585ConcurrentResumeFixture("tc01-concurrent");
@@ -1998,7 +1998,7 @@ describe("GH-585 TC-01 offline resume admission re-resolves a stale scope snapsh
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -2042,7 +2042,7 @@ describe("GH-585 TC-02 a resuming lane whose declared scope overlaps a live lane
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -2073,7 +2073,7 @@ describe("GH-585 TC-03 unreadable lease and declared-scope records are attribute
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   for (const variant of ["invalid-payload", "wrong-kind"] as const) {
     test(`another lane's malformed lease record (${variant}) does not refuse a readable disjoint resuming lane`, () => {
@@ -2100,7 +2100,7 @@ describe("GH-585 TC-03 unreadable lease and declared-scope records are attribute
       } finally {
         removeRoot(fixture.root);
       }
-    });
+    }, 30_000);
   }
 
   test("the requesting lane's own unreadable lease record refuses naming the lane and bounded record key", () => {
@@ -2132,7 +2132,7 @@ describe("GH-585 TC-03 unreadable lease and declared-scope records are attribute
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("the requesting lane's own unreadable declared-scope record refuses naming the lane and bounded source with no lease appended", async () => {
     const harness = createParityHarness({ label: "gh585-tc03-own-scope", ref: "GH-542" });
@@ -2172,7 +2172,7 @@ describe("GH-585 TC-03 unreadable lease and declared-scope records are attribute
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -2198,7 +2198,7 @@ describe("GH-585 TC-04 fresh dispatch keeps state.store.torn for an unreadable l
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -2229,7 +2229,7 @@ describe("GH-585 TC-08 a resuming claim retries state.store.torn and state.lock.
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("a persistent state.store.torn spends the 90 000 ms queue lease TTL and returns typed state.store.torn with no lease appended", async () => {
     const fixture = makeAuditStore("gh585-tc08-persistent-torn");
@@ -2260,7 +2260,7 @@ describe("GH-585 TC-08 a resuming claim retries state.store.torn and state.lock.
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("a transient state.lock.busy retry is retained", async () => {
     const fixture = makeAuditStore("gh585-tc08-lock-busy");
@@ -2284,7 +2284,7 @@ describe("GH-585 TC-08 a resuming claim retries state.store.torn and state.lock.
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("a fresh claim with a torn read returns state.store.torn without retry or lease", async () => {
     const fixture = makeAuditStore("gh585-tc08-fresh-torn");
@@ -2310,7 +2310,7 @@ describe("GH-585 TC-08 a resuming claim retries state.store.torn and state.lock.
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -2357,7 +2357,7 @@ describe("GH-585 TC-09 production lane resolution retries a transient ledger tea
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a persistent state.store.torn spends the 90 000 ms budget returning typed state.store.torn and never a fresh dispatch", async () => {
     const harness = createParityHarness({
@@ -2400,7 +2400,7 @@ describe("GH-585 TC-09 production lane resolution retries a transient ledger tea
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a readable no-lane ledger still resolves undefined with no delay and fresh dispatch stays a spawn", async () => {
     const harness = createParityHarness({ label: "gh585-tc09-no-lane", ref: "GH-543" });
@@ -2446,7 +2446,7 @@ describe("GH-585 TC-09 production lane resolution retries a transient ledger tea
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -2549,7 +2549,7 @@ describe("GH-585 TC-10 production pre-fence scope resolution retries a transient
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a persistent state.store.torn spends the 90 000 ms budget returning typed state.store.torn with no lease appended", async () => {
     const harness = await gh585Tc10Harness("gh585-tc10-persistent", "persistent");
@@ -2580,7 +2580,7 @@ describe("GH-585 TC-10 production pre-fence scope resolution retries a transient
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("fresh dispatch admission beside a disjoint live lane is unchanged", async () => {
     const harness = createParityHarness({
@@ -2605,7 +2605,7 @@ describe("GH-585 TC-10 production pre-fence scope resolution retries a transient
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */

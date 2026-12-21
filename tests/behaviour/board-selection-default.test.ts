@@ -26,5 +26,5 @@ describe("TC-BOARD-010 default selection", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

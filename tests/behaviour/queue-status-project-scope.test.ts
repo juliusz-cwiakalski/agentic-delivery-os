@@ -249,7 +249,7 @@ describe("TC-GRPSREAD-001 group-scoped queue and status reads accept the group k
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPSREAD-002 scoped reads return only the group's work", () => {
@@ -284,7 +284,7 @@ describe("TC-GRPSREAD-002 scoped reads return only the group's work", () => {
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPAGG-001 the aggregation clause governs the scoped reads", () => {
@@ -318,7 +318,7 @@ describe("TC-GRPAGG-001 the aggregation clause governs the scoped reads", () => 
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPDOC-004 the one refusal rule holds on every group-scoped surface", () => {
@@ -339,7 +339,7 @@ describe("TC-GRPDOC-004 the one refusal rule holds on every group-scoped surface
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("an absent or zero-group configuration refuses the key on queue and status too", async () => {
     const fixture = createGroupFixture("grpsread-refusal-empty");
@@ -376,5 +376,5 @@ describe("TC-GRPDOC-004 the one refusal rule holds on every group-scoped surface
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });

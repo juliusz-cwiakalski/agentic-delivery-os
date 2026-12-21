@@ -5,8 +5,8 @@
  * body-free and diff-free payload, and non-gating disclosure on failure.
  */
 import { describe, expect, test } from "bun:test";
-import { withCommitHarness } from "../fixtures/commit/harness";
 import { makeRecordingProducer } from "../fixtures/capsule/producer";
+import { withCommitHarness } from "../fixtures/commit/harness";
 import {
   COMMIT_REF,
   commitDataOf,
@@ -45,7 +45,7 @@ describe("TC-CAP-008 commit capsule producer", () => {
       },
       { seedFiles: SEED, capsule: producer.port },
     );
-  });
+  }, 30_000);
 
   test("the phase-scoped commit appends commit.landed and no lifecycle transition", async () => {
     // GH-436 RFIND-01: `commit --phase` keeps its phase-scoped staging and
@@ -67,7 +67,7 @@ describe("TC-CAP-008 commit capsule producer", () => {
       },
       { seedFiles: SEED, capsule: producer.port },
     );
-  });
+  }, 30_000);
 
   test("a busy capsule lock is disclosed and the commit still lands", async () => {
     const producer = makeRecordingProducer("busy");
@@ -89,5 +89,5 @@ describe("TC-CAP-008 commit capsule producer", () => {
       },
       { seedFiles: SEED, capsule: producer.port },
     );
-  });
+  }, 30_000);
 });

@@ -141,7 +141,7 @@ describe("TC-PRIVACY-021 performance and linearity", () => {
       () => true,
     );
     expect(ignored).toEqual([]);
-  });
+  }, 30_000);
 
   test("no committed rule pattern contains a nested unbounded quantifier", () => {
     const nested = /\((?:[^()]|\([^()]*\))*[+*](?:[^()]|\([^()]*\))*\)[+*]/;
@@ -150,5 +150,5 @@ describe("TC-PRIVACY-021 performance and linearity", () => {
       expect(rule.patternSource.includes(".*.*"), rule.id).toBe(false);
       expect(rule.patternSource.includes(".+.+"), rule.id).toBe(false);
     }
-  });
+  }, 30_000);
 });

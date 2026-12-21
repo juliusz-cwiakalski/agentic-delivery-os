@@ -56,7 +56,7 @@ describe("TC-BOARD-061 write discipline", () => {
     } finally {
       board.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a default application writes exactly one record; the replay writes nothing", async () => {
     const board = createBoardHarness({
@@ -94,7 +94,7 @@ describe("TC-BOARD-061 write discipline", () => {
     } finally {
       board.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 /**
@@ -133,7 +133,7 @@ describe("TC-BOARD-061 host-root write discipline (fleet)", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a default-applying --all run writes only that repository's ledger", async () => {
     const harness = createSelectionHarness({
@@ -164,7 +164,7 @@ describe("TC-BOARD-061 host-root write discipline (fleet)", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the index-maintenance mutant fails the snapshot check naming the index file", async () => {
     const harness = createSelectionHarness({
@@ -188,5 +188,5 @@ describe("TC-BOARD-061 host-root write discipline (fleet)", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

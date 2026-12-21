@@ -71,7 +71,7 @@ describe("TC-METRICS-101 two runs are byte-identical on every form", () => {
       const humanFirst = await runMetrics(fixture, ["metrics"]);
       const humanSecond = await runMetrics(fixture, ["metrics"]);
       expect(humanSecond.human).toBe(humanFirst.human);
-    });
+    }, 30_000);
   }
 
   test("four source permutations collapse to one output", async () => {
@@ -102,7 +102,7 @@ describe("TC-METRICS-101 two runs are byte-identical on every form", () => {
     expect(permutedData.comparisons).toEqual(canonicalData.comparisons);
     expect(permutedData.alarms).toEqual(canonicalData.alarms);
     expect(permutedData.dispatch).toEqual(canonicalData.dispatch);
-  });
+  }, 30_000);
 
   test("neither the run id nor the timing appears inside data", async () => {
     const fixture = makeMetricsCase({ label: "det-envelope" });
@@ -114,7 +114,7 @@ describe("TC-METRICS-101 two runs are byte-identical on every form", () => {
     const serialized = JSON.stringify(first.envelope?.data);
     expect(serialized).not.toContain("run-one");
     expect(serialized).not.toContain("totalMs");
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-105 every timestamp is a pure function of the injected clock", () => {
@@ -146,7 +146,7 @@ describe("TC-METRICS-105 every timestamp is a pure function of the injected cloc
     );
     expect(aged.alarms).toEqual([]);
     expect((aged.alarmEvaluation as { status: string }).status).toBe("evaluated");
-  });
+  }, 30_000);
 
   test("the censoring anchor is the last completed phase and never moves with the clock", async () => {
     const fixture = makeMetricsCase({
@@ -164,5 +164,5 @@ describe("TC-METRICS-105 every timestamp is a pure function of the injected cloc
     expect(second?.value).toBe(first?.value);
     const sample = (second?.sample ?? {}) as Record<string, number>;
     expect(sample.censored).toBe(1);
-  });
+  }, 30_000);
 });

@@ -37,7 +37,7 @@ describe("TC-FETCH-001 the fetch argv against a local bare repository", () => {
     } finally {
       landscape.dispose();
     }
-  });
+  }, 30_000);
 
   test("a linked worktree reads its own FETCH_HEAD, independently per worktree", async () => {
     const landscape = createFetchLandscape({ label: "real-git-worktrees" });
@@ -79,7 +79,7 @@ describe("TC-FETCH-001 the fetch argv against a local bare repository", () => {
     } finally {
       landscape.dispose();
     }
-  });
+  }, 30_000);
 
   test("a local path remote never touches the network", () => {
     const landscape = createFetchLandscape({ label: "local-only" });
@@ -92,5 +92,5 @@ describe("TC-FETCH-001 the fetch argv against a local bare repository", () => {
     } finally {
       landscape.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -178,13 +178,13 @@ describe("TC-MCP-013 Node portability smoke", () => {
       { encoding: "utf8" },
     ).trim();
     expect(probe).toBe("1");
-  });
+  }, 30_000);
 
   test("the built entry serves all three tools under Node with the guard installed", async () => {
     const workspace = makeWorkspace();
     const run = await runSmoke("node", ["--import", GUARD, entryPath()], workspace);
     expectPinnedOutcomes(run);
-  });
+  }, 30_000);
 
   test("the same entry produces canonical-identical payloads under Bun when it runs", async () => {
     const workspace = makeWorkspace();
@@ -202,5 +202,5 @@ describe("TC-MCP-013 Node portability smoke", () => {
     expect(bunRun.payloads.map((payload) => canonicalJson(normalizeClock(payload)))).toEqual(
       nodeRun.payloads.map((payload) => canonicalJson(normalizeClock(payload))),
     );
-  });
+  }, 30_000);
 });

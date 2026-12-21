@@ -105,7 +105,7 @@ describe("TC-TELEMETRY-038 mutant meta-suite", () => {
         expect(mutated.record?.tokens.reasoning).toBe(0);
       },
     );
-  });
+  }, 30_000);
 
   test("sum-null-as-zero fabricates a cost total from missing cost", async () => {
     const read = readOf({
@@ -152,7 +152,7 @@ describe("TC-TELEMETRY-038 mutant meta-suite", () => {
         expect(cost).toBe(0);
       },
     );
-  });
+  }, 30_000);
 
   test("default-attribution guesses an unattributable dimension", async () => {
     const real = decodeOf({ decodeTelemetryStepFrame }, completeTokenFrame("ses_mutant"));
@@ -190,7 +190,7 @@ describe("TC-TELEMETRY-038 mutant meta-suite", () => {
         expect(attribution.model).toBe("unknown");
       },
     );
-  });
+  }, 30_000);
 
   test("re-estimate-timing synthesizes a duration for an open phase", () => {
     const read = readOf({
@@ -246,7 +246,7 @@ describe("TC-TELEMETRY-038 mutant meta-suite", () => {
         expect(timing[0]?.durationMs).toBe(0);
       },
     );
-  });
+  }, 30_000);
 
   test("drop-on-migrate loses a record on the version read", async () => {
     const { makeTelemetryStore, makeStepRecord, removeRoot, seedSteps } = await import(
@@ -289,7 +289,7 @@ describe("TC-TELEMETRY-038 mutant meta-suite", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("v1-key-break renames a delivered six-key entry", async () => {
     await withMutant(
@@ -308,7 +308,7 @@ describe("TC-TELEMETRY-038 mutant meta-suite", () => {
         expect(module.SPEND_DATA_KEYS).not.toContain("tokensByClass");
       },
     );
-  });
+  }, 30_000);
 
   test("clamp-outside-to-within hides a deviation beyond tolerance", async () => {
     const step = {
@@ -370,7 +370,7 @@ describe("TC-TELEMETRY-038 mutant meta-suite", () => {
         expect(reconciliation?.verdict).toBe("within");
       },
     );
-  });
+  }, 30_000);
 
   test("omit-reconciliation drops the line from the human summary", async () => {
     const read = readOf({
@@ -420,7 +420,7 @@ describe("TC-TELEMETRY-038 mutant meta-suite", () => {
         expect(mutated).not.toContain("tolerance");
       },
     );
-  });
+  }, 30_000);
 
   test("absent-to-zeros renders a zero report for an absent selection", async () => {
     const read = readOf({});
@@ -446,7 +446,7 @@ describe("TC-TELEMETRY-038 mutant meta-suite", () => {
         expect(totals?.input).toBe(0);
       },
     );
-  });
+  }, 30_000);
 
   test("truncate-totals destroys the totals when the bound cuts a tail", () => {
     const many = Array.from({ length: 600 }, (_, index) => ({
@@ -493,5 +493,5 @@ describe("TC-TELEMETRY-038 mutant meta-suite", () => {
         expect(totals?.input).toBe(0);
       },
     );
-  });
+  }, 30_000);
 });

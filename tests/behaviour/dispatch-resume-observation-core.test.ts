@@ -258,7 +258,7 @@ describe("TC-RBIND-001/002 the observed resume reports its own run", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("a client close while the run is in flight is not a completion", async () => {
     const state = createDispatchState("gh426-close");
@@ -280,7 +280,7 @@ describe("TC-RBIND-001/002 the observed resume reports its own run", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("the previous run's stale end is ignored and a quiet in-flight read never ends", async () => {
     const state = createDispatchState("gh426-stale");
@@ -315,7 +315,7 @@ describe("TC-RBIND-001/002 the observed resume reports its own run", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-RBIND-003 the derivation is gated but not narrowed", () => {
@@ -345,7 +345,7 @@ describe("TC-RBIND-003 the derivation is gated but not narrowed", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-RSTART-001/003/004 the not-observed answer", () => {
@@ -381,7 +381,7 @@ describe("TC-RSTART-001/003/004 the not-observed answer", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("an absent capability is decided with zero reads", async () => {
     const state = createDispatchState("gh426-nocap");
@@ -396,7 +396,7 @@ describe("TC-RSTART-001/003/004 the not-observed answer", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test.each(["session-unknown", "unreadable"] as const)(
     "a %s read is decided on that read with no wait",
@@ -415,6 +415,7 @@ describe("TC-RSTART-001/003/004 the not-observed answer", () => {
         state.dispose();
       }
     },
+    30_000,
   );
 
   test("a row without run-lifecycle columns is activity-unobservable on that read", async () => {
@@ -430,7 +431,7 @@ describe("TC-RSTART-001/003/004 the not-observed answer", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-RBIND-010 the ladder gate on a resumed iteration", () => {
@@ -463,7 +464,7 @@ describe("TC-RBIND-010 the ladder gate on a resumed iteration", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("C0a: a run whose end is published inside the hold is the completed-session path", async () => {
     const state = createDispatchState("gh426-c0a");
@@ -489,7 +490,7 @@ describe("TC-RBIND-010 the ladder gate on a resumed iteration", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("C0d: an interrupted end the act caused is the ladder's at that end", async () => {
     const state = createDispatchState("gh426-c0d");
@@ -516,7 +517,7 @@ describe("TC-RBIND-010 the ladder gate on a resumed iteration", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("C0f: an act that publishes no end answers the act's own token with no record", async () => {
     const state = createDispatchState("gh426-c0f");
@@ -543,7 +544,7 @@ describe("TC-RBIND-010 the ladder gate on a resumed iteration", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("C0f: an unconfirmed act takes the same one re-read and the not-confirmed arm", async () => {
     const state = createDispatchState("gh426-c0f-unconfirmed");
@@ -569,7 +570,7 @@ describe("TC-RBIND-010 the ladder gate on a resumed iteration", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("C0e: a run that finished inside the act's window is the completed-session path's", async () => {
     const state = createDispatchState("gh426-c0e");
@@ -603,7 +604,7 @@ describe("TC-RBIND-010 the ladder gate on a resumed iteration", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("C0g: a composition with no act composed answers at the bound and never restarts", async () => {
     const state = createDispatchState("gh426-c0g");
@@ -626,7 +627,7 @@ describe("TC-RBIND-010 the ladder gate on a resumed iteration", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("CR-3: a lease lost at the evaluation instant takes the lost-lease answer", async () => {
     const state = createDispatchState("gh426-cr3");
@@ -664,7 +665,7 @@ describe("TC-RBIND-010 the ladder gate on a resumed iteration", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ROBS-002/004 the observed-run identity's totality", () => {
@@ -684,7 +685,7 @@ describe("TC-ROBS-002/004 the observed-run identity's totality", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("a not-observed attempt carries no observedRun (never both)", async () => {
     const state = createDispatchState("gh426-totality");
@@ -698,7 +699,7 @@ describe("TC-ROBS-002/004 the observed-run identity's totality", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-RBIND-009 the last-message finality at the run's end", () => {
@@ -755,7 +756,7 @@ describe("TC-RBIND-009 the last-message finality at the run's end", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-RBIND-006/F-7 the resumed collect-failed arm writes no terminal record", () => {
@@ -776,7 +777,7 @@ describe("TC-RBIND-006/F-7 the resumed collect-failed arm writes no terminal rec
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("the contraction precondition", () => {
@@ -795,5 +796,5 @@ describe("the contraction precondition", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 });

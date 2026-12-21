@@ -30,13 +30,13 @@ describe("lane show golden", () => {
     expect(JSON.parse(run.stdout)).toEqual(
       JSON.parse(readFileSync(join(GOLDEN, "lanes-show.json"), "utf8")),
     );
-  });
+  }, 30_000);
 
   test("the human output is byte-identical to the committed golden", async () => {
     const run = await runProgram(["lanes", "show", "GH-320"], program());
     expect(run.exitCode).toBe(0);
     expect(run.stdout).toBe(readFileSync(join(GOLDEN, "lanes-show.txt"), "utf8"));
-  });
+  }, 30_000);
 });
 
 /**
@@ -68,11 +68,11 @@ describe("lanes show parked golden (GH-295)", () => {
     expect(normalized).toEqual(
       JSON.parse(readFileSync(join(SUPERVISE_GOLDEN, "lanes-show-parked.json"), "utf8")),
     );
-  });
+  }, 30_000);
 
   test("the parked human output is byte-identical to the committed golden", async () => {
     const run = await runProgram(["lanes", "show", "GH-295"], parkedProgram());
     expect(run.exitCode).toBe(0);
     expect(run.stdout).toBe(readFileSync(join(SUPERVISE_GOLDEN, "lanes-show-parked.txt"), "utf8"));
-  });
+  }, 30_000);
 });

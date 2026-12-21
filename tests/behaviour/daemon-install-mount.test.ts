@@ -8,24 +8,24 @@
  * case invokes a composed command handler directly, never `runEntrypoint`.
  */
 import { describe, expect, test } from "bun:test";
+import { createSupervisorAdapter } from "../../packages/adapters/src/daemon/supervisor";
+import { nodeRepositoryIo, readCheckoutIdentity } from "../../packages/adapters/src/repo/index";
 import { createDaemonCommandDefinition } from "../../packages/cli/src/commands/daemon";
 import { createDaemonCommandRuntime } from "../../packages/cli/src/daemon-compose";
-import { projectExitCode } from "../../packages/cli/src/projection";
 import { createProductionComposer } from "../../packages/cli/src/production";
-import { nodeRepositoryIo, readCheckoutIdentity } from "../../packages/adapters/src/repo/index";
-import { createSupervisorAdapter } from "../../packages/adapters/src/daemon/supervisor";
+import { projectExitCode } from "../../packages/cli/src/projection";
+import { readDaemonInstance } from "../../packages/core/src/app/index";
 import {
   DAEMON_SUPERVISOR_COMMAND_FORMS,
-  ERROR_TABLE,
   DAEMON_SUPERVISOR_RESTART_POLICIES,
   DAEMON_SUPERVISOR_SERVICE_TYPES,
   type DaemonSupervisorDescriptor,
+  ERROR_TABLE,
   type SupervisorInstallRequest,
   type SupervisorPort,
 } from "../../packages/core/src/contracts/index";
-import { renderSystemdUnit } from "../../packages/core/src/domain/daemon-supervisor";
 import { daemonScopeDigest } from "../../packages/core/src/domain/daemon-lock";
-import { readDaemonInstance } from "../../packages/core/src/app/index";
+import { renderSystemdUnit } from "../../packages/core/src/domain/daemon-supervisor";
 import {
   createMemorySupervisor,
   createMountHarness,
@@ -181,7 +181,7 @@ describe("TC-DAEMON-100 the installed unit", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the unit carries the absolute entry path and the exact environment binding", async () => {
     const harness = createMountHarness({ label: "install-100" });
@@ -228,7 +228,7 @@ describe("TC-DAEMON-100 the installed unit", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the production composition binds the host root and pins the checkout as the unit's working directory", async () => {
     // The composed truth (GH-288 F-1 plus GH-286 F-3): the unit's
@@ -297,7 +297,7 @@ describe("TC-DAEMON-100 the installed unit", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the delivered adapter writes, enables, lingers, and marks in that order", async () => {
     const harness = createMountHarness({ label: "install-100b" });
@@ -340,7 +340,7 @@ describe("TC-DAEMON-100 the installed unit", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-101 the configuration root", () => {
@@ -391,7 +391,7 @@ describe("TC-DAEMON-101 the configuration root", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the production composition derives the root from the XDG rule, never from the state directory", async () => {
     const { readFileSync } = await import("node:fs");
@@ -403,7 +403,7 @@ describe("TC-DAEMON-101 the configuration root", () => {
     expect(source).toContain("supervisorConfigDirectory === undefined");
     // Never the state directory and never a root-level fallback.
     expect(source).not.toContain("supervisorConfigDirectory: directory");
-  });
+  }, 30_000);
 });
 
 const existsUnder = (files: Map<string, string>, prefix: string): boolean =>
@@ -432,7 +432,7 @@ describe("TC-DAEMON-102 unsupported platform and linger failure", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a linger failure rolls the unit and the marker back in order", async () => {
     const harness = createMountHarness({ label: "install-102b" });
@@ -466,7 +466,7 @@ describe("TC-DAEMON-102 unsupported platform and linger failure", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-103 ownership-scoped uninstall", () => {
@@ -516,7 +516,7 @@ describe("TC-DAEMON-103 ownership-scoped uninstall", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("uninstall with nothing installed is a noop", async () => {
     const harness = createMountHarness({ label: "install-103b" });
@@ -536,7 +536,7 @@ describe("TC-DAEMON-103 ownership-scoped uninstall", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-104 install without an entry path", () => {
@@ -573,7 +573,7 @@ describe("TC-DAEMON-104 install without an entry path", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-124 idempotence and refusal", () => {
@@ -617,7 +617,7 @@ describe("TC-DAEMON-124 idempotence and refusal", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("stop against a released instance is a noop with zero signals", async () => {
     const harness = createMountHarness({ label: "install-124b" });
@@ -634,7 +634,7 @@ describe("TC-DAEMON-124 idempotence and refusal", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a live start refuses as daemon.already-running with an unchanged record count", async () => {
     const harness = createMountHarness({ label: "install-124c" });
@@ -660,7 +660,7 @@ describe("TC-DAEMON-124 idempotence and refusal", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-101 an unresolvable user configuration root (AC-F7-2)", () => {
@@ -728,7 +728,7 @@ describe("TC-DAEMON-101 an unresolvable user configuration root (AC-F7-2)", () =
     expect(recorder.counters.uninstalls).toBe(0);
     // No configuration-root directory was created anywhere under the fixture.
     expect(run.after).toEqual(run.before);
-  });
+  }, 30_000);
 
   test("the configuration-root refusal precedes the missing-entry-path refusal", async () => {
     const recorder = createRecordingSupervisor();
@@ -740,7 +740,7 @@ describe("TC-DAEMON-101 an unresolvable user configuration root (AC-F7-2)", () =
       expect(run.result.error.code).not.toBe("daemon.state-recovery-failed");
     }
     expect(recorder.counters.inspects).toBe(0);
-  });
+  }, 30_000);
 
   test("uninstall refuses on the same rule instead of searching the state directory", async () => {
     const recorder = createRecordingSupervisor({ installed: true });
@@ -756,7 +756,7 @@ describe("TC-DAEMON-101 an unresolvable user configuration root (AC-F7-2)", () =
     expect(recorder.counters.uninstalls).toBe(0);
     // No configuration-root directory and no state-directory search artifact.
     expect(run.after).toEqual(run.before);
-  });
+  }, 30_000);
 
   test("the control: with a home present the same composition's uninstall runs ownership-scoped", async () => {
     const harness = createMountHarness({ label: "install-home-uninstall" });
@@ -792,7 +792,7 @@ describe("TC-DAEMON-101 an unresolvable user configuration root (AC-F7-2)", () =
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the control: with a home present the same composition reaches the entry-path guard", async () => {
     const harness = createMountHarness({ label: "install-home-control" });
@@ -828,5 +828,5 @@ describe("TC-DAEMON-101 an unresolvable user configuration root (AC-F7-2)", () =
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

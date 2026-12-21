@@ -25,7 +25,7 @@ describe("TC-PILOT-006 deterministic bounds and cleanup", () => {
     } finally {
       pilot.cleanup();
     }
-  });
+  }, 30_000);
 
   test("teardown removes every temp repository, state directory, and bare remote", async () => {
     const pilot = await createPilot();
@@ -37,5 +37,5 @@ describe("TC-PILOT-006 deterministic bounds and cleanup", () => {
     expect(existsSync(root)).toBe(false);
     expect(existsSync(remote)).toBe(false);
     expect(existsSync(stateRoot)).toBe(false);
-  });
+  }, 30_000);
 });

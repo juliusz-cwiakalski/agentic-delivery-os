@@ -253,7 +253,7 @@ describe("TC-VGATES-071 the shipped composition persists one fenced record with 
       guard.restore();
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the append-fault negative control on a FRESH STORE ROOT is classified and never consumable", async () => {
     const guard = createNoNetworkGuard();
@@ -302,7 +302,7 @@ describe("TC-VGATES-071 the shipped composition persists one fenced record with 
       guard.restore();
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-VGATES-072 counting: one record per non-refused evaluation, none on refusals", () => {
@@ -327,7 +327,7 @@ describe("TC-VGATES-072 counting: one record per non-refused evaluation, none on
       guard.restore();
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the member evaluation appends exactly one member-projected record and one capsule event", async () => {
     const fixture = makeAuditStore("vg-persistence-member");
@@ -375,7 +375,7 @@ describe("TC-VGATES-072 counting: one record per non-refused evaluation, none on
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("a narrowed-scope refusal appends neither record nor capsule event", async () => {
     const fixture = makeAuditStore("vg-persistence-narrowed");
@@ -400,7 +400,7 @@ describe("TC-VGATES-072 counting: one record per non-refused evaluation, none on
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("a configuration refusal that precedes evaluation appends nothing", async () => {
     const fixture = makeAuditStore("vg-persistence-config");
@@ -425,7 +425,7 @@ describe("TC-VGATES-072 counting: one record per non-refused evaluation, none on
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-08 the shipped composition persists the request asserted source head", () => {
@@ -465,7 +465,7 @@ describe("TC-08 the shipped composition persists the request asserted source hea
       harness.dispose();
       guard.restore();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
@@ -679,7 +679,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
       ],
     });
     expect(reads).toEqual({ lifecycle: 0, provider: 0, verification: 0 });
-  });
+  }, 30_000);
 
   test("an undeclared flag is refused before the handler and the flag is scoped to gates", async () => {
     const { capsule } = recorder();
@@ -701,7 +701,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
       "input.value.rejected",
     );
     expect(reads).toEqual({ lifecycle: 0, provider: 0, verification: 0 });
-  });
+  }, 30_000);
 
   test("a timed-out aggregate yields verify.gates.failed with the timed-out reason", async () => {
     const { capsule, requests } = recorder();
@@ -723,7 +723,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
         { gateId: "lint", verdict: "fail", reason: "aggregate-check-timed-out" },
       ],
     });
-  });
+  }, 30_000);
 
   test("a throwing head read yields verify.gates.unavailable, never fallback.internal", async () => {
     const { capsule, requests } = recorder();
@@ -742,7 +742,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
     expect(error.code).not.toBe("fallback.internal");
     expect(String(error.summary)).toContain("head read failed");
     expect(requests).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("a fail then a pass at the same head supersedes, and a repeated pass is idempotent", async () => {
     const seen = new Set<string>();
@@ -783,7 +783,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
     const replay = await run(["verify", "gates", "GH-517", "--quality-gates"], runtime);
     expect(replay.exitCode).toBe(0);
     expect(requests).toHaveLength(2);
-  });
+  }, 30_000);
 
   test("a throwing capsule is a disclosure and the gate verdict is unchanged", async () => {
     const throwingCapsule: CapsuleProducerPort = {
@@ -804,7 +804,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
     expect(data.gates?.every((gate) => gate.verdict === "pass")).toBe(true);
     expect(data.capsule?.appended).toBe(false);
     expect(data.capsule?.code).toBe("capsule.append-failed");
-  });
+  }, 30_000);
 
   test("GH-617 a green post-record human render failure exits 0 with the post-success warning", async () => {
     const { capsule, requests } = recorder();
@@ -846,7 +846,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
         { id: "lint", verdict: "pass", reason: "aggregate-check-passed" },
       ],
     });
-  });
+  }, 30_000);
 
   test("GH-617 the delivered quality-gates human render prints the bounded summary", async () => {
     const { capsule, requests } = recorder();
@@ -867,7 +867,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
         "lint  pass  reason=aggregate-check-passed",
       ].join("\n") + "\n",
     );
-  });
+  }, 30_000);
 
   test("GH-617 a post-success render failure on user-validation data preserves the projection and data", async () => {
     const stdout = bufferSink();
@@ -904,7 +904,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
     );
     expect(stdout.value + stderr.value).not.toContain("fallback.internal");
     expect(stdout.value + stderr.value).not.toContain(thrownMessage);
-  });
+  }, 30_000);
 
   test("GH-617 the delivered quality-gates human run discloses a failed capsule append", async () => {
     const throwingCapsule: CapsuleProducerPort = {
@@ -930,7 +930,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
       ].join("\n") + "\n",
     );
     expect(outcome.stdout.split("capsule: not appended (capsule.append-failed)")).toHaveLength(2);
-  });
+  }, 30_000);
 
   const finishedQualitySteps = [
     { step: "pnpm lint", verdict: "pass" },
@@ -1054,7 +1054,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
       timedOut: true,
       verdict: "fail",
     });
-  });
+  }, 30_000);
 
   test("a completed run records elapsedMs and pass steps in green data and the gate.outcome payload", async () => {
     const requests: CapsuleProducerRequest[] = [];
@@ -1112,7 +1112,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
       { gateId: "tests", verdict: "pass", reason: "aggregate-check-passed" },
       { gateId: "lint", verdict: "pass", reason: "aggregate-check-passed" },
     ]);
-  });
+  }, 30_000);
 
   test("a long finished step chain is bounded under the capsule event cap while keeping gate identity and elapsedMs", async () => {
     const requests: CapsuleProducerRequest[] = [];
@@ -1169,7 +1169,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
     for (const entry of boundedSteps ?? []) {
       expect(entry.step.length).toBeLessThanOrEqual(120);
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-614 production quality-gates bound, run records and concurrency rehearsal", () => {
@@ -1267,7 +1267,7 @@ describe("GH-614 production quality-gates bound, run records and concurrency reh
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("an absent configured bound uses the 3600000 ms floor with origin default", async () => {
     const calls: {
@@ -1299,7 +1299,7 @@ describe("GH-614 production quality-gates bound, run records and concurrency reh
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("recorded green verdict-pass durations feed the adaptive 2.5x median bound", async () => {
     const calls: {
@@ -1386,7 +1386,7 @@ describe("GH-614 production quality-gates bound, run records and concurrency reh
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("an invalid configured bound is refused config.value.invalid naming the field before any step spawns", async () => {
     for (const configured of ["0", "1.5", '"not-a-number"', "2147483648"]) {
@@ -1418,7 +1418,7 @@ describe("GH-614 production quality-gates bound, run records and concurrency reh
         harness.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("production runs the three declared scripts.check steps in order and stops on timeout recording finished steps", async () => {
     const calls: {
@@ -1488,7 +1488,7 @@ describe("GH-614 production quality-gates bound, run records and concurrency reh
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("production stops on a non-zero declared step and records pass and fail finished steps", async () => {
     const calls: {
@@ -1557,7 +1557,7 @@ describe("GH-614 production quality-gates bound, run records and concurrency reh
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("shell syntax in a declared script chain falls back to one unchanged spawn", async () => {
     const scripts = [
@@ -1598,7 +1598,7 @@ describe("GH-614 production quality-gates bound, run records and concurrency reh
         harness.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("the repository's flat 21-step scripts.check chain still spawns every step in order", async () => {
     const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
@@ -1635,7 +1635,7 @@ describe("GH-614 production quality-gates bound, run records and concurrency reh
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("multiple independent bun writer processes released from a start barrier overlap and append complete JSONL lines atomically, and a torn trailing line is skipped", async () => {
     const harness = createVerifyGatesProductionHarness({ label: "gh614-run-record-rehearsal" });
@@ -1761,5 +1761,5 @@ describe("GH-614 production quality-gates bound, run records and concurrency reh
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

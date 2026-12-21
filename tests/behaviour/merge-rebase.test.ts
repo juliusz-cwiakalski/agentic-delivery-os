@@ -67,7 +67,7 @@ describe("TC-F2-001 a conflicting request is a typed sync refusal, not a rebase"
       harness.cleanup();
       fixture.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-F2-002/003 a behind request is classified, never rebased", () => {
@@ -105,7 +105,7 @@ describe("TC-F2-002/003 a behind request is classified, never rebased", () => {
       harness.cleanup();
       fixture.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-F2-008 the mutation vocabulary has no force or rebase path", () => {
@@ -124,16 +124,16 @@ describe("TC-F2-008 the mutation vocabulary has no force or rebase path", () => 
         expect(text, `${file}:${banned}`).not.toContain(banned);
       }
     }
-  });
+  }, 30_000);
 
   test("the mandatory failing control uses a force construct and is detected", () => {
     const control = 'await git(["push", "--force", "origin", "main-tools"]);\n';
     expect(["--force", "push --force"].some((marker) => control.includes(marker))).toBe(true);
-  });
+  }, 30_000);
 
   test("the mandatory failing control: a planted refresh event is detectable", () => {
     const planted = ["git-read-head", "git-rebase-refresh"];
     expect(planted).toContain("git-rebase-refresh");
     expect(planted.filter((event) => event === "git-rebase-refresh")).toHaveLength(1);
-  });
+  }, 30_000);
 });

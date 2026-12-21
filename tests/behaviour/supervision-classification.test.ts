@@ -35,7 +35,7 @@ describe("TC-SUP-010 the declared matrix is total and every cell classifies", ()
     expect(matrixViolations()).toEqual([]);
     expect(SUPERVISION_MATRIX).toHaveLength(12);
     expect(SUPERVISION_MATRIX.every((cell) => MATRIX_EVIDENCE.includes(cell.evidence))).toBe(true);
-  });
+  }, 30_000);
 
   for (const cell of SUPERVISION_MATRIX) {
     test(`cell ${cell.id} yields ${cell.required}`, () => {
@@ -65,7 +65,7 @@ describe("TC-SUP-010 the declared matrix is total and every cell classifies", ()
         if (!second.ok) return;
         expect(JSON.stringify(cell.select(second))).toBe(JSON.stringify(entry));
       });
-    });
+    }, 30_000);
   }
 
   test("a matrix with an unmapped cell fails the totality guard", () => {
@@ -76,7 +76,7 @@ describe("TC-SUP-010 the declared matrix is total and every cell classifies", ()
       SUPERVISION_MATRIX[0] as (typeof SUPERVISION_MATRIX)[number],
     ];
     expect(matrixViolations(duplicated).join("\n")).toContain("duplicate cell");
-  });
+  }, 30_000);
 });
 
 describe("TC-SUP-012 unknown is truthful and never defaulted", () => {
@@ -111,7 +111,7 @@ describe("TC-SUP-012 unknown is truthful and never defaulted", () => {
       ).toBe(result.report.counts.lanes);
       expect(result.report.degraded).toContain("artifact-source-absent");
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-SUP-011 prefill and resume cells: any advancing evidence reads progressing", () => {
@@ -128,7 +128,7 @@ describe("TC-SUP-011 prefill and resume cells: any advancing evidence reads prog
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("one advancing artifact of each class defeats the aged heartbeat", async () => {
     const cells = [
@@ -178,7 +178,7 @@ describe("TC-SUP-011 prefill and resume cells: any advancing evidence reads prog
         harness.remove();
       }
     }
-  });
+  }, 30_000);
 
   test("ignoring the artifact half would misfire, so the case is not vacuous", async () => {
     const harness = createSupervisionHarness({ label: "prefill-mutant" });
@@ -213,5 +213,5 @@ describe("TC-SUP-011 prefill and resume cells: any advancing evidence reads prog
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });

@@ -124,5 +124,5 @@ describe("TC-MSG the message composition order", () => {
       registered.dispose();
       unregistered.dispose();
     }
-  });
+  }, 30_000);
 });

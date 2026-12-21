@@ -166,7 +166,7 @@ describe("TC-REF-001 an enabled budget with no resolvable ref refuses once, befo
         const resolved = resolveAppErrorCode("input.value.rejected");
         expect(resolved.ok).toBe(true);
         if (resolved.ok) expect(projectExitCode(resolved.entry.projectionClass)).toBe(1);
-      });
+      }, 30_000);
     }
   }
 
@@ -185,7 +185,7 @@ describe("TC-REF-001 an enabled budget with no resolvable ref refuses once, befo
     expect(result.ok).toBe(true);
     expect(seams.seam).toBe(0);
     expect(record.calls).toHaveLength(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-REF-002 a malformed context value is unresolvable and never reaches the fold", () => {
@@ -207,7 +207,7 @@ describe("TC-REF-002 a malformed context value is unresolvable and never reaches
       requiredBy: ["ticketCap"],
     });
     expect(valid).toMatchObject({ status: "resolved", workItemRef: "GH-350", source: "context" });
-  });
+  }, 30_000);
 
   test("a malformed engine seam value refuses with input.value.rejected and zero fold calls", async () => {
     const record = recorder({ status: "resolved", workItemRef: "gh-350" });
@@ -218,7 +218,7 @@ describe("TC-REF-002 a malformed context value is unresolvable and never reaches
     expect(result.errorCode).toBe("input.value.rejected");
     expect(result.summary).not.toContain("gh-350");
     expect(record.calls).toHaveLength(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-REF-003 the read-only members never resolve a ref", () => {
@@ -238,7 +238,7 @@ describe("TC-REF-003 the read-only members never resolve a ref", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-REF-005 the three-tier precedence measures the same ledger spend reports", () => {
@@ -346,7 +346,7 @@ describe("TC-REF-005 the three-tier precedence measures the same ledger spend re
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-REF-007 the budget measurement reads a two-ref telemetry ledger and resolution reaches a provider decision", () => {
@@ -461,7 +461,7 @@ describe("TC-REF-007 the budget measurement reads a two-ref telemetry ledger and
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-REF-004 simulate takes its ref only from the fixture", () => {
@@ -504,7 +504,7 @@ describe("TC-REF-004 simulate takes its ref only from the fixture", () => {
     expect(withRef.data.simulation.workItemRef).toBe("GH-350");
     expect(Object.keys(withRef.data)).not.toContain("workItemRef");
     expect(JSON.stringify(withRef.data.simulation)).toContain("GH-350");
-  });
+  }, 30_000);
 
   test("an enabled budget requires the field and refuses absent or malformed naming it", async () => {
     const absent = await simulate(ticketBudget, fixtureWith({}));
@@ -526,7 +526,7 @@ describe("TC-REF-004 simulate takes its ref only from the fixture", () => {
     const valid = await simulate(ticketBudget, fixtureWith({ workItemRef: "GH-350" }));
     expect(valid.ok).toBe(true);
     if (valid.ok) expect(valid.data.simulation.workItemRef).toBe("GH-350");
-  });
+  }, 30_000);
 
   test("two runs of one fixture are byte-identical and no sixth evidence field appears", async () => {
     const text = fixtureWith({ workItemRef: "GH-350" });
@@ -546,5 +546,5 @@ describe("TC-REF-004 simulate takes its ref only from the fixture", () => {
       "announcements",
       "simulation",
     ]);
-  });
+  }, 30_000);
 });

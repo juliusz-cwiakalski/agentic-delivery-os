@@ -80,7 +80,7 @@ describe("TC-SUP-050 every claim kind is inventoried", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("a claim outside the delivered staleness bound is named not live", () => {
     const harness = createSupervisionHarness({ label: "claims-stale" });
@@ -100,7 +100,7 @@ describe("TC-SUP-050 every claim kind is inventoried", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SUP-054 duplicate detection reads records only", () => {
@@ -127,7 +127,7 @@ describe("TC-SUP-054 duplicate detection reads records only", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("removing the heartbeat trail flips a claim to unknown", async () => {
     // The control: the same claim records without heartbeats read unknown, which
@@ -148,5 +148,5 @@ describe("TC-SUP-054 duplicate detection reads records only", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });

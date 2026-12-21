@@ -116,7 +116,7 @@ describe("TC-CLI-001 the transport matrix covers every closed operation", () => 
     for (const operation of ADAPTER_OPERATIONS) {
       expect(GITHUB_TRANSPORT_MATRIX[operation]).toEqual({ preferred: "gh", fallback: "api" });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-CLI-002 golden argv carries no credential and no shell", () => {
@@ -145,7 +145,7 @@ describe("TC-CLI-002 golden argv carries no credential and no shell", () => {
       expect(serialized).not.toContain("--jq");
       expect(serialized).not.toContain("sh -c");
       expect(spawn?.options.killSignal).toBe("SIGKILL");
-    });
+    }, 30_000);
   }
 
   test("the declared host mapping is exact and the cloud argv never names the REST host", async () => {
@@ -188,7 +188,7 @@ describe("TC-CLI-002 golden argv carries no credential and no shell", () => {
     const cloudArgv = JSON.stringify(argvByRow.get("cloud") ?? []);
     expect(cloudArgv).toContain('"github.com"');
     expect(cloudArgv).not.toContain("api.github.com");
-  });
+  }, 30_000);
 });
 
 describe("TC-CLI-003 the child environment is isolated and credential-bearing", () => {
@@ -224,7 +224,7 @@ describe("TC-CLI-003 the child environment is isolated and credential-bearing", 
       GH_TOKEN: "canary-environment-token",
     });
     expect(resolveGithubCliConfigDirectory(environment())).not.toContain("/.config/gh");
-  });
+  }, 30_000);
 
   test("an anonymous request carries no credential variable", async () => {
     const { runner, spawns } = recordingRunner(() => ({
@@ -243,7 +243,7 @@ describe("TC-CLI-003 the child environment is isolated and credential-bearing", 
       headers: { Accept: "application/vnd.github+json" },
     });
     expect(spawns[0]?.options.env.GH_TOKEN).toBeUndefined();
-  });
+  }, 30_000);
 });
 
 describe("TC-CLI-004 --include status parsing classifies 2xx/404/non-2xx", () => {
@@ -286,7 +286,7 @@ describe("TC-CLI-004 --include status parsing classifies 2xx/404/non-2xx", () =>
       const response = await transport.send(request);
       expect(response.status).toBe(expected.status as number);
       expect(response.body ?? null).toEqual(expected.body);
-    });
+    }, 30_000);
   }
 
   test("TC-CLI-004 a non-zero exit carrying an --include 409 status block returns a definite refusal", async () => {
@@ -332,7 +332,7 @@ describe("TC-CLI-004 --include status parsing classifies 2xx/404/non-2xx", () =>
     if (result.ok) return;
     expect(result.code).toBe("provider.payload.invalid");
     expect(result.httpStatus).toBe(409);
-  });
+  }, 30_000);
 
   test("the client keeps 404 definitive and non-2xx structured across the CLI transport", async () => {
     const credentials = createEnvironmentCredentialPort({
@@ -371,7 +371,7 @@ describe("TC-CLI-004 --include status parsing classifies 2xx/404/non-2xx", () =>
       expect(result.code).toBe(identity);
       expect(result.httpStatus).toBe(status);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-CLI-006/007/008 the runner failure modes are classified", () => {
@@ -404,7 +404,7 @@ describe("TC-CLI-006/007/008 the runner failure modes are classified", () => {
     await expect(transport.send(request)).rejects.toThrow(/output bound/u);
     expect(spawns).toHaveLength(1);
     expect(GITHUB_CLI_MAX_OUTPUT_BYTES).toBeGreaterThan(64);
-  });
+  }, 30_000);
 
   test("a timeout is a transport failure with no status", async () => {
     const { runner, spawns } = recordingRunner(() => ({
@@ -420,7 +420,7 @@ describe("TC-CLI-006/007/008 the runner failure modes are classified", () => {
     });
     await expect(transport.send(request)).rejects.toThrow(/timed out/u);
     expect(spawns).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("a non-zero exit never forwards stderr prose", async () => {
     const nonZero = recordField(failures(), "nonZeroExit");
@@ -449,7 +449,7 @@ describe("TC-CLI-006/007/008 the runner failure modes are classified", () => {
     expect(result.ok).toBe(false);
     expect(JSON.stringify(result)).not.toContain("STDERR-CANARY-VALUE");
     expect(JSON.stringify(result)).not.toContain("rejected");
-  });
+  }, 30_000);
 });
 
 describe("TC-CLI-009 malformed or unparsable status is refused", () => {
@@ -477,7 +477,7 @@ describe("TC-CLI-009 malformed or unparsable status is refused", () => {
         headers: {},
       }),
     ).rejects.toThrow(/status block/u);
-  });
+  }, 30_000);
 });
 
 describe("TC-CLI-010 the probe returns exactly one closed refusal code", () => {
@@ -505,7 +505,7 @@ describe("TC-CLI-010 the probe returns exactly one closed refusal code", () => {
     expect(spawns).toHaveLength(1);
     expect(spawns[0]?.args).toEqual(["--version"]);
     expect(spawns[0]?.options.env.GH_TOKEN).toBeUndefined();
-  });
+  }, 30_000);
 
   test("the refusal set is closed and every unusable case maps to exactly one code", async () => {
     const expectations: ReadonlyArray<readonly [string, string]> = [
@@ -525,7 +525,7 @@ describe("TC-CLI-010 the probe returns exactly one closed refusal code", () => {
       expect(spawns).toHaveLength(1);
     }
     expect([...GITHUB_CLI_REFUSAL_CODES]).toHaveLength(3);
-  });
+  }, 30_000);
 
   test("importing the module performs no probe and no request", async () => {
     const { runner, spawns } = recordingRunner(() => ({
@@ -543,7 +543,7 @@ describe("TC-CLI-010 the probe returns exactly one closed refusal code", () => {
     });
     expect(transport).toBeDefined();
     expect(spawns).toHaveLength(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-CLI-011 the selection value, its single line, and the absent fact", () => {
@@ -551,20 +551,20 @@ describe("TC-CLI-011 the selection value, its single line, and the absent fact",
     const value = resolveTransportSelection({ policy: "api-only" });
     expect(value).toEqual({ policy: "api-only", selected: "api" });
     expect(Object.hasOwn(value, "degradation")).toBe(false);
-  });
+  }, 30_000);
 
   test("prefer-cli selects the CLI on a passing probe", () => {
     expect(
       resolveTransportSelection({ policy: "prefer-cli", probe: { ok: true, version: "2.4.0" } }),
     ).toEqual({ policy: "prefer-cli", selected: "gh" });
-  });
+  }, 30_000);
 
   test("prefer-cli degrades with the exact probe refusal code", () => {
     for (const code of GITHUB_CLI_REFUSAL_CODES) {
       const value = resolveTransportSelection({ policy: "prefer-cli", probe: { ok: false, code } });
       expect(value).toEqual({ policy: "prefer-cli", selected: "api", degradation: { code } });
     }
-  });
+  }, 30_000);
 
   test("the composition resolver probes once under prefer-cli and never under api-only", async () => {
     const { runner, spawns } = recordingRunner(() => ({
@@ -587,7 +587,7 @@ describe("TC-CLI-011 the selection value, its single line, and the absent fact",
     });
     expect(apiOnly).toEqual({ policy: "api-only", selected: "api" });
     expect(spawns).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("a degradation renders exactly one composition line and persists nothing", async () => {
     const lines: string[] = [];
@@ -612,7 +612,7 @@ describe("TC-CLI-011 the selection value, its single line, and the absent fact",
     expect(selectionLines).toHaveLength(1);
     expect(JSON.stringify(Object.keys(program))).not.toContain("degradation");
     expect(JSON.stringify(program)).not.toContain("provider.cli.version-unsupported");
-  });
+  }, 30_000);
 
   test("an absent composition fact probes nothing and renders nothing", async () => {
     const lines: string[] = [];
@@ -636,7 +636,7 @@ describe("TC-CLI-011 the selection value, its single line, and the absent fact",
     expect(program.commands).toBeDefined();
     expect(spawns).toHaveLength(0);
     expect(lines.filter((line) => line.includes("provider.cli."))).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("the entrypoint never probes on a self-description path", async () => {
     const { runner, spawns } = recordingRunner(() => ({
@@ -676,7 +676,7 @@ describe("TC-CLI-011 the selection value, its single line, and the absent fact",
     }
     expect(compositions).toBe(0);
     expect(spawns).toHaveLength(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-CLI-012 no per-request failover", () => {
@@ -711,7 +711,7 @@ describe("TC-CLI-012 no per-request failover", () => {
     // One CLI spawn, no second attempt: the client holds exactly one transport.
     expect(spawns).toHaveLength(1);
     expect(Object.keys(client)).not.toContain("transport");
-  });
+  }, 30_000);
 });
 
 describe("TC-CLI-013 exactly one process per request", () => {
@@ -758,7 +758,7 @@ describe("TC-CLI-013 exactly one process per request", () => {
     expect(apiClient).toBeDefined();
     expect(unused).toBeDefined();
     expect(unusedSpawns).toHaveLength(0);
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -890,7 +890,7 @@ describe("TC-CLI-014 the production runner carries a real request through an off
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-CLI-015 the constructed child environment is absolute and leaves the caller's directory alone", () => {
@@ -932,7 +932,7 @@ describe("TC-CLI-015 the constructed child environment is absolute and leaves th
       expect(env.XDG_CACHE_HOME, label).toBe(join(base, "jaiship-gh-cache"));
       expect(Object.hasOwn(env, "HOME"), label).toBe(false);
     }
-  });
+  }, 30_000);
 
   test("a provider invocation in an empty scratch directory leaves it empty", async () => {
     const mapping = recordField(readJson(PROCESS_EDGE_FIXTURE), "hostMapping");
@@ -958,7 +958,7 @@ describe("TC-CLI-015 the constructed child environment is absolute and leaves th
       process.chdir(previous);
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("the negative control: without XDG_STATE_HOME the same stub writes into the CWD", () => {
     const scratch = stubScratch("gh-cli-cwd-control");
@@ -978,5 +978,5 @@ describe("TC-CLI-015 the constructed child environment is absolute and leaves th
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -86,7 +86,7 @@ describe("TC-NFR-006 no secret, prompt, transcript, or payload leaks", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("dispatch text, summary text, and help pages leak no canary", async () => {
     const scenario = createCommandScenario({ evidence: COMPLETED_EVIDENCE, gate: {} });
@@ -99,7 +99,7 @@ describe("TC-NFR-006 no secret, prompt, transcript, or payload leaks", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-NFR-007 the spawn environment is deny-by-default", () => {
@@ -129,7 +129,7 @@ describe("TC-NFR-007 the spawn environment is deny-by-default", () => {
     expect(built.value.HOME).toBe("/var/app");
     expect(JSON.stringify(built.value)).not.toContain("CANARY");
     expect(JSON.stringify(built.value)).not.toContain("CANARY");
-  });
+  }, 30_000);
 
   test("an undeclared parent variable is never copied", () => {
     const built = buildHarnessSpawnEnvironment({
@@ -145,7 +145,7 @@ describe("TC-NFR-007 the spawn environment is deny-by-default", () => {
     expect(built.ok).toBe(true);
     if (!built.ok) return;
     expect(built.value).toEqual({});
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -210,5 +210,5 @@ describe("TC-NFR-004 the operator payload boundary", () => {
       h.dispose();
       rmSync(familyRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

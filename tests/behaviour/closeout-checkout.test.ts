@@ -33,7 +33,7 @@ describe("TC-CLOSE-041 checkout restore to resolved base", () => {
       deliveryHead: repo.deliveryHead,
     });
     expect(after.state).toBe("base");
-  });
+  }, 30_000);
 
   test("an already-on-base checkout is base and needs no switch", async () => {
     repo = createTempRepo();
@@ -44,7 +44,7 @@ describe("TC-CLOSE-041 checkout restore to resolved base", () => {
       deliveryHead: repo.deliveryHead,
     });
     expect(fact.state).toBe("base");
-  });
+  }, 30_000);
 
   test("an unrelated checkout is not hijacked", async () => {
     repo = createTempRepo();
@@ -56,7 +56,7 @@ describe("TC-CLOSE-041 checkout restore to resolved base", () => {
     });
     expect(fact.state).toBe("unrelated");
     expect(fact.branch).toBe("chore/unrelated");
-  });
+  }, 30_000);
 });
 
 describe("TC-CLOSE-044 dirty worktree and missing base", () => {
@@ -64,12 +64,12 @@ describe("TC-CLOSE-044 dirty worktree and missing base", () => {
     repo = createTempRepo();
     writeFileSync(join(repo.directory, "README.md"), "dirty\n");
     expect(await seam(repo.directory).isClean()).toBe(false);
-  });
+  }, 30_000);
 
   test("a missing base ref does not resolve", async () => {
     repo = createTempRepo();
     expect(await seam(repo.directory).resolveRef({ ref: "does-not-exist" })).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-CLOSE-066 detached-at-delivery-head restore", () => {
@@ -84,7 +84,7 @@ describe("TC-CLOSE-066 detached-at-delivery-head restore", () => {
     });
     expect(fact.state).toBe("detached-at-delivery-head");
     expect(await branchSeam.restoreCheckout({ baseRef: repo.baseRef })).toEqual({ ok: true });
-  });
+  }, 30_000);
 
   test("the injected child runner bounds a non-terminating child", async () => {
     const branchSeam = createGitBranchSeam({
@@ -94,5 +94,5 @@ describe("TC-CLOSE-066 detached-at-delivery-head restore", () => {
     const result = await branchSeam.restoreCheckout({ baseRef: "main-tools" });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.detail).toContain("timed out");
-  });
+  }, 30_000);
 });

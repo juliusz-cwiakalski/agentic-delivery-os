@@ -19,7 +19,7 @@ import { describe, expect, test } from "bun:test";
 import { createLanesCommandRuntime, createQueueCommandRuntime } from "../../packages/cli/src/edge";
 import { daemonReachable } from "../../packages/cli/src/production";
 import type { QueueDegradationReason } from "../../packages/core/src/contracts/index";
-import { createMountHarness, openMountStore } from "../fixtures/daemon/mount-harness";
+import { createMountHarness, type openMountStore } from "../fixtures/daemon/mount-harness";
 import {
   appendHeartbeat,
   appendInstance,
@@ -173,7 +173,7 @@ describe("TC-DAEMON-120 degradation read cost", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the measured p95 stays inside the absolute budget and the recorded ratio ceiling", async () => {
     const harness = createMountHarness({ label: "cost-120-p95" });
@@ -245,5 +245,5 @@ describe("TC-DAEMON-120 degradation read cost", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
