@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-546"
-revision: 8
-generatedBy: "contract revise@0.1.0"
+revision: 9
+generatedBy: "contract set@0.1.0"
 title: "Archive each landed change as an annotated git tag (archive/<date>/<ref>) composed from the message templates"
 kind: "feature"
 changeType: "feat"
@@ -13,7 +13,7 @@ squash:
   commitMessage: "Archive each landed change as an annotated remote git tag archive/<UTC-date>/<changeRef> on the merged pull-request head with -2/-3 same-day suffixes and never-moving tags, rendered from the layered archive.tag.v1 template over typed landing facts on the new tag channel; add archive.enabled/archive.sign config keys, branch-commit secret scanning with no-tag/keep-branch typed outcome and owner blocker on finding, remote archive-tag adapter create/read-back before branch deletion, archive.created on capsule schema v5 and the typed archive outcome and archive-tag post-landing step in the merge report; expose the archive retry/backfill CLI family and archive/** consumer exclusion, reconcile current truth and add the five-package minor changeset without adding error-table rows."
 milestone: "M6: Efficient change delivery"
 goal:
-  statement: "Every landed change is archived as an annotated remote git tag archive/<UTC landing date>/<changeRef> (with -2/-3 same-day suffixes and never moving tags) on the merged pull-request head, composed from the layered archive.tag.v1 message template over typed landing facts, with archive.enabled/archive.sign config keys, a branch-commit credential scan that blocks tagging and keeps the branch with a typed outcome and owner blocker on a finding, remote create/read-back through a new code-host adapter operation before branch deletion, archive.created/typed outcomes on the change event log and merge report, an archive/** consumer exclusion, and an archive CLI family exposing retry and dry-run-default backfill."
+  statement: "Every landed change is archived as an annotated remote git tag archive/<UTC landing date>/<changeRef> (with -2/-3 same-day suffixes and never moving tags) on the merged pull-request head, composed from the layered archive.tag.v1 message template over typed landing facts, with archive.enabled/archive.sign config keys, a branch-commit credential scan that blocks tagging and keeps the branch with a typed outcome and owner blocker on a finding, remote create/read-back through a new code-host adapter operation before branch deletion, archive.created/typed outcomes on the change event log and merge report, an archive/** consumer exclusion, an archive CLI family exposing retry and dry-run-default backfill, and an acceptance-author phase that authors the declared acceptance carrier first under the active data flag."
   docs:
     - "doc/spec/features/feature-merge-verify-deploy.md"
     - "doc/spec/features/feature-config-layer.md"
@@ -42,6 +42,7 @@ goal:
       - "Capsule: advance to delivery.capsule.event.v5 with archive.created kind, archive writer and closed payload while keeping v1-v4 readable."
       - "Merge flow: scan every branch commit with the delivered secret scanner, render effective archive tag message, create and read-back annotated tag with landing actor tagger before branch deletion, handle disabled/credential/tag-failure/idempotent/conflict/sign outcomes, publish owner blocker on credential hit, record archive.created and MergeReport postLanding archive-tag plus typed outcome."
       - "CLI: add prompt-required archive family with retry <ref> and backfill --since <date or ref> [--apply], help entry, coverage/alias fixtures and m6 archive reference page; expose archive/** filter helper and workflow guard; reconcile current-truth docs and add five-package minor changeset."
+      - "Data flag acceptance boundary: acceptance-author PH-01 runs first in array, PH-id and dependsOn order and authors tests/acceptance/gh-546-archive-landed-change-tag.acceptance.test.ts (edit add) before every coder phase; coder phases never edit or commit that declared acceptance test path."
     interfaces:
       - {id: "API-1", surface: "message contract/template/validator (tag channel, archive.tag, archive.tag.v1)", impact: "added", contract: "MESSAGE_CHANNELS adds tag, MESSAGE_OPERATION_KINDS adds archive.tag, MESSAGE_OPERATION_CHANNELS maps archive.tag to tag; MessageContext gains optional landing facts (squashSha, baseSha, mergedHeadSha, mergedAt, branch, changeFolder, steps with Step trailers, commitCount); archive.tag.v1 subject renders archive/<YYYY-MM-DD>/<ref>(-N)? tag name and body/trailers render Change-Ref, Title, Branch, Branch-Head, Base, Squash, Request, Merged-At, Change-Folder, Steps and Commits; tag-channel validation enforces tag-name grammar and required fields while commit/pr/squash validation is unchanged; message show --effective --layers resolves all five layers with shipped and per-layer diffs."}
       - {id: "API-2", surface: "config catalog/defaults (archive.enabled, archive.sign)", impact: "added", contract: "PRODUCTION_CATALOG gains archive object branch with boolean enabled and sign before compaction; PRODUCTION_DEFAULTS supplies enabled true and sign false; both resolve on existing seven layers with ConfigNodeOrigins; wrong types/unknown keys remain config.value.invalid; merge report names the disabling layer."}
