@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-546"
-revision: 6
-generatedBy: "contract set@0.1.0"
+revision: 7
+generatedBy: "contract revise@0.1.0"
 title: "Archive each landed change as an annotated git tag (archive/<date>/<ref>) composed from the message templates"
 kind: "feature"
 changeType: "feat"
@@ -202,7 +202,7 @@ work:
     - id: "PH-01"
       title: "Write archive acceptance tests first"
       goal: "Because data is active, PH-01 runs first with executor acceptance-author and dependsOn [] to author the declared acceptance carrier tests/acceptance/gh-546-archive-landed-change-tag.acceptance.test.ts (edit add, TC-29, PROOF-30, AC-17) before every coder phase, covering command-level acceptance for the capsule v5 archive.created writer and payload, credential-hit refusal with kept branch and owner blocker, merge report and event outcomes, idempotent rerun, conflicting-target refusal and archive retry/backfill outcomes; PH-01 verifies with the ts-typecheck gate only, runs the carrier inline, records the first-run base classification ERROR with unresolved-import or missing-symbol because the archive seams are absent on base (not FAIL assertion-failure), and records the acceptance base leg once with jaiship obligation run GH-546 --leg base --scope acceptance; no source file or coder path is edited and every coder phase keeps the declared acceptance path read-only."
-      criteria: ["AC-12"]
+      criteria: ["AC-17"]
       paths:
         - {path: "tests/acceptance/gh-546-archive-landed-change-tag.acceptance.test.ts", edit: "add"}
       steps:
