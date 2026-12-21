@@ -20,8 +20,11 @@ import {
   DISPATCH_LANE_PAYLOAD_SCHEMA,
   DISPATCH_LANE_RECORD_KIND,
   DISPATCH_LANE_STATES,
+  DISPATCH_MAX_ENVIRONMENTAL_READMISSIONS,
   DISPATCH_MAX_SPAWN_TITLE_CHARS,
   DISPATCH_SPAWN_TITLE_PATTERN,
+  DISPATCH_STOP_CAUSES,
+  DISPATCH_STOP_PARK_REASONS,
   DISPATCH_SPAWN_TITLE_PREFIX,
   type DispatchLaneRecord,
   dispatchLaneRecordKey,
@@ -111,6 +114,10 @@ describe("GH-347 the dispatch lane record is declared once", () => {
       "seats",
       "versionWindow",
       "versionWindowOrigin",
+      "stopCause",
+      "parkReason",
+      "eligibleAt",
+      "readmissionCount",
       "recordedAt",
     ]);
     for (const field of fields ?? []) {
@@ -123,7 +130,11 @@ describe("GH-347 the dispatch lane record is declared once", () => {
         field.name === "baseRef" ||
         field.name === "seats" ||
         field.name === "versionWindow" ||
-        field.name === "versionWindowOrigin";
+        field.name === "versionWindowOrigin" ||
+        field.name === "stopCause" ||
+        field.name === "parkReason" ||
+        field.name === "eligibleAt" ||
+        field.name === "readmissionCount";
       expect(field.optional, `${field.name} optional`).toBe(optional);
     }
     // No prompt, transcript, diff, credential, or provider payload key exists.
@@ -218,5 +229,61 @@ describe("GH-347 the injected delay vocabulary is closed", () => {
     expect(engine).not.toContain("setTimeout");
     expect(engine).not.toContain("setInterval");
     expect(engine).not.toContain("node:timers");
+  });
+});
+
+describe("GH-596 the additive lane stop fields and closed vocabularies", () => {
+  test("the stop vocabularies and bound are the declared values", () => {
+    expect([...DISPATCH_STOP_CAUSES]).toEqual(["environmental", "non-environmental"]);
+    expect([...DISPATCH_STOP_PARK_REASONS]).toEqual(["environmental", "non-environmental"]);
+    expect(DISPATCH_MAX_ENVIRONMENTAL_READMISSIONS).toBe(2);
+  });
+
+  test("the guard accepts an active stop record without a token or outcome and a terminal stop record", () => {
+    expect(
+      isDispatchLaneRecord(
+        laneRecord({
+          stopCause: "environmental",
+          parkReason: "environmental",
+          eligibleAt: {
+            hostLoadBelow: 4,
+            coolDownUntil: "2026-11-08T10:05:00.000Z",
+          },
+          readmissionCount: 1,
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isDispatchLaneRecord(
+        laneRecord({
+          state: "terminal",
+          lastToken: "pr-open",
+          lastOutcome: "completed",
+          stopCause: "non-environmental",
+          parkReason: "non-environmental",
+          readmissionCount: 0,
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  test("the guard refuses malformed stop fields when present", () => {
+    const malformed: readonly Record<string, unknown>[] = [
+      { stopCause: "overloaded" },
+      { parkReason: "parked:environmental" },
+      {
+        eligibleAt: { hostLoadBelow: 4, coolDownUntil: "not-an-instant" },
+      },
+      {
+        eligibleAt: { hostLoadBelow: 0, coolDownUntil: "2026-11-08T10:05:00.000Z" },
+      },
+      { eligibleAt: { hostLoadBelow: 4 } },
+      { readmissionCount: -1 },
+      { readmissionCount: 1.5 },
+      { readmissionCount: "1" },
+    ];
+    for (const override of malformed) {
+      expect(isDispatchLaneRecord(laneRecord(override)), JSON.stringify(override)).toBe(false);
+    }
   });
 });

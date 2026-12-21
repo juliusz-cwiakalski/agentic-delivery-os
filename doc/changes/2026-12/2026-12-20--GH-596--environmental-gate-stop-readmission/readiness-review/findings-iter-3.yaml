@@ -1,0 +1,42 @@
+# GH-596 pre-code reading round 3 — findings raised by the readiness reviewer.
+# Recorded through: jaiship review finding add-batch GH-596 --round 3 --reader pre-code-reader --from-file <this file>
+findings:
+  - category: contract
+    materiality: cosmetic
+    path: doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/chg-GH-596-contract.yaml
+    line: 78
+    cites: [VFACT-11, VFACT-15, AC-01, API-04, TDR-0097]
+    summary: >-
+      Two observation clauses written in revision 7 misstate what they cite. VFACT-11 check.observed
+      (chg-GH-596-contract.yaml:78) says TDR-0097 D-1 defines the gate-stop reference instant
+      "rejecting none when no instant is supplied", the inverse of the rule D-1 states ("A composition
+      that supplies no gate-stop reference instant selects no recorded outcome", TDR-0097 D-1) and of
+      AC-01, API-04, DEC-02, PROOF-26 and PH-02-S02 (select no outcome); the clause should read
+      "selecting no outcome when no instant is supplied". VFACT-15 check.observed
+      (chg-GH-596-contract.yaml:86) says "step 10 keeps the fresh-spawn stall path unchanged", but
+      doc/spec/features/feature-dispatch-engine.md:133 (step 10) carries no statement about a fresh
+      spawn; the fresh-spawn invariance this fact rests on is established by the same field's other
+      citations (packages/core/src/app/dispatch.ts:1725-1731,
+      tests/behaviour/dispatch-resume-observation-core.test.ts:671, TDR-0088:170-178 C-5), so the
+      clause should drop step 10.
+    nonMaterialReason: >-
+      Material only if a criterion, proof or plan step relied on these observation clauses or step 10
+      needed an edit for the fresh-spawn path; the rule is stated correctly in AC-01, API-04, DEC-02,
+      PROOF-26 and PH-02-S02 and PH-02-S05, and PH-03-S01 edits the step-5 capture sentence only.
+
+  - category: process
+    materiality: useful
+    path: packages/cli/src/commands/review.ts
+    line: 770
+    cites: [RFIND-10]
+    summary: >-
+      jaiship review rounds allowed --allow records the ceiling raise as a review.verdict event with
+      verdict pass under the reader's own identity for that round (packages/cli/src/commands/review.ts:770-775
+      calls buildReviewVerdict with verdict "pass" and artifact "ceiling-raised: ..."; the event key
+      is derived from reader, round and verdict at
+      packages/core/src/domain/finding-lifecycle.ts:697-731). On GH-596 the capsule carries iteration 3
+      verdict pass at sequence 54 (05:53:20Z) before the round-3 read. A reader's pass at that round
+      then lands as an idempotent replay of a verdict it did not issue, and a reader's fail would leave
+      a contradictory pass standing beside it. No open ticket tracks it (gh issue list --search
+      "ceiling-raised in:body" returns none); a ticket must be filed to give the ceiling raise its own
+      event kind or identity.

@@ -668,11 +668,17 @@ export {
 export {
   admissionRefusalPair,
   admitDispatchRestart,
+  classifyGateStopOutcome,
   type DispatchRestartDecision,
   type DispatchResumeEconomics,
   type DispatchResumePlan,
   evaluateDispatchResumeEconomics,
+  evaluateGateStop,
+  type GateStopFact,
+  type GateStopTruthFact,
+  isGateStopEligible,
   planDispatchResume,
+  selectGateStop,
 } from "./dispatch-resume.js";
 export {
   atOrAfter,
@@ -768,6 +774,13 @@ export {
   proposeFlags,
 } from "./flag-proposal.js";
 export {
+  formatGateBatteryWaitLine,
+  GATE_BATTERY_LIMIT_KEY,
+  type GateBatteryLimitValidation,
+  gateBatteryWaitSeconds,
+  validateGateBatteryLimit,
+} from "./gate-battery.js";
+export {
   capsuleGateIdentityEventKey,
   decideGateReuse,
   GATE_REUSE_RUN_REASONS,
@@ -794,15 +807,6 @@ export {
   type VerifyEvidencePathsRead,
   type VerifyTiersConfigRead,
 } from "./gate-tier.js";
-// The delivery static-check resolution and failing-file extraction (GH-581).
-export {
-  extractFirstFailingFile,
-  failingDiagnosticExcerpt,
-  parseStaticCheckCitations,
-  resolveStaticChecks,
-  type StaticCheckCitationsParse,
-  type StaticCheckResolution,
-} from "./static-checks.js";
 export { canonicalHarnessJson } from "./harness-canonical.js";
 export {
   type HarnessCapabilityInspection,
@@ -947,6 +951,17 @@ export {
   mergeVerificationAgeMs,
 } from "./merge-freshness.js";
 export {
+  batteryGateEntries,
+  declaredGateSetOf,
+  enforcedMergeGateEntries,
+  type MergeEffectiveGateSet,
+  type MergeGateSetFailure,
+  mergeGateSetIdentity,
+  mergeSurfaceEntries,
+  resolveMergeGateSet,
+  resolveMergeGateSetFromConfig,
+} from "./merge-gate-set.js";
+export {
   type CiFailureClassification,
   type CiFailureEvidenceBundle,
   classifyCiFailure,
@@ -961,17 +976,6 @@ export {
   mergeEvidenceRequestPlan,
   resolveHeldLandingBudgetSeconds,
 } from "./merge-held-landing.js";
-export {
-  batteryGateEntries,
-  declaredGateSetOf,
-  enforcedMergeGateEntries,
-  type MergeEffectiveGateSet,
-  type MergeGateSetFailure,
-  mergeGateSetIdentity,
-  mergeSurfaceEntries,
-  resolveMergeGateSet,
-  resolveMergeGateSetFromConfig,
-} from "./merge-gate-set.js";
 export {
   classifyTrackerTransition,
   evaluateRequiredJobGate,
@@ -1324,6 +1328,15 @@ export {
   type SpendJoinReportPhase,
 } from "./spend-join.js";
 export { renderSpendHuman, type SpendHumanOptions } from "./spend-text.js";
+// The delivery static-check resolution and failing-file extraction (GH-581).
+export {
+  extractFirstFailingFile,
+  failingDiagnosticExcerpt,
+  parseStaticCheckCitations,
+  resolveStaticChecks,
+  type StaticCheckCitationsParse,
+  type StaticCheckResolution,
+} from "./static-checks.js";
 export { aggregateStatus, evaluateStatusFindings, renderStatusHuman } from "./status.js";
 export {
   attributedValue,

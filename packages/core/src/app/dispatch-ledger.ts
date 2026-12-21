@@ -41,6 +41,8 @@ import {
   DISPATCH_MAX_NOTE_CHARS,
   DISPATCH_PUSH_RECORDABLE_CAUSES,
   DISPATCH_SEAT_BINDING_KEY_PREFIX,
+  DISPATCH_STOP_CAUSES,
+  DISPATCH_STOP_PARK_REASONS,
   DISPATCH_SEAT_BINDING_PAYLOAD_SCHEMA,
   DISPATCH_SEAT_BINDING_RECORD_KIND,
   type DispatchAttemptRecord,
@@ -685,6 +687,37 @@ export const isDispatchLaneRecord = (value: unknown): value is DispatchLaneRecor
   if (
     value.versionWindowOrigin !== undefined &&
     !isVersionWindowOrigin(value.versionWindowOrigin)
+  ) {
+    return false;
+  }
+  // GH-596: the additive gate-stop fields, validated when present so a
+  // malformed stop record is refused and pre-change records stay readable.
+  if (
+    value.stopCause !== undefined &&
+    !(DISPATCH_STOP_CAUSES as readonly string[]).includes(value.stopCause as string)
+  ) {
+    return false;
+  }
+  if (
+    value.parkReason !== undefined &&
+    !(DISPATCH_STOP_PARK_REASONS as readonly string[]).includes(value.parkReason as string)
+  ) {
+    return false;
+  }
+  if (value.eligibleAt !== undefined) {
+    if (!isRecord(value.eligibleAt)) return false;
+    if (Object.keys(value.eligibleAt).sort().join(",") !== "coolDownUntil,hostLoadBelow")
+      return false;
+    const hostLoadBelow = value.eligibleAt.hostLoadBelow;
+    if (typeof hostLoadBelow !== "number" || !Number.isFinite(hostLoadBelow) || hostLoadBelow <= 0)
+      return false;
+    if (!isInstant(value.eligibleAt.coolDownUntil)) return false;
+  }
+  if (
+    value.readmissionCount !== undefined &&
+    (typeof value.readmissionCount !== "number" ||
+      !Number.isInteger(value.readmissionCount) ||
+      value.readmissionCount < 0)
   ) {
     return false;
   }

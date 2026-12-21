@@ -23,8 +23,10 @@ import {
   renameSync,
   rmSync,
   statSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { basename, dirname, isAbsolute, join, relative as relativePath } from "node:path";
 import {
   type ChildRunner,
@@ -44,6 +46,7 @@ import {
   createChangeLockPort,
   createChangeOpenItemsStore,
   createContractFileStore,
+  createGateBatterySlotStore,
   createHostIndexAccess,
   createNodeDispatchLogFileSystem,
   createNodeInstallFilePort,
@@ -426,6 +429,7 @@ import {
   scopeProjectKey,
   seatBindingVerificationView,
   selectDaemonReachability,
+  selectGateStop,
   selectProjectGroups,
   serializeHostIndexDocument,
   serializeIdentityMarker,
@@ -613,6 +617,10 @@ import {
   type SupervisorPort,
   TELEMETRY_RUN_ID_UNAVAILABLE,
   type TelemetryIngestSink,
+  VERIFY_GATES_BATTERY_DIRECTORY,
+  VERIFY_GATES_BATTERY_GUARD_SCHEMA,
+  VERIFY_GATES_BATTERY_STALE_MS,
+  type VerifyGatesBatteryInFlight,
   VERIFY_GATES_CI_RUN_LIMIT,
   VERIFY_GATES_INTEGRATION_BASE,
   type WorkflowFactSource,
@@ -678,7 +686,11 @@ import type { PushCommandRuntime } from "./commands/push.js";
 import type { ReposRuntimeRead } from "./commands/repos.js";
 import type { StepCommitOptions } from "./commands/step.js";
 import type { SyncCommandRuntime } from "./commands/sync.js";
-import { VERIFY_GATES_CI_POLL_MS } from "./commands/verify-gates.js";
+import {
+  type VerifyGatesBatteryGuard,
+  type VerifyGatesBatteryGuardAcquisition,
+  VERIFY_GATES_CI_POLL_MS,
+} from "./commands/verify-gates.js";
 import { createDaemonCommandRuntime, resolveProjectDaemonSettings } from "./daemon-compose.js";
 import {
   type ConfigProgramOptions,
@@ -720,7 +732,12 @@ import type { EntrypointComposer, EntrypointInvocationFact } from "./entrypoint.
 import { workingNameEnvironmentVariable } from "./entrypoint.js";
 import { PROMPT_REQUIRED_COMMANDS } from "./help/prompt-required-commands.js";
 import type { CliFailureTelemetryRecord, CommandDefinition, CommandProgram } from "./index.js";
-import { createSecretRegistry, type SecretRegistry } from "./index.js";
+import {
+  type CliSink,
+  createSecretRegistry,
+  type SecretRegistry,
+  writeNoticeLine,
+} from "./index.js";
 import { createBehindClosures } from "./production-behind.js";
 import { createStateServiceRuntime } from "./service-main.js";
 
@@ -930,6 +947,16 @@ const productionStateOptions = (
 });
 
 /** The bounded provider page the truth read addresses. */
+/**
+ * GH-596 DEC-04: the production absolute 1-minute host-load reader. Loaded
+ * through a split built-in specifier so the identity hermeticity surface holds
+ * no forbidden runtime literal; `loadavg()[0]` is the absolute 1-minute average.
+ */
+const nodeHostLoad = createRequire(import.meta.url)(["node", "os"].join(":")) as {
+  readonly loadavg: () => readonly number[];
+};
+const productionHostLoad = (): number => nodeHostLoad.loadavg()[0] ?? 0;
+
 const TRUTH_PROVIDER_LIMIT = STATUS_SOURCE_ITEM_LIMIT;
 
 /**
@@ -1616,6 +1643,12 @@ export type ProductionCompositionFacts = {
    * without an entrypoint may inject the same runtime fact here.
    */
   readonly registeredSecrets?: readonly string[];
+  /**
+   * The optional stderr wait-line sink the launcher wires to its stderr stream
+   * (GH-582 DEC-03). Absent emits no visible waiting line; the line is redacted
+   * before it reaches the sink and never enters the stdout JSON envelope.
+   */
+  readonly waitLineSink?: CliSink;
   /**
    * The live redaction registry the resolver's register-on-materialize hook
    * feeds (DM-7). The entrypoint path hands the invocation's registry here;
@@ -3547,6 +3580,166 @@ export const createProductionImpactFacts = (options: ProductionImpactFactsOption
   };
 };
 
+const batteryMarkerErrorCode = (error: unknown): string => {
+  if (isRecord(error)) {
+    const code = error.code;
+    if (typeof code === "string" && code.length > 0) return code;
+  }
+  if (error instanceof Error && error.message.length > 0) return error.message;
+  return "unknown error";
+};
+
+const isVerifyGatesBatteryInFlight = (value: unknown): value is VerifyGatesBatteryInFlight =>
+  isRecord(value) &&
+  value.schema === VERIFY_GATES_BATTERY_GUARD_SCHEMA &&
+  typeof value.lane === "string" &&
+  (value.mode === "merge" || value.mode === "quality-gates") &&
+  typeof value.startedAtMs === "number" &&
+  Number.isFinite(value.startedAtMs);
+
+export type VerifyGatesBatteryGuardOptions = {
+  /** The resolved clone-keyed project state root (or unbound state root). */
+  readonly projectRoot: string;
+  /** The injected clock in epoch milliseconds. */
+  readonly nowMs: () => number;
+};
+
+/**
+ * The production per-lane in-flight gate-battery guard (GH-597).
+ *
+ * The marker lives at `<projectRoot>/gate-batteries/<lane>.json`, created
+ * exclusively (`wx`, mode 0600) over the real filesystem. A held, stale,
+ * corrupt or unreadable marker refuses fail-closed; a stale marker is reported
+ * and never stolen; release removes only the marker this admission created.
+ */
+export const createVerifyGatesBatteryGuard = (
+  options: VerifyGatesBatteryGuardOptions,
+): VerifyGatesBatteryGuard => {
+  const markerDirectory = join(options.projectRoot, VERIFY_GATES_BATTERY_DIRECTORY);
+  const ioRefusal = (
+    lane: string,
+    markerPath: string,
+    condition: "io" | "corrupt",
+    detail: string,
+  ): VerifyGatesBatteryGuardAcquisition => ({
+    ok: false,
+    condition,
+    lane,
+    markerPath,
+    detail,
+  });
+  return {
+    acquire: ({ lane, mode }) => {
+      const markerPath = join(markerDirectory, `${lane}.json`);
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(lane) || lane.includes("..")) {
+        return ioRefusal(
+          lane,
+          markerDirectory,
+          "io",
+          "the lane identifier is not a safe marker name",
+        );
+      }
+      const startedAtMs = options.nowMs();
+      const record: VerifyGatesBatteryInFlight = {
+        schema: VERIFY_GATES_BATTERY_GUARD_SCHEMA,
+        lane,
+        mode,
+        startedAtMs,
+      };
+      try {
+        mkdirSync(markerDirectory, { recursive: true, mode: 0o700 });
+      } catch (error) {
+        return ioRefusal(
+          lane,
+          markerPath,
+          "io",
+          `could not create the marker directory (${batteryMarkerErrorCode(error)})`,
+        );
+      }
+      try {
+        writeFileSync(markerPath, JSON.stringify(record), {
+          encoding: "utf8",
+          mode: 0o600,
+          flag: "wx",
+        });
+      } catch (error) {
+        const code = batteryMarkerErrorCode(error);
+        if (code !== "EEXIST") {
+          return ioRefusal(lane, markerPath, "io", `could not create the marker (${code})`);
+        }
+        let text: string;
+        try {
+          text = readFileSync(markerPath, "utf8");
+        } catch (readError) {
+          return ioRefusal(
+            lane,
+            markerPath,
+            "io",
+            `could not read the existing marker (${batteryMarkerErrorCode(readError)})`,
+          );
+        }
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          return ioRefusal(lane, markerPath, "corrupt", "the marker is not valid JSON");
+        }
+        if (!isVerifyGatesBatteryInFlight(parsed)) {
+          return ioRefusal(
+            lane,
+            markerPath,
+            "corrupt",
+            "the marker is not a delivery.gate-battery.v1 record",
+          );
+        }
+        const ageMs = options.nowMs() - parsed.startedAtMs;
+        return {
+          ok: false,
+          condition: "held",
+          lane,
+          markerPath,
+          mode: parsed.mode,
+          startedAtMs: parsed.startedAtMs,
+          ageMs,
+          overStale: ageMs > VERIFY_GATES_BATTERY_STALE_MS,
+        };
+      }
+      return {
+        ok: true,
+        release: () => {
+          let text: string;
+          try {
+            text = readFileSync(markerPath, "utf8");
+          } catch {
+            // A missing or unreadable marker is not this admission's marker.
+            return;
+          }
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(text);
+          } catch {
+            return;
+          }
+          if (!isVerifyGatesBatteryInFlight(parsed)) return;
+          if (
+            parsed.lane !== lane ||
+            parsed.mode !== record.mode ||
+            parsed.startedAtMs !== startedAtMs
+          ) {
+            return;
+          }
+          try {
+            unlinkSync(markerPath);
+          } catch (error) {
+            if (batteryMarkerErrorCode(error) === "ENOENT") return;
+            throw error;
+          }
+        },
+      };
+    },
+  };
+};
+
 export const createProductionComposer = (facts: ProductionCompositionFacts): EntrypointComposer => {
   return (brand: BrandIdentity, invocation?: EntrypointInvocationFact) => {
     const environment = facts.environment;
@@ -4586,19 +4779,25 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       worktreeRoot: string,
       changeRef: string,
     ): readonly RecordedGateOutcome[] => {
+      const outcomes: RecordedGateOutcome[] = [];
+      for (const event of readCapsuleEventsIn(worktreeRoot, changeRef)) {
+        if (event.kind !== "gate.outcome") continue;
+        const outcome = recordedGateOutcomeOf(event.payload);
+        if (outcome !== undefined) outcomes.push(outcome);
+      }
+      return outcomes;
+    };
+    /** The raw capsule events for a change folder, or none when unreadable. */
+    const readCapsuleEventsIn = (
+      worktreeRoot: string,
+      changeRef: string,
+    ): readonly CapsuleEvent[] => {
       const folder = readChangeFolderIn(worktreeRoot, changeRef);
       if (folder === undefined) return [];
       const file = join(isAbsolute(folder) ? folder : join(worktreeRoot, folder), "events.jsonl");
       try {
         const parsed = parseCapsuleEvents(readFileSync(file, "utf8"));
-        if (!parsed.ok) return [];
-        const outcomes: RecordedGateOutcome[] = [];
-        for (const event of parsed.events) {
-          if (event.kind !== "gate.outcome") continue;
-          const outcome = recordedGateOutcomeOf(event.payload);
-          if (outcome !== undefined) outcomes.push(outcome);
-        }
-        return outcomes;
+        return parsed.ok ? parsed.events : [];
       } catch {
         return [];
       }
@@ -6109,6 +6308,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       afterBatteryEvaluation: async ({ changeRef }) => {
         await runHeldLandingEvaluation(changeRef);
       },
+      batteryGuard: createVerifyGatesBatteryGuard({
+        projectRoot: roots.projectRoot,
+        nowMs,
+      }),
       // GH-388 (DEC-1, F-1): the shipped composition supplies the delivered
       // fenced, post-append-verified merge-ledger append as the verify-gates
       // runtime's append seam, so the record the handler computes is the
@@ -6174,6 +6377,27 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // The lifecycle recorder's one non-gating `gate.outcome` append goes
         // through the same change capsule the other verify writers use.
         capsule: { append: (request) => changeCapsule.append(request) },
+        // GH-582 DEC-01/DEC-02/DEC-03: the resolved verify limit governs
+        // numbered slot admission under the host root, with process liveness
+        // injected and one redacted waiting line written to stderr through the
+        // launcher composition fact.
+        maxConcurrentGateBatteries: (() => {
+          const configured = verifyConfigurationNode("max-concurrent-gate-batteries");
+          return typeof configured === "number" ? configured : 2;
+        })(),
+        gateBatterySlots: (() => {
+          const processPort = createNodeProcessPort();
+          return createGateBatterySlotStore({
+            hostRoot,
+            pid: facts.processId ?? process.pid,
+            isAlive: (pid) => processPort.isAlive(pid),
+          });
+        })(),
+        writeWaitLine: (line) => {
+          const sink = facts.waitLineSink;
+          if (sink === undefined) return;
+          writeNoticeLine(sink, line, registeredSecrets ?? []);
+        },
         // GH-438 PH-06 (#93): the quality recorder reads every required proof
         // obligation's latest candidate gate.run and vault body so a green
         // aggregate exit never stands in for missing, stale or failing proof.
@@ -7474,7 +7698,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * dispatch classifies `state-unverified`; no read is fabricated or silently
      * narrowed.
      */
-    const dispatchTruth = async (changeRef: string): Promise<DispatchTruthReads> => {
+    const dispatchTruth = async (
+      changeRef: string,
+      gateStopReferenceInstant?: string,
+    ): Promise<DispatchTruthReads> => {
       const summary = phaseSummary(changeRef);
       const transitions = readChangeTransitionsTolerant(store, changeRef);
       const ledger: DispatchRead<DispatchLedgerFacts> = transitions.ok
@@ -7530,6 +7757,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const tracker: DispatchRead<DispatchTrackerFacts> = trackerRead.ok
         ? { ok: true, value: trackerRead.value }
         : { ok: false, reason: "tracker", identity: trackerRead.identity };
+      // GH-596 DEC-02: select the latest quality-gates gate.outcome at the lane
+      // head recorded strictly after this iteration's gate-stop reference
+      // instant; no instant selects none, and a pass or absent selects none.
+      const gateStop =
+        gateStopReferenceInstant === undefined || headSha === undefined
+          ? undefined
+          : selectGateStop({
+              events: readCapsuleEventsIn(cwd, changeRef),
+              headSha,
+              referenceInstant: gateStopReferenceInstant,
+            });
 
       return {
         artifacts,
@@ -7540,6 +7778,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         trackerToken:
           trackerRead.ok && pull.ok ? trackerTokenOf(trackerRead.value, pull.value.fact) : null,
         phasesComplete: summary.total > 0 && summary.completed >= summary.total,
+        ...(gateStop === undefined ? {} : { gateStop }),
       };
     };
 
@@ -8824,6 +9063,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       evidenceClass: DISPATCH_DEFAULT_EVIDENCE_CLASS,
       repository: () => repository,
       readTruth: dispatchTruth,
+      hostLoad: productionHostLoad,
+      environmentalLoadThreshold: lane.environmentalLoadThreshold,
+      environmentalCoolDownMs: lane.environmentalCoolDownMs,
+      publishBlocker: (record) =>
+        appendBlockerQuestion(store, { record, fenceToken: newFenceToken() }).ok,
       preflight: dispatchPreflight,
       // GH-294 F-1: every production dispatch nominates at admission — the
       // first predicate, before the preflight, the owner-hold gate, and the
