@@ -413,7 +413,7 @@ work:
     - {path: "tests/structure/harness-contract.test.ts", reason: "existing reference (createClaudeInstance, createOpencodeInstance) to the additive context trace change in packages/adapters/src/harness/claude.ts, packages/adapters/src/harness/opencode.ts; the delivered behavior is unchanged"}
     - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "existing reference (MergeCompositionEmittableFamily) to the additive context trace change in packages/cli/src/production.ts; the delivered behavior is unchanged"}
 flags:
-  active: ["contract", "thin-coverage", "first-of-a-kind"]
+  active: ["contract", "thin-coverage", "first-of-a-kind", "irreversible"]
   removed: []
   risks: []
 notes:
