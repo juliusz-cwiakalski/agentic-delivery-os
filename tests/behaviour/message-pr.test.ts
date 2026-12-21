@@ -13,6 +13,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseContractYaml } from "@delivery-os/adapters/file";
 import { parseContractDocument } from "@delivery-os/core";
+import { MESSAGE_GLOBAL_LIMITS } from "../../packages/core/src/contracts/index";
 import { type CommandProgram, runCli } from "../../packages/cli/src/index";
 import { createProductionComposer } from "../../packages/cli/src/production";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
@@ -159,6 +160,21 @@ describe("TC-PR-003 dogfood: this change's own pull request text", () => {
         rendered.body,
       ),
     ).toBe(false);
+  });
+});
+
+describe("GH-546 tag channel leaves the pull request limits unchanged", () => {
+  test("GH-546 pull request text keeps the commit/pr/squash 72 caps and Refs trailer while tagSubjectMax and tagLineMax are 120 and the tag heading stays out of the PR body", () => {
+    expect(MESSAGE_GLOBAL_LIMITS.subjectMax).toBe(72);
+    expect(MESSAGE_GLOBAL_LIMITS.lineMax).toBe(72);
+    expect(MESSAGE_GLOBAL_LIMITS.tagSubjectMax).toBe(120);
+    expect(MESSAGE_GLOBAL_LIMITS.tagLineMax).toBe(120);
+    const rendered = buildPullRequestText(facts());
+    if (!rendered.ok) throw new Error(`${rendered.code}: ${rendered.summary}`);
+    expect(rendered.title).toBe("feat(core): the delivery title");
+    expect(rendered.body).toContain("The authored description.");
+    expect(rendered.body).toContain("Refs");
+    expect(rendered.body).not.toContain("Archive of GH-521");
   });
 });
 
