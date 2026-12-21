@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-556"
-revision: 13
+revision: 14
 generatedBy: "contract add@0.1.0"
 title: "Context trace: record what each role read, searched and edited in a change, as a retro evidence source"
 kind: "feature"
@@ -271,6 +271,7 @@ work:
         - "tests/structure/content-inventory.test.ts"
         - {path: "tests/structure/port-contract-inventory.test.ts", access: "read"}
         - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "packages/core/src/index.ts"
       steps:
         - id: "PH-02-S01"
           action: "Implement the read-only context collection fold in packages/core/src/domain/retro.ts for AC-01, AC-02, AC-05, AC-09: over each resolveSessionAttribution held root and discovered delegates, attribute role from binding seat else RETRO_CONTEXT_ROLE_BY_AGENT[observed agent] else unattributed, model from binding resolvedModel else non-empty observed model else unattributed, harness from attempt else configured; fold turns cap 512, firstWriteTurn, reads by pathClass/path bound 50 keeping totals, searches, unclassified, trackerReads, edit sizes, tool counts; emit context-trace.v1 summaries and one context-trace-absent.v1 per harness/reason with session count; resolve --change from all readChanges including completedAt absent, additive re-collect, input.value.rejected unknown refs; nowMs minus 3_600_000 for in-flight; include context-trace in defaults only when readContext defined; redact draft payloadRefs via deps.redact; keep sources, record, chain and verified read unchanged."
