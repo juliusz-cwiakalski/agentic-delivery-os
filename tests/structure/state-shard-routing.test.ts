@@ -16,8 +16,19 @@
  * missing fixture.
  */
 import { describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { appendEffectsOnly, readTelemetryAsyncIntent } from "../../packages/core/src/app/outbox";
+import {
+  type AsyncEffectIntent,
+  OUTBOX_ASYNC_PAYLOAD_SCHEMA,
+  outboxAsyncIdempotencyKey,
+  outboxAsyncRecordKey,
+  READ_TELEMETRY_SCHEMA_ID,
+  type ReadTelemetryRecord,
+  type StateAppendRequest,
+  type StateStorePort,
+} from "../../packages/core/src/contracts/index";
 import { verifyLedger } from "../../packages/core/src/state/ledger";
 import {
   STATE_CHANGE_SHARD_KINDS,
@@ -576,6 +587,191 @@ describe("GH-565 merge.landing-decision routes to the change shard and validates
       if (!bad.ok) expect(bad.reason).toBe("torn");
     } finally {
       removeRoot(root);
+    }
+  });
+});
+
+describe("GH-629 TC-01 appendEffectsOnly folds the pending outbox through the bounded recent tail", () => {
+  const GH629 = "GH-629";
+  const READ_RECORD: ReadTelemetryRecord = {
+    schemaVersion: READ_TELEMETRY_SCHEMA_ID,
+    kind: "bundle",
+    role: "coder",
+    occurredAt: "2026-12-20T00:00:00.000Z",
+    phase: "PH-01",
+    revision: 5,
+    bytes: 64,
+  };
+
+  const makeRepoRoot = (label: string): string => {
+    const base = join(process.cwd(), "tmp", "tmpdir");
+    mkdirSync(base, { recursive: true });
+    return mkdtempSync(join(base, `gh629-${label}-`));
+  };
+
+  const removeRepoRoot = (root: string): void => rmSync(root, { recursive: true, force: true });
+
+  const priorIntent: AsyncEffectIntent = {
+    schema: OUTBOX_ASYNC_PAYLOAD_SCHEMA,
+    effectId: "prior-queued",
+    class: "telemetry",
+    ref: GH629,
+    target: `commit.telemetry:${GH629}`,
+    state: "queued",
+    attempts: 0,
+    idempotencyKey: outboxAsyncIdempotencyKey({
+      effectClass: "telemetry",
+      identity: "prior-queued",
+    }),
+    recordedAt: "2026-12-19T00:00:00.000Z",
+  };
+
+  const seedQueuedIntent = (
+    store: StateStorePort,
+    ref: string,
+    intent: AsyncEffectIntent,
+    token: string,
+  ): void => {
+    const acquired = store.acquireFence(token, ref);
+    expect(acquired.ok).toBe(true);
+    if (!acquired.ok) return;
+    const appended = store.append(acquired.value.handle, {
+      kind: "outbox.effect",
+      recordKey: outboxAsyncRecordKey(ref, intent.effectId),
+      payload: intent as unknown as StateAppendRequest["payload"],
+      workItemRef: ref,
+    });
+    expect(appended.ok).toBe(true);
+    expect(store.releaseFence(acquired.value.handle).ok).toBe(true);
+  };
+
+  type RecentCall = {
+    readonly prefix: string | undefined;
+    readonly maxBytes: number | undefined;
+    readonly underFence: boolean;
+    readonly returned: number;
+  };
+  type RecordsCall = {
+    readonly prefix: string | undefined;
+    readonly underFence: boolean;
+  };
+
+  const wrapStore = (
+    base: StateStorePort,
+    options: { readonly exposeRecent: boolean },
+  ): {
+    readonly store: StateStorePort;
+    readonly recentCalls: readonly RecentCall[];
+    readonly recordsCalls: readonly RecordsCall[];
+  } => {
+    const recentCalls: RecentCall[] = [];
+    const recordsCalls: RecordsCall[] = [];
+    let fenceHeld = false;
+    const acquire = base.acquireFence.bind(base);
+    const release = base.releaseFence.bind(base);
+    const readRecordsBase = base.readRecords.bind(base);
+    const appendBatch = base.appendBatch?.bind(base);
+    const recentBase = base.readRecentRecords?.bind(base);
+    const readRecords: StateStorePort["readRecords"] = (prefix) => {
+      recordsCalls.push({ prefix, underFence: fenceHeld });
+      return readRecordsBase(prefix);
+    };
+    const makeRecentReader = (
+      recent: NonNullable<StateStorePort["readRecentRecords"]>,
+    ): NonNullable<StateStorePort["readRecentRecords"]> => {
+      return (prefix, maxBytes) => {
+        const result = maxBytes === undefined ? recent(prefix) : recent(prefix, maxBytes);
+        const returned = result.ok ? result.value.records.length : 0;
+        recentCalls.push({ prefix, maxBytes, underFence: fenceHeld, returned });
+        return result;
+      };
+    };
+    const wrapped: StateStorePort = {
+      ...base,
+      ...(appendBatch === undefined ? {} : { appendBatch }),
+      ...(options.exposeRecent && recentBase !== undefined
+        ? { readRecentRecords: makeRecentReader(recentBase) }
+        : {}),
+      acquireFence: (token, workItemRef) => {
+        const result = workItemRef === undefined ? acquire(token) : acquire(token, workItemRef);
+        if (result.ok) fenceHeld = true;
+        return result;
+      },
+      releaseFence: (handle) => {
+        const result = release(handle);
+        fenceHeld = false;
+        return result;
+      },
+      readRecords,
+    };
+    return { store: wrapped, recentCalls, recordsCalls };
+  };
+
+  test("uses the intent ref prefix and the bounded recent tail with no whole-prefix read under the fence", () => {
+    const root = makeRepoRoot("tc01-bounded");
+    try {
+      const base = openStore(root);
+      seedQueuedIntent(base, GH629, priorIntent, "seed-gh629");
+      const fixture = wrapStore(base, { exposeRecent: true });
+      const newIntent = readTelemetryAsyncIntent(READ_RECORD, GH629);
+      const result = appendEffectsOnly({
+        store: fixture.store,
+        fenceToken: "gh629-tc01-bounded",
+        workItemRef: GH629,
+        intents: [newIntent],
+      });
+      expect(result).toEqual({
+        ok: true,
+        committed: [],
+        queued: [newIntent.effectId],
+        dropped: [],
+      });
+      expect(fixture.recentCalls).toHaveLength(1);
+      expect(fixture.recentCalls[0]).toMatchObject({
+        prefix: `outbox.async:${GH629}:`,
+        underFence: true,
+      });
+      expect(fixture.recentCalls[0]?.maxBytes).toBeUndefined();
+      expect(fixture.recentCalls[0]?.returned).toBeGreaterThanOrEqual(1);
+      expect(fixture.recordsCalls.filter((call) => call.underFence)).toEqual([]);
+      const stored = base.readRecords(`outbox.async:${GH629}:`);
+      expect(stored.ok).toBe(true);
+      if (!stored.ok) return;
+      expect(stored.value.records.map((record) => record.key)).toEqual([
+        outboxAsyncRecordKey(GH629, priorIntent.effectId),
+        outboxAsyncRecordKey(GH629, newIntent.effectId),
+      ]);
+    } finally {
+      removeRepoRoot(root);
+    }
+  });
+
+  test("falls back to the prefix read only on a store without readRecentRecords", () => {
+    const root = makeRepoRoot("tc01-fallback");
+    try {
+      const base = openStore(root);
+      seedQueuedIntent(base, GH629, priorIntent, "seed-gh629-fallback");
+      const fixture = wrapStore(base, { exposeRecent: false });
+      expect(fixture.store.readRecentRecords).toBeUndefined();
+      const newIntent = readTelemetryAsyncIntent(READ_RECORD, GH629);
+      const result = appendEffectsOnly({
+        store: fixture.store,
+        fenceToken: "gh629-tc01-fallback",
+        workItemRef: GH629,
+        intents: [newIntent],
+      });
+      expect(result).toEqual({
+        ok: true,
+        committed: [],
+        queued: [newIntent.effectId],
+        dropped: [],
+      });
+      expect(fixture.recentCalls).toEqual([]);
+      expect(fixture.recordsCalls.filter((call) => call.underFence)).toEqual([
+        { prefix: `outbox.async:${GH629}:`, underFence: true },
+      ]);
+    } finally {
+      removeRepoRoot(root);
     }
   });
 });

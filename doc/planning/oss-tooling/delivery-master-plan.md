@@ -1,6 +1,6 @@
 # Delivery master plan: the order of record for every pending ticket of M3 to M7
 
-Status: **Order of record from its merge** (second edition, 2026-12-18). It is written on the owner's direction
+Status: **Order of record from its merge** (third edition, 2026-12-20). It is written on the owner's direction
 of that day: the backlog is ordered so that what shortens every later lane comes first, the lane count rises to
 15 as the measured limits allow, and the measure is the wall clock of the whole backlog. It replaces the first
 edition (2026-11-29, amended 2026-12-07): its 25 closed tickets (20 delivered, 5 closed as consumed or
@@ -51,6 +51,10 @@ triage of section 9, with the question of the pilot's verdict. A change to this 
   daemon, with thin clients; the derived record of each change is kept in git; the lane supervisors merge into
   that daemon (milestone M7). GH-594 lands first as interim relief; GH-572, GH-575 and GH-577 are superseded
   and closed.
+- **2026-12-19.** The 2026-12-19 retrospective re-ranks the order on its three measures; the ten
+  bottleneck-fix items of that day stand ahead of the existing M6 order, the lane count stays at six
+  until GH-582 lands, and tickets that share a declared path run one after the other (GH-585 after
+  GH-611; GH-596 after GH-582).
 
 ## 2. The measure: landings a day, and where the day goes
 
@@ -76,6 +80,16 @@ them 12 hand-run re-sync and landing sessions of 1,093 turns, with 1.5 to 3.7 ho
 (GH-541). With one CI run per landing about 22 landings fit in 17 hours, even with an instant merge decision
 (GH-573). The streams of section 6 name the reading each moves, where one exists: the discovery tickets of the
 state store are the head of its chain and move none by themselves.
+
+The retrospective of 2026-12-19 reads 29 hours with 14 lanes. Three measures set the order:
+
+| Where the day went | 2026-12-19 | Target |
+|---|---|---|
+| Stop hours without an owner gate | 35.0 | under 10 |
+| Lock answers | 980 | under 150 |
+| Missed recorded runs | 13 of 22 | under 1 in 4 |
+
+The order is re-ranked on those metrics. The table above of 2026-12-17 and 18 stays the earlier reading.
 
 ## 3. How a lane runs
 
@@ -219,6 +233,43 @@ lanes; the default is the raise when they are green.
 | The peak windows | 7 hours of wall time per weekday are closed to lanes; parked time was 25% of the lane clock | Owner rule; unchanged |
 
 ## 6. The order
+
+### The order of 2026-12-19
+
+Two rules hold for this order: the lane count stays at six until GH-582 lands; tickets that share a
+declared path run one after the other (GH-585 after GH-611; GH-596 after GH-582).
+
+1. **GH-616: `step done` honours an explicit fence wait.** Measured reason: 980 `state.lock.busy`
+   answers in the window, 516 on `step done`. Rule: ahead of the existing M6 order; the lane count stays
+   at six until GH-582 lands.
+2. **GH-617: a command that fails after its work is done.** Measured reason: on 2 lanes `verify gates`
+   exited 2 after a green record. Rule: ahead of the existing M6 order; the lane count stays at six
+   until GH-582 lands.
+3. **GH-611: a lane keeps its lease live under load.** Measured reason: 36 refusals of one resume in 5
+   hours. Rule: ahead of the existing M6 order; the lane count stays at six until GH-582 lands.
+4. **GH-585: more than one resume after a peak window (same path as GH-611).** Measured reason: same
+   path as GH-611. Rule: runs after GH-611, because tickets that share a declared path run one after the
+   other.
+5. **GH-614: the hour bound of the gate battery follows the measured battery time.** Measured reason:
+   5 batteries lost to the bound on 2026-12-17. Rule: ahead of the existing M6 order; the lane count
+   stays at six until GH-582 lands.
+6. **GH-615: the other wall-clock budgets.** Measured reason: 13 of 22 recorded runs missed in the
+   window. Rule: ahead of the existing M6 order; the lane count stays at six until GH-582 lands.
+7. **GH-582: at most two batteries per host, then GH-596 re-admit after an environmental stop.**
+   Measured reason: 3 stops, 26.5 lane-hours, waited for a quiet host or a battery slot. Rule: GH-596
+   runs after GH-582, because tickets that share a declared path run one after the other; the lane count
+   stays at six until GH-582 lands.
+8. **GH-597: one battery per lane, started by the runner.** Measured reason: 93 `verify gates` calls
+   for 22 recorded runs. Rule: ahead of the existing M6 order; the lane count stays at six until GH-582
+   lands.
+9. **GH-594: the read path of the hot verbs.** Measured reason: the short verbs take 8 to 20 seconds
+   each. Rule: ahead of the existing M6 order; the lane count stays at six until GH-582 lands.
+10. Then the existing M6 order of the plan, unchanged.
+
+The 2026-12-20 owner priority note adds three open high-priority M6 tickets after these ten items and
+before the existing M6 order: GH-628, GH-629 and GH-630. Preferred order: GH-627 is already delivered;
+GH-628 runs after the delivered GH-627; GH-629 runs alongside GH-630; GH-630 runs after GH-611. The
+tracker stays canonical for priority.
 
 ### 6.1 The rule
 
@@ -591,6 +642,20 @@ Append only. An amendment names what it changes, why, and who authorized it.
   delivery speed first and to run up to 15 lanes as the measured limits allow.
   Authorized by the owner for the rewrite and the aim; CEO-agent authorized under user-delegated autonomous
   authority for the order, the ladder, the deferrals and the triage.
+- 2026-12-20: **third edition.** The 2026-12-19 retrospective reads 29 hours with 14 lanes and re-ranks
+  the order on three measures: stop hours without an owner gate (35.0 against under 10), lock answers
+  (980 against under 150) and missed recorded runs (13 of 22 against under 1 in 4). The ten
+  bottleneck-fix items of 2026-12-19 stand ahead of the existing M6 order: GH-616, GH-617, GH-611,
+  GH-585 (after GH-611), GH-614, GH-615, GH-582 with GH-596 after it, GH-597 and GH-594; the lane
+  count stays at six until GH-582 lands, and tickets that share a declared path run one after the
+  other. The 2026-12-20 owner priority note names GH-627 (already delivered), GH-628, GH-629 and
+  GH-630; the three open high-priority M6 tickets GH-628, GH-629 and GH-630 are listed after the ten
+  items and before the existing M6 order, with GH-628 after the delivered GH-627, GH-629 alongside
+  GH-630 and GH-630 after GH-611, and the tracker stays canonical for priority. The second edition was
+  missing five of the ten tickets and the 2026-12-19 retrospective metrics. Existing streams, rungs,
+  lines and all other sections stay byte-identical. Why: the owner instruction of 2026-12-19 and the
+  owner priority note of 2026-12-20. Authorized by the owner; CEO-agent authorized under
+  user-delegated autonomous authority.
 
 ## 12. Kickoff and resume prompt
 

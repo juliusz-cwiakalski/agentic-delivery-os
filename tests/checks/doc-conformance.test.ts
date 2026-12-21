@@ -10013,6 +10013,8 @@ describe("GH-585 TC-06 the current truth states the resuming-lane admission rule
 });
 
 /**
+
+/**
  * GH-627 TC-03 — the change-lifecycle guide's ### 8) review_fix window states
  * that a non-material finding (useful or cosmetic) is settled without a
  * contract revision or a code change through PM acceptance with reason and
@@ -11076,5 +11078,611 @@ describe("GH-565 TC-09 the reconciled pages, CEO rule, generated plugin and chan
         (changeset ?? "").replace("no migration", "migration required"),
       ).join("\n"),
     ).toContain("does not state: no migration");
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-596 TC-13 — environmental gate-stop readmission (TDR-0097) coverage     */
+/* ------------------------------------------------------------------------- */
+
+type Gh596Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH596_PAGES = [
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/spec/features/feature-session-lifecycle-economics.md",
+  "doc/quality/test-specs/test-spec-dispatch-engine.md",
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/guides/change-lifecycle.md",
+  "doc/spec/features/feature-peak-pausing.md",
+  "doc/spec/features/feature-scheduling-engine.md",
+  "doc/spec/features/feature-config-layer.md",
+] as const;
+
+const GH596_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH596_TDR =
+  "doc/decisions/TDR-0097-environmental-gate-stop-readmission-amends-tdr-0052-c-1.md";
+const GH596_INDEX = "doc/decisions/00-index.md";
+const GH596_CHANGESET = ".changeset/gh-596-environmental-gate-stop-readmission-minor.md";
+
+const GH596_REQUIRED = [
+  "TDR-0097",
+  "clean session exit",
+  "environmental gate stop",
+  "not a restart",
+  "active stop record",
+  "stopCause",
+  "parkReason",
+  "non-environmental",
+  "QueueParkedReason",
+  "parked:<cause>",
+  "eligible-at condition",
+  "two-re-admission bound",
+  "typed blocker question",
+  "RecordedGateOutcome",
+  "recordedGateOutcomeOf",
+  "gate-stop reference instant",
+  "before every harness call, spawn or resume",
+  "host-load reader",
+  "absolute 1-minute load average",
+  "node:os.loadavg()[0]",
+  "lane.environmental-load-threshold",
+  "lane.environmental-cool-down",
+  "gateStop",
+  "economics.restart",
+  "restart-budget",
+  "15 timed-out",
+] as const;
+
+const GH596_ROWS: readonly Gh596Row[] = GH596_PAGES.map((page) => ({
+  page,
+  required: GH596_REQUIRED,
+}));
+
+export const gh596Violations = (
+  rows: readonly Gh596Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH596_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-596 page set is not the declared eight");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.toLowerCase().includes(flatDocText(phrase).toLowerCase())) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh596TdrViolations = (
+  tdrText: string | undefined,
+  indexText: string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  if (tdrText === undefined) return [`missing decision record: ${GH596_TDR}`];
+  const normalized = flatDocText(tdrText);
+  for (const phrase of [
+    "status: Proposed",
+    "TDR-0052 C-1",
+    "DC-2",
+    "TDR-0049 DC-2",
+    "scoped supersession",
+    "readmissionCount",
+    "gate-stop reference instant",
+    "eligible-at condition",
+    "two-re-admission bound",
+    "economics.restart",
+  ]) {
+    if (!normalized.toLowerCase().includes(flatDocText(phrase).toLowerCase())) {
+      failures.push(`TDR-0097: missing required phrase: ${phrase}`);
+    }
+  }
+  if (indexText === undefined) {
+    failures.push(`missing decision index: ${GH596_INDEX}`);
+  } else {
+    const index = flatDocText(indexText);
+    if (
+      !index.includes(
+        "[TDR-0097](TDR-0097-environmental-gate-stop-readmission-amends-tdr-0052-c-1.md)",
+      )
+    ) {
+      failures.push("decision index: missing TDR-0097 row");
+    }
+    if (!index.includes("| Proposed |")) failures.push("decision index: missing Proposed status");
+  }
+  return failures;
+};
+
+export const gh596ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH596_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = (parseYaml(match[1] ?? "") ?? {}) as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const body = (match[2] ?? "").trim();
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH596_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH596_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if (body.length === 0) {
+    failures.push("the changeset body is empty");
+    return failures;
+  }
+  const normalized = flatDocText(body).toLowerCase();
+  for (const phrase of [
+    "rollback plan",
+    "no migration",
+    ".jaiship/config.yaml",
+    "stop record",
+    "eligible-at",
+    "two-re-admission bound",
+    "blocker",
+    "host-load reader",
+    "lane.environmental-load-threshold",
+    "lane.environmental-cool-down",
+    "reconciled",
+  ]) {
+    if (!normalized.includes(phrase)) {
+      failures.push(`the changeset body does not summarize: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-596 the eight current-truth pages and release boundary are pinned", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the eight declared pages state the TDR-0097 environmental gate-stop statements and keep existing phrases green", () => {
+    expect(GH596_PAGES).toHaveLength(8);
+    expect(gh596Violations(GH596_ROWS, pageText)).toEqual([]);
+    expect(gh549Violations(GH549_ROWS, pageText)).toEqual([]);
+    expect(gh585Violations(GH585_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh596Violations(GH596_ROWS.slice(0, 7), pageText).join("\n")).toContain(
+      "is not the declared eight",
+    );
+    const withoutPhraseAnyCase = (text: string, phrase: string): string => {
+      const flexible = phrase
+        .split(/\s+/)
+        .map((part) => escapeRegex(part))
+        .join("\\s+");
+      return text.replace(new RegExp(flexible, "gi"), "");
+    };
+    // Every required phrase detector arm fails by name on a compact page map.
+    const synthetic: Record<string, string> = {};
+    for (const row of GH596_ROWS) synthetic[row.page] = row.required.join(" ");
+    const syntheticText = (page: string): string | undefined => synthetic[page];
+    const failures: string[] = [];
+    for (const row of GH596_ROWS) {
+      for (const phrase of row.required) {
+        const mutated = {
+          ...synthetic,
+          [row.page]: withoutPhraseAnyCase(synthetic[row.page] ?? "", phrase),
+        };
+        const found = gh596Violations(GH596_ROWS, (page) => mutated[page]).join("\n");
+        if (!found.toLowerCase().includes(`missing required phrase: ${phrase}`.toLowerCase())) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    // Each real declared page that loses its GH-596 phrases is rejected by name.
+    for (const row of GH596_ROWS) {
+      const original = pageText(row.page) ?? "";
+      let stripped = original;
+      for (const phrase of row.required) stripped = withoutPhraseAnyCase(stripped, phrase);
+      const found = gh596Violations(GH596_ROWS, (page) =>
+        page === row.page ? stripped : pageText(page),
+      ).join("\n");
+      if (
+        !found.toLowerCase().includes(`missing required phrase: ${row.required[0]}`.toLowerCase())
+      ) {
+        failures.push(`${row.page}: stripped real page was not rejected`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("TDR-0097 stays Proposed with its index row and cites the amended clauses", () => {
+    const tdr = read(GH596_TDR);
+    const index = read(GH596_INDEX);
+    expect(gh596TdrViolations(tdr, index)).toEqual([]);
+    expect(gh596TdrViolations(undefined, index).join("\n")).toContain("missing decision record");
+    expect(gh596TdrViolations(tdr, undefined).join("\n")).toContain("missing decision index");
+    expect(gh596TdrViolations(withoutPhrase(tdr, "status: Proposed"), index).join("\n")).toContain(
+      "TDR-0097: missing required phrase: status: Proposed",
+    );
+    expect(read("doc/decisions/TDR-0052-in-process-bounded-restart-loop.md")).toContain(
+      "status: Proposed",
+    );
+    expect(read("doc/decisions/TDR-0049-dispatch-owned-durable-lane-record.md")).toContain(
+      "status: Proposed",
+    );
+  });
+
+  test("the five fixed packages sit at minor in the GH-596 changeset with testkit absent and a rollback plan", () => {
+    const changeset = existsSync(join(ROOT, GH596_CHANGESET)) ? read(GH596_CHANGESET) : undefined;
+    expect(gh596ChangesetViolations(changeset)).toEqual([]);
+    expect(gh596ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh596ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/core at minor");
+    expect(
+      gh596ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    expect(
+      gh596ChangesetViolations(`${changeset ?? ""}`.replace(/\n---\n[\s\S]*$/, "\n---\n")).join(
+        "\n",
+      ),
+    ).toContain("the changeset body is empty");
+    expect(
+      gh596ChangesetViolations((changeset ?? "").replace(/Rollback plan:/, "Revert:")).join("\n"),
+    ).toContain("does not summarize: rollback plan");
+  });
+});
+
+/**
+ * GH-597 TC-04 — the reconciled verify-gates spec, lifecycle guide,
+ * agents-and-commands and quality-gates specs, .opencode README, testing-strategy
+ * rule, fixer definition and its generated counterpart state the per-lane
+ * in-flight gate-battery guard (marker path, exclusive acquire, 4,200,000 ms
+ * staleness above the 3,600,000 ms aggregate timeout, fail-closed I/O/corrupt
+ * refusal, overStale reporting and liveness-confirmed operator-removal recovery,
+ * refusal summary plus wait/removal remediationHint, zero persisted
+ * record/telemetry and the `--head`/`verify gate-run`/`/check` exemptions), the
+ * runner-starts-every-gate-battery rule, the narrowed runner-neutral wording,
+ * the preserved out-of-scope conventions-run boundary and phrase-based anchors
+ * with no stale `line 410`/`pm.md:459` references.
+ */
+type Gh597Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH597_PAGES = [
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/guides/change-lifecycle.md",
+  "doc/spec/features/feature-agents-and-commands.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  ".opencode/README.md",
+  ".ai/rules/testing-strategy.md",
+  ".opencode/agents/fixer.md",
+  ".ados-claude/agents/fixer.md",
+] as const;
+
+const GH597_RELATED_PAGES = [
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    distribution: "internal",
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    distribution: "redistributable",
+  },
+  {
+    page: "doc/spec/features/feature-agents-and-commands.md",
+    distribution: "internal",
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    distribution: "internal",
+  },
+] as const;
+
+const GH597_ANCHOR_STALE = ["pm.md:459", "line 410"] as const;
+
+const GH597_ROWS: readonly Gh597Row[] = [
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    required: [
+      "`<roots.projectRoot>/gate-batteries/<changeRef>.json`",
+      "keyed strictly on `roots.projectRoot`",
+      "`<hostRoot>/projects/<cloneKey>` for a project scope, or `<hostRoot>/unbound` for an unbound scope (never `projects/unbound`)",
+      "exclusively (`wx`, mode `0600`)",
+      "`delivery.gate-battery.v1`",
+      "`lane`, `mode` and `startedAtMs`",
+      "The staleness window `VERIFY_GATES_BATTERY_STALE_MS` is `4,200,000` ms, ten minutes above the `QUALITY_GATES_TIMEOUT_MS` `3,600,000` ms aggregate timeout, so a live aggregate run is never reported stale",
+      "`overStale`",
+      "A marker I/O failure or a corrupt or unreadable marker refuses fail-closed with the same identity and exit",
+      "never stolen automatically",
+      "confirms no gate battery is still running for the lane and then removes the named stale marker file before re-running",
+      "The returned refusal envelope is the lane's record",
+      "explicit `remediationHint` names wait-then-re-run for a live marker",
+      "writes zero persisted record, zero capsule event and zero host-local telemetry",
+      "creates no new marker and leaves the existing held or stale marker untouched",
+      "released on every terminal path of a started battery",
+      "A different lane is unaffected and starts normally while a lane holds its marker",
+      "The CI-only `verify gates <ref> --head <sha>` read starts no battery and is exempt",
+      "`verify gate-run` (including the dispatch engine's open-lane sync leg), direct `/check` and `/check-fix` aggregate runs are out of scope and run unguarded",
+      "`verify.gates.unavailable` at exit `2`",
+      "| `VERIFY_GATES_BATTERY_STALE_MS` | 4 200 000 |",
+    ],
+    stale: ["no per-lane in-flight gate-battery guard", "`QUALITY_GATES_TIMEOUT_MS` 1 800 000 ms"],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    required: [
+      "The orchestrator delegates every gate run to `@runner` and starts none itself",
+      "`@runner` is the role that starts a gate battery",
+      "`verify gates <workItemRef> --quality-gates` runs the full battery on every record",
+      "`<roots.projectRoot>/gate-batteries/<changeRef>.json`",
+      "`verify.gates.unavailable` before starting a battery",
+      "gates-state conventions run",
+      "the `@pm invokes @runner` line in this `quality_gates` section",
+      "`Delegate to @runner to run builds/tests/lint per repo conventions` instruction in `pm.md` step 8",
+      "one-run cap",
+      "out-of-scope follow-ups",
+    ],
+    stale: [...GH597_ANCHOR_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-agents-and-commands.md",
+    required: [
+      "the orchestrator delegates every gate run to `@runner` and starts none itself",
+      "`@runner` is the role that starts a gate battery",
+      "`@runner` stays a neutral executor and carries no command-choice guidance except the gate-battery starter rule",
+      "A battery-starting `verify gates` call is guarded per lane by the unrecorded-battery marker",
+      "`verify.gates.unavailable` at exit `2` before it starts a battery",
+      "The PM's gates-state conventions run and a true one-run cap are recorded as out-of-scope follow-ups",
+      "the CI-only `jaiship verify gates <workItemRef> --head <sha>` read remains a read, not a battery",
+    ],
+    stale: [
+      "stays a neutral executor and carries no command-choice guidance: it runs what it is told",
+      "stays a neutral executor and carries no guidance rule: it runs what it is told",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    required: [
+      "The orchestrator delegates every gate run to `@runner` and starts none itself",
+      "`@runner` is the role that starts a gate battery",
+      "the CI-only `verify gates <workItemRef> --head <sha>` read remains a read, not a battery",
+      "A battery-starting `verify gates` call is guarded per lane by the unrecorded-battery marker at `<roots.projectRoot>/gate-batteries/<changeRef>.json`",
+      "refusing a second call for the same lane with `verify.gates.unavailable` at exit `2` before starting a battery",
+      "the PM's gates-state conventions run and a true one-run cap are recorded as out-of-scope follow-ups",
+      "It stays a neutral executor and carries no command-choice guidance except the gate-battery starter rule",
+      "`@runner` stays a neutral executor and carries no command-choice guidance except the gate-battery starter rule",
+      "`@runner` stays a neutral executor and carries no guidance rule except the gate-battery starter rule",
+    ],
+    stale: [
+      "It stays a neutral executor and carries no command-choice guidance. For battery-form",
+      "carries no guidance rule; the pre-check's own message is self-explaining",
+    ],
+  },
+  {
+    page: ".opencode/README.md",
+    required: [
+      "is the role that starts a gate battery",
+      "the orchestrator delegates every gate run to `@runner` and starts none itself",
+      "stays a neutral executor and carries no command-choice guidance except this gate-battery starter rule",
+      "PM gates-state run and one-run cap are out-of-scope follow-ups",
+    ],
+    stale: ["stays a neutral executor and carries no command-choice guidance; for battery-form"],
+  },
+  {
+    page: ".ai/rules/testing-strategy.md",
+    required: [
+      "The orchestrator delegates every gate run to `@runner` and starts none itself",
+      "`@runner` is the role that starts a gate battery",
+      "staying a neutral executor for requested commands except this gate-battery starter rule",
+      "`<roots.projectRoot>/gate-batteries/<changeRef>.json`",
+      "`verify.gates.unavailable` at exit `2`",
+      "`overStale`",
+      "never steals it",
+      "`@pm invokes @runner` line in the `quality_gates` section of `doc/guides/change-lifecycle.md`",
+      "`Delegate to @runner to run builds/tests/lint per repo conventions` instruction in `pm.md` step 8",
+      "gates-state conventions run",
+      "one-run cap",
+      "out-of-scope follow-ups",
+    ],
+    stale: [...GH597_ANCHOR_STALE],
+  },
+  {
+    page: ".opencode/agents/fixer.md",
+    required: [
+      "@pm invokes @runner",
+      "Delegate to @runner to run builds/tests/lint per repo conventions",
+      "gates-state conventions run",
+      "one-run cap",
+      "out-of-scope follow-ups",
+    ],
+    stale: [...GH597_ANCHOR_STALE],
+  },
+  {
+    page: ".ados-claude/agents/fixer.md",
+    required: [
+      "@pm invokes @runner",
+      "Delegate to @runner to run builds/tests/lint per repo conventions",
+      "gates-state conventions run",
+      "one-run cap",
+      "out-of-scope follow-ups",
+    ],
+    stale: [...GH597_ANCHOR_STALE],
+  },
+];
+
+export const gh597Violations = (
+  rows: readonly Gh597Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH597_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-597 page set is not the declared eight documents");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+const gh597TraceViolations = (page: string, text: string): string[] => {
+  const failures: string[] = [];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
+  if (match === null) {
+    failures.push(`${page}: missing YAML front matter`);
+    return failures;
+  }
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = (parseYaml(match[1] ?? "") ?? {}) as Record<string, unknown>;
+  } catch {
+    failures.push(`${page}: unparseable YAML front matter`);
+    return failures;
+  }
+  const links = parsed.links as Record<string, unknown> | undefined;
+  const related = links?.related_changes;
+  const relatedList = Array.isArray(related) ? related.map((entry) => String(entry)) : [];
+  if (!relatedList.includes("GH-597")) {
+    failures.push(`${page}: links.related_changes does not include GH-597`);
+  }
+  const expected = GH597_RELATED_PAGES.find((entry) => entry.page === page)?.distribution;
+  if (parsed.ados_distribution !== expected) {
+    failures.push(`${page}: ados_distribution is not preserved as ${String(expected)}`);
+  }
+  return failures;
+};
+
+describe("GH-597 TC-04 the reconciled documents state the per-lane guard, runner rule and phrase anchors", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the eight declared documents carry every required phrase and no stale phrase", () => {
+    expect(GH597_PAGES.length).toBe(8);
+    expect(gh597Violations(GH597_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh597Violations(GH597_ROWS.slice(0, 7), pageText).join("\n")).toContain(
+      "is not the declared eight documents",
+    );
+    const failures: string[] = [];
+    for (const row of GH597_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh597Violations(GH597_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every stale arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH597_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh597Violations(GH597_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the four reconciled docs keep ados_distribution and trace GH-597 in related_changes", () => {
+    const failures: string[] = [];
+    for (const { page } of GH597_RELATED_PAGES) {
+      const text = pageText(page);
+      if (text === undefined) {
+        failures.push(`${page}: page does not exist`);
+        continue;
+      }
+      failures.push(...gh597TraceViolations(page, text));
+      const withoutRelated = text.replace(/"GH-597",?/u, "");
+      const missing = gh597TraceViolations(page, withoutRelated);
+      if (!missing.includes(`${page}: links.related_changes does not include GH-597`)) {
+        failures.push(`${page}: removed GH-597 related_changes entry was not detected`);
+      }
+      const wrongDistribution = text.replace(
+        /^ados_distribution:.*$/mu,
+        "ados_distribution: other",
+      );
+      const distributionMissing = gh597TraceViolations(page, wrongDistribution);
+      if (
+        !distributionMissing.some((failure) =>
+          failure.includes("ados_distribution is not preserved"),
+        )
+      ) {
+        failures.push(`${page}: altered ados_distribution was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
   });
 });
