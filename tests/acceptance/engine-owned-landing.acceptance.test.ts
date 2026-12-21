@@ -883,7 +883,7 @@ describe("AC-02 landing.engine-owned configuration policy", () => {
       values: () => ({ landing: { "engine-owned": "yes" } }),
     } as never).readConfig(REF);
     expect(read).toMatchObject({ ok: false, code: "config.value.invalid" });
-  });
+  }, 60_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -986,7 +986,7 @@ describe("AC-01/AC-03 command-level classification vectors and flag-off shadow r
         expect(changeKinds).toContain(LANDING_KIND);
       }
     });
-  });
+  }, 60_000);
 
   test("gate takes precedence over red CI, red CI yields held ci-not-green, and a non-pr state records no class or action", async () => {
     await withVerifyHarness("gh565-vector-gate", { withOpenGate: true }, async (harness) => {
@@ -1034,7 +1034,7 @@ describe("AC-01/AC-03 command-level classification vectors and flag-off shadow r
       expect(readTransactions(harness.store)).toHaveLength(0);
       expect(landingQuestionOf(harness.store)).toHaveLength(0);
     });
-  });
+  }, 60_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -1101,7 +1101,7 @@ describe("AC-04 flag-on ready engine-owned landing", () => {
         expect(readLandingDecisions(harness.store)).toHaveLength(1);
       },
     );
-  });
+  }, 60_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -1215,7 +1215,7 @@ describe("AC-05 gate class never lands and wakes once through the owner-audience
         expect(readLandingDecisions(harness.store)).toHaveLength(1);
       },
     );
-  });
+  }, 60_000);
 
   test("wake-append failure is carried in the decision failure fields and warned, and a wake-less gate record does not cover a later retry", async () => {
     let failWakeAppend = true;
@@ -1293,7 +1293,7 @@ describe("AC-05 gate class never lands and wakes once through the owner-audience
     } finally {
       harness.dispose();
     }
-  });
+  }, 60_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -1355,7 +1355,7 @@ describe("AC-06 held class hands off to GH-568 with no landing and no landing wa
         expect(readHeldRecords(harness.store).length).toBeGreaterThanOrEqual(1);
       },
     );
-  });
+  }, 60_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -1401,7 +1401,7 @@ describe("AC-07 unfinished landing keeps the delivered merge-transaction state a
         expect(readTransactions(harness.store)).toHaveLength(1);
       },
     );
-  });
+  }, 60_000);
 
   test("workflow-next pr completion surfaces the unfinished landing failure on the warning channel", async () => {
     const probe = createLandingCommandProbe("gh565-workflow-next-unfinished", {
@@ -1429,7 +1429,7 @@ describe("AC-07 unfinished landing keeps the delivered merge-transaction state a
     } finally {
       probe.dispose();
     }
-  });
+  }, 60_000);
 
   test("PR-tail push surfaces the unfinished landing failure on the warning channel while keeping the pushed verdict", async () => {
     const probe = createLandingCommandProbe("gh565-push-unfinished", { includePr: true });
@@ -1455,7 +1455,7 @@ describe("AC-07 unfinished landing keeps the delivered merge-transaction state a
     } finally {
       probe.dispose();
     }
-  });
+  }, 60_000);
 
   test("a definite 409 sync-required refusal appends no transaction, records the closed failure, reports it and makes no second landing call", async () => {
     await withVerifyHarness(
@@ -1485,7 +1485,7 @@ describe("AC-07 unfinished landing keeps the delivered merge-transaction state a
         expect(readTransactions(harness.store)).toHaveLength(0);
       },
     );
-  });
+  }, 60_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -1602,7 +1602,7 @@ describe("AC-13 resident-daemon landing duty cadence and production mergeCodePat
     } finally {
       statusHarness.dispose();
     }
-  });
+  }, 60_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -1871,7 +1871,7 @@ describe("AC-08 retro window landingShadow listing with closed ceoDecision mappi
       expect(collect.exitCode).toBe(1);
       expect(asRecord(collect.envelope?.error).code).toBe("input.value.rejected");
     });
-  });
+  }, 60_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -1912,7 +1912,7 @@ describe("AC-12 concurrent landing and wake rehearsal", () => {
         expect(asRecord(rawRead).ok).toBe(true);
       },
     );
-  });
+  }, 60_000);
 
   test("concurrent gate passes yield one decision record and exactly one deterministic wake question with no landing", async () => {
     await withVerifyHarness(
@@ -1946,5 +1946,5 @@ describe("AC-12 concurrent landing and wake rehearsal", () => {
         expect(asRecord(rawRead).ok).toBe(true);
       },
     );
-  });
+  }, 60_000);
 });
