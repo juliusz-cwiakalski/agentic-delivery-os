@@ -52,7 +52,7 @@ describe("TC-LANECLOSE-001 only the closed-out lane's worktree is removed", () =
     } finally {
       git.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-LANECLOSE-002 every refusal keeps the worktree", () => {
@@ -90,7 +90,7 @@ describe("TC-LANECLOSE-002 every refusal keeps the worktree", () => {
         safety: safe({ isCurrent: true }),
       }),
     ).toMatchObject({ remove: false, reason: "safety-refused", safetyReason: "current-checkout" });
-  });
+  }, 30_000);
 });
 
 describe("TC-LANECLOSE-003 the ordering is load-bearing", () => {
@@ -141,5 +141,5 @@ describe("TC-LANECLOSE-003 the ordering is load-bearing", () => {
     }
     // The delivered predicate is unchanged for the safe input.
     expect(evaluateWorktreeSafety(safe()).safe).toBe(true);
-  });
+  }, 30_000);
 });

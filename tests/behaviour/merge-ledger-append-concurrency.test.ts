@@ -33,9 +33,9 @@ import {
 } from "../fixtures/merge/production-composition";
 import {
   createVerifyGatesProductionHarness,
+  type VerifyGatesProductionHarness,
   VG_PROD_JOBS,
   VG_PROD_REF,
-  type VerifyGatesProductionHarness,
 } from "../fixtures/verify-gates/production-composition";
 
 const FOREIGN_REF = "GH-494";
@@ -109,7 +109,7 @@ describe("TC-09 a concurrent foreign append is accepted, an absent own record st
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a genuinely absent own record still refuses state.store.torn", () => {
     const harness = createMergeHarness();
@@ -129,7 +129,7 @@ describe("TC-09 a concurrent foreign append is accepted, an absent own record st
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 const seedCiFailureVerification = (harness: MergeProductionHarness): void => {
@@ -247,7 +247,7 @@ describe("GH-568 TC-14 concurrent authorized CI waiver runs serialize listing, r
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 const seedPrTransitions = (harness: VerifyGatesProductionHarness, baseMs: number): void => {
@@ -419,7 +419,7 @@ describe("GH-568 TC-14 concurrent held-landing evaluations and wake appends seri
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------

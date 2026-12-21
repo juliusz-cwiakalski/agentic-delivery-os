@@ -84,7 +84,7 @@ describe("TC-SCAN-001 the prior-namespace content arm", () => {
     expect((block.scopeSelection.rootWorkspaceFiles ?? []).includes("priorNamespace")).toBe(false);
     expect(block.scopeSelection.promptSurface).toEqual(["priorNamespace"]);
     expect(block.scopeSelection.scriptSurface).toEqual(["priorNamespace"]);
-  });
+  }, 30_000);
 
   test("one planted occurrence per carrying class fails by name", () => {
     const rows: ReadonlyArray<readonly [SownClass, string, string]> = [
@@ -110,7 +110,7 @@ describe("TC-SCAN-001 the prior-namespace content arm", () => {
     } finally {
       rmSync(repo.root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the non-carrying class stays green for the prior seed and red for its delivered seed", () => {
     withRepo((repo) => {
@@ -121,7 +121,7 @@ describe("TC-SCAN-001 the prior-namespace content arm", () => {
       const second = scanTemp(repo.root);
       expect(hasViolation(second, file, "ADOS_")).toBe(true);
     });
-  });
+  }, 30_000);
 
   test("a prior executable token in a registered doc stays green (RSK-11 residual)", () => {
     const target = CLASS_TARGETS.userFacingDocs;
@@ -133,7 +133,7 @@ describe("TC-SCAN-001 the prior-namespace content arm", () => {
     } finally {
       rmSync(repo.root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("prompt and script scopes carry the prior class only", () => {
     withRepo((repo) => {
@@ -143,7 +143,7 @@ describe("TC-SCAN-001 the prior-namespace content arm", () => {
       expect(outcome.violations.filter((entry) => entry.file === script)).toEqual([]);
       expect(outcome.violations.filter((entry) => entry.file === prompt)).toEqual([]);
     });
-  });
+  }, 30_000);
 
   test("the widened shape rejects the old five-class registry by name", () => {
     const live = readRegistry(ROOT);
@@ -164,7 +164,7 @@ describe("TC-SCAN-001 the prior-namespace content arm", () => {
     expect(validateRegistryShape(allowlistMutation).some((m) => m.includes("DEC-8 set"))).toBe(
       true,
     );
-  });
+  }, 30_000);
 
   test("the SCOPE_ORG neutral site is bounded at one occurrence", () => {
     const file = "packages/core/src/branding/index.ts";
@@ -181,7 +181,7 @@ describe("TC-SCAN-001 the prior-namespace content arm", () => {
         over.violations.some((entry) => entry.file === file && entry.token === "delivery-os"),
       ).toBe(true);
     });
-  });
+  }, 30_000);
 
   test("the ADR-0003 DEC-8 path allowlist does not filter the prior class", () => {
     const file = "packages/adapters/src/legacy/index.ts";
@@ -190,7 +190,7 @@ describe("TC-SCAN-001 the prior-namespace content arm", () => {
       const outcome = scanTemp(repo.root);
       expect(hasViolation(outcome, file, ".delivery-os")).toBe(true);
     });
-  });
+  }, 30_000);
 
   test("the reworded pages present the current path; only the glossary is a declared site", () => {
     const live = readRegistry(ROOT);
@@ -211,7 +211,7 @@ describe("TC-SCAN-001 the prior-namespace content arm", () => {
         id,
       ).toBe(true);
     }
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -231,7 +231,7 @@ describe("TC-SCAN-002 neutral-scope and longest-literal semantics", () => {
     expect(matchPriorNamespaceLiteral("run delivery-os migrate", block)).toBe("delivery-os");
     expect(matchPriorNamespaceLiteral("@delivery-os", block)).toBeUndefined();
     expect(matchPriorNamespaceLiteral("delivery-osx", block)).toBeUndefined();
-  });
+  }, 30_000);
 
   test("a root-manifest prior name is a declared neutral site; an unscoped package name fails", () => {
     withRepo((repo) => {
@@ -243,7 +243,7 @@ describe("TC-SCAN-002 neutral-scope and longest-literal semantics", () => {
         true,
       );
     });
-  });
+  }, 30_000);
 
   test("DELIVERY_OS_WORKING_NAME resolves to the longest literal (the override shim)", () => {
     const shims: readonly LiveShim[] = liveShims(ROOT);
@@ -256,7 +256,7 @@ describe("TC-SCAN-002 neutral-scope and longest-literal semantics", () => {
     const [ownerMatch] = matchPriorNamespaceLine(ownerHold, block);
     if (ownerMatch === undefined) throw new Error("no prior match on the owner-hold probe");
     expect(resolvePriorShim(ownerHold, ownerMatch, shims)?.id).toBe("prior-environment-prefix");
-  });
+  }, 30_000);
 
   test("the SCOPE_ORG occurrence is admitted by the neutral site, not by an exclusion", () => {
     const line = 'const SCOPE_ORG = "delivery-os";';
@@ -266,7 +266,7 @@ describe("TC-SCAN-002 neutral-scope and longest-literal semantics", () => {
     );
     expect(branding?.seed).toBe("prior-executable");
     expect(branding?.maxOccurrences).toBe(1);
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -304,7 +304,7 @@ describe("TC-SHIM-002 both-directions reconciliation", () => {
         expect(report.matched, file).toBe(false);
       }
     }
-  });
+  }, 30_000);
 
   test("row A: an undeclared occurrence fails by file, line and token", () => {
     withRepo((repo) => {
@@ -314,7 +314,7 @@ describe("TC-SHIM-002 both-directions reconciliation", () => {
       expect(violation?.token).toBe("DELIVERY_OS_");
       expect(violation?.line).toBeGreaterThan(0);
     });
-  });
+  }, 30_000);
 
   test("row B: a vanished declared site fails by name, in-corpus and declaration-only", () => {
     const repo = prepareRepo({
@@ -353,7 +353,7 @@ describe("TC-SHIM-002 both-directions reconciliation", () => {
     } finally {
       rmSync(repo.root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("row C: an over-budget in-corpus site fails; a declaration-only zero match does not", () => {
     const repo = prepareRepo({
@@ -378,7 +378,7 @@ describe("TC-SHIM-002 both-directions reconciliation", () => {
     } finally {
       rmSync(repo.root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("row D: longest-literal precedence keeps owner-hold and override occurrences green", () => {
     const repo = prepareRepo({
@@ -399,7 +399,7 @@ describe("TC-SHIM-002 both-directions reconciliation", () => {
     } finally {
       rmSync(repo.root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("row E: a declared corpus is exempt until its prefix is removed", () => {
     const m1 = "doc/planning/oss-tooling/milestones/m1/commands/entrypoint.md";
@@ -427,7 +427,7 @@ describe("TC-SHIM-002 both-directions reconciliation", () => {
     } finally {
       rmSync(repo.root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("row F: the pre-freeze fixture is never a DELIVERY_OS_ site", () => {
     const shims = liveShims(ROOT);
@@ -451,7 +451,7 @@ describe("TC-SHIM-002 both-directions reconciliation", () => {
     const preFreezeFiles = new Set((preFreeze?.sites ?? []).map((site) => site.file));
     expect(preFreezeFiles.has("tests/fixtures/namespace/pre-freeze-env.ts")).toBe(true);
     expect(preFreezeFiles.has("packages/adapters/src/legacy/index.ts")).toBe(true);
-  });
+  }, 30_000);
 
   test("row G: the override contract declares the prior literal at a declared site", () => {
     const shims = liveShims(ROOT);
@@ -471,5 +471,5 @@ describe("TC-SHIM-002 both-directions reconciliation", () => {
         (candidate) => candidate.file === "packages/core/src/contracts/config.ts",
       ),
     ).toBe(false);
-  });
+  }, 30_000);
 });

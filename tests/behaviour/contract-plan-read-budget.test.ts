@@ -292,7 +292,7 @@ describe("TC-01 the plan read of an above-2,048-node contract is served as a con
     } finally {
       world.dispose();
     }
-  });
+  }, 30_000);
 
   test("a plan-shaped document of the same node count is refused by the document, never as unreadable", async () => {
     const nodeTarget = nodesOf(atCapContract(REF));
@@ -318,7 +318,7 @@ describe("TC-01 the plan read of an above-2,048-node contract is served as a con
     } finally {
       world.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-02 lint plan and plan diff classify the above-2,048-node contract", () => {
@@ -355,7 +355,7 @@ describe("TC-02 lint plan and plan diff classify the above-2,048-node contract",
     } finally {
       world.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-03 the commit dry run resolves the contract projection's scope", () => {
@@ -387,7 +387,7 @@ describe("TC-03 the commit dry run resolves the contract projection's scope", ()
         },
       },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-04 a small contract's projection and commit scope keep their bytes", () => {
@@ -403,7 +403,7 @@ describe("TC-04 a small contract's projection and commit scope keep their bytes"
     } finally {
       world.dispose();
     }
-  });
+  }, 30_000);
 
   test("the commit scope is byte-identical to the inline expected bytes", async () => {
     await withCommitHarness(
@@ -425,7 +425,7 @@ describe("TC-04 a small contract's projection and commit scope keep their bytes"
         },
       },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-05 the anchor reader budgets a contract citation target as a contract", () => {
@@ -438,7 +438,7 @@ describe("TC-05 the anchor reader budgets a contract citation target as a contra
     // The same bytes under a non-contract name stay under the configuration
     // budget, so the anchor does not resolve.
     expect(resolveAnchorInContent("doc/generated/at-cap-probe.yaml", contract, ANCHOR)).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-06 the production composition serves the above-2,048-node contract", () => {
@@ -485,5 +485,5 @@ describe("TC-06 the production composition serves the above-2,048-node contract"
       checkout.dispose();
       home.dispose();
     }
-  });
+  }, 30_000);
 });

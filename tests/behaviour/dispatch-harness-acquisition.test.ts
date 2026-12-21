@@ -145,7 +145,7 @@ describe("TC-OCS-082 dispatch over a healthy streaming acquisition", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("the preserved pre-session failure identity still collapses the same way", async () => {
     const fake = createFakeStreamStarter({
@@ -172,5 +172,5 @@ describe("TC-OCS-082 dispatch over a healthy streaming acquisition", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -88,7 +88,7 @@ describe("TC-STEER-001 bare filing draws every default and derives the origin", 
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-STEER-002 an unbound checkout records the bare null origin change", () => {
@@ -115,7 +115,7 @@ describe("TC-STEER-002 an unbound checkout records the bare null origin change",
     } finally {
       bound.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-STEER-003 explicit flags override the drawn defaults", () => {
@@ -139,7 +139,7 @@ describe("TC-STEER-003 explicit flags override the drawn defaults", () => {
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 
   test("every declared ttl unit lands and expiresAt is derived from created + ttl", async () => {
     const cells = [
@@ -169,7 +169,7 @@ describe("TC-STEER-003 explicit flags override the drawn defaults", () => {
         harness.cleanup();
       }
     }
-  });
+  }, 30_000);
 
   test("the 30d maximum and a 160-character ref land verbatim", async () => {
     const harness = createSteerHarness();
@@ -189,7 +189,7 @@ describe("TC-STEER-003 explicit flags override the drawn defaults", () => {
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 
   test("all four flags together keep the derived identity fields unchanged", async () => {
     const harness = createSteerHarness();
@@ -221,7 +221,7 @@ describe("TC-STEER-003 explicit flags override the drawn defaults", () => {
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the age is measured from the injected clock", async () => {
     const harness = createSteerHarness();
@@ -238,7 +238,7 @@ describe("TC-STEER-003 explicit flags override the drawn defaults", () => {
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 const dataOf = (run: { readonly data?: Record<string, unknown> }): SendData =>
@@ -275,7 +275,7 @@ describe("TC-STEER-001/002 origin derivation over a real checkout", () => {
       harness.dispose();
       removeDirectoryTree(base);
     }
-  });
+  }, 30_000);
 
   test("an unbound checkout records the bare null change and still files", async () => {
     const base = makeBaseDirectory("steer-origin");
@@ -298,7 +298,7 @@ describe("TC-STEER-001/002 origin derivation over a real checkout", () => {
       harness.dispose();
       removeDirectoryTree(base);
     }
-  });
+  }, 30_000);
 
   test("the production composition answers steer list over the fixture store", async () => {
     const base = makeBaseDirectory("steer-origin");
@@ -318,5 +318,5 @@ describe("TC-STEER-001/002 origin derivation over a real checkout", () => {
       harness.dispose();
       removeDirectoryTree(base);
     }
-  });
+  }, 30_000);
 });

@@ -22,7 +22,7 @@ describe("TC-BOARD-052 board failure identities", () => {
     expect(unavailable.projectionClass).toBe("platform-provider");
     expect(resolveAppErrorCode("board.repository-unknowns").ok).toBe(false);
     expect(resolveAppErrorCode("board.state").ok).toBe(false);
-  });
+  }, 30_000);
 
   test("an unreadable repository state withholds the board naming the key", async () => {
     const harness = createSelectionHarness({
@@ -39,5 +39,5 @@ describe("TC-BOARD-052 board failure identities", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

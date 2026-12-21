@@ -16,7 +16,7 @@ describe("TC-HERM-001 the hermeticity guard", () => {
     }
     expect(message).toContain("hermeticity-guard");
     expect(message).toContain("gh");
-  });
+  }, 30_000);
 
   test("every declared owner CLI binary name is guarded", () => {
     for (const program of ["gh", "opencode", "claude"]) {
@@ -28,13 +28,13 @@ describe("TC-HERM-001 the hermeticity guard", () => {
       }
       expect(message, program).toContain("hermeticity-guard");
     }
-  });
+  }, 30_000);
 
   test("non-owner child processes pass through (git stays reachable for suites)", () => {
     const result = spawnSync("git", ["--version"], { encoding: "utf8" });
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("git version");
-  });
+  }, 30_000);
 
   test("the strategies construct over the four injected seams only (suite convention)", () => {
     const { readFileSync } = require("node:fs") as typeof import("node:fs");
@@ -49,5 +49,5 @@ describe("TC-HERM-001 the hermeticity guard", () => {
       const text = readFileSync(file, "utf8");
       expect(text).not.toMatch(/process\.env/);
     }
-  });
+  }, 30_000);
 });

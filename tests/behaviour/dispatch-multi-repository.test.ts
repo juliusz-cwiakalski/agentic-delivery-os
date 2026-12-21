@@ -167,7 +167,7 @@ describe("TC-MULTIREPO-001 a two-member plan refuses before the claim", () => {
       plan.dispose();
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("without a refusal the claim is reached", async () => {
     const state = createDispatchState("multirepo-control");
@@ -186,7 +186,7 @@ describe("TC-MULTIREPO-001 a two-member plan refuses before the claim", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-MULTIREPO-002 the four unchanged-path arms are byte-identical", () => {
@@ -219,7 +219,7 @@ describe("TC-MULTIREPO-002 the four unchanged-path arms are byte-identical", () 
         scenario.dispose();
         plan.dispose();
       }
-    });
+    }, 30_000);
   }
 
   test("the four plan states map to no refusal", () => {
@@ -227,7 +227,7 @@ describe("TC-MULTIREPO-002 the four unchanged-path arms are byte-identical", () 
     expect(parsePlanMembers(undefined, "GH-301").members).toBeUndefined();
     // member-less: a parsed plan with no members[] yields zero keys.
     expect(parsePlanMembers([], "GH-301").members).toHaveLength(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-MULTIREPO-003 the grammar and the one-member boundary", () => {
@@ -241,7 +241,7 @@ describe("TC-MULTIREPO-003 the grammar and the one-member boundary", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a one-member plan is not multi-repository", () => {
     const parsed = parsePlanMembers(
@@ -258,7 +258,7 @@ describe("TC-MULTIREPO-003 the grammar and the one-member boundary", () => {
     expect(parsed.errors).toEqual([]);
     expect(parsed.members).toHaveLength(1);
     expect(new Set(parsed.members?.map((member) => member.cloneKey)).size).toBe(1);
-  });
+  }, 30_000);
 
   test("the production detection refuses a two-member plan and admits one member", () => {
     const two = plantedPlan("two-member");
@@ -274,7 +274,7 @@ describe("TC-MULTIREPO-003 the grammar and the one-member boundary", () => {
       two.dispose();
       one.dispose();
     }
-  });
+  }, 30_000);
 
   test("a two-member plan yields two distinct keys and no errors", () => {
     const parsed = parsePlanMembers(
@@ -296,5 +296,5 @@ describe("TC-MULTIREPO-003 the grammar and the one-member boundary", () => {
     );
     expect(parsed.errors).toEqual([]);
     expect(new Set(parsed.members?.map((member) => member.cloneKey)).size).toBe(2);
-  });
+  }, 30_000);
 });

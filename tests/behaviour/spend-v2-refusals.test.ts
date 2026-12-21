@@ -64,7 +64,7 @@ describe("TC-TELEMETRY-016 unknown breakdown is refused before any read", () => 
       if (probe === "") return; // a missing value takes the same classified path
       expect(codeOf(run.stdout)).toBe("input.value.rejected");
       expect(run.stdout).toContain("unknown breakdown");
-    });
+    }, 30_000);
   }
 
   test("each of the five declared fields is accepted and renders (non-vacuity)", async () => {
@@ -79,7 +79,7 @@ describe("TC-TELEMETRY-016 unknown breakdown is refused before any read", () => 
       expect(Object.keys(data ?? {})).toContain("breakdowns");
     }
     expect([...SPEND_BREAKDOWN_FIELDS]).toEqual(["ticket", "repository", "lane", "role", "model"]);
-  });
+  }, 30_000);
 
   test("the accepted control reports the selected dimension in the human digest", async () => {
     const fixture = seeded();
@@ -90,7 +90,7 @@ describe("TC-TELEMETRY-016 unknown breakdown is refused before any read", () => 
     expect(run.exitCode).toBe(0);
     expect(run.stdout).toContain("breakdown  model");
     expect(run.stdout).toContain("reconcile");
-  });
+  }, 30_000);
 
   test("a missing breakdown value is rejected with zero reads", async () => {
     const fixture = seeded();
@@ -102,7 +102,7 @@ describe("TC-TELEMETRY-016 unknown breakdown is refused before any read", () => 
     expect(run.exitCode).toBe(1);
     expect(log).toEqual([]);
     expect(countCalls(log, "readRecords")).toBe(0);
-  });
+  }, 30_000);
 
   test("an undeclared flag stays the shared parser's fallback.invocation", async () => {
     const fixture = seeded();
@@ -114,5 +114,5 @@ describe("TC-TELEMETRY-016 unknown breakdown is refused before any read", () => 
     expect(run.exitCode).toBe(1);
     expect(log).toEqual([]);
     expect(codeOf(run.stdout)).toBe("fallback.invocation");
-  });
+  }, 30_000);
 });

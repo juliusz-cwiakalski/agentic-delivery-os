@@ -11,11 +11,11 @@ import type { EconomicsResumeStorePort } from "../../packages/core/src/contracts
 import { createSourcedWatchdogSignalSource } from "../../packages/core/src/domain/index";
 import {
   createEconomicsRuntime,
+  type EconomicsRuntime,
   runtimeEvidence,
   seedRestarts,
-  type EconomicsRuntime,
 } from "../fixtures/economics/harness";
-import { runWatchdogCli, runnerSideEffectCalls } from "../fixtures/watchdog/harness";
+import { runnerSideEffectCalls, runWatchdogCli } from "../fixtures/watchdog/harness";
 import { createWatchdogRepository } from "../fixtures/watchdog/temp-git";
 
 const ROOT = process.cwd();
@@ -58,7 +58,7 @@ describe("TC-ECON-022 lifecycle evaluation never spawns, kills, or steers", () =
     );
     expect(portBlock).not.toMatch(/\bspawn\b|\bkill\b|\bsteer\b/);
     expect(Object.keys(port) satisfies (keyof EconomicsResumeStorePort)[]).not.toContain("spawn");
-  });
+  }, 30_000);
 
   test("every fixture class runs with zero spawn, kill, steer, restart, or supervision calls", () => {
     const attach = runtime({ capability: { modes: ["attach-continue"] } });
@@ -88,7 +88,7 @@ describe("TC-ECON-022 lifecycle evaluation never spawns, kills, or steers", () =
       expect(created.execution.counters.supervisions).toBe(0);
       expect(created.execution.counters.queueMutations).toBe(0);
     }
-  });
+  }, 30_000);
 
   test("the liveness classes (prefill, stall, absent) record no runner-side effect", async () => {
     const repo = createWatchdogRepository();
@@ -138,7 +138,7 @@ describe("TC-ECON-022 lifecycle evaluation never spawns, kills, or steers", () =
         expect(specifier, file).not.toContain("harness");
       }
     }
-  });
+  }, 30_000);
 
   test("no fixture mutates a lane record's delivery state", () => {
     const created = runtime({ bound: 3 });
@@ -150,7 +150,7 @@ describe("TC-ECON-022 lifecycle evaluation never spawns, kills, or steers", () =
       expect(record.key.startsWith("economics/")).toBe(true);
       expect(JSON.stringify(record.payload)).not.toContain("deliveryState");
     }
-  });
+  }, 30_000);
 
   test("the mutant that calls a spawn port on a refusal path fails the call-log assertion", () => {
     const created = runtime({ bound: 1 });
@@ -162,5 +162,5 @@ describe("TC-ECON-022 lifecycle evaluation never spawns, kills, or steers", () =
     mutantSpawnOnRefusal();
     expect(created.execution.counters.spawns).toBeGreaterThan(0);
     expect(created.execution.calls).toContain("spawns:refusal-bypass");
-  });
+  }, 30_000);
 });

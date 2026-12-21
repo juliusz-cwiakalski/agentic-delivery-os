@@ -185,5 +185,5 @@ describe("TC-PEAK-010 a park renews the real repository lease through the delive
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

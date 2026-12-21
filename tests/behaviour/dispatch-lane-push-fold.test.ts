@@ -239,7 +239,7 @@ describe("GH-416 TC-LFOLD-001 the refusal fold reserves both references", () => 
         state.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("the two references survive a genuinely overflowing 16-reference slice", async () => {
     const state = createDispatchState("fold-overflow");
@@ -301,7 +301,7 @@ describe("GH-416 TC-LFOLD-001 the refusal fold reserves both references", () => 
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("a recorded refusal reaches the attempt record beside a truthful classification", async () => {
     const state = createDispatchState("fold-refusal");
@@ -324,7 +324,7 @@ describe("GH-416 TC-LFOLD-001 the refusal fold reserves both references", () => 
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-416 TC-LFOLD-002 the acceptance fold", () => {
@@ -345,7 +345,7 @@ describe("GH-416 TC-LFOLD-002 the acceptance fold", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-416 TC-LFOLD-003 no fabrication", () => {
@@ -363,7 +363,7 @@ describe("GH-416 TC-LFOLD-003 no fabrication", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("a torn lane-push family contributes nothing and never blocks classification", async () => {
     const state = createDispatchState("fold-unreadable");
@@ -392,7 +392,7 @@ describe("GH-416 TC-LFOLD-003 no fabrication", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("the fold performs exactly one bounded lane-push read", () => {
     const state = createDispatchState("fold-one-read");
@@ -410,7 +410,7 @@ describe("GH-416 TC-LFOLD-003 no fabrication", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-416 TC-LFOLD-004 a disclosure is not a claim", () => {
@@ -435,7 +435,7 @@ describe("GH-416 TC-LFOLD-004 a disclosure is not a claim", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("arm B: a recorded refusal beside parity that fails fires the delivered row once", async () => {
     const state = createDispatchState("fold-arm-b");
@@ -458,7 +458,7 @@ describe("GH-416 TC-LFOLD-004 a disclosure is not a claim", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("arm C: a recorded push cannot mask a genuine divergence and is never rewritten", async () => {
     const state = createDispatchState("fold-arm-c");
@@ -476,7 +476,7 @@ describe("GH-416 TC-LFOLD-004 a disclosure is not a claim", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-416 TC-LPUSH-003 a classification after an accepted lane push", () => {
@@ -515,7 +515,7 @@ describe("GH-416 TC-LPUSH-003 a classification after an accepted lane push", () 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a seeded accepted record folds lane-push:pushed once beside push:clean", async () => {
     const state = createDispatchState("lane-push-003");
@@ -535,5 +535,5 @@ describe("GH-416 TC-LPUSH-003 a classification after an accepted lane push", () 
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 });

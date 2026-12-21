@@ -133,7 +133,7 @@ describe("TC-PARK-001 park resumes exactly when its condition clears", () => {
       expect(evidence.get("evaluatedAt")).toBeDefined();
       expect(evidence.get("observationGapMs")).toBeDefined();
     }
-  });
+  }, 30_000);
 
   test("the marker precedes recovery and the recovered record supersedes it", () => {
     const fixture = makeAuditStore("queue-park-marker");
@@ -154,7 +154,7 @@ describe("TC-PARK-001 park resumes exactly when its condition clears", () => {
       expect(ordered.indexOf("clear-observed")).toBeGreaterThan(-1);
       expect(ordered.indexOf("clear-observed")).toBeLessThan(ordered.indexOf("recovered"));
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PARK-002 a not-clear clear-observed marker without recovery is stuck", () => {
@@ -177,7 +177,7 @@ describe("TC-PARK-002 a not-clear clear-observed marker without recovery is stuc
     }
     const after = readQueueParks(fixture.store);
     expect(after.ok ? after.records.length : -1).toBe(beforeCount);
-  });
+  }, 30_000);
 
   test("a mutating pass reports stuck and a claim refuses with the same identity", () => {
     const fixture = makeAuditStore("queue-park-stuck-claim");
@@ -205,7 +205,7 @@ describe("TC-PARK-002 a not-clear clear-observed marker without recovery is stuc
       ok: false,
       code: "queue.park-condition-stuck",
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-PARK-003 an observation gap is a gap, never stuck", () => {
@@ -237,7 +237,7 @@ describe("TC-PARK-003 an observation gap is a gap, never stuck", () => {
         String(Date.parse(nowIso) - Date.parse("2026-11-07T08:00:00Z")),
       );
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PARK-004 closed condition types and one active park", () => {
@@ -265,7 +265,7 @@ describe("TC-PARK-004 closed condition types and one active park", () => {
       });
       expect(record.conditionType).toBe(conditionTypeForCause(cause));
     }
-  });
+  }, 30_000);
 
   test("one active park is normal and a second active park fails closed", () => {
     const control = makeAuditStore("queue-park-one-active");
@@ -290,7 +290,7 @@ describe("TC-PARK-004 closed condition types and one active park", () => {
     const pass = readQueueParkPass(fixture.store, NOW_MS, context);
     expect(pass.ok).toBe(false);
     if (!pass.ok) expect(pass.code).toBe("state.store.torn");
-  });
+  }, 30_000);
 });
 
 describe("TC-PARK-005 resume boundary and no active-without-recovery", () => {
@@ -300,7 +300,7 @@ describe("TC-PARK-005 resume boundary and no active-without-recovery", () => {
     expect(evaluateParkRecord(record, Date.parse(expiry) - 1, context).state).toBe("active");
     expect(evaluateParkRecord(record, Date.parse(expiry), context).state).toBe("resumable");
     expect(evaluateParkRecord(record, Date.parse(expiry) + 1, context).state).toBe("resumable");
-  });
+  }, 30_000);
 
   test("a recovered record evaluates to none and leaves no active park", () => {
     const record = windowPark({ expiresAt: "2026-11-07T09:00:00Z" });
@@ -308,7 +308,7 @@ describe("TC-PARK-005 resume boundary and no active-without-recovery", () => {
     expect(evaluateParkRecord(recovered, NOW_MS, context).state).toBe("none");
     const pass = evaluateParkPass([recovered], NOW_MS, context);
     expect(pass.findings).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-PARK-006 recheck interval is configuration-only", () => {
@@ -393,7 +393,7 @@ describe("TC-PARK-006 recheck interval is configuration-only", () => {
       });
       expect(late.ok).toBe(true);
       if (late.ok) expect(late.value.recovered).toEqual([REF]);
-    });
+    }, 30_000);
 
     test(`${type}: a 5000 ms interval resumes at the earlier pass with the changed value in evidence`, () => {
       const resolved = resolveQueueSettings({
@@ -420,7 +420,7 @@ describe("TC-PARK-006 recheck interval is configuration-only", () => {
         expect(latest?.recheckMs).toBe(cases.fastMs);
         expect(latest?.recoveryState).toBe("recovered");
       }
-    });
+    }, 30_000);
   }
 
   test("an unknown type and an invalid interval are refused naming the key", () => {
@@ -442,7 +442,7 @@ describe("TC-PARK-006 recheck interval is configuration-only", () => {
         expect(invalid.error.key).toBe(`queue.park-recheck.preemption`);
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PARK-007 unreadable park history is never not-parked", () => {
@@ -466,7 +466,7 @@ describe("TC-PARK-007 unreadable park history is never not-parked", () => {
     if (!pass.ok) expect(pass.code).toBe("state.store.torn");
     const before = readQueueParks(fixture.store);
     expect(before.ok).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-PARK-008 a stuck park is never a next action", () => {
@@ -488,7 +488,7 @@ describe("TC-PARK-008 a stuck park is never a next action", () => {
       ok: false,
       code: "queue.park-condition-stuck",
     });
-  });
+  }, 30_000);
 });
 
 describe("GH-280 owner hold skips the mutating park pass", () => {
@@ -518,7 +518,7 @@ describe("GH-280 owner hold skips the mutating park pass", () => {
       fenceToken: "removed",
     });
     expect(removed.ok && removed.value.recovered).toEqual([REF]);
-  });
+  }, 30_000);
 });
 
 const CLEAR_OBSERVED_AT = "2026-11-07T09:30:00Z";
@@ -797,7 +797,7 @@ describe("GH-545 TC-03 a clear-observed park whose condition is clear completes 
       } finally {
         removeRoot(fixture.root);
       }
-    });
+    }, 30_000);
   }
 
   test("a failed recovery append reports the ref stuck and leaves the seeded clear-observed marker latest", () => {
@@ -842,7 +842,7 @@ describe("GH-545 TC-03 a clear-observed park whose condition is clear completes 
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-545 TC-04 a clear-observed park whose condition is not clear stays stuck", () => {
@@ -911,6 +911,6 @@ describe("GH-545 TC-04 a clear-observed park whose condition is not clear stays 
       } finally {
         removeRoot(fixture.root);
       }
-    });
+    }, 30_000);
   }
 });

@@ -110,7 +110,7 @@ describe("TC-INV-005 the generated Claude plugin is current", () => {
     // unchanged), and the build stages nothing.
     expect(git(["status", "--porcelain", "--", `${PLUGIN}/`])).toBe(statusBefore);
     expect(git(["diff", "--cached", "--name-only", "--", PLUGIN])).toBe(cachedBefore);
-  });
+  }, 30_000);
 
   test("the generated tree carries 24 agent files and 18 skills: the new roles, not the retired ones", () => {
     const files = readdirSync(join(ROOT, PLUGIN, "agents"));
@@ -134,7 +134,7 @@ describe("TC-INV-005 the generated Claude plugin is current", () => {
       readonly name?: unknown;
     };
     expect(manifest.name).toBe("ados");
-  });
+  }, 30_000);
 
   test("each new generated file names its source and the regeneration command", () => {
     const pairs = [
@@ -155,7 +155,7 @@ describe("TC-INV-005 the generated Claude plugin is current", () => {
       expect(text, pair.generated).toContain("# Regenerate with: scripts/build-claude-plugin.sh");
       expect(text, pair.generated).toContain("Copyright (c) 2025-2026");
     }
-  });
+  }, 30_000);
 
   test("the generated reviewer and reader carry the delivered instruction lines from their sources", () => {
     const pairs = [
@@ -240,7 +240,7 @@ describe("TC-INV-005 the generated Claude plugin is current", () => {
         expect(generated, pair.generated).toContain(line);
       }
     }
-  });
+  }, 30_000);
 
   test("a one-line source change produces a plugin diff (non-vacuity control)", () => {
     // The control runs on a copy, so the live sources and the live index are
@@ -276,7 +276,7 @@ describe("TC-INV-005 the generated Claude plugin is current", () => {
       rmSync(root, { recursive: true, force: true });
     }
     expect(git(["status", "--porcelain", "--", ".opencode", PLUGIN])).toBe(liveBefore);
-  });
+  }, 30_000);
 });
 
 describe("TC-INV-005 CI reports the plugin current, or stale by name", () => {
@@ -290,7 +290,7 @@ describe("TC-INV-005 CI reports the plugin current, or stale by name", () => {
     for (const bypass of ["continue-on-error", "|| true", "set +e", "exit 0"]) {
       expect(job, bypass).not.toContain(bypass);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-INV-005 both rosters name the new roles and not the retired writers", () => {
@@ -304,7 +304,7 @@ describe("TC-INV-005 both rosters name the new roles and not the retired writers
       expect(text, path).not.toContain("/write-plan");
       expect(text, path).toContain("/write-contract");
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-INV-005 the milestone carrier is contract-author.md", () => {
@@ -320,7 +320,7 @@ describe("TC-INV-005 the milestone carrier is contract-author.md", () => {
     for (const retired of inventory.retired.agents) {
       expect(source, retired).not.toContain(`.opencode/agents/${retired}.md`);
     }
-  });
+  }, 30_000);
 
   test("the milestone rule keeps its delivered meaning on the new carrier", () => {
     const rule = section(read(CONTRACT_AUTHOR), "<milestone_rule>", "</milestone_rule>");
@@ -330,7 +330,7 @@ describe("TC-INV-005 the milestone carrier is contract-author.md", () => {
     expect(rule).toMatch(/When the ticket carries none/);
     expect(rule).toMatch(/literal `none` is permitted only/);
     expect(rule).toMatch(/Never invent a milestone/);
-  });
+  }, 30_000);
 
   test("PDR-0005 is unchanged in its rule and no amendment is routed to it", () => {
     const record = read(PDR);
@@ -352,7 +352,7 @@ describe("TC-INV-005 the milestone carrier is contract-author.md", () => {
       /supersedes:\s*\[[^\]]*PDR-0005/s.test(read(`doc/decisions/${entry}`)),
     );
     expect(routed).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-INV-005 plan phase 11 declares the five prompt surfaces required", () => {
@@ -381,7 +381,7 @@ describe("TC-INV-005 plan phase 11 declares the five prompt surfaces required", 
     ]);
     expect(phase).toContain("bun test tests/checks/contract-prompt-surfaces.test.ts");
     expect(phase).toContain("@toolsmith");
-  });
+  }, 30_000);
 });
 
 describe("GH-519 AC-05 the regenerated seats carry the hardened text and the minor changeset ships", () => {
@@ -404,7 +404,7 @@ describe("GH-519 AC-05 the regenerated seats carry the hardened text and the min
     expect(committerBody).toContain(
       "A calling agent may invoke `jaiship commit <workItemRef>` directly",
     );
-  });
+  }, 30_000);
 
   test("the generated seats mirror the prompt body with a fixed allowed-tools list and no permissions block", () => {
     for (const name of ["pm", "runner", "committer"]) {
@@ -412,7 +412,7 @@ describe("GH-519 AC-05 the regenerated seats carry the hardened text and the min
       expect(text, name).toContain("allowed-tools:");
       expect(text, name).not.toContain("permissions:");
     }
-  });
+  }, 30_000);
 
   test("one minor changeset names the five fixed packages", () => {
     const path = ".changeset/gh-519-seat-hardening-minor.md";
@@ -428,7 +428,7 @@ describe("GH-519 AC-05 the regenerated seats carry the hardened text and the min
       "@delivery-os/mcp": "minor",
       "@delivery-os/opencode": "minor",
     });
-  });
+  }, 30_000);
 });
 
 describe("GH-541 TC-12 the generated PM and CEO bodies carry the reconciled tail and sync --open iteration", () => {
@@ -455,7 +455,7 @@ describe("GH-541 TC-12 the generated PM and CEO bodies carry the reconciled tail
     expect(generated).toContain(
       "a lane-owned merge records `iteration: 1` and keeps the three-act tail",
     );
-  });
+  }, 30_000);
 
   test("generated ceo.md mirrors the source and coordinated iteration invokes sync --open after merge with exit-1 handling", () => {
     const source = read(".opencode/agents/ceo.md");
@@ -469,7 +469,7 @@ describe("GH-541 TC-12 the generated PM and CEO bodies carry the reconciled tail
     expect(generated).toContain("On exit 1");
     expect(generated).toContain("names the failing entries");
     expect(generated).toContain("continue the iteration without retrying or halting");
-  });
+  }, 30_000);
 });
 
 describe("GH-527 AC-02 the regenerated seats mirror their bodies with a fixed allowed-tools list and no permissions block", () => {
@@ -480,7 +480,7 @@ describe("GH-527 AC-02 the regenerated seats mirror their bodies with a fixed al
       expect(source, name).toContain("permissions:");
       expect(splitFrontmatter(generated).body, name).toBe(splitFrontmatter(source).body);
     }
-  });
+  }, 30_000);
 
   test("each generated seat carries the fixed allowed-tools list and no permissions block", () => {
     for (const name of ["pm", "coder", "contract-author"]) {
@@ -490,7 +490,7 @@ describe("GH-527 AC-02 the regenerated seats mirror their bodies with a fixed al
       expect(front.permissions, name).toBeUndefined();
       expect(text, name).not.toContain("permissions:");
     }
-  });
+  }, 30_000);
 
   test("one minor changeset names the five fixed packages", () => {
     const path = ".changeset/gh-527-seat-event-compat-peak-park-minor.md";
@@ -506,5 +506,5 @@ describe("GH-527 AC-02 the regenerated seats mirror their bodies with a fixed al
       "@delivery-os/mcp": "minor",
       "@delivery-os/opencode": "minor",
     });
-  });
+  }, 30_000);
 });

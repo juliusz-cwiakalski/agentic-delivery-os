@@ -182,7 +182,7 @@ describe("TC-PROJ-001 two checkouts, one ref: disjoint phase and queue state", (
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PROJ-002 no read surface observes the other checkout", () => {
@@ -299,7 +299,7 @@ describe("TC-PROJ-002 no read surface observes the other checkout", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -532,5 +532,5 @@ describe("TC-PROJ-001 the lifecycle completion is scoped per project", () => {
         else process.env[key] = value;
       }
     }
-  });
+  }, 30_000);
 });

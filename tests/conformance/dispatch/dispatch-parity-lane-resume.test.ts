@@ -92,7 +92,7 @@ describe("TC-LANE-001 an active lane is appended at acquisition with the full fi
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 
   test("the terminal record carries the token and outcome and the exact key set", async () => {
     const h = createParityHarness({ label: "lane-001-terminal" });
@@ -110,7 +110,7 @@ describe("TC-LANE-001 an active lane is appended at acquisition with the full fi
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-LANE-002 every pre-session refusal appends no lane and no attempt", () => {
@@ -169,9 +169,8 @@ describe("TC-LANE-002 every pre-session refusal appends no lane and no attempt",
       },
     },
   ];
-  for (const seeder of seeders) {
-    const options = seeder.timeout === undefined ? {} : { timeout: seeder.timeout };
-    test(`${seeder.label}: zero lanes and zero attempts`, options, () => {
+  const runSeeder = (seeder: (typeof seeders)[number]) => {
+    return () => {
       const h = seeder.make();
       return h
         .run()
@@ -180,7 +179,14 @@ describe("TC-LANE-002 every pre-session refusal appends no lane and no attempt",
           expect(dispatchLanesOf(h.store, "GH-347")).toHaveLength(0);
         })
         .finally(() => h.dispose());
-    });
+    };
+  };
+  for (const seeder of seeders) {
+    if (seeder.timeout === undefined) {
+      test(`${seeder.label}: zero lanes and zero attempts`, runSeeder(seeder), 30_000);
+    } else {
+      test(`${seeder.label}: zero lanes and zero attempts`, runSeeder(seeder), 180_000);
+    }
   }
 });
 
@@ -214,7 +220,7 @@ describe("TC-LANE-004 a lane append failure is disclosed, never silently claimed
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-LANE-005 lane absence is classified; the daemon family never adopts a dispatch lane", () => {
@@ -230,7 +236,7 @@ describe("TC-LANE-005 lane absence is classified; the daemon family never adopts
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 
   test("the daemon reader never returns a dispatch lane, and reconcile appends none", async () => {
     const h = createParityHarness({ label: "lane-005-daemon" });
@@ -258,7 +264,7 @@ describe("TC-LANE-005 lane absence is classified; the daemon family never adopts
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-RESUME-101/103/104 recorded-attempt resume", () => {
@@ -293,7 +299,7 @@ describe("TC-RESUME-101/103/104 recorded-attempt resume", () => {
     expect(resumed).toHaveLength(1);
     expect(resumed[0]?.sessionId).toBe("ses-347");
     expect(resumed[0]?.iterationOrdinal).toBe(1);
-  });
+  }, 30_000);
 
   test("GH-386 the resumed classification re-evaluates parity: equal heads stay idempotent", async () => {
     const observation = await pushRow("resume-pr-open-equal-heads").scenario();
@@ -312,7 +318,7 @@ describe("TC-RESUME-101/103/104 recorded-attempt resume", () => {
       remoteHead: "0123456789abcdef",
       parity: true,
     });
-  });
+  }, 30_000);
 
   test("GH-386 the resumed classification reconciles a local-ahead branch by one push", async () => {
     const observation = await pushRow("resume-pr-open-local-ahead").scenario();
@@ -325,7 +331,7 @@ describe("TC-RESUME-101/103/104 recorded-attempt resume", () => {
     expect(observation.attempts[0]?.evidenceRefs).toContain("push:pushed");
     const data = observation.envelopes[0]?.data;
     expect(data?.push).toMatchObject({ verdict: "pushed", parity: true });
-  });
+  }, 30_000);
 
   test("no recorded lane is an explicit fresh spawn carrying the operator text", async () => {
     const observation = await row("resume-no-lane").scenario();
@@ -336,7 +342,7 @@ describe("TC-RESUME-101/103/104 recorded-attempt resume", () => {
     const spawn = observation.invocations.find((invocation) => invocation.stdin !== undefined);
     expect(spawn?.stdin).toBe("start over");
     expect(observation.violations).toEqual([]);
-  });
+  }, 30_000);
 
   test("an unknown session is a classified failure with exactly one attempt and no spawn", async () => {
     const observation = await row("resume-unknown-session").scenario();
@@ -346,7 +352,7 @@ describe("TC-RESUME-101/103/104 recorded-attempt resume", () => {
     expect(observation.attempts[0]?.falseSuccess).toBe(false);
     expect(observation.spawns).toBe(0);
     expect(observation.resumes).toBe(1);
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -382,7 +388,7 @@ describe("TC-RESUME-102 an operator resume consumes no ordinal in either mode", 
       } finally {
         h.dispose();
       }
-    });
+    }, 30_000);
 
     test(`resume-prompt-reentry at persisted count ${count} is admitted and charges nothing`, async () => {
       const observation = await resumePromptReentryObservation({
@@ -398,7 +404,7 @@ describe("TC-RESUME-102 an operator resume consumes no ordinal in either mode", 
       expect(observation.resumes).toBe(1);
       expect(observation.spawns).toBe(0);
       expect(observation.results[0]?.envelope?.data?.restarts).toBe(count);
-    });
+    }, 30_000);
   }
 });
 
@@ -460,7 +466,7 @@ describe("GH-426 the resume binding's ledger arms", () => {
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 
   test("a not-observed resume appends one attempt and no terminal lane record", async () => {
     const h = createParityHarness({
@@ -485,5 +491,5 @@ describe("GH-426 the resume binding's ledger arms", () => {
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 });

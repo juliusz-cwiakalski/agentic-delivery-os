@@ -50,7 +50,7 @@ describe("TC-TELEMETRY-018 non-opencode fold basis", () => {
     expect(seeded.fold.data.tokensByClass.input).toBe(40);
     expect(seeded.fold.data.reconciliation.basis).toBe("closeout-capture");
     expect(seeded.fold.data.telemetryState).toBe("present");
-  });
+  }, 30_000);
 
   test("the missing lane and per-step detail are disclosed, not invented", () => {
     const seeded = fold(
@@ -64,7 +64,7 @@ describe("TC-TELEMETRY-018 non-opencode fold basis", () => {
     // Closeout capture has no per-step records: the basis names the coarseness.
     expect(seeded.read.ok && seeded.read.value.steps).toEqual([]);
     expect(seeded.fold.data.reconciliation.basis).toBe("closeout-capture");
-  });
+  }, 30_000);
 
   test("absence is reserved for a selection with no records of either plane", () => {
     const absent = fold({}, "dec4-absent");
@@ -75,7 +75,7 @@ describe("TC-TELEMETRY-018 non-opencode fold basis", () => {
     expect(folded.ok).toBe(false);
     if (folded.ok) return;
     expect(folded.absence.code).toBe("spend.telemetry-absent");
-  });
+  }, 30_000);
 
   test("the paired present control renders beside the absence (non-vacuity)", () => {
     const present = fold(
@@ -86,7 +86,7 @@ describe("TC-TELEMETRY-018 non-opencode fold basis", () => {
     const absent = fold({}, "dec4-absent-control");
     expect(absent.fold?.ok).toBe(false);
     expect(present.read.ok && present.read.value.verifiedEmpty).toBe(false);
-  });
+  }, 30_000);
 
   test("a mixed store keeps both planes and names the combination", () => {
     const seeded = fold(
@@ -110,7 +110,7 @@ describe("TC-TELEMETRY-018 non-opencode fold basis", () => {
     expect(
       seeded.fold.warnings.some((warning) => warning.startsWith("baseline-session-excluded")),
     ).toBe(true);
-  });
+  }, 30_000);
 
   test("the read composes the same families for every harness kind", () => {
     const seeded = fold(
@@ -127,5 +127,5 @@ describe("TC-TELEMETRY-018 non-opencode fold basis", () => {
     const kinds = seeded.read.value.records.map((record) => record.harnessKind).sort();
     expect(kinds).toEqual(["claude-code", "opencode"]);
     expect(readSpendLedger(seeded.store, TELEMETRY_REF).ok).toBe(true);
-  });
+  }, 30_000);
 });

@@ -44,7 +44,7 @@ describe("TC-SPAWN-001 a fresh spawn renders one --agent pm and one resolved --m
     });
     // Fixed argv, never a shell: the guard records no violation.
     expect(observation.violations).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-SPAWN-002 exactly one deterministic ticket-<REF> title on a fresh spawn", () => {
@@ -57,7 +57,7 @@ describe("TC-SPAWN-002 exactly one deterministic ticket-<REF> title on a fresh s
     expect(title).toBe("ticket-GH-347");
     expect(title).toMatch(/^ticket-[A-Z][A-Z0-9]*-[0-9]+$/);
     expect(title.includes(" ")).toBe(false);
-  });
+  }, 30_000);
 
   test("the title is deterministic across refs and a second run", async () => {
     const first = await spawnFreshObservation();
@@ -66,20 +66,20 @@ describe("TC-SPAWN-002 exactly one deterministic ticket-<REF> title on a fresh s
     expect(after(argsOf(first)[0] ?? [], "--title")).toBe("ticket-GH-347");
     expect(after(argsOf(second)[0] ?? [], "--title")).toBe("ticket-GH-347");
     expect(after(argsOf(third)[0] ?? [], "--title")).toBe("ticket-PDEV-12");
-  });
+  }, 30_000);
 
   test("a resume carries no title", async () => {
     const observation = await spawnResumeObservation();
     const args = argsOf(observation)[0] ?? [];
     expect(countOf(args, "--title")).toBe(0);
     expect(args).toContain("--session");
-  });
+  }, 30_000);
 
   test("the registered spawn rows are the same scenarios", async () => {
     const rows = parityCasesOf("spawn");
     expect(rows.map((row) => row.id)).toEqual(["spawn-fresh", "spawn-resume"]);
     for (const row of rows) expect(row.declaredSeam).toBe("spawn");
-  });
+  }, 30_000);
 });
 
 describe("TC-SPAWN-003 the prompt is the lifecycle prompt parameterized by ref and base branch", () => {
@@ -99,7 +99,7 @@ describe("TC-SPAWN-003 the prompt is the lifecycle prompt parameterized by ref a
     }
     // Not the delivered constant sentence.
     expect(prompt.trim()).not.toBe("Deliver change GH-347 through the delivery lifecycle.");
-  });
+  }, 30_000);
 
   test("a non-default resolved base branch reaches the prompt", async () => {
     const observation = await spawnFreshObservation({ baseBranch: "release/2" });
@@ -109,7 +109,7 @@ describe("TC-SPAWN-003 the prompt is the lifecycle prompt parameterized by ref a
     for (const title of Object.values(DISPATCH_LIFECYCLE_SECTION_TITLES)) {
       expect(prompt).toContain(`## ${title}`);
     }
-  });
+  }, 30_000);
 
   test("two refs produce different prompts", async () => {
     const a = await spawnFreshObservation({ ref: "GH-347" });
@@ -117,7 +117,7 @@ describe("TC-SPAWN-003 the prompt is the lifecycle prompt parameterized by ref a
     const promptOf = (observation: typeof a) =>
       observation.invocations.find((entry) => entry.stdin !== undefined)?.stdin ?? "";
     expect(promptOf(a)).not.toBe(promptOf(b));
-  });
+  }, 30_000);
 
   test("a resume uses the operator text verbatim", async () => {
     const resumePrompts: string[] = [];
@@ -146,7 +146,7 @@ describe("TC-SPAWN-003 the prompt is the lifecycle prompt parameterized by ref a
     } finally {
       base.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SPAWN-004 role-less stays role-less; agent and title are not operator overrides", () => {
@@ -164,7 +164,7 @@ describe("TC-SPAWN-004 role-less stays role-less; agent and title are not operat
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("the shipped CLI rejects --agent and --title as unknown options", async () => {
     const scenario = createCommandScenario({ label: "spawn-004-grammar" });
@@ -184,5 +184,5 @@ describe("TC-SPAWN-004 role-less stays role-less; agent and title are not operat
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

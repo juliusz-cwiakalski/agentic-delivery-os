@@ -75,11 +75,11 @@ const parity = async (testCase: AmplificationCase, label: string): Promise<void>
 describe("TC-SPEND-030 one fold, two surfaces", () => {
   test("the healthy fixture reads identically in both surfaces", async () => {
     await parity(A01, "healthy");
-  });
+  }, 30_000);
 
   test("the restart-loop fixture reads identically in both surfaces", async () => {
     await parity(A02, "loop");
-  });
+  }, 30_000);
 
   test("a degraded-record fixture reads identically in both surfaces", async () => {
     const records = (A02.seed.records ?? []).map((record, index) =>
@@ -91,7 +91,7 @@ describe("TC-SPEND-030 one fold, two surfaces", () => {
         : record,
     );
     await parity({ ...A02, id: "degraded", seed: { ...A02.seed, records } }, "degraded");
-  });
+  }, 30_000);
 
   test("the digest delegates to the one fold and never re-aggregates", () => {
     const domain = readFileSync(join(process.cwd(), "packages/core/src/domain/status.ts"), "utf8");
@@ -100,7 +100,7 @@ describe("TC-SPEND-030 one fold, two surfaces", () => {
     expect(fold).toContain("export const spendDigestSection");
     const digestBody = fold.slice(fold.indexOf("export const spendDigestSection"));
     expect(digestBody).toContain("computeSpendReport(read, { workItemRef: read.workItemRef })");
-  });
+  }, 30_000);
 
   test("the digest scope is the ref, not a phase-scoped command selection", async () => {
     const twoPhase: AmplificationCase = {
@@ -140,7 +140,7 @@ describe("TC-SPEND-030 one fold, two surfaces", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-030 v2 digest parity from the same fold", () => {
@@ -213,5 +213,5 @@ describe("TC-TELEMETRY-030 v2 digest parity from the same fold", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 });

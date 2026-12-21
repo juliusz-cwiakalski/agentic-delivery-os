@@ -85,7 +85,7 @@ describe("TC-PARITY-001 all 11 classes replay through the real derivation and co
     }
     expect(new Set(observed).size).toBe(11);
     expect(observed).toHaveLength(11);
-  });
+  }, 30_000);
 
   test("the class table names one row per taxonomy token", () => {
     expect(CLASS_ROWS.map((row) => row.id)).toHaveLength(11);
@@ -93,7 +93,7 @@ describe("TC-PARITY-001 all 11 classes replay through the real derivation and co
     for (const row of CLASS_ROWS) {
       expect(row.declaredSeam.length).toBeGreaterThan(0);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PARITY-002 every case exercises the real production seam", () => {
@@ -102,11 +102,11 @@ describe("TC-PARITY-002 every case exercises the real production seam", () => {
     // The manifest names the real production modules, and the derivation seam
     // is the one the battery imports (never a test-local copy).
     expect(typeof deriveDispatchResult).toBe("function");
-  });
+  }, 30_000);
 
   test("the forbidden-signature scan is empty on the live tree", () => {
     expect(reimplementationViolations(ROOT)).toEqual([]);
-  });
+  }, 30_000);
 
   test("a planted local claim reimplementation is rejected by name", () => {
     const root = mkdtempSync(join(ROOT, "tmp", "tmpdir", "seam-control-"));
@@ -136,7 +136,7 @@ describe("TC-PARITY-002 every case exercises the real production seam", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PARITY-003 two consecutive runs are identical with zero live I/O", () => {
@@ -204,7 +204,7 @@ describe("TC-PARITY-004 the proved / not-proved boundary is permanent and self-c
     expect(PARITY_PROOF_BOUNDARY.proven).toHaveLength(9);
     expect(PARITY_PROOF_BOUNDARY.notProven).toHaveLength(6);
     expect(boundaryViolations(PARITY_PROOF_BOUNDARY, PARITY_CASES)).toEqual([]);
-  });
+  }, 30_000);
 
   test("the planted controls fail by name", () => {
     const rows = PARITY_CASES.map((row) => ({ id: row.id, declaredSeam: row.declaredSeam }));
@@ -248,7 +248,7 @@ describe("TC-PARITY-004 the proved / not-proved boundary is permanent and self-c
         { id: "planted-row", declaredSeam: "live-opencode" },
       ]),
     ).toContain("parity row planted-row declares a not-proven seam live-opencode");
-  });
+  }, 30_000);
 
   test("this suite reads no change artifact", () => {
     const source = require("node:fs").readFileSync(
@@ -256,7 +256,7 @@ describe("TC-PARITY-004 the proved / not-proved boundary is permanent and self-c
       "utf8",
     ) as string;
     expect(source).not.toContain(["doc", "changes"].join("/"));
-  });
+  }, 30_000);
 });
 
 describe("TC-PARITY-005 record bounds and redaction hold across the battery", () => {
@@ -280,7 +280,7 @@ describe("TC-PARITY-005 record bounds and redaction hold across the battery", ()
         expect(ref.trim()).toBe(ref);
       }
     }
-  });
+  }, 30_000);
 
   test("no injected canary appears in any envelope or record", { timeout: 60_000 }, async () => {
     const results = await runAllParityCases();

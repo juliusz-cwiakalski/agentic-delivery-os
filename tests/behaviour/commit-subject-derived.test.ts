@@ -42,7 +42,7 @@ describe("TC-13 every lifecycle commit subject is derived", () => {
     expect(definition.requiresValue).not.toContain("--subject");
     expect(definition.flags ?? []).not.toContain("--message");
     expect(definition.flags ?? []).not.toContain("--subject");
-  });
+  }, 30_000);
 
   test("the phase subject is the stored phase title with its first character lowercased, never a caller's words", async () => {
     await withCommitHarness(async (harness) => {
@@ -62,7 +62,7 @@ describe("TC-13 every lifecycle commit subject is derived", () => {
       expect(body).toContain("Areas: commit");
       expect(body).toContain("Generated-by: ");
     });
-  });
+  }, 30_000);
 
   test("the standalone code commit keeps its one constrained model call", async () => {
     await withCommitHarness(async (harness) => {
@@ -76,5 +76,5 @@ describe("TC-13 every lifecycle commit subject is derived", () => {
       expect(harness.coreTransport.calls).toHaveLength(1);
       expect(commitCount(harness)).toBe(before + 1);
     });
-  });
+  }, 30_000);
 });

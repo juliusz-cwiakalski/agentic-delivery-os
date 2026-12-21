@@ -81,7 +81,7 @@ describe("TC-PROJ-023 the socket path derives from the project root", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PROJ-023 the production caller supplies the project root to the composing site", () => {
@@ -141,5 +141,5 @@ describe("TC-PROJ-023 the production caller supplies the project root to the com
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });

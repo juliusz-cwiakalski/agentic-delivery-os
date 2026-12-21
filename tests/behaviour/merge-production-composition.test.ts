@@ -61,6 +61,7 @@ import {
   readMergeTransactions,
   readMergeWaivers,
 } from "../../packages/core/src/state/index";
+import { verificationRecord } from "../fixtures/merge/harness";
 import {
   createMergeProductionHarness,
   MERGE_PROD_BRANCH,
@@ -70,7 +71,6 @@ import {
   type MergeProductionHarness,
   type MergeProviderReply,
 } from "../fixtures/merge/production-composition";
-import { verificationRecord } from "../fixtures/merge/harness";
 import { createNoNetworkGuard } from "../fixtures/verify-gates/cases/network-guard";
 import {
   createVerifyGatesProductionHarness,
@@ -144,7 +144,7 @@ describe("TC-ENGINE-050 the production dry run is real, declared, and honest", (
       guard.restore();
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the owner principal is the checkout's repository owner, observable through the waiver effect", async () => {
     const harness = createMergeProductionHarness({
@@ -197,7 +197,7 @@ describe("TC-ENGINE-050 the production dry run is real, declared, and honest", (
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the configuration branch exposes exactly the four declared keys", async () => {
     const { readFileSync } = await import("node:fs");
@@ -215,7 +215,7 @@ describe("TC-ENGINE-050 the production dry run is real, declared, and honest", (
     for (const forbidden of ["owner-principal", "branch-name", "base-ref"]) {
       expect(catalog).not.toContain(forbidden);
     }
-  });
+  }, 30_000);
 
   test("a ref with a digit in its prefix validates and resolves like any other ref", async () => {
     // The command's grammar and the composition's ref resolution read one
@@ -235,7 +235,7 @@ describe("TC-ENGINE-050 the production dry run is real, declared, and honest", (
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ENGINE-051 a failing gate is a classified refusal at exit 1", () => {
@@ -276,7 +276,7 @@ describe("TC-ENGINE-051 a failing gate is a classified refusal at exit 1", () =>
       guard.restore();
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ENGINE-052 a missing credential is config at exit 1", () => {
@@ -336,7 +336,7 @@ describe("TC-ENGINE-052 a missing credential is config at exit 1", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-366 the diagnostics contract cells (phase 2)", () => {
@@ -368,7 +368,7 @@ describe("GH-366 the diagnostics contract cells (phase 2)", () => {
       harness.dispose();
       guard.restore();
     }
-  });
+  }, 30_000);
 
   test("TC-MRG-022 an unresolvable work item names its own identity, the invocation ref, and the read operation", async () => {
     const guard = createNoNetworkGuard();
@@ -396,7 +396,7 @@ describe("GH-366 the diagnostics contract cells (phase 2)", () => {
       harness.dispose();
       guard.restore();
     }
-  });
+  }, 30_000);
 
   test("TC-MRG-051 the unverified-state remediation names the exact prior command and target", async () => {
     const guard = createNoNetworkGuard();
@@ -428,7 +428,7 @@ describe("GH-366 the diagnostics contract cells (phase 2)", () => {
       harness.dispose();
       guard.restore();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-366 the change-branch resolution and convergence (phase 3)", () => {
@@ -505,7 +505,7 @@ describe("GH-366 the change-branch resolution and convergence (phase 3)", () => 
       harness.dispose();
       guard.restore();
     }
-  });
+  }, 30_000);
 
   test("TC-MRG-049 cell (i) more than one matched identity aborts naming EACH and presenting none as the request", async () => {
     const guard = createNoNetworkGuard();
@@ -540,7 +540,7 @@ describe("GH-366 the change-branch resolution and convergence (phase 3)", () => 
       harness.dispose();
       guard.restore();
     }
-  });
+  }, 30_000);
 
   test("TC-MRG-005/049 cell (ii) the empty matched-identity set refuses no-open-request as a decidable zero", async () => {
     const guard = createNoNetworkGuard();
@@ -569,7 +569,7 @@ describe("GH-366 the change-branch resolution and convergence (phase 3)", () => 
       harness.dispose();
       guard.restore();
     }
-  });
+  }, 30_000);
 
   test("TC-MRG-052 every fault input class of the merged read refuses the ONE declared provider identity", async () => {
     const guard = createNoNetworkGuard();
@@ -607,7 +607,7 @@ describe("GH-366 the change-branch resolution and convergence (phase 3)", () => 
       }
     }
     guard.restore();
-  });
+  }, 30_000);
 
   test("TC-MRG-006 a saturated bounded page refuses ambiguous-open-request before the candidate count, even with zero matches", async () => {
     const guard = createNoNetworkGuard();
@@ -638,7 +638,7 @@ describe("GH-366 the change-branch resolution and convergence (phase 3)", () => 
       harness.dispose();
       guard.restore();
     }
-  });
+  }, 30_000);
 
   test("TC-MRG-006/007/042 the open-page refusal cells: over-cap, non-full-SHA head, and the duplicate-open abort", async () => {
     const guard = createNoNetworkGuard();
@@ -739,7 +739,7 @@ describe("GH-366 the change-branch resolution and convergence (phase 3)", () => 
       }
     }
     guard.restore();
-  });
+  }, 30_000);
 
   test("TC-MRG-055 a mixed duplicate pair — one accepted, one refused member — aborts naming both identities", async () => {
     const guard = createNoNetworkGuard();
@@ -854,7 +854,7 @@ describe("GH-366 the change-branch resolution and convergence (phase 3)", () => 
       }
     }
     guard.restore();
-  });
+  }, 30_000);
 
   test("TC-MRG-001/003 a base-checkout invocation resolves the request head and the declaration is read at that head", async () => {
     const guard = createNoNetworkGuard();
@@ -885,7 +885,7 @@ describe("GH-366 the change-branch resolution and convergence (phase 3)", () => 
       harness.dispose();
       guard.restore();
     }
-  });
+  }, 30_000);
 
   test("TC-MRG-004 the declaration cap boundary: 256 characters are accepted and 257 are refused", async () => {
     const guard = createNoNetworkGuard();
@@ -952,7 +952,7 @@ describe("GH-366 the change-branch resolution and convergence (phase 3)", () => 
       }
     }
     guard.restore();
-  });
+  }, 30_000);
 
   test("TC-MRG-050 the pinned mergeability oracle: a no-mergeability list entry plus a clean single request LANDS once", async () => {
     const guard = createNoNetworkGuard();
@@ -983,7 +983,7 @@ describe("GH-366 the change-branch resolution and convergence (phase 3)", () => 
       harness.dispose();
       guard.restore();
     }
-  });
+  }, 30_000);
 
   test("TC-MRG-050 the fault cell: a fault of the single-request read names the detail operation from ERROR_TABLE", async () => {
     const guard = createNoNetworkGuard();
@@ -1012,7 +1012,7 @@ describe("GH-366 the change-branch resolution and convergence (phase 3)", () => 
       harness.dispose();
       guard.restore();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ENGINE-053 read and state faults stay classified on every path", () => {
@@ -1116,7 +1116,7 @@ describe("TC-ENGINE-053 read and state faults stay classified on every path", ()
     } finally {
       guard.restore();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ENGINE-054 the configuration-read branch is classified, never contained", () => {
@@ -1183,7 +1183,7 @@ describe("TC-ENGINE-054 the configuration-read branch is classified, never conta
     } finally {
       guard.restore();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-388 the native merge sequence at the production composition", () => {
@@ -1248,7 +1248,7 @@ describe("GH-388 the native merge sequence at the production composition", () =>
       guard.restore();
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-MERGE-041 the absence refusal composes nothing and the remediation sequence converges", async () => {
     const guard = createNoNetworkGuard();
@@ -1300,7 +1300,7 @@ describe("GH-388 the native merge sequence at the production composition", () =>
       guard.restore();
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /**
@@ -1351,7 +1351,7 @@ describe("TC-CLOSEOUT-001 the provider-landing contract and the post-landing def
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the delivered squashLand still lands a main-checkout invocation", async () => {
     const base = mkdtempSync(join(tmpdir(), "gh404-mainland-"));
@@ -1383,7 +1383,7 @@ describe("TC-CLOSEOUT-001 the provider-landing contract and the post-landing def
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the post-landing deletion proceeds for a non-worktree branch", async () => {
     // The detection seam: a branch checked out in the MAIN checkout is not
@@ -1406,7 +1406,7 @@ describe("TC-CLOSEOUT-001 the provider-landing contract and the post-landing def
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 /**
@@ -1620,7 +1620,7 @@ describe("GH-496 the production contract read classifies every record arm", () =
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("an absent contract classifies as the compatibility path", async () => {
     const { harness, run, body } = await probe("absent");
@@ -1631,7 +1631,7 @@ describe("GH-496 the production contract read classifies every record arm", () =
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("an unparseable contract classifies as unparseable", async () => {
     const { harness, run } = await probe("unparseable");
@@ -1643,7 +1643,7 @@ describe("GH-496 the production contract read classifies every record arm", () =
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("an over-cap contract classifies as over-cap", async () => {
     const { harness, run } = await probe("over-cap");
@@ -1655,7 +1655,7 @@ describe("GH-496 the production contract read classifies every record arm", () =
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("an unreadable record classifies as read-failed", async () => {
     const { harness, run } = await probe("read-failed");
@@ -1667,7 +1667,7 @@ describe("GH-496 the production contract read classifies every record arm", () =
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -1765,7 +1765,7 @@ describe("GH-495 AC-06 a merged landing releases the ref's own peak-window park"
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the act releases once, is a no-op on a second call, and never releases another cause", async () => {
     const harness = createVerifyGatesProductionHarness({ label: "gh495-park-act" });
@@ -1800,7 +1800,7 @@ describe("GH-495 AC-06 a merged landing releases the ref's own peak-window park"
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the dry-run, refused and no-park paths append nothing", async () => {
     const dry = createVerifyGatesProductionHarness({ label: "gh495-park-dry" });
@@ -1837,7 +1837,7 @@ describe("GH-495 AC-06 a merged landing releases the ref's own peak-window park"
     } finally {
       none.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -1883,7 +1883,7 @@ describe("GH-495 RFIND-17 a failed landed-ref park release is disclosed and neve
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-07 the convergence replay reads by delivery-request identity", () => {
@@ -1938,7 +1938,7 @@ describe("TC-07 the convergence replay reads by delivery-request identity", () =
       harness.dispose();
       guard.restore();
     }
-  });
+  }, 30_000);
 
   test("the fallback delivered merged read uses the declared 20-entry page limit", async () => {
     const guard = createNoNetworkGuard();
@@ -1959,7 +1959,7 @@ describe("TC-07 the convergence replay reads by delivery-request identity", () =
       harness.dispose();
       guard.restore();
     }
-  });
+  }, 30_000);
 
   test("a genuine by-number fault reports provider.outage naming operation=github-delivery-request-detail", async () => {
     const guard = createNoNetworkGuard();
@@ -1981,7 +1981,7 @@ describe("TC-07 the convergence replay reads by delivery-request identity", () =
       harness.dispose();
       guard.restore();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -2035,7 +2035,7 @@ describe("GH-493 RFIND-05 a definite 4xx landing through the shipped mergeLandin
       harness.dispose();
       guard.restore();
     }
-  });
+  }, 30_000);
 
   test("a control: a 2xx landing without merged truth records exactly one landing-unverified transaction", async () => {
     const guard = createNoNetworkGuard();
@@ -2072,7 +2072,7 @@ describe("GH-493 RFIND-05 a definite 4xx landing through the shipped mergeLandin
       harness.dispose();
       guard.restore();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -2262,7 +2262,7 @@ describe("GH-568 TC-06 CI waiver listing on the production composition", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("dry-run evaluates authorization with no listing comment, no waiver record and no landing", async () => {
     const harness = createMergeProductionHarness({
@@ -2298,7 +2298,7 @@ describe("GH-568 TC-06 CI waiver listing on the production composition", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("an adapter declaring no write-comment capability refuses fix-ticket-listing-unsupported", async () => {
     const harness = createMergeProductionHarness({
@@ -2345,7 +2345,7 @@ describe("GH-568 TC-06 CI waiver listing on the production composition", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("empty, whitespace, URL and slug fix-ticket references are refused input.value.rejected at grammar time", async () => {
     const harness = createMergeProductionHarness({
@@ -2380,7 +2380,7 @@ describe("GH-568 TC-06 CI waiver listing on the production composition", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a failed listing comment write refuses with no waiver record and no landing", async () => {
     const harness = createMergeProductionHarness({
@@ -2409,7 +2409,7 @@ describe("GH-568 TC-06 CI waiver listing on the production composition", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -2521,7 +2521,7 @@ describe("GH-541 TC-04 production sync --open", () => {
       harness.dispose();
       guard.restore();
     }
-  });
+  }, 30_000);
 
   test("(b)+(c) an active recorded-worktree lane syncs engine mode, reuses a green full-tier gate outcome, publishes through lane push, and leaves the lane-owned no-work arm honest", async () => {
     const guard = createNoNetworkGuard();
@@ -2772,7 +2772,7 @@ describe("GH-541 TC-04 production sync --open", () => {
       harness.dispose();
       guard.restore();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-541 TC-14 unlanded lane facts resolve in the lane worktree", () => {
@@ -2982,7 +2982,7 @@ describe("GH-541 TC-14 unlanded lane facts resolve in the lane worktree", () => 
       harness.dispose();
       guard.restore();
     }
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------

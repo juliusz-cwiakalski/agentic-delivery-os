@@ -40,11 +40,11 @@ import {
 import { dirname, join } from "node:path";
 
 import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
+import { type BrandIdentity, STATE_SCHEMA_VERSION } from "../../packages/core/src/contracts/index";
 import * as stepContracts from "../../packages/core/src/contracts/step";
-import { STATE_SCHEMA_VERSION, type BrandIdentity } from "../../packages/core/src/contracts/index";
 import { productionStateRoot } from "../fixtures/daemon/mount-harness";
-import { independentChecksum } from "../fixtures/state/harness";
 import { createRepository, git } from "../fixtures/projects/temp-repos";
+import { independentChecksum } from "../fixtures/state/harness";
 
 setDefaultTimeout(120_000);
 
@@ -508,7 +508,7 @@ describe("AC-13 security — recorded-outcome admission and actionable refusal",
     const telemetry = asRecord(dataOf(run).telemetry);
     expect(telemetry).toBeDefined();
     if (telemetry !== undefined) assertTelemetryRecordShape(telemetry);
-  });
+  }, 30_000);
 
   test("a recorded red outcome refuses naming the gate id, reason, RFIND- and next command with no event, commit or cited command", async () => {
     const scratch = createScratch("red");
@@ -531,7 +531,7 @@ describe("AC-13 security — recorded-outcome admission and actionable refusal",
     expect(existsSync(scratch.markerPath)).toBe(false);
     expect(readFileSync(scratch.eventsPath, "utf8")).toBe(eventsBefore);
     expect(headOf(scratch)).toBe(headBefore);
-  });
+  }, 30_000);
 
   test("an absent recorded outcome refuses change.ref.unresolved naming jaiship preflight with no event, commit or cited command", async () => {
     const scratch = createScratch("absent");
@@ -550,7 +550,7 @@ describe("AC-13 security — recorded-outcome admission and actionable refusal",
     expect(existsSync(scratch.markerPath)).toBe(false);
     expect(readFileSync(scratch.eventsPath, "utf8")).toBe(eventsBefore);
     expect(headOf(scratch)).toBe(headBefore);
-  });
+  }, 30_000);
 });
 
 describe("AC-13 security — bounded fence wait refusal writes nothing", () => {
@@ -593,7 +593,7 @@ describe("AC-13 security — bounded fence wait refusal writes nothing", () => {
     expect(ledgerFilesUnder(scratch.stateRoot)).toEqual(ledgersBefore);
     expect(readFileSync(scratch.eventsPath, "utf8")).toBe(eventsBefore);
     expect(headOf(scratch)).toBe(headBefore);
-  });
+  }, 30_000);
 });
 
 describe("AC-13 data and security — host-local command telemetry record", () => {
@@ -674,7 +674,7 @@ describe("AC-13 data and security — host-local command telemetry record", () =
       }
     };
     assertNoAbsolutePathOrSecretKey(record, "record");
-  });
+  }, 30_000);
 });
 
 describe("AC-13 data — 12 concurrent child writers on one scratch shard", () => {
@@ -831,5 +831,5 @@ describe("AC-13 data — 12 concurrent child writers on one scratch shard", () =
       expect(record.kind).toBe("commit.telemetry");
       expect(record.checksum).toBe(independentChecksum(record.payload));
     }
-  });
+  }, 30_000);
 });

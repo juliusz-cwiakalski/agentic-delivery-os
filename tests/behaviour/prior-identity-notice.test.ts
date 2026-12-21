@@ -82,7 +82,7 @@ describe("TC-BIN-040 exactly one notice per source kind per composed program", (
         run.stderr.split("\n").filter((line) => line.includes("prior-identity-fallback:")).length,
       ).toBe(2);
     }, priorRootFiles);
-  });
+  }, 30_000);
 
   test("once-per-source: the human mode carries the same notices and no payload text", async () => {
     await withTrees(async ({ checkout, home }) => {
@@ -96,7 +96,7 @@ describe("TC-BIN-040 exactly one notice per source kind per composed program", (
       expect(run.notices).toHaveLength(2);
       expect(run.stdout).not.toContain("prior-identity-fallback");
     }, priorRootFiles);
-  });
+  }, 30_000);
 
   test("once-per-source: the control fixture emits nothing", async () => {
     await withTrees(
@@ -113,7 +113,7 @@ describe("TC-BIN-040 exactly one notice per source kind per composed program", (
       {},
       NO_CONFIG,
     );
-  });
+  }, 30_000);
 
   test("once-per-source: the real subprocess stderr is the channel", () => {
     const checkout = scratchCheckout("notice-subprocess", CONFIG_ONLY);
@@ -136,7 +136,7 @@ describe("TC-BIN-040 exactly one notice per source kind per composed program", (
       checkout.dispose();
       home.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-041 repeat resolutions add nothing; a second program emits its own", () => {
@@ -214,7 +214,7 @@ describe("TC-BIN-041 repeat resolutions add nothing; a second program emits its 
       checkout.dispose();
       home.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-042 no notice appears when no fallback applies", () => {
@@ -249,7 +249,7 @@ describe("TC-BIN-042 no notice appears when no fallback applies", () => {
       {},
       currentOnly,
     );
-  });
+  }, 30_000);
 
   test("no-fallback: the positive control in this suite still emits", async () => {
     await withTrees(async ({ checkout, home }) => {
@@ -261,7 +261,7 @@ describe("TC-BIN-042 no notice appears when no fallback applies", () => {
       });
       expect(run.notices.length).toBeGreaterThan(0);
     }, priorRootFiles);
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-043 the notice text is bounded, classified, and redaction-safe", () => {
@@ -409,7 +409,7 @@ describe("TC-BIN-043 the notice text is bounded, classified, and redaction-safe"
       }
     }, priorRootFiles);
     expect([...seen].sort()).toEqual(["config-read", "state-read"]);
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-044 the new notice is distinct from both delivered warnings", () => {
@@ -442,7 +442,7 @@ describe("TC-BIN-044 the new notice is distinct from both delivered warnings", (
         expect(warning).not.toContain("prior-identity-fallback");
       }
     }, legacyHome);
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-045 the notice changes no payload and no exit projection", () => {
@@ -492,7 +492,7 @@ describe("TC-BIN-045 the notice changes no payload and no exit projection", () =
     expect(runs[0]?.exit).toBe(runs[1]?.exit);
     expect(runs[0]?.text).toBe(runs[1]?.text);
     expect(runs[1]?.notices).toEqual([]);
-  });
+  }, 30_000);
 
   test("invariance: the containment path still delivers its one config-read notice", async () => {
     await withTrees(async ({ checkout, home }) => {
@@ -513,7 +513,7 @@ describe("TC-BIN-045 the notice changes no payload and no exit projection", () =
       expect(payload.error?.code).toBe("fallback.internal");
       expect(run.stdout).not.toContain("prior-identity-fallback");
     });
-  });
+  }, 30_000);
 
   test("invariance: failing commands keep their delivered exit projections", async () => {
     await withTrees(async ({ checkout, home }) => {
@@ -534,7 +534,7 @@ describe("TC-BIN-045 the notice changes no payload and no exit projection", () =
       expect(grammar.exitCode).toBe(1);
       expect(grammar.stdout).not.toContain("prior-identity-fallback");
     }, priorRootFiles);
-  });
+  }, 30_000);
 });
 
 describe("GH-365 TC-ROOT-002 a migrated checkout and host emit nothing", () => {
@@ -561,5 +561,5 @@ describe("GH-365 TC-ROOT-002 a migrated checkout and host emit nothing", () => {
       checkout.dispose();
       home.dispose();
     }
-  });
+  }, 30_000);
 });

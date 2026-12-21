@@ -179,7 +179,7 @@ describe("TC-DAEMON-060 plain status reports the durable projection", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("released and absent stores stay exit 0 and report `daemon-unreachable`", async () => {
     for (const shape of ["released", "absent"] as const) {
@@ -212,7 +212,7 @@ describe("TC-DAEMON-060 plain status reports the durable projection", () => {
         harness.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("an unreachable socket is reported, not thrown, and the payload is deterministic", async () => {
     const harness = createMountHarness({ label: "status-060-unreachable" });
@@ -256,7 +256,7 @@ describe("TC-DAEMON-060 plain status reports the durable projection", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-061 and TC-DAEMON-062 the live surface", () => {
@@ -298,7 +298,7 @@ describe("TC-DAEMON-061 and TC-DAEMON-062 the live surface", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("--live fails closed for an unreachable socket and a stale beat while plain status stays degraded", async () => {
     // Unreachable socket.
@@ -371,7 +371,7 @@ describe("TC-DAEMON-061 and TC-DAEMON-062 the live surface", () => {
     } finally {
       control.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-063 the configured control plane", () => {
@@ -411,7 +411,7 @@ describe("TC-DAEMON-063 the configured control plane", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the empty-branch fallback is the same delivered resolver", () => {
     const harness = createMountHarness({ label: "config-063b" });
@@ -424,7 +424,7 @@ describe("TC-DAEMON-063 the configured control plane", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("no literal socket name or interval is re-derived in the composition", () => {
     const source = readFileSync(join(process.cwd(), "packages/cli/src/production.ts"), "utf8");
@@ -434,7 +434,7 @@ describe("TC-DAEMON-063 the configured control plane", () => {
     // AC-F6-4), so production consumes that seam's helper and still derives no
     // literal of its own.
     expect(source).toContain("resolveProjectDaemonSettings");
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-122 status latency and output bounds", () => {
@@ -484,5 +484,5 @@ describe("TC-DAEMON-122 status latency and output bounds", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

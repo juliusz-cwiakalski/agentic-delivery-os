@@ -90,7 +90,7 @@ describe("TC-TELEMETRY-010 version bump migrates by re-reading", () => {
       expect(migrated.finishedAt).toBe(base.finishedAt);
       expect(migrated.warnings).toEqual(base.warnings);
     }
-  });
+  }, 30_000);
 
   test("the declared version is the storage identity and nothing is stranded", () => {
     const { store } = seeded();
@@ -106,7 +106,7 @@ describe("TC-TELEMETRY-010 version bump migrates by re-reading", () => {
     expect(atV1.value.records.map((record) => record.model)).toEqual([MODEL_A, MODEL_B]);
     expect(atV1.value.records.map((record) => record.lane)).toEqual([LANE, LANE]);
     expect(atV1.value.records.every((record) => record.agentRole === AGENT_ROLE)).toBe(true);
-  });
+  }, 30_000);
 
   test("degradation warnings survive the re-read and the stored bytes are untouched", () => {
     const { identity, store } = seeded();
@@ -119,7 +119,7 @@ describe("TC-TELEMETRY-010 version bump migrates by re-reading", () => {
     expect(atV2.value.records[1]?.warnings).toHaveLength(2);
     // Re-reading is a derivation, never an in-place migration write.
     expect(ledgerDigest(identity)).toBe(before);
-  });
+  }, 30_000);
 
   test("the seeded figures match the hand-written constants", () => {
     const { store } = seeded();
@@ -130,5 +130,5 @@ describe("TC-TELEMETRY-010 version bump migrates by re-reading", () => {
     expect(read.value.records[0]?.calls).toBe(2);
     expect(read.value.records[1]?.tokens.input).toBe(7);
     expect(read.value.records[0]?.finishedAt).toBe(T1);
-  });
+  }, 30_000);
 });

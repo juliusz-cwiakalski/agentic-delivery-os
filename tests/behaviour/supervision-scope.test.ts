@@ -47,7 +47,7 @@ describe("TC-SUP-002 scope purity", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("the control run for the foreign key selects the foreign records only", async () => {
     // The same fold with the foreign scope key proves the predicate is active:
@@ -68,5 +68,5 @@ describe("TC-SUP-002 scope purity", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });

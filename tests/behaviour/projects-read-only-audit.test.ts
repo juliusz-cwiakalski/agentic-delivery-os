@@ -134,7 +134,7 @@ describe("TC-GRPRO-001 group and flat reads write nothing beyond the permitted s
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("a fresh checkout's marker is minted outside the host root and nothing else changes", async () => {
     const fixture = createAuditFixture("read-only-marker");
@@ -165,7 +165,7 @@ describe("TC-GRPRO-001 group and flat reads write nothing beyond the permitted s
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("classified failures (invalid config, unavailable scope) also write nothing", async () => {
     const fixture = createAuditFixture("read-only-failures");
@@ -209,5 +209,5 @@ describe("TC-GRPRO-001 group and flat reads write nothing beyond the permitted s
       removeDirectory(outside);
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });

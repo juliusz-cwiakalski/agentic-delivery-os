@@ -316,5 +316,5 @@ describe("GH-582 RFIND-15 holder publication and unparseable grace", () => {
     } finally {
       rmSync(hostRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

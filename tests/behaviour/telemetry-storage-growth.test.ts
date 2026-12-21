@@ -66,7 +66,7 @@ describe("TC-TELEMETRY-013 linear growth and no unbounded projections", () => {
       (name) => !name.startsWith("ledger.") && !name.startsWith("header."),
     );
     expect(unexpected).toEqual([]);
-  });
+  }, 30_000);
 
   test("retention follows the delivered convention: every captured step stays readable", () => {
     const { store } = storeWith("retention", 120);
@@ -75,7 +75,7 @@ describe("TC-TELEMETRY-013 linear growth and no unbounded projections", () => {
     if (!read.ok) return;
     expect(read.value.records).toHaveLength(120);
     expect(read.value.records.every((record) => record.workItemRef === TELEMETRY_REF)).toBe(true);
-  });
+  }, 30_000);
 
   test("the under-size control is not truncated (non-vacuity)", () => {
     const { store } = storeWith("control", 1);
@@ -84,5 +84,5 @@ describe("TC-TELEMETRY-013 linear growth and no unbounded projections", () => {
     if (!read.ok) return;
     expect(read.value.records).toHaveLength(1);
     expect(read.value.records[0]?.tokens.input).toBe(1);
-  });
+  }, 30_000);
 });

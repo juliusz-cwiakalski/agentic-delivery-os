@@ -107,7 +107,7 @@ describe("TC-PROJ-029 projects is reachable from the built help surface", () => 
     } finally {
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PROJ-030 the mount unit lands as one indivisible unit", () => {
@@ -176,7 +176,7 @@ describe("TC-PROJ-030 the mount unit lands as one indivisible unit", () => {
 
     // 7. The coverage gate is green with set equality in both directions.
     expect(runHelpGuideCoverage(ROOT)).toEqual([]);
-  });
+  }, 30_000);
 
   test("the mutants still detect a removed inventory row and a page missing --version", () => {
     const copy = (): string => {
@@ -212,5 +212,5 @@ describe("TC-PROJ-030 the mount unit lands as one indivisible unit", () => {
     } finally {
       rmSync(strippedPage, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

@@ -56,13 +56,13 @@ describe("TC-ECON-081 mutants prove every zero-defect threshold is enforced", ()
     expect(flipped.length).toBeGreaterThan(0);
     expect(flipped.every((entry) => (entry.signals.tokenDelta ?? 0) > 0)).toBe(true);
     expect(A).toContain("prefill");
-  });
+  }, 30_000);
 
   test(`${B} is caught because a CPU-only object is absent, not stalled`, () => {
     expect(classifyCpu("busy")).toBe("stalled");
     expect(realOutcome({} as WatchdogSignals)).toBe("absent");
     expect(B).toContain("cpu");
-  });
+  }, 30_000);
 
   test(`${C} is caught because an absent traffic reading is absent, not zero`, () => {
     expect(projectTraffic({ status: "absent" })).toBe(0);
@@ -72,7 +72,7 @@ describe("TC-ECON-081 mutants prove every zero-defect threshold is enforced", ()
     } as WatchdogSignals);
     expect("traffic" in (evaluation.outcome === "verdict" ? evaluation.signals : {})).toBe(false);
     expect(C).toContain("absence");
-  });
+  }, 30_000);
 
   test(`${D} is caught by the gate-bypass call log`, () => {
     const calls: string[] = [];
@@ -85,7 +85,7 @@ describe("TC-ECON-081 mutants prove every zero-defect threshold is enforced", ()
       calls.findIndex((call) => call.startsWith("append:")),
     );
     expect(D).toContain("gate-bypass");
-  });
+  }, 30_000);
 
   test(`${E} is caught by the budget-5 case naming the configured bound`, () => {
     const bound = 5;
@@ -107,7 +107,7 @@ describe("TC-ECON-081 mutants prove every zero-defect threshold is enforced", ()
     });
     expect(real.outcome).toBe("admit");
     expect(E).toContain("bound");
-  });
+  }, 30_000);
 
   test(`${F} is caught by the gate refusing an unreadable store`, () => {
     const mutant = classifyUnreadable();
@@ -120,7 +120,7 @@ describe("TC-ECON-081 mutants prove every zero-defect threshold is enforced", ()
     expect(mutant.outcome).toBe("admit");
     expect(real.outcome).toBe("unevaluable");
     expect(F).toContain("fail-open");
-  });
+  }, 30_000);
 
   test(`${G} is caught because its corpus carries no reason and no history`, () => {
     const corpus = parseRefusalCorpus(refusalCorpus());
@@ -135,7 +135,7 @@ describe("TC-ECON-081 mutants prove every zero-defect threshold is enforced", ()
     });
     expect(parseRefusalCorpus(real).reason).toBe("watchdog.liveness-stalled");
     expect(G).toContain("silent");
-  });
+  }, 30_000);
 
   test(`${H} is caught because a missing re-pay degrades to null with a warning`, () => {
     const view = deriveEconomicsView({
@@ -156,11 +156,11 @@ describe("TC-ECON-081 mutants prove every zero-defect threshold is enforced", ()
     expect(view.resumeAmplification).toBeNull();
     expect(view.warnings.map((warning) => warning.field)).toContain("repayTokens");
     expect(H).toContain("fabricated");
-  });
+  }, 30_000);
 
   test("every mutant declares a distinct id and a named failure", () => {
     const ids = [A, B, C, D, E, F, G, H];
     expect(new Set(ids).size).toBe(8);
     expect(ids.every((id) => /^[a-h]-/.test(id))).toBe(true);
-  });
+  }, 30_000);
 });

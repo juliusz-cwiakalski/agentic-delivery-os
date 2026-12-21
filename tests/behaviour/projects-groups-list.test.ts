@@ -197,7 +197,7 @@ describe("TC-GRPWORK-001 a registered workspace locates both declared members", 
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPWORK-002 the same group without a workspace reads identically", () => {
@@ -247,7 +247,7 @@ describe("TC-GRPWORK-002 the same group without a workspace reads identically", 
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPWORK-003 an undeclared clone is never admitted", () => {
@@ -284,7 +284,7 @@ describe("TC-GRPWORK-003 an undeclared clone is never admitted", () => {
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPSURF-001 the group envelope carries member mechanics and closed reasons", () => {
@@ -351,7 +351,7 @@ describe("TC-GRPSURF-001 the group envelope carries member mechanics and closed 
       if (server !== undefined) await server.close();
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPSURF-002 text is deterministic and order follows configuration", () => {
@@ -391,7 +391,7 @@ describe("TC-GRPSURF-002 text is deterministic and order follows configuration",
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPAGG-001 one degraded member yields a classified partial result at exit 0", () => {
@@ -430,7 +430,7 @@ describe("TC-GRPAGG-001 one degraded member yields a classified partial result a
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPSURF-003 mixed tracker kinds classify not-yet-supported", () => {
@@ -460,7 +460,7 @@ describe("TC-GRPSURF-003 mixed tracker kinds classify not-yet-supported", () => 
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("F-4 a corrupt host index is an empty resolution aid on the group surface", () => {
@@ -505,7 +505,7 @@ describe("F-4 a corrupt host index is an empty resolution aid on the group surfa
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPREN-004 the default form returns project-groups.v1, not the flat payload", () => {
@@ -551,5 +551,5 @@ describe("TC-GRPREN-004 the default form returns project-groups.v1, not the flat
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });

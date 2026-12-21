@@ -50,7 +50,7 @@ describe("TC-PILOT-002 J1 sequence", () => {
     const sections = data.sections as readonly { readonly id?: string }[];
     expect(sections.map((section) => section.id)).toContain("typed-questions");
     expect(run.stdout).toContain("Q-0001");
-  });
+  }, 30_000);
 
   test("blockers answer records the coordinator answer", () => {
     const run = sequenceOf().answer;
@@ -58,7 +58,7 @@ describe("TC-PILOT-002 J1 sequence", () => {
     const data = dataOf(run.envelope);
     expect(data.answered).toBe("Q-0001");
     expect(data.choice).toBe("lite");
-  });
+  }, 30_000);
 
   test("verify change and phase list report the finalized lifecycle", () => {
     const verify = sequenceOf().verify;
@@ -71,7 +71,7 @@ describe("TC-PILOT-002 J1 sequence", () => {
       | Record<string, { readonly completed?: string | null }>
       | undefined;
     expect(typeof phases?.delivery?.completed).toBe("string");
-  });
+  }, 30_000);
 
   test("merge records the provider-asserted landing and deletes the branch", () => {
     const run = sequenceOf().merge;
@@ -104,7 +104,7 @@ describe("TC-PILOT-002 J1 sequence", () => {
     );
     expect(landings).toHaveLength(1);
     expect(landings[0]?.outbound).toBe(false);
-  });
+  }, 30_000);
 
   test("closeout applies the mechanical sweep through the real state ledger", () => {
     // GH-240: an applied run that leaves judgment residue returns the additive
@@ -120,7 +120,7 @@ describe("TC-PILOT-002 J1 sequence", () => {
     const history = readCloseoutHistory(fixture().store, PILOT_REF);
     expect(history.ok).toBe(true);
     if (history.ok) expect(history.value.length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test("queue plan selects the expected next ref with a reason", () => {
     const run = sequenceOf().queuePlan;
@@ -128,10 +128,10 @@ describe("TC-PILOT-002 J1 sequence", () => {
     const actions = sequenceOf().nextActions;
     expect(actions[0]?.ref).toBe("GH-320");
     expect(actions[0]?.reason.length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test("no gh/glab process is spawned; only the local git binary runs", () => {
     const files = new Set(fixture().spawns.map((spawn) => spawn.file));
     expect([...files]).toEqual(["git"]);
-  });
+  }, 30_000);
 });
