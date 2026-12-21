@@ -100,3 +100,9 @@ notes:
   - text: "PR/MR created: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/642 (#642) from feat/GH-565/engine-owned-landing at 8879e591fa0d3ed217e5178c1e9adda5c5f41a8c into main-tools; title verbatim from jaiship message pr GH-565 --json: feat(GH-565): land ready changes in the engine and wake the CEO on an open gate; not merged, awaiting manual review/merge."
     type: info
     date: "2026-12-21"
+  - text: "PR #642 CI red on TS repository invariants: privacy-literals flagged 10 private.absolute-user-path lines in GH-565 events.jsonl from base-leg obligation gate.run results (PROOF-01..13). Added scoped allowlist entry gh-565-capsule-obligation-run-paths in scripts/checks/privacy-literals.registry.json (63187a00f) and matching EXPECTED_ALLOWLIST fixture entry in tests/fixtures/privacy-literals/registry.ts (7ae84ddf0), same precedent as GH-518/GH-541/GH-545; contract path-sync rev49-50 (906fdf536, a35a68818, impact answer 106). privacy-literals check 7299 files 0 violations (allowlisted 36); privacy tests 51 pass/0 fail; lint change pass; plan validate valid. Pushing new head and re-watching PR CI."
+    type: info
+    date: "2026-12-21"
+  - text: "Retro 2026-12-21: base-leg obligation gate.run results quoting the developer host path in events.jsonl trip CI privacy-literals (continued recurrence from GH-518/GH-541/GH-545/GH-565); every lane recording base-leg proof leg evidence needs a scoped privacy allowlist entry for its capsule events.jsonl plus fixture mirror and contract path-sync. Prevention: pre-seed the capsule privacy allowlist entry/fixture when base-leg obligations are planned or redact host paths in the obligation runner's recorded output."
+    type: retro
+    date: "2026-12-21"
