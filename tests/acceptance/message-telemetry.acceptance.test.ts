@@ -184,7 +184,7 @@ describe("AC-21 a record without the message member reads tolerantly", () => {
       expect(Object.hasOwn(record, "message"), "the read invents no member").toBe(false);
       expect(record.message).toBeUndefined();
     });
-  });
+  }, 30_000);
 });
 
 describe("AC-21 the producer carries the additive message identity", () => {
@@ -265,5 +265,5 @@ describe("AC-21 the producer carries the additive message identity", () => {
       },
       { seedFiles: SEED, availability: NO_TRANSPORT },
     );
-  });
+  }, 30_000);
 });

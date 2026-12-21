@@ -191,19 +191,19 @@ describe("TC-MCP-017 the full sequence performs zero writes or mutations", () =>
     } finally {
       state.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the surface imports no spawn-capable seam and calls none of its constructors", () => {
     const report = gitSeamViolations(ROOT);
     expect(report.files.length).toBeGreaterThan(0);
     expect(report.violations).toEqual([]);
-  });
+  }, 30_000);
 
   test("no mcp module contains a state-mutation call", () => {
     const report = handlerWriteViolations(ROOT);
     expect(report.files.length).toBeGreaterThan(0);
     expect(report.violations).toEqual([]);
-  });
+  }, 30_000);
 
   test("a seeded git seam import and call fail by name", () => {
     const root = mkdtempSync(join(tmpdir(), "mcp-readonly-mutant-"));
@@ -220,7 +220,7 @@ describe("TC-MCP-017 the full sequence performs zero writes or mutations", () =>
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a seeded store mutation fails by name", () => {
     const root = mkdtempSync(join(tmpdir(), "mcp-readonly-write-"));
@@ -235,5 +235,5 @@ describe("TC-MCP-017 the full sequence performs zero writes or mutations", () =>
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

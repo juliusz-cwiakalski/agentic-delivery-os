@@ -137,7 +137,7 @@ describe("TC-06 the composition picks the file path, the service, or a refusal",
       ).toBe(true);
       expect(existsSync(join(cloneRoot, "ledger.default.jsonl"))).toBe(true);
     });
-  });
+  }, 30_000);
 
   test("--no-service forces the file path with its own single warning", () => {
     withRoots("disabled", ({ host, cloneRoot }) => {
@@ -160,7 +160,7 @@ describe("TC-06 the composition picks the file path, the service, or a refusal",
       );
       expect(composed.store.read({ requiredKeys: [] }).ok).toBe(true);
     });
-  });
+  }, 30_000);
 
   test("a live lock whose socket is unreachable refuses and lands nothing", () => {
     withRoots("unreachable", ({ host, cloneRoot }) => {
@@ -193,7 +193,7 @@ describe("TC-06 the composition picks the file path, the service, or a refusal",
       expect(existsSync(join(cloneRoot, "ledger.default.jsonl"))).toBe(false);
       expect(existsSync(join(cloneRoot, "fence.default.lock"))).toBe(false);
     });
-  });
+  }, 30_000);
 
   test("a live reachable service routes every write through the service", () => {
     withRoots("service", ({ host, cloneRoot }) => {
@@ -229,7 +229,7 @@ describe("TC-06 the composition picks the file path, the service, or a refusal",
       // The client wrote no local ledger; the service's own edge did.
       expect(existsSync(join(cloneRoot, "ledger.default.jsonl"))).toBe(false);
     });
-  });
+  }, 30_000);
 
   const fallbackWarningLines = (stderr: string): string[] =>
     stderr.split("\n").filter((line) => line.includes("no resident state service is live"));
@@ -279,7 +279,7 @@ describe("TC-06 the composition picks the file path, the service, or a refusal",
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a composed state WRITE fallback prints exactly one warning line to stderr", async () => {
     mkdirSync(TMP, { recursive: true });
@@ -307,7 +307,7 @@ describe("TC-06 the composition picks the file path, the service, or a refusal",
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 /* -------------------------------------------------------------------------- */
@@ -641,7 +641,7 @@ describe("TC-01 a store over the frame bound serves live reads and writes", () =
     } finally {
       live.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-10 narrow family reads transmit no unrelated records", () => {
@@ -686,7 +686,7 @@ describe("AC-10 narrow family reads transmit no unrelated records", () => {
     } finally {
       live.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-11 a store over the 16 MB frame bound serves live reads and writes", () => {
@@ -755,7 +755,7 @@ describe("AC-11 a store over the 16 MB frame bound serves live reads and writes"
     } finally {
       live.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-13 no unrelated record payload leaks over the service", () => {
@@ -812,7 +812,7 @@ describe("AC-13 no unrelated record payload leaks over the service", () => {
     } finally {
       live.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-04 live-service queue and lanes reads stay within allowed prefixes", () => {
@@ -845,7 +845,7 @@ describe("TC-04 live-service queue and lanes reads stay within allowed prefixes"
     } finally {
       live.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* -------------------------------------------------------------------------- */
@@ -1092,5 +1092,5 @@ describe("AC-02 live queue list and add succeed through the real Node transport 
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

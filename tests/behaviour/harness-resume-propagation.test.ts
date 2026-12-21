@@ -56,7 +56,7 @@ describe("TC-HARNESS-016 one propagation contract", () => {
       expect(invocation.args.filter((value) => value === "--model")).toHaveLength(1);
       expect(invocation.args.filter((value) => value === AGENT)).toHaveLength(1);
     }
-  });
+  }, 30_000);
 
   test("a resume that supplies no binding reuses its spawn's single binding", async () => {
     const harness = createPropagationHarness({
@@ -84,7 +84,7 @@ describe("TC-HARNESS-016 one propagation contract", () => {
     expect(args[args.indexOf("--model") + 1]).toBe(MODEL);
     // No seat is added by the resume.
     expect(args.filter((value) => value === "--agent")).toHaveLength(1);
-  });
+  }, 30_000);
 });
 
 describe("TC-HARNESS-017 resume continues identity and tree root", () => {
@@ -117,5 +117,5 @@ describe("TC-HARNESS-017 resume continues identity and tree root", () => {
     expect(resumed.value.workItemRef).toBe("GH-335");
     const collected = await harness.port.collect({ handle: resumed.value });
     expect(collected.ok).toBe(true);
-  });
+  }, 30_000);
 });

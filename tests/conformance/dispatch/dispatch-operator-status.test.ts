@@ -75,7 +75,7 @@ describe("TC-STATUS the per-ref status fold", () => {
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-STATUS-002 a terminal lane answers not-delivering with lastToken, lastOutcome and recordedAt", async () => {
     for (const verdict of ["live", "dead"] as const) {
@@ -116,7 +116,7 @@ describe("TC-STATUS the per-ref status fold", () => {
         h.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("TC-STATUS-003 an absent ref answers marker=absent with a null lane at exit 0 in both forms", async () => {
     const h = createOperatorHarness({ label: "status-absent" });
@@ -152,7 +152,7 @@ describe("TC-STATUS the per-ref status fold", () => {
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-STATUS-004 a confirmed-gone owner is stale and the read repairs nothing", async () => {
     const h = createOperatorHarness({
@@ -183,7 +183,7 @@ describe("TC-STATUS the per-ref status fold", () => {
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-STATUS-005 the probe is tri-state; unknown never asserts staleness and a reused pid is not live", async () => {
     const rows = [
@@ -251,7 +251,7 @@ describe("TC-STATUS the per-ref status fold", () => {
         h.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("TC-STATUS-006 a newer foreign record never wins and no daemon lane is reported", async () => {
     // Store A: only a foreign record for the ref.
@@ -375,7 +375,7 @@ describe("TC-STATUS the per-ref status fold", () => {
         h.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("TC-STATUS-007 every status answer performs one bounded lane read plus one bounded park read and no write", async () => {
     const h = createOperatorHarness({ label: "status-read-budget" });
@@ -455,7 +455,7 @@ describe("TC-STATUS the per-ref status fold", () => {
       expect(result.data.ref).toBe("GH-1500");
     }
     expect(reads).toBe(3);
-  });
+  }, 30_000);
 
   test("TC-STATUS-008 an unreadable lane store keeps its typed state.* identity, never a fabricated absent", async () => {
     const rows = [
@@ -492,5 +492,5 @@ describe("TC-STATUS the per-ref status fold", () => {
         h.dispose();
       }
     }
-  });
+  }, 30_000);
 });

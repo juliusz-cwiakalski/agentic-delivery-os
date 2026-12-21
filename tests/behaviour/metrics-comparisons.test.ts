@@ -69,7 +69,7 @@ describe("TC-METRICS-030 the row carries every declared member", () => {
       expect(Object.keys(row).sort()).toEqual(expected.sort());
       expect(row.sampleMinimum).toBe(5);
     }
-  });
+  }, 30_000);
 
   test("before comes from the log text and after from the live window", async () => {
     const data = await report(makeMetricsCase({ label: "comparison-inputs", ci: ciRows(5, 1) }));
@@ -90,7 +90,7 @@ describe("TC-METRICS-030 the row carries every declared member", () => {
     expect(after.window).toEqual(data.window as unknown);
     expect(after.measurementKind).toBe("proxy");
     expect(after.status).toBe("PARTIAL");
-  });
+  }, 30_000);
 
   test("the ordering follows the vocabulary, not the log row order", async () => {
     const shuffled = await report(
@@ -104,7 +104,7 @@ describe("TC-METRICS-030 the row carries every declared member", () => {
       "MET-CYCLE-TIME",
       "MET-CI-FAILURE-RATE",
     ]);
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-031 the sample minimum is exactly five", () => {
@@ -124,7 +124,7 @@ describe("TC-METRICS-031 the sample minimum is exactly five", () => {
     for (const token of ["verdict=improved", "verdict=regressed", "trend:"]) {
       expect(human.human.toLowerCase()).not.toContain(token);
     }
-  });
+  }, 30_000);
 
   test("five observations compare against the before value and the direction", async () => {
     const data = await report(makeMetricsCase({ label: "minimum-5", ci: ciRows(5, 1) }));
@@ -132,7 +132,7 @@ describe("TC-METRICS-031 the sample minimum is exactly five", () => {
     // 1/5 = 0.2 is lower than the committed 0.25 and lower is better.
     expect(ci?.verdict).toBe("improved");
     expect(Number(nested(ci, "after", "value"))).toBeCloseTo(0.2, 12);
-  });
+  }, 30_000);
 
   test("six observations with a higher ratio regress and an equal ratio is flat", async () => {
     const regressed = await report(makeMetricsCase({ label: "minimum-6", ci: ciRows(6, 3) }));
@@ -147,14 +147,14 @@ describe("TC-METRICS-031 the sample minimum is exactly five", () => {
     );
     // 2/8 = 0.25 equals the committed value.
     expect(rows(flat).find((row) => row.metricId === "MET-CI-FAILURE-RATE")?.verdict).toBe("flat");
-  });
+  }, 30_000);
 
   test("a below-minimum row still carries the cross-kind caveat", async () => {
     const data = await report(makeMetricsCase({ label: "minimum-caveat", history: [] }));
     const cycle = rows(data).find((row) => row.metricId === "MET-CYCLE-TIME");
     expect(cycle?.verdict).toBe("not-established");
     expect(cycle?.caveat).toContain("not interchangeable");
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-032 not-established, verbatim windows, and the untouched log", () => {
@@ -165,7 +165,7 @@ describe("TC-METRICS-032 not-established, verbatim windows, and the untouched lo
     expect(nested(cycle, "after", "value")).toBeUndefined();
     expect(nested(cycle, "after", "sampleSize")).toBe(0);
     expect(data.omitted).toBe(0);
-  });
+  }, 30_000);
 
   test("the months-long committed window is carried verbatim with no refusal", async () => {
     const data = await report(
@@ -177,7 +177,7 @@ describe("TC-METRICS-032 not-established, verbatim windows, and the untouched lo
       end: "2026-10-31T23:59:59Z",
     });
     expect(ceremony?.verdict).not.toBe("not-established");
-  });
+  }, 30_000);
 
   test("the log stays byte-identical and its comparison list is untouched", async () => {
     const fixture = makeMetricsCase({
@@ -191,7 +191,7 @@ describe("TC-METRICS-032 not-established, verbatim windows, and the untouched lo
     expect(fullBaseline().split("comparisons:").length - 1).toBe(1);
     expect(partialBaseline("MET-CYCLE-TIME").length).toBeGreaterThan(0);
     expect(completeHistory().length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-033 a committed comparison record is consumed as data only", () => {
@@ -208,7 +208,7 @@ describe("TC-METRICS-033 a committed comparison record is consumed as data only"
     // the minimum, so the row is insufficient-sample.
     expect(ceremony?.verdict).toBe("insufficient-sample");
     expect(JSON.stringify(data)).not.toContain("DISTINCTIVE-COMMITTED-COMPARISON-DISCLOSURE");
-  });
+  }, 30_000);
 
   test("the report writes nothing and cites the log path plus commit", async () => {
     const fixture = makeMetricsCase({
@@ -226,5 +226,5 @@ describe("TC-METRICS-033 a committed comparison record is consumed as data only"
       );
     }
     expect(fixture.reads.storeReads.filter((entry) => entry === "append")).toEqual([]);
-  });
+  }, 30_000);
 });

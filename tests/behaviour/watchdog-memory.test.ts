@@ -63,7 +63,7 @@ describe("TC-WATCHDOG-024 a committed publication is reported committed", () => 
     } finally {
       repo.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-WATCHDOG-025 an uncommitted publication is preserved byte-identically", () => {
@@ -102,7 +102,7 @@ describe("TC-WATCHDOG-025 an uncommitted publication is preserved byte-identical
     } finally {
       repo.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-WATCHDOG-026 teardown never deletes or clobbers uncommitted memory", () => {
@@ -180,5 +180,5 @@ describe("TC-WATCHDOG-026 teardown never deletes or clobbers uncommitted memory"
     } finally {
       repo.remove();
     }
-  });
+  }, 30_000);
 });

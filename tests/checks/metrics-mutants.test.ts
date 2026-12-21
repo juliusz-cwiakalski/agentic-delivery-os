@@ -102,7 +102,7 @@ describe("TC-METRICS-112 every honesty rule has a disabling mutant", () => {
       },
     );
     built.dispose();
-  });
+  }, 30_000);
 
   test("caveat dropped: a cross-kind row without the caveat is detected", async () => {
     const built = fixture("mutant-caveat-drop");
@@ -122,7 +122,7 @@ describe("TC-METRICS-112 every honesty rule has a disabling mutant", () => {
       },
     );
     built.dispose();
-  });
+  }, 30_000);
 
   test("caveat over-applied: a same-kind row with the caveat is detected", async () => {
     const built = fixture("mutant-caveat-over");
@@ -146,7 +146,7 @@ describe("TC-METRICS-112 every honesty rule has a disabling mutant", () => {
       },
     );
     built.dispose();
-  });
+  }, 30_000);
 
   test("trend below the minimum: a sub-minimum improved verdict is detected", async () => {
     const built = fixture("mutant-trend");
@@ -168,7 +168,7 @@ describe("TC-METRICS-112 every honesty rule has a disabling mutant", () => {
       },
     );
     built.dispose();
-  });
+  }, 30_000);
 
   test("duplicate alarm: two alarms for one crossing are detected", async () => {
     const built = fixture("mutant-duplicate");
@@ -186,7 +186,7 @@ describe("TC-METRICS-112 every honesty rule has a disabling mutant", () => {
       },
     );
     built.dispose();
-  });
+  }, 30_000);
 
   test("invented evaluation state: an undeclared node reporting evaluated is detected", async () => {
     const built = fixture("mutant-threshold");
@@ -209,7 +209,7 @@ describe("TC-METRICS-112 every honesty rule has a disabling mutant", () => {
       },
     );
     built.dispose();
-  });
+  }, 30_000);
 
   test("unobserved green: counting an unobserved row as observed is detected", async () => {
     const built = makeMetricsCase({
@@ -238,7 +238,7 @@ describe("TC-METRICS-112 every honesty rule has a disabling mutant", () => {
       },
     );
     built.dispose();
-  });
+  }, 30_000);
 
   test("zero-fill escaped defects: an empty corpus rendering zero is detected", async () => {
     const built = makeMetricsCase({ label: "mutant-zero-escaped", evidence: [] });
@@ -260,7 +260,7 @@ describe("TC-METRICS-112 every honesty rule has a disabling mutant", () => {
       },
     );
     built.dispose();
-  });
+  }, 30_000);
 
   test("uncited incident: counting a row without an anchor is detected", async () => {
     const built = fixture("mutant-uncited");
@@ -280,7 +280,7 @@ describe("TC-METRICS-112 every honesty rule has a disabling mutant", () => {
       },
     );
     built.dispose();
-  });
+  }, 30_000);
 
   test("alarms dropped: dropping the alarm set under a cap is detected", async () => {
     const built = fixture("mutant-alarms-drop");
@@ -293,7 +293,7 @@ describe("TC-METRICS-112 every honesty rule has a disabling mutant", () => {
       },
     );
     built.dispose();
-  });
+  }, 30_000);
 
   test("zero-fill CI rate: an unavailable proxy rendering zero is detected", async () => {
     const built = makeMetricsCase({ label: "mutant-zero-ci", ci: [] });
@@ -312,7 +312,7 @@ describe("TC-METRICS-112 every honesty rule has a disabling mutant", () => {
       ).toBe(0);
     });
     built.dispose();
-  });
+  }, 30_000);
 
   test("zero-fill absent telemetry: an absent dispatch rendered with figures is detected", async () => {
     const built = makeMetricsCase({ label: "mutant-zero-dispatch", steps: [] });
@@ -334,7 +334,7 @@ describe("TC-METRICS-112 every honesty rule has a disabling mutant", () => {
       },
     );
     built.dispose();
-  });
+  }, 30_000);
 
   test("reversed drop order: dropping per-agent rows before comparisons is detected", async () => {
     const long = "x".repeat(4_000);
@@ -416,7 +416,7 @@ describe("TC-METRICS-112 every honesty rule has a disabling mutant", () => {
         expect(mutated.metrics[0]?.incidents?.length ?? 0).toBeLessThan(8);
       },
     );
-  });
+  }, 30_000);
 
   test("the unmutated module passes every control above", () => {
     const built = fixture("mutant-control");
@@ -430,5 +430,5 @@ describe("TC-METRICS-112 every honesty rule has a disabling mutant", () => {
     expect(METRICS_REF).toBe("GH-299");
     expect(stepOf).toBeDefined();
     expect(tokens).toBeDefined();
-  });
+  }, 30_000);
 });

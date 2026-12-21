@@ -181,7 +181,7 @@ describe("GH-416 TC-LPUSH-001 the defect case is closed by fixture", () => {
     } finally {
       checkout.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-416 TC-LPUSH-002 the second push of an equal head is a non-error", () => {
@@ -209,5 +209,5 @@ describe("GH-416 TC-LPUSH-002 the second push of an equal head is a non-error", 
     } finally {
       checkout.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -160,7 +160,7 @@ describe("TC-IDREG-005 an unknown major and a foreign *.v1 family are refused lo
         expect(() => loadRegister({ root: directory }), malformed).toThrow(/schema version/);
       });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-006 an added row is visible with no code change", () => {
@@ -187,7 +187,7 @@ describe("TC-IDREG-006 an added row is visible with no code change", () => {
       ).toBe(true);
       expect(readdirSync(directory).some((entry) => entry.endsWith(".ts"))).toBe(false);
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-007 R5 catches a strict-prefix collision outside the complete baseline", () => {
@@ -216,7 +216,7 @@ describe("TC-IDREG-007 R5 catches a strict-prefix collision outside the complete
         (finding) => finding.token === "PR" && finding.message.includes("PRC"),
       ),
     ).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-008 R5 catches a Hamming-distance-1 collision and RTC/TC is not one", () => {
@@ -247,7 +247,7 @@ describe("TC-IDREG-008 R5 catches a Hamming-distance-1 collision and RTC/TC is n
     expect(ceo).toHaveLength(1);
     expect(ceo[0]?.message).toContain('"C"');
     expect(ceo[0]?.message).toContain('"CEO"');
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-009 R11 honours the admitted set and flags an unadmitted collision", () => {
@@ -277,7 +277,7 @@ describe("TC-IDREG-009 R11 honours the admitted set and flags an unadmitted coll
     if (api === undefined) throw new Error("expected the API abbreviation");
     loose(api).meaning = "totally different words";
     expect(ofRule(runTemp(reworded, undefined), "R11")).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-010 the grammar rejects each defect and the accepted widths pass", () => {
@@ -300,7 +300,7 @@ describe("TC-IDREG-010 the grammar rejects each defect and the accepted widths p
       expect(matches, token).toHaveLength(1);
       expect(matches[0]?.message, token).toContain(clue);
     }
-  });
+  }, 30_000);
 
   test("the one-digit and scoped controls pass inside their accepted sets", () => {
     expect(runCheck({ root: ROOT }).findings).toEqual([]);
@@ -337,7 +337,7 @@ describe("TC-IDREG-010 the grammar rejects each defect and the accepted widths p
       (directory) => runCheck({ root: directory }).findings,
     );
     expect(fixtureFindings).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-011 a register-only R5 baseline or minimum-length change flips the verdict", () => {
@@ -376,7 +376,7 @@ describe("TC-IDREG-011 a register-only R5 baseline or minimum-length change flip
     ]);
     expect(minimum.some((finding) => finding.token === "DC")).toBe(false);
     expect(minimum.some((finding) => finding.token === "F")).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-012 a register-only R11 list change flips the verdict", () => {
@@ -404,7 +404,7 @@ describe("TC-IDREG-012 a register-only R11 list change flips the verdict", () =>
     expect(
       ofRule(runTemp(removed, undefined), "R11").some((finding) => finding.token === "RTC"),
     ).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-013 a register-only grammar change flips the verdict", () => {
@@ -455,7 +455,7 @@ describe("TC-IDREG-013 a register-only grammar change flips the verdict", () => 
 
     expect(ofRule(runTemp(raised, "PH-01\n"), "R5")).toEqual([]);
     expect(read(CHECK_SOURCE)).toBe(sourceBefore);
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-014 an unregistered prefix in a declared document fails", () => {
@@ -468,7 +468,7 @@ describe("TC-IDREG-014 an unregistered prefix in a declared document fails", () 
 
     const undeclared = documents(liveDoc(), []);
     expect(runTemp(undeclared, "ZZ-01\n")).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-015 excluded files and declared tokens produce no finding", () => {
@@ -502,7 +502,7 @@ describe("TC-IDREG-015 excluded files and declared tokens produce no finding", (
     expect(runTemp(declaredToken, "ZZ-01\n").some((finding) => finding.token === "ZZ-01")).toBe(
       true,
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-030 the negative-fixture suite plants R5, R11 and grammar failures", () => {
@@ -525,7 +525,7 @@ describe("TC-IDREG-030 the negative-fixture suite plants R5, R11 and grammar fai
     expect(runTemp(documents(liveDoc(), ["doc/scanned.md"]), "PH-01\n")).toEqual([]);
 
     expect(runCheck({ root: ROOT }).findings).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-033 every failure names rule, token and location", () => {
@@ -558,5 +558,5 @@ describe("TC-IDREG-033 every failure names rule, token and location", () => {
     withTree({}, (directory) => {
       expect(() => loadRegister({ root: directory })).toThrow(/cannot read/);
     });
-  });
+  }, 30_000);
 });

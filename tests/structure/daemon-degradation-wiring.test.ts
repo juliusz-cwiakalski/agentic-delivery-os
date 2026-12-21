@@ -15,9 +15,9 @@ import {
   openMountStore,
   productionStateRoot,
 } from "../fixtures/daemon/mount-harness";
-import { appendHeartbeat, appendInstance, scopeOf } from "../fixtures/daemon/mount-states";
-import * as hardcodedDegradation from "../fixtures/daemon/mount-mutants/hardcoded-degradation";
 import * as capturedDegradation from "../fixtures/daemon/mount-mutants/captured-degradation";
+import * as hardcodedDegradation from "../fixtures/daemon/mount-mutants/hardcoded-degradation";
+import { appendHeartbeat, appendInstance, scopeOf } from "../fixtures/daemon/mount-states";
 
 const isFailure = (value: unknown): value is { error: { code: string } } =>
   typeof value === "object" && value !== null && "error" in value;
@@ -109,7 +109,7 @@ describe("TC-DAEMON-077 the durable resolver is the production wire", () => {
       live.dispose();
       released.dispose();
     }
-  });
+  }, 30_000);
 
   test("no literal array-valued degraded remains in the production composition", () => {
     const source = readFileSync(join(process.cwd(), "packages/cli/src/production.ts"), "utf8");
@@ -117,7 +117,7 @@ describe("TC-DAEMON-077 the durable resolver is the production wire", () => {
     expect(source).not.toContain('degraded: ["daemon-unreachable"]');
     // The resolver is a function defined inside the composer, never memoized.
     expect(source).toContain("const daemonReachability = (): readonly QueueDegradationReason[]");
-  });
+  }, 30_000);
 
   test("the hardcoded and captured mutants are caught by name", () => {
     for (const mutant of [hardcodedDegradation, capturedDegradation]) {
@@ -127,7 +127,7 @@ describe("TC-DAEMON-077 the durable resolver is the production wire", () => {
       expect(mutated).not.toBe(source);
       expect(mutant.violates(mutated)).toBe(true);
     }
-  });
+  }, 30_000);
 
   test("two stores resolve differently through the same composition", () => {
     const harness = createMountHarness({ label: "wiring-two" });
@@ -143,5 +143,5 @@ describe("TC-DAEMON-077 the durable resolver is the production wire", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

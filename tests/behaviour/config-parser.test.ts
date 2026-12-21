@@ -67,7 +67,7 @@ describe("TC-CONFIG-010 YAML shapes, positions and aliases", () => {
     });
     expect(parsed.facts.origins[""]).toBeUndefined();
     expect(parsed.facts.loadedFile).toEqual({ layer: "system", file });
-  });
+  }, 30_000);
 
   test("interpolation text stays literal so the catalog resolver rejects it", () => {
     const parsed = parseFixture("interpolation.yaml");
@@ -95,7 +95,7 @@ describe("TC-CONFIG-010 YAML shapes, positions and aliases", () => {
       expect(result.ok).toBe(false);
       if (!result.ok) expect(result.error.code).toBe("config.interpolation.rejected");
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-CONFIG-007 malformed and unsupported YAML fails safely", () => {
@@ -125,7 +125,7 @@ describe("TC-CONFIG-007 malformed and unsupported YAML fails safely", () => {
       expect(parsed.error).not.toHaveProperty("message");
       expect(parsed.error).not.toHaveProperty("stack");
     }
-  });
+  }, 30_000);
 
   test("bounds alias expansion", () => {
     const aliases = Array.from({ length: 101 }, (_, index) => `  a${index}: *base`).join("\n");
@@ -139,7 +139,7 @@ describe("TC-CONFIG-007 malformed and unsupported YAML fails safely", () => {
       expect(parsed.error.code).toBe("config.file.malformed");
       expect(parsed.error).not.toHaveProperty("line");
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-CONFIG-021 actual host switches block before parsing", () => {
@@ -175,7 +175,7 @@ describe("TC-CONFIG-021 actual host switches block before parsing", () => {
       expect(malformed.stdout).toContain("config.value.invalid");
       expect(malformed.stdout).not.toContain("config.file.malformed");
     }
-  });
+  }, 30_000);
 
   test("unset and empty switches still parse the same source", () => {
     for (const env of [{}, { LOG_TOKENS: "" }, { LOG_STREAM: "" }]) {
@@ -183,7 +183,7 @@ describe("TC-CONFIG-021 actual host switches block before parsing", () => {
       expect(allowed.stdout).toContain('"ok":true');
       expect(allowed.stdout).toContain("PARSER-CANARY");
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-UTF8LIMIT-001 YAML check site boundary matrix", () => {
@@ -192,7 +192,7 @@ describe("TC-UTF8LIMIT-001 YAML check site boundary matrix", () => {
 
   test("the unpadded twin parses", () => {
     expect(unpadded.ok).toBe(true);
-  });
+  }, 30_000);
 
   for (const boundary of BOUNDARY_CLASSES) {
     test(`${boundary.label} ${boundary.expectOk ? "accepted" : "rejected"}`, () => {
@@ -220,11 +220,11 @@ describe("TC-UTF8LIMIT-001 YAML check site boundary matrix", () => {
           expect(parsed.error.code).not.toMatch(/size|limit/i);
         }
       }
-    });
+    }, 30_000);
   }
 
   test("the builder throws instead of producing a near-miss", () => {
     expect(() => buildConfigSource(0, "three")).toThrow();
     expect(() => buildConfigSource(utf8Bytes(CONFIG_PREFIX) - 1, "three")).toThrow();
-  });
+  }, 30_000);
 });

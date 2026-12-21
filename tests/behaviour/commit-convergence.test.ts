@@ -61,7 +61,7 @@ describe("TC-CONVERGE-001 record with intent atomic → complete the missing com
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-CONVERGE-002 commit only → append the transition, no re-commit", () => {
@@ -81,7 +81,7 @@ describe("TC-CONVERGE-002 commit only → append the transition, no re-commit", 
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-CONVERGE-003 both landed → no-op citing the existing completion", () => {
@@ -106,7 +106,7 @@ describe("TC-CONVERGE-003 both landed → no-op citing the existing completion",
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-CONVERGE-004 neither landed → normal atomic path", () => {
@@ -123,7 +123,7 @@ describe("TC-CONVERGE-004 neither landed → normal atomic path", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-CONVERGE-005/007 record-only states converge to intentional no-ops", () => {
@@ -150,7 +150,7 @@ describe("TC-CONVERGE-005/007 record-only states converge to intentional no-ops"
         },
         { seedFiles: SEED },
       );
-    });
+    }, 30_000);
   }
 });
 
@@ -171,7 +171,7 @@ describe("TC-CONVERGE-006 record-only with no pending work does not create an em
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-CONVERGE-008 intent discrimination is evidence-driven, not mode-guessing", () => {
@@ -189,7 +189,7 @@ describe("TC-CONVERGE-008 intent discrimination is evidence-driven, not mode-gue
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 
   test("record-only intent does not commit even with the default mode", async () => {
     await withCommitHarness(
@@ -205,7 +205,7 @@ describe("TC-CONVERGE-008 intent discrimination is evidence-driven, not mode-gue
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-CONVERGE-009 both-landed evidence is durable to later commits", () => {
@@ -245,7 +245,7 @@ describe("TC-CONVERGE-009 both-landed evidence is durable to later commits", () 
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 
   test("a manual commit moving HEAD does not manufacture a duplicate commit", async () => {
     await withCommitHarness(
@@ -268,7 +268,7 @@ describe("TC-CONVERGE-009 both-landed evidence is durable to later commits", () 
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 
   test("commit-without-record is still detected when the orphan commit is at HEAD", async () => {
     await withCommitHarness(
@@ -284,7 +284,7 @@ describe("TC-CONVERGE-009 both-landed evidence is durable to later commits", () 
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 /** Append one telemetry ledger record with a torn (unparseable) payload. */
@@ -334,7 +334,7 @@ describe("TC-CONVERGE-010 telemetry is corroboration, never the sole commit evid
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 
   test("a torn telemetry record cannot degrade a record-bound SHA to commit-absent", async () => {
     await withCommitHarness(
@@ -357,7 +357,7 @@ describe("TC-CONVERGE-010 telemetry is corroboration, never the sole commit evid
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 
   test("a torn telemetry record with no record-bound SHA is a platform fault", async () => {
     await withCommitHarness(
@@ -377,5 +377,5 @@ describe("TC-CONVERGE-010 telemetry is corroboration, never the sole commit evid
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });

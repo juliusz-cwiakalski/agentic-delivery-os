@@ -44,7 +44,7 @@ describe("TC-METRICS-020 cycle time is native from the transition history", () =
     expect((entry.sample as { censored?: number }).censored).toBe(0);
     expect(entry.definitionRef).toBeDefined();
     expect(entry.excluded ?? []).toEqual([]);
-  });
+  }, 30_000);
 
   test("the value differs from the committed proxy and the definition is still cited", async () => {
     const entry = await cycleEntry(
@@ -54,7 +54,7 @@ describe("TC-METRICS-020 cycle time is native from the transition history", () =
     expect(entry.definitionRef).toMatchObject({
       logPath: "doc/planning/oss-tooling/measurement-baseline.yaml",
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-021 an absent completion is right-censored", () => {
@@ -75,7 +75,7 @@ describe("TC-METRICS-021 an absent completion is right-censored", () => {
     const advanced = await runMetrics(fixture, ["metrics", "--json"]);
     const after = entriesById(advanced.envelope?.data as Record<string, unknown>)["MET-CYCLE-TIME"];
     expect(after?.value).toBe(3);
-  });
+  }, 30_000);
 
   test("adding the completion transition clears the flag and yields the full interval", async () => {
     const fixture = makeMetricsCase({
@@ -90,7 +90,7 @@ describe("TC-METRICS-021 an absent completion is right-censored", () => {
     expect(entry.status).not.toBe("PARTIAL");
     expect((entry.sample as { censored?: number }).censored).toBe(0);
     expect(entry.value).toBe(7);
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-022 no usable pair is UNAVAILABLE with counted exclusions", () => {
@@ -110,7 +110,7 @@ describe("TC-METRICS-022 no usable pair is UNAVAILABLE with counted exclusions",
       ).toBe(true);
       expect(JSON.stringify(entry)).not.toContain('"value":0');
     }
-  });
+  }, 30_000);
 
   test("the paired control still measures in the same suite", async () => {
     const entry = await cycleEntry(
@@ -118,10 +118,10 @@ describe("TC-METRICS-022 no usable pair is UNAVAILABLE with counted exclusions",
     );
     expect(entry.value).toBe(7);
     expect(entry.status).not.toBe("UNAVAILABLE");
-  });
+  }, 30_000);
 
   test("the interval is anchored on the delivered stamps, not re-read from the clock", () => {
     expect(Date.parse(T_PLUS_7H) - Date.parse(T0)).toBe(7 * 3_600_000);
     expect(Date.parse(T_PLUS_3H) - Date.parse(T0)).toBe(3 * 3_600_000);
-  });
+  }, 30_000);
 });

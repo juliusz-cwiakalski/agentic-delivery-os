@@ -16,8 +16,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { readQueueEntries } from "../../packages/core/src/app/queue";
 import { readDispatchAttempts } from "../../packages/core/src/app/dispatch-ledger";
+import { readQueueEntries } from "../../packages/core/src/app/queue";
 import {
   PROJECT_IDENTITY_MARKER_NAME,
   PROJECT_KEY_PATTERN,
@@ -39,10 +39,10 @@ import {
   type ProductionProjectsHarness,
 } from "../fixtures/projects/production";
 import {
+  cloneScopeFor,
   createHostFixture,
   type HostFixture,
   nonCheckoutDirectory,
-  cloneScopeFor,
 } from "../fixtures/projects/state-scope";
 import {
   addWorktree,
@@ -136,7 +136,7 @@ describe("TC-PROJ-003 identity matrix", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PROJ-004 clones, worktrees, and marker discipline", () => {
@@ -202,7 +202,7 @@ describe("TC-PROJ-004 clones, worktrees, and marker discipline", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 
   test("a copied marker is read as identity and a corrupt one is refused", () => {
     const host = createHostFixture("identity-marker-copy");
@@ -225,7 +225,7 @@ describe("TC-PROJ-004 clones, worktrees, and marker discipline", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 
   test("two concurrent first uses land exactly one marker and one key", async () => {
     const host = createHostFixture("identity-race");
@@ -270,7 +270,7 @@ describe("TC-PROJ-004 clones, worktrees, and marker discipline", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 const REF_040 = "GH-241";
@@ -410,7 +410,7 @@ describe("TC-PROJ-005 the declared unbound scope outside any work tree", () => {
       removeDirectory(outside);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PROJ-040 same-basename checkouts and the DEC-18 collision guard", () => {
@@ -556,5 +556,5 @@ describe("TC-PROJ-040 same-basename checkouts and the DEC-18 collision guard", (
       removeDirectory(`${host.hostRoot}-repos`);
       host.dispose();
     }
-  });
+  }, 30_000);
 });

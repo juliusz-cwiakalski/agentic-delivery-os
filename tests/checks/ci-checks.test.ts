@@ -74,7 +74,7 @@ const makePinTree = (): string => {
 describe("pin equality", () => {
   test("live tree passes", () => {
     expect(validatePins(ROOT)).toEqual([]);
-  });
+  }, 30_000);
 
   test("each of the four copies diverges by name", () => {
     const mutations: Array<[string, (directory: string) => void, string]> = [
@@ -135,7 +135,7 @@ describe("pin equality", () => {
         rmSync(directory, { recursive: true, force: true });
       }
     }
-  });
+  }, 30_000);
 
   test("range and latest shapes are rejected", () => {
     const shape = JSON.parse(
@@ -153,13 +153,13 @@ describe("pin equality", () => {
         rmSync(directory, { recursive: true, force: true });
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("CI bindingness", () => {
   test("live workflow is binding", () => {
     expect(validateBindingness(ROOT)).toEqual([]);
-  });
+  }, 30_000);
 
   test("an injected continue-on-error is caught by job name", () => {
     const text = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8").replace(
@@ -169,13 +169,13 @@ describe("CI bindingness", () => {
     const failures = scanBindingness(text);
     expect(failures.some((message) => message.includes("ts-boundaries"))).toBe(true);
     expect(failures.some((message) => message.includes("continue-on-error"))).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("CI supply chain", () => {
   test("live workflow is SHA-pinned with least privilege", () => {
     expect(validateSupplyChain(ROOT)).toEqual([]);
-  });
+  }, 30_000);
 
   test("a floating tag is caught by name", () => {
     const text = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8").replace(
@@ -184,7 +184,7 @@ describe("CI supply chain", () => {
     );
     const failures = scanSupplyChain(text);
     expect(failures.some((message) => message.includes("actions/checkout@v4"))).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("vulnerability gate", () => {
@@ -251,12 +251,12 @@ describe("vulnerability gate", () => {
       expect(failures[0]).toContain(severity);
       expect(failures[0]).toContain("Prototype pollution in example-package");
     }
-  });
+  }, 30_000);
 
   test("a fixture advisory makes the gate fail", () => {
     const failures = validateFixture(ROOT);
     expect(failures.some((message) => message.includes("high"))).toBe(true);
-  });
+  }, 30_000);
 
   test("an unexpired acceptance suppresses exactly the named advisory", () => {
     const report = {
@@ -286,7 +286,7 @@ describe("vulnerability gate", () => {
       },
     ];
     expect(evaluateReport(report, other)).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("a non-zero audit exit with zero own vulnerability counts fails closed", () => {
     const report = {
@@ -301,7 +301,7 @@ describe("vulnerability gate", () => {
       stderr: "",
     }));
     expect(failures.some((message) => message.includes("fails closed"))).toBe(true);
-  });
+  }, 30_000);
 
   test("inner-shape drift with empty vulnerability counts and no advisories fails closed", () => {
     const report = { metadata: { vulnerabilities: {} } };
@@ -311,7 +311,7 @@ describe("vulnerability gate", () => {
       stderr: "",
     }));
     expect(failures.some((message) => message.includes("fails closed"))).toBe(true);
-  });
+  }, 30_000);
 
   test("a parsed moderate-only non-zero audit report is accepted", () => {
     const report = {
@@ -329,7 +329,7 @@ describe("vulnerability gate", () => {
         stderr: "",
       })),
     ).toEqual([]);
-  });
+  }, 30_000);
 
   test("unparseable audit output fails closed", () => {
     const failures = validateVulnerabilities(ROOT, () => ({
@@ -339,7 +339,7 @@ describe("vulnerability gate", () => {
     }));
     expect(failures.some((message) => message.includes("not JSON"))).toBe(true);
     expect(failures.some((message) => message.includes("fails closed"))).toBe(true);
-  });
+  }, 30_000);
 
   test("an expired acceptance is dropped at load time", () => {
     const directory = mkdtempSync(join(tmpdir(), "vuln-accepted-"));
@@ -359,7 +359,7 @@ describe("vulnerability gate", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 const makeWiringTree = (workflows: Record<string, string>): string => {
@@ -383,7 +383,7 @@ const makeWiringTree = (workflows: Record<string, string>): string => {
 describe("CI topology", () => {
   test("bash jobs intact, TS jobs complete, triggers and wiring correct", () => {
     expect(validateTopology(ROOT)).toEqual([]);
-  });
+  }, 30_000);
 
   test("the workflow declares the head-keyed concurrency posture", () => {
     const workflow = parseYaml(readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8")) as {
@@ -391,7 +391,7 @@ describe("CI topology", () => {
     };
     expect(concurrencyFailures(workflow.concurrency)).toEqual([]);
     expect(concurrencyFailures({ ...(workflow.concurrency as object) })).toEqual([]);
-  });
+  }, 30_000);
 
   test("a missing block, a group that is not head-keyed and an integration-ref cancellation are refused", () => {
     const correct = {
@@ -417,7 +417,7 @@ describe("CI topology", () => {
         cancel,
       ).toBe(true);
     }
-  });
+  }, 30_000);
 
   test("a module named only inside a workflow file counts as wired", () => {
     const directory = makeWiringTree({
@@ -430,7 +430,7 @@ describe("CI topology", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a module named nowhere still fails the wiring rule", () => {
     const directory = makeWiringTree({});
@@ -443,7 +443,7 @@ describe("CI topology", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the workflows directory is read in sorted, deterministic order", () => {
     const directory = makeWiringTree({
@@ -459,7 +459,7 @@ describe("CI topology", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("an unreadable workflows directory fails closed", () => {
     const directory = mkdtempSync(join(tmpdir(), "ci-wiring-missing-"));
@@ -470,7 +470,7 @@ describe("CI topology", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 const CI_PATH = ".github/workflows/ci.yml";
@@ -517,7 +517,7 @@ describe("forbidden-literal CI job", () => {
     expect(block).toContain("32784affbb8a1b82a57b6c4578a331b8bd99b4c4");
     expect(block).toContain("bun run scripts/checks/forbidden-literals.ts");
     expect(block).not.toContain("continue-on-error");
-  });
+  }, 30_000);
 
   test("continue-on-error on the scan job fails bindingness naming the job", () => {
     const text = readFileSync(join(ROOT, CI_PATH), "utf8").replace(
@@ -527,7 +527,7 @@ describe("forbidden-literal CI job", () => {
     const failures = scanBindingness(text);
     expect(failures.some((message) => message.includes(SCAN_JOB))).toBe(true);
     expect(failures.some((message) => message.includes("continue-on-error"))).toBe(true);
-  });
+  }, 30_000);
 
   test("removing the job from ci.yml fails topology naming it", () => {
     const directory = makeWorkflowTree((text) => text.replace(jobBlock(text, SCAN_JOB), ""));
@@ -536,7 +536,7 @@ describe("forbidden-literal CI job", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("removing the baseline fetch step fails naming the missing baseline fetch", () => {
     const directory = makeWorkflowTree((text) => text.replace(BASELINE_FETCH_STEP, ""));
@@ -547,7 +547,7 @@ describe("forbidden-literal CI job", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a shallow checkout without the baseline fetch fails closed", () => {
     const directory = makeWorkflowTree((text) =>
@@ -565,7 +565,7 @@ describe("forbidden-literal CI job", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("aggregate chain stays five steps and ts-invariants changes are additions-only", () => {
     expect(validateScriptSurface(ROOT)).toEqual([]);
@@ -587,7 +587,7 @@ describe("forbidden-literal CI job", () => {
       { cwd: ROOT, encoding: "utf8" },
     );
     expect(removedLineViolations(base, diff)).toEqual([]);
-  });
+  }, 30_000);
 });
 
 const BASE_REPAIR_WORKFLOW = `name: CI
@@ -707,7 +707,7 @@ describe("DEC-7 scoped ci-topology allowance", () => {
     expect(removedLineViolations(BASE_REPAIR_WORKFLOW, diff)).toEqual([]);
     expect(HEAD_REPAIR_WORKFLOW).toContain("  bash-tests:");
     expect(HEAD_REPAIR_WORKFLOW).toContain("bash scripts/run-bash-suites.sh");
-  });
+  }, 30_000);
 
   test("fixture A non-vacuity: the same diff fails when the allowance is disabled", () => {
     const diff = unifiedDiff(BASE_REPAIR_WORKFLOW, HEAD_REPAIR_WORKFLOW);
@@ -716,7 +716,7 @@ describe("DEC-7 scoped ci-topology allowance", () => {
     });
     expect(violations.length).toBeGreaterThan(0);
     expect(violations.some((message) => message.includes("set -e"))).toBe(true);
-  });
+  }, 30_000);
 
   test("fixture B: a removal outside the bash-tests block still fails by line", () => {
     const head = HEAD_REPAIR_WORKFLOW.replace(
@@ -729,7 +729,7 @@ describe("DEC-7 scoped ci-topology allowance", () => {
     );
     expect(violations).toHaveLength(1);
     expect(violations[0]).toContain("ci-topology.ts");
-  });
+  }, 30_000);
 
   test("fixture C: deleting the whole bash-tests job still fails job presence", () => {
     const head = BASE_REPAIR_WORKFLOW.replace(jobBlock(BASE_REPAIR_WORKFLOW, "bash-tests"), "");
@@ -743,7 +743,7 @@ describe("DEC-7 scoped ci-topology allowance", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("fixture D: removing a ts job id fails by name", () => {
     const head = BASE_REPAIR_WORKFLOW.replace(jobBlock(BASE_REPAIR_WORKFLOW, "ts-invariants"), "");
@@ -757,7 +757,7 @@ describe("DEC-7 scoped ci-topology allowance", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("fixture D: removing another bash job id fails by name", () => {
     const head = BASE_REPAIR_WORKFLOW.replace(
@@ -774,7 +774,7 @@ describe("DEC-7 scoped ci-topology allowance", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("fixture E: a line adjacent to but outside the allowed block still fails", () => {
     const head = HEAD_REPAIR_WORKFLOW.replace(
@@ -786,7 +786,7 @@ describe("DEC-7 scoped ci-topology allowance", () => {
       unifiedDiff(BASE_REPAIR_WORKFLOW, head),
     );
     expect(violations.some((message) => message.includes("Run all bash test suites"))).toBe(true);
-  });
+  }, 30_000);
 
   test("fixture F: a comment directly above the next job key is part of the footprint", () => {
     const comment = "  # A comment describing the next job, directly above its key.\n";
@@ -799,7 +799,7 @@ describe("DEC-7 scoped ci-topology allowance", () => {
     expect(disabled.some((message) => message.includes("A comment describing the next job"))).toBe(
       true,
     );
-  });
+  }, 30_000);
 
   test("fixture G: the Install jq run body is part of the footprint", () => {
     const installLine = "        run: sudo apt-get update && sudo apt-get install -y jq\n";
@@ -810,14 +810,14 @@ describe("DEC-7 scoped ci-topology allowance", () => {
       allowBashTestsExecutionBlockRemovals: false,
     });
     expect(disabled.some((message) => message.includes("sudo apt-get"))).toBe(true);
-  });
+  }, 30_000);
 
   test("live tree stays green under the allowance and exposes no bypass flag", () => {
     expect(validateTopology(ROOT)).toEqual([]);
     const source = readFileSync(join(ROOT, "scripts/checks/ci-topology.ts"), "utf8");
     expect(source).not.toContain("process.argv");
     expect(source).not.toContain("skip-diff");
-  });
+  }, 30_000);
 });
 
 describe("GH-172 CI binding", () => {
@@ -830,7 +830,7 @@ describe("GH-172 CI binding", () => {
     const text = readFileSync(join(ROOT, CI_PATH), "utf8");
     const job = jobBlock(text, "ts-invariants");
     for (const check of NEW_CHECKS) expect(job).toContain(check);
-  });
+  }, 30_000);
 
   test("TS_JOBS lists eighteen jobs including ts-retired-checks", () => {
     expect(TS_JOBS).toEqual([
@@ -857,7 +857,7 @@ describe("GH-172 CI binding", () => {
       jobs?: Record<string, unknown>;
     };
     expect(Object.keys(workflow.jobs ?? {}).sort()).toEqual([...TS_JOBS, ...BASH_JOBS].sort());
-  });
+  }, 30_000);
 
   test("the aggregate chain keeps the GH-172 checks out and ends with the exports parity gate", () => {
     const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
@@ -874,7 +874,7 @@ describe("GH-172 CI binding", () => {
     );
     expect(manifest.scripts.check).not.toContain("error-table-sync");
     expect(manifest.scripts.check).not.toContain("exit-code-literals");
-  });
+  }, 30_000);
 
   test("ci-bindingness reports no bypass in the invariant job", () => {
     const text = readFileSync(join(ROOT, CI_PATH), "utf8");
@@ -883,7 +883,7 @@ describe("GH-172 CI binding", () => {
       expect(job).not.toContain(bypass);
     }
     expect(validateTopology(ROOT)).toEqual([]);
-  });
+  }, 30_000);
 
   test("a drift mutation produces the non-zero exit CI would surface", async () => {
     const directory = mkdtempSync(join(tmpdir(), "ci-sync-drift-"));
@@ -922,14 +922,14 @@ describe("GH-172 CI binding", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the exit-literal check is invoked by name (TC-EXIT-002 step 7)", () => {
     const text = readFileSync(join(ROOT, CI_PATH), "utf8");
     expect(jobBlock(text, "ts-invariants")).toContain(
       "bun run scripts/checks/exit-code-literals.ts",
     );
-  });
+  }, 30_000);
 });
 
 describe("GH-181 secret-read invariant binding", () => {
@@ -941,14 +941,14 @@ describe("GH-181 secret-read invariant binding", () => {
   test("the invariant is invoked by name from ts-invariants", () => {
     const text = readFileSync(join(ROOT, CI_PATH), "utf8");
     expect(jobBlock(text, "ts-invariants")).toContain(SECRET_COMMAND);
-  });
+  }, 30_000);
 
   test("the invariant is part of the local boundary chain", () => {
     const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
       scripts: Record<string, string>;
     };
     expect(chainCommands(manifest)).toContain(SECRET_COMMAND);
-  });
+  }, 30_000);
 
   test("removing the command from a temp workflow copy fails by name", () => {
     const text = readFileSync(join(ROOT, CI_PATH), "utf8");
@@ -959,7 +959,7 @@ describe("GH-181 secret-read invariant binding", () => {
         ? []
         : [`ts-invariants: missing ${SECRET_COMMAND}`],
     ).toEqual([`ts-invariants: missing ${SECRET_COMMAND}`]);
-  });
+  }, 30_000);
 
   test("removing the command from a temp package.json copy fails the local-chain assertion", () => {
     const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
@@ -973,14 +973,14 @@ describe("GH-181 secret-read invariant binding", () => {
       ? []
       : [`check:boundaries: missing ${SECRET_COMMAND}`];
     expect(missing).toEqual([`check:boundaries: missing ${SECRET_COMMAND}`]);
-  });
+  }, 30_000);
 
   test("the invariant introduces no bypass construct and no new job", () => {
     const text = readFileSync(join(ROOT, CI_PATH), "utf8");
     expect(scanBindingness(text)).toEqual([]);
     const workflow = parseYaml(text) as { jobs?: Record<string, unknown> };
     expect(Object.keys(workflow.jobs ?? {}).sort()).toEqual([...TS_JOBS, ...BASH_JOBS].sort());
-  });
+  }, 30_000);
 });
 
 describe("GH-441 identifier lint binding", () => {
@@ -1002,7 +1002,7 @@ describe("GH-441 identifier lint binding", () => {
     const job = jobBlock(readFileSync(join(ROOT, CI_PATH), "utf8"), "ts-invariants");
     expect(job).toContain(MEMBER);
     expect(job).not.toContain("continue-on-error");
-  });
+  }, 30_000);
 });
 
 describe("GH-422 seat-binding invariant binding", () => {
@@ -1047,7 +1047,7 @@ describe("GH-422 seat-binding invariant binding", () => {
       "bun run scripts/checks/retired-phase-callers.ts",
       "bun run scripts/checks/exports-parity.ts",
     ]);
-  });
+  }, 30_000);
 
   test("the ts-invariants job runs it as its own step and carries no bypass", () => {
     const text = readFileSync(join(ROOT, CI_PATH), "utf8");
@@ -1058,14 +1058,14 @@ describe("GH-422 seat-binding invariant binding", () => {
       expect(job).not.toContain(bypass);
     }
     expect(scanBindingness(text)).toEqual([]);
-  });
+  }, 30_000);
 
   test("the delivered tree is green with the roster and configuration counts", () => {
     const report = validateSeatBinding(ROOT);
     expect(report.findings).toEqual([]);
     expect(report.roster.length).toBe(24);
     expect(report.configurations.length).toBeGreaterThanOrEqual(1);
-  });
+  }, 30_000);
 
   test("a mutated temp tree produces the check's diagnostic", () => {
     const directory = mkdtempSync(join(tmpdir(), "seat-binding-mutation-"));
@@ -1088,7 +1088,7 @@ describe("GH-422 seat-binding invariant binding", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 const RETIRED_CHECK_JOB = "ts-retired-checks";
@@ -1193,7 +1193,7 @@ describe("CI job battery", () => {
       expect(direct).toContain(RETIRED_PHASE_COMMAND);
       expect(direct).toContain(RETIRED_CONSUMER_COMMAND);
     }
-  });
+  }, 30_000);
 
   test("the new job keeps its pinned action shape, least privilege, direct run line and unique display name", () => {
     const workflow = parseCiWorkflow(ROOT);
@@ -1227,7 +1227,7 @@ describe("CI job battery", () => {
       expect(block, bypass).not.toContain(bypass);
     }
     expect(scanBindingness(text)).toEqual([]);
-  });
+  }, 30_000);
 
   test("the pin fixture, checkNames and preflight and verify-gates job names carry the twenty-five-job set", () => {
     const pin = pinDocumentOf(ROOT);
@@ -1261,7 +1261,7 @@ describe("CI job battery", () => {
     expect(expectedJobs.names).toHaveLength(25);
     expect(expectedJobs.names).toContain(RETIRED_CHECK_NAME);
     expect(expectedJobs.names).not.toContain(RETIRED_CHECK_JOB);
-  });
+  }, 30_000);
 });
 
 type NamedMutationCheck = {

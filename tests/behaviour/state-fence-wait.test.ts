@@ -120,7 +120,7 @@ describe("AC-06 the default wait retries with jitter to the bound and refuses on
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -237,7 +237,7 @@ describe("AC-06 --wait-ms and --no-wait change the fence bound at the entrypoint
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("--wait-ms 400 sets the bound to 400 ms and refuses only after waiting it", async () => {
     const root = makeTempRoot("fence-wait-ms");
@@ -266,7 +266,7 @@ describe("AC-06 --wait-ms and --no-wait change the fence bound at the entrypoint
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -335,7 +335,7 @@ describe("GH-518 AC-03 the bound resolves by precedence and is clamped to the ca
     expect(resolveFenceWait(undefined, { [FENCE_WAIT_ENV]: "-5" }, SYNTHETIC_BRAND)).toBe(
       DEFAULT_MS,
     );
-  });
+  }, 30_000);
 
   test("a bound above the cap is clamped and the effective bound is what the refusal reports", async () => {
     // The resolution clamps before the store sees the bound.
@@ -370,7 +370,7 @@ describe("GH-518 AC-03 the bound resolves by precedence and is clamped to the ca
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("with no flag and no environment value the 8,000 ms default applies", async () => {
     const root = makeTempRoot("gh518-fence-default-bound");
@@ -393,7 +393,7 @@ describe("GH-518 AC-03 the bound resolves by precedence and is clamped to the ca
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-518 AC-03 the pacing is bounded, jittered and clipped to the bound", () => {
@@ -446,7 +446,7 @@ describe("GH-518 AC-03 the pacing is bounded, jittered and clipped to the bound"
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("every delay is clipped to the remaining bound and the refusal reports the elapsed wait", () => {
     const root = makeTempRoot("gh518-fence-clipping");
@@ -482,7 +482,7 @@ describe("GH-518 AC-03 the pacing is bounded, jittered and clipped to the bound"
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("two concurrent CLI writers on one store root land without state.lock.busy", async () => {
     const root = makeTempRoot("gh518-fence-two-lanes");
@@ -515,7 +515,7 @@ describe("GH-518 AC-03 the pacing is bounded, jittered and clipped to the bound"
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 /** The one fence file the composing store created under a temp root. */
@@ -557,7 +557,7 @@ describe("GH-616 TC-03 resolveFenceWait invocation default table", () => {
     expect(stepDone(0, { [FENCE_WAIT_ENV]: "5000" })).toBe(0);
     expect(stepDone(undefined, { [FENCE_WAIT_ENV]: "soon" })).toBe(2500);
     expect(stepDone(undefined, { [FENCE_WAIT_ENV]: "-5" })).toBe(2500);
-  });
+  }, 30_000);
 });
 
 const GH616_REF = "GH-916";

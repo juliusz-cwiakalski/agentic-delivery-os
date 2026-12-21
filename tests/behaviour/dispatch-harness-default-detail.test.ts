@@ -69,7 +69,7 @@ describe("TC-HDA-030 always-present underlying detail on the pre-session path", 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a config-kind failure carries the config identity with the same spawn-failed identity", async () => {
     const scenario = failingScenario(CONFIG_FAILURE);
@@ -84,7 +84,7 @@ describe("TC-HDA-030 always-present underlying detail on the pre-session path", 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("the delivered refusal carries kind and code and omits field", async () => {
     const scenario = createCommandScenario({ spawnFails: true });
@@ -96,7 +96,7 @@ describe("TC-HDA-030 always-present underlying detail on the pre-session path", 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-HDA-031 machine JSON carries the detail through redaction", () => {
@@ -121,7 +121,7 @@ describe("TC-HDA-031 machine JSON carries the detail through redaction", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 const keyLines = (stdout: string): readonly string[] =>
@@ -146,7 +146,7 @@ describe("TC-HDA-032 verbose human detail and the four-key non-verbose text", ()
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("non-verbose text is exactly the four delivered keys in order", async () => {
     const scenario = failingScenario(HARNESS_MODEL_FAILURE);
@@ -167,7 +167,7 @@ describe("TC-HDA-032 verbose human detail and the four-key non-verbose text", ()
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("--verbose changes no machine shape", async () => {
     const plain = failingScenario(HARNESS_MODEL_FAILURE);
@@ -188,7 +188,7 @@ describe("TC-HDA-032 verbose human detail and the four-key non-verbose text", ()
       plain.dispose();
       verbose.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-HDA-034 detail hygiene: identifiers only, single line, bounded", () => {
@@ -216,7 +216,7 @@ describe("TC-HDA-034 detail hygiene: identifiers only, single line, bounded", ()
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("an over-bound field or a newline would fail the hygiene assertions", () => {
     const overBound = {
@@ -231,7 +231,7 @@ describe("TC-HDA-034 detail hygiene: identifiers only, single line, bounded", ()
     const absentField = { kind: "harness", code: "harness.spawn.refused" };
     expect(Object.hasOwn(absentField, "field")).toBe(false);
     expect(serialize(absentField)).not.toContain("null");
-  });
+  }, 30_000);
 
   test("the dispatch path clamps an over-bound field rather than only a hand-built object", async () => {
     const overLongField = `HARNESS_${"X".repeat(300)}`;
@@ -259,7 +259,7 @@ describe("TC-HDA-034 detail hygiene: identifiers only, single line, bounded", ()
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-HDA-035 the required-absence field reaches both layers", () => {
@@ -306,7 +306,7 @@ describe("TC-HDA-035 the required-absence field reaches both layers", () => {
     } finally {
       controlled.dispose();
     }
-  });
+  }, 30_000);
 
   test("supplying HOME makes the same failure disappear", async () => {
     const controlled = createControlledParent();
@@ -330,5 +330,5 @@ describe("TC-HDA-035 the required-absence field reaches both layers", () => {
     } finally {
       controlled.dispose();
     }
-  });
+  }, 30_000);
 });

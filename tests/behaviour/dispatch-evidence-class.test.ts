@@ -37,7 +37,7 @@ describe("TC-EVID-006 declared, closed, and immutable evidence class", () => {
       "fixture",
     ]);
     expect(DISPATCH_DEFAULT_EVIDENCE_CLASS).toBe("pilot");
-  });
+  }, 30_000);
 
   test("the production default and every explicit declaration are recorded exactly", () => {
     withState(({ store, fenceToken }) => {
@@ -59,7 +59,7 @@ describe("TC-EVID-006 declared, closed, and immutable evidence class", () => {
       if (!read.ok) return;
       expect(read.records.map((record) => record.evidenceClass)).toEqual(declarations);
     });
-  });
+  }, 30_000);
 
   test("the class is not inferred from the outcome", () => {
     withState(({ store, fenceToken }) => {
@@ -79,7 +79,7 @@ describe("TC-EVID-006 declared, closed, and immutable evidence class", () => {
       expect(read.records[0]?.evidenceClass).toBe("pilot");
       expect(read.records[1]?.evidenceClass).toBe("fixture");
     });
-  });
+  }, 30_000);
 
   test("a fifth value is refused at the append boundary and no record lands", () => {
     withState(({ store, fenceToken }) => {
@@ -93,7 +93,7 @@ describe("TC-EVID-006 declared, closed, and immutable evidence class", () => {
       const read = readDispatchAttempts(store);
       expect(read.ok && read.records).toEqual([]);
     });
-  });
+  }, 30_000);
 
   test("an in-place escalation and a second escalating append are both refused", () => {
     withState(({ store, fenceToken }) => {
@@ -114,7 +114,7 @@ describe("TC-EVID-006 declared, closed, and immutable evidence class", () => {
       expect(read.records).toHaveLength(1);
       expect(JSON.stringify(read.records[0])).toBe(JSON.stringify(original));
     });
-  });
+  }, 30_000);
 
   test("a user-editable payload class never overrides the declared composition value", () => {
     withState(({ store, fenceToken }) => {
@@ -129,7 +129,7 @@ describe("TC-EVID-006 declared, closed, and immutable evidence class", () => {
       if (!read.ok) return;
       expect(read.records[0]?.evidenceClass).toBe("fixture");
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-EVID-006 phase-4 confirmation: the production composition declares pilot", () => {
@@ -148,7 +148,7 @@ describe("TC-EVID-006 phase-4 confirmation: the production composition declares 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GATE-011 evidence-class counting per repository scope", () => {
@@ -166,7 +166,7 @@ describe("TC-GATE-011 evidence-class counting per repository scope", () => {
       "smoke",
     ]);
     expect(window.countedInWindow.every((attempt) => attempt.evidenceClass === "pilot")).toBe(true);
-  });
+  }, 30_000);
 
   test("the controlled scope counts only controlled-proof", async () => {
     const { evaluateSpecs, eligibleSpecs } = await import("../fixtures/dispatch/evidence-windows");
@@ -181,7 +181,7 @@ describe("TC-GATE-011 evidence-class counting per repository scope", () => {
     expect(window.excludedEvidenceClasses).toEqual([{ evidenceClass: "pilot", count: 4 }]);
     expect(evaluation.eligibility).toBe(false);
     expect(evaluation.unmetConditions.map((entry) => entry.condition)).toContain("coverage");
-  });
+  }, 30_000);
 
   test("smoke and fixture evidence advances no floor, coverage, incident, or corroboration", async () => {
     const { evaluateSpecs } = await import("../fixtures/dispatch/evidence-windows");
@@ -196,7 +196,7 @@ describe("TC-GATE-011 evidence-class counting per repository scope", () => {
     expect(window.floorMet).toBe(false);
     expect(window.coverage.present).toEqual([]);
     expect(evaluation.eligibility).toBe(false);
-  });
+  }, 30_000);
 
   test("a controlled-proof attempt under a production identity is surfaced and not counted", async () => {
     const { evaluateSpecs, eligibleSpecs } = await import("../fixtures/dispatch/evidence-windows");
@@ -217,5 +217,5 @@ describe("TC-GATE-011 evidence-class counting per repository scope", () => {
       false,
     );
     expect(evaluation.eligibility).toBe(true);
-  });
+  }, 30_000);
 });

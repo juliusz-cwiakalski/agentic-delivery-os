@@ -358,7 +358,7 @@ describe("AC-05 security — refusal outcomes and no secret or socket-path leaka
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a non-responding socket throws state.service.unavailable socket-unreachable within the configured timeout bound", async () => {
     mkdirSync(TMP, { recursive: true });
@@ -410,7 +410,7 @@ describe("AC-05 security — refusal outcomes and no secret or socket-path leaka
       await child.dispose();
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a reply with only one complete frame throws state.service.unavailable and never returns partial frames", async () => {
     mkdirSync(TMP, { recursive: true });
@@ -458,7 +458,7 @@ describe("AC-05 security — refusal outcomes and no secret or socket-path leaka
       await child.dispose();
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-05 data — a readRecords reply larger than the pipe buffer arrives intact", () => {
@@ -547,7 +547,7 @@ describe("AC-05 data — a readRecords reply larger than the pipe buffer arrives
       await child.dispose();
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-05 data — live-service queue commands over a large queue read frame", () => {
@@ -688,5 +688,5 @@ describe("AC-05 data — live-service queue commands over a large queue read fra
       await child.dispose();
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

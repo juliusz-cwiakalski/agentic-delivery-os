@@ -227,6 +227,12 @@ export const EXPECTED_ALLOWLIST: readonly ExpectedAllowlist[] = [
     rules: ["private.absolute-user-path"],
   },
   {
+    id: "gh-615-capsule-obligation-run-paths",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-19--GH-615--gate-battery-wall-clock-budgets/events.jsonl",
+    rules: ["private.absolute-user-path"],
+  },
+  {
     id: "gh-336-capsule-obligation-run-paths",
     kind: "file",
     path: "doc/changes/2026-12/2026-12-20--GH-336--jira-backlog-adapter/events.jsonl",

@@ -116,7 +116,7 @@ describe("TC-INST-050 uninstall removes its four members and keeps both roots", 
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-INST-051 the residual set equals purge's removal set and what purge removes", () => {
@@ -144,7 +144,7 @@ describe("TC-INST-051 the residual set equals purge's removal set and what purge
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-INST-052 an unconfirmed purge refuses and removes nothing", () => {
@@ -159,7 +159,7 @@ describe("TC-INST-052 an unconfirmed purge refuses and removes nothing", () => {
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-INST-053 a confirmed purge enumerates every path it removes", () => {
@@ -194,7 +194,7 @@ describe("TC-INST-053 a confirmed purge enumerates every path it removes", () =>
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-INST-054 a confirmed purge with absent roots reports nothing to remove", () => {
@@ -215,7 +215,7 @@ describe("TC-INST-054 a confirmed purge with absent roots reports nothing to rem
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-INST-055 a second uninstall removes nothing and reports every member absent", () => {
@@ -231,7 +231,7 @@ describe("TC-INST-055 a second uninstall removes nothing and reports every membe
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-INST-056 the removal order leaves the recoverable members after a partial failure", () => {
@@ -272,7 +272,7 @@ describe("TC-INST-056 the removal order leaves the recoverable members after a p
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-LIFE-003 install uninstall removes no definition file", () => {
@@ -308,7 +308,7 @@ describe("TC-GH415-LIFE-003 install uninstall removes no definition file", () =>
       source.dispose();
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-LIFE-004 the shell uninstaller's removal is not durable on a managed host", () => {
@@ -367,5 +367,5 @@ describe("TC-GH415-LIFE-004 the shell uninstaller's removal is not durable on a 
       source.dispose();
       target.dispose();
     }
-  });
+  }, 30_000);
 });

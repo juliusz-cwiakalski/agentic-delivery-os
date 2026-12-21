@@ -1,5 +1,5 @@
 ---
-id: TDR-0098
+id: TDR-0099
 decision_type: tdr
 status: Proposed
 created: 2026-12-20
@@ -89,7 +89,7 @@ links:
   roadmap_items: ["M3-S2", "M3-S6", "M3-EC-5"]
 ---
 
-# TDR-0098: Jira MCP Transport and Workflow Mapping — One External MCP `ProviderTransport`, Per-Prefix Startup-Validated Workflow Maps, and the Offline-vs-EC-5 Boundary
+# TDR-0099: Jira MCP Transport and Workflow Mapping — One External MCP `ProviderTransport`, Per-Prefix Startup-Validated Workflow Maps, and the Offline-vs-EC-5 Boundary
 
 ## Context
 
@@ -331,7 +331,7 @@ Legend: ✅ passes · ❌ fails · ⚠️ passes only via an accepted-risk or sc
 
 ### D-7: Offline-vs-EC-5 boundary
 
-- This change owns the offline adapter/conformance deliverable: production `jira` config branch with startup validation, adapter MCP transport/probe/selection with composition helper/fact/notice, configurable per-prefix workflow maps and zero-I/O transition planning, carrier-free `writeComment`, 4/6 capability posture, conformance/parity/offline proofs against injected transports and the simulated stateful Jira tenant with zero network and zero child-process calls, and docs/TDR-0098.
+- This change owns the offline adapter/conformance deliverable: production `jira` config branch with startup validation, adapter MCP transport/probe/selection with composition helper/fact/notice, configurable per-prefix workflow maps and zero-I/O transition planning, carrier-free `writeComment`, 4/6 capability posture, conformance/parity/offline proofs against injected transports and the simulated stateful Jira tenant with zero network and zero child-process calls, and docs/TDR-0099.
 - This change does not wire a production Jira tracker: no production composition constructs or wires a Jira client, no workflow-state→delivery-alias lifecycle mirror consumes `WORKFLOW_TRACKER_COLUMNS`, and no lifecycle consumer posts a PR/MR link. Production Jira-tracker composition and a live end-to-end claim/phases/PR-link/done delivery are owed by M3-S6 and M3 EC-5 and are surfaced for owner acceptance at the pull request rather than claimed as performed evidence.
 
 ### D-8: Scope exclusions
@@ -380,7 +380,7 @@ ALT-1 satisfies C-1 through C-12. No accepted-risk exception is taken. Two delib
 - [ ] The exact external MCP server command/argv, tool names and protocol version on the reference host: recorded as OQ-01 default (`uvx mcp-atlassian`, six-tool map, `2024-11-05`); a spike difference updates exported constants only.
 - [ ] When Jira Server/Data Center becomes supported (OQ-02 default: not in this change).
 - [ ] Whether the MCP protocol version or tool-name set becomes operator-configurable (OQ-03 default: no, declared adapter constants keep the probe closed).
-- [ ] Whether TDR-0098 moves from `Proposed` to `Accepted` before merge (OQ-04 default: owner moves it at pull-request review, not in delivery commits).
+- [ ] Whether TDR-0099 moves from `Proposed` to `Accepted` before merge (OQ-04 default: owner moves it at pull-request review, not in delivery commits).
 - [ ] Whether the owner accepts the offline-vs-EC-5 split (OQ-05 default: accept DEC-09's split; production Jira-tracker composition and live claim/phases/PR-link/done delivery are owed by M3-S6 and M3 EC-5; no live run is claimed).
 
 ## Implementation Plan
@@ -391,7 +391,7 @@ ALT-1 satisfies C-1 through C-12. No accepted-risk exception is taken. Two delib
 4. **Composition helper (`packages/cli/src/production.ts`).** Add `resolveJiraCompositionTransportSelection`, the optional `jiraTransportSelection` fact and the one degraded notice line; add nothing that constructs or wires a Jira client.
 5. **Conformance and parity.** Add Jira `writeComment` to the adapter registration, make the Jira `write-comment` parity cell `same-as-reference`, add the Jira comment route/tenant expectation, observation and adjudication entries, and extend the suites for the 30/11/19/10/9 census.
 6. **Boundary and pins.** Add `packages/adapters/src/jira/mcp-transport.ts` to `DECLARED_CHILD_PROCESS_SITES`, keep the dependency-cruiser comments/exact entry and secret-read allowlist at five entries, and update export/inventory pins.
-7. **Docs and release.** Reconcile the seven spec pages and three overview pages, add TDR-0098 with index and register rows, update doc pins, and add the five-package minor changeset.
+7. **Docs and release.** Reconcile the seven spec pages and three overview pages, add TDR-0099 with index and register rows, update doc pins, and add the five-package minor changeset.
 
 ## Verification Criteria
 
@@ -403,7 +403,7 @@ ALT-1 satisfies C-1 through C-12. No accepted-risk exception is taken. Two delib
 - Metric: capability posture — 4 supported / 6 `provider-unsupported` gaps with `close-milestone` gapped, empty carriers — Target: exact — Window: GH-336 CI (TC-06).
 - Metric: parity/conformance — 30 cells / 11 gaps / 19 supported / 10 reference / 9 intersections, register 3, Jira comment executes offline with zero network/child calls and carrier skip `capability-absent`/`no-declared-carrier` — Target: exact — Window: GH-336 CI (TC-07, TC-08).
 - Metric: boundaries — secret-read allowlist 5 entries with one `credential-material`, testkit not allowlisted, `DECLARED_CHILD_PROCESS_SITES` adds exactly `packages/adapters/src/jira/mcp-transport.ts`, runtime-confinement exact entries — Target: unchanged shape with one named addition — Window: GH-336 CI (TC-09, TC-12).
-- Metric: docs reconciliation — seven spec pages + three overview pages state the MCP-first transport, config mapping, 4/6 posture, parity counts, link/closeout policy and offline-vs-EC-5 boundary with GH-336/TDR-0098 links and no stale only-GitHub-and-GitLab child claim; TDR-0098 Proposed with one index and one register row — Target: exact — Window: GH-336 CI (TC-10).
+- Metric: docs reconciliation — seven spec pages + three overview pages state the MCP-first transport, config mapping, 4/6 posture, parity counts, link/closeout policy and offline-vs-EC-5 boundary with GH-336/TDR-0099 links and no stale only-GitHub-and-GitLab child claim; TDR-0099 Proposed with one index and one register row — Target: exact — Window: GH-336 CI (TC-10).
 
 ## Confidence Rating
 

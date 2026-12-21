@@ -18,15 +18,15 @@ import { peakWindowOpenAt } from "../../packages/core/src/domain/daemon-peak-pau
 import { resolveConfig } from "../../packages/core/src/index";
 import { combineProviderConditions } from "../../packages/core/src/provider/conditions";
 import {
-  parseAndValidateProfileConfiguration,
-  parseAndValidateProviderConfiguration,
-} from "../../packages/core/src/provider/validate";
-import {
   bindZoneFacts,
   evaluatePeakWindow,
   peakWindowEndInstantMs,
   UTC_ZONE_FACTS,
 } from "../../packages/core/src/provider/peak";
+import {
+  parseAndValidateProfileConfiguration,
+  parseAndValidateProviderConfiguration,
+} from "../../packages/core/src/provider/validate";
 import {
   BERLIN_STEPS,
   createCountingZonePort,
@@ -77,7 +77,7 @@ describe("TC-WDAY-002 a non-governed weekday is exactly clear", () => {
     // Omitting exactly one day is honoured: the membership is a real set test.
     const omitMonday = { ...WHOLE_DAY, days: ["tue", "wed", "thu", "fri"] as const };
     expect(evaluatePeakWindow(omitMonday, monday)).toEqual({ status: "clear" });
-  });
+  }, 30_000);
 });
 
 describe("TC-WDAY-005 the non-UTC zone's civil weekday governs both sides of its midnight", () => {
@@ -98,7 +98,7 @@ describe("TC-WDAY-005 the non-UTC zone's civil weekday governs both sides of its
     // The UTC weekday is unchanged across this boundary, so a UTC read is wrong.
     expect(evaluatePeakWindow(monday, midnight, UTC_ZONE_FACTS).status).toBe("parked");
     expect(tokyo.counts.offsetSecondsAt).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test("Pacific/Honolulu is the westward complement of the same property", () => {
     const beforeMidnight = at("2026-06-02T09:59:58Z"); // 2026-06-01 23:59:58 HST
@@ -110,7 +110,7 @@ describe("TC-WDAY-005 the non-UTC zone's civil weekday governs both sides of its
     expect(evaluatePeakWindow(tuesday, beforeMidnight, honoluluFacts)).toEqual({ status: "clear" });
     expect(evaluatePeakWindow(tuesday, midnight, honoluluFacts).status).toBe("parked");
     expect(honolulu.counts.offsetSecondsAt).toBeGreaterThan(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-WDAY-006 both sites reach the same day verdict against a hand-declared oracle", () => {
@@ -193,7 +193,7 @@ describe("TC-WDAY-006 both sites reach the same day verdict against a hand-decla
       expect([row.label, profileGoverned.open]).toEqual([row.label, true]);
       expect([row.label, profileExcluded.open]).toEqual([row.label, false]);
     }
-  });
+  }, 30_000);
 
   test("a divergent time-of-day interval still yields the same day verdict", () => {
     const nowMs = at("2026-06-01T10:30:00Z"); // Monday, after the narrow provider end
@@ -219,7 +219,7 @@ describe("TC-WDAY-006 both sites reach the same day verdict against a hand-decla
     expect(evaluatePeakWindow({ ...narrow, endSecondsOfDay: 43200 }, nowMs, UTC_FACTS).status).toBe(
       "parked",
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-WDAY-007 a non-governed window is skipped, and a same-hours pair still opens", () => {
@@ -253,25 +253,25 @@ describe("TC-WDAY-007 a non-governed window is skipped, and a same-hours pair st
       open: false,
       windowEnd: "",
     });
-  });
+  }, 30_000);
 
   test("the weekday-then-weekend pair opens on Saturday from window 1", () => {
     const open = peakWindowOpenAt(rulesOf([weekdayWindow, weekendWindow]), saturday);
     expect(open.open).toBe(true);
     expect(open.windowEnd).toBe(new Date(at("2026-06-06T10:00:00Z")).toISOString());
-  });
+  }, 30_000);
 
   test("the reversed pair opens on Saturday from window 0", () => {
     const open = peakWindowOpenAt(rulesOf([weekendWindow, weekdayWindow]), saturday);
     expect(open.open).toBe(true);
     expect(open.windowEnd).toBe(new Date(at("2026-06-06T10:00:00Z")).toISOString());
-  });
+  }, 30_000);
 
   test("the same pair opens on Monday from window 0, so the case is not vacuous", () => {
     const open = peakWindowOpenAt(rulesOf([weekdayWindow, weekendWindow]), monday);
     expect(open.open).toBe(true);
     expect(open.windowEnd).toBe(new Date(at("2026-06-01T10:00:00Z")).toISOString());
-  });
+  }, 30_000);
 });
 
 describe("TC-WDAY-009 the day gate precedes the open test", () => {
@@ -293,7 +293,7 @@ describe("TC-WDAY-009 the day gate precedes the open test", () => {
     expect(evaluatePeakWindow(window, nonGoverned, facts)).toEqual({ status: "clear" });
     expect([1, 2]).toContain(port.counts.offsetSecondsAt);
     expect(port.counts.nextTransitionAtOrAfter).toBe(0);
-  });
+  }, 30_000);
 
   test("a governed instant runs one expiry derivation inside its own budget", () => {
     port.reset();
@@ -306,7 +306,7 @@ describe("TC-WDAY-009 the day gate precedes the open test", () => {
     expect(port.counts.nextTransitionAtOrAfter).toBeLessThanOrEqual(3);
     // The evaluation performed one derivation call, not two.
     expect(evaluationTransitions).toBe(port.counts.nextTransitionAtOrAfter);
-  });
+  }, 30_000);
 
   test("peakWindowOpenAt on a non-governed instant spends no transition lookup", () => {
     port.reset();
@@ -322,7 +322,7 @@ describe("TC-WDAY-009 the day gate precedes the open test", () => {
     expect(result).toEqual({ open: false, windowEnd: "" });
     expect([1, 2]).toContain(port.counts.offsetSecondsAt);
     expect(port.counts.nextTransitionAtOrAfter).toBe(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-WDAY-010 the 1970-01-01 Thursday anchor and the weekday index", () => {
@@ -348,7 +348,7 @@ describe("TC-WDAY-010 the 1970-01-01 Thursday anchor and the weekday index", () 
         { status: "clear" },
       ]);
     }
-  });
+  }, 30_000);
 
   test("a recent date and a negative day number resolve through the same formula", () => {
     expect(
@@ -357,13 +357,13 @@ describe("TC-WDAY-010 the 1970-01-01 Thursday anchor and the weekday index", () 
     expect(
       evaluatePeakWindow({ ...WHOLE_DAY, days: ["mon"] }, at("1969-12-29T12:00:00Z")).status,
     ).toBe("parked");
-  });
+  }, 30_000);
 
   test("the half-open end cap leaves 23:59:59 outside every declarable window", () => {
     const monday = { ...WHOLE_DAY, days: ["mon"] as const };
     expect(evaluatePeakWindow(monday, at("2026-06-01T23:59:59Z"))).toEqual({ status: "clear" });
     expect(evaluatePeakWindow(monday, at("2026-06-01T23:59:58Z")).status).toBe("parked");
-  });
+  }, 30_000);
 });
 
 describe("TC-WDAY-032 a day-qualified park keeps the delivered interval and identity", () => {
@@ -391,7 +391,7 @@ describe("TC-WDAY-032 a day-qualified park keeps the delivered interval and iden
     const nearEnd = evaluatePeakWindow(window, monday + (9 * 3600 + 59 * 60 + 59) * 1000);
     if (nearEnd.status === "parked") expect(nearEnd.waitSeconds).toBe(1);
     expect(evaluatePeakWindow(window, monday + 10 * 3600 * 1000)).toEqual({ status: "clear" });
-  });
+  }, 30_000);
 
   test("a buffer crossing midnight still clamps to the day boundary", () => {
     const crossing = {
@@ -407,7 +407,7 @@ describe("TC-WDAY-032 a day-qualified park keeps the delivered interval and iden
       expect(result.waitSeconds).toBe(5400);
       expect(result.expiresAtMs).toBe(at("2026-06-01T02:00:00Z"));
     }
-  });
+  }, 30_000);
 
   test("the single peak cause survives a shorter quota park", () => {
     const monday = at("2026-06-01T06:00:00Z");
@@ -424,7 +424,7 @@ describe("TC-WDAY-032 a day-qualified park keeps the delivered interval and iden
     const combined = combineProviderConditions([peak, quota]);
     expect(combined.status).toBe("parked");
     if (combined.status === "parked") expect(combined.cause).toBe("peak-window");
-  });
+  }, 30_000);
 });
 
 describe("TC-WDAY-031 a day-less adopter configuration validates and parks every day", () => {
@@ -461,7 +461,7 @@ describe("TC-WDAY-031 a day-less adopter configuration validates and parks every
       }
       expect([offset, peakWindowOpenAt(rules, nowMs).open]).toEqual([offset, true]);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-WDAY-031 layered resolution over the shipped defaults (F-1)", () => {
@@ -528,7 +528,7 @@ describe("TC-WDAY-031 layered resolution over the shipped defaults (F-1)", () =>
       ),
     ).toEqual([]);
     expect(evaluatePeakWindow(peak, saturdayAt2).status).toBe("parked");
-  });
+  }, 30_000);
 
   test("the declared-days control resolves weekday-only, so the overlay is not ignored", () => {
     const { peak } = resolveOverlay({
@@ -541,7 +541,7 @@ describe("TC-WDAY-031 layered resolution over the shipped defaults (F-1)", () =>
     expect(peak.days).toEqual(["mon", "tue", "wed", "thu", "fri"]);
     expect(evaluatePeakWindow(peak, saturdayAt2).status).toBe("clear");
     expect(evaluatePeakWindow(peak, mondayAt7).status).toBe("parked");
-  });
+  }, 30_000);
 });
 
 describe("TC-WDAY-001 a governed weekday inside the interval parks with the named expiry", () => {
@@ -562,7 +562,7 @@ describe("TC-WDAY-001 a governed weekday inside the interval parks with the name
     expect(first.expiresAtMs).toBe(Date.UTC(2026, 5, 1, 10, 0, 0));
     expect(first.evidence.days).toEqual([...WEEKDAYS]);
     expect(JSON.stringify(evaluatePeakWindow(window, monday))).toBe(JSON.stringify(first));
-  });
+  }, 30_000);
 });
 
 describe("TC-WDAY-003 a day-less window parks on all seven civil weekdays", () => {
@@ -581,7 +581,7 @@ describe("TC-WDAY-003 a day-less window parks on all seven civil weekdays", () =
       }
     }
     expect(Object.hasOwn(window, "days")).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-WDAY-004 a non-canonical declared day order renders canonically", () => {
@@ -605,7 +605,7 @@ describe("TC-WDAY-004 a non-canonical declared day order renders canonically", (
       expect(canonical.evidence.days).toEqual(["mon", "wed", "fri"]);
     const runs = [evaluatePeakWindow(window, monday), evaluatePeakWindow(window, monday)];
     expect(JSON.stringify(runs[0])).toBe(JSON.stringify(runs[1]));
-  });
+  }, 30_000);
 });
 
 describe("TC-WDAY-008 identical verdicts in separate processes under different host zones", () => {
@@ -672,5 +672,5 @@ describe("TC-WDAY-008 identical verdicts in separate processes under different h
     } finally {
       guard.mockRestore();
     }
-  });
+  }, 30_000);
 });

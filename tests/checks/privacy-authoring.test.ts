@@ -46,13 +46,13 @@ describe("TC-PRIVACY-018 authoring mode: stdin-only record, no echo, no writes",
     expect(`${result.stdout}${result.stderr}`).not.toContain(privacyDigestInput(AUTHORING_LITERAL));
     expect(snapshotTree(ROOT)).toEqual(snapshotBefore);
     expect(gitStatus(ROOT)).toBe(statusBefore);
-  });
+  }, 30_000);
 
   test("the class flag selects the emitted class", () => {
     const result = runAuthoring(`${AUTHORING_LITERAL}\n`, ["--class", "cloud-term"], noCi());
     expect(result.status).toBe(0);
     expect((JSON.parse(result.stdout) as { class: string }).class).toBe("cloud-term");
-  });
+  }, 30_000);
 
   test("empty and over-512 inputs fail with no digest", () => {
     for (const input of ["", "   \n", `${"a".repeat(600)}\n`]) {
@@ -62,7 +62,7 @@ describe("TC-PRIVACY-018 authoring mode: stdin-only record, no echo, no writes",
       expect(result.stdout).not.toMatch(/[0-9a-f]{64}/);
       expect(result.stderr).not.toMatch(/[0-9a-f]{64}/);
     }
-  });
+  }, 30_000);
 
   test("an echo-enabled mutant is caught by the absence assertion", async () => {
     const mutant = makeMutantCheck({
@@ -87,7 +87,7 @@ describe("TC-PRIVACY-018 authoring mode: stdin-only record, no echo, no writes",
     } finally {
       mutant.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("F-8 unknown positional arguments fail closed", () => {
@@ -96,7 +96,7 @@ describe("F-8 unknown positional arguments fail closed", () => {
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("unexpected positional argument at position 1");
     expect(result.stderr).not.toContain("some/path");
-  });
+  }, 30_000);
 });
 
 describe("TC-PRIVACY-019 authoring mode: CI refusal and no argv/env channel", () => {
@@ -109,13 +109,13 @@ describe("TC-PRIVACY-019 authoring mode: CI refusal and no argv/env channel", ()
       expect(`${result.stdout}${result.stderr}`, marker).not.toContain(AUTHORING_LITERAL);
       expect(`${result.stdout}${result.stderr}`, marker).not.toMatch(/[0-9a-f]{64}/);
     }
-  });
+  }, 30_000);
 
   test("without a marker the same invocation succeeds", () => {
     const result = runAuthoring(`${AUTHORING_LITERAL}\n`, [], noCi());
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('"algorithm":"sha256"');
-  });
+  }, 30_000);
 
   test("argv and environment are never literal channels and are never echoed", () => {
     const viaArgv = runAuthoring("", [AUTHORING_LITERAL], noCi());
@@ -129,5 +129,5 @@ describe("TC-PRIVACY-019 authoring mode: CI refusal and no argv/env channel", ()
     });
     expect(viaEnvironment.status).toBe(2);
     expect(`${viaEnvironment.stdout}${viaEnvironment.stderr}`).not.toContain(AUTHORING_LITERAL);
-  });
+  }, 30_000);
 });

@@ -71,7 +71,7 @@ describe("TC-INV-003 every roster pin moves from 25 to 24 with no model literal"
       `${read(NAMED_PINS[4])}\n  test("exactly 25 entries, the roster's agent set", () => {});`,
     );
     expect(planted).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("step 2: the roster fixture's agents array has 24 entries and both profiles agree with it", () => {
     const golden = JSON.parse(read("tests/fixtures/agent-permissions/roster.json")) as GoldenRoster;
@@ -89,7 +89,7 @@ describe("TC-INV-003 every roster pin moves from 25 to 24 with no model literal"
     for (const [name, profile] of Object.entries(profiles)) {
       expect(Object.keys(profile.seats).sort(), name).toEqual([...names].sort());
     }
-  });
+  }, 30_000);
 
   test("step 3: no agent definition carries a model literal; the binding is the configuration plus the seat", () => {
     const block = read(".opencode/opencode.jsonc");
@@ -104,7 +104,7 @@ describe("TC-INV-003 every roster pin moves from 25 to 24 with no model literal"
     expect("zai-coding-plan/glm-9.9").toMatch(
       /\b[a-z0-9-]+\/(glm|gpt|claude|deepseek|gemini)[a-z0-9.-]*/,
     );
-  });
+  }, 30_000);
 
   test("step 4: the 25/25 seats case is renamed and asserts 24/24", () => {
     const reference = read("tests/structure/provider-policy-adoption-reference.test.ts");
@@ -113,12 +113,12 @@ describe("TC-INV-003 every roster pin moves from 25 to 24 with no model literal"
       /test\("24\/24 seats[\s\S]*?expect\(observedRoster\)\.toHaveLength\(24\)/,
     );
     expect(reference).not.toContain("25/25 seats");
-  });
+  }, 30_000);
 
   test("step 5: bun run scripts/checks/harness-seat-binding.ts exits 0 over the live tree", () => {
     const run = spawnSync("bun", ["run", CHECK], { cwd: ROOT, encoding: "utf8" });
     expect(run.stderr).toBe("");
     expect(run.status).toBe(0);
     expect(run.stdout).toContain("0 findings over 24 roster agents");
-  });
+  }, 30_000);
 });

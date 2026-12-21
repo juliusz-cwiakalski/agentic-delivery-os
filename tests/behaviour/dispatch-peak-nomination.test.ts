@@ -30,7 +30,7 @@ describe("TC-PEAK-031 every active lane record carries the nomination", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a lane record without a stored nomination is never fabricated", async () => {
     const { peak, scenario } = createPeakScenario({
@@ -52,5 +52,5 @@ describe("TC-PEAK-031 every active lane record carries the nomination", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

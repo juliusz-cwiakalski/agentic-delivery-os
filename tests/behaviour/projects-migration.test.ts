@@ -34,7 +34,7 @@ import {
   createProductionProjectsHarness,
   type ProductionProjectsHarness,
 } from "../fixtures/projects/production";
-import { createHostFixture, cloneScopeFor } from "../fixtures/projects/state-scope";
+import { cloneScopeFor, createHostFixture } from "../fixtures/projects/state-scope";
 import { createRepository, removeDirectory } from "../fixtures/projects/temp-repos";
 import {
   createTestEdge,
@@ -209,7 +209,7 @@ describe("TC-PROJ-026 migration preserves bytes, modes, the audit chain, and the
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PROJ-027 legacy detection warns once and moves nothing", () => {
@@ -277,7 +277,7 @@ describe("TC-PROJ-027 legacy detection warns once and moves nothing", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 
   it("the predicate excludes the index, the owner hold, the project container, and the unbound scope", () => {
     expect(legacyStoreWarning({ hostArtifacts: [], projectRootExists: false })).toBeUndefined();
@@ -298,7 +298,7 @@ describe("TC-PROJ-027 legacy detection warns once and moves nothing", () => {
     expect(warning).toContain("nothing was moved or deleted");
     // A stale index sibling is host-index evidence, never a store artifact.
     expect(existsSync(hostArtifactSentinel())).toBe(false);
-  });
+  }, 30_000);
 });
 
 const hostArtifactSentinel = (): string =>
@@ -330,7 +330,7 @@ describe("TC-PROJ-028 the migration note is registered and distributed", () => {
     ]) {
       expect(note, fragment).toContain(fragment.replace("\n", "\n"));
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PROJ-042 cells 2 and 4 — the legacy warning and the uncreatable marker", () => {
@@ -363,7 +363,7 @@ describe("TC-PROJ-042 cells 2 and 4 — the legacy warning and the uncreatable m
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 
   it("cell 4: an uncreatable marker is a state failure naming the root and the failing path", async () => {
     const host = createHostFixture("cells-marker");
@@ -404,5 +404,5 @@ describe("TC-PROJ-042 cells 2 and 4 — the legacy warning and the uncreatable m
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });

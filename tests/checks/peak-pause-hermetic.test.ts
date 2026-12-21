@@ -40,6 +40,8 @@ const WATCHED_FILES = [
   "tests/behaviour/dispatch-stop-handoff.test.ts",
   "tests/behaviour/dispatch-peak-production.test.ts",
   "tests/behaviour/dispatch-peak-lease-park.test.ts",
+  // GH-615: the park-decision adoption suite joins the watched set.
+  "tests/behaviour/provider-policy-adoption.test.ts",
 ];
 
 describe("TC-PAUSE-092 the delivering suite is hermetic", () => {

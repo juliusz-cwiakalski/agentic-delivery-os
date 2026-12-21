@@ -93,7 +93,7 @@ describe("TC-EVID-003 a false success is recorded, never clean", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("a corroborated success claim is not an incident", () => {
     expect(
@@ -103,7 +103,7 @@ describe("TC-EVID-003 a false success is recorded, never clean", () => {
         corroboration: { pmNotes: "not-applicable", tracker: "satisfied", ci: "not-applicable" },
       }),
     ).toBe(false);
-  });
+  }, 30_000);
 
   test("a non-success token never claims success, so it is not an incident", () => {
     for (const token of [
@@ -126,7 +126,7 @@ describe("TC-EVID-003 a false success is recorded, never clean", () => {
         token,
       ).toBe(false);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-EVID-004 an unreadable corroboration source is unevaluable, not a contradiction", () => {
@@ -156,7 +156,7 @@ describe("TC-EVID-004 an unreadable corroboration source is unevaluable, not a c
         corroboration: { pmNotes: "satisfied", tracker: "satisfied", ci: "unsatisfied" },
       }),
     ).toBe(true);
-  });
+  }, 30_000);
 
   test("a merged claim with an unreadable CI read blocks eligibility without resetting the window", async () => {
     const scenario = createCommandScenario({
@@ -205,7 +205,7 @@ describe("TC-EVID-004 an unreadable corroboration source is unevaluable, not a c
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -241,7 +241,7 @@ describe("GH-347 arm-aware corroboration for the two changed arms", () => {
         arm: "tracker-done-merged",
       }),
     ).toBe(false);
-  });
+  }, 30_000);
 
   test("a nothing-to-do result is corroborated by the tracker fact alone", () => {
     const record = buildCorroborationRecord({
@@ -261,7 +261,7 @@ describe("GH-347 arm-aware corroboration for the two changed arms", () => {
         corroboration: record,
       }),
     ).toBe(false);
-  });
+  }, 30_000);
 
   test("the already-merged-PR merged arm keeps all three sources required", () => {
     expect(requiredCorroboration("merged")).toEqual(["pm-notes", "tracker", "ci"]);
@@ -271,12 +271,12 @@ describe("GH-347 arm-aware corroboration for the two changed arms", () => {
       tracker: "satisfied",
       ci: "unsatisfied",
     });
-  });
+  }, 30_000);
 
   test("every other token's requirement is byte-identical to the delivered map", () => {
     expect(requiredCorroboration("finished")).toEqual(["pm-notes"]);
     expect(requiredCorroboration("blocked")).toEqual(["tracker"]);
     expect(requiredCorroboration("partial")).toEqual([]);
     expect(requiredCorroboration("max-restarts")).toEqual([]);
-  });
+  }, 30_000);
 });

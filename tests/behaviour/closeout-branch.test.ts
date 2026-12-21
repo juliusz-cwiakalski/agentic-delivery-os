@@ -22,13 +22,13 @@ describe("TC-CLOSE-045/046/048/049 local branch operations", () => {
     const result = await seam.deleteBranch({ branch: repo.deliveryBranch });
     expect(result).toEqual({ ok: true });
     expect(await seam.readBranch({ branch: repo.deliveryBranch })).toBeUndefined();
-  });
+  }, 30_000);
 
   test("an already-absent branch reads undefined", async () => {
     repo = createTempRepo();
     const seam = createGitBranchSeam({ cwd: repo.directory, timeoutMs: 5_000 });
     expect(await seam.readBranch({ branch: "feat/GH-183/missing" })).toBeUndefined();
-  });
+  }, 30_000);
 
   test("a foreign worktree is detected", async () => {
     repo = createTempRepo();
@@ -40,7 +40,7 @@ describe("TC-CLOSE-045/046/048/049 local branch operations", () => {
     } finally {
       repo.run(["worktree", "remove", `${repo.directory}-wt`]);
     }
-  });
+  }, 30_000);
 
   test("a head that moves after planning is refused at delete time", async () => {
     repo = createTempRepo();
@@ -55,7 +55,7 @@ describe("TC-CLOSE-045/046/048/049 local branch operations", () => {
     });
     expect(result.ok).toBe(false);
     expect(await seam.readBranch({ branch: repo.deliveryBranch })).toBeDefined();
-  });
+  }, 30_000);
 
   test("protected refs are rejected by the seam as defense in depth", async () => {
     repo = createTempRepo();
@@ -63,7 +63,7 @@ describe("TC-CLOSE-045/046/048/049 local branch operations", () => {
     const result = await seam.deleteBranch({ branch: repo.baseRef });
     expect(result.ok).toBe(false);
     expect(await seam.readBranch({ branch: repo.baseRef })).toBeDefined();
-  });
+  }, 30_000);
 });
 
 describe("TC-CLOSE-047 protected refs and the safety matrix", () => {
@@ -86,7 +86,7 @@ describe("TC-CLOSE-047 protected refs and the safety matrix", () => {
       else expect(verdict.safe, testCase.id).toBe(false);
       if (testCase.reason !== undefined) expect(verdict.reason, testCase.id).toBe(testCase.reason);
     }
-  });
+  }, 30_000);
 
   test("protected names are never attempted by the seam planner", () => {
     for (const name of ["main", "main-tools", "HEAD"]) {
@@ -105,7 +105,7 @@ describe("TC-CLOSE-047 protected refs and the safety matrix", () => {
       });
       expect(verdict.safe, name).toBe(false);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-CLOSE-052 provider failure retains the branch", () => {
@@ -125,5 +125,5 @@ describe("TC-CLOSE-052 provider failure retains the branch", () => {
     });
     expect(verdict.safe).toBe(false);
     expect(verdict.reason).toBe("earlier-failure");
-  });
+  }, 30_000);
 });

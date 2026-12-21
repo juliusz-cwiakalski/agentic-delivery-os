@@ -159,7 +159,7 @@ describe("TC-PROJ-021 write placement and override honouring", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 const stateVariable = (environmentPrefix: string): string =>

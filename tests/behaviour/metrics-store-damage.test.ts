@@ -59,7 +59,7 @@ describe("TC-METRICS-071 damage keeps the delivered state identities", () => {
       expect(JSON.stringify(run.envelope)).not.toContain("telemetry-absent");
       expect(JSON.stringify(run.envelope)).not.toContain("row-absent");
       expect(JSON.stringify(run.envelope)).not.toContain("metrics.baseline-unreadable");
-    });
+    }, 30_000);
   }
 
   test("a torn telemetry store on the real read path is not absence", async () => {
@@ -92,7 +92,7 @@ describe("TC-METRICS-071 damage keeps the delivered state identities", () => {
     expect(run.exitCode).toBe(2);
     expect(run.envelope?.error?.code).toBe("state.store.torn");
     expect(fixture.snapshot()).toBe(before);
-  });
+  }, 30_000);
 
   test("a readable twin renders normally, so the damage is attributable to the store", async () => {
     const fixture = makeMetricsCase({ label: "damage-twin" });
@@ -100,5 +100,5 @@ describe("TC-METRICS-071 damage keeps the delivered state identities", () => {
     const data = reportOf(await runMetrics(fixture, ["metrics", "--json"]));
     expect((data.dispatch as { telemetryState: string }).telemetryState).toBe("present");
     expect((data.metrics as readonly unknown[]).length).toBe(4);
-  });
+  }, 30_000);
 });

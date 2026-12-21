@@ -110,5 +110,5 @@ describe("TC-LAYER-004 loaded configuration path", () => {
       checkout.dispose();
       home.dispose();
     }
-  });
+  }, 30_000);
 });

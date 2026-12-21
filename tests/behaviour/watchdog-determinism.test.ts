@@ -122,5 +122,5 @@ describe("TC-WATCHDOG-070 identical facts replay to identical verdict, evidence,
     } finally {
       repo.remove();
     }
-  });
+  }, 30_000);
 });

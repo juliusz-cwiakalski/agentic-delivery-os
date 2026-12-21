@@ -749,7 +749,7 @@ describe("TC-FLOOR-007 the change respects the declared non-decisions", () => {
 });
 
 // ---------------------------------------------------------------------------
-// GH-336 TC-10 — the reconciled Jira docs, TDR-0098 and decision rows.
+// GH-336 TC-10 — the reconciled Jira docs, TDR-0099 and decision rows.
 // ---------------------------------------------------------------------------
 
 const GH336_SEEDS = "doc/spec/features/feature-provider-client-seeds.md";
@@ -777,12 +777,12 @@ const GH336_OVERVIEW_PAGES = [GH336_GLOSSARY, GH336_ARCHITECTURE, GH336_TECH_STA
 
 const GH336_PAGES: readonly string[] = [...GH336_SPEC_PAGES, ...GH336_OVERVIEW_PAGES];
 
-const GH336_PAGE_LINKS = ["GH-336", "TDR-0098"] as const;
+const GH336_PAGE_LINKS = ["GH-336", "TDR-0099"] as const;
 
-const GH336_TDR_PATH = "doc/decisions/TDR-0098-jira-mcp-transport-and-workflow-mapping.md";
+const GH336_TDR_PATH = "doc/decisions/TDR-0099-jira-mcp-transport-and-workflow-mapping.md";
 const GH336_INDEX_PATH = "doc/decisions/00-index.md";
 const GH336_REGISTER_PATH = "doc/decisions/00-register.md";
-const GH336_TDR_FILENAME = "TDR-0098-jira-mcp-transport-and-workflow-mapping.md";
+const GH336_TDR_FILENAME = "TDR-0099-jira-mcp-transport-and-workflow-mapping.md";
 
 type Gh336Statement = {
   readonly id: string;
@@ -988,7 +988,7 @@ const GH336_STALE_ONLY_CHILD_PATTERNS: readonly RegExp[] = [
   /the `github` and `gitlab` admissions each carry/iu,
 ];
 
-/** What TDR-0098 itself must record for the offline-vs-EC-5 boundary. */
+/** What TDR-0099 itself must record for the offline-vs-EC-5 boundary. */
 const GH336_TDR_CARRIES = [
   "D-7: Offline-vs-EC-5 boundary",
   "production composition constructs or wires a Jira client",
@@ -1128,7 +1128,7 @@ const gh336Failures = (readFile: Gh336Read = gh336LiveRead): string[] => {
 
   const tdr = readFile(GH336_TDR_PATH);
   if (tdr === undefined) {
-    failures.push(`${GH336_TDR_PATH} [gh336.tdr] TDR-0098 file does not exist`);
+    failures.push(`${GH336_TDR_PATH} [gh336.tdr] TDR-0099 file does not exist`);
   } else {
     const frontmatter = tdr.match(/^---\n([\s\S]*?)\n---/u)?.[1] ?? "";
     if (!/^status:\s*Proposed\s*$/mu.test(frontmatter)) {
@@ -1144,10 +1144,10 @@ const gh336Failures = (readFile: Gh336Read = gh336LiveRead): string[] => {
   const index = readFile(GH336_INDEX_PATH) ?? "";
   const indexRows = index
     .split("\n")
-    .filter((line) => line.startsWith("|") && line.includes("TDR-0098"));
+    .filter((line) => line.startsWith("|") && line.includes("TDR-0099"));
   if (indexRows.length !== 1) {
     failures.push(
-      `${GH336_INDEX_PATH} [gh336.index-row] expected 1 TDR-0098 row, found ${indexRows.length}`,
+      `${GH336_INDEX_PATH} [gh336.index-row] expected 1 TDR-0099 row, found ${indexRows.length}`,
     );
   } else {
     const row = indexRows[0] ?? "";
@@ -1161,10 +1161,10 @@ const gh336Failures = (readFile: Gh336Read = gh336LiveRead): string[] => {
   const register = readFile(GH336_REGISTER_PATH) ?? "";
   const registerRows = register
     .split("\n")
-    .filter((line) => line.startsWith("|") && line.includes("TDR-0098"));
+    .filter((line) => line.startsWith("|") && line.includes("TDR-0099"));
   if (registerRows.length !== 1) {
     failures.push(
-      `${GH336_REGISTER_PATH} [gh336.register-row] expected 1 TDR-0098 row, found ${registerRows.length}`,
+      `${GH336_REGISTER_PATH} [gh336.register-row] expected 1 TDR-0099 row, found ${registerRows.length}`,
     );
   } else {
     const row = registerRows[0] ?? "";
@@ -1186,7 +1186,7 @@ const withMutatedGh336File =
     return mutate(text ?? "");
   };
 
-describe("GH-336 TC-10 reconciled seven spec pages, three overview pages and TDR-0098", () => {
+describe("GH-336 TC-10 reconciled seven spec pages, three overview pages and TDR-0099", () => {
   test("the live tree carries every Jira capability, config, parity, link, closeout, confinement and boundary statement", () => {
     expect(GH336_SPEC_PAGES).toHaveLength(7);
     expect(GH336_OVERVIEW_PAGES).toHaveLength(3);
@@ -1207,7 +1207,7 @@ describe("GH-336 TC-10 reconciled seven spec pages, three overview pages and TDR
     }
   });
 
-  test("a removed GH-336/TDR-0098 link and a stale capability row fail by name", () => {
+  test("a removed GH-336/TDR-0099 link and a stale capability row fail by name", () => {
     const noLink = gh336Failures(
       withMutatedGh336File(GH336_GLOSSARY, (text) => text.split("GH-336").join("")),
     );
@@ -1250,7 +1250,7 @@ describe("GH-336 TC-10 reconciled seven spec pages, three overview pages and TDR
     }
   });
 
-  test("TDR-0098, the index row and the register row fail by name on mutation", () => {
+  test("TDR-0099, the index row and the register row fail by name on mutation", () => {
     const accepted = gh336Failures(
       withMutatedGh336File(GH336_TDR_PATH, (text) =>
         text.replace("status: Proposed", "status: Accepted"),
@@ -1271,24 +1271,24 @@ describe("GH-336 TC-10 reconciled seven spec pages, three overview pages and TDR
       withMutatedGh336File(GH336_INDEX_PATH, (text) =>
         text
           .split("\n")
-          .filter((line) => !(line.startsWith("|") && line.includes("TDR-0098")))
+          .filter((line) => !(line.startsWith("|") && line.includes("TDR-0099")))
           .join("\n"),
       ),
     );
     expect(noIndexRow.join("\n")).toContain(
-      `${GH336_INDEX_PATH} [gh336.index-row] expected 1 TDR-0098 row, found 0`,
+      `${GH336_INDEX_PATH} [gh336.index-row] expected 1 TDR-0099 row, found 0`,
     );
 
     const duplicateRegisterRow = gh336Failures(
       withMutatedGh336File(GH336_REGISTER_PATH, (text) => {
         const row = text
           .split("\n")
-          .find((line) => line.startsWith("|") && line.includes("TDR-0098"));
+          .find((line) => line.startsWith("|") && line.includes("TDR-0099"));
         return row === undefined ? text : `${text}\n${row}\n`;
       }),
     );
     expect(duplicateRegisterRow.join("\n")).toContain(
-      `${GH336_REGISTER_PATH} [gh336.register-row] expected 1 TDR-0098 row, found 2`,
+      `${GH336_REGISTER_PATH} [gh336.register-row] expected 1 TDR-0099 row, found 2`,
     );
 
     const rowWithoutBoundary = gh336Failures(

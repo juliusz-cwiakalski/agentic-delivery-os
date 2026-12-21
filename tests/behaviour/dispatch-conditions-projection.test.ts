@@ -124,7 +124,7 @@ describe("TC-ENGINE-003 one shape in one declared order", () => {
         scenario.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("an eligible window reads four met and a missing class opens coverage and floor", async () => {
     const eligible = await summaryOf({ name: "eligible", specs: eligibleSpecs() });
@@ -142,7 +142,7 @@ describe("TC-ENGINE-003 one shape in one declared order", () => {
       floor: "met",
       corroboration: "met",
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-ENGINE-004 the open set equals unmetConditions in order", () => {
@@ -172,7 +172,7 @@ describe("TC-ENGINE-004 the open set equals unmetConditions in order", () => {
     // Anti-vacuity: at least one family is fully met and at least one is not.
     expect(openSets.some((open) => open.length === 0)).toBe(true);
     expect(openSets.some((open) => open.length > 0)).toBe(true);
-  });
+  }, 30_000);
 
   test("a tail-uncorroborated ledger opens corroboration only", async () => {
     const summary = await summaryOf({
@@ -182,7 +182,7 @@ describe("TC-ENGINE-004 the open set equals unmetConditions in order", () => {
     expect(summary.conditions.filter((entry) => entry.status === "open")).toEqual([
       { condition: "corroboration", status: "open" },
     ]);
-  });
+  }, 30_000);
 
   test("a floor-missing window opens floor rather than fabricating a status", async () => {
     const summary = await summaryOf({ name: "floor-missing", specs: gappedDates() });
@@ -193,5 +193,5 @@ describe("TC-ENGINE-004 the open set equals unmetConditions in order", () => {
     expect(open).toEqual(summary.unmetConditions.map((entry) => entry.condition));
     expect(summary.windowStart).not.toBe("");
     expect(Date.parse(summary.windowEnd)).toBeGreaterThan(Date.parse(dayAt(0)));
-  });
+  }, 30_000);
 });

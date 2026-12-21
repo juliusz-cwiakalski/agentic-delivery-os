@@ -58,7 +58,7 @@ describe("TC-WATCHDOG-010 dirty checkout is refused with evidence and no mutatio
       expect(String(error.summary).length).toBeGreaterThan(0);
       expect(snapshotCheckout(repo)).toEqual(before);
     });
-  });
+  }, 30_000);
 
   test("text mode repeats the evidence and does not emit an envelope", async () => {
     await withRepo(makeDirty, async (repo) => {
@@ -69,7 +69,7 @@ describe("TC-WATCHDOG-010 dirty checkout is refused with evidence and no mutatio
       expect(run.stderr).toContain("dirty");
       expect(run.stderr).not.toContain("schemaVersion");
     });
-  });
+  }, 30_000);
 
   test("a clean control does not produce the dirty identity", async () => {
     await withRepo(makeClean, async (repo) => {
@@ -77,7 +77,7 @@ describe("TC-WATCHDOG-010 dirty checkout is refused with evidence and no mutatio
       expect(parseEnvelope(run)).not.toHaveProperty("error");
       expect(run.exitCode).toBe(0);
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-WATCHDOG-011 non-base checkout is refused with expected-vs-actual evidence", () => {
@@ -91,7 +91,7 @@ describe("TC-WATCHDOG-011 non-base checkout is refused with expected-vs-actual e
       expect(String(error.summary)).toContain("chore/foreign");
       expect(repo.run(["rev-parse", "--abbrev-ref", "HEAD"])).toBe("chore/foreign");
     });
-  });
+  }, 30_000);
 
   test("a real foreign worktree is refused without being mutated", async () => {
     const repo = createWatchdogRepository();
@@ -117,7 +117,7 @@ describe("TC-WATCHDOG-011 non-base checkout is refused with expected-vs-actual e
     } finally {
       repo.remove();
     }
-  });
+  }, 30_000);
 
   test("an on-base control is admitted, proving the refusal is not unconditional", async () => {
     await withRepo(makeClean, async (repo) => {
@@ -125,7 +125,7 @@ describe("TC-WATCHDOG-011 non-base checkout is refused with expected-vs-actual e
       expect(run.exitCode).toBe(0);
       expect(dataOf(parseEnvelope(run)).verdict).toBe("ok");
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-WATCHDOG-012 clean on-base checkout is admitted", () => {
@@ -145,7 +145,7 @@ describe("TC-WATCHDOG-012 clean on-base checkout is admitted", () => {
       expect(String(data.evidence)).toContain("main");
       expect(snapshotCheckout(repo)).toEqual(before);
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-WATCHDOG-013 preflight is read-only on every outcome", () => {
@@ -197,7 +197,7 @@ describe("TC-WATCHDOG-013 preflight is read-only on every outcome", () => {
     } finally {
       repo.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-WATCHDOG-014 unevaluable checkout fails closed", () => {
@@ -218,7 +218,7 @@ describe("TC-WATCHDOG-014 unevaluable checkout fails closed", () => {
         expect(String(error.summary)).not.toBe("");
       },
     );
-  });
+  }, 30_000);
 
   test("an injected read failure fails closed and names the unevaluable fact", async () => {
     await withRepo(
@@ -239,7 +239,7 @@ describe("TC-WATCHDOG-014 unevaluable checkout fails closed", () => {
         expect(String(error.summary)).toContain("injected read failure");
       },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-WATCHDOG-015 torn or impossible lane facts are classified, never clean", () => {
@@ -257,7 +257,7 @@ describe("TC-WATCHDOG-015 torn or impossible lane facts are classified, never cl
         expect(String(error.summary).length).toBeGreaterThan(0);
       },
     );
-  });
+  }, 30_000);
 
   test("contradictory checkout facts are classified, non-zero, and add no watchdog identity", async () => {
     const contradictory: WatchdogGitFacts = {
@@ -286,5 +286,5 @@ describe("TC-WATCHDOG-015 torn or impossible lane facts are classified, never cl
         expect(envelope).not.toHaveProperty("data");
       },
     );
-  });
+  }, 30_000);
 });

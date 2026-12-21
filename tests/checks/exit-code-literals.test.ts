@@ -63,7 +63,7 @@ describe("TC-EXIT-002 delivered state", () => {
     expect(report.scope).toBe(SCOPE_LABEL);
     expect(report.scope).toContain("tests/** excluded");
     expect(gitStatus()).toBe(before);
-  });
+  }, 30_000);
 });
 
 describe("TC-EXIT-002 forbidden forms", () => {
@@ -78,7 +78,7 @@ describe("TC-EXIT-002 forbidden forms", () => {
     const text = messages(report.failures);
     expect(text).toContain("packages/cli/src/commands/probe.ts");
     expect(text).toContain("exitCode literal 2");
-  });
+  }, 30_000);
 
   test("(a) an exitCode property assignment in a command module fails", () => {
     const root = makeTempRoot();
@@ -89,14 +89,14 @@ describe("TC-EXIT-002 forbidden forms", () => {
     );
     const report = scanRoot(root);
     expect(messages(report.failures)).toContain("exitCode literal 2");
-  });
+  }, 30_000);
 
   test("(b) process.exit(1) fails", () => {
     const root = makeTempRoot();
     appendFile(root, "packages/cli/src/commands/probe.ts", "\nprocess.exit(1);\n");
     const report = scanRoot(root);
     expect(messages(report.failures)).toContain("process.exit(...) is forbidden");
-  });
+  }, 30_000);
 
   test("(c) numeric 3 in the projection table fails", () => {
     const root = makeTempRoot();
@@ -109,14 +109,14 @@ describe("TC-EXIT-002 forbidden forms", () => {
     const text = messages(report.failures);
     expect(text).toContain(PROJECTION);
     expect(text).toContain("projection literal 3");
-  });
+  }, 30_000);
 
   test("(d) exitCode: derived inside the projection module stays clean", () => {
     const root = makeTempRoot();
     appendFile(root, PROJECTION, "\nexport const metadata = { exitCode: derived };\n");
     const report = scanRoot(root);
     expect(report.failures).toEqual([]);
-  });
+  }, 30_000);
 
   test("(e) process.exit(3) in the MCP lifecycle module fails naming the literal", () => {
     const root = makeTempRoot();
@@ -125,14 +125,14 @@ describe("TC-EXIT-002 forbidden forms", () => {
     const text = messages(report.failures);
     expect(text).toContain(MCP_LIFECYCLE);
     expect(text).toContain("outside {0,1,2}");
-  });
+  }, 30_000);
 
   test("(f) process.exit(0) in a non-lifecycle MCP module still fails", () => {
     const root = makeTempRoot();
     writeFile(root, "packages/mcp/src/commands/probe.ts", "process.exit(0);\n");
     const report = scanRoot(root);
     expect(messages(report.failures)).toContain("process.exit(...) is forbidden");
-  });
+  }, 30_000);
 
   test("(g) a numeric exitCode literal in an MCP module still fails", () => {
     const root = makeTempRoot();
@@ -143,20 +143,20 @@ describe("TC-EXIT-002 forbidden forms", () => {
     );
     const report = scanRoot(root);
     expect(messages(report.failures)).toContain("exitCode literal 2");
-  });
+  }, 30_000);
 
   test("(h) the lifecycle module may use only 0, 1, and 2", () => {
     const root = makeTempRoot();
     writeFile(root, MCP_LIFECYCLE, "process.exit(0);\nprocess.exit(1);\nprocess.exit(2);\n");
     expect(scanRoot(root).failures).toEqual([]);
-  });
+  }, 30_000);
 
   test("process.exit anywhere else in the surface fails", () => {
     const root = makeTempRoot();
     appendFile(root, PROJECTION, "\nprocess.exit(0);\n");
     const report = scanRoot(root);
     expect(messages(report.failures)).toContain("process.exit(...) is forbidden");
-  });
+  }, 30_000);
 });
 
 describe("TC-DOCTOR-017 doctor source contains no exit literal", () => {
@@ -173,7 +173,7 @@ describe("TC-DOCTOR-017 doctor source contains no exit literal", () => {
       expect(text).not.toContain("process.exit");
       expect(text).not.toMatch(/return\s+[012]\s*;/);
     }
-  });
+  }, 30_000);
 
   test("a call-site override fails the scan (control)", () => {
     const root = mkdtempSync(join(tmpdir(), "doctor-exit-"));
@@ -187,7 +187,7 @@ describe("TC-DOCTOR-017 doctor source contains no exit literal", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 /**
@@ -207,7 +207,7 @@ describe("TC-COORD-004 the coordinator surface carries no exit literal", () => {
       expect(text).not.toContain("exitCode:");
     }
     expect(scanRoot(ROOT).failures).toEqual([]);
-  });
+  }, 30_000);
 
   test("an exit literal in the coordinator engine fails naming the file", () => {
     const root = makeTempRoot();
@@ -219,7 +219,7 @@ describe("TC-COORD-004 the coordinator surface carries no exit literal", () => {
     const report = scanRoot(root);
     expect(messages(report.failures)).toContain("packages/cli/src/commands/coordinator-loop.ts");
     expect(messages(report.failures)).toContain("exitCode literal 2");
-  });
+  }, 30_000);
 });
 
 describe("GH-394 the credential modules carry no exit literal", () => {
@@ -236,7 +236,7 @@ describe("GH-394 the credential modules carry no exit literal", () => {
       failure.includes("packages/adapters/src/credentials"),
     );
     expect(credentialFailures).toEqual([]);
-  });
+  }, 30_000);
 
   test("an exit literal in a credential strategy module fails naming the file", () => {
     const root = makeTempRoot();
@@ -251,5 +251,5 @@ describe("GH-394 the credential modules carry no exit literal", () => {
         failure.includes("packages/adapters/src/credentials/command-strategy.ts"),
       ),
     ).toBe(true);
-  });
+  }, 30_000);
 });

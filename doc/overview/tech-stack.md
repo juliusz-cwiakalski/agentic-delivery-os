@@ -7,7 +7,7 @@ owners: [engineering]
 area: engineering
 document_classification: working-analysis
 links:
-  related_decisions: [ADR-0003, TDR-0003, TDR-0004, TDR-0006, TDR-0007, TDR-0032, TDR-0085, TDR-0098]
+  related_decisions: [ADR-0003, TDR-0003, TDR-0004, TDR-0006, TDR-0007, TDR-0032, TDR-0085, TDR-0099]
   related_changes: [GH-200, GH-222, GH-227, GH-231, GH-337, GH-336]
 summary: "Phase 3 evidence-based OSS tooling stack inventory, decision rationale, existing alternatives, compatibility limits, and validation risks."
 ---
@@ -56,7 +56,7 @@ environment, clock, randomness and timers; injected facts keep policy testable.
 |---|---|---|
 | Ajv | `8.20.0`, core dependency | Trusted draft-07 schema generated from typed config catalog; partial-layer and final-tree validation. No coercion, inserted defaults or removed unknown keys. |
 | `yaml` | `2.9.1`, adapters dependency | Position-preserving config and pm-notes parsing/staging; syntax failures are mapped to safe metadata. |
-| Native `fetch` | Runtime built-in | GitHub/GitLab/Jira reads and the supported GitHub, GitLab, and Jira writes, as the declared API fallback transport (and GitHub/GitLab's direct API); injectable and offline-deterministic. GitLab is five supported / five gapped over the closed operation set: code-host reads and writes supported, tracker-role operations excluded by plan. Jira is an MCP-first backlog adapter (GH-336, [TDR-0098](../decisions/TDR-0098-jira-mcp-transport-and-workflow-mapping.md)): four supported operations and six `provider-unsupported` gaps, with an external MCP stdio child transport (`uvx mcp-atlassian`, fixed argv, no shell) preferred under `prefer-mcp`/`api-only` and native `fetch` as the declared fallback; Jira Cloud first, Server/Data Center unsupported, external MCP only. Quota transport bounds GET/timeout and disables redirects with credentials. |
+| Native `fetch` | Runtime built-in | GitHub/GitLab/Jira reads and the supported GitHub, GitLab, and Jira writes, as the declared API fallback transport (and GitHub/GitLab's direct API); injectable and offline-deterministic. GitLab is five supported / five gapped over the closed operation set: code-host reads and writes supported, tracker-role operations excluded by plan. Jira is an MCP-first backlog adapter (GH-336, [TDR-0099](../decisions/TDR-0099-jira-mcp-transport-and-workflow-mapping.md)): four supported operations and six `provider-unsupported` gaps, with an external MCP stdio child transport (`uvx mcp-atlassian`, fixed argv, no shell) preferred under `prefer-mcp`/`api-only` and native `fetch` as the declared fallback; Jira Cloud first, Server/Data Center unsupported, external MCP only. Quota transport bounds GET/timeout and disables redirects with credentials. |
 | Built-in SQLite bindings | Bun `bun:sqlite`, then Node `node:sqlite` | Optional state index. No third-party native SQLite dependency is declared. |
 | Handwritten CLI parser | Local TypeScript | Injected `runCli` argument/stream boundary. No adopted CLI framework appears in the CLI dependencies. |
 | JSON Schema / closed contracts | Generated and typed local schemas | Configuration, results, state, metadata and conformance vocabulary; each owns its version contract. |
@@ -179,7 +179,7 @@ and Node import probes do not demonstrate all three operating systems tested.
   injected child runners and transports (zero network, zero live child
   processes) and no production Jira composition yet — production composition and
   live claim/phases/PR-link/done delivery are owed by M3-S6 and M3 EC-5
-  (GH-336, [TDR-0098](../decisions/TDR-0098-jira-mcp-transport-and-workflow-mapping.md));
+  (GH-336, [TDR-0099](../decisions/TDR-0099-jira-mcp-transport-and-workflow-mapping.md));
   live conformance is read-only, not live-write parity or create/teardown evidence.
 
 Sources: [result](../../packages/core/src/contracts/result.ts),
