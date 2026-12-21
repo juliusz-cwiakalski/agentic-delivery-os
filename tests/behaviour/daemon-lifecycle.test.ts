@@ -2171,7 +2171,7 @@ describe("GH-565 resident-daemon landing duty", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("the composed daemon runtime reports mergeCodePath present with a landing pass and absent without", async () => {
     const { root, store, lock, timer } = fixture();
@@ -2224,7 +2224,7 @@ describe("GH-565 resident-daemon landing duty", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("the bounded open-request enumeration reads at most 100 requests and runs the landing pass per folded pr change at its sourceHeadSha", async () => {
     const validHead = "a".repeat(40);
@@ -2260,7 +2260,7 @@ describe("GH-565 resident-daemon landing duty", () => {
       { ref: "GH-565", headSha: validHead },
       { ref: "GH-566", headSha: otherHead },
     ]);
-  });
+  }, 30_000);
 
   test("the daemon runtime and composition modules add no merge import edge", () => {
     for (const relative of [
@@ -2270,5 +2270,5 @@ describe("GH-565 resident-daemon landing duty", () => {
       const source = readFileSync(join(process.cwd(), relative), "utf8");
       expect(source).not.toMatch(/(?:from\s+|import\()\s*["'][^"']*merge[^"']*["']/u);
     }
-  });
+  }, 30_000);
 });

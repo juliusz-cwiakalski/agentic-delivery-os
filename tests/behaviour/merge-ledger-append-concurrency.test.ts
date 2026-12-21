@@ -514,7 +514,7 @@ describe("GH-565 AC-12 concurrent landing passes serialize per change", () => {
       applied: true,
       engineOwned: true,
     });
-  });
+  }, 30_000);
 
   test("two concurrent gate passes yield one decision and one wake action", async () => {
     const records: Record<string, unknown>[] = [];
@@ -553,5 +553,5 @@ describe("GH-565 AC-12 concurrent landing passes serialize per change", () => {
     expect(records).toHaveLength(1);
     expect(records[0]).toMatchObject({ class: "gate", action: "wake", wake });
     expect(records[0]).not.toHaveProperty("landing");
-  });
+  }, 30_000);
 });

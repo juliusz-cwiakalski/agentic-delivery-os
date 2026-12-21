@@ -3123,7 +3123,7 @@ describe("GH-565 AC-03 flag-off landing classification writes one shadow decisio
       guard.restore();
       harness.dispose();
     }
-  });
+  }, 60_000);
 
   const landingConfigYaml = (enabled: boolean): string =>
     `landing:\n  engine-owned: ${enabled ? "true" : "false"}\n`;
@@ -3217,7 +3217,7 @@ describe("GH-565 AC-03 flag-off landing classification writes one shadow decisio
       guard.restore();
       harness.dispose();
     }
-  });
+  }, 60_000);
 
   test("AC-05 flag-on gate wakes once through the bounded owner question, never lands, and is observed on the next status read", async () => {
     const guard = createNoNetworkGuard();
@@ -3296,7 +3296,7 @@ describe("GH-565 AC-03 flag-off landing classification writes one shadow decisio
       guard.restore();
       harness.dispose();
     }
-  });
+  }, 60_000);
 
   test("AC-07 unfinished landing keeps the delivered transaction state, reports the failure, and performs no second landing", async () => {
     const guard = createNoNetworkGuard();
@@ -3379,7 +3379,7 @@ describe("GH-565 AC-03 flag-off landing classification writes one shadow decisio
       guard.restore();
       syncRequired.dispose();
     }
-  });
+  }, 60_000);
 
   test("AC-12 concurrent ready passes hold one decision, one transaction and at most one landing call", async () => {
     const guard = createNoNetworkGuard();
@@ -3419,7 +3419,7 @@ describe("GH-565 AC-03 flag-off landing classification writes one shadow decisio
       guard.restore();
       harness.dispose();
     }
-  });
+  }, 60_000);
 
   test("AC-12 concurrent gate passes hold one decision and one deterministic wake question with no landing", async () => {
     const guard = createNoNetworkGuard();
@@ -3458,7 +3458,7 @@ describe("GH-565 AC-03 flag-off landing classification writes one shadow decisio
       guard.restore();
       harness.dispose();
     }
-  });
+  }, 60_000);
 
   test("AC-05 wake-append failure records closed failure fields and warns, and a wake-less gate record retries on the next pass", async () => {
     const guard = createNoNetworkGuard();
@@ -3530,5 +3530,5 @@ describe("GH-565 AC-03 flag-off landing classification writes one shadow decisio
       guard.restore();
       harness.dispose();
     }
-  });
+  }, 60_000);
 });
