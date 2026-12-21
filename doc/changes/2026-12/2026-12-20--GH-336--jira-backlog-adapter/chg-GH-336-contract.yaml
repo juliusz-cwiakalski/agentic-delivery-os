@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-336"
-revision: 28
-generatedBy: "contract classify@0.1.0"
+revision: 29
+generatedBy: "contract path-sync@0.1.0"
 title: "Deliver the MCP-first Jira backlog adapter with configurable workflow mapping"
 kind: "feature"
 changeType: "feat"
@@ -330,6 +330,8 @@ work:
         - {path: "tests/structure/content-inventory.test.ts", access: "read"}
         - {path: "tests/structure/changeset-additivity.test.ts", access: "read"}
         - {path: ".changeset/gh-336-jira-backlog-adapter-minor.md", edit: "add"}
+        - "scripts/checks/privacy-literals.registry.json"
+        - "tests/fixtures/privacy-literals/registry.ts"
       steps:
         - id: "PH-04-S01"
           action: "Reconcile docs/decision record per notes `doc-and-parity-targets`/`mcp-wire-and-commands`: seven spec + three overview pages, doc/decisions/00-index.md + 00-register.md to truth: MCP-first transport/selection/notice/external-MCP boundary; jira bounded fixed-argv no-shell MCP stdio child under `packages/adapters/src/jira/` confinement, allowlist 5; per-prefix mapping/startup validation/JIRA_WORKFLOW_MAP fallback; 4/6 `provider-unsupported` gaps; write-comment/PR-link/link-read policy + closeout matrix; parity 30/11/19/10/9; jira after github, 152 keys; offline-vs-EC-5 boundary (no prod Jira client/WORKFLOW_TRACKER_COLUMNS mirror/PR-link consumer, M3-S6/EC-5 owed). GH-336 in related_changes, TDR-0098 in related_decisions; add doc/decisions/TDR-0098-jira-mcp-transport-and-workflow-mapping.md Proposed (Cloud-first/Server-DC-unsupported, status-less failure, TDR-0032/TDR-0085 precedent, ADR-0005 unedited) + index/register rows; drop stale github-and-gitlab-only claims (seeds/ports/monorepo/glossary); keep pinned phrases."
