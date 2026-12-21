@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-546"
-revision: 10
-generatedBy: "contract set@0.1.0"
+revision: 11
+generatedBy: "contract revise@0.1.0"
 title: "Archive each landed change as an annotated git tag (archive/<date>/<ref>) composed from the message templates"
 kind: "feature"
 changeType: "feat"
@@ -57,7 +57,7 @@ goal:
     - {id: "NG-04", statement: "No live provider or real Git host is exercised by tests; running archive backfill on this repository's own history is not done by this change (owner decision)."}
     - {id: "NG-05", statement: "No change to existing commit/pr/squash message rendering/validation rules, existing ten adapter operations' order/behavior, existing quality gates, CI workflow triggers or protected .jaiship/config.yaml."}
 criteria:
-  - {id: "AC-01", type: "example", statement: "Given a fixture repository landing of a change branch, when the merge primitive completes the squash landing, then it creates exactly one annotated tag archive/<UTC-date>/<changeRef> on the merged pull-request head whose git cat-file -p shows Change-Ref, Title, Branch, Branch-Head, Base, Squash, Request, Merged-At, Change-Folder, Steps and Commits, and git for-each-ref refs/tags/archive/ lists the change ref, squash sha and date for every archived change."}
+  - {id: "AC-01", type: "example", statement: "Given a fixture repository landing of a change branch, when the merge primitive completes the squash landing, then it creates exactly one annotated tag archive/<UTC-date>/<changeRef> on the merged pull-request head whose git cat-file -p output shows the tag name archive/<UTC-date>/<changeRef> and an annotation message beginning with the heading 'Archive of <changeRef>' followed by the eleven fields in order Change-Ref, Title, Branch, Branch-Head, Base, Squash, Request, Merged-At, Change-Folder, Steps and Commits, with one 'Steps: <stepId> <sha>' line per step (at least three steps never concatenated on one line) and every annotation, field and continuation line within the tag line cap 120, and git for-each-ref refs/tags/archive/ lists the change ref, squash sha and date for every archived change."}
   - {id: "AC-02", type: "example", statement: "Given a change already archived on a UTC date, when a second change lands on the same date, then its tag is archive/<UTC-date>/<secondRef>-2 (a third takes -3 and so on) and the first tag is never moved or replaced."}
   - {id: "AC-03", type: "example", statement: "Given the archive.tag operation, when jaiship message show archive.tag --effective --layers runs, then it prints the shipped archive.tag.v1 template and each overriding layer's diff, and product and repository-committed overrides take effect in declared precedence order."}
   - {id: "AC-04", type: "example", statement: "Given archive.enabled false in a named config layer, when the merge primitive lands a change, then it creates no tag, deletes the branch as today, and the merge report names the layer that disabled archiving."}
