@@ -29,7 +29,31 @@ const PROVIDERS = ["jira", "gitlab", "github"] as const;
 type Provider = (typeof PROVIDERS)[number];
 
 const EXPECTED_SURFACE: Readonly<Record<Provider, readonly string[]>> = {
-  jira: ["createJiraClient", "JIRA_ADAPTER_CONTRACT", "JiraClient", "JiraClientOptions"],
+  jira: [
+    "createJiraClient",
+    "JIRA_ADAPTER_CONTRACT",
+    "JiraClient",
+    "JiraClientOptions",
+    "createJiraMcpTransport",
+    "probeJiraMcp",
+    "resolveJiraTransportSelection",
+    "JIRA_MCP_REFUSAL_CODES",
+    "JIRA_MCP_PROTOCOL_VERSION",
+    "JIRA_MCP_TOOL_MAP",
+    "JIRA_MCP_SERVER_COMMAND",
+    "JIRA_MCP_SERVER_ARGS",
+    "JIRA_TRANSPORT_POLICIES",
+    "JiraChildRunner",
+    "JiraChildRunnerResult",
+    "JiraMcpProbeResult",
+    "JiraMcpRefusalCode",
+    "JiraMcpTransportOptions",
+    "JiraTransportPolicy",
+    "JiraTransportSelection",
+    "planJiraTransition",
+    "JiraTransitionCurrentRead",
+    "JiraTransitionPlan",
+  ],
   gitlab: [
     "GITLAB_ADAPTER_CONTRACT",
     "GITLAB_CLI_MAX_OUTPUT_BYTES",

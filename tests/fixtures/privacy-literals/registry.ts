@@ -244,6 +244,12 @@ export const EXPECTED_ALLOWLIST: readonly ExpectedAllowlist[] = [
     path: "doc/changes/2026-12/2026-12-21--GH-556--context-trace-retro-evidence-source/events.jsonl",
     rules: ["private.absolute-user-path"],
   },
+  {
+    id: "gh-336-capsule-obligation-run-paths",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-20--GH-336--jira-backlog-adapter/events.jsonl",
+    rules: ["private.absolute-user-path"],
+  },
 ];
 
 export const fixtureEntry = (index: number, className: string, length = 8): EntryLike => ({

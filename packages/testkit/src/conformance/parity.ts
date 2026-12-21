@@ -194,7 +194,7 @@ const AUTHORED_COLUMNS: readonly {
       { operation: "read-delivery-request", cell: gap("provider-unsupported") },
       { operation: "write-delivery-request", cell: gap("provider-unsupported") },
       { operation: "read-pipeline-run", cell: gap("provider-unsupported") },
-      { operation: "write-comment", cell: gap("adapter-not-implemented") },
+      { operation: "write-comment", cell: same() },
       { operation: "resolve-delivery-thread", cell: gap("provider-unsupported") },
       { operation: "merge-delivery-request", cell: gap("provider-unsupported") },
       { operation: "close-milestone", cell: gap("provider-unsupported") },

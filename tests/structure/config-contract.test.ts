@@ -17,9 +17,9 @@ import {
   GATE_SET_FAST,
   GATE_SET_FULL,
   GATE_STEP_TABLE,
+  gateTierPlan,
   generateConfigSchema,
   PRODUCTION_CATALOG,
-  gateTierPlan,
   resolveConfig,
   resolveVerifyEvidencePaths,
   resolveVerifyTiers,
@@ -36,6 +36,8 @@ describe("TC-CONFIG-023 pure root API and unchanged composition declaration", ()
       "harness",
       // GH-394 DM-5: the declarable tracker credential reference.
       "github",
+      // GH-336 DEC-01: the Jira credential reference and per-prefix workflow map.
+      "jira",
       "verify",
       // GH-435 DM-6: the command policy's per-repository allowlist.
       "commandPolicy",
@@ -126,6 +128,8 @@ describe("TC-BACKLOG-009 no configuration surface is added for the mapping or th
       // GH-394 DM-5: the declarable tracker credential reference. The branch
       // carries the credential source key only — no adapter surface.
       "github",
+      // GH-336 DEC-01: the Jira credential reference and per-prefix workflow map.
+      "jira",
       "verify",
       // GH-435 DM-6: the command policy's per-repository allowlist.
       "commandPolicy",

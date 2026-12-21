@@ -760,6 +760,15 @@ export const RULE_CASES: RuleCase[] = [
     "packages/adapters/src/jira/probe.ts",
     'import fs from "node:fs";\nexport const value = fs;\n',
   ),
+  // GH-336: the `jira` subpath's ADR-0005 admission now covers the one bounded
+  // fixed-argv, no-shell MCP stdio child invocation the MCP transport owns.
+  clean(
+    "runtime-control-provider-jira-mcp-transport",
+    "TC-BOUNDARY-001",
+    ["adapters"],
+    "packages/adapters/src/jira/probe.ts",
+    'import { execFile } from "node:child_process";\nexport const value = execFile;\n',
+  ),
 
   // --- GH-172 serialization entry point and CLI-only projection
   dep(
