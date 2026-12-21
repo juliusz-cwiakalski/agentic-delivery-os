@@ -55,6 +55,8 @@ describe("TC-ECON-070 the lane keys own their defaults and semantics", () => {
       ciWaitMs: 1800000,
       resumeStartBoundMs: 120000,
       provisioningBoundMs: 120000,
+      environmentalLoadThreshold: 4,
+      environmentalCoolDownMs: 300000,
     });
     expect(resolved.origins["lane.liveness-interval"]).toMatchObject({ layer: "defaults" });
     expect(resolved.origins["lane.restart-budget"]).toMatchObject({ layer: "defaults" });
@@ -72,6 +74,8 @@ describe("TC-ECON-070 the lane keys own their defaults and semantics", () => {
       ciWaitMs: 1800000,
       resumeStartBoundMs: 120000,
       provisioningBoundMs: 120000,
+      environmentalLoadThreshold: 4,
+      environmentalCoolDownMs: 300000,
     });
     expect(resolved.origins["lane.liveness-interval"]).toMatchObject({
       layer: "repository-committed",
@@ -89,6 +93,8 @@ describe("TC-ECON-070 the lane keys own their defaults and semantics", () => {
     const branch = resolved.values.lane as Record<string, unknown>;
     expect(Object.keys(branch).sort()).toEqual([
       "ci-wait",
+      "environmental-cool-down",
+      "environmental-load-threshold",
       "liveness-interval",
       "max-concurrent-lanes",
       "min-paid-balance-per-lane",
@@ -282,6 +288,8 @@ describe("TC-LANEBUDGET-004 the four lane keys validate and default as declared"
     if (!resolved.ok) return;
     expect(Object.keys(resolved.values.lane as Record<string, unknown>).sort()).toEqual([
       "ci-wait",
+      "environmental-cool-down",
+      "environmental-load-threshold",
       "liveness-interval",
       "max-concurrent-lanes",
       "min-paid-balance-per-lane",
@@ -335,5 +343,87 @@ describe("TC-LANECAP-007 the worktree guard fails closed at configuration valida
     const catalog = readFileSync(join(ROOT, "packages/core/src/config/catalog.ts"), "utf8");
     expect(catalog).not.toContain("console.warn");
     expect(catalog).not.toContain("process.emitWarning");
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-596 — lane.environmental-load-threshold and lane.environmental-cool-down */
+/* (AC-05, DEC-04). Defaults 4 and 300000, explicit overrides, validation, and */
+/* .jaiship/config.yaml untouched.                                            */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-596 TC-10 environmental load threshold and cool-down lane keys", () => {
+  test("absent declarations resolve defaults 4 and 300000 with defaults origins", () => {
+    const resolved = resolveLane();
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.lane.environmentalLoadThreshold).toBe(4);
+    expect(resolved.lane.environmentalCoolDownMs).toBe(300000);
+    expect(resolved.origins["lane.environmental-load-threshold"]).toMatchObject({
+      layer: "defaults",
+    });
+    expect(resolved.origins["lane.environmental-cool-down"]).toMatchObject({ layer: "defaults" });
+  });
+
+  test("explicit declarations override the defaults with their source origins", () => {
+    const resolved = resolveLane({
+      sources: [
+        laneSource({
+          "liveness-interval": 30000,
+          "restart-budget": 3,
+          "environmental-load-threshold": 2.5,
+          "environmental-cool-down": 60000,
+        }),
+      ],
+    });
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.lane.environmentalLoadThreshold).toBe(2.5);
+    expect(resolved.lane.environmentalCoolDownMs).toBe(60000);
+    expect(resolved.origins["lane.environmental-load-threshold"]).toMatchObject({
+      layer: "repository-committed",
+    });
+    expect(resolved.origins["lane.environmental-cool-down"]).toMatchObject({
+      layer: "repository-committed",
+    });
+  });
+
+  test("the shipped defaults live once in LANE_DEFAULTS and the defaults layer derives them", () => {
+    const catalog = readFileSync(join(ROOT, "packages/core/src/config/catalog.ts"), "utf8");
+    const defaults = readFileSync(join(ROOT, "packages/core/src/config/defaults.ts"), "utf8");
+    expect(catalog.match(/environmentalLoadThreshold: 4/g)).toHaveLength(1);
+    expect(catalog.match(/environmentalCoolDownMs: 300_000/g)).toHaveLength(1);
+    expect(defaults).toContain("LANE_DEFAULTS.environmentalLoadThreshold");
+    expect(defaults).toContain("LANE_DEFAULTS.environmentalCoolDownMs");
+    expect(defaults).not.toContain('"environmental-load-threshold": 4');
+    expect(defaults).not.toContain('"environmental-cool-down": 300000');
+  });
+
+  test("invalid threshold or cool-down values are config.value.invalid naming the key", () => {
+    const invalid = [
+      { key: "lane.environmental-load-threshold", lane: { "environmental-load-threshold": 0 } },
+      { key: "lane.environmental-load-threshold", lane: { "environmental-load-threshold": -1 } },
+      { key: "lane.environmental-cool-down", lane: { "environmental-cool-down": 0 } },
+      { key: "lane.environmental-cool-down", lane: { "environmental-cool-down": -1 } },
+      { key: "lane.environmental-cool-down", lane: { "environmental-cool-down": 1.5 } },
+    ] as const;
+    for (const entry of invalid) {
+      const resolved = resolveLane({ sources: [laneSource(entry.lane)] });
+      expect(resolved.ok, entry.key).toBe(false);
+      if (resolved.ok) continue;
+      expect(resolved.error.code, entry.key).toBe("config.value.invalid");
+      expect(resolved.error.key, entry.key).toBe(entry.key);
+    }
+  });
+
+  test("the repository's .jaiship/config.yaml stays untouched and names neither key", () => {
+    const configPath = join(ROOT, ".jaiship/config.yaml");
+    const before = readFileSync(configPath, "utf8");
+    const resolved = resolveLane();
+    expect(resolved.ok).toBe(true);
+    const after = readFileSync(configPath, "utf8");
+    expect(after).toBe(before);
+    expect(after).not.toContain("environmental-load-threshold");
+    expect(after).not.toContain("environmental-cool-down");
   });
 });

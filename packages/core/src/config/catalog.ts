@@ -606,8 +606,11 @@ const HARNESS_BRANCH = {
  * non-negative integer milliseconds). `lane.resume-start-bound` bounds a
  * resumed iteration's wait for the resumed run's start (GH-426 DM-4, positive
  * integer milliseconds). `lane.provisioning-bound` bounds a fresh lane's
- * worktree provisioning (positive integer milliseconds). All eleven keys are
- * policy-as-data.
+ * worktree provisioning (positive integer milliseconds). `lane.environmental-load-threshold`
+ * is the absolute host-load threshold (finite number > 0, default 4) and
+ * `lane.environmental-cool-down` the environmental gate-stop cool-down window
+ * (positive integer milliseconds, default 300000) (GH-596 DEC-04). All thirteen
+ * keys are policy-as-data.
  */
 /** The shipped additive `lane.*` defaults, declared once (GH-412 R50). */
 export const LANE_DEFAULTS = {
@@ -618,6 +621,9 @@ export const LANE_DEFAULTS = {
   // cadences at the delivered `lane.liveness-interval` default of 30 000 ms.
   resumeStartBoundMs: 120_000,
   provisioningBoundMs: 120_000,
+  // GH-596 DEC-04: the environmental gate-stop threshold and cool-down defaults.
+  environmentalLoadThreshold: 4,
+  environmentalCoolDownMs: 300_000,
 } as const;
 
 export const LANE_BRANCH = {
@@ -634,6 +640,8 @@ export const LANE_BRANCH = {
     "ci-wait": { type: "number" },
     "resume-start-bound": { type: "number" },
     "provisioning-bound": { type: "number" },
+    "environmental-load-threshold": { type: "number" },
+    "environmental-cool-down": { type: "number" },
   },
 } as const satisfies CatalogField;
 
@@ -971,6 +979,16 @@ export type LaneSettings = {
    * refuses it. Resolved to the shipped 120 000.
    */
   readonly provisioningBoundMs: number;
+  /**
+   * GH-596 DEC-04: the absolute host-load threshold below which the
+   * eligible-at condition holds (finite number greater than zero; default 4).
+   */
+  readonly environmentalLoadThreshold: number;
+  /**
+   * GH-596 DEC-04: the environmental gate-stop cool-down window in positive
+   * integer milliseconds (default 300000).
+   */
+  readonly environmentalCoolDownMs: number;
 };
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
@@ -1020,7 +1038,9 @@ export const resolveLaneSettings = (
       key !== "paid-balance" &&
       key !== "ci-wait" &&
       key !== "resume-start-bound" &&
-      key !== "provisioning-bound"
+      key !== "provisioning-bound" &&
+      key !== "environmental-load-threshold" &&
+      key !== "environmental-cool-down"
     ) {
       return laneFailure("config.key.unknown", origins, `lane.${key}`);
     }
@@ -1102,6 +1122,24 @@ export const resolveLaneSettings = (
   ) {
     return laneFailure("config.value.invalid", origins, "lane.provisioning-bound");
   }
+  const environmentalLoadThreshold =
+    branch["environmental-load-threshold"] ?? LANE_DEFAULTS.environmentalLoadThreshold;
+  if (
+    typeof environmentalLoadThreshold !== "number" ||
+    !Number.isFinite(environmentalLoadThreshold) ||
+    environmentalLoadThreshold <= 0
+  ) {
+    return laneFailure("config.value.invalid", origins, "lane.environmental-load-threshold");
+  }
+  const environmentalCoolDown =
+    branch["environmental-cool-down"] ?? LANE_DEFAULTS.environmentalCoolDownMs;
+  if (
+    typeof environmentalCoolDown !== "number" ||
+    !Number.isInteger(environmentalCoolDown) ||
+    environmentalCoolDown <= 0
+  ) {
+    return laneFailure("config.value.invalid", origins, "lane.environmental-cool-down");
+  }
   // The worktree guard (GH-412 DEC-13, R18, AC-F2-1): two lanes would share
   // one checkout, so the combination fails closed at the cap key, in the
   // delivered ConfigFailure shape (location, kind, code; no detail member).
@@ -1124,6 +1162,8 @@ export const resolveLaneSettings = (
       ciWaitMs: ciWait,
       resumeStartBoundMs: resumeStartBound,
       provisioningBoundMs: provisioningBound,
+      environmentalLoadThreshold,
+      environmentalCoolDownMs: environmentalCoolDown,
     },
   };
 };

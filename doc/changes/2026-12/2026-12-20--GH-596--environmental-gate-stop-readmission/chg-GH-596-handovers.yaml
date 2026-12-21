@@ -1,0 +1,25 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-596"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-03"
+    done:
+      - "PH-03-S01: eight pages reconciled; phrases kept"
+      - "PH-03-S02: minor changeset; doc-conformance 167 pass"
+      - "PH-03-S03: TDR-0097/index/readiness; checks green"
+    deviations:
+      - "biome format fixed 4 PH-02 files; clock fix included"
+      - "pnpm check tests timed out on 5s git; pass alone"
+    openRisks:
+      - "local pnpm check timed out on git under load; retries pass"
+    nextInputs:
+      - "eight pages reconciled; TDR-0097 cited; phrases kept"
+      - "doc-conformance GH-596 statements pinned"
+      - "TDR-0097/index/readiness present; changeset with rollback"
+    evidence:
+      - kind: "run"
+        digest: "b26f4d892c3e14fb51709ebdb220fe9717e686b5ae00ad08df1b5eb784805452"
+        bytes: 105
+        runId: "step-write"
+        summary: "2 step event(s) recorded in PH-03"

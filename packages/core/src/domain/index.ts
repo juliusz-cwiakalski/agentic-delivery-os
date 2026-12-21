@@ -668,11 +668,17 @@ export {
 export {
   admissionRefusalPair,
   admitDispatchRestart,
+  classifyGateStopOutcome,
   type DispatchRestartDecision,
   type DispatchResumeEconomics,
   type DispatchResumePlan,
   evaluateDispatchResumeEconomics,
+  evaluateGateStop,
+  type GateStopFact,
+  type GateStopTruthFact,
+  isGateStopEligible,
   planDispatchResume,
+  selectGateStop,
 } from "./dispatch-resume.js";
 export {
   atOrAfter,
