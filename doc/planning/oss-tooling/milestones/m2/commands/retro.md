@@ -1,7 +1,8 @@
 # retro(1)
 
-Status: Delivered M2 (GH-287 extends the delivered M1-S8 family). Implemented
-contract.
+Status: Delivered M2 (GH-287 extends the delivered M1-S8 family; GH-556 adds
+the read-only context-trace source and `retro collect --change <ref>`).
+Implemented contract.
 
 ## NAME
 
@@ -11,7 +12,7 @@ report, and the `action` verb group (`file`, `close`, `list`).
 ## SYNOPSIS
 
 ```
-<binary> retro collect [--level <name>]
+<binary> retro collect [--level <name>] [--change <ref>]
 <binary> retro report [--level <name>] [--json]
 <binary> retro action file --owner <name> --owner-kind <kind> --verb <verb>
           --outcome <text> --tracker <ref> --due <date> --artifact <ref>
@@ -27,7 +28,16 @@ report, and the `action` verb group (`file`, `close`, `list`).
 
 `retro collect` and `retro report` are the delivered M1-S8 evidence pipeline:
 they collect evidence from the independent keyed-chain sidecar into the retro
-registry and fold a report over it. Their grammar and semantics are unchanged.
+registry and fold a report over it. GH-556 appends `context-trace` as the eighth
+evidence source: read-only collection over held root session trees including
+harness-spawned delegate child sessions, written as bounded
+`delivery.retro.context-trace.v1` summaries and classified
+`delivery.retro.context-trace-absent.v1` records. `retro collect --change <ref>`
+targets a completed or in-flight change explicitly (in-flight uses the
+`nowMs - 3_600_000` window), appends additively on re-collect, and refuses an
+unknown ref with `input.value.rejected` before any write. `--change` is accepted
+only by collect: `retro report --change` and `retro action --change` refuse
+`input.value.rejected`, and `--ref` stays undeclared.
 
 The `action` verb group is the additive GH-287 surface inside the same command
 family. `retro action file` validates the five-field contract (a named agent
@@ -65,6 +75,7 @@ exists.
 | Option | Meaning |
 |---|---|
 | `--level <name>` | Retro level; declared names are `change`, `session`, `incident`, `window`, `project`, `fleet` (only `change` is implemented) |
+| `--change <ref>` | Explicit change target for `retro collect` only (completed or in-flight); refused `input.value.rejected` on report and action; `--ref` stays undeclared |
 | `--owner <name>` | Named owner: one agent role or one human (action file) |
 | `--owner-kind <kind>` | `agent-role` or `human`; team-owned actions are refused |
 | `--verb <verb>` | One of `add`, `remove`, `change`, `test`, `deploy` |
@@ -90,11 +101,30 @@ exists.
 ## OUTPUT
 
 Collect `data`: `level`, `outcome` (`collected` | `no-target`), `selection`,
-`counts`, and (for a collected run) `runId` and `truth`. Report `data`: exactly
-`level`, `findings[]`, `followThrough[]`, and `evidenceRefs[]`; follow-through
-entries carry the recorded action, a verdict (`verified` | `unverified` |
-`unknown`), an optional artifact reference, and registry provenance inside the
-entry. `retro report` gains no new top-level data key.
+`counts`, and (for a collected run) `runId` and `truth`. Report `data` keeps the
+four delivered keys `level`, `findings[]`, `followThrough[]`, and
+`evidenceRefs[]`; follow-through entries carry the recorded action, a verdict
+(`verified` | `unverified` | `unknown`), an optional artifact reference, and
+registry provenance inside the entry. The additive optional `spend` citation and
+`context` section may follow; `--level window` also carries `heldLandings` and
+`heldLandingsOmitted`.
+
+### Context report section
+
+When the selected run has context records, report `data.context` carries
+`roles[]` sorted by role (root and delegate roles alike) and `absent[]` deduped
+by harness, reason and code with summed sessions. Each role carries `role`,
+`sessions`, `turnsBeforeFirstWrite`, top-five `mostReadPaths`, `readsTotal`,
+`searches`, `searchShare` (4 decimals or 0), aggregated sorted `edits`,
+`repeatSessions`, `repeatSessionReads`, `alreadyReadReads`, `alreadyReadShare`
+(4 decimals or 0), `bundleComparison` (`available` | `unavailable`), and
+`unservedPaths`; bundle comparison resolves the stored role through
+`RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT`, mapping `readiness-reviewer` to
+`pre-code-reader`. `retro report --level window` adds `changes[]`, aggregates
+per role across contributing changes, and preserves the six delivered window
+keys when no context records exist (`context` omitted). Human output renders the
+additive context section only when `context` exists and stays unchanged when
+absent.
 
 Action `data`: `file` returns `actionId` and the recorded `action`; `close`
 returns `actionId`, `route`, `plane`, `decision`, `artifactClosure`,
@@ -117,6 +147,7 @@ outside the collector seam.
 
 ```
 <binary> retro collect --level change
+<binary> retro collect --change GH-556
 <binary> retro report --level change --json
 <binary> retro action file --owner agent-role:reviewer --owner-kind agent-role \
   --verb add --outcome "the guard rejects the malformed envelope" \

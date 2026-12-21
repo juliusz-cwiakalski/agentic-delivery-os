@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-RETRO-PIPELINE
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-17
+last_updated: 2026-12-21
 owners: ["engineering"]
 service: delivery-os
-summary: "The retro evidence pipeline: the `retro collect` and `retro report` command family over an independent append-only evidence sidecar outside the delivery state store, a distinct HMAC-SHA-256 keyed chain with its own store-managed key artifact, collector-assigned trace ids and claimed collector identity, one collector fence, verified reads that flag tamper, the two-level shape-crash guard, five pipeline-truth checks, the explicit no-target collect success, the validated retro registry with three record kinds and levels R1-R6, the periodic memory-audit trigger home, the seven delivered collector sources including the spend-telemetry citation, the bounded library-only export bundle, doctor state-store visibility, deterministic zero-model-call render paths, the read-only closeout coverage consumer, and the four evidence-plane `retro` error identities (the action-registry rows are owned by Retro Action Registry)."
+summary: "The retro evidence pipeline: the `retro collect` and `retro report` command family over an independent append-only evidence sidecar outside the delivery state store, a distinct HMAC-SHA-256 keyed chain with its own store-managed key artifact, collector-assigned trace ids and claimed collector identity, one collector fence, verified reads that flag tamper, the two-level shape-crash guard, five pipeline-truth checks, the explicit no-target collect success, the validated retro registry with three record kinds and levels R1-R6, the periodic memory-audit trigger home, the eight delivered collector sources including the spend-telemetry citation and the additive read-only context-trace source, the bounded library-only export bundle, doctor state-store visibility, deterministic zero-model-call render paths, the read-only closeout coverage consumer, and the four evidence-plane `retro` error identities (the action-registry rows are owned by Retro Action Registry)."
 links:
-  related_changes: ["GH-232", "GH-240", "GH-291", "GH-296", "GH-287", "GH-568"]
+  related_changes: ["GH-232", "GH-240", "GH-291", "GH-296", "GH-287", "GH-568", "GH-556"]
   related_decisions: ["TDR-0009", "ADR-0003", "TDR-0004", "TDR-0005"]
   contracts:
     - "packages/core/src/contracts/retro.ts"
@@ -21,7 +21,7 @@ links:
 
 ## Overview
 
-The retro evidence pipeline turns on-demand retrospectives into a mechanical fold over collector-truth evidence. Its command surface is exactly `retro collect [--level <name>]` and `retro report [--level <name>] [--json]`; an omitted level defaults to `change`. Collection reads delivered GET-only sources, appends each collected item to an independent evidence sidecar, runs the pipeline-truth checks, and records the run in the retro registry. Reporting folds verified evidence and registry run records into the level report `{level, findings[], followThrough[], evidenceRefs[]}`. Both paths are deterministic and perform zero model calls.
+The retro evidence pipeline turns on-demand retrospectives into a mechanical fold over collector-truth evidence. Its command surface is exactly `retro collect [--level <name>] [--change <ref>]` and `retro report [--level <name>] [--json]`; an omitted level defaults to `change`, and `--change` is accepted only by collect. Collection reads delivered GET-only sources, appends each collected item to an independent evidence sidecar, runs the pipeline-truth checks, and records the run in the retro registry. Reporting folds verified evidence and registry run records into the level report `{level, findings[], followThrough[], evidenceRefs[]}` plus the optional additive `spend` and `context` sections. Both paths are deterministic and perform zero model calls.
 
 Evidence lives in an **independent evidence sidecar**: an append-only JSONL artifact family in the state directory, structurally outside the delivery state store's ledger. Only the collector write seam appends; each write — a single-record append or one run-level batch — holds one collector fence across its verified pre-append read, link computation, and write. Every record carries a collector-assigned `ev-` trace id, the level, the source, explicit collection-window bounds, the injected-clock collection timestamp, an optional claimed collector identity, payload references, the payload schema id, and a keyed chain link. There is no update, delete, reorder, or compaction path.
 
@@ -57,21 +57,23 @@ The command is exactly the locked retro family. The handler owns the subcommand 
 
 | Invocation | Behavior |
 |---|---|
-| `retro collect [--level <name>]` | Selects one target, collects its evidence, appends to the sidecar, records the run, and returns a collection summary as `data`. |
-| `retro report [--level <name>] [--json]` | Folds verified sidecar evidence and registry runs for the level into the four-key report as `data`. |
+| `retro collect [--level <name>] [--change <ref>]` | Selects one target (automatic when `--change` is omitted), collects its evidence, appends to the sidecar, records the run, and returns a collection summary as `data`. |
+| `retro report [--level <name>] [--json]` | Folds verified sidecar evidence and registry runs for the level into `data` carrying the four delivered keys plus optional `spend` and `context`. |
 | `--level` omitted | Defaults to `change`. |
 | Unknown level | Refuses `input.value.rejected` (exit 1) before any I/O. |
 | Declared-but-unimplemented level | Refuses `input.value.rejected` (exit 1) before any I/O with `owning story: …`. |
 | Missing subcommand, unknown subcommand, unexpected positional, missing `--level` value | Refuses `input.value.rejected` (exit 1). |
+| `--change <ref>` on collect | Resolves the named change (completed or in-flight) and collects it; an unknown ref refuses `input.value.rejected` before any sidecar or registry write. |
+| `--change` on report or action | Refuses `input.value.rejected` (exit 1); `--change` is accepted only by `retro collect`. |
 | Undeclared flag such as `--ref` | Refuses through the shared parser as `fallback.invocation` (exit 1). |
 | `--json` | The global machine-output switch; it adds no retro behavior. |
 | `retro action file\|close\|list` | The additive action-registry verb group (GH-287); see [Retro Action Registry](feature-retro-action-registry.md). |
 
-There is no export verb, no `--ref`, and no windowing flag. Registration is composition-only: the command exists in a program only when its retro composition is supplied.
+There is no export verb, no `--ref`, and no windowing flag. `--change` is declared on the command definition and accepted only by collect; `retro report --change` and `retro action --change` refuse `input.value.rejected`. Registration is composition-only: the command exists in a program only when its retro composition is supplied.
 
 ### Collection
 
-One collection invocation covers one level and one target scope. The collectors are GET-only; collection reads its declared sources without mutating them. The delivered sources are:
+One collection invocation covers one level and one target scope. The collectors are GET-only; collection reads its declared sources without mutating them. The eight delivered sources are:
 
 | Source | Collection input | Sidecar evidence |
 |---|---|---|
@@ -82,14 +84,29 @@ One collection invocation covers one level and one target scope. The collectors 
 | `pm-notes` | The target change's typed `retro` notes | One record per note |
 | `spend-telemetry` | The target change's verified spend read-side fold, injected through the read-only spend seam | One record per present citation carrying the five token classes, one per role row, one per model row, one per phase timing summary, and one carrying the reconciliation verdict, tolerance, and basis; an absent store appends one record carrying the classified `spend.telemetry-absent` state and code |
 | `memory-audit` | Recorded through the separate memory-audit seam, not the default collect fold | One record per recorded outcome reference |
+| `context-trace` | The read-only context-trace seam over held root session trees including harness-spawned delegate child sessions, appended eighth in `RETRO_EVIDENCE_SOURCES` after `spend-telemetry` | One `delivery.retro.context-trace.v1` summary record per discovered root or delegate session and one `delivery.retro.context-trace-absent.v1` record per harness and reason; the source joins the effective default source list only when the context read seam is defined |
 
 For every source, an empty fold appends an explicit `delivery.retro.verified-empty.v1` record naming the check that produced the verdict, so verified-empty is evidence rather than silence. The audit-ledger fold additionally carries skipped-ordinal findings and the chain verdict verbatim; neither is dropped. A consumed audit-read failure classifies through the delivered failure taxonomy: an input failure becomes `input.value.rejected`, a state failure keeps its delivered state code, and a state code outside the delivered state failure vocabulary classifies as `state.store.unknown` with `not_landed` rather than passing through unvalidated.
 
-Target selection implements the `change` level: among changes whose last phase transition is a completed `pr_creation`, the most recent completion not already collected at the level is selected, ordered by completion descending and then change ref ascending. Re-collecting an already-collected scope is not selected again; a caller-supplied target that is not completed refuses `input.value.rejected`. The run id, trace ids, and fence tokens are injected factories.
+Target selection implements the `change` level: among changes whose last phase transition is a completed `pr_creation`, the most recent completion not already collected at the level is selected, ordered by completion descending and then change ref ascending. Re-collecting an already-collected scope is not selected again by the automatic rule. An explicit `retro collect --change <ref>` resolves `<ref>` from all change facts including an in-flight change with `completedAt` absent, collects either a completed or in-flight change, and appends additively on re-collect; an unknown ref refuses `input.value.rejected` before any sidecar or registry write. An in-flight change uses the fallback window `nowMs - 3_600_000` to `nowMs`; a completed change keeps its completion-to-now window. `--change` is accepted only by collect: `retro report --change` and `retro action --change` refuse `input.value.rejected`, `--ref` stays undeclared, and `retro collect --level window` keeps its owning-story refusal. The run id, trace ids, and fence tokens are injected factories.
 
 Each appended record carries the target run id as a `run:<runId>` payload ref. All evidence drafts for the run land in one fenced batch — one verified read and one append — after which the collection appends one validated `retro.run` registry record with `mode: "collect"`, the target scope, counts (`collected`, `malformed`, `skippedSource`), the consumed sources' verdicts, and the pipeline-truth verdict. Evidence is appended before the run record, and the run record is written even when a blocking truth check later fails.
 
 The collector identity is an injected claimed identity: when present it is recorded as `{ kind: "claimed", value }` without trimming and passes the redaction chokepoint. It is attribution only, never verified and never an authorization input. The CLI composition does not infer it from user, host, or session signals.
+
+### Context-trace source
+
+`context-trace` is the eighth evidence source. Collection is read-only over the injected context read seam and never resumes, steers, spawns, or modifies a harness session: it walks each held root session id and every harness-spawned delegate child session the store records under it. The walk is breadth-first in session-id order, opencode children via `parent_id` and Claude Code children via `parentId`, bounded by `SEAT_BINDING_WALK_SESSION_BOUND` (1024) per change, reading only bounded structured tool records with no content projection. `context-trace` joins the effective default source list only when `readContext` is defined; an uncomposed seam appends no context record and leaves delivered fixtures unchanged.
+
+Role and model come from verified facts only. Role is the recorded attempt binding seat when the session id is bound, else the declared closed `RETRO_CONTEXT_ROLE_BY_AGENT` mapping of the harness-recorded session agent field (the 24 roster agent names map to their same-named roles), else `unattributed`. Model is the binding `resolvedModel`, else the non-empty harness-recorded session model, else `unattributed`. The stored role's mandatory-bundle comparison resolves through the declared closed `RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT` map, which maps the ten `CONTEXT_BUNDLE_ROLES` names to themselves and maps `readiness-reviewer` to `pre-code-reader`.
+
+Each discovered session yields one `delivery.retro.context-trace.v1` summary record carrying the `context-trace.v1` schema identity and the closed summary fields `sessionId`, `changeRef`, `harness`, `role`, `model`, `turns`, `firstWriteTurn`, `sessionStartedAt`, `readsTotal`, `reads[]`, `readPathsOmitted`, `searches`, `unclassified`, `trackerReads[]`, `edits[]`, and `tools[]`. Summary bounds are `RETRO_CONTEXT_TRACE_MAX_READ_PATHS` 50 (reads sorted count DESC then pathClass ASC then path ASC with omitted paths counted in `readPathsOmitted` and totals kept), `RETRO_CONTEXT_TRACE_TOP_PATHS` 5 (report top paths), `RETRO_CONTEXT_TRACE_MAX_TURNS` 512 turns per session, and `RETRO_CONTEXT_TRACE_SHARE_DECIMALS` 4 share decimals. `firstWriteTurn` is the 1-based turn of the first declared write/edit call or `null`; `trackerReads` is the deduped sorted set of canonical `<PREFIX>-<digits>` refs found only in structured tool arguments; `edits[]` carry structural line sizes only; `tools[]` counts calls by tool name sorted.
+
+Paths classify into the five closed classes `repository-file`, `change-folder`, `documentation`, `configuration`, and `outside-declared-directories`. In-checkout absolute paths normalize repository-relative; `doc/changes/**` is `change-folder`, `doc/**` and a root Markdown file are `documentation`, `.jaiship/`, `.github/`, `.changeset/`, `schemas/` and configuration extensions/basenames are `configuration`, and the remaining repository paths are `repository-file`. Outside, tilde, host-state, or escaping paths reduce to `outside-declared-directories` with the path omitted. Records carry paths, counts, line sizes, and tool names only — never content, command text, tool output, prompt text, or secret material; every context draft `payloadRef` passes the injected redaction chokepoint, and production composes the registered-secret redaction transform.
+
+Summary payload refs carry the encoded `context:` vocabulary: `context:schema:context-trace.v1`, `context:session:<enc>`, `context:harness:<enc>`, `context:role:<enc>`, `context:model:<enc>`, `context:turns:<n>`, `context:first-write-turn:<n|none>`, `context:session-start:<ms|unknown>`, `context:reads-total:<n>`, `context:read:<pathClass>:<count>[:<path>]`, `context:read-paths-omitted:<n>`, `context:searches:<n>`, `context:unclassified:<n>`, `context:tracker-read:<ref>`, `context:edit:<pathClass>:<added>:<removed>[:<path>]`, and `context:tool:<tool>:<calls>`. Dynamic ref segments are URI-component encoded, and a pathless `outside-declared-directories` entry omits the path segment. A classified absence carries `delivery.retro.context-trace-absent.v1` with refs `context:state:absent`, `context:code:context.trace-absent`, `context:reason:<enc>`, `context:harness:<enc>`, and `context:sessions:<n>` and the closed `state: "absent"`, `code: "context.trace-absent"`, `reason`, `harness`, and `sessions` fields.
+
+When a harness yields no summaries, one absence record per harness and reason is appended in declared priority order: `no-session-identity` (zero held root session ids), `no-readable-store`, `unreadable-store`, and `no-tool-source` (a readable store with no structured tool source, as with usage-only fixtures); `sessions` is the count of discovered sessions considered. A harness that yields summaries emits no absent record for that harness, and absence is never fabricated into zero summaries or guessed calls.
 
 ### Evidence sidecar
 
@@ -100,7 +117,7 @@ The sidecar is the artifact family `retro-evidence.<workspace>.jsonl` in the sta
 | `schemaId` | string | Constant `delivery.retro.evidence.v1`. |
 | `traceId` | string | Collector-assigned, `ev-` prefixed, unique per sidecar. |
 | `level` | string | One of the six declared level names. |
-| `source` | string | One of the seven declared evidence sources. |
+| `source` | string | One of the eight declared evidence sources (the seven delivered sources plus `context-trace` appended eighth). |
 | `windowStart`, `windowEnd` | number | Explicit collection-window bounds; `windowStart <= windowEnd`. |
 | `collectedAt` | number | Injected-clock epoch-millisecond collection timestamp. |
 | `collectorIdentity` | object | Optional `{ kind: "claimed", value: string }`. |
@@ -108,7 +125,7 @@ The sidecar is the artifact family `retro-evidence.<workspace>.jsonl` in the sta
 | `payloadSchemaId` | string | A declared evidence payload schema id. |
 | `chainValue` | string | The keyed chain link, exactly 64 lowercase hex characters. |
 
-The declared payload schemas are `delivery.retro.evidence.v1`, `delivery.audit.invocation.v1`, and the retro source schemas `delivery.retro.phase-transition.v1`, `delivery.retro.closeout-outcome.v1`, `delivery.retro.commit-telemetry.v1`, `delivery.retro.retro-note.v1`, `delivery.retro.spend-telemetry.v1`, `delivery.retro.finding.v1`, `delivery.retro.verified-empty.v1`, `delivery.retro.audit-orphan.v1`, `delivery.retro.audit-chain.v1`, `delivery.retro.follow-through.v1`, and `delivery.retro.memory-audit.v1`.
+The declared payload schemas are `delivery.retro.evidence.v1`, `delivery.audit.invocation.v1`, and the retro source schemas `delivery.retro.phase-transition.v1`, `delivery.retro.closeout-outcome.v1`, `delivery.retro.commit-telemetry.v1`, `delivery.retro.retro-note.v1`, `delivery.retro.spend-telemetry.v1`, `delivery.retro.finding.v1`, `delivery.retro.verified-empty.v1`, `delivery.retro.audit-orphan.v1`, `delivery.retro.audit-chain.v1`, `delivery.retro.follow-through.v1`, `delivery.retro.memory-audit.v1`, `delivery.retro.context-trace.v1`, and `delivery.retro.context-trace-absent.v1`.
 
 Appends are serialized by one collector fence file, `retro-evidence.<workspace>.lock`. A single-record append acquires the fence, performs a verified read of the current sidecar, refuses a malformed entry or a broken chain, refuses a duplicate trace id, ensures the chaining key exists, computes the link, appends one LF-terminated JSON line, applies `0600`, and releases the fence. `appendBatch` applies the same admission once for a run's drafts: one fence acquisition, one verified read, duplicate checks across both stored and batch trace ids, all link computations in memory, and one append that writes every record line. Collection uses the batch path; single-record append remains for other callers. A busy fence is `state.lock.busy`; a write failure is `state.write.failed`; a permission violation is `state.permission.denied`. Retention is forever.
 
@@ -146,7 +163,7 @@ The same guards apply to retro-registry reads: a malformed registry entry is cla
 
 `retro report` performs a verified sidecar read, then a verified registry read, filters run records to the requested level, and folds the most recent run (append order). With no run record for the level, it returns an explicit empty report with exit 0.
 
-The successful `data` carries the four delivered keys plus the optional `spend` citation:
+The successful `data` carries the four delivered keys plus the optional `spend` and `context` sections:
 
 | Key | Contract |
 |---|---|
@@ -155,14 +172,23 @@ The successful `data` carries the four delivered keys plus the optional `spend` 
 | `followThrough[]` | Recorded follow-through entries, each `{ action, verdict, artifactRef?, provenance? }`; sorted by action. Registry-sourced entries carry `provenance: "registry"`. |
 | `evidenceRefs[]` | The trace ids of the sidecar records selected for the run, in record order. |
 | `spend?` | The cited spend evidence: `{ state: "present", tokensByClass, roles[], models[], timing[], reconciliation? }` carrying the same collector-truth figures and the tolerance disclosure the fold produced, or `{ state: "absent" }` as the classified absence. Omitted only when the injected spend seam produced no evidence at all; an absent store is never rendered as zeros. |
+| `context?` | The optional additive per-role context section over the selected run's `context-trace` and `context-trace-absent` records: `{ roles[], absent[], changes? }`. Omitted when the selected run has no context records, leaving the four delivered keys plus optional `spend` exact; `changes[]` appears only in the window report. |
 
 The report shape's schema identity `delivery.retro.report.v1` is a declared contract constant, not an in-data field.
 
 Finding kinds come from the closed vocabulary `retro-note`, `collector-finding`, `truth-check`, `tamper-flag`, `malformed-entry`, and `verified-empty`. The delivered fold emits `retro-note` from pm-notes records and `truth-check` from recorded truth-check findings; a recorded finding whose kind is in the closed vocabulary folds through with its evidence refs. Every folded finding's evidence refs are validated on the production fold against the known sidecar trace-id set, including consumer-supplied refs; a dangling referenced trace id is rendered as a `truth-check` finding and never enters `evidenceRefs`.
 
-Follow-through verdicts are `verified` when the optional artifact verifier accepts the reference, `unverified` when an artifact reference is present but not verified, and `unknown` when no artifact reference exists. Entries fold only when a follow-through reader is injected; they are never invented, and an empty fold is an explicit empty array. The production composition injects the registry follow-through reader (GH-287): recorded actions fold as `verified`/`unverified`/`unknown` from the artifact oracle with registry provenance inside the entry, and no new top-level report key is added (`delivery.retro.report.v1` keeps exactly its four delivered keys).
+Follow-through verdicts are `verified` when the optional artifact verifier accepts the reference, `unverified` when an artifact reference is present but not verified, and `unknown` when no artifact reference exists. Entries fold only when a follow-through reader is injected; they are never invented, and an empty fold is an explicit empty array. The production composition injects the registry follow-through reader (GH-287): recorded actions fold as `verified`/`unverified`/`unknown` from the artifact oracle with registry provenance inside the entry, and the follow-through reader adds no top-level report key of its own (`delivery.retro.report.v1` keeps its four delivered keys plus the optional additive `spend` and `context` sections).
 
 A clean run with an empty evidence fold is a verified-empty success: empty findings and follow-through, populated evidence refs where records exist, and exit 0. Findings are never fabricated to justify a run, and the render path contains zero model calls.
+
+#### Context report
+
+When the selected change run has context records, `retro report --level change` adds the optional `context` section with `roles[]` sorted by role (root and delegate roles alike) and `absent[]`; `evidenceRefs[]` continues to cite the selected sidecar records including the context records. Each role row carries `role`, `sessions`, `turnsBeforeFirstWrite` (minimum non-null `firstWriteTurn` minus 1, or `null`), `mostReadPaths` (the top `RETRO_CONTEXT_TRACE_TOP_PATHS` 5 aggregated paths excluding `outside-declared-directories`, sorted count DESC then pathClass ASC then path ASC), `readsTotal`, `searches`, `searchShare` (`round4(searches / (readsTotal + searches))`, 4 decimals or 0), `edits` (aggregated and sorted pathClass ASC then path ASC with added/removed totals), `repeatSessions` (sessions minus 1 over same-role sessions ordered by `(sessionStartedAt ?? 0, sessionId)` ascending), `repeatSessionReads` (summed `readsTotal` of the repeat sessions), `alreadyReadReads` (summed counts of stored read entries in repeat sessions matching earlier same-role stored `(pathClass, path)` entries excluding outside and omitted entries), `alreadyReadShare` (`round4(alreadyReadReads / repeatSessionReads)` or 0), `bundleComparison`, and `unservedPaths`. Absent rows dedup by `harness`, `reason`, and `code` summing `sessions`, sorted harness ASC then reason ASC.
+
+Bundle comparison is `available` with `unservedPaths` naming the top-five most-read paths not served by exact path equality, trailing-slash folder prefix, or glob match, sorted path ascending. It is `unavailable` with empty `unservedPaths` when the bundle seam is absent or returns `undefined`, the contract or mapped bundle role cannot be resolved, or the stored role is `unattributed`. Production resolves the stored role through `RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT` (`readiness-reviewer` to `pre-code-reader`; the ten `CONTEXT_BUNDLE_ROLES` names to themselves), so `readiness-reviewer` compares against the `pre-code-reader` mandatory sections; an unmapped role such as `fixer`, `toolsmith`, `ceo`, `decision-advisor`, `committer`, `editor`, or `bootstrapper` yields `unavailable` with empty `unservedPaths`. Served paths derive from the stored contract through `CONTEXT_BUNDLE_MANDATORY_SECTIONS[mapped role]` only: goal docs, facts read targets stripped of anchors, proofs tests paths, and work phase and step paths, deduplicated and sorted. No mandatory bundle, `CONTEXT_BUNDLE_ROLES` membership, bundle section set, or context bundle output changes.
+
+Human output renders the additive `context` section only when `context` exists (`context: <n> role(s)`, one line per role, and optional absent/changes lines); when no context records exist the delivered human output stays byte-identical.
 
 #### Window held-landing listing
 
@@ -184,6 +210,24 @@ error: the report returns empty `heldLandings` with `heldLandingsOmitted: 0`
 and the evidence reference `held-landings:unreadable`, while the report's
 `level`, `findings`, `followThrough`, and `evidenceRefs` keys remain present
 with the delivered change-report shape unchanged.
+
+The window report reads the latest change-level collect run per change scope
+and adds optional `context` only when at least one contributing change carries
+context records; when none does, `context` is omitted and exactly the six
+delivered window keys (`level`, `findings`, `followThrough`, `evidenceRefs`,
+`heldLandings`, `heldLandingsOmitted`) remain. With context, `changes[]` names
+the contributing change scopes sorted ascending and each role row sums
+`sessions`, `readsTotal`, `searches`, edit `added`/`removed`, `repeatSessions`,
+`repeatSessionReads`, and `alreadyReadReads` across the contributing changes and
+root and delegate roles, takes the minimum non-null `turnsBeforeFirstWrite`,
+recomputes `searchShare` and `alreadyReadShare` at 4 decimals or 0, aggregates
+top-five `mostReadPaths` and sorted `edits`, unions served paths per role
+through the same `RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT` mapping and compares only
+when mapping resolves and bundle comparison is available for every contributing
+change and role (else `unavailable` with empty `unservedPaths`), dedups and sums
+`absent` rows, and adds the contributing context trace ids to `evidenceRefs`.
+Tampered or malformed sidecar and registry records still fail classified, and
+`retro collect --level window` keeps its owning-story refusal.
 
 ### Pipeline-truth checks
 
@@ -282,16 +326,17 @@ The doctor `state` check reads the retro registry through the same verified boun
 
 | Path | Component | Responsibility |
 |---|---|---|
-| `packages/core/src/contracts/retro.ts` | Retro vocabulary | Level declarations, source/finding/truth-check vocabularies, sidecar record shape, chain constants and anchor, artifact names and paths, registry kinds and boundary declaration, report/export schema identities, collect/report/export types, and the data-only ports. Types and `as const` data only. |
+| `packages/core/src/contracts/retro.ts` | Retro vocabulary | Level declarations, source/finding/truth-check vocabularies, sidecar record shape, chain constants and anchor, artifact names and paths, registry kinds and boundary declaration, report/export schema identities, collect/report/export types, the context-trace vocabulary (`context-trace.v1` summary schema, `delivery.retro.context-trace.v1` and `delivery.retro.context-trace-absent.v1` payload schemas, 50/5/512/4 bounds, five path classes, four absence reasons, `context.trace-absent`, the closed `RETRO_CONTEXT_ROLE_BY_AGENT` and `RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT` maps, and closed context summary/absent/role/context report types), and the data-only ports. Types and `as const` data only. |
 | `packages/core/src/contracts/state.ts` | Store vocabulary | The public state port, artifact-boundary declarations, fences, and verified reads the registry consumer composes. |
 | `packages/core/src/contracts/audit.ts` | Audit vocabulary | The bounded read query/outcome, chain verdict, and orphan findings the collector consumes. |
 | `packages/core/src/contracts/error-table.ts` | Error table | The seven `retro` domain rows; this pipeline owns the four evidence-plane rows and the sibling registry owns the three action rows. |
 | `packages/core/src/state/retro-sidecar.ts` | Sidecar consumer | Collector-fenced append, key creation/read, canonical content, chain verification, entry-malformation classification, and verified reads over the injected sidecar I/O. |
 | `packages/core/src/state/retro-registry.ts` | Registry consumer | Boundary-validated reads, level/trigger/run parsing, fenced append, and the additive idempotent seed over the public state port. |
 | `packages/core/src/state/driver/runtime-edge.ts` | Runtime edge | The only runtime-API location: the sidecar filesystem/permission primitives, cryptographic `randomHex`, and the HMAC-SHA-256 `keyedHash`. |
-| `packages/core/src/domain/retro.ts` | Pipeline engine | Target selection, GET-only collector fold, truth checks, finding/follow-through folds, collect/report runtimes, bounded export, memory-audit recording, and the out-of-seam write refusal. Pure over injected ports. |
-| `packages/cli/src/commands/retro.ts` | Command definition | Subcommand and `--level` grammar, declared-level validation, and human render/failure hooks. No stream write and no exit choice. |
-| `packages/cli/src/edge.ts` | CLI edge | Composition of the sidecar, registry port, GET-only collectors, change facts from the delivery registry, pm-notes retro notes, clocks and id factories, the command runtime, and `readRetroRegistryState` for doctor. |
+| `packages/core/src/domain/retro.ts` | Pipeline engine | Target selection (automatic completed-change selection and explicit `--change` including in-flight changes), GET-only collector fold including the read-only context-trace fold with attribution, path classification, bounds and redaction, truth checks, finding/follow-through folds, per-role context report fold and bundle comparison, window context aggregation, collect/report runtimes, bounded export, memory-audit recording, and the out-of-seam write refusal. Pure over injected ports. |
+| `packages/adapters/src/harness/telemetry-opencode.ts`, `telemetry-claude.ts` | Context-trace extractors | `createOpencodeContextTraceExtractor` and `createClaudeContextTraceExtractor` read bounded structured tool records over session trees (held root sessions plus delegate child sessions), apply each adapter's declared read/write/search/shell grammar, carry observed agent and model, and classify absence; re-exported from the harness index beside the grammar constants. |
+| `packages/cli/src/commands/retro.ts` | Command definition | Subcommand, `--level`, and collect-only `--change` grammar, declared-level validation, and additive human render/failure hooks. No stream write and no exit choice. |
+| `packages/cli/src/edge.ts` | CLI edge | Composition of the sidecar, registry port, GET-only collectors including the context read seam, change facts from the delivery registry, pm-notes retro notes, clocks and id factories, the command runtime, the context bundle-path resolver (`retroContextBundlePathsForRole`) applying `RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT`, and `readRetroRegistryState` for doctor. |
 | `packages/core/src/domain/doctor.ts`, `packages/core/src/contracts/doctor.ts` | Doctor consumer | The state-check store list and evidence rendering that include the retro registry verdict. |
 | `scripts/checks/retro-render-purity.ts` | Invariant | Asserts zero inference adapters, provider clients, model identifiers, network modules, or ambient clock/random reads in the collect/report/export render path files. |
 | `scripts/checks/retro-key-containment.ts` | Invariant | Asserts that key-shaped 64-hex literals appear only in the single synthetic allowlisted fixture. |
@@ -314,6 +359,10 @@ function evaluateRetroTruthChecks(input: RetroTruthCheckInput, options?: RetroTr
 function exportRetroEvidence(deps: RetroExportDeps): RetroExportOutcome;
 function recordMemoryAuditRun(deps: MemoryAuditDeps, input: MemoryAuditInput): readonly RetroEvidenceRecord[];
 function attemptOutOfSeamEvidenceWrite(): { readonly ok: false; readonly error: RetroFailure };
+function classifyRetroContextPath(rawPath: string | undefined, workspaceRoot?: string): RetroContextPathClassification;
+function retroContextBundlePathsForRole(document: RetroContextBundleContractSource | ContractDocument, role: string): readonly string[] | undefined;
+function createOpencodeContextTraceExtractor(options: OpencodeTelemetryOptions): OpencodeContextTraceExtractor;
+function createClaudeContextTraceExtractor(options: ClaudeTelemetryOptions): ClaudeContextTraceExtractor;
 ```
 
 ### Data architecture
@@ -328,7 +377,8 @@ function attemptOutOfSeamEvidenceWrite(): { readonly ok: false; readonly error: 
 
 - `RetroSidecarPort` exposes `append(draft, { fenceToken? })`, `appendBatch(drafts, { fenceToken? })`, `read({ reportedRemovals? })`, and `verify({ reportedRemovals? })`; it exposes no update, delete, reorder, or compaction member.
 - `RetroRegistryPort` exposes `read()`, `runs(read)`, `recordRun(run, fenceToken)`, and `seed(fenceToken)`.
-- `RetroCollectorRead` is injected: `readAuditLedger(query)`, `readStateFamilies(changeRef)`, and `readNotes(changeRef)`. The composition supplies the delivered implementations; tests inject deterministic fakes.
+- `RetroCollectorRead` is injected: `readAuditLedger(query)`, `readStateFamilies(changeRef)`, and `readNotes(changeRef)`, plus the optional `readContext(changeRef): RetroContextReadResult | undefined` where `undefined` means the seam is absent. The composition supplies the delivered implementations; tests inject deterministic fakes.
+- `RetroReportDeps` carries the optional `readContextBundlePaths(changeRef, role): readonly string[] | undefined` seam for mandatory-bundle comparison; `readContext` returns summaries, classified absences, and the recorded per-session bindings.
 - `RetroCommandRuntime` exposes `collect({ level, changeRef? })` and `report({ level })`, plus the additive `actions` group runtime (filing, closure, and list over the sibling registry) when the action registry is composed ([Retro Action Registry](feature-retro-action-registry.md)); the CLI command definition consumes it and returns `data` or a classified `error` with an optional partial string.
 - `RetroFailure` is a union of a `retro` code, an existing `state` code, or `input.value.rejected`, always with consequence `not_landed`.
 
@@ -358,7 +408,7 @@ function attemptOutOfSeamEvidenceWrite(): { readonly ok: false; readonly error: 
 | Tamper detection | Content edits, deletion, reorder, tail truncate-and-reappend, and edits with recomputed unkeyed checksums flag as chain breaks naming position and trace id; zero false "verified" verdicts on unaltered history; key substitution is detected. |
 | Key separation and continuity | The key never enters records, output, configuration, or lane environments; unaltered history verifies across processes with zero false breaks. |
 | Append-only discipline | No update, delete, reorder, or compaction path exists; reads never mutate; appends are serialized by the collector fence. |
-| Boundedness | The audit collector read uses limit `1000`; export requires a limit from `1` to `1000` and reports truncation in band; no unbounded dump path exists. |
+| Boundedness | The audit collector read uses limit `1000`; export requires a limit from `1` to `1000` and reports truncation in band; context-trace reads are bounded at 50 read paths, 5 top paths, 512 turns, 4 share decimals, and a 1024-session session-tree walk per change; no unbounded dump path exists. |
 | Determinism | Identical sidecar and registry state, injected clock, and flags produce byte-identical output; no ambient clock, random, environment, or filesystem read outside the declared seams; zero model calls. |
 | Performance | On a 10,000-record sidecar including full chain verification: collect ≤ 30 s, report ≤ 10 s, export ≤ 10 s. CI gates bounded work (one chain walk per read, one batched append per collection run, bounded per-record work); the declared seam timeout constants (`RETRO_READ_TIMEOUT_MS` 10,000 ms, `RETRO_APPEND_TIMEOUT_MS` 30,000 ms) are carried as seam data, not as a substitute for these budgets. |
 | Error-table binding | The seven `retro` rows round-trip exactly in both directions (four evidence-plane, three action-registry); store-level failures reuse existing state identities with their delivered projections. |
@@ -371,14 +421,17 @@ The pipeline is exercised through automated `bun:test` suites and the two invari
 
 | Level | Suites | Scope |
 |---|---|---|
-| Behaviour — collection and selection | `retro-collect`, `retro-levels` | Target selection and ordering, no-target success, omitted-level default, declared-only refusals with owning-story hints, the locked surface, GET-only bounded reads, and additive run records. |
+| Behaviour — collection and selection | `retro-collect`, `retro-levels` | Target selection and ordering, explicit `--change` including in-flight changes and additive re-collect, no-target success, omitted-level default, declared-only refusals with owning-story hints, the locked surface, GET-only bounded reads, context-trace summaries and classified absences, and additive run records. |
+| Behaviour — context report and window | `retro-report`, `retro-levels` | Per-role context math over root and delegate roles, repeat-session already-read shares, bundle comparison with `readiness-reviewer` mapped to `pre-code-reader`, window aggregation preserving the six delivered keys and omitting context when absent, and tamper/malformed behavior. |
+| Behaviour — context privacy | `retro-privacy`, `retro-sidecar-append` | Path-class vectors, repository-relative normalization, outside paths by class only, zero canary survivors across sidecar, report, human output, and export, and additive sidecar append. |
 | Behaviour — sidecar and chain | `retro-sidecar-append`, `retro-chain`, `retro-chain-mutations`, `retro-chain-salvage`, `retro-chain-cross-process`, `retro-key-artifact`, `retro-malformed` | Single and batched append shape, one-read/one-append batch counts, permissions, clean and mutated chain verification, salvage continuity, cross-process key continuity, key open failures, and entry-level malformation preservation. |
 | Behaviour — truth checks | `retro-truth-checks` | Each of the five checks with a negative fixture, blocking identities, verified-empty explicitness, and the no-target versus zero-collector distinction. |
 | Behaviour — report and export | `retro-report`, `retro-export` | Four-key data shape, provenance, follow-through verdicts, dangling refs, null retro, scope selection, tamper refusal, limit bounds, truncation, and write refusal. |
 | Behaviour — envelope and exit | `retro-output` | The golden exit/envelope matrix, `data` XOR `error`, one-line scripted output, and human partial output before the diagnostic. |
 | Behaviour — denied and memory audit | `retro-denied`, `retro-memory-audit` | Out-of-seam and delivery-agent refusals, memory-audit evidence recording, and trigger identity. |
 | Performance | `retro-performance` | One verified sidecar read and one batched append per collection run at 10 and 10,000 records, plus bounded collect/report/export over the declared 10,000-record ceiling. |
-| Structure and contract | `tests/structure/retro-*`, `tests/checks/*` | Vocabulary constants, boundary declaration, imports, no export command, render-path purity, key containment, and error-table sync. |
+| Structure and contract | `tests/structure/retro-*`, `tests/checks/*` | Vocabulary constants including the context-trace schemas, bounds, path classes, absence reasons and role mappings, boundary declaration, imports, no export command, render-path purity, key containment, error-table sync, and the GH-556 doc-conformance rows. |
+| Adapter extraction | `harness-telemetry-opencode`, `harness-telemetry-claude` | Both context-trace grammars, session-tree discovery of delegate child sessions, observed agent/model propagation, shell grammar, unclassified commands, edit sizes, and `no-tool-source` absence. |
 | Doctor integration | `doctor-state` | The `retro-registry` verdict composition and its ok/verified-empty/torn/unknown cases. |
 
 Fixtures inject deterministic clocks, id factories, fence tokens, and byte-level sidecar I/O; tests never touch the live state directory, spawn processes, or use the network. A skip never counts as a pass.
@@ -387,7 +440,7 @@ Fixtures inject deterministic clocks, id factories, fence tokens, and byte-level
 
 ### Configuration
 
-The pipeline has no configuration keys. The CLI composition injects the state store, state directory, workspace id, changes directory, pm-notes filesystem facts, clock, run/trace/fence id factories, optional claimed identity, optional context, and optional collector overrides. The export destination and limit are caller-supplied engine inputs, never ambient defaults.
+The pipeline has no configuration keys. The CLI composition injects the state store, state directory, workspace id, changes directory, pm-notes filesystem facts, clock, run/trace/fence id factories, optional claimed identity, optional context, optional collector overrides, the context read seam, the context bundle-path resolver, and the registered-secret redaction transform. The export destination and limit are caller-supplied engine inputs, never ambient defaults.
 
 ### Observability
 
@@ -406,8 +459,9 @@ The pipeline adds no network, provider, or telemetry cost. The recurring cost is
 - **Depends on** the result contract and error table ([feature-result-contract.md](feature-result-contract.md)) for the envelope, exit projection, redaction chokepoint, and the four evidence-plane `retro` rows.
 - **Depends on** the state layer ([feature-state-layer.md](feature-state-layer.md)) for the public port, validated boundaries, verified reads, fences, store-managed artifacts, least-privilege permissions, and forever retention.
 - **Depends on** the command audit ledger ([feature-audit-ledger.md](feature-audit-ledger.md)) for the bounded read surface, chain verdict, skipped-ordinal findings, and claimed-identity convention.
-- **Depends on** closeout outcome records and commit telemetry records as collector sources, and on pm-notes typed `retro` notes through the existing read surface.
+- **Depends on** closeout outcome records and commit telemetry records as collector sources, on pm-notes typed `retro` notes through the existing read surface, and on the read-only harness session stores and context-trace extractors for the optional eighth `context-trace` source.
 - **Consumed by** closeout's read-only coverage move, the ceremony runner's `retro-evidence-pass` declaration, and the action registry (M2-S10). Coverage is recorded as a capsule fact; the pipeline's own collection and truth rules are unchanged.
+- **Risk — context privacy:** context evidence could leak content or outside paths if paths were stored raw. Mitigation: structural-only extraction, five path classes with outside paths reduced to the class alone, fixed `context:` refs with URI-encoded dynamic segments, and the redaction chokepoint over every context draft payload ref.
 - **Risk — key loss:** losing the key artifact prevents verification and continuation. Mitigation: store-managed `0600` artifact under the state directory; rotation and backup/restore are deferred.
 - **Risk — same-user key access:** a same-user process that reads the key artifact can forge links; this is outside the documented lane contract and accepted as residual single-user risk.
 - **Risk — false breaks across processes:** mitigated by durable key material and cross-process suites; reported salvage removals are distinguished from breaks.
@@ -431,6 +485,10 @@ The pipeline adds no network, provider, or telemetry cost. The recurring cost is
 | Pipeline-truth check | One of five mechanical validations (`C-01`..`C-05`) distinguishing verified-empty from vacuous green. |
 | Vacuous run | A collection run that executed and produced zero collector records; classifies `retro.truth.vacuous-run` (exit 1). |
 | No-target outcome | The explicit exit-0 collect success when every completed change is already collected at the level; no run executes. |
+| Context trace | The eighth evidence source: read-only structural summaries of held root session trees and harness-spawned delegate child sessions, bounded to paths, counts, line sizes, tool names, and tracker refs. |
+| Context path class | One of five closed classes (`repository-file`, `change-folder`, `documentation`, `configuration`, `outside-declared-directories`); outside paths carry the class alone with the path omitted. |
+| Store-agent-to-role mapping | The closed `RETRO_CONTEXT_ROLE_BY_AGENT` map of the 24 roster agent names to same-named roles, used when no recorded binding seat attributes a session. |
+| Agent-to-bundle-role mapping | The closed `RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT` map of the ten `CONTEXT_BUNDLE_ROLES` names to themselves plus `readiness-reviewer` to `pre-code-reader`, used for mandatory-bundle comparison. |
 | Verified-empty | Explicit evidence that a source was checked and is legitimately empty, naming the check that produced it. |
 | Null retro | A report with no supported findings; a valid success when truth checks pass. |
 | Level registry | The validated registry declaring levels R1-R6 with scope kinds, trigger declarations, and implementation status. |

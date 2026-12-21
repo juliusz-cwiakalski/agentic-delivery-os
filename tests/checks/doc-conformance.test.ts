@@ -11119,3 +11119,473 @@ describe("GH-597 TC-04 the reconciled documents state the per-lane guard, runner
     expect(failures).toEqual([]);
   });
 });
+
+/**
+ * GH-556 TC-14 — the five current-truth pages, the GH-556 minor changeset and
+ * the filtered doc-conformance command pin the additive read-only context-trace
+ * retro evidence source: the eighth source, both payload schemas and their
+ * encoded refs, the 50/5/512/4 bounds, five path classes, the privacy sentence
+ * naming repository-relative paths as identity references, delegate session
+ * tree capture, the store-agent and agent-to-bundle-role mappings, both adapter
+ * grammars, the shell grammar, unclassified and no-tool-source rules, per-role
+ * report math, bundle comparison, window aggregation preserving the delivered
+ * keys, `retro collect --change <ref>` in m1 and m2, and the five-package minor
+ * changeset with testkit absent and a non-empty body.
+ */
+type Gh556Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH556_PAGES = [
+  "doc/spec/features/feature-retro-pipeline.md",
+  "doc/spec/features/feature-telemetry-v2.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+  "doc/planning/oss-tooling/milestones/m2/commands/retro.md",
+] as const;
+
+const GH556_CHANGESET = ".changeset/gh-556-context-trace-retro-evidence-source-minor.md";
+const GH556_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH556_ROWS: readonly Gh556Row[] = [
+  {
+    page: "doc/spec/features/feature-retro-pipeline.md",
+    required: [
+      "eighth evidence source",
+      "context-trace.v1",
+      "delivery.retro.context-trace.v1",
+      "delivery.retro.context-trace-absent.v1",
+      "context:schema:context-trace.v1",
+      "context:session:",
+      "context:harness:",
+      "context:role:",
+      "context:model:",
+      "context:turns:",
+      "context:first-write-turn:",
+      "context:session-start:",
+      "context:reads-total:",
+      "context:read:",
+      "context:read-paths-omitted:",
+      "context:searches:",
+      "context:unclassified:",
+      "context:tracker-read:",
+      "context:edit:",
+      "context:tool:",
+      "context:state:absent",
+      "context:code:context.trace-absent",
+      "context:reason:",
+      "context:sessions:",
+      "URI-component encoded",
+      "held root session trees including harness-spawned delegate child sessions",
+      "harness-spawned delegate child session",
+      "breadth-first in session-id order",
+      "SEAT_BINDING_WALK_SESSION_BOUND",
+      "1024",
+      "RETRO_CONTEXT_ROLE_BY_AGENT",
+      "RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT",
+      "24 roster agent names",
+      "ten `CONTEXT_BUNDLE_ROLES` names",
+      "readiness-reviewer",
+      "pre-code-reader",
+      "in-flight change with `completedAt` absent",
+      "nowMs - 3_600_000",
+      "`--change` is accepted only by collect",
+      "no-session-identity",
+      "no-readable-store",
+      "unreadable-store",
+      "no-tool-source",
+      "declared priority order",
+      "RETRO_CONTEXT_TRACE_MAX_READ_PATHS",
+      "RETRO_CONTEXT_TRACE_TOP_PATHS",
+      "RETRO_CONTEXT_TRACE_MAX_TURNS",
+      "RETRO_CONTEXT_TRACE_SHARE_DECIMALS",
+      "repository-file",
+      "change-folder",
+      "documentation",
+      "configuration",
+      "outside-declared-directories",
+      "redaction chokepoint",
+      "never content, command text, tool output, prompt text",
+      "turnsBeforeFirstWrite",
+      "mostReadPaths",
+      "searchShare",
+      "alreadyReadShare",
+      "repeatSessionReads",
+      "alreadyReadReads",
+      "bundleComparison",
+      "unservedPaths",
+      "top-five most-read paths not served by exact path equality, trailing-slash folder prefix, or glob match",
+      "window keys",
+      "changes[]",
+      "Omitted when the selected run has no context records",
+      "Human output renders the additive `context` section only when `context` exists",
+    ],
+    stale: [
+      "seven delivered collector sources",
+      "One of the seven declared evidence sources",
+      "four-key report",
+      "no `--change`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-telemetry-v2.md",
+    required: [
+      "Repository-relative paths are identity references",
+      "paths, counts, and structural line sizes only",
+      "no content, command text, tool output, prompt text",
+      "outside-declared-directories",
+      "redaction chokepoint composes unchanged",
+      "read-only over held root session trees including harness-spawned delegate child sessions",
+    ],
+    stale: [
+      "Records carry aggregate counts, identity references, and time windows only: no prompt text",
+      "no per-adapter read, write or search command grammar",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-harness-adapters.md",
+    required: [
+      "OPENCODE_CONTEXT_TRACE_GRAMMAR",
+      "CLAUDE_CONTEXT_TRACE_GRAMMAR",
+      "createOpencodeContextTraceExtractor",
+      "createClaudeContextTraceExtractor",
+      "`read`",
+      "`edit`, `write`, `patch`",
+      "`grep`, `glob`",
+      "`Read`",
+      "`Edit`, `Write`, `MultiEdit`, `NotebookEdit`",
+      "`Grep`, `Glob`",
+      "`Bash`",
+      "`readCommands` `cat`, `sed`, `head`, `tail`, `less`, `bat`",
+      "`searchCommands` `grep`, `rg`",
+      "breadth-first in session-id order",
+      "opencode children through `parent_id` and Claude Code children through `parentId`",
+      "SEAT_BINDING_WALK_SESSION_BOUND",
+      "1024",
+      "harness-spawned delegate child session",
+      "observed harness agent and model",
+      "read-only",
+      "no content projection",
+      "single simple commands",
+      "unclassified",
+      "never guessed",
+      "no-session-identity",
+      "no-readable-store",
+      "unreadable-store",
+      "no-tool-source",
+    ],
+    stale: ["declares no per-adapter read, write or search command grammar", "guesses the unclassified command"],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+    required: [
+      "retro collect --change <ref>",
+      "context-trace",
+      "delivery.retro.context-trace.v1",
+      "delivery.retro.context-trace-absent.v1",
+      "in-flight change",
+      "nowMs - 3_600_000",
+      "input.value.rejected",
+      "`--ref` stays undeclared",
+      "Context report section",
+      "roles[]",
+      "absent[]",
+      "mostReadPaths",
+      "searchShare",
+      "alreadyReadShare",
+      "bundleComparison",
+      "unservedPaths",
+      "RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT",
+      "readiness-reviewer",
+      "pre-code-reader",
+      "changes[]",
+      "six delivered window keys",
+      "Human output renders the additive context section only when `context` is present",
+    ],
+    stale: ["`--change` is not supported", "context-trace is not collected"],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m2/commands/retro.md",
+    required: [
+      "retro collect --change <ref>",
+      "context-trace",
+      "delivery.retro.context-trace.v1",
+      "delivery.retro.context-trace-absent.v1",
+      "in-flight change",
+      "nowMs - 3_600_000",
+      "input.value.rejected",
+      "`--ref` stays undeclared",
+      "Context report section",
+      "roles[]",
+      "absent[]",
+      "mostReadPaths",
+      "searchShare",
+      "alreadyReadShare",
+      "bundleComparison",
+      "unservedPaths",
+      "RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT",
+      "readiness-reviewer",
+      "pre-code-reader",
+      "changes[]",
+      "six delivered window keys",
+      "Human output renders the additive context section only when `context` exists",
+    ],
+    stale: [
+      "`retro report` gains no new top-level data key",
+      "Their grammar and semantics are unchanged",
+    ],
+  },
+];
+
+export const gh556Violations = (
+  rows: readonly Gh556Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH556_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-556 page set is not the declared five current-truth documents");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh556ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH556_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseYaml(match[1] ?? "") as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH556_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH556_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if ((match[2] ?? "").trim().length === 0) {
+    failures.push("the changeset body is empty");
+  }
+  return failures;
+};
+
+describe("GH-556 TC-14 the five pages and changeset state the context-trace evidence source", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the five declared pages carry every required phrase and no stale phrase", () => {
+    expect(GH556_PAGES.length).toBe(5);
+    expect(gh556Violations(GH556_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh556Violations(GH556_ROWS.slice(0, 4), pageText).join("\n")).toContain(
+      "is not the declared five current-truth documents",
+    );
+    const failures: string[] = [];
+    for (const row of GH556_ROWS) {
+      const original = pageText(row.page) ?? "";
+      const flatOriginal = flatDocText(original);
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page
+            ? flatOriginal.split(flatDocText(phrase)).join("")
+            : pageText(page);
+        const found = gh556Violations(GH556_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every stale arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH556_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh556Violations(GH556_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("both payload schemas, encoded refs, bounds, path classes and role mappings are pinned", () => {
+    const retro = flatDocText(read("doc/spec/features/feature-retro-pipeline.md"));
+    for (const phrase of [
+      "delivery.retro.context-trace.v1",
+      "delivery.retro.context-trace-absent.v1",
+      "context-trace.v1",
+      "context:read:",
+      "context:edit:",
+      "context:tool:",
+      "context:tracker-read:",
+      "context:state:absent",
+      "context:code:context.trace-absent",
+      "URI-component encoded",
+      "RETRO_CONTEXT_TRACE_MAX_READ_PATHS",
+      "RETRO_CONTEXT_TRACE_TOP_PATHS",
+      "RETRO_CONTEXT_TRACE_MAX_TURNS",
+      "RETRO_CONTEXT_TRACE_SHARE_DECIMALS",
+      "repository-file",
+      "change-folder",
+      "documentation",
+      "configuration",
+      "outside-declared-directories",
+      "RETRO_CONTEXT_ROLE_BY_AGENT",
+      "RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT",
+      "readiness-reviewer",
+      "pre-code-reader",
+    ]) {
+      expect(retro).toContain(phrase);
+    }
+  });
+
+  test("telemetry section 6 names repository-relative paths as identity references with no content", () => {
+    const telemetry = read("doc/spec/features/feature-telemetry-v2.md");
+    const section = telemetry.slice(
+      telemetry.indexOf("## 6. Privacy and boundaries"),
+      telemetry.indexOf("## 7. Quality assurance"),
+    );
+    const normalized = flatDocText(section);
+    expect(normalized).toContain("Repository-relative paths are identity references");
+    expect(normalized).toContain("paths, counts, and structural line sizes only");
+    expect(normalized).toContain(
+      "no content, command text, tool output, prompt text",
+    );
+    expect(normalized).toContain("redaction chokepoint composes unchanged");
+    expect(normalized).toContain(
+      "outside-declared-directories paths are stored by class alone with the path omitted",
+    );
+  });
+
+  test("harness adapters state both grammars, session-tree discovery, propagation, shell and absence rules", () => {
+    const adapters = flatDocText(read("doc/spec/features/feature-harness-adapters.md"));
+    for (const phrase of [
+      "OPENCODE_CONTEXT_TRACE_GRAMMAR",
+      "CLAUDE_CONTEXT_TRACE_GRAMMAR",
+      "createOpencodeContextTraceExtractor",
+      "createClaudeContextTraceExtractor",
+      "`read`",
+      "`edit`, `write`, `patch`",
+      "`grep`, `glob`",
+      "`Bash`",
+      "`Read`",
+      "`Edit`, `Write`, `MultiEdit`, `NotebookEdit`",
+      "`Grep`, `Glob`",
+      "`readCommands` `cat`, `sed`, `head`, `tail`, `less`, `bat`",
+      "`searchCommands` `grep`, `rg`",
+      "breadth-first in session-id order",
+      "opencode children through `parent_id` and Claude Code children through `parentId`",
+      "SEAT_BINDING_WALK_SESSION_BOUND",
+      "1024",
+      "harness-spawned delegate child session",
+      "observed harness agent and model",
+      "single simple commands",
+      "unclassified",
+      "never guessed",
+      "no-session-identity",
+      "no-readable-store",
+      "unreadable-store",
+      "no-tool-source",
+    ]) {
+      expect(adapters).toContain(phrase);
+    }
+  });
+
+  test("our two retro command references show retro collect --change <ref> and the additive context report", () => {
+    for (const page of [
+      "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+      "doc/planning/oss-tooling/milestones/m2/commands/retro.md",
+    ]) {
+      const normalized = flatDocText(read(page));
+      expect(normalized).toContain("retro collect --change <ref>");
+      expect(normalized).toContain("Context report section");
+      expect(normalized).toContain("delivery.retro.context-trace.v1");
+      expect(normalized).toContain("delivery.retro.context-trace-absent.v1");
+      expect(normalized).toContain("changes[]");
+    }
+  });
+
+  test("the release changeset names exactly the five fixed packages at minor with testkit absent and a non-empty body", () => {
+    const changeset = existsSync(join(ROOT, GH556_CHANGESET))
+      ? read(GH556_CHANGESET)
+      : undefined;
+    expect(gh556ChangesetViolations(changeset)).toEqual([]);
+    expect(gh556ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh556ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/mcp at minor");
+    expect(
+      gh556ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    expect(
+      gh556ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("the changeset names testkit");
+    const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changeset ?? "");
+    expect(
+      gh556ChangesetViolations(front === null ? undefined : `---\n${front[1]}\n---\n`).join(
+        "\n",
+      ),
+    ).toContain("the changeset body is empty");
+  });
+});
