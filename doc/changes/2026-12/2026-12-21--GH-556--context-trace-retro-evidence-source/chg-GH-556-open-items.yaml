@@ -1,15 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-556"
-revision: 1
+revision: 2
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-803c20fd845f01dbedbf8c8038d4e180"
+  key: "idem-e83949a65999eb379d5abb3f88e0e575"
   outcome: "applied"
-blockers:
-  - ref: 1
-    text: "PH-01-S02 cannot be recorded: contract action 1092 chars renders step.done commit body 1242 > COMMIT_MAX_BODY_CHARS=1200 (commit.commitlint-failed, event rolled back). Shorten PH-01-S02 action (and check PH-02-S01/PH-04-S01) or fix step.done body bound; S01 landed f691e871797e631b11653e82c3853fb9eb7a9809, S02/S03 not recorded, phase commit not landed."
-    owner: "contract-author"
-    due: "PH-01"
-    raisedAt: "2026-12-21T13:54:03.419Z"
+blockers: []
 questions: []
 decisions: []
