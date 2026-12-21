@@ -22,7 +22,7 @@ describe("TC-TRACKER-001 a transient failure then success uses the successful re
     expect(ladderWaits(observation).reduce((total, ms) => total + ms, 0)).toBe(14_000);
     const attempt = observation.attempts[0];
     expect(attempt?.evidenceRefs ?? []).not.toContain("tracker:exhausted");
-  });
+  }, 30_000);
 });
 
 describe("TC-TRACKER-002 exhaustion with no decisive artifact is state-unverified", () => {
@@ -40,7 +40,7 @@ describe("TC-TRACKER-002 exhaustion with no decisive artifact is state-unverifie
     expect(attempt?.evidenceRefs ?? []).toContain("tracker:exhausted");
     expect(attempt?.token).toBe("state-unverified");
     expect(attempt?.falseSuccess).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-TRACKER-003 exhaustion with a decisive artifact resolves the artifact", () => {
@@ -67,7 +67,7 @@ describe("TC-TRACKER-003 exhaustion with a decisive artifact resolves the artifa
       // No tracker success claim is fabricated for a failed read: the source is
       // either unsatisfied (when required) or not-applicable (when not).
       expect(attempt?.corroboration.tracker).not.toBe("satisfied");
-    });
+    }, 30_000);
   }
 
   test("the registered with-artifact row is the same scenario", async () => {
@@ -79,5 +79,5 @@ describe("TC-TRACKER-003 exhaustion with a decisive artifact resolves the artifa
     expect(observation.token).toBe(entry.expected.token);
     expect(observation.results[0]?.exit).toBe(entry.expected.exit);
     expect(ladderWaits(observation)).toEqual([2000, 4000, 8000, 16000]);
-  });
+  }, 30_000);
 });

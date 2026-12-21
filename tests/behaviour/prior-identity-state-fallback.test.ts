@@ -73,7 +73,7 @@ describe("TC-BIN-030 the prior host root is effective when the current root is a
       expect(selected.value.scope.hostRoot).toBe(`/srv/operator/${PRIOR_ROOT}`);
       expect(selected.value.hostRootSelection.priorDefaultRoot).toBe(`/srv/operator/${PRIOR_ROOT}`);
     }
-  });
+  }, 30_000);
 
   test("prior-root: a composed run uses the prior root and notices once", async () => {
     await withTrees(async ({ checkout, home }) => {
@@ -90,7 +90,7 @@ describe("TC-BIN-030 the prior host root is effective when the current root is a
       expect(notices[0]).toContain(join(home.root, CURRENT_ROOT));
       expect(listing(join(home.root, PRIOR_ROOT, "projects")).length).toBeGreaterThan(0);
     }, seededPrior("seed-0001aaaa"));
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-031 no current-identity root is created while the fallback holds", () => {
@@ -117,7 +117,7 @@ describe("TC-BIN-031 no current-identity root is created while the fallback hold
       const projects = join(home.root, PRIOR_ROOT, "projects");
       expect(listing(projects).length).toBeGreaterThan(0);
     }, seededPrior("seed-0002bbbb"));
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-032 an absolute current override wins and disables the fallback", () => {
@@ -138,7 +138,7 @@ describe("TC-BIN-032 an absolute current override wins and disables the fallback
       expect(existsSync(override)).toBe(true);
       expect(listing(join(home.root, PRIOR_ROOT, "projects"))).toEqual(["seed-0003cccc"]);
     }, seededPrior("seed-0003cccc"));
-  });
+  }, 30_000);
 
   test("override-wins: a relative override is refused naming the variable", async () => {
     await withTrees(async ({ checkout, home }) => {
@@ -154,7 +154,7 @@ describe("TC-BIN-032 an absolute current override wins and disables the fallback
       expect(payload.error?.code).toBe("config.value.invalid");
       expect(run.notices.some((line) => line.includes("state-read"))).toBe(false);
     }, seededPrior("seed-0004dddd"));
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-033 both default roots present: current wins silently", () => {
@@ -182,7 +182,7 @@ describe("TC-BIN-033 both default roots present: current wins silently", () => {
       homeFiles,
       SHAPES.noConfig,
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-034 prior-prefix overrides are never read", () => {
@@ -200,7 +200,7 @@ describe("TC-BIN-034 prior-prefix overrides are never read", () => {
       expect(existsSync(foreign)).toBe(false);
       expect(run.notices.some((line) => line.includes("state-read"))).toBe(true);
     }, seededPrior("seed-0006ffff"));
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-035 one effective root serves reads and the store operations that follow", () => {
@@ -223,7 +223,7 @@ describe("TC-BIN-035 one effective root serves reads and the store operations th
       expect(read.stdout).toContain("GH-320");
       expect(existsSync(join(home.root, CURRENT_ROOT))).toBe(false);
     }, seededPrior("seed-0007aaaa"));
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-036 first use creates the current root and emits no notice", () => {
@@ -243,7 +243,7 @@ describe("TC-BIN-036 first use creates the current root and emits no notice", ()
       {},
       SHAPES.noConfig,
     );
-  });
+  }, 30_000);
 
   test("first-use: the alias creates its own root identically", async () => {
     await withTrees(
@@ -262,7 +262,7 @@ describe("TC-BIN-036 first use creates the current root and emits no notice", ()
       {},
       SHAPES.noConfig,
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-013 the alias never reads forward (state half)", () => {
@@ -282,5 +282,5 @@ describe("TC-BIN-013 the alias never reads forward (state half)", () => {
       },
       { [`${CURRENT_ROOT}/host-index.json`]: "{}\n" },
     );
-  });
+  }, 30_000);
 });

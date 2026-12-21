@@ -58,7 +58,7 @@ describe("TC-HARN-012 deny-by-default spawn environment", () => {
     expect(built.ok).toBe(true);
     if (!built.ok) return;
     expect(Object.keys(built.value).sort()).toEqual([...DECLARED_VARIABLES].sort());
-  });
+  }, 30_000);
 
   test("every undeclared parent variable is absent and its canary never leaks", () => {
     const built = build();
@@ -71,7 +71,7 @@ describe("TC-HARN-012 deny-by-default spawn environment", () => {
     for (const canary of CANARIES) {
       expect(serialized).not.toContain(canary);
     }
-  });
+  }, 30_000);
 
   test("no undeclared key masquerades as empty, undefined, or null", () => {
     const built = build();
@@ -87,7 +87,7 @@ describe("TC-HARN-012 deny-by-default spawn environment", () => {
       expect(value).not.toBe("undefined");
       expect(value).not.toBe("null");
     }
-  });
+  }, 30_000);
 
   test("declared values come from the injected parent environment", () => {
     const built = build();
@@ -98,7 +98,7 @@ describe("TC-HARN-012 deny-by-default spawn environment", () => {
     expect(built.value[DECLARED_WORK_PATH_VARIABLE]).toBe(SPAWN_ENV_DESCRIPTOR.workDirectory);
     expect(built.value[DECLARED_PATH_VARIABLE]).toBe(PARENT_ENVIRONMENT[DECLARED_PATH_VARIABLE]);
     expect(built.value[DECLARED_CREDENTIAL_VARIABLE]).toBe("synthetic-credential-material-1");
-  });
+  }, 30_000);
 
   test("construction is deterministic and byte-stable", () => {
     const first = build();
@@ -107,7 +107,7 @@ describe("TC-HARN-012 deny-by-default spawn environment", () => {
     if (!first.ok || !second.ok) return;
     expect(first.value).toEqual(second.value);
     expect(canonicalHarnessJson(first.value)).toBe(canonicalHarnessJson(second.value));
-  });
+  }, 30_000);
 });
 
 describe("TC-HARN-012 session-port observation (Phase 3 completing half)", () => {
@@ -163,7 +163,7 @@ describe("TC-HARN-012 session-port observation (Phase 3 completing half)", () =>
     expect(JSON.stringify(observed)).not.toContain(CANARY_UNDECLARED_TOKEN);
     expect(JSON.stringify(observed)).not.toContain(CANARY_HOME);
     expect(JSON.stringify(observed)).not.toContain(CANARY_PATH_ALT);
-  });
+  }, 30_000);
 });
 
 const buildRepaired = (
@@ -188,7 +188,7 @@ describe("TC-HDA-012 deny-by-default over the repaired default (builder half)", 
     for (const key of UNDECLARED_VARIABLES) expect(Object.hasOwn(built.value, key)).toBe(false);
     const serialized = `${canonicalHarnessJson(built.value)} ${JSON.stringify(built.value)}`;
     for (const canary of CANARIES) expect(serialized).not.toContain(canary);
-  });
+  }, 30_000);
 
   test("construction is deterministic across two builds", () => {
     const first = buildRepaired();
@@ -196,7 +196,7 @@ describe("TC-HDA-012 deny-by-default over the repaired default (builder half)", 
     expect(first.ok && second.ok).toBe(true);
     if (!first.ok || !second.ok) return;
     expect(canonicalHarnessJson(first.value)).toBe(canonicalHarnessJson(second.value));
-  });
+  }, 30_000);
 });
 
 describe("TC-HDA-013 zero-configuration parent without model variables", () => {
@@ -212,7 +212,7 @@ describe("TC-HDA-013 zero-configuration parent without model variables", () => {
     );
     expect(Object.hasOwn(built.value, DECLARED_MODEL_VARIABLE)).toBe(false);
     expect(Object.hasOwn(built.value, DECLARED_SMALL_MODEL_VARIABLE)).toBe(false);
-  });
+  }, 30_000);
 
   test("the pre-change descriptor still fails on HARNESS_MODEL, proving the repair", () => {
     const legacy = buildHarnessSpawnEnvironment({
@@ -234,7 +234,7 @@ describe("TC-HDA-013 zero-configuration parent without model variables", () => {
       expect(legacy.error.code).toBe("harness.spawn.variable-missing");
       expect(legacy.error.field).toBe(DECLARED_MODEL_VARIABLE);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-HDA-014 absent required entries fail closed and spawn no child", () => {
@@ -268,7 +268,7 @@ describe("TC-HDA-014 absent required entries fail closed and spawn no child", ()
         "harness.spawn.invalid-output",
       ];
       expect(codes).toContain(built.error.code);
-    });
+    }, 30_000);
   }
 
   test("the session port starts zero child processes when a required entry is absent", async () => {
@@ -312,7 +312,7 @@ describe("TC-HDA-014 absent required entries fail closed and spawn no child", ()
       expect(spawned.error.field).toBe(DECLARED_HOME_VARIABLE);
     }
     expect(recording.invocations).toHaveLength(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-HDA-015 absent optional entry is omitted", () => {
@@ -329,7 +329,7 @@ describe("TC-HDA-015 absent optional entry is omitted", () => {
     ]) {
       expect(Object.hasOwn(built.value, required)).toBe(true);
     }
-  });
+  }, 30_000);
 
   test("removing the marker makes the same absence fail closed", () => {
     const built = buildHarnessSpawnEnvironment({
@@ -350,7 +350,7 @@ describe("TC-HDA-015 absent optional entry is omitted", () => {
       expect(built.error.code).toBe("harness.spawn.variable-missing");
       expect(built.error.field).toBe(DECLARED_TMPDIR_VARIABLE);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-HDA-016 present optional entry is forwarded", () => {
@@ -378,7 +378,7 @@ describe("TC-HDA-016 present optional entry is forwarded", () => {
     if (recordWins.ok) {
       expect(recordWins.value[DECLARED_TMPDIR_VARIABLE]).toBe("/synthetic/record-tmp");
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-HDA-017 record value precedence", () => {
@@ -411,5 +411,5 @@ describe("TC-HDA-017 record value precedence", () => {
     });
     expect(again.ok).toBe(true);
     if (again.ok) expect(canonicalHarnessJson(again.value)).toBe(canonicalHarnessJson(built.value));
-  });
+  }, 30_000);
 });

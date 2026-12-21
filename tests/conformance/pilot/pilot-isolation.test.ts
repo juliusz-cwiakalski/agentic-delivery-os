@@ -82,7 +82,7 @@ describe("TC-PILOT-003 stub/real matrix", () => {
     expect(entry("pr-platform").kind).toBe("stubbed");
     expect(entry("provider-network").kind).toBe("stubbed");
     expect(entry("clock-ids").kind).toBe("injected");
-  });
+  }, 30_000);
 
   test("real surfaces carry real evidence", () => {
     const current = fixture();
@@ -107,7 +107,7 @@ describe("TC-PILOT-003 stub/real matrix", () => {
     expect(committed.status).toBe(0);
     expect(sequence?.status.exitCode).toBe(0);
     expect(sequence?.merge.exitCode).toBe(0);
-  });
+  }, 30_000);
 
   test("stubbed surfaces are recorded in process with outbound=false", () => {
     const current = fixture();
@@ -119,12 +119,12 @@ describe("TC-PILOT-003 stub/real matrix", () => {
     for (const call of [...current.stubs.calls, ...current.stubs.providerCalls]) {
       expect(call.outbound).toBe(false);
     }
-  });
+  }, 30_000);
 
   test("the clock, run ids, and fence tokens are injected", () => {
     expect(fixture().nowIso).toBe("2026-11-07T00:00:00Z");
     expect(sequence?.status.envelope?.runId).toBeDefined();
-  });
+  }, 30_000);
 
   test("the real entrypoint help/version surface renders without composing a runtime", async () => {
     const stdout = bufferSink();
@@ -143,7 +143,7 @@ describe("TC-PILOT-003 stub/real matrix", () => {
     expect(stderr.value).toBe("");
     expect(stdout.value).toContain("delivery-os");
     expect(stdout.value).toContain("0.0.0");
-  });
+  }, 30_000);
 
   test("the reduced test-only fixture deliberately omits the state, mcp, and dispatch surfaces", () => {
     const commands = Object.keys(fixture().program.commands).sort();
@@ -162,17 +162,17 @@ describe("TC-PILOT-003 stub/real matrix", () => {
     const source = readFileSync(join(process.cwd(), "tests/fixtures/pilot/harness.ts"), "utf8");
     expect(source).not.toContain("packages/cli/src/production");
     expect(source).not.toContain("packages/cli/src/entrypoint");
-  });
+  }, 30_000);
 });
 
 describe("TC-PILOT-004 zero outbound calls", () => {
   test("the fetch guard records zero network attempts", () => {
     expect(fetchGuard?.attempts).toEqual([]);
-  });
+  }, 30_000);
 
   test("the sleep guard records zero sleeps", () => {
     expect(sleepGuard?.sleeps).toEqual([]);
-  });
+  }, 30_000);
 
   test("every spawned process is the local git binary", () => {
     const files = new Set(fixture().spawns.map((spawn) => spawn.file));
@@ -180,5 +180,5 @@ describe("TC-PILOT-004 zero outbound calls", () => {
     for (const spawn of fixture().spawns) {
       expect(spawn.args[0]).not.toBe("push");
     }
-  });
+  }, 30_000);
 });

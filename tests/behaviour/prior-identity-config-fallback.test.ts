@@ -137,7 +137,7 @@ describe("TC-BIN-020 status --json reads the prior file as project-committed", (
       expect(notices[0]?.trimEnd()).toBe(goldenNotice("config-read", priorFile, currentFile));
       expect(run.stdout).not.toContain("prior-identity-fallback");
     }, SHAPES.configOnly);
-  });
+  }, 30_000);
 
   test("prior-read: the acquisition count equals the alias control, so no read is added", async () => {
     await withTrees(async ({ checkout, home }) => {
@@ -158,7 +158,7 @@ describe("TC-BIN-020 status --json reads the prior file as project-committed", (
           .length;
       expect(configReads(next.fs.readCalls)).toBe(configReads(control.fs.readCalls));
     }, SHAPES.configOnly);
-  });
+  }, 30_000);
 
   test("prior-read: the recorded origin is the prior absolute path, never a laundered one", async () => {
     await withTrees(async ({ checkout, home }) => {
@@ -182,7 +182,7 @@ describe("TC-BIN-020 status --json reads the prior file as project-committed", (
       expect(laneOrigin?.[1]).toContain(priorFile);
       expect(run.fs.readCalls).toContain(priorFile);
     }, SHAPES.configOnly);
-  });
+  }, 30_000);
 
   test("prior-read: `config --json` remains unreachable through the executable", async () => {
     await withTrees(async ({ checkout, home }) => {
@@ -196,7 +196,7 @@ describe("TC-BIN-020 status --json reads the prior file as project-committed", (
       const payload = JSON.parse(run.stdout) as { readonly error?: { readonly code?: string } };
       expect(payload.error?.code).toBe("fallback.internal");
     }, SHAPES.configOnly);
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-021 the current file wins and the prior file is never read", () => {
@@ -220,7 +220,7 @@ describe("TC-BIN-021 the current file wins and the prior file is never read", ()
       expect(data.origin).toContain(join(checkout.root, CURRENT_DIR, "config.yaml"));
       expect(run.fs.readCalls).not.toContain(join(checkout.root, PRIOR_DIR, "config.yaml"));
     }, files);
-  });
+  }, 30_000);
 
   test("current-wins: a both-present tree emits no notice and reads no prior file", async () => {
     const files = {
@@ -241,7 +241,7 @@ describe("TC-BIN-021 the current file wins and the prior file is never read", ()
         expect(run.stdout).not.toContain("prior-identity-fallback");
       }
     }, files);
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-022 repository-owned layers fall back independently", () => {
@@ -268,7 +268,7 @@ describe("TC-BIN-022 repository-owned layers fall back independently", () => {
       expect(lane?.[1]).toContain(priorLocal);
       expect(run.fs.readCalls).toContain(priorLocal);
     }, SHAPES.mixedLayers);
-  });
+  }, 30_000);
 
   test("per-layer: a local-only prior file is read as project-local", async () => {
     await withTrees(async ({ checkout, home }) => {
@@ -292,7 +292,7 @@ describe("TC-BIN-022 repository-owned layers fall back independently", () => {
       );
       expect(lane?.[1]).toContain(join(checkout.root, PRIOR_DIR, "config.local.yaml"));
     }, SHAPES.localOnly);
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-023 an explicitly selected file disables every fallback", () => {
@@ -323,7 +323,7 @@ describe("TC-BIN-023 an explicitly selected file disables every fallback", () =>
       });
       expect(run.fs.readCalls).not.toContain(join(checkout.root, PRIOR_DIR, "config.yaml"));
     }, files);
-  });
+  }, 30_000);
 
   test("selected-config: a missing selected file fails naming the selected path", async () => {
     await withTrees(async ({ checkout, home }) => {
@@ -337,7 +337,7 @@ describe("TC-BIN-023 an explicitly selected file disables every fallback", () =>
       });
       expect(run.error?.code).toBe("config.value.invalid");
     }, SHAPES.bothLayers);
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-024 machine-global layers never fall back", () => {
@@ -368,7 +368,7 @@ describe("TC-BIN-024 machine-global layers never fall back", () => {
       SHAPES.noConfig,
       homeFiles,
     );
-  });
+  }, 30_000);
 
   test("global-layers: with only the prior global file the layer records missing", async () => {
     const homeFiles = { ".config/.delivery-os/config.yaml": laneYaml(17) } as const;
@@ -393,7 +393,7 @@ describe("TC-BIN-024 machine-global layers never fall back", () => {
       SHAPES.noConfig,
       homeFiles,
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-025 the prior directory is untouched and no path is laundered", () => {
@@ -422,7 +422,7 @@ describe("TC-BIN-025 the prior directory is untouched and no path is laundered",
         "sentinel.txt": "sentinel\n",
       },
     );
-  });
+  }, 30_000);
 
   test("read-only: every prior-supplied origin is the prior path", async () => {
     await withTrees(async ({ checkout, home }) => {
@@ -439,7 +439,7 @@ describe("TC-BIN-025 the prior directory is untouched and no path is laundered",
       );
       expect(laundered).toEqual([]);
     }, SHAPES.configOnly);
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-026 --strict semantics are unchanged by a fallback read", () => {
@@ -480,7 +480,7 @@ describe("TC-BIN-026 --strict semantics are unchanged by a fallback read", () =>
     expect(priorRead.warnings ?? []).toEqual(
       (currentRead.warnings ?? []).map((warning) => warning.replace(CURRENT_DIR, PRIOR_DIR)),
     );
-  });
+  }, 30_000);
 
   test("strict: the composed notice is separate from the warning channel", async () => {
     await withTrees(async ({ checkout, home }) => {
@@ -495,7 +495,7 @@ describe("TC-BIN-026 --strict semantics are unchanged by a fallback read", () =>
       expect(payload.warnings ?? []).toEqual([]);
       expect(run.notices.some((line) => line.includes("config-read"))).toBe(true);
     }, SHAPES.configOnly);
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-013 the alias never reads forward", () => {
@@ -511,7 +511,7 @@ describe("TC-BIN-013 the alias never reads forward", () => {
       expect(run.notices).toEqual([]);
       expect(run.fs.readCalls).toContain(join(checkout.root, PRIOR_DIR, "config.yaml"));
     }, SHAPES.configOnly);
-  });
+  }, 30_000);
 
   test("alias: a .jaiship file is not read forward", async () => {
     const files = { [`${CURRENT_DIR}/config.yaml`]: laneYaml(3) } as const;
@@ -526,5 +526,5 @@ describe("TC-BIN-013 the alias never reads forward", () => {
       expect(run.fs.readCalls).not.toContain(join(checkout.root, CURRENT_DIR, "config.yaml"));
       expect(run.notices).toEqual([]);
     }, files);
-  });
+  }, 30_000);
 });

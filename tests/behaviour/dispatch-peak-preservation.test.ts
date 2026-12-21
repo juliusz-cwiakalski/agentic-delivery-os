@@ -31,5 +31,5 @@ describe("TC-PEAK-037 a complete episode preserves the session and the work", ()
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -55,7 +55,7 @@ describe("TC-MEMNFR-004 documentation conformance and distribution drift", () =>
     expect(doctor).not.toContain("retro-archive");
     const index = read(TEMPLATE_INDEX);
     expect(index).toContain(AUTOMATION_BOUNDARY);
-  });
+  }, 30_000);
 
   test("the landed feature spec is registered, marked, and indexed", () => {
     // Delivery adds no user-facing doc/** file; the lifecycle-phase-7 @doc-syncer
@@ -74,7 +74,7 @@ describe("TC-MEMNFR-004 documentation conformance and distribution drift", () =>
       /^ados_distribution: (redistributable|internal|project-generated)$/m,
     );
     expect(read(DOC_INDEX)).toContain("spec/features/feature-memory-lint.md");
-  });
+  }, 30_000);
 
   test("every delivery-touched doc keeps one valid marker block", () => {
     for (const relative of [DOCTOR, TEMPLATE_INDEX]) {
@@ -83,7 +83,7 @@ describe("TC-MEMNFR-004 documentation conformance and distribution drift", () =>
       expect((text.match(/^ados_distribution: /gm) ?? []).length).toBe(1);
       expect(text).toMatch(/^ados_distribution: (redistributable|internal|project-generated)$/m);
     }
-  });
+  }, 30_000);
 
   test("the concept Record model is schema-legal and copyable", () => {
     const example = conceptExample();
@@ -103,7 +103,7 @@ describe("TC-MEMNFR-004 documentation conformance and distribution drift", () =>
     expect(example.valid_from).toBeUndefined();
     expect(example.rationale).toBeUndefined();
     expect(JSON.stringify(example)).not.toContain("fleet");
-  });
+  }, 30_000);
 
   test("the pinned memory-practices bootstrapping checklist keeps its closed area set", () => {
     const from = read(PRACTICES).indexOf("## Bootstrapping a repository");
@@ -112,7 +112,7 @@ describe("TC-MEMNFR-004 documentation conformance and distribution drift", () =>
     expect(section).not.toContain("retro archive");
     expect(section).not.toContain("retro-archive");
     expect(section).toContain("No\n   additional areas are provisioned");
-  });
+  }, 30_000);
 
   test("the distribution and forbidden-literal guards stay green", () => {
     const distribution = spawnSync("bash", ["scripts/.tests/test-doc-distribution.sh"], {

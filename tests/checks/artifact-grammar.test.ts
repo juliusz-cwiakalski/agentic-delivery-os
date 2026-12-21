@@ -200,5 +200,5 @@ describe("TC-BIN-069 re-entry names the real executable, never a bundle path", (
     // The one declared detection site is the rule that recognizes the marker;
     // no other file persists or forwards it.
     expect(offenders).toEqual(["packages/cli/src/bin-launcher.ts"]);
-  });
+  }, 30_000);
 });

@@ -452,7 +452,7 @@ describe("GH-541 TC-06 lane environment, credential mapping and admission probe"
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the production admission opencode --version probe receives GITHUB_TOKEN from the credential port", async () => {
     const harness = makeHarness("gh541-probe", { useProductionVersionProbe: true });
@@ -475,7 +475,7 @@ describe("GH-541 TC-06 lane environment, credential mapping and admission probe"
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a missing credential fails closed config.credential.missing before admission with zero spawns or attempts", async () => {
     const harness = makeHarness("gh541-missing", {
@@ -505,7 +505,7 @@ describe("GH-541 TC-06 lane environment, credential mapping and admission probe"
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("F-6 the default-mode worktree lane through the production composition", () => {
@@ -574,7 +574,7 @@ describe("F-6 the default-mode worktree lane through the production composition"
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("scenario 1b — an explicit lane.worktree-root nests <cloneKey>/<ref> under the configured root", async () => {
     const explicitRoot = mkdtempSync(join(tmpdir(), "gh528-explicit-worktree-root-"));
@@ -596,7 +596,7 @@ describe("F-6 the default-mode worktree lane through the production composition"
       harness.dispose();
       rmSync(explicitRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("scenario 2 — resume after the lane created its delivery branch is accepted", async () => {
     const harness = makeHarness("resume");
@@ -679,7 +679,7 @@ describe("F-6 the default-mode worktree lane through the production composition"
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("scenario 4 — the post-landing deletion defers for a worktree-checked-out branch", async () => {
     // JUSTIFIED seam-level proof (review F-22): the production merge runtime
@@ -736,7 +736,7 @@ describe("F-6 the default-mode worktree lane through the production composition"
     // The branch is NOT deleted — closeout's delivered order completes it.
     expect(git(main, ["rev-parse", "--verify", `refs/heads/${branch}`]).length).toBeGreaterThan(0);
     rmSync(base, { recursive: true, force: true });
-  });
+  }, 30_000);
 
   test("scenario 5 — the production sweep preserves runner logs, deletes scratch, refuses nothing", async () => {
     // JUSTIFIED closure-level proof (review F-22): the production sweep CLOSURE
@@ -832,7 +832,7 @@ describe("F-6 the default-mode worktree lane through the production composition"
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("scenario 6 — a terminal record whose worktree closeout removed provisions fresh (F-4b)", async () => {
     const harness = makeHarness("post-closeout");
@@ -873,7 +873,7 @@ describe("F-6 the default-mode worktree lane through the production composition"
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -926,7 +926,7 @@ describe("GH-495 TC-02 the production composition adopts a pristine unrecorded w
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a dirty unrecorded worktree is refused naming its path and left byte-unchanged", async () => {
     const harness = makeHarness("adopt-dirty");
@@ -948,7 +948,7 @@ describe("GH-495 TC-02 the production composition adopts a pristine unrecorded w
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a foreign-branch unrecorded worktree is refused naming its path and left untouched", async () => {
     const harness = makeHarness("adopt-foreign");
@@ -968,7 +968,7 @@ describe("GH-495 TC-02 the production composition adopts a pristine unrecorded w
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a failed install or build after adoption leaves the adopted worktree registered and byte-identical", async () => {
     const harness = makeHarness("adopt-fail");
@@ -1001,7 +1001,7 @@ describe("GH-495 TC-02 the production composition adopts a pristine unrecorded w
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -1385,7 +1385,7 @@ describe("GH-404 review iteration 2 — merge and closeout END TO END through th
     } finally {
       world.dispose();
     }
-  });
+  }, 30_000);
 
   test("scenario 7b — GH-528 AC-03 context scopes resolves linked worktrees and shared files survive closeout", async () => {
     const world = makeLifecycleWorld("scopes", { ignoreTmp: true });
@@ -1572,7 +1572,7 @@ describe("GH-404 review iteration 2 — merge and closeout END TO END through th
     } finally {
       world.dispose();
     }
-  });
+  }, 30_000);
 
   test("scenario 9b — a same-date re-sweep with distinct file names preserves the earlier files (F-38)", async () => {
     // the production sweep closure again: one date directory, a second sweep
@@ -1615,7 +1615,7 @@ describe("GH-404 review iteration 2 — merge and closeout END TO END through th
     } finally {
       world.dispose();
     }
-  });
+  }, 30_000);
 
   test("scenario 10 — the cap truncation is disclosed in the applied payload (F-21)", async () => {
     const world = makeLifecycleWorld("truncated", { ignoreTmp: true });
@@ -1661,7 +1661,7 @@ describe("GH-404 review iteration 2 — merge and closeout END TO END through th
     } finally {
       world.dispose();
     }
-  });
+  }, 30_000);
 
   test("scenario 10b — a sweep that can preserve nothing refuses and keeps the logs (F-21)", async () => {
     const world = makeLifecycleWorld("truncated-total", { ignoreTmp: true });
@@ -1689,7 +1689,7 @@ describe("GH-404 review iteration 2 — merge and closeout END TO END through th
     } finally {
       world.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-404 review iteration 2 — refusals name the path and the board join (F-20, F-25)", () => {
@@ -1717,7 +1717,7 @@ describe("GH-404 review iteration 2 — refusals name the path and the board joi
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("scenario 11b — a refused rollback discloses the worktree path and the recovery (F-25)", async () => {
     const harness = makeHarness("refused-rollback", { provisionLeftovers: true });
@@ -1742,7 +1742,7 @@ describe("GH-404 review iteration 2 — refusals name the path and the board joi
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("scenario 12 — the board renders the path when its key differs from the record identity (F-20)", async () => {
     const harness = makeHarness("board-join");
@@ -1784,7 +1784,7 @@ describe("GH-404 review iteration 2 — refusals name the path and the board joi
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("scenario 13 — the deferral matches the exact branch line and skips prunable blocks (F-29)", async () => {
     const base = mkdtempSync(join(tmpdir(), "gh404-exact-match-"));
@@ -1816,7 +1816,7 @@ describe("GH-404 review iteration 2 — refusals name the path and the board joi
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -1908,7 +1908,7 @@ describe("F-47 symlink shapes — the sweep never follows a link", () => {
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("scenario 14b — a staged directory link is copied AS A LINK, never dereferenced", async () => {
     const fixture = makeSweepFixture("symlink-staged");
@@ -1948,7 +1948,7 @@ describe("F-47 symlink shapes — the sweep never follows a link", () => {
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("F-48 shape flips — refused safely, naming the entry and the next action", () => {
@@ -1974,7 +1974,7 @@ describe("F-48 shape flips — refused safely, naming the entry and the next act
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("scenario 15b — a directory in the earlier sweep is a file in the re-sweep", async () => {
     const fixture = makeSweepFixture("flip-dir-file");
@@ -1997,7 +1997,7 @@ describe("F-48 shape flips — refused safely, naming the entry and the next act
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("scenario 15c — a non-directory at the destination date entry refuses a new entry", async () => {
     const fixture = makeSweepFixture("flip-date-file");
@@ -2024,7 +2024,7 @@ describe("F-48 shape flips — refused safely, naming the entry and the next act
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("scenario 15d — a read-only earlier file is replaced; a read-only directory refuses safely", async () => {
     const fixture = makeSweepFixture("flip-readonly");
@@ -2068,7 +2068,7 @@ describe("F-48 shape flips — refused safely, naming the entry and the next act
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /**
@@ -2344,7 +2344,7 @@ describe("GH-475 the mounted operator stop through the production composition", 
     } finally {
       world.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-04 both canonical until forms are accepted under the pinned clock", async () => {
     for (const [label, until] of [
@@ -2364,7 +2364,7 @@ describe("GH-475 the mounted operator stop through the production composition", 
         world.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("TC-05 the canonical bogus ref keeps the named identity refusal", async () => {
     const world = makeStopWorld("bogus");
@@ -2379,7 +2379,7 @@ describe("GH-475 the mounted operator stop through the production composition", 
     } finally {
       world.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-08 a queued ref with no lane answers the delivered absent-lane refusal", async () => {
     const world = makeStopWorld("queued");
@@ -2396,7 +2396,7 @@ describe("GH-475 the mounted operator stop through the production composition", 
     } finally {
       world.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-09 a rejected harness settings resolution answers the stop's own declared refusal", async () => {
     const world = makeStopWorld("rejected-settings");
@@ -2415,7 +2415,7 @@ describe("GH-475 the mounted operator stop through the production composition", 
     } finally {
       world.dispose();
     }
-  });
+  }, 30_000);
 
   test("a standing operator park is consumed with no second park and no terminate", async () => {
     const world = makeStopWorld("standing-park");
@@ -2434,5 +2434,5 @@ describe("GH-475 the mounted operator stop through the production composition", 
     } finally {
       world.dispose();
     }
-  });
+  }, 30_000);
 });

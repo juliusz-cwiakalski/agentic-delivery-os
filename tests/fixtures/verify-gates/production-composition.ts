@@ -19,7 +19,10 @@ import { join } from "node:path";
 import type { FileSystemFacts } from "../../../packages/adapters/src/file/config";
 import { nodeFileSystemFacts } from "../../../packages/adapters/src/file/index";
 import { type CliStreams, runCli } from "../../../packages/cli/src/index";
-import { createProductionComposer } from "../../../packages/cli/src/production";
+import {
+  appendQualityGatesRunRecord,
+  createProductionComposer,
+} from "../../../packages/cli/src/production";
 import type {
   BrandIdentity,
   CredentialPort,
@@ -35,9 +38,9 @@ import {
 import { streamStarterFromRunner } from "../harness/stream";
 import {
   brandOf,
+  cloneScopeFor,
   createHostFixture,
   type HostFixture,
-  cloneScopeFor,
   stateOverrideVariable,
 } from "../projects/state-scope";
 import { createRepository, git, removeDirectory } from "../projects/temp-repos";
@@ -80,6 +83,32 @@ export type VerifyGatesProductionHarnessOptions = {
   readonly stateStoreWrap?: (store: StateStorePort) => StateStorePort;
   /** The clock the composed program reads; defaults to a fixed instant. */
   readonly clockIso?: () => string;
+  /** The composed program's epoch-millisecond clock; defaults from clockIso. */
+  readonly clockMs?: () => number;
+  /** Replace the composed harness spawn runner (GH-614 production cases). */
+  readonly spawnRunner?: HarnessSpawnRunner;
+  /** Write a package.json into the checkout root before the seed commit. */
+  readonly packageJson?: string | Readonly<Record<string, unknown>>;
+};
+
+/**
+ * Append one production `quality-gates-runs.jsonl` record through the
+ * production recordRun append seam; exported for the multi-process concurrency
+ * rehearsal's independent `bun` writer child processes (GH-614 API-4).
+ */
+export const appendQualityGatesRunForRehearsal = (input: {
+  readonly stateDirectory: string;
+  readonly changeRef: string;
+  readonly elapsedMs: number;
+  readonly timedOut: boolean;
+  readonly verdict: "pass" | "fail";
+}): void => {
+  appendQualityGatesRunRecord(input.stateDirectory, {
+    changeRef: input.changeRef,
+    elapsedMs: input.elapsedMs,
+    timedOut: input.timedOut,
+    verdict: input.verdict,
+  });
 };
 
 export type VerifyGatesProductionHarness = {
@@ -251,7 +280,10 @@ const pmNotesForRef = (): string => {
 };
 
 /** Build one real checkout with `main-tools` and the change branch at head H. */
-const buildCheckout = (base: string): { readonly root: string; readonly headSha: string } => {
+const buildCheckout = (
+  base: string,
+  options: VerifyGatesProductionHarnessOptions,
+): { readonly root: string; readonly headSha: string } => {
   const root = createRepository(base, "checkout");
   git(root, ["checkout", "-b", VG_PROD_BASE]);
   git(root, [
@@ -270,6 +302,13 @@ const buildCheckout = (base: string): { readonly root: string; readonly headSha:
     ["jobs:", ...VG_PROD_JOBS.map((name) => `  '${name}':\n    steps: [echo]`), ""].join("\n"),
     "utf8",
   );
+  if (options.packageJson !== undefined) {
+    const text =
+      typeof options.packageJson === "string"
+        ? options.packageJson
+        : `${JSON.stringify(options.packageJson, null, 2)}\n`;
+    writeFileSync(join(root, "package.json"), text, "utf8");
+  }
   git(root, ["add", "-A"]);
   git(root, ["commit", "-m", "chore: seed the CI workflow"]);
   git(root, ["checkout", "-B", VG_PROD_BRANCH, VG_PROD_BASE]);
@@ -296,17 +335,18 @@ export const createVerifyGatesProductionHarness = (
   const brand = brandOf();
   const host = createHostFixture(options.label);
   const base = `${host.hostRoot}-vg-prod`;
-  const checkout = buildCheckout(base);
+  const checkout = buildCheckout(base, options);
   const counter = { value: 0 };
   const transportCalls: string[] = [];
   const transportRequests: VerifyGatesTransportRequest[] = [];
   const invocations: string[][] = [];
-  const spawnRunner: HarnessSpawnRunner = async (): Promise<HarnessSpawnRunnerResult> => ({
+  const defaultSpawnRunner: HarnessSpawnRunner = async (): Promise<HarnessSpawnRunnerResult> => ({
     stdout: JSON.stringify({ session: { id: "ses-gh388" }, result: { completion: "complete" } }),
     stderr: "",
     status: 0,
     timedOut: false,
   });
+  const spawnRunner: HarnessSpawnRunner = options.spawnRunner ?? defaultSpawnRunner;
   const scope = cloneScopeFor({
     cwd: checkout.root,
     hostRoot: host.hostRoot,
@@ -389,7 +429,10 @@ export const createVerifyGatesProductionHarness = (
         },
       },
       configurationFs,
-      clock: { nowMs: () => Date.parse(composedClockIso()), nowIso: () => composedClockIso() },
+      clock: {
+        nowMs: () => options.clockMs?.() ?? Date.parse(composedClockIso()),
+        nowIso: () => composedClockIso(),
+      },
       ...(options.stateStoreWrap === undefined ? {} : { stateStoreWrap: options.stateStoreWrap }),
     });
     return composer(brand);

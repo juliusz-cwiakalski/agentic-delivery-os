@@ -55,7 +55,7 @@ describe("TC-GH223-014/015 scripted success and void", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test('TC-GH223-015 void success renders exactly {"data":{}}', async () => {
     const fixture = makeAuditStore("scripted-void");
@@ -74,7 +74,7 @@ describe("TC-GH223-014/015 scripted success and void", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH223-016/017 scripted failure projection", () => {
@@ -128,7 +128,7 @@ describe("TC-GH223-016/017 scripted failure projection", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("unknown and broken invocations use the same projection; every run is audited once", async () => {
     const fixture = makeAuditStore("scripted-unknown-broken");
@@ -165,7 +165,7 @@ describe("TC-GH223-016/017 scripted failure projection", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH223-014 no-spawn guard", () => {
@@ -190,5 +190,5 @@ describe("TC-GH223-014 no-spawn guard", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 });

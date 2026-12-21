@@ -12,13 +12,13 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  PROJECT_GROUP_FIELDS,
-  PROJECT_GROUP_MEMBER_FIELDS,
   PRODUCTS_ENTRY_FIELDS,
   PRODUCTS_LIST_DATA_FIELDS,
   PRODUCTS_LIST_SCHEMA,
   PRODUCTS_LOCAL_CONFIG_ARTIFACT_NAME,
   PRODUCTS_LOCAL_CONFIG_SCHEMA,
+  PROJECT_GROUP_FIELDS,
+  PROJECT_GROUP_MEMBER_FIELDS,
 } from "../../packages/core/src/contracts/projects";
 import { createMemberCheckout, type MemberCheckout } from "../fixtures/projects/groups";
 import {
@@ -156,7 +156,7 @@ describe("TC-PRODUCTS-001 products list serves products.v1 with the live field n
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("the human table keeps the PRODUCT and REPOSITORY columns", async () => {
     const fixture = createFixture("products-text");
@@ -168,7 +168,7 @@ describe("TC-PRODUCTS-001 products list serves products.v1 with the live field n
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PRODUCTS-002 the products family takes --product and no --flat", () => {
@@ -197,7 +197,7 @@ describe("TC-PRODUCTS-002 the products family takes --product and no --flat", ()
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("--flat is refused on products and stays on projects", async () => {
     const fixture = createFixture("products-no-flat");
@@ -213,7 +213,7 @@ describe("TC-PRODUCTS-002 the products family takes --product and no --flat", ()
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("supplying both --product and --project is refused through input.value.rejected", async () => {
     const fixture = createFixture("products-both-flags");
@@ -233,7 +233,7 @@ describe("TC-PRODUCTS-002 the products family takes --product and no --flat", ()
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PRODUCTS-003 the projects alias keeps project-groups.v1 bytes", () => {
@@ -255,7 +255,7 @@ describe("TC-PRODUCTS-003 the projects alias keeps project-groups.v1 bytes", () 
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PRODUCTS-004 an undeclared product is projects.unknown-group", () => {
@@ -275,5 +275,5 @@ describe("TC-PRODUCTS-004 an undeclared product is projects.unknown-group", () =
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });

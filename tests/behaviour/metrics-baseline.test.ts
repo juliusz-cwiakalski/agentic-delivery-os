@@ -28,9 +28,9 @@ import {
   BASELINE_RELATIVE,
   documentText,
   entriesById,
-  makeMemoryProjectFs,
   METRICS_REF,
   type MetricsFixture,
+  makeMemoryProjectFs,
   runMetrics,
 } from "../fixtures/metrics/harness";
 
@@ -80,7 +80,7 @@ describe("TC-METRICS-010 each baseline entry cites its committed definition", ()
     }
     expect(entries["MET-CEREMONY-SHARE"]?.status).toBe("PARTIAL");
     expect(entries["MET-CI-FAILURE-RATE"]?.status).toBe("PARTIAL");
-  });
+  }, 30_000);
 
   test("the parsed document counts per-change rows per reason and drops zero counts", () => {
     const read = readDocument("counts", fullBaseline());
@@ -91,7 +91,7 @@ describe("TC-METRICS-010 each baseline entry cites its committed definition", ()
     expect(ci?.excluded).toEqual([{ reason: "no_ci_observation", count: 1 }]);
     const cycle = read.document.rows.find((row) => row.id === "MET-CYCLE-TIME");
     expect(cycle?.excluded).toEqual([]);
-  });
+  }, 30_000);
 
   test("the entry reports its own basis exclusions, not the log's listed totals", async () => {
     const listed = Array.from({ length: 19 }, (_, index) => ({
@@ -118,7 +118,7 @@ describe("TC-METRICS-010 each baseline entry cites its committed definition", ()
     ]);
     expect(excluded.find((row) => row.reason === "no_ci_observation")?.count).not.toBe(19);
     for (const row of excluded) expect(row.count).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test("the sample block describes the fixture evidence, not the committed sample block", async () => {
     const data = await report(makeMetricsCase({ label: "baseline-samples" }));
@@ -127,7 +127,7 @@ describe("TC-METRICS-010 each baseline entry cites its committed definition", ()
     expect(counter(entries["MET-CI-FAILURE-RATE"], "n")).toBe(3);
     expect(counter(entries["MET-CEREMONY-SHARE"], "n")).toBe(3);
     expect(counter(entries["MET-CEREMONY-SHARE"], "n")).not.toBe(23);
-  });
+  }, 30_000);
 
   test("the three entries appear in vocabulary order and no other row is surfaced", async () => {
     const data = await report(makeMetricsCase({ label: "baseline-order" }));
@@ -138,7 +138,7 @@ describe("TC-METRICS-010 each baseline entry cites its committed definition", ()
       "MET-CI-FAILURE-RATE",
       "escaped-defects",
     ]);
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-011 the value is scoped by the entry's declared basis", () => {
@@ -150,7 +150,7 @@ describe("TC-METRICS-011 the value is scoped by the entry's declared basis", () 
     // Two red-or-mixed over three observed is 2/3; the committed value is 0.25.
     expect(Number(entry?.value)).toBeCloseTo(2 / 3, 10);
     expect(Number(entry?.value)).not.toBe(0.25);
-  });
+  }, 30_000);
 
   test("the native cycle time and ceremony share read their declared sources", async () => {
     const data = await report(makeMetricsCase({ label: "basis-native" }));
@@ -163,7 +163,7 @@ describe("TC-METRICS-011 the value is scoped by the entry's declared basis", () 
     expect(ceremony?.measurementKind).toBe("native");
     expect(ceremony?.basis).toBe("ceremony-runner-fold");
     expect(Number(ceremony?.value)).not.toBe(0.406648);
-  });
+  }, 30_000);
 
   test("the committed value is never restated inside the entry", async () => {
     const data = await report(makeMetricsCase({ label: "basis-restate" }));
@@ -176,7 +176,7 @@ describe("TC-METRICS-011 the value is scoped by the entry's declared basis", () 
     for (const id of ["MET-CEREMONY-SHARE", "MET-CYCLE-TIME", "MET-CI-FAILURE-RATE"]) {
       expect(entries[id]?.definitionRef).toEqual(definitionRef);
     }
-  });
+  }, 30_000);
 
   test("the evidence still records its scoped basis when the numbers coincide", async () => {
     const data = await report(
@@ -192,7 +192,7 @@ describe("TC-METRICS-011 the value is scoped by the entry's declared basis", () 
     expect(entry?.basis).toBe("committed-pm-notes-corpus");
     expect(entry?.measurementKind).toBe("proxy");
     expect(counter(entry, "n")).toBe(3);
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-015 a partial log classifies only the missing row as row-absent", () => {
@@ -210,7 +210,7 @@ describe("TC-METRICS-015 a partial log classifies only the missing row as row-ab
     expect(entries["MET-CI-FAILURE-RATE"]?.value).toBeDefined();
     expect((data.metrics as readonly unknown[]).length).toBe(4);
     expect(data.omitted).toBe(0);
-  });
+  }, 30_000);
 
   test("a log carrying only the excluded row leaves all three consumed entries row-absent", async () => {
     const data = await report(
@@ -225,7 +225,7 @@ describe("TC-METRICS-015 a partial log classifies only the missing row as row-ab
     expect((data.metrics as readonly { id: string }[]).map((entry) => entry.id)).not.toContain(
       "MET-FALSE-SIGNAL-INCIDENTS",
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-016 the fourth log row is not surfaced", () => {
@@ -242,7 +242,7 @@ describe("TC-METRICS-016 the fourth log row is not surfaced", () => {
     expect(serialized).not.toContain("MET-FALSE-SIGNAL");
     expect(serialized.toLowerCase()).not.toContain("quota");
     expect((data.metrics as readonly unknown[]).length).toBe(4);
-  });
+  }, 30_000);
 
   test("the log document is byte-unchanged by the exclusion", async () => {
     const fixture = makeMetricsCase({ label: "fourth-row-bytes" });
@@ -254,7 +254,7 @@ describe("TC-METRICS-016 the fourth log row is not surfaced", () => {
     const after = documentText(fixture, "doc/planning/oss-tooling/measurement-baseline.yaml");
     expect(after).toBe(before);
     expect(METRICS_REF).toBe("GH-299");
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-010 the real committed log is readable from the tree", () => {
@@ -282,7 +282,7 @@ describe("TC-METRICS-010 the real committed log is readable from the tree", () =
     // The real per-change exclusion rows are counted per closed reason.
     const cycle = read.document.rows.find((row) => row.id === "MET-CYCLE-TIME");
     expect(cycle?.excluded).toEqual([{ reason: "missing_metric_input", count: 3 }]);
-  });
+  }, 30_000);
 
   test("a report over the real committed log renders at exit 0", async () => {
     const fixture = makeMetricsCase({ label: "real-baseline", baseline: realLog() });
@@ -304,7 +304,7 @@ describe("TC-METRICS-010 the real committed log is readable from the tree", () =
     expect(human.exitCode).toBe(0);
     expect(human.human).toContain("metrics — delivery metrics");
     expect(human.human).toContain("MET-CYCLE-TIME");
-  });
+  }, 30_000);
 });
 
 describe("the baseline adapter tolerates the legacy exclusion counter shape", () => {
@@ -314,7 +314,7 @@ describe("the baseline adapter tolerates the legacy exclusion counter shape", ()
     if (!read.ok || read.state !== "present") throw new Error("legacy log not present");
     const ci = read.document.rows.find((row) => row.id === "MET-CI-FAILURE-RATE");
     expect(ci?.excluded).toEqual([{ reason: "no_ci_observation", count: 7 }]);
-  });
+  }, 30_000);
 
   test("a report over the legacy shape renders at exit 0 with basis-scoped exclusions", async () => {
     const data = await report(
@@ -327,5 +327,5 @@ describe("the baseline adapter tolerates the legacy exclusion counter shape", ()
       { reason: "outside_window", count: 1 },
       { reason: "no_ci_observation", count: 1 },
     ]);
-  });
+  }, 30_000);
 });

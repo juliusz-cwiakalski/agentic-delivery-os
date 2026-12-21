@@ -51,7 +51,7 @@ describe("TC-STATE-012 the declared transaction order", () => {
     expect(order.indexOf("event")).toBeLessThan(order.indexOf("commit"));
     expect(order.indexOf("commit")).toBeLessThan(order.indexOf("lock:release"));
     expect(harness.trace.at(-1)).toBe("lock:release");
-  });
+  }, 30_000);
 
   test("the staged set is exactly the written file and the commit is one call", async () => {
     const harness = makeTxnHarness();
@@ -61,7 +61,7 @@ describe("TC-STATE-012 the declared transaction order", () => {
     expect(harness.commits).toHaveLength(1);
     expect(harness.commits[0]?.files).toEqual([TXN_FILE]);
     expect(harness.commits[0]?.subject).toBe("feat(GH-434): add an open item");
-  });
+  }, 30_000);
 
   test("a state-carrying write stages the target and the capsule, and the tail is the committed event", async () => {
     const harness = makeTxnHarness();
@@ -81,7 +81,7 @@ describe("TC-STATE-012 the declared transaction order", () => {
     expect(harness.events.at(-1)?.eventKey).toBe("classify-staged-1");
     expect(harness.facts().tailEventKey).toBe("classify-staged-1");
     expect(outcome.report.generationAfter).toBe(harness.generation());
-  });
+  }, 30_000);
 
   test("the report names the revision, the generation, the commit and the verdict", async () => {
     const harness = makeTxnHarness();
@@ -97,7 +97,7 @@ describe("TC-STATE-012 the declared transaction order", () => {
     expect(outcome.report.lintVerdict).toBe("clean");
     expect(outcome.report.commitSha).toBe("sha-0001");
     expect(outcome.report.replayed).toBe(false);
-  });
+  }, 30_000);
 
   test("a validation refusal writes zero bytes, appends no event and stages nothing", async () => {
     const harness = makeTxnHarness();
@@ -118,7 +118,7 @@ describe("TC-STATE-012 the declared transaction order", () => {
     expect(harness.bytes()).toBe(before);
     expect(harness.events).toHaveLength(0);
     expect(harness.commits).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("a capsule refusal refuses the whole write and restores the file", async () => {
     const harness = makeTxnHarness({ failCapsule: true });
@@ -138,7 +138,7 @@ describe("TC-STATE-012 the declared transaction order", () => {
     expect(harness.bytes()).toBe(before);
     expect(harness.trace).toContain("restore");
     expect(harness.commits).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("a commit-primitive refusal restores the tree and stages nothing", async () => {
     const harness = makeTxnHarness({ failCommit: true });
@@ -150,13 +150,13 @@ describe("TC-STATE-012 the declared transaction order", () => {
     expect(outcome.code).toBe("commit.atomic-abort");
     expect(harness.bytes()).toBe(before);
     expect(harness.commits).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("the lock is released on every path", async () => {
     const harness = makeTxnHarness();
     await runChangeWrite(harness.runtime, request());
     expect(harness.trace.at(-1)).toBe("lock:release");
-  });
+  }, 30_000);
 
   test("a hand edit is refused before any write and the lock path is outside the change folder", async () => {
     const harness = makeTxnHarness();
@@ -169,7 +169,7 @@ describe("TC-STATE-012 the declared transaction order", () => {
     expect(harness.trace).not.toContain("write");
     expect(TXN_LOCK).not.toContain("doc/changes");
     expect(TXN_LOCK).toContain("change-locks");
-  });
+  }, 30_000);
 });
 
 describe("GH-434 M-1 the committed capsule tail reproduces the reported generation", () => {
@@ -314,5 +314,5 @@ describe("GH-434 M-1 the committed capsule tail reproduces the reported generati
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 });

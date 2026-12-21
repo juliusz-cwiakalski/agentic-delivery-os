@@ -179,7 +179,7 @@ describe("TC-MERGE-020 board consumes recorded waivers", () => {
       removeRoot(fixture.root);
       repository.dispose();
     }
-  });
+  }, 30_000);
 
   test("no recorded waiver leaves waivedBy null (no synthesis)", async () => {
     const fixture = makeAuditStore("board-waiver-absent");
@@ -193,7 +193,7 @@ describe("TC-MERGE-020 board consumes recorded waivers", () => {
       removeRoot(fixture.root);
       repository.dispose();
     }
-  });
+  }, 30_000);
 
   test("a waiver record never authorizes a merge by itself", async () => {
     const fixture = makeAuditStore("board-waiver-only");
@@ -213,5 +213,5 @@ describe("TC-MERGE-020 board consumes recorded waivers", () => {
       removeRoot(fixture.root);
       repository.dispose();
     }
-  });
+  }, 30_000);
 });

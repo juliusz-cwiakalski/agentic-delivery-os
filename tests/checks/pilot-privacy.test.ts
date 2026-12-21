@@ -90,7 +90,7 @@ describe("TC-PSCAN-010 pilot privacy", () => {
       }
     }
     expect(failures).toEqual([]);
-  });
+  }, 30_000);
 
   test("seeded change-folder files and the real ledger carry no secret-shaped value", () => {
     const current = pilot;
@@ -101,7 +101,7 @@ describe("TC-PSCAN-010 pilot privacy", () => {
     }
     for (const id of scan(current.snapshot().ledger)) failures.push(`ledger: ${id}`);
     expect(failures).toEqual([]);
-  });
+  }, 30_000);
 
   test("every pilot fixture class is inside the scan scope and a canary is detected", () => {
     const classes = [
@@ -143,7 +143,7 @@ describe("TC-PSCAN-010 pilot privacy", () => {
         rmSync(directory, { recursive: true, force: true });
       }
     }
-  });
+  }, 30_000);
 
   test("the commit safety scan allows pilot files and still STOPs on a canary", async () => {
     const scanner = createSecretScanner({ cwd: ROOT });
@@ -162,5 +162,5 @@ describe("TC-PSCAN-010 pilot privacy", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

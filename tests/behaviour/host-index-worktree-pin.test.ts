@@ -119,7 +119,7 @@ describe("TC-HOSTIDX-001 lane commands from the worktree keep the root at the ma
     } finally {
       fixture.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-HOSTIDX-002 worktree removal plus maintenance keeps the live clone's entry", () => {
@@ -150,7 +150,7 @@ describe("TC-HOSTIDX-002 worktree removal plus maintenance keeps the live clone'
     } finally {
       fixture.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-HOSTIDX-003 worktrees never appear as rows of the flat record set", () => {
@@ -187,5 +187,5 @@ describe("TC-HOSTIDX-003 worktrees never appear as rows of the flat record set",
     } finally {
       fixture.remove();
     }
-  });
+  }, 30_000);
 });

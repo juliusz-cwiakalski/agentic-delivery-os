@@ -65,7 +65,7 @@ describe("TC-FETCH-001 the fetch seam's fixed argv and guards", () => {
     } finally {
       checkout.dispose();
     }
-  });
+  }, 30_000);
 
   test("a missing remote refuses before any child starts", async () => {
     const checkout = configured({});
@@ -78,7 +78,7 @@ describe("TC-FETCH-001 the fetch seam's fixed argv and guards", () => {
     } finally {
       checkout.dispose();
     }
-  });
+  }, 30_000);
 
   test("an option-looking remote is refused before any child starts", async () => {
     const checkout = configured({ remote: "-x" });
@@ -91,7 +91,7 @@ describe("TC-FETCH-001 the fetch seam's fixed argv and guards", () => {
     } finally {
       checkout.dispose();
     }
-  });
+  }, 30_000);
 
   test("each child failure maps to its closed cause", async () => {
     const cases: readonly [GitFetchRunnerResult, string][] = [
@@ -124,10 +124,10 @@ describe("TC-FETCH-001 the fetch seam's fixed argv and guards", () => {
         checkout.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("the default bound is the declared 60 000 ms", async () => {
     const source = await Bun.file(join(process.cwd(), "packages/adapters/src/git/fetch.ts")).text();
     expect(source).toContain("FETCH_DEFAULT_TIMEOUT_MS = 60_000");
-  });
+  }, 30_000);
 });

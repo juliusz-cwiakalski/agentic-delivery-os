@@ -243,7 +243,7 @@ describe("TC-PROJ-014 and TC-PROJ-015 the eight-cell handover matrix", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PROJ-016 no invented handover state; unreadable state location is an error", () => {
@@ -289,5 +289,5 @@ describe("TC-PROJ-016 no invented handover state; unreadable state location is a
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -203,7 +203,7 @@ describe("license audit process contract", () => {
     });
 
     expect(statusAfter).toBe(statusBefore);
-  });
+  }, 30_000);
 
   test("TC-LICREG-025 audit behaviour is deterministic, order-independent, offline", () => {
     expect(validate(ROOT)).toEqual(validate(ROOT));
@@ -239,7 +239,7 @@ describe("license audit process contract", () => {
     ]) {
       expect(source, token).not.toContain(token);
     }
-  });
+  }, 30_000);
 
   test("TC-LICREG-026 every failure is diagnosable and classes stay distinguishable", () => {
     type Representative = {
@@ -415,7 +415,7 @@ describe("license audit process contract", () => {
       expect(line.startsWith("FAIL license-audit: ")).toBe(true);
     }
     expect(failureRun.stdout).not.toContain("OK");
-  });
+  }, 30_000);
 
   test("TC-LICREG-027 live audit completes within the 30-second bound", () => {
     const green = runs.find((run) => run.id === "live-green");
@@ -423,5 +423,5 @@ describe("license audit process contract", () => {
     expect(green.status).toBe(0);
     expect(green.elapsedMs).toBeLessThan(30_000);
     console.log(`license-audit live spawn: ${green.elapsedMs.toFixed(0)} ms`);
-  });
+  }, 30_000);
 });

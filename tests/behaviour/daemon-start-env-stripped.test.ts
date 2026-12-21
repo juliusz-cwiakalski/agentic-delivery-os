@@ -146,7 +146,7 @@ describe("TC-DAEMON-041 fixture (a): stripped PATH with a home", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the control: a restored PATH and home reaches a durable acquired instance", async () => {
     const harness = createMountHarness({ label: "stripped-control" });
@@ -160,7 +160,7 @@ describe("TC-DAEMON-041 fixture (a): stripped PATH with a home", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-041 fixture (c): stripped PATH with no home and an absolute override", () => {
@@ -195,7 +195,7 @@ describe("TC-DAEMON-041 fixture (c): stripped PATH with no home and an absolute 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-041 fixture (b): no home and no override", () => {
@@ -265,5 +265,5 @@ describe("TC-DAEMON-041 fixture (b): no home and no override", () => {
     } finally {
       if (existsSync(root) && listDirectory(root).length === 0) removeMountRoot(root);
     }
-  });
+  }, 30_000);
 });

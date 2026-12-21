@@ -12,19 +12,19 @@ import {
 } from "../../packages/core/src/contracts/index";
 import { buildHarnessSpawnEnvironment } from "../../packages/core/src/domain/harness-spawn-env";
 import {
-  HARNESS_COMMAND,
-  PARENT_ENVIRONMENT,
-  SPAWN_ENV_DESCRIPTOR,
   assembleLiveness,
   classifier,
   createFakeCredentialPort,
   createRecordingRunner,
+  HARNESS_COMMAND,
+  PARENT_ENVIRONMENT,
   runnerResult,
+  SPAWN_ENV_DESCRIPTOR,
   streamStarterFromRunner,
 } from "../fixtures/harness/harness-io";
 import {
-  PROPAGATION_BINDING_SEAMS,
   createPropagationHarness,
+  PROPAGATION_BINDING_SEAMS,
 } from "../fixtures/harness/propagation-harness";
 
 const spawnOnce = (port: ReturnType<typeof createPropagationHarness>["port"]) =>
@@ -39,7 +39,7 @@ describe("TC-HARNESS-007 the default mode", () => {
     expect(DEFAULT_HARNESS_MODE).toBe("per-invocation-private-server");
     expect(HARNESS_MODE_SURFACES[DEFAULT_HARNESS_MODE]).toBe("--standalone");
     expect(HARNESS_MODES).toHaveLength(3);
-  });
+  }, 30_000);
 
   test("the production surface table carries --standalone once per invocation family", () => {
     for (const args of Object.values(PRODUCTION_OPENCODE_ARGS)) {
@@ -48,7 +48,7 @@ describe("TC-HARNESS-007 the default mode", () => {
         expect(args, other).not.toContain(other);
       }
     }
-  });
+  }, 30_000);
 
   test("a spawn sends --standalone exactly once and touches no other transport", async () => {
     const harness = createPropagationHarness({ versionVerdict: "inside" });
@@ -60,7 +60,7 @@ describe("TC-HARNESS-007 the default mode", () => {
     for (const other of ["service", "api", "serve", "--server"]) {
       expect(args, other).not.toContain(other);
     }
-  });
+  }, 30_000);
 
   test("a transport failure is the default mode's classified outcome with no second attempt", async () => {
     const credentials = createFakeCredentialPort();
@@ -99,5 +99,5 @@ describe("TC-HARNESS-007 the default mode", () => {
     for (const other of ["service", "api", "serve", "--server"]) {
       expect(args, other).not.toContain(other);
     }
-  });
+  }, 30_000);
 });

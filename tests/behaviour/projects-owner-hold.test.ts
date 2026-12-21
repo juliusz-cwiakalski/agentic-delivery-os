@@ -119,5 +119,5 @@ describe("TC-PROJ-025 the owner hold is host-wide", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });

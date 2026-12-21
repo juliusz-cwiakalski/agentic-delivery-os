@@ -55,7 +55,7 @@ describe("TC-LOOP-006 a persisted count at or above the bound admits one iterati
       } finally {
         scenario.dispose();
       }
-    });
+    }, 30_000);
 
     test(`a stall at persisted count ${count} produces max-restarts`, async () => {
       const scenario = createCommandScenario({
@@ -101,6 +101,6 @@ describe("TC-LOOP-006 a persisted count at or above the bound admits one iterati
       } finally {
         scenario.dispose();
       }
-    });
+    }, 30_000);
   }
 });

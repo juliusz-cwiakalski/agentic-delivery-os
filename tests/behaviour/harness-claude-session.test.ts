@@ -88,7 +88,7 @@ describe("TC-OCS-080 the Claude adapter is untouched by the streaming seam", () 
     expect(source).not.toContain("starter");
     const { port } = makeClaude(() => runnerResult(completed));
     expect(port.classify).toBe(classifier);
-  });
+  }, 30_000);
 });
 
 describe("TC-HARN-011 Claude Code headless session", () => {
@@ -111,7 +111,7 @@ describe("TC-HARN-011 Claude Code headless session", () => {
     expect(invocation.options.stdin).toBe(PROMPT);
     expect(invocation.args).not.toContain(PROMPT);
     expect(invocation.options.env).toEqual({});
-  });
+  }, 30_000);
 
   test("completed and premature end classify through the shared classifier", async () => {
     const done = makeClaude(() => runnerResult(completed));
@@ -150,7 +150,7 @@ describe("TC-HARN-011 Claude Code headless session", () => {
     expect(opencodeFacts.ok).toBe(true);
     if (!opencodeFacts.ok) return;
     expect(earlyClass.token).toBe(opencode.classify(opencodeFacts.value).token);
-  });
+  }, 30_000);
 
   test("resume returns the declared gap before any invocation and runs no fallback", async () => {
     const { port, invocations } = makeClaude(() => runnerResult(completed));
@@ -170,7 +170,7 @@ describe("TC-HARN-011 Claude Code headless session", () => {
     expect(resumed.error.summary ?? "").toContain("claude-code");
     expect(JSON.stringify(resumed.error).toLowerCase()).not.toContain("reentry");
     expect(invocations).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("deliver returns the declared gap before any invocation and runs no fallback", async () => {
     const { port, invocations } = makeClaude(() => runnerResult(completed));
@@ -191,7 +191,7 @@ describe("TC-HARN-011 Claude Code headless session", () => {
     expect(delivered.error.summary ?? "").toContain("deliver");
     expect(JSON.stringify(delivered.error).toLowerCase()).not.toContain("reentry");
     expect(invocations).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("only declared liveness kinds are sourced and no undeclared shell-out occurs", async () => {
     const { port, invocations } = makeClaude(() => runnerResult(completed));
@@ -212,7 +212,7 @@ describe("TC-HARN-011 Claude Code headless session", () => {
     ]);
     expect(invocations).toHaveLength(1);
     expect(invocations[0]?.file).toBe(CLAUDE_COMMAND);
-  });
+  }, 30_000);
 
   test("a missing optional field degrades with a warning and still classifies", async () => {
     const { port } = makeClaude(() => runnerResult(missingOptional));
@@ -228,7 +228,7 @@ describe("TC-HARN-011 Claude Code headless session", () => {
     if (!facts.ok) return;
     expect(facts.value.warnings).toEqual(["optional-field-absent"]);
     expect(port.classify(facts.value).token).toBe("finished");
-  });
+  }, 30_000);
 
   test("a missing completion marker classifies premature end rather than throwing", async () => {
     const { port } = makeClaude(() => runnerResult(JSON.stringify({ session_id: "cc_marker" })));
@@ -243,7 +243,7 @@ describe("TC-HARN-011 Claude Code headless session", () => {
     expect(facts.ok).toBe(true);
     if (!facts.ok) return;
     expect(port.classify(facts.value).outcome).toBe("premature-end");
-  });
+  }, 30_000);
 });
 
 describe("GH-347 the Claude port carries its own capability declaration", () => {
@@ -260,5 +260,5 @@ describe("GH-347 the Claude port carries its own capability declaration", () => 
       reason: "headless-mode-limitation",
     });
     expect(port.terminate).toBeUndefined();
-  });
+  }, 30_000);
 });

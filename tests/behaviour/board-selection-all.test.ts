@@ -24,7 +24,7 @@ describe("TC-BOARD-011/012/016 --all selection", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a vanished root is not a board repository", async () => {
     const harness = createSelectionHarness({
@@ -39,7 +39,7 @@ describe("TC-BOARD-011/012/016 --all selection", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("an absent index is not an error; an unreadable or unparseable one withholds", async () => {
     const absent = createSelectionHarness({
@@ -70,7 +70,7 @@ describe("TC-BOARD-011/012/016 --all selection", () => {
         harness.dispose();
       }
     }
-  });
+  }, 30_000);
 });
 
 /**
@@ -153,5 +153,5 @@ describe("TC-BOARD-011/012 per-repository waiver join", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

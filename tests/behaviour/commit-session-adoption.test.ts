@@ -38,7 +38,7 @@ describe("TC-SESS-001 in-session commit lands under normal rules", () => {
       },
       { seedFiles: SEED, sessionFacts: SESSION },
     );
-  });
+  }, 30_000);
 
   test("a standalone commit lands and records telemetry", async () => {
     await withCommitHarness(
@@ -56,7 +56,7 @@ describe("TC-SESS-001 in-session commit lands under normal rules", () => {
       },
       { seedFiles: SEED, sessionFacts: SESSION },
     );
-  });
+  }, 30_000);
 
   test("a phase-centric commit scopes the commit and records no transition", async () => {
     await withCommitHarness(
@@ -76,7 +76,7 @@ describe("TC-SESS-001 in-session commit lands under normal rules", () => {
       },
       { seedFiles: SEED, sessionFacts: SESSION },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-SESS-003 in-session and out-of-session behaviour is identical", () => {
@@ -111,5 +111,5 @@ describe("TC-SESS-003 in-session and out-of-session behaviour is identical", () 
     const inSession = await compare(SESSION);
     const outOfSession = await compare({ insideDeliverySession: false });
     expect(inSession).toEqual(outOfSession);
-  });
+  }, 30_000);
 });

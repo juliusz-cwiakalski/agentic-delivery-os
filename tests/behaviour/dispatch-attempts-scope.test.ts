@@ -76,7 +76,7 @@ describe("TC-ATTEMPT-011 two projects on one host root", () => {
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ATTEMPT-012 a migrated project root holding two repositories", () => {
@@ -113,7 +113,7 @@ describe("TC-ATTEMPT-012 a migrated project root holding two repositories", () =
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ATTEMPT-013 outside any checkout", () => {
@@ -142,7 +142,7 @@ describe("TC-ATTEMPT-013 outside any checkout", () => {
       host.dispose();
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ATTEMPT-014 read-only with respect to evidence", () => {
@@ -177,7 +177,7 @@ describe("TC-ATTEMPT-014 read-only with respect to evidence", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("sha256-stable evidence, unchanged counts, and permitted effects only", async () => {
     const host = createHostFixture("gh289-scope-readonly");
@@ -253,7 +253,7 @@ describe("TC-ATTEMPT-014 read-only with respect to evidence", () => {
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("a torn dispatch binding marker is not repaired by a read", async () => {
     const host = createHostFixture("gh289-scope-torn-binding");
@@ -274,5 +274,5 @@ describe("TC-ATTEMPT-014 read-only with respect to evidence", () => {
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });

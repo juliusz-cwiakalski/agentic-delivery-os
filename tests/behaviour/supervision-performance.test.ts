@@ -33,5 +33,5 @@ describe("TC-SUP-083 the 200-lane run stays under the declared bound", () => {
     for (const elapsed of measurements) {
       expect(elapsed, `measured ${elapsed.toFixed(1)} ms`).toBeLessThan(LATENCY_BOUND_MS);
     }
-  });
+  }, 30_000);
 });

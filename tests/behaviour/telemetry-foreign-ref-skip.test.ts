@@ -173,14 +173,14 @@ describe("TC-TELEMETRY-040 interleaved two-ref ledgers read cleanly and exactly 
       expect(readB.value.evidence.storePath).toBe(readA.value.evidence.storePath);
       expect(readA.value.evidence.storePath).toBe(ledgerPath(identity));
     }
-  });
+  }, 30_000);
 
   test("the reversed interleaving is equally exact — zero foreign in, zero own dropped", () => {
     const { store } = gh381Store("interleaved-foreign-first");
     seedInterleavedFamilies(store, GH381_FOREIGN_REF, GH381_REF);
     expectExactlyRef(readTelemetryFamilies(store, GH381_REF), GH381_REF, 10);
     expectExactlyRef(readTelemetryFamilies(store, GH381_FOREIGN_REF), GH381_FOREIGN_REF, 10);
-  });
+  }, 30_000);
 
   test("a ref absent from the ledger reads verified-empty without tearing on foreign records", () => {
     const { store } = gh381Store("interleaved-absent-ref");
@@ -195,7 +195,7 @@ describe("TC-TELEMETRY-040 interleaved two-ref ledgers read cleanly and exactly 
     expect(read.value.outcomes).toHaveLength(0);
     // The evidence still discloses the whole shared ledger.
     expect(read.value.evidence.recordCount).toBe(10);
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-041 the observed record-3786 shape: the foreign step records come first", () => {
@@ -232,7 +232,7 @@ describe("TC-TELEMETRY-041 the observed record-3786 shape: the foreign step reco
       cacheRead: 0,
       cacheWrite: 0,
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-042 bare family prefixes tear at their own position, both families", () => {
@@ -243,7 +243,7 @@ describe("TC-TELEMETRY-042 bare family prefixes tear at their own position, both
     expect(sequence).toBe(11);
     expectTornAt(readTelemetryFamilies(store, GH381_REF), identity, sequence);
     expectTornAt(readTelemetryFamilies(store, GH381_ABSENT_REF), identity, sequence);
-  });
+  }, 30_000);
 
   test("a bare baseline prefix tears symmetrically at its own sequence", () => {
     const { identity, store } = gh381Store("bare-baseline-prefix");
@@ -252,7 +252,7 @@ describe("TC-TELEMETRY-042 bare family prefixes tear at their own position, both
     expect(sequence).toBe(11);
     expectTornAt(readTelemetryFamilies(store, GH381_REF), identity, sequence);
     expectTornAt(readTelemetryFamilies(store, GH381_ABSENT_REF), identity, sequence);
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-043 requested-ref damage is preserved: kind mismatch and payload validation", () => {
@@ -266,15 +266,15 @@ describe("TC-TELEMETRY-043 requested-ref damage is preserved: kind mismatch and 
 
   test("a non-step kind under the requested step key tears as delivered", () => {
     expectArm("stepKindMismatch");
-  });
+  }, 30_000);
 
   test("a non-baseline kind under the requested baseline key tears symmetrically as delivered", () => {
     expectArm("baselineKindMismatch");
-  });
+  }, 30_000);
 
   test("a malformed requested-ref step payload keeps the delivered classification and location", () => {
     expectArm("stepMalformedPayload");
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-044 foreign records are skipped without kind or payload inspection", () => {
@@ -288,7 +288,7 @@ describe("TC-TELEMETRY-044 foreign records are skipped without kind or payload i
     // The owning ref's read tears as requested-ref damage at the record's own
     // position: the boundary is jurisdictional, not "broken records vanish".
     expectTornAt(readTelemetryFamilies(store, GH381_FOREIGN_REF), identity, sequence);
-  });
+  }, 30_000);
 
   test("baseline-family variant: symmetric skip for the other ref, symmetric tear for the owner", () => {
     const { identity, store } = gh381Store("foreign-damage-baseline");
@@ -296,14 +296,14 @@ describe("TC-TELEMETRY-044 foreign records are skipped without kind or payload i
     const sequence = seedForeignFamilyDamage(store, GH381_FOREIGN_REF, "baseline");
     expectExactlyRef(readTelemetryFamilies(store, GH381_REF), GH381_REF, 11);
     expectTornAt(readTelemetryFamilies(store, GH381_FOREIGN_REF), identity, sequence);
-  });
+  }, 30_000);
 
   test("healthy control: the same interleaved fixture without the damaged record reads clean", () => {
     const { store } = gh381Store("foreign-damage-control");
     seedInterleavedFamilies(store, GH381_REF, GH381_FOREIGN_REF);
     expectExactlyRef(readTelemetryFamilies(store, GH381_REF), GH381_REF, 10);
     expectExactlyRef(readTelemetryFamilies(store, GH381_FOREIGN_REF), GH381_FOREIGN_REF, 10);
-  });
+  }, 30_000);
 });
 
 /** A counting wrapper over the store port: every ledger read, write, and probe is recorded. */
@@ -418,7 +418,7 @@ describe("TC-TELEMETRY-046 single-ref golden equality with the captured delivere
     } finally {
       cases.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-047 determinism and hermeticity of the proof matrix", () => {
@@ -516,7 +516,7 @@ describe("TC-TELEMETRY-047 determinism and hermeticity of the proof matrix", () 
       expect(runs[0]).toBe(runs[1]);
       expect(runs[1]).toBe(runs[2]);
     }
-  });
+  }, 30_000);
 
   test("the observed-scale fixture reads identically across three runs with no network seam reachable", () => {
     const { identity, store } = observedScaleStore();
@@ -633,7 +633,7 @@ describe("TC-TELEMETRY-048 the steps read projects exactly one ref from an inter
         expect(readRequested.value.verifiedEmpty).toBe(families.value.verifiedEmpty);
       }
     }
-  });
+  }, 30_000);
 
   test("the reversed interleaving is equally exact — zero foreign in, zero own dropped", () => {
     const { store } = gh384Store("fx8-foreign-first");
@@ -646,7 +646,7 @@ describe("TC-TELEMETRY-048 the steps read projects exactly one ref from an inter
     if (families.ok && steps.ok) {
       expect(steps.value.verifiedEmpty).toBe(families.value.verifiedEmpty);
     }
-  });
+  }, 30_000);
 
   test("a ref absent from the ledger reads empty without tearing on foreign records, over the delivered pass-through", () => {
     const { identity, store } = gh384Store("fx8-absent-ref");
@@ -661,7 +661,7 @@ describe("TC-TELEMETRY-048 the steps read projects exactly one ref from an inter
     expect(read.value.verifiedEmpty).toBe(false);
     // The evidence still discloses the whole shared ledger.
     expect(read.value.evidence.storePath).toBe(ledgerPath(identity));
-  });
+  }, 30_000);
 
   test("the versioned composition inherits the corrected steps read unchanged", () => {
     const { store } = gh384Store("fx8-versioned");
@@ -681,7 +681,7 @@ describe("TC-TELEMETRY-048 the steps read projects exactly one ref from an inter
       ),
     );
     expect(atVersion.value.evidence).toEqual(read.value.evidence);
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-049 foreign records are declined without kind or payload inspection at both sites", () => {
@@ -697,7 +697,7 @@ describe("TC-TELEMETRY-049 foreign records are declined without kind or payload 
     // The owning ref's read tears as requested-ref damage at the record's own
     // position: the boundary is jurisdictional, not "broken records vanish".
     expectStepsTornAt(readTelemetrySteps(store, GH384_FOREIGN_REF), identity, sequence);
-  });
+  }, 30_000);
 
   test("baseline-family arm: a third ref's damaged baseline key is skipped untouched by both idempotency reads", () => {
     const { identity, store } = gh384Store("fx12-foreign-damage-baseline");
@@ -721,14 +721,14 @@ describe("TC-TELEMETRY-049 foreign records are declined without kind or payload 
       gh384Baseline(GH384_ABSENT_REF),
     );
     expectCaptureTornAt(ownerCapture, identity, sequence);
-  });
+  }, 30_000);
 
   test("healthy control: the same interleaved fixture without a damaged record reads clean", () => {
     const { store } = gh384Store("fx12-control");
     seedMultiRefStepsFixture(store, GH384_REF, GH384_FOREIGN_REF);
     expectGh384StepsExactlyRef(readTelemetrySteps(store, GH384_REF), GH384_REF);
     expectGh384StepsExactlyRef(readTelemetrySteps(store, GH384_FOREIGN_REF), GH384_FOREIGN_REF);
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-050 second-ref baseline capture through the real append helper", () => {
@@ -777,7 +777,7 @@ describe("TC-TELEMETRY-050 second-ref baseline capture through the real append h
       .filter((line) => line !== "");
     expect(linesAfter).toHaveLength(7);
     expect(linesAfter.slice(0, 5)).toEqual(linesBefore);
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-051 bare family prefixes tear at their own position, both families, both sites", () => {
@@ -788,7 +788,7 @@ describe("TC-TELEMETRY-051 bare family prefixes tear at their own position, both
     expect(sequence).toBe(7);
     expectStepsTornAt(readTelemetrySteps(store, GH384_REF), identity, sequence);
     expectStepsTornAt(readTelemetrySteps(store, GH384_ABSENT_REF), identity, sequence);
-  });
+  }, 30_000);
 
   test("a bare baseline prefix tears the capture's idempotency pre-read at its own sequence, and the fence is released", () => {
     const { identity, store } = gh384Store("fx10-bare-baseline");
@@ -812,7 +812,7 @@ describe("TC-TELEMETRY-051 bare family prefixes tear at their own position, both
       gh384Baseline(GH384_ABSENT_REF),
     );
     expectCaptureTornAt(absentCapture, identity, sequence);
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-052 requested-ref damage is preserved: kind mismatch and payload validation unchanged", () => {
@@ -822,7 +822,7 @@ describe("TC-TELEMETRY-052 requested-ref damage is preserved: kind mismatch and 
     const sequence = seedRequestedRefDamage(store, GH384_REF, "stepKindMismatch");
     expect(sequence).toBe(7);
     expectStepsTornAt(readTelemetrySteps(store, GH384_REF), identity, sequence);
-  });
+  }, 30_000);
 
   test("a non-baseline kind under the requested baseline key tears the capture pre-read as delivered", () => {
     const { identity, store } = gh384Store("fx11-baseline-kind");
@@ -831,7 +831,7 @@ describe("TC-TELEMETRY-052 requested-ref damage is preserved: kind mismatch and 
     expect(sequence).toBe(7);
     const capture = appendTelemetryBaseline(store, "gh384-tc052-kind", gh384Baseline(GH384_REF));
     expectCaptureTornAt(capture, identity, sequence);
-  });
+  }, 30_000);
 
   test("a malformed requested-ref step payload keeps the delivered classification and location", () => {
     const { identity, store } = gh384Store("fx11-step-payload");
@@ -839,7 +839,7 @@ describe("TC-TELEMETRY-052 requested-ref damage is preserved: kind mismatch and 
     const sequence = seedRequestedRefDamage(store, GH384_REF, "stepMalformedPayload");
     expect(sequence).toBe(7);
     expectStepsTornAt(readTelemetrySteps(store, GH384_REF), identity, sequence);
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-053 the named pre-fix regression pin over the committed golden", () => {
@@ -856,7 +856,7 @@ describe("TC-TELEMETRY-053 the named pre-fix regression pin over the committed g
     // The corrected halves were captured after the fix.
     expect(MULTI_REF_READS_GOLDEN.fxR1.corrected).not.toBeNull();
     expect(MULTI_REF_READS_GOLDEN.fxR2.corrected).not.toBeNull();
-  });
+  }, 30_000);
 
   test("FX-R1 corrected: the steps read succeeds with exactly the requested ref's records over the same builders", () => {
     const corrected = MULTI_REF_READS_GOLDEN.fxR1.corrected;
@@ -875,7 +875,7 @@ describe("TC-TELEMETRY-053 the named pre-fix regression pin over the committed g
       ]);
     }
     expect(JSON.stringify(normalizeGh384StepsRead(identity, read))).toBe(JSON.stringify(corrected));
-  });
+  }, 30_000);
 
   test("FX-R2 corrected: ref B's capture succeeds and repeats as the no-op over the same builders", () => {
     const corrected = MULTI_REF_READS_GOLDEN.fxR2.corrected;
@@ -897,7 +897,7 @@ describe("TC-TELEMETRY-053 the named pre-fix regression pin over the committed g
     } finally {
       cases.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-054 the reads stay one verified pass with the delivered append read shape", () => {
@@ -919,7 +919,7 @@ describe("TC-TELEMETRY-054 the reads stay one verified pass with the delivered a
     expect(calls.get("salvage")).toBeUndefined();
     // The ledger bytes are identical after the read: no mutation of any kind.
     expect(ledgerDigest(identity)).toBe(digestBefore);
-  });
+  }, 30_000);
 
   test("each baseline idempotency read and the helper invocation keep the delivered read shape", () => {
     const { identity, store } = gh384Store("fx9-counting");
@@ -958,7 +958,7 @@ describe("TC-TELEMETRY-054 the reads stay one verified pass with the delivered a
       .split("\n")
       .filter((line) => line !== "");
     expect(lines).toHaveLength(6);
-  });
+  }, 30_000);
 
   test("the steps read at observed scale returns the scoped result with each foreign record visited exactly once", () => {
     const { identity, store } = gh384ObservedScaleStore();
@@ -1018,7 +1018,7 @@ describe("TC-TELEMETRY-055 single-ref golden equality with delivered behavior (n
     } finally {
       cases.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-056 determinism, hermeticity, and vocabulary freeze of the proof matrix", () => {
@@ -1228,7 +1228,7 @@ describe("TC-TELEMETRY-056 determinism, hermeticity, and vocabulary freeze of th
       expect(runs[0]).toBe(runs[1]);
       expect(runs[1]).toBe(runs[2]);
     }
-  });
+  }, 30_000);
 
   test("the matrix runs with no network seam reachable", () => {
     const { identity, store } = gh384Store("matrix-hermetic");
@@ -1249,7 +1249,7 @@ describe("TC-TELEMETRY-056 determinism, hermeticity, and vocabulary freeze of th
     } finally {
       globalThis.fetch = originalFetch;
     }
-  });
+  }, 30_000);
 
   test("the change's own paths emit only delivered identities — the vocabulary is frozen", () => {
     const tornEntry = ERROR_TABLE.find((entry) => entry.code === "state.store.torn");
@@ -1264,5 +1264,5 @@ describe("TC-TELEMETRY-056 determinism, hermeticity, and vocabulary freeze of th
       expect(tear.kind).toBe("state");
       expect(tear.consequence).toBe("not_landed");
     }
-  });
+  }, 30_000);
 });

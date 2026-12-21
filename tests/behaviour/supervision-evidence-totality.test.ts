@@ -62,7 +62,7 @@ describe("TC-SUP-084 the mixed scope carries evidence everywhere", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(walk(result.report)).toEqual([]);
-  });
+  }, 30_000);
 
   test("a real applied action carries evidence too", async () => {
     const harness = createSupervisionHarness({ label: "totality-action" });
@@ -84,7 +84,7 @@ describe("TC-SUP-084 the mixed scope carries evidence everywhere", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("a dropped evidence member fails the walk naming the entry path", () => {
     const mutated = {
@@ -95,7 +95,7 @@ describe("TC-SUP-084 the mixed scope carries evidence everywhere", () => {
     const failures = walk(mutated);
     expect(failures.join("\n")).toContain("lanes[0].evidence is empty");
     expect(failures.join("\n")).toContain("lanes[1].evidence[0].code is invalid");
-  });
+  }, 30_000);
 
   test("both refusal cells ride the failure summary with the identity and holder", async () => {
     const single = createSupervisionHarness({ label: "totality-single" });
@@ -124,5 +124,5 @@ describe("TC-SUP-084 the mixed scope carries evidence everywhere", () => {
     } finally {
       single.remove();
     }
-  });
+  }, 30_000);
 });

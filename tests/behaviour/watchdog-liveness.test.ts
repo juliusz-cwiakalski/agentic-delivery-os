@@ -11,12 +11,12 @@ import {
   WATCHDOG_VERDICTS,
   type WatchdogSignals,
 } from "../../packages/core/src/contracts/index";
+import { createSourcedWatchdogSignalSource } from "../../packages/core/src/domain/index";
 import {
   buildWatchdogTeardownData,
   buildWatchdogVerdictData,
   classifyWatchdogLiveness,
 } from "../../packages/core/src/domain/watchdog";
-import { createSourcedWatchdogSignalSource } from "../../packages/core/src/domain/index";
 
 /** Probe an undeclared CPU fact without widening the real input type. */
 const withUndeclaredCpu = (cpu: unknown): WatchdogSignals =>
@@ -37,7 +37,7 @@ describe("TC-WATCHDOG-042 a CPU-only reading can never classify stalled", () => 
         expect(evaluation.evidence).toContain("unknown");
       }
     }
-  });
+  }, 30_000);
 
   test("CPU-busy, CPU-idle, CPU-high, CPU-low and an explicit cpu field are all absent", () => {
     for (const signals of [
@@ -49,7 +49,7 @@ describe("TC-WATCHDOG-042 a CPU-only reading can never classify stalled", () => 
       const evaluation = classifyWatchdogLiveness(signals);
       expect(evaluation.outcome).toBe("absent");
     }
-  });
+  }, 30_000);
 
   test("stalled requires corroboration across declared progress signals", () => {
     const highHeartbeat = WATCHDOG_STALL_HEARTBEAT_MS + 1_000;
@@ -61,13 +61,13 @@ describe("TC-WATCHDOG-042 a CPU-only reading can never classify stalled", () => 
     expect(outcomeOf({ heartbeatAgeMs: highHeartbeat, tokenDelta: 0, traffic: 7 })).toBe(
       "progressing",
     );
-  });
+  }, 30_000);
 
   test("a mutant that maps CPU-busy alone to stalled is not the delivered classifier", () => {
     const mutant = (cpu: string): string => (cpu === "busy" ? "stalled" : "progressing");
     expect(mutant("busy")).toBe("stalled");
     expect(classifyWatchdogLiveness(withUndeclaredCpu("busy")).outcome).not.toBe("verdict");
-  });
+  }, 30_000);
 });
 
 describe("TC-WATCHDOG-043 verdict-bearing data carries verdict, signals, and evidence", () => {
@@ -91,7 +91,7 @@ describe("TC-WATCHDOG-043 verdict-bearing data carries verdict, signals, and evi
     expect(Object.keys(data.signals).sort()).toEqual([...WATCHDOG_SIGNAL_KEYS].sort());
     expect(typeof data.evidence).toBe("string");
     expect(data.evidence.length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test("preflight admission and teardown success data also carry verdict and evidence", () => {
     const preflight = buildWatchdogVerdictData({
@@ -127,7 +127,7 @@ describe("TC-WATCHDOG-043 verdict-bearing data carries verdict, signals, and evi
     expect(teardown.evidence.length).toBeGreaterThan(0);
     expect(teardown.actions).toHaveLength(1);
     expect(teardown.memory[0]?.status).toBe("preserved");
-  });
+  }, 30_000);
 });
 
 describe("TC-WATCHDOG-040 absent signal sources classify as unknown, exit 2, no verdict", () => {

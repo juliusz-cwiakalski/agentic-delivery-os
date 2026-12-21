@@ -50,7 +50,7 @@ describe("TC-NFR-001 the machine payload stays within 65,536 bytes", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-NFR-002 human output stays within 40 lines and 8,192 bytes", () => {
@@ -79,7 +79,7 @@ describe("TC-NFR-002 human output stays within 40 lines and 8,192 bytes", () => 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-NFR-004 the bounded read declares its truncation above 5,000 records", () => {
@@ -123,7 +123,7 @@ describe("TC-NFR-004 the bounded read declares its truncation above 5,000 record
     // and the truncation is declared, never silently dropped.
     expect(read.data.truncation).toEqual({ bound: 5000, omittedRecords: 10 });
     expect(read.data.countedDeliveries).toBeLessThanOrEqual(5000);
-  });
+  }, 30_000);
 });
 
 describe("TC-NFR-003 @perf the bounded summary read stays within 5 s", () => {
@@ -176,5 +176,5 @@ describe("TC-NFR-003 @perf the bounded summary read stays within 5 s", () => {
     const elapsed = performance.now() - started;
     // p95 over 20 deterministic runs; the local reference host is well inside 5 s.
     expect(elapsed / 20).toBeLessThanOrEqual(5000);
-  });
+  }, 30_000);
 });

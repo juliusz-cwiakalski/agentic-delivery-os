@@ -215,6 +215,12 @@ export const EXPECTED_ALLOWLIST: readonly ExpectedAllowlist[] = [
     rules: ["private.absolute-user-path"],
   },
   {
+    id: "gh-614-capsule-obligation-run-paths",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-19--GH-614--gate-battery-bound-and-timed-out-record/events.jsonl",
+    rules: ["private.absolute-user-path"],
+  },
+  {
     id: "gh-616-capsule-obligation-run-paths",
     kind: "file",
     path: "doc/changes/2026-12/2026-12-19--GH-616--step-done-fence-wait-lift/events.jsonl",
@@ -224,6 +230,12 @@ export const EXPECTED_ALLOWLIST: readonly ExpectedAllowlist[] = [
     id: "gh-596-capsule-events",
     kind: "file",
     path: "doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/events.jsonl",
+    rules: ["private.absolute-user-path"],
+  },
+  {
+    id: "gh-615-capsule-obligation-run-paths",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-19--GH-615--gate-battery-wall-clock-budgets/events.jsonl",
     rules: ["private.absolute-user-path"],
   },
 ];

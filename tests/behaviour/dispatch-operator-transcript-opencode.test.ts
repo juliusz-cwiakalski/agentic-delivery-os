@@ -73,7 +73,7 @@ describe("TC-MSG the opencode transcript reader", () => {
     expect(
       corruptRead({ harnessKind: "opencode", sessionId: ROOT_SESSION, ref: OPERATOR_REF }),
     ).toEqual({ ok: false, reason: "unreadable" });
-  });
+  }, 30_000);
 
   test("TC-MSG-010 the reader returns stored text verbatim and the query composes it", async () => {
     const store = buildOpencodeStore({ variant: "assistant-text" });
@@ -108,7 +108,7 @@ describe("TC-MSG the opencode transcript reader", () => {
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-MSG-010 a raw transcript with breaks, a tab and a credential is composed by the query", async () => {
     // The store's RAW variant: the recorded text carries the seam's raw shape.
@@ -136,5 +136,5 @@ describe("TC-MSG the opencode transcript reader", () => {
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 });

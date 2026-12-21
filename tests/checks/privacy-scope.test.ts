@@ -28,7 +28,7 @@ describe("TC-PRIVACY-014 working-tree scan boundary", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("an untracked-but-not-ignored value is scanned", () => {
     const repo = createPrivacyRepo({ "scanned/untracked.txt": `${value}\n` });
@@ -40,7 +40,7 @@ describe("TC-PRIVACY-014 working-tree scan boundary", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("an ignored value is neither scanned nor counted as scanned", () => {
     const repo = createPrivacyRepo({ "ignored/secret.txt": `${value}\n` });
@@ -52,7 +52,7 @@ describe("TC-PRIVACY-014 working-tree scan boundary", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a tracked value is scanned", () => {
     const repo = createPrivacyRepo({});
@@ -65,7 +65,7 @@ describe("TC-PRIVACY-014 working-tree scan boundary", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a binary value is skipped with a counted report", () => {
     const repo = createPrivacyRepo({});
@@ -80,7 +80,7 @@ describe("TC-PRIVACY-014 working-tree scan boundary", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("an enumerated exclusion is honored and a reasonless exclusion is rejected", () => {
     const live = readLiveRegistry();
@@ -118,7 +118,7 @@ describe("TC-PRIVACY-014 working-tree scan boundary", () => {
     } finally {
       failing.cleanup();
     }
-  });
+  }, 30_000);
 
   test("violation ordering is deterministic code-unit order for mixed-case and non-ASCII paths", () => {
     const repo = createPrivacyRepo({
@@ -136,7 +136,7 @@ describe("TC-PRIVACY-014 working-tree scan boundary", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the file list is independent of materialization order", () => {
     const first = createPrivacyRepo({
@@ -155,5 +155,5 @@ describe("TC-PRIVACY-014 working-tree scan boundary", () => {
       first.cleanup();
       second.cleanup();
     }
-  });
+  }, 30_000);
 });

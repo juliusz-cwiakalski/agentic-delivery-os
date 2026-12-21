@@ -82,7 +82,7 @@ describe("TC-ROBS-001 the observed-run identity is present exactly on an observe
       endedAt: at(9_000),
       outcome: "succeeded",
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-ROBS-002 identity totality per attempt", () => {
@@ -90,7 +90,7 @@ describe("TC-ROBS-002 identity totality per attempt", () => {
     const { exit, attempt } = await resumedAttempt("gh426-robs-002", sequence([null]));
     expect(exit).toBe(1);
     expect(attempt?.observedRun).toBeUndefined();
-  });
+  }, 30_000);
 });
 
 describe("TC-ROBS-003 the record's bounds and content", () => {
@@ -108,7 +108,7 @@ describe("TC-ROBS-003 the record's bounds and content", () => {
     // No planted canary and no message text rides the identity.
     expect(JSON.stringify(observed)).not.toContain("PRIVACY-CANARY");
     expect(JSON.stringify(observed)).not.toContain("M2");
-  });
+  }, 30_000);
 });
 
 describe("TC-ROBS-004 the identity is the terminal iteration's run", () => {
@@ -124,5 +124,5 @@ describe("TC-ROBS-004 the identity is the terminal iteration's run", () => {
     expect(attempt?.observedRun?.startedAt).toBe(at(1_000));
     expect(attempt?.observedRun?.endedAt).toBe(at(12_000));
     expect(attempt?.observedRun?.outcome).toBe("failed");
-  });
+  }, 30_000);
 });

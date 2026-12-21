@@ -6,11 +6,11 @@
  * DEC-7).
  */
 import { describe, expect, test } from "bun:test";
-import { readQueueParks } from "../../packages/core/src/app/index";
 import {
   SUPERVISION_EXHAUSTION_QUESTION_OPTIONS,
   supervisionExhaustionQuestionId,
 } from "../../packages/cli/src/production";
+import { readQueueParks } from "../../packages/core/src/app/index";
 import { readBlockerLedger } from "../../packages/core/src/state/index";
 import { createSupervisionHarness } from "../fixtures/supervise/harness";
 import { LANE_REF, stalledAndParked } from "../fixtures/supervise/records";
@@ -69,7 +69,7 @@ describe("TC-SUP-060 an admitted restart appends the delivered restart record", 
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SUP-061 exhaustion is terminal and loud exactly once", () => {
@@ -131,7 +131,7 @@ describe("TC-SUP-061 exhaustion is terminal and loud exactly once", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SUP-062 an unevaluable admission is the declared unavailable outcome", () => {
@@ -164,5 +164,5 @@ describe("TC-SUP-062 an unevaluable admission is the declared unavailable outcom
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });

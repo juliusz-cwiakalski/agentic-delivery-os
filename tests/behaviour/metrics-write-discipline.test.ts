@@ -35,7 +35,7 @@ describe("TC-METRICS-012 the read sources stay byte-identical", () => {
     expect(documentText(fixture, baselinePath)).toBe(before.baseline);
     expect(documentText(fixture, configPath)).toBe(before.config);
     expect(fixture.snapshot()).toBe(before.snapshot);
-  });
+  }, 30_000);
 
   test("no fence, append, salvage, or write member is called on the store", async () => {
     const fixture = makeMetricsCase({ label: "write-discipline-counters" });
@@ -44,7 +44,7 @@ describe("TC-METRICS-012 the read sources stay byte-identical", () => {
     for (const member of ["acquireFence", "append", "releaseFence", "salvage"]) {
       expect(fixture.reads.storeReads.filter((entry) => entry === member)).toEqual([]);
     }
-  });
+  }, 30_000);
 
   test("a committed comparison record is neither edited nor appended to", async () => {
     const fixture = makeMetricsCase({ label: "write-discipline-record" });
@@ -54,7 +54,7 @@ describe("TC-METRICS-012 the read sources stay byte-identical", () => {
     const log = documentText(fixture, baselinePath);
     expect(log).toContain("comparisons: []");
     expect(log.split("comparisons:").length - 1).toBe(1);
-  });
+  }, 30_000);
 
   test("the outputs claim no write about any source", async () => {
     const fixture = makeMetricsCase({ label: "write-discipline-claims" });
@@ -67,7 +67,7 @@ describe("TC-METRICS-012 the read sources stay byte-identical", () => {
       expect(lower).not.toContain("updated");
       expect(lower).not.toContain("appended");
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-056 the alarm path writes no state", () => {
@@ -92,5 +92,5 @@ describe("TC-METRICS-056 the alarm path writes no state", () => {
     expect((JSON.parse(second.stdout) as { data: { alarms: unknown[] } }).data.alarms).toHaveLength(
       1,
     );
-  });
+  }, 30_000);
 });

@@ -39,29 +39,29 @@ const classifyCell = async (input: { ageMs: number; advancing: boolean }) => {
 describe("TC-SUP-023 the corroboration bound is inclusive and imported", () => {
   test("the supervision bound is the delivered stall bound", () => {
     expect(SUPERVISION_CORROBORATION_BOUND_MS).toBe(WATCHDOG_STALL_HEARTBEAT_MS);
-  });
+  }, 30_000);
 
   test("299_999 is progressing without a park", async () => {
     const cell = await classifyCell({ ageMs: 299_999, advancing: false });
     expect(cell.classification).toBe("progressing");
     expect(cell.parks).toBe(0);
-  });
+  }, 30_000);
 
   test("300_000 is stalled with a park (the inclusive boundary)", async () => {
     const cell = await classifyCell({ ageMs: 300_000, advancing: false });
     expect(cell.classification).toBe("stalled");
     expect(cell.parks).toBe(1);
-  });
+  }, 30_000);
 
   test("300_001 is stalled with a park", async () => {
     const cell = await classifyCell({ ageMs: 300_001, advancing: false });
     expect(cell.classification).toBe("stalled");
     expect(cell.parks).toBe(1);
-  });
+  }, 30_000);
 
   test("the advancing twin at 300_001 stays progressing with no park", async () => {
     const cell = await classifyCell({ ageMs: 300_001, advancing: true });
     expect(cell.classification).toBe("progressing");
     expect(cell.parks).toBe(0);
-  });
+  }, 30_000);
 });

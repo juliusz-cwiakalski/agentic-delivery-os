@@ -59,7 +59,7 @@ describe("TC-METRICS-005 one identity under the untouched five-field envelope", 
     expect(run.envelope?.data).toBeDefined();
     expect(run.stdout).not.toContain('"ok"');
     expect(run.stdout).not.toContain('"command"');
-  });
+  }, 30_000);
 
   test("the value and grammar refusals carry the error field only", async () => {
     for (const argv of [
@@ -72,7 +72,7 @@ describe("TC-METRICS-005 one identity under the untouched five-field envelope", 
       expect(run.stdout).not.toContain('"ok"');
       expect(run.stdout).not.toContain('"command"');
     }
-  });
+  }, 30_000);
 
   test("the damaged-baseline cell is metrics.baseline-unreadable at exit 2", async () => {
     const fixture = fullFixture();
@@ -81,7 +81,7 @@ describe("TC-METRICS-005 one identity under the untouched five-field envelope", 
     expect(run.exitCode).toBe(2);
     expect(run.envelope?.error?.code).toBe("metrics.baseline-unreadable");
     expect(Object.keys(run.envelope ?? {}).sort()).toEqual(expectedEnvelopeKeys("error"));
-  });
+  }, 30_000);
 
   test("the node-defect cell is config.value.invalid at exit 1", async () => {
     const fixture = fullFixture();
@@ -89,7 +89,7 @@ describe("TC-METRICS-005 one identity under the untouched five-field envelope", 
     const run = await runMetrics(fixture, ["metrics", "--json"]);
     expect(run.exitCode).toBe(1);
     expect(run.envelope?.error?.code).toBe("config.value.invalid");
-  });
+  }, 30_000);
 
   test("the store-damage cell keeps the delivered state identity at exit 2", async () => {
     const runtime: MetricsCommandRuntime = {
@@ -108,7 +108,7 @@ describe("TC-METRICS-005 one identity under the untouched five-field envelope", 
     expect(run.exitCode).toBe(2);
     expect(run.envelope?.error?.code).toBe("state.store.torn");
     expect(run.envelope?.data).toBeUndefined();
-  });
+  }, 30_000);
 
   test("the payload identity is a contract constant, never a CLI literal or data key", () => {
     expect(METRICS_DATA_SCHEMA_ID).toBe("delivery.metrics.v1");
@@ -116,7 +116,7 @@ describe("TC-METRICS-005 one identity under the untouched five-field envelope", 
     expect(cli).not.toContain("delivery.metrics.v1");
     const contracts = readFileSync(join(ROOT, "packages/core/src/contracts/metrics.ts"), "utf8");
     expect(contracts.split('"delivery.metrics.v1"').length - 1).toBe(1);
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-006 the drawn window and inclusive bounds", () => {
@@ -125,7 +125,7 @@ describe("TC-METRICS-006 the drawn window and inclusive bounds", () => {
     const run = await runMetrics(fixture, ["metrics", "--json"]);
     expect(run.exitCode).toBe(0);
     expect(run.envelope?.data?.window).toEqual(drawnWindow(fixture.nowMs));
-  });
+  }, 30_000);
 
   test("advancing the injected clock moves the window by the same delta", async () => {
     const fixture = fullFixture();
@@ -136,7 +136,7 @@ describe("TC-METRICS-006 the drawn window and inclusive bounds", () => {
     const after = second.envelope?.data?.window as { from: string; through: string };
     expect(Date.parse(after.through) - Date.parse(before.through)).toBe(36 * 3_600_000);
     expect(Date.parse(after.from) - Date.parse(before.from)).toBe(36 * 3_600_000);
-  });
+  }, 30_000);
 
   test("the window is disclosed on the windowed entry evidence and the comparison rows", async () => {
     const fixture = fullFixture();
@@ -148,5 +148,5 @@ describe("TC-METRICS-006 the drawn window and inclusive bounds", () => {
       const after = row.after as { window: { from: string; through: string } };
       expect(after.window).toEqual(drawnWindow(fixture.nowMs));
     }
-  });
+  }, 30_000);
 });

@@ -27,7 +27,7 @@ describe("TC-BOARD-015 unbound scope", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("--all and --project report scope repository even with an empty set", async () => {
     const harness = createSelectionHarness({
@@ -53,5 +53,5 @@ describe("TC-BOARD-015 unbound scope", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

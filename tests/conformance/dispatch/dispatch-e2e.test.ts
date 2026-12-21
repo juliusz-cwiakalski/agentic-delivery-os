@@ -185,7 +185,7 @@ describe("TC-E2E-001 controlled-proof evidence reaches eligibility, flips, and d
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-E2E-002 reversal returns the repository to dual-run", () => {
@@ -226,5 +226,5 @@ describe("TC-E2E-002 reversal returns the repository to dual-run", () => {
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 });

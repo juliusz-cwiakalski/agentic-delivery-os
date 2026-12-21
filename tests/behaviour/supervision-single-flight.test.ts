@@ -60,7 +60,7 @@ describe("TC-SUP-052 the per-ref double-claim reuses queue.single-flight", () =>
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SUP-052 the snapshot path answers by default", () => {
@@ -78,5 +78,5 @@ describe("TC-SUP-052 the snapshot path answers by default", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });

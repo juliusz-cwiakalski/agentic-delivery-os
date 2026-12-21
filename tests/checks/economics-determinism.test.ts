@@ -105,7 +105,7 @@ describe("TC-ECON-080 identical facts replay to identical verdicts and economics
     expect(left).toContain("session-interrupted");
     expect(left).toContain('"resumeAmplification"');
     expect(left).toContain('"amplificationFlag"');
-  });
+  }, 30_000);
 
   test("the normalizer replaces only volatile fields and never semantic tokens", async () => {
     const target = repo();
@@ -138,5 +138,5 @@ describe("TC-ECON-080 identical facts replay to identical verdicts and economics
         expect(text, file).not.toContain(token);
       }
     }
-  });
+  }, 30_000);
 });

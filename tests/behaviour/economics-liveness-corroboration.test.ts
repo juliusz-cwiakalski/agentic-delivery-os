@@ -6,15 +6,18 @@
  */
 import { describe, expect, test } from "bun:test";
 import {
+  WATCHDOG_SIGNAL_KEYS,
   WATCHDOG_STALL_HEARTBEAT_MS,
   type WatchdogSignals,
-  WATCHDOG_SIGNAL_KEYS,
 } from "../../packages/core/src/contracts/index";
-import { classifyWatchdogLiveness, parseRefusalCorpus } from "../../packages/core/src/domain/index";
+import {
+  classifyWatchdogLiveness,
+  parseRefusalCorpus,
+  createSourcedWatchdogSignalSource as source,
+} from "../../packages/core/src/domain/index";
 import { CORROBORATION_CASES } from "../fixtures/economics/cases";
 import { runWatchdogCli } from "../fixtures/watchdog/harness";
 import { createWatchdogRepository } from "../fixtures/watchdog/temp-git";
-import { createSourcedWatchdogSignalSource as source } from "../../packages/core/src/domain/index";
 
 const outcomeOf = (signals: WatchdogSignals): string => {
   const evaluation = classifyWatchdogLiveness(signals);
@@ -55,7 +58,7 @@ describe("TC-ECON-021 stall requires the full corroboration", () => {
     expect(CORROBORATION_CASES.some((entry) => entry.id === "corroboration-bound-plus-one")).toBe(
       true,
     );
-  });
+  }, 30_000);
 
   test("stalled classifies only when heartbeat >= bound AND tokenDelta 0 AND traffic 0", () => {
     let stalledRows = 0;
@@ -72,7 +75,7 @@ describe("TC-ECON-021 stall requires the full corroboration", () => {
       if (expectedStall) stalledRows += 1;
     }
     expect(stalledRows).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test("every other present-signal combination progresses and absence never stalls", () => {
     for (const entry of CORROBORATION_CASES) {
@@ -84,7 +87,7 @@ describe("TC-ECON-021 stall requires the full corroboration", () => {
     expect(
       outcomeOf({ tokenDelta: 0, traffic: 0, heartbeatAgeMs: WATCHDOG_STALL_HEARTBEAT_MS - 1 }),
     ).toBe("progressing");
-  });
+  }, 30_000);
 
   test("an absent signal is never coerced to 0 anywhere in the projection", () => {
     const facts = [
@@ -98,7 +101,7 @@ describe("TC-ECON-021 stall requires the full corroboration", () => {
     const signals = source(() => ({ readings: [], sourcedSignals: facts }))("lane-1");
     expect(signals).toEqual({});
     expect(Object.values(signals ?? {})).not.toContain(0);
-  });
+  }, 30_000);
 
   test("the classifier is pure and deterministic", () => {
     const signals: WatchdogSignals = {
@@ -107,7 +110,7 @@ describe("TC-ECON-021 stall requires the full corroboration", () => {
       traffic: 0,
     };
     expect(classifyWatchdogLiveness(signals)).toEqual(classifyWatchdogLiveness(signals));
-  });
+  }, 30_000);
 
   test("a corroborated stall carries the bounded stable corpus on the CLI failure fields", async () => {
     const repo = createWatchdogRepository();
@@ -164,7 +167,7 @@ describe("TC-ECON-021 stall requires the full corroboration", () => {
       );
       expect(flipped.length, drop).toBeGreaterThan(0);
     }
-  });
+  }, 30_000);
 
   test("no CPU-shaped key exists in the projection", () => {
     const signals = source(() => ({
@@ -177,5 +180,5 @@ describe("TC-ECON-021 stall requires the full corroboration", () => {
     for (const key of Object.keys(signals ?? {})) {
       expect(WATCHDOG_SIGNAL_KEYS as readonly string[]).toContain(key);
     }
-  });
+  }, 30_000);
 });

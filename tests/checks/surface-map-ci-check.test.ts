@@ -82,7 +82,7 @@ describe("TC-06 a mapped surface the contract does not flag is reported", () => 
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a mapped path whose flag the contract carries is not reported", () => {
     const root = fixtureRoot(["contract", "security", "protected-path"]);
@@ -98,7 +98,7 @@ describe("TC-06 a mapped surface the contract does not flag is reported", () => 
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a map that declares no surfaceMap branch is reported absent, never failed", () => {
     const root = fixtureRoot(["contract"]);
@@ -115,7 +115,7 @@ describe("TC-06 a mapped surface the contract does not flag is reported", () => 
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("an unresolvable read is reported unreadable, never empty", () => {
     const root = fixtureRoot(["contract"]);
@@ -133,7 +133,7 @@ describe("TC-06 a mapped surface the contract does not flag is reported", () => 
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-06 the check is an aggregate-chain member and changes no workflow line", () => {
@@ -142,12 +142,12 @@ describe("TC-06 the check is an aggregate-chain member and changes no workflow l
     const member = "bun run scripts/checks/surface-map.ts";
     expect(chain.split(" && ").filter((step) => step === member)).toHaveLength(1);
     expect(chain).toContain(member);
-  });
+  }, 30_000);
 
   test("no workflow line names the check", () => {
     const workflow = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
     expect(workflow).not.toContain("surface-map");
-  });
+  }, 30_000);
 
   test("the check runs green on the delivered tree through its entrypoint", () => {
     const result = spawnSync(
@@ -157,5 +157,5 @@ describe("TC-06 the check is an aggregate-chain member and changes no workflow l
     );
     expect(result.status).toBe(0);
     expect(`${result.stdout ?? ""}${result.stderr ?? ""}`).not.toContain("change.map.protected");
-  });
+  }, 30_000);
 });

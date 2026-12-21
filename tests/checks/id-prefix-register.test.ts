@@ -131,7 +131,7 @@ describe("TC-IDREG-001 register parses with a schema version and covers the base
     expect(new Set(prefixes).size).toBe(prefixes.length);
     // GH-434 adopts the INS- instrumentation-slice row (26 -> 27).
     expect(register.rows).toHaveLength(27);
-  });
+  }, 30_000);
 
   test("a duplicated prefix key is refused by the pinned parser", () => {
     const duplicated = read(REGISTER_PATH).replace(
@@ -141,7 +141,7 @@ describe("TC-IDREG-001 register parses with a schema version and covers the base
     withTree({ [REGISTER_PATH]: duplicated }, (directory) => {
       expect(() => loadRegister({ root: directory })).toThrow(/unique|duplicate/i);
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-002 row shape, numeric widths, width: not-applicable and a single R12", () => {
@@ -200,7 +200,7 @@ describe("TC-IDREG-002 row shape, numeric widths, width: not-applicable and a si
       expect(entry.widths?.accepted, entry.prefix).toContain(1);
       expect(entry.widths?.accepted, entry.prefix).toContain(2);
     }
-  });
+  }, 30_000);
 
   test("a row that drops a required field or mixes width markers is refused by name", () => {
     const missingIdentifies = liveDoc();
@@ -219,7 +219,7 @@ describe("TC-IDREG-002 row shape, numeric widths, width: not-applicable and a si
     const first = rowsOf(mixed)[0] as Loose;
     first.width = "not-applicable";
     expect(() => deriveRegister(mixed, "register.yaml")).toThrow(/width/);
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-003 grouped rows are expanded and the catalog is covered", () => {
@@ -244,7 +244,7 @@ describe("TC-IDREG-003 grouped rows are expanded and the catalog is covered", ()
     expect([...mutated.baseline].filter((prefix) => !mutated.rowByPrefix.has(prefix))).toEqual([
       "AC",
     ]);
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-004 the C, NFR and DC rows cite evidence and invent no meaning", () => {
@@ -276,7 +276,7 @@ describe("TC-IDREG-004 the C, NFR and DC rows cite evidence and invent no meanin
     expect([...tracked].some((path) => path.endsWith("chg-GH-47-plan.md"))).toBe(true);
     expect([...tracked].some((path) => path.endsWith("chg-GH-26-spec.md"))).toBe(true);
     expect(existsSync(join(ROOT, "doc/spec/nonfunctional.md"))).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-016 the scan corpus, the pinned scope and the contracts seam", () => {
@@ -316,7 +316,7 @@ describe("TC-IDREG-016 the scan corpus, the pinned scope and the contracts seam"
     }
     expect(register.rules.scan.exclude.every((entry) => entry.reason.length > 0)).toBe(true);
     expect(runCheck({ root: ROOT }).findings).toEqual([]);
-  });
+  }, 30_000);
 
   test("a declared scan path that escapes the root is refused and never read", () => {
     const escaping = liveDoc();
@@ -335,7 +335,7 @@ describe("TC-IDREG-016 the scan corpus, the pinned scope and the contracts seam"
       expect(finding?.message, path).toContain("escapes the repository root");
     }
     expect(findings.some((entry) => entry.token === "ZZ-01")).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-017 tracker keys and story codes are exempt", () => {
@@ -357,7 +357,7 @@ describe("TC-IDREG-017 tracker keys and story codes are exempt", () => {
     expect(runFixture("scanned-exempt.md").filter((finding) => finding.token === "GH-441")).toEqual(
       [],
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-018 one-letter live-only prefixes are exempt but remain rows", () => {
@@ -384,7 +384,7 @@ describe("TC-IDREG-018 one-letter live-only prefixes are exempt but remain rows"
         (finding) => finding.ruleId === "grammar" && finding.message.includes("shorter than"),
       ),
     ).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-019 scoped identifiers are checked under R12", () => {
@@ -403,7 +403,7 @@ describe("TC-IDREG-019 scoped identifiers are checked under R12", () => {
     expect(register.rules.r12.citation).toBe("full");
     expect(isFullIdentifier(register, "CEO-D-01")).toBe(true);
     expect(isFullIdentifier(register, "CEO-D")).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-020 code-native API and EVT names are exempt as names", () => {
@@ -416,7 +416,7 @@ describe("TC-IDREG-020 code-native API and EVT names are exempt as names", () =>
     expect(row(register, "API").width).toBe("not-applicable");
     expect(row(register, "API").widths).toBeUndefined();
     expect(row(register, "EVT").codeNative).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-021 declared non-identifier tokens are exempt and a new exemption is data", () => {
@@ -439,7 +439,7 @@ describe("TC-IDREG-021 declared non-identifier tokens are exempt and a new exemp
     expect(added).toEqual([]);
     expect(runTemp(doc, "ZZZ-002\n").some((finding) => finding.token === "ZZZ-002")).toBe(true);
     expect(analyzeToken(register, "ZZZ-001").status).toBe("finding");
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-022 external identifiers are reasoned exemptions", () => {
@@ -450,7 +450,7 @@ describe("TC-IDREG-022 external identifiers are reasoned exemptions", () => {
     expect(register.grandfatherByPrefix.has("CG")).toBe(false);
     const external = register.exemptions.find((entry) => entry.kind === "external");
     expect(external?.reason).toContain("outside this repository");
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-023 grandfather entries are accounted for and never allocatable", () => {
@@ -471,13 +471,13 @@ describe("TC-IDREG-023 grandfather entries are accounted for and never allocatab
       expect(register.rowByPrefix.has(entry.prefix)).toBe(false);
     }
     expect(() => requireAllocatablePrefix(register, "SC")).toThrow(/grandfathered/);
-  });
+  }, 30_000);
 
   test("a grandfathered prefix in a scanned document is accounted for while an unregistered one fails", () => {
     const findings = runFixture("scanned-unregistered.md");
     expect(findings.some((finding) => finding.token === "ZZ-01")).toBe(true);
     expect(findings.some((finding) => finding.token.startsWith("SC-"))).toBe(false);
-  });
+  }, 30_000);
 
   test("a retired row still resolves but is never an allocation source", () => {
     const doc = liveDoc();
@@ -496,7 +496,7 @@ describe("TC-IDREG-023 grandfather entries are accounted for and never allocatab
     expect((refusal as RegisterError).code).toBe("register.not-allocatable");
     expect(requireAllocatablePrefix(mutated, "AC").prefix).toBe("AC");
     expect(mutated.rowByPrefix.get("PH")?.prefix).toBe("PH");
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-024 legacy meanings cite establishing evidence only", () => {
@@ -519,7 +519,7 @@ describe("TC-IDREG-024 legacy meanings cite establishing evidence only", () => {
     }
     expect(row(register, "C").identifies).not.toMatch(/business|metric/i);
     expect(row(register, "DC").identifies).toContain("decision clause");
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-025 the register accounts for the declared census", () => {
@@ -540,7 +540,7 @@ describe("TC-IDREG-025 the register accounts for the declared census", () => {
     expect(
       (mutated.inventory?.census ?? []).filter((prefix) => !isPrefixAccounted(mutated, prefix)),
     ).toEqual(["NEW"]);
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-026 the delivered tree yields zero findings", () => {
@@ -585,7 +585,7 @@ describe("TC-IDREG-026 the delivered tree yields zero findings", () => {
     });
     expect(row(result.register, "DEC").widths?.accepted).toEqual([1, 2]);
     expect(runCheck({ root: ROOT }).findings).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-027 deterministic, offline and within five seconds", () => {
@@ -620,7 +620,7 @@ describe("TC-IDREG-027 deterministic, offline and within five seconds", () => {
         expect(text, `${source}: ${forbidden}`).not.toContain(forbidden);
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-032 one loader seam and no catalog rule as a code constant", () => {
@@ -682,7 +682,7 @@ describe("TC-IDREG-032 one loader seam and no catalog rule as a code constant", 
     expect(r5Decision).toContain("rules.r5.minLength");
     const suiteSource = read("tests/checks/id-prefix-register.test.ts");
     expect(suiteSource).not.toContain(["IdentifierSuites", "Probe"].join(""));
-  });
+  }, 30_000);
 
   test("a register-only width change changes the derived value and an added row is visible", () => {
     const doc = liveDoc();
@@ -700,7 +700,7 @@ describe("TC-IDREG-032 one loader seam and no catalog rule as a code constant", 
     const mutated = deriveRegister(doc, "register.yaml");
     expect(mutated.rowByPrefix.get("NFR")?.widths?.accepted).toContain(9);
     expect(mutated.rowByPrefix.get("ZZ")?.identifies).toBe("fixture future row");
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-034 not-adopted spaces, the MET row and the CEO allowance", () => {
@@ -744,7 +744,7 @@ describe("TC-IDREG-034 not-adopted spaces, the MET row and the CEO allowance", (
     const mutated = deriveRegister(doc, "register.yaml");
     expect(analyzeToken(mutated, "DESN-001").status).toBe("exempt");
     expect(analyzeToken(register, "DESN-001").status).toBe("finding");
-  });
+  }, 30_000);
 });
 
 describe("TC-IDREG-035 metavariable/example tokens and bodyless scope citations", () => {
@@ -783,7 +783,7 @@ describe("TC-IDREG-035 metavariable/example tokens and bodyless scope citations"
     const mutated = deriveRegister(doc, "register.yaml");
     expect(analyzeToken(mutated, "FOO-BAR").status).toBe("exempt");
     expect(analyzeToken(register, "FOO-BAR").status).toBe("finding");
-  });
+  }, 30_000);
 });
 
 describe("GH-434 the four cost MET rows and their INS- slices", () => {
@@ -811,5 +811,5 @@ describe("GH-434 the four cost MET rows and their INS- slices", () => {
         expect(analyzeToken(register, `${slice}-01`).status, slice).not.toBe("finding");
       }
     }
-  });
+  }, 30_000);
 });

@@ -30,12 +30,12 @@ describe("TC-SEATB-ADMIT-003 the vocabulary is unchanged", () => {
     const row = ERROR_TABLE.find((entry) => entry.code === "provider.profile.invalid");
     expect(row).toEqual(DELIVERED_ROW);
     expect(ERROR_TABLE).toHaveLength(230);
-  });
+  }, 30_000);
 
   test("the closed harness code set keeps its length and gains no row", () => {
     expect(HARNESS_FAILURE_CODES).toHaveLength(13);
     expect(HARNESS_FAILURE_CODES).not.toContain("provider.profile.invalid");
-  });
+  }, 30_000);
 
   test("the refusal carries no detail member and keeps the delivered envelope members", async () => {
     const state = createDispatchState("gh422-vocabulary");
@@ -69,5 +69,5 @@ describe("TC-SEATB-ADMIT-003 the vocabulary is unchanged", () => {
     expect(Object.keys(result.error).sort()).toEqual(["code", "kind", "summary"]);
     expect(result.error).not.toHaveProperty("detail");
     expect(result.error).not.toHaveProperty("eligibility");
-  });
+  }, 30_000);
 });

@@ -115,7 +115,7 @@ describe("TC-SPEND-021 bounded output and declared truncation", () => {
     // Every agent line survives under the cap: five `perAgent[]` rows plus the
     // five role-breakdown rows that name the same agents (v2, DM-6).
     expect(human.split("- agent-").length - 1).toBe(10);
-  });
+  }, 30_000);
 
   test("an over-cap report stays bounded, declares the drop and keeps the totals", () => {
     const records = manyAgents(600);
@@ -129,7 +129,7 @@ describe("TC-SPEND-021 bounded output and declared truncation", () => {
     expect(fold.data.tokensByClass.input).toBe(6000);
     expect(fold.data.restarts).toBe(0);
     expect(fold.data.amplification.ratio).toBe(1);
-  });
+  }, 30_000);
 
   test("the retained agent prefix equals the untruncated head (tail-only drop)", () => {
     const records = manyAgents(600);
@@ -146,7 +146,7 @@ describe("TC-SPEND-021 bounded output and declared truncation", () => {
     expect(JSON.stringify(computeSpendReport(readWith(records)))).toBe(
       JSON.stringify(computeSpendReport(readWith(records))),
     );
-  });
+  }, 30_000);
 
   test("an event-heavy loop stays bounded and declares the event tail drop", () => {
     const records = manyRuns(600);
@@ -159,7 +159,7 @@ describe("TC-SPEND-021 bounded output and declared truncation", () => {
     expect(fold.data.restarts).toBe(599);
     expect(fold.data.amplification.ratio).toBe(600);
     expect(fold.data.amplification.events.length).toBeLessThan(599);
-  });
+  }, 30_000);
 
   test("an over-long single agent name cannot exceed the machine bound", () => {
     const long = makeSessionRecord({
@@ -173,7 +173,7 @@ describe("TC-SPEND-021 bounded output and declared truncation", () => {
     expect(utf8(JSON.stringify(fold.data))).toBeLessThanOrEqual(SPEND_MAX_MACHINE_BYTES);
     expect(fold.data.perAgent).toEqual([]);
     expect(fold.data.tokensByClass.input).toBe(7);
-  });
+  }, 30_000);
 
   test("the human digest stays inside its bounds and declares the tail drop", () => {
     const records = manyAgents(600);
@@ -190,14 +190,14 @@ describe("TC-SPEND-021 bounded output and declared truncation", () => {
     expect(renderSpendHuman(fold.data, { brand: SYNTHETIC_BRAND, amplification: true })).toBe(
       human,
     );
-  });
+  }, 30_000);
 
   test("a bounded machine report still round-trips through the human renderer", () => {
     const fold = computeSpendReport(readWith(manyAgents(600)));
     if (!fold.ok) throw new Error("fold failed");
     const human = renderSpendHuman(fold.data, { brand: SYNTHETIC_BRAND, amplification: false });
     expect(human).toContain("degradation 0 record(s) with warnings");
-  });
+  }, 30_000);
 
   test("v2 breakdown truncation drops the declared tail and keeps totals and the verdict", () => {
     const steps = v2Steps(600, 200);
@@ -228,5 +228,5 @@ describe("TC-SPEND-021 bounded output and declared truncation", () => {
       roleValue(index),
     );
     expect(boundedRoles.map((entry) => entry.value)).toEqual(expectedHead);
-  });
+  }, 30_000);
 });

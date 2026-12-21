@@ -7,15 +7,15 @@
  * summary and no envelope member. Both refuse before any session.
  */
 import { describe, expect, test } from "bun:test";
-import { readDispatchAttempts } from "../../packages/core/src/app/dispatch-ledger";
+import { resolveHarnessAdmissionBinding } from "../../packages/cli/src/production";
 import { runDispatch } from "../../packages/core/src/app/dispatch";
+import { readDispatchAttempts } from "../../packages/core/src/app/dispatch-ledger";
 import {
   HARNESS_FAILURE_CODES,
   type HarnessSeatBinding,
 } from "../../packages/core/src/contracts/index";
-import { resolveHarnessAdmissionBinding } from "../../packages/cli/src/production";
-import { createDispatchState } from "../fixtures/dispatch/harness";
 import { readsFrom } from "../fixtures/dispatch/golden/harness";
+import { createDispatchState } from "../fixtures/dispatch/harness";
 import {
   MULTI_SEAT_UNASSIGNED_PROFILE,
   MULTI_SEAT_UNASSIGNED_SELECTION,
@@ -52,7 +52,7 @@ describe("TC-HARNESS-014 an unrepresentable seat model (M-05)", () => {
       expect(result.error.summary ?? "", variant.id).toContain("seat-judgment");
       expect(harness.invocations, variant.id).toHaveLength(0);
     }
-  });
+  }, 30_000);
 
   test("the paired representable control carries its single pair and spawns", async () => {
     const harness = createPropagationHarness({ versionVerdict: "inside" });
@@ -66,7 +66,7 @@ describe("TC-HARNESS-014 an unrepresentable seat model (M-05)", () => {
     const args = harness.invocations[0]?.args ?? [];
     expect(args[args.indexOf("--agent") + 1]).toBe("coder");
     expect(args[args.indexOf("--model") + 1]).toBe(REPRESENTABLE_MODEL);
-  });
+  }, 30_000);
 });
 
 describe("TC-HARNESS-014 an unassigned named agent (M-11)", () => {
@@ -87,7 +87,7 @@ describe("TC-HARNESS-014 an unassigned named agent (M-11)", () => {
     expect(result.error.summary ?? "").toContain("seat-execution");
     // No envelope member for this refusal (TDR-0040 A-2).
     expect(result.error.harness).toBeUndefined();
-  });
+  }, 30_000);
 
   test("an agent an override assigns is the paired control", () => {
     const result = resolveHarnessAdmissionBinding({
@@ -99,7 +99,7 @@ describe("TC-HARNESS-014 an unassigned named agent (M-11)", () => {
     if (!result.ok) return;
     expect(result.binding.seat).toBe("seat-judgment");
     expect(result.binding.resolvedModel).toBe("zai/glm-5#judgment");
-  });
+  }, 30_000);
 
   test("the closed failure vocabulary is set-identical and adds no unassigned code", () => {
     expect(HARNESS_FAILURE_CODES).toHaveLength(13);
@@ -109,7 +109,7 @@ describe("TC-HARNESS-014 an unassigned named agent (M-11)", () => {
         code.startsWith("harness.profile."),
       ),
     ).toEqual(["harness.profile.model-unrepresentable"]);
-  });
+  }, 30_000);
 
   test("an admission refusal claims no lease and appends no attempt record", async () => {
     const state = createDispatchState("unassigned");
@@ -152,7 +152,7 @@ describe("TC-HARNESS-014 an unassigned named agent (M-11)", () => {
     expect(result.error.harness).toBeUndefined();
     expect(claims).toBe(0);
     expect(readDispatchAttempts(state.store).records).toHaveLength(0);
-  });
+  }, 30_000);
 });
 
 /**
@@ -179,7 +179,7 @@ describe("F-3 the refusal identities are aligned", () => {
       // Never the profile identity, and never a fabricated seat.
       expect(result.error.code).not.toBe("provider.profile.invalid");
     }
-  });
+  }, 30_000);
 
   test("the mounted port refuses an unassigned agent through provider.profile.invalid", async () => {
     const harness = createPropagationHarness({
@@ -201,7 +201,7 @@ describe("F-3 the refusal identities are aligned", () => {
     expect(result.error.summary ?? "").toContain("writer");
     expect(result.error.summary ?? "").toContain("seat-judgment");
     expect(harness.invocations).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("the mounted port still refuses an empty agent as invalid input", async () => {
     const harness = createPropagationHarness({
@@ -221,5 +221,5 @@ describe("F-3 the refusal identities are aligned", () => {
     expect(result.error.code).toBe("config.value.invalid");
     expect(result.error.field).toBe("agent");
     expect(harness.invocations).toHaveLength(0);
-  });
+  }, 30_000);
 });

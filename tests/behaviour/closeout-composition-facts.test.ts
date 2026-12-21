@@ -10,16 +10,22 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 
 setDefaultTimeout(120_000);
+
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  createCloseoutComposition,
-  createCloseoutCommandRuntime,
-} from "../../packages/cli/src/edge";
+  createBunSqliteStoreOpener,
+  createOpencodeTelemetryExtractor,
+} from "../../packages/adapters/src/harness/index";
 import { createCloseoutCommandDefinition } from "../../packages/cli/src/commands/closeout";
+import {
+  createCloseoutCommandRuntime,
+  createCloseoutComposition,
+} from "../../packages/cli/src/edge";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
+import { appendDispatchAttempt } from "../../packages/core/src/app/dispatch-ledger";
 import {
   CLOSEOUT_MAX_MACHINE_BYTES,
   type HarnessSettings,
@@ -43,16 +49,11 @@ import {
   WORK_ITEM_REF,
 } from "../fixtures/closeout/harness";
 import { createTempRepo } from "../fixtures/closeout/temp-git";
+import { buildAttempts, eligibleSpecs } from "../fixtures/dispatch/evidence-windows";
 import {
   buildOpencodeStore,
   WORK_ITEM_REF as HARNESS_REF,
 } from "../fixtures/harness/opencode-store/build";
-import { appendDispatchAttempt } from "../../packages/core/src/app/dispatch-ledger";
-import {
-  createBunSqliteStoreOpener,
-  createOpencodeTelemetryExtractor,
-} from "../../packages/adapters/src/harness/index";
-import { buildAttempts, eligibleSpecs } from "../fixtures/dispatch/evidence-windows";
 import { makeIdentity, openStore, removeRoot } from "../fixtures/state/harness";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
@@ -322,7 +323,7 @@ describe("closeout production composition facts", () => {
     } finally {
       fixture.cleanup();
     }
-  });
+  }, 30_000);
 
   test("production thread authorship leaves a human thread unresolved", async () => {
     const fixture = makeFixture({
@@ -364,7 +365,7 @@ describe("closeout production composition facts", () => {
     } finally {
       fixture.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the production retro read reports collected and never writes the registry", async () => {
     const fixture = makeFixture({ harness: "claude-code", retroRun: true });
@@ -380,7 +381,7 @@ describe("closeout production composition facts", () => {
     } finally {
       fixture.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the production retro read reports pending when no change-level run exists", async () => {
     const fixture = makeFixture({ harness: "claude-code" });
@@ -392,7 +393,7 @@ describe("closeout production composition facts", () => {
     } finally {
       fixture.cleanup();
     }
-  });
+  }, 30_000);
 
   test("real state records and producer keys yield zero capsule-event-gap residue", async () => {
     const fixture = makeFixture({ harness: "claude-code" });
@@ -493,7 +494,7 @@ describe("closeout production composition facts", () => {
     } finally {
       fixture.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a dirty worktree refuses removal and retains it", async () => {
     const fixture = makeFixture({ dirtyWorktree: true, harness: "claude-code" });
@@ -507,7 +508,7 @@ describe("closeout production composition facts", () => {
     } finally {
       fixture.cleanup();
     }
-  });
+  }, 30_000);
 
   test("an unreadable harness store is a non-gating extraction failure, not an attribution gap", async () => {
     // GH-335 F-6: attribution comes from the recorded attempts, so an unreadable
@@ -532,7 +533,7 @@ describe("closeout production composition facts", () => {
     } finally {
       fixture.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a store session outside the held union is not attributed and is not a gap", async () => {
     // GH-335 DM-8: attribution is the union the recorded attempts hold, so a
@@ -551,7 +552,7 @@ describe("closeout production composition facts", () => {
     } finally {
       fixture.cleanup();
     }
-  });
+  }, 30_000);
 
   test("an empty held-identity union is the declared attribution gap, and no harness is a no-op", async () => {
     // GH-335 AC-F5-5: with a harness configured, a work item whose recorded
@@ -575,5 +576,5 @@ describe("closeout production composition facts", () => {
     } finally {
       gap.cleanup();
     }
-  });
+  }, 30_000);
 });

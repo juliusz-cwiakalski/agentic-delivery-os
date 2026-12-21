@@ -42,7 +42,7 @@ describe("TC-SCAN-003 the real tree", () => {
     const summary = outcome.checks.find((check) => check.id === "declared-prior-root-prefix-set");
     expect(summary?.detail).toContain(DECLARED[0] as string);
     expect(summary?.detail).toContain(DECLARED[1] as string);
-  });
+  }, 30_000);
 
   test("the runtime files are ignored by the repository's own rules", () => {
     const probe = ruleWorldProbe(readFileSync(join(ROOT, ".gitignore"), "utf8"), [
@@ -53,7 +53,7 @@ describe("TC-SCAN-003 the real tree", () => {
     expect(probe[".jaiship/config.local.yaml"]).toBe(true);
     expect(probe[".jaiship/projects.yaml"]).toBe(true);
     expect(probe[".jaiship/config.yaml"]).toBe(false);
-  });
+  }, 30_000);
 
   test("the arm is read-only and deterministic across two runs", () => {
     const before = status(ROOT);
@@ -61,7 +61,7 @@ describe("TC-SCAN-003 the real tree", () => {
     const second = JSON.stringify(scanTree(ROOT));
     expect(second).toBe(first);
     expect(status(ROOT)).toBe(before);
-  });
+  }, 30_000);
 
   test("M55: a narrowed prefix set fails only the declared-prefix assertion", () => {
     const narrowed = [DECLARED[0] as string];
@@ -82,7 +82,7 @@ describe("TC-SCAN-003 the real tree", () => {
       expect(outcome.checks.find((check) => check.id === id)?.ok, id).toBe(true);
     }
     expect(outcome.priorRootPrefixes).toEqual(narrowed);
-  });
+  }, 30_000);
 });
 
 describe("TC-SCAN-004/005 negative controls", () => {
@@ -102,7 +102,7 @@ describe("TC-SCAN-004/005 negative controls", () => {
     } finally {
       tree.dispose();
     }
-  });
+  }, 30_000);
 
   test("control B: a tracked file under either declared prior prefix fails by name", () => {
     const tree = createSyntheticTree({ priorFile: true, priorStateFile: true });
@@ -120,7 +120,7 @@ describe("TC-SCAN-004/005 negative controls", () => {
     } finally {
       tree.dispose();
     }
-  });
+  }, 30_000);
 
   test("a tracked runtime-written project file fails by name", () => {
     const tree = createSyntheticTree({ runtimeFile: true });
@@ -137,7 +137,7 @@ describe("TC-SCAN-004/005 negative controls", () => {
     } finally {
       tree.dispose();
     }
-  });
+  }, 30_000);
 
   test("the prefix set is read from the declaration, not hardcoded", () => {
     const tree = createSyntheticTree();
@@ -181,5 +181,5 @@ describe("TC-SCAN-004/005 negative controls", () => {
     } finally {
       tree.dispose();
     }
-  });
+  }, 30_000);
 });

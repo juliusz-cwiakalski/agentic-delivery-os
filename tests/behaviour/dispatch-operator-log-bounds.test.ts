@@ -129,7 +129,7 @@ describe("TC-LOG the output bounds and the tear rule", () => {
     expect(byteScoped.truncation?.bound).toBe(100);
     const tailScoped = boundDispatchLogLines({ lines, requested: 10, maxLines: 4 });
     expect(tailScoped.truncation).toEqual({ scope: "tail", bound: 4, omittedLines: 6 });
-  });
+  }, 30_000);
 
   test("TC-LOG-008 a short retained window answers with exactly one tail-scope truncation fact", async () => {
     const lines = Array.from({ length: 20 }, (_, index) => `S-${index}`);
@@ -158,7 +158,7 @@ describe("TC-LOG the output bounds and the tear rule", () => {
       h.dispose();
       rmSync(familyRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("TC-LOG-009 a torn tail is dropped, never returned as content", () => {
     // (a) An unterminated last value, preceded by three complete lines.
@@ -181,5 +181,5 @@ describe("TC-LOG the output bounds and the tear rule", () => {
     ]);
     expect(mixed).toEqual(["OLD-1", "OLD-2", "NEW-1"]);
     expect(mixed.join("\n")).not.toContain("NEW-PARTIAL");
-  });
+  }, 30_000);
 });

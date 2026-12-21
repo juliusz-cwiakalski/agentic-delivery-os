@@ -219,6 +219,13 @@
       "reason": "The append-only capsule records tool-written base-leg gate.run error results embedding the host worktree path."
     },
     {
+      "id": "gh-614-capsule-obligation-run-paths",
+      "kind": "file",
+      "path": "doc/changes/2026-12/2026-12-19--GH-614--gate-battery-bound-and-timed-out-record/events.jsonl",
+      "rules": ["private.absolute-user-path"],
+      "reason": "The GH-614 capsule records tool-written candidate gate.run results whose unresolved-import output quotes the invoking developer host path; the verify identity writes the capsule, so it cannot be redacted without rewriting tool-written state. Scoped to this one rule and this one file."
+    },
+    {
       "id": "gh-616-capsule-obligation-run-paths",
       "kind": "file",
       "path": "doc/changes/2026-12/2026-12-19--GH-616--step-done-fence-wait-lift/events.jsonl",
@@ -231,6 +238,13 @@
       "path": "doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/events.jsonl",
       "rules": ["private.absolute-user-path"],
       "reason": "The append-only capsule records tool-written base-leg gate.run error results embedding the host worktree path."
+    },
+    {
+      "id": "gh-615-capsule-obligation-run-paths",
+      "kind": "file",
+      "path": "doc/changes/2026-12/2026-12-19--GH-615--gate-battery-wall-clock-budgets/events.jsonl",
+      "rules": ["private.absolute-user-path"],
+      "reason": "The GH-615 capsule records tool-written obligation base-leg gate.run error results whose Bun output quotes the invoking developer host path; the verify identity writes the capsule, so it cannot be redacted without rewriting tool-written state. Scoped to this one rule and this one file."
     }
   ],
   "exclusions": [

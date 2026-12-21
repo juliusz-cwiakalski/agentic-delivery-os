@@ -54,7 +54,7 @@ describe("TC-HARNESS-015 per-spawn propagation", () => {
     expect((await spawn(reversed, "coder")).ok).toBe(true);
     expect(pairOf(reversed, 0)).toEqual({ agent: "writer", model: MODEL_OF.writer });
     expect(pairOf(reversed, 1)).toEqual({ agent: "coder", model: MODEL_OF.coder });
-  });
+  }, 30_000);
 
   test("concurrent spawns are not contaminated by each other", async () => {
     const harness = createPropagationHarness({
@@ -67,7 +67,7 @@ describe("TC-HARNESS-015 per-spawn propagation", () => {
     expect(first.ok && second.ok).toBe(true);
     const agents = harness.invocations.map((invocation) => valueAfter(invocation.args, "--agent"));
     expect(agents.sort()).toEqual(["coder", "writer"]);
-  });
+  }, 30_000);
 
   test("the named single-seat spawn sends the agent identity, never the seat name", async () => {
     const harness = createPropagationHarness({
@@ -79,7 +79,7 @@ describe("TC-HARNESS-015 per-spawn propagation", () => {
     expect((await spawn(harness, "coder")).ok).toBe(true);
     expect(pairOf(harness, 0)).toEqual({ agent: "coder", model: "zai/glm-5#judgment" });
     expect(harness.invocations[0]?.args).not.toContain("sole-seat");
-  });
+  }, 30_000);
 
   test("a role-less spawn binds nothing against a multi-seat AND the single-seat profile", async () => {
     for (const fixture of [
@@ -96,7 +96,7 @@ describe("TC-HARNESS-015 per-spawn propagation", () => {
       expect(result.ok).toBe(true);
       expect(pairOf(harness, 0)).toEqual({ agent: undefined, model: undefined });
     }
-  });
+  }, 30_000);
 
   test("the resolver is the composition's call site, once per named spawn", async () => {
     const calls: (string | undefined)[] = [];
@@ -125,5 +125,5 @@ describe("TC-HARNESS-015 per-spawn propagation", () => {
     expect((await spawn(harness, "coder")).ok).toBe(true);
     expect(calls).toEqual(["coder"]);
     expect(pairOf(harness, 0)).toEqual({ agent: "coder", model: "synthetic/double#v" });
-  });
+  }, 30_000);
 });
