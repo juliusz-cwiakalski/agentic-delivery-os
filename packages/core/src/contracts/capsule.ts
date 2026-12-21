@@ -236,15 +236,7 @@ export const CAPSULE_PAYLOAD_FIELDS = {
   // step records one typed outcome with its tag, layer and refusal details.
   "archive.created": {
     required: ["outcome"],
-    optional: [
-      "tagName",
-      "targetSha",
-      "layer",
-      "findingClass",
-      "path",
-      "reason",
-      "commitCount",
-    ],
+    optional: ["tagName", "targetSha", "layer", "findingClass", "path", "reason", "commitCount"],
   },
 } as const;
 

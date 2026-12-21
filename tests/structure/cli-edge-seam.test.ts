@@ -566,9 +566,7 @@ describe("TC-BOUND-002 GH-179 command composition and edge ownership", () => {
       }
       return names;
     };
-    expect(exported(`${CLI_DIR}/commands/archive.ts`)).toEqual([
-      "createArchiveCommandDefinition",
-    ]);
+    expect(exported(`${CLI_DIR}/commands/archive.ts`)).toEqual(["createArchiveCommandDefinition"]);
     expect(exported(`${CLI_DIR}/commands/blockers.ts`)).toEqual([
       "createBlockersCommandDefinition",
     ]);

@@ -35,4 +35,9 @@ const archiveOutcome: ArchiveTagOutcome = "already-present";
 // @ts-expect-error reason: skipped is a landing outcome, not a closed adapter archive-tag read-back outcome
 export const skippedArchiveOutcome: ArchiveTagOutcome = "skipped";
 
-export type Probes = [typeof declared, typeof undeclared, typeof everyCarrier, typeof archiveOutcome];
+export type Probes = [
+  typeof declared,
+  typeof undeclared,
+  typeof everyCarrier,
+  typeof archiveOutcome,
+];

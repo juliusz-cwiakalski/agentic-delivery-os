@@ -6848,9 +6848,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const value = result.stdout.trim();
       return result.status === 0 && value.length > 0 ? value : undefined;
     };
-    const readArchiveTaggerFromGit = (
-      input: { readonly mergedAt: string },
-    ): { readonly name: string; readonly email: string; readonly date: string } | undefined => {
+    const readArchiveTaggerFromGit = (input: {
+      readonly mergedAt: string;
+    }): { readonly name: string; readonly email: string; readonly date: string } | undefined => {
       const name = archiveGitConfig("user.name");
       const email = archiveGitConfig("user.email");
       if (name === undefined || email === undefined) return undefined;
@@ -6868,8 +6868,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     ): string | undefined => {
       if (baseSha !== undefined && resolveGitCommitSha(baseSha) !== undefined) return baseSha;
       if (baseRef === undefined) return undefined;
-      const direct =
-        resolveGitCommitSha(`refs/heads/${baseRef}`) ?? resolveGitCommitSha(baseRef);
+      const direct = resolveGitCommitSha(`refs/heads/${baseRef}`) ?? resolveGitCommitSha(baseRef);
       if (direct !== undefined) return direct;
       const mergedBase = processGitRunner("git", ["merge-base", baseRef, headSha], { cwd });
       const sha = mergedBase.stdout.trim();
@@ -6878,7 +6877,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const readArchiveBranchLog = (
       baseSha: string | undefined,
       headSha: string | undefined,
-    ): { readonly steps: readonly MessageLandingStep[]; readonly commitCount: number } | undefined => {
+    ):
+      | { readonly steps: readonly MessageLandingStep[]; readonly commitCount: number }
+      | undefined => {
       if (baseSha === undefined || headSha === undefined) return undefined;
       const result = processGitRunner(
         "git",
@@ -6910,7 +6911,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       readonly baseRef: string;
       readonly headSha: string;
     }): Promise<
-      | { readonly ok: true; readonly findings: readonly import("@delivery-os/core/contracts").CommitSafetyFinding[] }
+      | {
+          readonly ok: true;
+          readonly findings: readonly import("@delivery-os/core/contracts").CommitSafetyFinding[];
+        }
       | { readonly ok: false; readonly code: string; readonly detail?: string }
     > => {
       const baseSha = resolveBaseShaFor(input.baseRef, undefined, input.headSha);
@@ -7024,7 +7028,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       readonly findingClass?: string;
       readonly path?: string;
     }): Promise<
-      { readonly ok: true; readonly itemRef?: string } | { readonly ok: false; readonly code: string }
+      | { readonly ok: true; readonly itemRef?: string }
+      | { readonly ok: false; readonly code: string }
     > => {
       const read = changeArm.read(input.changeRef);
       if (!read.ok) return { ok: false, code: read.code };
@@ -7057,16 +7062,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         idempotencyKey,
         generatedBy: "archive merge@0.1.0",
         mutate: (current) => ({
-          ...addOpenItem(
-            { ...current, generatedBy: "archive merge@0.1.0" },
-            "questions",
-            {
-              ref: itemRef,
-              text: input.text,
-              owner: "owner",
-              askedAt: nowIso(),
-            },
-          ),
+          ...addOpenItem({ ...current, generatedBy: "archive merge@0.1.0" }, "questions", {
+            ref: itemRef,
+            text: input.text,
+            owner: "owner",
+            askedAt: nowIso(),
+          }),
           receipt: { key: idempotencyKey, outcome: "applied" as const },
         }),
         message,
@@ -7103,11 +7104,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const parsed = Date.parse(`${raw}T00:00:00.000Z`);
         return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString();
       }
-      const resolved = processGitRunner(
-        "git",
-        ["show", "-s", "--format=%cI", raw],
-        { cwd },
-      );
+      const resolved = processGitRunner("git", ["show", "-s", "--format=%cI", raw], { cwd });
       if (resolved.status !== 0) return undefined;
       const parsed = Date.parse(resolved.stdout.trim());
       return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString();
@@ -7164,7 +7161,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       readonly targetSha?: string;
       readonly reason?: string;
       readonly layer?: string;
-    }): { readonly outcome: string; readonly tagName?: string; readonly targetSha?: string; readonly reason?: string; readonly layer?: string } => ({
+    }): {
+      readonly outcome: string;
+      readonly tagName?: string;
+      readonly targetSha?: string;
+      readonly reason?: string;
+      readonly layer?: string;
+    } => ({
       outcome: input.outcome,
       ...(input.tagName === undefined ? {} : { tagName: input.tagName }),
       ...(input.targetSha === undefined ? {} : { targetSha: input.targetSha }),
@@ -7285,8 +7288,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       };
     };
 
-    const mergeLanding = (input: MergeDeliveryRequestInput) =>
-      mergeLandingFor(undefined, input);
+    const mergeLanding = (input: MergeDeliveryRequestInput) => mergeLandingFor(undefined, input);
 
     // The merge git seam is built once so the resolution's bounded record read
     // and the transaction's mutation seam share the one injected child runner.
@@ -7338,8 +7340,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         if (!configuration.ok) return undefined;
         return configuration.origins["archive.enabled"]?.layer;
       },
-      appendArchiveEvent: (input) =>
-        appendArchiveEventFor(input.changeRef, input),
+      appendArchiveEvent: (input) => appendArchiveEventFor(input.changeRef, input),
       publishOwnerBlocker: (input) => publishArchiveOwnerBlocker(input),
       scanBranchCommits: (input) => scanBranchCommitsFromGit(input),
       archiveTag: (input) => client.archiveTag(input),
@@ -7466,8 +7467,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
       const item = discovered.items.find(
         (candidate) =>
-          candidate.changeRef === changeRef ||
-          candidate.sourceBranch?.split("/")[1] === changeRef,
+          candidate.changeRef === changeRef || candidate.sourceBranch?.split("/")[1] === changeRef,
       );
       if (item === undefined) {
         return {

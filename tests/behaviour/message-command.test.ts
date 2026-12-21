@@ -336,11 +336,7 @@ describe("GH-546 TC-01 archive.tag message command", () => {
     expect(templates[0]?.id).toBe("archive.tag.v1");
     expect(templates[0]?.channel).toBe("tag");
     expect(templates[0]?.layer).toBe("repository-committed");
-    expect(templates[0]?.declaringLayers).toEqual([
-      "shipped",
-      "product",
-      "repository-committed",
-    ]);
+    expect(templates[0]?.declaringLayers).toEqual(["shipped", "product", "repository-committed"]);
     const layerList = shown.layers as readonly {
       layer: string;
       templates: readonly string[];
@@ -359,9 +355,12 @@ describe("GH-546 TC-01 archive.tag message command", () => {
       "archive.tag.v1": { subject: { summary: [{ from: "landing.tagName" }] } },
     });
 
-    const human = await runCliMessage(["message", "show", "archive.tag", "--effective", "--layers"], {
-      readTemplates: layers.readTemplates,
-    });
+    const human = await runCliMessage(
+      ["message", "show", "archive.tag", "--effective", "--layers"],
+      {
+        readTemplates: layers.readTemplates,
+      },
+    );
     expect(human.exitCode).toBe(0);
     expect(human.stdout).toContain("repository-committed");
     expect(human.stdout).toContain("archive.tag.v1");

@@ -168,10 +168,7 @@ export const archiveOutcomeFromTagResult = (
 });
 
 /** The tagger identity with the landing instant as its date. */
-export const archiveTaggerAt = (
-  tagger: ArchiveTagTagger,
-  mergedAt: string,
-): ArchiveTagTagger => ({
+export const archiveTaggerAt = (tagger: ArchiveTagTagger, mergedAt: string): ArchiveTagTagger => ({
   name: tagger.name,
   email: tagger.email,
   date: tagger.date ?? mergedAt,

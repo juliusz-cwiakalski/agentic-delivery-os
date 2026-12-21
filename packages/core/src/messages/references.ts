@@ -60,10 +60,7 @@ export const MESSAGE_TRAILER_SOURCES: Readonly<Record<string, MessageTrailerSour
 };
 
 /** Wrap one tag-channel trailer line onto two-space-indented continuations. */
-export const wrapTagTrailerLine = (
-  line: string,
-  maxWidth: number,
-): readonly string[] => {
+export const wrapTagTrailerLine = (line: string, maxWidth: number): readonly string[] => {
   const cap = Math.max(1, Math.trunc(maxWidth));
   if (line.length <= cap) return [line];
   const separator = line.indexOf(":");

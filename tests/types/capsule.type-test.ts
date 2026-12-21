@@ -29,14 +29,7 @@ type UnknownWriterIsRejected = Expect<Equal<"agent" extends CapsuleWriter ? true
 type WriterUnion = Expect<
   Equal<
     CapsuleWriter,
-    | "phase"
-    | "commit"
-    | "verify"
-    | "closeout"
-    | "contract"
-    | "step"
-    | "review"
-    | "archive"
+    "phase" | "commit" | "verify" | "closeout" | "contract" | "step" | "review" | "archive"
   >
 >;
 

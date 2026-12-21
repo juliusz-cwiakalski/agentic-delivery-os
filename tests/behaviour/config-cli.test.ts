@@ -594,9 +594,12 @@ describe("GH-546 archive config inspection through the config CLI", () => {
     expect(defaultData.data.value).toBe(true);
     expect(defaultData.data.origin.startsWith("layer=defaults")).toBe(true);
 
-    const disabled = await run(["get", "archive.enabled", "--show-origin", "--project-root", REPO, "--json"], {
-      contents: committed("archive:\n  enabled: false\n"),
-    });
+    const disabled = await run(
+      ["get", "archive.enabled", "--show-origin", "--project-root", REPO, "--json"],
+      {
+        contents: committed("archive:\n  enabled: false\n"),
+      },
+    );
     expect(disabled.exitCode).toBe(0);
     const disabledData = JSON.parse(disabled.stdout) as {
       data: { key: string; value: boolean; origin: string };

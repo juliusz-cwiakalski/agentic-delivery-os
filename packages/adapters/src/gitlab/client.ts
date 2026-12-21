@@ -396,12 +396,11 @@ export const createGitLabClient = (options: GitLabClientOptions): GitLabClient =
   ): Promise<ProviderReadResult<LandedRequestPage>> => {
     const sinceMs = Date.parse(query.since);
     if (Number.isNaN(sinceMs)) {
-      return providerPayloadFailure(`GitLab discovery since is not a valid timestamp: ${query.since}`);
+      return providerPayloadFailure(
+        `GitLab discovery since is not a valid timestamp: ${query.since}`,
+      );
     }
-    const perPage = Math.min(
-      Math.max(1, Math.trunc(query.perPage)),
-      ARCHIVE_BACKFILL_PAGE_SIZE,
-    );
+    const perPage = Math.min(Math.max(1, Math.trunc(query.perPage)), ARCHIVE_BACKFILL_PAGE_SIZE);
     const page = Math.max(1, Math.trunc(query.page));
     const response = await get(
       `/api/v4/projects/${project}/merge_requests?state=merged&order_by=updated_at&sort=desc&per_page=${encodeURIComponent(String(perPage))}&page=${encodeURIComponent(String(page))}&updated_after=${encodeURIComponent(query.since)}`,

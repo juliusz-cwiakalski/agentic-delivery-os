@@ -108,18 +108,12 @@
     {
       "family": "step",
       "phrase": "step handover",
-      "requires": [
-        "--phase",
-        "--handover"
-      ]
+      "requires": ["--phase", "--handover"]
     },
     {
       "family": "lint",
       "phrase": "lint change",
-      "requires": [
-        "--open-items",
-        "--pm-notes"
-      ]
+      "requires": ["--open-items", "--pm-notes"]
     },
     {
       "family": "lint",
@@ -129,33 +123,22 @@
     {
       "family": "spend",
       "phrase": "spend change",
-      "requires": [
-        "--by"
-      ]
+      "requires": ["--by"]
     },
     {
       "family": "state",
       "phrase": "state migrate",
-      "requires": [
-        "--dry-run",
-        "--from-file"
-      ]
+      "requires": ["--dry-run", "--from-file"]
     },
     {
       "family": "verify",
       "phrase": "verify gate-run",
-      "requires": [
-        "--tier",
-        "--head"
-      ]
+      "requires": ["--tier", "--head"]
     },
     {
       "family": "archive",
       "phrase": "archive backfill",
-      "requires": [
-        "--since",
-        "--apply"
-      ]
+      "requires": ["--since", "--apply"]
     }
   ]
 }

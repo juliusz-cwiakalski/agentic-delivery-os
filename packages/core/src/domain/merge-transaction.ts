@@ -421,16 +421,16 @@ export type MergeTransactionPorts = {
   /** The landing actor tagger identity resolved from the checkout. */
   readonly readArchiveTagger?: (input: {
     readonly mergedAt: string;
-  }) =>
-    | Promise<ArchiveTagTagger | undefined>
-    | ArchiveTagTagger
-    | undefined;
+  }) => Promise<ArchiveTagTagger | undefined> | ArchiveTagTagger | undefined;
   /** The optional tag signer seam; required only when `archive.sign` is true. */
   readonly signArchiveTag?: (input: {
     readonly message: string;
     readonly tagger: ArchiveTagTagger;
   }) =>
-    | Promise<{ readonly ok: true; readonly message: string } | { readonly ok: false; readonly code: string }>
+    | Promise<
+        | { readonly ok: true; readonly message: string }
+        | { readonly ok: false; readonly code: string }
+      >
     | { readonly ok: true; readonly message: string }
     | { readonly ok: false; readonly code: string };
 };
@@ -2102,10 +2102,7 @@ export const runMergeTransaction = async (input: {
       await recordArchiveEvent(report);
       return { report, status: "skipped", allowDelete: true };
     }
-    if (
-      ports.appendArchiveEvent === undefined ||
-      ports.publishOwnerBlocker === undefined
-    ) {
+    if (ports.appendArchiveEvent === undefined || ports.publishOwnerBlocker === undefined) {
       return {
         report: { outcome: "refused", reason: "archive-ports-unavailable" },
         status: "failed",

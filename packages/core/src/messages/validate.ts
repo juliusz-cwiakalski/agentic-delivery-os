@@ -127,7 +127,8 @@ export const validateRenderedMessage = (
           `the trailer key ${key} is outside the tag field vocabulary`,
         );
       }
-      if (value.length === 0) fail("message.trailer.empty", `the trailer ${key} has an empty value`);
+      if (value.length === 0)
+        fail("message.trailer.empty", `the trailer ${key} has an empty value`);
       if (line.length > tagLineMax) {
         fail(
           "message.line.too-long",
@@ -182,16 +183,23 @@ export const validateRenderedMessage = (
     if (refsLine === undefined) {
       fail("message.refs.missing", "the message carries no Refs trailer");
     } else if (refsLine.slice("Refs: ".length).trim() !== context.references.changeRef) {
-      fail("message.refs.missing", `Refs must equal the change ref ${context.references.changeRef}`);
+      fail(
+        "message.refs.missing",
+        `Refs must equal the change ref ${context.references.changeRef}`,
+      );
     }
     for (const line of trailerLines) {
       const separator = line.indexOf(":");
       const key = separator === -1 ? line : line.slice(0, separator);
       const value = separator === -1 ? "" : line.slice(separator + 1).trim();
       if (!(MESSAGE_TRAILER_KEYS as readonly string[]).includes(key)) {
-        fail("message.template.trailer.unknown", `the trailer key ${key} is outside the vocabulary`);
+        fail(
+          "message.template.trailer.unknown",
+          `the trailer key ${key} is outside the vocabulary`,
+        );
       }
-      if (value.length === 0) fail("message.trailer.empty", `the trailer ${key} has an empty value`);
+      if (value.length === 0)
+        fail("message.trailer.empty", `the trailer ${key} has an empty value`);
       if (line.length > MESSAGE_GLOBAL_LIMITS.trailerLineMax) {
         fail("message.line.too-long", `the trailer line is ${line.length} characters`);
       }

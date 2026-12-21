@@ -1767,10 +1767,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
         "--context <file|->",
         "The delivery.message.context.v1 JSON the renderer reads (render only)",
       ],
-      [
-        "--channel <commit|pr|squash|tag>",
-        "The template channel to render; commit when absent",
-      ],
+      ["--channel <commit|pr|squash|tag>", "The template channel to render; commit when absent"],
       ["--effective", "Print the effective template (show only)"],
       ["--layers", "List every declaring layer and the diff it contributes (show only)"],
     ],
@@ -1831,7 +1828,10 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> archive backfill --since <date or ref> [--apply] [--json]",
     ],
     [
-      ["--since <date or ref>", "Include landed requests merged at or after this UTC date or commit ref"],
+      [
+        "--since <date or ref>",
+        "Include landed requests merged at or after this UTC date or commit ref",
+      ],
       ["--apply", "Create the planned archive tags (absent runs dry-run and writes nothing)"],
     ],
     [

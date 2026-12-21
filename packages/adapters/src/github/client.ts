@@ -852,12 +852,11 @@ export const createGitHubClient = (options: GithubClientOptions): GithubClient =
     if (mapFailure !== undefined) return mapFailure;
     const sinceMs = Date.parse(query.since);
     if (Number.isNaN(sinceMs)) {
-      return providerPayloadFailure(`GitHub discovery since is not a valid timestamp: ${query.since}`);
+      return providerPayloadFailure(
+        `GitHub discovery since is not a valid timestamp: ${query.since}`,
+      );
     }
-    const perPage = Math.min(
-      Math.max(1, Math.trunc(query.perPage)),
-      ARCHIVE_BACKFILL_PAGE_SIZE,
-    );
+    const perPage = Math.min(Math.max(1, Math.trunc(query.perPage)), ARCHIVE_BACKFILL_PAGE_SIZE);
     const page = Math.max(1, Math.trunc(query.page));
     const response = await get(
       `${repositoryPath}/pulls?state=closed&sort=updated&direction=desc&per_page=${encodeURIComponent(String(perPage))}&page=${encodeURIComponent(String(page))}`,

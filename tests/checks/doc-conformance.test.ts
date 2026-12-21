@@ -11160,7 +11160,10 @@ const GH546_PAGE_ROWS: readonly Gh546PageRow[] = [
       "branch-deletion",
       "closeout-ready",
     ],
-    stale: ["fifteen-field", "the milestone close sit **inside** the `change-lifecycle` flow as its last two steps"],
+    stale: [
+      "fifteen-field",
+      "the milestone close sit **inside** the `change-lifecycle` flow as its last two steps",
+    ],
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
@@ -11208,7 +11211,12 @@ const GH546_PAGE_ROWS: readonly Gh546PageRow[] = [
       "all eleven operations represented",
       "eleven operations × registered adapters",
     ],
-    stale: ["fifteen ordered steps", "thirty cells", "all ten operations", "exactly ten operations"],
+    stale: [
+      "fifteen ordered steps",
+      "thirty cells",
+      "all ten operations",
+      "exactly ten operations",
+    ],
   },
   {
     page: "doc/spec/features/feature-adapter-reference-behavior.md",
@@ -11231,7 +11239,11 @@ const GH546_PAGE_ROWS: readonly Gh546PageRow[] = [
       "archiveTag",
       "| GitHub | All eleven closed operations | None. |",
     ],
-    stale: ["five supported / five gapped", "All ten closed operations:", "All ten closed operations"],
+    stale: [
+      "five supported / five gapped",
+      "All ten closed operations:",
+      "All ten closed operations",
+    ],
   },
   {
     page: "doc/spec/features/feature-result-contract.md",
@@ -11248,7 +11260,12 @@ const GH546_PAGE_ROWS: readonly Gh546PageRow[] = [
       "| `archive.created` | `outcome` | `tagName`, `targetSha`, `layer`, `findingClass`, `path`, `reason`, `commitCount` |",
       "the `archive` identity appends the `archive.created` archive outcome",
     ],
-    stale: ["Exactly `delivery.capsule.event.v4`", "the v1, v2 and v3 envelopes stay readable", "One of the sixteen closed event kinds", "One of the seven closed writer identities"],
+    stale: [
+      "Exactly `delivery.capsule.event.v4`",
+      "the v1, v2 and v3 envelopes stay readable",
+      "One of the sixteen closed event kinds",
+      "One of the seven closed writer identities",
+    ],
   },
   {
     page: "doc/spec/features/feature-cli-entrypoint.md",
@@ -11281,15 +11298,15 @@ const GH546_PAGE_ROWS: readonly Gh546PageRow[] = [
   },
   {
     page: "doc/spec/features/feature-doctor.md",
-    required: [
-      "forty-third prompt-required family",
-      "the forty-third prompt-required family",
-    ],
+    required: ["forty-third prompt-required family", "the forty-third prompt-required family"],
     stale: ["forty-third and last"],
   },
   {
     page: "doc/spec/features/feature-autonomous-delivery.md",
-    required: ["mounted in production as the forty-third", "prompt-required family with the complete `DoctorComposition`"],
+    required: [
+      "mounted in production as the forty-third",
+      "prompt-required family with the complete `DoctorComposition`",
+    ],
     stale: ["forty-third and last"],
   },
   {
@@ -11384,10 +11401,8 @@ const GH546_ADDED_CHECK_PAGES = [
   "doc/guides/delivery-modes.md",
 ] as const;
 
-const GH546_M6_MESSAGE_PAGE =
-  "doc/planning/oss-tooling/milestones/m6/commands/message.md";
-const GH546_M6_ARCHIVE_PAGE =
-  "doc/planning/oss-tooling/milestones/m6/commands/archive.md";
+const GH546_M6_MESSAGE_PAGE = "doc/planning/oss-tooling/milestones/m6/commands/message.md";
+const GH546_M6_ARCHIVE_PAGE = "doc/planning/oss-tooling/milestones/m6/commands/archive.md";
 const GH546_ARCHIVE_SPEC = "doc/spec/features/feature-archive.md";
 const GH546_CHANGESET = ".changeset/gh-546-archive-landed-change-tag-minor.md";
 

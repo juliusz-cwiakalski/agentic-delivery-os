@@ -35,7 +35,10 @@ import {
 import type { MergeContractMetadataRead } from "../../../packages/core/src/domain/merge-contract-metadata";
 import type { MergeEffectiveGateSet } from "../../../packages/core/src/domain/merge-gate-set";
 import { resolveMergeGateSet } from "../../../packages/core/src/domain/merge-gate-set";
-import type { ArchiveLandingFacts, ArchiveTagTagger } from "../../../packages/core/src/domain/archive";
+import type {
+  ArchiveLandingFacts,
+  ArchiveTagTagger,
+} from "../../../packages/core/src/domain/archive";
 import type {
   MergeArchiveConfig,
   MergeLandResult,

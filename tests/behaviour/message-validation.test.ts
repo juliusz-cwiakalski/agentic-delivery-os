@@ -181,9 +181,7 @@ describe("GH-546 TC-03 tag channel lint and validation", () => {
     const body = overrides.body ?? renderedSuccess?.body ?? "Archive of GH-521";
     const trailerLines = overrides.trailerLines ?? renderedSuccess?.trailerLines ?? [];
     const message =
-      overrides.message ??
-      renderedSuccess?.message ??
-      `${body}\n\n${trailerLines.join("\n")}`;
+      overrides.message ?? renderedSuccess?.message ?? `${body}\n\n${trailerLines.join("\n")}`;
     return validateRenderedMessage({
       context: archiveContext,
       template: tagTemplate,
@@ -275,10 +273,7 @@ describe("GH-546 TC-03 tag channel lint and validation", () => {
     expect(codes(validateTag({ subject: overSubject }))).toContain("message.subject.too-long");
 
     const overField = validateTag({
-      trailerLines: [
-        ...renderedSuccess.trailerLines,
-        `Title: ${"word ".repeat(30)}`.trimEnd(),
-      ],
+      trailerLines: [...renderedSuccess.trailerLines, `Title: ${"word ".repeat(30)}`.trimEnd()],
     });
     expect(codes(overField)).toContain("message.line.too-long");
     const overBody = validateTag({ body: "x".repeat(121) });

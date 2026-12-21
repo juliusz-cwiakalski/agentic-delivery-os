@@ -120,7 +120,9 @@ describe("TC-05 registry and layer resolution", () => {
       },
       {
         layer: "repository-committed",
-        document: document({ "archive.tag.v1": { subject: { summary: [{ from: "landing.tagName" }] } } }),
+        document: document({
+          "archive.tag.v1": { subject: { summary: [{ from: "landing.tagName" }] } },
+        }),
       },
     ]);
     const effective = effectiveTemplate(resolution, "archive.tag", "tag");

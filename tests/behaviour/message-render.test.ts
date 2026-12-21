@@ -194,7 +194,9 @@ describe("GH-546 TC-02 archive.tag.v1 tag channel rendering", () => {
     expect(rendered.subject).not.toContain("feat(");
     expect(rendered.subject.length).toBeLessThanOrEqual(120);
     expect(rendered.message).toBe(
-      [rendered.body, rendered.trailerLines.join("\n")].filter((part) => part.length > 0).join("\n\n"),
+      [rendered.body, rendered.trailerLines.join("\n")]
+        .filter((part) => part.length > 0)
+        .join("\n\n"),
     );
     expect(rendered.message.startsWith("Archive of GH-521\n\n")).toBe(true);
     expect(rendered.message).not.toContain(`\n${rendered.subject}\n`);
@@ -230,7 +232,9 @@ describe("GH-546 TC-02 archive.tag.v1 tag channel rendering", () => {
     expect(lines.some((line) => line.length > 100 && line.length <= 120)).toBe(true);
     expect(lines.some((line) => line.startsWith("  "))).toBe(true);
     for (const line of lines) {
-      expect(/^  /.test(line) ? line.trimStart() : line).not.toContain("Steps: PH-01-S01 PH-02-S01");
+      expect(/^  /.test(line) ? line.trimStart() : line).not.toContain(
+        "Steps: PH-01-S01 PH-02-S01",
+      );
     }
     expect(rendered.message).toContain(`Squash: ${archive.landing?.squashSha}`);
     expect(rendered.message).toContain(`Base: ${archive.landing?.baseSha}`);

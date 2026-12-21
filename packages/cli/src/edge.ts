@@ -643,10 +643,7 @@ import {
   type LintCommandRuntime,
   type LintRegistryRead,
 } from "./commands/lint.js";
-import {
-  type ArchiveCommandRuntime,
-  createArchiveCommandDefinition,
-} from "./commands/archive.js";
+import { type ArchiveCommandRuntime, createArchiveCommandDefinition } from "./commands/archive.js";
 import { createMergeCommandDefinition, type MergeCommandRuntime } from "./commands/merge.js";
 import { createMetricsCommandDefinition, type MetricsCommandRuntime } from "./commands/metrics.js";
 import {
@@ -2108,9 +2105,7 @@ export type MergeCommandComposition = {
    */
   readonly git: GitMergeSeam;
   /** The one composed landing mechanism: the closed provider-side operation. */
-  readonly land: (
-    input: MergeDeliveryRequestInput,
-  ) => Promise<
+  readonly land: (input: MergeDeliveryRequestInput) => Promise<
     | {
         readonly ok: true;
         readonly requestState: string;
@@ -2371,9 +2366,7 @@ export const createMergeCommandRuntime = (
       ...(composition.scanBranchCommits === undefined
         ? {}
         : { scanBranchCommits: composition.scanBranchCommits }),
-      ...(composition.archiveTag === undefined
-        ? {}
-        : { archiveTag: composition.archiveTag }),
+      ...(composition.archiveTag === undefined ? {} : { archiveTag: composition.archiveTag }),
       ...(composition.readArchiveTagger === undefined
         ? {}
         : { readArchiveTagger: composition.readArchiveTagger }),
