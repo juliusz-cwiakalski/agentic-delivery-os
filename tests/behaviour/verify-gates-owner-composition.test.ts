@@ -1,13 +1,25 @@
 /** TC-VGATES-032..034, 048..052, 061 — owner gate and read-only composition. */
 import { describe, expect, test } from "bun:test";
-import { evaluateVerifyGates } from "../../packages/core/src/domain/index";
-import { createVerifyGatesCommandRuntime } from "../../packages/cli/src/edge";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createEnvironmentCredentialPort } from "../../packages/adapters/src/credentials/index";
+import type { VerifyGatesBatteryGuard } from "../../packages/cli/src/commands/verify-gates";
+import {
+  createVerifyGatesCommandRuntime,
+  type VerifyGatesRuntimeOptions,
+} from "../../packages/cli/src/edge";
+import { createVerifyGatesBatteryGuard } from "../../packages/cli/src/production";
 import type {
   ExternalSystemInstance,
   StateStorePort,
 } from "../../packages/core/src/contracts/index";
+import {
+  VERIFY_GATES_BATTERY_DIRECTORY,
+  VERIFY_GATES_BATTERY_GUARD_SCHEMA,
+} from "../../packages/core/src/contracts/index";
+import { evaluateVerifyGates } from "../../packages/core/src/domain/index";
 import { fixtureBrand } from "../fixtures/credentials/cases";
-import { createEnvironmentCredentialPort } from "../../packages/adapters/src/credentials/index";
 import { baseFacts, clone, lifecycle, workItem } from "../fixtures/verify-gates/cases/facts";
 
 const owner = (facts: ReturnType<typeof baseFacts>) => evaluateVerifyGates(facts).gates[3];
@@ -177,5 +189,123 @@ describe("TC-VGATES-051/052 read-only and deterministic", () => {
     const second = JSON.stringify(evaluateVerifyGates(baseFacts()));
     expect(second).toBe(first);
     expect(first).not.toContain("planted-payload-verify-gates-canary");
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-597 — optional batteryGuard seam and production marker composition.     */
+/* ------------------------------------------------------------------------- */
+
+const guardRecorder = (): {
+  readonly guard: VerifyGatesBatteryGuard;
+  readonly calls: Array<{ readonly lane: string; readonly mode: string }>;
+} => {
+  const calls: Array<{ readonly lane: string; readonly mode: string }> = [];
+  return {
+    calls,
+    guard: {
+      acquire: (input) => {
+        calls.push({ lane: input.lane, mode: input.mode });
+        return { ok: true, release: () => {} };
+      },
+    },
+  };
+};
+
+const runtimeOptions = (
+  overrides: Partial<VerifyGatesRuntimeOptions> = {},
+): VerifyGatesRuntimeOptions => ({
+  store: store(),
+  changesDirectory: "/absent",
+  fs: { exists: () => false, readText: () => "", listDirectory: () => [] },
+  repository: {
+    cwd: "/repo",
+    io: repositoryIo("/repo", '[remote "origin"]\nurl = https://github.com/owner/repo.git\n'),
+  },
+  workflow: {
+    baseDirectory: "/repo",
+    fs: { exists: () => false, readText: () => "" },
+  },
+  github: {
+    instance: github("anonymous"),
+    credentials: createEnvironmentCredentialPort({ environment: {}, brand: fixtureBrand }),
+    transport: quietTransport,
+  },
+  ...overrides,
+});
+
+describe("GH-597 TC-09 optional edge seam and production marker composition", () => {
+  test("VerifyGatesRuntimeOptions accepts batteryGuard and the edge exposes it when supplied", () => {
+    const recorded = guardRecorder();
+    const options: VerifyGatesRuntimeOptions = runtimeOptions({ batteryGuard: recorded.guard });
+    const runtime = createVerifyGatesCommandRuntime(options);
+    expect(runtime.batteryGuard).toBe(recorded.guard);
+    const acquired = runtime.batteryGuard?.acquire({ lane: "GH-597", mode: "merge" });
+    expect(acquired).toMatchObject({ ok: true });
+    expect(recorded.calls).toEqual([{ lane: "GH-597", mode: "merge" }]);
+  });
+
+  test("an absent batteryGuard keeps existing runtime literals valid and exposes no guard", () => {
+    const runtime = createVerifyGatesCommandRuntime(runtimeOptions());
+    expect(runtime.batteryGuard).toBeUndefined();
+    expect("batteryGuard" in runtime).toBe(false);
+  });
+
+  test("production.ts composes the guard strictly on roots.projectRoot", () => {
+    const source = readFileSync(join(process.cwd(), "packages/cli/src/production.ts"), "utf8");
+    const spanStart = source.indexOf("const gates = createVerifyGatesCommandRuntime({");
+    expect(spanStart).toBeGreaterThanOrEqual(0);
+    const spanEnd = source.indexOf("const mergeBaseRef", spanStart);
+    expect(spanEnd).toBeGreaterThan(spanStart);
+    const span = source.slice(spanStart, spanEnd);
+    const guardStart = span.indexOf("batteryGuard: createVerifyGatesBatteryGuard({");
+    expect(guardStart).toBeGreaterThanOrEqual(0);
+    const guardEnd = span.indexOf("})", guardStart);
+    expect(guardEnd).toBeGreaterThan(guardStart);
+    const guardSpan = span.slice(guardStart, guardEnd + 2);
+    expect(guardSpan).toContain("projectRoot: roots.projectRoot");
+    expect(guardSpan).toContain("nowMs");
+    expect(guardSpan).not.toContain("changesDirectory");
+    expect(guardSpan).not.toContain("projects/unbound");
+  });
+
+  test("the production guard places markers at <projectRoot>/gate-batteries/<changeRef>.json for project and unbound roots", () => {
+    const root = mkdtempSync(join(tmpdir(), "verify-gates-owner-"));
+    try {
+      const hostRoot = join(root, "host");
+      const projectRoot = join(hostRoot, "projects", "clone-key-1a2b3c4d");
+      const unboundRoot = join(hostRoot, "unbound");
+      const startedAtMs = Date.parse("2026-12-20T10:00:00Z");
+      for (const project of [projectRoot, unboundRoot]) {
+        const guard = createVerifyGatesBatteryGuard({
+          projectRoot: project,
+          nowMs: () => startedAtMs,
+        });
+        const acquired = guard.acquire({ lane: "GH-597", mode: "merge" });
+        expect(acquired.ok).toBe(true);
+        if (!acquired.ok) return;
+        const markerPath = join(project, VERIFY_GATES_BATTERY_DIRECTORY, "GH-597.json");
+        expect(existsSync(markerPath)).toBe(true);
+        expect(JSON.parse(readFileSync(markerPath, "utf8"))).toEqual({
+          schema: VERIFY_GATES_BATTERY_GUARD_SCHEMA,
+          lane: "GH-597",
+          mode: "merge",
+          startedAtMs,
+        });
+        acquired.release();
+        expect(existsSync(markerPath)).toBe(false);
+      }
+      expect(join(projectRoot, VERIFY_GATES_BATTERY_DIRECTORY, "GH-597.json")).toBe(
+        `${hostRoot}/projects/clone-key-1a2b3c4d/gate-batteries/GH-597.json`,
+      );
+      expect(join(unboundRoot, VERIFY_GATES_BATTERY_DIRECTORY, "GH-597.json")).toBe(
+        `${hostRoot}/unbound/gate-batteries/GH-597.json`,
+      );
+      expect(join(unboundRoot, VERIFY_GATES_BATTERY_DIRECTORY, "GH-597.json")).not.toContain(
+        "projects/unbound",
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

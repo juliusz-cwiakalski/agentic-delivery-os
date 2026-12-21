@@ -1,0 +1,30 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-629
+branch: fix/GH-629/context-read-bounded-outbox-tail
+status: PASS
+summary: >-
+  Round 2 is a targeted re-review of the RFIND-04/RFIND-05 remediation delta
+  (contract revision 7, fault set .jaiship/mutation/gh-629-outbox-bounded-fold.yaml
+  commit 0976bae92/ef59b5934, pm-notes completion notes for PH-02/PH-03). The
+  declared fault set has one mutation on the single appendEffectsOnly bounded-fold
+  call literal in packages/core/src/app/outbox.ts and
+  `jaiship obligation mutate GH-629 --id PROOF-03 --fault-set
+  gh-629-outbox-bounded-fold --role reviewer` killed it (status killed, exit 1,
+  evidence 571cd3352108de1a0a7353f6889499ae9772bd59289b6ec035caa14d51d27600).
+  Fresh candidate PROOF-03 PASS 63/63 (evidence
+  b63783f220111c8d1ed1803fb662c7138fd221e857a76bda3270fbc0937c077a); source and
+  tests are unchanged since round 1. RFIND-04 and RFIND-05 are confirmed
+  addressed; no new material finding was introduced by the revision or fault set.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings: []
+reviewed_at: 2026-12-20T12:19:07Z
+next_step: PROCEED

@@ -226,6 +226,12 @@ export const EXPECTED_ALLOWLIST: readonly ExpectedAllowlist[] = [
     path: "doc/changes/2026-12/2026-12-20--GH-594--sharded-state-read-once/chg-GH-594-pm-notes.yaml",
     rules: ["private.absolute-user-path"],
   },
+  {
+    id: "gh-596-capsule-events",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/events.jsonl",
+    rules: ["private.absolute-user-path"],
+  },
 ];
 
 export const fixtureEntry = (index: number, className: string, length = 8): EntryLike => ({
