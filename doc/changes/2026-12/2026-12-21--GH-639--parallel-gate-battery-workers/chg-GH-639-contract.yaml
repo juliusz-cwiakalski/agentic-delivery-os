@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-639"
-revision: 3
-generatedBy: "contract classify@0.1.0"
+revision: 4
+generatedBy: "contract revise@0.1.0"
 title: "A full gate battery finishes in at most 24 minutes through parallel test workers and slow-suite fixes"
 kind: "feature"
 changeType: "perf"
