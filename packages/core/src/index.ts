@@ -2090,6 +2090,9 @@ export {
   parseHandoverEntryValue,
   parseHandoverValue,
   parseOpenItemsValue,
+  parseQualityGatesRunDurations,
+  type QualityGatesBoundOrigin,
+  type QualityGatesBoundResolution,
   parseStateApplyOperations,
   parseStaticCheckCitations,
   parseStepIdentifier,
@@ -2240,6 +2243,7 @@ export {
   resolveMergeGateSetFromConfig,
   resolveOpenPr,
   resolvePathRecord,
+  resolveQualityGatesBoundMs,
   resolveQueueWeight,
   resolveRankClass,
   resolveStaticChecks,
@@ -2298,6 +2302,7 @@ export {
   selectProjectGroups,
   selectPruneCandidates,
   serializeCapsuleEvent,
+  serializeQualityGatesRunRecord,
   servedReadAmplification,
   sha256Hex,
   sourceIdentifiersOf,
@@ -2863,6 +2868,13 @@ export {
   workflowTransitionPayload,
   wrapMessageText,
 } from "./messages/index.js";
+export {
+  QUALITY_GATES_BOUND_CONFIG_KEY,
+  QUALITY_GATES_BOUND_MULTIPLIER,
+  QUALITY_GATES_BOUND_SAMPLE_SIZE,
+  QUALITY_GATES_RUNS_FILE_NAME,
+  QUALITY_GATES_RUNS_SCHEMA_ID,
+} from "./contracts/index.js";
 export { envRecordNameForAgent } from "./provider/profile-env-record.js";
 // GH-299: the verified metrics read composition over the delivered seams.
 export {

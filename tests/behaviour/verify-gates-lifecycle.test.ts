@@ -523,9 +523,11 @@ describe("GH-438 AC-13 quality gates consume execution evidence", () => {
     expect(timedOut.requests).toHaveLength(1);
     const timedPayload = timedOut.requests[0]?.payload as Record<string, unknown> | undefined;
     expect(Object.keys(timedPayload ?? {}).sort()).toEqual([
+      "elapsedMs",
       "gateSet",
       "gates",
       "headSha",
+      "steps",
       "waitSeconds",
     ]);
     const timedGates = timedPayload?.["gates"] as readonly Record<string, unknown>[];
@@ -1343,9 +1345,11 @@ describe("GH-582 TC-04 poll floor and waitSeconds on gate.outcome", () => {
       "baseTreeHash",
       "toolchainHash",
       "reusedFromSha",
+      "elapsedMs",
+      "steps",
       "waitSeconds",
     ]);
-    expect(optional.indexOf("waitSeconds")).toBe(5);
+    expect(optional.indexOf("waitSeconds")).toBe(7);
     expect(
       payloadFieldViolations("gate.outcome", {
         gateSet: "delivery.quality-gates.v1:tests",
