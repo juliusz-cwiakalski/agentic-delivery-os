@@ -1205,6 +1205,7 @@ export {
   DISPATCH_MESSAGE_LADDER,
   firstMessageReason,
   flattenMessageText,
+  replaceRegisteredCredentials,
 } from "./domain/dispatch-message.js";
 export {
   type BehindReadPorts,

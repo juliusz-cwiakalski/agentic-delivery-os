@@ -175,6 +175,7 @@
     "queue.ts:QUEUE_REMOVAL_RECORD_KIND": "queue.removal",
     "queue.ts:QUEUE_REMOVAL_SCHEMA": "delivery.queue.removal.v1",
     "retro.ts:RETRO_CHAIN_KEY_PAYLOAD_SCHEMA": "delivery.retro.chain-key.v1",
+    "retro.ts:RETRO_CONTEXT_TRACE_SUMMARY_SCHEMA": "context-trace.v1",
     "retro.ts:RETRO_EVIDENCE_PAYLOAD_SCHEMA": "delivery.retro.evidence.v1",
     "retro.ts:RETRO_EVIDENCE_RECORD_KIND": "retro.evidence",
     "retro.ts:RETRO_EXPORT_SCHEMA": "delivery.retro.export.v1",
