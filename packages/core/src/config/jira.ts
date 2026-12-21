@@ -19,6 +19,7 @@ import type {
   WorkflowStateMapping,
   WorkflowTransitionMechanism,
 } from "#contracts";
+import { parseCredentialSourceKey } from "../provider/validate.js";
 
 /** The resolved Jira settings (GH-336 API-01). */
 export type JiraSettings = {
@@ -94,48 +95,10 @@ const jiraFailure = (origins: ConfigNodeOrigins, key: string): Result<never, Con
   };
 };
 
-const parseCredentialSourceKey = (value: unknown): CredentialSourceKey | string => {
-  if (!isRecord(value)) return "jira.credential.sourceKey";
-  const style = value.style;
-  if (style === "literal") {
-    const name = nonEmptyString(value.name);
-    return name === undefined ? "jira.credential.sourceKey.name" : { style: "literal", name };
-  }
-  if (style === "environment-prefixed") {
-    const suffix = nonEmptyString(value.suffix);
-    return suffix === undefined
-      ? "jira.credential.sourceKey.suffix"
-      : { style: "environment-prefixed", suffix };
-  }
-  if (style === "command") {
-    const program = nonEmptyString(value.program);
-    const rawArgs = value.args;
-    if (program === undefined) return "jira.credential.sourceKey.program";
-    if (!Array.isArray(rawArgs) || rawArgs.length === 0) return "jira.credential.sourceKey.args";
-    const args: string[] = [];
-    for (const arg of rawArgs) {
-      if (typeof arg !== "string") return "jira.credential.sourceKey.args";
-      args.push(arg);
-    }
-    const timeoutMs =
-      typeof value.timeoutMs === "number" && Number.isFinite(value.timeoutMs)
-        ? value.timeoutMs
-        : undefined;
-    return {
-      style: "command",
-      program,
-      args,
-      ...(timeoutMs === undefined ? {} : { timeoutMs }),
-    };
-  }
-  if (style === "harness-store") {
-    const harness = nonEmptyString(value.harness);
-    const integrationId = nonEmptyString(value.integrationId);
-    if (harness === undefined) return "jira.credential.sourceKey.harness";
-    if (integrationId === undefined) return "jira.credential.sourceKey.integrationId";
-    return { style: "harness-store", harness, integrationId };
-  }
-  return "jira.credential.sourceKey.style";
+/** Keep the offending field path from the shared validator's refusal. */
+const credentialFailureKey = (failure: string): string => {
+  const detailAt = failure.indexOf(": ");
+  return detailAt < 0 ? failure : failure.slice(0, detailAt);
 };
 
 /**
@@ -158,11 +121,14 @@ export const resolveJiraSettings = (
     return jiraFailure(origins, "jira.credential");
   }
   const rawSourceKey = isRecord(credential) ? credential.sourceKey : undefined;
-  const sourceKey =
+  const parsedSourceKey =
     rawSourceKey === undefined
       ? JIRA_DEFAULT_CREDENTIAL_SOURCE_KEY
-      : parseCredentialSourceKey(rawSourceKey);
-  if (typeof sourceKey === "string") return jiraFailure(origins, sourceKey);
+      : parseCredentialSourceKey("jira.credential.sourceKey", rawSourceKey);
+  if (typeof parsedSourceKey === "string") {
+    return jiraFailure(origins, credentialFailureKey(parsedSourceKey));
+  }
+  const sourceKey = parsedSourceKey;
 
   const rawWorkflows = branch.workflows ?? {};
   if (!isRecord(rawWorkflows)) return jiraFailure(origins, "jira.workflows");

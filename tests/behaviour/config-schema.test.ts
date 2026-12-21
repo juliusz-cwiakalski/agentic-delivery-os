@@ -745,6 +745,131 @@ describe("GH-336 TC-01 Jira configuration branch and startup validation", () => 
     }
   });
 
+  test("invalid jira.credential.sourceKey shapes refuse config.value.invalid at startup", () => {
+    const cases: ReadonlyArray<{
+      readonly label: string;
+      readonly sourceKey: Record<string, ConfigValue>;
+      readonly key: string;
+    }> = [
+      {
+        label: "wrong-style program on literal",
+        sourceKey: { style: "literal", name: "JIRA_TOKEN", program: "/usr/bin/jira-cred" },
+        key: "jira.credential.sourceKey.program",
+      },
+      {
+        label: "wrong-style harness on command",
+        sourceKey: {
+          style: "command",
+          program: "/usr/bin/jira-cred",
+          args: ["--token"],
+          harness: "opencode",
+        },
+        key: "jira.credential.sourceKey.harness",
+      },
+      {
+        label: "relative command program",
+        sourceKey: { style: "command", program: "jira-cred", args: ["--token"] },
+        key: "jira.credential.sourceKey.program",
+      },
+      {
+        label: "negative timeoutMs",
+        sourceKey: {
+          style: "command",
+          program: "/usr/bin/jira-cred",
+          args: ["--token"],
+          timeoutMs: -1,
+        },
+        key: "jira.credential.sourceKey.timeoutMs",
+      },
+      {
+        label: "non-integer timeoutMs",
+        sourceKey: {
+          style: "command",
+          program: "/usr/bin/jira-cred",
+          args: ["--token"],
+          timeoutMs: 1.5,
+        },
+        key: "jira.credential.sourceKey.timeoutMs",
+      },
+      {
+        label: "invalid harness-store integrationId slot",
+        sourceKey: {
+          style: "harness-store",
+          harness: "opencode",
+          integrationId: "Bad!Slot",
+        },
+        key: "jira.credential.sourceKey.integrationId",
+      },
+    ];
+    for (const { label, sourceKey, key } of cases) {
+      const direct = resolveJiraSettings({ jira: { credential: { sourceKey } } });
+      expect(direct.ok, label).toBe(false);
+      if (!direct.ok) {
+        expect(direct.error.code, label).toBe("config.value.invalid");
+        expect(direct.error.key, label).toBe(key);
+      }
+      const resolved = resolveConfig({
+        sources: [fileFacts("repository-committed", { jira: { credential: { sourceKey } } }, 31)],
+      });
+      expect(resolved.ok, label).toBe(false);
+      if (resolved.ok) continue;
+      expect(resolved.error.code, label).toBe("config.value.invalid");
+      expect(resolved.error.key, label).toBe(key);
+      expect(resolved.error.layer, label).toBe("repository-committed");
+      expect(resolved.error.file, label).toBe("fixtures/repository-committed.yaml");
+      expect(resolved.error.line, label).toBe(31);
+    }
+  });
+
+  test("valid jira.credential.sourceKey shapes resolve through the shared validator", () => {
+    const cases: ReadonlyArray<{
+      readonly label: string;
+      readonly sourceKey: Record<string, ConfigValue>;
+      readonly expected: Record<string, ConfigValue>;
+    }> = [
+      {
+        label: "literal",
+        sourceKey: { style: "literal", name: "CUSTOM_JIRA_TOKEN" },
+        expected: { style: "literal", name: "CUSTOM_JIRA_TOKEN" },
+      },
+      {
+        label: "environment-prefixed",
+        sourceKey: { style: "environment-prefixed", suffix: "_JIRA_TOKEN" },
+        expected: { style: "environment-prefixed", suffix: "_JIRA_TOKEN" },
+      },
+      {
+        label: "command",
+        sourceKey: {
+          style: "command",
+          program: "/usr/bin/jira-cred",
+          args: ["--token", "--hostname", "jira.example.com"],
+          timeoutMs: 5000,
+        },
+        expected: {
+          style: "command",
+          program: "/usr/bin/jira-cred",
+          args: ["--token", "--hostname", "jira.example.com"],
+          timeoutMs: 5000,
+        },
+      },
+      {
+        label: "harness-store",
+        sourceKey: { style: "harness-store", harness: "opencode", integrationId: "deepseek" },
+        expected: { style: "harness-store", harness: "opencode", integrationId: "deepseek" },
+      },
+    ];
+    for (const { label, sourceKey, expected } of cases) {
+      const resolved = resolveConfig({
+        sources: [fileFacts("repository-committed", { jira: { credential: { sourceKey } } }, 9)],
+      });
+      expect(resolved.ok, label).toBe(true);
+      if (!resolved.ok) continue;
+      const settings = resolveJiraSettings(resolved.value.values, resolved.value.origins);
+      expect(settings.ok, label).toBe(true);
+      if (settings.ok) expect(settings.value.credentialSourceKey, label).toEqual(expected);
+    }
+  });
+
   test("resolveJiraSettings reports origin metadata directly for invalid maps", () => {
     const result = resolveJiraSettings(
       withStates([

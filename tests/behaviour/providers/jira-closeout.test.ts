@@ -397,6 +397,70 @@ describe("GH-336 TC-04 Jira configured per-prefix workflow maps", () => {
     }
   });
 
+  test("reverse-dependent normalization uses each dependent's own prefix map", async () => {
+    const opsDependent = issueWithStatus("OPS-2", "Queued");
+    const opsFields = opsDependent.fields as Record<string, unknown>;
+    const withLink = {
+      ...opsDependent,
+      fields: {
+        ...opsFields,
+        issuelinks: [
+          {
+            type: { name: "Blocks", inward: "is blocked by", outward: "blocks" },
+            inwardIssue: { key: "TRACK-101" },
+          },
+        ],
+      },
+    };
+    const { client } = makeMappedClient({ OPS: OPS_MAP }, [
+      {
+        method: "GET",
+        url: dependentsUrl("TRACK-101", 200),
+        body: { issues: [withLink] },
+      },
+    ]);
+    const result = await client.listBlockedByDependents({ issueKey: "TRACK-101", limit: 200 });
+    expect(result.observation).toBe("observed");
+    if (result.observation !== "observed") return;
+    expect(result.value).toHaveLength(1);
+    expect(result.value[0]?.identity.entityId).toBe("OPS-2");
+    expect(result.value[0]?.status).toEqual({ nativeStatus: "Queued", deliveryState: "backlog" });
+    expect(result.value[0]?.relations).toContainEqual({
+      relationKind: "blocked-by",
+      target: { systemName: "jira", entityId: "TRACK-101" },
+    });
+  });
+
+  test("control: a dependent whose own prefix map is absent falls back to the seed map", async () => {
+    const fallbackDependent = issueWithStatus("TRACK-102", "To Do");
+    const fields = fallbackDependent.fields as Record<string, unknown>;
+    const withLink = {
+      ...fallbackDependent,
+      fields: {
+        ...fields,
+        issuelinks: [
+          {
+            type: { name: "Blocks", inward: "is blocked by", outward: "blocks" },
+            inwardIssue: { key: "OPS-101" },
+          },
+        ],
+      },
+    };
+    const { client } = makeMappedClient({ OPS: OPS_MAP }, [
+      {
+        method: "GET",
+        url: dependentsUrl("OPS-101", 200),
+        body: { issues: [withLink] },
+      },
+    ]);
+    const result = await client.listBlockedByDependents({ issueKey: "OPS-101", limit: 200 });
+    expect(result.observation).toBe("observed");
+    if (result.observation !== "observed") return;
+    expect(result.value).toHaveLength(1);
+    expect(result.value[0]?.identity.entityId).toBe("TRACK-102");
+    expect(result.value[0]?.status).toEqual({ nativeStatus: "To Do", deliveryState: "ready" });
+  });
+
   test("an invalid configured map refuses every operation with zero provider requests", async () => {
     const missingDone: WorkflowMap = {
       systemName: "jira",

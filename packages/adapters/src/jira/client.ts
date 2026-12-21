@@ -32,7 +32,6 @@ import {
   type JiraNormalizationContext,
   jiraNativeLabels,
   jiraNormalizationContext,
-  normalizeJiraDependentObservation,
   normalizeJiraIssue,
   normalizeJiraSearch,
   normalizeJiraWorkItemObservation,
@@ -299,6 +298,18 @@ export const createJiraClient = (options: JiraClientOptions): JiraClient => {
     return { ok: true, value: items };
   };
 
+  /** Normalize a reverse-dependent search with each dependent's own prefix map. */
+  const normalizeDependentsWithMaps = (
+    payload: unknown,
+  ): CloseoutReverseDependentObservation<readonly WorkItem[]> => {
+    const normalized = normalizeSearchWithMaps(payload);
+    if (normalized.ok) return { observation: "observed", value: normalized.value };
+    return {
+      observation: "invalid",
+      detail: "detail" in normalized ? normalized.detail : normalized.code,
+    };
+  };
+
   const writer = (response: Awaited<ReturnType<typeof request>>): ProviderWriteResult =>
     !response.ok
       ? response
@@ -339,10 +350,7 @@ export const createJiraClient = (options: JiraClientOptions): JiraClient => {
         return { observation: "no-surface" };
       }
       if (response.status < 200 || response.status >= 300) return { observation: "unavailable" };
-      const normalized = normalizeJiraDependentObservation(
-        response.body,
-        contextFor(input.issueKey),
-      );
+      const normalized = normalizeDependentsWithMaps(response.body);
       if (normalized.observation !== "observed") return normalized;
       const dependents = normalized.value.filter((candidate) =>
         candidate.relations.some(
