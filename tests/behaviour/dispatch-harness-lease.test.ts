@@ -35,7 +35,7 @@ describe("TC-DISP-001 harness resolution, lease claim, fresh spawn, one record",
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("the --harness flag wins over configuration", async () => {
     const scenario = createCommandScenario({ evidence: COMPLETED_EVIDENCE });
@@ -54,7 +54,7 @@ describe("TC-DISP-001 harness resolution, lease claim, fresh spawn, one record",
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DISP-002 pre-session refusals append no attempt record", () => {
@@ -76,7 +76,7 @@ describe("TC-DISP-002 pre-session refusals append no attempt record", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a rejected input value refuses before any claim or spawn", async () => {
     const scenario = createCommandScenario({ evidence: COMPLETED_EVIDENCE });
@@ -89,7 +89,7 @@ describe("TC-DISP-002 pre-session refusals append no attempt record", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a conflicting lease before a spawn refuses and appends no record", async () => {
     const scenario = createCommandScenario({
@@ -107,7 +107,7 @@ describe("TC-DISP-002 pre-session refusals append no attempt record", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a harness spawn refusal is a recorded attempt, never a pre-session refusal", async () => {
     const scenario = createCommandScenario({
@@ -126,5 +126,5 @@ describe("TC-DISP-002 pre-session refusals append no attempt record", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

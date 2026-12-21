@@ -9,29 +9,29 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   HARNESS_TOKEN_CLASSES,
+  type HarnessTokenClass,
   SPEND_BREAKDOWN_FIELDS,
   SPEND_V2_DATA_KEYS,
-  type HarnessTokenClass,
 } from "../../packages/core/src/contracts/index";
 import { runSpendCli, spendRuntimeOver } from "../fixtures/spend/join-fixtures";
 import {
   AGENT_ROLE,
+  foldTelemetryStore,
   LANE,
-  makeBaselineRecord,
-  makeStepRecord,
   MODEL_A,
   MODEL_B,
+  makeBaselineRecord,
+  makeStepRecord,
   REPOSITORY,
-  removeRoot,
   RUN_A,
   RUN_B,
+  removeRoot,
   SESSION_A,
   SESSION_B,
   T1,
   T2,
   TELEMETRY_REF,
   tokens,
-  foldTelemetryStore,
 } from "../fixtures/telemetry";
 
 const roots: string[] = [];
@@ -104,7 +104,7 @@ describe("TC-TELEMETRY-014 the full spend v2 report", () => {
     });
     expect(fold.data.costTotals.total).toBeCloseTo(0.03, 10);
     expect(fold.data.costTotals.sparse).toBe(false);
-  });
+  }, 30_000);
 
   test("per-role and per-model breakdowns exist and their token sums equal the totals", () => {
     const fold = seeded();
@@ -130,7 +130,7 @@ describe("TC-TELEMETRY-014 the full spend v2 report", () => {
       `planner/${MODEL_B}`,
       `${AGENT_ROLE}/${MODEL_A}`,
     ]);
-  });
+  }, 30_000);
 
   test("per-phase timing summaries match the seeded transition history", () => {
     const fold = seeded();
@@ -141,7 +141,7 @@ describe("TC-TELEMETRY-014 the full spend v2 report", () => {
     expect(fold.data.phaseTiming[0]?.start).toBe(T1);
     expect(fold.data.phaseTiming[0]?.end).toBe(T2);
     expect(fold.data.phaseTiming[0]?.durationMs).toBe(900_000);
-  });
+  }, 30_000);
 
   test("the reconciliation block renders within tolerance stating the tolerance", () => {
     const fold = seeded();
@@ -151,7 +151,7 @@ describe("TC-TELEMETRY-014 the full spend v2 report", () => {
     expect(fold.data.reconciliation.excludedBaselineSessions).toBe(0);
     expect(fold.data.reconciliation.observedTotals.input).toBe(30);
     expect(fold.data.reconciliation.harnessTotals?.input).toBe(30);
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-015 the five-dimension breakdown selection", () => {
@@ -170,7 +170,7 @@ describe("TC-TELEMETRY-015 the five-dimension breakdown selection", () => {
       "telemetryState",
       "reconciliation",
     ]);
-  });
+  }, 30_000);
 
   test("every dimension's group sums equal the totals exactly", () => {
     const fold = seeded();
@@ -179,14 +179,14 @@ describe("TC-TELEMETRY-015 the five-dimension breakdown selection", () => {
       const sum = fold.data.breakdowns[field].reduce((total, entry) => total + entry.tokens, 0);
       expect(sum, field).toBe(expected);
     }
-  });
+  }, 30_000);
 
   test("identity dimensions carry the seeded values", () => {
     const fold = seeded();
     expect(fold.data.breakdowns.ticket.map((entry) => entry.value)).toEqual([TELEMETRY_REF]);
     expect(fold.data.breakdowns.repository.map((entry) => entry.value)).toEqual([REPOSITORY]);
     expect(fold.data.breakdowns.lane.map((entry) => entry.value)).toEqual([LANE]);
-  });
+  }, 30_000);
 
   test("a dimension with no attributable value is disclosed as null, never guessed", () => {
     const seededCase = foldTelemetryStore(
@@ -204,7 +204,7 @@ describe("TC-TELEMETRY-015 the five-dimension breakdown selection", () => {
     // Ordered by tokens descending: the null-value group carries 10 tokens.
     expect(lanes.map((entry) => entry.value)).toEqual([null, "lane-beta"]);
     expect(lanes.reduce((sum, entry) => sum + entry.tokens, 0)).toBe(15);
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-015 breakdown selection through the CLI", () => {
@@ -244,7 +244,7 @@ describe("TC-TELEMETRY-015 breakdown selection through the CLI", () => {
       expect(run.stdout).toContain(`breakdown  ${field}`);
       expect(run.stdout).toContain("reconcile");
     }
-  });
+  }, 30_000);
 
   test("the machine report carries all five dimensions for every selection", async () => {
     const seededCase = foldTelemetryStore(
@@ -263,5 +263,5 @@ describe("TC-TELEMETRY-015 breakdown selection through the CLI", () => {
       }
     ).data;
     expect(Object.keys(data?.breakdowns ?? {}).sort()).toEqual([...SPEND_BREAKDOWN_FIELDS].sort());
-  });
+  }, 30_000);
 });

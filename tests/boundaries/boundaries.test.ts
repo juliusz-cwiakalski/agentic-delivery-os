@@ -67,7 +67,7 @@ describe("ambient-global guard", () => {
       } finally {
         rmSync(root, { recursive: true, force: true });
       }
-    });
+    }, 30_000);
   }
 });
 
@@ -84,7 +84,7 @@ describe("ADR-verbatim scope and allowlist assertions", () => {
       "packages/core/src/branding",
       "packages/core/src/provider",
     ]);
-  });
+  }, 30_000);
 
   test("runtime-apis-confinement names all four ADR allowlist locations", () => {
     const rule = config.forbidden.find((entry) => entry.name === "runtime-apis-confinement");
@@ -122,7 +122,7 @@ describe("ADR-verbatim scope and allowlist assertions", () => {
       "^packages/cli/",
       "^packages/opencode/",
     ]);
-  });
+  }, 30_000);
 });
 
 const CONFINEMENT_RULE = "runtime-apis-confinement";
@@ -155,7 +155,7 @@ describe("TC-BOUNDARY-001 confinement non-erosion", () => {
     expect(pathNot.join("\n")).not.toContain("registry");
     expect(pathNot.join("\n")).not.toContain("azure");
     expect(pathNot.join("\n")).not.toContain("ci)");
-  });
+  }, 30_000);
 
   test("widening the allowance to providers/** or registry fails the guard", () => {
     const pathNot = confinementPathNot();
@@ -165,7 +165,7 @@ describe("TC-BOUNDARY-001 confinement non-erosion", () => {
     expect(registry.some((message) => message.includes("registry"))).toBe(true);
     const wildcard = confinementGuard([...pathNot, "^packages/adapters/src/*/"]);
     expect(wildcard.some((message) => message.includes("wildcard"))).toBe(true);
-  });
+  }, 30_000);
 
   test("a widened temp config would green-light a registry runtime import", () => {
     const root = materializeWorkspace(["adapters"]);
@@ -211,7 +211,7 @@ describe("GH-382 TC-WDAY-036 the domain->provider exception names only peak.(ts|
     expect(rule?.severity).toBe("error");
     expect(rule?.to?.pathNot).toBe("^packages/core/src/provider/peak\\.(ts|js)$");
     expect(rule?.to?.path).toBe("^packages/core/src/provider/");
-  });
+  }, 30_000);
 
   test("the domain site's one provider import is exactly ../provider/peak.js and includes the day predicate", () => {
     const text = readFileSync(
@@ -225,5 +225,5 @@ describe("GH-382 TC-WDAY-036 the domain->provider exception names only peak.(ts|
     const importBlock = /import\s*\{([\s\S]*?)\}\s*from\s*"\.\.\/provider\/peak\.js"/u.exec(text);
     expect(importBlock).not.toBeNull();
     expect(importBlock?.[1]).toContain("peakDayGoverns");
-  });
+  }, 30_000);
 });

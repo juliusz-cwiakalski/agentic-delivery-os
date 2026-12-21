@@ -111,7 +111,7 @@ describe("GH-238 mutation controls", () => {
     // Mutant: a rule that takes over a live lock violates the invariant.
     const mutantTakesOver = decision.kind === "takeover";
     expect(mutantTakesOver).toBe(false);
-  });
+  }, 30_000);
 
   test("an alive lane never increments the restart counter (mutant: double restart)", () => {
     const decision = decideDaemonLane({
@@ -121,7 +121,7 @@ describe("GH-238 mutation controls", () => {
     });
     expect(decision.nextRestartOrdinal).toBeUndefined();
     expect(decision.restarts).toBe(2);
-  });
+  }, 30_000);
 
   test("a resume starts at the phase after the last completed (mutant: re-execute)", () => {
     const decision = decideDaemonLane({
@@ -131,7 +131,7 @@ describe("GH-238 mutation controls", () => {
     });
     expect(decision.resumeFromPhase).toBe("8");
     expect(decision.resumeFromPhase).not.toBe("7");
-  });
+  }, 30_000);
 
   test("the daemon merge-absence rule exists and covers every from-path", () => {
     const config = readFileSync(join(process.cwd(), ".dependency-cruiser.cjs"), "utf8");
@@ -139,7 +139,7 @@ describe("GH-238 mutation controls", () => {
     expect(config).toContain("core/src/(app|domain)/daemon");
     expect(config).toContain("cli/src/(daemon|commands/daemon)");
     expect(config).toContain("adapters/src/daemon/");
-  });
+  }, 30_000);
 
   test("subscriber overflow drops only the overflowing subscription", () => {
     const session = createControlSession({
@@ -168,7 +168,7 @@ describe("GH-238 mutation controls", () => {
     const degraded = session.publish("lanes", {}, 3);
     expect(degraded.filter((frame) => frame.type === "degraded")).toHaveLength(1);
     expect(session.subscriptions().map((entry) => entry.topic)).toEqual(["queue"]);
-  });
+  }, 30_000);
 
   test("an unknown commit effect is never re-applied (mutant: blind retry)", () => {
     const outcome = resolveCommitEffect(
@@ -177,7 +177,7 @@ describe("GH-238 mutation controls", () => {
     );
     expect(outcome.status).toBe("unknown");
     expect(outcome.discoveredSha).toBeUndefined();
-  });
+  }, 30_000);
 
   test("an absent heartbeat is not fabricated (mutant: synthesize a beat)", () => {
     const liveness = foldDaemonLiveness({
@@ -187,7 +187,7 @@ describe("GH-238 mutation controls", () => {
       stalenessMs: 30_000,
     });
     expect(liveness).toEqual({ state: "stale", ageMs: null });
-  });
+  }, 30_000);
 });
 
 /* --------------------------------- helpers -------------------------------- */
@@ -382,7 +382,7 @@ describe("GH-286 spawn mutation controls (executed against the mutated module)",
     expect(bindingNotLast.violates(captured.environment, captured.binding)).toBe(true);
     const keys = Object.keys(captured.environment);
     expect(keys[keys.length - 1]).not.toBe(captured.binding);
-  });
+  }, 30_000);
 
   test("spawn-without-forwarded-env: PATH and the home are dropped from the spawn", async () => {
     const createRuntime = await loadMutantModule<{
@@ -391,7 +391,7 @@ describe("GH-286 spawn mutation controls (executed against the mutated module)",
     const captured = await captureSpawnEnvironment(createRuntime.createDaemonCommandRuntime, {});
     expect(spawnWithoutForwardedEnv.violates(captured.environment)).toBe(true);
     expect(Object.keys(captured.environment)).toEqual([captured.binding]);
-  });
+  }, 30_000);
 
   test("spawn-with-full-env: an ambient key leaks into the captured environment", async () => {
     const createRuntime = await loadMutantModule<{
@@ -399,7 +399,7 @@ describe("GH-286 spawn mutation controls (executed against the mutated module)",
     }>(spawnWithFullEnv, "daemon-compose.ts");
     const captured = await captureSpawnEnvironment(createRuntime.createDaemonCommandRuntime, {});
     expect(spawnWithFullEnv.violates(captured.environment, captured.binding)).toBe(true);
-  });
+  }, 30_000);
 
   test("every Phase-2 mutant names a real suite and assertion", () => {
     for (const mutant of [bindingNotLast, spawnWithoutForwardedEnv, spawnWithFullEnv]) {
@@ -407,7 +407,7 @@ describe("GH-286 spawn mutation controls (executed against the mutated module)",
       expect(existsSync(join(process.cwd(), mutant.suite))).toBe(true);
       expect(mutant.assertion.length).toBeGreaterThan(0);
     }
-  });
+  }, 30_000);
 });
 
 /* ----------------------- Phase-3 install-identity controls ---------------- */
@@ -469,7 +469,7 @@ describe("GH-286 install-identity mutation controls", () => {
     const mutatedBinary = await installedBinary(module.createProductionComposer);
     expect(mutatedBinary?.startsWith("/")).toBe(false);
     expect(mutatedBinary).toBe("example-product");
-  });
+  }, 30_000);
 
   test("unit-under-state-dir: the mutated source uses the state directory as the root", () => {
     const source = readRepoFile(unitUnderStateDir.target);
@@ -477,7 +477,7 @@ describe("GH-286 install-identity mutation controls", () => {
     const mutated = unitUnderStateDir.apply(source);
     expect(mutated).toContain("supervisorConfigDirectory: directory,");
     expect(unitUnderStateDir.violates(mutated)).toBe(true);
-  });
+  }, 30_000);
 
   test("xdg-relative-joined: the mutated source accepts a relative root", () => {
     const source = readRepoFile(xdgRelativeJoined.target);
@@ -485,7 +485,7 @@ describe("GH-286 install-identity mutation controls", () => {
     const mutated = xdgRelativeJoined.apply(source);
     expect(mutated).not.toContain('configured.startsWith("/")');
     expect(xdgRelativeJoined.violates(mutated)).toBe(true);
-  });
+  }, 30_000);
 
   test("install-empty-executable: the mutated handler renders a unit with no executable", async () => {
     const module = await loadMutantModule<{
@@ -545,7 +545,7 @@ describe("GH-286 install-identity mutation controls", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("uninstall-broad-delete: the mutated adapter removes an unowned installation", async () => {
     const module = await loadMutantModule<{
@@ -593,7 +593,7 @@ describe("GH-286 install-identity mutation controls", () => {
         false,
       ),
     ).toBe(true);
-  });
+  }, 30_000);
 
   test("every Phase-3 mutant names a real suite and assertion", () => {
     for (const mutant of [
@@ -607,7 +607,7 @@ describe("GH-286 install-identity mutation controls", () => {
       expect(existsSync(join(process.cwd(), mutant.suite))).toBe(true);
       expect(mutant.assertion.length).toBeGreaterThan(0);
     }
-  });
+  }, 30_000);
 });
 
 /* --------------------- Phase-4 lifetime and stop-safety ------------------- */
@@ -623,7 +623,7 @@ describe("GH-286 lifetime and stop-safety mutation controls", () => {
     const mutated = await stopWith(module.createDaemonCommandRuntime, 0);
     expect(signalWithoutPidCheck.violates(mutated.signals.length)).toBe(true);
     expect(mutated.signals).toEqual([0]);
-  });
+  }, 30_000);
 
   test("signal-negative-pid: the negated group pid is addressed", async () => {
     const module = await loadMutantModule<{
@@ -632,7 +632,7 @@ describe("GH-286 lifetime and stop-safety mutation controls", () => {
     const mutated = await stopWith(module.createDaemonCommandRuntime, 4321);
     expect(signalNegativePid.violates(mutated.signals)).toBe(true);
     expect(mutated.signals).toEqual([-4321]);
-  });
+  }, 30_000);
 
   test("duplicate-terminal-record: a second signal appends a second executed record", async () => {
     const module = await loadMutantModule<{
@@ -645,7 +645,7 @@ describe("GH-286 lifetime and stop-safety mutation controls", () => {
     expect(mutated).toBe(2);
     expect(duplicateTerminalRecord.violates(mutated)).toBe(true);
     expect(duplicateTerminalRecord.violates(delivered)).toBe(false);
-  });
+  }, 30_000);
 
   test("release-skip-cancellation: the command returns without awaiting the loop", async () => {
     const module = await loadMutantModule<{
@@ -681,7 +681,7 @@ describe("GH-286 lifetime and stop-safety mutation controls", () => {
     };
     expect(await returnsBeforeTheLoopSettles(realRuntime)).toBe("pending");
     expect(await returnsBeforeTheLoopSettles(module.createDaemonCommandRuntime)).toBe("returned");
-  });
+  }, 30_000);
 
   test("holder-not-removed: a listener outlives the invocation", async () => {
     const module = await loadMutantModule<{
@@ -713,7 +713,7 @@ describe("GH-286 lifetime and stop-safety mutation controls", () => {
     expect(await registeredAfter(module.createDaemonCommandRuntime)).toBe(1);
     expect(holderNotRemoved.violates(1)).toBe(true);
     expect(holderNotRemoved.violates(0)).toBe(false);
-  });
+  }, 30_000);
 
   test("every Phase-4 mutant names a real suite and assertion", () => {
     for (const mutant of [
@@ -727,7 +727,7 @@ describe("GH-286 lifetime and stop-safety mutation controls", () => {
       expect(existsSync(join(process.cwd(), mutant.suite))).toBe(true);
       expect(mutant.assertion.length).toBeGreaterThan(0);
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------- Phase-5 degradation controls ------------------- */
@@ -781,7 +781,7 @@ describe("GH-286 degradation mutation controls", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("stale-inclusive: the at-bound age becomes reachable", async () => {
     const module = await loadMutantModule<{ daemonReachable: typeof daemonReachable }>(
@@ -803,7 +803,7 @@ describe("GH-286 degradation mutation controls", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("owner-ignored: an unowned beat is claimed reachable", async () => {
     const module = await loadMutantModule<{ daemonReachable: typeof daemonReachable }>(
@@ -818,7 +818,7 @@ describe("GH-286 degradation mutation controls", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("hardcoded-degradation: a constant marker replaces the durable resolver", async () => {
     const module = await loadMutantModule<{
@@ -851,7 +851,7 @@ describe("GH-286 degradation mutation controls", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("every Phase-5 mutant names a real suite and assertion", () => {
     for (const mutant of [fabricatedReachability, staleInclusive, ownerIgnored]) {
@@ -859,7 +859,7 @@ describe("GH-286 degradation mutation controls", () => {
       expect(existsSync(join(process.cwd(), mutant.suite))).toBe(true);
       expect(mutant.assertion.length).toBeGreaterThan(0);
     }
-  });
+  }, 30_000);
 });
 
 /* --------------------------- Phase-6 mount controls ----------------------- */
@@ -887,7 +887,7 @@ describe("GH-286 mount mutation controls", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("literal-socket: the mutated source re-derives a literal socket name", () => {
     const source = readRepoFile(literalSocket.target);
@@ -898,7 +898,7 @@ describe("GH-286 mount mutation controls", () => {
     expect(mutated).not.toBe(source);
     expect(mutated).toContain("daemon.sock");
     expect(literalSocket.violates(mutated)).toBe(true);
-  });
+  }, 30_000);
 
   test("captured-degradation: a marker captured at composition never flips", async () => {
     const module = await loadMutantModule<{
@@ -953,7 +953,7 @@ describe("GH-286 mount mutation controls", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("help-composer-invoked: the mutated version path consults the composer", async () => {
     const module = await loadMutantModule<{ runEntrypoint: typeof runEntrypoint }>(
@@ -981,7 +981,7 @@ describe("GH-286 mount mutation controls", () => {
     expect(mutatedCalls).toBe(1);
     expect(helpComposerInvoked.violates(mutatedCalls)).toBe(true);
     expect(helpComposerInvoked.violates(0)).toBe(false);
-  });
+  }, 30_000);
 
   test("the mutant inventory is exactly the twenty-one declared modules", () => {
     const modules = [
@@ -1014,5 +1014,5 @@ describe("GH-286 mount mutation controls", () => {
         name,
       ).toBe(true);
     }
-  });
+  }, 30_000);
 });

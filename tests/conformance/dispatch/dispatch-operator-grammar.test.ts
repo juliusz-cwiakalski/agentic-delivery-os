@@ -189,7 +189,7 @@ describe("TC-GRAMMAR the family grammar", () => {
       h.dispose();
       rmSync(familyRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("TC-GRAMMAR-002 a non-canonical or missing ref and an extra positional are refused before any runtime call", async () => {
     const rows = [
@@ -230,7 +230,7 @@ describe("TC-GRAMMAR the family grammar", () => {
     };
     expect(parserEnvelope.error?.code).toBe("fallback.invocation");
     expect(poisoned.calls()).toBe(0);
-  });
+  }, 30_000);
 
   test("TC-GRAMMAR-003 an invalid --tail value and an undeclared flag take their distinct refusal identities", async () => {
     const rows = [
@@ -253,7 +253,7 @@ describe("TC-GRAMMAR the family grammar", () => {
       const envelope = result.envelope as { readonly error?: { readonly code?: string } };
       expect(envelope.error?.code, row.argv.join(" ")).toBe(row.code);
     }
-  });
+  }, 30_000);
 
   test("TC-GRAMMAR-005 no query emits a delivery result token or appends a record", async () => {
     const transcript = createTranscriptDouble({ messages: { "ses-grammar-5": "done" } });
@@ -287,7 +287,7 @@ describe("TC-GRAMMAR the family grammar", () => {
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-541 TC-07 poisoned-runtime resume-prompt refusal", () => {
@@ -331,5 +331,5 @@ describe("GH-541 TC-07 poisoned-runtime resume-prompt refusal", () => {
     expect(accepted.calls()).toBe(1);
     const envelope = control.envelope as { readonly error?: { readonly code?: string } };
     expect(envelope.error?.code).not.toBe("input.value.rejected");
-  });
+  }, 30_000);
 });

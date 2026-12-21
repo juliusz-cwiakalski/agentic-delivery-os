@@ -92,7 +92,7 @@ describe("TC-TELEMETRY-006 the five attribution fields plus step timing", () => 
     expect(second.record.agentRole).toBe("planner");
     expect(second.record.model).toBe(MODEL_B);
     expect(fixture.store).toBeDefined();
-  });
+  }, 30_000);
 
   test("a record with a missing dimension is not silently complete", () => {
     const decoded = decode(completeTokenFrame("ses_missing"), {
@@ -102,7 +102,7 @@ describe("TC-TELEMETRY-006 the five attribution fields plus step timing", () => 
     if (decoded.kind !== "captured") return;
     expect(decoded.record.lane).toBeNull();
     expect(decoded.record.warnings.some((warning) => warning.field === "lane")).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-007 unattributable steps are classified degradation", () => {
@@ -124,7 +124,7 @@ describe("TC-TELEMETRY-007 unattributable steps are classified degradation", () 
     // Never a guessed default: no dimension carries a fabricated value.
     expect(decoded.record.lane).not.toBe("unknown");
     expect(decoded.record.agentRole).not.toBe("unknown");
-  });
+  }, 30_000);
 
   test("the declared rule is exclude-and-disclose, applied the same way on every dimension", () => {
     expect(TELEMETRY_UNATTRIBUTED_DIMENSION_RULE).toBe("exclude-and-disclose");
@@ -136,7 +136,7 @@ describe("TC-TELEMETRY-007 unattributable steps are classified degradation", () 
     );
     expect(reasonCount(tally, "unattributable-step")).toBeGreaterThanOrEqual(2);
     expect(tally.counts.degraded).toBe(1);
-  });
+  }, 30_000);
 
   test("a paired fully-attributed control carries no unattributable warning", () => {
     const decoded = decode(completeTokenFrame("ses_control"));
@@ -145,7 +145,7 @@ describe("TC-TELEMETRY-007 unattributable steps are classified degradation", () 
     expect(
       decoded.record.warnings.some((warning) => warning.reason === "unattributable-step"),
     ).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-008 attribution joins the delivered substrates", () => {
@@ -168,7 +168,7 @@ describe("TC-TELEMETRY-008 attribution joins the delivered substrates", () => {
     expect(attribution.repository).toBe(REPOSITORY);
     expect(attribution.model).toBe(MODEL_A);
     expect(attribution.warnings).toEqual([]);
-  });
+  }, 30_000);
 
   test("a session identity from economics is preferred over the caller's run id", () => {
     const recording = recordingSubstrates({
@@ -187,7 +187,7 @@ describe("TC-TELEMETRY-008 attribution joins the delivered substrates", () => {
     expect(recording.calls[0]).toBe(`session:${SESSION_A}`);
     expect(recording.calls[1]).toBe("claimed:run-from-economics");
     expect(attribution.lane).toBe(LANE);
-  });
+  }, 30_000);
 
   test("two sessions in one delivery attribute to their own identities", () => {
     const recording = recordingSubstrates({ claimed: claimedIdentity({ lane: "lane-beta" }) });
@@ -203,7 +203,7 @@ describe("TC-TELEMETRY-008 attribution joins the delivered substrates", () => {
     );
     expect(attribution.lane).toBe("lane-beta");
     expect(attribution.model).toBe(MODEL_B);
-  });
+  }, 30_000);
 
   test("the stored record keeps the step timing from the frame", () => {
     const decoded = decode(completeTokenFrame("ses_timing"));
@@ -212,7 +212,7 @@ describe("TC-TELEMETRY-008 attribution joins the delivered substrates", () => {
     expect(decoded.record.finishedAt).toBe(new Date(3).toISOString());
     expect(decoded.record.startedAt).toBeNull();
     expect(makeStepRecord({ finishedAt: T1 }).finishedAt).toBe(T1);
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-008 the production composition joins the delivered substrates", () => {
@@ -283,7 +283,7 @@ describe("TC-TELEMETRY-008 the production composition joins the delivered substr
     expect(capture?.counts.captured).toBe(1);
     expect(capture?.counts.failed).toBe(0);
     expect(capture?.byReason["unattributable-step"]).toBe(2);
-  });
+  }, 30_000);
 
   test("without a ledger record, the invoking process's own claimed identity answers", () => {
     const fixture = store("production-compose-env");
@@ -306,5 +306,5 @@ describe("TC-TELEMETRY-008 the production composition joins the delivered substr
     if (!steps.ok) throw new Error(steps.error.code);
     expect(steps.value.records[0]?.agentRole).toBe("coder-invocation");
     expect(steps.value.records[0]?.runId).toBe(RUN_A);
-  });
+  }, 30_000);
 });

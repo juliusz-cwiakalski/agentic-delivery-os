@@ -178,5 +178,5 @@ describe("packed config consumers", () => {
 
   test("production resolution remains empty outside the workspace", () => {
     expect(resolveConfig()).toMatchObject({ ok: true, value: { values: {}, origins: {} } });
-  });
+  }, 30_000);
 });

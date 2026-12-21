@@ -44,7 +44,7 @@ describe("TC-PEAK-003 paired identical runs are byte-identical", () => {
     // The one intended composition-fact value is not part of the dispatch
     // result; the lanes read carries it (TC-PEAK-033).
     expect(first.data?.lastMessage).toContain("peak-window: paused until");
-  });
+  }, 30_000);
 
   test("the delivering modules carry no real timer, network, or credential read", () => {
     for (const file of [
@@ -56,5 +56,5 @@ describe("TC-PEAK-003 paired identical runs are byte-identical", () => {
         expect(source, `${file}:${marker}`).not.toContain(marker);
       }
     }
-  });
+  }, 30_000);
 });

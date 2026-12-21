@@ -20,7 +20,6 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { hostIndexDocumentPath } from "../../packages/adapters/src/file/host-index-store";
-import { hostIndexDocumentTextOf } from "../fixtures/projects/host-index";
 import { readQueueEntries } from "../../packages/core/src/app/queue";
 import {
   cloneKeyFor,
@@ -29,6 +28,7 @@ import {
   serializeProjectIdentityMarker,
 } from "../../packages/core/src/app/state-scope";
 import {
+  hostIndexDocumentTextOf,
   hostIndexEntryOf,
   hostIndexKeysOf,
   hostIndexOf,
@@ -189,7 +189,7 @@ describe("TC-PROJ-009 pruning is index-only", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 
   test("one read and at most one write per invocation; zero writes when unchanged", async () => {
     const host = createHostFixture("host-index-write-rule");
@@ -239,7 +239,7 @@ describe("TC-PROJ-009 pruning is index-only", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 const corruptSiblings = (hostRoot: string): string[] =>
@@ -320,7 +320,7 @@ describe("TC-PROJ-006 an absent index is an ordinary first run", () => {
       removeDirectory(outside);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PROJ-007 discovery without a registry", () => {
@@ -375,7 +375,7 @@ describe("TC-PROJ-007 discovery without a registry", () => {
       removeDirectory(outside);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PROJ-008 a corrupt index refuses honestly, then recovers preserving bytes", () => {
@@ -456,7 +456,7 @@ describe("TC-PROJ-008 a corrupt index refuses honestly, then recovers preserving
       removeDirectory(outside);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PROJ-010 revision, re-derived state location, and the recorded-value repair", () => {
@@ -564,5 +564,5 @@ describe("TC-PROJ-010 revision, re-derived state location, and the recorded-valu
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });

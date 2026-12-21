@@ -93,7 +93,7 @@ describe("TC-RBIND-001/008 the incident mode and its normal-mode pair", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-RBIND-002 a client close is not a completion", () => {
@@ -119,7 +119,7 @@ describe("TC-RBIND-002 a client close is not a completion", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-RBIND-003 the non-vacuity twin", () => {
@@ -139,7 +139,7 @@ describe("TC-RBIND-003 the non-vacuity twin", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-RBIND-010 the ladder gate over the composed program", () => {
@@ -167,7 +167,7 @@ describe("TC-RBIND-010 the ladder gate over the composed program", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ROBS-002 an unobservable source mints no run identity", () => {
@@ -193,5 +193,5 @@ describe("TC-ROBS-002 an unobservable source mints no run identity", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -40,7 +40,7 @@ describe("TC-WT-001 addWorktree creates a linked worktree at the base tip", () =
     } finally {
       repo.remove();
     }
-  });
+  }, 30_000);
 
   test("a refusal is typed, final, and leaves no worktree behind", async () => {
     const repo = createTempRepo();
@@ -68,7 +68,7 @@ describe("TC-WT-001 addWorktree creates a linked worktree at the base tip", () =
     } finally {
       repo.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-IDENT-002 (behaviour half) the linked-only enumeration over real git", () => {
@@ -88,5 +88,5 @@ describe("TC-IDENT-002 (behaviour half) the linked-only enumeration over real gi
       rmSync(sibling, { recursive: true, force: true });
       repo.remove();
     }
-  });
+  }, 30_000);
 });

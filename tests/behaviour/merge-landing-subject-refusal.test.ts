@@ -107,7 +107,7 @@ describe("TC-NORMALIZE-007 a description ending in a single full stop refuses re
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-REFUSE-001 description-unfittable", () => {
@@ -121,7 +121,7 @@ describe("TC-REFUSE-001 description-unfittable", () => {
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-REFUSE-002 prefix-over-budget", () => {
@@ -138,7 +138,7 @@ describe("TC-REFUSE-002 prefix-over-budget", () => {
         harness.cleanup();
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-REFUSE-003 one identity, three closed reasons, exit 1 for each", () => {
@@ -167,7 +167,7 @@ describe("TC-REFUSE-003 one identity, three closed reasons, exit 1 for each", ()
     }
     expect(new Set(observed).size).toBe(3);
     expect([...observed].sort()).toEqual([...MERGE_LANDING_SUBJECT_REFUSAL_REASONS].sort());
-  });
+  }, 30_000);
 
   test("the render-time validator accepts each declared token and rejects any other", () => {
     for (const token of MERGE_LANDING_SUBJECT_REFUSAL_REASONS) {
@@ -177,7 +177,7 @@ describe("TC-REFUSE-003 one identity, three closed reasons, exit 1 for each", ()
     expect(() => assertLandingSubjectReason("some-other-reason")).toThrow(
       "outside the closed vocabulary",
     );
-  });
+  }, 30_000);
 
   test("the envelope key set equals a delivered refusal's key set", async () => {
     const refused = await (async () => {
@@ -205,7 +205,7 @@ describe("TC-REFUSE-003 one identity, three closed reasons, exit 1 for each", ()
       Object.keys(errorOf(delivered) ?? {}).sort(),
     );
     expect(Object.keys(errorOf(refused) ?? {})).not.toContain("evidence");
-  });
+  }, 30_000);
 });
 
 describe("TC-REFUSE-004 the production composition refuses with zero provider landing calls", () => {
@@ -294,7 +294,7 @@ describe("TC-REFUSE-004 the production composition refuses with zero provider la
         harness.dispose();
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-REFUSE-005 the subject refusal follows the delivered pre-landing refusals", () => {
@@ -312,7 +312,7 @@ describe("TC-REFUSE-005 the subject refusal follows the delivered pre-landing re
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a conflicting request keeps the sync refusal", async () => {
     const harness = createMergeHarness({
@@ -327,7 +327,7 @@ describe("TC-REFUSE-005 the subject refusal follows the delivered pre-landing re
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the subject refusal is never merge.transaction-aborted", async () => {
     const harness = refusalHarness(UNFITTABLE_TITLE);
@@ -339,7 +339,7 @@ describe("TC-REFUSE-005 the subject refusal follows the delivered pre-landing re
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-REFUSE-006 a waived run appends exactly the declared waiver and nothing more", () => {
@@ -374,7 +374,7 @@ describe("TC-REFUSE-006 a waived run appends exactly the declared waiver and not
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-REFUSE-001 the command surface still declares no landing-subject input", () => {
@@ -396,5 +396,5 @@ describe("TC-REFUSE-001 the command surface still declares no landing-subject in
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 });

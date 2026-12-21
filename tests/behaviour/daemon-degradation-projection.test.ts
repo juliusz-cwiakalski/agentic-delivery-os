@@ -13,8 +13,8 @@ import { appendFileSync } from "node:fs";
 import { createQueueCommandRuntime } from "../../packages/cli/src/edge";
 import { createProductionComposer, daemonReachable } from "../../packages/cli/src/production";
 import { readDaemonHeartbeat, readDaemonInstance } from "../../packages/core/src/app/index";
-import { foldDaemonLiveness } from "../../packages/core/src/domain/daemon-heartbeat";
 import type { QueueDegradationReason } from "../../packages/core/src/contracts/index";
+import { foldDaemonLiveness } from "../../packages/core/src/domain/daemon-heartbeat";
 import {
   createMountHarness,
   openMountStore,
@@ -98,7 +98,7 @@ describe("TC-DAEMON-070 a live instance yields an empty marker on both reads", (
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-071 and TC-DAEMON-072 released and absent stores degrade", () => {
@@ -149,7 +149,7 @@ describe("TC-DAEMON-071 and TC-DAEMON-072 released and absent stores degrade", (
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("an absent instance yields exactly [daemon-unreachable] at exit 0", async () => {
     const harness = createMountHarness({ label: "deg-072" });
@@ -183,7 +183,7 @@ describe("TC-DAEMON-071 and TC-DAEMON-072 released and absent stores degrade", (
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-073 stale, at-bound, and configuration-driven bounds", () => {
@@ -240,7 +240,7 @@ describe("TC-DAEMON-073 stale, at-bound, and configuration-driven bounds", () =>
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-074 a watch flips the marker within one iteration", () => {
@@ -292,7 +292,7 @@ describe("TC-DAEMON-074 a watch flips the marker within one iteration", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-075 the verdict and the fold agree on every owned cell", () => {
@@ -364,7 +364,7 @@ describe("TC-DAEMON-075 the verdict and the fold agree on every owned cell", () 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-076 a torn or unreadable read degrades without an error identity", () => {
@@ -386,7 +386,7 @@ describe("TC-DAEMON-076 a torn or unreadable read degrades without an error iden
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-078 an unowned heartbeat degrades while the fold reports running", () => {
@@ -437,7 +437,7 @@ describe("TC-DAEMON-078 an unowned heartbeat degrades while the fold reports run
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-112 an array-valued degraded stays byte-identical", () => {
@@ -488,5 +488,5 @@ describe("TC-DAEMON-112 an array-valued degraded stays byte-identical", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

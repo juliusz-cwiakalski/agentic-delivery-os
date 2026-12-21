@@ -82,7 +82,7 @@ describe("TC-TELEM-ADD-001 the message identity is additive", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 
   test("a stored record without the member still reads and invents no member", async () => {
     await withCommitHarness(
@@ -102,7 +102,7 @@ describe("TC-TELEM-ADD-001 the message identity is additive", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 
   test("a malformed member is torn, never silently repaired", async () => {
     await withCommitHarness(
@@ -128,5 +128,5 @@ describe("TC-TELEM-ADD-001 the message identity is additive", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });

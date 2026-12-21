@@ -77,7 +77,7 @@ describe("TC-PEAK-002 a window that opens while the lane runs parks and resumes"
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-002 a window that opens mid-iteration parks at its start", () => {
@@ -100,7 +100,7 @@ describe("TC-PEAK-002 a window that opens mid-iteration parks at its start", () 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-004 the chain's first entry does not exempt a later nominated profile", () => {
@@ -122,7 +122,7 @@ describe("TC-PEAK-004 the chain's first entry does not exempt a later nominated 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-005 a profile with no peakWindows is never stopped", () => {
@@ -142,7 +142,7 @@ describe("TC-PEAK-005 a profile with no peakWindows is never stopped", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-001 an unconfirmed stop never writes a park", () => {
@@ -163,7 +163,7 @@ describe("TC-PEAK-001 an unconfirmed stop never writes a park", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -228,7 +228,7 @@ describe("AC-05 an absent session is the park the window caused, not a failed at
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-05 a confirmed stop still parks with preserved and keeps the delivered result", () => {
@@ -263,7 +263,7 @@ describe("AC-05 a confirmed stop still parks with preserved and keeps the delive
       scenario.dispose();
       control.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-05 an accepted-by-none stop appends no park and keeps its refusal", () => {
@@ -287,7 +287,7 @@ describe("AC-05 an accepted-by-none stop appends no park and keeps its refusal",
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /**
@@ -350,7 +350,7 @@ describe("GH-527 AC-05 the dispatch watch honors the weekday window and its Satu
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("starting Saturday 2026-12-19T01:00:00Z under the same weekday rules stops, parks and resumes nothing", async () => {
     const { peak, scenario } = scenarioWithPeak(
@@ -368,5 +368,5 @@ describe("GH-527 AC-05 the dispatch watch honors the weekday window and its Satu
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

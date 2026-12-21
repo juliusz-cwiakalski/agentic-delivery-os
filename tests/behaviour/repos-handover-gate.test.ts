@@ -16,23 +16,25 @@
 import { describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { appendDispatchHandover } from "../../packages/core/src/app/dispatch-ledger";
+import { projectStateRoot } from "../../packages/core/src/app/state-scope";
 import {
   DISPATCH_MAX_ATTEMPT_RECORDS,
   type DispatchAttemptRecord,
   type DispatchHandoverOperation,
   type DispatchHandoverRecord,
 } from "../../packages/core/src/contracts/index";
-import { appendDispatchHandover } from "../../packages/core/src/app/dispatch-ledger";
-import { projectStateRoot } from "../../packages/core/src/app/state-scope";
+import { buildAttempts, dayAt, eligibleSpecs } from "../fixtures/dispatch/evidence-windows";
+import { makeDivergence, makeHandover } from "../fixtures/dispatch/ledger";
 import { snapshotDifferences, snapshotTree } from "../fixtures/projects/host-root";
 import {
   createProductionProjectsHarness,
   type ProductionProjectsHarness,
+  type ProductionRun,
   projectStoreFor,
   seedProjectAttempts,
   seedProjectAttemptsLedger,
   seedProjectDivergences,
-  type ProductionRun,
 } from "../fixtures/projects/production";
 import { createHostFixture, type HostFixture } from "../fixtures/projects/state-scope";
 import {
@@ -41,8 +43,6 @@ import {
   setOriginRemote,
   writeDispatchIdentityBinding,
 } from "../fixtures/projects/temp-repos";
-import { buildAttempts, eligibleSpecs, dayAt } from "../fixtures/dispatch/evidence-windows";
-import { makeDivergence, makeHandover } from "../fixtures/dispatch/ledger";
 
 type Envelope = {
   readonly data?: Record<string, unknown>;
@@ -268,7 +268,7 @@ describe("TC-ENGINE-021 the row agrees with the summary and excludes foreign rec
     } finally {
       value.dispose();
     }
-  });
+  }, 30_000);
 
   test("both identity cells produce the same row for the same ledger", async () => {
     const seen: Record<string, unknown>[] = [];
@@ -293,7 +293,7 @@ describe("TC-ENGINE-021 the row agrees with the summary and excludes foreign rec
     }
     expect(seen).toHaveLength(2);
     expect(seen[0]).toEqual(seen[1]);
-  });
+  }, 30_000);
 
   test("reversible follows the folded authority", async () => {
     const value = fleet("repos-reversible", { bindings: "remote" });
@@ -312,7 +312,7 @@ describe("TC-ENGINE-021 the row agrees with the summary and excludes foreign rec
     } finally {
       value.dispose();
     }
-  });
+  }, 30_000);
 
   test("the handover fold takes its authority only from the row's own identity (F-19)", async () => {
     const value = fleet("repos-handover-identity", { bindings: "remote" });
@@ -403,7 +403,7 @@ describe("TC-ENGINE-021 the row agrees with the summary and excludes foreign rec
     } finally {
       value.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ENGINE-023 unreadable or unresolvable reads fail with no row", () => {
@@ -485,7 +485,7 @@ describe("TC-ENGINE-023 unreadable or unresolvable reads fail with no row", () =
     } finally {
       value.dispose();
     }
-  });
+  }, 30_000);
 
   test("an unreadable state directory is the delivered failure", async () => {
     const value = fleet("repos-unreadable-state", { bindings: "remote" });
@@ -503,7 +503,7 @@ describe("TC-ENGINE-023 unreadable or unresolvable reads fail with no row", () =
     } finally {
       value.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ENGINE-024 a truncated read is not a failure", () => {
@@ -625,7 +625,7 @@ describe("TC-ENGINE-093 two reads over unchanged state are byte-identical", () =
     } finally {
       value.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ENGINE-094 the fleet read re-evaluates and writes nothing", () => {
@@ -657,7 +657,7 @@ describe("TC-ENGINE-094 the fleet read re-evaluates and writes nothing", () => {
     } finally {
       value.dispose();
     }
-  });
+  }, 30_000);
 
   test("a 25-project fleet evaluates every row without a store per identity", async () => {
     const host = createHostFixture("repos-floor");

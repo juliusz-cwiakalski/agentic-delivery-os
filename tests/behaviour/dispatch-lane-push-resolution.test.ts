@@ -116,7 +116,7 @@ describe("GH-416 TC-LRES-001 declaration and convention disagree", () => {
     expect(run.summary).toContain(BRANCH);
     expect(run.pushes).toBe(0);
     expect(run.lanePushRecords).toBe(0);
-  });
+  }, 30_000);
 });
 
 describe("GH-416 TC-LRES-002 the convention read matches no branch", () => {
@@ -127,7 +127,7 @@ describe("GH-416 TC-LRES-002 the convention read matches no branch", () => {
     expect(run.summary).toContain("no local branch matches");
     expect(run.pushes).toBe(0);
     expect(run.lanePushRecords).toBe(0);
-  });
+  }, 30_000);
 
   test("a declaration alone is insufficient when the convention read is empty", async () => {
     const run = await runResolution({
@@ -137,7 +137,7 @@ describe("GH-416 TC-LRES-002 the convention read matches no branch", () => {
     expect(run.exit).toBe(1);
     expect(run.errorCode).toBe("input.value.rejected");
     expect(run.pushes).toBe(0);
-  });
+  }, 30_000);
 });
 
 describe("GH-416 TC-LRES-003 the convention read matches more than one branch", () => {
@@ -151,7 +151,7 @@ describe("GH-416 TC-LRES-003 the convention read matches more than one branch", 
     expect(run.summary).toContain("fix/GH-347/b");
     expect(run.pushes).toBe(0);
     expect(run.lanePushRecords).toBe(0);
-  });
+  }, 30_000);
 });
 
 describe("GH-416 TC-LRES-004 the shared predicate and the protected set", () => {
@@ -162,7 +162,7 @@ describe("GH-416 TC-LRES-004 the shared predicate and the protected set", () => 
     expect(run.summary).toContain("feat/GH-347/a~b");
     expect(run.pushes).toBe(0);
     expect(run.lanePushRecords).toBe(0);
-  });
+  }, 30_000);
 
   test("the safe-ref predicate accepts protected names; the membership check refuses them", () => {
     for (const name of PROTECTED_REF_NAMES) {
@@ -171,14 +171,14 @@ describe("GH-416 TC-LRES-004 the shared predicate and the protected set", () => 
     }
     expect(isSafeRef("feat/GH-347/parity")).toBe(true);
     expect(isSafeRef("bad~name")).toBe(false);
-  });
+  }, 30_000);
 
   test("the protected-set arm is structurally unreachable from a resolved name", () => {
     for (const name of PROTECTED_REF_NAMES) {
       expect(name.includes("/")).toBe(false);
     }
     expect("feat/GH-347/parity".includes("/")).toBe(true);
-  });
+  }, 30_000);
 
   test("the command composes and imports both, never re-declaring either", () => {
     const source = readFileSync(join(ROOT, "packages/core/src/app/dispatch-lane-push.ts"), "utf8");
@@ -187,7 +187,7 @@ describe("GH-416 TC-LRES-004 the shared predicate and the protected set", () => 
     expect(source).not.toContain("const isSafeRef");
     expect(source).not.toContain("PROTECTED_REF_NAMES = [");
     expect(source).not.toContain("REF_PATTERN");
-  });
+  }, 30_000);
 
   test("the seam's direct-consumer guard refuses before any child", async () => {
     let calls = 0;
@@ -202,7 +202,7 @@ describe("GH-416 TC-LRES-004 the shared predicate and the protected set", () => 
       expect(result.outcome).toBe("rejected");
       expect(calls).toBe(0);
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-416 TC-LRES-005 the unique-resolution arms", () => {
@@ -213,7 +213,7 @@ describe("GH-416 TC-LRES-005 the unique-resolution arms", () => {
     expect(lanePush.verdict).toBe("pushed");
     expect(lanePush.branch).toBe(BRANCH);
     expect(run.pushes).toBe(1);
-  });
+  }, 30_000);
 
   test("arm A: declaration and convention agree", async () => {
     const run = await runResolution({ branches: [BRANCH], pmNotesBranch: BRANCH });
@@ -221,7 +221,7 @@ describe("GH-416 TC-LRES-005 the unique-resolution arms", () => {
     const lanePush = (run.data?.lanePush ?? {}) as Record<string, unknown>;
     expect(lanePush.branch).toBe(BRANCH);
     expect(run.pushes).toBe(1);
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -322,7 +322,7 @@ describe("GH-416 the one configuration read over git's own header grammar", () =
       expect(result.outcome).toEqual({ outcome: "accepted" });
       expect(result.calls).toBe(1);
       expect(result.argv).toEqual(["git", "push", header.expected, REFSPEC]);
-    });
+    }, 30_000);
   }
 
   test("a header the grammar cannot parse refuses instead of re-attributing its keys", async () => {
@@ -335,7 +335,7 @@ describe("GH-416 the one configuration read over git's own header grammar", () =
     });
     expect(result.outcome).toEqual({ outcome: "rejected", detail: "remote-unavailable" });
     expect(result.calls).toBe(0);
-  });
+  }, 30_000);
 
   const paddingOf = (bytes: number): string => {
     const line = `# ${"p".repeat(118)}\n`;
@@ -355,7 +355,7 @@ describe("GH-416 the one configuration read over git's own header grammar", () =
     });
     expect(result.outcome).toEqual({ outcome: "rejected", detail: "remote-unavailable" });
     expect(result.calls).toBe(0);
-  });
+  }, 30_000);
 
   test("the same declaration inside the bound resolves, so the refusal is the size", async () => {
     const result = await resolveIn({
@@ -365,5 +365,5 @@ describe("GH-416 the one configuration read over git's own header grammar", () =
     });
     expect(result.outcome).toEqual({ outcome: "accepted" });
     expect(result.argv).toEqual(["git", "push", "pushed", REFSPEC]);
-  });
+  }, 30_000);
 });

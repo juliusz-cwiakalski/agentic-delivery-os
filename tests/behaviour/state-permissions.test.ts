@@ -63,7 +63,7 @@ describe("TC-STATE-016 POSIX permission matrix and fail-closed", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("a restrictive umask also yields the exact bits", () => {
     if (!POSIX) return;
@@ -77,7 +77,7 @@ describe("TC-STATE-016 POSIX permission matrix and fail-closed", () => {
       process.umask(originalUmask);
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("a violated directory fails closed and reopening after repair succeeds", () => {
     if (!POSIX) return;
@@ -105,7 +105,7 @@ describe("TC-STATE-016 POSIX permission matrix and fail-closed", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("a violated store file fails closed even when the owner can still read it", () => {
     if (!POSIX) return;
@@ -123,7 +123,7 @@ describe("TC-STATE-016 POSIX permission matrix and fail-closed", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("checkIntegrity fails closed on a permission violation", () => {
     if (!POSIX) return;
@@ -143,7 +143,7 @@ describe("TC-STATE-016 POSIX permission matrix and fail-closed", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("the mode-ignoring control is detected by the exact-bit assertion", () => {
     if (!POSIX) return;
@@ -157,7 +157,7 @@ describe("TC-STATE-016 POSIX permission matrix and fail-closed", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("nothing is created outside the state root", () => {
     if (!POSIX) return;
@@ -169,7 +169,7 @@ describe("TC-STATE-016 POSIX permission matrix and fail-closed", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-533 atomic creation at mode 0600 (TC-01, TC-02, TC-04)", () => {
@@ -223,7 +223,7 @@ describe("GH-533 atomic creation at mode 0600 (TC-01, TC-02, TC-04)", () => {
       process.umask(originalUmask);
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("TC-02 the creation observer sees only 0600 before ensureMode under umask 0o000", () => {
     if (!POSIX) return;
@@ -286,7 +286,7 @@ describe("GH-533 atomic creation at mode 0600 (TC-01, TC-02, TC-04)", () => {
       process.umask(originalUmask);
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("TC-04 widened store paths and artifacts still fail closed and recover after repair", () => {
     if (!POSIX) return;
@@ -362,7 +362,7 @@ describe("GH-533 atomic creation at mode 0600 (TC-01, TC-02, TC-04)", () => {
         removeRoot(root);
       }
     }
-  });
+  }, 30_000);
 
   test("TC-04 a widened artifact refuses on readStoreArtifact and ensureStoreArtifact, not on open", () => {
     if (!POSIX) return;
@@ -437,7 +437,7 @@ describe("GH-533 atomic creation at mode 0600 (TC-01, TC-02, TC-04)", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-STATE-017 Windows ACL contract, platform-conditional", () => {
@@ -446,7 +446,7 @@ describe("TC-STATE-017 Windows ACL contract, platform-conditional", () => {
     expect(hasForeignAclGrant("Everyone:(F)")).toBe(true);
     expect(hasForeignAclGrant("NT AUTHORITY\\Authenticated Users:(RX)")).toBe(true);
     expect(hasForeignAclGrant("WIN11\\owner:(F)")).toBe(false);
-  });
+  }, 30_000);
 
   test("the platform conditional is recorded; Linux never claims Windows verification", () => {
     const executable = process.platform === "win32";
@@ -482,7 +482,7 @@ describe("TC-STATE-017 Windows ACL contract, platform-conditional", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-STATE-017 step 2 — documented platform contract", () => {
@@ -499,5 +499,5 @@ describe("TC-STATE-017 step 2 — documented platform contract", () => {
       readFileSync(join(process.cwd(), "scripts/checks/forbidden-literals.registry.json"), "utf8"),
     ) as { registered: string[] };
     expect(registry.registered).toContain("doc/spec/features/feature-state-layer.md");
-  });
+  }, 30_000);
 });

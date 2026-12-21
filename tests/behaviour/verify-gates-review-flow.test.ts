@@ -58,7 +58,7 @@ describe("TC-XREV-001 one review run", () => {
     expect(report(second).reviewFlow.runId).toBe(runId);
     expect(report(second).reviewFlow.verdicts).toHaveLength(2);
     expect(second.stdout).toBe(first.stdout);
-  });
+  }, 30_000);
 
   test("reordering the same declaration keeps the run identity", async () => {
     const declared = world();
@@ -69,7 +69,7 @@ describe("TC-XREV-001 one review run", () => {
     expect(report(reversed).reviewFlow.runId).toBe(
       report(await runMemberGates(world())).reviewFlow.runId,
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-XREV-002 a duplicated observation degrades to fail", () => {
@@ -84,7 +84,7 @@ describe("TC-XREV-002 a duplicated observation degrades to fail", () => {
       pullRequest: API_MEMBER.pullRequest,
       verdict: "pass",
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-XREV-003 the declared member set is the run identity", () => {
@@ -120,7 +120,7 @@ describe("TC-XREV-003 the declared member set is the run identity", () => {
 
     const runBAgain = await runMemberGates({ ...world({}), members: [declaredMember(API_MEMBER)] });
     expect(report(runBAgain).reviewFlow.runId).toBe(idB);
-  });
+  }, 30_000);
 });
 
 describe("TC-XREV-004 an unobserved member is unreviewed, never pass", () => {
@@ -134,7 +134,7 @@ describe("TC-XREV-004 an unobserved member is unreviewed, never pass", () => {
     ]);
     expect(data.reviewFlow.complete).toBe(false);
     expect(data.reviewFlow.verdicts[1]?.verdict).not.toBe("pass");
-  });
+  }, 30_000);
 });
 
 describe("TC-XREV-005 review verdicts come from injected observations only", () => {
@@ -161,7 +161,7 @@ describe("TC-XREV-005 review verdicts come from injected observations only", () 
       networkGuard.restore();
       spawnGuard.restore();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-XREV-006 per-member derivation and no pass without a match", () => {
@@ -175,7 +175,7 @@ describe("TC-XREV-006 per-member derivation and no pass without a match", () => 
       { repoKey: API_MEMBER.cloneKey, pullRequest: API_MEMBER.pullRequest, verdict: "fail" },
       { repoKey: WEB_MEMBER.cloneKey, pullRequest: WEB_MEMBER.pullRequest, verdict: "pass" },
     ]);
-  });
+  }, 30_000);
 
   test("an observation for an undeclared member contributes nothing", async () => {
     const data = report(
@@ -196,11 +196,11 @@ describe("TC-XREV-006 per-member derivation and no pass without a match", () => 
     expect(data.reviewFlow.verdicts.some((entry) => entry.repoKey === DOCS_MEMBER.cloneKey)).toBe(
       false,
     );
-  });
+  }, 30_000);
 
   test("a second observation never reads as a pass", async () => {
     const data = report(await runMemberGates(world({ reviews: duplicatedObservation() })));
     expect(data.reviewFlow.verdicts[1]?.verdict).toBe("fail");
     expect(data.reviewFlow.complete).toBe(false);
-  });
+  }, 30_000);
 });

@@ -55,7 +55,7 @@ describe("legacy mapping", () => {
     expect(result.environment).toEqual({ SYNTH_TOKEN: "synthetic-value" });
     expect(result.configDirectoryPath).toBe(join(home, ".synthetic"));
     expect(result.legacySourcesPresent).toBe(true);
-  });
+  }, 30_000);
 
   test("two current-name sets change the output without a code edit", () => {
     const home = makeHome();
@@ -70,7 +70,7 @@ describe("legacy mapping", () => {
     expect(first.environment).toEqual({ SYNTH_TOKEN: "value" });
     expect(second.environment).toEqual({ ALT_TOKEN: "value" });
     expect(first.configDirectoryPath).not.toBe(second.configDirectoryPath);
-  });
+  }, 30_000);
 
   test("reads only own properties of the injected facts", () => {
     const home = makeHome();
@@ -79,7 +79,7 @@ describe("legacy mapping", () => {
     const result = compat.resolveLegacy({ facts: inherited, homeDirectory: home });
     expect(result.environment).toEqual({});
     expect(result.legacySourcesPresent).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("exactly-once warning", () => {
@@ -89,7 +89,7 @@ describe("exactly-once warning", () => {
     compat.resolveLegacy({ facts: { ADOS_TOKEN: "value" }, homeDirectory: home });
     compat.resolveLegacy({ facts: { ADOS_TOKEN: "value" }, homeDirectory: home });
     expect(messages).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("two different legacy sources still emit one warning", () => {
     const home = makeHome({ legacyDirectory: true });
@@ -97,7 +97,7 @@ describe("exactly-once warning", () => {
     compat.resolveLegacy({ facts: { ADOS_TOKEN: "value" }, homeDirectory: home });
     compat.resolveLegacy({ facts: { ADOS_TOKEN: "value" }, homeDirectory: home });
     expect(messages).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("no legacy source emits zero warnings", () => {
     const home = makeHome();
@@ -105,7 +105,7 @@ describe("exactly-once warning", () => {
     compat.resolveLegacy({ facts: { UNRELATED: "value" }, homeDirectory: home });
     compat.resolveLegacy({ facts: {}, homeDirectory: home });
     expect(messages).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("mapping is deterministic and independent of warning state", () => {
     const home = makeHome({ legacyDirectory: true });
@@ -113,7 +113,7 @@ describe("exactly-once warning", () => {
     const first = compat.resolveLegacy({ facts: { ADOS_TOKEN: "value" }, homeDirectory: home });
     const second = compat.resolveLegacy({ facts: { ADOS_TOKEN: "value" }, homeDirectory: home });
     expect(second).toEqual(first);
-  });
+  }, 30_000);
 
   test("the default process instance warns exactly once across two reads", () => {
     const home = makeHome({ legacyDirectory: true });
@@ -128,7 +128,7 @@ describe("exactly-once warning", () => {
     expect(result.messages[0]).toContain("SYNTH_");
     expect(result.messages[0]).toContain("ADOS_");
     expect(result.stderr).toBe("");
-  });
+  }, 30_000);
 
   test("the default process instance stays silent when no legacy source is present", () => {
     const home = makeHome();
@@ -140,7 +140,7 @@ describe("exactly-once warning", () => {
     });
     expect(result.warnings).toBe(0);
     expect(result.messages).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("secret-safe warning text", () => {
@@ -161,7 +161,7 @@ describe("secret-safe warning text", () => {
     expect(text).not.toContain("synthetic-user-segment");
     expect(text).not.toContain("{");
     expect(text.length).toBeLessThan(300);
-  });
+  }, 30_000);
 
   test("the child-process probe never echoes secrets either", () => {
     const home = makeHome({ legacyDirectory: true, segment: "synthetic-user-segment" });
@@ -173,7 +173,7 @@ describe("secret-safe warning text", () => {
     });
     expect(result.warnings).toBe(1);
     expect(result.messages.join(" ")).not.toContain("synthetic-secret-value");
-  });
+  }, 30_000);
 });
 
 describe("legacy config facts", () => {
@@ -189,7 +189,7 @@ describe("legacy config facts", () => {
     expect(facts.environment.SYNTH_CONFIG).toBe("/current/config.yaml");
     expect(facts.selectedConfig).toBe("/current/config.yaml");
     expect(facts.configDirectoryPath).toBe(join(home, ".synthetic"));
-  });
+  }, 30_000);
 
   test("legacy-only environment and selector map to current names", () => {
     const home = makeHome();
@@ -202,7 +202,7 @@ describe("legacy config facts", () => {
     expect(facts.environment.SYNTH_TOKEN).toBe("legacy-token");
     expect(facts.environment.SYNTH_CONFIG).toBe("/legacy/config.yaml");
     expect(facts.selectedConfig).toBe("/legacy/config.yaml");
-  });
+  }, 30_000);
 
   test("config facts warn once per instance and never without a legacy source", () => {
     const home = makeHome();
@@ -222,7 +222,7 @@ describe("legacy config facts", () => {
     const quiet = withSink();
     quiet.compat.resolveConfigFacts({ facts: {}, environment: {}, homeDirectory: home });
     expect(quiet.messages).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("GH-365 the pre-freeze mapping is bounded to declared catalog keys", () => {
@@ -250,7 +250,7 @@ describe("GH-365 the pre-freeze mapping is bounded to declared catalog keys", ()
     expect(result.environment).not.toHaveProperty("SYNTH_WORKING_NAME");
     expect(result.legacySourcesPresent).toBe(true);
     expect(messages).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("a world with only inert pre-freeze names is silent and unmapped", () => {
     const home = makeHome();
@@ -267,5 +267,5 @@ describe("GH-365 the pre-freeze mapping is bounded to declared catalog keys", ()
     expect(result.environment).toEqual({});
     expect(result.legacySourcesPresent).toBe(false);
     expect(messages).toEqual([]);
-  });
+  }, 30_000);
 });

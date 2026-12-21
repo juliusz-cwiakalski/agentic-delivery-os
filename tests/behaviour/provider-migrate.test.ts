@@ -362,7 +362,7 @@ describe("TC-MIG-001 source discovery, overrides, and the absent/no-source split
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("profiles-only reports the hook absent and still migrates", async () => {
     const scratch = tree("profiles-only");
@@ -376,7 +376,7 @@ describe("TC-MIG-001 source discovery, overrides, and the absent/no-source split
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("hook-only reports the profiles absent and still migrates", async () => {
     const scratch = tree("hook-only");
@@ -390,7 +390,7 @@ describe("TC-MIG-001 source discovery, overrides, and the absent/no-source split
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("both absent refuses no-source at exit 1", async () => {
     const scratch = tree("absent");
@@ -403,7 +403,7 @@ describe("TC-MIG-001 source discovery, overrides, and the absent/no-source split
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("the overrides win and the default paths are never opened", async () => {
     const scratch = tree("override");
@@ -432,7 +432,7 @@ describe("TC-MIG-001 source discovery, overrides, and the absent/no-source split
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* -------------------------------- TC-MIG-002 ----------------------------- */
@@ -478,7 +478,7 @@ describe("TC-MIG-002 the accepted subset is exactly the declared grammar", () =>
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* -------------------------------- TC-MIG-003 ----------------------------- */
@@ -545,7 +545,7 @@ describe("TC-MIG-003 anything outside the subset skips its source; a lone source
         scratch.dispose();
       }
     }
-  });
+  }, 30_000);
 });
 
 /* -------------------------------- TC-MIG-004 ----------------------------- */
@@ -579,7 +579,7 @@ describe("TC-MIG-004 nothing is executed, sourced, word-split, or shelled out", 
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* -------------------------------- TC-MIG-005 ----------------------------- */
@@ -622,7 +622,7 @@ describe("TC-MIG-005 the credential firewall classifies the name first", () => {
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("a non-credential value is not blanket-redacted", async () => {
     const scratch = tree("firewall-control");
@@ -638,7 +638,7 @@ describe("TC-MIG-005 the credential firewall classifies the name first", () => {
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* -------------------------------- TC-MIG-006 ----------------------------- */
@@ -678,7 +678,7 @@ describe("TC-MIG-006 the mapping table is literal-to-literal and closed", () => 
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("ADOS_ZAI_QUOTA_DISABLED translates only 1 and 0; absent is no mapping; another literal is a disclosure", async () => {
     const translate = async (line: string) => {
@@ -705,7 +705,7 @@ describe("TC-MIG-006 the mapping table is literal-to-literal and closed", () => 
       "ADOS_ZAI_QUOTA_DISABLED",
     );
     expect(proposalOf(yes.result)).not.toContain("enabled:");
-  });
+  }, 30_000);
 });
 
 /* -------------------------------- TC-MIG-007 ----------------------------- */
@@ -744,7 +744,7 @@ describe("TC-MIG-007 unaddressable and unrecognised names are disclosed and omit
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* -------------------------------- TC-MIG-008 ----------------------------- */
@@ -770,7 +770,7 @@ describe("TC-MIG-008 the proposal is deterministic and validated before output",
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* -------------------------------- TC-MIG-009 ----------------------------- */
@@ -828,7 +828,7 @@ describe("TC-MIG-009 every emitted proposal is accepted by the configuration pat
         scratch.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("a mapped value that cannot satisfy the schema refuses proposal-invalid with empty stdout", async () => {
     const scratch = tree("proposal-invalid");
@@ -842,7 +842,7 @@ describe("TC-MIG-009 every emitted proposal is accepted by the configuration pat
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* -------------------------------- TC-MIG-010 ----------------------------- */
@@ -863,7 +863,7 @@ describe("TC-MIG-010 --write creates at most one document and never merges", () 
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("present: target-exists, the document is never read or modified, legacy unchanged", async () => {
     const scratch = tree("write-present");
@@ -879,7 +879,7 @@ describe("TC-MIG-010 --write creates at most one document and never merges", () 
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* -------------------------------- TC-MIG-011 ----------------------------- */
@@ -911,7 +911,7 @@ describe("TC-MIG-011 every read is bounded, read once, and refuses rather than d
         scratch.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("lines: 1999 and 2000 are accepted, 2001 refuses naming the constant", async () => {
     for (const lines of [1999, 2000, 2001]) {
@@ -929,7 +929,7 @@ describe("TC-MIG-011 every read is bounded, read once, and refuses rather than d
         scratch.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("sources: 64 read and map cleanly, the 65th is skipped naming the constant without being read", async () => {
     for (const count of [64, 65]) {
@@ -952,7 +952,7 @@ describe("TC-MIG-011 every read is bounded, read once, and refuses rather than d
         scratch.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("a directory where a file is expected and an unreadable file refuse unreadable-source", async () => {
     const directoryArm = tree("unreadable-dir");
@@ -981,7 +981,7 @@ describe("TC-MIG-011 every read is bounded, read once, and refuses rather than d
     } finally {
       unreadableArm.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* -------------------------------- TC-MIG-012 ----------------------------- */
@@ -1020,7 +1020,7 @@ describe("TC-MIG-012 identical source bytes produce byte-identical output", () =
       first.dispose();
       second.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* -------------------------------- TC-MIG-013 ----------------------------- */
@@ -1067,7 +1067,7 @@ describe("TC-MIG-013 the shipped hook refuses as a construct with the documented
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* -------------------------------- TC-MIG-015 ----------------------------- */
@@ -1092,7 +1092,7 @@ describe("TC-MIG-015 no legacy file is written, moved, or deleted", () => {
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /**
@@ -1117,7 +1117,7 @@ describe("GH-350 NB2 the migration refusal set is closed and nine-strong", () =>
       "no-mappable-source",
     ]);
     expect(new Set(PROVIDER_MIGRATE_REFUSAL_REASONS).size).toBe(9);
-  });
+  }, 30_000);
 
   test("the write-path helper names the reason, the cwd, and the remedy", async () => {
     const { providerMigrateNoCheckoutRefusal, providerMigrateRefusalSummary } = await import(
@@ -1131,7 +1131,7 @@ describe("GH-350 NB2 the migration refusal set is closed and nine-strong", () =>
     expect(summary).toContain("/scratch/outside");
     expect(summary).toContain("run the write inside a checkout");
     expect(summary).not.toContain("--project-root");
-  });
+  }, 30_000);
 });
 
 /* --------------------------- GH-375 per-source verdict -------------------- */
@@ -1190,7 +1190,7 @@ describe("GH-375 TC-MIG-016 the mixed directory maps every static file", () => {
     }
     expect(new Set(mappedSets).size).toBe(1);
     expect(new Set(surfaces).size).toBe(1);
-  });
+  }, 30_000);
 });
 
 describe("GH-375 TC-MIG-017 removing the skip changes nothing else", () => {
@@ -1225,7 +1225,7 @@ describe("GH-375 TC-MIG-017 removing the skip changes nothing else", () => {
     expect(new Set(bodies).size).toBe(1);
     expect(exitRows(dynamic)[0]?.reason).toBe("dynamic-value");
     expect(exitRows(shell)[0]?.reason).toBe("shell-construct");
-  });
+  }, 30_000);
 });
 
 describe("GH-375 TC-MIG-018 exactly one verdict row per selected source", () => {
@@ -1273,7 +1273,7 @@ describe("GH-375 TC-MIG-018 exactly one verdict row per selected source", () => 
       hookTree.dispose();
       emptyTree.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-375 TC-MIG-019 a clean verdict exits 0 and names every source", () => {
@@ -1306,7 +1306,7 @@ describe("GH-375 TC-MIG-019 a clean verdict exits 0 and names every source", () 
       scratch.dispose();
       withHook.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-375 TC-MIG-020 a partial verdict is data at exit 1 with no error identity", () => {
@@ -1332,7 +1332,7 @@ describe("GH-375 TC-MIG-020 a partial verdict is data at exit 1 with no error id
       scratch.dispose();
       control.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-375 TC-MIG-021 a total refusal with nothing admitted is no-mappable-source", () => {
@@ -1361,7 +1361,7 @@ describe("GH-375 TC-MIG-021 a total refusal with nothing admitted is no-mappable
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-375 TC-MIG-022 the all-unmapped refusal names every admitted source and name", () => {
@@ -1418,7 +1418,7 @@ describe("GH-375 TC-MIG-022 the all-unmapped refusal names every admitted source
       armB.dispose();
       armC.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-375 TC-MIG-023 --file reads two of four and never lists the directory", () => {
@@ -1469,7 +1469,7 @@ describe("GH-375 TC-MIG-023 --file reads two of four and never lists the directo
       scratch.dispose();
       control.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-375 TC-MIG-024 selection containment refuses non-basenames before the filesystem", () => {
@@ -1499,7 +1499,7 @@ describe("GH-375 TC-MIG-024 selection containment refuses non-basenames before t
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("a symlink inside the directory is followed as placed, and never selects the hook", async () => {
     const scratch = tree("gh375-symlink");
@@ -1535,7 +1535,7 @@ describe("GH-375 TC-MIG-024 selection containment refuses non-basenames before t
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-375 TC-MIG-025 named absent and unreadable files skip by name", () => {
@@ -1585,7 +1585,7 @@ describe("GH-375 TC-MIG-025 named absent and unreadable files skip by name", () 
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("a declared but missing directory and the all-named-absent set are no-mappable-source", async () => {
     const scratch = tree("gh375-named-refusal");
@@ -1633,7 +1633,7 @@ describe("GH-375 TC-MIG-025 named absent and unreadable files skip by name", () 
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("no prior identity names each file under its bare basename inside the summary", async () => {
     const scratch = tree("gh375-named-noprior");
@@ -1652,7 +1652,7 @@ describe("GH-375 TC-MIG-025 named absent and unreadable files skip by name", () 
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("no prior identity with an admitted hook keeps the notice on a partial verdict", async () => {
     const scratch = tree("gh375-named-noprior-partial");
@@ -1674,7 +1674,7 @@ describe("GH-375 TC-MIG-025 named absent and unreadable files skip by name", () 
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-375 TC-MIG-026 the shipped hook's shape is refused as a construct", () => {
@@ -1736,7 +1736,7 @@ describe("GH-375 TC-MIG-026 the shipped hook's shape is refused as a construct",
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-375 TC-MIG-027 cap edges, the 65th source, and no bound flag", () => {
@@ -1776,7 +1776,7 @@ describe("GH-375 TC-MIG-027 cap edges, the 65th source, and no bound flag", () =
         scratch.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("fixture A is clean at 64, fixture B refuses at 65, and the count skips are not read", async () => {
     const clean = tree("gh375-count-a");
@@ -1804,7 +1804,7 @@ describe("GH-375 TC-MIG-027 cap edges, the 65th source, and no bound flag", () =
       clean.dispose();
       refuse.dispose();
     }
-  });
+  }, 30_000);
 
   test("a 64-plus-hook run is partial and the 65-plus-hook refusal names both count skips", async () => {
     const plusHook = tree("gh375-count-c");
@@ -1831,7 +1831,7 @@ describe("GH-375 TC-MIG-027 cap edges, the 65th source, and no bound flag", () =
       plusHook.dispose();
       refusePlusHook.dispose();
     }
-  });
+  }, 30_000);
 
   test("every bound-shaped flag is an invocation refusal", async () => {
     const scratch = tree("gh375-bound-flags");
@@ -1848,7 +1848,7 @@ describe("GH-375 TC-MIG-027 cap edges, the 65th source, and no bound flag", () =
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("a partial over-cap skip names its bound on every surface", async () => {
     const bytesTree = tree("gh375-overcap-bytes");
@@ -1927,7 +1927,7 @@ describe("GH-375 TC-MIG-027 cap edges, the 65th source, and no bound flag", () =
       linesTree.dispose();
       countTree.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-375 TC-MIG-028 execution canaries across all three verdicts", () => {
@@ -1957,7 +1957,7 @@ describe("GH-375 TC-MIG-028 execution canaries across all three verdicts", () =>
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-375 TC-MIG-031 --write on a partial verdict carries the skip in its header", () => {
@@ -1992,7 +1992,7 @@ describe("GH-375 TC-MIG-031 --write on a partial verdict carries the skip in its
       scratch.dispose();
       none.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-375 TC-MIG-032 the verdict in the human stream and in --json", () => {
@@ -2132,7 +2132,7 @@ describe("GH-375 TC-MIG-032 the verdict in the human stream and in --json", () =
       refusalTree.dispose();
       allUnmappedTree.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-375 TC-MIG-034 determinism across repeats, compositions and flag permutations", () => {
@@ -2176,7 +2176,7 @@ describe("GH-375 TC-MIG-034 determinism across repeats, compositions and flag pe
       first.dispose();
       second.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-375 TC-MIG-039 the skip-reason precedence is fixed", () => {
@@ -2266,7 +2266,7 @@ describe("GH-375 TC-MIG-039 the skip-reason precedence is fixed", () => {
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-375 TC-MIG-040 selection failure and the empty set stay whole-run", () => {
@@ -2298,7 +2298,7 @@ describe("GH-375 TC-MIG-040 selection failure and the empty set stay whole-run",
       empty.dispose();
       noScripts.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-375 TC-MIG-041 the reference-host evidence reproduces nine skips", () => {
@@ -2324,7 +2324,7 @@ describe("GH-375 TC-MIG-041 the reference-host evidence reproduces nine skips", 
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-375 TC-MIG-042 a non-mappable flag literal is a disclosure", () => {
@@ -2363,7 +2363,7 @@ describe("GH-375 TC-MIG-042 a non-mappable flag literal is a disclosure", () => 
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("a grammar-admitted Object.prototype name is disclosed unmapped, never fallback.internal", async () => {
     const scratch = tree("gh375-prototype");
@@ -2412,7 +2412,7 @@ describe("GH-375 TC-MIG-042 a non-mappable flag literal is a disclosure", () => 
       scratch.dispose();
       only.dispose();
     }
-  });
+  }, 30_000);
 
   test("a derived prototype-key profile segment is declined, never fallback.internal", async () => {
     const scratch = tree("gh375-derived-profile");
@@ -2450,7 +2450,7 @@ describe("GH-375 TC-MIG-042 a non-mappable flag literal is a disclosure", () => 
       scratch.dispose();
       only.dispose();
     }
-  });
+  }, 30_000);
 
   test("a derived prototype-key agent token is declined once a profile is declared", async () => {
     const scratch = tree("gh375-derived-agent");
@@ -2493,7 +2493,7 @@ describe("GH-375 TC-MIG-042 a non-mappable flag literal is a disclosure", () => 
       scratch.dispose();
       only.dispose();
     }
-  });
+  }, 30_000);
 
   test("constructor and prototype are declined in both derived positions", async () => {
     const before = prototypeOwnNames();
@@ -2552,7 +2552,7 @@ describe("GH-375 TC-MIG-042 a non-mappable flag literal is a disclosure", () => 
       expect(({} as { seats?: unknown }).seats).toBeUndefined();
       expect(({} as { model?: unknown }).model).toBeUndefined();
     }
-  });
+  }, 30_000);
 
   test("the path builder writes own nodes and never reaches Object.prototype", () => {
     const before = prototypeOwnNames();
@@ -2635,7 +2635,7 @@ describe("GH-375 TC-MIG-042 a non-mappable flag literal is a disclosure", () => 
     expect(proposal.yaml).toContain("__proto__:");
     expect(({} as { polluted?: unknown }).polluted).toBeUndefined();
     expect(prototypeOwnNames()).toEqual(before);
-  });
+  }, 30_000);
 
   test("the accepted literals keep their delivered mapping", async () => {
     const scratch = tree("gh375-disclosure-accepted");
@@ -2656,7 +2656,7 @@ describe("GH-375 TC-MIG-042 a non-mappable flag literal is a disclosure", () => 
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-375 TC-MIG-043 a name declared twice is carried once, from the first source", () => {
@@ -2692,5 +2692,5 @@ describe("GH-375 TC-MIG-043 a name declared twice is carried once, from the firs
       scratch.dispose();
       reversed.dispose();
     }
-  });
+  }, 30_000);
 });

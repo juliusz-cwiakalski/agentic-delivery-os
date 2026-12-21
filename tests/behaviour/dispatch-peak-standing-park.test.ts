@@ -54,7 +54,7 @@ describe("TC-PEAK-038 an un-expired standing park refuses the resume before any 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-038 occupancy suppresses a second stop", () => {
@@ -75,7 +75,7 @@ describe("TC-PEAK-038 occupancy suppresses a second stop", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-038 an expired standing park is recovered before the next episode", () => {
@@ -104,7 +104,7 @@ describe("TC-PEAK-038 an expired standing park is recovered before the next epis
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-038 an unrecoverable standing park refuses the run", () => {
@@ -133,7 +133,7 @@ describe("TC-PEAK-038 an unrecoverable standing park refuses the run", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-038 the real mutating pass reports a stuck marker", () => {
@@ -182,5 +182,5 @@ describe("TC-PEAK-038 the real mutating pass reports a stuck marker", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 });

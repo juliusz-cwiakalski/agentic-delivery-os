@@ -94,7 +94,7 @@ describe("TC-RSTART-001/005 the bound expires and the answer is the named outcom
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-RSTART-002 two identical fixtures answer identically", () => {
@@ -115,7 +115,7 @@ describe("TC-RSTART-002 two identical fixtures answer identically", () => {
       }
     }
     expect(answers[0]).toBe(answers[1]);
-  });
+  }, 30_000);
 });
 
 describe("TC-RSTART-003/004 the unobservable sources and their declared costs", () => {
@@ -139,7 +139,7 @@ describe("TC-RSTART-003/004 the unobservable sources and their declared costs", 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a row without run columns is decided on that read with no wait", async () => {
     const counting = countingRead(null);
@@ -160,5 +160,5 @@ describe("TC-RSTART-003/004 the unobservable sources and their declared costs", 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

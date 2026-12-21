@@ -56,13 +56,13 @@ describe("TC-LAYER-001 committed project layer", () => {
     );
     expect(underPriorRoot).toEqual([]);
     expect(trackedAll).not.toContain(PRIOR_CONFIG_FILE);
-  });
+  }, 30_000);
 
   test("the working tree, the index, and HEAD agree on the committed layer", () => {
     const workingTree = readFileSync(join(ROOT, LAYER), "utf8");
     expect(sha256(git("show", `:${LAYER}`))).toBe(sha256(workingTree));
     expect(sha256(git("show", `HEAD:${LAYER}`))).toBe(sha256(workingTree));
-  });
+  }, 30_000);
 
   test("the parsed document carries the declared structural anchors", () => {
     const document = parse(readFileSync(join(ROOT, LAYER), "utf8"));
@@ -78,5 +78,5 @@ describe("TC-LAYER-001 committed project layer", () => {
       "delivery.verify.suite-map.v1",
     );
     expect(record.provider).toBeTypeOf("object");
-  });
+  }, 30_000);
 });

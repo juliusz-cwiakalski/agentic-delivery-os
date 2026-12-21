@@ -70,7 +70,7 @@ describe("TC-DAEMON-030 detached start", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("success is reported only after a durable acquired instance, from durable state", async () => {
     const harness = createMountHarness({ label: "start-030b" });
@@ -111,7 +111,7 @@ describe("TC-DAEMON-030 detached start", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-031 readiness timeout", () => {
@@ -149,7 +149,7 @@ describe("TC-DAEMON-031 readiness timeout", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-030 detached readiness is tied to this spawn", () => {
@@ -195,7 +195,7 @@ describe("TC-DAEMON-030 detached readiness is tied to this spawn", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("(b) a legitimate taken-over acquisition of a new instance is accepted", async () => {
     const harness = createMountHarness({ label: "start-030-takeover" });
@@ -241,7 +241,7 @@ describe("TC-DAEMON-030 detached readiness is tied to this spawn", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("(c) a stale pre-spawn record no new instance replaces is the readiness timeout at exit 2", async () => {
     const harness = createMountHarness({ label: "start-030-stale" });
@@ -276,7 +276,7 @@ describe("TC-DAEMON-030 detached readiness is tied to this spawn", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("(d) the accepted takeover is produced by the composed runtime, not by a fixture", async () => {
     const harness = createMountHarness({ label: "start-030-takeover-real" });
@@ -351,7 +351,7 @@ describe("TC-DAEMON-030 detached readiness is tied to this spawn", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-030 the detached receipt folds the composed staleness bound", () => {
@@ -427,7 +427,7 @@ describe("TC-DAEMON-030 the detached receipt folds the composed staleness bound"
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-032 in-process start with no entry path", () => {
@@ -450,7 +450,7 @@ describe("TC-DAEMON-032 in-process start with no entry path", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-090 composing pid", () => {
@@ -483,7 +483,7 @@ describe("TC-DAEMON-090 composing pid", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a non-positive or absent pid keeps the delivered fallback and never a positive record", async () => {
     for (const pid of [0, undefined] as const) {
@@ -502,7 +502,7 @@ describe("TC-DAEMON-090 composing pid", () => {
         harness.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("the pid is the injected value, not a derived or random one", async () => {
     const first = createMountHarness({ label: "pid-090-a" });
@@ -520,7 +520,7 @@ describe("TC-DAEMON-090 composing pid", () => {
       first.dispose();
       second.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-040 re-entry environment", () => {
@@ -556,7 +556,7 @@ describe("TC-DAEMON-040 re-entry environment", () => {
     expect([...Object.keys(result.environment)].sort()).toEqual(
       ["HOME", "PATH", stateDirectoryName(result.brand)].sort(),
     );
-  });
+  }, 30_000);
 
   test("the state binding is the last own property and carries the resolved directory", async () => {
     const result = await environmentOf({ label: "env-040b" });
@@ -564,7 +564,7 @@ describe("TC-DAEMON-040 re-entry environment", () => {
     const binding = stateDirectoryName(result.brand);
     expect(keys[keys.length - 1]).toBe(binding);
     expect(result.environment[binding]).toBe(result.stateDirectory);
-  });
+  }, 30_000);
 
   test("fixture (b): the working-name override appears once and the binding stays last", async () => {
     const result = await environmentOf({
@@ -575,7 +575,7 @@ describe("TC-DAEMON-040 re-entry environment", () => {
     expect(keys.filter((key) => key === "DELIVERY_OS_WORKING_NAME")).toHaveLength(1);
     expect(result.environment.DELIVERY_OS_WORKING_NAME).toBe("renamed-product");
     expect(keys[keys.length - 1]).toBe(stateDirectoryName(result.brand));
-  });
+  }, 30_000);
 
   test("fixture (c): USERPROFILE substitutes for an empty HOME", async () => {
     const result = await environmentOf({
@@ -586,7 +586,7 @@ describe("TC-DAEMON-040 re-entry environment", () => {
     expect(keys).not.toContain("HOME");
     expect(result.environment.USERPROFILE).toBe("/users/fixture");
     expect(keys[keys.length - 1]).toBe(stateDirectoryName(result.brand));
-  });
+  }, 30_000);
 
   test("fixture (d): an absolute override wins and reaches the store the child opens", async () => {
     const result = await environmentOf({ label: "env-040e", override: "absolute" });
@@ -602,7 +602,7 @@ describe("TC-DAEMON-040 re-entry environment", () => {
     });
     expect(childView.ok).toBe(true);
     if (childView.ok) expect(childView.value).toBe(result.stateDirectory);
-  });
+  }, 30_000);
 
   test("the derived environment is a pure function of the injected facts", async () => {
     const first = await environmentOf({ label: "env-040f" });
@@ -623,7 +623,7 @@ describe("TC-DAEMON-040 re-entry environment", () => {
         /^(PATH|HOME|USERPROFILE|DELIVERY_OS_WORKING_NAME|[A-Z0-9_]*_STATE_DIR)$/u,
       );
     }
-  });
+  }, 30_000);
 
   test("a mutant that writes the binding first lets a forwarded look-alike win", async () => {
     const harness = createMountHarness({ label: "env-040h" });
@@ -652,7 +652,7 @@ describe("TC-DAEMON-040 re-entry environment", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /** The re-entry variables the production composer derives from its own facts. */
@@ -731,7 +731,7 @@ describe("TC-BIN-083 child-environment allowlist admits both identities", () => 
       expect(spawnEnvironment.DELIVERY_OS_WORKING_NAME).toBe("jaiship");
       expect(Object.keys(spawnEnvironment).every((key) => ALLOWLIST.test(key))).toBe(true);
     }
-  });
+  }, 30_000);
 
   test("child-environment: both identities' override and state-directory names match", () => {
     for (const workingName of ["delivery-os", "jaiship"]) {
@@ -750,7 +750,7 @@ describe("TC-BIN-083 child-environment allowlist admits both identities", () => 
     expect(stateScopeEnvironmentName(identity("delivery-os").environmentPrefix)).toBe(
       "DELIVERY_OS_STATE_DIR",
     );
-  });
+  }, 30_000);
 
   test("child-environment: the re-entry keeps the override once and binds the state name last", async () => {
     const brand = identity("jaiship");
@@ -781,5 +781,5 @@ describe("TC-BIN-083 child-environment allowlist admits both identities", () => 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

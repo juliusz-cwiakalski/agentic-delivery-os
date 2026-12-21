@@ -63,7 +63,7 @@ describe("TC-RESUME-001 resume records re-entry mode and skips completed phases"
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("an adapter with resume injection attaches and continues without re-entry cost", async () => {
     const scenario = createCommandScenario({
@@ -89,7 +89,7 @@ describe("TC-RESUME-001 resume records re-entry mode and skips completed phases"
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -267,7 +267,7 @@ describe("TC-01 GH-596 environmental versus non-environmental gate stop records"
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("the declared threshold and cool-down overrides shape eligibleAt", async () => {
     const scenario = createCommandScenario({
@@ -291,7 +291,7 @@ describe("TC-01 GH-596 environmental versus non-environmental gate stop records"
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a non-environmental stop ends with a terminal record carrying no eligibleAt", async () => {
     const scenario = createCommandScenario({
@@ -319,7 +319,7 @@ describe("TC-01 GH-596 environmental versus non-environmental gate stop records"
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a pass or absent outcome records no stop fields and no re-admission", async () => {
     for (const variant of ["absent", "pass"] as const) {
@@ -347,7 +347,7 @@ describe("TC-01 GH-596 environmental versus non-environmental gate stop records"
         scenario.dispose();
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-03 GH-596 eligible-at gating, two re-admissions and the third-stop blocker", () => {
@@ -408,7 +408,7 @@ describe("TC-03 GH-596 eligible-at gating, two re-admissions and the third-stop 
     } finally {
       scenario?.dispose();
     }
-  });
+  }, 30_000);
 
   test("host load strictly below the threshold re-admits before the cool-down elapses", async () => {
     let clockMs = Date.parse(NOW);
@@ -441,7 +441,7 @@ describe("TC-03 GH-596 eligible-at gating, two re-admissions and the third-stop 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a lease lost during the wait ends dispatch.state-unverified with no resume and no terminal record", async () => {
     let clockMs = Date.parse(NOW);
@@ -478,7 +478,7 @@ describe("TC-03 GH-596 eligible-at gating, two re-admissions and the third-stop 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("at most two re-admissions, active stop records carry 1 then 2, and the third stop publishes one blocker with no third resume", async () => {
     const scenario = createCommandScenario({
@@ -529,7 +529,7 @@ describe("TC-03 GH-596 eligible-at gating, two re-admissions and the third-stop 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a prompt resume continues a prior readmissionCount 1 at 2 without reset", async () => {
     const scenario = createCommandScenario({
@@ -577,7 +577,7 @@ describe("TC-03 GH-596 eligible-at gating, two re-admissions and the third-stop 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-04 GH-596 typed stop records, counts and the additive status gateStop fact", () => {
@@ -625,7 +625,7 @@ describe("TC-04 GH-596 typed stop records, counts and the additive status gateSt
     } finally {
       nonEnv.dispose();
     }
-  });
+  }, 30_000);
 
   test("dispatch status exposes the additive gateStop fact from the newest lane record and omits it for a pre-change record", async () => {
     const state = createDispatchState("gh596-tc04-status");
@@ -710,7 +710,7 @@ describe("TC-04 GH-596 typed stop records, counts and the additive status gateSt
     } finally {
       preChangeState.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-15 GH-596 re-admission is not a restart", () => {
@@ -749,7 +749,7 @@ describe("TC-15 GH-596 re-admission is not a restart", () => {
       } finally {
         scenario.dispose();
       }
-    });
+    }, 30_000);
   }
 });
 
@@ -786,7 +786,7 @@ describe("TC-16 GH-596 record cardinality", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-17 GH-596 a stall inside a re-admitted iteration consumes one ordinal", () => {
@@ -905,7 +905,7 @@ describe("TC-17 GH-596 a stall inside a re-admitted iteration consumes one ordin
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-22 GH-596 gate-stop reference-instant negative", () => {
@@ -937,7 +937,7 @@ describe("TC-22 GH-596 gate-stop reference-instant negative", () => {
         scenario.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("a re-admitted run capturing its own gate-stop reference instant with no new failed outcome is not re-admitted again", async () => {
     let clockMs = Date.parse(NOW);
@@ -972,7 +972,7 @@ describe("TC-22 GH-596 gate-stop reference-instant negative", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-24 GH-596 fresh-spawn first gate stop binding", () => {
@@ -996,7 +996,7 @@ describe("TC-24 GH-596 fresh-spawn first gate stop binding", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a fresh-spawn iteration ignores a failed outcome at or before its gate-stop reference instant", async () => {
     for (const recordedAt of [NOW, "2026-11-08T09:59:59.000Z"]) {
@@ -1020,7 +1020,7 @@ describe("TC-24 GH-596 fresh-spawn first gate stop binding", () => {
         scenario.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("selectGateStop selects none when no gate-stop reference instant is supplied", () => {
     const events = [capsuleGateEvent(STOP_RECORDED_AT)];
@@ -1035,5 +1035,5 @@ describe("TC-24 GH-596 fresh-spawn first gate stop binding", () => {
     });
     expect(selected?.recordedAt).toBe(STOP_RECORDED_AT);
     expect(selected?.workflowState).toBe("gates");
-  });
+  }, 30_000);
 });

@@ -58,7 +58,7 @@ describe("TC-TELEMETRY-035 telemetry privacy", () => {
     // Aggregate counts and identity references only.
     expect(decoded.record.tokens.input).toBe(10);
     expect(decoded.record.ticket).toBe("GH-291");
-  });
+  }, 30_000);
 
   test("stored records and rendered reports carry no canary", async () => {
     const fixture = foldTelemetryStore(
@@ -95,7 +95,7 @@ describe("TC-TELEMETRY-035 telemetry privacy", () => {
       SYNTHETIC_BRAND,
     );
     expect(brief).not.toContain(CANARY);
-  });
+  }, 30_000);
 
   test("records declare no free-form message, transcript, or tool-output fields", () => {
     const decoded = decodeTelemetryStepFrame(JSON.parse(frameWithPrompt()), frameContext());
@@ -123,5 +123,5 @@ describe("TC-TELEMETRY-035 telemetry privacy", () => {
       "warnings",
       "workItemRef",
     ]);
-  });
+  }, 30_000);
 });

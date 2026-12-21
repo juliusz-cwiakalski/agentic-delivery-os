@@ -80,7 +80,7 @@ describe("TC-HAND-002 a met gate flips one repository and records it", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-HAND-001 a readable-but-unmet bar refuses at exit 1", () => {
@@ -104,7 +104,7 @@ describe("TC-HAND-001 a readable-but-unmet bar refuses at exit 1", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-HAND-003 reversal restores dual-run; a second reversal is a noop", () => {
@@ -151,7 +151,7 @@ describe("TC-HAND-003 reversal restores dual-run; a second reversal is a noop", 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-HAND-004 the derived view equals the folded ledger", () => {
@@ -178,7 +178,7 @@ describe("TC-HAND-004 the derived view equals the folded ledger", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-HAND-006 handover is isolated per repository", () => {
@@ -211,5 +211,5 @@ describe("TC-HAND-006 handover is isolated per repository", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

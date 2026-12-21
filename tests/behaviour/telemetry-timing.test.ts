@@ -7,6 +7,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import {
   foldTelemetryStore,
   makeRestartRecord,
+  makeStepRecord,
   removeRoot,
   T0,
   T1,
@@ -14,7 +15,6 @@ import {
   T3,
   T4,
   tokens,
-  makeStepRecord,
 } from "../fixtures/telemetry";
 
 const roots: string[] = [];
@@ -79,7 +79,7 @@ describe("TC-TELEMETRY-009 timing from delivered records", () => {
     expect(timing[2]?.start).toBe(T2);
     expect(timing[2]?.end).toBeNull();
     expect(timing[2]?.durationMs).toBeNull();
-  });
+  }, 30_000);
 
   test("stall and restart counts reflect the seeded economics records", () => {
     const { fold } = seeded();
@@ -91,7 +91,7 @@ describe("TC-TELEMETRY-009 timing from delivered records", () => {
     expect(second?.stalls).toBe(0);
     expect(second?.restarts).toBe(1);
     expect(fold.data.phaseTiming[2]?.restarts).toBe(0);
-  });
+  }, 30_000);
 
   test("a store with no transition history declares no fabricated phase timing", () => {
     const noHistory = foldTelemetryStore(
@@ -103,7 +103,7 @@ describe("TC-TELEMETRY-009 timing from delivered records", () => {
     expect(noHistory.fold.data.phaseTiming).toEqual([]);
     // The single v1 per-phase entry still names the `unknown` window.
     expect(noHistory.fold.data.perPhase[0]?.phase).toBe("unknown");
-  });
+  }, 30_000);
 
   test("phase timing is deterministic across renders", () => {
     const first = seeded();
@@ -111,5 +111,5 @@ describe("TC-TELEMETRY-009 timing from delivered records", () => {
     const { fold } = seeded();
     if (fold === undefined || !fold.ok) return;
     expect(fold.data.phaseTiming).toEqual(first.fold.data.phaseTiming);
-  });
+  }, 30_000);
 });

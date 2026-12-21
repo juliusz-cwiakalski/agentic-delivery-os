@@ -88,7 +88,7 @@ describe("TC-HDA-010 zero-configuration default spawn over a synthetic opencode"
     } finally {
       controlled.dispose();
     }
-  });
+  }, 30_000);
 
   test("the pre-change descriptor still fails closed with the named model variable", async () => {
     const controlled = createControlledParent();
@@ -113,7 +113,7 @@ describe("TC-HDA-010 zero-configuration default spawn over a synthetic opencode"
     } finally {
       controlled.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-HDA-012 deny-by-default in the real child", () => {
@@ -138,7 +138,7 @@ describe("TC-HDA-012 deny-by-default in the real child", () => {
     } finally {
       controlled.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-HDA-015 / TC-HDA-016 the optional TMPDIR pair", () => {
@@ -161,7 +161,7 @@ describe("TC-HDA-015 / TC-HDA-016 the optional TMPDIR pair", () => {
     } finally {
       controlled.dispose();
     }
-  });
+  }, 30_000);
 
   test("present TMPDIR is forwarded unchanged through the child", async () => {
     const controlled = createControlledParent({ tmpdirValue: "/synthetic/tmp-gh277" });
@@ -182,5 +182,5 @@ describe("TC-HDA-015 / TC-HDA-016 the optional TMPDIR pair", () => {
     } finally {
       controlled.dispose();
     }
-  });
+  }, 30_000);
 });

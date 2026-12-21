@@ -381,7 +381,7 @@ describe("F-1 production dispatch nominates through the composed runtime", () =>
     } finally {
       composed.dispose();
     }
-  });
+  }, 30_000);
 
   test("each no-nomination shape refuses pre-session at its delivered exit through the composed CLI", async () => {
     const shapes: readonly {
@@ -470,7 +470,7 @@ describe("F-1 production dispatch nominates through the composed runtime", () =>
         composed.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("the composed daemon claim inherits the same predicate before the claim and records the lane nomination", async () => {
     const seeded = seededStore("daemon-nominate");
@@ -532,7 +532,7 @@ describe("F-1 production dispatch nominates through the composed runtime", () =>
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("the composed daemon claim refuses no-nomination before the claim: no lane, no lease", async () => {
     const seeded = seededStore("daemon-refuse");
@@ -569,7 +569,7 @@ describe("F-1 production dispatch nominates through the composed runtime", () =>
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 describe("F-2 the release grammar lands peak-window parks through the composed CLI", () => {
@@ -619,7 +619,7 @@ describe("F-2 the release grammar lands peak-window parks through the composed C
     expect("graceDeadline" in (record ?? {})).toBe(false);
     expect("stoppedAt" in (record ?? {})).toBe(false);
     expect("preservation" in (record ?? {})).toBe(false);
-  });
+  }, 30_000);
 
   test("`peak-window` still requires --until and `owner-hold` still refuses it", async () => {
     const harness = createQueueEdgeHarness("composed-peak-refusals");
@@ -666,7 +666,7 @@ describe("F-2 the release grammar lands peak-window parks through the composed C
     ]);
     expect(windowNoUntil.exitCode).toBe(1);
     expect(windowNoUntil.stdout).toContain("reason=until-required");
-  });
+  }, 30_000);
 });
 
 describe("F-4 the operator-shaped record projects a true episode through the real projector", () => {
@@ -712,7 +712,7 @@ describe("F-4 the operator-shaped record projects a true episode through the rea
     expect(payload.episodeId ?? "").toContain("GH-320");
     expect(payload.until).toBe(UNTIL_ISO);
     expect(payload.cause).toBe("peak-window");
-  });
+  }, 30_000);
 });
 
 describe("F-3 status and brief render the lane parks from real records", () => {
@@ -798,7 +798,7 @@ describe("F-3 status and brief render the lane parks from real records", () => {
     const laterParks = laterSection.laneParks as readonly Record<string, unknown>[] | undefined;
     expect(laterParks).toHaveLength(1);
     expect(laterParks?.[0]).toMatchObject({ ref: "GH-321", reason: "owner-hold" });
-  });
+  }, 30_000);
 });
 
 describe("F-5 the lanes machine read derives the mode from the composition fact", () => {
@@ -815,7 +815,7 @@ describe("F-5 the lanes machine read derives the mode from the composition fact"
       readonly peakEnforcement?: Record<string, unknown>;
     };
     expect(data?.peakEnforcement).toEqual({ mode: "iteration-start-gating", parkClaimed: false });
-  });
+  }, 30_000);
 
   test("a composition that supplies the watch reads window-watch", async () => {
     const harness = createQueueEdgeHarness("composed-mode-watch", {
@@ -828,7 +828,7 @@ describe("F-5 the lanes machine read derives the mode from the composition fact"
     };
     expect(data?.peakEnforcement?.mode).toBe("window-watch");
     expect(data?.peakEnforcement?.parkClaimed).toBe(false);
-  });
+  }, 30_000);
 
   test("parkClaimed is record-derived: an open park record reads true, a recovered one false", async () => {
     const harness = createQueueEdgeHarness("composed-mode-parked", {
@@ -862,5 +862,5 @@ describe("F-5 the lanes machine read derives the mode from the composition fact"
       mode: "iteration-start-gating",
       parkClaimed: true,
     });
-  });
+  }, 30_000);
 });

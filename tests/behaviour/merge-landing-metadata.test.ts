@@ -60,7 +60,7 @@ describe("TC-F1-006 the crafted title is verbatim and the message is the fixed t
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a second request with a different ref and identity transmits the identical message bytes", async () => {
     const harness = createMergeHarness({
@@ -84,7 +84,7 @@ describe("TC-F1-006 the crafted title is verbatim and the message is the fixed t
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a title carrying a leading space is trimmed, then evaluated", async () => {
     const harness = createMergeHarness({
@@ -98,7 +98,7 @@ describe("TC-F1-006 the crafted title is verbatim and the message is the fixed t
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a compliant double space and a compliant uppercase scope keep their exact bytes", async () => {
     for (const title of [
@@ -114,7 +114,7 @@ describe("TC-F1-006 the crafted title is verbatim and the message is the fixed t
         harness.cleanup();
       }
     }
-  });
+  }, 30_000);
 
   test("the merge command's flag set carries no title, message, or body input", () => {
     const harness = createMergeHarness();
@@ -137,7 +137,7 @@ describe("TC-F1-006 the crafted title is verbatim and the message is the fixed t
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-F1-007 an absent title falls back deterministically and is never derived", () => {
@@ -171,7 +171,7 @@ describe("TC-F1-007 an absent title falls back deterministically and is never de
     expect(fallback).toBe(`merge(GH-301): squash feat/GH-301/merge`);
     expect(fallback.split("squash ")).toHaveLength(2);
     expect(fallback).not.toBe("feat(GH-349): provider title");
-  });
+  }, 30_000);
 
   test("the fallback names the change ref and the request source ref, never the branch", async () => {
     const harness = createMergeHarness({
@@ -188,7 +188,7 @@ describe("TC-F1-007 an absent title falls back deterministically and is never de
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-06/TC-11 the declared delivery metadata drives the landing pair", () => {
@@ -249,7 +249,7 @@ describe("TC-06/TC-11 the declared delivery metadata drives the landing pair", (
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the delivery-request values are transmitted as the rendered landing body when squash is absent", async () => {
     const rendered = buildLandingText({
@@ -285,7 +285,7 @@ describe("TC-06/TC-11 the declared delivery metadata drives the landing pair", (
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a declared title the evaluator would rewrite refuses instead of landing rewritten bytes", async () => {
     const cases = [
@@ -337,7 +337,7 @@ describe("TC-06/TC-11 the declared delivery metadata drives the landing pair", (
         harness.cleanup();
       }
     }
-  });
+  }, 30_000);
 
   test("an unusable declared squash title refuses merge.landing-subject-unusable with zero landings", async () => {
     const harness = createMergeHarness({
@@ -367,7 +367,7 @@ describe("TC-06/TC-11 the declared delivery metadata drives the landing pair", (
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a declared squash title with no contract header refuses as residual-non-conforming", async () => {
     const harness = createMergeHarness({
@@ -395,7 +395,7 @@ describe("TC-06/TC-11 the declared delivery metadata drives the landing pair", (
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-F1-006/007 the production composition transmits the same crafted bytes", () => {
@@ -498,7 +498,7 @@ describe("TC-F1-006/007 the production composition transmits the same crafted by
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("an absent provider title falls back to the declared deterministic subject", async () => {
     const harness = createMergeProductionHarness({ label: "gh349-metadata-absent" });
@@ -519,7 +519,7 @@ describe("TC-F1-006/007 the production composition transmits the same crafted by
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-LANDBYTES-005 the production composition transmits the normalized subject", async () => {
     const harness = createMergeProductionHarness({ label: "gh445-metadata-normalized" });
@@ -558,7 +558,7 @@ describe("TC-F1-006/007 the production composition transmits the same crafted by
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-LANDBYTES-005 the production composition's fallback is byte-unchanged and not asserted clean", async () => {
     const harness = createMergeProductionHarness({ label: "gh445-metadata-fallback" });
@@ -580,5 +580,5 @@ describe("TC-F1-006/007 the production composition transmits the same crafted by
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

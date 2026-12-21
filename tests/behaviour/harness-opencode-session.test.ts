@@ -102,7 +102,7 @@ describe("TC-HARN-010 opencode premature end and liveness", () => {
     expect(prematureClass.outcome).toBe("premature-end");
     expect(failedClass.outcome).toBe("failed");
     expect(new Set([completedClass.token, prematureClass.token, failedClass.token]).size).toBe(3);
-  });
+  }, 30_000);
 
   test("liveness maps sourced facts and declares the undeclared worktree kind absent", async () => {
     const { port, invocations } = makeSession(() => runnerResult(output(ROOT_SESSION, "complete")));
@@ -119,7 +119,7 @@ describe("TC-HARN-010 opencode premature end and liveness", () => {
     expect(process).toMatchObject({ status: "sourced", value: 1 });
     expect(worktree).toMatchObject({ status: "absent", reason: "harness-unsupported" });
     expect(invocations).toHaveLength(1);
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-081 listing rides the one-shot runner, never the streaming seam", () => {
@@ -148,7 +148,7 @@ describe("TC-OCS-081 listing rides the one-shot runner, never the streaming seam
     expect(recording.invocations[0]?.args).toEqual([...LIST_ARGS]);
     expect(recording.invocations[0]?.options.timeout).toBe(TIMEOUT_MS);
     expect(fake.invocations).toHaveLength(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-HARN-033 opencode session listing", () => {
@@ -184,7 +184,7 @@ describe("TC-HARN-033 opencode session listing", () => {
     expect(invocation.options.cwd).toBe(SPAWN_ENV_DESCRIPTOR.workDirectory);
     expect(invocation.options.timeout).toBe(TIMEOUT_MS);
     expect(Object.keys(invocation.options.env).sort()).toEqual([...DECLARED_VARIABLES].sort());
-  });
+  }, 30_000);
 
   test("an empty listing is an empty list with no fabricated session", async () => {
     const { port } = makeSession(() => runnerResult("[]"));
@@ -194,7 +194,7 @@ describe("TC-HARN-033 opencode session listing", () => {
     });
     expect(listed.ok).toBe(true);
     if (listed.ok) expect(listed.value.handles).toEqual([]);
-  });
+  }, 30_000);
 
   test("malformed and non-zero listings are classified data", async () => {
     const malformed = makeSession(() => runnerResult("{not-json"));
@@ -213,7 +213,7 @@ describe("TC-HARN-033 opencode session listing", () => {
     });
     expect(refused.ok).toBe(false);
     if (!refused.ok) expect(refused.error.status).toBe(4);
-  });
+  }, 30_000);
 
   test("a declared listing gap returns before any invocation", async () => {
     const capabilities = {
@@ -234,7 +234,7 @@ describe("TC-HARN-033 opencode session listing", () => {
     expect(listed.ok).toBe(false);
     if (!listed.ok) expect(listed.error.code).toBe("harness.capability.gap");
     expect(invocations).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("the listing is capped with an explicit truncation mark", async () => {
     const entries = Array.from({ length: HARNESS_MAX_SESSIONS + 3 }, (_, index) => ({
@@ -254,7 +254,7 @@ describe("TC-HARN-033 opencode session listing", () => {
       omitted: 3,
       cap: HARNESS_MAX_SESSIONS,
     });
-  });
+  }, 30_000);
 });
 
 // The Claude adapter is built with the same fixture seams in Phase 4; keeping

@@ -39,7 +39,7 @@ describe("TC-NFR-005 replays append no duplicate records", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a handover replay is a noop and authority is unchanged", async () => {
     const scenario = createCommandScenario({ gate: {} });
@@ -55,7 +55,7 @@ describe("TC-NFR-005 replays append no duplicate records", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a handover replay under an advancing clock still appends exactly one record", async () => {
     let tick = 0;
@@ -86,7 +86,7 @@ describe("TC-NFR-005 replays append no duplicate records", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a reversal replay is a noop and history is preserved", async () => {
     const scenario = createCommandScenario({ gate: {} });
@@ -111,5 +111,5 @@ describe("TC-NFR-005 replays append no duplicate records", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

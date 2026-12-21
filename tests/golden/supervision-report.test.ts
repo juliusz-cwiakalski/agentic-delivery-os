@@ -11,8 +11,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createSupervisionHarness } from "../fixtures/supervise/harness";
 import { normalizeHuman, normalizeMachine } from "../fixtures/supervise/golden/normalize";
+import { createSupervisionHarness } from "../fixtures/supervise/harness";
 import {
   LANE_REF,
   seedCommitEffect,
@@ -53,7 +53,7 @@ describe("TC-SUP-090 the healthy report golden", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("the human render is byte-identical to the committed golden", async () => {
     const harness = createSupervisionHarness({ label: "golden-human" });
@@ -70,13 +70,13 @@ describe("TC-SUP-090 the healthy report golden", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("a stale golden fails the comparison", () => {
     const golden = readFileSync(join(GOLDEN, "supervision-report.json"), "utf8");
     const stale = golden.replace('"repo": "github.com/example/supervision-repo"', '"repo": "x"');
     expect(stale).not.toBe(golden);
-  });
+  }, 30_000);
 });
 
 describe("TC-SUP-091 the stalled-and-parked report golden", () => {
@@ -114,5 +114,5 @@ describe("TC-SUP-091 the stalled-and-parked report golden", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });

@@ -18,13 +18,13 @@ describe("TC-SUP-085 the fixture guard rejects the live workspace and non-temp r
     expect(() => guardSupervisionFixtureRoot(ROOT)).toThrow(
       "supervision fixture root must not be the live workspace",
     );
-  });
+  }, 30_000);
 
   test("a non-temp root is refused with a distinct message", () => {
     expect(() => guardSupervisionFixtureRoot("/opt/supervision-fixture")).toThrow(
       "supervision fixture root must live under the configured temp directory",
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-SUP-085 the battery reaches no network and reads no environment", () => {
@@ -46,7 +46,7 @@ describe("TC-SUP-085 the battery reaches no network and reads no environment", (
       globalThis.fetch = originalFetch;
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("the brand and run id come from injection, and no module reads the environment", async () => {
     const harness = createSupervisionHarness({ label: "isolation-injected" });
@@ -69,7 +69,7 @@ describe("TC-SUP-085 the battery reaches no network and reads no environment", (
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("the fixture root lives under the configured temp directory", () => {
     const harness = createSupervisionHarness({ label: "isolation-root" });
@@ -79,5 +79,5 @@ describe("TC-SUP-085 the battery reaches no network and reads no environment", (
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });

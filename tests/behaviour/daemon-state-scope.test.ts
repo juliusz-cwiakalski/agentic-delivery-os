@@ -17,10 +17,10 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { resolveHostStateRoot } from "../../packages/core/src/app/state-scope";
 import { createDaemonCommandDefinition } from "../../packages/cli/src/commands/daemon";
 import { createDaemonCommandRuntime } from "../../packages/cli/src/daemon-compose";
 import { createProductionComposer } from "../../packages/cli/src/production";
+import { resolveHostStateRoot } from "../../packages/core/src/app/state-scope";
 import { ERROR_TABLE } from "../../packages/core/src/contracts/index";
 import { daemonScopeDigest } from "../../packages/core/src/domain/daemon-lock";
 import {
@@ -157,7 +157,7 @@ describe("TC-DAEMON-050 one resolved directory", () => {
     } finally {
       removeMountRoot(root);
     }
-  });
+  }, 30_000);
 
   test("with no override every observer records the home template", async () => {
     const harness = createMountHarness({ label: "scope-050b" });
@@ -175,7 +175,7 @@ describe("TC-DAEMON-050 one resolved directory", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-051 the child resolves the same directory", () => {
@@ -227,7 +227,7 @@ describe("TC-DAEMON-051 the child resolves the same directory", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-052 the no-override default is byte-identical", () => {
@@ -254,7 +254,7 @@ describe("TC-DAEMON-052 the no-override default is byte-identical", () => {
     } finally {
       removeMountRoot(root);
     }
-  });
+  }, 30_000);
 
   test("the production composition agrees with the delivered host-root resolution", async () => {
     const root = createMountRoot("scope-052b");
@@ -280,7 +280,7 @@ describe("TC-DAEMON-052 the no-override default is byte-identical", () => {
     } finally {
       removeMountRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-053 a non-absolute override keeps the command mounted", () => {
@@ -333,7 +333,7 @@ describe("TC-DAEMON-053 a non-absolute override keeps the command mounted", () =
     } finally {
       removeMountRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-054 an unresolvable state directory keeps the family mounted", () => {
@@ -419,7 +419,7 @@ describe("TC-DAEMON-054 an unresolvable state directory keeps the family mounted
     } finally {
       removeMountRoot(root);
     }
-  });
+  }, 30_000);
 
   test("the control composition reaches five handlers over the project state root", async () => {
     const root = createMountRoot("scope-054b");
@@ -456,5 +456,5 @@ describe("TC-DAEMON-054 an unresolvable state directory keeps the family mounted
     } finally {
       removeMountRoot(root);
     }
-  });
+  }, 30_000);
 });

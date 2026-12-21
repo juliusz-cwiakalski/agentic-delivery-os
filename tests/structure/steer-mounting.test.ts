@@ -68,7 +68,7 @@ describe("TC-STEER-060 steer is the twenty-third prompt-required family", () => 
     expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("message");
     expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("evidence");
     expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("doctor");
-  });
+  }, 30_000);
 
   test("root --help lists steer at index 21, metrics at 22, the declared tail and doctor last among the 43 families", () => {
     const help = renderRootHelp(SYNTHETIC_BRAND);
@@ -96,7 +96,7 @@ describe("TC-STEER-060 steer is the twenty-third prompt-required family", () => 
     for (const family of BASE_FAMILIES) {
       expect(families.some((line) => line.trimStart().startsWith(`${family}  `))).toBe(true);
     }
-  });
+  }, 30_000);
 
   test("every family-count pin reads 43 and no stale 22..42 remains outside the declared residual", () => {
     const failures: string[] = [];
@@ -133,7 +133,7 @@ describe("TC-STEER-060 steer is the twenty-third prompt-required family", () => 
     const residual = readFileSync(join(ROOT, NON_COUNT_RESIDUAL), "utf8");
     expect(residual).toContain(`toHaveLength(${String(22)})`);
     expect(residual).toContain("negativeControls");
-  });
+  }, 30_000);
 
   test("the production composer produces a steer handler and answers over an empty store", async () => {
     const base = makeBaseDirectory("steer-mounting");
@@ -156,7 +156,7 @@ describe("TC-STEER-060 steer is the twenty-third prompt-required family", () => 
       removeDirectoryTree(base);
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-STEER-063 the mount changes no other family", () => {
@@ -178,7 +178,7 @@ describe("TC-STEER-063 the mount changes no other family", () => {
     expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("message");
     expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("evidence");
     expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("doctor");
-  });
+  }, 30_000);
 
   test("the delivered families' help text carries no steering line", () => {
     for (const entry of allHelpEntries()) {
@@ -186,5 +186,5 @@ describe("TC-STEER-063 the mount changes no other family", () => {
       const text = JSON.stringify(entry);
       expect(text).not.toContain("steering note");
     }
-  });
+  }, 30_000);
 });

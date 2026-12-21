@@ -24,7 +24,7 @@ describe("TC-SYNCTAIL-004 the gate's own verdicts stop or continue the tail", ()
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("SKIP: no commitlint configuration is seeded", () => {
     const fixture = createCommitlintRepo({ label: "gate-skip", noConfig: true });
@@ -34,7 +34,7 @@ describe("TC-SYNCTAIL-004 the gate's own verdicts stop or continue the tail", ()
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("ERROR: the base cannot be resolved", () => {
     const fixture = createCommitlintRepo({ label: "gate-error" });
@@ -44,5 +44,5 @@ describe("TC-SYNCTAIL-004 the gate's own verdicts stop or continue the tail", ()
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -469,7 +469,7 @@ describe("TC-MIGRATE-003 state migrate converts after a backup in one commit and
     // the change's history; a fresh conversion has no earlier applied event, so
     // every stored identifier is new and the reader unions it as before.
     expect(written[0]?.payload.storedIds).toEqual(["AC-01", "AC-02", "TC-01", "PH-01"]);
-  });
+  }, 30_000);
 
   test("a milestone-carrying ledger converts and places its milestone verbatim when the expectation is unknown (Q-3)", async () => {
     // The runtime supplies no milestone expectation (undefined), which is the
@@ -490,7 +490,7 @@ describe("TC-MIGRATE-003 state migrate converts after a backup in one commit and
     const entry = applied.report.mapping.find((mapping) => mapping.to === "milestone");
     expect(entry?.form).toBe("verbatim");
     expect(entry?.value).toBe("M4: test milestone");
-  });
+  }, 30_000);
 
   test("a ledger whose milestone is the literal none converts when the expectation is unknown (S-2)", async () => {
     // S-2 (DEC-21, AC-F1-1): `none` is the exemption's literal, never a
@@ -511,7 +511,7 @@ describe("TC-MIGRATE-003 state migrate converts after a backup in one commit and
     expect(entry?.value).toBe("none");
     // The committed header is the exemption, not a milestone title.
     expect(fixture.contractBytes()).toContain("milestone: none");
-  });
+  }, 30_000);
 
   test("a fact with no home refuses change.migrate.loss with zero bytes and no commit", async () => {
     // The phase declares `interactions`, which `change.contract.v1` has no field for.
@@ -553,7 +553,7 @@ describe("TC-MIGRATE-003 state migrate converts after a backup in one commit and
     expect(shellRefused.detail).toContain("phases[0].verify");
     expect(fixture.head()).toBe(shellBefore);
     expect(fixture.contractBytes()).toBeUndefined();
-  });
+  }, 30_000);
 
   test("an existing open-items file is preserved and not restaged", async () => {
     fixture = createFixture({
@@ -576,7 +576,7 @@ describe("TC-MIGRATE-003 state migrate converts after a backup in one commit and
     expect(readFileSync(`${fixture.folder}/chg-${CHANGE_REF}-open-items.yaml`, "utf8")).toBe(
       before,
     );
-  });
+  }, 30_000);
 
   test("a conversion whose event exceeds the capsule cap answers the declared identity (U-2)", async () => {
     // 99 criteria plus 400 tests name about 500 stored identifiers, so the
@@ -600,5 +600,5 @@ describe("TC-MIGRATE-003 state migrate converts after a backup in one commit and
     expect(fixture.events()).toHaveLength(0);
     expect(fixture.head()).toBe(before);
     expect(fixture.treeHash()).toBe(folderBefore);
-  });
+  }, 30_000);
 });

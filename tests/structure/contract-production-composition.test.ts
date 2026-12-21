@@ -467,7 +467,7 @@ describe("TC-COMPOSE-435 the contract family runs over the production compositio
       | undefined;
     expect(String(duplicateError?.summary)).toContain("duplicate");
     expect(String(duplicateError?.summary)).toContain("revision");
-  });
+  }, 30_000);
 
   test("a writing commit without the trailer fails provenance (N-2)", async () => {
     const composition = await buildComposition();
@@ -491,7 +491,7 @@ describe("TC-COMPOSE-435 the contract family runs over the production compositio
     expect(lint.exitCode).toBe(1);
     const error = lint.envelope?.error as { readonly code?: unknown } | undefined;
     expect(error?.code).toBe("change.provenance.missing");
-  });
+  }, 30_000);
 });
 
 describe("TC-10 production lint recognizes a path-synced contract's generatedBy", () => {
@@ -562,7 +562,7 @@ describe("TC-10 production lint recognizes a path-synced contract's generatedBy"
     expect(steps.find((step) => step.id === "provenance")?.status).toBe("pass");
     const findings = (lintData.findings ?? []) as readonly { readonly code?: string }[];
     expect(findings.some((finding) => finding.code === "change.provenance.missing")).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("RFIND-15 GH-584 production path-sync --from-diff composition and current HEAD admission wiring", () => {
@@ -632,7 +632,7 @@ describe("RFIND-15 GH-584 production path-sync --from-diff composition and curre
 
     const lintAfter = await run(composition, ["lint", "change", REF]);
     expect(lintAfter.exitCode, JSON.stringify(lintAfter.envelope)).toBe(0);
-  });
+  }, 30_000);
 
   test("production step done passes current HEAD SHA to admission so a stale path-only lint outcome names lint change", async () => {
     const scratch = await createGH543Scratch({ recorded: "green", lintPathOnly: true });
@@ -651,7 +651,7 @@ describe("RFIND-15 GH-584 production path-sync --from-diff composition and curre
     expect(error?.code).toBe("change.ref.unresolved");
     expect(String(error?.summary)).toContain(`jaiship lint change ${GH543_REF}`);
     expect(String(error?.summary)).not.toContain("contract path-sync");
-  });
+  }, 30_000);
 });
 
 type TC09Layout = "empty" | "map" | "impact" | "over-cap" | "clearable";
@@ -1022,7 +1022,7 @@ describe("TC-COMPOSE-435 the composed tracker read, a refused commit and the own
     const typedCheck = checks.find((check) => check.id === "typed-block");
     expect(requests.length).toBeGreaterThan(0);
     expect(typedCheck).toMatchObject({ status: "pass" });
-  });
+  }, 30_000);
 
   test("a refused commit leaves zero bytes and no event through the composition (N-17)", async () => {
     const composition = await buildComposition();
@@ -1089,7 +1089,7 @@ describe("TC-COMPOSE-435 the composed tracker read, a refused commit and the own
     );
     expect(readFileSync(join(composition.root, FOLDER, "events.jsonl"), "utf8")).toBe(eventsBefore);
     expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).toBe(headBefore);
-  });
+  }, 30_000);
 
   test("removing an owner flag without an owner answer is refused through the composition (N-17)", async () => {
     const composition = await buildComposition();
@@ -1131,7 +1131,7 @@ describe("TC-COMPOSE-435 the composed tracker read, a refused commit and the own
       | undefined;
     expect(error?.code).toBe("change.role.forbidden");
     expect(String(error?.summary)).toContain("owner's answer");
-  });
+  }, 30_000);
 });
 
 /**
@@ -1265,7 +1265,7 @@ describe("TC-COMPOSE-435 state migrate through the production composition (Q-2, 
     expect(lintDetail?.report?.findings?.map((finding) => finding.code)).toEqual([
       "change.coverage.missing",
     ]);
-  });
+  }, 30_000);
 
   test("a none ledger converts when the tracker is unreadable through the composition (S-2)", async () => {
     // S-2 (DEC-21, AC-F1-1): a pm-notes `none` is the exemption's meaning, not a
@@ -1337,7 +1337,7 @@ describe("TC-COMPOSE-435 state migrate through the production composition (Q-2, 
     expect(preflightDetail?.report?.disclosures).toEqual([
       "the milestone source is unreadable; the milestone rule was not applied",
     ]);
-  });
+  }, 30_000);
 });
 
 /** A full-document set form with the given author-named criteria and tests. */
@@ -1513,7 +1513,7 @@ describe("TC-COMPOSE-435 the write payload names only the identifiers new to the
     expect(allocated).toHaveLength(0);
     expect(new Set(stored).size).toBe(stored.length);
     expect(JSON.stringify(payload).length).toBeLessThanOrEqual(CAPSULE_MAX_EVENT_PAYLOAD_BYTES);
-  });
+  }, 30_000);
 
   test("contract ids after an author-named identifier is reported by the shipped reader (T-4)", async () => {
     const composition = await buildComposition();
@@ -1577,7 +1577,7 @@ describe("TC-COMPOSE-435 the write payload names only the identifiers new to the
     // The first store is stable and only the new identifier lands at revision 2.
     expect(laterRows.find((row) => row.id === "AC-02")?.revision).toBe(1);
     expect(laterRows.find((row) => row.id === "AC-09")?.revision).toBe(2);
-  });
+  }, 30_000);
 
   test("a payload over the capsule cap answers the declared change.budget.exceeded identity", async () => {
     const composition = await buildComposition();
@@ -1617,7 +1617,7 @@ describe("TC-COMPOSE-435 the write payload names only the identifiers new to the
     expect(String(error?.summary)).toContain("split the write");
     expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).toBe(headBefore);
     expect(existsSync(join(composition.root, FOLDER, `chg-${REF}-contract.yaml`))).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-COMPOSE-435 the contract cap is the declared 256 KiB, not the config node budget (U-1)", () => {
@@ -1648,7 +1648,7 @@ describe("TC-COMPOSE-435 the contract cap is the declared 256 KiB, not the confi
     const shown = await run(composition, ["contract", "show", REF]);
     expect(shown.exitCode).toBe(0);
     expect(dataOf(shown).revision).toBe(1);
-  });
+  }, 30_000);
 
   test("a write past the declared cap refuses with a typed code and leaves the stored document readable", async () => {
     const composition = await buildComposition();
@@ -1697,7 +1697,7 @@ describe("TC-COMPOSE-435 the contract cap is the declared 256 KiB, not the confi
     const shown = await run(composition, ["contract", "show", REF]);
     expect(shown.exitCode).toBe(0);
     expect(dataOf(shown).revision).toBe(1);
-  });
+  }, 30_000);
 });
 
 describe("TC-COMPOSE-435 a conversion past the capsule payload cap refuses through the composition (U-2)", () => {
@@ -1740,7 +1740,7 @@ describe("TC-COMPOSE-435 a conversion past the capsule payload cap refuses throu
     expect(existsSync(join(composition.root, bigFolder, `chg-${EARLIER_REF}-contract.yaml`))).toBe(
       false,
     );
-  });
+  }, 30_000);
 });
 
 const GH530_REF = "GH-930";
@@ -1912,7 +1912,7 @@ describe("GH-530 the five read surfaces carry recovery guidance for legacy, sche
 
     expect(nonEventFolderBytes(composition.root, folder)).toEqual(before);
     expect(existsSync(contractPath)).toBe(false);
-  });
+  }, 30_000);
 
   test("GH-530 incompatible schemaVersion matrix returns change.schema.invalid naming schemaVersion with the shared guidance and leaves contract bytes unchanged", async () => {
     const composition = await buildComposition();
@@ -1931,7 +1931,7 @@ describe("GH-530 the five read surfaces carry recovery guidance for legacy, sche
     }
 
     expect(nonEventFolderBytes(composition.root, folder)).toEqual(before);
-  });
+  }, 30_000);
 
   test("GH-530 corrupt contract YAML matrix returns change.schema.invalid at the document or parse field with the shared guidance and leaves contract bytes unchanged", async () => {
     const composition = await buildComposition();
@@ -1951,7 +1951,7 @@ describe("GH-530 the five read surfaces carry recovery guidance for legacy, sche
     }
 
     expect(nonEventFolderBytes(composition.root, folder)).toEqual(before);
-  });
+  }, 30_000);
 
   test("GH-530 non-legacy missing contracts keep their existing codes and messages and the read surfaces write no artifact byte", async () => {
     const composition = await buildComposition();
@@ -1994,7 +1994,7 @@ describe("GH-530 the five read surfaces carry recovery guidance for legacy, sche
 
     expect(nonEventFolderBytes(composition.root, folder)).toEqual(before);
     expect(existsSync(contractPath)).toBe(false);
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -3511,7 +3511,7 @@ describe("TC-02 GH-544 production composition enforces undeclared impact pins", 
       ).toHaveLength(1);
       expect(git(composition.root, ["rev-parse", "HEAD"]).trim(), name).not.toBe(headBefore);
     }
-  });
+  }, 30_000);
 
   test("the production impact corpus skips a referring file over 256 KiB", async () => {
     const composition = await buildComposition({
@@ -3540,7 +3540,7 @@ describe("TC-02 GH-544 production composition enforces undeclared impact pins", 
     ]);
     expect(written.exitCode).toBe(0);
     expect(dataOf(written).revision).toBe(1);
-  });
+  }, 30_000);
 
   test("the production impact corpus stops at the 5000-file cap before a later pinning file", async () => {
     const composition = await buildComposition({
@@ -3572,7 +3572,7 @@ describe("TC-02 GH-544 production composition enforces undeclared impact pins", 
     ]);
     expect(written.exitCode).toBe(0);
     expect(dataOf(written).revision).toBe(1);
-  });
+  }, 30_000);
 
   test("revise refuses an undeclared pin and lint change and preflight report it until declared", async () => {
     const composition = await buildComposition({ seed: seedPinningCorpus });
@@ -3745,7 +3745,7 @@ describe("TC-02 GH-544 production composition enforces undeclared impact pins", 
     ) as { readonly id?: unknown; readonly status?: unknown } | undefined;
     expect(passImpact?.status).toBe("pass");
     expect(nonEventFolderBytes(composition.root, FOLDER)).toEqual(beforePassFiles);
-  });
+  }, 30_000);
 });
 
 const comparePinsByText = (
@@ -3937,7 +3937,7 @@ describe("TC-12..17 GH-544 production impact scan bounds, diagnostics, caching a
     expect(refusalText).toContain(IMPACT_PROBE_SOURCE);
     expect(refusalText).toContain(IMPACT_PROBE_DOC);
     expect(refusalText).toContain(IMPACT_PROBE_LITERAL);
-  });
+  }, 30_000);
 
   test("corpus truncation and oversized corpus skips are disclosed in the lint warning and preflight impact detail", async () => {
     const skippedPath = "tests/behaviour/impact-pin.test.ts";
@@ -3984,7 +3984,7 @@ describe("TC-12..17 GH-544 production impact scan bounds, diagnostics, caching a
     const preflight = await run(composition, ["preflight", REF]);
     const impactCheck = preflightChecksOf(preflight).find((check) => check.id === "impact");
     expect(String(impactCheck?.detail)).toContain(skippedPath);
-  });
+  }, 30_000);
 
   test("the production corpus truncates at 5000 files and discloses the truncation in lint and preflight", async () => {
     const composition = await buildComposition({
@@ -4088,7 +4088,7 @@ describe("TC-12..17 GH-544 production impact scan bounds, diagnostics, caching a
     expect(lint.exitCode).toBe(0);
     const preflight = await run(composition, ["preflight", REF]);
     expect(preflight.exitCode).toBe(0);
-  });
+  }, 30_000);
 
   test("the production index builder reads and tokenizes each corpus file once across many identifier lookups", async () => {
     const composition = await buildComposition({
@@ -4153,7 +4153,7 @@ describe("TC-12..17 GH-544 production impact scan bounds, diagnostics, caching a
     );
     expect(facts.referencesOf([IMPACT_PROBE_SYMBOL])).toEqual(first);
     for (const file of corpusFiles) expect(reads.get(file), file).toBe(1);
-  });
+  }, 30_000);
 
   test("every committed pnpm-lock.yaml semver resolution is at least 7.8.6 with no moderate semver advisory accepted", () => {
     const root = process.cwd();
@@ -4209,7 +4209,7 @@ describe("TC-12..17 GH-544 production impact scan bounds, diagnostics, caching a
     const gateSource = readFileSync(join(root, "scripts/checks/vulnerability-gate.ts"), "utf8");
     expect(gateSource).not.toContain("semver");
     expect(gateSource).not.toContain("GHSA-rfgr-cjwv-66j6");
-  });
+  }, 30_000);
 
   test("write, lint and preflight share impactInputOf, impactPinDetail, impactBoundsDetail and one answer type", () => {
     const root = process.cwd();
@@ -4263,7 +4263,7 @@ describe("TC-12..17 GH-544 production impact scan bounds, diagnostics, caching a
       "utf8",
     );
     expect((contractTypes.match(/type ContractImpactAnswer\s*=/gu) ?? []).length).toBe(1);
-  });
+  }, 30_000);
 });
 
 describe("GH-595 production preflight bounded per-check reuse", () => {

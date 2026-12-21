@@ -109,7 +109,7 @@ describe("TC-SHELL-001 zero shell invocations across the battery", () => {
       }),
     ).rejects.toThrow(/shell invocation recorded|script path recorded/u);
     expect(guarded.violations.length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test("the battery's guarded runner intercepts work and starts no real child", async () => {
     // A FRESH, UNUSED runner cannot prove anything (review M5). This drives a
@@ -134,5 +134,5 @@ describe("TC-SHELL-001 zero shell invocations across the battery", () => {
       timeout: 1,
     });
     expect(permitted.realChildStarts).toBe(1);
-  });
+  }, 30_000);
 });

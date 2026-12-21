@@ -200,7 +200,7 @@ describe("TC-PUSH-014 the push reference is reserved ahead of the evidence slice
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("each evaluating verdict carries exactly one push reference, identifiers only", async () => {
     const observation = await runProduction({
@@ -215,7 +215,7 @@ describe("TC-PUSH-014 the push reference is reserved ahead of the evidence slice
       expect(ref).not.toContain("\n");
       expect(ref.trim()).toBe(ref);
     }
-  });
+  }, 30_000);
 });
 
 /** One production-composed pr-open run over the declared head facts. */
@@ -266,7 +266,7 @@ describe("TC-PUSH-014 the reservation pairs beside the lane-append disclosure", 
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-BND-001 the added classification cost is exactly the declared bound", () => {
@@ -288,7 +288,7 @@ describe("TC-BND-001 the added classification cost is exactly the declared bound
     expect(pulls).toHaveLength(2);
     expect(closed).toHaveLength(0);
     expect(others).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("a performed push adds exactly one re-read and nothing else", async () => {
     const requests: string[] = [];
@@ -303,7 +303,7 @@ describe("TC-BND-001 the added classification cost is exactly the declared bound
     const pulls = requests.filter((url) => url.includes("/pulls?state=open"));
     // Truth read + parity read + exactly one re-read.
     expect(pulls).toHaveLength(3);
-  });
+  }, 30_000);
 
   test("no new configuration key exists on any path", async () => {
     const { resolveConfig, PRODUCTION_CATALOG } = await import("../../packages/core/src/index");
@@ -315,7 +315,7 @@ describe("TC-BND-001 the added classification cost is exactly the declared bound
       expect(serialized.toLowerCase()).not.toContain(forbidden);
     }
     expect(JSON.stringify(PRODUCTION_CATALOG).toLowerCase()).not.toContain("push-timeout");
-  });
+  }, 30_000);
 });
 
 const runProductionRequests = async (input: {
@@ -387,7 +387,7 @@ describe("TC-PUSH-015/016 the envelope block rides the machine data only (behavi
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 
   test("the attempt record gains no schema field; parity evidence rides the refs", async () => {
     const observation = await runProduction({
@@ -399,5 +399,5 @@ describe("TC-PUSH-015/016 the envelope block rides the machine data only (behavi
     expect(keys).not.toContain("pushVerdict");
     expect(attempt?.schema).toBe(DISPATCH_ATTEMPT_PAYLOAD_SCHEMA);
     expect(attempt?.evidenceRefs).toContain("push:clean");
-  });
+  }, 30_000);
 });

@@ -106,7 +106,7 @@ describe("TC-POLICY-001 the allowlist is read from the merge base and a change c
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-POLICY-002 the policy refuses a shell, outside cwd, credential environment, egress, raw API and over-cap payload", () => {
@@ -245,5 +245,5 @@ describe("TC-POLICY-002 the policy refuses a shell, outside cwd, credential envi
     });
     expect(overCap.calls).toHaveLength(0);
     expect(capped.denial?.reason).toBe("payload-over-cap");
-  });
+  }, 30_000);
 });

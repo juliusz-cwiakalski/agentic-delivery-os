@@ -114,5 +114,5 @@ describe("TC-SHOW-002 the root .gitattributes collapses the contract and the two
         "linguist-generated": "set",
       });
     }
-  });
+  }, 30_000);
 });

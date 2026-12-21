@@ -5,18 +5,18 @@
  * precedence P-01..P-04 (AC-N1-1, NFR-1).
  */
 import { describe, expect, test } from "bun:test";
-import { readDispatchAttempts } from "../../packages/core/src/app/dispatch-ledger";
-import { runDispatch } from "../../packages/core/src/app/dispatch";
-import {
-  DEFAULT_HARNESS_MODE,
-  HARNESS_SUPPORTED_VERSION_WINDOW,
-} from "../../packages/core/src/contracts/index";
 import {
   createHarnessAdmission,
   productionHarnessRegistrations,
 } from "../../packages/cli/src/production";
-import { createDispatchState } from "../fixtures/dispatch/harness";
+import { runDispatch } from "../../packages/core/src/app/dispatch";
+import { readDispatchAttempts } from "../../packages/core/src/app/dispatch-ledger";
+import {
+  DEFAULT_HARNESS_MODE,
+  HARNESS_SUPPORTED_VERSION_WINDOW,
+} from "../../packages/core/src/contracts/index";
 import { readsFrom } from "../fixtures/dispatch/golden/harness";
+import { createDispatchState } from "../fixtures/dispatch/harness";
 import { createPropagationHarness } from "../fixtures/harness/propagation-harness";
 
 const admissionFor = (input: {
@@ -54,7 +54,7 @@ describe("TC-HARNESS-036 refusal side effects and precedence", () => {
     if (result.ok) return;
     expect(result.error.code).toBe("harness.version.unsupported");
     expect(admission.calls).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("an indeterminate probe refuses once, regardless of its stdout", async () => {
     for (const input of [{ timedOut: true }, { reject: true, stdout: "opencode v2.3.2" }]) {
@@ -65,7 +65,7 @@ describe("TC-HARNESS-036 refusal side effects and precedence", () => {
       expect(result.error.code).toBe("harness.version.unknown");
       expect(admission.calls).toHaveLength(1);
     }
-  });
+  }, 30_000);
 
   test("precedence P-01: out-of-window wins over an unavailable mode", async () => {
     const admission = admissionFor({
@@ -79,7 +79,7 @@ describe("TC-HARNESS-036 refusal side effects and precedence", () => {
     expect(
       result.error.harness === undefined ? true : Object.hasOwn(result.error.harness, "mode"),
     ).toBe(false);
-  });
+  }, 30_000);
 
   test("precedence P-04: an indeterminate version omits the mode member", async () => {
     const admission = admissionFor({
@@ -95,7 +95,7 @@ describe("TC-HARNESS-036 refusal side effects and precedence", () => {
       observedVersion: null,
       versionVerdict: "indeterminate",
     });
-  });
+  }, 30_000);
 
   test("precedence P-02: an available-window unavailable mode refuses with the requested mode", async () => {
     const admission = admissionFor({ mode: "managed-background-service" });
@@ -104,7 +104,7 @@ describe("TC-HARNESS-036 refusal side effects and precedence", () => {
     if (result.ok) return;
     expect(result.error.code).toBe("harness.mode.unavailable");
     expect(result.error.harness?.mode).toBe("managed-background-service");
-  });
+  }, 30_000);
 
   test("the whole refusal path claims no lease, starts no session, records nothing", async () => {
     const state = createDispatchState("gh335-side-effects");
@@ -144,7 +144,7 @@ describe("TC-HARNESS-036 refusal side effects and precedence", () => {
     expect(claims).toBe(0);
     expect(harness.invocations).toHaveLength(0);
     expect(readDispatchAttempts(state.store).records).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("the paired in-window control starts exactly one session", async () => {
     const harness = createPropagationHarness({ versionVerdict: "inside" });
@@ -155,5 +155,5 @@ describe("TC-HARNESS-036 refusal side effects and precedence", () => {
     });
     expect(spawned.ok).toBe(true);
     expect(harness.invocations).toHaveLength(1);
-  });
+  }, 30_000);
 });

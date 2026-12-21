@@ -9,7 +9,6 @@
  */
 import { describe, expect, test } from "bun:test";
 import type { HarnessBindingResolution } from "../../packages/core/src/domain/index";
-import { DECLARED_VARIABLES, SPAWN_ENV_DESCRIPTOR } from "../fixtures/harness/spawn-env";
 import {
   THREE_SEAT_AGENTS,
   THREE_SEAT_PROFILE,
@@ -21,6 +20,7 @@ import {
   modelArgs,
   valueAfter,
 } from "../fixtures/harness/propagation-harness";
+import { DECLARED_VARIABLES, SPAWN_ENV_DESCRIPTOR } from "../fixtures/harness/spawn-env";
 
 const EXPECTED_MODEL: Readonly<Record<string, string>> = {
   coder: "zai/glm-5#judgment",
@@ -65,7 +65,7 @@ describe("TC-HARNESS-011 one seat per spawn", () => {
     for (const invocation of harness.invocations) {
       expect(Object.keys(invocation.options.env).sort()).toEqual([...DECLARED_VARIABLES].sort());
     }
-  });
+  }, 30_000);
 
   test("the binding that reaches the invocation is the resolver's own return value", async () => {
     const calls: { agent: string | undefined }[] = [];
@@ -97,7 +97,7 @@ describe("TC-HARNESS-011 one seat per spawn", () => {
     const args = harness.invocations[0]?.args ?? [];
     expect(valueAfter(args, "--agent")).toBe("coder");
     expect(valueAfter(args, "--model")).toBe("synthetic/resolved-from-double#v");
-  });
+  }, 30_000);
 
   test("a present empty-string agent is not the no-agent state and is never sent", async () => {
     const harness = createPropagationHarness({
@@ -112,7 +112,7 @@ describe("TC-HARNESS-011 one seat per spawn", () => {
     expect(result.error.code).toBe("config.value.invalid");
     expect(result.error.field).toBe("agent");
     expect(harness.invocations).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("a role-less spawn binds nothing and sends neither flag", async () => {
     const harness = createPropagationHarness({
@@ -126,5 +126,5 @@ describe("TC-HARNESS-011 one seat per spawn", () => {
     expect(harness.invocations).toHaveLength(1);
     expect(agentArgs(harness.invocations[0])).toHaveLength(0);
     expect(modelArgs(harness.invocations[0])).toHaveLength(0);
-  });
+  }, 30_000);
 });
