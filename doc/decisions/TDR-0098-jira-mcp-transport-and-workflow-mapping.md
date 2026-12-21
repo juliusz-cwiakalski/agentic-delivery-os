@@ -1,5 +1,5 @@
 ---
-id: TDR-0097
+id: TDR-0098
 decision_type: tdr
 status: Proposed
 created: 2026-12-20
@@ -89,7 +89,7 @@ links:
   roadmap_items: ["M3-S2", "M3-S6", "M3-EC-5"]
 ---
 
-# TDR-0097: Jira MCP Transport and Workflow Mapping — One External MCP `ProviderTransport`, Per-Prefix Startup-Validated Workflow Maps, and the Offline-vs-EC-5 Boundary
+# TDR-0098: Jira MCP Transport and Workflow Mapping — One External MCP `ProviderTransport`, Per-Prefix Startup-Validated Workflow Maps, and the Offline-vs-EC-5 Boundary
 
 ## Context
 
@@ -98,7 +98,7 @@ links:
 - **FACT:** The GitHub and GitLab precedents already establish the pattern this record repeats: a fixed-argv, no-shell child invocation through an injectable runner with an `execFile` production default, closed adapter-local probe refusal codes, a closed composition policy (`prefer-cli`/`api-only`), one composition-scoped selection value, exactly one rendered diagnostic line on degradation, an adapter-constructed child environment, no per-request failover, and no new error-table row or secret-read allowlist entry (TDR-0032, TDR-0085; `packages/adapters/src/github/cli-transport.ts`, `packages/adapters/src/gitlab/cli-transport.ts`).
 - **FACT:** `.dependency-cruiser.cjs` admits `^packages/adapters/src/jira/` as an exact runtime-API entry (ADR-0005 reviewed-allowance precedent), so a `node:child_process` import is mechanically permitted there and needs a recorded meaning rather than a new entry; `tests/structure/harness-imports.test.ts` pins `DECLARED_CHILD_PROCESS_SITES` in both directions against live `node:child_process` importers (VFACT-05, VFACT-11).
 - **FACT:** The secret-read allowlist has exactly five entries with exactly one `credential-material` directory and no provider subpath entry; the provider client subpaths add no entry (VFACT-11).
-- **FACT:** The production configuration catalog had no `jira` branch; the ordinary production catalog carried 135 catalog keys per the config-layer page and 138 `catalogPaths` per the operator-contract baseline, with the `github.credential.sourceKey` default literal `GITHUB_TOKEN` and generated config artifacts pinned (VFACT-04, DEC-01).
+- **FACT:** The production configuration catalog had no `jira` branch; the ordinary production catalog carried 135 catalog keys per the config-layer page and 140 `catalogPaths` per the operator-contract baseline, with the `github.credential.sourceKey` default literal `GITHUB_TOKEN` and generated config artifacts pinned (VFACT-04, DEC-01).
 - **FACT:** Owner answers bind the design: Jira Cloud first; MCP server chosen by the spike unless recorded otherwise; env-only credentials with `JIRA_URL`/`JIRA_USER`/`JIRA_TOKEN` defaults; configurable workflow mapping in repository configuration validated at startup (OQ-M3-06); simulated tracker double required for offline CI (OQ-M3-09); Jira is a backlog tracker only (OQ-M3-04); external MCP only, with the tool's own MCP surface postponed (OQ-M3-03) (VFACT-01).
 - **FACT:** No production composition constructs or wires a Jira client in this change: `createJiraClient` is constructed only by the testkit conformance adapter builder and tests, the launcher resolves only the GitHub transport selection, `packages/cli/src/edge.ts` bridges only a caller-supplied `kind: "jira"` closeout source with no production caller, and `WORKFLOW_TRACKER_COLUMNS` remains an unconsumed contract constant (VFACT-13).
 - **FACT:** The conformance parity matrix before this change censused 30 cells, 12 gaps, 18 supported, 10 reference and 8 intersections; Jira `write-comment` was a `gap` (`adapter-not-implemented`), the register had three entries and the Jira mock tenant had no comment route (VFACT-06, VFACT-07). The milestone sequences Jira tracker composition as M3-S6 and live end-to-end deliveries as EC-5.
@@ -147,9 +147,9 @@ The trap is the same one TDR-0032 and TDR-0085 named: any option that gives one 
 
 ### C-5: Minimal contract and confinement growth
 
-- **Statement:** The closed ten-operation set, carrier kinds, schema versions and state records are unchanged; the MCP child edge is admitted by the already-present exact `^packages/adapters/src/jira/` entry and joins `DECLARED_CHILD_PROCESS_SITES`; no new error-table row, taxonomy row or parity register entry is added; the only new configuration surface is the `jira` branch (150 configuration keys, `jira` after `github`).
+- **Statement:** The closed ten-operation set, carrier kinds, schema versions and state records are unchanged; the MCP child edge is admitted by the already-present exact `^packages/adapters/src/jira/` entry and joins `DECLARED_CHILD_PROCESS_SITES`; no new error-table row, taxonomy row or parity register entry is added; the only new configuration surface is the `jira` branch (152 configuration keys, `jira` after `github`).
 - **Source:** GH-336 DEC-01, DEC-05, DEC-07; ADR-0005 exact-path allowance; VFACT-11.
-- **Verification:** Test plus review — `core ./contracts` inventory, `DECLARED_CHILD_PROCESS_SITES` pin, config catalog pins, operator baseline count 150, and parity register length 3.
+- **Verification:** Test plus review — `core ./contracts` inventory, `DECLARED_CHILD_PROCESS_SITES` pin, config catalog pins, operator baseline count 152, and parity register length 3.
 - **Negotiable:** no.
 
 ### C-6: Failure-classification fidelity and no-failover
@@ -227,7 +227,7 @@ The trap is the same one TDR-0032 and TDR-0085 named: any option that gives one 
 | The exact `^packages/adapters/src/jira/` runtime-API entry already exists in dependency-cruiser. | FACT | `.dependency-cruiser.cjs`; `packages/adapters/src/jira/mcp-transport.ts` header comment | A new mechanical confinement entry would be required. | High |
 | `DECLARED_CHILD_PROCESS_SITES` is pinned bidirectionally to live `node:child_process` importers. | FACT | `tests/structure/harness-imports.test.ts` | A new child-process site could pass unnoticed or fail without a pin update. | High |
 | The secret-read allowlist has five entries with exactly one `credential-material` directory and no provider entry. | FACT | `scripts/checks/secret-read-boundary.ts`; `tests/checks/secret-read-boundary.test.ts` | An allowlist addition would be required and C-3 would fail as written. | High |
-| The production catalog had no `jira` branch and the operator baseline counted 138 catalog paths; mirroring `github.credential` plus `workflows` adds twelve paths to 150. | FACT | `packages/core/src/config/{catalog,defaults}.ts`; `tests/fixtures/dispatch/operator/contract-baseline.ts`; GH-336 DEC-01 | The key-count pins and doc-conformance expectation would disagree. | High |
+| The production catalog had no `jira` branch and the operator baseline counted 140 catalog paths; mirroring `github.credential` plus `workflows` adds twelve paths to 152. | FACT | `packages/core/src/config/{catalog,defaults}.ts`; `tests/fixtures/dispatch/operator/contract-baseline.ts`; GH-336 DEC-01 | The key-count pins and doc-conformance expectation would disagree. | High |
 | The production launcher resolves only the GitHub transport selection and no production path constructs a Jira client. | FACT | `packages/cli/src/production.ts`; `packages/cli/src/bin-launcher.ts`; `packages/cli/src/edge.ts`; VFACT-13 | The offline-vs-EC-5 boundary would be false; the change would overclaim. | High |
 | `WORKFLOW_TRACKER_COLUMNS` is defined and exported with no consumer. | FACT | `packages/core/src/contracts/workflow.ts`; VFACT-13 | The no-lifecycle-mirror claim would be false. | High |
 | The Jira mock tenant lacked a comment route and the parity matrix had 8 intersections before this change. | FACT | `tests/fixtures/providers/conformance/jira/tenant.json`; `tests/conformance/parity-gate.test.ts`; VFACT-06 | The new 9-intersection census and write-comment parity proof would be misstated. | High |
@@ -311,7 +311,7 @@ Legend: ✅ passes · ❌ fails · ⚠️ passes only via an accepted-risk or sc
 - The production catalog adds a `jira` branch immediately after `github`: `jira.credential.sourceKey` mirrors `github.credential.sourceKey` (the same shared source-key validator over the four styles; invalid shapes fail `config.value.invalid` naming `jira.credential.sourceKey...` with origin layer/file/line when present) with shipped default `{ style: "literal", name: "JIRA_TOKEN" }`, and `jira.workflows` is a record keyed by non-empty issue-key prefix whose entries carry `states: [{ nativeStatus, deliveryState, transitionMechanism }]`.
 - `packages/core/src/config/jira.ts` exports `resolveJiraSettings(values, origins)` returning `{ credentialSourceKey, workflows }` (each a per-prefix `WorkflowMap` with `systemName: "jira"`). Validation rules: `states` non-empty; `nativeStatus` non-empty and unique; `deliveryState` in the closed six aliases (`backlog`, `ready`, `in-progress`, `in-review`, `done`, `canceled`) and unique; `transitionMechanism` in the closed four mechanisms (`api-transition`, `field-update`, `label-swap`, `manual`); a `done` row required. Failures are `config.value.invalid` naming `jira.workflows.<prefix>...` with origin layer/file/line when present. Production `resolveConfig` calls the validator at startup, so invalid configuration fails closed at load; the Jira client validates any injected `workflowMaps` at construction, recording the first failure and refusing every operation with zero provider requests.
 - An issue key with no configured prefix falls back to the delivered six-row `JIRA_WORKFLOW_MAP` (`Backlog`/`backlog`/`manual`, `To Do`/`ready`/`manual`, `In Progress`/`in-progress`/`field-update`, `In Review`/`in-review`/`api-transition`, `Done`/`done`/`api-transition`, `Won't Do`/`canceled`/`label-swap`); an absent prefix is never an error. Every issue-returning read (including search results and reverse-dependent candidates) resolves each issue's map by that issue's own key prefix or the delivered fallback, never another issue's map.
-- `catalogPaths(PRODUCTION_CATALOG).length` moves from 138 to 150 (the `github.credential`-style subtree plus the `workflows` record); the operator contract baseline, config pins and `feature-config-layer.md` state `jira` after `github` and 150 configuration keys.
+- `catalogPaths(PRODUCTION_CATALOG).length` moves from 140 to 152 (the `github.credential`-style subtree plus the `workflows` record); the operator contract baseline, config pins and `feature-config-layer.md` state `jira` after `github` and 152 configuration keys.
 
 ### D-4: Mechanism-scoped zero-I/O transition planner and all-alias transitions
 
@@ -331,7 +331,7 @@ Legend: ✅ passes · ❌ fails · ⚠️ passes only via an accepted-risk or sc
 
 ### D-7: Offline-vs-EC-5 boundary
 
-- This change owns the offline adapter/conformance deliverable: production `jira` config branch with startup validation, adapter MCP transport/probe/selection with composition helper/fact/notice, configurable per-prefix workflow maps and zero-I/O transition planning, carrier-free `writeComment`, 4/6 capability posture, conformance/parity/offline proofs against injected transports and the simulated stateful Jira tenant with zero network and zero child-process calls, and docs/TDR-0097.
+- This change owns the offline adapter/conformance deliverable: production `jira` config branch with startup validation, adapter MCP transport/probe/selection with composition helper/fact/notice, configurable per-prefix workflow maps and zero-I/O transition planning, carrier-free `writeComment`, 4/6 capability posture, conformance/parity/offline proofs against injected transports and the simulated stateful Jira tenant with zero network and zero child-process calls, and docs/TDR-0098.
 - This change does not wire a production Jira tracker: no production composition constructs or wires a Jira client, no workflow-state→delivery-alias lifecycle mirror consumes `WORKFLOW_TRACKER_COLUMNS`, and no lifecycle consumer posts a PR/MR link. Production Jira-tracker composition and a live end-to-end claim/phases/PR-link/done delivery are owed by M3-S6 and M3 EC-5 and are surfaced for owner acceptance at the pull request rather than claimed as performed evidence.
 
 ### D-8: Scope exclusions
@@ -380,22 +380,22 @@ ALT-1 satisfies C-1 through C-12. No accepted-risk exception is taken. Two delib
 - [ ] The exact external MCP server command/argv, tool names and protocol version on the reference host: recorded as OQ-01 default (`uvx mcp-atlassian`, six-tool map, `2024-11-05`); a spike difference updates exported constants only.
 - [ ] When Jira Server/Data Center becomes supported (OQ-02 default: not in this change).
 - [ ] Whether the MCP protocol version or tool-name set becomes operator-configurable (OQ-03 default: no, declared adapter constants keep the probe closed).
-- [ ] Whether TDR-0097 moves from `Proposed` to `Accepted` before merge (OQ-04 default: owner moves it at pull-request review, not in delivery commits).
+- [ ] Whether TDR-0098 moves from `Proposed` to `Accepted` before merge (OQ-04 default: owner moves it at pull-request review, not in delivery commits).
 - [ ] Whether the owner accepts the offline-vs-EC-5 split (OQ-05 default: accept DEC-09's split; production Jira-tracker composition and live claim/phases/PR-link/done delivery are owed by M3-S6 and M3 EC-5; no live run is claimed).
 
 ## Implementation Plan
 
-1. **Config (`packages/core/src/config`).** Add `jira.ts` with `resolveJiraSettings`, add the `jira` branch after `github` in the catalog and defaults (`JIRA_TOKEN`, `workflows: {}`), call the validator from `resolveConfig`, export the settings, update the pins/baseline to 150 and regenerate config artifacts.
+1. **Config (`packages/core/src/config`).** Add `jira.ts` with `resolveJiraSettings`, add the `jira` branch after `github` in the catalog and defaults (`JIRA_TOKEN`, `workflows: {}`), call the validator from `resolveConfig`, export the settings, update the pins/baseline to 152 and regenerate config artifacts.
 2. **MCP transport (`packages/adapters/src/jira/mcp-transport.ts`).** Add the fixed-argv no-shell child runner seam, default `execFile`, constants, tool map, request mapper, bounded probe, selection resolver, and exports through the Jira subpath.
 3. **Client and planner (`client.ts`, `workflow-map.ts`, `capabilities.ts`).** Add per-prefix `workflowMaps` validated at construction, zero-I/O `planJiraTransition`, all-alias `transitionWorkItem`, carrier-free `writeComment`, and the 4/6 capability declaration with `close-milestone` gapped.
 4. **Composition helper (`packages/cli/src/production.ts`).** Add `resolveJiraCompositionTransportSelection`, the optional `jiraTransportSelection` fact and the one degraded notice line; add nothing that constructs or wires a Jira client.
 5. **Conformance and parity.** Add Jira `writeComment` to the adapter registration, make the Jira `write-comment` parity cell `same-as-reference`, add the Jira comment route/tenant expectation, observation and adjudication entries, and extend the suites for the 30/11/19/10/9 census.
 6. **Boundary and pins.** Add `packages/adapters/src/jira/mcp-transport.ts` to `DECLARED_CHILD_PROCESS_SITES`, keep the dependency-cruiser comments/exact entry and secret-read allowlist at five entries, and update export/inventory pins.
-7. **Docs and release.** Reconcile the seven spec pages and three overview pages, add TDR-0097 with index and register rows, update doc pins, and add the five-package minor changeset.
+7. **Docs and release.** Reconcile the seven spec pages and three overview pages, add TDR-0098 with index and register rows, update doc pins, and add the five-package minor changeset.
 
 ## Verification Criteria
 
-- Metric: config branch — `PRODUCTION_CATALOG`/`PRODUCTION_DEFAULTS` order `jira` after `github`, 150 keys, invalid `jira.workflows` refused at startup as `config.value.invalid` naming `jira.workflows.<prefix>...` — Target: exact — Window: GH-336 CI (TC-01).
+- Metric: config branch — `PRODUCTION_CATALOG`/`PRODUCTION_DEFAULTS` order `jira` after `github`, 152 keys, invalid `jira.workflows` refused at startup as `config.value.invalid` naming `jira.workflows.<prefix>...` — Target: exact — Window: GH-336 CI (TC-01).
 - Metric: MCP transport/probe/selection — one fixed-argv no-shell child per request, default `uvx mcp-atlassian`, closed refusal codes, env from injected data and CredentialPort, `prefer-mcp`/`api-only`, exactly one notice on degradation — Target: exact — Window: GH-336 CI (TC-02).
 - Metric: failure classification — status-less `provider.payload.invalid` classified `tracker.transport.failed`, four-class taxonomy and register unchanged, missing credential before spawn — Target: exact — Window: GH-336 CI (TC-03).
 - Metric: transition planner/client — per-prefix configured map or fallback, invalid map zero-request refusals, mechanism-scoped planning, label-swap preservation, all six aliases executable in a configured map — Target: 100% of adapter cases — Window: GH-336 CI (TC-04).
@@ -403,7 +403,7 @@ ALT-1 satisfies C-1 through C-12. No accepted-risk exception is taken. Two delib
 - Metric: capability posture — 4 supported / 6 `provider-unsupported` gaps with `close-milestone` gapped, empty carriers — Target: exact — Window: GH-336 CI (TC-06).
 - Metric: parity/conformance — 30 cells / 11 gaps / 19 supported / 10 reference / 9 intersections, register 3, Jira comment executes offline with zero network/child calls and carrier skip `capability-absent`/`no-declared-carrier` — Target: exact — Window: GH-336 CI (TC-07, TC-08).
 - Metric: boundaries — secret-read allowlist 5 entries with one `credential-material`, testkit not allowlisted, `DECLARED_CHILD_PROCESS_SITES` adds exactly `packages/adapters/src/jira/mcp-transport.ts`, runtime-confinement exact entries — Target: unchanged shape with one named addition — Window: GH-336 CI (TC-09, TC-12).
-- Metric: docs reconciliation — seven spec pages + three overview pages state the MCP-first transport, config mapping, 4/6 posture, parity counts, link/closeout policy and offline-vs-EC-5 boundary with GH-336/TDR-0097 links and no stale only-GitHub-and-GitLab child claim; TDR-0097 Proposed with one index and one register row — Target: exact — Window: GH-336 CI (TC-10).
+- Metric: docs reconciliation — seven spec pages + three overview pages state the MCP-first transport, config mapping, 4/6 posture, parity counts, link/closeout policy and offline-vs-EC-5 boundary with GH-336/TDR-0098 links and no stale only-GitHub-and-GitLab child claim; TDR-0098 Proposed with one index and one register row — Target: exact — Window: GH-336 CI (TC-10).
 
 ## Confidence Rating
 

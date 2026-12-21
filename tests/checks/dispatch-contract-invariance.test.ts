@@ -29,6 +29,9 @@ import {
   DISPATCH_PUSH_RECORDABLE_CAUSES,
   DISPATCH_PUSH_VERDICTS,
   DISPATCH_SEAT_BINDING_RECORD_KIND,
+  DISPATCH_STOP_CAUSES,
+  DISPATCH_STOP_PARK_REASONS,
+  ECONOMICS_RESTART_REASONS,
   dispatchLanePushCauseEvidenceRef,
   dispatchLanePushEvidenceRef,
   dispatchLaneWorktreeRecordKey,
@@ -65,6 +68,8 @@ describe("TC-TRACKER-004 the ladder adds no configuration key", () => {
       "ci-wait",
       "resume-start-bound",
       "provisioning-bound",
+      "environmental-load-threshold",
+      "environmental-cool-down",
     ]);
     for (const forbidden of ["tracker", "ladder", "attempts", "base-ms", "cap-ms"]) {
       expect(Object.keys(LANE_BRANCH.fields)).not.toContain(forbidden);
@@ -93,6 +98,8 @@ describe("TC-TRACKER-004 the ladder adds no configuration key", () => {
     expect(branch("lane")["liveness-interval"]).toBe(30000);
     expect(branch("lane")["restart-budget"]).toBe(3);
     expect(branch("lane")["provisioning-bound"]).toBe(120000);
+    expect(branch("lane")["environmental-load-threshold"]).toBe(4);
+    expect(branch("lane")["environmental-cool-down"]).toBe(300000);
     expect(branch("coordinator")["kill-grace"]).toBe(20000);
     expect(branch("queue")["lease-ttl"]).toBe(90000);
   });
@@ -402,5 +409,43 @@ describe("GH-495 the lane-worktree record family is the one added family", () =>
     ];
     expect(delivered).not.toContain(DISPATCH_LANE_WORKTREE_RECORD_KIND);
     expect(new Set([...delivered, DISPATCH_LANE_WORKTREE_RECORD_KIND]).size).toBe(5);
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-596 — stopped-gate vocabularies and non-restart restart vocabulary      */
+/* invariants (AC-04, AC-07, DEC-01, DEC-04).                                 */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-596 the dispatch stop vocabularies and restart vocabulary stay closed", () => {
+  test("stop causes and stop park reasons are the exact closed pair without a parked: prefix", () => {
+    expect([...DISPATCH_STOP_CAUSES]).toEqual(["environmental", "non-environmental"]);
+    expect([...DISPATCH_STOP_PARK_REASONS]).toEqual(["environmental", "non-environmental"]);
+    for (const reason of DISPATCH_STOP_PARK_REASONS) {
+      expect(reason.startsWith("parked:")).toBe(false);
+    }
+  });
+
+  test("the economics restart reasons set is exactly the delivered two members", () => {
+    expect(new Set(ECONOMICS_RESTART_REASONS)).toEqual(
+      new Set(["watchdog.liveness-stalled", "session-interrupted"]),
+    );
+    expect(ECONOMICS_RESTART_REASONS).toHaveLength(2);
+  });
+
+  test("lane.restart-budget default remains 3 and the new defaults resolve from the lane branch", () => {
+    const resolved = resolveConfig({ sources: [] });
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    const lane = (resolved.value.values.lane ?? {}) as Readonly<Record<string, unknown>>;
+    expect(lane["restart-budget"]).toBe(3);
+    expect(lane["environmental-load-threshold"]).toBe(4);
+    expect(lane["environmental-cool-down"]).toBe(300000);
+    expect(resolved.value.origins["lane.environmental-load-threshold"]).toMatchObject({
+      layer: "defaults",
+    });
+    expect(resolved.value.origins["lane.environmental-cool-down"]).toMatchObject({
+      layer: "defaults",
+    });
   });
 });

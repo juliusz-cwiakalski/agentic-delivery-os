@@ -175,10 +175,11 @@ export const CONTRACT_BASELINE: ContractBaseline = {
   // GH-568 adds the `merge.held-landing-budget` leaf.
   // GH-571 adds the `lane.provisioning-bound` leaf. GH-595 adds the
   // `verify.preflight-max-concurrent-commands` leaf under verify. GH-582 adds
-  // the `verify.max-concurrent-gate-batteries` leaf under verify.
+  // the `verify.max-concurrent-gate-batteries` leaf under verify. GH-596 adds
+  // the two environmental gate-stop leaves under lane.
   // GH-336 adds the `jira` branch (the branch, its credential node, its
   // source-key node, the eight per-style keys and the `jira.workflows` record).
-  configurationKeyCount: 150,
+  configurationKeyCount: 152,
   opencode: {
     supportedOperations: [
       "spawn",

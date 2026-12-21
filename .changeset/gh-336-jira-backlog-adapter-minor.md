@@ -13,4 +13,4 @@ closed refusal codes, `prefer-mcp`/`api-only` selection and a declared native
 configuration branch after `github` with the delivered `JIRA_WORKFLOW_MAP`
 fallback; zero-I/O mechanism-scoped transition planning; a carrier-free
 `writeComment` with the 4 supported / 6 `provider-unsupported` posture; and the
-reconciled docs, TDR-0097 and offline conformance/parity boundary.
+reconciled docs, TDR-0098 and offline conformance/parity boundary.
