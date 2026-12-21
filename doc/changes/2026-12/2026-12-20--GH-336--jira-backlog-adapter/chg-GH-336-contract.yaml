@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-336"
 revision: 28
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Deliver the MCP-first Jira backlog adapter with configurable workflow mapping"
 kind: "feature"
 changeType: "feat"
@@ -425,7 +425,7 @@ work:
     - {path: "tests/fixtures/providers/conformance/parity/mutations.ts", reason: "Existing test or fixture references ParityCell from an unchanged surface; this change leaves that identifier and its behavior unchanged."}
     - {path: "tests/types/conformance-participation.type-test.ts", reason: "Existing test or fixture references ParityCell from an unchanged surface; this change leaves that identifier and its behavior unchanged."}
 flags:
-  active: ["first-of-a-kind", "thin-coverage"]
+  active: ["first-of-a-kind", "thin-coverage", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The change adds `.changeset/gh-336-jira-backlog-adapter-minor.md` (irreversible) and a new Proposed TDR-0098 under `doc/decisions/`, requiring owner sign-off and the exact five-package minor shape.", mitigation: "AC-11 and cmd-changeset pin the five fixed packages at minor with `@delivery-os/testkit` absent and a non-empty body; TDR-0098 stays Proposed for pull-request acceptance; the irreversible owner gate materializes at dod and rollback reverts all change commits together with no migration."}
