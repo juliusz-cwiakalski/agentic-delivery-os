@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-546"
-revision: 36
-generatedBy: "contract set@0.1.0"
+revision: 37
+generatedBy: "contract revise@0.1.0"
 title: "Archive each landed change as an annotated git tag (archive/<date>/<ref>) composed from the message templates"
 kind: "feature"
 changeType: "feat"
@@ -67,7 +67,7 @@ goal:
 criteria:
   - {id: "AC-01", type: "example", statement: "Given a fixture repository landing of a change branch, when the merge primitive completes the squash landing, then it creates exactly one annotated tag archive/<UTC-date>/<changeRef> on the merged pull-request head whose git cat-file -p output shows the tag name archive/<UTC-date>/<changeRef> and an annotation message beginning with the heading 'Archive of <changeRef>' followed by the eleven fields in order Change-Ref, Title, Branch, Branch-Head, Base, Squash, Request, Merged-At, Change-Folder, Steps and Commits, with one 'Steps: <stepId> <sha>' line per step (at least three steps never concatenated on one line) and every annotation, field and continuation line within the tag line cap 120, and git for-each-ref refs/tags/archive/ lists the change ref, squash sha and date for every archived change."}
   - {id: "AC-02", type: "example", statement: "Given a change already archived on a UTC date as archive/<UTC-date>/<changeRef>, when the same change lands again on the same UTC date, then its tag is archive/<UTC-date>/<changeRef>-2 (a third landing takes -3 and so on), while a distinct changeRef landing on the same UTC date receives the unsuffixed archive/<UTC-date>/<otherRef> and the first tag is never moved or replaced."}
-  - {id: "AC-03", type: "example", statement: "Given the archive.tag operation, when jaiship message show archive.tag --effective --layers runs, then it prints the shipped archive.tag.v1 template and each overriding layer's diff, and product and repository-committed overrides take effect in declared precedence order."}
+  - {id: "AC-03", type: "example", statement: "Given the archive.tag operation, when jaiship message show archive.tag --effective --layers runs and jaiship message render archive.tag --channel tag renders a context, then show prints the shipped archive.tag.v1 template and each overriding layer's diff with product and repository-committed overrides taking declared precedence, render renders the tag message on the tag channel, and a channel outside commit, pr, squash and tag is refused naming those channels."}
   - {id: "AC-04", type: "example", statement: "Given archive.enabled false in a named config layer, when the merge primitive lands a change, then it creates no tag, deletes the branch as today, and the merge report names the layer that disabled archiving."}
   - {id: "AC-05", type: "example", statement: "Given a credential pattern in any commit on the change branch, when the merge primitive lands the change, then it creates no tag, keeps the branch, records the typed outcome on the change event log and merge report, and publishes an owner blocker."}
   - {id: "AC-06", type: "example", statement: "Given a remote tag create or read-back failure, when the merge primitive lands the change, then it keeps the branch and reports the typed outcome, and jaiship archive retry <ref> completes the archival on the merged head without moving any existing tag."}
