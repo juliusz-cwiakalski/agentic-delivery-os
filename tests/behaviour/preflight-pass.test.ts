@@ -64,6 +64,7 @@ describe("TC-PREFLIGHT-007 a pass writes no artifact byte, the gate runtime appe
         "baseTreeHash",
         "toolchainHash",
         "reusedFromSha",
+        "waitSeconds",
       ]);
       const payload = event?.payload ?? {};
       expect(payload.gateSet).toBe(PREFLIGHT_GATE_SET);

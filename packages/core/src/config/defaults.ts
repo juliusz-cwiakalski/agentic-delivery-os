@@ -81,6 +81,7 @@ export const PRODUCTION_DEFAULTS = {
   },
   verify: {
     "preflight-max-concurrent-commands": 2,
+    "max-concurrent-gate-batteries": 2,
   },
   harness: {
     kind: "opencode",
@@ -121,6 +122,9 @@ export const PRODUCTION_DEFAULTS = {
     // GH-426 DM-4: the resume-start bound, derived from LANE_DEFAULTS.
     "resume-start-bound": LANE_DEFAULTS.resumeStartBoundMs,
     "provisioning-bound": LANE_DEFAULTS.provisioningBoundMs,
+    // GH-596 DEC-04: the environmental gate-stop threshold and cool-down defaults.
+    "environmental-load-threshold": LANE_DEFAULTS.environmentalLoadThreshold,
+    "environmental-cool-down": LANE_DEFAULTS.environmentalCoolDownMs,
   },
   queue: {
     "lease-ttl": 90000,

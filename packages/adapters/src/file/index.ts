@@ -110,6 +110,11 @@ export {
   DISPATCH_LOG_FILE_MODE,
 } from "./dispatch-logs.js";
 export {
+  createGateBatterySlotStore,
+  GATE_BATTERY_SLOT_DIRECTORY,
+  type GateBatterySlotStoreOptions,
+} from "./gate-battery-slots.js";
+export {
   createHostIndexAccess,
   type HostIndexAccess,
   type HostIndexRead,
@@ -258,6 +263,6 @@ export {
   type ParsedYamlValue,
   parseConfigYaml,
   parseContractYaml,
-  parseYamlValue,
   parserHostSwitchBlocked,
+  parseYamlValue,
 } from "./yaml-parser.js";

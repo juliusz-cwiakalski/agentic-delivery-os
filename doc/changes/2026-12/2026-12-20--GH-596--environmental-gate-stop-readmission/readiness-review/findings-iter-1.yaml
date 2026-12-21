@@ -1,0 +1,154 @@
+# GH-596 pre-code reading round 1 — findings raised by the readiness reviewer.
+# Recorded through: jaiship review finding add-batch GH-596 --round 1 --reader pre-code-reader --from-file <this file>
+findings:
+  - category: contract
+    materiality: material
+    path: doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/chg-GH-596-contract.yaml
+    line: 79
+    cites: [DEC-03, DEC-05, AC-06]
+    summary: >-
+      DEC-03 waits after a completed session and then resumes the recorded session, which reopens
+      TDR-0052 C-1 and DC-2 (a clean session exit is always terminal; only a corroborated stall or a
+      harness-reported timeout is restart-eligible; Negotiable: no; its revisit trigger at
+      TDR-0052:52 says the terminal rule is reopened with an incident) and contradicts
+      feature-dispatch-engine.md:133 and :166, feature-session-lifecycle-economics.md:195 and
+      doc/quality/test-specs/test-spec-dispatch-engine.md:72 and :379-380, with dispatch.ts:1682-1685
+      and TC-LOOP-004 (tests/conformance/dispatch/dispatch-parity-stall-loop.test.ts:762) carrying
+      the same rule; the contract cites no TDR-0052, records no decision record for a
+      precedent-setting exception (doc/guides/change-lifecycle.md:256, Major decisions), is silent on
+      whether a re-admission iteration appends economics.restart or consumes restart-budget, and
+      goal.docs plus AC-06 omit feature-session-lifecycle-economics.md and the test-spec page while
+      AC-06 and DEC-05 require existing statements be preserved.
+
+  - category: design
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/chg-GH-596-contract.yaml
+    line: 77
+    cites: [DEC-02]
+    summary: >-
+      DEC-02 and PH-02-S01 build a second recorded-outcome shape (gateSet, headSha, verdict, gates)
+      and place classifyGateStopCause in app/dispatch-gate.ts, which is the dual-run handover gate
+      (dispatch-gate.ts:1-8, GH-239, TDR-0015), while the recorded gate.outcome already has a reader
+      in core (domain/gate-reuse.ts:40 RecordedGateOutcome, :266 recordedGateOutcomeOf) and in the
+      production composition (production.ts:4559 readGateRunRecordedIn); no step adds the gateStop
+      fact to the production truth read (production.ts:7451 dispatchTruth) or states its selection
+      rule, although one events.jsonl interleaves change.lint.v1, change.preflight.v1 and
+      delivery.merge.gates.v1 outcomes with delivery.quality-gates.v1 ones, so a latest-event read
+      can see a lint pass after a timed-out battery; DEC-02 also says verify-gates.ts shares the
+      timeout predicate, but no phase declares a write there and core cannot import cli (the literals
+      are verify-gates.ts:862 and domain/verify-gates.ts:1518).
+    nonMaterialReason: >-
+      The ticket's stated check is a fixture-lane behaviour test with injected inputs, which
+      PROOF-01 to PROOF-04 satisfy; it is material if the done boundary is read as the production
+      lane, or if no production read can select the quality-gates outcome for the lane's head.
+
+  - category: design
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/chg-GH-596-contract.yaml
+    line: 77
+    cites: [DEC-02, PROOF-02]
+    summary: >-
+      DEC-02's classification signal is unmeasured against the recorded evidence: the change capsules
+      hold 15 timed-out against 7 failed quality-gates outcomes on 2026-12-17 and 0 timed-out against
+      8 failed on 2026-12-18, so a load-induced failure recorded as aggregate-check-failed classifies
+      non-environmental; and its second clause (any failed gate reason naming timeout or load,
+      case-insensitive) is a substring match over free-prose reasons (recorded:
+      'aggregate-check-timed-out: ... failed 12 of 16563 executed tests') with no pinned negative: 0
+      of 537 non-timeout failed gate reasons in the corpus contain the tokens, so a reason mentioning
+      'payload' or 'download' would be the first false environmental stop; PROOF-02 pins only the
+      timed-out prefix.
+    nonMaterialReason: >-
+      Material if the ticket required load-induced aggregate-check-failed outcomes to be re-admitted,
+      or a criterion depended on the token clause; the ticket delegates the signal to the lane and no
+      proof reads that clause.
+
+  - category: design
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/chg-GH-596-contract.yaml
+    line: 75
+    cites: [DEC-01, PROOF-02, PROOF-09]
+    summary: >-
+      parked:environmental and parked:non-environmental are a third parked vocabulary beside
+      QueueParkedReason (contracts/queue.ts:327, parked:<QueueParkCause>) and
+      STATUS_LANE_PARK_REASONS (contracts/status.ts:760); the generic startsWith('parked:') parsers
+      cast any such string to QueueParkedReason (domain/queue-lanes.ts:90 and :109,
+      domain/queue-precedence.ts:677), and parked:non-environmental labels a stop that is not parked,
+      which PROOF-02 also stamps when the latest outcome passed or is absent.
+    nonMaterialReason: >-
+      Material if the dispatch parkReason is projected into a queue blocking reason or the status
+      lane park list, where it would read as a queue park cause; PROOF-09 keeps the queue vocabulary
+      closed.
+
+  - category: design
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/chg-GH-596-contract.yaml
+    line: 79
+    cites: [DEC-03, TC-03]
+    summary: >-
+      DEC-03 leaves the wait and re-admission loop's runtime semantics unstated: whether the stop
+      record is active or terminal (contracts/dispatch.ts:739 allows active or terminal, one terminal
+      per classification), lease renewal through a wait that can last the cool-down, the prompt the
+      resumed session receives, and the lifetime of readmissionCount (the ticket NFR says at most two
+      times per environmental stop while AC-02 and DEC-03 bound per lane; nothing says whether progress
+      past gates or a prompt resume resets it, though a lane re-enters the gates state after
+      review_fix), so TC-03 observes one run only.
+    nonMaterialReason: >-
+      Material if one of these choices changes an AC-02 outcome on the fixture lane; today each is an
+      implementation choice no proof observes.
+
+  - category: design
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/chg-GH-596-contract.yaml
+    line: 81
+    cites: [DEC-04, OQ-03]
+    summary: >-
+      The ticket's claim that the host load signal comes from the product's existing host observation
+      is not reproduced: packages/** carries no loadavg or host-load read (node:os is imported only
+      for tmpdir in adapters and testkit), so the change adds a new production reader; the signal's
+      unit (1-minute load average, absolute, not per core) lives only in OQ-03's default with no
+      criterion or doc statement, and on this 16-thread host the 1-minute average read 8.10 at review
+      time, so with the ticket's OR condition and the 300000 ms default the two re-admissions are
+      spent after two cool-downs under sustained load.
+    nonMaterialReason: >-
+      The owner delegated the defaults to the lane and the ticket prescribes the OR condition; material
+      if the unit were left to the coder or the ticket required resume without a prompt under
+      sustained load.
+
+  - category: contract
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/chg-GH-596-contract.yaml
+    line: 49
+    cites: [AC-04, PROOF-03]
+    summary: >-
+      AC-04's clause that non-environmental stop behavior and blocker timing are unchanged has no
+      observable on the run path: dispatch.ts publishes no blocker today (no publish port;
+      appendBlockerQuestion is called from production.ts:2200 and :5917, edge.ts:5352,
+      coordinator-loop.ts:829 and daemon-compose.ts:1499) and no proof predicate observes blocker
+      timing (PROOF-03 asserts only that a non-environmental stop takes no re-admission path).
+    nonMaterialReason: >-
+      Material if a delivered blocker publication on the dispatch run path exists that the change
+      could alter; the existing suites and ts-aggregate carry the nothing-else-changes intent.
+
+  - category: contract
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/chg-GH-596-contract.yaml
+    line: 83
+    cites: [DEC-05]
+    summary: >-
+      DEC-05 states that flags.active carries thin-coverage, irreversible and contract, but
+      flags.active is [thin-coverage, contract] (contract.yaml:387) and pm-notes record irreversible
+      as the owner gate still to be answered; name it as the pending owner gate that the rollback plan
+      serves.
+    nonMaterialReason: >-
+      Material if a gate read flags.active to decide whether the irreversible sign-off is owed; the
+      owner gate is materialized by blockers sync, not by this list.
+
+  - category: process
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/chg-GH-596-contract.yaml
+    line: 87
+    summary: >-
+      The owner's comment of 2026-12-19 proposes for scope typed causes for answered-condition and
+      battery-slot waits, with a slot wait not spending the two re-admissions; OQ-01 defaults to a
+      later change and the intake note records it as input only, but no follow-up ticket is named:
+      file one or ask the owner before the default stands.

@@ -1897,6 +1897,8 @@ export type VerifyGatesRuntimeOptions = {
   readonly capsule?: CapsuleProducerPort;
   /** The lifecycle quality-gates recorder seam (GH-517 API-2). */
   readonly qualityGates?: VerifyGatesCommandRuntime["qualityGates"];
+  /** The optional per-lane in-flight gate-battery admission seam (GH-597). */
+  readonly batteryGuard?: VerifyGatesCommandRuntime["batteryGuard"];
   /** The non-gating held-landing evaluator hook (GH-568). */
   readonly afterBatteryEvaluation?: VerifyGatesCommandRuntime["afterBatteryEvaluation"];
   /**
@@ -2081,6 +2083,7 @@ export const createVerifyGatesCommandRuntime = (
     ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
     ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
     ...(options.qualityGates === undefined ? {} : { qualityGates: options.qualityGates }),
+    ...(options.batteryGuard === undefined ? {} : { batteryGuard: options.batteryGuard }),
     ...(options.afterBatteryEvaluation === undefined
       ? {}
       : { afterBatteryEvaluation: options.afterBatteryEvaluation }),
@@ -9225,7 +9228,10 @@ export type DispatchComposition = {
   readonly seatBindingProjection?: DispatchPorts["seatBindingProjection"];
   readonly seatBindingSet?: DispatchPorts["seatBindingSet"];
   readonly repository: (ref: string) => string;
-  readonly readTruth: (ref: string) => Promise<DispatchTruthReads>;
+  readonly readTruth: (
+    ref: string,
+    gateStopReferenceInstant?: string,
+  ) => Promise<DispatchTruthReads>;
   /**
    * The admission precondition, invoked after harness/input validation and
    * before `claimLease` and any session start. Production always supplies it; a
@@ -9329,6 +9335,16 @@ export type DispatchComposition = {
    * `lane` branch. The observation path never looks the key up per read.
    */
   readonly resumeStartBoundMs?: number;
+  /**
+   * GH-596 (DEC-02/DEC-04): the injected absolute host-load reader and the
+   * resolved environmental gate-stop threshold and cool-down, forwarded to
+   * the engine. Absent keeps the pre-change no-reader composition.
+   */
+  readonly hostLoad?: DispatchPorts["hostLoad"];
+  readonly environmentalLoadThreshold?: DispatchPorts["environmentalLoadThreshold"];
+  readonly environmentalCoolDownMs?: DispatchPorts["environmentalCoolDownMs"];
+  /** GH-596 (DEC-03): the typed blocker publication port for the third stop. */
+  readonly publishBlocker?: DispatchPorts["publishBlocker"];
   /**
    * GH-426 F-1/F-2: the run-lifecycle read over the delivered
    * `session-introspection` family, and the adapter's declared capability. Both
@@ -9848,7 +9864,8 @@ export const createDispatchCommandRuntime = (
           : { seatBindingSet: composition.seatBindingSet }),
         newAttemptId: () => composition.newAttemptId(input.ref),
         newDivergenceId: () => composition.newDivergenceId(input.ref),
-        readTruth: () => composition.readTruth(input.ref),
+        readTruth: (truthInput) =>
+          composition.readTruth(input.ref, truthInput?.gateStopReferenceInstant),
         ...(preflight === undefined ? {} : { preflight: () => preflight(input.ref) }),
         ...(composition.harnessAdmission === undefined
           ? {}
@@ -9925,6 +9942,16 @@ export const createDispatchCommandRuntime = (
         ...(composition.waitForCadence === undefined
           ? {}
           : { waitForCadence: composition.waitForCadence }),
+        ...(composition.hostLoad === undefined ? {} : { hostLoad: composition.hostLoad }),
+        ...(composition.environmentalLoadThreshold === undefined
+          ? {}
+          : { environmentalLoadThreshold: composition.environmentalLoadThreshold }),
+        ...(composition.environmentalCoolDownMs === undefined
+          ? {}
+          : { environmentalCoolDownMs: composition.environmentalCoolDownMs }),
+        ...(composition.publishBlocker === undefined
+          ? {}
+          : { publishBlocker: composition.publishBlocker }),
         ...(composition.ensureRestartExhaustion === undefined
           ? {}
           : { ensureRestartExhaustion: composition.ensureRestartExhaustion }),
