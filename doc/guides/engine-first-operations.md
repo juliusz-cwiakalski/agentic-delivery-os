@@ -3,12 +3,12 @@ ados_distribution: redistributable
 id: GUIDE-ENGINE-FIRST-OPERATIONS
 status: Current
 created: 2026-11-18
-last_updated: 2026-12-19
+last_updated: 2026-12-21
 owners: ["engineering"]
 summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the managed worktree hierarchy, the three local-state scopes and `jaiship context scopes <ref>`, the lane containment carve-outs and default-root limits, and the declared residuals."
 links:
-related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585", "GH-611"]
-  related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089"]
+related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585", "GH-611", "GH-573"]
+  related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089", "ADR-0015"]
 ---
 
 # Engine-first delivery operations
@@ -64,6 +64,8 @@ engine re-synced answers `up-to-date` with `consumed: false`, so the lane tail's
 no-work arm legitimately runs no gate, push or CI read for the already
 engine-published head, while a lane-owned merge records `iteration: 1` and keeps
 the delivered three-act tail.
+
+The multi-PR landing policy for ready pull requests under the integration branch's strict up-to-date squash landing is recorded in [ADR-0015 — Batch Landing Policy](../decisions/ADR-0015-batch-landing-policy.md) (`Proposed`, change GH-573). Its chosen option is **no batch**: keep the delivered one provider-side squash landing per CI run and one landing one verification, accepting about 22 landings in 17 hours, and reject batch landing by the product, the platform merge queue and stacked landings. The record is decision-only: it implements no option and leaves the merge, sync and landing behaviour described here unchanged, and it stays `Proposed` until the owner accepts it at pull-request review.
 
 `dispatch <ref>` appends exactly one real `pilot` attempt record per delivery with
 its outcome and corroboration. The lifecycle merge and closeout run through those
