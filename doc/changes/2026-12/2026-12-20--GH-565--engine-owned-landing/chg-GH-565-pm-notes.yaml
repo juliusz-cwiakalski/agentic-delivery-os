@@ -97,3 +97,6 @@ notes:
   - text: "Retro 2026-12-21: post-merge upstream GH-601 fixture mirror pinned 15 change-shard kinds and upstream GH-615 gate-wiring-invariants required per-test timeouts; GH-565 had to update GH-601 fixture-generator/fixture-distribution (16 kinds, recomputed 1M quantiles/digest) and add explicit timeouts to 28 test calls (13 coder + 15 acceptance-author) after main-tools merges. Prevention: pinned corpus mirrors and timeout invariants should be derived from source or covered by a sync checklist in contract notes; path-sync contract paths for upstream mirror edits early."
     type: retro
     date: "2026-12-21"
+  - text: "PR/MR created: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/642 (#642) from feat/GH-565/engine-owned-landing at 8879e591fa0d3ed217e5178c1e9adda5c5f41a8c into main-tools; title verbatim from jaiship message pr GH-565 --json: feat(GH-565): land ready changes in the engine and wake the CEO on an open gate; not merged, awaiting manual review/merge."
+    type: info
+    date: "2026-12-21"
