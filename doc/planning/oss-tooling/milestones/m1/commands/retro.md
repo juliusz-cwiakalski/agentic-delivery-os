@@ -1,9 +1,11 @@
 # retro(1)
 
 Status: Delivered M1-S8 (GH-232); the scoped `retro report --level window`
-held-landing listing is delivered by GH-568 and the window landing-shadow
+held-landing listing is delivered by GH-568, the window landing-shadow
 comparison (`landingShadow`, `landingShadowOmitted`, `landingShadowCounts`) is
-delivered by GH-565. Implemented contract.
+delivered by GH-565, and the additive read-only context-trace source with
+`retro collect --change <ref>` targeting is delivered by GH-556. Implemented
+contract.
 
 ## NAME
 
@@ -12,7 +14,7 @@ delivered by GH-565. Implemented contract.
 ## SYNOPSIS
 
 ```
-<binary> retro collect [--level <name>]
+<binary> retro collect [--level <name>] [--change <ref>]
 <binary> retro report [--level <name>] [--json]
 ```
 
@@ -30,6 +32,16 @@ for collect and report, and an omitted `--level` defaults to it.
 still refuse with a hint naming the owning story. A collect with no eligible
 uncollected target is an explicit exit-0 `no-target` success, not a vacuous run.
 
+`context-trace` is the eighth evidence source: read-only collection over held
+root session trees including harness-spawned delegate child sessions, folded into
+bounded `delivery.retro.context-trace.v1` summaries and classified
+`delivery.retro.context-trace-absent.v1` records. `retro collect --change <ref>`
+targets a completed or in-flight change explicitly (in-flight uses the
+`nowMs - 3_600_000` window), appends additively on re-collect, and refuses an
+unknown ref with `input.value.rejected` before any write. `--change` is accepted
+only by collect: `retro report --change` and `retro action --change` refuse
+`input.value.rejected`, and `--ref` stays undeclared.
+
 Evidence export is a bounded library/engine surface in M1; the command
 surface carries no export verb.
 
@@ -43,6 +55,24 @@ also `heldLandings`, `heldLandingsOmitted`, `landingShadow`,
 `landingShadowOmitted` and `landingShadowCounts`). Findings carry `kind`, `text`,
 and evidence refs; follow-through entries carry `action`, `verdict` (`verified`
 | `unverified` | `unknown`), and an optional artifact ref.
+
+### Context report section
+
+When the selected run has context records, report `data` adds the optional
+`context` section: `roles[]` sorted by role (root and delegate roles alike)
+and `absent[]` deduped by harness, reason and code with summed sessions. Each
+role carries `role`, `sessions`, `turnsBeforeFirstWrite`, top-five
+`mostReadPaths`, `readsTotal`, `searches`, `searchShare` (4 decimals or 0),
+aggregated sorted `edits`, `repeatSessions`, `repeatSessionReads`,
+`alreadyReadReads`, `alreadyReadShare` (4 decimals or 0), `bundleComparison`
+(`available` | `unavailable`), and `unservedPaths`. Bundle comparison resolves
+the stored role through `RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT`, so
+`readiness-reviewer` compares against the `pre-code-reader` mandatory bundle.
+`retro report --level window` adds `changes[]` and aggregates per role across
+contributing changes while preserving the six delivered window keys; when no
+context records exist, `context` is omitted and delivered `data` and human
+output stay unchanged. Human output renders the additive context section only
+when `context` is present.
 
 ### Window held-landing listing
 
@@ -98,6 +128,7 @@ outside the collector seam.
 ## EXAMPLES
 
 ```
+$ <binary> retro collect --change GH-556
 $ <binary> retro report --level change --json
 {
   "schemaVersion": "delivery.result.v1",

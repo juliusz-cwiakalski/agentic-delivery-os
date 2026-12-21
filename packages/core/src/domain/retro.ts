@@ -12,8 +12,21 @@ import {
   AUDIT_INVOCATION_PAYLOAD_SCHEMA,
   type AuditReadFailure,
   type AuditReadOutcome,
+  HARNESS_KINDS,
+  type HarnessKind,
+  type HarnessSeatBinding,
+  type MergeHeldLandingRecord,
   RETRO_AUDIT_READ_LIMIT,
   RETRO_CHAIN_ANCHOR,
+  RETRO_CONTEXT_ABSENT_CODE,
+  RETRO_CONTEXT_ABSENT_REASONS,
+  RETRO_CONTEXT_PATH_CLASSES,
+  RETRO_CONTEXT_ROLE_BY_AGENT,
+  RETRO_CONTEXT_TRACE_MAX_READ_PATHS,
+  RETRO_CONTEXT_TRACE_MAX_TURNS,
+  RETRO_CONTEXT_TRACE_SHARE_DECIMALS,
+  RETRO_CONTEXT_TRACE_SUMMARY_SCHEMA,
+  RETRO_CONTEXT_TRACE_TOP_PATHS,
   RETRO_DEFAULT_LEVEL,
   RETRO_EVIDENCE_PAYLOAD_SCHEMA,
   RETRO_EXPORT_MAX_LIMIT,
@@ -34,6 +47,19 @@ import {
   type RetroCollectSummary,
   type RetroCommandOutcome,
   type RetroConsumedVerdict,
+  type RetroContextAbsence,
+  type RetroContextAbsentReason,
+  type RetroContextBundlePathsRead,
+  type RetroContextEditEntry,
+  type RetroContextPathClass,
+  type RetroContextRead,
+  type RetroContextReadEntry,
+  type RetroContextReport,
+  type RetroContextRoleReport,
+  type RetroContextSessionTrace,
+  type RetroContextToolCount,
+  type RetroContextTraceAbsent,
+  type RetroContextTraceSummary,
   type RetroEvidenceDraft,
   type RetroEvidenceRecord,
   type RetroEvidenceSource,
@@ -57,12 +83,12 @@ import {
   type RetroTruthVerdict,
   type BlockerAnswerRecord,
   type BlockerQuestionRecord,
-  type MergeHeldLandingRecord,
   type MergeLandingDecisionRecord,
   type MergeTransactionRecord,
   type MergeWaiverRecord,
   type StateFailureCode,
 } from "#contracts";
+import { globToRegExp } from "./plan-paths.js";
 
 /** The injected seams for one collection run. */
 export type RetroCollectDeps = {
@@ -80,6 +106,8 @@ export type RetroCollectDeps = {
   readonly sources?: readonly RetroEvidenceSource[];
   readonly context?: "collector" | "delivery-agent";
   readonly redact?: (text: string) => string;
+  /** Optional checkout root used to normalize absolute context paths. */
+  readonly workspaceRoot?: string;
   readonly readFollowThrough?: (
     changeRef: string,
   ) => readonly { readonly action: string; readonly artifactRef?: string }[];
@@ -110,6 +138,8 @@ export type RetroReportDeps = {
   readonly readLandingShadow?: () => RetroLandingShadowEvidenceRead;
   /** The injected clock instant used to age open held episodes (GH-568 AC-09). */
   readonly nowMs?: number;
+  /** The injected served-path reader for context bundle comparison (GH-556). */
+  readonly readContextBundlePaths?: RetroContextBundlePathsRead;
 };
 
 /** The delivered records the window landing-shadow fold compares (GH-565 AC-08). */
@@ -336,6 +366,61 @@ const deriveCeoDecision = (
 };
 
 const windowHeldLandingsReport = (deps: RetroReportDeps): RetroCommandOutcome => {
+  const sidecar = deps.sidecar.read();
+  if (!sidecar.ok) return { ok: false, error: sidecar.error };
+  if (sidecar.value.malformed.length > 0) {
+    const first = sidecar.value.malformed[0];
+    return {
+      ok: false,
+      error: {
+        kind: "retro",
+        code: "retro.evidence.malformed-entry",
+        consequence: "not_landed",
+        location: {
+          ...(first === undefined ? {} : { position: first.position }),
+          entriesProcessed: sidecar.value.chain.records,
+          entriesPreserved: sidecar.value.records.length,
+          ...(first === undefined ? {} : { firstFlaggedPosition: first.position }),
+        },
+        summary: "an evidence entry is malformed; valid entries were preserved",
+      },
+      partial: `preserved evidence records: ${sidecar.value.records.map((record) => record.traceId).join(", ")}`,
+    };
+  }
+  if (!sidecar.value.chain.verified) {
+    const first = sidecar.value.chain.breaks[0];
+    return {
+      ok: false,
+      error: {
+        kind: "retro",
+        code: "retro.evidence.tamper-flagged",
+        consequence: "not_landed",
+        location: first === undefined ? {} : { position: first.position, traceId: first.traceId },
+        summary: "the evidence sidecar chain failed verification",
+      },
+      partial: `preserved evidence records: ${sidecar.value.records.map((record) => record.traceId).join(", ")}`,
+    };
+  }
+  const registry = deps.registry.read();
+  if (!registry.ok) return { ok: false, error: registry.error };
+  if (registry.value.malformed.length > 0) {
+    const first = registry.value.malformed[0];
+    return {
+      ok: false,
+      error: {
+        kind: "retro",
+        code: "retro.evidence.malformed-entry",
+        consequence: "not_landed",
+        location: {
+          ...(first === undefined ? {} : { position: first.position }),
+          entriesProcessed: registry.value.artifacts.length + registry.value.malformed.length,
+          entriesPreserved: registry.value.artifacts.length,
+          ...(first === undefined ? {} : { firstFlaggedPosition: first.position }),
+        },
+        summary: "a retro registry entry is malformed; valid entries were preserved",
+      },
+    };
+  }
   const read = deps.readHeldLandings?.();
   const evidenceRefs: string[] = [];
   let heldLandings: readonly RetroHeldLandingEntry[] = [];
@@ -400,6 +485,15 @@ const windowHeldLandingsReport = (deps: RetroReportDeps): RetroCommandOutcome =>
     landingShadow = entries;
   }
 
+  const windowContext = windowContextReportOf({
+    runs: deps.registry.runs(registry.value),
+    records: sidecar.value.records,
+    readContextBundlePaths: deps.readContextBundlePaths,
+  });
+  const context = windowContext.context;
+  if (context !== undefined) {
+    evidenceRefs.push(...windowContext.contextTraceIds);
+  }
   return {
     ok: true,
     data: {
@@ -412,6 +506,7 @@ const windowHeldLandingsReport = (deps: RetroReportDeps): RetroCommandOutcome =>
       landingShadow,
       landingShadowOmitted,
       landingShadowCounts,
+      ...(context === undefined ? {} : { context }),
     },
   };
 };
@@ -600,6 +695,909 @@ export const evaluateRetroTruthChecks = (
     (check) => check.outcome === "passed" || check.outcome === "verified-empty",
   );
   return { clean, blocking, checks };
+};
+
+const CONTEXT_CONFIG_BASENAMES = new Set([
+  "Dockerfile",
+  "Makefile",
+  "bunfig.toml",
+  "biome.json",
+  "biome.jsonc",
+  "justfile",
+  "package.json",
+  "tsconfig.json",
+  "tsconfig.base.json",
+  ".editorconfig",
+  ".gitignore",
+  ".npmrc",
+  ".nvmrc",
+]);
+
+const CONTEXT_TRACKER_REF_PATTERN = /^[A-Z][A-Z0-9]*-\d+$/u;
+
+/** One classified context path: repository-relative when in-checkout. */
+export type RetroContextPathClassification = {
+  readonly pathClass: RetroContextPathClass;
+  readonly path?: string;
+};
+
+const CONTEXT_OUTSIDE: RetroContextPathClassification = {
+  pathClass: "outside-declared-directories",
+};
+
+/**
+ * Classify one context path into the five closed classes (GH-556 DEC-04):
+ * in-checkout absolute paths normalize repository-relative, while outside,
+ * tilde and escaping paths reduce to the pathless outside class.
+ */
+export const classifyRetroContextPath = (
+  rawPath: string | undefined,
+  workspaceRoot?: string,
+): RetroContextPathClassification => {
+  if (rawPath === undefined) return CONTEXT_OUTSIDE;
+  const trimmed = rawPath.trim();
+  if (trimmed.length === 0) return CONTEXT_OUTSIDE;
+  let path = trimmed.replace(/\\/gu, "/");
+  if (path.startsWith("~")) return CONTEXT_OUTSIDE;
+  const absolute = path.startsWith("/") || /^[A-Za-z]:\//u.test(path);
+  if (absolute) {
+    if (workspaceRoot === undefined || workspaceRoot.trim().length === 0) return CONTEXT_OUTSIDE;
+    const root = workspaceRoot.trim().replace(/\\/gu, "/").replace(/\/+$/u, "");
+    if (root.length === 0) return CONTEXT_OUTSIDE;
+    if (path === root || !path.startsWith(`${root}/`)) return CONTEXT_OUTSIDE;
+    path = path.slice(root.length + 1);
+  }
+  const parts: string[] = [];
+  for (const segment of path.split("/")) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") {
+      if (parts.length === 0) return CONTEXT_OUTSIDE;
+      parts.pop();
+      continue;
+    }
+    parts.push(segment);
+  }
+  if (parts.length === 0) return CONTEXT_OUTSIDE;
+  const relative = parts.join("/");
+  if (relative.startsWith("doc/changes/")) {
+    return { pathClass: "change-folder", path: relative };
+  }
+  if (relative.startsWith("doc/")) {
+    return { pathClass: "documentation", path: relative };
+  }
+  if (!relative.includes("/") && /\.md$/iu.test(relative)) {
+    return { pathClass: "documentation", path: relative };
+  }
+  const base = parts[parts.length - 1] ?? relative;
+  if (
+    relative.startsWith(".jaiship/") ||
+    relative.startsWith(".github/") ||
+    relative.startsWith(".changeset/") ||
+    relative.startsWith("schemas/") ||
+    /\.(?:json|ya?ml|toml|ini)$/iu.test(base) ||
+    CONTEXT_CONFIG_BASENAMES.has(base)
+  ) {
+    return { pathClass: "configuration", path: relative };
+  }
+  return { pathClass: "repository-file", path: relative };
+};
+
+const classifyContextEntryPath = (
+  declaredClass: string,
+  path: string | undefined,
+  workspaceRoot: string | undefined,
+): RetroContextPathClassification => {
+  if (declaredClass === "outside-declared-directories") return CONTEXT_OUTSIDE;
+  if (path === undefined || path.trim().length === 0) {
+    return (RETRO_CONTEXT_PATH_CLASSES as readonly string[]).includes(declaredClass)
+      ? { pathClass: declaredClass as RetroContextPathClass }
+      : CONTEXT_OUTSIDE;
+  }
+  return classifyRetroContextPath(path, workspaceRoot);
+};
+
+const compareContextText = (left: string, right: string): number =>
+  left < right ? -1 : left > right ? 1 : 0;
+
+const nonNegativeInt = (value: number): number =>
+  Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0;
+
+const compareContextReads = (left: RetroContextReadEntry, right: RetroContextReadEntry): number => {
+  if (right.count !== left.count) return right.count - left.count;
+  const byClass = compareContextText(left.pathClass, right.pathClass);
+  if (byClass !== 0) return byClass;
+  return compareContextText(left.path ?? "", right.path ?? "");
+};
+
+const foldContextReads = (
+  trace: RetroContextSessionTrace,
+  workspaceRoot: string | undefined,
+): {
+  readonly reads: readonly RetroContextReadEntry[];
+  readonly readsTotal: number;
+  readonly readPathsOmitted: number;
+} => {
+  const aggregated = new Map<string, RetroContextReadEntry>();
+  const entries = Array.isArray(trace.reads) ? trace.reads : [];
+  for (const entry of entries) {
+    const count = nonNegativeInt(entry.count);
+    if (count === 0) continue;
+    const classified = classifyContextEntryPath(String(entry.pathClass), entry.path, workspaceRoot);
+    const key = `${classified.pathClass}\u0000${classified.path ?? ""}`;
+    const existing = aggregated.get(key);
+    aggregated.set(key, {
+      pathClass: classified.pathClass,
+      ...(classified.path === undefined ? {} : { path: classified.path }),
+      count: (existing?.count ?? 0) + count,
+    });
+  }
+  const sorted = [...aggregated.values()].sort(compareContextReads);
+  const kept = sorted.slice(0, RETRO_CONTEXT_TRACE_MAX_READ_PATHS);
+  const entriesTotal = sorted.reduce((sum, entry) => sum + entry.count, 0);
+  return {
+    reads: kept,
+    readsTotal: Math.max(nonNegativeInt(trace.readsTotal), entriesTotal),
+    readPathsOmitted: Math.max(nonNegativeInt(trace.readPathsOmitted), sorted.length - kept.length),
+  };
+};
+
+const compareContextEdits = (left: RetroContextEditEntry, right: RetroContextEditEntry): number => {
+  const byClass = compareContextText(left.pathClass, right.pathClass);
+  if (byClass !== 0) return byClass;
+  return compareContextText(left.path ?? "", right.path ?? "");
+};
+
+const foldContextEdits = (
+  trace: RetroContextSessionTrace,
+  workspaceRoot: string | undefined,
+): readonly RetroContextEditEntry[] => {
+  const entries = Array.isArray(trace.edits) ? trace.edits : [];
+  const edits: RetroContextEditEntry[] = [];
+  for (const entry of entries) {
+    const classified = classifyContextEntryPath(String(entry.pathClass), entry.path, workspaceRoot);
+    edits.push({
+      pathClass: classified.pathClass,
+      ...(classified.path === undefined ? {} : { path: classified.path }),
+      added: nonNegativeInt(entry.added),
+      removed: nonNegativeInt(entry.removed),
+    });
+  }
+  return edits.sort(compareContextEdits);
+};
+
+const foldContextTrackerReads = (trace: RetroContextSessionTrace): readonly string[] => {
+  const entries = Array.isArray(trace.trackerReads) ? trace.trackerReads : [];
+  const refs = new Set<string>();
+  for (const ref of entries) {
+    if (typeof ref === "string" && CONTEXT_TRACKER_REF_PATTERN.test(ref)) refs.add(ref);
+  }
+  return [...refs].sort(compareContextText);
+};
+
+const foldContextTools = (trace: RetroContextSessionTrace): readonly RetroContextToolCount[] => {
+  const entries = Array.isArray(trace.tools) ? trace.tools : [];
+  const calls = new Map<string, number>();
+  for (const entry of entries) {
+    if (typeof entry.tool !== "string" || entry.tool.length === 0) continue;
+    const count = nonNegativeInt(entry.calls);
+    if (count === 0) continue;
+    calls.set(entry.tool, (calls.get(entry.tool) ?? 0) + count);
+  }
+  return [...calls.entries()]
+    .map(([tool, count]) => ({ tool, calls: count }))
+    .sort((left, right) => compareContextText(left.tool, right.tool));
+};
+
+const contextRoleOf = (
+  trace: RetroContextSessionTrace,
+  bindings: RetroContextRead["bindings"],
+): string => {
+  const binding = bindings?.[trace.sessionId];
+  if (binding !== undefined && binding.seat.length > 0) return binding.seat;
+  const agent = trace.agent;
+  if (typeof agent === "string" && agent.length > 0) {
+    const roleByAgent: Readonly<Record<string, string>> = RETRO_CONTEXT_ROLE_BY_AGENT;
+    const mapped = roleByAgent[agent];
+    if (mapped !== undefined) return mapped;
+  }
+  return "unattributed";
+};
+
+const contextModelOf = (
+  trace: RetroContextSessionTrace,
+  binding: HarnessSeatBinding | undefined,
+): string => {
+  if (binding !== undefined && binding.resolvedModel.length > 0) return binding.resolvedModel;
+  const observed = trace.model;
+  if (typeof observed === "string" && observed.trim().length > 0) return observed.trim();
+  return "unattributed";
+};
+
+const summarizeContextSession = (input: {
+  readonly trace: RetroContextSessionTrace;
+  readonly changeRef: string;
+  readonly bindings: RetroContextRead["bindings"];
+  readonly workspaceRoot: string | undefined;
+}): RetroContextTraceSummary => {
+  const { trace, changeRef, bindings, workspaceRoot } = input;
+  const reads = foldContextReads(trace, workspaceRoot);
+  const rawFirst = trace.firstWriteTurn;
+  const firstWriteTurn =
+    typeof rawFirst === "number" && Number.isInteger(rawFirst) && rawFirst >= 1 ? rawFirst : null;
+  const rawStart = trace.sessionStartedAt;
+  const sessionStartedAt =
+    typeof rawStart === "number" && Number.isFinite(rawStart) ? Math.trunc(rawStart) : null;
+  const binding = bindings?.[trace.sessionId];
+  return {
+    sessionId: trace.sessionId,
+    changeRef,
+    harness: trace.harness,
+    role: contextRoleOf(trace, bindings),
+    model: contextModelOf(trace, binding),
+    turns: Math.min(nonNegativeInt(trace.turns), RETRO_CONTEXT_TRACE_MAX_TURNS),
+    firstWriteTurn,
+    sessionStartedAt,
+    readsTotal: reads.readsTotal,
+    reads: reads.reads,
+    readPathsOmitted: reads.readPathsOmitted,
+    searches: nonNegativeInt(trace.searches),
+    unclassified: nonNegativeInt(trace.unclassified),
+    trackerReads: foldContextTrackerReads(trace),
+    edits: foldContextEdits(trace, workspaceRoot),
+    tools: foldContextTools(trace),
+  };
+};
+
+const encodeContextRef = (value: string): string => encodeURIComponent(value);
+
+const contextSummaryRefs = (summary: RetroContextTraceSummary): readonly string[] => [
+  `context:schema:${RETRO_CONTEXT_TRACE_SUMMARY_SCHEMA}`,
+  `context:session:${encodeContextRef(summary.sessionId)}`,
+  `context:harness:${encodeContextRef(summary.harness)}`,
+  `context:role:${encodeContextRef(summary.role)}`,
+  `context:model:${encodeContextRef(summary.model)}`,
+  `context:turns:${String(summary.turns)}`,
+  `context:first-write-turn:${summary.firstWriteTurn === null ? "none" : String(summary.firstWriteTurn)}`,
+  `context:session-start:${summary.sessionStartedAt === null ? "unknown" : String(summary.sessionStartedAt)}`,
+  `context:reads-total:${String(summary.readsTotal)}`,
+  ...summary.reads.map(
+    (entry) =>
+      `context:read:${entry.pathClass}:${String(entry.count)}${
+        entry.path === undefined ? "" : `:${encodeContextRef(entry.path)}`
+      }`,
+  ),
+  `context:read-paths-omitted:${String(summary.readPathsOmitted)}`,
+  `context:searches:${String(summary.searches)}`,
+  `context:unclassified:${String(summary.unclassified)}`,
+  ...summary.trackerReads.map((ref) => `context:tracker-read:${encodeContextRef(ref)}`),
+  ...summary.edits.map(
+    (entry) =>
+      `context:edit:${entry.pathClass}:${String(entry.added)}:${String(entry.removed)}${
+        entry.path === undefined ? "" : `:${encodeContextRef(entry.path)}`
+      }`,
+  ),
+  ...summary.tools.map(
+    (entry) => `context:tool:${encodeContextRef(entry.tool)}:${String(entry.calls)}`,
+  ),
+];
+
+const contextAbsentRefs = (absence: RetroContextAbsence): readonly string[] => [
+  "context:state:absent",
+  `context:code:${RETRO_CONTEXT_ABSENT_CODE}`,
+  `context:reason:${encodeContextRef(absence.reason)}`,
+  `context:harness:${encodeContextRef(absence.harness)}`,
+  `context:sessions:${String(nonNegativeInt(absence.sessions))}`,
+];
+
+const contextRecords = (
+  context: RetroContextRead,
+  changeRef: string,
+  runId: string,
+  level: RetroLevelName,
+  window: { readonly start: number; readonly end: number },
+  collectedAt: number,
+  identity: RetroClaimedIdentity | undefined,
+  workspaceRoot: string | undefined,
+): {
+  readonly drafts: readonly RetroEvidenceDraft[];
+  readonly consumed: RetroConsumedVerdict;
+} => {
+  const drafts: RetroEvidenceDraft[] = [];
+  const sessionHarnesses = new Set<string>();
+  const sessions = Array.isArray(context.sessions) ? context.sessions : [];
+  for (const trace of sessions) {
+    const summary = summarizeContextSession({
+      trace,
+      changeRef,
+      bindings: context.bindings,
+      workspaceRoot,
+    });
+    sessionHarnesses.add(summary.harness);
+    drafts.push(
+      draftFor(
+        runId,
+        level,
+        "context-trace",
+        RETRO_PAYLOAD_SCHEMAS.contextTrace,
+        contextSummaryRefs(summary),
+        window,
+        collectedAt,
+        identity,
+      ),
+    );
+  }
+  const absences = new Map<string, RetroContextAbsence>();
+  const declaredAbsences = Array.isArray(context.absences) ? context.absences : [];
+  for (const absence of declaredAbsences) {
+    if (!(RETRO_CONTEXT_ABSENT_REASONS as readonly string[]).includes(absence.reason)) continue;
+    if (sessionHarnesses.has(absence.harness)) continue;
+    const key = `${absence.harness}\u0000${absence.reason}`;
+    const existing = absences.get(key);
+    absences.set(key, {
+      reason: absence.reason,
+      harness: absence.harness,
+      sessions: (existing?.sessions ?? 0) + nonNegativeInt(absence.sessions),
+    });
+  }
+  const reasonPriority = (reason: RetroContextAbsentReason): number =>
+    RETRO_CONTEXT_ABSENT_REASONS.indexOf(reason);
+  const sortedAbsences = [...absences.values()].sort((left, right) => {
+    const byHarness = compareContextText(left.harness, right.harness);
+    if (byHarness !== 0) return byHarness;
+    return reasonPriority(left.reason) - reasonPriority(right.reason);
+  });
+  for (const absence of sortedAbsences) {
+    drafts.push(
+      draftFor(
+        runId,
+        level,
+        "context-trace",
+        RETRO_PAYLOAD_SCHEMAS.contextTraceAbsent,
+        contextAbsentRefs(absence),
+        window,
+        collectedAt,
+        identity,
+      ),
+    );
+  }
+  return {
+    drafts,
+    consumed: {
+      source: "context-trace",
+      verified: true,
+      records: drafts.length,
+      truncated: false,
+    },
+  };
+};
+
+const CONTEXT_OUTSIDE_PATH_CLASS: RetroContextPathClass = "outside-declared-directories";
+
+const isContextPathClass = (value: string): value is RetroContextPathClass =>
+  (RETRO_CONTEXT_PATH_CLASSES as readonly string[]).includes(value);
+
+const isContextAbsentReason = (value: string): value is RetroContextAbsentReason =>
+  (RETRO_CONTEXT_ABSENT_REASONS as readonly string[]).includes(value);
+
+const isHarnessKind = (value: string): value is HarnessKind =>
+  (HARNESS_KINDS as readonly string[]).includes(value);
+
+const decodeContextRef = (value: string): string => {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+};
+
+const contextRefInt = (refs: readonly string[], prefix: string, fallback: number): number => {
+  const raw = payloadRefValue(refs, prefix);
+  if (raw === undefined) return fallback;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.trunc(parsed) : fallback;
+};
+
+type ParsedContextSession = {
+  readonly sessionId: string;
+  readonly role: string;
+  readonly sessionStartedAt: number | null;
+  readonly firstWriteTurn: number | null;
+  readonly readsTotal: number;
+  readonly reads: readonly RetroContextReadEntry[];
+  readonly searches: number;
+  readonly edits: readonly RetroContextEditEntry[];
+};
+
+type ParsedContextAbsence = {
+  readonly reason: RetroContextAbsentReason;
+  readonly harness: HarnessKind;
+  readonly code: typeof RETRO_CONTEXT_ABSENT_CODE;
+  readonly sessions: number;
+};
+
+const parseContextSummaryRecord = (
+  record: RetroEvidenceRecord,
+): ParsedContextSession | undefined => {
+  const refs = record.payloadRefs;
+  const rawSessionId = payloadRefValue(refs, "context:session:");
+  const rawRole = payloadRefValue(refs, "context:role:");
+  if (rawSessionId === undefined || rawRole === undefined) return undefined;
+  const reads: RetroContextReadEntry[] = [];
+  const edits: RetroContextEditEntry[] = [];
+  for (const ref of refs) {
+    if (ref.startsWith("context:read:")) {
+      const parts = ref.slice("context:read:".length).split(":");
+      const classRaw = parts[0];
+      const countRaw = parts[1];
+      if (classRaw === undefined || countRaw === undefined) continue;
+      if (!isContextPathClass(classRaw)) continue;
+      const countValue = Number(countRaw);
+      if (!Number.isFinite(countValue) || countValue < 0) continue;
+      const path =
+        classRaw !== CONTEXT_OUTSIDE_PATH_CLASS && parts.length > 2
+          ? decodeContextRef(parts.slice(2).join(":"))
+          : undefined;
+      reads.push({
+        pathClass: classRaw,
+        ...(path === undefined ? {} : { path }),
+        count: Math.trunc(countValue),
+      });
+      continue;
+    }
+    if (ref.startsWith("context:edit:")) {
+      const parts = ref.slice("context:edit:".length).split(":");
+      const classRaw = parts[0];
+      const addedRaw = parts[1];
+      const removedRaw = parts[2];
+      if (classRaw === undefined || addedRaw === undefined || removedRaw === undefined) continue;
+      if (!isContextPathClass(classRaw)) continue;
+      const addedValue = Number(addedRaw);
+      const removedValue = Number(removedRaw);
+      if (
+        !Number.isFinite(addedValue) ||
+        addedValue < 0 ||
+        !Number.isFinite(removedValue) ||
+        removedValue < 0
+      ) {
+        continue;
+      }
+      const path =
+        classRaw !== CONTEXT_OUTSIDE_PATH_CLASS && parts.length > 3
+          ? decodeContextRef(parts.slice(3).join(":"))
+          : undefined;
+      edits.push({
+        pathClass: classRaw,
+        ...(path === undefined ? {} : { path }),
+        added: Math.trunc(addedValue),
+        removed: Math.trunc(removedValue),
+      });
+    }
+  }
+  const rawStart = payloadRefValue(refs, "context:session-start:");
+  let sessionStartedAt: number | null = null;
+  if (rawStart !== undefined && rawStart !== "unknown") {
+    const parsed = Number(rawStart);
+    if (Number.isFinite(parsed)) sessionStartedAt = Math.trunc(parsed);
+  }
+  const rawFirstWrite = payloadRefValue(refs, "context:first-write-turn:");
+  let firstWriteTurn: number | null = null;
+  if (rawFirstWrite !== undefined && rawFirstWrite !== "none") {
+    const parsed = Number(rawFirstWrite);
+    if (Number.isInteger(parsed) && parsed >= 1) firstWriteTurn = parsed;
+  }
+  return {
+    sessionId: decodeContextRef(rawSessionId),
+    role: decodeContextRef(rawRole),
+    sessionStartedAt,
+    firstWriteTurn,
+    readsTotal: contextRefInt(refs, "context:reads-total:", 0),
+    reads,
+    searches: contextRefInt(refs, "context:searches:", 0),
+    edits,
+  };
+};
+
+const parseContextAbsentRecord = (
+  record: RetroEvidenceRecord,
+): ParsedContextAbsence | undefined => {
+  const refs = record.payloadRefs;
+  const rawReason = payloadRefValue(refs, "context:reason:");
+  const rawHarness = payloadRefValue(refs, "context:harness:");
+  if (rawReason === undefined || rawHarness === undefined) return undefined;
+  const reason = decodeContextRef(rawReason);
+  const harness = decodeContextRef(rawHarness);
+  if (!isContextAbsentReason(reason) || !isHarnessKind(harness)) return undefined;
+  const codeRaw = payloadRefValue(refs, "context:code:");
+  if (codeRaw !== undefined && codeRaw !== RETRO_CONTEXT_ABSENT_CODE) return undefined;
+  return {
+    reason,
+    harness,
+    code: RETRO_CONTEXT_ABSENT_CODE,
+    sessions: contextRefInt(refs, "context:sessions:", 0),
+  };
+};
+
+type ParsedContextRecords = {
+  readonly sessions: readonly ParsedContextSession[];
+  readonly absents: readonly ParsedContextAbsence[];
+  readonly contextRecords: readonly RetroEvidenceRecord[];
+};
+
+const parseContextRecords = (records: readonly RetroEvidenceRecord[]): ParsedContextRecords => {
+  const sessions: ParsedContextSession[] = [];
+  const absents: ParsedContextAbsence[] = [];
+  const contextRecords: RetroEvidenceRecord[] = [];
+  for (const record of records) {
+    if (record.payloadSchemaId === RETRO_PAYLOAD_SCHEMAS.contextTrace) {
+      contextRecords.push(record);
+      const parsed = parseContextSummaryRecord(record);
+      if (parsed !== undefined) sessions.push(parsed);
+    } else if (record.payloadSchemaId === RETRO_PAYLOAD_SCHEMAS.contextTraceAbsent) {
+      contextRecords.push(record);
+      const parsed = parseContextAbsentRecord(record);
+      if (parsed !== undefined) absents.push(parsed);
+    }
+  }
+  return { sessions, absents, contextRecords };
+};
+
+const roundContextShare = (numerator: number, denominator: number): number => {
+  if (
+    !Number.isFinite(numerator) ||
+    !Number.isFinite(denominator) ||
+    denominator <= 0 ||
+    numerator <= 0
+  ) {
+    return 0;
+  }
+  const factor = 10 ** RETRO_CONTEXT_TRACE_SHARE_DECIMALS;
+  return Math.round((numerator / denominator) * factor) / factor;
+};
+
+const aggregateContextReadPaths = (
+  sessions: readonly ParsedContextSession[],
+): readonly RetroContextReadEntry[] => {
+  const aggregated = new Map<string, RetroContextReadEntry>();
+  for (const session of sessions) {
+    for (const entry of session.reads) {
+      if (entry.pathClass === CONTEXT_OUTSIDE_PATH_CLASS) continue;
+      if (entry.count <= 0) continue;
+      const key = `${entry.pathClass}\u0000${entry.path ?? ""}`;
+      const existing = aggregated.get(key);
+      aggregated.set(key, {
+        pathClass: entry.pathClass,
+        ...(entry.path === undefined ? {} : { path: entry.path }),
+        count: (existing?.count ?? 0) + entry.count,
+      });
+    }
+  }
+  return [...aggregated.values()].sort(compareContextReads).slice(0, RETRO_CONTEXT_TRACE_TOP_PATHS);
+};
+
+const aggregateContextEdits = (
+  sessions: readonly ParsedContextSession[],
+): readonly RetroContextEditEntry[] => {
+  const aggregated = new Map<string, RetroContextEditEntry>();
+  for (const session of sessions) {
+    for (const entry of session.edits) {
+      const key = `${entry.pathClass}\u0000${entry.path ?? ""}`;
+      const existing = aggregated.get(key);
+      aggregated.set(key, {
+        pathClass: entry.pathClass,
+        ...(entry.path === undefined ? {} : { path: entry.path }),
+        added: (existing?.added ?? 0) + entry.added,
+        removed: (existing?.removed ?? 0) + entry.removed,
+      });
+    }
+  }
+  return [...aggregated.values()].sort(compareContextEdits);
+};
+
+const turnsBeforeFirstWriteOf = (sessions: readonly ParsedContextSession[]): number | null => {
+  let minimum: number | null = null;
+  for (const session of sessions) {
+    if (session.firstWriteTurn === null) continue;
+    if (minimum === null || session.firstWriteTurn < minimum) minimum = session.firstWriteTurn;
+  }
+  return minimum === null ? null : Math.max(0, minimum - 1);
+};
+
+const compareContextSessions = (
+  left: ParsedContextSession,
+  right: ParsedContextSession,
+): number => {
+  const leftStart = left.sessionStartedAt ?? 0;
+  const rightStart = right.sessionStartedAt ?? 0;
+  if (leftStart !== rightStart) return leftStart - rightStart;
+  return compareContextText(left.sessionId, right.sessionId);
+};
+
+type ContextRepeatMetrics = {
+  readonly repeatSessions: number;
+  readonly repeatSessionReads: number;
+  readonly alreadyReadReads: number;
+  readonly alreadyReadShare: number;
+};
+
+const contextRepeatMetricsOf = (
+  sessions: readonly ParsedContextSession[],
+): ContextRepeatMetrics => {
+  const ordered = [...sessions].sort(compareContextSessions);
+  const repeat = ordered.slice(1);
+  const repeatSessionReads = repeat.reduce((total, session) => total + session.readsTotal, 0);
+  const seen = new Set<string>();
+  let alreadyReadReads = 0;
+  for (let index = 0; index < ordered.length; index += 1) {
+    const session = ordered[index];
+    if (session === undefined) continue;
+    if (index > 0) {
+      for (const entry of session.reads) {
+        if (entry.pathClass === CONTEXT_OUTSIDE_PATH_CLASS) continue;
+        const key = `${entry.pathClass}\u0000${entry.path ?? ""}`;
+        if (seen.has(key)) alreadyReadReads += entry.count;
+      }
+    }
+    for (const entry of session.reads) {
+      if (entry.pathClass === CONTEXT_OUTSIDE_PATH_CLASS) continue;
+      seen.add(`${entry.pathClass}\u0000${entry.path ?? ""}`);
+    }
+  }
+  return {
+    repeatSessions: Math.max(0, ordered.length - 1),
+    repeatSessionReads,
+    alreadyReadReads,
+    alreadyReadShare: roundContextShare(alreadyReadReads, repeatSessionReads),
+  };
+};
+
+const contextPathServed = (path: string, served: readonly string[]): boolean => {
+  for (const entry of served) {
+    if (entry === path) return true;
+    if (entry.endsWith("/") && path.startsWith(entry)) return true;
+    if ((entry.includes("*") || entry.includes("?")) && globToRegExp(entry).test(path)) {
+      return true;
+    }
+  }
+  return false;
+};
+
+const contextUnservedPathsOf = (
+  mostReadPaths: readonly RetroContextReadEntry[],
+  served: readonly string[],
+): readonly string[] =>
+  mostReadPaths
+    .map((entry) => entry.path)
+    .filter(
+      (path): path is string =>
+        path !== undefined && path.length > 0 && !contextPathServed(path, served),
+    )
+    .sort(compareContextText);
+
+const contextBundleComparisonOf = (
+  role: string,
+  mostReadPaths: readonly RetroContextReadEntry[],
+  served: readonly string[] | undefined,
+): {
+  readonly bundleComparison: "available" | "unavailable";
+  readonly unservedPaths: readonly string[];
+} => {
+  if (role === "unattributed" || served === undefined) {
+    return { bundleComparison: "unavailable", unservedPaths: [] };
+  }
+  return {
+    bundleComparison: "available",
+    unservedPaths: contextUnservedPathsOf(mostReadPaths, served),
+  };
+};
+
+const foldContextAbsents = (
+  absents: readonly ParsedContextAbsence[],
+): readonly RetroContextTraceAbsent[] => {
+  const aggregated = new Map<string, RetroContextTraceAbsent>();
+  for (const entry of absents) {
+    const key = `${entry.harness}\u0000${entry.reason}\u0000${entry.code}`;
+    const existing = aggregated.get(key);
+    aggregated.set(key, {
+      state: "absent",
+      code: entry.code,
+      reason: entry.reason,
+      harness: entry.harness,
+      sessions: (existing?.sessions ?? 0) + entry.sessions,
+    });
+  }
+  return [...aggregated.values()].sort((left, right) => {
+    const byHarness = compareContextText(left.harness, right.harness);
+    if (byHarness !== 0) return byHarness;
+    return compareContextText(left.reason, right.reason);
+  });
+};
+
+const contextRoleReportOf = (input: {
+  readonly role: string;
+  readonly sessions: readonly ParsedContextSession[];
+  readonly changeRef: string;
+  readonly readContextBundlePaths: RetroContextBundlePathsRead | undefined;
+}): RetroContextRoleReport => {
+  const { role, sessions, changeRef, readContextBundlePaths } = input;
+  const mostReadPaths = aggregateContextReadPaths(sessions);
+  const readsTotal = sessions.reduce((total, session) => total + session.readsTotal, 0);
+  const searches = sessions.reduce((total, session) => total + session.searches, 0);
+  const served =
+    role === "unattributed" || readContextBundlePaths === undefined
+      ? undefined
+      : readContextBundlePaths(changeRef, role);
+  return {
+    role,
+    sessions: sessions.length,
+    turnsBeforeFirstWrite: turnsBeforeFirstWriteOf(sessions),
+    mostReadPaths,
+    readsTotal,
+    searches,
+    searchShare: roundContextShare(searches, readsTotal + searches),
+    edits: aggregateContextEdits(sessions),
+    ...contextRepeatMetricsOf(sessions),
+    ...contextBundleComparisonOf(role, mostReadPaths, served),
+  };
+};
+
+const changeContextReportOf = (
+  selected: readonly RetroEvidenceRecord[],
+  changeRef: string,
+  readContextBundlePaths: RetroContextBundlePathsRead | undefined,
+): RetroContextReport | undefined => {
+  const parsed = parseContextRecords(selected);
+  if (parsed.contextRecords.length === 0) return undefined;
+  const byRole = new Map<string, ParsedContextSession[]>();
+  for (const session of parsed.sessions) {
+    const sessions = byRole.get(session.role) ?? [];
+    sessions.push(session);
+    byRole.set(session.role, sessions);
+  }
+  const roles = [...byRole.entries()]
+    .sort(([left], [right]) => compareContextText(left, right))
+    .map(([role, sessions]) =>
+      contextRoleReportOf({
+        role,
+        sessions,
+        changeRef,
+        readContextBundlePaths,
+      }),
+    );
+  return { roles, absent: foldContextAbsents(parsed.absents) };
+};
+
+const windowContextRoleReportOf = (input: {
+  readonly role: string;
+  readonly sessionsByChange: readonly {
+    readonly changeRef: string;
+    readonly sessions: readonly ParsedContextSession[];
+  }[];
+  readonly readContextBundlePaths: RetroContextBundlePathsRead | undefined;
+}): RetroContextRoleReport => {
+  const allSessions = input.sessionsByChange.flatMap((entry) => entry.sessions);
+  const mostReadPaths = aggregateContextReadPaths(allSessions);
+  const readsTotal = allSessions.reduce((total, session) => total + session.readsTotal, 0);
+  const searches = allSessions.reduce((total, session) => total + session.searches, 0);
+  const metrics = input.sessionsByChange.map((entry) => contextRepeatMetricsOf(entry.sessions));
+  const repeatSessions = metrics.reduce((total, entry) => total + entry.repeatSessions, 0);
+  const repeatSessionReads = metrics.reduce((total, entry) => total + entry.repeatSessionReads, 0);
+  const alreadyReadReads = metrics.reduce((total, entry) => total + entry.alreadyReadReads, 0);
+  let bundleComparison: "available" | "unavailable" = "unavailable";
+  let unservedPaths: readonly string[] = [];
+  if (input.role !== "unattributed" && input.readContextBundlePaths !== undefined) {
+    const servedLists: (readonly string[])[] = [];
+    let available = true;
+    for (const entry of input.sessionsByChange) {
+      const served = input.readContextBundlePaths(entry.changeRef, input.role);
+      if (served === undefined) {
+        available = false;
+        break;
+      }
+      servedLists.push(served);
+    }
+    if (available) {
+      const union = new Set<string>();
+      for (const list of servedLists) {
+        for (const value of list) union.add(value);
+      }
+      bundleComparison = "available";
+      unservedPaths = contextUnservedPathsOf(mostReadPaths, [...union]);
+    }
+  }
+  return {
+    role: input.role,
+    sessions: allSessions.length,
+    turnsBeforeFirstWrite: turnsBeforeFirstWriteOf(allSessions),
+    mostReadPaths,
+    readsTotal,
+    searches,
+    searchShare: roundContextShare(searches, readsTotal + searches),
+    edits: aggregateContextEdits(allSessions),
+    repeatSessions,
+    repeatSessionReads,
+    alreadyReadReads,
+    alreadyReadShare: roundContextShare(alreadyReadReads, repeatSessionReads),
+    bundleComparison,
+    unservedPaths,
+  };
+};
+
+const windowContextReportOf = (input: {
+  readonly runs: readonly RetroRunRecord[];
+  readonly records: readonly RetroEvidenceRecord[];
+  readonly readContextBundlePaths: RetroContextBundlePathsRead | undefined;
+}): {
+  readonly context?: RetroContextReport;
+  readonly contextTraceIds: readonly string[];
+} => {
+  const latestByScope = new Map<string, RetroRunRecord>();
+  for (const run of input.runs) {
+    if (run.level !== "change" || run.mode !== "collect") continue;
+    latestByScope.set(run.scope, run);
+  }
+  const contributors: {
+    readonly changeRef: string;
+    readonly runId: string;
+    readonly parsed: ParsedContextRecords;
+  }[] = [];
+  for (const [changeRef, run] of [...latestByScope.entries()].sort(([left], [right]) =>
+    compareContextText(left, right),
+  )) {
+    const parsed = parseContextRecords(recordsForRun(input.records, run.runId));
+    if (parsed.contextRecords.length === 0) continue;
+    contributors.push({ changeRef, runId: run.runId, parsed });
+  }
+  if (contributors.length === 0) return { contextTraceIds: [] };
+  const contributingRunIds = new Set(contributors.map((contributor) => contributor.runId));
+  const contextTraceIds = input.records
+    .filter((record) => {
+      if (
+        record.payloadSchemaId !== RETRO_PAYLOAD_SCHEMAS.contextTrace &&
+        record.payloadSchemaId !== RETRO_PAYLOAD_SCHEMAS.contextTraceAbsent
+      ) {
+        return false;
+      }
+      return record.payloadRefs.some(
+        (ref) => ref.startsWith("run:") && contributingRunIds.has(ref.slice("run:".length)),
+      );
+    })
+    .map((record) => record.traceId);
+  const roleSessions = new Map<
+    string,
+    { readonly changeRef: string; readonly sessions: readonly ParsedContextSession[] }[]
+  >();
+  const absents: ParsedContextAbsence[] = [];
+  for (const contributor of contributors) {
+    absents.push(...contributor.parsed.absents);
+    const byRole = new Map<string, ParsedContextSession[]>();
+    for (const session of contributor.parsed.sessions) {
+      const sessions = byRole.get(session.role) ?? [];
+      sessions.push(session);
+      byRole.set(session.role, sessions);
+    }
+    for (const [role, sessions] of byRole) {
+      const entries = roleSessions.get(role) ?? [];
+      entries.push({ changeRef: contributor.changeRef, sessions });
+      roleSessions.set(role, entries);
+    }
+  }
+  const roles = [...roleSessions.entries()]
+    .sort(([left], [right]) => compareContextText(left, right))
+    .map(([role, sessionsByChange]) =>
+      windowContextRoleReportOf({
+        role,
+        sessionsByChange,
+        readContextBundlePaths: input.readContextBundlePaths,
+      }),
+    );
+  return {
+    context: {
+      roles,
+      absent: foldContextAbsents(absents),
+      changes: contributors.map((contributor) => contributor.changeRef).sort(compareContextText),
+    },
+    contextTraceIds,
+  };
 };
 
 const collectorRecords = (
@@ -1047,9 +2045,9 @@ export const collectRetro = (deps: RetroCollectDeps): RetroCommandOutcome => {
   const explicit =
     deps.target === undefined
       ? undefined
-      : completedChanges(changes).find((change) => change.changeRef === deps.target);
+      : changes.find((change) => change.changeRef === deps.target);
   if (deps.target !== undefined && explicit === undefined) {
-    return { ok: false, error: inputFailure(`No completed change named "${deps.target}".`).error };
+    return { ok: false, error: inputFailure(`No change named "${deps.target}".`).error };
   }
   const target = explicit ?? selectRetroTarget(changes, runs, deps.level);
   if (target === undefined) {
@@ -1074,6 +2072,7 @@ export const collectRetro = (deps: RetroCollectDeps): RetroCommandOutcome => {
     "commit-telemetry",
     "pm-notes",
     "spend-telemetry",
+    ...(deps.collectors.readContext === undefined ? [] : (["context-trace"] as const)),
   ];
   const runId = deps.newRunId();
   const collectedAt = nowMs;
@@ -1107,8 +2106,16 @@ export const collectRetro = (deps: RetroCollectDeps): RetroCommandOutcome => {
     deps.collectors.readSpend === undefined || !sources.includes("spend-telemetry")
       ? undefined
       : deps.collectors.readSpend(target.changeRef);
+  const contextRead =
+    deps.collectors.readContext === undefined || !sources.includes("context-trace")
+      ? undefined
+      : deps.collectors.readContext(target.changeRef);
+  if (contextRead !== undefined && !contextRead.ok) {
+    return { ok: false, error: contextRead.error };
+  }
+  const context = contextRead?.ok === true ? contextRead.value : undefined;
 
-  const baseDrafts = collectorRecords(
+  const collectedBase = collectorRecords(
     audit ??
       ({
         verifiedEmpty: true,
@@ -1133,6 +2140,26 @@ export const collectRetro = (deps: RetroCollectDeps): RetroCommandOutcome => {
     collectedAt,
     deps.identity,
   );
+  const contextDrafts =
+    context === undefined
+      ? undefined
+      : contextRecords(
+          context,
+          target.changeRef,
+          runId,
+          deps.level,
+          window,
+          collectedAt,
+          deps.identity,
+          deps.workspaceRoot,
+        );
+  const baseDrafts =
+    contextDrafts === undefined
+      ? collectedBase
+      : {
+          drafts: [...collectedBase.drafts, ...contextDrafts.drafts],
+          consumed: [...collectedBase.consumed, contextDrafts.consumed],
+        };
   const metadataSchemas: ReadonlySet<string> = new Set([
     RETRO_PAYLOAD_SCHEMAS.auditChain,
     RETRO_PAYLOAD_SCHEMAS.verifiedEmpty,
@@ -1546,12 +2573,14 @@ export const reportRetro = (deps: RetroReportDeps): RetroCommandOutcome => {
   );
   const evidenceRefs = selected.map((record) => record.traceId);
   const spend = spendCitationOf(selected);
+  const context = changeContextReportOf(selected, run.scope, deps.readContextBundlePaths);
   const data: RetroReportData = {
     level: deps.level,
     findings: sortedFindings,
     followThrough,
     evidenceRefs,
     ...(spend === undefined ? {} : { spend }),
+    ...(context === undefined ? {} : { context }),
   };
   return { ok: true, data };
 };
