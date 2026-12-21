@@ -245,6 +245,13 @@
       "path": "doc/changes/2026-12/2026-12-19--GH-615--gate-battery-wall-clock-budgets/events.jsonl",
       "rules": ["private.absolute-user-path"],
       "reason": "The GH-615 capsule records tool-written obligation base-leg gate.run error results whose Bun output quotes the invoking developer host path; the verify identity writes the capsule, so it cannot be redacted without rewriting tool-written state. Scoped to this one rule and this one file."
+    },
+    {
+      "id": "gh-336-capsule-obligation-run-paths",
+      "kind": "file",
+      "path": "doc/changes/2026-12/2026-12-20--GH-336--jira-backlog-adapter/events.jsonl",
+      "rules": ["private.absolute-user-path"],
+      "reason": "The GH-336 capsule records tool-written obligation base-leg gate.run error results whose Bun output quotes the invoking developer host path; the verify identity writes the capsule, so it cannot be redacted without rewriting tool-written state. Scoped to this one rule and this one file."
     }
   ],
   "exclusions": [

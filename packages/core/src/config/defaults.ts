@@ -75,6 +75,14 @@ export const PRODUCTION_DEFAULTS = {
       sourceKey: { style: "literal", name: "GITHUB_TOKEN" },
     },
   },
+  // GH-336 DEC-01: the Jira tracker credential default and empty per-prefix
+  // workflow map; an absent prefix falls back to the delivered seed.
+  jira: {
+    credential: {
+      sourceKey: { style: "literal", name: "JIRA_TOKEN" },
+    },
+    workflows: {},
+  },
   merge: {
     "gate-freshness": 1800,
     "held-landing-budget": 1800,

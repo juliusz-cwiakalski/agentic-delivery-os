@@ -1,0 +1,42 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-336
+branch: feat/GH-336/jira-backlog-adapter
+status: FAIL
+summary: "Independent local review round 1 of GH-336 at contract revision 21 finds two material code defects in the new Jira work and one useful environment/obligation-status note. listBlockedByDependents normalizes cross-prefix dependents with the queried issue's workflow map (reproduced: OPS-2/Queued returns observation invalid), and resolveJiraSettings accepts invalid jira.credential.sourceKey shapes that the shared parseCredentialSourceKey validator refuses at startup for github.credential. All cited bun test suites passed on rerun (cmd-config, cmd-jira 130, cmd-conformance 265, cmd-docs+changeset 258), and lint, format, typecheck, changeset-precheck and check:boundaries passed; the recorded obligation ledger still carries PROOF-09 candidate FAIL (load-sensitive 5s timeout) and ERROR base legs."
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 0
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: code
+    location: packages/adapters/src/jira/client.ts:344
+    message: "RFIND-03 (material, code): Jira listBlockedByDependents normalizes every returned dependent with the queried issue's workflow map (contextFor(input.issueKey)) instead of each dependent issue's own issue-key-prefix map. Reproduced with an OPS configured map: a reverse-dependent read for TRACK-101 returning OPS-2/Queued yields observation invalid 'unmapped native status Queued' while searchWorkItems resolves the same issue as backlog, so AC-04 per-issue-key-prefix map resolution is wrong for cross-prefix reverse-dependent reads."
+    suggestion: "Normalize each dependent issue with its own key's map (reuse per-issue context resolution like normalizeSearchWithMaps) before filtering, and add a cross-prefix reverse-dependent test."
+    suppressed: false
+  - id: F-2
+    severity: high
+    confidence: high
+    category: code
+    location: packages/core/src/config/jira.ts:97
+    message: "RFIND-04 (material, code): resolveJiraSettings uses a private credential source-key parser that diverges from the shared parseCredentialSourceKey validator. Production resolveConfig accepts invalid jira.credential.sourceKey declarations (literal+program, relative command.program, negative/non-integer timeoutMs, invalid harness-store integrationId slot) that github.credential refuses, contradicting the config layer's fail-closed source-key validation and the documented jira credential mirror of github.credential."
+    suggestion: "Use the shared source-key validation rules for jira.credential.sourceKey (or move the shared validator so config can call it) and add startup refusal cases for the divergent shapes."
+    suppressed: false
+  - id: F-3
+    severity: low
+    confidence: high
+    category: environment
+    location: tests/checks/secret-read-boundary.test.ts:44
+    message: "RFIND-05 (useful, environment): Recorded obligation statuses on candidate 114ca9727 are not all fresh PASS: PROOF-09 candidate FAIL (TC-SECRET-001 5s timeout under host load; 28/29 passed), ten base legs ERROR (unresolved-import on the base tree), and PROOF-11 gate slot refused/unattempted. An isolated rerun of tests/checks/secret-read-boundary.test.ts passed (cmd-docs 258 pass/0 fail), so the ledger must be refreshed and ts-aggregate run in quality_gates before verify gates relies on it."
+    suggestion: "Re-run the candidate obligations on the new commit and record the quality-gates ts-aggregate outcome; do not accept the stale FAIL/ERROR ledger entries silently."
+    suppressed: false
+reviewed_at: 2026-12-21T12:49:42Z
+next_step: RETURN_TO_DELIVERY

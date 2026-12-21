@@ -4,7 +4,7 @@
  *
  * The scan asserts a non-zero file floor. `node:child_process` is confined to
  * the exact declared allowlist below: the adapter git/file/session transports,
- * the two provider CLI transports, the core state driver edge, the dev-only
+ * the provider CLI/MCP transports, the core state driver edge, the dev-only
  * testkit commit harness, and the host runner. Any addition or removal fails by
  * name.
  */
@@ -41,6 +41,8 @@ const DECLARED_CHILD_PROCESS_SITES = [
   "packages/adapters/src/github/cli-transport.ts",
   // The GitLab provider's bounded `glab` child site, beside its GitHub peer.
   "packages/adapters/src/gitlab/cli-transport.ts",
+  // GH-336: the Jira provider's bounded MCP stdio child site.
+  "packages/adapters/src/jira/mcp-transport.ts",
   "packages/adapters/src/host/index.ts",
   // GH-438: the obligation evidence runner and mutation policy runner spawn
   // under the delivered command policy in their isolated trees.
