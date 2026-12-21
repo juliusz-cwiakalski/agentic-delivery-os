@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import {
   CAPSULE_DIFF_ACTIONS,
   CAPSULE_DIFF_MARKER_KINDS,
+  CAPSULE_EVENT_KINDS,
   CAPSULE_MAX_BYTES,
   CAPSULE_MAX_CANDIDATE_BYTES,
   CAPSULE_MAX_CANDIDATES,
@@ -16,6 +17,7 @@ import {
   CAPSULE_MAX_RESIDUE_ITEMS,
   CAPSULE_MAX_SESSIONS,
   CAPSULE_RESIDUE_KINDS,
+  CAPSULE_WRITERS,
 } from "../../packages/core/src/contracts/index";
 
 describe("capsule bounds data", () => {
@@ -36,6 +38,13 @@ describe("capsule bounds data", () => {
         CAPSULE_MAX_SESSIONS,
       ].every((value) => Number.isInteger(value) && value > 0),
     ).toBe(true);
+  });
+
+  test("GH-546 schema v5 adds archive.created as the seventeenth kind and archive as the eighth writer", () => {
+    expect(CAPSULE_EVENT_KINDS).toHaveLength(17);
+    expect(CAPSULE_EVENT_KINDS).toContain("archive.created");
+    expect(CAPSULE_WRITERS).toHaveLength(8);
+    expect(CAPSULE_WRITERS).toContain("archive");
   });
 
   test("the residue and marker vocabularies stay closed", () => {

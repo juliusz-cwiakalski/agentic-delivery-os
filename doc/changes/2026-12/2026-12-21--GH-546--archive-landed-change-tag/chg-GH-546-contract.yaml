@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-546"
-revision: 67
+revision: 68
 generatedBy: "contract path-sync@0.1.0"
 title: "Archive each landed change as an annotated git tag (archive/<date>/<ref>) composed from the message templates"
 kind: "feature"
@@ -413,6 +413,11 @@ work:
         - "tests/conformance/live/live-entrypoint.test.ts"
         - "tests/types/delivery-thread.type-test.ts"
         - "tests/types/merge-delivery-request.type-test.ts"
+        - "tests/behaviour/providers/gitlab-thread-resolution.test.ts"
+        - "tests/checks/capsule-bounds.test.ts"
+        - "tests/structure/port-carrier-types.test.ts"
+        - "tests/types/forbidden-acts.type-test.ts"
+        - "tests/types/port-carrier-types.type-test.ts"
       steps:
         - id: "PH-03-S01"
           action: "Append archive-tag to ADAPTER_OPERATIONS without reordering ten; add archive-tag to GITLAB_TRANSPORT_MATRIX and GITHUB_TRANSPORT_MATRIX; add archive tag request/outcome, non-closed LandedRequestDiscoveryPort types and backfill page/max constants to contracts/ports.ts and merge.ts archive types, exported from contracts/index.ts; update GitHub/GitLab capabilities and clients with archiveTag create/read-back (same-target no-op, conflict/read-back refusal) plus Jira provider-unsupported eighth gap; implement listLandedRequestsSince on both clients (closed pulls/merged MRs, merged_at>=since, parsed refs/branches, bounded pages); update pinned provider capability/client/transport tests."
