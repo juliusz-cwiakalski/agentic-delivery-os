@@ -47,16 +47,17 @@ Every closed operation declares a preferred transport and an API fallback. The C
 | `resolve-delivery-thread` | `gh` | `api` |
 | `merge-delivery-request` | `gh` | `api` |
 | `close-milestone` | `gh` | `api` |
+| `archive-tag` | `gh` | `api` |
 
 ## Capability posture
 
-A declaration is honest: an operation is either supported or carries exactly one declared gap reason, and each reason states a different fact. `provider-unsupported` means the provider has no such capability; `adapter-not-implemented` means the provider offers it and this adapter does not implement it yet; `plan-restriction` means the operation is excluded by a product or delivery boundary — a role assignment or a declared scope decision — and never a provider limitation and never a backlog item. No operation's presence implies support for another adapter. GitHub declares the whole closed set with no gaps. GitLab is five supported / five gapped: it supports the two reads and the three code-host writes, and its five tracker-role operations carry `plan-restriction` because backlog management stays on GitHub Issues and Jira. Jira supports its three tracker operations, declares `write-comment` `adapter-not-implemented`, and declares the delivery-request, pipeline, thread, landing, and milestone operations `provider-unsupported`.
+A declaration is honest: an operation is either supported or carries exactly one declared gap reason, and each reason states a different fact. `provider-unsupported` means the provider has no such capability; `adapter-not-implemented` means the provider offers it and this adapter does not implement it yet; `plan-restriction` means the operation is excluded by a product or delivery boundary — a role assignment or a declared scope decision — and never a provider limitation and never a backlog item. No operation's presence implies support for another adapter. GitHub declares the whole closed set with no gaps. GitLab is six supported / five gapped: it supports the two reads, the three code-host writes, and the archive tag write, and its five tracker-role operations carry `plan-restriction` because backlog management stays on GitHub Issues and Jira. Jira supports its three tracker operations, declares `write-comment` `adapter-not-implemented`, and declares the delivery-request, pipeline, thread, landing, milestone, and archive tag operations `provider-unsupported`.
 
 | Adapter | Supported | Gaps | Gap reasons |
 |---|---|---|---|
-| github | 10 | 0 | none |
-| gitlab | 5 | 5 | plan-restriction |
-| jira | 3 | 7 | adapter-not-implemented; provider-unsupported |
+| github | 11 | 0 | none |
+| gitlab | 6 | 5 | plan-restriction |
+| jira | 3 | 8 | adapter-not-implemented; provider-unsupported |
 
 ## Failure identities
 
@@ -74,8 +75,9 @@ A failure is classifiable from structured data, never from prose. A read disting
 | `resolve-delivery-thread` | any non-2xx (404 included) -> `provider.payload.invalid` with `httpStatus`; transport failure -> `provider.payload.invalid` without status; a mutation that leaves the thread unresolved is a failure |
 | `merge-delivery-request` | a guard rejection and any non-2xx are classified -> `provider.payload.invalid` with `httpStatus`; a transport failure -> `provider.payload.invalid` without status; already-merged is success only after a read-back that observes provider-asserted merged truth; the crafted title and message are transmitted verbatim and the expected head is a binding guard; at most once, no retry |
 | `close-milestone` | any non-2xx (404 included) -> `provider.payload.invalid` with `httpStatus`; transport failure -> `provider.payload.invalid` without status; success requires a read-back that observes the closed state; at most one write per run, never retried |
+| `archive-tag` | any non-2xx (404 included) -> `provider.payload.invalid` with `httpStatus`; transport failure -> `provider.payload.invalid` without status; same-target existing tag is a no-op, conflicting-target is a typed conflict that never moves the tag, and a failed read-back is a refusal |
 
-Every row above describes the reference adapter, and an adapter that supports the same operation follows the same row. On GitLab the five supported operations classify this way: the two reads promote an explicit `404` to `provider.not-found` and carry the structured `httpStatus` on any other non-2xx response, the content write, the thread resolution, and the squash landing classify any non-2xx, `404` included, as `provider.payload.invalid` with `httpStatus`, and a transport failure omits the status. The reference's `write-comment`, tracker transition, and milestone rows do not apply to GitLab, whose corresponding operations are declared `plan-restriction` gaps. Jira's supported writes classify without a structured status, which its own register entry records as a divergence.
+Every row above describes the reference adapter, and an adapter that supports the same operation follows the same row. On GitLab the six supported operations classify this way: the two reads promote an explicit `404` to `provider.not-found` and carry the structured `httpStatus` on any other non-2xx response, the content write, the thread resolution, the squash landing, and the archive tag write classify any non-2xx, `404` included, as `provider.payload.invalid` with `httpStatus`, and a transport failure omits the status. The reference's `write-comment`, tracker transition, and milestone rows do not apply to GitLab, whose corresponding operations are declared `plan-restriction` gaps. Jira's supported writes classify without a structured status, which its own register entry records as a divergence.
 
 ## Absence semantics
 

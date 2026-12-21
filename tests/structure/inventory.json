@@ -128,6 +128,7 @@
     "src/domain/action-closure.ts",
     "src/domain/action-filing.ts",
     "src/domain/action-window.ts",
+    "src/domain/archive.ts",
     "src/domain/blockers.ts",
     "src/domain/brief.ts",
     "src/domain/bundle-measures.ts",
@@ -312,8 +313,8 @@
     "src/domain/spend-text.ts",
     "src/domain/spend.ts",
     "src/domain/state-apply.ts",
-    "src/domain/status.ts",
     "src/domain/static-checks.ts",
+    "src/domain/status.ts",
     "src/domain/steer.ts",
     "src/domain/step-state.ts",
     "src/domain/supervise-text.ts",
@@ -542,6 +543,7 @@
     "src/bin-launcher.ts",
     "src/build-identity.ts",
     "src/classify.ts",
+    "src/commands/archive.ts",
     "src/commands/blockers.ts",
     "src/commands/board.ts",
     "src/commands/brief.ts",
@@ -602,6 +604,7 @@
     "src/help.ts",
     "src/help/prompt-required-commands.ts",
     "src/index.ts",
+    "src/output/archive-text.ts",
     "src/output/ceremony-text.ts",
     "src/output/change-brief-text.ts",
     "src/output/commit-text.ts",
@@ -646,7 +649,11 @@
     "src/output/protocol.ts",
     "src/serve.ts"
   ],
-  "opencode": ["src/commands/index.ts", "src/index.ts", "src/output/index.ts"],
+  "opencode": [
+    "src/commands/index.ts",
+    "src/index.ts",
+    "src/output/index.ts"
+  ],
   "testkit": [
     "src/commit/git-repo.ts",
     "src/commit/index.ts",

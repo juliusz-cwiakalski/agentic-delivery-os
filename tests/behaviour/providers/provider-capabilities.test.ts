@@ -94,6 +94,7 @@ const WRITE_METHODS: Readonly<Partial<Record<AdapterOperation, string>>> = {
   "resolve-delivery-thread": "resolveDeliveryThread",
   "merge-delivery-request": "mergeDeliveryRequest",
   "close-milestone": "closeMilestone",
+  "archive-tag": "archiveTag",
 };
 
 /** Validate a declaration read from untrusted data (also used for mutations). */
@@ -212,6 +213,34 @@ describe("TC-CAP-001 capability declarations", () => {
         }
       }
     }
+  });
+
+  test("GH-546 the closed ADAPTER_OPERATIONS set appends archive-tag as the eleventh operation, GitHub and GitLab declare support and implement archiveTag, and Jira declares a provider-unsupported gap with no method", () => {
+    expect([...ADAPTER_OPERATIONS]).toEqual([
+      "read-work-item",
+      "write-work-item",
+      "transition-work-item",
+      "read-delivery-request",
+      "write-delivery-request",
+      "read-pipeline-run",
+      "write-comment",
+      "resolve-delivery-thread",
+      "merge-delivery-request",
+      "close-milestone",
+      "archive-tag",
+    ]);
+    expect(new Set(ADAPTER_OPERATIONS).size).toBe(11);
+    expect(GITHUB_ADAPTER_CONTRACT.capabilities.supportedOperations).toContain("archive-tag");
+    expect(GITLAB_ADAPTER_CONTRACT.capabilities.supportedOperations).toContain("archive-tag");
+    expect(Object.keys(SEEDS.github.client)).toContain("archiveTag");
+    expect(Object.keys(SEEDS.gitlab.client)).toContain("archiveTag");
+    expect(
+      JIRA_ADAPTER_CONTRACT.capabilities.declaredGaps.find(
+        (gap) => gap.operation === "archive-tag",
+      ),
+    ).toEqual({ operation: "archive-tag", reason: "provider-unsupported" });
+    expect(Object.keys(SEEDS.jira.client)).not.toContain("archiveTag");
+    expect(Object.keys(SEEDS.jira.client)).not.toContain("listLandedRequestsSince");
   });
 
   test("removing a Jira gap fails the declaration check", () => {

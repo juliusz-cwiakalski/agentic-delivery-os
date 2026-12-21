@@ -65,6 +65,10 @@ export const exactDeliveryRequest: Exact<
   | "commitCount"
   | "changedFileCount"
   | "title"
+  | "requestUrl"
+  | "mergedAt"
+  | "baseSha"
+  | "mergeCommitSha"
 > = true;
 
 export const exactWorkItem: Exact<

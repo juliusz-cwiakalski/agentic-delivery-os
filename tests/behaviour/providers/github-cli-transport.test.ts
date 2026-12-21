@@ -110,8 +110,8 @@ const statusBlock = (status: number, body: unknown): string =>
   `HTTP/2.0 ${status} OK\ncontent-type: application/json\n\n${JSON.stringify(body)}\n`;
 
 describe("TC-CLI-001 the transport matrix covers every closed operation", () => {
-  test("ten of ten operations declare gh preferred and api fallback, with no extras", () => {
-    expect(Object.keys(GITHUB_TRANSPORT_MATRIX)).toHaveLength(10);
+  test("eleven of eleven operations declare gh preferred and api fallback, with no extras", () => {
+    expect(Object.keys(GITHUB_TRANSPORT_MATRIX)).toHaveLength(11);
     expect(Object.keys(GITHUB_TRANSPORT_MATRIX).sort()).toEqual([...ADAPTER_OPERATIONS].sort());
     for (const operation of ADAPTER_OPERATIONS) {
       expect(GITHUB_TRANSPORT_MATRIX[operation]).toEqual({ preferred: "gh", fallback: "api" });

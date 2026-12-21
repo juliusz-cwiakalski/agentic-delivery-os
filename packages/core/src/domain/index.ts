@@ -8,6 +8,21 @@ export type DomainPlaceholder = { readonly __tier: "domain" };
 
 export type { CloseoutTelemetryRuntime } from "#contracts";
 export {
+  ARCHIVE_TAG_EXCLUDE_GLOB,
+  ARCHIVE_TAG_PREFIX,
+  type ArchiveLandingFacts,
+  type ArchiveTagRenderInput,
+  archiveOutcomeFromTagResult,
+  archiveOutcomeKindOf,
+  archiveTaggerAt,
+  archiveTagContextOf,
+  archiveTagDateOf,
+  deriveArchiveTagName,
+  isArchiveTag,
+  nextArchiveTagName,
+  renderArchiveTagMessage,
+} from "./archive.js";
+export {
   type BlockerDelegationDecision,
   type BlockerGuardRequest,
   type BlockerGuardVerdict,

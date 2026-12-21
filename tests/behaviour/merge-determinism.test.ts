@@ -114,6 +114,26 @@ describe("TC-MERGE-035 determinism under fixed facts", () => {
     // declaration order (GH-366 AC-F2-8).
     expect(gates?.map((gate) => gate.id)).toEqual(["ci-green", "tracker-freshness"]);
   });
+
+  test("the archive post-landing order and archive outcome replay identically", async () => {
+    const first = await runFreshOnce("success", "json");
+    const second = await runFreshOnce("success", "json");
+    type ArchiveData = {
+      readonly postLanding?: readonly { readonly id: string; readonly status: string }[];
+      readonly archive?: { readonly outcome: string; readonly tagName?: string };
+    };
+    const firstData = (first.envelope?.data ?? {}) as ArchiveData;
+    const secondData = (second.envelope?.data ?? {}) as ArchiveData;
+    expect(firstData.postLanding?.map((step) => step.id)).toEqual([
+      "archive-tag",
+      "branch-deletion",
+      "closeout-ready",
+    ]);
+    expect(firstData.archive?.outcome).toBe("created");
+    expect(firstData.archive?.tagName).toBe("archive/2026-11-06/GH-301");
+    expect(secondData.archive).toEqual(firstData.archive);
+    expect(secondData.postLanding).toEqual(firstData.postLanding);
+  });
 });
 
 export { runFresh };

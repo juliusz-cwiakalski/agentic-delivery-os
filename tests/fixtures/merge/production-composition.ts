@@ -142,7 +142,10 @@ const shaOf = (value: string): string => value.trim();
  * (`PUT .../merge`) the single-request read serves the OPEN request with its
  * mergeability facts (the landing decision's LF-1 read); AFTER the landing the
  * read-back serves the merged shape. The delivery request number is the open
- * list's first entry.
+ * list's first entry. GH-546: the default reply carries no archive tag routes,
+ * so a production merge without an archive reply records the typed archive
+ * refusal and leaves the branch in place; archive scenarios inject their own
+ * reply on top of `defaultReply`.
  */
 const healthyReply = (input: {
   readonly checkConclusion?: "success" | "failure";

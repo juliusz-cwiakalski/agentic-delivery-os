@@ -128,6 +128,18 @@ describe("TC-STATUS-022 collection reads add no adapter operation", () => {
   test("no list-* operation enters the closed adapter set", () => {
     expect(ADAPTER_OPERATIONS.filter((operation) => operation.startsWith("list-"))).toEqual([]);
   });
+
+  test("GH-546 archive-tag is the eleventh closed operation and discovery stays a non-closed port", () => {
+    expect([...ADAPTER_OPERATIONS]).toHaveLength(11);
+    expect(ADAPTER_OPERATIONS[10]).toBe("archive-tag");
+    const ports = collectInventory(ROOT)["ports.ts"] ?? [];
+    expect(ports).toContain("LandedRequestDiscoveryPort");
+    expect(ports).toContain("LandedRequest");
+    expect(ports).toContain("LandedRequestPage");
+    expect(ports).toContain("ARCHIVE_BACKFILL_PAGE_SIZE");
+    expect(ports).toContain("ARCHIVE_BACKFILL_MAX_PAGES");
+    expect([...ADAPTER_OPERATIONS]).not.toContain("list-landed-requests-since");
+  });
 });
 
 describe("TC-PORT-001 v1 contract surface inventory", () => {

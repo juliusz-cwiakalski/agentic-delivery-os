@@ -218,6 +218,7 @@ export const EXPECTED_SEED_POSTURES = {
       "resolve-delivery-thread": "provider-unsupported",
       "merge-delivery-request": "provider-unsupported",
       "close-milestone": "provider-unsupported",
+      "archive-tag": "provider-unsupported",
     },
   },
   gitlab: {
@@ -229,6 +230,7 @@ export const EXPECTED_SEED_POSTURES = {
       "read-pipeline-run",
       "resolve-delivery-thread",
       "merge-delivery-request",
+      "archive-tag",
     ],
     gapReasons: {
       "read-work-item": "plan-restriction",
@@ -252,6 +254,7 @@ export const EXPECTED_SEED_POSTURES = {
       "write-comment",
       "write-delivery-request",
       "close-milestone",
+      "archive-tag",
     ],
     gapReasons: {},
   },

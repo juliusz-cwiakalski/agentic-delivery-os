@@ -709,10 +709,11 @@ describe("PH-06 the current truth pins the GH-542 daemon-owned lifecycle, verdic
     ]);
   });
 
-  test("the 43-family doctor help surface is mounted and documented", () => {
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(43);
-    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("doctor");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("evidence");
+  test("the 44-family doctor help surface is mounted and documented", () => {
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(44);
+    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("archive");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("doctor");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("evidence");
     const doctorEntry = allHelpEntries().find((entry) => entry.path.join(" ") === "doctor");
     expect(doctorEntry).toBeDefined();
     expect(doctorEntry?.seeAlso).toEqual([DOCTOR_PAGE]);

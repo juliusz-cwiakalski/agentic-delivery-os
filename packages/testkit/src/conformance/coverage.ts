@@ -4,6 +4,10 @@
  * Every violation names the provider and the flow, step, or operation it
  * concerns. Structural checks accept untrusted data so mutation controls can
  * feed malformed registries without casts.
+ *
+ * GH-546 appends `archive-tag` as the eleventh closed operation: it is a
+ * write-only operation, so the live read subset and the operation-set checks
+ * below both derive it from `ADAPTER_OPERATIONS` rather than a local list.
  */
 import { ADAPTER_OPERATIONS, type AdapterOperation } from "@delivery-os/core/contracts";
 import type { ConformanceAdapterRegistration, ConformanceReport } from "./types.js";

@@ -7,7 +7,10 @@
     },
     {
       "id": "rootManifests",
-      "files": ["package.json", "pnpm-lock.yaml"]
+      "files": [
+        "package.json",
+        "pnpm-lock.yaml"
+      ]
     },
     {
       "id": "rootWorkspaceFiles",
@@ -25,7 +28,9 @@
     },
     {
       "id": "ignoreRules",
-      "files": [".gitignore"]
+      "files": [
+        ".gitignore"
+      ]
     },
     {
       "id": "promptSurface",
@@ -33,15 +38,27 @@
     },
     {
       "id": "scriptSurface",
-      "roots": ["scripts", "tools"]
+      "roots": [
+        "scripts",
+        "tools"
+      ]
     },
     {
       "id": "userFacingDocs",
-      "roots": ["doc"],
-      "excludedPrefixes": ["doc/changes/", "doc/decisions/"]
+      "roots": [
+        "doc"
+      ],
+      "excludedPrefixes": [
+        "doc/changes/",
+        "doc/decisions/"
+      ]
     }
   ],
-  "seedLiterals": ["ados", "ADOS_", "~/.ados"],
+  "seedLiterals": [
+    "ados",
+    "ADOS_",
+    "~/.ados"
+  ],
   "allowlist": [
     {
       "id": "branding-subpath",
@@ -66,7 +83,12 @@
     {
       "id": "source-headers",
       "kind": "line",
-      "patterns": ["Copyright", "source:", "Apache-2.0", "ados_distribution:"]
+      "patterns": [
+        "Copyright",
+        "source:",
+        "Apache-2.0",
+        "ados_distribution:"
+      ]
     }
   ],
   "registered": [
@@ -283,6 +305,7 @@
     "doc/quality/test-specs/test-spec-state-layer.md",
     "doc/spec/features/feature-adapter-conformance.md",
     "doc/spec/features/feature-adapter-ports.md",
+    "doc/spec/features/feature-archive.md",
     "doc/spec/features/feature-adapter-reference-behavior.md",
     "doc/spec/features/feature-audit-ledger.md",
     "doc/spec/features/feature-blockers.md",
@@ -355,7 +378,8 @@
     "doc/spec/features/feature-finding-lifecycle.md",
     "doc/planning/oss-tooling/milestones/m6/commands/obligation.md",
     "doc/planning/oss-tooling/milestones/m6/commands/message.md",
-    "doc/planning/oss-tooling/milestones/m6/commands/evidence.md"
+    "doc/planning/oss-tooling/milestones/m6/commands/evidence.md",
+    "doc/planning/oss-tooling/milestones/m6/commands/archive.md"
   ],
   "priorNamespace": {
     "seeds": [
@@ -383,8 +407,12 @@
         "id": "prior-executable",
         "literal": "delivery-os",
         "match": "delimited",
-        "excludePrecededBy": ["@"],
-        "excludeWithin": ["agentic-delivery-os"],
+        "excludePrecededBy": [
+          "@"
+        ],
+        "excludeWithin": [
+          "agentic-delivery-os"
+        ],
         "scopeClasses": [
           "packageTree",
           "rootManifests",
@@ -395,13 +423,31 @@
       }
     ],
     "scopeSelection": {
-      "packageTree": ["seedLiterals", "priorNamespace"],
-      "rootManifests": ["seedLiterals", "priorNamespace"],
-      "rootWorkspaceFiles": ["seedLiterals"],
-      "ignoreRules": ["seedLiterals", "priorNamespace"],
-      "promptSurface": ["priorNamespace"],
-      "scriptSurface": ["priorNamespace"],
-      "userFacingDocs": ["seedLiterals", "priorNamespace"]
+      "packageTree": [
+        "seedLiterals",
+        "priorNamespace"
+      ],
+      "rootManifests": [
+        "seedLiterals",
+        "priorNamespace"
+      ],
+      "rootWorkspaceFiles": [
+        "seedLiterals"
+      ],
+      "ignoreRules": [
+        "seedLiterals",
+        "priorNamespace"
+      ],
+      "promptSurface": [
+        "priorNamespace"
+      ],
+      "scriptSurface": [
+        "priorNamespace"
+      ],
+      "userFacingDocs": [
+        "seedLiterals",
+        "priorNamespace"
+      ]
     },
     "neutralSites": [
       {

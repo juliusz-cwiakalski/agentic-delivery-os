@@ -960,13 +960,13 @@ describe("GH-366 the change-branch resolution and convergence (phase 3)", () => 
       const live = await harness.run(["merge", MERGE_PROD_REF, "--json"]);
       expect(live.exitCode, live.stderr).toBe(0);
       expect(envelopeOf(live).data?.landing).toMatchObject({ requestState: "merged" });
-      // The transport log: the single-request URL requested after the gate
-      // evaluation, exactly once before the landing; the open-list URL NOT
-      // re-requested.
+      // The transport log: the single request read once before the landing
+      // (the mergeability decision) and once after it (the GH-546 landing-facts
+      // read for the archive tag); the open-list URL NOT re-requested.
       const singles = harness.transportCalls.filter(
         (url) => url.includes("/pulls/") && !url.endsWith("/merge"),
       );
-      expect(singles).toHaveLength(1);
+      expect(singles).toHaveLength(2);
       const openLists = harness.transportCalls.filter((url) => url.includes("state=open"));
       expect(openLists).toHaveLength(2); // dry run + live run, one each
       expect(harness.transportCalls.some((url) => url.endsWith("/merge"))).toBe(true);

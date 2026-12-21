@@ -190,8 +190,10 @@ export const DELIVERED_INLINE_NAMES = [
   "message",
   // GH-438 adds the evidence vault family, mounted inline in the composition.
   "evidence",
-  // GH-542 mounts doctor as the forty-third and last prompt-required family.
+  // GH-542 mounts doctor as the forty-third prompt-required family.
   "doctor",
+  // GH-546 appends archive as the forty-fourth and last prompt-required family.
+  "archive",
 ] as const;
 
 /** Files under the packages tree, for the tree-vs-inventory direction. */

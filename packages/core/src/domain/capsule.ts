@@ -30,11 +30,11 @@ import {
 } from "#contracts";
 import { sha256Hex } from "./sha256.js";
 
-/** Whether a value is one of the thirteen closed event kinds. */
+/** Whether a value is one of the seventeen closed event kinds (GH-546 adds archive.created). */
 export const isCapsuleEventKind = (value: string): value is CapsuleEventKind =>
   (CAPSULE_EVENT_KINDS as readonly string[]).includes(value);
 
-/** Whether a value is one of the four closed writer identities. */
+/** Whether a value is one of the eight closed writer identities (GH-546 adds archive). */
 export const isCapsuleWriter = (value: string): value is CapsuleWriter =>
   (CAPSULE_WRITERS as readonly string[]).includes(value);
 

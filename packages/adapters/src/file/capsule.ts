@@ -67,6 +67,8 @@ const DEFAULT_LOCK: CapsuleLockScheduler = {
 
 const utf8Bytes = (text: string): number => new TextEncoder().encode(text).length;
 
+// GH-546 advances the appended envelope to v5 and admits `archive` as the
+// eighth writer; the closed vocabularies stay the single source of truth here.
 const isKind = (value: string): boolean =>
   (CAPSULE_EVENT_KINDS as readonly string[]).includes(value);
 const isWriter = (value: string): boolean => (CAPSULE_WRITERS as readonly string[]).includes(value);

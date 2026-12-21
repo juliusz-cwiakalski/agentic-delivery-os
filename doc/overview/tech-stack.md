@@ -56,7 +56,7 @@ environment, clock, randomness and timers; injected facts keep policy testable.
 |---|---|---|
 | Ajv | `8.20.0`, core dependency | Trusted draft-07 schema generated from typed config catalog; partial-layer and final-tree validation. No coercion, inserted defaults or removed unknown keys. |
 | `yaml` | `2.9.1`, adapters dependency | Position-preserving config and pm-notes parsing/staging; syntax failures are mapped to safe metadata. |
-| Native `fetch` | Runtime built-in | GitHub/GitLab/Jira reads and the supported GitHub, GitLab, and Jira writes, as the declared API fallback transport; injectable and offline-deterministic. GitLab is five supported / five gapped over the closed operation set: code-host reads and writes supported, tracker-role operations excluded by plan. Quota transport bounds GET/timeout and disables redirects with credentials. |
+| Native `fetch` | Runtime built-in | GitHub/GitLab/Jira reads and the supported GitHub, GitLab, and Jira writes, as the declared API fallback transport; injectable and offline-deterministic. GitLab is six supported / five gapped over the closed operation set: code-host reads and writes supported including the archive tag write, tracker-role operations excluded by plan. Quota transport bounds GET/timeout and disables redirects with credentials. |
 | Built-in SQLite bindings | Bun `bun:sqlite`, then Node `node:sqlite` | Optional state index. No third-party native SQLite dependency is declared. |
 | Handwritten CLI parser | Local TypeScript | Injected `runCli` argument/stream boundary. No adopted CLI framework appears in the CLI dependencies. |
 | JSON Schema / closed contracts | Generated and typed local schemas | Configuration, results, state, metadata and conformance vocabulary; each owns its version contract. |
@@ -172,7 +172,7 @@ and Node import probes do not demonstrate all three operating systems tested.
 - Capability declarations distinguish supported operations from explicit gaps.
   Missing comments/activity are unknown, not invented emptiness. Current provider
   mock conformance executes supported production writes, GitLab's code-host writes
-  included. GitLab is five supported / five gapped, its tracker-role operations
+  included. GitLab is six supported / five gapped, its tracker-role operations
   excluded by plan rather than by provider limitation; live conformance is
   read-only, not live-write parity or create/teardown evidence.
 

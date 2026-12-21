@@ -236,8 +236,33 @@ export const MERGE_TRANSACTION_SCHEMA = "delivery.merge.transaction.v1" as const
 export const MERGE_TRANSACTION_RESULTS = ["merged", "landing-unverified"] as const;
 export type MergeTransactionResult = (typeof MERGE_TRANSACTION_RESULTS)[number];
 
-/** The declared post-landing step ids (F-8, DM-3). */
-export const MERGE_POST_LANDING_STEP_IDS = ["branch-deletion", "closeout-ready"] as const;
+/** The closed archive outcome kinds recorded on reports and change events (GH-546). */
+export const ARCHIVE_OUTCOME_KINDS = [
+  "created",
+  "already-present",
+  "skipped-disabled",
+  "refused",
+] as const;
+export type ArchiveOutcomeKind = (typeof ARCHIVE_OUTCOME_KINDS)[number];
+
+/** One additive typed archive outcome (GH-546 DEC-05). */
+export type ArchiveOutcomeReport = {
+  readonly outcome: ArchiveOutcomeKind;
+  readonly tagName?: string;
+  readonly targetSha?: string;
+  readonly layer?: string;
+  readonly findingClass?: string;
+  readonly path?: string;
+  readonly reason?: string;
+  readonly commitCount?: number;
+};
+
+/** The declared post-landing step ids (F-8, DM-3; GH-546 adds archive-tag). */
+export const MERGE_POST_LANDING_STEP_IDS = [
+  "archive-tag",
+  "branch-deletion",
+  "closeout-ready",
+] as const;
 export type MergePostLandingStepId = (typeof MERGE_POST_LANDING_STEP_IDS)[number];
 
 /** The declared post-landing step statuses. */
@@ -414,6 +439,8 @@ export type MergeTransactionRecord = {
   readonly refresh: MergeRefreshEvidence;
   readonly waiverRefs: readonly string[];
   readonly postLanding: readonly MergePostLandingStep[];
+  /** The additive typed archive outcome (GH-546 DEC-05). */
+  readonly archive?: ArchiveOutcomeReport;
   readonly recordedAt: string;
 };
 
@@ -462,6 +489,8 @@ export type MergeReport = {
   readonly refresh: MergeRefreshEvidence;
   readonly waiverRefs: readonly string[];
   readonly postLanding: readonly MergePostLandingStep[];
+  /** The additive typed archive outcome when the archive step ran (GH-546). */
+  readonly archive?: ArchiveOutcomeReport;
   readonly gates: readonly MergeGateVerdictRecord[];
   readonly gatesOmitted: number;
   /**

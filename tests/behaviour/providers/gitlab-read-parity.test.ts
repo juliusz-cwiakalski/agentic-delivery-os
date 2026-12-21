@@ -420,6 +420,8 @@ describe("TC-GLB-READ-007 no discussion body crosses the boundary", () => {
       expect(Object.keys(thread).sort()).not.toContain("body");
     }
     expect(Object.keys(client).sort()).toEqual([
+      "archiveTag",
+      "listLandedRequestsSince",
       "mergeDeliveryRequest",
       "readDeliveryRequest",
       "readPipelineRun",

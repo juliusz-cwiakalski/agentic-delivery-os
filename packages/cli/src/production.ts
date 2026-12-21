@@ -81,6 +81,7 @@ import {
   replaceDispatchIdentityMarkerText,
   replaceHostIndexFile,
   runtimePlatform,
+  scanBranchCommitPatches,
   scanDeclaredWorkspaceMembers,
   writeMetricsBaselineLog,
 } from "@delivery-os/adapters/file";
@@ -178,10 +179,17 @@ import type {
 } from "@delivery-os/core";
 import {
   type AuthorityEvidence,
+  addOpenItem,
   aggregateProjectMemberOutcomes,
   appendDispatchLanePush,
   appendDispatchLaneSync,
   appendEffectsOnly,
+  archiveTaggerAt,
+  blockersPublishedPayload,
+  buildMessageContext,
+  deriveArchiveTagName,
+  deriveCapsuleEventKey,
+  deriveChangeIdempotencyKey,
   artifactAdvancedSince,
   assembleHarnessLiveness,
   type BundleReadReport,
@@ -275,6 +283,7 @@ import {
   handoverEntryOf,
   harnessAgentIdentityViolation,
   heldLandingAgeMs,
+  highestRef,
   isAsyncEffectIntent,
   isGreenCheckRunPage,
   isHeldBudgetDue,
@@ -387,6 +396,7 @@ import {
   releaseLandedPeakParks,
   releaseQueueLease,
   renderedCommitBody,
+  renderArchiveTagMessage,
   renderLogLine,
   renewDispatchLease,
   reposHandoverGateOf,
@@ -468,6 +478,8 @@ import type {
 } from "@delivery-os/core/contracts";
 import {
   type AdapterContract,
+  ARCHIVE_BACKFILL_MAX_PAGES,
+  ARCHIVE_BACKFILL_PAGE_SIZE,
   BLOCKER_QUESTION_PAYLOAD_SCHEMA,
   type BlockerQuestionRecord,
   type BrandIdentity,
@@ -523,6 +535,7 @@ import {
   HARNESS_SUPPORTED_VERSION_WINDOW,
   type HandoverState,
   type HarnessCapabilityDeclaration,
+  type LandedRequest,
   type HarnessEnvironmentBuilder,
   type HarnessEnvironmentEntry,
   type HarnessExecutionEnvironmentDescriptor,
@@ -559,6 +572,7 @@ import {
   MERGE_MERGED_READ_FALLBACK_LIMIT,
   type MergeDeliveryRequestInput,
   type MessageContext,
+  type MessageLandingStep,
   type MilestoneReadObservation,
   mergeLandingStatusClass,
   type ObligationCounts,
@@ -670,6 +684,7 @@ import {
   workflowTransitionsFromRegistry,
 } from "@delivery-os/core/state";
 import { buildTokenOf, injectedBuildIdentity } from "./build-identity.js";
+import type { ArchiveCommandRuntime } from "./commands/archive.js";
 import type { ClonesRuntimeRead } from "./commands/clones.js";
 import { createCloseoutCommandDefinition } from "./commands/closeout.js";
 import type { CoordinatorSessionFacts } from "./commands/coordinator-loop.js";
@@ -6458,7 +6473,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * configuration taxonomy by type.
      */
     type MergeConfigurationRead =
-      | { readonly ok: true; readonly values: Readonly<Record<string, ConfigValue>> }
+      | {
+          readonly ok: true;
+          readonly values: Readonly<Record<string, ConfigValue>>;
+          readonly origins: ConfigNodeOrigins;
+        }
       | { readonly ok: false; readonly code: ConfigErrorCode; readonly detail?: string };
     let mergeConfigurationCache: MergeConfigurationRead | undefined;
     const mergeConfiguration = (): MergeConfigurationRead => {
@@ -6473,7 +6492,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         mergeConfigurationCache = { ok: false, code: resolved.error.code };
         return mergeConfigurationCache;
       }
-      mergeConfigurationCache = { ok: true, values: resolved.value.values };
+      mergeConfigurationCache = {
+        ok: true,
+        values: resolved.value.values,
+        origins: resolved.value.origins,
+      };
       return mergeConfigurationCache;
     };
 
@@ -6819,6 +6842,336 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return { outcome: read.outcome, names: read.names };
     };
 
+    /* ------------------------- GH-546 archive seams ------------------------ */
+    const archiveGitConfig = (key: string): string | undefined => {
+      const result = processGitRunner("git", ["config", key], { cwd });
+      const value = result.stdout.trim();
+      return result.status === 0 && value.length > 0 ? value : undefined;
+    };
+    const readArchiveTaggerFromGit = (
+      input: { readonly mergedAt: string },
+    ): { readonly name: string; readonly email: string; readonly date: string } | undefined => {
+      const name = archiveGitConfig("user.name");
+      const email = archiveGitConfig("user.email");
+      if (name === undefined || email === undefined) return undefined;
+      return { name, email, date: input.mergedAt };
+    };
+    const resolveGitCommitSha = (ref: string): string | undefined => {
+      const result = processGitRunner("git", ["rev-parse", "--verify", `${ref}^{commit}`], { cwd });
+      const sha = result.stdout.trim();
+      return result.status === 0 && /^[0-9a-f]{40}$/u.test(sha) ? sha : undefined;
+    };
+    const resolveBaseShaFor = (
+      baseRef: string | undefined,
+      baseSha: string | undefined,
+      headSha: string,
+    ): string | undefined => {
+      if (baseSha !== undefined && resolveGitCommitSha(baseSha) !== undefined) return baseSha;
+      if (baseRef === undefined) return undefined;
+      const direct =
+        resolveGitCommitSha(`refs/heads/${baseRef}`) ?? resolveGitCommitSha(baseRef);
+      if (direct !== undefined) return direct;
+      const mergedBase = processGitRunner("git", ["merge-base", baseRef, headSha], { cwd });
+      const sha = mergedBase.stdout.trim();
+      return mergedBase.status === 0 && /^[0-9a-f]{40}$/u.test(sha) ? sha : undefined;
+    };
+    const readArchiveBranchLog = (
+      baseSha: string | undefined,
+      headSha: string | undefined,
+    ): { readonly steps: readonly MessageLandingStep[]; readonly commitCount: number } | undefined => {
+      if (baseSha === undefined || headSha === undefined) return undefined;
+      const result = processGitRunner(
+        "git",
+        ["log", "--reverse", "--format=%H%x1f%B%x1e", `${baseSha}..${headSha}`],
+        { cwd },
+      );
+      if (result.status !== 0) return undefined;
+      const records = result.stdout
+        .split("\x1e")
+        .map((record) => record.trim())
+        .filter((record) => record.length > 0);
+      const steps: MessageLandingStep[] = [];
+      for (const record of records) {
+        const separator = record.indexOf("\x1f");
+        if (separator < 0) continue;
+        const sha = record.slice(0, separator).trim();
+        if (!/^[0-9a-f]{40}$/u.test(sha)) continue;
+        const body = record.slice(separator + 1);
+        for (const match of body.matchAll(/^Step:\s*([A-Za-z0-9_.-]+)\s*$/gmu)) {
+          const stepId = match[1];
+          if (stepId !== undefined) steps.push({ stepId, sha });
+        }
+      }
+      return { steps, commitCount: records.length };
+    };
+    const scanBranchCommitsFromGit = async (input: {
+      readonly changeRef: string;
+      readonly branch: string;
+      readonly baseRef: string;
+      readonly headSha: string;
+    }): Promise<
+      | { readonly ok: true; readonly findings: readonly import("@delivery-os/core/contracts").CommitSafetyFinding[] }
+      | { readonly ok: false; readonly code: string; readonly detail?: string }
+    > => {
+      const baseSha = resolveBaseShaFor(input.baseRef, undefined, input.headSha);
+      if (baseSha === undefined) return { ok: false, code: "commit.safety.scan-unavailable" };
+      const list = processGitRunner(
+        "git",
+        ["rev-list", "--reverse", `${baseSha}..${input.headSha}`],
+        { cwd },
+      );
+      if (list.status !== 0) return { ok: false, code: "commit.safety.scan-unavailable" };
+      const commits = list.stdout
+        .split(/\r?\n/u)
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0);
+      const patches: Array<{
+        readonly sha: string;
+        readonly paths: readonly string[];
+        readonly addedLines: readonly { readonly path: string; readonly text: string }[];
+      }> = [];
+      for (const sha of commits) {
+        const pathRead = processGitRunner(
+          "git",
+          ["diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha],
+          { cwd },
+        );
+        if (pathRead.status !== 0) {
+          return { ok: false, code: "commit.safety.scan-unavailable" };
+        }
+        const paths = pathRead.stdout
+          .split(/\r?\n/u)
+          .map((line) => line.trim())
+          .filter((line) => line.length > 0);
+        const show = processGitRunner(
+          "git",
+          ["show", "--format=", "--unified=0", "--no-color", sha],
+          { cwd },
+        );
+        if (show.status !== 0) {
+          return { ok: false, code: "commit.safety.scan-unavailable" };
+        }
+        const addedLines: Array<{ readonly path: string; readonly text: string }> = [];
+        let currentPath: string | undefined;
+        for (const line of show.stdout.split(/\r?\n/u)) {
+          if (line.startsWith("+++ b/")) {
+            currentPath = line.slice("+++ b/".length);
+            continue;
+          }
+          if (line.startsWith("+++ ")) {
+            currentPath = undefined;
+            continue;
+          }
+          if (line.startsWith("diff --git ")) {
+            currentPath = undefined;
+            continue;
+          }
+          if (line.startsWith("+") && !line.startsWith("+++") && currentPath !== undefined) {
+            addedLines.push({ path: currentPath, text: line.slice(1) });
+          }
+        }
+        patches.push({ sha, paths, addedLines });
+      }
+      const outcome = scanBranchCommitPatches(patches);
+      return outcome.ok
+        ? { ok: true, findings: outcome.findings }
+        : { ok: false, code: "commit.safety.scan-unavailable" };
+    };
+    const appendArchiveEventFor = (
+      changeRef: string,
+      input: {
+        readonly outcome: string;
+        readonly tagName?: string;
+        readonly targetSha?: string;
+        readonly layer?: string;
+        readonly findingClass?: string;
+        readonly path?: string;
+        readonly reason?: string;
+        readonly commitCount?: number;
+      },
+    ): { readonly ok: true } | { readonly ok: false; readonly code: string } => {
+      const payload: Record<string, unknown> = { outcome: input.outcome };
+      if (input.tagName !== undefined) payload.tagName = input.tagName;
+      if (input.targetSha !== undefined) payload.targetSha = input.targetSha;
+      if (input.layer !== undefined) payload.layer = input.layer;
+      if (input.findingClass !== undefined) payload.findingClass = input.findingClass;
+      if (input.path !== undefined) payload.path = input.path;
+      if (input.reason !== undefined) payload.reason = input.reason;
+      if (input.commitCount !== undefined) payload.commitCount = input.commitCount;
+      const appended = changeCapsule.append({
+        changeRef,
+        writer: "archive",
+        kind: "archive.created",
+        eventKey: deriveCapsuleEventKey([
+          "archive.created",
+          changeRef,
+          input.outcome,
+          input.tagName,
+          input.targetSha,
+          input.reason,
+          input.findingClass,
+          input.path,
+          input.layer,
+        ]),
+        payload,
+        runId: `archive-${changeRef}`,
+      });
+      return appended.ok ? { ok: true } : { ok: false, code: appended.code };
+    };
+    const publishArchiveOwnerBlocker = async (input: {
+      readonly changeRef: string;
+      readonly text: string;
+      readonly findingClass?: string;
+      readonly path?: string;
+    }): Promise<
+      { readonly ok: true; readonly itemRef?: string } | { readonly ok: false; readonly code: string }
+    > => {
+      const read = changeArm.read(input.changeRef);
+      if (!read.ok) return { ok: false, code: read.code };
+      const itemRef = highestRef(read.document) + 1;
+      const idempotencyKey = deriveChangeIdempotencyKey([
+        "archive",
+        input.changeRef,
+        input.findingClass ?? "",
+        input.path ?? "",
+        input.text,
+      ]);
+      const message = buildMessageContext({
+        change: { ref: input.changeRef, title: input.changeRef, changeType: "feat" },
+        operation: {
+          kind: "blockers.published",
+          actor: "pm",
+          domain: "change",
+          command: `archive merge ${input.changeRef}`,
+          at: nowIso(),
+        },
+        payload: blockersPublishedPayload({
+          items: [{ ref: String(itemRef), question: input.text }],
+        }),
+        references: { changeRef: input.changeRef },
+        meta: messageMeta(),
+      });
+      const outcome = await changeArm.apply({
+        changeRef: input.changeRef,
+        role: "pm",
+        idempotencyKey,
+        generatedBy: "archive merge@0.1.0",
+        mutate: (current) => ({
+          ...addOpenItem(
+            { ...current, generatedBy: "archive merge@0.1.0" },
+            "questions",
+            {
+              ref: itemRef,
+              text: input.text,
+              owner: "owner",
+              askedAt: nowIso(),
+            },
+          ),
+          receipt: { key: idempotencyKey, outcome: "applied" as const },
+        }),
+        message,
+      });
+      return outcome.ok
+        ? { ok: true, itemRef: String(itemRef) }
+        : { ok: false, code: outcome.code };
+    };
+    const archiveDiscoveryAll = async (
+      since: string,
+    ): Promise<
+      | { readonly ok: true; readonly items: readonly LandedRequest[]; readonly truncated: boolean }
+      | { readonly ok: false; readonly code: string }
+    > => {
+      let items: LandedRequest[] = [];
+      let page = 1;
+      let truncated = false;
+      for (let index = 0; index < ARCHIVE_BACKFILL_MAX_PAGES; index += 1) {
+        const read = await client.listLandedRequestsSince({
+          since,
+          page,
+          perPage: ARCHIVE_BACKFILL_PAGE_SIZE,
+        });
+        if (!read.ok) return { ok: false, code: mergeReadCodeOf(read) };
+        items = [...items, ...read.value.items];
+        truncated = read.value.truncated;
+        if (read.value.nextPage === undefined) break;
+        page = read.value.nextPage;
+      }
+      return { ok: true, items, truncated };
+    };
+    const resolveArchiveSince = (raw: string): string | undefined => {
+      if (/^\d{4}-\d{2}-\d{2}$/u.test(raw)) {
+        const parsed = Date.parse(`${raw}T00:00:00.000Z`);
+        return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString();
+      }
+      const resolved = processGitRunner(
+        "git",
+        ["show", "-s", "--format=%cI", raw],
+        { cwd },
+      );
+      if (resolved.status !== 0) return undefined;
+      const parsed = Date.parse(resolved.stdout.trim());
+      return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString();
+    };
+    const archiveLandingFactsOfLanded = (
+      changeRef: string,
+      item: LandedRequest,
+    ):
+      | {
+          readonly ok: true;
+          readonly tagName: string;
+          readonly landing: import("@delivery-os/core").ArchiveLandingFacts;
+        }
+      | { readonly ok: false; readonly reason: string } => {
+      const headSha = item.mergedHeadSha;
+      if (headSha === undefined || resolveGitCommitSha(headSha) === undefined) {
+        return { ok: false, reason: "unresolved-head" };
+      }
+      const mergedAt = item.mergedAt;
+      if (Number.isNaN(Date.parse(mergedAt))) return { ok: false, reason: "invalid-merged-at" };
+      const tagName = deriveArchiveTagName({ changeRef, mergedAt });
+      if (tagName === undefined) return { ok: false, reason: "invalid-change-ref" };
+      const baseSha = resolveBaseShaFor(item.baseRef, item.baseSha, headSha);
+      if (baseSha === undefined) return { ok: false, reason: "unresolved-base" };
+      const log = readArchiveBranchLog(baseSha, headSha);
+      if (log === undefined) return { ok: false, reason: "unresolved-branch-log" };
+      const steps =
+        log.steps.length > 0 ? log.steps : ([{ stepId: "archive", sha: headSha }] as const);
+      const changeFolder = readChangeFolder(changeRef) ?? `doc/changes/unknown/${changeRef}`;
+      return {
+        ok: true,
+        tagName,
+        landing: {
+          changeRef,
+          title: item.title ?? changeRef,
+          branch: item.sourceBranch ?? "unknown",
+          mergedHeadSha: headSha,
+          baseSha,
+          squashSha: item.mergeCommitSha ?? headSha,
+          requestUrl: item.requestUrl ?? "unknown",
+          mergedAt,
+          changeFolder,
+          steps,
+          commitCount: item.commitCount ?? log.commitCount,
+          ...(item.requestId !== undefined && /^\d+$/u.test(item.requestId)
+            ? { requestNumber: Number(item.requestId) }
+            : {}),
+        },
+      };
+    };
+    const archiveOutcomeRecordOf = (input: {
+      readonly outcome: string;
+      readonly tagName?: string;
+      readonly targetSha?: string;
+      readonly reason?: string;
+      readonly layer?: string;
+    }): { readonly outcome: string; readonly tagName?: string; readonly targetSha?: string; readonly reason?: string; readonly layer?: string } => ({
+      outcome: input.outcome,
+      ...(input.tagName === undefined ? {} : { tagName: input.tagName }),
+      ...(input.targetSha === undefined ? {} : { targetSha: input.targetSha }),
+      ...(input.reason === undefined ? {} : { reason: input.reason }),
+      ...(input.layer === undefined ? {} : { layer: input.layer }),
+    });
+
     /**
      * The one composed landing mechanism (GH-349 AC-F1-1, API-1).
      *
@@ -6831,9 +7184,55 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * unverified landing (the write may have fired) rather than as a clean
      * pre-mutation abort, and never as merged.
      */
-    const mergeLanding = async (input: MergeDeliveryRequestInput) => {
+    const mergeLandingFor = async (
+      changeRef: string | undefined,
+      input: MergeDeliveryRequestInput,
+    ) => {
       const landed = await client.mergeDeliveryRequest(input);
       if (landed.ok) {
+        let landing: import("@delivery-os/core").ArchiveLandingFacts | undefined;
+        if (changeRef !== undefined) {
+          const detailRead = await client.readDeliveryRequest(
+            Number(input.deliveryRequest.entityId),
+          );
+          const detail = detailRead.ok ? detailRead.value : undefined;
+          const mergedAt = detail?.mergedAt ?? nowIso();
+          const headSha = detail?.headSha ?? detail?.sourceHeadSha;
+          const branch = detail?.sourceRef;
+          const title = detail?.title;
+          const requestUrl = detail?.requestUrl;
+          const squashSha = detail?.mergeCommitSha ?? landed.value.mergeCommitSha;
+          if (
+            headSha !== undefined &&
+            branch !== undefined &&
+            title !== undefined &&
+            requestUrl !== undefined &&
+            squashSha !== undefined &&
+            !Number.isNaN(Date.parse(mergedAt))
+          ) {
+            const baseSha = resolveBaseShaFor(detail?.targetRef, detail?.baseSha, headSha);
+            const log = readArchiveBranchLog(baseSha, headSha);
+            if (baseSha !== undefined && log !== undefined && log.steps.length > 0) {
+              const changeFolder =
+                readChangeFolder(changeRef) ?? `doc/changes/unknown/${changeRef}`;
+              const entityId = detail?.identity.entityId ?? input.deliveryRequest.entityId;
+              landing = {
+                changeRef,
+                title,
+                branch,
+                mergedHeadSha: headSha,
+                baseSha,
+                squashSha,
+                requestUrl,
+                mergedAt,
+                changeFolder,
+                steps: log.steps,
+                commitCount: log.commitCount,
+                ...(/^\d+$/u.test(entityId) ? { requestNumber: Number(entityId) } : {}),
+              };
+            }
+          }
+        }
         return {
           ok: true as const,
           // The adapter's own read-back observed the request merged.
@@ -6841,6 +7240,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           ...(landed.value.mergeCommitSha === undefined
             ? {}
             : { mergeCommitSha: landed.value.mergeCommitSha }),
+          ...(landing === undefined ? {} : { landing }),
         };
       }
       const credential = mergeCredentialFacts(landed);
@@ -6869,7 +7269,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           return {
             ok: false as const,
             code: "provider.outage",
-            httpStatus: status,
+            ...(status === undefined ? {} : { httpStatus: status }),
             ...(credential === undefined ? {} : { credential }),
           };
         }
@@ -6884,6 +7284,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         ...(credential === undefined ? {} : { credential }),
       };
     };
+
+    const mergeLanding = (input: MergeDeliveryRequestInput) =>
+      mergeLandingFor(undefined, input);
 
     // The merge git seam is built once so the resolution's bounded record read
     // and the transaction's mutation seam share the one injected child runner.
@@ -6930,6 +7333,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return mergeOwnerPrincipalOf();
       },
       baseRef: mergeBaseRef,
+      archiveLayer: () => {
+        const configuration = mergeConfiguration();
+        if (!configuration.ok) return undefined;
+        return configuration.origins["archive.enabled"]?.layer;
+      },
+      appendArchiveEvent: (input) =>
+        appendArchiveEventFor(input.changeRef, input),
+      publishOwnerBlocker: (input) => publishArchiveOwnerBlocker(input),
+      scanBranchCommits: (input) => scanBranchCommitsFromGit(input),
+      archiveTag: (input) => client.archiveTag(input),
+      readArchiveTagger: (input) => readArchiveTaggerFromGit(input),
       nowIso,
       nowMs,
       newFenceToken,
@@ -6958,6 +7372,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       createPorts: (changeRef: string) => ({
         ...mergeRuntimeBase.createPorts(changeRef),
+        land: (input: MergeDeliveryRequestInput) => mergeLandingFor(changeRef, input),
         readOpenRequests: mergeOpenRequests,
         readMergedRequest: mergeMergedRequest,
         readChangeRecordAtHead: (headSha: string) => mergeRecordAtHead(headSha, changeRef),
@@ -7036,6 +7451,205 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           nowIso: nowIso(),
           fenceToken: newFenceToken(),
         }).ok,
+    };
+
+    /* ------------------------- GH-546 archive family ---------------------- */
+    const archiveRetryImpl = async (changeRef: string) => {
+      const discovered = await archiveDiscoveryAll("1970-01-01T00:00:00.000Z");
+      if (!discovered.ok) {
+        return {
+          ok: false as const,
+          kind: "provider",
+          code: discovered.code,
+          summary: "archive retry discovery failed",
+        };
+      }
+      const item = discovered.items.find(
+        (candidate) =>
+          candidate.changeRef === changeRef ||
+          candidate.sourceBranch?.split("/")[1] === changeRef,
+      );
+      if (item === undefined) {
+        return {
+          ok: false as const,
+          kind: "input",
+          code: "input.value.rejected",
+          summary: `archive retry found no landed request for ${changeRef}`,
+        };
+      }
+      const facts = archiveLandingFactsOfLanded(changeRef, item);
+      if (!facts.ok) {
+        return {
+          ok: false as const,
+          kind: "input",
+          code: "input.value.rejected",
+          summary: `archive retry cannot resolve landing facts (${facts.reason})`,
+        };
+      }
+      const tagger = readArchiveTaggerFromGit({ mergedAt: facts.landing.mergedAt });
+      if (tagger === undefined) {
+        return {
+          ok: false as const,
+          kind: "input",
+          code: "input.value.rejected",
+          summary: "archive retry found no git tagger identity",
+        };
+      }
+      const rendered = renderArchiveTagMessage({
+        tagName: facts.tagName,
+        landing: facts.landing,
+      });
+      if (!rendered.ok) {
+        return {
+          ok: false as const,
+          kind: "archive",
+          code: rendered.code,
+          summary: rendered.summary,
+        };
+      }
+      const tagged = await client.archiveTag({
+        tagName: facts.tagName,
+        targetSha: facts.landing.mergedHeadSha,
+        message: rendered.message,
+        tagger: archiveTaggerAt(tagger, facts.landing.mergedAt),
+      });
+      if (!tagged.ok) {
+        return {
+          ok: false as const,
+          kind: "provider",
+          code: mergeReadCodeOf(tagged),
+          summary: "archive retry tag create or read-back failed",
+        };
+      }
+      const outcome = tagged.value.outcome === "conflict" ? "refused" : tagged.value.outcome;
+      const archive = archiveOutcomeRecordOf({
+        outcome,
+        tagName: tagged.value.tagName ?? facts.tagName,
+        targetSha: tagged.value.targetSha ?? facts.landing.mergedHeadSha,
+        ...(outcome === "refused" ? { reason: "tag-conflict" } : {}),
+      });
+      return {
+        ok: true as const,
+        data: {
+          changeRef,
+          outcome,
+          ...(archive.tagName === undefined ? {} : { tagName: archive.tagName }),
+          ...(archive.targetSha === undefined ? {} : { targetSha: archive.targetSha }),
+          ...(archive.reason === undefined ? {} : { reason: archive.reason }),
+          archive,
+        },
+      };
+    };
+    const archiveBackfillImpl = async (input: {
+      readonly since: string;
+      readonly apply: boolean;
+    }) => {
+      const since = resolveArchiveSince(input.since);
+      if (since === undefined) {
+        return {
+          ok: false as const,
+          kind: "input",
+          code: "input.value.rejected",
+          summary: "archive backfill --since must be a UTC date or a commit ref",
+        };
+      }
+      const discovered = await archiveDiscoveryAll(since);
+      if (!discovered.ok) {
+        return {
+          ok: false as const,
+          kind: "provider",
+          code: discovered.code,
+          summary: "archive backfill discovery failed",
+        };
+      }
+      const entries: Array<import("./commands/archive.js").ArchiveRecoveryEntry> = [];
+      for (const item of discovered.items) {
+        const changeRef = item.changeRef;
+        if (changeRef === undefined) {
+          entries.push({ outcome: "skipped", reason: "unparseable-ref" });
+          continue;
+        }
+        if (Date.parse(item.mergedAt) < Date.parse(since)) {
+          entries.push({ changeRef, outcome: "skipped", reason: "before-since" });
+          continue;
+        }
+        const facts = archiveLandingFactsOfLanded(changeRef, item);
+        if (!facts.ok) {
+          entries.push({ changeRef, outcome: "skipped", reason: facts.reason });
+          continue;
+        }
+        const tagger = readArchiveTaggerFromGit({ mergedAt: facts.landing.mergedAt });
+        if (tagger === undefined) {
+          entries.push({
+            changeRef,
+            tagName: facts.tagName,
+            targetSha: facts.landing.mergedHeadSha,
+            outcome: "skipped",
+            reason: "tagger-unavailable",
+          });
+          continue;
+        }
+        const rendered = renderArchiveTagMessage({
+          tagName: facts.tagName,
+          landing: facts.landing,
+        });
+        if (!rendered.ok) {
+          entries.push({
+            changeRef,
+            tagName: facts.tagName,
+            targetSha: facts.landing.mergedHeadSha,
+            outcome: "skipped",
+            reason: `message-invalid:${rendered.code}`,
+          });
+          continue;
+        }
+        if (!input.apply) {
+          entries.push({
+            changeRef,
+            tagName: facts.tagName,
+            targetSha: facts.landing.mergedHeadSha,
+            outcome: "planned",
+          });
+          continue;
+        }
+        const tagged = await client.archiveTag({
+          tagName: facts.tagName,
+          targetSha: facts.landing.mergedHeadSha,
+          message: rendered.message,
+          tagger: archiveTaggerAt(tagger, facts.landing.mergedAt),
+        });
+        if (!tagged.ok) {
+          entries.push({
+            changeRef,
+            tagName: facts.tagName,
+            targetSha: facts.landing.mergedHeadSha,
+            outcome: "refused",
+            reason: `tag-failed:${mergeReadCodeOf(tagged)}`,
+          });
+          continue;
+        }
+        const outcome = tagged.value.outcome === "conflict" ? "refused" : tagged.value.outcome;
+        entries.push({
+          changeRef,
+          tagName: tagged.value.tagName ?? facts.tagName,
+          targetSha: tagged.value.targetSha ?? facts.landing.mergedHeadSha,
+          outcome,
+          ...(outcome === "refused" ? { reason: "tag-conflict" } : {}),
+        });
+      }
+      return {
+        ok: true as const,
+        data: {
+          since,
+          apply: input.apply,
+          truncated: discovered.truncated,
+          entries,
+        },
+      };
+    };
+    const archiveRuntime: ArchiveCommandRuntime = {
+      retry: archiveRetryImpl,
+      backfill: archiveBackfillImpl,
     };
 
     const closeoutBase = createCloseoutComposition({
@@ -14512,6 +15126,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // GH-542 API-4: the doctor family is composed unconditionally over the
       // delivered adapters so the production binary registers `doctor` and its
       // state check reports the shared service and shard verdict read-only.
+      archive: archiveRuntime,
       doctor: {
         store,
         credentials,

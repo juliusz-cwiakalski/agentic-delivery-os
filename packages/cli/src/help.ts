@@ -1821,6 +1821,25 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     ["<binary> doctor", "<binary> doctor --json"],
     "doctor",
   ),
+  // GH-546: the archive recovery family is appended after doctor as the
+  // forty-fourth and last prompt-required family.
+  m6PageEntry("archive")(
+    ["archive"],
+    "Retry or backfill annotated archive tags on landed pull requests",
+    [
+      "<binary> archive retry <ref> [--json]",
+      "<binary> archive backfill --since <date or ref> [--apply] [--json]",
+    ],
+    [
+      ["--since <date or ref>", "Include landed requests merged at or after this UTC date or commit ref"],
+      ["--apply", "Create the planned archive tags (absent runs dry-run and writes nothing)"],
+    ],
+    [
+      "<binary> archive retry GH-546",
+      "<binary> archive backfill --since 2026-11-01",
+      "<binary> archive backfill --since 2026-11-01 --apply",
+    ],
+  ),
 ];
 
 const ALL_HELP: readonly HelpEntry[] = [ROOT_HELP, ...COMMAND_HELP];
