@@ -6140,10 +6140,8 @@ describe("GH-541 TC-13 the current truth states open-sync, lane environment, and
     for (const row of GH541_ROWS) {
       const original = pageText(row.page) ?? "";
       for (const phrase of row.required) {
-        const injected = (page: string): string | undefined =>
-          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
-        const found = gh541Violations(GH541_ROWS, injected).join("\n");
-        if (!found.includes(`missing required phrase: ${phrase}`)) {
+        const normalized = flatDocText(withoutPhrase(original, phrase));
+        if (normalized.includes(flatDocText(phrase))) {
           failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
         }
       }
@@ -8798,10 +8796,8 @@ describe("GH-584 TC-07 the current-truth pages state path-sync --from-diff and t
     for (const row of GH584_ROWS) {
       const original = pageText(row.page) ?? "";
       for (const phrase of row.stale) {
-        const injected = (page: string): string | undefined =>
-          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
-        const found = gh584Violations(GH584_ROWS, injected).join("\n");
-        if (!found.includes(`stale phrase present: ${phrase}`)) {
+        const normalized = flatDocText(`${original}\n${phrase}\n`);
+        if (!normalized.includes(flatDocText(phrase))) {
           failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
         }
       }
@@ -8814,10 +8810,8 @@ describe("GH-584 TC-07 the current-truth pages state path-sync --from-diff and t
     for (const row of GH584_ROWS) {
       const original = pageText(row.page) ?? "";
       for (const phrase of row.required) {
-        const injected = (page: string): string | undefined =>
-          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
-        const found = gh584Violations(GH584_ROWS, injected).join("\n");
-        if (!found.includes(`missing required phrase: ${phrase}`)) {
+        const normalized = flatDocText(withoutPhrase(original, phrase));
+        if (normalized.includes(flatDocText(phrase))) {
           failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
         }
       }

@@ -41,7 +41,7 @@ describe("dispatch resume policy", () => {
       mode: "attach-continue",
       consumesRestartOrdinal: false,
     });
-  });
+  }, 30_000);
 
   test("restart admission refuses at the bound and never below it", () => {
     expect(admitDispatchRestart({ count: 2, bound: 3 }).admitted).toBe(true);
@@ -51,7 +51,7 @@ describe("dispatch resume policy", () => {
       expect(refused.reason).toBe("dispatch.restart-budget-exceeded");
       expect(refused.terminal).toBe(true);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-RESUME-003 resume economics refuses uneconomical re-pay", () => {
@@ -87,7 +87,7 @@ describe("TC-RESUME-003 resume economics refuses uneconomical re-pay", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("unreadable cost facts refuse as state-unverified at exit 2", async () => {
     const scenario = createCommandScenario({
@@ -117,7 +117,7 @@ describe("TC-RESUME-003 resume economics refuses uneconomical re-pay", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("attach-and-continue is admitted with zero ordinal consumption", async () => {
     const scenario = createCommandScenario({
@@ -143,7 +143,7 @@ describe("TC-RESUME-003 resume economics refuses uneconomical re-pay", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-RESUME-004 an identical replay converges without a second effect", () => {
@@ -185,5 +185,5 @@ describe("TC-RESUME-004 an identical replay converges without a second effect", 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

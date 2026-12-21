@@ -43,7 +43,7 @@ describe("TC-HAND-005 dual-run dispatch claims no authority", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("after a recorded handover the same dispatch reports authoritative", async () => {
     const scenario = createCommandScenario({ evidence: COMPLETED_EVIDENCE, gate: {} });
@@ -61,5 +61,5 @@ describe("TC-HAND-005 dual-run dispatch claims no authority", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

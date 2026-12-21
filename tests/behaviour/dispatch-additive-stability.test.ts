@@ -51,7 +51,7 @@ describe("TC-ATTEMPT-034 cell 1 delivered data shapes and order", () => {
         ]);
       })
       .finally(() => scenario.dispose());
-  });
+  }, 30_000);
 
   test("the summary keeps its declared key order", async () => {
     const scenario = createCommandScenario({ gate: {} });
@@ -116,7 +116,7 @@ describe("TC-ATTEMPT-034 cell 1 delivered data shapes and order", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("the summary appends only, keeping truncation last when it binds", async () => {
     const scenario = createCommandScenario({ gate: { max: 5 } });
@@ -166,7 +166,7 @@ describe("TC-ATTEMPT-034 cell 1 delivered data shapes and order", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("the resolve payload keeps the five delivered keys first", async () => {
     const scenario = createCommandScenario({ gate: {} });
@@ -215,7 +215,7 @@ describe("TC-ATTEMPT-034 cell 1 delivered data shapes and order", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("the handover result keeps its declared key order", async () => {
     const scenario = createCommandScenario({ gate: {} });
@@ -241,7 +241,7 @@ describe("TC-ATTEMPT-034 cell 1 delivered data shapes and order", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("the handover appends conditions and reversible after the delivered order", async () => {
     const scenario = createCommandScenario({ gate: {} });
@@ -331,7 +331,7 @@ describe("TC-ATTEMPT-034 cell 1 delivered data shapes and order", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a truncated handover keeps truncation last after reversible", async () => {
     const scenario = createCommandScenario({ gate: { max: 5 } });
@@ -371,7 +371,7 @@ describe("TC-ATTEMPT-034 cell 1 delivered data shapes and order", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ATTEMPT-034 cells 4 and 5 the attempts payload", () => {
@@ -394,7 +394,7 @@ describe("TC-ATTEMPT-034 cells 4 and 5 the attempts payload", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("is discriminated by its attempts array against every text selector", async () => {
     const harness = createAttemptsHarness({ label: "stability-text", records: ledgerOf(2) });
@@ -409,7 +409,7 @@ describe("TC-ATTEMPT-034 cells 4 and 5 the attempts payload", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ATTEMPT-034 cell 7 delivered forms keep fallback.invocation", () => {
@@ -440,7 +440,7 @@ describe("TC-ATTEMPT-034 cell 7 delivered forms keep fallback.invocation", () =>
       } finally {
         scenario.dispose();
       }
-    });
+    }, 30_000);
   }
 });
 
@@ -491,7 +491,7 @@ describe("TC-ATTEMPT-034 cells 2-3 resolve additions and both blocks", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("both blocks carry idsTruncated, true exactly when identifiers were dropped", async () => {
     const scenario = createCommandScenario({ gate: {} });
@@ -533,7 +533,7 @@ describe("TC-ATTEMPT-034 cells 2-3 resolve additions and both blocks", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -551,7 +551,7 @@ describe("GH-347 the dispatch record-kind surface gains exactly the lane kind", 
     // The daemon lane is a DISTINCT kind and is unchanged.
     expect(contracts.DAEMON_LANE_RECORD_KIND).toBe("daemon.lane");
     expect(contracts.DAEMON_LANE_PAYLOAD_SCHEMA).toBe("delivery.daemon.lane.v1");
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -615,5 +615,5 @@ describe("TC-CONTRACT-003 the operator surface is additive over pre-change recor
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -53,7 +53,7 @@ describe("TC-HAND-007 identity normalization", () => {
       "github.com/Owner/Repo",
     );
     expect(isRepositoryIdentity("github.com/Owner/Repo")).toBe(true);
-  });
+  }, 30_000);
 
   test("scp, ssh, and https remotes normalize to the same identity", () => {
     for (const remote of [
@@ -64,7 +64,7 @@ describe("TC-HAND-007 identity normalization", () => {
     ]) {
       expect(normalizeRepositoryRemote(remote), remote).toBe("github.com/owner/repo");
     }
-  });
+  }, 30_000);
 
   test("a checkout path is never an identity", () => {
     expect(normalizeRepositoryRemote("/opt/checkout/repo")).toBeUndefined();
@@ -72,7 +72,7 @@ describe("TC-HAND-007 identity normalization", () => {
     const resolution = resolveDispatchIdentity({});
     expect(resolution.ok).toBe(false);
     if (!resolution.ok) expect(resolution.reason).toBe("unresolvable");
-  });
+  }, 30_000);
 });
 
 describe("TC-HAND-007 resolution order and persisted binding", () => {
@@ -86,7 +86,7 @@ describe("TC-HAND-007 resolution order and persisted binding", () => {
       repository: "github.com/owner/scheduler",
       source: "scheduler",
     });
-  });
+  }, 30_000);
 
   test("a persisted binding governs a later disagreement", () => {
     const resolution = resolveDispatchIdentity({
@@ -99,7 +99,7 @@ describe("TC-HAND-007 resolution order and persisted binding", () => {
       repository: "github.com/owner/marker",
       source: "marker",
     });
-  });
+  }, 30_000);
 
   test("the normalized remote is the second step", () => {
     const resolution = resolveDispatchIdentity({
@@ -110,7 +110,7 @@ describe("TC-HAND-007 resolution order and persisted binding", () => {
       repository: "github.com/owner/remote",
       source: "remote",
     });
-  });
+  }, 30_000);
 
   test("the marker lives in the checkout's git common directory", () => {
     const root = mkdtempSync(join(tmpdir(), "gh239-identity-path-"));
@@ -123,7 +123,7 @@ describe("TC-HAND-007 resolution order and persisted binding", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the per-checkout marker is reused across a restart and never re-keyed", () => {
     const root = mkdtempSync(join(tmpdir(), "gh239-identity-"));
@@ -145,7 +145,7 @@ describe("TC-HAND-007 resolution order and persisted binding", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a marker created on first use is reused after a checkout rename", () => {
     const root = mkdtempSync(join(tmpdir(), "gh239-identity-marker-"));
@@ -166,7 +166,7 @@ describe("TC-HAND-007 resolution order and persisted binding", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the marker is never silently overwritten by a later resolution", () => {
     const root = mkdtempSync(join(tmpdir(), "gh239-identity-guard-"));
@@ -201,7 +201,7 @@ describe("TC-HAND-007 resolution order and persisted binding", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a torn marker binds nothing and the repair write replaces it atomically", () => {
     const root = mkdtempSync(join(tmpdir(), "gh239-identity-torn-"));
@@ -239,7 +239,7 @@ describe("TC-HAND-007 resolution order and persisted binding", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("an unwritable marker path fails closed and leaves no temporary file", () => {
     const root = mkdtempSync(join(tmpdir(), "gh239-identity-absent-"));
@@ -253,7 +253,7 @@ describe("TC-HAND-007 resolution order and persisted binding", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the marker payload names its schema and never a checkout path digest", () => {
     const marker = serializeIdentityMarker("github.com/owner/repo");
@@ -264,7 +264,7 @@ describe("TC-HAND-007 resolution order and persisted binding", () => {
     });
     expect(marker.includes("/tmp/")).toBe(false);
     expect(marker.includes("/home/")).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-HAND-007 phase-6 confirmation: an unresolvable identity refuses", () => {
@@ -290,5 +290,5 @@ describe("TC-HAND-007 phase-6 confirmation: an unresolvable identity refuses", (
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

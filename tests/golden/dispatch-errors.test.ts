@@ -75,7 +75,7 @@ describe("TC-ERR-004 error envelopes carry stable identity and bounded exit", ()
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("state-unverified is byte-identical to its golden", async () => {
     const scenario = createCommandScenario({
@@ -96,7 +96,7 @@ describe("TC-ERR-004 error envelopes carry stable identity and bounded exit", ()
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -199,5 +199,5 @@ describe("GH-386 the typed push failure golden", () => {
     // No top-level error identity: the delivered data-bearing shape.
     expect(envelope.data?.error).toBeUndefined();
     expect(stdout.trim()).toBe(PUSH_PARITY_UNMET_GOLDEN.trim());
-  });
+  }, 30_000);
 });

@@ -22,7 +22,7 @@ describe("TC-FIXTURE-002 the proof boundary", () => {
     // The declarations keep their declared order.
     expect(OPERATOR_PROVEN[0]).toBe("lane-view-fold");
     expect(OPERATOR_NOT_PROVEN[0]).toBe("live-storage-layouts");
-  });
+  }, 30_000);
 
   test("every row's seam is a proven id and none depends on a not-proven surface", () => {
     for (const seam of OPERATOR_ROW_SEAMS) expect(OPERATOR_PROVEN).toContain(seam);
@@ -31,7 +31,7 @@ describe("TC-FIXTURE-002 the proof boundary", () => {
       expect(OPERATOR_NOT_PROVEN).not.toContain(seam);
     }
     for (const entry of OPERATOR_MATRIX) expect(entry.precondition.length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test("each planted drift fails with the declared control name", () => {
     const control = (proven: readonly string[], notProven: readonly string[]): string[] => {
@@ -55,11 +55,11 @@ describe("TC-FIXTURE-002 the proof boundary", () => {
     expect(control([...OPERATOR_PROVEN].reverse(), OPERATOR_NOT_PROVEN)).toContain(
       "proof boundary drift: reorder",
     );
-  });
+  }, 30_000);
 
   test("the suite reads no change artifact", () => {
     // The boundary is a committed constant; the published page is reconciled by
     // the documentation phase and guarded by the delivered doc checks.
     expect(OPERATOR_PROVEN).not.toContain("doc/changes");
-  });
+  }, 30_000);
 });

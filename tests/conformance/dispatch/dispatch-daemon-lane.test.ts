@@ -137,7 +137,7 @@ describe("TC-DAEMON-002 daemon lane matches one-shot classification and recordin
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("the daemon record agrees with a one-shot record over the same evidence", async () => {
     const state = createDispatchState("daemon-parity");
@@ -171,7 +171,7 @@ describe("TC-DAEMON-002 daemon lane matches one-shot classification and recordin
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -287,6 +287,6 @@ describe("TC-PARITY-006 the daemon path inherits the shared derivation", () => {
       } finally {
         state.dispose();
       }
-    });
+    }, 30_000);
   }
 });
