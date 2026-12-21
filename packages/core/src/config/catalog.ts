@@ -732,6 +732,21 @@ const COMPACTION_OVERRIDE_FIELD = {
   },
 } as const satisfies CatalogField;
 
+/**
+ * The typed `archive` branch (GH-546; AC-10).
+ *
+ * `archive.enabled` gates the post-landing archive tag (default true) and
+ * `archive.sign` requests a signed annotated tag (default false; an absent
+ * signer fails closed). Both keys resolve over the existing layers.
+ */
+const ARCHIVE_BRANCH = {
+  type: "object",
+  fields: {
+    enabled: { type: "boolean" },
+    sign: { type: "boolean" },
+  },
+} as const satisfies CatalogField;
+
 export const COMPACTION_BRANCH = {
   type: "object",
   fields: {
@@ -891,6 +906,7 @@ export const PRODUCTION_CATALOG = {
   daemon: DAEMON_BRANCH,
   coordinator: COORDINATOR_BRANCH,
   poll: POLL_BRANCH,
+  archive: ARCHIVE_BRANCH,
   compaction: COMPACTION_BRANCH,
 } as const satisfies ConfigCatalog;
 
