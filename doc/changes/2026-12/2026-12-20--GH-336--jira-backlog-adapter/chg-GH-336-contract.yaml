@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-336"
-revision: 29
-generatedBy: "contract path-sync@0.1.0"
+revision: 30
+generatedBy: "contract set@0.1.0"
 title: "Deliver the MCP-first Jira backlog adapter with configurable workflow mapping"
 kind: "feature"
 changeType: "feat"
@@ -426,6 +426,7 @@ work:
     - {path: "tests/conformance/support/fixtures.ts", reason: "Existing test or fixture references ParityRegisterEntry from an unchanged surface; this change leaves that identifier and its behavior unchanged."}
     - {path: "tests/fixtures/providers/conformance/parity/mutations.ts", reason: "Existing test or fixture references ParityCell from an unchanged surface; this change leaves that identifier and its behavior unchanged."}
     - {path: "tests/types/conformance-participation.type-test.ts", reason: "Existing test or fixture references ParityCell from an unchanged surface; this change leaves that identifier and its behavior unchanged."}
+    - {path: "doc/spec/features/feature-privacy-guard.md", reason: "Existing reference to the privacy.registry.v1 schema identifier from an unchanged surface; this change only adds one file-scoped allowlist entry for this capsule's events.jsonl without changing the registry schema or rule vocabulary."}
 flags:
   active: ["first-of-a-kind", "thin-coverage", "irreversible"]
   removed: []
