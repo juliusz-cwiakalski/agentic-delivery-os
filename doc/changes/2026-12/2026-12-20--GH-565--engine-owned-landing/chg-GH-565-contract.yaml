@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-565"
-revision: 50
-generatedBy: "contract set@0.1.0"
+revision: 51
+generatedBy: "contract path-sync@0.1.0"
 title: "Landing owned by the engine: land on a green verdict, wake the CEO for an open gate"
 kind: "feature"
 changeType: "feat"
@@ -411,6 +411,8 @@ work:
         - "tests/checks/dispatch-contract-invariance.test.ts"
         - "scripts/checks/privacy-literals.registry.json"
         - "tests/fixtures/privacy-literals/registry.ts"
+        - "doc/spec/features/feature-adapter-reference-behavior.md"
+        - "tests/structure/reference-behavior.test.ts"
       steps:
         - id: "PH-06-S01"
           action: "Reconcile the fifteen feature-*.md spec pages (merge-verify-deploy, verify-gates, workflow-family, owner-gate-sla, autonomous-delivery, loop-supervision, blockers, dispatch-engine, resident-daemon, config-layer, state-layer, result-contract, event-taxonomy, retro-pipeline, brief) with the landing.engine-owned default-false policy flag, landing classes and closed reasons, merge.landing-decision record kind/schema/prefix and routed counts 64/16, engine-owned ready landing and unfinished state, resident-daemon landing duty at daemon.heartbeat-cycle with bounded enumeration and mergeCodePath present while daemon imports no merge execution, the owner-audience q-landing wake observed on next Mode A status typed-questions iteration (engine-started session wake not delivered; OQ-05), held handoff to held-landing budget, retro window landingShadow comparison with closed ceoDecision mapping and agreement table, and unchanged error table."
