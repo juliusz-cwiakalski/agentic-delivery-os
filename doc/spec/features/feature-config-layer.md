@@ -352,7 +352,7 @@ The production catalog declares a typed landing branch with one boolean leaf:
 decisions only, no landing or wake), true enables engine-owned landing and the
 gate wake, and a non-boolean value is refused `config.value.invalid` at
 `landing.engine-owned`. The landing branch contributes exactly one operator key
-so the operator configuration key count is 139; no other configuration key or
+so the operator configuration key count is 141; no other configuration key or
 branch is added. See [Merge and Verify Deploy](feature-merge-verify-deploy.md).
 
 ## The verify configuration branch
