@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-546"
-revision: 30
+revision: 31
 generatedBy: "contract set@0.1.0"
 title: "Archive each landed change as an annotated git tag (archive/<date>/<ref>) composed from the message templates"
 kind: "feature"
@@ -230,7 +230,7 @@ work:
       executor: "acceptance-author"
     - id: "PH-02"
       title: "Add archive message template and config keys"
-      goal: "Add the tag channel, archive.tag operation kind, archive.tag.v1 shipped template, tag-name subject grammar, tag message trailer vocabulary and typed landing facts with fixtures, and declare the archive config branch archive.enabled default true and archive.sign default false before compaction; resolve both keys over the existing layers with origins naming the disabling layer, regenerate config artifacts through typecheck, and extend the base-green message and config suites in place so PH-02 verifies all message and config commands plus typecheck."
+      goal: "Add the tag channel, archive.tag operation kind, archive.tag.v1 shipped template, raw tag-name subject, 'Archive of <changeRef>' heading with eleven ordered tag fields, repeatable one-line-per-step Steps rendering, tag-channel tagLineMax 120 wrapping/continuation rules, tag message trailer vocabulary and typed landing facts with landing.* paths and a multi-step long-value fixture, and declare the archive config branch archive.enabled default true and archive.sign default false before compaction; resolve both keys over the existing layers with origins naming the disabling layer, regenerate config artifacts through typecheck, and extend the base-green message and config suites in place so PH-02 verifies all message and config commands plus typecheck."
       criteria: ["AC-03", "AC-09", "AC-10"]
       paths:
         - "packages/core/src/contracts/message.ts"
@@ -262,6 +262,7 @@ work:
         - "tests/structure/config-contract.test.ts"
         - "tests/checks/config-default-positions.test.ts"
         - "tests/acceptance/compaction-boundary.acceptance.test.ts"
+        - "packages/core/src/messages/references.ts"
       steps:
         - id: "PH-02-S01"
           action: "Add archive: {type: object, fields: {enabled: boolean, sign: boolean}} to PRODUCTION_CATALOG in packages/core/src/config/catalog.ts before compaction and archive: {enabled: true, sign: false} to PRODUCTION_DEFAULTS in packages/core/src/config/defaults.ts; rely on existing resolver origin tracking so ConfigNodeOrigins records the layer for archive.enabled and archive.sign; run pnpm typecheck so core build regenerates packages/core/dist/config artifacts."
@@ -282,7 +283,7 @@ work:
             - "tests/acceptance/compaction-boundary.acceptance.test.ts"
           verify: [{cite: "cmd-config-schema"}, {cite: "cmd-config-resolver"}, {cite: "cmd-config-positions"}, {cite: "cmd-config-contract"}]
         - id: "PH-02-S03"
-          action: "In packages/core/src/contracts/message.ts, packages/core/src/messages/operation-kinds.ts, registry.ts and context.ts add MESSAGE_CHANNELS tag, operation kind archive.tag, MESSAGE_OPERATION_CHANNELS archive.tag -> [tag], archive domain area names, tag message trailer keys (Change-Ref, Title, Branch, Branch-Head, Base, Squash, Request, Merged-At, Change-Folder, Steps, Commits), ArchiveTagPayload and the optional typed landing facts on MessageContext; register shipped template archive.tag.v1 whose subject renders the archive tag name and whose body/trailers render the tag message from landing facts; add tests/fixtures/message/contexts/archive.tag.json and rendered/archive.tag.md."
+          action: "In packages/core/src/contracts/message.ts, packages/core/src/messages/operation-kinds.ts, registry.ts, context.ts and references.ts add MESSAGE_CHANNELS tag, MESSAGE_GLOBAL_LIMITS.tagLineMax=120, operation kind archive.tag, MESSAGE_OPERATION_CHANNELS archive.tag -> [tag], tag message trailer keys Change-Ref, Title, Branch, Branch-Head, Base, Squash, Request, Merged-At, Change-Folder, Steps, Commits, ArchiveTagPayload, optional typed landing facts on MessageContext with tagName, squashSha, baseSha, mergedHeadSha, mergedAt, branch, changeFolder, steps ({stepId,sha}) and commitCount, and the landing.* path catalog entries; register shipped template archive.tag.v1 (limits lineMax 120, subjectMax 120) whose subject renders landing.tagName raw without type(area) prefix or truncation, whose body carries the heading paragraph 'Archive of <changeRef>', and whose trailers render the eleven fields in ticket order with repeatable Steps emitting one 'Steps: <stepId> <sha>' line per step; add tests/fixtures/message/contexts/archive.tag.json with at least three step entries and a long field value and rendered/archive.tag.md matching the exact rendered bytes."
           paths:
             - "packages/core/src/contracts/message.ts"
             - "packages/core/src/messages/operation-kinds.ts"
@@ -290,17 +291,19 @@ work:
             - "packages/core/src/messages/context.ts"
             - {path: "tests/fixtures/message/contexts/archive.tag.json", edit: "add"}
             - {path: "tests/fixtures/message/rendered/archive.tag.md", edit: "add"}
+            - "packages/core/src/messages/references.ts"
           verify: [{cite: "cmd-msg-registry"}, {cite: "cmd-msg-context"}, {cite: "cmd-typecheck"}]
         - id: "PH-02-S04"
-          action: "Update packages/core/src/messages/validate.ts, render.ts and layers.ts for the tag channel: subject is the rendered archive tag name matching archive/<YYYY-MM-DD>/<ref>(-N)?, require Change-Ref equal to the change ref and the declared tag message fields, keep conventional header/Refs rules for commit/pr/squash channels, keep layered resolution and message show --effective --layers behavior for archive.tag in packages/cli/src/commands/message.ts."
+          action: "Update packages/core/src/messages/validate.ts, render.ts, layers.ts and references.ts for the tag channel: emit subject = landing.tagName alone with no conventional prefix/truncation; compose the annotated tag message as body plus blank line plus trailer lines without the subject/tag-name line and without auto-prepending Refs; render repeatable Steps as one line per step never concatenated; validate tag-name grammar archive/<YYYY-MM-DD>/<ref>(-N)?, require Change-Ref equal to changeRef and all eleven tag fields, refuse unknown/empty fields, and enforce min(template.limits.lineMax, MESSAGE_GLOBAL_LIMITS.tagLineMax=120) on tag body/field/continuation lines instead of trailerLineMax 100 with long field values wrapped at word boundaries onto two-space-indented continuation lines; keep commit/pr/squash header/Refs/trailerLineMax rules unchanged and keep message show --effective --layers behavior for archive.tag in packages/cli/src/commands/message.ts."
           paths:
             - "packages/core/src/messages/validate.ts"
             - "packages/core/src/messages/render.ts"
             - "packages/core/src/messages/layers.ts"
             - "packages/cli/src/commands/message.ts"
+            - "packages/core/src/messages/references.ts"
           verify: [{cite: "cmd-msg-render"}, {cite: "cmd-msg-validation"}, {cite: "cmd-msg-command"}]
         - id: "PH-02-S05"
-          action: "Extend the existing base-green message suites in place with GH-546 cases for message show archive.tag layers precedence (product and repository-committed), archive.tag.v1 rendering from landing facts, tag-channel validation refusals, context fixture and registry coverage; update pinned message tests where the channel/operation/template sets moved."
+          action: "Extend the existing base-green message suites in place with GH-546 cases for archive.tag layered precedence, archive.tag.v1 rendering from a landing context with at least three steps and a long wrapped field, tag-channel validation refusals and accepted continuation/101-120-char lines, context/registry fixture round-trip; update pinned message tests where channel/operation/template/trailer sets moved."
           paths:
             - "tests/behaviour/message-command.test.ts"
             - "tests/behaviour/message-context.test.ts"
@@ -319,8 +322,8 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Add archive-tag adapter and capsule event"
-      goal: "Append archive-tag as the eleventh closed adapter operation with GitHub and GitLab archiveTag create/read-back implementations using the landing credential and a provider-unsupported Jira gap; move capability, transport, parity, control and conformance-flow/runner pins to eleven operations and thirty-three parity cells; advance the capsule contract to delivery.capsule.event.v5 accepting v1-v4, adding archive.created as the seventeenth kind, archive as the eighth writer and closed payload fields without effect-kind, state-file or dependency growth."
-      criteria: ["AC-11", "AC-12"]
+      goal: "Append archive-tag as the eleventh closed adapter operation with GitHub and GitLab archiveTag create/read-back implementations using the landing credential and a provider-unsupported Jira gap; declare the non-closed LandedRequestDiscoveryPort with LandedRequest/LandedRequestPage and implement listLandedRequestsSince on GitHub and GitLab clients with normalization, merged_at >= since filtering, provider request shapes and 100-per-page/10-page bounds without adding an adapter operation; move capability, transport, parity, control and conformance-flow/runner pins to eleven operations and sixteen ordered steps with thirty-three parity cells; advance the capsule contract to delivery.capsule.event.v5 accepting v1-v4, adding archive.created as seventeenth kind, archive as eighth writer and closed payload fields without effect-kind, state-file or dependency growth, and move every operation/capsule pinned consumer."
+      criteria: ["AC-11", "AC-12", "AC-13"]
       paths:
         - "packages/core/src/contracts/adapter-capabilities.ts"
         - "packages/core/src/contracts/ports.ts"
@@ -373,9 +376,22 @@ work:
         - "tests/behaviour/capsule-reader.test.ts"
         - "tests/conformance/capsule-events.test.ts"
         - "tests/types/capsule.type-test.ts"
+        - "packages/adapters/src/github/normalize.ts"
+        - "packages/adapters/src/gitlab/normalize.ts"
+        - "tests/behaviour/providers/gitlab-provider-shapes.test.ts"
+        - "tests/checks/error-table-sync.test.ts"
+        - "tests/structure/provider-surface.test.ts"
+        - "tests/structure/registration-participation.test.ts"
+        - "tests/structure/closeout-milestone-contract.test.ts"
+        - "tests/structure/closeout-contract.test.ts"
+        - "tests/structure/reference-behavior.test.ts"
+        - "tests/fixtures/events/state-additivity-baseline.json"
+        - "tests/structure/event-state-additivity.test.ts"
+        - "tests/structure/supervision-additivity.test.ts"
+        - "tests/structure/cross-repository-contract.test.ts"
       steps:
         - id: "PH-03-S01"
-          action: "Append archive-tag to ADAPTER_OPERATIONS in packages/core/src/contracts/adapter-capabilities.ts without reordering the prior ten; add archive tag request/outcome types to packages/core/src/contracts/ports.ts and archive outcome/report types to merge.ts; update GitHub capabilities/client and CLI transport, GitLab capabilities/client and Jira capabilities; implement GitHub Git Data API annotated tag object/ref create and read-back and GitLab repository tags create and read-back using the landing credential, with same-target no-op, conflicting-target refusal and failed read-back refusal."
+          action: "Append archive-tag to ADAPTER_OPERATIONS in packages/core/src/contracts/adapter-capabilities.ts without reordering the prior ten; add archive tag request/outcome types plus non-closed LandedRequestDiscoveryPort with LandedRequest/LandedRequestPage/listLandedRequestsSince types and ARCHIVE_BACKFILL_PAGE_SIZE=100 and ARCHIVE_BACKFILL_MAX_PAGES=10 constants to packages/core/src/contracts/ports.ts and export them from contracts/index.ts, and add archive outcome/report types to merge.ts; update GitHub capabilities/client and CLI transport, GitLab capabilities/client and Jira capabilities; implement GitHub Git Data API annotated tag object/ref create and read-back and GitLab repository tags create and read-back using the landing credential, with same-target no-op, conflicting-target refusal and failed read-back refusal; implement GithubClient.listLandedRequestsSince and GitLabClient.listLandedRequestsSince with normalize.ts mapping, state=closed pulls / state=merged MRs requests, merged_at >= since filtering, change ref/branch parsing and perPage/page bounds; update github-collection.test.ts and gitlab-provider-shapes.test.ts (GitLab client member set now includes archiveTag and listLandedRequestsSince) with base-green discovery/request-shape cases."
           paths:
             - "packages/core/src/contracts/adapter-capabilities.ts"
             - "packages/core/src/contracts/ports.ts"
@@ -387,9 +403,12 @@ work:
             - "packages/adapters/src/gitlab/capabilities.ts"
             - "packages/adapters/src/gitlab/client.ts"
             - "packages/adapters/src/jira/capabilities.ts"
-          verify: [{cite: "cmd-provider-capabilities"}, {cite: "cmd-github-landing"}, {cite: "cmd-gitlab-landing"}, {cite: "cmd-typecheck"}]
+            - "packages/adapters/src/github/normalize.ts"
+            - "packages/adapters/src/gitlab/normalize.ts"
+            - "tests/behaviour/providers/gitlab-provider-shapes.test.ts"
+          verify: [{cite: "cmd-provider-capabilities"}, {cite: "cmd-github-landing"}, {cite: "cmd-gitlab-landing"}, {cite: "cmd-typecheck"}, {cite: "cmd-provider-discovery"}]
         - id: "PH-03-S02"
-          action: "Update packages/testkit/src/conformance flows, runner, parity, coverage, types and participation so the three flows have seventeen ordered steps covering all twelve operations including archive-tag and parity/control matrices have thirty-three cells (eleven per column); update tests/fixtures/ports capabilities and v1-contract-inventory and provider conformance/control/parity/tenant/route fixtures; keep existing flow ids and prior operation order."
+          action: "Update packages/testkit/src/conformance flows, runner, parity, coverage, types and participation so the three flows have sixteen ordered steps covering all eleven closed operations including archive-tag and parity/control matrices have thirty-three cells (eleven per column); update tests/fixtures/ports capabilities and v1-contract-inventory and provider conformance/control/parity/tenant/route fixtures; update pinned operation-count consumers: error-table-sync (eleven operation rows), provider-surface (supported list appends archive-tag), registration-participation (ADAPTER_OPERATIONS list appends archive-tag), closeout-milestone-contract (length 11 and appended last), closeout-contract (length 11 with prior indexes preserved) and reference-behavior (archive-tag reference row and dynamic row counts); keep existing flow ids and prior operation order."
           paths:
             - "packages/testkit/src/conformance/flows.ts"
             - "packages/testkit/src/conformance/runner.ts"
@@ -409,9 +428,15 @@ work:
             - "tests/fixtures/providers/conformance/control/tenant.json"
             - "tests/fixtures/providers/github/transport-parity-routes.json"
             - "tests/fixtures/providers/gitlab/transport-parity-routes.json"
-          verify: [{cite: "cmd-conformance-coverage"}, {cite: "cmd-adapter-consumers"}, {cite: "cmd-parity-gate"}, {cite: "cmd-port-inventory"}]
+            - "tests/checks/error-table-sync.test.ts"
+            - "tests/structure/provider-surface.test.ts"
+            - "tests/structure/registration-participation.test.ts"
+            - "tests/structure/closeout-milestone-contract.test.ts"
+            - "tests/structure/closeout-contract.test.ts"
+            - "tests/structure/reference-behavior.test.ts"
+          verify: [{cite: "cmd-conformance-coverage"}, {cite: "cmd-adapter-consumers"}, {cite: "cmd-parity-gate"}, {cite: "cmd-port-inventory"}, {cite: "cmd-operation-pins"}]
         - id: "PH-03-S03"
-          action: "Advance packages/core/src/contracts/capsule.ts to delivery.capsule.event.v5 with CAPSULE_V4_SCHEMA_ID, accepted ids v1..v5, archive.created as seventeenth kind, archive as eighth writer and closed archive.created payload required outcome and optional tagName,targetSha,layer,findingClass,path,reason,commitCount; update packages/core/src/domain/capsule.ts and packages/adapters/src/file/capsule.ts for v5 reading and archive writer; extend base-green capsule/additivity/provider/conformance suites and fixtures with GH-546 cases."
+          action: "Advance packages/core/src/contracts/capsule.ts to delivery.capsule.event.v5 with CAPSULE_V4_SCHEMA_ID, accepted ids v1..v5, archive.created as seventeenth kind, archive as eighth writer and closed archive.created payload required outcome and optional tagName,targetSha,layer,findingClass,path,reason,commitCount; update packages/core/src/domain/capsule.ts and packages/adapters/src/file/capsule.ts for v5 reading and archive writer; update capsule v4 constant/count pins in capsule-contract, t5-additive-rollback, event-state-additivity, supervision-additivity, cross-repository-contract and tests/fixtures/events/state-additivity-baseline.json (add capsule.ts:CAPSULE_V4_SCHEMA_ID and move CAPSULE_SCHEMA_ID to delivery.capsule.event.v5), update event-additivity-inventory expectation for archive.created beyond baseline plus gate.run, and extend base-green capsule/additivity/provider/conformance suites and fixtures with GH-546 cases."
           paths:
             - "packages/core/src/contracts/capsule.ts"
             - "packages/core/src/domain/capsule.ts"
@@ -436,15 +461,19 @@ work:
             - "tests/conformance/parity-gate.test.ts"
             - "tests/conformance/mock-conformance.test.ts"
             - "tests/conformance/control-registration.test.ts"
-          verify: [{cite: "cmd-capsule-contract"}, {cite: "cmd-event-additivity"}, {cite: "cmd-t5-rollback"}, {cite: "cmd-provider-capabilities"}, {cite: "cmd-github-landing"}, {cite: "cmd-gitlab-landing"}, {cite: "cmd-conformance-coverage"}, {cite: "cmd-capsule-reader"}, {cite: "cmd-capsule-conformance"}]
-      verify: [{cite: "cmd-provider-capabilities"}, {cite: "cmd-github-landing"}, {cite: "cmd-gitlab-landing"}, {cite: "cmd-conformance-coverage"}, {cite: "cmd-adapter-consumers"}, {cite: "cmd-parity-gate"}, {cite: "cmd-port-inventory"}, {cite: "cmd-capsule-contract"}, {cite: "cmd-event-additivity"}, {cite: "cmd-t5-rollback"}, {cite: "cmd-capsule-reader"}, {cite: "cmd-capsule-conformance"}, {cite: "cmd-typecheck"}]
+            - "tests/fixtures/events/state-additivity-baseline.json"
+            - "tests/structure/event-state-additivity.test.ts"
+            - "tests/structure/supervision-additivity.test.ts"
+            - "tests/structure/cross-repository-contract.test.ts"
+          verify: [{cite: "cmd-capsule-contract"}, {cite: "cmd-event-additivity"}, {cite: "cmd-t5-rollback"}, {cite: "cmd-provider-capabilities"}, {cite: "cmd-github-landing"}, {cite: "cmd-gitlab-landing"}, {cite: "cmd-conformance-coverage"}, {cite: "cmd-capsule-reader"}, {cite: "cmd-capsule-conformance"}, {cite: "cmd-capsule-pins"}]
+      verify: [{cite: "cmd-provider-capabilities"}, {cite: "cmd-github-landing"}, {cite: "cmd-gitlab-landing"}, {cite: "cmd-conformance-coverage"}, {cite: "cmd-adapter-consumers"}, {cite: "cmd-parity-gate"}, {cite: "cmd-port-inventory"}, {cite: "cmd-capsule-contract"}, {cite: "cmd-event-additivity"}, {cite: "cmd-t5-rollback"}, {cite: "cmd-capsule-reader"}, {cite: "cmd-capsule-conformance"}, {cite: "cmd-typecheck"}, {cite: "cmd-provider-discovery"}, {cite: "cmd-capsule-pins"}]
       dependsOn: ["PH-02"]
       handover:
         required: false
         nextInputs: []
     - id: "PH-04"
       title: "Land changes with archive tags and retry/backfill"
-      goal: "A pure archive domain module names tags archive/<YYYY-MM-DD>/<changeRef> with UTC landing date and -2/-3 same-day suffixes, renders tag messages through the effective template, filters archive/** and builds the landing context; the merge primitive verifies squash, scans every branch commit with the delivered secret patterns, honours archive.enabled with the disabling layer named, renders and creates the annotated tag through the archive-tag adapter with landing actor tagger identity and read-back before branch deletion, handles credential hits with no tag/kept branch/typed outcome/owner blocker, sign fail-closed, idempotent rerun and conflict refusal, records archive.created on the change event log and the typed outcome/postLanding archive-tag step in the merge report; the new archive CLI family exposes retry <ref> and backfill --since <date or ref> dry-run by default with --apply, appended as the forty-fourth prompt-required family with help and m6 reference page; existing merge, provider, help and inventory suites extend in place."
+      goal: "A pure archive domain module names tags archive/<YYYY-MM-DD>/<changeRef> with UTC landing date and -2/-3 suffixes only when the exact tag name already exists (distinct refs stay unsuffixed) and renders the heading plus ordered fields through the effective tag template; the merge primitive verifies squash, scans every branch commit with the delivered secret patterns, honours archive.enabled with the disabling layer named, renders and creates the annotated tag through archive-tag with landing actor tagger identity and read-back before branch deletion, handles credential hits with no tag/kept branch/typed outcome/owner blocker, sign fail-closed, idempotent rerun and conflict refusal, records archive.created through the production-wired appendArchiveEvent port and publishes the owner blocker through the changeArm/runChangeWrite open-items port, and records postLanding archive-tag/branch-deletion/closeout-ready plus typed archive outcomes on MergeReport and MergeTransactionRecord; the archive CLI family exposes retry <ref> and backfill --since <date or ref> dry-run by default with --apply over the LandedRequestDiscoveryPort bounded provider discovery, appended as the forty-fourth prompt-required family with help, m6 reference page, pageFor branch, fixtures and pinned family/mounting/merge/current-truth consumers moved to 44 families with archive last and doctor before archive."
       criteria: ["AC-01", "AC-02", "AC-04", "AC-05", "AC-06", "AC-13", "AC-15", "AC-16"]
       paths:
         - {path: "packages/core/src/domain/archive.ts", edit: "add"}
@@ -481,9 +510,48 @@ work:
         - "tests/checks/provider-alias-baseline.test.ts"
         - "tests/structure/inventory.json"
         - "tests/structure/content-inventory.test.ts"
+        - "tests/behaviour/merge-convergence.test.ts"
+        - "tests/structure/merge-contract.test.ts"
+        - "scripts/checks/help-guide-coverage.ts"
+        - "scripts/checks/forbidden-literals.registry.json"
+        - "tests/fixtures/events/mount-mutants.ts"
+        - "tests/fixtures/metrics/mounting.ts"
+        - "tests/fixtures/supervise/mounting.ts"
+        - "tests/checks/reference-page-parity.test.ts"
+        - "tests/checks/install-conformance-mutants.test.ts"
+        - "tests/checks/install-migration-retirement.test.ts"
+        - "tests/checks/obligation-family-surface.test.ts"
+        - "tests/checks/provider-entrypoint-reachability.test.ts"
+        - "tests/checks/contract-lifecycle-name.test.ts"
+        - "tests/checks/dispatch-reserved-word.test.ts"
+        - "tests/checks/event-mount-guards.test.ts"
+        - "tests/checks/steer-mutants.test.ts"
+        - "tests/behaviour/board-help.test.ts"
+        - "tests/behaviour/ceremony-cli.test.ts"
+        - "tests/behaviour/entrypoint-two-bins.test.ts"
+        - "tests/behaviour/entrypoint-composition.test.ts"
+        - "tests/behaviour/events-mount-help.test.ts"
+        - "tests/behaviour/install-family-surface.test.ts"
+        - "tests/behaviour/repos-help.test.ts"
+        - "tests/behaviour/state-service-spec-current-truth.test.ts"
+        - "tests/behaviour/workflow-reopen-reason.test.ts"
+        - "tests/structure/cli-edge-seam.test.ts"
+        - "tests/structure/dispatch-help-inventory.test.ts"
+        - "tests/structure/board-mounting.test.ts"
+        - "tests/structure/daemon-production-composition.test.ts"
+        - "tests/structure/dispatch-attempts-composition.test.ts"
+        - "tests/structure/entrypoint-bin.test.ts"
+        - "tests/structure/events-production-composition.test.ts"
+        - "tests/structure/install-conformance.test.ts"
+        - "tests/structure/loop-production-composition.test.ts"
+        - "tests/structure/loop-production-session.test.ts"
+        - "tests/structure/metrics-mounting.test.ts"
+        - "tests/structure/provider-mounting.test.ts"
+        - "tests/structure/steer-mounting.test.ts"
+        - "tests/structure/supervision-mounting.test.ts"
       steps:
         - id: "PH-04-S01"
-          action: "Create packages/core/src/domain/archive.ts with pure tag-name derivation (archive/<UTC YYYY-MM-DD>/<changeRef>, -2/-3 collision suffix over existing tags), landing context builder from landing facts including step commits and commit count, template render invocation, archive tag consumer helpers (ARCHIVE_TAG_PREFIX, ARCHIVE_TAG_EXCLUDE_GLOB='archive/**', isArchiveTag) and typed outcome mapping; export via domain/index.ts and core/index.ts; update tests/structure/inventory.json and content-inventory allowances; extend commit-safety/secret-scan to scan branch commit patches using SECRET_CONTENT_PATTERNS and SECRET_FILENAME_PATTERNS."
+          action: "Create packages/core/src/domain/archive.ts with pure tag-name derivation (archive/<UTC YYYY-MM-DD>/<changeRef>, -2/-3 suffix only when that exact tag name already exists for a same-change relanding or exact collision, distinct refs unsuffixed, never moving tags), landing context builder from landing facts including at least three step commits and commit count, template render invocation for the tag channel message layout, archive tag consumer helpers (ARCHIVE_TAG_PREFIX, ARCHIVE_TAG_EXCLUDE_GLOB='archive/**', isArchiveTag) and typed outcome mapping; export via domain/index.ts and core/index.ts; update tests/structure/inventory.json and content-inventory allowances and expected exports; extend commit-safety/secret-scan to scan branch commit patches using SECRET_CONTENT_PATTERNS and SECRET_FILENAME_PATTERNS."
           paths:
             - {path: "packages/core/src/domain/archive.ts", edit: "add"}
             - "packages/core/src/domain/index.ts"
@@ -494,7 +562,7 @@ work:
             - "tests/behaviour/commit-safety.test.ts"
           verify: [{cite: "cmd-content-inventory"}, {cite: "cmd-commit-safety"}, {cite: "cmd-typecheck"}]
         - id: "PH-04-S02"
-          action: "Wire archive into packages/core/src/domain/merge-transaction.ts, contracts/merge.ts and contracts/ports.ts: after verified landing and before branch deletion scan every branch commit through injected port (finding -> no tag, keep branch, typed refused outcome, publish owner blocker), resolve archive.enabled/sign with config origins from merge config, render tag name/message from effective template and landing facts, create/read-back annotated tag through injected archive-tag port with tagger = landing actor identity (signer seam required when archive.sign true else fail closed), handle disabled (skip tag, delete branch as today, report disabling layer), failure (keep branch, typed outcome), idempotent same-target no-op and conflicting target refusal, delete branch only after tag ok, append archive.created to change events via event port, add postLanding archive-tag step before branch-deletion and typed archive outcome to MergeReport; update CLI merge command/edge/production merge text and fixtures; keep golden/refusal shapes and add GH-546 cases in merge-landing, merge-production-composition and determinism/taxonomy suites."
+          action: "Wire archive into packages/core/src/domain/merge-transaction.ts, contracts/merge.ts and contracts/ports.ts: add MergeTransactionPorts members appendArchiveEvent and publishOwnerBlocker; production.ts wires appendArchiveEvent to changeCapsule.append (CapsuleProducerPort.append / CapsuleFileRuntime.append) appending <changeFolder>/events.jsonl under writer archive and kind archive.created, and wires publishOwnerBlocker through changeArm and runChangeWrite open-items questions transaction (same path as blockers publish --question, ChangeArmRuntime, chg-<ref>-open-items.yaml); edge.ts and merge fixtures supply both ports and missing ports fail closed before any tag or branch deletion. After verified landing and before branch deletion scan every branch commit through injected port (finding -> no tag, keep branch, typed refused outcome, publish owner blocker), resolve archive.enabled/sign with config origins from merge config, render tag name/message from effective template and landing facts, create/read-back annotated tag through injected archive-tag port with tagger = landing actor identity (signer seam required when archive.sign true else fail closed), handle disabled (skip tag, delete branch as today, report disabling layer), failure (keep branch, typed outcome), idempotent same-target no-op and conflicting target refusal, delete branch only after tag ok, record archive.created via appendArchiveEvent, set MERGE_POST_LANDING_STEP_IDS to [archive-tag, branch-deletion, closeout-ready], add the optional additive typed archive outcome to MergeReport and MergeTransactionRecord; update merge-convergence.test.ts expected three-step postLanding arrays, merge-contract.test.ts MergeTransactionRecord key pin, CLI merge command/edge/production merge text and fixtures; keep golden/refusal shapes and add GH-546 cases in merge-landing, merge-production-composition and determinism/taxonomy suites."
           paths:
             - "packages/core/src/domain/merge-transaction.ts"
             - "packages/core/src/contracts/merge.ts"
@@ -512,9 +580,11 @@ work:
             - "tests/fixtures/merge/golden/success-scripted.json"
             - "tests/fixtures/merge/harness.ts"
             - "tests/fixtures/merge/production-composition.ts"
-          verify: [{cite: "cmd-merge-landing"}, {cite: "cmd-merge-production"}]
+            - "tests/behaviour/merge-convergence.test.ts"
+            - "tests/structure/merge-contract.test.ts"
+          verify: [{cite: "cmd-merge-landing"}, {cite: "cmd-merge-production"}, {cite: "cmd-merge-pins"}]
         - id: "PH-04-S03"
-          action: "Add packages/cli/src/commands/archive.ts and packages/cli/src/output/archive-text.ts, wire the archive command definition in packages/cli/src/edge.ts and packages/cli/src/production.ts, append archive after doctor in packages/cli/src/help/prompt-required-commands.ts with help rows in packages/cli/src/help.ts, add doc/planning/oss-tooling/milestones/m6/commands/archive.md, update tests/fixtures/help-guide/coverage.json and tests/fixtures/entrypoint/alias-baseline.json; implement archive retry <ref> (complete failed tag create/read-back on merged head, never move existing tag) and archive backfill --since <date or ref> [--apply] (dry-run default, archive only landed requests whose merged head resolves, skip same-target existing tags); extend entrypoint-help, contract-prompt, help-guide and provider-alias baseline tests with GH-546 cases."
+          action: "Add packages/cli/src/commands/archive.ts and packages/cli/src/output/archive-text.ts, wire the archive command definition in packages/cli/src/edge.ts and packages/cli/src/production.ts, append archive after doctor in packages/cli/src/help/prompt-required-commands.ts with help rows in packages/cli/src/help.ts, add doc/planning/oss-tooling/milestones/m6/commands/archive.md and register it in scripts/checks/forbidden-literals.registry.json, add the archive branch in scripts/checks/help-guide-coverage.ts pageFor returning the M6 page; update tests/fixtures/help-guide/coverage.json, tests/fixtures/entrypoint/alias-baseline.json, tests/fixtures/events/mount-mutants.ts (add archive after doctor), tests/fixtures/metrics/mounting.ts (add archive to MOUNTED_FAMILIES, move 43 pins/stale regex to 44) and tests/fixtures/supervise/mounting.ts (add archive); update all pinned 44-family/last-family consumers in phase paths to 44 rows/families with archive last, doctor -2, evidence -3, message -4 and update literal counts in reference-page-parity, install-conformance-mutants (count 44), install-migration-retirement, obligation-family-surface, provider-entrypoint-reachability, contract-lifecycle-name, dispatch-reserved-word, event-mount-guards, steer-mutants, board/ceremony/entrypoint-two-bins/entrypoint-composition/events-mount-help/install-family-surface/repos/state-service-spec-current-truth/workflow-reopen-reason help tests, and cli-edge-seam/board-mounting/daemon-production-composition/dispatch-attempts-composition/entrypoint-bin/events-production-composition/install-conformance/loop-production-composition/loop-production-session/metrics-mounting/provider-mounting/steer-mounting/supervision-mounting tests; wire LandedRequestDiscoveryPort from the active GitHub/GitLab client into archive production composition; implement archive retry <ref> (complete failed tag create/read-back on merged head, never move existing tag) and archive backfill --since <date or ref> [--apply] over the bounded discovery port (dry-run default, resolve each merged head through the git seam, archive only resolved parsed-ref requests, skip unresolved/unparseable/same-target entries, fail closed on discovery errors, never move tags); extend entrypoint-help, contract-prompt, help-guide and provider-alias baseline tests with GH-546 cases."
           paths:
             - {path: "packages/cli/src/commands/archive.ts", edit: "add"}
             - {path: "packages/cli/src/output/archive-text.ts", edit: "add"}
@@ -529,15 +599,52 @@ work:
             - "tests/checks/contract-prompt-inventory.test.ts"
             - "tests/checks/help-guide-coverage.test.ts"
             - "tests/checks/provider-alias-baseline.test.ts"
-          verify: [{cite: "cmd-entrypoint-help"}, {cite: "cmd-contract-prompt"}, {cite: "cmd-help-guide"}, {cite: "cmd-provider-alias"}]
-      verify: [{cite: "cmd-merge-landing"}, {cite: "cmd-merge-production"}, {cite: "cmd-commit-safety"}, {cite: "cmd-content-inventory"}, {cite: "cmd-entrypoint-help"}, {cite: "cmd-contract-prompt"}, {cite: "cmd-help-guide"}, {cite: "cmd-provider-alias"}, {cite: "cmd-typecheck"}]
+            - "scripts/checks/help-guide-coverage.ts"
+            - "scripts/checks/forbidden-literals.registry.json"
+            - "tests/fixtures/events/mount-mutants.ts"
+            - "tests/fixtures/metrics/mounting.ts"
+            - "tests/fixtures/supervise/mounting.ts"
+            - "tests/checks/reference-page-parity.test.ts"
+            - "tests/checks/install-conformance-mutants.test.ts"
+            - "tests/checks/install-migration-retirement.test.ts"
+            - "tests/checks/obligation-family-surface.test.ts"
+            - "tests/checks/provider-entrypoint-reachability.test.ts"
+            - "tests/checks/contract-lifecycle-name.test.ts"
+            - "tests/checks/dispatch-reserved-word.test.ts"
+            - "tests/checks/event-mount-guards.test.ts"
+            - "tests/checks/steer-mutants.test.ts"
+            - "tests/behaviour/board-help.test.ts"
+            - "tests/behaviour/ceremony-cli.test.ts"
+            - "tests/behaviour/entrypoint-two-bins.test.ts"
+            - "tests/behaviour/entrypoint-composition.test.ts"
+            - "tests/behaviour/events-mount-help.test.ts"
+            - "tests/behaviour/install-family-surface.test.ts"
+            - "tests/behaviour/repos-help.test.ts"
+            - "tests/behaviour/state-service-spec-current-truth.test.ts"
+            - "tests/behaviour/workflow-reopen-reason.test.ts"
+            - "tests/structure/cli-edge-seam.test.ts"
+            - "tests/structure/dispatch-help-inventory.test.ts"
+            - "tests/structure/board-mounting.test.ts"
+            - "tests/structure/daemon-production-composition.test.ts"
+            - "tests/structure/dispatch-attempts-composition.test.ts"
+            - "tests/structure/entrypoint-bin.test.ts"
+            - "tests/structure/events-production-composition.test.ts"
+            - "tests/structure/install-conformance.test.ts"
+            - "tests/structure/loop-production-composition.test.ts"
+            - "tests/structure/loop-production-session.test.ts"
+            - "tests/structure/metrics-mounting.test.ts"
+            - "tests/structure/provider-mounting.test.ts"
+            - "tests/structure/steer-mounting.test.ts"
+            - "tests/structure/supervision-mounting.test.ts"
+          verify: [{cite: "cmd-entrypoint-help"}, {cite: "cmd-contract-prompt"}, {cite: "cmd-help-guide"}, {cite: "cmd-provider-alias"}, {cite: "cmd-family-pins"}, {cite: "cmd-mounting-pins"}]
+      verify: [{cite: "cmd-merge-landing"}, {cite: "cmd-merge-production"}, {cite: "cmd-commit-safety"}, {cite: "cmd-content-inventory"}, {cite: "cmd-entrypoint-help"}, {cite: "cmd-contract-prompt"}, {cite: "cmd-help-guide"}, {cite: "cmd-provider-alias"}, {cite: "cmd-typecheck"}, {cite: "cmd-merge-pins"}, {cite: "cmd-provider-discovery"}]
       dependsOn: ["PH-03"]
       handover:
         required: false
         nextInputs: []
     - id: "PH-05"
       title: "Reconcile archive current truth and release change"
-      goal: "Reconcile all current-truth specs, guides, glossary, architecture overview, doc index, CLI command registry and the new feature-archive spec with the delivered archive tag behavior, template/layers/context, config keys, adapter operation, capsule v5 event, merge report and CLI family; add the archive/** consumer exclusion and workflow guard; update operation-count prose pages to eleven and the forty-four family current-truth statements; add the five-package minor changeset; prove the aggregate ts-aggregate gate and the final release/spec-reconciliation obligations."
+      goal: "Reconcile all current-truth specs, guides, glossary, architecture overview, doc index, CLI command registry and the new feature-archive spec with the delivered archive tag behavior, template/layers/landing layout, config keys, adapter operation, capsule v5 event, merge report and CLI family; add the archive/** consumer exclusion and workflow guard; add feature-agents-and-commands, feature-install-lifecycle, feature-doctor, feature-autonomous-delivery, delivery-modes and the M1 doctor reference page to the reconciled set with the forty-four-family wording (archive last after doctor), update operation-count prose pages to eleven, update t4-current-truth, t5-current-truth and doc-conformance assertions, register the new pages in scripts/checks/forbidden-literals.registry.json; add the five-package minor changeset; prove the aggregate ts-aggregate gate and the final release/spec-reconciliation obligations."
       criteria: ["AC-07", "AC-08", "AC-14"]
       paths:
         - "doc/00-index.md"
@@ -562,9 +669,17 @@ work:
         - "tests/checks/doc-conformance.test.ts"
         - "tests/checks/operation-count-pages.test.ts"
         - "tests/checks/t5-current-truth.test.ts"
+        - "doc/spec/features/feature-agents-and-commands.md"
+        - "doc/spec/features/feature-install-lifecycle.md"
+        - "doc/spec/features/feature-doctor.md"
+        - "doc/spec/features/feature-autonomous-delivery.md"
+        - "doc/guides/delivery-modes.md"
+        - "doc/planning/oss-tooling/milestones/m1/commands/doctor.md"
+        - "scripts/checks/forbidden-literals.registry.json"
+        - "tests/checks/t4-current-truth.test.ts"
       steps:
         - id: "PH-05-S01"
-          action: "Reconcile the current-truth specs and guides listed in goal.docs with the delivered behavior: archive tag naming/suffix/no-move/tagger/read-back/branch deletion, archive.tag.v1 template and layers, landing facts, archive.enabled/sign config keys and disabling-layer reporting, credential-hit owner blocker, capsule v5 archive.created, archive-tag adapter operation and eleven-operation counts, archive CLI retry/backfill, archive/** exclusion for tag-triggered workflows and changelog/version tools, and the new doc/spec/features/feature-archive.md; integrate with doc/00-index.md and doc/planning/oss-tooling/cli-command-registry.md."
+          action: "Reconcile the current-truth specs and guides listed in goal.docs with the delivered behavior: archive tag naming/suffix/no-move/tagger/read-back/branch deletion, archive.tag.v1 template/layers/landing layout and tag line cap, landing facts, archive.enabled/sign config keys and disabling-layer reporting, credential-hit owner blocker, capsule v5 archive.created, archive-tag adapter operation and eleven-operation counts, archive CLI retry/backfill and bounded discovery, archive/** exclusion for tag-triggered workflows and changelog/version tools, and the new doc/spec/features/feature-archive.md; update the five added pages feature-agents-and-commands, feature-install-lifecycle, feature-doctor, feature-autonomous-delivery and delivery-modes plus the M1 doctor reference page, feature-cli-entrypoint, glossary and doc/00-index to state forty-four prompt-required families with archive last after doctor and doctor before archive; integrate with doc/planning/oss-tooling/cli-command-registry.md and register doc/spec/features/feature-archive.md in scripts/checks/forbidden-literals.registry.json."
           paths:
             - "doc/00-index.md"
             - "doc/overview/glossary.md"
@@ -584,20 +699,28 @@ work:
             - "doc/planning/oss-tooling/cli-command-registry.md"
             - "doc/guides/change-lifecycle.md"
             - "doc/guides/unified-change-convention-tracker-agnostic-specification.md"
+            - "doc/spec/features/feature-agents-and-commands.md"
+            - "doc/spec/features/feature-install-lifecycle.md"
+            - "doc/spec/features/feature-doctor.md"
+            - "doc/spec/features/feature-autonomous-delivery.md"
+            - "doc/guides/delivery-modes.md"
+            - "doc/planning/oss-tooling/milestones/m1/commands/doctor.md"
+            - "scripts/checks/forbidden-literals.registry.json"
           verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-operation-pages"}, {cite: "cmd-t5-current"}]
         - id: "PH-05-S02"
-          action: "Extend tests/checks/doc-conformance.test.ts with GH-546 archive assertions and a workflow guard over .github/workflows tag triggers requiring archive/** exclusion, extend tests/checks/operation-count-pages.test.ts to eleven operations naming archive-tag once and tests/checks/t5-current-truth.test.ts for capsule v5/archive.created and the forty-four prompt-required family; preserve every existing pinned phrase and update the required phrases moved by this change."
+          action: "Extend tests/checks/doc-conformance.test.ts with GH-546 archive assertions, five added page assertions and a workflow guard over .github/workflows tag triggers requiring archive/** exclusion, and update its pinned family phrases from forty-three/doctor-last to forty-four/archive-last with doctor before archive; extend tests/checks/operation-count-pages.test.ts to eleven operations naming archive-tag once; extend tests/checks/t5-current-truth.test.ts for capsule v5/archive.created, the forty-four prompt-required family (archive last, doctor -2, evidence -3, message -4), inventory/coverage counts 44 and updated phrases; extend tests/checks/t4-current-truth.test.ts and update its pinned feature-cli-entrypoint/glossary phrases to forty-four families and doctor before archive last; preserve every existing pinned phrase required by unaffected behavior and update the phrases moved by this change."
           paths:
             - "tests/checks/doc-conformance.test.ts"
             - "tests/checks/operation-count-pages.test.ts"
             - "tests/checks/t5-current-truth.test.ts"
-          verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-operation-pages"}, {cite: "cmd-t5-current"}]
+            - "tests/checks/t4-current-truth.test.ts"
+          verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-operation-pages"}, {cite: "cmd-t5-current"}, {cite: "cmd-t4-current"}]
         - id: "PH-05-S03"
           action: "Add .changeset/gh-546-archive-landed-change-tag-minor.md declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body describing the archive tag capability, and assert the changeset and final release/spec-reconciliation obligations in the final verification; run ts-aggregate and all cited proof commands."
           paths:
             - {path: ".changeset/gh-546-archive-landed-change-tag-minor.md", edit: "add"}
           verify: [{gate: "ts-aggregate"}]
-      verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-operation-pages"}, {cite: "cmd-t5-current"}, {gate: "ts-aggregate"}]
+      verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-operation-pages"}, {cite: "cmd-t5-current"}, {gate: "ts-aggregate"}, {cite: "cmd-t4-current"}]
       dependsOn: ["PH-04"]
       handover:
         required: false
@@ -636,6 +759,13 @@ work:
     - {name: "cmd-operation-pages", spec: {argv: ["bun", "test", "tests/checks/operation-count-pages.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-t5-current", spec: {argv: ["bun", "test", "tests/checks/t5-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-provider-discovery", spec: {argv: ["bun", "test", "--timeout", "120000", "tests/behaviour/providers/github-collection.test.ts", "tests/behaviour/providers/gitlab-provider-shapes.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-operation-pins", spec: {argv: ["bun", "test", "tests/checks/error-table-sync.test.ts", "tests/structure/provider-surface.test.ts", "tests/structure/registration-participation.test.ts", "tests/structure/closeout-milestone-contract.test.ts", "tests/structure/closeout-contract.test.ts", "tests/structure/reference-behavior.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-capsule-pins", spec: {argv: ["bun", "test", "tests/structure/event-state-additivity.test.ts", "tests/structure/supervision-additivity.test.ts", "tests/structure/cross-repository-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-merge-pins", spec: {argv: ["bun", "test", "tests/behaviour/merge-convergence.test.ts", "tests/structure/merge-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-family-pins", spec: {argv: ["bun", "test", "--timeout", "120000", "tests/checks/reference-page-parity.test.ts", "tests/checks/install-conformance-mutants.test.ts", "tests/checks/install-migration-retirement.test.ts", "tests/checks/obligation-family-surface.test.ts", "tests/checks/provider-entrypoint-reachability.test.ts", "tests/checks/contract-lifecycle-name.test.ts", "tests/checks/dispatch-reserved-word.test.ts", "tests/checks/event-mount-guards.test.ts", "tests/checks/steer-mutants.test.ts", "tests/behaviour/board-help.test.ts", "tests/behaviour/ceremony-cli.test.ts", "tests/behaviour/entrypoint-two-bins.test.ts", "tests/behaviour/entrypoint-composition.test.ts", "tests/behaviour/events-mount-help.test.ts", "tests/behaviour/install-family-surface.test.ts", "tests/behaviour/repos-help.test.ts", "tests/behaviour/state-service-spec-current-truth.test.ts", "tests/behaviour/workflow-reopen-reason.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-mounting-pins", spec: {argv: ["bun", "test", "--timeout", "120000", "tests/structure/cli-edge-seam.test.ts", "tests/structure/dispatch-help-inventory.test.ts", "tests/structure/board-mounting.test.ts", "tests/structure/daemon-production-composition.test.ts", "tests/structure/dispatch-attempts-composition.test.ts", "tests/structure/entrypoint-bin.test.ts", "tests/structure/events-production-composition.test.ts", "tests/structure/install-conformance.test.ts", "tests/structure/loop-production-composition.test.ts", "tests/structure/loop-production-session.test.ts", "tests/structure/metrics-mounting.test.ts", "tests/structure/provider-mounting.test.ts", "tests/structure/steer-mounting.test.ts", "tests/structure/supervision-mounting.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-t4-current", spec: {argv: ["bun", "test", "tests/checks/t4-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
   impactAnswers:
     - {path: "tests/fixtures/capsule/harness.ts", reason: "existing capsule fixture references pre-existing capsule runtime types that GH-546 leaves unchanged while extending the event contract"}
     - {path: "tests/structure/provider-surface.test.ts", reason: "existing test references the pre-existing github cli-transport exports that GH-546 leaves unchanged while adding the archive-tag operation"}
@@ -757,6 +887,18 @@ work:
     - {path: "tests/conformance/live/recording-transport.ts", reason: "existing test or fixture references pre-existing exports of a declared source path that GH-546 leaves unchanged"}
     - {path: "tests/conformance/live/run-live.ts", reason: "existing test or fixture references pre-existing exports of a declared source path that GH-546 leaves unchanged"}
     - {path: "tests/conformance/stateful-double.test.ts", reason: "existing test or fixture references pre-existing exports of a declared source path that GH-546 leaves unchanged"}
+    - {path: "tests/behaviour/providers/github-closeout-thread-authorship.test.ts", reason: "existing test references a pre-existing export of a declared source path that GH-546 leaves unchanged while adding archive execution and merged-request discovery"}
+    - {path: "tests/behaviour/providers/github-closeout.test.ts", reason: "existing test references a pre-existing export of a declared source path that GH-546 leaves unchanged while adding archive execution and merged-request discovery"}
+    - {path: "tests/behaviour/providers/github-evidence.test.ts", reason: "existing test references a pre-existing export of a declared source path that GH-546 leaves unchanged while adding archive execution and merged-request discovery"}
+    - {path: "tests/behaviour/providers/github-gate-facts.test.ts", reason: "existing test references a pre-existing export of a declared source path that GH-546 leaves unchanged while adding archive execution and merged-request discovery"}
+    - {path: "tests/behaviour/providers/github-trap.test.ts", reason: "existing test references a pre-existing export of a declared source path that GH-546 leaves unchanged while adding archive execution and merged-request discovery"}
+    - {path: "tests/behaviour/closeout-request.test.ts", reason: "existing test references a pre-existing export of a declared source path that GH-546 leaves unchanged while adding archive execution and merged-request discovery"}
+    - {path: "tests/behaviour/providers/gitlab-trap.test.ts", reason: "existing test references a pre-existing export of a declared source path that GH-546 leaves unchanged while adding archive execution and merged-request discovery"}
+    - {path: "tests/behaviour/projects-help.test.ts", reason: "existing test references a pre-existing export of a declared source path that GH-546 leaves unchanged while adding archive execution and merged-request discovery"}
+    - {path: "tests/checks/help-guide-coverage-mutants.test.ts", reason: "existing test references a pre-existing export of a declared source path that GH-546 leaves unchanged while adding archive execution and merged-request discovery"}
+    - {path: "tests/checks/milestone-prompts.test.ts", reason: "existing test references a pre-existing export of a declared source path that GH-546 leaves unchanged while adding archive execution and merged-request discovery"}
+    - {path: "tests/checks/provider-coverage-mount.test.ts", reason: "existing test references a pre-existing export of a declared source path that GH-546 leaves unchanged while adding archive execution and merged-request discovery"}
+    - {path: "tests/checks/queue-reference-page.test.ts", reason: "existing test references a pre-existing export of a declared source path that GH-546 leaves unchanged while adding archive execution and merged-request discovery"}
 flags:
   active: ["thin-coverage", "first-of-a-kind", "contract", "irreversible", "data"]
   removed: []
