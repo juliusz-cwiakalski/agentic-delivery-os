@@ -1,0 +1,18 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-336
+branch: feat/GH-336/jira-backlog-adapter
+status: PASS
+summary: "Independent local review round 2 re-verified the remediation commits bced59318 and 3ffb011ef for GH-336 at contract revision 21: both round-1 material findings are fixed and closed. listBlockedByDependents now resolves each dependent through its own issue-key-prefix map (reproduced: OPS-2/Queued under an OPS map returns observation observed with deliveryState backlog, matching searchWorkItems), and resolveJiraSettings delegates to the shared parseCredentialSourceKey validator (all divergent invalid shapes refuse config.value.invalid with the expected jira.credential.sourceKey.* key). Target suites passed: config plus invariants 98 pass/0 fail, Jira/provider suites 121 pass/0 fail, docs/checks 203 pass/0 fail, changeset-precheck satisfied. RFIND-05 remains accepted (useful environment) pending fresh candidate obligation legs at the gates candidate. No new round-2 findings."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings: []
+reviewed_at: 2026-12-21T13:05:48Z
+next_step: PROCEED
