@@ -11575,7 +11575,7 @@ const GH565_ROWS: readonly Gh565Row[] = [
       "boolean",
       "default false",
       "config.value.invalid",
-      "141",
+      "142",
       "landing branch",
     ],
   },
