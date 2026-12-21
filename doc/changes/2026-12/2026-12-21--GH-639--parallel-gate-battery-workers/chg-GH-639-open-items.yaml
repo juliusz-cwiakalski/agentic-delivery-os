@@ -1,11 +1,16 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-639"
-revision: 1
-generatedBy: "blockers publish@0.1.0"
+revision: 2
+generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-bd8c4a938d765df455b02f63e3ecc7d0"
+  key: "idem-cf93a417c1165f5dbe8b09a301e68867"
   outcome: "applied"
-blockers: []
+blockers:
+  - ref: 2
+    text: "PH-01 step PH-01-S01 cannot land: step done refuses message.refs.foreign because the contract PH-01-S01 action text names other tickets; contract-author/PM must revise that wording. PH-01 benchmark also records no candidate <=1,440s without new parallel-only contention failures and +48 executed tests under --parallel; PH-02 must not set a default until isolation and the count discrepancy are resolved."
+    owner: "pm"
+    due: "PH-01"
+    raisedAt: "2026-12-21T23:33:54.010Z"
 questions:
   - ref: 1
     text: "Sign the irreversible owner gate for GH-639: the change adds the release-affecting five-package minor changeset .changeset/gh-639-parallel-gate-battery-workers-minor.md (all five fixed-group packages at minor, testkit absent). Rollback plan: reverting the wrapper, tests, docs and changeset commits restores the serial battery invocation; no data, state format, schema or migration change. Answer with: jaiship blockers answer GH-639 <item-ref> --flag irreversible"
