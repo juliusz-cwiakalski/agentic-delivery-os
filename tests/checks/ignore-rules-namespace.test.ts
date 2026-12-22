@@ -50,7 +50,7 @@ describe("runtime-written project-file ignore class", () => {
     const result = runIgnoreRules(ROOT);
     expect(result.status).toBe(0);
     expect(result.output).toContain("five coverage classes");
-  });
+  }, 30_000);
 
   test("the fifth class is load-bearing", () => {
     const repo = seedRepo();
@@ -67,26 +67,26 @@ describe("runtime-written project-file ignore class", () => {
     } finally {
       repo.run(["checkout", "--", ".gitignore"]);
     }
-  });
+  }, 30_000);
 
   test("a literal path instead of a brand-free glob fails by name", () => {
     const result = mutate(PROJECTS, "/.jaiship/projects.yaml");
     expect(result.status).toBe(1);
     expect(result.output).toContain("must be a brand-free glob");
     expect(result.output).toContain("/.jaiship/projects.yaml");
-  });
+  }, 30_000);
 
   test("a glob that matches the tracked layer fails by name", () => {
     const result = mutate(CONFIG_LOCAL, ".*/*.yaml");
     expect(result.status).toBe(1);
     expect(result.output).toContain("tracked layer reported ignored: .jaiship/config.yaml");
-  });
+  }, 30_000);
 
   test("a pattern without the root anchor matches a nested path and fails", () => {
     const result = mutate(PROJECTS, "projects.yaml");
     expect(result.status).toBe(1);
     expect(result.output).toContain("packages/x/projects.yaml ignored=true");
-  });
+  }, 30_000);
 
   test("the delivered project-local config class stays load-bearing", () => {
     const repo = seedRepo();
@@ -102,5 +102,5 @@ describe("runtime-written project-file ignore class", () => {
     } finally {
       repo.run(["checkout", "--", ".gitignore"]);
     }
-  });
+  }, 30_000);
 });

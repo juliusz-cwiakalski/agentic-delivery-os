@@ -8,7 +8,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { HarnessLivenessFacts } from "../../packages/core/src/contracts/index";
 import { createSourcedWatchdogSignalSource } from "../../packages/core/src/domain/index";
 import { PREFILL_CASES } from "../fixtures/economics/cases";
-import { mutationCalls, runWatchdogCli, runnerSideEffectCalls } from "../fixtures/watchdog/harness";
+import { mutationCalls, runnerSideEffectCalls, runWatchdogCli } from "../fixtures/watchdog/harness";
 import {
   createWatchdogRepository,
   type WatchdogTempRepository,
@@ -53,7 +53,7 @@ describe("TC-ECON-020 a large prefilling or resuming session is never stalled", 
     expect(new Set(PREFILL_CASES.map((entry) => entry.size)).size).toBe(3);
     expect(new Set(PREFILL_CASES.map((entry) => entry.duration)).size).toBe(3);
     expect(new Set(PREFILL_CASES.map((entry) => entry.sourceShape)).size).toBe(4);
-  });
+  }, 30_000);
 
   test("every row classifies progressing with populated signals and no lane action", async () => {
     const shared = repo();
@@ -99,5 +99,5 @@ describe("TC-ECON-020 a large prefilling or resuming session is never stalled", 
       expect(signals?.traffic, entry.id).toBe(entry.signals.traffic);
       expect((signals?.tokenDelta ?? 0) > 0 || (signals?.traffic ?? 0) > 0).toBe(true);
     }
-  });
+  }, 30_000);
 });

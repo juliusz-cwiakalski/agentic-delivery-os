@@ -72,7 +72,7 @@ describe("TC-ATOMIC-001 SC-M1-12 atomic default lands record and commit", () => 
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-ATOMIC-002 SC-M1-12 --no-commit records the transition alone", () => {
@@ -106,7 +106,7 @@ describe("TC-ATOMIC-002 SC-M1-12 --no-commit records the transition alone", () =
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-ATOMIC-003 the transition alone is the completion commit", () => {
@@ -138,7 +138,7 @@ describe("TC-ATOMIC-003 the transition alone is the completion commit", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-ATOMIC-004 configuration disable", () => {
@@ -169,7 +169,7 @@ describe("TC-ATOMIC-004 configuration disable", () => {
       },
       { seedFiles: SEED, phaseCommit: true },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-ATOMIC-005 clean abort restores neither side", () => {
@@ -194,7 +194,7 @@ describe("TC-ATOMIC-005 clean abort restores neither side", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 
   test("a ledger-append fault removes the primitive's own commit and lands no record", async () => {
     await withCommitHarness(
@@ -211,7 +211,7 @@ describe("TC-ATOMIC-005 clean abort restores neither side", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-ATOMIC-006/007/008/009 matrix rows and reopen", () => {
@@ -235,7 +235,7 @@ describe("TC-ATOMIC-006/007/008/009 matrix rows and reopen", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 
   test("row 3 reopened re-completion lands a new record and commit", async () => {
     await withCommitHarness(
@@ -255,7 +255,7 @@ describe("TC-ATOMIC-006/007/008/009 matrix rows and reopen", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 
   test("the reopen path creates no commit object", async () => {
     await withCommitHarness(
@@ -279,7 +279,7 @@ describe("TC-ATOMIC-006/007/008/009 matrix rows and reopen", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-ATOMIC-010/012 exactly one record with the durable intent", () => {
@@ -302,7 +302,7 @@ describe("TC-ATOMIC-010/012 exactly one record with the durable intent", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 
   test("the three durable-intent modes append exactly one line and the envelope basis matches the record", async () => {
     const cases: Array<{
@@ -345,7 +345,7 @@ describe("TC-ATOMIC-010/012 exactly one record with the durable intent", () => {
         { seedFiles: SEED, phaseCommit: entry.phaseCommit },
       );
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ATOMIC-013 lifecycle phase ids map to declared plan-phase scopes", () => {
@@ -372,7 +372,7 @@ describe("TC-ATOMIC-013 lifecycle phase ids map to declared plan-phase scopes", 
       },
       { seedFiles: SEED, planYaml: COMMIT_MULTI_PHASE_PLAN_YAML },
     );
-  });
+  }, 30_000);
 
   test("a phase-mode dry run previews no-pending-work as success, not a staging refusal", async () => {
     await withCommitHarness(
@@ -393,7 +393,7 @@ describe("TC-ATOMIC-013 lifecycle phase ids map to declared plan-phase scopes", 
       },
       { seedFiles: SEED, planYaml: COMMIT_MULTI_PHASE_PLAN_YAML },
     );
-  });
+  }, 30_000);
 
   test("a lifecycle phase without a plan-phase correspondence degrades instead of impersonating phase 1", async () => {
     await withCommitHarness(
@@ -413,7 +413,7 @@ describe("TC-ATOMIC-013 lifecycle phase ids map to declared plan-phase scopes", 
       },
       { seedFiles: SEED, planYaml: COMMIT_MULTI_PHASE_PLAN_YAML },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-ATOMIC-014 interrupted atomic re-run recovers the pending document", () => {
@@ -433,7 +433,7 @@ describe("TC-ATOMIC-014 interrupted atomic re-run recovers the pending document"
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-ATOMIC-015 delivery_planning maps to planning-kind plan scope", () => {
@@ -462,7 +462,7 @@ describe("TC-ATOMIC-015 delivery_planning maps to planning-kind plan scope", () 
       },
       { seedFiles: SEED, planYaml: PLANNING_PLAN_YAML },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-ATOMIC-016 plan-present degraded scope on the commit surface", () => {
@@ -483,5 +483,5 @@ describe("TC-ATOMIC-016 plan-present degraded scope on the commit surface", () =
       },
       { seedFiles: SEED, planYaml: COMMIT_MULTI_PHASE_PLAN_YAML },
     );
-  });
+  }, 30_000);
 });

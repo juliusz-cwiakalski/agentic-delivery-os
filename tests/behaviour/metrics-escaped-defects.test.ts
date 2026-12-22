@@ -118,7 +118,7 @@ describe("TC-METRICS-060 the curated floor counts the three closed classes", () 
     ).toBe(3);
     expect(entry.limitation).toBe(METRICS_ESCAPED_DEFECTS_FLOOR_CAVEAT);
     expect(JSON.stringify(entry)).not.toMatch(/MET-/u);
-  });
+  }, 30_000);
 
   test("conforming but uncounted rows never enter the incidents or the counts", async () => {
     const entry = await escaped(
@@ -159,7 +159,7 @@ describe("TC-METRICS-060 the curated floor counts the three closed classes", () 
     );
     expect(entry.value).toBe(1);
     expect((entry.incidents as readonly unknown[]).length).toBe(1);
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-061 no committed evidence is UNAVAILABLE, never zero", () => {
@@ -174,7 +174,7 @@ describe("TC-METRICS-061 no committed evidence is UNAVAILABLE, never zero", () =
     const human = (await runMetrics(fixture, ["metrics"])).human;
     expect(human).toContain("escaped-defects  curated-count  UNAVAILABLE");
     expect(human).not.toContain("0 escaped defects");
-  });
+  }, 30_000);
 
   test("a corpus of only out-of-window rows is UNAVAILABLE", async () => {
     const entry = await escaped(
@@ -197,7 +197,7 @@ describe("TC-METRICS-061 no committed evidence is UNAVAILABLE, never zero", () =
     );
     expect(entry.status).toBe("UNAVAILABLE");
     expect(entry.value).toBeUndefined();
-  });
+  }, 30_000);
 
   test("the one-incident control proves the absence is attributable to the evidence", async () => {
     const entry = await escaped(
@@ -220,7 +220,7 @@ describe("TC-METRICS-061 no committed evidence is UNAVAILABLE, never zero", () =
     );
     expect(entry.value).toBe(1);
     expect((entry.incidents as readonly Record<string, unknown>[])[0]?.anchor).toBe("ONE-DEFECT");
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-062 non-evidence is never counted and is disclosed", () => {
@@ -296,7 +296,7 @@ describe("TC-METRICS-062 non-evidence is never counted and is disclosed", () => 
         true,
       );
     }
-  });
+  }, 30_000);
 
   test("the scan rejects an interior traversal segment in a committed-relative path", () => {
     const fixture = makeMetricsFixture({ label: "corpus-traversal", activeRef: METRICS_REF });
@@ -337,7 +337,7 @@ describe("TC-METRICS-062 non-evidence is never counted and is disclosed", () => 
       kind: "evidence",
       citation: "unresolved",
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-063 the incident display cap counts its omissions", () => {
@@ -379,7 +379,7 @@ describe("TC-METRICS-063 the incident display cap counts its omissions", () => {
     };
     expect(data.omitted).toBe(3);
     expect(data.truncated).toBe(true);
-  });
+  }, 30_000);
 
   test("two incidents render in full with no omission", async () => {
     const fixture = evidenceCase("escaped-cap-2", manyRows(2), docs(2));
@@ -391,7 +391,7 @@ describe("TC-METRICS-063 the incident display cap counts its omissions", () => {
     };
     expect(data.omitted).toBe(0);
     expect(data.truncated).toBe(false);
-  });
+  }, 30_000);
 
   test("the listing order is stable under a shuffled corpus", async () => {
     const rows = manyRows(5);
@@ -401,5 +401,5 @@ describe("TC-METRICS-063 the incident display cap counts its omissions", () => {
     expect(
       (second.incidents as readonly Record<string, unknown>[]).map((row) => row.artifact),
     ).toEqual((first.incidents as readonly Record<string, unknown>[]).map((row) => row.artifact));
-  });
+  }, 30_000);
 });

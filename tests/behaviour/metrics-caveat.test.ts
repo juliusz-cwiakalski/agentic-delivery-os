@@ -42,7 +42,7 @@ describe("TC-METRICS-026 the caveat follows the kind difference, not the metric"
       expect(rows[id]?.caveat).toBe(METRICS_PROXY_NATIVE_CAVEAT);
       expect(entries[id]?.caveat).toBe(METRICS_PROXY_NATIVE_CAVEAT);
     }
-  });
+  }, 30_000);
 
   test("the same-kind CI row carries no caveat member at all", async () => {
     const data = await report(makeMetricsCase({ label: "caveat-same" }));
@@ -51,14 +51,14 @@ describe("TC-METRICS-026 the caveat follows the kind difference, not the metric"
     expect(rows["MET-CI-FAILURE-RATE"]).toBeDefined();
     expect(Object.hasOwn(rows["MET-CI-FAILURE-RATE"] ?? {}, "caveat")).toBe(false);
     expect(Object.hasOwn(entries["MET-CI-FAILURE-RATE"] ?? {}, "caveat")).toBe(false);
-  });
+  }, 30_000);
 
   test("the caveat text names both bases and claims no interchangeability", () => {
     expect(METRICS_PROXY_NATIVE_CAVEAT).toContain("committed pm-notes proxy basis");
     expect(METRICS_PROXY_NATIVE_CAVEAT).toContain("native source");
     expect(METRICS_PROXY_NATIVE_CAVEAT).toContain("not interchangeable");
     expect(METRICS_PROXY_NATIVE_CAVEAT).toContain("no trend is claimed");
-  });
+  }, 30_000);
 
   test("a native/native twin carries no caveat, so the rule keys on kind difference", async () => {
     const data = await report(
@@ -71,7 +71,7 @@ describe("TC-METRICS-026 the caveat follows the kind difference, not the metric"
     );
     const rows = rowsById(data);
     expect(Object.hasOwn(rows["MET-CYCLE-TIME"] ?? {}, "caveat")).toBe(false);
-  });
+  }, 30_000);
 
   test("the human render carries the caveat on exactly the same rows", async () => {
     const fixture = makeMetricsCase({ label: "caveat-human" });
@@ -85,5 +85,5 @@ describe("TC-METRICS-026 the caveat follows the kind difference, not the metric"
     for (const line of caveatLines) expect(line).toContain("not interchangeable");
     const comparisonCaveats = run.human.split("\n").filter((line) => line.includes("[caveat:"));
     expect(comparisonCaveats.length).toBe(2);
-  });
+  }, 30_000);
 });

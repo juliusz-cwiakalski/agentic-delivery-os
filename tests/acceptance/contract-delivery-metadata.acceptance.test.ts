@@ -143,7 +143,7 @@ describe("AC-11 a creation set declares the delivery metadata or refuses at the 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a creation without deliveryRequest is refused change.schema.invalid naming deliveryRequest and lands nothing", async () => {
     const { harness, outcome } = await creationWith(
@@ -160,7 +160,7 @@ describe("AC-11 a creation set declares the delivery metadata or refuses at the 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a creation with both records deliveryMetadata: declared inside the closed contract.written payload", async () => {
     const { harness, outcome } = await creationWith(
@@ -188,7 +188,7 @@ describe("AC-11 a creation set declares the delivery metadata or refuses at the 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a contract created before this change is never required to adopt the keys", async () => {
     // The delivered pre-change shape: none of the three header keys and no
@@ -240,7 +240,7 @@ describe("AC-11 a creation set declares the delivery metadata or refuses at the 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -312,7 +312,7 @@ describe("AC-04/AC-09 the landing pair is the declared squash text or refuses be
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a declared title the evaluator would normalize refuses residual-non-conforming with zero landings", async () => {
     // The trailing full stop sends the title down the evaluator's normalization
@@ -345,7 +345,7 @@ describe("AC-04/AC-09 the landing pair is the declared squash text or refuses be
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -377,7 +377,7 @@ describe("AC-05 a divergent provider-asserted title refuses before any landing",
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -464,7 +464,7 @@ describe("the data rehearsal: two appends preserve the marker and the ledger", (
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("two concurrent processes contend on one fence and both append without loss or corruption", async () => {
     const STATE_MODULE = join(

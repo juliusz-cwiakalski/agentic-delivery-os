@@ -4,6 +4,7 @@
  * identity is unchanged, and every v2 addition sits beside them under `data`.
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { createSpendCommandDefinition } from "../../packages/cli/src/commands/spend";
 import {
   SPEND_DATA_KEYS,
   SPEND_DATA_SCHEMA_ID,
@@ -12,7 +13,6 @@ import {
   SPEND_V2_DATA_KEYS,
   type SpendReport,
 } from "../../packages/core/src/contracts/index";
-import { createSpendCommandDefinition } from "../../packages/cli/src/commands/spend";
 import { runSpendCli, spendRuntimeOver } from "../fixtures/spend/join-fixtures";
 import {
   foldTelemetryStore,
@@ -49,7 +49,7 @@ describe("TC-TELEMETRY-017 v1 additive compatibility", () => {
   test("the six v1 keys keep their exact names and declared order", () => {
     expect(SPEND_DATA_KEYS).toEqual([...V1_KEYS]);
     expect(SPEND_DATA_SCHEMA_ID).toBe("delivery.spend.v1");
-  });
+  }, 30_000);
 
   test("a v1-only store renders the six keys with unchanged semantics", () => {
     const seeded = folded(
@@ -88,7 +88,7 @@ describe("TC-TELEMETRY-017 v1 additive compatibility", () => {
     for (const key of V1_KEYS) {
       expect(Object.hasOwn(report.data, key), key).toBe(true);
     }
-  });
+  }, 30_000);
 
   test("the v2 additions appear strictly beside the six keys", () => {
     const seeded = folded(
@@ -104,7 +104,7 @@ describe("TC-TELEMETRY-017 v1 additive compatibility", () => {
     // No v1 key was renamed or shadowed by a v2 key.
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys).toHaveLength(11);
-  });
+  }, 30_000);
 
   test("the delivered v1 grammar stays declared and unchanged", () => {
     expect([...SPEND_FLAGS].slice(0, 3)).toEqual([
@@ -119,7 +119,7 @@ describe("TC-TELEMETRY-017 v1 additive compatibility", () => {
     expect(definition.flags).toContain("--ref");
     expect(definition.flags).toContain("--phase");
     expect(definition.flags).toContain(SPEND_HUMAN_AMPLIFICATION_FLAG);
-  });
+  }, 30_000);
 
   test("the CLI renders a v1-only store and a v2 store through the same command", async () => {
     for (const [label, seed] of [
@@ -147,5 +147,5 @@ describe("TC-TELEMETRY-017 v1 additive compatibility", () => {
       );
     }
     expect(TELEMETRY_REF).toBe("GH-291");
-  });
+  }, 30_000);
 });

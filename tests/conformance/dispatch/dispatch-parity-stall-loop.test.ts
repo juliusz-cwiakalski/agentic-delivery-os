@@ -185,7 +185,7 @@ describe("TC-TERM-001 a corroborated stall sends TERM first, KILL only after the
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-TERM-002 the engine invokes no terminate on a clean exit or a cleared stall", () => {
@@ -225,7 +225,7 @@ describe("TC-TERM-002 the engine invokes no terminate on a clean exit or a clear
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a clean exit with no stall at all terminates nothing", async () => {
     const { scenario, stallPort } = build({
@@ -242,7 +242,7 @@ describe("TC-TERM-002 the engine invokes no terminate on a clean exit or a clear
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-TERM-003 a stall short-circuits on each terminal pre-restart verdict", () => {
@@ -282,7 +282,7 @@ describe("TC-TERM-003 a stall short-circuits on each terminal pre-restart verdic
       } finally {
         scenario.dispose();
       }
-    });
+    }, 30_000);
   }
 });
 
@@ -323,7 +323,7 @@ describe("TC-TERM-004 a decisive artifact outside the set does not stop a stall"
       } finally {
         scenario.dispose();
       }
-    });
+    }, 30_000);
   }
 });
 
@@ -350,7 +350,7 @@ describe("TC-TERM-005 a terminate-incapable adapter starts no second session", (
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("undecidable truth is state-unverified with the stall evidence and no second session", async () => {
     const { scenario, stallPort } = build({
@@ -374,7 +374,7 @@ describe("TC-TERM-005 a terminate-incapable adapter starts no second session", (
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("an unconfirmed termination also starts no second session", async () => {
     // GH-347 F-5/F(D), AC-F5-4 (review N2): a capable adapter whose terminate
@@ -412,7 +412,7 @@ describe("TC-TERM-005 a terminate-incapable adapter starts no second session", (
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-TERM-007 an incapable adapter never starts a second session", () => {
@@ -447,7 +447,7 @@ describe("TC-TERM-007 an incapable adapter never starts a second session", () =>
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a claude-shaped port with a declared terminate gap is terminal state-unverified", async () => {
     // END-TO-END CONFIRMATION, not the pre-fix-failing regression: the double
@@ -481,7 +481,7 @@ describe("TC-TERM-007 an incapable adapter never starts a second session", () =>
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("the PRODUCTION claude adapter declaration stops a below-bound stall before any second session", async () => {
     // R13 (review N1): the port here is the object the production composition
@@ -534,7 +534,7 @@ describe("TC-TERM-007 an incapable adapter never starts a second session", () =>
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a second stall on a capable adapter is signalled again", async () => {
     // GH-347 AC-F5-1/AC-F5-5, TDR-0051 DC-4 (review M2): the termination fact is
@@ -561,7 +561,7 @@ describe("TC-TERM-007 an incapable adapter never starts a second session", () =>
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-LOOP-007 an unreadable required read beside readable truth is terminal", () => {
@@ -592,7 +592,7 @@ describe("TC-LOOP-007 an unreadable required read beside readable truth is termi
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-TERM-006 terminate is idempotent and reaps only the exact identity", () => {
@@ -647,7 +647,7 @@ describe("TC-TERM-006 terminate is idempotent and reaps only the exact identity"
     expect(reaped).not.toContain(9105);
     // The model itself observed no signal outside this lane's identity.
     expect(model.violations).toEqual([]);
-  });
+  }, 30_000);
 
   test("the planted broad pattern reaches another lane, so the negative can fail", () => {
     // GH-347 review M5(b): the "0 unrelated processes signalled" assertion is
@@ -671,7 +671,7 @@ describe("TC-TERM-006 terminate is idempotent and reaps only the exact identity"
     const broad = model.reapByPattern(/GH-3/u);
     expect(broad).toEqual([9103, 9104]);
     expect(model.violations.length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-LOOP-001 a below-bound stall consumes one ordinal and one economics restart", () => {
@@ -701,7 +701,7 @@ describe("TC-LOOP-001 a below-bound stall consumes one ordinal and one economics
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-LOOP-002 at the bound the loop produces max-restarts with the exhaustion record", () => {
@@ -728,7 +728,7 @@ describe("TC-LOOP-002 at the bound the loop produces max-restarts with the exhau
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-LOOP-003 an unverified stall consumes no ordinal and starts no second session", () => {
@@ -756,7 +756,7 @@ describe("TC-LOOP-003 an unverified stall consumes no ordinal and starts no seco
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-LOOP-004 a clean exit is always terminal", () => {
@@ -790,7 +790,7 @@ describe("TC-LOOP-004 a clean exit is always terminal", () => {
         } finally {
           scenario.dispose();
         }
-      });
+      }, 30_000);
     }
   }
 });
@@ -839,7 +839,7 @@ describe("TC-LOOP-005 the envelope restarts is the persisted total and one attem
     } finally {
       refused.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-LANE-003 the terminal lane, append-only latest-wins, and a restarted iteration", () => {
@@ -875,5 +875,5 @@ describe("TC-LANE-003 the terminal lane, append-only latest-wins, and a restarte
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

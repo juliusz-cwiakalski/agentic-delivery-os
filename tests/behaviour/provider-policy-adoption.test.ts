@@ -418,6 +418,7 @@ describe("GH-374 TC-POL-CFG-003 the prior-identity notice is this checkout's pos
     current: boolean,
     json: boolean,
     withPrior: boolean = current,
+    clockMs: number = NOON_MS,
   ) => {
     const root = makeTempRoot(`gh374-notice-${label}`);
     const checkout = join(root, "checkout");
@@ -443,6 +444,7 @@ describe("GH-374 TC-POL-CFG-003 the prior-identity notice is this checkout's pos
       cwd: checkout,
       homeDirectory: home,
       workingName: brand.binaryName,
+      clock: { nowMs: () => clockMs, nowIso: () => new Date(clockMs).toISOString() },
     });
     const exitCode = await runEntrypoint(["provider", "resolve", ...(json ? ["--json"] : [])], {
       streams: {
@@ -453,7 +455,7 @@ describe("GH-374 TC-POL-CFG-003 the prior-identity notice is this checkout's pos
       configuredWorkingName: brand.binaryName,
       priorWorkingName: "delivery-os",
       composeProgram: composer,
-      clock: { now: () => NOON_MS },
+      clock: { now: () => clockMs },
       newRunId: () => "run-gh374-notice",
     });
     removeRoot(root);
@@ -480,6 +482,32 @@ describe("GH-374 TC-POL-CFG-003 the prior-identity notice is this checkout's pos
     expect(Array.isArray(data.skipped)).toBe(true);
     expect(human.stdout).toContain(String(asRecord(data.decision).kind ?? ""));
     expect(human.stderr.split("prior-identity-fallback: config-read")).toHaveLength(2);
+  });
+
+  test("GH-615 injected clock fixes the park decision inside and outside the peak window", async () => {
+    const insideMs = Date.UTC(2026, 10, 20, 7, 0, 0);
+    const outsideMs = Date.UTC(2026, 10, 20, 12, 0, 0);
+    const insideFirst = await runThroughEntrypoint("inside-a", true, true, false, insideMs);
+    const insideSecond = await runThroughEntrypoint("inside-b", true, true, false, insideMs);
+    const outsideFirst = await runThroughEntrypoint("outside-a", true, true, false, outsideMs);
+    const outsideSecond = await runThroughEntrypoint("outside-b", true, true, false, outsideMs);
+    expect(insideFirst.exitCode).toBe(0);
+    expect(insideSecond.exitCode).toBe(0);
+    expect(outsideFirst.exitCode).toBe(0);
+    expect(outsideSecond.exitCode).toBe(0);
+    const decisionOf = (stdout: string): Record<string, unknown> =>
+      asRecord(asRecord(asRecord(JSON.parse(stdout) as Record<string, unknown>).data).decision);
+    const insideDecision = decisionOf(insideFirst.stdout);
+    const insideAgain = decisionOf(insideSecond.stdout);
+    expect(JSON.stringify(insideDecision)).toBe(JSON.stringify(insideAgain));
+    expect(insideDecision.kind).toBe("parked");
+    const insidePark = asRecord(insideDecision.park);
+    expect(insidePark.createdAtMs).toBe(insideMs);
+    expect(insidePark.createdAt).toBe(new Date(insideMs).toISOString());
+    const outsideDecision = decisionOf(outsideFirst.stdout);
+    const outsideAgain = decisionOf(outsideSecond.stdout);
+    expect(JSON.stringify(outsideDecision)).toBe(JSON.stringify(outsideAgain));
+    expect(outsideDecision.kind).toBe("selected");
   });
 
   test("the control checkout with the current directory present emits no prior-identity-fallback line", async () => {

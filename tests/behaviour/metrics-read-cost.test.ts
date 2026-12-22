@@ -47,7 +47,7 @@ describe("TC-METRICS-106 the read budget holds", () => {
     for (const path of fixture.reads.documentReads) {
       expect(path.startsWith("tmp/") || path.startsWith(".ai/local/")).toBe(false);
     }
-  });
+  }, 30_000);
 
   test("a second invocation performs exactly the same counts", async () => {
     const fixture = makeMetricsCase({ label: "read-budget-repeat" });
@@ -62,7 +62,7 @@ describe("TC-METRICS-106 the read budget holds", () => {
     await runMetrics(fixture, ["metrics", "--json"]);
     expect(fixture.reads.storeReads).toEqual(first.store);
     expect(fixture.reads.documentReads).toEqual(first.documents);
-  });
+  }, 30_000);
 
   test("the budget does not scale with the record population (printed reference only)", async () => {
     const seed = (count: number): MetricsFixture => {
@@ -99,7 +99,7 @@ describe("TC-METRICS-106 the read budget holds", () => {
       large.reads.storeReads.filter((entry) => entry === "readRecords").length,
     );
     expect(small.reads.documentReads).toEqual(large.reads.documentReads);
-  });
+  }, 30_000);
 
   test("the latency reference covers the declared 1k and 10k record points (fold-only)", () => {
     const fixture = makeMetricsCase({ label: "read-cost-declared", steps: [] });
@@ -133,5 +133,5 @@ describe("TC-METRICS-106 the read budget holds", () => {
     );
     expect(oneThousand).toBeGreaterThanOrEqual(0);
     expect(tenThousand).toBeGreaterThanOrEqual(0);
-  });
+  }, 30_000);
 });

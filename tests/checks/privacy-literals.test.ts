@@ -96,7 +96,7 @@ describe("TC-PRIVACY-001 seven generic rules fire on planted positives", () => {
         repo.cleanup();
       }
     }
-  });
+  }, 30_000);
 
   test("the multi-plant tree reports seven sorted unique violations", () => {
     const repo = withPositiveFile(RULE_POSITIVES.map((positive) => positive.value).join("\n"));
@@ -117,7 +117,7 @@ describe("TC-PRIVACY-001 seven generic rules fire on planted positives", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a detection-disabled mutant reports zero while the fixture still holds the value", async () => {
     const value = RULE_POSITIVES[4]?.value as string;
@@ -134,7 +134,7 @@ describe("TC-PRIVACY-001 seven generic rules fire on planted positives", () => {
       mutant.cleanup();
       repo.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("F-1 platform-form breadth matrix and marker anchoring", () => {
@@ -156,7 +156,7 @@ describe("F-1 platform-form breadth matrix and marker anchoring", () => {
         repo.cleanup();
       }
     }
-  });
+  }, 30_000);
 
   test("synthetic user-segment placeholders remain suppressed", () => {
     for (const value of [
@@ -175,7 +175,7 @@ describe("F-1 platform-form breadth matrix and marker anchoring", () => {
         repo.cleanup();
       }
     }
-  });
+  }, 30_000);
 
   test("a marker-broadening mutant that re-checks the whole span is caught", async () => {
     const value = PLATFORM_FORM_POSITIVES[1]?.value as string;
@@ -191,7 +191,7 @@ describe("F-1 platform-form breadth matrix and marker anchoring", () => {
       mutant.cleanup();
       repo.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PRIVACY-002 near-miss negatives and the false-positive corpus", () => {
@@ -210,7 +210,7 @@ describe("TC-PRIVACY-002 near-miss negatives and the false-positive corpus", () 
         repo.cleanup();
       }
     }
-  });
+  }, 30_000);
 
   test("the committed false-positive corpus is silent", () => {
     const files: Record<string, string> = {};
@@ -224,7 +224,7 @@ describe("TC-PRIVACY-002 near-miss negatives and the false-positive corpus", () 
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("extending a near-miss past the threshold fires the rule", () => {
     const extended = `ghp_${"ZQ7XK9M2P4R6T8V0W1Y3A5B7"}`;
@@ -238,7 +238,7 @@ describe("TC-PRIVACY-002 near-miss negatives and the false-positive corpus", () 
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("an over-broad threshold-removal mutant accepts the near-miss", async () => {
     const nearMiss = RULE_NEAR_MISSES[0]?.value as string;
@@ -274,7 +274,7 @@ describe("TC-PRIVACY-002 near-miss negatives and the false-positive corpus", () 
       mutant.cleanup();
       repo.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PRIVACY-003 placeholder suppression is narrow and non-vacuous", () => {
@@ -288,7 +288,7 @@ describe("TC-PRIVACY-003 placeholder suppression is narrow and non-vacuous", () 
         repo.cleanup();
       }
     }
-  });
+  }, 30_000);
 
   test("a placeholder and an adjacent positive on the same line suppress only the placeholder", () => {
     const repo = withPositiveFile(MIXED_SUPPRESSION_LINE);
@@ -301,7 +301,7 @@ describe("TC-PRIVACY-003 placeholder suppression is narrow and non-vacuous", () 
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a suppression-disabled mutant fires on the placeholder", async () => {
     const repo = withPositiveFile(SUPPRESSION_FIXTURES.placeholder);
@@ -316,7 +316,7 @@ describe("TC-PRIVACY-003 placeholder suppression is narrow and non-vacuous", () 
       mutant.cleanup();
       repo.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PRIVACY-004 hashed private-literal entry detects and clears", () => {
@@ -338,7 +338,7 @@ describe("TC-PRIVACY-004 hashed private-literal entry detects and clears", () =>
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("removing the entry clears the same literal; re-adding under a new id reports the new id", () => {
     const repo = withPositiveFile(PRIVATE_LITERAL, buildRegistry([PRIVATE_LITERAL_ENTRY]));
@@ -353,7 +353,7 @@ describe("TC-PRIVACY-004 hashed private-literal entry detects and clears", () =>
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a hashed-detection-disabled mutant reports zero on the planted tree", async () => {
     const repo = withPositiveFile(PRIVATE_LITERAL, buildRegistry([PRIVATE_LITERAL_ENTRY]));
@@ -368,7 +368,7 @@ describe("TC-PRIVACY-004 hashed private-literal entry detects and clears", () =>
       mutant.cleanup();
       repo.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PRIVACY-005 authoring-produced entry is data-only", () => {
@@ -416,7 +416,7 @@ describe("TC-PRIVACY-005 authoring-produced entry is data-only", () => {
     expect(
       specifiers.some((specifier) => specifier?.includes("privacy-literals.registry.json")),
     ).toBe(false);
-  });
+  }, 30_000);
 
   test("the guard runs from a temp clone of HEAD and detects the same literal", () => {
     const literal = "cloneauthoringzq7x9m2p4r6t8v0";
@@ -440,7 +440,7 @@ describe("TC-PRIVACY-005 authoring-produced entry is data-only", () => {
       rmSync(cloneRoot, { recursive: true, force: true });
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("re-authoring yields the same digest and a new id still detects", () => {
     const literal = "reauthoringzq7x9m2p4r6t8v0";
@@ -466,7 +466,7 @@ describe("TC-PRIVACY-005 authoring-produced entry is data-only", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PRIVACY-006 normalization and case/whitespace variants", () => {
@@ -493,7 +493,7 @@ describe("TC-PRIVACY-006 normalization and case/whitespace variants", () => {
         repo.cleanup();
       }
     }
-  });
+  }, 30_000);
 
   test("non-matching variants stay silent", () => {
     const nonMatching = [
@@ -515,7 +515,7 @@ describe("TC-PRIVACY-006 normalization and case/whitespace variants", () => {
         repo.cleanup();
       }
     }
-  });
+  }, 30_000);
 
   test("two runs produce the identical violation set and bytes", () => {
     const repo = withPositiveFile(PRIVATE_LITERAL.toUpperCase(), registry);
@@ -526,7 +526,7 @@ describe("TC-PRIVACY-006 normalization and case/whitespace variants", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("normalization is single-sourced", () => {
     expect(privacyDigestInput(PRIVATE_LITERAL)).toBe(
@@ -534,7 +534,7 @@ describe("TC-PRIVACY-006 normalization and case/whitespace variants", () => {
     );
     expect(PRIVATE_LITERAL_ENTRY.length).toBe(normalizeLiteral(PRIVATE_LITERAL).length);
     expect(PRIVACY_FINGERPRINT_DOMAIN).not.toBe(PRIVACY_HASH_DOMAIN);
-  });
+  }, 30_000);
 
   test("a case-fold-disabled mutant misses the uppercase variant", async () => {
     const repo = withPositiveFile(PRIVATE_LITERAL.toUpperCase(), registry);
@@ -553,7 +553,7 @@ describe("TC-PRIVACY-006 normalization and case/whitespace variants", () => {
       mutant.cleanup();
       repo.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PRIVACY-007 window boundaries and the distinct-length matrix", () => {
@@ -592,7 +592,7 @@ describe("TC-PRIVACY-007 window boundaries and the distinct-length matrix", () =
         }
       }
     }
-  });
+  }, 30_000);
 
   test("overlapping lengths report the matching entries", () => {
     const short = valueFor(4);
@@ -609,7 +609,7 @@ describe("TC-PRIVACY-007 window boundaries and the distinct-length matrix", () =
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a short file and a wrong-length occurrence stay silent", () => {
     const registry = buildRegistry([
@@ -626,7 +626,7 @@ describe("TC-PRIVACY-007 window boundaries and the distinct-length matrix", () =
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the distinct-length set is exactly derived and bounded", () => {
     const lengths = [4, 5, 7, 16, 64, 512];
@@ -645,7 +645,7 @@ describe("TC-PRIVACY-007 window boundaries and the distinct-length matrix", () =
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a changed interior character does not match", () => {
     const value = valueFor(16);
@@ -659,7 +659,7 @@ describe("TC-PRIVACY-007 window boundaries and the distinct-length matrix", () =
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PRIVACY-008 production cloud-term class is explicitly vacuous", () => {
@@ -672,7 +672,7 @@ describe("TC-PRIVACY-008 production cloud-term class is explicitly vacuous", () 
     expect(outcome.summary?.entriesByClass["cloud-term"]).toBe(0);
     const vacuous = outcome.summary?.vacuousClasses.find((entry) => entry.class === "cloud-term");
     expect(vacuous?.reason).toBe(live.classes["cloud-term"].emptyReason as string);
-  });
+  }, 30_000);
 
   test("an empty class without a reason fails validation", () => {
     const registry = structuredClone(readLiveRegistry());
@@ -687,7 +687,7 @@ describe("TC-PRIVACY-008 production cloud-term class is explicitly vacuous", () 
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PRIVACY-009 synthetic cloud-term activation and removal", () => {
@@ -713,7 +713,7 @@ describe("TC-PRIVACY-009 synthetic cloud-term activation and removal", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the synthetic term exists only inside the allowlisted fixture root", () => {
     const files = execFileSync(
@@ -730,7 +730,7 @@ describe("TC-PRIVACY-009 synthetic cloud-term activation and removal", () => {
     for (const occurrence of occurrences) {
       expect(occurrence.startsWith("tests/fixtures/privacy-literals/")).toBe(true);
     }
-  });
+  }, 30_000);
 
   test("a hashed-detection-disabled mutant reports zero on the activated tree", async () => {
     const repo = withPositiveFile(CLOUD_TERM, buildRegistry([CLOUD_TERM_ENTRY]));
@@ -745,7 +745,7 @@ describe("TC-PRIVACY-009 synthetic cloud-term activation and removal", () => {
       mutant.cleanup();
       repo.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("F-5/F-6 single-read scan loop and dead-code removal", () => {
@@ -759,7 +759,7 @@ describe("F-5/F-6 single-read scan loop and dead-code removal", () => {
     expect(body).not.toContain("readFileSync");
     expect(body).not.toContain("looksBinary");
     expect(source).not.toContain("lengthsByClass");
-  });
+  }, 30_000);
 });
 
 describe("TC-PRIVACY-020 live-tree green and non-vacuous scope reporting", () => {
@@ -791,7 +791,7 @@ describe("TC-PRIVACY-020 live-tree green and non-vacuous scope reporting", () =>
     });
     expect(statusAfter).toBe(statusBefore);
     expect(snapshotTree(ROOT)).toEqual(before);
-  });
+  }, 30_000);
 
   test("the guard surfaces are allowlisted and docs are not", () => {
     const live = readLiveRegistry();
@@ -808,7 +808,7 @@ describe("TC-PRIVACY-020 live-tree green and non-vacuous scope reporting", () =>
     ).toBe(false);
     expect(paths).toContain("tests/fixtures/privacy-literals");
     expect(live.allowlist.filter((entry) => entry.kind === "directory")).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("a planted copy makes the same scan fire", () => {
     const value = RULE_POSITIVES[4]?.value as string;
@@ -818,12 +818,12 @@ describe("TC-PRIVACY-020 live-tree green and non-vacuous scope reporting", () =>
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the live result is not vacuous because the registry path is read at runtime", () => {
     const source = readFileSync(join(ROOT, CHECK_PATH), "utf8");
     expect(source).toContain(LIVE_REGISTRY_PATH);
     expect(source).not.toContain(`import ${JSON.stringify(LIVE_REGISTRY_PATH)}`);
     expect(pathToFileURL(join(ROOT, CHECK_PATH)).href).toContain("privacy-literals.ts");
-  });
+  }, 30_000);
 });

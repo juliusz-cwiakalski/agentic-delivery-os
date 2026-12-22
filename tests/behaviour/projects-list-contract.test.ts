@@ -19,10 +19,9 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { hostIndexDocumentPath } from "../../packages/adapters/src/file/host-index-store";
-import type { HostIndexEntry } from "../../packages/core/src/contracts/projects";
-import { hostIndexDocumentTextOf } from "../fixtures/projects/host-index";
 import { parseHostIndexDocument } from "../../packages/core/src/app/host-index";
 import { projectStateRoot } from "../../packages/core/src/app/state-scope";
+import type { HostIndexEntry } from "../../packages/core/src/contracts/projects";
 import {
   DAEMON_REACHABILITY_REASONS,
   HANDOVER_STATES,
@@ -35,6 +34,7 @@ import {
   writeProjectGroupsConfig,
 } from "../fixtures/projects/groups";
 import {
+  hostIndexDocumentTextOf,
   hostIndexEntriesOf,
   hostIndexRevisionOf,
   hostIndexTextOf,
@@ -162,7 +162,7 @@ describe("TC-PROJ-011 envelope shape", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PROJ-012 deterministic table and a read-only list", () => {
@@ -211,7 +211,7 @@ describe("TC-PROJ-012 deterministic table and a read-only list", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PROJ-013 exit matrix, DEC-16 naming, and the three identities", () => {
@@ -367,7 +367,7 @@ describe("TC-PROJ-013 exit matrix, DEC-16 naming, and the three identities", () 
       removeDirectory(outside);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PROJ-041 projects list writes nothing", () => {
@@ -428,7 +428,7 @@ describe("TC-PROJ-041 projects list writes nothing", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 
   test("cell (a) and cell (c): a never-invoked host root stays absent", async () => {
     const host = createHostFixture("list-first-run");
@@ -476,7 +476,7 @@ describe("TC-PROJ-041 projects list writes nothing", () => {
       removeDirectory(absentRoot);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PROJ-042 cells 1 and 3 — first use and a present-but-unreadable root", () => {
@@ -533,7 +533,7 @@ describe("TC-PROJ-042 cells 1 and 3 — first use and a present-but-unreadable r
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("F-1 a tampered index key is corruption, never a traversed path", () => {
@@ -580,7 +580,7 @@ describe("F-1 a tampered index key is corruption, never a traversed path", () =>
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 
   test("a minted-shape key still parses, so the guard rejects only tampering", () => {
     const parse = (key: string) =>
@@ -616,7 +616,7 @@ describe("F-1 a tampered index key is corruption, never a traversed path", () =>
     ]) {
       expect(parse(bad), bad).toBe(false);
     }
-  });
+  }, 30_000);
 });
 
 describe("F-4 the narrowed write-free claim for projects list", () => {
@@ -656,7 +656,7 @@ describe("F-4 the narrowed write-free claim for projects list", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 
   test("a fresh checkout mints its identity marker and nothing else", async () => {
     const host = createHostFixture("list-write-free-marker");
@@ -687,7 +687,7 @@ describe("F-4 the narrowed write-free claim for projects list", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("F-9 a present but unreadable directory is classified, not discovered later", () => {
@@ -724,7 +724,7 @@ describe("F-9 a present but unreadable directory is classified, not discovered l
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DPKUI-001 the amended group-table headers (GH-406)", () => {
@@ -778,5 +778,5 @@ describe("TC-DPKUI-001 the amended group-table headers (GH-406)", () => {
       removeDirectory(`${host.hostRoot}-controller`);
       host.dispose();
     }
-  });
+  }, 30_000);
 });

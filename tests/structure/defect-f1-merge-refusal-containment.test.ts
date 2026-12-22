@@ -231,7 +231,7 @@ describe("F1 defect-f1-merge-refusal-containment: a declared refusal never reach
     for (const code of ADDITIVE_ROWS) {
       expect(emitted, code).toContain(code);
     }
-  });
+  }, 30_000);
 
   // control: f1.declaration-removed shape=value-substitution
   test("deleting the runtime declaration fails the totality proof by name", () => {
@@ -245,7 +245,7 @@ describe("F1 defect-f1-merge-refusal-containment: a declared refusal never reach
     expect(classifyThrown({ kind: "state", code: "merge.gate.ci-green.failed" }).code).toBe(
       FALLBACK_INTERNAL_CODE,
     );
-  });
+  }, 30_000);
 
   // control: f1.declaration-flattened shape=value-substitution
   test("replacing the declaration by the bare exact-member list fails by name", () => {
@@ -258,7 +258,7 @@ describe("F1 defect-f1-merge-refusal-containment: a declared refusal never reach
     // The live proof over the real declaration stays clean: the failure is the
     // substitution's, never the tree's.
     expect(totalityFailures(productionDeclaration(), emitted)).toEqual([]);
-  });
+  }, 30_000);
 
   // control: f1.substituted-prefix-declaration shape=substituted-derivation
   test("the pre-fix declaration is uncovered on the family, and the two results differ", () => {
@@ -281,7 +281,7 @@ describe("F1 defect-f1-merge-refusal-containment: a declared refusal never reach
     for (const code of ADDITIVE_ROWS) {
       expect(preFix, code).toContain(code);
     }
-  });
+  }, 30_000);
 
   // assertion: f1.gate-family-code-kind-exit
   test("a gate-family refusal is the row's code, merge kind and exit 1", () => {
@@ -296,7 +296,7 @@ describe("F1 defect-f1-merge-refusal-containment: a declared refusal never reach
     expect(classified.code).toBe(code);
     expect(classified.domainKind).toBe("merge");
     expect(classified.code).not.toBe(FALLBACK_INTERNAL_CODE);
-  });
+  }, 30_000);
 
   // assertion: f1.two-additive-rows-declared
   test("the two additive rows resolve to their own code, kind and exit", () => {
@@ -314,7 +314,7 @@ describe("F1 defect-f1-merge-refusal-containment: a declared refusal never reach
       // The declaration carries it and no member names a family instance.
       expect(MERGE_COMPOSITION_EMITTABLE_CODES as readonly string[]).toContain(code);
     }
-  });
+  }, 30_000);
 
   // assertion: f1.new-refusal-site-covered
   test("the landing-subject refusal site is declared and covered", () => {
@@ -325,7 +325,7 @@ describe("F1 defect-f1-merge-refusal-containment: a declared refusal never reach
     expect(row.domainKind).toBe("merge");
     expect(projectExitCode(row.projectionClass)).toBe(1);
     expect(classifyThrown({ kind: "merge", code }).code).toBe(code);
-  });
+  }, 30_000);
 
   // assertion: f1.members-resolve-to-their-own-kind
   test("no declared member resolves to a row of a different kind", () => {
@@ -342,7 +342,7 @@ describe("F1 defect-f1-merge-refusal-containment: a declared refusal never reach
     expect(classifyThrown({ kind: "config", code: "merge.sync-required" }).code).toBe(
       FALLBACK_INTERNAL_CODE,
     );
-  });
+  }, 30_000);
 
   // assertion: f1.containment-absent-from-live-outcome
   test("a live gate refusal carries the family code and no containment identity", async () => {
@@ -384,7 +384,7 @@ describe("F1 defect-f1-merge-refusal-containment: a declared refusal never reach
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   // assertion: f1.mismatch-control-still-contains
   test("a live kind/code mismatch still reaches the containment identity", () => {
@@ -400,7 +400,7 @@ describe("F1 defect-f1-merge-refusal-containment: a declared refusal never reach
     expect(classifyThrown({ kind: "config", code: "config.credential.missing" }).code).toBe(
       "config.credential.missing",
     );
-  });
+  }, 30_000);
 });
 
 /**

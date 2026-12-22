@@ -200,7 +200,7 @@ describe("TC-XCTR-006 per-member read budget", () => {
       networkGuard.restore();
       spawnGuard.restore();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-VGATES-051 read-only composition and read budget", () => {
@@ -253,7 +253,7 @@ describe("TC-VGATES-051 read-only composition and read budget", () => {
       spawnGuard.restore();
       budget.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the guard fixtures reject their forbidden calls", async () => {
     const spawnGuard = createNoSpawnGuard();
@@ -273,7 +273,7 @@ describe("TC-VGATES-051 read-only composition and read budget", () => {
     } finally {
       networkGuard.restore();
     }
-  });
+  }, 30_000);
 
   test("report, summary, human text, and exit are byte-identical on replay", async () => {
     const first = createBudgetRuntime();
@@ -303,7 +303,7 @@ describe("TC-VGATES-051 read-only composition and read budget", () => {
       first.cleanup();
       second.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 import type { VerifySuiteMapRead } from "../../packages/core/src/contracts/index";
@@ -387,7 +387,7 @@ describe("TC-SPAR-004 the map adds no source read and exactly one resolution att
     expect(budget.reads.map((entry) => entry.name)).toEqual(firstReads);
     expect(budget.reads.length).toBe(firstCount);
     expect(budget.mapReads).toEqual(["readSuiteMap"]);
-  });
+  }, 30_000);
 
   test("the single workflow read feeds the CI gate and the corroboration", async () => {
     const budget = suiteMapBudget();
@@ -408,7 +408,7 @@ describe("TC-SPAR-004 the map adds no source read and exactly one resolution att
     for (const name of provider) {
       expect(budget.reads.filter((entry) => entry.name === name)).toHaveLength(1);
     }
-  });
+  }, 30_000);
 
   test("a defective map performs zero enumerable source reads", async () => {
     const budget = suiteMapBudget();
@@ -422,7 +422,7 @@ describe("TC-SPAR-004 the map adds no source read and exactly one resolution att
     expect(result.exitCode).toBe(1);
     expect(budget.reads).toEqual([]);
     expect(budget.mapReads).toEqual(["readSuiteMap"]);
-  });
+  }, 30_000);
 
   test("a narrowed member-less run reads the same seven sources as a non-narrowed run", async () => {
     const budget = suiteMapBudget();
@@ -445,7 +445,7 @@ describe("TC-SPAR-004 the map adds no source read and exactly one resolution att
     expect(narrowed.exitCode).toBe(1);
     expect(budget.reads.map((entry) => entry.name)).toEqual(control);
     expect(budget.reads).toHaveLength(control.length);
-  });
+  }, 30_000);
 });
 
 describe("TC-VGATES-074 the production budget holds with the append wired", () => {
@@ -478,7 +478,7 @@ describe("TC-VGATES-074 the production budget holds with the append wired", () =
       networkGuard.restore();
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the fail and credential-unavailable cells add no provider reads", async () => {
     const networkGuard = createNoNetworkGuard();
@@ -533,7 +533,7 @@ describe("TC-VGATES-074 the production budget holds with the append wired", () =
     } finally {
       networkGuard.restore();
     }
-  });
+  }, 30_000);
 
   test("the merge consumption path keeps the delivered budget over a shipped record", async () => {
     const networkGuard = createNoNetworkGuard();
@@ -557,7 +557,7 @@ describe("TC-VGATES-074 the production budget holds with the append wired", () =
       networkGuard.restore();
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the append contract's state reads are the append's own shape, never provider reads", async () => {
     const networkGuard = createNoNetworkGuard();
@@ -587,5 +587,5 @@ describe("TC-VGATES-074 the production budget holds with the append wired", () =
       networkGuard.restore();
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

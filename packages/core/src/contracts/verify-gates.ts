@@ -169,8 +169,28 @@ export const QUALITY_GATES_GATE_SET = "delivery.quality-gates.v1" as const;
 /** The declared aggregate quality command's script name (`package.json`). */
 export const QUALITY_GATES_SCRIPT_NAME = "check" as const;
 
-/** The declared bound for the one aggregate quality run. */
+/**
+ * The declared floor and default bound for the one aggregate quality run.
+ *
+ * An absent `verify.quality-gates-bound-ms` configured value resolves from the
+ * host's recorded completed battery durations to at least this floor.
+ */
 export const QUALITY_GATES_TIMEOUT_MS = 3_600_000 as const;
+
+/** The declared configuration key for the quality-gates aggregate bound (ms). */
+export const QUALITY_GATES_BOUND_CONFIG_KEY = "verify.quality-gates-bound-ms" as const;
+
+/** The adaptive bound multiplier over the median completed run duration. */
+export const QUALITY_GATES_BOUND_MULTIPLIER = 2.5 as const;
+
+/** The number of most recent completed quality-gates runs sampled. */
+export const QUALITY_GATES_BOUND_SAMPLE_SIZE = 5 as const;
+
+/** The host-local JSONL file recording completed quality-gates run durations. */
+export const QUALITY_GATES_RUNS_FILE_NAME = "quality-gates-runs.jsonl" as const;
+
+/** The schema id of one quality-gates run record line. */
+export const QUALITY_GATES_RUNS_SCHEMA_ID = "delivery.quality-gates.run.v1" as const;
 
 /** The declared stdout/stderr cap for the one aggregate quality run. */
 export const QUALITY_GATES_PAYLOAD_CAP_BYTES = 1_048_576 as const;

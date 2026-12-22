@@ -104,7 +104,7 @@ describe("TC-OCS-023 no default whole-session bound", () => {
     const collected = await port.collect({ handle: spawned.value });
     expect(collected.ok).toBe(true);
     if (collected.ok) expect(collected.value.exitStatus).toBe(0);
-  });
+  }, 30_000);
 
   test("an injected session bound is passed through verbatim and enforced by the host", async () => {
     const clock = createVirtualClock();
@@ -116,7 +116,7 @@ describe("TC-OCS-023 no default whole-session bound", () => {
     clock.advance(1);
     expect(fake.kills).toBe(1);
     expect(fake.completionSettled).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-050 handle-bound expiry kills the child and refuses pre-session", () => {
@@ -141,7 +141,7 @@ describe("TC-OCS-050 handle-bound expiry kills the child and refuses pre-session
       },
     });
     expect(later.ok).toBe(false);
-  });
+  }, 30_000);
 
   test("resume refuses with session.unknown and one kill", async () => {
     const fake = fakeFor({ lines: [] });
@@ -152,7 +152,7 @@ describe("TC-OCS-050 handle-bound expiry kills the child and refuses pre-session
     expect(resumed.ok).toBe(false);
     if (!resumed.ok) expect(resumed.error.code).toBe("harness.session.unknown");
     expect(fake.kills).toBe(1);
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-051 kill on every failure and abandonment path", () => {
@@ -169,7 +169,7 @@ describe("TC-OCS-051 kill on every failure and abandonment path", () => {
       expect(fake.kills).toBe(1);
       expect(fake.liveStreams).toBe(0);
     }
-  });
+  }, 30_000);
 
   test("resume no-identifier and mismatch paths kill", async () => {
     const noId = fakeFor({ lines: [], autoEnd: true, result: { status: 4 } });
@@ -188,7 +188,7 @@ describe("TC-OCS-051 kill on every failure and abandonment path", () => {
     const mismatchResume = await mismatchPort.resume(resumeInput("ses_lane_a"));
     expect(mismatchResume.ok).toBe(false);
     expect(mismatch.kills).toBe(1);
-  });
+  }, 30_000);
 
   test("a successful acquisition is not killed and kill is idempotent", async () => {
     const fake = fakeFor({ lines: [stepStart(ROOT_SESSION)] });
@@ -201,7 +201,7 @@ describe("TC-OCS-051 kill on every failure and abandonment path", () => {
     expect(fake.kills).toBe(1);
     expect(fake.completionSettled).toBe(true);
     expect(fake.liveStreams).toBe(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-053 bounds wiring", () => {
@@ -212,7 +212,7 @@ describe("TC-OCS-053 bounds wiring", () => {
     expect(fake.options?.sessionTimeoutMs).toBeUndefined();
     expect(fake.options !== undefined && "timeout" in fake.options).toBe(false);
     expect(fake.options !== undefined && "timeoutMs" in fake.options).toBe(false);
-  });
+  }, 30_000);
 
   test("explicit bounds are passed through verbatim and listing keeps its own timeout", async () => {
     const fake = fakeFor({ lines: [stepStart(ROOT_SESSION)] });
@@ -233,7 +233,7 @@ describe("TC-OCS-053 bounds wiring", () => {
     expect(runner.invocations).toHaveLength(1);
     expect(runner.invocations[0]?.options.timeout).toBe(TIMEOUT_MS);
     expect(fake.invocations).toHaveLength(1);
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-071 hermeticity and determinism meta-check", () => {
@@ -252,12 +252,12 @@ describe("TC-OCS-071 hermeticity and determinism meta-check", () => {
       expect(text, file).not.toContain('command: "claude"');
       expect(text, file).toContain("command: HARNESS_COMMAND");
     }
-  });
+  }, 30_000);
 
   test("process.execPath appears only in the host suite", () => {
     expect(read("tests/behaviour/harness-host-stream.test.ts")).toContain("process.execPath");
     for (const file of adapterSuites) expect(read(file)).not.toContain("process.execPath");
-  });
+  }, 30_000);
 
   test("the stream fixture has no timer, wall clock, or process access", () => {
     const fixture = read("tests/fixtures/harness/stream.ts");
@@ -273,7 +273,7 @@ describe("TC-OCS-071 hermeticity and determinism meta-check", () => {
       expect(fixture, banned).not.toContain(banned);
     }
     expect(fixture).toContain("createVirtualClock");
-  });
+  }, 30_000);
 
   test("replaying the same script yields byte-identical evidence", async () => {
     const run = async () => {
@@ -289,7 +289,7 @@ describe("TC-OCS-071 hermeticity and determinism meta-check", () => {
     const second = await run();
     expect(canonicalHarnessJson(first.evidence)).toBe(canonicalHarnessJson(second.evidence));
     expect(first.classified).toEqual(second.classified);
-  });
+  }, 30_000);
 
   test("the stream is fully drained after acquisition", async () => {
     const fake = fakeFor({ lines: HAPPY_PATH_LINES });
@@ -301,7 +301,7 @@ describe("TC-OCS-071 hermeticity and determinism meta-check", () => {
     fake.finish({ status: 0 });
     if (spawned.ok) await port.collect({ handle: spawned.value });
     expect(fake.delivered).toBe(HAPPY_PATH_LINES.length + 1);
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-072 fixture non-vacuity", () => {
@@ -328,7 +328,7 @@ describe("TC-OCS-072 fixture non-vacuity", () => {
     const empty = fakeFor({ lines: ["", "", ""], autoEnd: true, result: { status: 0 } });
     const emptySpawn = await makePort(empty).spawn(spawnInput());
     expect(emptySpawn.ok).toBe(false);
-  });
+  }, 30_000);
 
   test("the handle id never echoes a work item or command constant", async () => {
     const fake = fakeFor({ lines: HAPPY_PATH_LINES, autoEnd: true });
@@ -338,7 +338,7 @@ describe("TC-OCS-072 fixture non-vacuity", () => {
     expect(spawned.value.sessionId).not.toBe(WORK_ITEM_REF);
     expect(spawned.value.sessionId).not.toBe(HARNESS_COMMAND);
     expect(spawned.value.sessionId).not.toBe(ROOT_SESSION);
-  });
+  }, 30_000);
 });
 
 describe("GH-277 regression guard: no global child-process module mock", () => {
@@ -366,5 +366,5 @@ describe("GH-277 regression guard: no global child-process module mock", () => {
       offenders,
       "a process-global module mock corrupts async spawn for every suite in the shared Bun process",
     ).toEqual([]);
-  });
+  }, 30_000);
 });

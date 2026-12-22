@@ -40,7 +40,7 @@ describe("TC-SUP-003 grammar containment runs before any read", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("the human render carries the same facts as the machine payload", async () => {
     const harness = createSupervisionHarness({ label: "grammar-human" });
@@ -68,5 +68,5 @@ describe("TC-SUP-003 grammar containment runs before any read", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });

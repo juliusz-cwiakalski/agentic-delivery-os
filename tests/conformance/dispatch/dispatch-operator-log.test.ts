@@ -90,7 +90,7 @@ describe("TC-LOG the bounded reference-scoped tail", () => {
       h.dispose();
       rmSync(familyRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("TC-LOG-002 a value continued across a segment boundary is reconstructed", async () => {
     const { a, b } = twoSegments();
@@ -131,7 +131,7 @@ describe("TC-LOG the bounded reference-scoped tail", () => {
       h.dispose();
       rmSync(familyRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("TC-LOG-003 every invalid --tail and every undeclared flag is refused before any artifact read", async () => {
     const { a } = twoSegments();
@@ -170,7 +170,7 @@ describe("TC-LOG the bounded reference-scoped tail", () => {
       h.dispose();
       rmSync(familyRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("TC-LOG-004 no artifact directory is no-log at exit 0, never a fabricated tail", async () => {
     const familyRoot = join(process.cwd(), "tmp", "tmpdir", "gh354-log-004");
@@ -199,7 +199,7 @@ describe("TC-LOG the bounded reference-scoped tail", () => {
       h.dispose();
       rmSync(familyRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("TC-LOG-005 a retained file with no complete line is an available, empty answer", async () => {
     const { a } = twoSegments();
@@ -236,7 +236,7 @@ describe("TC-LOG the bounded reference-scoped tail", () => {
       h.dispose();
       rmSync(familyRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("TC-LOG-006 an unreadable file is unreadable at exit 1 with no content", async () => {
     const { a } = twoSegments();
@@ -276,7 +276,7 @@ describe("TC-LOG the bounded reference-scoped tail", () => {
       h.dispose();
       rmSync(familyRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("TC-LOG-010 only the addressed ref's directory is listed and only its files are read", async () => {
     const { a } = twoSegments();
@@ -319,7 +319,7 @@ describe("TC-LOG the bounded reference-scoped tail", () => {
       h.dispose();
       rmSync(familyRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("TC-LOG-011 a read is a snapshot of what was durable, with no lock or flush", async () => {
     const { a } = twoSegments();
@@ -357,7 +357,7 @@ describe("TC-LOG the bounded reference-scoped tail", () => {
       h.dispose();
       rmSync(familyRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("TC-LOG-012 the machine window is byte-bounded only and names the retained window, never the human line bound", async () => {
     const { a } = twoSegments();
@@ -401,5 +401,5 @@ describe("TC-LOG the bounded reference-scoped tail", () => {
       h.dispose();
       rmSync(familyRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

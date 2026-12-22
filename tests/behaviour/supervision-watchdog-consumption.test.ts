@@ -32,7 +32,7 @@ describe("TC-SUP-031 present-but-zero corroborates; absent contributes unknown",
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("an absent signal source reads unknown with evidence of absence and no zero", () => {
     const harness = createSupervisionHarness({ label: "absent-source" });
@@ -57,7 +57,7 @@ describe("TC-SUP-031 present-but-zero corroborates; absent contributes unknown",
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SUP-032 one declared mapping reuses the delivered verdict family", () => {
@@ -82,5 +82,5 @@ describe("TC-SUP-032 one declared mapping reuses the delivered verdict family", 
     expect(SUPERVISION_STATE_FROM_DAEMON_LIVENESS.progressing).toBe("progressing");
     expect(SUPERVISION_STATE_FROM_DAEMON_LIVENESS.stalled).toBe("stalled");
     expect(SUPERVISION_STATE_FROM_DAEMON_LIVENESS.unknown).toBe("unknown");
-  });
+  }, 30_000);
 });

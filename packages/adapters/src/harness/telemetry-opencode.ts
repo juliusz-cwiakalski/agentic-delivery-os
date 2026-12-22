@@ -12,14 +12,13 @@
  * states nowhere lands with the declared absence marker and the empty-string
  * placeholder rather than a fabricated value.
  */
+import { existsSync } from "node:fs";
 import {
   HARNESS_MAX_AGENTS,
   HARNESS_MAX_MODELS,
   HARNESS_MAX_SESSIONS,
   HARNESS_OBSERVED_ABSENCE_PLACEHOLDER,
   HARNESS_TELEMETRY_SCHEMA_ID,
-  normalizeStoredHarnessVersion,
-  SEAT_BINDING_WALK_SESSION_BOUND,
   type HarnessAgentCount,
   type HarnessCaptureAbsence,
   type HarnessModelCount,
@@ -32,6 +31,17 @@ import {
   type HarnessTelemetryWarning,
   type HarnessTokenCounts,
   type HarnessTruncation,
+  normalizeStoredHarnessVersion,
+  RETRO_CONTEXT_TRACE_MAX_READ_PATHS,
+  RETRO_CONTEXT_TRACE_MAX_TURNS,
+  type RetroContextAbsentReason,
+  type RetroContextEditEntry,
+  type RetroContextHarnessCapture,
+  type RetroContextPathClass,
+  type RetroContextReadEntry,
+  type RetroContextSessionTrace,
+  type RetroContextToolCount,
+  SEAT_BINDING_WALK_SESSION_BOUND,
   type SeatBindingProjectionReadPort,
   type SeatBindingProjectionSession,
 } from "@delivery-os/core/contracts";
@@ -49,6 +59,8 @@ export type OpencodeTelemetryOptions = {
   readonly pinnedVersion?: string;
   readonly maxSessions?: number;
   readonly onStatement?: (sql: string) => void;
+  /** The checkout root used to normalize absolute tool paths (GH-556). */
+  readonly workspaceRoot?: string;
 };
 
 /**
@@ -797,3 +809,582 @@ export const createOpencodeSeatProjection = (
     return omitted === 0 ? { sessions } : { sessions, walkTruncation: { bound, read, omitted } };
   };
 };
+
+/* ------------------------------------------------------------------------- */
+/* GH-556 AC-03 / AC-05 — the declared context-trace grammar and extractor.   */
+/* ------------------------------------------------------------------------- */
+
+/** The declared opencode read/write/search/shell grammar for context traces. */
+export const OPENCODE_CONTEXT_TRACE_GRAMMAR = {
+  readTools: ["read"],
+  writeTools: ["edit", "write", "patch"],
+  searchTools: ["grep", "glob"],
+  shellTools: ["bash"],
+  shell: {
+    readCommands: ["cat", "sed", "head", "tail", "less", "bat"],
+    searchCommands: ["grep", "rg"],
+  },
+} as const;
+
+export type OpencodeContextTraceInput = {
+  readonly heldSessionIds: readonly string[];
+};
+
+export type OpencodeContextTraceExtractor = {
+  readonly extract: (input: OpencodeContextTraceInput) => RetroContextHarnessCapture;
+};
+
+const CONTEXT_MAX_TOOL_ROWS_PER_SESSION = 1024;
+
+const TRACKER_REF_PATTERN = /^[A-Z][A-Z0-9]*-\d+$/u;
+
+const REF_EXCLUDED_KEYS = new Set([
+  "command",
+  "content",
+  "newString",
+  "new_string",
+  "oldString",
+  "old_string",
+  "output",
+  "outputText",
+  "patchText",
+  "prompt",
+  "text",
+]);
+
+const CONFIG_BASENAMES = new Set([
+  "Dockerfile",
+  "Makefile",
+  "bunfig.toml",
+  "biome.json",
+  "biome.jsonc",
+  "justfile",
+  "package.json",
+  "tsconfig.json",
+  "tsconfig.base.json",
+  ".editorconfig",
+  ".gitignore",
+  ".npmrc",
+  ".nvmrc",
+]);
+
+type ContextPath = {
+  readonly pathClass: RetroContextPathClass;
+  readonly path?: string;
+};
+
+const classifyContextPath = (
+  raw: string | undefined,
+  workspaceRoot: string | undefined,
+): ContextPath => {
+  const outside: ContextPath = { pathClass: "outside-declared-directories" };
+  if (raw === undefined) return outside;
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return outside;
+  let path = trimmed.replace(/\\/gu, "/");
+  if (path.startsWith("~")) return outside;
+  if (path.startsWith("/")) {
+    if (workspaceRoot === undefined || workspaceRoot.length === 0) return outside;
+    const root = workspaceRoot.replace(/\\/gu, "/").replace(/\/+$/u, "");
+    if (path === root) return outside;
+    if (!path.startsWith(`${root}/`)) return outside;
+    path = path.slice(root.length + 1);
+  }
+  const parts: string[] = [];
+  for (const segment of path.split("/")) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") {
+      if (parts.length === 0) return outside;
+      parts.pop();
+      continue;
+    }
+    parts.push(segment);
+  }
+  if (parts.length === 0) return outside;
+  const relative = parts.join("/");
+  if (relative.startsWith("doc/changes/")) {
+    return { pathClass: "change-folder", path: relative };
+  }
+  if (relative.startsWith("doc/")) {
+    return { pathClass: "documentation", path: relative };
+  }
+  if (!relative.includes("/") && /\.md$/iu.test(relative)) {
+    return { pathClass: "documentation", path: relative };
+  }
+  const base = parts[parts.length - 1] ?? relative;
+  if (
+    relative.startsWith(".jaiship/") ||
+    relative.startsWith(".github/") ||
+    relative.startsWith(".changeset/") ||
+    relative.startsWith("schemas/") ||
+    /\.(?:json|ya?ml|toml|ini)$/iu.test(base) ||
+    CONFIG_BASENAMES.has(base)
+  ) {
+    return { pathClass: "configuration", path: relative };
+  }
+  return { pathClass: "repository-file", path: relative };
+};
+
+const structuralLineCount = (text: string | undefined): number => {
+  if (text === undefined || text.length === 0) return 0;
+  const withoutTrailing = text.endsWith("\n") ? text.slice(0, -1) : text;
+  if (withoutTrailing.length === 0) return 0;
+  let count = 0;
+  for (const line of withoutTrailing.split("\n")) {
+    if (line.trim().length > 0) count += 1;
+  }
+  return count;
+};
+
+const tokenizeSimpleShell = (command: string): readonly string[] | undefined => {
+  if (command.trim().length === 0) return undefined;
+  if (/[;|&<>`()\n\r]/u.test(command)) return undefined;
+  const tokens: string[] = [];
+  let current = "";
+  let quote: string | undefined;
+  for (const character of command) {
+    if (quote !== undefined) {
+      if (character === quote) {
+        quote = undefined;
+      } else {
+        current += character;
+      }
+      continue;
+    }
+    if (character === "'" || character === '"') {
+      quote = character;
+      continue;
+    }
+    if (/\s/u.test(character)) {
+      if (current.length > 0) {
+        tokens.push(current);
+        current = "";
+      }
+      continue;
+    }
+    current += character;
+  }
+  if (quote !== undefined) return undefined;
+  if (current.length > 0) tokens.push(current);
+  return tokens.length === 0 ? undefined : tokens;
+};
+
+type ShellClassification = {
+  readonly reads: readonly (string | undefined)[];
+  readonly searches: number;
+  readonly unclassified: number;
+};
+
+const classifyShellCommand = (command: string): ShellClassification => {
+  const tokens = tokenizeSimpleShell(command);
+  if (tokens === undefined) return { reads: [], searches: 0, unclassified: 1 };
+  const name = tokens[0];
+  if (name === undefined) return { reads: [], searches: 0, unclassified: 1 };
+  const args = tokens.slice(1);
+  if (name === "cat" || name === "less" || name === "bat") {
+    if (args.length === 0 || args.some((arg) => arg.startsWith("-"))) {
+      return { reads: [], searches: 0, unclassified: 1 };
+    }
+    return { reads: args, searches: 0, unclassified: 0 };
+  }
+  if (name === "sed") {
+    const script = args[1];
+    const paths = args.slice(2);
+    if (
+      args[0] !== "-n" ||
+      script === undefined ||
+      script.startsWith("-") ||
+      paths.length === 0 ||
+      paths.some((arg) => arg.startsWith("-"))
+    ) {
+      return { reads: [], searches: 0, unclassified: 1 };
+    }
+    return { reads: paths, searches: 0, unclassified: 0 };
+  }
+  if (name === "head" || name === "tail") {
+    let index = 0;
+    while (index < args.length) {
+      const argument = args[index];
+      if (argument === undefined) break;
+      if (argument === "-n") {
+        const size = args[index + 1];
+        if (size === undefined || !/^\d+$/u.test(size)) {
+          return { reads: [], searches: 0, unclassified: 1 };
+        }
+        index += 2;
+        continue;
+      }
+      if (/^--lines=\d+$/u.test(argument) || /^-\d+$/u.test(argument)) {
+        index += 1;
+        continue;
+      }
+      if (argument.startsWith("-")) return { reads: [], searches: 0, unclassified: 1 };
+      break;
+    }
+    const paths = args.slice(index);
+    if (paths.length === 0 || paths.some((arg) => arg.startsWith("-"))) {
+      return { reads: [], searches: 0, unclassified: 1 };
+    }
+    return { reads: paths, searches: 0, unclassified: 0 };
+  }
+  if (name === "grep" || name === "rg") {
+    if (args.length < 2 || args.some((arg) => arg.startsWith("-"))) {
+      return { reads: [], searches: 0, unclassified: 1 };
+    }
+    return { reads: [], searches: 1, unclassified: 0 };
+  }
+  return { reads: [], searches: 0, unclassified: 1 };
+};
+
+type ContextFoldState = {
+  readonly reads: Map<string, RetroContextReadEntry>;
+  readonly edits: RetroContextEditEntry[];
+  readonly tools: Map<string, number>;
+  readonly trackerReads: Set<string>;
+  searches: number;
+  unclassified: number;
+  firstWriteTurn: number | null;
+};
+
+const emptyFoldState = (): ContextFoldState => ({
+  reads: new Map(),
+  edits: [],
+  tools: new Map(),
+  trackerReads: new Set(),
+  searches: 0,
+  unclassified: 0,
+  firstWriteTurn: null,
+});
+
+const collectTrackerRefs = (value: unknown, key: string | undefined, refs: Set<string>): void => {
+  if (typeof value === "string") {
+    if (key !== undefined && REF_EXCLUDED_KEYS.has(key)) return;
+    if (TRACKER_REF_PATTERN.test(value)) refs.add(value);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectTrackerRefs(item, key, refs);
+    return;
+  }
+  if (typeof value === "object" && value !== null) {
+    for (const [entryKey, entryValue] of Object.entries(value)) {
+      collectTrackerRefs(entryValue, entryKey, refs);
+    }
+  }
+};
+
+const addContextRead = (
+  state: ContextFoldState,
+  rawPath: string | undefined,
+  workspaceRoot: string | undefined,
+): void => {
+  if (rawPath === undefined) return;
+  const classified = classifyContextPath(rawPath, workspaceRoot);
+  const key = `${classified.pathClass}\u0000${classified.path ?? ""}`;
+  const existing = state.reads.get(key);
+  if (existing === undefined) {
+    state.reads.set(key, {
+      pathClass: classified.pathClass,
+      ...(classified.path === undefined ? {} : { path: classified.path }),
+      count: 1,
+    });
+    return;
+  }
+  state.reads.set(key, { ...existing, count: existing.count + 1 });
+};
+
+const bumpTool = (tools: Map<string, number>, tool: string): void => {
+  tools.set(tool, (tools.get(tool) ?? 0) + 1);
+};
+
+const pathArgumentOf = (args: Record<string, unknown>): string | undefined =>
+  str(args.filePath) ?? str(args.path) ?? str(args.file_path) ?? str(args.file);
+
+const foldOpencodeTool = (
+  state: ContextFoldState,
+  input: {
+    readonly tool: string;
+    readonly args: Record<string, unknown>;
+    readonly turn: number;
+    readonly workspaceRoot: string | undefined;
+  },
+): void => {
+  const { tool, args, turn, workspaceRoot } = input;
+  bumpTool(state.tools, tool);
+  const grammar = OPENCODE_CONTEXT_TRACE_GRAMMAR;
+  if ((grammar.shellTools as readonly string[]).includes(tool)) {
+    const command = str(args.command) ?? str(args.cmd);
+    const result =
+      command === undefined
+        ? { reads: [], searches: 0, unclassified: 1 }
+        : classifyShellCommand(command);
+    for (const path of result.reads) addContextRead(state, path, workspaceRoot);
+    state.searches += result.searches;
+    state.unclassified += result.unclassified;
+    return;
+  }
+  collectTrackerRefs(args, undefined, state.trackerReads);
+  if ((grammar.readTools as readonly string[]).includes(tool)) {
+    addContextRead(state, pathArgumentOf(args), workspaceRoot);
+    return;
+  }
+  if ((grammar.searchTools as readonly string[]).includes(tool)) {
+    state.searches += 1;
+    return;
+  }
+  if ((grammar.writeTools as readonly string[]).includes(tool)) {
+    if (turn >= 1 && (state.firstWriteTurn === null || turn < state.firstWriteTurn)) {
+      state.firstWriteTurn = turn;
+    }
+    const classified = classifyContextPath(pathArgumentOf(args), workspaceRoot);
+    const explicitAdded = num(args.linesAdded);
+    const explicitRemoved = num(args.linesRemoved);
+    const newText = str(args.newString) ?? str(args.new_string) ?? str(args.content);
+    const oldText = str(args.oldString) ?? str(args.old_string);
+    const added = explicitAdded ?? structuralLineCount(newText);
+    const removed = explicitRemoved ?? structuralLineCount(oldText);
+    state.edits.push({
+      pathClass: classified.pathClass,
+      ...(classified.path === undefined ? {} : { path: classified.path }),
+      added,
+      removed,
+    });
+  }
+};
+
+const compareStrings = (left: string, right: string): number =>
+  left < right ? -1 : left > right ? 1 : 0;
+
+const sortedReads = (reads: Map<string, RetroContextReadEntry>): readonly RetroContextReadEntry[] =>
+  [...reads.values()].sort((left, right) => {
+    if (right.count !== left.count) return right.count - left.count;
+    const byClass = compareStrings(left.pathClass, right.pathClass);
+    if (byClass !== 0) return byClass;
+    return compareStrings(left.path ?? "", right.path ?? "");
+  });
+
+const sortedEdits = (edits: readonly RetroContextEditEntry[]): readonly RetroContextEditEntry[] =>
+  [...edits].sort((left, right) => {
+    const byClass = compareStrings(left.pathClass, right.pathClass);
+    if (byClass !== 0) return byClass;
+    return compareStrings(left.path ?? "", right.path ?? "");
+  });
+
+const sortedTools = (tools: Map<string, number>): readonly RetroContextToolCount[] =>
+  [...tools.entries()]
+    .map(([tool, calls]) => ({ tool, calls }))
+    .sort((left, right) => compareStrings(left.tool, right.tool));
+
+const finishContextTrace = (input: {
+  readonly sessionId: string;
+  readonly agent: string | null;
+  readonly model: string | null;
+  readonly sessionStartedAt: number | null;
+  readonly turns: number;
+  readonly state: ContextFoldState;
+}): RetroContextSessionTrace => {
+  const reads = sortedReads(input.state.reads);
+  const kept = reads.slice(0, RETRO_CONTEXT_TRACE_MAX_READ_PATHS);
+  const readsTotal = reads.reduce((sum, entry) => sum + entry.count, 0);
+  return {
+    sessionId: input.sessionId,
+    harness: "opencode",
+    agent: input.agent,
+    model: input.model,
+    sessionStartedAt: input.sessionStartedAt,
+    turns: input.turns,
+    firstWriteTurn: input.state.firstWriteTurn,
+    readsTotal,
+    reads: kept,
+    readPathsOmitted: reads.length - kept.length,
+    searches: input.state.searches,
+    unclassified: input.state.unclassified,
+    trackerReads: [...input.state.trackerReads].sort(),
+    edits: sortedEdits(input.state.edits),
+    tools: sortedTools(input.state.tools),
+  };
+};
+
+const opencodeContextAbsence = (
+  reason: RetroContextAbsentReason,
+  sessions: number,
+): RetroContextHarnessCapture => ({
+  harness: "opencode",
+  sessions: [],
+  absence: { reason, harness: "opencode", sessions },
+});
+
+const toolCallOfPart = (
+  data: unknown,
+): { readonly tool: string; readonly args: Record<string, unknown> } | undefined => {
+  const record = asRecord(data);
+  if (record === undefined) return undefined;
+  const state = asRecord(record.state);
+  const tool =
+    str(record.tool) ??
+    str(record.name) ??
+    (state === undefined ? undefined : (str(state.tool) ?? str(state.name)));
+  if (tool === undefined) return undefined;
+  const candidates: unknown[] = [
+    record.input,
+    record.args,
+    record.arguments,
+    state?.input,
+    state?.args,
+    state?.arguments,
+  ];
+  let args: Record<string, unknown> = {};
+  for (const candidate of candidates) {
+    const parsedArgs = asRecord(candidate);
+    if (parsedArgs !== undefined) {
+      args = parsedArgs;
+      break;
+    }
+  }
+  return { tool, args };
+};
+
+type DiscoveredOpencodeSession = {
+  readonly id: string;
+  readonly agent: string | null;
+  readonly model: string | null;
+  readonly timeCreated: number | null;
+};
+
+/** Build the opencode context-trace extractor over the read-only store seam. */
+export const createOpencodeContextTraceExtractor = (
+  options: OpencodeTelemetryOptions,
+): OpencodeContextTraceExtractor => ({
+  extract: ({ heldSessionIds }) => {
+    const held = [...new Set(heldSessionIds)].sort();
+    if (held.length === 0) return opencodeContextAbsence("no-session-identity", 0);
+    if (!existsSync(options.storePath)) return opencodeContextAbsence("no-readable-store", 0);
+    const opened = openHarnessStoreReadOnly(options.opener, options.storePath, options.onStatement);
+    if (!opened.ok) return opencodeContextAbsence("unreadable-store", 0);
+    const handle = opened.handle;
+    try {
+      const generation = detectGeneration(handle);
+      if (generation === undefined) return opencodeContextAbsence("unreadable-store", 0);
+      const sessionTable = generation === "current" ? "session_v2" : "session";
+      const readSession = (id: string): DiscoveredOpencodeSession | undefined => {
+        const row = handle.query(
+          `SELECT id, agent, model, time_created FROM ${sessionTable} WHERE id = ? LIMIT 1`,
+          [id],
+        )[0];
+        if (row === undefined) return undefined;
+        const sessionId = str(row.id);
+        if (sessionId === undefined) return undefined;
+        return {
+          id: sessionId,
+          agent: str(row.agent) ?? null,
+          model: canonicalModel(row.model),
+          timeCreated: num(row.time_created),
+        };
+      };
+      const readChildren = (parentId: string): readonly string[] =>
+        handle
+          .query(
+            `SELECT id FROM ${sessionTable} WHERE parent_id = ? ORDER BY id LIMIT ${String(SEAT_BINDING_WALK_SESSION_BOUND + 1)}`,
+            [parentId],
+          )
+          .map((row) => str(row.id))
+          .filter((id): id is string => id !== undefined);
+
+      const bound = options.maxSessions ?? SEAT_BINDING_WALK_SESSION_BOUND;
+      const discovered: DiscoveredOpencodeSession[] = [];
+      const seen = new Set<string>();
+      for (const heldId of held) {
+        if (discovered.length >= bound) break;
+        const root = readSession(heldId);
+        if (root === undefined || seen.has(root.id)) continue;
+        const tree: DiscoveredOpencodeSession[] = [];
+        const queue: DiscoveredOpencodeSession[] = [root];
+        while (queue.length > 0 && discovered.length + tree.length < bound) {
+          const next = queue.shift();
+          if (next === undefined) break;
+          if (seen.has(next.id)) continue;
+          seen.add(next.id);
+          tree.push(next);
+          for (const childId of readChildren(next.id)) {
+            if (discovered.length + tree.length >= bound) break;
+            if (seen.has(childId)) continue;
+            const child = readSession(childId);
+            if (child !== undefined) queue.push(child);
+          }
+        }
+        discovered.push(...tree);
+      }
+
+      const traces: RetroContextSessionTrace[] = [];
+      let structuredToolRows = 0;
+      for (const session of discovered) {
+        const turnIds =
+          generation === "current"
+            ? handle
+                .query(
+                  `SELECT id FROM session_message WHERE session_id = ? ORDER BY seq LIMIT ${String(RETRO_CONTEXT_TRACE_MAX_TURNS)}`,
+                  [session.id],
+                )
+                .map((row) => str(row.id))
+                .filter((id): id is string => id !== undefined)
+            : handle
+                .query(
+                  `SELECT id FROM message WHERE session_id = ? ORDER BY time_created, id LIMIT ${String(RETRO_CONTEXT_TRACE_MAX_TURNS)}`,
+                  [session.id],
+                )
+                .map((row) => str(row.id))
+                .filter((id): id is string => id !== undefined);
+        const turnIndexByMessage = new Map<string, number>();
+        for (const [index, messageId] of turnIds.entries()) {
+          turnIndexByMessage.set(messageId, index + 1);
+        }
+        const partRows =
+          generation === "current"
+            ? handle.query(
+                `SELECT message_id, ordinal, data FROM session_part WHERE session_id = ? ORDER BY message_id, ordinal LIMIT ${String(CONTEXT_MAX_TOOL_ROWS_PER_SESSION)}`,
+                [session.id],
+              )
+            : handle.query(
+                `SELECT message_id, data FROM part WHERE session_id = ? ORDER BY message_id, time_created, id LIMIT ${String(CONTEXT_MAX_TOOL_ROWS_PER_SESSION)}`,
+                [session.id],
+              );
+        const state = emptyFoldState();
+        for (const row of partRows) {
+          const messageId = str(row.message_id);
+          const toolCall = toolCallOfPart(row.data);
+          if (toolCall === undefined) continue;
+          structuredToolRows += 1;
+          const turn = messageId === undefined ? 0 : (turnIndexByMessage.get(messageId) ?? 0);
+          foldOpencodeTool(state, {
+            tool: toolCall.tool,
+            args: toolCall.args,
+            turn,
+            workspaceRoot: options.workspaceRoot,
+          });
+        }
+        traces.push(
+          finishContextTrace({
+            sessionId: session.id,
+            agent: session.agent,
+            model: session.model,
+            sessionStartedAt: session.timeCreated,
+            turns: turnIds.length,
+            state,
+          }),
+        );
+      }
+      if (structuredToolRows === 0) {
+        return opencodeContextAbsence("no-tool-source", discovered.length);
+      }
+      return { harness: "opencode", sessions: traces };
+    } catch {
+      return opencodeContextAbsence("unreadable-store", 0);
+    } finally {
+      try {
+        handle.close();
+      } catch {
+        // Closing a read-only handle is best effort; the store is untouched.
+      }
+    }
+  },
+});

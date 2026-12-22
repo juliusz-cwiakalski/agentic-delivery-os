@@ -189,7 +189,9 @@ export type WorkflowCommandRuntime = {
    * `workflow next` records the `pr` completion. A hook failure never changes
    * the command outcome.
    */
-  readonly afterPrCompletion?: (changeRef: string) => Promise<void> | void;
+  readonly afterPrCompletion?: (
+    changeRef: string,
+  ) => Promise<readonly string[] | undefined> | readonly string[] | undefined;
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -608,6 +610,7 @@ const nextHandler = async (
   // write. A red or unknown guard, and a state already complete, append nothing.
   let recorded: WorkflowCompletionPlan | undefined;
   let projected = next;
+  let afterPrCompletionWarnings: readonly string[] = [];
   if (guardRead !== undefined) {
     const plan = planWorkflowCompletion({
       state: fold.state,
@@ -722,7 +725,12 @@ const nextHandler = async (
       });
       if (fold.state === "pr" && runtime.afterPrCompletion !== undefined) {
         try {
-          await runtime.afterPrCompletion(changeRef);
+          const hooked = await runtime.afterPrCompletion(changeRef);
+          if (Array.isArray(hooked)) {
+            afterPrCompletionWarnings = hooked.filter(
+              (entry): entry is string => typeof entry === "string",
+            );
+          }
         } catch {
           // The held-landing evaluator is non-gating on the completion.
         }
@@ -754,6 +762,7 @@ const nextHandler = async (
       ...(compactionDirective === undefined ? {} : { compaction: compactionDirective }),
       nextCommand: `workflow status ${changeRef}`,
     },
+    ...(afterPrCompletionWarnings.length === 0 ? {} : { warnings: afterPrCompletionWarnings }),
   };
 };
 

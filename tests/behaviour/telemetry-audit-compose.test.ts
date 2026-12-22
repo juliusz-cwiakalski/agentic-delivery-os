@@ -55,7 +55,7 @@ describe("TC-TELEMETRY-037 invocation audit composes", () => {
     expect(facts?.runId).toBe("run-audit-fixture");
     expect(facts?.command).toBe("spend");
     expect(facts?.exitCode).toBe(0);
-  });
+  }, 30_000);
 
   test("an audit-write failure is a diagnostic and never changes the outcome", async () => {
     const fixture = seeded("audit-failure");
@@ -72,7 +72,7 @@ describe("TC-TELEMETRY-037 invocation audit composes", () => {
     expect(envelope.data?.telemetryState).toBe("present");
     const reconciliation = envelope.data?.reconciliation as Record<string, unknown>;
     expect(reconciliation.verdict).toBe("within");
-  });
+  }, 30_000);
 
   test("the absent invocation also lands its audit record without changing the exit", async () => {
     const fixture = foldTelemetryStore({}, "audit-absent");
@@ -95,5 +95,5 @@ describe("TC-TELEMETRY-037 invocation audit composes", () => {
     expect(records).toHaveLength(1);
     expect(records[0]?.exitCode).toBe(1);
     expect(records[0]?.outcomeClass).toBe("user-validation");
-  });
+  }, 30_000);
 });

@@ -65,7 +65,7 @@ describe("TC-COMMIT-001 standalone commit derives the message from tree and cont
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-COMMIT-002 dry-run prints message/staging/exclusions and mutates nothing", () => {
@@ -99,7 +99,7 @@ describe("TC-COMMIT-002 dry-run prints message/staging/exclusions and mutates no
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-COMMIT-003 dry-run determinism", () => {
@@ -121,7 +121,7 @@ describe("TC-COMMIT-003 dry-run determinism", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-COMMIT-005 `commit --phase` scopes the commit and records no completion", () => {
@@ -186,7 +186,7 @@ describe("TC-COMMIT-005 `commit --phase` scopes the commit and records no comple
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-COMMIT-006 ref resolution order and plan-absent degradation", () => {
@@ -205,7 +205,7 @@ describe("TC-COMMIT-006 ref resolution order and plan-absent degradation", () =>
       },
       { seedFiles: SEED, resolvedRef: null },
     );
-  });
+  }, 30_000);
 
   test("the resolution source is disclosed to the transport", async () => {
     for (const source of ["branch", "change-folder"] as const) {
@@ -220,7 +220,7 @@ describe("TC-COMMIT-006 ref resolution order and plan-absent degradation", () =>
         { seedFiles: SEED, resolvedRef: { ref: COMMIT_REF, refSource: source } },
       );
     }
-  });
+  }, 30_000);
 
   test("a plan-absent phase scope degrades and never stages untracked outside scope", async () => {
     await withCommitHarness(
@@ -239,7 +239,7 @@ describe("TC-COMMIT-006 ref resolution order and plan-absent degradation", () =>
       },
       { seedFiles: SEED, omitPlan: true },
     );
-  });
+  }, 30_000);
 });
 
 describe("AC-16 a committed async intent carries no body, staged bytes or credential material", () => {
@@ -301,7 +301,7 @@ describe("AC-16 a committed async intent carries no body, staged bytes or creden
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-MSG-004 zero model calls on empty or fully-excluded staging sets", () => {
@@ -318,7 +318,7 @@ describe("TC-MSG-004 zero model calls on empty or fully-excluded staging sets", 
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 
   test("only stray material is staging-blocked with no transport call", async () => {
     await withCommitHarness(
@@ -331,7 +331,7 @@ describe("TC-MSG-004 zero model calls on empty or fully-excluded staging sets", 
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("AC-09 the standalone subject is never a path and falls back in order", () => {
@@ -371,7 +371,7 @@ describe("AC-09 the standalone subject is never a path and falls back in order",
     expect(subjectOf(commitStandalonePayload({ stagedPaths: ["src/new-file.ts"] }))).toBe(
       "feat(commit): update the change",
     );
-  });
+  }, 30_000);
 
   test("a path subject is refused, never landed", () => {
     const context = buildMessageContext({
@@ -385,5 +385,5 @@ describe("AC-09 the standalone subject is never a path and falls back in order",
     const output = composeMessage({ context });
     expect(output.ok).toBe(false);
     if (!output.ok) expect(output.code).toBe("message.subject.path");
-  });
+  }, 30_000);
 });

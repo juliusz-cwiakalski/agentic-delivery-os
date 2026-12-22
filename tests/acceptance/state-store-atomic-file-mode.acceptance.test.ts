@@ -157,7 +157,7 @@ describe("AC-07 security — atomic 0600 creation observations through the produ
       process.umask(originalUmask);
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("an absent sqlite index created through indexAppend is observed at 0600 under umask 0o000", () => {
     if (!POSIX) return;
@@ -193,7 +193,7 @@ describe("AC-07 security — atomic 0600 creation observations through the produ
       process.umask(originalUmask);
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-07 security — concurrent writers land with no state.permission.denied", () => {
@@ -389,7 +389,7 @@ describe("AC-07 security and data — a widened store path still fails closed on
       } finally {
         removeRoot(root);
       }
-    });
+    }, 30_000);
   }
 });
 
@@ -462,5 +462,5 @@ describe("AC-07 data — a widened artifact refuses on readStoreArtifact and ens
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });

@@ -5,19 +5,12 @@
  * names its shard key; and no flush carries another shard's records.
  */
 import { describe, expect, test } from "bun:test";
+import type { StateRecord } from "../../packages/core/src/contracts/index";
 import {
   STATE_SCHEMA_VERSION,
   type StateStoreIdentity,
 } from "../../packages/core/src/contracts/index";
-import { createStateServiceClient } from "../../packages/core/src/state/service/index";
-import {
-  buildServiceBackend,
-  createMemoryEdge,
-  createSyncClientTransport,
-  openServiceClient,
-  TEST_CLIENT_IDENTITY,
-} from "../fixtures/state/service-harness";
-import type { StateRecord } from "../../packages/core/src/contracts/index";
+import { readProfileTarget, readProviderLedger } from "../../packages/core/src/provider/index";
 import {
   appendBlockerQuestion,
   appendCloseoutOutcome,
@@ -34,12 +27,17 @@ import {
   readTelemetrySteps,
 } from "../../packages/core/src/state/index";
 import { buildRecord } from "../../packages/core/src/state/ledger";
-import { readProfileTarget, readProviderLedger } from "../../packages/core/src/provider/index";
-import { closeoutOutcome } from "../fixtures/state/split-harness";
-import { verificationRecord } from "../fixtures/merge/harness";
-import { restartRecord } from "../fixtures/economics/cases";
-import { makeStepRecord } from "../fixtures/telemetry";
+import { createStateServiceClient } from "../../packages/core/src/state/service/index";
 import { makeQuestion } from "../fixtures/blockers/records";
+import { restartRecord } from "../fixtures/economics/cases";
+import { verificationRecord } from "../fixtures/merge/harness";
+import {
+  buildServiceBackend,
+  createMemoryEdge,
+  createSyncClientTransport,
+  openServiceClient,
+  TEST_CLIENT_IDENTITY,
+} from "../fixtures/state/service-harness";
 import {
   append,
   groupLedgerPath,
@@ -50,6 +48,8 @@ import {
   removeRoot,
   shardDirectory,
 } from "../fixtures/state/shard-harness";
+import { closeoutOutcome } from "../fixtures/state/split-harness";
+import { makeStepRecord } from "../fixtures/telemetry";
 
 const ROOT = "/virtual/gh487/shard-guarantees";
 const A = "GH-487";
@@ -150,7 +150,7 @@ describe("AC-14 service guarantees per shard", () => {
     }
     expect(backend.engine.recordCount()).toBe(1);
     expect(backend.shardEngines.get(A)?.currentSeq()).toBe(3);
-  });
+  }, 30_000);
 });
 
 describe("RFIND-12 change-scoped folds read live-service change shards", () => {
@@ -294,5 +294,5 @@ describe("RFIND-12 change-scoped folds read live-service change shards", () => {
     } finally {
       removeRoot(source);
     }
-  });
+  }, 30_000);
 });

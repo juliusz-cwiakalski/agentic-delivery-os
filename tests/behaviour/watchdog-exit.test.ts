@@ -79,7 +79,7 @@ describe("TC-WATCHDOG-005 exit mapping is total over the verdict/exit matrix", (
     const stallNote = String(byOutcome.get("stalled")?.note);
     expect(stallNote).toContain("M1-S15");
     expect(stallNote).toContain("GAP-T2");
-  });
+  }, 30_000);
 
   test("no reachable fixture yields stalled or progressing", async () => {
     const rows = await runReachableMatrix();

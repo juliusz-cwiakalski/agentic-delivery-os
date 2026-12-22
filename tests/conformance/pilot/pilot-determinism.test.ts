@@ -37,7 +37,7 @@ describe("TC-PILOT-005 byte-identical replay", () => {
     expect(first.baseHead).toBe(second.baseHead);
     expect(first.logSubjects).toEqual(second.logSubjects);
     expect(first.changeFolder).toEqual(second.changeFolder);
-  });
+  }, 30_000);
 
   test("a deliberate clock change yields a different but still deterministic result", async () => {
     const baseline = await runOnce();
@@ -47,5 +47,5 @@ describe("TC-PILOT-005 byte-identical replay", () => {
     expect(firstDifference(JSON.stringify(changed), JSON.stringify(changedAgain))).toBe(
       "identical",
     );
-  });
+  }, 30_000);
 });

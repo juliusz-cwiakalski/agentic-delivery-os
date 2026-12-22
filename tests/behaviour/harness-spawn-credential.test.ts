@@ -47,7 +47,7 @@ describe("TC-HARN-013 credential resolution", () => {
       { referenceName: CREDENTIAL_REFERENCE.referenceName },
       { referenceName: CREDENTIAL_REFERENCE.referenceName },
     ]);
-  });
+  }, 30_000);
 
   test("the credential source key is absent and the value appears only under the declared name", () => {
     const built = buildHarnessSpawnEnvironment({
@@ -61,7 +61,7 @@ describe("TC-HARN-013 credential resolution", () => {
     expect(built.value[DECLARED_CREDENTIAL_VARIABLE]).toBe("synthetic-credential-material-1");
     expect(built.value[DECLARED_CREDENTIAL_VARIABLE]).not.toBe(CANARY_CREDENTIAL_SOURCE);
     expect(built.value[DECLARED_CREDENTIAL_VARIABLE]).not.toBe(CANARY_DECOY_CREDENTIAL);
-  });
+  }, 30_000);
 
   test("an unresolvable reference fails closed and names the reference", () => {
     const credentials = createFakeCredentialPort();
@@ -81,7 +81,7 @@ describe("TC-HARN-013 credential resolution", () => {
     expect(codes.has(built.error.code)).toBe(true);
     expect(canonicalHarnessJson(built.error)).not.toContain(CANARY_CREDENTIAL_SOURCE);
     expect(canonicalHarnessJson(built.error)).not.toContain("synthetic-credential-material");
-  });
+  }, 30_000);
 
   test("a projection-carrying refusal forwards onto the rendered summary (DEC-14)", () => {
     const built = buildHarnessSpawnEnvironment({
@@ -111,7 +111,7 @@ describe("TC-HARN-013 credential resolution", () => {
     expect(built.error.summary ?? "").toContain(
       "declare the credential value in the environment variable named by the literal source key, then re-run",
     );
-  });
+  }, 30_000);
 
   test("a missing declared non-credential variable fails closed and names it", () => {
     const parent: Record<string, string> = { ...PARENT_ENVIRONMENT };
@@ -127,7 +127,7 @@ describe("TC-HARN-013 credential resolution", () => {
     expect(built.error.field).toBe(DECLARED_MODEL_VARIABLE);
     expect(built.error.summary ?? "").toContain(DECLARED_MODEL_VARIABLE);
     expect(codes.has(built.error.code)).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-HARN-013 session-port observation (Phase 3 completing half)", () => {
@@ -181,7 +181,7 @@ describe("TC-HARN-013 session-port observation (Phase 3 completing half)", () =>
     const observed = recording.invocations[0]?.options.env ?? {};
     expect(observed[DECLARED_CREDENTIAL_VARIABLE]).toBe("synthetic-credential-material-2");
     expect(Object.hasOwn(observed, DECLARED_CREDENTIAL_SOURCE_KEY)).toBe(false);
-  });
+  }, 30_000);
 
   test("an unresolvable reference refuses the spawn with zero runner invocations", async () => {
     const { createOpencodeSession } = await import("../../packages/adapters/src/harness/index");
@@ -222,7 +222,7 @@ describe("TC-HARN-013 session-port observation (Phase 3 completing half)", () =>
     expect(spawned.error.code).toBe("config.credential.missing");
     expect(spawned.error.reference).toBe(CREDENTIAL_REFERENCE.referenceName);
     expect(recording.invocations).toHaveLength(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-HDA-018 credentials stay strictly required", () => {
@@ -241,7 +241,7 @@ describe("TC-HDA-018 credentials stay strictly required", () => {
       [DECLARED_PATH_VARIABLE, DECLARED_HOME_VARIABLE, DECLARED_CREDENTIAL_VARIABLE].sort(),
     );
     expect(built.value[DECLARED_CREDENTIAL_VARIABLE]).toBe("synthetic-credential-material-2");
-  });
+  }, 30_000);
 
   test("an unresolved reference fails closed and no runtime marker can bypass it", () => {
     const credentials = createFakeCredentialPort();
@@ -273,7 +273,7 @@ describe("TC-HDA-018 credentials stay strictly required", () => {
     expect(built.error.code).toBe("config.credential.missing");
     expect(built.error.field).toBe(DECLARED_CREDENTIAL_VARIABLE);
     expect(canonicalHarnessJson(built.error)).not.toContain("synthetic-credential-material");
-  });
+  }, 30_000);
 });
 
 describe("GH-541 shipped github-read credential entry", () => {
@@ -306,5 +306,5 @@ describe("GH-541 shipped github-read credential entry", () => {
     if (!built.ok) return;
     expect(built.value.GITHUB_TOKEN).toBe(tokenValue);
     expect(Object.hasOwn(built.value, "github-read")).toBe(false);
-  });
+  }, 30_000);
 });

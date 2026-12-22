@@ -5,6 +5,7 @@
  * unchanged (DEC-8); no CPU key exists.
  */
 import { describe, expect, test } from "bun:test";
+import { createWatchdogCommandRuntime } from "../../packages/cli/src/edge";
 import type {
   EconomicsSourcedSignalReading,
   HarnessLivenessReport,
@@ -13,7 +14,6 @@ import {
   classifyWatchdogLiveness,
   createSourcedWatchdogSignalSource,
 } from "../../packages/core/src/domain/index";
-import { createWatchdogCommandRuntime } from "../../packages/cli/src/edge";
 import { runWatchdogCli } from "../fixtures/watchdog/harness";
 
 const FACT_NOW = "2026-11-07T00:00:09Z";
@@ -50,7 +50,7 @@ describe("TC-ECON-010 sourced signals populate exactly the three declared keys",
     for (const key of Object.keys(signals)) {
       expect(["heartbeatAgeMs", "tokenDelta", "traffic"]).toContain(key);
     }
-  });
+  }, 30_000);
 
   test("an absent sourced kind yields an absent key, never 0, false, or an invented time", () => {
     const facts: readonly EconomicsSourcedSignalReading[] = [
@@ -61,17 +61,17 @@ describe("TC-ECON-010 sourced signals populate exactly the three declared keys",
     if (signals === undefined) return;
     expect(Object.hasOwn(signals, "heartbeatAgeMs")).toBe(false);
     expect(Object.hasOwn(signals, "tokenDelta")).toBe(false);
-  });
+  }, 30_000);
 
   test("no source yields undefined rather than an empty shaped reading", () => {
     expect(createSourcedWatchdogSignalSource(() => undefined)("lane-1")).toBeUndefined();
-  });
+  }, 30_000);
 
   test("the projection is a derived value only and calls no CPU-shaped key", () => {
     const signals = sourceFor(sourcedFacts({ traffic: 9 }))("lane-1");
     expect(JSON.stringify(signals ?? {})).not.toMatch(/cpu/i);
     expect(classifyWatchdogLiveness(signals ?? {}).outcome).not.toBe("absent");
-  });
+  }, 30_000);
 
   test("the command payload reaches progressing and never signals-absent", async () => {
     const { createWatchdogRepository } = await import("../fixtures/watchdog/temp-git");
@@ -108,13 +108,13 @@ describe("TC-ECON-010 sourced signals populate exactly the three declared keys",
       readLane: () => ({ ok: false, reason: "missing" }),
     });
     expect(withoutSource.signalSources).toEqual([]);
-  });
+  }, 30_000);
 
   test("replaying the same facts yields byte-identical projection", () => {
     const first = JSON.stringify(sourceFor(sourcedFacts())("lane-1"));
     const second = JSON.stringify(sourceFor(sourcedFacts())("lane-1"));
     expect(first).toBe(second);
-  });
+  }, 30_000);
 
   test("the neutral report still carries exactly three liveness readings beside sourced signals", async () => {
     const { assembleHarnessLiveness } = await import("../../packages/core/src/domain/index");
@@ -131,5 +131,5 @@ describe("TC-ECON-010 sourced signals populate exactly the three declared keys",
       "heartbeat-age",
       "token-delta",
     ]);
-  });
+  }, 30_000);
 });

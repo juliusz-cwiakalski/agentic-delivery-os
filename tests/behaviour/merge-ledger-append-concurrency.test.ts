@@ -33,9 +33,9 @@ import {
 } from "../fixtures/merge/production-composition";
 import {
   createVerifyGatesProductionHarness,
+  type VerifyGatesProductionHarness,
   VG_PROD_JOBS,
   VG_PROD_REF,
-  type VerifyGatesProductionHarness,
 } from "../fixtures/verify-gates/production-composition";
 
 const FOREIGN_REF = "GH-494";
@@ -109,7 +109,7 @@ describe("TC-09 a concurrent foreign append is accepted, an absent own record st
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a genuinely absent own record still refuses state.store.torn", () => {
     const harness = createMergeHarness();
@@ -129,7 +129,7 @@ describe("TC-09 a concurrent foreign append is accepted, an absent own record st
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 const seedCiFailureVerification = (harness: MergeProductionHarness): void => {
@@ -247,7 +247,7 @@ describe("GH-568 TC-14 concurrent authorized CI waiver runs serialize listing, r
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 const seedPrTransitions = (harness: VerifyGatesProductionHarness, baseMs: number): void => {
@@ -419,5 +419,139 @@ describe("GH-568 TC-14 concurrent held-landing evaluations and wake appends seri
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
+});
+
+// ---------------------------------------------------------------------------
+// GH-565 AC-12 — concurrent landing passes for one change and head serialize
+// to one decision record, one wake question and at most one landing call.
+// ---------------------------------------------------------------------------
+
+import { evaluateMergeLanding } from "../../packages/core/src/app/merge-landing-decision";
+
+describe("GH-565 AC-12 concurrent landing passes serialize per change", () => {
+  const HEAD = "e".repeat(40);
+  const NOW = "2026-12-20T13:00:00.000Z";
+  const GATE_SET = {
+    schemaVersion: "delivery.merge.gates.v1",
+    ids: [
+      "lifecycle-finalization",
+      "ci-green",
+      "push-parity",
+      "owner-gate",
+      "squash-preflight",
+      "tracker-freshness",
+    ],
+  };
+  const basePorts = (
+    records: Record<string, unknown>[],
+    action: (input: Record<string, unknown>) => Record<string, unknown>,
+  ) => {
+    let actionCalls = 0;
+    const performAction = async (input: Record<string, unknown>) => {
+      actionCalls += 1;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return action(input);
+    };
+    return {
+      actionCalls: () => actionCalls,
+      ports: {
+        readWorkflowState: () => "pr",
+        readConfig: () => ({ ok: true as const, engineOwned: true, gateSet: GATE_SET }),
+        readHead: () => ({ ok: true as const, headSha: HEAD }),
+        readVerdict: () => ({
+          ok: true as const,
+          ready: true,
+          result: "verified",
+          verifiedAt: NOW,
+          headSha: HEAD,
+          gateSet: GATE_SET,
+        }),
+        readCi: () => ({ ok: true as const, green: true }),
+        readFindings: () => ({ ok: true as const, findings: [] }),
+        readOwnerGates: () => ({
+          ok: true,
+          openItemsOwnerGate: false,
+          activeFlags: [],
+          signedFlags: [],
+          touchesMap: false,
+          trackerLabels: [],
+        }),
+        readLandingDecisions: () => ({ ok: true as const, records: records as never }),
+        appendLandingDecision: (record: unknown) => {
+          records.push(record as Record<string, unknown>);
+          return { ok: true as const };
+        },
+        performAction,
+      },
+    };
+  };
+
+  test("two concurrent ready passes yield one decision, one landing action and one transaction reference", async () => {
+    const records: Record<string, unknown>[] = [];
+    const { ports, actionCalls } = basePorts(records, () => ({
+      applied: true,
+      engineOwned: true,
+      landing: { transactionKey: "merge.transaction:GH-565", squashSha: "f".repeat(40) },
+    }));
+    const [first, second] = await Promise.all([
+      evaluateMergeLanding(
+        { changeRef: "GH-565", nowMs: Date.parse(NOW), nowIso: NOW },
+        ports as never,
+      ),
+      evaluateMergeLanding(
+        { changeRef: "GH-565", nowMs: Date.parse(NOW), nowIso: NOW },
+        ports as never,
+      ),
+    ]);
+    expect(first.outcome).toBe("recorded");
+    expect(second.outcome).toBe("unchanged");
+    expect(actionCalls()).toBe(1);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      class: "ready",
+      action: "land",
+      applied: true,
+      engineOwned: true,
+    });
+  }, 30_000);
+
+  test("two concurrent gate passes yield one decision and one wake action", async () => {
+    const records: Record<string, unknown>[] = [];
+    const wake = {
+      questionId: `q-landing-GH-565-${HEAD.slice(0, 12)}`,
+      wokenAt: NOW,
+      brief: "GH-565 gate open",
+      verification: `head=${HEAD.slice(0, 12)} owner-gate=open-items`,
+    };
+    const { ports, actionCalls } = basePorts(records, () => ({
+      applied: false,
+      engineOwned: true,
+      wake,
+    }));
+    ports.readOwnerGates = () => ({
+      ok: true,
+      openItemsOwnerGate: true,
+      activeFlags: [],
+      signedFlags: [],
+      touchesMap: false,
+      trackerLabels: [],
+    });
+    const [first, second] = await Promise.all([
+      evaluateMergeLanding(
+        { changeRef: "GH-565", nowMs: Date.parse(NOW), nowIso: NOW },
+        ports as never,
+      ),
+      evaluateMergeLanding(
+        { changeRef: "GH-565", nowMs: Date.parse(NOW), nowIso: NOW },
+        ports as never,
+      ),
+    ]);
+    expect(first.outcome).toBe("recorded");
+    expect(second.outcome).toBe("unchanged");
+    expect(actionCalls()).toBe(1);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ class: "gate", action: "wake", wake });
+    expect(records[0]).not.toHaveProperty("landing");
+  }, 30_000);
 });

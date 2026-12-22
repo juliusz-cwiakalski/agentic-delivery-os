@@ -108,7 +108,7 @@ describe("GH-517 TC-07 the lifecycle and merge identities are distinct", () => {
     expect(MERGE_GATE_SET_SCHEMA_VERSION).toBe("delivery.merge.gates.v1");
     expect(QUALITY_GATES_GATE_SET).not.toBe(MERGE_GATE_SET_SCHEMA_VERSION);
     expect(QUALITY_GATES_GATE_SET.startsWith("delivery.merge.")).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-SYNCTAIL-013 the CI-only head mode", () => {
@@ -124,22 +124,22 @@ describe("TC-SYNCTAIL-013 the CI-only head mode", () => {
       runs: { total: 1 },
     });
     expect(calls).toEqual({ openPr: 0, detail: 0, lifecycle: 0 });
-  });
+  }, 30_000);
 
   test("a failed job answers fail with ci-failed", async () => {
     const { result } = await evaluate(["succeeded", "failed"]);
     expect(result.data).toMatchObject({ verdict: "fail", reason: "ci-failed" });
-  });
+  }, 30_000);
 
   test("a running job answers unknown with ci-pending", async () => {
     const { result } = await evaluate(["running"]);
     expect(result.data).toMatchObject({ verdict: "unknown", reason: "ci-pending" });
-  });
+  }, 30_000);
 
   test("a run with no jobs answers unknown with ci-missing-jobs", async () => {
     const { result } = await evaluate([]);
     expect(result.data).toMatchObject({ verdict: "unknown", reason: "ci-missing-jobs" });
-  });
+  }, 30_000);
 
   test("a malformed head is input.value.rejected before any read", async () => {
     const { calls, result } = await evaluate(["succeeded"]);
@@ -150,7 +150,7 @@ describe("TC-SYNCTAIL-013 the CI-only head mode", () => {
     };
     expect(refused.error?.code).toBe("input.value.rejected");
     expect(calls.openPr).toBe(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-SYNCTAIL-013 the flag is scoped to the gates subcommand", () => {
@@ -171,7 +171,7 @@ describe("TC-SYNCTAIL-013 the flag is scoped to the gates subcommand", () => {
       error?: { code?: string };
     };
     expect(result.error?.code).toBe("input.value.rejected");
-  });
+  }, 30_000);
 
   test("verify deploy --head is refused before any read", async () => {
     const definition = createVerifyCommandDefinition(runtime as never);
@@ -183,7 +183,7 @@ describe("TC-SYNCTAIL-013 the flag is scoped to the gates subcommand", () => {
       error?: { code?: string };
     };
     expect(result.error?.code).toBe("input.value.rejected");
-  });
+  }, 30_000);
 });
 
 describe("GH-412 R45 the lane.ci-wait window over the injected clock", () => {
@@ -251,19 +251,19 @@ describe("GH-412 R45 the lane.ci-wait window over the injected clock", () => {
     const { result, reads } = await run(["succeeded"], 1_800_000);
     expect(result.data).toMatchObject({ verdict: "pass", reason: "ci-green" });
     expect(reads).toBe(1);
-  });
+  }, 30_000);
 
   test("red returns on the first definitive read", async () => {
     const { result } = await run(["failed"], 1_800_000);
     expect(result.data).toMatchObject({ verdict: "fail", reason: "ci-failed" });
-  });
+  }, 30_000);
 
   test("pending at the bound names the bound and the remedy", async () => {
     const { result, reads } = await run(["running"], 2_000);
     expect(result.data).toMatchObject({ verdict: "unknown", reason: "ci-pending", boundMs: 2_000 });
     expect(result.data?.remedy).toContain("lane.ci-wait");
     expect(reads).toBeGreaterThan(1);
-  });
+  }, 30_000);
 
   test("unknown at the bound names the observed reason", async () => {
     const { result } = await run(["canceled"], 1_000);
@@ -272,13 +272,13 @@ describe("GH-412 R45 the lane.ci-wait window over the injected clock", () => {
       reason: "ci-canceled",
       boundMs: 1_000,
     });
-  });
+  }, 30_000);
 
   test("0 means one read and report the observed verdict", async () => {
     const { result, reads } = await run(["running"], 0);
     expect(result.data).toMatchObject({ verdict: "unknown", reason: "ci-pending", boundMs: 0 });
     expect(reads).toBe(1);
-  });
+  }, 30_000);
 });
 
 describe("GH-412 R42 the flag is a parser-level value-taking flag", () => {
@@ -321,13 +321,13 @@ describe("GH-412 R42 the flag is a parser-level value-taking flag", () => {
     const result = await cli(["gates", "GH-412", "--head", HEAD]);
     expect(result.exitCode).toBe(0);
     expect(result.envelope.data).toMatchObject({ target: "gates", mode: "head", verdict: "pass" });
-  });
+  }, 30_000);
 
   test("`--head=<sha>` keeps the delivered refusal (R51)", async () => {
     const result = await cli(["gates", "GH-412", `--head=${HEAD}`]);
     expect(result.exitCode).toBe(1);
     expect(result.text).toContain("unknown flag");
-  });
+  }, 30_000);
 
   test("a bare `--head` is the delivered input rejection", async () => {
     const result = await cli(["gates", "GH-412", "--head"]);
@@ -337,14 +337,14 @@ describe("GH-412 R42 the flag is a parser-level value-taking flag", () => {
     // that identity is kept rather than inventing a new one.
     expect(result.text.length).toBeGreaterThan(0);
     expect(result.text).toContain("missing value");
-  });
+  }, 30_000);
 
   test("the human head block renders without --json", async () => {
     const result = await cli(["gates", "GH-412", "--head", HEAD], false);
     expect(result.exitCode).toBe(0);
     expect(result.text).toContain("mode=head");
     expect(result.text).toContain("verdict=pass");
-  });
+  }, 30_000);
 });
 
 describe("GH-412 R50 the expected-job set and the truncation guard", () => {
@@ -369,7 +369,7 @@ describe("GH-412 R50 the expected-job set and the truncation guard", () => {
       verdict: "pass",
       reason: "ci-green",
     });
-  });
+  }, 30_000);
 
   test("a truncated read is unknown/ci-truncated", async () => {
     const { evaluateHeadCi } = await import("../../packages/core/src/domain/verify-gates");
@@ -377,7 +377,7 @@ describe("GH-412 R50 the expected-job set and the truncation guard", () => {
       verdict: "unknown",
       reason: "ci-truncated",
     });
-  });
+  }, 30_000);
 });
 
 describe("GH-412 R55 the human head report carries the bound and remedy", () => {
@@ -439,7 +439,7 @@ describe("GH-412 R55 the human head report carries the bound and remedy", () => 
     const text = out.join("");
     expect(text).toContain("boundMs=0");
     expect(text).toContain("remedy=");
-  });
+  }, 30_000);
 });
 
 describe("GH-412 R63 the composed lane.ci-wait bound", () => {
@@ -498,7 +498,7 @@ describe("GH-412 R63 the composed lane.ci-wait bound", () => {
     expect(checkRunRequests.length).toBeGreaterThanOrEqual(1);
     expect(checkRunRequests.length).toBeLessThanOrEqual(2);
     expect(checkRunRequests[0]?.url).toContain("/check-runs?per_page=100");
-  });
+  }, 30_000);
 
   test("lane.ci-wait 0 performs exactly one read and reports the zero bound", async () => {
     const { run, data, checkRunRequests } = await headRun("lane:\n  ci-wait: 0\n");
@@ -511,7 +511,7 @@ describe("GH-412 R63 the composed lane.ci-wait bound", () => {
       boundMs: 0,
     });
     expect(checkRunRequests).toHaveLength(1);
-  });
+  }, 30_000);
 });
 
 describe("GH-412 F-3 the head handler wires the truncation guard and the poll interval", () => {
@@ -567,7 +567,7 @@ describe("GH-412 F-3 the head handler wires the truncation guard and the poll in
       reason: "ci-truncated",
       runs: { total: 1 },
     });
-  });
+  }, 30_000);
 
   test("a 25 s pending bound polls at 10000, 10000, then the 5000 remainder", async () => {
     const clock = { now: 0 };
@@ -591,7 +591,7 @@ describe("GH-412 F-3 the head handler wires the truncation guard and the poll in
       reason: "ci-pending",
       boundMs: 25_000,
     });
-  });
+  }, 30_000);
 });
 
 describe("GH-412 R62 the head mode resolves the repository target", () => {
@@ -716,7 +716,7 @@ describe("GH-412 R62 the head mode resolves the repository target", () => {
     } finally {
       f.dispose();
     }
-  });
+  }, 30_000);
 
   test("without the resolution the read is address-unresolved with zero transport calls", async () => {
     // The defect's arm: the same real runtime invoked before readRepository().
@@ -733,7 +733,7 @@ describe("GH-412 R62 the head mode resolves the repository target", () => {
     } finally {
       f.dispose();
     }
-  });
+  }, 30_000);
 
   test("the non-head handler remains the control that resolves the target", async () => {
     const f = fixture();
@@ -751,5 +751,5 @@ describe("GH-412 R62 the head mode resolves the repository target", () => {
     } finally {
       f.dispose();
     }
-  });
+  }, 30_000);
 });

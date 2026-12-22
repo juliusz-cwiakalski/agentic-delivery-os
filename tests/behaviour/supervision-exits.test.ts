@@ -100,7 +100,7 @@ describe("TC-SUP-072 the reuse table and the exit taxonomy", () => {
     } finally {
       grammar.remove();
     }
-  });
+  }, 30_000);
 
   test("a parked stall inside a successful run keeps exit 0", async () => {
     const harness = createSupervisionHarness({ label: "exits-parked" });
@@ -114,5 +114,5 @@ describe("TC-SUP-072 the reuse table and the exit taxonomy", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });

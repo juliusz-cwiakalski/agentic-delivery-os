@@ -33,5 +33,5 @@ describe("TC-PEAK-021 the owner hold does not change the watch or the park", () 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

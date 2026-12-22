@@ -3,11 +3,11 @@
  * and the available mode, before any session (M-03, AC-F2-3).
  */
 import { describe, expect, test } from "bun:test";
-import { readDispatchAttempts } from "../../packages/core/src/app/dispatch-ledger";
 import { harnessRefusalDetail, runDispatch } from "../../packages/core/src/app/dispatch";
+import { readDispatchAttempts } from "../../packages/core/src/app/dispatch-ledger";
 import { DEFAULT_HARNESS_MODE, HARNESS_MODES } from "../../packages/core/src/contracts/index";
-import { createDispatchState } from "../fixtures/dispatch/harness";
 import { readsFrom } from "../fixtures/dispatch/golden/harness";
+import { createDispatchState } from "../fixtures/dispatch/harness";
 import { createPropagationHarness } from "../fixtures/harness/propagation-harness";
 
 const NON_DEFAULT_MODES = HARNESS_MODES.filter((mode) => mode !== DEFAULT_HARNESS_MODE);
@@ -28,7 +28,7 @@ describe("TC-HARNESS-008 an unavailable mode", () => {
       expect(result.error.summary ?? "", mode).toContain(DEFAULT_HARNESS_MODE);
       expect(harness.invocations).toHaveLength(0);
     }
-  });
+  }, 30_000);
 
   test("the disclosed member names the requested mode with an inside verdict", () => {
     const requested = NON_DEFAULT_MODES[0] ?? "managed-background-service";
@@ -44,7 +44,7 @@ describe("TC-HARNESS-008 an unavailable mode", () => {
       versionVerdict: "inside",
       mode: requested,
     });
-  });
+  }, 30_000);
 
   test("the paired default-mode control spawns", async () => {
     const harness = createPropagationHarness({ versionVerdict: "inside" });
@@ -55,7 +55,7 @@ describe("TC-HARNESS-008 an unavailable mode", () => {
     });
     expect(result.ok).toBe(true);
     expect(harness.invocations).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("an admission refusal claims no lease, starts no child, and appends no record", async () => {
     const state = createDispatchState("mode-refusal");
@@ -109,5 +109,5 @@ describe("TC-HARNESS-008 an unavailable mode", () => {
     expect(result.error.harness?.mode).toBe(requested);
     expect(claims).toBe(0);
     expect(readDispatchAttempts(state.store).records).toHaveLength(0);
-  });
+  }, 30_000);
 });

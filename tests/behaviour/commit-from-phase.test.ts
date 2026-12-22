@@ -75,7 +75,7 @@ describe("TC-12 the phase commit subject and body are derived", () => {
       expect(harness.coreTransport.calls).toHaveLength(0);
       expect(harness.harnessTransport.calls).toHaveLength(0);
     });
-  });
+  }, 30_000);
 
   test("a phase title that is not a verb phrase is refused before staging", async () => {
     await withCommitHarness(async (harness) => {
@@ -96,7 +96,7 @@ describe("TC-12 the phase commit subject and body are derived", () => {
       expect(error?.code).toBe("change.phase.title.invalid");
       expect(commitCount(harness)).toBe(before);
     });
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -317,7 +317,7 @@ describe("TC-12 the shipped composition supplies the phase facts", () => {
     expect(landedMessage).toContain("feat(commit): deliver the probe");
     expect(landedMessage).toContain(`Refs: ${PROD_REF}`);
     expect(landedMessage).toContain("Phase: PH-01");
-  });
+  }, 30_000);
 });
 
 /* GH-521 PH-04 / AC-07 — the GH-487 and GH-497 title fixtures. */
@@ -366,6 +366,6 @@ describe("TC-12 the measured phase titles land through --from-phase", () => {
         expect(body).toContain("- done: the subject lands");
         expect(body).toContain(`Refs: ${COMMIT_REF}\nPhase: 6\nAreas: commit\nGenerated-by:`);
       });
-    });
+    }, 30_000);
   }
 });

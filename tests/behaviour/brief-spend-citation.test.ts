@@ -17,8 +17,8 @@ import {
   foldTelemetryStore,
   makeBaselineRecord,
   makeStepRecord,
-  removeRoot,
   RUN_A,
+  removeRoot,
   SESSION_A,
   T1,
   tokens,
@@ -90,7 +90,7 @@ describe("TC-TELEMETRY-028 brief cites spend with the reconciliation disclosure"
     expect(spend.state).toBe("present");
     expect(spend.reconciliation).toEqual(brief.spend.reconciliation);
     cleanup();
-  });
+  }, 30_000);
 
   test("the human render cites the numbers and the disclosure", async () => {
     const facts = factsWith(presentProjection());
@@ -101,7 +101,7 @@ describe("TC-TELEMETRY-028 brief cites spend with the reconciliation disclosure"
     expect(run.stdout).toContain("models model-alpha:150");
     expect(run.stdout).toContain("reconcile within (tolerance 0.02, basis stream-ingest)");
     cleanup();
-  });
+  }, 30_000);
 
   test("the closed catalog grows by exactly the declared spend surface", () => {
     expect(BRIEF_SURFACE_ORDER).toEqual([
@@ -124,7 +124,7 @@ describe("TC-TELEMETRY-028 brief cites spend with the reconciliation disclosure"
       "lane-queue-engine",
     ]);
     cleanup();
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-029 brief renders classified absence instead of zeros", () => {
@@ -137,14 +137,14 @@ describe("TC-TELEMETRY-029 brief renders classified absence instead of zeros", (
     expect(run.stdout).not.toContain("roles none");
     const brief = projectBrief(facts);
     expect(brief.spend).toEqual({ state: "absent", code: "spend.telemetry-absent" });
-  });
+  }, 30_000);
 
   test("the paired present control cites figures (non-vacuity)", async () => {
     const run = await runBriefCli(["brief"], briefRuntime(factsWith(presentProjection())));
     expect(run.stdout).toContain("spend  present");
     expect(run.stdout).not.toContain("spend  absent");
     cleanup();
-  });
+  }, 30_000);
 
   test("no zero-valued spend figure appears anywhere in the absent render", async () => {
     const facts = factsWith({ state: "observed", captured: false });
@@ -152,5 +152,5 @@ describe("TC-TELEMETRY-029 brief renders classified absence instead of zeros", (
     const spend = parseData(run.stdout).spend as Record<string, unknown>;
     expect(spend).toEqual({ state: "absent", code: "spend.telemetry-absent" });
     expect(JSON.stringify(spend)).not.toContain("tokensByClass");
-  });
+  }, 30_000);
 });

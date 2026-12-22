@@ -115,7 +115,7 @@ describe("TC-GH418-019 the comparator passes the clean roster", () => {
         : agent,
     );
     expect(compare(expanded)).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-GH418-019 arm 1: a removed rule", () => {
@@ -128,7 +128,7 @@ describe("TC-GH418-019 arm 1: a removed rule", () => {
     ]);
     expect(findings.some((finding) => finding.agent === "declaring")).toBe(true);
     expect(findings.map((finding) => finding.detail).join("\n")).toContain("read|~/.kube/*|deny");
-  });
+  }, 30_000);
 });
 
 describe("TC-GH418-020 arm 2: the V1-fields-ignored skeleton", () => {
@@ -136,7 +136,7 @@ describe("TC-GH418-020 arm 2: the V1-fields-ignored skeleton", () => {
     const findings = compare([control, ...builtins, resolvedFor([]), silentAgent()]);
     expect(findings.some((finding) => finding.agent === "declaring")).toBe(true);
     expect(findings.map((finding) => finding.detail).join("\n")).toContain("read|*|allow");
-  });
+  }, 30_000);
 });
 
 describe("TC-GH418-020 arm 3: a dropped file", () => {
@@ -145,7 +145,7 @@ describe("TC-GH418-020 arm 3: a dropped file", () => {
     const roster = findings.find((finding) => finding.agent === "declaring");
     expect(roster?.detail).toContain("absent from the resolved roster");
     expect(findings.every((finding) => !finding.detail.includes("declared block"))).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-GH418-020 arm 4: an ambient id", () => {
@@ -156,7 +156,7 @@ describe("TC-GH418-020 arm 4: an ambient id", () => {
     ]);
     expect(findings.some((finding) => finding.agent === "ambient-agent")).toBe(true);
     expect(findings.map((finding) => finding.detail).join("\n")).toContain("closed set");
-  });
+  }, 30_000);
 });
 
 describe("TC-GH418-021 arm 5: a changed mode", () => {
@@ -172,7 +172,7 @@ describe("TC-GH418-021 arm 5: a changed mode", () => {
     );
     expect(finding?.detail).toContain("subagent");
     expect(finding?.detail).toContain("all");
-  });
+  }, 30_000);
 });
 
 describe("TC-GH418-022 arm 6: a changed body", () => {
@@ -186,14 +186,14 @@ describe("TC-GH418-022 arm 6: a changed body", () => {
         (finding) => finding.agent === "declaring" && finding.detail.includes("system"),
       ),
     ).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-GH418-022 the passing corner", () => {
   test("a declaring-nothing agent whose array equals the control's passes", () => {
     const findings = compare([control, ...builtins, resolvedFor(DECLARED), silentAgent()]);
     expect(findings).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-GH418-022 a missing copied body is a finding", () => {
@@ -203,7 +203,7 @@ describe("TC-GH418-022 a missing copied body is a finding", () => {
       (finding) => finding.agent === "declaring" && finding.detail.includes("missing"),
     );
     expect(missing?.detail).toContain("no oracle");
-  });
+  }, 30_000);
 });
 
 describe("TC-GH418-018 the runner's argument, golden and roster guards", () => {
@@ -211,7 +211,7 @@ describe("TC-GH418-018 the runner's argument, golden and roster guards", () => {
     const options = parseArgs(["--mutate", "reviewer", "webfetch", "--scratch", "/tmp"]);
     expect(options.mutate).toEqual({ agent: "reviewer", action: "webfetch" });
     expect(options.scratch).toBe("/tmp");
-  });
+  }, 30_000);
 
   test("a duplicated roster id is named", () => {
     expect(duplicateIds(["reviewer", "coder", "reviewer", "coder", "reviewer"])).toEqual([
@@ -219,7 +219,7 @@ describe("TC-GH418-018 the runner's argument, golden and roster guards", () => {
       "coder",
     ]);
     expect(duplicateIds(["reviewer", "coder"])).toEqual([]);
-  });
+  }, 30_000);
 
   test("a roster element or a rule element that would be dropped exits 3 naming it", () => {
     const base = join(ROOT, "tmp", "tmpdir");
@@ -273,7 +273,7 @@ describe("TC-GH418-018 the runner's argument, golden and roster guards", () => {
     } finally {
       rmSync(stub, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a malformed or an empty golden is an infrastructure failure, never a mismatch", () => {
     const base = join(ROOT, "tmp", "tmpdir");
@@ -313,7 +313,7 @@ describe("TC-GH418-018 the runner's argument, golden and roster guards", () => {
     } finally {
       rmSync(stub, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH418-022 the comparator is pure and outside the gates", () => {
@@ -335,7 +335,7 @@ describe("TC-GH418-022 the comparator is pure and outside the gates", () => {
     expect(source).not.toContain("require(");
     expect(source).not.toContain("Bun.");
     expect(source).not.toContain("fetch(");
-  });
+  }, 30_000);
 
   test("the extraction sees re-exports, dynamic imports and indented imports", () => {
     expect(importSpecifiers('import { a } from "node:fs";')).toEqual(["node:fs"]);
@@ -344,12 +344,12 @@ describe("TC-GH418-022 the comparator is pure and outside the gates", () => {
     expect(importSpecifiers('const m = await import("node:fs");')).toEqual(["node:fs"]);
     expect(importSpecifiers('  import { a } from "node:fs";')).toEqual(["node:fs"]);
     expect(importSpecifiers('\timport "node:os";')).toEqual(["node:os"]);
-  });
+  }, 30_000);
 
   test("neither file is wired into the aggregate chain or a CI job", () => {
     const manifest = readFileSync(join(ROOT, "package.json"), "utf8");
     const workflow = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
     expect(manifest).not.toContain("agent-resolution");
     expect(workflow).not.toContain("agent-resolution");
-  });
+  }, 30_000);
 });

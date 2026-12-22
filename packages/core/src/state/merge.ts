@@ -11,11 +11,18 @@
 import {
   CI_FAILURE_CLASSES,
   CI_FAILURE_CLASSIFIER_BASES,
+  LANDING_ACTIONS,
+  LANDING_CLASSES,
+  LANDING_REASONS,
+  LANDING_WAKE_BRIEF_MAX_CHARS,
+  LANDING_WAKE_VERIFICATION_MAX_CHARS,
   MERGE_GATE_VERIFICATION_RECORD_KIND,
   MERGE_GATE_VERIFICATION_SCHEMA,
   MERGE_HELD_LANDING_RECORD_KIND,
   MERGE_HELD_LANDING_SCHEMA,
   MERGE_HELD_LANDING_STATUSES,
+  MERGE_LANDING_DECISION_RECORD_KIND,
+  MERGE_LANDING_DECISION_SCHEMA,
   MERGE_POST_LANDING_STATUSES,
   MERGE_POST_LANDING_STEP_IDS,
   MERGE_TRANSACTION_RECORD_KIND,
@@ -26,6 +33,7 @@ import {
   type MergeGateVerdictRecord,
   type MergeGateVerificationRecord,
   type MergeHeldLandingRecord,
+  type MergeLandingDecisionRecord,
   type MergeLandingEvidence,
   type MergePostLandingStatus,
   type MergeRefreshEvidence,
@@ -49,6 +57,8 @@ export const MERGE_WAIVER_RECORD_KEY_PREFIX = "merge.waiver:" as const;
 export const MERGE_TRANSACTION_RECORD_KEY_PREFIX = "merge.transaction:" as const;
 /** The held-landing ledger's declared record-key prefix (per change ref). */
 export const MERGE_HELD_LANDING_RECORD_KEY_PREFIX = "merge.held-landing:" as const;
+/** The landing-decision ledger's declared record-key prefix (per change ref). */
+export const MERGE_LANDING_DECISION_RECORD_KEY_PREFIX = "merge.landing-decision:" as const;
 
 /** One idempotent append outcome: the landed record plus release evidence. */
 export type MergeStateAppend = {
@@ -148,6 +158,36 @@ const HELD_LANDING_REQUIRED_KEYS = [
   "recordedAt",
 ] as const;
 const HELD_WAKE_KEYS = ["questionId", "wokenAt"] as const;
+const LANDING_DECISION_KEYS = [
+  "schema",
+  "changeRef",
+  "headSha",
+  "class",
+  "reason",
+  "action",
+  "applied",
+  "engineOwned",
+  "verdict",
+  "wake",
+  "landing",
+  "failure",
+  "recordedAt",
+] as const;
+const LANDING_DECISION_REQUIRED_KEYS = [
+  "schema",
+  "changeRef",
+  "headSha",
+  "class",
+  "action",
+  "applied",
+  "engineOwned",
+  "verdict",
+  "recordedAt",
+] as const;
+const LANDING_VERDICT_KEYS = ["gateSet", "verifiedAt", "headSha", "result"] as const;
+const LANDING_WAKE_KEYS = ["questionId", "wokenAt", "brief", "verification"] as const;
+const LANDING_REFERENCE_KEYS = ["transactionKey", "squashSha"] as const;
+const LANDING_FAILURE_KEYS = ["code", "outcome"] as const;
 const TRANSACTION_KEYS = [
   "schema",
   "changeRef",
@@ -314,6 +354,76 @@ const isPostLanding = (value: unknown): boolean =>
   (MERGE_POST_LANDING_STEP_IDS as readonly string[]).includes(value.id) &&
   isPostLandingStatus(value.status);
 
+const isLandingDecisionVerdict = (value: unknown): boolean => {
+  if (!isRecord(value) || !hasOnlyKeys(value, LANDING_VERDICT_KEYS)) return false;
+  if (!hasEveryKey(value, LANDING_VERDICT_KEYS)) return false;
+  if (!isRecord(value.gateSet) || !hasOnlyKeys(value.gateSet, GATE_SET_KEYS)) return false;
+  if (!hasEveryKey(value.gateSet, GATE_SET_KEYS)) return false;
+  return (
+    isNonEmptyString(value.gateSet.schemaVersion) &&
+    stringList(value.gateSet.ids) &&
+    isNonEmptyString(value.verifiedAt) &&
+    typeof value.headSha === "string" &&
+    isNonEmptyString(value.result)
+  );
+};
+
+const isLandingDecisionWake = (value: unknown): boolean => {
+  if (!isRecord(value) || !hasOnlyKeys(value, LANDING_WAKE_KEYS)) return false;
+  if (!hasEveryKey(value, LANDING_WAKE_KEYS)) return false;
+  return (
+    isNonEmptyString(value.questionId) &&
+    isNonEmptyString(value.wokenAt) &&
+    isNonEmptyString(value.brief) &&
+    value.brief.length <= LANDING_WAKE_BRIEF_MAX_CHARS &&
+    isNonEmptyString(value.verification) &&
+    value.verification.length <= LANDING_WAKE_VERIFICATION_MAX_CHARS
+  );
+};
+
+const isLandingDecisionReference = (value: unknown): boolean => {
+  if (!isRecord(value) || !hasOnlyKeys(value, LANDING_REFERENCE_KEYS)) return false;
+  if (!isNonEmptyString(value.transactionKey)) return false;
+  return value.squashSha === undefined || isNonEmptyString(value.squashSha);
+};
+
+const isLandingDecisionFailure = (value: unknown): boolean => {
+  if (!isRecord(value) || !hasOnlyKeys(value, LANDING_FAILURE_KEYS)) return false;
+  if (!hasEveryKey(value, LANDING_FAILURE_KEYS)) return false;
+  return isNonEmptyString(value.code) && isNonEmptyString(value.outcome);
+};
+
+const isLandingDecision = (value: unknown): value is MergeLandingDecisionRecord => {
+  if (!isRecord(value) || !hasOnlyKeys(value, LANDING_DECISION_KEYS)) return false;
+  if (!hasEveryKey(value, LANDING_DECISION_REQUIRED_KEYS)) return false;
+  if (value.schema !== MERGE_LANDING_DECISION_SCHEMA) return false;
+  if (!isNonEmptyString(value.changeRef)) return false;
+  if (!isNonEmptyString(value.headSha)) return false;
+  if (
+    typeof value.class !== "string" ||
+    !(LANDING_CLASSES as readonly string[]).includes(value.class)
+  )
+    return false;
+  if (
+    value.reason !== undefined &&
+    (typeof value.reason !== "string" ||
+      !(LANDING_REASONS as readonly string[]).includes(value.reason))
+  )
+    return false;
+  if (
+    typeof value.action !== "string" ||
+    !(LANDING_ACTIONS as readonly string[]).includes(value.action)
+  )
+    return false;
+  if (typeof value.applied !== "boolean") return false;
+  if (typeof value.engineOwned !== "boolean") return false;
+  if (!isLandingDecisionVerdict(value.verdict)) return false;
+  if (value.wake !== undefined && !isLandingDecisionWake(value.wake)) return false;
+  if (value.landing !== undefined && !isLandingDecisionReference(value.landing)) return false;
+  if (value.failure !== undefined && !isLandingDecisionFailure(value.failure)) return false;
+  return isNonEmptyString(value.recordedAt);
+};
+
 const isTransaction = (value: unknown): value is MergeTransactionRecord => {
   if (!isRecord(value) || !hasOnlyKeys(value, TRANSACTION_KEYS)) return false;
   if (
@@ -354,6 +464,9 @@ const transactionPayload = (record: MergeTransactionRecord): StateJsonValue =>
   record as unknown as StateJsonValue;
 
 const heldLandingPayload = (record: MergeHeldLandingRecord): StateJsonValue =>
+  record as unknown as StateJsonValue;
+
+const landingDecisionPayload = (record: MergeLandingDecisionRecord): StateJsonValue =>
   record as unknown as StateJsonValue;
 
 type ReadSpec<T> = {
@@ -467,6 +580,10 @@ export const mergeTransactionRecordKey = (changeRef: string): string =>
 export const mergeHeldLandingRecordKey = (changeRef: string): string =>
   `${MERGE_HELD_LANDING_RECORD_KEY_PREFIX}${changeRef}`;
 
+/** The store-scoped landing-decision key (one append-only history per change ref). */
+export const mergeLandingDecisionRecordKey = (changeRef: string): string =>
+  `${MERGE_LANDING_DECISION_RECORD_KEY_PREFIX}${changeRef}`;
+
 /** Read every verified gate-verification record for one change ref, oldest first. */
 export const readMergeGateVerifications = (
   store: StateStorePort,
@@ -542,6 +659,48 @@ export const readMergeHeldLandings = (
     schema: MERGE_HELD_LANDING_SCHEMA,
     isRecord: isHeldLanding,
   });
+
+/** Read every verified landing-decision record for one change ref, oldest first. */
+export const readMergeLandingDecisions = (
+  store: StateStorePort,
+  changeRef: string,
+): MergeStateRead<MergeLandingDecisionRecord> =>
+  readMergeRecords(store, changeRef, {
+    prefix: MERGE_LANDING_DECISION_RECORD_KEY_PREFIX,
+    kind: MERGE_LANDING_DECISION_RECORD_KIND,
+    schema: MERGE_LANDING_DECISION_SCHEMA,
+    isRecord: isLandingDecision,
+  });
+
+/** Read every verified landing-decision record across all change refs. */
+export const readAllMergeLandingDecisions = (
+  store: StateStorePort,
+): MergeStateRead<MergeLandingDecisionRecord> => {
+  const verified = store.readRecords(MERGE_LANDING_DECISION_RECORD_KEY_PREFIX);
+  if (!verified.ok) {
+    return {
+      ok: false,
+      reason: stateFailureReason(verified.error.code),
+      code: verified.error.code,
+    };
+  }
+  const records: MergeLandingDecisionRecord[] = [];
+  for (const ledgerRecord of verified.value.records) {
+    if (!ledgerRecord.key.startsWith(MERGE_LANDING_DECISION_RECORD_KEY_PREFIX)) continue;
+    if (ledgerRecord.kind !== MERGE_LANDING_DECISION_RECORD_KIND) return torn();
+    const payload = ledgerRecord.payload;
+    if (!isRecord(payload)) return torn();
+    if (payload.schema !== MERGE_LANDING_DECISION_SCHEMA) return incompatible();
+    if (!isLandingDecision(payload)) return torn();
+    records.push(payload);
+  }
+  return {
+    ok: true,
+    verifiedEmpty: records.length === 0,
+    records,
+    evidence: verified.value.evidence,
+  };
+};
 
 /** Read every verified held-landing record across all change refs. */
 export const readAllMergeHeldLandings = (
@@ -627,4 +786,18 @@ export const appendMergeTransaction = (
     payload: transactionPayload(request.record),
     fenceToken: request.fenceToken,
     equals: isTransaction,
+  });
+
+/** Append one fenced, post-append-verified landing-decision record. */
+export const appendMergeLandingDecision = (
+  store: StateStorePort,
+  request: { readonly record: MergeLandingDecisionRecord; readonly fenceToken: string },
+): StateResult<MergeStateAppend> =>
+  appendMergeRecord(store, {
+    kind: MERGE_LANDING_DECISION_RECORD_KIND,
+    recordKey: mergeLandingDecisionRecordKey(request.record.changeRef),
+    record: request.record,
+    payload: landingDecisionPayload(request.record),
+    fenceToken: request.fenceToken,
+    equals: isLandingDecision,
   });

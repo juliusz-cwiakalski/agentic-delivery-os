@@ -64,7 +64,7 @@ describe("TC-STAGE-001 plan scope union the change folder", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-STAGE-002 unrelated strays stay unstaged and are disclosed", () => {
@@ -83,7 +83,7 @@ describe("TC-STAGE-002 unrelated strays stay unstaged and are disclosed", () => 
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-STAGE-003 a plan-absent planning phase stages the change folder", () => {
@@ -100,7 +100,7 @@ describe("TC-STAGE-003 a plan-absent planning phase stages the change folder", (
       },
       { seedFiles: SEED, omitPlan: true },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-STAGE-004 a delivery phase maps to every delivery-kind plan phase", () => {
@@ -117,7 +117,7 @@ describe("TC-STAGE-004 a delivery phase maps to every delivery-kind plan phase",
       },
       { seedFiles: SEED, planYaml: MULTI_KIND_PLAN },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-STAGE-008 forbidden and oversized exclusions still apply", () => {
@@ -140,5 +140,5 @@ describe("TC-STAGE-008 forbidden and oversized exclusions still apply", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });

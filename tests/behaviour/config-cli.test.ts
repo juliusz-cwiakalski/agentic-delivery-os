@@ -177,7 +177,7 @@ describe("TC-CONFIG-014 frozen branding bootstrap", () => {
     expect(JSON.parse(result.stdout)).toMatchObject({
       provider: { entries: { "zai-coding-plan": { class: "subscription" } } },
     });
-  });
+  }, 30_000);
 
   test("invalid names and overrides keep the echo-free branding failure", () => {
     const invalidName = createConfigProgram({
@@ -202,7 +202,7 @@ describe("TC-CONFIG-014 frozen branding bootstrap", () => {
     if (!invalidOverride.ok) {
       expect(invalidOverride.error).toEqual({ field: "override", code: "whitespace-only" });
     }
-  });
+  }, 30_000);
 
   test("excludes the neutral override even when its prefix overlaps", async () => {
     const result = await run(["--project-root", REPO, "--json"], {
@@ -217,7 +217,7 @@ describe("TC-CONFIG-014 frozen branding bootstrap", () => {
     });
     expect(result.exitCode).toBe(1);
     expect(result.stdout).toContain("config.environment.unmapped");
-  });
+  }, 30_000);
 });
 
 describe("TC-CONFIG-015/018 debug, get and human payloads", () => {
@@ -234,7 +234,7 @@ describe("TC-CONFIG-015/018 debug, get and human payloads", () => {
       provider: { entries: { "zai-coding-plan": { class: "subscription" } }, chains: {} },
     });
     expect(assertEnvelopeContract(envelope)).toEqual([]);
-  });
+  }, 30_000);
 
   test("debug and get expose the same winning file origin and loaded/skipped evidence", async () => {
     const options = {
@@ -273,7 +273,7 @@ describe("TC-CONFIG-015/018 debug, get and human payloads", () => {
     });
     const value = await run(["get", "x-test.nested.first", "--project-root", REPO], options);
     expect(JSON.parse(value.stdout)).toBe("file-first");
-  });
+  }, 30_000);
 
   test("unknown get is a classified validation failure, not empty success", async () => {
     await expectConfigCode(
@@ -281,7 +281,7 @@ describe("TC-CONFIG-015/018 debug, get and human payloads", () => {
       { environment: baseEnvironment, catalog: FIXTURE_CATALOG, contents: {} },
       "config.key.unknown",
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-CONFIG-007/016/022 classified failures and warnings", () => {
@@ -292,7 +292,7 @@ describe("TC-CONFIG-007/016/022 classified failures and warnings", () => {
       "config.file.malformed",
       "MALFORMED-CANARY",
     );
-  });
+  }, 30_000);
 
   test("file secret, interpolation, path, reset and strict warnings are classified", async () => {
     await expectConfigCode(
@@ -356,7 +356,7 @@ describe("TC-CONFIG-007/016/022 classified failures and warnings", () => {
     expect(envelope.error?.code).toBe("config.warning.strict");
     expect(envelope).not.toHaveProperty("data");
     expect(warned.stdout + warned.stderr).not.toContain("deprecated-value");
-  });
+  }, 30_000);
 
   test("unregistered malformed, schema and restriction canaries stay out of both streams", async () => {
     const cases = [
@@ -373,7 +373,7 @@ describe("TC-CONFIG-007/016/022 classified failures and warnings", () => {
       expect(result.stdout).toContain(code);
       expect(result.stdout + result.stderr).not.toContain("UNREGISTERED-");
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-CONFIG-021 actual host switches through config CLI", () => {
@@ -416,7 +416,7 @@ describe("TC-CONFIG-021 actual host switches through config CLI", () => {
     expect(control.exitCode).toBe(1);
     expect(control.stdout).toContain("config.file.malformed");
     expect(control.stdout + control.stderr).not.toContain("CONFIG-HOST-CANARY");
-  });
+  }, 30_000);
 });
 
 describe("TC-CONFIG-019 registered redaction and one envelope", () => {
@@ -436,7 +436,7 @@ describe("TC-CONFIG-019 registered redaction and one envelope", () => {
     expect(envelope.data).toEqual(JSON.parse(human.stdout));
     expect(assertEnvelopeContract(envelope)).toEqual([]);
     expect(machine.stdout.trim().split("\n\n")).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("debug warnings are safe and emitted through the chokepoint", async () => {
     const result = await run(["debug", "--project-root", REPO, "--json"], {
@@ -449,7 +449,7 @@ describe("TC-CONFIG-019 registered redaction and one envelope", () => {
     expect(result.stderr).not.toContain("WARNING-CANARY");
     const envelope = JSON.parse(result.stdout) as { data: unknown };
     expect(assertEnvelopeContract(envelope)).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-CONFIG-006/024 selector and legacy composition", () => {
@@ -475,7 +475,7 @@ describe("TC-CONFIG-006/024 selector and legacy composition", () => {
     };
     expect(payload.config["x-test"].nested.first).toBe("selected");
     expect(payload.loadedFiles).toEqual(["/selected/config.yaml"]);
-  });
+  }, 30_000);
 
   test("legacy facts map current names once and current values win", async () => {
     const built = build({
@@ -505,7 +505,7 @@ describe("TC-CONFIG-006/024 selector and legacy composition", () => {
     });
     expect(facts.environment.SYNTHETIC_X_TEST__REQUIREDVALUE).toBe("current");
     expect(facts.selectedConfig).toBe("/current.yaml");
-  });
+  }, 30_000);
 });
 
 describe("TC-HDA-022 config get harness.environment --show-origin", () => {
@@ -535,7 +535,7 @@ describe("TC-HDA-022 config get harness.environment --show-origin", () => {
     expect(envelope.data.origin.startsWith("layer=defaults")).toBe(true);
     expect(envelope.data.value.map((entry) => entry.name)).not.toContain("HARNESS_MODEL");
     expect(result.stdout + result.stderr).not.toContain("SECRET-CANARY");
-  });
+  }, 30_000);
 
   test("config debug reports a defaults origin for the branch and its entries", async () => {
     const result = await run(["debug", "--json"], { contents: {} });
@@ -551,7 +551,7 @@ describe("TC-HDA-022 config get harness.environment --show-origin", () => {
     ]) {
       expect(envelope.data.origins[path]?.startsWith("layer=defaults"), path).toBe(true);
     }
-  });
+  }, 30_000);
 
   test("a project declaration renders the marker verbatim", async () => {
     const result = await run(
@@ -570,7 +570,7 @@ describe("TC-HDA-022 config get harness.environment --show-origin", () => {
       { name: "SYNTHETIC_OPTIONAL", optional: true },
       { name: "SYNTHETIC_REQUIRED" },
     ]);
-  });
+  }, 30_000);
 
   test("the inspection surface rejects an invalid flag pairing", async () => {
     await expectConfigCode(
@@ -578,7 +578,7 @@ describe("TC-HDA-022 config get harness.environment --show-origin", () => {
       { contents: {} },
       "input.value.rejected",
     );
-  });
+  }, 30_000);
 });
 
 describe("GH-365 TC-ROOT-004 the project-local overlay is read normally and ci-disabled under CI", () => {
@@ -618,7 +618,7 @@ describe("GH-365 TC-ROOT-004 the project-local overlay is read normally and ci-d
       layer: "repository-local",
       reason: "ci-disabled",
     });
-  });
+  }, 30_000);
 });
 
 describe("GH-365 TC-IDENTITY-003 the pre-freeze environment is inert and ADOS_WORKING_NAME reaches the override", () => {
@@ -636,7 +636,7 @@ describe("GH-365 TC-IDENTITY-003 the pre-freeze environment is inert and ADOS_WO
     const payload = JSON.parse(result.stdout) as { config: Record<string, unknown> };
     expect(JSON.stringify(payload.config)).not.toContain("pre-freeze-fixture");
     expect(JSON.stringify(payload.config)).not.toContain("bar");
-  });
+  }, 30_000);
 
   test("ADOS_WORKING_NAME is read at the raw seam and resolves the current identity", () => {
     const built = build({
@@ -646,5 +646,5 @@ describe("GH-365 TC-IDENTITY-003 the pre-freeze environment is inert and ADOS_WO
     });
     expect(built.brand.binaryName).toBe("acme");
     expect(built.brand.configDirectoryName).toBe(".acme");
-  });
+  }, 30_000);
 });

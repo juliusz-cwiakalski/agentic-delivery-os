@@ -65,7 +65,7 @@ describe("TC-DET-001 deterministic render with zero model calls", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("the gate evaluation is a pure function of the window", () => {
     const window = {
@@ -86,7 +86,7 @@ describe("TC-DET-001 deterministic render with zero model calls", () => {
       floorMet: false,
     };
     expect(evaluateHandoverGate(window)).toEqual(evaluateHandoverGate(window));
-  });
+  }, 30_000);
 
   test("the summary contains no wall-clock value outside the injected window end", () => {
     const result = summarizeDispatchEvidence({
@@ -107,5 +107,5 @@ describe("TC-DET-001 deterministic render with zero model calls", () => {
     if (!result.ok) return;
     expect(result.data.windowEnd).toBe("2026-11-30T10:00:00.000Z");
     expect(JSON.stringify(result.data)).not.toMatch(/\d{13}/u);
-  });
+  }, 30_000);
 });

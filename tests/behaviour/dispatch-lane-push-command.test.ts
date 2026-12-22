@@ -13,6 +13,7 @@ import { join } from "node:path";
 import type { GitPushRunnerResult } from "../../packages/adapters/src/git/index";
 import type { StateStorePort } from "../../packages/core/src/contracts/index";
 import { appendPhaseTransition } from "../../packages/core/src/state/index";
+import { createPushCommandDefinition } from "../../packages/cli/src/commands/push";
 import {
   createParityHarness,
   type ParityHarness,
@@ -565,6 +566,32 @@ const heldPayloadsOf = (harness: ParityHarness): readonly Record<string, unknown
       return payload as Record<string, unknown>;
     });
 };
+
+describe("GH-416 bounded push warnings", () => {
+  test("warnings returned by the push runtime ride the success result", async () => {
+    const warning =
+      "landing.engine-owned: outcome=failed; condition=merge.landing-unverified; state=landing-unverified";
+    const definition = createPushCommandDefinition({
+      run: () => ({
+        kind: "answered",
+        data: {
+          lanePush: { verdict: "pushed", branch: BRANCH, head: HEAD, recorded: true },
+        } as never,
+        warnings: [warning],
+      }),
+    });
+    const result = (await definition.handler({
+      command: "push",
+      flags: {},
+      argv: [],
+      positionals: [REF],
+      brand: { binaryName: "jaiship" } as never,
+    })) as Record<string, unknown>;
+    expect(result.error).toBeUndefined();
+    expect(result.warnings).toEqual([warning]);
+    expect(result.data).toMatchObject({ lanePush: { verdict: "pushed" } });
+  });
+});
 
 describe("GH-568 PR-tail push bounded wait timeline", () => {
   test("polls within lane.ci-wait, evaluates once terminal, then waits through the budget at the refresh cadence without changing the pushed verdict", async () => {

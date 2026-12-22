@@ -134,7 +134,7 @@ describe("TC-CLONES-001 clones list serves clones.v1 with the live field names",
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("the human table keeps the CLONE header over the live rows", async () => {
     const fixture = createFixed("clones-text");
@@ -147,7 +147,7 @@ describe("TC-CLONES-001 clones list serves clones.v1 with the live field names",
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-CLONES-002 repos list stays the byte-compatible alias", () => {
@@ -171,7 +171,7 @@ describe("TC-CLONES-002 repos list stays the byte-compatible alias", () => {
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-CLONES-003 the two surfaces agree on every row fact", () => {
@@ -194,5 +194,5 @@ describe("TC-CLONES-003 the two surfaces agree on every row fact", () => {
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });

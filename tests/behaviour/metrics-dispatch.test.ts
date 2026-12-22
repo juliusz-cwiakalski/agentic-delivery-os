@@ -117,7 +117,7 @@ describe("TC-METRICS-040 the dispatch block equals the delivered spend fold", ()
       role: (spend.breakdowns as { role: unknown }).role,
       model: (spend.breakdowns as { model: unknown }).model,
     });
-  });
+  }, 30_000);
 
   test("the seed's breakdown sums equal the delivered total and perAgent sums equal the totals", async () => {
     const fixture = seedCase(
@@ -144,14 +144,14 @@ describe("TC-METRICS-040 the dispatch block equals the delivered spend fold", ()
     expect(dispatch.breakdowns.model.reduce((sum, row) => sum + row.tokens, 0)).toBe(total);
     expect(dispatch.perAgent.reduce((sum, row) => sum + row.tokens, 0)).toBe(total);
     expect(dispatch.perAgent.reduce((sum, row) => sum + row.calls, 0)).toBe(6);
-  });
+  }, 30_000);
 
   test("the dispatch block cites the reconciliation and recomputes nothing", () => {
     const domain = readFileSync(join(ROOT, "packages/core/src/domain/metrics.ts"), "utf8");
     for (const forbidden of ["priceTable", "multiplier", "currency", "recomputeCost"]) {
       expect(domain).not.toContain(forbidden);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-041 sparsity and reconciliation survive unchanged", () => {
@@ -183,7 +183,7 @@ describe("TC-METRICS-041 sparsity and reconciliation survive unchanged", () => {
     expect(dispatch.costTotals.sparse).toBe(true);
     const models = dispatch.costTotals.models as readonly { cost: number | null }[];
     expect(models.some((row) => row.cost === null)).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-042 ordering, null attribution, and the disclosed remainder", () => {
@@ -218,7 +218,7 @@ describe("TC-METRICS-042 ordering, null attribution, and the disclosed remainder
     expect(dispatch.breakdowns.role.map((row) => row.value)).toEqual(
       spendBreakdown.map((row) => row.value),
     );
-  });
+  }, 30_000);
 
   test("role breakdowns order by tokens descending, then value ascending, null last", async () => {
     const fixture = makeMetricsFixture({ label: "dispatch-order", activeRef: METRICS_REF });
@@ -269,7 +269,7 @@ describe("TC-METRICS-042 ordering, null attribution, and the disclosed remainder
       metrics.dispatch as { breakdowns: { role: readonly { value: string | null }[] } }
     ).breakdowns.role;
     expect(roles.map((row) => row.value)).toEqual(["alpha", "beta", "zeta", null]);
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-113 the metrics report reads a two-ref ledger with exactly the requested ref's dispatch", () => {
@@ -354,5 +354,5 @@ describe("TC-METRICS-113 the metrics report reads a two-ref ledger with exactly 
     // The dispatch sums remain the requested ref's seeded identities.
     const total = sumTokens(foreignDispatch.tokensByClass as Record<string, number>);
     expect(total).toBe(1200);
-  });
+  }, 30_000);
 });

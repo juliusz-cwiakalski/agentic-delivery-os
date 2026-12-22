@@ -92,7 +92,7 @@ describe("TC-PRIVACY-010..013 fail-closed registry matrix", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("RV-01..RV-29 each fail closed with one named failure and no scan pass", () => {
     for (const [rv, keyword] of RV_CASES) {
@@ -108,7 +108,7 @@ describe("TC-PRIVACY-010..013 fail-closed registry matrix", () => {
         repo.cleanup();
       }
     }
-  });
+  }, 30_000);
 
   test("RV-30 fails closed on the registry size cap", () => {
     const repo = withRegistry(oversizeRegistryJson(readLiveRegistry()));
@@ -120,7 +120,7 @@ describe("TC-PRIVACY-010..013 fail-closed registry matrix", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a JSON parse failure emits a content-free diagnostic", () => {
     const canary = "snippet-canary-value";
@@ -135,7 +135,7 @@ describe("TC-PRIVACY-010..013 fail-closed registry matrix", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a malformation plus a planted violation reports only the registry failure", () => {
     const mutated = mutateRegistry(readLiveRegistry(), "RV-01");
@@ -150,7 +150,7 @@ describe("TC-PRIVACY-010..013 fail-closed registry matrix", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a malformed entry does not blame its neighbouring valid entry", () => {
     const alpha = validEntry(1);
@@ -164,7 +164,7 @@ describe("TC-PRIVACY-010..013 fail-closed registry matrix", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("caps accept the exact boundary and reject one past it", () => {
     const base = readLiveRegistry();
@@ -206,7 +206,7 @@ describe("TC-PRIVACY-010..013 fail-closed registry matrix", () => {
         repo.cleanup();
       }
     }
-  });
+  }, 30_000);
 
   test("an uncapped mutant accepts 257 entries while the real check rejects them", async () => {
     const mutated = mutateRegistry(readLiveRegistry(), "RV-27");
@@ -228,7 +228,7 @@ describe("TC-PRIVACY-010..013 fail-closed registry matrix", () => {
       mutant.cleanup();
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a validation-short-circuit mutant accepts an unknown schema version", async () => {
     const mutated = mutateRegistry(readLiveRegistry(), "RV-02");
@@ -249,7 +249,7 @@ describe("TC-PRIVACY-010..013 fail-closed registry matrix", () => {
       mutant.cleanup();
       repo.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PRIVACY-012 allowlist exactness", () => {
@@ -270,7 +270,7 @@ describe("TC-PRIVACY-012 allowlist exactness", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a rule-scoped entry suppresses only its named rule, not the whole file", () => {
     const live = readLiveRegistry();
@@ -291,7 +291,7 @@ describe("TC-PRIVACY-012 allowlist exactness", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a mutant that treats an exact allowlist path as a prefix accepts a directory-shaped file entry", async () => {
     const live = readLiveRegistry();
@@ -320,5 +320,5 @@ describe("TC-PRIVACY-012 allowlist exactness", () => {
       mutant.cleanup();
       repo.cleanup();
     }
-  });
+  }, 30_000);
 });

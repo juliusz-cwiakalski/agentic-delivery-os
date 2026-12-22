@@ -358,6 +358,8 @@ import {
   type CloseoutWorktreeFacts,
   type CloseoutWriteOutcome,
   COMMAND_RECEIPT_PAYLOAD_SCHEMA,
+  CONTEXT_BUNDLE_MANDATORY_SECTIONS,
+  CONTEXT_BUNDLE_ROLES,
   CONTRACT_FILE_SUFFIX,
   type CommitGitPort,
   type CommitlintPort,
@@ -368,6 +370,8 @@ import {
   type CommitTransportAvailability,
   type ConfigFailure,
   type ConfigValue,
+  type ContextBundleRole,
+  type ContractDocument,
   type ControlTransport,
   type CredentialPort,
   type CrossRepositoryCloseoutObservation,
@@ -434,6 +438,7 @@ import {
   type QueueDegradationReason,
   type QueueTrackerRead,
   type QuotaTransport,
+  RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT,
   type Result,
   type RetroSpendEvidence,
   renderPriorIdentityNotice,
@@ -542,6 +547,7 @@ import {
   phaseTransitionRecordKey,
   readActionRegistry,
   readAllMergeHeldLandings,
+  readAllMergeLandingDecisions,
   readAllMergeWaivers,
   readAuditLedger,
   readBlockerLedger,
@@ -2253,6 +2259,18 @@ export const createMergeCommandRuntime = (
           detail: "merge.held-landing-budget must be a finite non-negative number of seconds",
         };
       }
+      const landing = values.landing;
+      const landingEngineOwned =
+        typeof landing === "object" && landing !== null && !Array.isArray(landing)
+          ? (landing as Record<string, unknown>)["engine-owned"]
+          : undefined;
+      if (landingEngineOwned !== undefined && typeof landingEngineOwned !== "boolean") {
+        return {
+          ok: false as const,
+          code: "config.value.invalid",
+          detail: "landing.engine-owned must be a boolean",
+        };
+      }
       return {
         ok: true as const,
         config: {
@@ -3120,19 +3138,23 @@ const closeoutHarnessExtractor = (
 export const resolveSessionAttribution = (
   store: StateStorePort,
   workItemRef: string,
+  configuredHarness?: HarnessKind,
 ): {
   readonly heldSessionIds: readonly string[];
   readonly bindings: Readonly<Record<string, HarnessSeatBinding>>;
+  readonly harnessKinds: Readonly<Record<string, HarnessKind>>;
   readonly observedVersion?: string;
   readonly unattributedAttempts: number;
   readonly attemptTruncation?: HarnessTruncation;
 } => {
   const read = readDispatchAttempts(store);
   if (!read.ok) {
-    return { heldSessionIds: [], bindings: {}, unattributedAttempts: 0 };
+    return { heldSessionIds: [], bindings: {}, harnessKinds: {}, unattributedAttempts: 0 };
   }
   const identities = new Set<string>();
   const bindings: Record<string, HarnessSeatBinding> = {};
+  const harnessKinds: Record<string, HarnessKind> = {};
+  const fallbackHarness: HarnessKind = configuredHarness ?? "opencode";
   let unattributedAttempts = 0;
   for (const attempt of read.records) {
     if (attempt.ref !== workItemRef) continue;
@@ -3141,8 +3163,10 @@ export const resolveSessionAttribution = (
       unattributedAttempts += 1;
       continue;
     }
+    const kind: HarnessKind = attempt.harness ?? fallbackHarness;
     for (const sessionId of sessionIds) {
       identities.add(sessionId);
+      harnessKinds[sessionId] = kind;
       if (attempt.binding !== undefined) bindings[sessionId] = attempt.binding;
     }
   }
@@ -3155,6 +3179,7 @@ export const resolveSessionAttribution = (
   return {
     heldSessionIds: [...identities].sort(),
     bindings,
+    harnessKinds,
     ...(observedVersion === undefined ? {} : { observedVersion }),
     unattributedAttempts,
     ...(read.truncation === undefined
@@ -7209,6 +7234,71 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
   };
 };
 
+const isContextBundleRole = (value: string): value is ContextBundleRole =>
+  (CONTEXT_BUNDLE_ROLES as readonly string[]).includes(value);
+
+type RetroContextBundleContractSource = {
+  readonly goal: { readonly docs: readonly string[] | "none" };
+  readonly facts: readonly {
+    readonly check: { readonly kind: string; readonly target: string | readonly string[] };
+  }[];
+  readonly proofs: { readonly tests: readonly { readonly path: string }[] };
+  readonly work: {
+    readonly phases: readonly {
+      readonly paths: readonly { readonly path: string }[];
+      readonly steps: readonly { readonly paths?: readonly { readonly path: string }[] }[];
+    }[];
+  };
+};
+
+/**
+ * Derive the mandatory-bundle served paths for a stored role (GH-556 DEC-08).
+ *
+ * The stored role resolves through RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT; an
+ * unmapped role returns undefined. Only the mapped role's mandatory sections
+ * contribute paths: goal docs, read-check fact targets without anchors, proof
+ * test paths, and work phase and step paths; the result is deduplicated and
+ * sorted ascending.
+ */
+export const retroContextBundlePathsForRole = (
+  document: RetroContextBundleContractSource | ContractDocument,
+  role: string,
+): readonly string[] | undefined => {
+  const roleMap: Readonly<Record<string, string>> = RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT;
+  const mapped = roleMap[role];
+  if (mapped === undefined || !isContextBundleRole(mapped)) return undefined;
+  const mandatory: readonly string[] = CONTEXT_BUNDLE_MANDATORY_SECTIONS[mapped];
+  const paths = new Set<string>();
+  const add = (value: string | undefined): void => {
+    if (value === undefined) return;
+    const trimmed = value.trim();
+    if (trimmed.length > 0) paths.add(trimmed);
+  };
+  if (mandatory.includes("goal") && document.goal.docs !== "none") {
+    for (const doc of document.goal.docs) add(doc);
+  }
+  if (mandatory.includes("facts")) {
+    for (const fact of document.facts) {
+      if (fact.check.kind !== "read") continue;
+      const targets =
+        typeof fact.check.target === "string" ? [fact.check.target] : fact.check.target;
+      for (const target of targets) add(target.split("#")[0]);
+    }
+  }
+  if (mandatory.includes("proofs")) {
+    for (const test of document.proofs.tests) add(test.path);
+  }
+  if (mandatory.includes("work")) {
+    for (const phase of document.work.phases) {
+      for (const path of phase.paths) add(path.path);
+      for (const step of phase.steps) {
+        for (const path of step.paths ?? []) add(path.path);
+      }
+    }
+  }
+  return [...paths].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
+};
+
 /**
  * The retro composition seams (GH-232 F-1/F-5/F-8): the delivery state store,
  * the sidecar runtime edge, the GET-only collector readers, the clock, and the
@@ -7231,6 +7321,12 @@ export type RetroCompositionOptions = {
   readonly identity?: import("@delivery-os/core/contracts").RetroClaimedIdentity;
   readonly context?: "collector" | "delivery-agent";
   readonly collectors?: import("@delivery-os/core/contracts").RetroCollectorRead;
+  /** The additive context-trace read seam (GH-556). */
+  readonly readContext?: (
+    changeRef: string,
+  ) => import("@delivery-os/core/contracts").RetroContextReadResult;
+  /** The additive served-path seam for context bundle comparison (GH-556). */
+  readonly readContextBundlePaths?: import("@delivery-os/core/contracts").RetroContextBundlePathsRead;
   readonly readChanges?: () => readonly import("@delivery-os/core/contracts").RetroChangeFacts[];
   readonly verifyArtifact?: (artifactRef: string) => boolean;
   /** The single redaction transform applied before evidence lands. */
@@ -7391,13 +7487,17 @@ export const createRetroCommandRuntime = (
       workspaceId: options.workspaceId,
     }),
   );
-  const collectors: import("@delivery-os/core/contracts").RetroCollectorRead =
+  const baseCollectors: import("@delivery-os/core/contracts").RetroCollectorRead =
     options.collectors ?? {
       readAuditLedger: (query) => readAuditLedger(options.store, query),
       readStateFamilies: (changeRef) => retroStateFamiliesFrom(options.store, changeRef),
       readNotes: (changeRef) => retroNotesFrom(options, changeRef),
       readSpend: (changeRef) => retroSpendFrom(options.store, changeRef),
     };
+  const collectors: import("@delivery-os/core/contracts").RetroCollectorRead =
+    options.readContext === undefined
+      ? baseCollectors
+      : { ...baseCollectors, readContext: options.readContext };
   let actionSeq = 0;
   let closureSeq = 0;
   const actionPort = createRetroActionRegistryPort(options.store);
@@ -7499,11 +7599,40 @@ export const createRetroCommandRuntime = (
         nowMs: options.clock.nowMs(),
         ...(options.verifyArtifact === undefined ? {} : { verifyArtifact: options.verifyArtifact }),
         readFollowThrough: (level) => registryFollowThroughFor(options.store, level),
+        ...(options.readContextBundlePaths === undefined
+          ? {}
+          : { readContextBundlePaths: options.readContextBundlePaths }),
         readHeldLandings: () => {
           const read = readAllMergeHeldLandings(options.store);
           return read.ok
             ? { ok: true, records: read.records }
             : { ok: false, ...(read.code === undefined ? {} : { code: read.code }) };
+        },
+        readLandingShadow: () => {
+          const decisions = readAllMergeLandingDecisions(options.store);
+          if (!decisions.ok) return { ok: false, code: decisions.code };
+          const blockerLedger = readBlockerLedger(options.store);
+          if (!blockerLedger.ok) return { ok: false, code: blockerLedger.error.code };
+          const waivers = readAllMergeWaivers(options.store);
+          if (!waivers.ok) return { ok: false, code: waivers.code };
+          const held = readAllMergeHeldLandings(options.store);
+          if (!held.ok) return { ok: false, code: held.code };
+          const refs = [...new Set(decisions.records.map((record) => record.changeRef))];
+          const transactions: import("@delivery-os/core/contracts").MergeTransactionRecord[] = [];
+          for (const ref of refs) {
+            const read = readMergeTransactions(options.store, ref);
+            if (!read.ok) return { ok: false, code: read.code };
+            transactions.push(...read.records);
+          }
+          return {
+            ok: true as const,
+            decisions: decisions.records,
+            transactions,
+            waivers: waivers.records,
+            questions: blockerLedger.value.questions,
+            answers: blockerLedger.value.answers,
+            heldLandings: held.records,
+          };
         },
       }),
   };

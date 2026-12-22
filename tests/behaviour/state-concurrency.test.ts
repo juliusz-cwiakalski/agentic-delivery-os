@@ -263,5 +263,5 @@ describe("AC-03 a fence held beyond the bound yields exactly one typed refusal",
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });

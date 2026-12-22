@@ -1,0 +1,5 @@
+name: proof11-consumer
+mutations:
+  - path: packages/core/src/contracts/state-shard.ts
+    find: '  "merge.landing-decision",'
+    replace: '  "merge.landing-decision-mutant",'

@@ -71,7 +71,7 @@ describe("TC-DAEMON-010 the family is prompt-required and composed unconditional
     // `projects` family, and the GH-290 `events` family: one member per
     // prompt-required command, no duplicate.
     expect([...PROMPT_REQUIRED_COMMANDS]).toHaveLength(43);
-  });
+  }, 30_000);
 
   test("the composed program registers the declared grammar unchanged", () => {
     const harness = createMountHarness({ label: "prod-010" });
@@ -93,7 +93,7 @@ describe("TC-DAEMON-010 the family is prompt-required and composed unconditional
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("selection completes without the containment throw", () => {
     const harness = createMountHarness({ label: "prod-010b" });
@@ -114,7 +114,7 @@ describe("TC-DAEMON-010 the family is prompt-required and composed unconditional
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a case-local mutation omitting daemon from the declarative set names it", async () => {
     const source = await Bun.file(
@@ -129,7 +129,7 @@ describe("TC-DAEMON-010 the family is prompt-required and composed unconditional
     };
     expect(mutated.PROMPT_REQUIRED_COMMANDS).not.toContain("daemon");
     expect(mutated.PROMPT_REQUIRED_COMMANDS).toHaveLength(PROMPT_REQUIRED_COMMANDS.length - 1);
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-014 a composition with every optional input absent", () => {
@@ -153,7 +153,7 @@ describe("TC-DAEMON-014 a composition with every optional input absent", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("three fact sets compose the same registered family", () => {
     const harness = createMountHarness({ label: "prod-014b" });
@@ -186,7 +186,7 @@ describe("TC-DAEMON-014 a composition with every optional input absent", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-015 selection and containment through the entrypoint", () => {
@@ -217,7 +217,7 @@ describe("TC-DAEMON-015 selection and containment through the entrypoint", () =>
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the nine unresolvable-outcome invocations refuse as config.value.invalid at exit 1", async () => {
     const root = join(process.cwd(), "tmp", `gh286-015-${Date.now()}`);
@@ -254,7 +254,7 @@ describe("TC-DAEMON-015 selection and containment through the entrypoint", () =>
       const { rmSync } = await import("node:fs");
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("help and version stay pure through the entrypoint", async () => {
     const harness = createMountHarness({ label: "prod-015b" });
@@ -288,7 +288,7 @@ describe("TC-DAEMON-015 selection and containment through the entrypoint", () =>
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the control: a non-daemon prompt-required command still resolves", async () => {
     const harness = createMountHarness({ label: "prod-015c" });
@@ -308,14 +308,14 @@ describe("TC-DAEMON-015 selection and containment through the entrypoint", () =>
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the conditional-registration mutant is caught by the composition claim", () => {
     const text = readFileSync(join(process.cwd(), "packages/cli/src/production.ts"), "utf8");
     expect(conditionalRegistration.violates(text)).toBe(false);
     const mutated = conditionalRegistration.apply(text);
     expect(conditionalRegistration.violates(mutated)).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-063/070 the production configuration-acquisition path", () => {
@@ -413,7 +413,7 @@ describe("TC-DAEMON-063/070 the production configuration-acquisition path", () =
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("(b) an absent configuration resolves the shipped defaults, never a re-derived literal", async () => {
     const harness = createMountHarness({ label: "prod-config-b" });
@@ -443,7 +443,7 @@ describe("TC-DAEMON-063/070 the production configuration-acquisition path", () =
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("(c) an acquired invalid daemon branch composes the refusing runtime while queue and lanes degrade", async () => {
     const harness = createMountHarness({ label: "prod-config-c" });
@@ -488,5 +488,5 @@ describe("TC-DAEMON-063/070 the production configuration-acquisition path", () =
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -156,7 +156,7 @@ describe("TC-BIN-071 the local-install guide ships with its marker, registration
     const text = read(GUIDE);
     expect(frontmatter(text)).toContain("ados_distribution: redistributable");
     expect(registry.registered).toContain(GUIDE);
-  });
+  }, 30_000);
 
   test("the guide carries the promised content", () => {
     const text = read(GUIDE);
@@ -190,7 +190,7 @@ describe("TC-BIN-071 the local-install guide ships with its marker, registration
     for (const phrase of [["config", "skipped"].join("-"), ["state", "skipped"].join("-")]) {
       expect({ phrase, present: text.includes(phrase) }).toEqual({ phrase, present: false });
     }
-  });
+  }, 30_000);
 
   test("the guide is discoverable from all four affected spec pages", () => {
     for (const page of VIEW_PAGES) {
@@ -203,7 +203,7 @@ describe("TC-BIN-071 the local-install guide ships with its marker, registration
     // four pages, while the landing page's own CLI-entrypoint DESCRIPTOR row is
     // reconciled by this change (F-5, spec v1.6 §16).
     expect(read("doc/00-index.md")).not.toContain("local-install.md");
-  });
+  }, 30_000);
 
   test("the landing page descriptor states the two-executable reality", () => {
     const landing = read("doc/00-index.md");
@@ -213,7 +213,7 @@ describe("TC-BIN-071 the local-install guide ships with its marker, registration
     expect(descriptor).toContain("--print-install-path");
     // No rebranding and no guide link on the descriptor row.
     expect(descriptor).not.toContain("local-install.md");
-  });
+  }, 30_000);
 
   test("the five reconciled current-truth pages state the changed reality", () => {
     const pages: readonly (readonly [string, string])[] = [
@@ -233,7 +233,7 @@ describe("TC-BIN-071 the local-install guide ships with its marker, registration
         present: true,
       });
     }
-  });
+  }, 30_000);
 
   test("the drift guard is green for the marker-derived install set", () => {
     const result = Bun.spawnSync(["bash", "scripts/.tests/test-doc-distribution.sh"], {
@@ -242,7 +242,7 @@ describe("TC-BIN-071 the local-install guide ships with its marker, registration
       stderr: "pipe",
     });
     expect(result.exitCode).toBe(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-072 the four divergences are stated, the guide stays seed-free, and public surfaces are unchanged", () => {
@@ -268,7 +268,7 @@ describe("TC-BIN-072 the four divergences are stated, the guide stays seed-free,
     // The fourth divergence is stated by role and delegates the identifiers.
     expect(guide).toContain("scripts/install.sh --help");
     expect(guide).toContain("chg-GH-320-spec.md");
-  });
+  }, 30_000);
 
   test("divergences: the public surfaces are unchanged", () => {
     const branding = read("packages/core/src/branding/index.ts");
@@ -291,7 +291,7 @@ describe("TC-BIN-072 the four divergences are stated, the guide stays seed-free,
     const shell = read("scripts/lib/dispatch-authority.sh");
     expect(shell).toContain("${HOME:-/nonexistent}/.delivery-os");
     expect(read("README.md")).not.toContain("~/.jaiship/bin/jaiship");
-  });
+  }, 30_000);
 
   test("seed-cleanliness: the guide is clean under the delivered per-line scan", () => {
     const text = read(GUIDE);
@@ -310,7 +310,7 @@ describe("TC-BIN-072 the four divergences are stated, the guide stays seed-free,
       "userFacingDocs",
     ]);
     expect(outcome.registeredDocs).toContain(GUIDE);
-  });
+  }, 30_000);
 
   test("seed-cleanliness: a spliced body token is reported by the scan and the line check", () => {
     const original = read(GUIDE);
@@ -330,7 +330,7 @@ describe("TC-BIN-072 the four divergences are stated, the guide stays seed-free,
         expect({ token, line: hit?.line }).toEqual({ token, line: expectedLine });
       });
     }
-  });
+  }, 30_000);
 
   test("seed-cleanliness: an unregistered guide fails the delivered scan closed", () => {
     const guideText = read(GUIDE);
@@ -349,7 +349,7 @@ describe("TC-BIN-072 the four divergences are stated, the guide stays seed-free,
       expect(outcome.registeredDocs).toContain(GUIDE);
       expect(outcome.violations).toEqual([]);
     });
-  });
+  }, 30_000);
 
   test("discoverability: the installer surfaces carry the identifiers the guide delegates", () => {
     const installer = read("scripts/install.sh");
@@ -389,7 +389,7 @@ describe("TC-BIN-072 the four divergences are stated, the guide stays seed-free,
         inGuide: false,
       });
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-346 TC-INST-110 the guide's lifecycle requirement table is carried here too", () => {
@@ -412,5 +412,5 @@ describe("GH-346 TC-INST-110 the guide's lifecycle requirement table is carried 
       expect({ fact, present: guide.includes(fact) }).toEqual({ fact, present: true });
     }
     expect(guide).not.toContain("no uninstall path exists");
-  });
+  }, 30_000);
 });

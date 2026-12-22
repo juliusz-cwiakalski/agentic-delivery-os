@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-BLOCKERS
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-17
+last_updated: 2026-12-20
 owners: ["engineering"]
 service: delivery-os
 summary: "The typed blocker and question channel with its two arms: the lane arm's closed four-type question vocabulary with one answer channel per type, the `owner` | `coordinator` audience and the delegation policy-as-data confused-deputy guard, the layered credential guard (registered-secret-value refusal on every content path including lane/ref identifiers, the variable-name shape on credential-missing question text, no pattern layer per TDR-0012), the append-only question and answer intent records with derived open/answered closure, the recorded `laneResume` projection (boundary-note, attach-continue, or the resume-prompt-reentry fallback with its prefill cost) conditioned on the adapter resume-injection capability, the deliberate `applied: false` v0 posture, the single shared ranking consumed by the blockers list, the digest `typed-questions` section, the brief blocker-questions anchor, the board `ASKS` section, the bounded deterministic `blockers list`/`answer`/`publish` surface and its exit matrix, and the four-row `blockers` error family; and the change arm's six verbs over the tool-written change-folder open-items store (typed blocker, question, owner gate and decision items written only through the one write transaction), the `sync` verb that materializes each applicable unmet owner-signable add-on as one typed owner gate under the one pure owner add-on rule, and the `answer --flag` signature that makes it met, with the arm named in every payload and the two stores never conflated."
 links:
-  related_changes: ["GH-230", "GH-238", "GH-242", "GH-239", "GH-241", "GH-297", "GH-298", "GH-410", "GH-434", "GH-458", "GH-517", "GH-568"]
+  related_changes: ["GH-230", "GH-238", "GH-242", "GH-239", "GH-241", "GH-297", "GH-298", "GH-410", "GH-434", "GH-458", "GH-517", "GH-568", "GH-565"]
   related_decisions: ["ADR-0003", "TDR-0012"]
   contracts:
     - "packages/core/src/contracts/blockers.ts"
@@ -163,6 +163,34 @@ coordination-supervision pickup predicate stays coordinator-audience-only, so
 this owner-audience question is consumed by the merge authority of its delivery
 mode rather than by a coordinator wake.
 
+### Engine-owned landing gate wake question
+
+The engine-owned landing pass under the typed `landing.engine-owned` flag
+(default false, shadow only) is the deterministic gate-question producer in the
+channel: with the flag true a change classified `gate` never lands and appends
+once one typed owner-audience question record directly to the blocker ledger
+under the deterministic id `q-landing-<changeRef>-<headSha12>`. The question has
+type `decision-needed`, audience `owner`, lane and ref set to the change ref,
+and the three ordered options `sign the owner gate`, `waive with recorded
+reason`, and `bounce with resume prompt`; its text is bounded to
+120 characters (`BLOCKER_MAX_QUESTION_CHARS`) and its options to 60 characters
+(`BLOCKER_MAX_OPTION_CHARS`). The `merge.landing-decision` record carries the
+bounded brief and verification output, each capped at 400 characters
+(`LANDING_WAKE_BRIEF_MAX_CHARS` and `LANDING_WAKE_VERIFICATION_MAX_CHARS`); the
+bounded brief is derived from structured facts with no secrets, free-form model
+prose or host paths, and the verification names the relied-on verdict. A repeat
+pass, crash recovery, or an existing question id is idempotent and appends
+nothing.
+
+The producer runs from the delivered write-capable command paths and the
+resident-daemon landing duty with no loop-cycle question publication, and never
+writes from a read-only command. The open question ranks through the shared
+ordering and surfaces on `blockers list`, the `jaiship status` typed-questions
+section, the board ASKS section, and the lane brief; each surface reads the same
+verified ledger record. The coordination-supervision pickup predicate stays
+coordinator-audience-only, and Mode A `@ceo` observes the durable question on
+its next status typed-questions iteration.
+
 ### List surface
 
 ```
@@ -280,6 +308,8 @@ An empty ranked group renders `blocker-questions  <state>  none` and a truncatio
 | Question text | 120 characters (`BLOCKER_MAX_QUESTION_CHARS`) |
 | Ordered options per question | 1–4 (`BLOCKER_MAX_OPTIONS`) |
 | One option value | 60 characters (`BLOCKER_MAX_OPTION_CHARS`) |
+| Landing gate-wake brief | 400 characters (`LANDING_WAKE_BRIEF_MAX_CHARS`) |
+| Landing gate-wake verification | 400 characters (`LANDING_WAKE_VERIFICATION_MAX_CHARS`) |
 | Free-text answer | 160 characters (`BLOCKER_MAX_ANSWER_CHARS`) |
 | Serialized machine `data` | 65 536 UTF-8 bytes (`BLOCKERS_MAX_MACHINE_BYTES`) |
 | Human render | 32 lines / 6 144 UTF-8 bytes (`BLOCKERS_MAX_HUMAN_LINES`, `BLOCKERS_MAX_HUMAN_BYTES`) |

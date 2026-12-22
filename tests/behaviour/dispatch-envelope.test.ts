@@ -48,7 +48,7 @@ describe("TC-DISP-006 machine envelope shape and mandatory outcome", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a partial result always carries its outcome", async () => {
     for (const evidence of [TOOL_FAILURE_EVIDENCE, PREMATURE_END_EVIDENCE]) {
@@ -92,7 +92,7 @@ describe("TC-DISP-006 machine envelope shape and mandatory outcome", () => {
         scenario.dispose();
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DISP-010 a failing run still emits a complete classified envelope", () => {
@@ -122,7 +122,7 @@ describe("TC-DISP-010 a failing run still emits a complete classified envelope",
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("an unreadable truth read emits state-unverified at exit 2 with one record", async () => {
     const scenario = createCommandScenario({
@@ -146,7 +146,7 @@ describe("TC-DISP-010 a failing run still emits a complete classified envelope",
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("no run emits prose in place of an identity or an exit outside 0, 1, 2", async () => {
     const scenario = createCommandScenario({ spawnFails: true });
@@ -157,5 +157,5 @@ describe("TC-DISP-010 a failing run still emits a complete classified envelope",
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

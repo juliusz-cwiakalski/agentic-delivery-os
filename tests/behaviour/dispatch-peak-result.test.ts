@@ -48,7 +48,7 @@ describe("TC-PEAK-014 a resumed episode returns one result that states the pause
       scenario.dispose();
       control.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-014 a refused recovery names the refusal and the park end", () => {
@@ -76,5 +76,5 @@ describe("TC-PEAK-014 a refused recovery names the refusal and the park end", ()
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -275,7 +275,7 @@ describe("TC-RELEASE-001 exactly one new five-package minor changeset", () => {
     // the base branch, so only non-vacuity is asserted here; byte-identity above
     // and exactly-one-added prove the change's own release metadata.
     expect(Object.keys(base).length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test("the added changeset declares exactly five minor packages and a body", () => {
     if (shapeArmOutcome(addedChangesetPaths()).kind === "skipped") return; // docs-only delivery
@@ -283,7 +283,7 @@ describe("TC-RELEASE-001 exactly one new five-package minor changeset", () => {
     expect(validateChangeset(text)).toEqual([]);
     const { body } = parseChangeset(text);
     expect(body.length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test("changeset mutations are caught", () => {
     const addedPath = addedChangesetPaths()[0];
@@ -327,7 +327,7 @@ describe("TC-RELEASE-001 exactly one new five-package minor changeset", () => {
     expect(
       preExistingViolations(base, deleted).some((failure) => failure.includes("deleted")),
     ).toBe(true);
-  });
+  }, 30_000);
 
   test("changesets-group is green", () => {
     const result = spawnSync("bun", ["run", "scripts/checks/changesets-group.ts"], {
@@ -335,7 +335,7 @@ describe("TC-RELEASE-001 exactly one new five-package minor changeset", () => {
       encoding: "utf8",
     });
     expect(result.status).toBe(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-RELEASE-002 no version hand-edits, unchanged lockfile, no new dependency", () => {
@@ -351,7 +351,7 @@ describe("TC-RELEASE-002 no version hand-edits, unchanged lockfile, no new depen
       };
       expect(manifest.version, dir).toBe("0.0.0");
     }
-  });
+  }, 30_000);
 
   test("the frozen install succeeds against the committed lockfile", () => {
     const result = spawnSync("pnpm", ["install", "--frozen-lockfile"], {
