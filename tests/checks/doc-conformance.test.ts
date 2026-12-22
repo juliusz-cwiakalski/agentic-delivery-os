@@ -13679,3 +13679,158 @@ describe("GH-639 TC-06 the six pages state the parallel battery default, serial 
     expect(config).not.toContain("verify.parallel-workers");
   });
 });
+
+/**
+ * GH-604 TC-10 — the three reconciled pages state the implementation-
+ * parametrised store conformance suite over STORE_IMPLEMENTATIONS/file-store
+ * beside the jsonl/sqlite read strategies, the named composed semantics cases,
+ * the content-based classification list and its enforcing test, and the
+ * named ts-test store conformance step, while state-conformance.test.ts stays
+ * described as driver-parity.
+ */
+type Gh604Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH604_PAGES = [
+  "doc/spec/features/feature-state-layer.md",
+  "doc/quality/test-specs/test-spec-state-layer.md",
+  "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
+] as const;
+
+const GH604_REQUIRED = [
+  "tests/behaviour/store-conformance.test.ts",
+  "STORE_IMPLEMENTATIONS",
+  "file-store",
+  "jsonl",
+  "sqlite",
+  "tests/fixtures/state/store-test-classification.json",
+  "tests/structure/store-test-classification.test.ts",
+  "ts-test",
+  "Store conformance suite (implementations: file-store)",
+  "state-conformance.test.ts",
+  "driver-parity",
+  "composed prefix order",
+  "composed keyed last-store-wins",
+  "composed empty-store probe",
+  "composed populated shard probe",
+  "composed malformed GH-20 header tolerant read",
+  "composed evidence atSeq single versus composed",
+  "composed unknown-kind group placement",
+  "composed unknown-kind change-ref refusal",
+  "unreadable",
+  "atSeq",
+  "recordCount",
+] as const;
+
+const GH604_STALE = [
+  "one parameterized conformance suite over both declared driver kinds",
+  "state-conformance.test.ts is the implementation-parametrised suite",
+] as const;
+
+const GH604_ROWS: readonly Gh604Row[] = GH604_PAGES.map((page) => ({
+  page,
+  required: [...GH604_REQUIRED],
+  stale: [...GH604_STALE],
+}));
+
+export const gh604Violations = (
+  rows: readonly Gh604Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH604_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-604 page set is not the declared three current-truth pages");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const flat = flatDocText(text);
+    for (const phrase of row.stale) {
+      if (flat.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!flat.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-604 TC-10 the current truth states the store conformance suite, classification and CI step", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("all three declared pages carry the conformance, classification and ts-test step phrases", () => {
+    expect(GH604_PAGES.length).toBe(3);
+    expect(gh604Violations(GH604_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name when removed", () => {
+    expect(gh604Violations(GH604_ROWS.slice(0, 2), pageText).join("\n")).toContain(
+      "GH-604 page set is not the declared three current-truth pages",
+    );
+    const failures: string[] = [];
+    for (const row of GH604_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh604Violations(GH604_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  }, 30000);
+
+  test("planted stale wording describing state-conformance.test.ts as the implementation suite fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH604_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh604Violations(GH604_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+    expect(
+      gh604Violations(
+        GH604_ROWS.slice(0, 1).map((row) => ({
+          ...row,
+          required: [],
+          stale: [...GH604_STALE],
+        })),
+        pageText,
+      ).join("\n"),
+    ).toContain("no required phrase declared");
+    expect(
+      gh604Violations(
+        GH604_ROWS.map((row) => ({ ...row, stale: [] })),
+        pageText,
+      ).join("\n"),
+    ).toContain("no stale phrase declared");
+  });
+});
