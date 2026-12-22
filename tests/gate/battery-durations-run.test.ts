@@ -1581,10 +1581,7 @@ describe("GH-639 default parallel workers and serial isolation", () => {
       const existsCalls: string[] = [];
       const outcome = await runBattery({
         root,
-        arguments: [
-          "tests/behaviour/example-a.test.ts",
-          "tests/behaviour/example-b.test.ts",
-        ],
+        arguments: ["tests/behaviour/example-a.test.ts", "tests/behaviour/example-b.test.ts"],
         pathExists: (suite) => {
           existsCalls.push(suite);
           return true;
