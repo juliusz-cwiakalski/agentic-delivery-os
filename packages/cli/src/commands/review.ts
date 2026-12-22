@@ -19,6 +19,7 @@ import {
   buildMessageContext,
   buildReviewVerdict,
   buildVerdictClosures,
+  classifyReviewSeatRound,
   definitionOfDoneOf,
   deriveCapsuleEventKey,
   evaluateCompactionPolicy,
@@ -30,6 +31,7 @@ import {
   isReviewReader,
   messageMetaOf,
   normalizeCompactionUsageObservation,
+  parseReviewSeatRecord,
   REVIEW_READERS,
   reviewFindingsRaisedPayload,
   reviewFindingsTransitionedPayload,
@@ -37,6 +39,7 @@ import {
   reviewRoundsAllowed,
   reviewVerdictPayload,
   type ObligationWatchlistReport,
+  type ReviewSeatRecord,
   type StateApplyOperation,
   type StateApplyOutcome,
   type StateApplyRequest,
@@ -158,7 +161,29 @@ export type ReviewCommandRuntime = {
     changeRef: string,
     document: ContractDocument,
   ) => Promise<ObligationWatchlistReport | undefined> | ObligationWatchlistReport | undefined;
+  /** GH-599: the reviewer-seat resolution port `review round-start` consumes. */
+  readonly resolveReviewerSeat?: (
+    input: ReviewSeatResolveInput,
+  ) => ReviewSeatResolutionOutcome | Promise<ReviewSeatResolutionOutcome>;
+  /** GH-599: the change-local file write port for the receipt and review artifact. */
+  readonly writeTextFile?: (path: string, text: string) => boolean;
 };
+
+/** The input of one round-start reviewer-seat resolution (GH-599). */
+export type ReviewSeatResolveInput = {
+  readonly changeRef: string;
+  readonly round: number;
+  readonly role: string;
+};
+
+/** The resolver outcome: the additive seat record plus the resolved model, or a refusal. */
+export type ReviewSeatResolutionOutcome =
+  | {
+      readonly ok: true;
+      readonly resolution: ReviewSeatRecord;
+      readonly resolvedModel: string;
+    }
+  | { readonly ok: false; readonly code: string; readonly summary: string };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
 
@@ -177,8 +202,14 @@ const invocationFailure = (summary: string) => ({
   error: { kind: "fallback", code: FALLBACK_INVOCATION_CODE, summary },
 });
 
-const kindOf = (code: string): "change" | "state" | "commit" =>
-  code.startsWith("state.") ? "state" : code.startsWith("commit.") ? "commit" : "change";
+const kindOf = (code: string): "change" | "state" | "commit" | "provider" =>
+  code.startsWith("state.")
+    ? "state"
+    : code.startsWith("commit.")
+      ? "commit"
+      : code.startsWith("provider.")
+        ? "provider"
+        : "change";
 
 const refusalOf = (code: string, summary: string) => ({
   error: { kind: kindOf(code), code, summary },
@@ -239,6 +270,7 @@ const land = async (
   changeRef: string,
   requests: readonly ReviewAppendRequest[],
   message: MessageContext,
+  extraFiles: readonly string[] = [],
 ): Promise<Landing> => {
   const before = runtime.events(changeRef);
   if (!before.ok) return { ok: false, code: before.code, detail: before.detail };
@@ -262,7 +294,7 @@ const land = async (
     rollback();
     return { ok: false, code: after.code, detail: after.detail };
   }
-  const committed = await runtime.commit([after.file], message);
+  const committed = await runtime.commit([after.file, ...extraFiles], message);
   if (!committed.ok) {
     rollback();
     return { ok: false, code: committed.code, detail: committed.detail };
@@ -283,13 +315,14 @@ const readInputs = (
       readonly ok: true;
       readonly document: ContractDocument;
       readonly events: readonly CapsuleEvent[];
+      readonly folder: string;
     }
   | { readonly ok: false; readonly code: string; readonly detail: string } => {
   const read = runtime.read(changeRef);
   if (!read.ok) return { ok: false, code: read.code, detail: read.detail };
   const events = runtime.events(changeRef);
   if (!events.ok) return { ok: false, code: events.code, detail: events.detail };
-  return { ok: true, document: read.document, events: events.events };
+  return { ok: true, document: read.document, events: events.events, folder: events.folder };
 };
 
 /** The process-finding read: the unflagged surfaces, or why the read could not run. */
@@ -451,6 +484,67 @@ const addHandler = async (
 
 const isRecordValue = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+const yamlKeyText = (key: string): string =>
+  /^[A-Za-z_][A-Za-z0-9_.-]*$/u.test(key) ? key : JSON.stringify(key);
+
+const yamlScalarText = (value: unknown): string | undefined => {
+  if (value === null) return "null";
+  if (typeof value === "boolean") return value ? "true" : "false";
+  if (typeof value === "number") return Number.isFinite(value) ? String(value) : undefined;
+  if (typeof value === "string") {
+    if (value.length === 0) return '""';
+    if (/^(?:true|false|null|yes|no|on|off|~)$/iu.test(value)) return JSON.stringify(value);
+    if (/^[A-Za-z_][A-Za-z0-9_./-]*$/u.test(value)) return value;
+    return JSON.stringify(value);
+  }
+  return undefined;
+};
+
+const serializeYamlLines = (value: unknown, indent: number): readonly string[] => {
+  const pad = "  ".repeat(indent);
+  if (Array.isArray(value)) {
+    if (value.length === 0) return [`${pad}[]`];
+    return value.flatMap((entry) => {
+      const scalar = yamlScalarText(entry);
+      if (scalar !== undefined) return [`${pad}- ${scalar}`];
+      const nested = serializeYamlLines(entry, indent + 1);
+      const first = nested[0] ?? "";
+      const stripped = first.startsWith(`${pad}  `)
+        ? first.slice(pad.length + 2)
+        : first.trimStart();
+      return [`${pad}- ${stripped}`, ...nested.slice(1)];
+    });
+  }
+  if (isRecordValue(value)) {
+    const entries = Object.entries(value).filter(([, entry]) => entry !== undefined);
+    if (entries.length === 0) return [`${pad}{}`];
+    const lines: string[] = [];
+    for (const [key, entry] of entries) {
+      const scalar = yamlScalarText(entry);
+      if (scalar !== undefined) {
+        lines.push(`${pad}${yamlKeyText(key)}: ${scalar}`);
+        continue;
+      }
+      if (Array.isArray(entry) && entry.length === 0) {
+        lines.push(`${pad}${yamlKeyText(key)}: []`);
+        continue;
+      }
+      if (isRecordValue(entry) && Object.keys(entry).length === 0) {
+        lines.push(`${pad}${yamlKeyText(key)}: {}`);
+        continue;
+      }
+      lines.push(`${pad}${yamlKeyText(key)}:`);
+      lines.push(...serializeYamlLines(entry, indent + 1));
+    }
+    return lines;
+  }
+  const scalar = yamlScalarText(value);
+  return scalar === undefined ? [`${pad}null`] : [`${pad}${scalar}`];
+};
+
+const serializeReviewYaml = (value: unknown): string =>
+  `${serializeYamlLines(value, 0).join("\n")}\n`;
 
 /**
  * `review finding add-batch <ref> --round <n> --reader <reader> --from-file K`
@@ -947,6 +1041,66 @@ const evaluateCompactionBoundaryFor = async (options: {
   return decision.outcome === "directive" ? decision.directive : undefined;
 };
 
+const roundStartHandler = async (
+  runtime: ReviewCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  changeRef: string,
+): Promise<Record<string, unknown>> => {
+  const round = numberFlag(flags, "--round");
+  if (round === undefined || round < 1) {
+    return invocationFailure(
+      "review round-start requires: round-start <ref> --round <n> [--role <role>]",
+    );
+  }
+  const roleFlag = required(flags, "--role");
+  const role = roleFlag === undefined ? "reviewer" : roleFlag.trim();
+  if (role.length === 0) {
+    return invocationFailure("review round-start --role must be a non-empty role");
+  }
+  const resolver = runtime.resolveReviewerSeat;
+  if (resolver === undefined) {
+    return invocationFailure("the review seat resolver is not composed");
+  }
+  const inputs = readInputs(runtime, changeRef);
+  if (!inputs.ok) return refusalOf(inputs.code, inputs.detail);
+  const resolved = await resolver({ changeRef, round, role });
+  if (!resolved.ok) return refusalOf(resolved.code, resolved.summary);
+  const record = parseReviewSeatRecord(resolved.resolution);
+  if (record === undefined) {
+    return refusalOf(
+      "change.schema.invalid",
+      "the reviewer seat resolver answered an invalid review_seat record",
+    );
+  }
+  if (runtime.writeTextFile === undefined) {
+    return invocationFailure("the review file write port is not composed");
+  }
+  const receiptPath = `${inputs.folder}/code-review/round-start-${round}.yaml`;
+  const written = runtime.writeTextFile(receiptPath, serializeReviewYaml({ review_seat: record }));
+  if (written === false) {
+    return refusalOf("state.write.failed", `the round-start receipt ${receiptPath} could not be written`);
+  }
+  const committed = await runtime.commit(
+    [receiptPath],
+    `chore(review): record round-start receipt round ${round}`,
+    `Refs: ${changeRef}`,
+  );
+  if (!committed.ok) return refusalOf(committed.code, committed.detail);
+  return {
+    data: {
+      arm: "review-round-start",
+      changeRef,
+      round,
+      role,
+      reviewSeat: record,
+      resolvedModel: resolved.resolvedModel,
+      receipt: receiptPath,
+      commitSha: committed.sha,
+      nextCommand: `review verdict ${changeRef} --reader reviewer --round ${round} --verdict pass`,
+    },
+  };
+};
+
 const verdictHandler = async (
   runtime: ReviewCommandRuntime,
   flags: Readonly<Record<string, string | true>>,
@@ -976,6 +1130,49 @@ const verdictHandler = async (
   const compactionResolved = resolveCompactionPolicyFor(compactionSeam, compactionScope);
   if (!compactionResolved.ok) {
     return refusalOf(compactionResolved.code, compactionResolved.summary);
+  }
+  // GH-599: read the change-local round-start receipt when one exists and merge
+  // its additive `review_seat` block into the round artifact. Legacy records
+  // without a receipt or block are left untouched and unwritten.
+  const receiptPath = `${inputs.folder}/code-review/round-start-${round}.yaml`;
+  let seatRecord: ReviewSeatRecord | undefined;
+  const receiptText = runtime.readTextFile?.(receiptPath);
+  if (receiptText !== undefined) {
+    const parsedReceipt = runtime.parseYaml?.(receiptText);
+    if (parsedReceipt !== undefined && parsedReceipt.ok) {
+      const value = parsedReceipt.value;
+      const block = isRecordValue(value) && "review_seat" in value ? value.review_seat : value;
+      seatRecord = parseReviewSeatRecord(block);
+    }
+  }
+  const seatClassification =
+    seatRecord === undefined ? undefined : classifyReviewSeatRound(seatRecord);
+  let artifactPath: string | undefined;
+  if (seatRecord !== undefined) {
+    artifactPath = `${inputs.folder}/code-review/review-iter-${round}.yaml`;
+    const existingText = runtime.readTextFile?.(artifactPath);
+    let base: Record<string, unknown> = {
+      iteration: round,
+      status: verdict === "pass" ? "PASS" : "FAIL",
+    };
+    if (existingText !== undefined) {
+      const parsedArtifact = runtime.parseYaml?.(existingText);
+      if (parsedArtifact === undefined || !parsedArtifact.ok || !isRecordValue(parsedArtifact.value)) {
+        return refusalOf(
+          "change.schema.invalid",
+          `the review artifact ${artifactPath} does not parse`,
+        );
+      }
+      base = parsedArtifact.value;
+    }
+    if (runtime.writeTextFile === undefined) {
+      return invocationFailure("the review file write port is not composed");
+    }
+    const merged = { ...base, review_seat: seatRecord };
+    const written = runtime.writeTextFile(artifactPath, serializeReviewYaml(merged));
+    if (written === false) {
+      return refusalOf("state.write.failed", `the review artifact ${artifactPath} could not be written`);
+    }
   }
   const closures = buildVerdictClosures(changeRef, inputs.events);
   const roundFindings = findings.filter(
@@ -1014,6 +1211,7 @@ const verdictHandler = async (
       },
       meta: metaOf(runtime),
     }),
+    artifactPath === undefined ? [] : [artifactPath],
   );
   if (!landing.ok) return refusalOf(landing.code, landing.detail);
   const compactionDirective = await evaluateCompactionBoundaryFor({
@@ -1039,13 +1237,21 @@ const verdictHandler = async (
       closed: closures.map((closure) => String(closure.payload.id ?? "")),
       appended: landing.appended,
       commitSha: landing.commitSha,
+      ...(seatRecord === undefined
+        ? {}
+        : {
+            reviewSeat: seatRecord,
+            ...(seatClassification === undefined
+              ? {}
+              : { reviewSeatClassification: seatClassification }),
+          }),
       ...(compactionDirective === undefined ? {} : { compaction: compactionDirective }),
       nextCommand: `review finding list ${changeRef}`,
     },
   };
 };
 
-const VERBS = ["finding", "rounds", "verdict"] as const;
+const VERBS = ["finding", "round-start", "rounds", "verdict"] as const;
 
 /** Build the `review` command definition over the injected runtime. */
 export const createReviewCommandDefinition = (
@@ -1073,6 +1279,7 @@ export const createReviewCommandDefinition = (
     "--allow",
     "--goal-changed",
     "--from-file",
+    "--role",
   ],
   requiresValue: [
     "--category",
@@ -1094,6 +1301,7 @@ export const createReviewCommandDefinition = (
     "--reader",
     "--verdict",
     "--from-file",
+    "--role",
   ],
   positionals: { max: 4 },
   humanSuccess: true,
@@ -1104,6 +1312,15 @@ export const createReviewCommandDefinition = (
     renderReviewVerdictText(data, brand),
   handler: async ({ flags, positionals }) => {
     const verb = positionals[0];
+    if (verb === "round-start") {
+      const changeRef = positionals[1];
+      if (!isChangeRef(changeRef)) {
+        return invocationFailure(
+          "review round-start requires: round-start <ref> --round <n> [--role <role>]",
+        );
+      }
+      return roundStartHandler(runtime, flags, changeRef);
+    }
     if (verb === "finding") {
       const action = positionals[1];
       const changeRef = positionals[2];

@@ -102,6 +102,12 @@ export type ProfileSelectionOptions = {
   readonly rung?: string;
   /** The seat-model map after pacing; defaults to the selected profile's models. */
   readonly seatModels?: Readonly<Record<string, string>>;
+  /**
+   * GH-599: request the additive reviewer seat-resolution record. `role`
+   * defaults to `reviewer`; any other role records a non-reviewer substitution
+   * while the reviewer seat identity is still resolved through the chain.
+   */
+  readonly reviewerSeat?: { readonly role?: string };
 };
 
 const capabilityBlocker = (
@@ -156,6 +162,14 @@ const isRecordedUnavailable = (verdict: ProfileProviderAvailability): boolean =>
 const modelProvider = (model: string): string | undefined => {
   const slash = model.indexOf("/");
   return slash <= 0 ? undefined : model.slice(0, slash);
+};
+
+/** Split a `provider/model[#variant]` expression into its provider and model segments. */
+const modelSegments = (model: string): { readonly provider: string; readonly model: string } => {
+  const slash = model.indexOf("/");
+  return slash <= 0
+    ? { provider: "", model }
+    : { provider: model.slice(0, slash), model: model.slice(slash + 1) };
 };
 
 /** The seat a resolution targets: the agent override, the agent seat, or the first seat. */
@@ -484,13 +498,14 @@ export const selectProfile = (
     .filter((profile): profile is ProviderProfile => profile !== undefined);
   const targetSeat = targetSeatName(selected, input.agent);
 
+  const substitutions = new Map<string, { readonly profile: string; readonly model: string }>();
   for (const [seatName, model] of Object.entries(seatModels)) {
     const seatProvider = modelProvider(model);
     if (seatProvider === undefined || !isRecordedUnavailable(availability(seatProvider))) {
       continue;
     }
     const requireVisionForSeat = input.requireVision === true && seatName === targetSeat;
-    let substitute: string | undefined;
+    let substitute: { readonly profile: string; readonly model: string } | undefined;
     for (const candidate of laterProfiles) {
       const eligible = candidate.providers.every(
         (providerName) => availability(providerName).available,
@@ -506,7 +521,7 @@ export const selectProfile = (
       ) {
         continue;
       }
-      substitute = seat.model;
+      substitute = { profile: candidate.name, model: seat.model };
       break;
     }
     if (substitute === undefined) {
@@ -524,7 +539,53 @@ export const selectProfile = (
         events: [],
       };
     }
-    seatModels[seatName] = substitute;
+    seatModels[seatName] = substitute.model;
+    substitutions.set(seatName, substitute);
+  }
+
+  let reviewerSeatResolution: ProfileSelectionDecision["reviewerSeatResolution"];
+  if (options.reviewerSeat !== undefined) {
+    const requestedRole = options.reviewerSeat.role;
+    const role =
+      requestedRole === undefined || requestedRole.trim().length === 0
+        ? "reviewer"
+        : requestedRole;
+    const reviewerSeatName = targetSeatName(selected, "reviewer");
+    const reviewerSeat =
+      reviewerSeatName === undefined ? undefined : selected.seats[reviewerSeatName];
+    if (reviewerSeatName === undefined || reviewerSeat === undefined) {
+      return {
+        ok: false,
+        code: "provider.profile.unavailable",
+        summary: `seat reviewer on profile ${selected.name} is not declared`,
+        eligibility,
+        events: [],
+      };
+    }
+    const originalModel = options.seatModels?.[reviewerSeatName] ?? reviewerSeat.model;
+    const resolvedModel = seatModels[reviewerSeatName] ?? originalModel;
+    const supplier = substitutions.get(reviewerSeatName);
+    const substituted = supplier !== undefined || role !== "reviewer";
+    const resolvedSegments = modelSegments(resolvedModel);
+    const replacedSegments = modelSegments(originalModel);
+    reviewerSeatResolution = {
+      seat: reviewerSeatName,
+      role,
+      provider: resolvedSegments.provider,
+      model: resolvedSegments.model,
+      profile: supplier?.profile ?? selected.name,
+      substituted,
+      ...(substituted
+        ? {
+            replacedSeat: {
+              profile: selected.name,
+              seat: reviewerSeatName,
+              provider: replacedSegments.provider,
+              model: replacedSegments.model,
+            },
+          }
+        : {}),
+    };
   }
 
   const refusedTop = eligibility.find((entry) => entry.verdict === "ineligible");
@@ -552,6 +613,7 @@ export const selectProfile = (
     eligibility,
     events: [selectionEvent],
     seatModels,
+    ...(reviewerSeatResolution === undefined ? {} : { reviewerSeatResolution }),
   };
   return { ok: true, outcome: "selected", decision, events: [selectionEvent] };
 };

@@ -1481,6 +1481,7 @@ export {
   buildObligationWaiverGateRunPayload,
   buildReviewVerdict,
   buildSpendChangeReport,
+  classifyReviewSeatRound,
   buildStepDoneEvent,
   buildStepReopenEvent,
   buildVerdictClosures,
@@ -2298,8 +2299,12 @@ export {
   resolveVerifySuiteMap,
   resolveVerifySuiteMapFromConfig,
   resolveVerifyTiers,
+  parseReviewSeatRecord,
   restartDelayMs,
   reviewFlowFor,
+  type ReviewSeatRecord,
+  type ReviewSeatReplacedIdentity,
+  type ReviewSeatRoundClassification,
   reviewRoundsAllowed,
   reviewRunId,
   runChangeMigrate,
@@ -2991,3 +2996,8 @@ export {
   stateServiceKeyFamily,
   stateServiceLockLive,
 } from "./state/service/index.js";
+
+export type {
+  ReviewReplacedSeat,
+  ReviewerSeatResolution,
+} from "./contracts/provider-profile.js";

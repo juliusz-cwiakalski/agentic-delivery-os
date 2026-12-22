@@ -69,16 +69,41 @@ export const renderReviewRoundsText = (data: unknown): string | undefined => {
   ].join("\n");
 };
 
+/** Render the recorded review seat line when the verdict carries one (GH-599). */
+const reviewSeatLine = (seat: Record<string, unknown>): string => {
+  const replaced = isRecord(seat.replacedSeat) ? seat.replacedSeat : undefined;
+  const replacedText =
+    replaced === undefined
+      ? "none"
+      : [
+          line(replaced.profile) ?? "-",
+          line(replaced.seat) ?? "-",
+          line(replaced.provider) ?? "-",
+          line(replaced.model) ?? "-",
+        ].join("/");
+  return [
+    "seat",
+    `role=${line(seat.role) ?? "-"}`,
+    `seat=${line(seat.seat) ?? "-"}`,
+    `provider=${line(seat.provider) ?? "-"}`,
+    `model=${line(seat.model) ?? "-"}`,
+    `profile=${line(seat.profile) ?? "-"}`,
+    `substituted=${seat.substituted === true ? "yes" : "no"}`,
+    `replacedSeat=${replacedText}`,
+  ].join(" ");
+};
+
 /** Render the recorded verdict and the findings it closed. */
 export const renderReviewVerdictText = (
   data: unknown,
   brand: { readonly binaryName: string },
 ): string | undefined => {
   if (!isRecord(data) || data.arm !== "review-verdict") return undefined;
-  return [
+  const lines = [
     `${brand.binaryName} review verdict ${line(data.changeRef) ?? ""} round=${String(data.round ?? "?")}`,
     `verdict ${line(data.verdict) ?? "?"}  round_earned=${data.roundEarned === true ? "yes" : "no"}`,
-    `closed ${listText(data.closed)}`,
-    `next ${line(data.nextCommand) ?? ""}`,
-  ].join("\n");
+  ];
+  if (isRecord(data.reviewSeat)) lines.push(reviewSeatLine(data.reviewSeat));
+  lines.push(`closed ${listText(data.closed)}`, `next ${line(data.nextCommand) ?? ""}`);
+  return lines.join("\n");
 };

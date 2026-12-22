@@ -207,6 +207,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "buildFindingTransition",
     "buildReviewVerdict",
     "buildVerdictClosures",
+    "classifyReviewSeatRound",
     "findFinding",
     "findingRouteOf",
     "foldFindings",
@@ -215,6 +216,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "isMechanicalRaiser",
     "isReviewFindingId",
     "nextFindingId",
+    "parseReviewSeatRecord",
   ],
   "core/src/domain/flag-proposal.ts": [
     "FLAG_PROPOSAL_SOURCES",

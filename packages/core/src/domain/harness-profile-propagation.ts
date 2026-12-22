@@ -31,8 +31,11 @@ export type HarnessBindingResolution =
 /** The resolved profile's seat and override view the resolution reads. */
 export type HarnessProfileView = Pick<ProviderProfile, "seats" | "agentOverrides">;
 
-/** The selection's override and seat-model view the resolution reads. */
-export type HarnessSelectionView = Pick<ProfileSelectionDecision, "agentOverrides" | "seatModels">;
+/** The selection's override, seat-model and reviewer-seat view the resolution reads. */
+export type HarnessSelectionView = Pick<
+  ProfileSelectionDecision,
+  "agentOverrides" | "seatModels" | "reviewerSeatResolution"
+>;
 
 /** A classified invalid agent identity (DEC-17); refused before any resolution. */
 export type HarnessAgentIdentityViolation = {
@@ -99,6 +102,9 @@ export const resolveBinding = (
       seat: seatName,
       resolvedModel,
       ...(seat.envName === undefined ? {} : { envName: seat.envName }),
+      ...(selection.reviewerSeatResolution === undefined
+        ? {}
+        : { reviewerSeatResolution: selection.reviewerSeatResolution }),
     },
   };
 };

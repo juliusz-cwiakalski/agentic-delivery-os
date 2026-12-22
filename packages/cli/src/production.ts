@@ -15185,6 +15185,134 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const parsed = contractYamlParse(text);
         return parsed.ok ? { ok: true as const, value: parsed.value } : { ok: false as const };
       },
+      // GH-599: the reviewer-seat resolution seam for `review round-start`.
+      // Pure local resolution over the current provider configuration and the
+      // delivered recorded-unavailability probe: no live quota fetch, watch
+      // transport call, credential read or state write.
+      resolveReviewerSeat: (input) => {
+        const acquired = acquireProjectConfiguration(gitRootForConfig());
+        if (!acquired.ok) {
+          return {
+            ok: false as const,
+            code: "provider.profile.invalid",
+            summary: `provider configuration rejected (${acquired.error.code})`,
+          };
+        }
+        const resolved = resolveConfig({ sources: acquired.sources });
+        if (!resolved.ok) {
+          return {
+            ok: false as const,
+            code: "provider.profile.invalid",
+            summary: `provider configuration rejected (${resolved.error.code})`,
+          };
+        }
+        const providerParsed = parseAndValidateProviderConfiguration(resolved.value.values);
+        if (!providerParsed.ok) {
+          return {
+            ok: false as const,
+            code: "provider.profile.invalid",
+            summary: providerParsed.error.detail,
+          };
+        }
+        const profileParsed = parseAndValidateProfileConfiguration(
+          resolved.value.values,
+          providerParsed.config,
+        );
+        if (!profileParsed.ok) {
+          return {
+            ok: false as const,
+            code:
+              profileParsed.error.code === "provider.profile.absent"
+                ? "provider.profile.absent"
+                : "provider.profile.invalid",
+            summary: profileParsed.error.detail,
+          };
+        }
+        const zoneFactsFor = productionZoneFactsFor();
+        const currentMs = nowMs();
+        const knownZone = unknownProviderPeakZone(
+          providerParsed.config.entries,
+          Object.keys(providerParsed.config.entries),
+          zoneFactsFor,
+          profileParsed.config.profiles,
+        );
+        if (knownZone !== undefined) {
+          return {
+            ok: false as const,
+            code: "provider.profile.invalid",
+            summary: `peak zone ${knownZone} cannot be resolved by this composition`,
+          };
+        }
+        const probe = createResolvedProviderProbe(
+          providerParsed.config.entries,
+          currentMs,
+          zoneFactsFor,
+          {
+            store,
+            ...(profileParsed.config.watch === undefined
+              ? {}
+              : { watch: profileParsed.config.watch }),
+          },
+        );
+        const selection = selectProfile(
+          {
+            profiles: profileParsed.config,
+            probe,
+            nowMs: currentMs,
+            zoneFacts: zoneFactsFor,
+            agent: "reviewer",
+          },
+          { reviewerSeat: { role: input.role } },
+        );
+        if (!selection.ok) {
+          return { ok: false as const, code: selection.code, summary: selection.summary };
+        }
+        const resolution = selection.decision.reviewerSeatResolution;
+        if (resolution === undefined) {
+          return {
+            ok: false as const,
+            code: "provider.profile.unavailable",
+            summary: "no reviewer seat was resolved",
+          };
+        }
+        const selectedProfile = profileParsed.config.profiles[selection.decision.profile];
+        if (selectedProfile === undefined) {
+          return {
+            ok: false as const,
+            code: "provider.profile.invalid",
+            summary: `selected profile ${selection.decision.profile} is not declared`,
+          };
+        }
+        const binding = resolveBinding(
+          {
+            seats: selectedProfile.seats,
+            agentOverrides: selectedProfile.agentOverrides,
+          },
+          selection.decision,
+          "reviewer",
+        );
+        if (binding.outcome !== "binding") {
+          return {
+            ok: false as const,
+            code: "provider.profile.invalid",
+            summary: `the reviewer seat did not bind in profile ${selection.decision.profile}`,
+          };
+        }
+        return {
+          ok: true as const,
+          resolution: binding.binding.reviewerSeatResolution ?? resolution,
+          resolvedModel: binding.binding.resolvedModel,
+        };
+      },
+      writeTextFile: (path, text) => {
+        try {
+          mkdirSync(dirname(path), { recursive: true });
+          writeFileSync(path, text, "utf8");
+          return true;
+        } catch {
+          return false;
+        }
+      },
       watchlist: async (_ref, document) => watchlistReportOf(document),
       nowIso,
       runId: "review-write",
