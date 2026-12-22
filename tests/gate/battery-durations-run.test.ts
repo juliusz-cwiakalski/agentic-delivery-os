@@ -2,9 +2,9 @@
  * TC-RUN-001..008 — the `run` wrapper and the standalone `render` entry.
  *
  * Every child is an injected seam that writes a committed fixture document; the
- * explicit-isolated case spawns the real wrapper once, and every real directory
- * is a `mkdtemp` root beneath the repository scratch root `tmp/tmpdir/` with a
- * `gate-424-` prefix.
+ * explicit-isolated case spawns the real wrapper once against a hermetic
+ * fixture repository, and every real directory is a `mkdtemp` root beneath the
+ * repository scratch root `tmp/tmpdir/`.
  */
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
@@ -36,6 +36,7 @@ import {
   WALL_CLOCK_BUDGET_SUITES,
   wallClockIgnorePatterns,
 } from "../../scripts/gate/battery-durations";
+import { createReleaseRepo } from "../checks/changeset-support";
 import { childGreen } from "../fixtures/gate/scripts/child-green";
 import { childRed } from "../fixtures/gate/scripts/child-red";
 import { childWritesFixture } from "../fixtures/gate/scripts/child-writes-fixture";
@@ -1735,12 +1736,24 @@ describe("GH-639 default parallel workers and serial isolation", () => {
   test("(b3) a real-spawn explicit isolated target exits 0 and actually runs the selected isolated suite", () => {
     const isolated = "tests/checks/namespace-gate-binding.test.ts";
     expect([...PARALLEL_ISOLATED_SUITES]).toContain(isolated);
-    const timingAbsolute = resolve(ROOT, TIMING_PATH_RELATIVE);
+    const fixtureTest =
+      'import { test, expect } from "bun:test";\ntest("fixture", () => { expect(1).toBe(1); });\n';
+    const fixtureSuites = [isolated, ...WALL_CLOCK_BUDGET_SUITES];
+    const fixtureFiles: Record<string, string> = { [DATA_FILE_RELATIVE]: DECLARED_MAP };
+    for (const suite of fixtureSuites) fixtureFiles[suite] = fixtureTest;
+    const repo = createReleaseRepo({
+      committed: fixtureFiles,
+      branchChanges: {
+        ".changeset/gh-639-b3-minor.md": '---\n"@delivery-os/core": minor\n---\n',
+      },
+      remoteBase: true,
+    });
     try {
+      const timingAbsolute = resolve(repo.root, TIMING_PATH_RELATIVE);
       const result = spawnSync(
         process.execPath,
         [join(ROOT, "scripts/gate/battery-durations.ts"), "run", isolated],
-        { cwd: ROOT, encoding: "utf8", env: process.env, timeout: 120_000 },
+        { cwd: repo.root, encoding: "utf8", env: process.env, timeout: 120_000 },
       );
       const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
       expect(result.error, output).toBeUndefined();
@@ -1757,7 +1770,7 @@ describe("GH-639 default parallel workers and serial isolation", () => {
         if (suite !== isolated) expect(files).not.toContain(suite);
       }
     } finally {
-      rmSync(timingAbsolute, { force: true });
+      repo.cleanup();
     }
   }, 120_000);
 
