@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-599"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "Resolve the reviewer seat at review round start, record the seat that ran and substitute from the preference chain when its provider is unavailable"
 kind: "feature"
 changeType: "feat"
@@ -309,6 +309,7 @@ work:
       criteria: ["AC-10", "AC-11"]
       paths:
         - "tests/checks/doc-conformance.test.ts"
+        - {path: "tests/behaviour/review-finding-lifecycle.test.ts", access: "read"}
         - {path: "doc/spec/features/feature-provider-profiles.md", access: "read"}
         - {path: "doc/spec/features/feature-capsule.md", access: "read"}
         - {path: "doc/spec/features/feature-local-code-review.md", access: "read"}
