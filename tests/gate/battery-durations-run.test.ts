@@ -18,8 +18,8 @@ import {
 import { join, relative, resolve, sep } from "node:path";
 import {
   AFFECTED_TIMING_PATH_RELATIVE,
-  batteryIgnorePatterns,
   BUNFIG_IGNORE_PATTERNS,
+  batteryIgnorePatterns,
   type ChildRunner,
   DATA_FILE_RELATIVE,
   DEFAULT_TEST_PARALLEL_WORKERS,
@@ -678,9 +678,12 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
         ...WALL_CLOCK_BUDGET_SUITES,
         ...PARALLEL_ISOLATED_SUITES,
       ]);
-      expect(batteryIgnorePatterns().slice(BUNFIG_IGNORE_PATTERNS.length, -PARALLEL_ISOLATED_SUITES.length)).toEqual(
-        [...WALL_CLOCK_BUDGET_SUITES],
-      );
+      expect(
+        batteryIgnorePatterns().slice(
+          BUNFIG_IGNORE_PATTERNS.length,
+          -PARALLEL_ISOLATED_SUITES.length,
+        ),
+      ).toEqual([...WALL_CLOCK_BUDGET_SUITES]);
 
       const calls: string[][] = [];
       const events: string[] = [];
@@ -736,7 +739,9 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
         events.indexOf(`exists-${String(PARALLEL_ISOLATED_SUITES.length + 1)}`),
       );
       expect(
-        events.indexOf(`exists-${String(PARALLEL_ISOLATED_SUITES.length + WALL_CLOCK_BUDGET_SUITES.length)}`),
+        events.indexOf(
+          `exists-${String(PARALLEL_ISOLATED_SUITES.length + WALL_CLOCK_BUDGET_SUITES.length)}`,
+        ),
       ).toBeLessThan(events.indexOf("child-2"));
       expect(outcome.exitCode).toBe(0);
 
@@ -1377,7 +1382,10 @@ describe("GH-639 default parallel workers and serial isolation", () => {
         expect(main.at(-1), override).toBe("tests/behaviour/example-a.test.ts");
         for (const serial of calls.slice(1)) {
           expect(serial, override).not.toContain(override);
-          expect(serial.filter((token) => token.startsWith("--parallel")), override).toEqual([]);
+          expect(
+            serial.filter((token) => token.startsWith("--parallel")),
+            override,
+          ).toEqual([]);
         }
       } finally {
         rmSync(root, { recursive: true, force: true });
@@ -1450,7 +1458,9 @@ describe("GH-639 default parallel workers and serial isolation", () => {
       expect(calls.length).toBe(3);
       const main = calls[0] ?? [];
       for (const suite of custom) {
-        expect(main.filter((token) => token === `${PATH_IGNORE_PATTERNS_FLAG}=${suite}`)).toHaveLength(1);
+        expect(
+          main.filter((token) => token === `${PATH_IGNORE_PATTERNS_FLAG}=${suite}`),
+        ).toHaveLength(1);
       }
       expect(main).toContain(`--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`);
       expect(calls[1]).toEqual([
