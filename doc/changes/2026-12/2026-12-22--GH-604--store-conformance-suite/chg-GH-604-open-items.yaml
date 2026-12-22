@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-604"
-revision: 1
+revision: 2
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-2fac9c48e5a462936e3d67e44f38e37e"
+  key: "idem-962c330bf5d2c51b24f06cb494035298"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Sign the irreversible flag for .changeset/gh-604-store-conformance-suite-minor.md: the required five-package minor changeset adds a release-affecting path matching the irreversible surface map; rollback is reverting the changeset commit/PR and re-tagging none since no publish happens in this change. Owner answer records the signature; PM then runs contract classify GH-604 --confirm irreversible --role owner."
-    owner: "owner"
-    askedAt: "2026-12-22T19:23:19.415Z"
+questions: []
 decisions: []
