@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-579"
-revision: 1
+revision: 2
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-c53286d194e2e083f4065865b74a71bf"
+  key: "idem-662c17ca5675678250518d007439fbd3"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Quality gates blocked by external advisory: live pnpm audit in tests/checks/ci-checks.test.ts fails on unchanged pnpm-lock.yaml (es-toolkit 1.53.0 high advisory GHSA-mc5p-3gj7-h877 via @commitlint dev-only transitive; fixed in 1.53.1), causing pnpm test failure in the gate battery and 5 failures in pnpm check. GH-579 targeted suites are green and none of the implicated files differ from main-tools. Owner decision needed: expand GH-579 scope to bump es-toolkit to >=1.53.1 and refresh lockfile (or record accepted advisory), or fix on main-tools in a separate change before rerunning gates?"
-    owner: "owner"
-    askedAt: "2026-12-22T21:46:58.362Z"
+questions: []
 decisions: []
