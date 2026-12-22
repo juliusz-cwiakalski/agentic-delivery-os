@@ -4287,9 +4287,7 @@ export const createStatusCommandRuntime = (
     ...(options.readProjectGroup === undefined
       ? {}
       : { readProjectGroup: options.readProjectGroup }),
-    ...(options.readReviewSeats === undefined
-      ? {}
-      : { readReviewSeats: options.readReviewSeats }),
+    ...(options.readReviewSeats === undefined ? {} : { readReviewSeats: options.readReviewSeats }),
     nowIso: options.clock.nowIso,
     nowMs: options.clock.nowMs,
   };

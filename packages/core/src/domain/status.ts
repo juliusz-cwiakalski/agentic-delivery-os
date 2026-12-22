@@ -2177,8 +2177,7 @@ export const renderStatusHuman = (digest: StatusDigest, brand: BrandIdentity): s
     );
   }
 
-  const reviewSubstitutions = (digest as StatusDigestWithReviewSubstitutions)
-    .reviewSubstitutions;
+  const reviewSubstitutions = (digest as StatusDigestWithReviewSubstitutions).reviewSubstitutions;
   if (reviewSubstitutions !== undefined) {
     for (const entry of reviewSubstitutions) lines.push(reviewSubstitutionLine(entry));
   }

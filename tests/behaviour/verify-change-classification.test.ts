@@ -1238,7 +1238,11 @@ const parseSeatYaml = (
 };
 
 const seatReaderForArtifacts = (
-  artifacts: readonly { readonly name: string; readonly text: string; readonly readable: boolean }[],
+  artifacts: readonly {
+    readonly name: string;
+    readonly text: string;
+    readonly readable: boolean;
+  }[],
 ): ProductionReviewSeatReader =>
   createProductionReviewSeatReader({
     listReviewArtifacts: () => ({ ok: true, artifacts }),
@@ -1348,11 +1352,7 @@ const runVerifyWithSeats = async (
       secrets: [],
       program: { commands: { verify: definition } },
     };
-    const exitCode = await runCli(
-      ["--json", "verify", "change", REF],
-      { stdout, stderr },
-      deps,
-    );
+    const exitCode = await runCli(["--json", "verify", "change", REF], { stdout, stderr }, deps);
     const text = stdout.value.trim();
     return {
       exitCode,

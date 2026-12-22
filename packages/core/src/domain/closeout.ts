@@ -2676,9 +2676,7 @@ const memberRemovalDisclosures = (
   return disclosures;
 };
 
-const reviewSubstitutionsOf = (
-  input: CloseoutRunInput,
-): readonly CloseoutReviewSubstitution[] => {
+const reviewSubstitutionsOf = (input: CloseoutRunInput): readonly CloseoutReviewSubstitution[] => {
   const read = input.readReviewSeats?.(input.plan.workItemRef);
   return read !== undefined && read.ok ? read.rounds : [];
 };

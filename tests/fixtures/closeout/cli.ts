@@ -76,9 +76,7 @@ export const runCloseoutCli = async (
     nowIso: () => CLOSEOUT_TIMESTAMP,
     newFenceToken: () => "fence-closeout",
     ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
-    ...(options.readReviewSeats === undefined
-      ? {}
-      : { readReviewSeats: options.readReviewSeats }),
+    ...(options.readReviewSeats === undefined ? {} : { readReviewSeats: options.readReviewSeats }),
     ...(options.capsuleExpected === undefined
       ? {}
       : { capsuleExpected: () => options.capsuleExpected ?? [] }),

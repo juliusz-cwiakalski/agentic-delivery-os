@@ -136,7 +136,11 @@ const parseSeatYaml = (
 };
 
 const seatReaderForArtifacts = (
-  artifacts: readonly { readonly name: string; readonly text: string; readonly readable: boolean }[],
+  artifacts: readonly {
+    readonly name: string;
+    readonly text: string;
+    readonly readable: boolean;
+  }[],
 ): ProductionReviewSeatReader =>
   createProductionReviewSeatReader({
     listReviewArtifacts: () => ({ ok: true, artifacts }),
@@ -307,18 +311,15 @@ describe("GH-599 TC-07 closeout reports substituted review rounds through the sh
       });
 
       const controlRuntime = makeCapsuleRuntime(controlTree.changes);
-      const control = await runCloseoutCli(
-        ["--json", "closeout", WORK_ITEM_REF, "--apply"],
-        { capsule: controlRuntime },
-      );
+      const control = await runCloseoutCli(["--json", "closeout", WORK_ITEM_REF, "--apply"], {
+        capsule: controlRuntime,
+      });
       expect(control.exitCode).toBe(0);
       const controlData = closeoutData(control.envelope) as unknown as Record<string, unknown>;
       expect(controlData).not.toHaveProperty("reviewSubstitutions");
       expect(JSON.stringify(data.steps)).toBe(JSON.stringify(controlData.steps));
       expect(JSON.stringify(data.summary)).toBe(JSON.stringify(controlData.summary));
-      expect(JSON.stringify(data.residue ?? [])).toBe(
-        JSON.stringify(controlData.residue ?? []),
-      );
+      expect(JSON.stringify(data.residue ?? [])).toBe(JSON.stringify(controlData.residue ?? []));
     } finally {
       withTree.cleanup();
       controlTree.cleanup();

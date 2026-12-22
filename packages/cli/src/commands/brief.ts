@@ -136,8 +136,7 @@ const changeHandler = async (
   const ownerAddOns = await runtime.ownerAddOns?.(ref);
   const definitionOfDone = await runtime.readDefinitionOfDone?.(ref);
   const reviewSeats = runtime.readReviewSeats?.(ref);
-  const substitutedRounds =
-    reviewSeats !== undefined && reviewSeats.ok ? reviewSeats.rounds : [];
+  const substitutedRounds = reviewSeats !== undefined && reviewSeats.ok ? reviewSeats.rounds : [];
   return {
     data: changeBriefProjection({
       document: read.document,

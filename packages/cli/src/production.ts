@@ -1846,9 +1846,7 @@ export type ProductionReviewSeatReadResult =
   | { readonly ok: false; readonly reason: "unreadable" };
 
 /** The shared reader every reporting surface consumes (GH-599 DEC-04). */
-export type ProductionReviewSeatReader = (
-  changeRef: string,
-) => ProductionReviewSeatReadResult;
+export type ProductionReviewSeatReader = (changeRef: string) => ProductionReviewSeatReadResult;
 
 const reviewArtifactRoundOf = (
   value: Record<string, unknown>,
@@ -13152,9 +13150,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         ? { ok: false, reason: "parse" }
         : { ok: false, reason: "duplicate-key", field: duplicate };
     };
-    const listReviewArtifactsForSeats = (
-      changeRef: string,
-    ): CapsuleReviewArtifactsReadResult => {
+    const listReviewArtifactsForSeats = (changeRef: string): CapsuleReviewArtifactsReadResult => {
       const located = changeStore.resolve(changeRef);
       if (!located.ok) return { ok: false, code: located.code, detail: located.detail };
       const directory = `${located.folder}/code-review`;

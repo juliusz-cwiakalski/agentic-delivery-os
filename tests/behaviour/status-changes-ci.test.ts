@@ -398,7 +398,11 @@ const parseSeatYaml = (
 };
 
 const seatReaderForArtifacts = (
-  artifacts: readonly { readonly name: string; readonly text: string; readonly readable: boolean }[],
+  artifacts: readonly {
+    readonly name: string;
+    readonly text: string;
+    readonly readable: boolean;
+  }[],
 ): ProductionReviewSeatReader =>
   createProductionReviewSeatReader({
     listReviewArtifacts: () => ({ ok: true, artifacts }),
