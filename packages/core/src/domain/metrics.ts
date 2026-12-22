@@ -66,11 +66,8 @@ import { buildResourceReport } from "./resources.js";
 import { preferStreamBySession } from "./spend.js";
 
 /** The classified resource-sink read as the seams surface declares it. */
-type MetricsResourcesRead = NonNullable<MetricsReadSeams["readResources"]> extends (
-  ref: string,
-) => infer Read
-  ? Read
-  : never;
+type MetricsResourcesRead =
+  NonNullable<MetricsReadSeams["readResources"]> extends (ref: string) => infer Read ? Read : never;
 
 /** The window resolution outcome: one effective window or a grammar reason. */
 export type MetricsWindowOutcome =

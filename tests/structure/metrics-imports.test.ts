@@ -162,10 +162,7 @@ describe("TC-METRICS-100 tier and purity confinement", () => {
       join(ROOT, "packages/core/src/domain/metrics-text.ts"),
       "utf8",
     );
-    const domainMetrics = readFileSync(
-      join(ROOT, "packages/core/src/domain/metrics.ts"),
-      "utf8",
-    );
+    const domainMetrics = readFileSync(join(ROOT, "packages/core/src/domain/metrics.ts"), "utf8");
     expect(edge).toContain('readResources?: MetricsReadSeams["readResources"]');
     expect(edge).toContain("options.seams.readResources?.(request.ref)");
     expect(metricsText).toContain("report.resources");

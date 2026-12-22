@@ -13915,9 +13915,7 @@ export const gh593Violations = (
       continue;
     }
     const links = (parsed.links ?? {}) as Record<string, unknown>;
-    const related = Array.isArray(links.related_changes)
-      ? links.related_changes.map(String)
-      : [];
+    const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
     if (!related.includes("GH-593")) {
       failures.push(`${row.page}: links.related_changes does not include GH-593`);
     }

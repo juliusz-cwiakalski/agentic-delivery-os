@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-593"
-revision: 21
+revision: 22
 generatedBy: "contract path-sync@0.1.0"
 title: "Opt-in resource accounting for worker and gate spans"
 kind: "feature"
@@ -473,6 +473,9 @@ work:
         - "tests/behaviour/metrics-report.test.ts"
         - "tests/checks/doc-conformance.test.ts"
         - "tests/structure/metrics-imports.test.ts"
+        - "packages/adapters/src/host/resource-sampler.ts"
+        - "packages/adapters/src/host/index.ts"
+        - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-06-S01"
           action: "Run every cited proof command confirming exit 0/no skips, including characterization baseline, config/metrics pins, real fast-tier off/on overhead proof, consumer check, docs and existing suites; record real fast-tier off/on overhead below-1% evidence from cmd-resource-tier at fixed head and then aggregate gate evidence."

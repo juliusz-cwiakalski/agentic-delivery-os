@@ -4689,7 +4689,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /** The gate/step resource recorder over a per-change lazy sink (GH-593). */
-    const createProductionGateResourceRecorder = (settings: ResourceConfigSettings): {
+    const createProductionGateResourceRecorder = (
+      settings: ResourceConfigSettings,
+    ): {
       readonly nowMs: () => number;
       readonly newSpanId: (input: {
         readonly kind: "gate" | "gate-step";
@@ -7343,7 +7345,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       readGateSet: readProductionGateSet,
       ...(gatesResourceResolution.ok && gatesResourceResolution.active
         ? {
-            resourceRecorder: createProductionGateResourceRecorder(gatesResourceResolution.settings),
+            resourceRecorder: createProductionGateResourceRecorder(
+              gatesResourceResolution.settings,
+            ),
           }
         : {}),
       readSuiteMap,

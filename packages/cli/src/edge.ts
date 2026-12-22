@@ -2091,7 +2091,9 @@ export const createVerifyGatesCommandRuntime = (
     ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
     ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
     ...(options.qualityGates === undefined ? {} : { qualityGates: options.qualityGates }),
-    ...(options.resourceRecorder === undefined ? {} : { resourceRecorder: options.resourceRecorder }),
+    ...(options.resourceRecorder === undefined
+      ? {}
+      : { resourceRecorder: options.resourceRecorder }),
     ...(options.batteryGuard === undefined ? {} : { batteryGuard: options.batteryGuard }),
     ...(options.afterBatteryEvaluation === undefined
       ? {}

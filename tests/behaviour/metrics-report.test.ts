@@ -194,9 +194,7 @@ describe("TC-METRICS-001 the bare report carries the declared payload", () => {
     });
     expect(resources).not.toHaveProperty("rows");
     const human = (await runMetrics(fixture, ["metrics"])).human;
-    expect(human).toContain(
-      "Resources: absent ref=GH-299 reason=resource.sink-missing omitted=0",
-    );
+    expect(human).toContain("Resources: absent ref=GH-299 reason=resource.sink-missing omitted=0");
     expect(human).not.toContain("spans=0");
   }, 30_000);
 
@@ -213,9 +211,7 @@ describe("TC-METRICS-001 the bare report carries the declared payload", () => {
       omissions: [{ reason: "malformed-line", count: 3 }],
     });
     const human = (await runMetrics(fixture, ["metrics"])).human;
-    expect(human).toContain(
-      "Resources: absent ref=GH-299 reason=resource.sink-damaged omitted=3",
-    );
+    expect(human).toContain("Resources: absent ref=GH-299 reason=resource.sink-damaged omitted=3");
     expect(human).toContain("omissions=malformed-line:3");
   }, 30_000);
 

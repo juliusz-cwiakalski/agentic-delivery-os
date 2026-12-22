@@ -141,9 +141,7 @@ const comparisonLines = (report: MetricsReport): readonly string[] =>
 const omissionText = (omissions: readonly ResourceReportOmission[]): string =>
   omissions.length === 0
     ? "none"
-    : omissions
-        .map((omission) => `${omission.reason}:${String(omission.count)}`)
-        .join(",");
+    : omissions.map((omission) => `${omission.reason}:${String(omission.count)}`).join(",");
 
 const resourceFactsText = (row: ResourceReportRow): string =>
   row.facts === undefined
