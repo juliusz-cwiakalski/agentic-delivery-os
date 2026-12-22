@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-599"
-revision: 3
+revision: 4
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-ba3f59b280909fb1487e161802bce1b8"
+  key: "idem-d787711655d4de46043aa9235aefce4c"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "state.lock.busy blocked PH-02-S01 step done after one 30000 ms fence wait; retry when state fence contention clears"
-    owner: "pm"
-    askedAt: "2026-12-22T20:44:27.544Z"
-    expires: "2026-12-23"
-    default: "retry step done when contention clears"
+questions: []
 decisions: []
