@@ -6,8 +6,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  evaluateImpactPins,
   type ContractImpactAnswer,
+  evaluateImpactPins,
   type ImpactAnswer,
   type ImpactFacts,
   impactInputOf,
@@ -676,5 +676,179 @@ describe("TC-01 GH-544 reverse index cutoff, trimmed reasons and shared helpers"
     const contractAnswer: ContractImpactAnswer = answer;
     const roundTrip: ImpactAnswer = contractAnswer;
     expect(roundTrip).toEqual(answer);
+  });
+});
+
+describe("TC-02 one invalid item in a multi-section revise refuses the whole set", () => {
+  const phaseItem = (title: string): Record<string, unknown> => ({
+    title,
+    goal: "the probe lands",
+    criteria: ["AC-01"],
+    paths: ["packages/core/src/index.ts"],
+    dependsOn: [],
+    verify: [],
+    steps: [],
+    handover: { required: false, nextInputs: [] },
+  });
+
+  test("an invalid item refuses the whole multi-section write at the invariant-gate field and the corrected form lands one revision", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+    const fileHash = target.hash(`${target.folder}/chg-GH-901-contract.yaml`);
+    const treeHash = target.treeHash();
+    const eventCount = target.events().length;
+    const commits = target.commits.length;
+
+    const invalid = await write(target, {
+      verb: "revise",
+      reason: "land one coherent set",
+      idempotencyKey: "idem-12121212121212121212121212121212",
+      form: {
+        sections: [
+          {
+            section: "criteria",
+            supersedes: "AC-01",
+            item: { type: "example", statement: "the revised first criterion" },
+          },
+          {
+            section: "work",
+            supersedes: "PH-01",
+            item: phaseItem("The probe phase"),
+          },
+        ],
+      },
+    });
+    expect(invalid.ok).toBe(false);
+    if (!invalid.ok) {
+      expect(invalid.code).toBe("change.phase.title.invalid");
+      expect(invalid.field).toBe("work.phases[0].title");
+      expect(invalid.detail).toContain("determiner");
+      expect(invalid.writtenBytes).toBe(0);
+    }
+    expect(target.hash(`${target.folder}/chg-GH-901-contract.yaml`)).toBe(fileHash);
+    expect(target.treeHash()).toBe(treeHash);
+    expect(target.events()).toHaveLength(eventCount);
+    expect(target.commits).toHaveLength(commits);
+
+    const corrected = await write(target, {
+      verb: "revise",
+      reason: "land one coherent set",
+      idempotencyKey: "idem-13131313131313131313131313131313",
+      form: {
+        sections: [
+          {
+            section: "criteria",
+            supersedes: "AC-01",
+            item: { type: "example", statement: "the revised first criterion" },
+          },
+          {
+            section: "work",
+            supersedes: "PH-01",
+            item: phaseItem("Deliver the probe"),
+          },
+        ],
+      },
+    });
+    expect(corrected.ok).toBe(true);
+    if (corrected.ok) expect(corrected.report.revisionAfter).toBe(2);
+    const document = storedContract(target);
+    expect(document.revision).toBe(2);
+    expect(document.criteria.map((criterion) => criterion.id)).toEqual(["AC-01", "AC-02"]);
+    expect(document.criteria[0]?.statement).toBe("the revised first criterion");
+    expect(document.work.phases.map((phase) => phase.id)).toEqual(["PH-01"]);
+    expect(document.work.phases[0]?.title).toBe("Deliver the probe");
+    expect(document.facts.map((fact) => fact.id)).toEqual(["VFACT-01"]);
+    const written = target.events().filter((event) => event.kind === "contract.written");
+    expect(written).toHaveLength(1);
+    expect(written[0]?.payload.sections).toEqual(["criteria", "work"]);
+    expect(target.commits).toHaveLength(commits + 1);
+  });
+});
+
+describe("TC-03 the impact scan runs over the whole multi-section revise set", () => {
+  const phaseItem = (paths: readonly string[]): Record<string, unknown> => ({
+    title: "Deliver the probe",
+    goal: "the probe lands",
+    criteria: ["AC-01"],
+    paths,
+    dependsOn: [],
+    verify: [],
+    steps: [],
+    handover: { required: false, nextInputs: [] },
+  });
+
+  test("an undeclared impact pin refuses the whole set and declaring the pinning path in work lands one revision", async () => {
+    const target = createHarness({ contract: withImpactSource(), impact: impactFacts() });
+    harness = target;
+    const fileHash = target.hash(`${target.folder}/chg-GH-901-contract.yaml`);
+    const treeHash = target.treeHash();
+    const eventCount = target.events().length;
+    const commits = target.commits.length;
+
+    const refused = await write(target, {
+      verb: "revise",
+      reason: "land one coherent set",
+      idempotencyKey: "idem-14141414141414141414141414141414",
+      form: {
+        sections: [
+          {
+            section: "criteria",
+            supersedes: "AC-01",
+            item: { type: "example", statement: "the revised first criterion" },
+          },
+          {
+            section: "work",
+            supersedes: "PH-01",
+            item: phaseItem([IMPACT_SOURCE]),
+          },
+        ],
+      },
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) {
+      expect(refused.code).toBe("change.impact.undeclared");
+      expect(refused.field).toBe(IMPACT_PIN);
+      expect(refused.detail).toContain(IMPACT_SOURCE);
+      expect(refused.detail).toContain(IMPACT_IDENTIFIER);
+      expect(refused.writtenBytes).toBe(0);
+    }
+    expect(target.hash(`${target.folder}/chg-GH-901-contract.yaml`)).toBe(fileHash);
+    expect(target.treeHash()).toBe(treeHash);
+    expect(target.events()).toHaveLength(eventCount);
+    expect(target.commits).toHaveLength(commits);
+
+    const landed = await write(target, {
+      verb: "revise",
+      reason: "land one coherent set declaring the pinning path",
+      idempotencyKey: "idem-15151515151515151515151515151515",
+      form: {
+        sections: [
+          {
+            section: "criteria",
+            supersedes: "AC-01",
+            item: { type: "example", statement: "the revised first criterion" },
+          },
+          {
+            section: "work",
+            supersedes: "PH-01",
+            item: phaseItem([IMPACT_SOURCE, IMPACT_PIN]),
+          },
+        ],
+      },
+    });
+    expect(landed.ok).toBe(true);
+    if (landed.ok) expect(landed.report.revisionAfter).toBe(2);
+    const document = storedContract(target);
+    expect(document.revision).toBe(2);
+    expect(document.work.phases[0]?.paths.map((entry) => entry.path)).toEqual([
+      IMPACT_SOURCE,
+      IMPACT_PIN,
+    ]);
+    expect(document.criteria[0]?.statement).toBe("the revised first criterion");
+    expect(document.criteria.map((criterion) => criterion.id)).toEqual(["AC-01", "AC-02"]);
+    const written = target.events().filter((event) => event.kind === "contract.written");
+    expect(written).toHaveLength(1);
+    expect(written[0]?.payload.sections).toEqual(["criteria", "work"]);
+    expect(target.commits).toHaveLength(commits + 1);
   });
 });

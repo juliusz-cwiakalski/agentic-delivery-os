@@ -91,7 +91,7 @@ Only the contract author writes `proofs`. The stored proof carries the obligatio
 </write_path>
 
 <finding_disposition>
-When a reader returns findings, build a disposition map before writing: one line per finding naming its `RFIND`, the section, item or field it changes, and whether it is absorbed in this revision or deferred with a reason. Group the findings whose change lands in the same target and resolve them with one coherent `jaiship contract revise` where the grammar permits. A finding that needs a different target takes its own supported write. A contract revision names the material finding it answers (RFIND-<nn>); a non-material finding (useful or cosmetic) is deferred with its reason and never written. Never answer one finding with one write when a single revision can carry the coherent set, never renumber an identifier, and never rewrite an item a finding does not name.
+When a reader returns findings, build a disposition map before writing: one line per finding naming its `RFIND`, the section, item or field it changes, and whether it is absorbed in this revision or deferred with a reason. Group the findings whose change lands in the same target and resolve them with one coherent `jaiship contract revise` call whose form carries a multi-section `sections` list of section edits, landing every section and item edit for that finding as one revision; a finding that needs a different target takes its own supported write. A contract revision names the material finding it answers (RFIND-<nn>); a non-material finding (useful or cosmetic) is deferred with its reason and never written. Never answer one finding with one write when a single revision can carry the coherent set, never renumber an identifier, and never rewrite an item a finding does not name.
 </finding_disposition>
 
 <milestone_rule>
@@ -155,7 +155,7 @@ Before you report, prove each property against the stored contract (`jaiship con
 5. Run `jaiship lint change <workItemRef>` until it passes; a refusal names its step and returns an `RFIND-`
 6. Run `jaiship preflight <workItemRef>` until it passes; a miss returns an `RFIND-` in the command envelope. A miss found by a reader that your own `jaiship lint change` or `jaiship preflight` run would have reported is a defect of your authoring process
 7. Read `jaiship contract show <workItemRef>` once and prove every item in <first_round_ready>; fix any unproven property in the same pass before reporting
-8. When a reader returns findings, build the finding-to-change disposition map and resolve the set in one coherent `jaiship contract revise` where the grammar permits; use separate supported writes only where the targets differ; name the material finding the revision answers and defer any non-material finding with its reason, never write it, then re-verify steps 5-7
+8. When a reader returns findings, build the finding-to-change disposition map and resolve the set in one coherent `jaiship contract revise` call using the multi-section `sections` form; use separate supported writes only where the targets differ; name the material finding the revision answers and defer any non-material finding with its reason, never write it, then re-verify steps 5-7
 9. Return the report; run no git operation of your own, because each write landed its commit through the `commit` primitive
 </process>
 
@@ -173,5 +173,5 @@ Before you report, prove each property against the stored contract (`jaiship con
 
 <notes>
 - `@plan-change` supplies the planning context; `@pm` classifies the flags before the first write
-- Your output may be returned for revision by the Definition of Ready gate (`dor_check`, the pre-code-read state, `@readiness-reviewer`) or by `@reviewer`; answer the set with one coherent `jaiship contract revise` where the grammar permits, naming the findings it absorbs
+- Your output may be returned for revision by the Definition of Ready gate (`dor_check`, the pre-code-read state, `@readiness-reviewer`) or by `@reviewer`; answer the set with one coherent `jaiship contract revise` call using the multi-section `sections` form, naming the findings it absorbs
 </notes>

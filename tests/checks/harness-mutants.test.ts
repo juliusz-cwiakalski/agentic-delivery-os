@@ -4,32 +4,34 @@
  * oracle must fail by name. A passing mutant fails this meta-check.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import {
   adapterNormalizationViolations,
   ambientReadViolations,
   harnessLiteralViolations,
   listTypeScriptFiles,
+  materializeMutantModule,
 } from "../fixtures/harness/neutrality-scans";
 
 const ROOT = process.cwd();
 const temporary: string[] = [];
-
-const mutantPath = (source: string, name: string): string =>
-  source.replace(/\.ts$/, `.__mutant_${name}.ts`);
+const mutantRoots: string[] = [];
 
 const loadMutant = async (
   source: string,
   name: string,
   transform: (text: string) => string,
-): Promise<{ readonly url: string; readonly text: string; readonly path: string }> => {
-  const path = mutantPath(source, name);
+): Promise<{
+  readonly url: string;
+  readonly text: string;
+  readonly path: string;
+  readonly root: string;
+}> => {
   const text = transform(readFileSync(join(ROOT, source), "utf8"));
-  writeFileSync(join(ROOT, path), text);
-  temporary.push(path);
-  return { url: pathToFileURL(join(ROOT, path)).href, text, path };
+  const mutant = materializeMutantModule(source, name, text);
+  mutantRoots.push(mutant.directory);
+  return { url: mutant.url, text, path: mutant.relativePath, root: mutant.directory };
 };
 
 const passed = (name: string): never => {
@@ -38,6 +40,7 @@ const passed = (name: string): never => {
 
 afterEach(() => {
   for (const path of temporary.splice(0)) rmSync(join(ROOT, path), { force: true });
+  for (const root of mutantRoots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
 const fixtureParent = {
@@ -143,10 +146,12 @@ describe("TC-HARN-029 named guard mutants", () => {
       "ambient-read",
       (text) => `${text}\nconst ambient = process.env.EXAMPLE;\n`,
     );
-    const files = listTypeScriptFiles("packages/core/src/domain").filter((file) =>
+    const files = listTypeScriptFiles("packages/core/src/domain", mutant.root).filter((file) =>
       file.startsWith("packages/core/src/domain/harness-spawn-env"),
     );
-    const violation = ambientReadViolations(files).find((entry) => entry.file === mutant.path);
+    const violation = ambientReadViolations(files, mutant.root).find(
+      (entry) => entry.file === mutant.path,
+    );
     if (violation === undefined || !violation.message.includes("process.env")) {
       passed("ambient-read");
     }
@@ -158,8 +163,8 @@ describe("TC-HARN-029 named guard mutants", () => {
       "adapter-classify",
       (text) => `${text}\nexport const divergentToken = "finished";\n`,
     );
-    const files = listTypeScriptFiles("packages/adapters/src/harness");
-    const violation = adapterNormalizationViolations(files).find(
+    const files = listTypeScriptFiles("packages/adapters/src/harness", mutant.root);
+    const violation = adapterNormalizationViolations(files, mutant.root).find(
       (entry) => entry.file === mutant.path && entry.message.includes("finished"),
     );
     if (violation === undefined) passed("adapter-classify");
@@ -514,7 +519,10 @@ describe("TC-HARN-029 named guard mutants", () => {
       "harness-literal",
       (text) => `const seededHarness = "opencode";\n${text}`,
     );
-    const violations = harnessLiteralViolations(listTypeScriptFiles("packages/core/src"));
+    const violations = harnessLiteralViolations(
+      listTypeScriptFiles("packages/core/src", mutant.root),
+      mutant.root,
+    );
     const violation = violations.find(
       (entry) => entry.file === mutant.path && entry.message.includes("opencode"),
     );
