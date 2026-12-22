@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-639"
-revision: 26
-generatedBy: "contract set@0.1.0"
+revision: 27
+generatedBy: "contract revise@0.1.0"
 title: "A full gate battery finishes in at most 24 minutes through parallel test workers and slow-suite fixes"
 kind: "feature"
 changeType: "perf"
@@ -40,6 +40,7 @@ goal:
     - {id: "NG-03", statement: "No product runtime behavior, state record format, gate-outcome schema, suite-map, error table, CI workflow or prompt/agent/command definition change; no new service, network access, credential or secret path; no state migration."}
     - {id: "NG-04", statement: "No production source or test change outside the wrapper, the ticket-named slow suites when measured needed, wrapper/gate test suites, doc-conformance pins, docs and changeset; no state or event store hand edit; targeted slow-suite work stays test-side and preserves budgets."}
     - {id: "NG-05", statement: "No feature flag or rollout gate is added; releasing ships with the build and reverting the wrapper, tests, docs and changeset commits restores the serial battery invocation."}
+    - {id: "NG-06", statement: "A full quality-gates battery on the reference host finishes in at most 1,440 seconds in two consecutive runs at the fixed green PH-02 head with the same executed test count, suite set and verdicts as the same-head serial reference run, through the measured default `--parallel=2` wired into the battery wrapper, declared serial isolation for the contention-sensitive live-tree reader suites rather than removal, duplicate test-registration repair by moving shared test helpers into non-test modules without dropping tests, targeted test-side slow-suite fixes only where measured needed, and reconciled current-truth documentation."}
 criteria:
   - id: "AC-01"
     type: "table"
