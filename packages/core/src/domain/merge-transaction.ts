@@ -2135,10 +2135,7 @@ export const runMergeTransaction = async (input: {
       ports.archiveTag === undefined ||
       ports.readArchiveTagger === undefined
     ) {
-      return refuse(
-        { outcome: "refused", reason: "archive-ports-unavailable" },
-        `archive refused for ${changeRef}: archive wiring is incomplete; no tag created and branch kept`,
-      );
+      return refuse({ outcome: "refused", reason: "archive-ports-unavailable" });
     }
     const scan = await ports.scanBranchCommits({
       changeRef,
@@ -2147,10 +2144,7 @@ export const runMergeTransaction = async (input: {
       headSha: head,
     });
     if (!scan.ok) {
-      return refuse(
-        { outcome: "refused", reason: scan.code },
-        `archive refused for ${changeRef}: branch secret scan unavailable (${scan.code}); no tag created and branch kept`,
-      );
+      return refuse({ outcome: "refused", reason: scan.code });
     }
     if (scan.findings.length > 0) {
       const finding = scan.findings[0] as CommitSafetyFinding;
@@ -2166,10 +2160,7 @@ export const runMergeTransaction = async (input: {
     }
     const facts = landed.landing;
     if (facts === undefined) {
-      return refuse(
-        { outcome: "refused", reason: "landing-facts-unavailable" },
-        `archive refused for ${changeRef}: landing facts unavailable; no tag created and branch kept`,
-      );
+      return refuse({ outcome: "refused", reason: "landing-facts-unavailable" });
     }
     const existingTagNames =
       (await ports.readArchiveTagNames?.({ targetSha: facts.mergedHeadSha })) ?? [];
@@ -2179,60 +2170,45 @@ export const runMergeTransaction = async (input: {
       existingTagNames,
     });
     if (tagName === undefined) {
-      return refuse(
-        { outcome: "refused", reason: "tag-name-invalid" },
-        `archive refused for ${changeRef}: archive tag name cannot be derived; no tag created and branch kept`,
-      );
+      return refuse({ outcome: "refused", reason: "tag-name-invalid" });
     }
     const rendered = renderArchiveTagMessage({ tagName, landing: facts });
     if (!rendered.ok) {
-      return refuse(
-        {
-          outcome: "refused",
-          tagName,
-          targetSha: facts.mergedHeadSha,
-          reason: `message-invalid:${rendered.code}`,
-        },
-        `archive refused for ${changeRef}: tag message invalid (${rendered.code}); no tag created and branch kept`,
-      );
+      return refuse({
+        outcome: "refused",
+        tagName,
+        targetSha: facts.mergedHeadSha,
+        reason: `message-invalid:${rendered.code}`,
+      });
     }
     const taggerIdentity = await ports.readArchiveTagger({ mergedAt: facts.mergedAt });
     if (taggerIdentity === undefined) {
-      return refuse(
-        {
-          outcome: "refused",
-          tagName,
-          targetSha: facts.mergedHeadSha,
-          reason: "tagger-unavailable",
-        },
-        `archive refused for ${changeRef}: tagger identity unavailable; no tag created and branch kept`,
-      );
+      return refuse({
+        outcome: "refused",
+        tagName,
+        targetSha: facts.mergedHeadSha,
+        reason: "tagger-unavailable",
+      });
     }
     const tagger = archiveTaggerAt(taggerIdentity, facts.mergedAt);
     let message = rendered.message;
     if (archiveConfig.sign) {
       if (ports.signArchiveTag === undefined) {
-        return refuse(
-          {
-            outcome: "refused",
-            tagName,
-            targetSha: facts.mergedHeadSha,
-            reason: "signer-unavailable",
-          },
-          `archive refused for ${changeRef}: archive.sign is true and no tag signer is available; no tag created and branch kept`,
-        );
+        return refuse({
+          outcome: "refused",
+          tagName,
+          targetSha: facts.mergedHeadSha,
+          reason: "signer-unavailable",
+        });
       }
       const signed = await ports.signArchiveTag({ message, tagger });
       if (!signed.ok) {
-        return refuse(
-          {
-            outcome: "refused",
-            tagName,
-            targetSha: facts.mergedHeadSha,
-            reason: `signer-failed:${signed.code}`,
-          },
-          `archive refused for ${changeRef}: tag signing failed (${signed.code}); no tag created and branch kept`,
-        );
+        return refuse({
+          outcome: "refused",
+          tagName,
+          targetSha: facts.mergedHeadSha,
+          reason: `signer-failed:${signed.code}`,
+        });
       }
       message = signed.message;
     }
