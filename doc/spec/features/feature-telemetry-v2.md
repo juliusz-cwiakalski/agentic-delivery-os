@@ -174,7 +174,7 @@ and `delivery.resource.sample.v1` for a bounded host sample interval carrying
 Each record is capped at 4096 bytes and an oversize, malformed or unknown-key
 record is refused non-gating.
 
-**Opt-in and defaults.** The `resources` branch ships `enabled: false` with
+**Opt-in and defaults.** The `resources` branch ships `resources.enabled: false` with
 `sampleIntervalMs` 1000, `retentionDays` 7 and `maxBytes` 16777216
 ([Configuration Layer](feature-config-layer.md#the-resources-configuration-branch)).
 When disabled or unset, no sampler starts, no record is appended and no sink

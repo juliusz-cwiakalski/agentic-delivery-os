@@ -6436,7 +6436,7 @@ const GH568_ROWS: readonly Gh568Row[] = [
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
-    required: ["merge.held-landing-budget", "1800", "154", "config.value.invalid"],
+    required: ["merge.held-landing-budget", "1800", "159", "config.value.invalid"],
   },
   {
     page: "doc/spec/features/feature-coordinator-supervision.md",
@@ -9555,7 +9555,7 @@ const GH615_FRONT_MATTER_PAGES = [
   },
   {
     page: "doc/spec/features/feature-quality-gates-and-pr.md",
-    lastUpdated: "2026-12-21",
+    lastUpdated: "2026-12-23",
     relatedDecisions: true,
   },
   { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-21", relatedDecisions: false },
@@ -11805,7 +11805,7 @@ const GH565_ROWS: readonly Gh565Row[] = [
       "boolean",
       "default false",
       "config.value.invalid",
-      "154",
+      "159",
       "landing branch",
     ],
   },
@@ -13472,12 +13472,12 @@ const GH639_FRONT_MATTER: readonly {
 }[] = [
   {
     page: "doc/spec/features/feature-verify-gates.md",
-    lastUpdated: "2026-12-21",
+    lastUpdated: "2026-12-23",
     relatedDecisions: false,
   },
   {
     page: "doc/spec/features/feature-quality-gates-and-pr.md",
-    lastUpdated: "2026-12-21",
+    lastUpdated: "2026-12-23",
     relatedDecisions: true,
   },
   { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-21", relatedDecisions: false },
@@ -13623,10 +13623,10 @@ describe("GH-639 TC-06 the six pages state the parallel battery default, serial 
     const failures: string[] = [];
     const staleDate = (target: string): string | undefined =>
       target === page
-        ? original.replace("last_updated: 2026-12-21", "last_updated: 2026-12-20")
+        ? original.replace("last_updated: 2026-12-23", "last_updated: 2026-12-20")
         : pageText(target);
     if (
-      !gh639FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-21")
+      !gh639FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-23")
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -13677,5 +13677,319 @@ describe("GH-639 TC-06 the six pages state the parallel battery default, serial 
     expect(config).not.toContain("DEFAULT_TEST_PARALLEL_WORKERS");
     expect(config).not.toContain("verify.test-workers");
     expect(config).not.toContain("verify.parallel-workers");
+  });
+});
+
+/**
+ * GH-593 TC-12 — the ten reconciled current-truth pages state the opt-in
+ * resource-accounting contract: the additive `resources` config branch with
+ * the shipped defaults and 159 config keys, the host-local bounded span/sample
+ * JSONL sink and its retention/privacy, worker/gate/step spans with existing
+ * refs and no raw payload, the unchanged liveness/supervise no-CPU field, the
+ * additive tenth metrics `resources` section, and the real fast-tier overhead
+ * proof. Stale 154-key and nine-key claims and missing statements fail by name.
+ */
+type Gh593Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH593_PAGES = [
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-telemetry-v2.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/spec/features/feature-session-lifecycle-economics.md",
+  "doc/spec/features/feature-supervise.md",
+  "doc/spec/features/feature-metrics.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-adapter-reference-behavior.md",
+] as const;
+
+const GH593_GLOBAL_STALE = [
+  "154 configuration keys",
+  "154-key ordinary catalog",
+  "154 `catalogPaths`",
+  "exactly nine keys",
+  "nine-key",
+  "the nine data keys",
+  "nine keys",
+] as const;
+
+const GH593_ROWS: readonly Gh593Row[] = [
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    required: [
+      "Resource accounting is not a state record",
+      "`<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`",
+      "`0700`",
+      "`0600`",
+      "4096",
+      "`resources.retentionDays`",
+      "`resources.maxBytes`",
+      "`resource.sink-missing`",
+      "`resource.sink-damaged`",
+      "`delivery.resource.span.v1`",
+      "`delivery.resource.sample.v1`",
+      "outside the state ledger",
+      "no raw argv, pid, environment, prompt, transcript, diff or credential",
+      "non-gating",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-telemetry-v2.md",
+    required: [
+      "## 4c. Resource accounting telemetry",
+      "delivery.resource.span.v1",
+      "delivery.resource.sample.v1",
+      "4096",
+      "0700",
+      "0600",
+      "retentionDays",
+      "maxBytes",
+      "resource.sink-missing",
+      "resource.sink-damaged",
+      "aggregate-only",
+      "no raw argv, pid, environment, prompt, transcript, diff or credential",
+      "resources.enabled",
+      "sampleIntervalMs",
+      "complete",
+      "partial",
+      "shared",
+      "worker",
+      "gate-step",
+      "tenth",
+      "never guessed or split",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    required: [
+      "Opt-in resource accounting spans and fast-tier overhead proof (GH-593)",
+      "gate-step",
+      "no raw argv",
+      "resources.enabled",
+      "below 1%",
+      "real declared ten-step fast-tier run",
+      "PROOF-14",
+      "byte-identical",
+      "tenth `resources` key",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    required: [
+      "Opt-in resource span recording (GH-593)",
+      "gate-step",
+      "parentSpanId",
+      "headSha",
+      "no raw argv",
+      "below 1%",
+      "resources.enabled",
+      "byte-identical",
+      "non-gating",
+      "config-override mode",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-harness-adapters.md",
+    required: [
+      "## 6a. Opt-in resource accounting worker spans",
+      "delivery.resource.span.v1",
+      "worker span",
+      "unclosed",
+      "no fabricated `endedAtMs`",
+      "never a pid, raw argv, environment, prompt, transcript, diff or credential",
+      "resources.enabled",
+      "byte-identical",
+      "attemptId",
+      "harnessKind",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-session-lifecycle-economics.md",
+    required: [
+      "There is no CPU field in the shape, no CPU-derived value in the evaluation, and no CPU signal source.",
+      "No CPU field exists in the signal shape, no adapter maps a CPU fact, and a CPU-only reading cannot classify a verdict.",
+      "Resource accounting is not liveness",
+      "delivery.resource.span.v1",
+      "delivery.resource.sample.v1",
+      "resource-accounting/<changeRef>/resource-accounting.jsonl",
+      "never a liveness signal",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-supervise.md",
+    required: [
+      "No pid, process start time, CPU, session identifier, or process-port value exists in the shape",
+      "Resource accounting is not a supervision input",
+      "resource-accounting/<changeRef>/resource-accounting.jsonl",
+      "never classification input",
+      "no CPU field",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-metrics.md",
+    required: [
+      "exactly ten keys",
+      "additive tenth `resources`",
+      "appended after `truncated`",
+      "RESOURCE_REPORT_MAX_SPANS",
+      "resource.sink-missing",
+      "resource.sink-damaged",
+      "ref-mismatch",
+      "outside-window",
+      "span-cap",
+      "malformed-line",
+      "never zero",
+      "`shared`",
+      "`partial`",
+      "`zero`",
+      "`measured`",
+      "`unknown`",
+      "Resources: absent",
+      "host-local resource-accounting sink",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "## The resources configuration branch",
+      "`resources.enabled`",
+      "`resources.sampleIntervalMs`",
+      "`resources.retentionDays`",
+      "`resources.maxBytes`",
+      "`false`",
+      "`1000`",
+      "`7`",
+      "`16777216`",
+      "`config.value.invalid`",
+      "`resources.<field>`",
+      "159 configuration keys",
+      "159 `catalogPaths`",
+      "`resources` after `compaction`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-adapter-reference-behavior.md",
+    required: [
+      "159 configuration keys",
+      "additive `resources` branch after `compaction`",
+      "tenth `resources` metrics key",
+    ],
+  },
+];
+
+export const gh593Violations = (
+  rows: readonly Gh593Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH593_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-593 page set is not the declared ten resource-accounting pages");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const flat = flatDocText(text);
+    for (const phrase of GH593_GLOBAL_STALE) {
+      if (flat.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!flat.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const related = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!related.includes("GH-593")) {
+      failures.push(`${row.page}: links.related_changes does not include GH-593`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-593 TC-12 the ten reconciled pages state the opt-in resource-accounting contract", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the ten declared pages carry every resource statement and no stale count", () => {
+    expect(GH593_PAGES.length).toBe(10);
+    expect(gh593Violations(GH593_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and a missing page fails by name", () => {
+    expect(gh593Violations(GH593_ROWS.slice(0, 9), pageText).join("\n")).toContain(
+      "GH-593 page set is not the declared ten resource-accounting pages",
+    );
+    const extra = [
+      ...GH593_ROWS,
+      { page: "doc/spec/features/feature-invented.md", required: ["x"] },
+    ];
+    expect(gh593Violations(extra, pageText).join("\n")).toContain(
+      "GH-593 page set is not the declared ten resource-accounting pages",
+    );
+  });
+
+  test("every required arm fails by name when removed", () => {
+    const failures: string[] = [];
+    for (const row of GH593_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh593Violations(GH593_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every stale count fails by name and a missing GH-593 trace fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH593_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of GH593_GLOBAL_STALE) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh593Violations(GH593_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+      const withoutTrace = (page: string): string | undefined =>
+        page === row.page ? original.split('"GH-593"').join('"GH-000"') : pageText(page);
+      if (
+        !gh593Violations(GH593_ROWS, withoutTrace)
+          .join("\n")
+          .includes("links.related_changes does not include GH-593")
+      ) {
+        failures.push(`${row.page}: missing GH-593 trace was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
   });
 });

@@ -835,7 +835,7 @@ const GH336_STATEMENTS: readonly Gh336Statement[] = [
       "`packages/adapters/src/jira/mcp-transport.ts`",
       "`jira.workflows`",
       "config.value.invalid",
-      "154 configuration keys",
+      "159 configuration keys",
       "Offline-vs-EC-5 boundary",
       "WORKFLOW_TRACKER_COLUMNS",
       "PR/MR link",
@@ -875,7 +875,7 @@ const GH336_STATEMENTS: readonly Gh336Statement[] = [
     carries: [
       "`jira` sits immediately after `github`",
       "`github`, `jira`, `verify`",
-      "154 configuration keys",
+      "159 configuration keys",
       "`jira.workflows`",
       "config.value.invalid",
     ],
