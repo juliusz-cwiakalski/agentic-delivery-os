@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-630"
-revision: 73
-generatedBy: "contract path-sync@0.1.0"
+revision: 74
+generatedBy: "contract set@0.1.0"
 title: "Bound queue claim and mutation fence reads to live queue state"
 kind: "fix"
 changeType: "fix"
@@ -310,6 +310,7 @@ work:
     - {path: "tests/structure/dispatch-operator-composition.test.ts", reason: "Existing reference to createDispatchOperatorRuntime; from packages/cli/src/edge.ts with the same declared surface; this change only wires the pre-fence queue snapshot through the closeout composition and queueRemoval hook without changing that exported identifier's contract."}
     - {path: "tests/behaviour/retro-report.test.ts", reason: "Existing main-tools test referencing retroContextBundlePathsForRole; from packages/cli/src/edge.ts with the same declared surface; this change only wires the pre-fence queue snapshot through the closeout composition and queueRemoval hook without changing that exported identifier's contract."}
     - {path: "tests/behaviour/verify-gates-owner-composition.test.ts", reason: "Existing main-tools test referencing VerifyGatesRuntimeOptions; from packages/cli/src/edge.ts with the same declared surface; this change only wires the pre-fence queue snapshot through the closeout composition and queueRemoval hook without changing that exported identifier's contract."}
+    - {path: "doc/spec/features/feature-privacy-guard.md", reason: "Existing spec page naming the privacy.registry.v1 schema literal from scripts/checks/privacy-literals.registry.json; this change only adds one scoped allowlist entry for its append-only events.jsonl and does not change the registry schema or that spec page."}
 flags:
   active: ["thin-coverage", "irreversible", "contract"]
   removed: []
