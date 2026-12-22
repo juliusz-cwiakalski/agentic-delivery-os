@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-639"
-revision: 20
-generatedBy: "contract set@0.1.0"
+revision: 21
+generatedBy: "contract path-sync@0.1.0"
 title: "A full gate battery finishes in at most 24 minutes through parallel test workers and slow-suite fixes"
 kind: "feature"
 changeType: "perf"
@@ -170,6 +170,8 @@ work:
         - {path: "tests/structure/build-artifact-entry-support.ts", edit: "add"}
         - {path: "tests/structure/trap-catalog-support.ts", edit: "add"}
         - {path: "tests/structure/watchdog-contract-support.ts", edit: "add"}
+        - "tests/gate/affected-declaration.test.ts"
+        - "tests/checks/agent-role-conformance.test.ts"
       steps:
         - id: "PH-02-S01"
           action: "Create `.changeset/gh-639-parallel-gate-battery-workers-minor.md` with front matter listing `@delivery-os/core`, `@delivery-os/adapters`, `@delivery-os/cli`, `@delivery-os/mcp` and `@delivery-os/opencode` at minor (`@delivery-os/testkit` absent) and a non-empty body, before any full quality-gates battery run so changeset-precheck is satisfied (AC-06)."
