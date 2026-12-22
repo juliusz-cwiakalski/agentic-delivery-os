@@ -1,0 +1,14 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-586"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-58d7834196e85ed80027dd6e3f7b0743"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "Confirm the irreversible flag for the declared changeset path .changeset/gh-586-closeout-dirty-worktree-minor.md (surface map maps .changeset/** to irreversible). Rollback is a normal revert of source, test, doc and changeset commits with no schema, state-layout or stored-data migration; the new closeout-lane-files state-root directory is additive and preserved files are never deleted by closeout. Owner action: answer this gate with --flag irreversible."
+    owner: "owner"
+    askedAt: "2026-12-22T19:08:18.047Z"
+decisions: []
