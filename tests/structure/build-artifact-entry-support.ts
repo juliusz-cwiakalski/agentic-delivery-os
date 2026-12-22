@@ -58,7 +58,7 @@ export const buildEntryViolations = (root: string): string[] => {
   }
   for (const [name, script] of Object.entries(manifest.scripts ?? {})) {
     if (name === "build:binary") continue;
-    if (script.includes("build-binary") || script.includes("--compile")) {
+    if (script.includes("build-binary") || /--compile/u.test(script)) {
       failures.push(`script ${name} declares a second artifact build path`);
     }
   }
