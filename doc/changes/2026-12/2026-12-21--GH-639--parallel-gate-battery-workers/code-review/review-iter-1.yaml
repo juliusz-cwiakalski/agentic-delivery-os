@@ -1,0 +1,115 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-639
+head: 7581cbaf45fc00af670cdb4968ccc56d4f8a4c7d
+base: 75a1232403b6cbcae88b952eeb091ae0ae1843b7
+base_branch: main-tools
+branch: perf/GH-639/parallel-gate-battery-workers
+status: FAIL
+summary: >-
+  Round 1 of GH-639. The measured parallel default (--parallel=2), the declared
+  three-suite serial isolation child, the serial wall-clock final child, the
+  --shard refusal, the shared-helper refactor (no *.test cross-imports remain;
+  test counts preserved), the five-package minor changeset, the six reconciled
+  docs and the GH-639 doc-conformance pin are present. All 13 cited proof
+  commands exit 0 and candidate obligation runs PROOF-02..08 and PROOF-11 are
+  PASS. The change fails on two material findings: an explicit-target wrapper
+  invocation naming a declared isolated suite exits 1 because the ignored target
+  is still forwarded to the main child, and PROOF-07 binds only TC-01 while its
+  predicate requires the five refactor suite pairs, leaving AC-05's
+  helper-refactor verification outside the required gate obligations. Two useful
+  CLI-argument findings are also recorded.
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 2
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    rfinding: RFIND-05
+    severity: high
+    confidence: high
+    category: code
+    location: scripts/gate/battery-durations.ts:772
+    message: >-
+      Explicit-target run naming an isolated suite still forwards that target to
+      the main child that path-ignores it; Bun exits 1 with "filters did not
+      match any test files" and the wrapper returns 1 even though the isolated
+      and wall-clock children pass. Reproduced with `bun run
+      scripts/gate/battery-durations.ts run
+      tests/checks/namespace-gate-binding.test.ts` (exit 1; 5 isolated + 14
+      wall-clock tests pass). The regression test (b) mocks childRunner and
+      misses the real spawn failure.
+    suggestion: >-
+      Exclude declared isolated target paths from the main child's forwarded
+      positionals (or otherwise avoid passing ignored targets to the main
+      child), and cover the real spawn behavior in a test.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfinding: RFIND-06
+    severity: high
+    confidence: high
+    category: contract
+    location: doc/changes/2026-12/2026-12-21--GH-639--parallel-gate-battery-workers/chg-GH-639-contract.yaml:114
+    message: >-
+      PROOF-07's predicate/observable require the three tests/gate suites and the
+      five PH-02-S04 refactor suite pairs to exit 0, but its test binding TC-01
+      resolves the obligation command only to `bun test
+      tests/gate/battery-durations-run.test.ts`; no required proof obligation
+      test case points at the five refactor suite pairs, so AC-05's
+      helper-refactor requirement is not covered by required merge-gate
+      obligation evidence.
+    suggestion: >-
+      Revise the contract's proofs so the refactor suite pairs are bound to a
+      required proof test case (or add the missing obligation(s)).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfinding: RFIND-07
+    severity: medium
+    confidence: high
+    category: code
+    location: scripts/gate/battery-durations.ts:618
+    message: >-
+      positionalTargetsOf treats every token not starting with '-' as a target,
+      so a value for a bun flag used in separate form (for example the
+      documented `--test-name-pattern baz`) is mistaken for a target;
+      selectedDeclaredTests then filters PARALLEL_ISOLATED_SUITES to empty and
+      the run silently omits the isolated serial child.
+    suggestion: >-
+      Parse forwarded flags and their values instead of treating every non-dash
+      token as a positional target.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfinding: RFIND-08
+    severity: medium
+    confidence: high
+    category: code
+    location: scripts/gate/battery-durations.ts:1782
+    message: >-
+      parseBaseArguments now accepts --parallel/--parallel=<n> for the
+      declaration-only `affected` command, and runAffectedDeclarationCommand
+      silently drops parsed.parallel; previously `affected --base x
+      --parallel=3` was refused as an unrecognised argument, while API-1 says
+      affected selection/declaration stays unchanged.
+    suggestion: >-
+      Keep --parallel accepted only for run-affected (or reject it in the
+      affected declaration command).
+    suppressed: false
+    published_url: null
+    published_at: null
+verification:
+  proof_commands: all 13 cited PH-05 proof commands exit 0 (battery-run 37, render 28, affected-select 14, changeset-wiring 13, gate-wiring 34, doc-conformance 210, typecheck 0, boundaries 0, dedup suites 16/17/34/18/21)
+  candidate_obligations: "PROOF-02..06,08,11 PASS; PROOF-07 PASS but only runs TC-01; base legs unrecorded pending PM refresh"
+  explicit_isolated_target_repro: "bun run scripts/gate/battery-durations.ts run tests/checks/namespace-gate-binding.test.ts -> exit 1 (main child filter no-match) despite 5+14 tests passing"
+reviewed_at: 2026-12-22T13:34:20Z
+next_step: RETURN_TO_DELIVERY
