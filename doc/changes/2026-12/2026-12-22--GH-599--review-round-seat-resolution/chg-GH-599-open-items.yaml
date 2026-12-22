@@ -1,10 +1,15 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-599"
-revision: 8
-generatedBy: "blockers publish@0.1.0"
+revision: 9
+generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-af0f9a3240997ede164b85bd8d531d0d"
+  key: "idem-68aa33b04855c72c13cecc64ac12ac90"
   outcome: "applied"
-blockers: []
+blockers:
+  - ref: 1
+    text: "state.lock.busy on the shared host fence lock across two waits (8000 ms and 30000 ms) held by sibling lane quality-gates batteries blocked the PH-06-S01 step.done landing; PH-06 remains open"
+    owner: "pm"
+    due: "PH-06"
+    raisedAt: "2026-12-22T23:54:21.739Z"
 questions: []
 decisions: []
