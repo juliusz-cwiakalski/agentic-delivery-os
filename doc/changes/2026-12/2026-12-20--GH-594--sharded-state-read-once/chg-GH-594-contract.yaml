@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-594"
-revision: 24
+revision: 25
 generatedBy: "contract set@0.1.0"
 title: "Read sharded state once per call"
 kind: "fix"
@@ -331,6 +331,11 @@ work:
     - {path: "tests/structure/provider-budgets-contract.test.ts", reason: "Existing test or fixture references pre-existing createAnnouncementRecord from a declared source path; GH-594 changes only the sharded state read probe, keyed read and memo path, leaving its export list and behavior unchanged."}
     - {path: "tests/behaviour/state-permissions.test.ts", reason: "Existing test or fixture references pre-existing hasForeignAclGrant from a declared source path; GH-594 changes only the sharded state read probe, keyed read and memo path, leaving its export list, behavior and ACL grant surface unchanged."}
     - {path: "doc/spec/features/feature-privacy-guard.md", reason: "The privacy guard doc pins privacy.registry.v1 from the declared source path; GH-594 adds one registry allowlist entry for the PM-owned pm-notes host-path literal under private.absolute-user-path and leaves the privacy guard and the doc's pinned statements unchanged."}
+    - {path: "tests/behaviour/retro-report.test.ts", reason: "Existing test or fixture references pre-existing retroContextBundlePathsForRole from a declared source path; GH-594 changes only the sharded state read probe, keyed read and memo path, leaving its export list, behavior and surface unchanged."}
+    - {path: "tests/behaviour/verify-gates-owner-composition.test.ts", reason: "Existing test or fixture references pre-existing VerifyGatesRuntimeOptions from a declared source path; GH-594 changes only the sharded state read probe, keyed read and memo path, leaving its export list, behavior and surface unchanged."}
+    - {path: "tests/behaviour/daemon-lifecycle.test.ts", reason: "Existing test or fixture references pre-existing enumerateDaemonLandingPass from a declared source path; GH-594 changes only the sharded state read probe, keyed read and memo path, leaving its export list, behavior and surface unchanged."}
+    - {path: "tests/behaviour/verify-gates-lifecycle.test.ts", reason: "Existing test or fixture references pre-existing createVerifyGatesBatteryGuard from a declared source path; GH-594 changes only the sharded state read probe, keyed read and memo path, leaving its export list, behavior and surface unchanged."}
+    - {path: "tests/fixtures/verify-gates/production-composition.ts", reason: "Existing test or fixture references pre-existing appendQualityGatesRunRecord from a declared source path; GH-594 changes only the sharded state read probe, keyed read and memo path, leaving its export list, behavior and surface unchanged."}
 flags:
   active: ["thin-coverage", "data", "irreversible", "contract"]
   removed: []
