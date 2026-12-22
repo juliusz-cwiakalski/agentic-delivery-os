@@ -556,3 +556,40 @@ export {
   type NodeObligationEvidencePortOptions,
   type ObligationPolicyRunnerOptions,
 } from "./obligation-runner.js";
+// GH-593 PH-02: the host-local resource accounting sink, bounded host sampler
+// and worker-span decorator.
+export {
+  createNodeResourceAccountingStore,
+  type NodeResourceAccountingStoreOptions,
+  parseResourceAccountingRecord,
+  RESOURCE_STORE_DEFAULTS,
+  type ResourceAccountingRecord,
+  type ResourceAccountingStore,
+  type ResourceAccountingStoreAppend,
+  type ResourceAccountingStoreFailureCode,
+  type ResourceAccountingStoreRead,
+  resourceAccountingDirectory,
+  resourceAccountingFilePath,
+} from "./resource-accounting-store.js";
+export {
+  createNodeResourceSamplerTimer,
+  createResourceSampler,
+  type ResourceConfigResolution,
+  type ResourceConfigSettings,
+  type ResourceHostFacts,
+  type ResourceHostFactsReader,
+  type ResourceSampler,
+  type ResourceSamplerOptions,
+  type ResourceSamplerStats,
+  type ResourceSamplerTimer,
+  resolveResourceConfig,
+} from "./resource-sampler.js";
+export {
+  decorateResourceWorkerSpans,
+  guardResourceWorkerSpans,
+  type ResourceSpanSampler,
+  type ResourceSpanSink,
+  type ResourceWorkerSpanDecorator,
+  type ResourceWorkerSpanGuard,
+  type ResourceWorkerSpanOptions,
+} from "./resource-worker-spans.js";
