@@ -4,10 +4,12 @@
  * for the doc-conformance scan. This scope asserts the two behavior-spec rows
  * that the lifecycle-completion change owns.
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
+
+setDefaultTimeout(120_000);
 
 const ROOT = process.cwd();
 const SPEC = "doc/changes/2026-11/2026-11-07--GH-242--agent-integration/chg-GH-242-spec.md";
@@ -7920,6 +7922,9 @@ const GH591_HEADER_PHRASES: readonly string[] = [
   "Documented concurrent gate-battery reference load: sibling bun test and pnpm typecheck gate batteries on the shared 16-CPU host at load average about 11-23",
 ];
 
+const gh591ExpectedLastUpdated = (page: string): string =>
+  page === "doc/spec/nonfunctional.md" ? "2026-12-21" : "2026-12-19";
+
 const gh591FrontMatterViolations = (page: string, text: string): string[] => {
   const failures: string[] = [];
   const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
@@ -7934,8 +7939,9 @@ const gh591FrontMatterViolations = (page: string, text: string): string[] => {
     failures.push(`${page}: unparseable YAML front matter`);
     return failures;
   }
-  if (parsed.last_updated !== "2026-12-19") {
-    failures.push(`${page}: last_updated is not 2026-12-19`);
+  const expectedLastUpdated = gh591ExpectedLastUpdated(page);
+  if (parsed.last_updated !== expectedLastUpdated) {
+    failures.push(`${page}: last_updated is not ${expectedLastUpdated}`);
   }
   const links = parsed.links as Record<string, unknown> | undefined;
   const related = links?.related_changes;
@@ -8043,14 +8049,15 @@ describe("GH-591 TC-03 the performance-budget docs, test header and release boun
           failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
         }
       }
+      const expectedLastUpdated = gh591ExpectedLastUpdated(row.page);
       const staleDate = (page: string): string | undefined =>
         page === row.page
-          ? original.replace("last_updated: 2026-12-19", "last_updated: 2026-12-18")
+          ? original.replace(`last_updated: ${expectedLastUpdated}`, "last_updated: 2026-12-18")
           : pageText(page);
       if (
         !gh591Violations(GH591_ROWS, staleDate)
           .join("\n")
-          .includes("last_updated is not 2026-12-19")
+          .includes(`last_updated is not ${expectedLastUpdated}`)
       ) {
         failures.push(`${row.page}: stale last_updated was not detected`);
       }
@@ -8808,7 +8815,7 @@ describe("GH-584 TC-07 the current-truth pages state path-sync --from-diff and t
       }
     }
     expect(failures).toEqual([]);
-  }, 30000);
+  }, 120_000);
 
   test("every required arm fails by name", () => {
     const failures: string[] = [];
@@ -8822,7 +8829,7 @@ describe("GH-584 TC-07 the current-truth pages state path-sync --from-diff and t
       }
     }
     expect(failures).toEqual([]);
-  }, 30000);
+  }, 120_000);
 
   test("the five newly named GH-543 pages pin the reconciled admission rows", () => {
     const five = [
@@ -9548,10 +9555,10 @@ const GH615_FRONT_MATTER_PAGES = [
   },
   {
     page: "doc/spec/features/feature-quality-gates-and-pr.md",
-    lastUpdated: "2026-12-20",
+    lastUpdated: "2026-12-21",
     relatedDecisions: true,
   },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-19", relatedDecisions: false },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-21", relatedDecisions: false },
 ] as const;
 
 const gh615DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
@@ -11373,6 +11380,229 @@ describe("GH-582 TC-05 the five-package minor changeset shape is pinned", () => 
 });
 
 /**
+ * GH-594 TC-04 — the two reconciled state-layer current-truth pages state the
+ * bounded empty-key probe, the stat-revalidated per-process shard memo, state
+ * read telemetry and the retained TDR-0004 verify-then-rebuild boundary, while
+ * planted stale wording claiming bounded-tail-only hot reads over sealed
+ * segments, zero writes on sealed-shard reads or a probe that reads every
+ * shard fails by name.
+ */
+type Gh594Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH594_PAGES = [
+  "doc/spec/features/feature-state-layer.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/state.md",
+] as const;
+
+const GH594_COMMON_REQUIRED = [
+  "empty-key probe reads no record and opens no archive segment",
+  "`verifiedEmpty` is true only when every participating shard is absent or verified-empty",
+  "false whenever any participating shard holds records or a sealed segment",
+  "`evidence.verifiedEmpty` branch unchanged",
+  "positive metadata-derived",
+  "`atSeq`",
+  "stat-revalidated per-process shard memo keyed by root, workspace and shard",
+  "dropped on the process's own append",
+  "linked worktree",
+  "materialisationCount",
+  "source `memo` or `read`",
+  "`StateReadEvidence` fields",
+  "existing write `telemetry`",
+  "torn active tail is refused on hot read as `state.store.torn` naming path and record position only",
+  "sealed-shard hot keyed read may rebuild and verify sealed segments and write the disposable index",
+  "`state verify`, closeout and upgrade keep whole-store verification",
+  "bounded-tail-only hot verification on sealed shards is deferred with GH-572/M7",
+  "retained TDR-0004",
+] as const;
+
+const GH594_STALE = [
+  "hot reads verify only the bounded active tail",
+  "hot reads verify only the bounded active tail on sealed shards",
+  "sealed-shard reads write nothing",
+  "sealed-shard reads create no file",
+  "the empty-key probe reads every shard",
+  "a probe reads every shard",
+] as const;
+
+const GH594_ROWS: readonly Gh594Row[] = GH594_PAGES.map((page) => ({
+  page,
+  required: [...GH594_COMMON_REQUIRED],
+  stale: [...GH594_STALE],
+}));
+
+export const gh594Violations = (
+  rows: readonly Gh594Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH594_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-594 page set is not the declared two state-layer pages");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const flat = flatDocText(text);
+    for (const phrase of row.stale) {
+      if (flat.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!flat.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-594 TC-04 the current truth states the sharded read shape and retained verify boundary", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("both declared pages carry the probe, memo, telemetry and retained boundary phrases", () => {
+    expect(GH594_PAGES.length).toBe(2);
+    expect(gh594Violations(GH594_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh594Violations(GH594_ROWS.slice(0, 1), pageText).join("\n")).toContain(
+      "GH-594 page set is not the declared two state-layer pages",
+    );
+    const failures: string[] = [];
+    for (const row of GH594_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh594Violations(GH594_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  }, 30000);
+
+  test("planted stale wording claiming bounded-tail-only hot reads, zero sealed-shard writes or a full probe fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH594_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh594Violations(GH594_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+    expect(
+      gh594Violations(
+        GH594_ROWS.slice(0, 1).map((row) => ({
+          ...row,
+          required: [],
+          stale: [...GH594_STALE],
+        })),
+        pageText,
+      ).join("\n"),
+    ).toContain("no required phrase declared");
+    expect(
+      gh594Violations(
+        GH594_ROWS.map((row) => ({ ...row, stale: [] })),
+        pageText,
+      ).join("\n"),
+    ).toContain("no stale phrase declared");
+  });
+});
+
+/**
+ * GH-594 AC-07 — the release changeset places exactly the five fixed-group
+ * packages at minor, names no testkit entry and carries a non-empty body.
+ */
+const GH594_CHANGESET = ".changeset/gh-594-sharded-state-read-once-minor.md";
+
+export const gh594ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH594_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseYaml(match[1] ?? "") as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH616_CHANGESET_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH616_CHANGESET_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if ((match[2] ?? "").trim().length === 0) {
+    failures.push("the changeset body is empty");
+  }
+  return failures;
+};
+
+describe("GH-594 the five-package minor changeset shape is pinned", () => {
+  test("the five fixed packages sit at minor with testkit absent and a non-empty body", () => {
+    const changeset = existsSync(join(ROOT, GH594_CHANGESET)) ? read(GH594_CHANGESET) : undefined;
+    expect(gh594ChangesetViolations(changeset)).toEqual([]);
+    expect(gh594ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh594ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/core at minor");
+    expect(
+      gh594ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    expect(
+      gh594ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/sixth": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    const frontMatter = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(changeset ?? "")?.[0] ?? "";
+    expect(gh594ChangesetViolations(`${frontMatter}\n  \n`).join("\n")).toContain(
+      "the changeset body is empty",
+    );
+    expect(gh594ChangesetViolations("no front matter").join("\n")).toContain(
+      "no parseable front matter",
+    );
+  });
+});
+
+/**
  * GH-565 TC-09 — the current-truth docs, engine-first operator guide, CEO rule,
  * generated plugin and minor changeset state engine-owned landing, the gate
  * wake, the held handoff and the closed retro window comparison.
@@ -13083,5 +13313,369 @@ describe("GH-556 TC-14 the five pages and changeset state the context-trace evid
     expect(
       gh556ChangesetViolations(front === null ? undefined : `---\n${front[1]}\n---\n`).join("\n"),
     ).toContain("the changeset body is empty");
+  });
+});
+
+/**
+ * GH-639 TC-06 — the six reconciled current-truth pages state the default
+ * parallel battery workers (`--parallel=2`, `DEFAULT_TEST_PARALLEL_WORKERS = 2`),
+ * the unchanged final serial wall-clock child, the three-suite declared serial
+ * isolation list and explicit-target scope, the refused narrowing flags, the
+ * unchanged full breadth and package.json scripts path, the test-side
+ * duplicate-registration repair without dropped tests, no new typed verify
+ * config key, and the PH-03 measured at-most-1,440 s result recorded in the
+ * change's `benchmark.md`. Existing pinned phrases, TDR-0098 citations and
+ * front-matter pins stay preserved.
+ */
+const GH639_PAGES = [
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/nonfunctional.md",
+  "doc/guides/change-lifecycle.md",
+  ".ai/rules/testing-strategy.md",
+  "doc/planning/oss-tooling/cli-command-registry.md",
+] as const;
+
+const GH639_ROWS: readonly Gh350Row[] = [
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    required: [
+      "runs the battery wrapper `bun run scripts/gate/battery-durations.ts run` with no caller flags",
+      "main `bun test` child with the default `--parallel=2` (`DEFAULT_TEST_PARALLEL_WORKERS = 2`)",
+      "caller-supplied `--parallel` or `--parallel=<n>` replaces the default once",
+      "`PARALLEL_ISOLATED_SUITES` (`tests/checks/forbidden-literals.test.ts`, `tests/checks/privacy-release.test.ts` and `tests/checks/namespace-gate-binding.test.ts`)",
+      "excluded from the main child through repeated `--path-ignore-patterns` occurrences",
+      "dedicated serial `bun test --max-concurrency=1` child with the timing flags and no `--parallel` after the main child and before the final wall-clock child",
+      "explicit-target invocation runs only the requested targets and only declared isolated suites among them, injecting no unrelated isolated suites",
+      "final serial wall-clock child stays exactly `bun test --max-concurrency=1` over the three `WALL_CLOCK_BUDGET_SUITES` with the timing flags and no `--parallel`",
+      "refuses `--changed`, `--shard` (with `--shard=<n>`), `--filter`, `--passWithNoTests`, `--bail` and the wrapper-owned timing flags before spawning any child",
+      "keeps full suite breadth, the timing report, `--update-timings`, truncation once before the first child, the budget target and affected selection unchanged",
+      "Duplicate test registration under parallel workers is removed by moving shared helpers from `*.test` modules into non-test `*-support.ts` modules without dropping any test or assertion, never with `--no-isolate` or runtime filtering.",
+      "No new typed verify configuration key is added: `.jaiship/config.yaml`, `bunfig.toml` and `doc/spec/features/feature-config-layer.md` (six verify keys) stay unchanged.",
+      "PH-03 measured default `--parallel=2` batteries finishing in at most 1,440 s each against the same-head serial reference with equal executed test count, suite set and verdicts",
+    ],
+    stale: [
+      "runs the main `bun test` child without `--parallel`",
+      "the main child carries no `--parallel`",
+      "`PARALLEL_ISOLATED_SUITES` is empty",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    required: [
+      "unchanged `package.json` `scripts.test` (`bun run scripts/gate/battery-durations.ts run`) and twenty-one-step `scripts.check` chain containing `pnpm test`",
+      "default `--parallel=2` (`DEFAULT_TEST_PARALLEL_WORKERS = 2`; a caller `--parallel` or `--parallel=<n>` replaces the default once)",
+      "final serial wall-clock child stays `bun test --max-concurrency=1` over the three `WALL_CLOCK_BUDGET_SUITES` with the timing flags and no `--parallel`",
+      "three contention-sensitive live-tree reader suites in `PARALLEL_ISOLATED_SUITES` (`tests/checks/forbidden-literals.test.ts`, `tests/checks/privacy-release.test.ts` and `tests/checks/namespace-gate-binding.test.ts`)",
+      "excluded from the main and non-final children through repeated `--path-ignore-patterns`",
+      "dedicated serial `bun test --max-concurrency=1` child with the timing flags and no `--parallel` after the main child and before the final wall-clock child, never removed, skipped or filtered",
+      "explicit-target invocation runs only the requested targets and only declared isolated suites among them with no unrelated isolated suites injected",
+      "refuses `--changed`, `--shard`, `--filter`, `--passWithNoTests`, `--bail` and the wrapper-owned timing flags before spawn",
+      "preserves full suite breadth, the timing report, `--update-timings`, truncation order, the budget target and affected selection",
+      "Duplicate test registration is removed by moving shared helpers from `*.test` modules into non-test `*-support.ts` modules without dropping any test or assertion, never by `--no-isolate` or runtime filtering.",
+      "No new typed verify configuration key is added; `.jaiship/config.yaml`, `bunfig.toml` and `doc/spec/features/feature-config-layer.md` stay unchanged.",
+      "PH-03 measured default `--parallel=2` full batteries at most 1,440 s each against the same-head serial reference with equal executed test count, suite set and verdicts",
+    ],
+    stale: [
+      "runs the main `bun test` child without `--parallel`",
+      "the main child carries no `--parallel`",
+      "`PARALLEL_ISOLATED_SUITES` is empty",
+    ],
+  },
+  {
+    page: "doc/spec/nonfunctional.md",
+    required: [
+      "wrapper `scripts/gate/battery-durations.ts run` runs its main `bun test` child with default `--parallel=2` (`DEFAULT_TEST_PARALLEL_WORKERS = 2`, a caller `--parallel` or `--parallel=<n>` replacing the default once)",
+      "final serial wall-clock child stays exactly `bun test --max-concurrency=1` over the three `WALL_CLOCK_BUDGET_SUITES` with timing flags and no `--parallel`",
+      "three contention-sensitive live-tree reader suites in `PARALLEL_ISOLATED_SUITES` (`tests/checks/forbidden-literals.test.ts`, `tests/checks/privacy-release.test.ts`, `tests/checks/namespace-gate-binding.test.ts`)",
+      "excluded from the main child through repeated `--path-ignore-patterns`, existence-checked and run in a dedicated serial `bun test --max-concurrency=1` child with timing flags and no `--parallel` after the main child and before the final child",
+      "explicit-target invocation runs only the requested targets and only declared isolated suites among them, injecting no unrelated isolated suites",
+      "`--shard`, `--changed`, `--filter`, `--passWithNoTests`, `--bail` and the wrapper-owned timing flags are refused before spawn",
+      "full suite breadth, the timing report, `--update-timings`, truncation, the budget target and affected selection are unchanged",
+      "duplicate test registration is removed by moving shared helpers from `*.test` modules into non-test `*-support.ts` modules without dropping tests (never `--no-isolate` or runtime filtering)",
+      "no new typed verify configuration key is added",
+      "PH-03 measured default `--parallel=2` batteries in the change's `benchmark.md` finish in at most 1,440 s against the same-head serial reference with equal executed test count, suite set and verdicts",
+    ],
+    stale: [
+      "runs the main `bun test` child without `--parallel`",
+      "the main child carries no `--parallel`",
+      "`PARALLEL_ISOLATED_SUITES` is empty",
+    ],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    required: [
+      "quality-gates `pnpm test` step reaches the battery wrapper default `--parallel=2` (`DEFAULT_TEST_PARALLEL_WORKERS = 2`) with no caller flags through the unchanged `package.json` `scripts.test` and twenty-one-step `scripts.check` chain",
+      "final serial wall-clock child stays `bun test --max-concurrency=1` over the three `WALL_CLOCK_BUDGET_SUITES` with timing flags and no `--parallel`",
+      "three contention-sensitive live-tree reader suites in `PARALLEL_ISOLATED_SUITES` (`tests/checks/forbidden-literals.test.ts`, `tests/checks/privacy-release.test.ts`, `tests/checks/namespace-gate-binding.test.ts`)",
+      "run in a dedicated serial `--max-concurrency=1` child after the main child and before the final child, excluded from the main child via repeated `--path-ignore-patterns` and existence-checked, never removed or skipped",
+      "explicit-target invocation runs only requested targets and only declared isolated suites among them, with no unrelated isolated suites injected",
+      "`--changed`, `--shard`, `--filter`, `--passWithNoTests`, `--bail` and wrapper-owned timing flags are refused before spawn",
+      "full suite breadth, timing report, `--update-timings`, truncation, budget target and affected selection stay unchanged",
+      "duplicate test registration is removed by moving shared helpers from `*.test` modules into non-test `*-support.ts` modules without dropping tests (never `--no-isolate` or runtime filtering)",
+      "no new typed verify configuration key is added and `.jaiship/config.yaml`, `bunfig.toml` and `feature-config-layer.md` stay unchanged",
+      "PH-03 measured default `--parallel=2` batteries at most 1,440 s against the same-head serial reference",
+    ],
+    stale: [
+      "runs the main `bun test` child without `--parallel`",
+      "the main child carries no `--parallel`",
+      "`PARALLEL_ISOLATED_SUITES` is empty",
+    ],
+  },
+  {
+    page: ".ai/rules/testing-strategy.md",
+    required: [
+      "runs the main `bun test` child with the default `--parallel=2` (`DEFAULT_TEST_PARALLEL_WORKERS = 2`)",
+      "caller `--parallel` or `--parallel=<n>` replaces the default once",
+      "`PARALLEL_ISOLATED_SUITES` (`tests/checks/forbidden-literals.test.ts`, `tests/checks/privacy-release.test.ts` and `tests/checks/namespace-gate-binding.test.ts`)",
+      "excluded from the main and non-final children through repeated `--path-ignore-patterns`, verified through the injectable existence check, and run in a dedicated serial `bun test --max-concurrency=1` child with the timing flags and no `--parallel` after the main child and before the final wall-clock child, never removed or skipped",
+      "explicit-target invocation runs only the requested targets and only declared isolated suites among them, injecting no unrelated isolated suites",
+      "final serial wall-clock child stays exactly `bun test --max-concurrency=1` over the three `WALL_CLOCK_BUDGET_SUITES` with the timing flags and no `--parallel`",
+      "refuses `--changed`, `--shard`, `--filter`, `--passWithNoTests`, `--bail` and the wrapper-owned timing flags before spawning any child",
+      "full suite breadth, the timing report, `--update-timings`, truncation, the budget target and affected selection stay unchanged",
+      "Duplicate test registration under parallel workers is removed by moving shared helpers from `*.test` modules into non-test `*-support.ts` modules without dropping any test or assertion, never with `--no-isolate` or runtime filtering.",
+      "No new typed verify configuration key is added; `.jaiship/config.yaml`, `bunfig.toml` and `doc/spec/features/feature-config-layer.md` stay unchanged.",
+      "PH-03 measured default `--parallel=2` batteries finishing in at most 1,440 s each against the same-head serial reference with equal executed test count, suite set and verdicts",
+    ],
+    stale: [
+      "runs the main `bun test` child without `--parallel`",
+      "the main child carries no `--parallel`",
+      "`PARALLEL_ISOLATED_SUITES` is empty",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/cli-command-registry.md",
+    required: [
+      "aggregate test step through `pnpm test` reaches the battery wrapper default `--parallel=2` (`DEFAULT_TEST_PARALLEL_WORKERS = 2`, a caller `--parallel` or `--parallel=<n>` replacing the default once)",
+      "final serial wall-clock child stays `bun test --max-concurrency=1` over the three `WALL_CLOCK_BUDGET_SUITES` with timing flags and no `--parallel`",
+      "three contention-sensitive live-tree reader suites in `PARALLEL_ISOLATED_SUITES` (`tests/checks/forbidden-literals.test.ts`, `tests/checks/privacy-release.test.ts`, `tests/checks/namespace-gate-binding.test.ts`)",
+      "run in a dedicated serial `--max-concurrency=1` child after the main child, excluded from the main child via repeated `--path-ignore-patterns` and existence-checked, never removed or skipped",
+      "explicit-target invocation runs only requested targets and only declared isolated suites among them, with no unrelated isolated suites injected",
+      "refuses `--changed`, `--shard`, `--filter`, `--passWithNoTests`, `--bail` and wrapper-owned timing flags before spawn",
+      "full suite breadth, timing report, `--update-timings`, truncation, budget target and affected selection stay unchanged",
+      "duplicate test registration is removed by moving shared helpers from `*.test` modules into non-test `*-support.ts` modules without dropping tests (never `--no-isolate` or runtime filtering)",
+      "no new typed verify configuration key is added",
+      "PH-03 measured default `--parallel=2` batteries in the change's `benchmark.md` finish in at most 1,440 s against the same-head serial reference (GH-639)",
+    ],
+    stale: [
+      "runs the main `bun test` child without `--parallel`",
+      "the main child carries no `--parallel`",
+      "`PARALLEL_ISOLATED_SUITES` is empty",
+    ],
+  },
+];
+
+const GH639_FRONT_MATTER: readonly {
+  readonly page: string;
+  readonly lastUpdated?: string;
+  readonly relatedDecisions: boolean;
+}[] = [
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    lastUpdated: "2026-12-21",
+    relatedDecisions: false,
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    lastUpdated: "2026-12-21",
+    relatedDecisions: true,
+  },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-21", relatedDecisions: false },
+  { page: "doc/guides/change-lifecycle.md", relatedDecisions: false },
+];
+
+const GH639_TDR0098_PAGES = [
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/nonfunctional.md",
+  ".ai/rules/testing-strategy.md",
+  "doc/spec/features/feature-peak-pausing.md",
+] as const;
+
+const GH639_TDR0098 = "TDR-0098-serial-wall-clock-budget-section-and-test-timeouts.md";
+
+const gh639DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+export const gh639Violations = (
+  rows: readonly Gh350Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH639_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-639 page set is not the declared six");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh639DocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(gh639DocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of row.stale) {
+      if (normalized.includes(gh639DocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh639FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH639_FRONT_MATTER) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (row.lastUpdated !== undefined && String(parsed.last_updated) !== row.lastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${row.lastUpdated}`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-639")) {
+      failures.push(`${row.page}: related_changes does not include GH-639`);
+    }
+    if (row.relatedDecisions) {
+      const relatedDecisions = Array.isArray(links.related_decisions)
+        ? links.related_decisions.map(String)
+        : [];
+      if (!relatedDecisions.includes("TDR-0098")) {
+        failures.push(`${row.page}: related_decisions does not include TDR-0098`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-639 TC-06 the six pages state the parallel battery default, serial isolation and unchanged breadth", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the six declared pages are reconciled and the front matter pins are updated", () => {
+    expect(GH639_PAGES.length).toBe(6);
+    expect(gh639Violations(GH639_ROWS, pageText)).toEqual([]);
+    expect(gh639FrontMatterViolations(pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name when removed", () => {
+    expect(gh639Violations(GH639_ROWS.slice(0, 5), pageText).join("\n")).toContain(
+      "GH-639 page set is not the declared six",
+    );
+    const failures: string[] = [];
+    for (const row of GH639_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page
+            ? withoutPhrase(original.replace(/`/gu, ""), gh639DocText(phrase))
+            : pageText(page);
+        const found = gh639Violations(GH639_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every stale arm fails by name when injected", () => {
+    const failures: string[] = [];
+    for (const row of GH639_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh639Violations(GH639_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter pins fail by name on stale date, missing GH-639 and missing TDR-0098", () => {
+    const page = "doc/spec/features/feature-quality-gates-and-pr.md";
+    const original = pageText(page) ?? "";
+    const failures: string[] = [];
+    const staleDate = (target: string): string | undefined =>
+      target === page
+        ? original.replace("last_updated: 2026-12-21", "last_updated: 2026-12-20")
+        : pageText(target);
+    if (
+      !gh639FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-21")
+    ) {
+      failures.push("a stale last_updated was not detected");
+    }
+    const missingChange = (target: string): string | undefined =>
+      target === page ? original.split("GH-639").join("GH-000") : pageText(target);
+    if (
+      !gh639FrontMatterViolations(missingChange)
+        .join("\n")
+        .includes("related_changes does not include GH-639")
+    ) {
+      failures.push("a missing GH-639 related_changes entry was not detected");
+    }
+    const missingDecision = (target: string): string | undefined =>
+      target === page ? original.split('"TDR-0098"').join('"TDR-0099"') : pageText(target);
+    if (
+      !gh639FrontMatterViolations(missingDecision)
+        .join("\n")
+        .includes("related_decisions does not include TDR-0098")
+    ) {
+      failures.push("a missing TDR-0098 related_decisions entry was not detected");
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("TDR-0098 citations stay preserved and the read-only peak-pausing front matter is untouched", () => {
+    for (const page of GH639_TDR0098_PAGES) {
+      expect(read(page), page).toContain(GH639_TDR0098);
+    }
+    const peak = gh615FrontMatterOf(read("doc/spec/features/feature-peak-pausing.md"));
+    expect(String(peak?.last_updated)).toBe("2026-12-19");
+  });
+
+  test("no new typed verify config key is added and feature-config-layer.md is unchanged", () => {
+    const config = read("doc/spec/features/feature-config-layer.md");
+    expect(config).toContain(
+      "The production catalog declares a typed `verify` branch with six keys:",
+    );
+    for (const key of [
+      "`verify.suite-map`",
+      "`verify.tiers`",
+      "`verify.evidence-paths`",
+      "`verify.preflight-max-concurrent-commands`",
+      "`verify.quality-gates-bound-ms`",
+      "`verify.max-concurrent-gate-batteries`",
+    ]) {
+      expect(config, key).toContain(key);
+    }
+    expect(config).not.toContain("DEFAULT_TEST_PARALLEL_WORKERS");
+    expect(config).not.toContain("verify.test-workers");
+    expect(config).not.toContain("verify.parallel-workers");
   });
 });

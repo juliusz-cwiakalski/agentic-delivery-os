@@ -8,9 +8,21 @@
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+  STATE_SCHEMA_VERSION,
+  type StateRecord,
+  type StateStorePort,
+} from "../../packages/core/src/contracts/index";
+import {
+  createNodeStateEdge,
+  createSingleStateStore,
+  createStateStore,
+  type StateReadTelemetryEntry,
+  type StateRuntimeEdge,
+  sealActiveSegment,
+} from "../../packages/core/src/state/index";
 import { buildRecord, serializeRecord } from "../../packages/core/src/state/ledger";
 import { identityFor, makeRoot, removeRoot, shardDirectory } from "../fixtures/state/shard-harness";
-import { createNodeStateEdge, createStateStore } from "../../packages/core/src/state/index";
 
 const FRESH = "GH-900";
 const HISTORICAL = 200_000;
@@ -173,6 +185,288 @@ describe("AC-02 a fresh ref is independent of 200k historical records", () => {
     } finally {
       removeRoot(history);
       removeRoot(empty);
+    }
+  });
+});
+
+const FALLBACK_TARGET = "GH-101";
+const fallbackRefs = (count: number): readonly string[] =>
+  Array.from({ length: count }, (_, index) => `GH-${String(101 + index)}`);
+
+type FallbackReadEvent = {
+  readonly method: "readText" | "readTail";
+  readonly path: string;
+  readonly bytes: number;
+};
+
+const fallbackRecordingEdge = () => {
+  const base = createNodeStateEdge();
+  const reads: FallbackReadEvent[] = [];
+  const writes: string[] = [];
+  const edge: StateRuntimeEdge = {
+    ...base,
+    readText: (path) => {
+      const text = base.readText(path);
+      reads.push({ method: "readText", path, bytes: Buffer.byteLength(text, "utf8") });
+      return text;
+    },
+    readTail: (path, maxBytes) => {
+      const text = base.readTail(path, maxBytes);
+      reads.push({ method: "readTail", path, bytes: Buffer.byteLength(text, "utf8") });
+      return text;
+    },
+    writeFile: (path, text) => {
+      writes.push(path);
+      base.writeFile(path, text);
+    },
+    appendFile: (path, text) => {
+      writes.push(path);
+      base.appendFile(path, text);
+    },
+    createExclusiveFile: (path, text) => {
+      writes.push(path);
+      return base.createExclusiveFile(path, text);
+    },
+    writeTemporaryFile: (path, content) => {
+      writes.push(path);
+      base.writeTemporaryFile(path, content);
+    },
+    renameFile: (from, to) => {
+      writes.push(to);
+      base.renameFile(from, to);
+    },
+    truncateFile: (path, length) => {
+      writes.push(path);
+      base.truncateFile(path, length);
+    },
+    removeFile: (path) => {
+      writes.push(path);
+      base.removeFile(path);
+    },
+    ensureDirectory: (path) => {
+      writes.push(path);
+      base.ensureDirectory(path);
+    },
+    indexWrite: (path, rows, metadata) => {
+      writes.push(path);
+      base.indexWrite(path, rows, metadata);
+    },
+    indexAppend: (path, row, metadata) => {
+      writes.push(path);
+      base.indexAppend(path, row, metadata);
+    },
+    indexRemove: (path) => {
+      writes.push(path);
+      base.indexRemove(path);
+    },
+  };
+  return { edge, reads, writes };
+};
+
+const fallbackTransitionPayload = (ref: string, sequence: number) => {
+  const transition = {
+    changeRef: ref,
+    phaseId: `PH-${String(sequence).padStart(2, "0")}`,
+    operation: "complete",
+    timestamp: "2026-12-20T00:00:00.000Z",
+    outcome: "landed",
+  };
+  return { ...transition, transitions: [transition] };
+};
+
+const buildFallbackFixture = (
+  label: string,
+  spec: {
+    readonly shardCount?: number;
+    readonly sealedSegments?: number;
+    readonly recordsPerSegment?: number;
+    readonly activeRecords?: number;
+  } = {},
+) => {
+  const root = makeRoot(label);
+  const shardCount = spec.shardCount ?? 30;
+  const sealedSegments = spec.sealedSegments ?? 2;
+  const recordsPerSegment = spec.recordsPerSegment ?? 2;
+  const activeRecords = spec.activeRecords ?? 1;
+  const refs = fallbackRefs(shardCount);
+  const edge = createNodeStateEdge();
+  const header = `${JSON.stringify({ schemaVersion: STATE_SCHEMA_VERSION })}\n`;
+  mkdirSync(root, { recursive: true, mode: 0o700 });
+  writeFileSync(join(root, "header.default.json"), header, { mode: 0o600 });
+  for (const ref of refs) {
+    const directory = shardDirectory(root, ref);
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    writeFileSync(join(directory, "header.default.json"), header, { mode: 0o600 });
+    let sequence = 1;
+    for (let segment = 0; segment < sealedSegments; segment += 1) {
+      const records: StateRecord[] = [];
+      for (let index = 0; index < recordsPerSegment; index += 1) {
+        records.push(
+          buildRecord(
+            "phase.transition",
+            `phase.transitions:${ref}`,
+            sequence,
+            fallbackTransitionPayload(ref, sequence),
+          ),
+        );
+        sequence += 1;
+      }
+      writeFileSync(
+        join(directory, "ledger.default.jsonl"),
+        records.map(serializeRecord).join(""),
+        { mode: 0o600 },
+      );
+      const sealed = sealActiveSegment({
+        edge,
+        storeDirectory: directory,
+        workspaceId: "default",
+        shard: ref,
+        reason: "bound",
+        schemaVersion: STATE_SCHEMA_VERSION,
+      });
+      if (!sealed.sealed) throw new Error(`fixture: seal refused for ${ref}`);
+    }
+    if (activeRecords > 0) {
+      const records: StateRecord[] = [];
+      for (let index = 0; index < activeRecords; index += 1) {
+        records.push(
+          buildRecord(
+            "phase.transition",
+            `phase.transitions:${ref}`,
+            sequence,
+            fallbackTransitionPayload(ref, sequence),
+          ),
+        );
+        sequence += 1;
+      }
+      writeFileSync(
+        join(directory, "ledger.default.jsonl"),
+        records.map(serializeRecord).join(""),
+        { mode: 0o600 },
+      );
+    }
+  }
+  return { root, refs };
+};
+
+const probeSummaryOf = (
+  fixture: ReturnType<typeof buildFallbackFixture>,
+  label: string,
+): {
+  readonly store: StateStorePort;
+  readonly summary: { readonly opens: number; readonly bytes: number };
+} => {
+  const recording = fallbackRecordingEdge();
+  const store = createStateStore(identityFor(fixture.root), {
+    driver: recording.edge.indexAvailable() ? "sqlite" : "jsonl",
+    edge: recording.edge,
+  });
+  const probe = store.read({ requiredKeys: [] });
+  expect(probe.ok, `${label}: probe answered`).toBe(true);
+  if (probe.ok) {
+    const evidence = probe.value.evidence;
+    expect(evidence.verifiedEmpty, `${label}: verifiedEmpty false when records exist`).toBe(false);
+    expect(evidence.recordCount, `${label}: positive metadata-derived recordCount`).toBeGreaterThan(
+      0,
+    );
+    expect(evidence.atSeq, `${label}: per-shard atSeq present`).toBeDefined();
+    if (evidence.atSeq !== undefined) {
+      expect(evidence.atSeq[FALLBACK_TARGET] ?? 0).toBeGreaterThan(0);
+      expect(evidence.recordCount).toBe(
+        Object.values(evidence.atSeq).reduce((total, value) => total + value, 0),
+      );
+    }
+    expect(
+      evidence.verification.every((className) => className === "index"),
+      `${label}: only performed verification classes`,
+    ).toBe(true);
+    expect(evidence.rebuild, `${label}: no rebuild`).toBeUndefined();
+    expect(evidence.unreadable, `${label}: no unreadable shard`).toBeUndefined();
+  }
+  expect(recording.writes, `${label}: probe writes no file`).toEqual([]);
+  expect(
+    recording.reads.filter(
+      (event) => event.path.includes("/archive/") || /\/ledger\.[^/]+\.jsonl$/u.test(event.path),
+    ),
+    `${label}: probe reads no ledger or archive record`,
+  ).toEqual([]);
+  return {
+    store,
+    summary: {
+      opens: recording.reads.length,
+      bytes: recording.reads.reduce((total, event) => total + event.bytes, 0),
+    },
+  };
+};
+
+describe("GH-594 TC-07 measurable Done-boundary fallback", () => {
+  test("probe opens no archive segment and its opens and bytes match doubled sealed records or shards; keyed reads materialise each addressed shard at most once and match the verified scan", () => {
+    const base = buildFallbackFixture("gh594-tc07-base");
+    const doubledSealed = buildFallbackFixture("gh594-tc07-sealed-double", {
+      recordsPerSegment: 4,
+    });
+    const doubledShards = buildFallbackFixture("gh594-tc07-shards-double", { shardCount: 60 });
+    try {
+      const baseProbe = probeSummaryOf(base, "base fixture");
+      const sealedProbe = probeSummaryOf(doubledSealed, "doubled sealed records");
+      const shardsProbe = probeSummaryOf(doubledShards, "doubled shards");
+      expect(sealedProbe.summary).toEqual(baseProbe.summary);
+      expect(shardsProbe.summary).toEqual(baseProbe.summary);
+
+      const recording = fallbackRecordingEdge();
+      const entries: StateReadTelemetryEntry[] = [];
+      const store = createStateStore(identityFor(base.root), {
+        driver: recording.edge.indexAvailable() ? "sqlite" : "jsonl",
+        edge: recording.edge,
+        readTelemetry: (entry) => entries.push(entry),
+      });
+      const keyPrefix = `phase.transitions:${FALLBACK_TARGET}`;
+      const keyed = store.readRecords(keyPrefix);
+      expect(keyed.ok, "keyed read answered").toBe(true);
+      const keyedEntry = entries.at(-1);
+      expect(keyedEntry?.materialisationCount ?? 0).toBeLessThanOrEqual(1);
+      for (const shard of keyedEntry?.shards ?? []) {
+        expect(shard.shard).toBe(FALLBACK_TARGET);
+        expect(["memo", "read"]).toContain(shard.source);
+      }
+      if (keyed.ok) {
+        const scan = createSingleStateStore(
+          { ...identityFor(base.root), stateDirectory: shardDirectory(base.root, FALLBACK_TARGET) },
+          { driver: "jsonl", edge: createNodeStateEdge() },
+        ).readRecords(keyPrefix);
+        expect(scan.ok, "verified scan answered").toBe(true);
+        if (scan.ok) expect(keyed.value.records).toEqual(scan.value.records);
+      }
+
+      entries.length = 0;
+      const prefix = store.readRecords("phase.transitions:");
+      expect(prefix.ok, "prefix read answered").toBe(true);
+      const prefixEntry = entries.at(-1);
+      expect(prefixEntry?.materialisationCount ?? 0).toBeLessThanOrEqual(base.refs.length);
+      const prefixShards = (prefixEntry?.shards ?? []).map((shard) => shard.shard);
+      expect(new Set(prefixShards).size).toBe(prefixShards.length);
+      expect(prefixShards.length).toBeLessThanOrEqual(base.refs.length);
+      for (const shard of prefixEntry?.shards ?? []) {
+        expect(["memo", "read"]).toContain(shard.source);
+      }
+      if (prefix.ok) {
+        const expected = base.refs.flatMap((ref) => {
+          const scan = createSingleStateStore(
+            { ...identityFor(base.root), stateDirectory: shardDirectory(base.root, ref) },
+            { driver: "jsonl", edge: createNodeStateEdge() },
+          ).readRecords("phase.transitions:");
+          return scan.ok ? scan.value.records : [];
+        });
+        expect(prefix.value.records).toEqual(expected);
+      }
+
+      console.log(
+        `GH-594 TC-07 fallback: single-materialisation observed over ${String(base.refs.length)} shards and two sealed segments; AC-04 zero-write-on-fresh-index and AC-05 p50/maxRSS are not measurable on this tree`,
+      );
+    } finally {
+      removeRoot(base.root);
+      removeRoot(doubledSealed.root);
+      removeRoot(doubledShards.root);
     }
   });
 });

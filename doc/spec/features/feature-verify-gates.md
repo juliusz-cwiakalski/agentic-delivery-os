@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-VERIFY-GATES
 status: Current
 created: 2026-10-31
-last_updated: 2026-12-20
+last_updated: 2026-12-21
 owners: ["engineering"]
 service: delivery-os
 summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the per-lane in-flight gate-battery guard over `<roots.projectRoot>/gate-batteries/<changeRef>.json` (exclusive acquire `wx` mode `0600`, `4,200,000` ms staleness above the `3,600,000` ms aggregate timeout, fail-closed I/O and corrupt refusal, `overStale` liveness-confirmed operator-removal recovery, refusal summary plus wait/removal `remediationHint`, zero persisted record and telemetry) guarding the battery-starting `verify gates` modes while `--head`, `verify gate-run`, `/check` and `/check-fix` stay exempt or unguarded, the additive non-head `--quality-gates` lifecycle recorder that resolves the `verify.quality-gates-bound-ms` or adaptive host-duration bound and runs the ordered declared `package.json` `scripts.check` steps under it with a single-spawn fallback, prints the bound and elapsed time, records `elapsedMs` and finished `{step, verdict}` entries in data, failure detail and the additive `gate.outcome` payload, reads parsed test-execution counts and recorded obligation statuses for the execution-evidence gate when composed, and appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite while writing no merge record and reading no ledger or CI, its green post-record exit `0` with a bounded deterministic `--quality-gates` human summary and the `post-success-render-failed` warning identity on a post-record presentation failure, the two-leg obligation runner and its closed statuses and red kinds, audited obligation waivers, the obligation watchlist and its owner gates, the reviewer's fault-set and removal mutation check, and the host-level evidence vault with provenance, trust levels, retention, caps and availability, the declared fast and full gate tiers with their gate-set identities, the product tree, merge-base and toolchain identities with their exclusion rule, the identity-scoped reuse of a green full-tier outcome, and the `verify gate-run` verb, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits."
 links:
-  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-597", "GH-614", "GH-617", "GH-582", "GH-596", "GH-565"]
+  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-597", "GH-614", "GH-617", "GH-582", "GH-596", "GH-565", "GH-639"]
   related_decisions: ["ADR-0003", "ADR-0006", "TDR-0005", "TDR-0032", "TDR-0094", "TDR-0097"]
   contracts:
     - "packages/core/src/contracts/verify-gates.ts"
@@ -151,6 +151,41 @@ builtin first token). The run captures at most `QUALITY_GATES_PAYLOAD_CAP_BYTES`
 1 048 576 bytes of payload. It reads the declared local suite set from
 `verify.suite-map`; an absent declaration or an empty local set is
 `config.value.invalid` with no gate recorded.
+
+The unchanged `scripts.check` chain contains `pnpm test` at its declared
+position, which runs the battery wrapper
+`bun run scripts/gate/battery-durations.ts run` with no caller flags, so both
+`pnpm check` and this recorder reach the wrapper defaults. The wrapper runs its
+main `bun test` child with the default `--parallel=2`
+(`DEFAULT_TEST_PARALLEL_WORKERS = 2`); a caller-supplied `--parallel` or
+`--parallel=<n>` replaces the default once and is forwarded once. The
+contention-sensitive live-tree reader suites in `PARALLEL_ISOLATED_SUITES`
+(`tests/checks/forbidden-literals.test.ts`,
+`tests/checks/privacy-release.test.ts` and
+`tests/checks/namespace-gate-binding.test.ts`) are excluded from the main child
+through repeated `--path-ignore-patterns` occurrences, verified through the
+injectable existence check, and run in a dedicated serial
+`bun test --max-concurrency=1` child with the timing flags and no `--parallel`
+after the main child and before the final wall-clock child, never removed or
+skipped; an explicit-target invocation runs only the requested targets and only
+declared isolated suites among them, injecting no unrelated isolated suites.
+The final serial wall-clock child stays exactly `bun test --max-concurrency=1`
+over the three `WALL_CLOCK_BUDGET_SUITES` with the timing flags and no
+`--parallel`. The wrapper refuses `--changed`, `--shard` (with `--shard=<n>`),
+`--filter`, `--passWithNoTests`, `--bail` and the wrapper-owned timing flags
+before spawning any child, keeps full suite breadth, the timing report,
+`--update-timings`, truncation once before the first child, the budget target
+and affected selection unchanged, and both `run-affected` arms add the default
+parallel token to their non-final children. Duplicate test registration under
+parallel workers is removed by moving shared helpers from `*.test` modules into
+non-test `*-support.ts` modules without dropping any test or assertion, never
+with `--no-isolate` or runtime filtering. No new typed verify configuration key
+is added: `.jaiship/config.yaml`, `bunfig.toml` and
+`doc/spec/features/feature-config-layer.md` (six verify keys) stay unchanged.
+The change's committed `benchmark.md` records the PH-03 measured default
+`--parallel=2` batteries finishing in at most 1,440 s each against the
+same-head serial reference with equal executed test count, suite set and
+verdicts.
 
 The aggregate bound resolves from the declared configuration key
 `verify.quality-gates-bound-ms` (a positive integer number of milliseconds, at

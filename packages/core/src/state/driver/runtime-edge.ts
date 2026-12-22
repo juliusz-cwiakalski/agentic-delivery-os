@@ -238,6 +238,11 @@ export const createNodeStateEdge = (options: NodeStateEdgeOptions = {}): StateRu
       }
     },
     byteSize: (path) => (existsSync(path) ? statSync(path).size : 0),
+    statSignature: (path) => {
+      if (!existsSync(path)) return undefined;
+      const stat = statSync(path, { bigint: true });
+      return `${String(stat.size)}:${String(stat.mtimeNs)}:${String(stat.ctimeNs)}:${String(stat.ino)}`;
+    },
     sleep: nodeSleep,
     waitForFenceRelease(path, milliseconds) {
       if (milliseconds <= 0) return;

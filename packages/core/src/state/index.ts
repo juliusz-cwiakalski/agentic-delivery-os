@@ -355,6 +355,21 @@ export type StateTelemetryEntry = {
   readonly attempts: number;
 };
 
+/**
+ * One state read observation (GH-594 DEC-03): the shard materialisation count
+ * and whether each shard came from the per-process memo or a fresh read.
+ *
+ * Type-only: the injected sink is optional, absent by default, and never
+ * changes evidence, on-disk artifacts or a command outcome.
+ */
+export type StateReadTelemetryEntry = {
+  readonly materialisationCount: number;
+  readonly shards: readonly {
+    readonly shard: string;
+    readonly source: "memo" | "read";
+  }[];
+};
+
 /** Options for opening a store: the driver kind and the injected edge. */
 export type StateStoreOptions = {
   readonly driver: StateDriverKind;
@@ -388,6 +403,13 @@ export type StateStoreOptions = {
    * never changes a command's outcome.
    */
   readonly telemetry?: (entry: StateTelemetryEntry) => void;
+  /**
+   * The optional injected state read telemetry sink (GH-594 DEC-03). The store
+   * emits one entry per read path call naming the shard materialisation count
+   * and each shard's memo or read source. Absent by default: no file and no
+   * write; a throw is swallowed so it never changes a read outcome.
+   */
+  readonly readTelemetry?: (entry: StateReadTelemetryEntry) => void;
 };
 
 const DEFAULT_STALE_FENCE_MS = 30_000;

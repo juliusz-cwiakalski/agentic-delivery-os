@@ -702,6 +702,7 @@ import {
   restoreShard,
   rollbackSplit,
   STATE_SCHEMA_VERSION,
+  type StateReadTelemetryEntry,
   type StateTelemetryEntry,
   splitStateRoot,
   workflowTransitionsFromRegistry,
@@ -968,7 +969,9 @@ const indexedInvokingCommand = (command: string | undefined): boolean =>
  *
  * The optional `fenceWaitMs` and `telemetry` are the invoking-store facts the
  * entrypoint's invocation fact injects (GH-486 AC-06/AC-07); every other
- * composition call passes neither and keeps the delivered default.
+ * composition call passes neither and keeps the delivered default. The
+ * optional `readTelemetry` sink is injected the same way and creates no
+ * default artifact.
  */
 const productionStateOptions = (
   edge: ReturnType<typeof createNodeStateEdge>,
@@ -976,6 +979,7 @@ const productionStateOptions = (
     readonly indexed?: boolean;
     readonly fenceWaitMs?: number;
     readonly telemetry?: (entry: StateTelemetryEntry) => void;
+    readonly readTelemetry?: (entry: StateReadTelemetryEntry) => void;
   } = {},
 ) => ({
   driver:
@@ -983,6 +987,7 @@ const productionStateOptions = (
   edge,
   ...(additions.fenceWaitMs === undefined ? {} : { fenceWaitMs: additions.fenceWaitMs }),
   ...(additions.telemetry === undefined ? {} : { telemetry: additions.telemetry }),
+  ...(additions.readTelemetry === undefined ? {} : { readTelemetry: additions.readTelemetry }),
 });
 
 /** The bounded provider page the truth read addresses. */
@@ -1653,6 +1658,12 @@ export type ProductionCompositionFacts = {
    * can instrument reads without changing the state location.
    */
   readonly stateStoreWrap?: (store: StateStorePort) => StateStorePort;
+  /**
+   * An optional injected state read telemetry sink forwarded to the main
+   * store's `readTelemetry` option. Absent keeps the store's default, so no
+   * read telemetry artifact is created.
+   */
+  readonly stateReadTelemetry?: (entry: StateReadTelemetryEntry) => void;
   /**
    * The injected synchronous client transport for the resident state service
    * (GH-489 API-6). Production builds the local socket bridge; a composition
@@ -4444,6 +4455,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             indexed: indexedInvokingCommand(invocation?.command),
             ...(resolvedFenceWaitMs === undefined ? {} : { fenceWaitMs: resolvedFenceWaitMs }),
             telemetry: telemetrySink,
+            ...(facts.stateReadTelemetry === undefined
+              ? {}
+              : { readTelemetry: facts.stateReadTelemetry }),
           }),
         ),
     };

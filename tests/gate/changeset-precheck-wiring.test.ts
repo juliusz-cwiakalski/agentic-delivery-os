@@ -32,16 +32,18 @@ import {
   validate as validateScriptSurface,
 } from "../../scripts/checks/script-surface";
 import {
+  batteryIgnorePatterns,
   type ChildRunner,
   DATA_FILE_RELATIVE,
+  DEFAULT_TEST_PARALLEL_WORKERS,
   EMPTY_TIMING_DOCUMENT,
+  PARALLEL_ISOLATED_SUITES,
   PATH_IGNORE_PATTERNS_FLAG,
   type PreCheckAnswer,
   runBattery,
   TIMING_FLAGS,
   TIMING_PATH_RELATIVE,
   WALL_CLOCK_BUDGET_SUITES,
-  wallClockIgnorePatterns,
 } from "../../scripts/gate/battery-durations";
 import { createReleaseRepo, PRECHECK_PATH } from "../checks/changeset-support";
 import { childGreen } from "../fixtures/gate/scripts/child-green";
@@ -136,20 +138,30 @@ describe("TC-CHGSET-050..053 the runner's pre-spawn seam", () => {
         write: () => undefined,
         writeDiagnostic: () => undefined,
       });
-      expect(calls).toHaveLength(2);
+      expect(calls).toHaveLength(3);
       expect(calls[0]).toEqual([
         "test",
+        `--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`,
         `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
         TIMING_FLAGS[1],
-        ...wallClockIgnorePatterns().map((pattern) => `${PATH_IGNORE_PATTERNS_FLAG}=${pattern}`),
+        ...batteryIgnorePatterns().map((pattern) => `${PATH_IGNORE_PATTERNS_FLAG}=${pattern}`),
       ]);
       expect(calls[1]).toEqual([
         "test",
         "--max-concurrency=1",
         `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
         TIMING_FLAGS[1],
+        ...PARALLEL_ISOLATED_SUITES,
+      ]);
+      expect(calls[1]).not.toContain("--parallel");
+      expect(calls[2]).toEqual([
+        "test",
+        "--max-concurrency=1",
+        `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
+        TIMING_FLAGS[1],
         ...WALL_CLOCK_BUDGET_SUITES,
       ]);
+      expect(calls[2]).not.toContain("--parallel");
       expect(outcome.exitCode).toBe(0);
       expect(outcome.table).toBeDefined();
     } finally {
@@ -177,7 +189,7 @@ describe("TC-CHGSET-050..053 the runner's pre-spawn seam", () => {
           write: () => undefined,
           writeDiagnostic: () => undefined,
         });
-        expect(calls, String(code)).toHaveLength(2);
+        expect(calls, String(code)).toHaveLength(3);
         expect(outcome.exitCode).toBe(code);
         expect(outcome.table).toBeDefined();
       } finally {
@@ -214,6 +226,12 @@ describe("TC-CHGSET-054 process level: the real run command spawns nothing on a 
           'import { test, expect } from "bun:test";\ntest("projects performance sentinel", () => { expect(1).toBe(1); });\n',
         "tests/conformance/dispatch/dispatch-parity-battery.test.ts":
           'import { test, expect } from "bun:test";\ntest("dispatch parity sentinel", () => { expect(1).toBe(1); });\n',
+        "tests/checks/forbidden-literals.test.ts":
+          'import { test, expect } from "bun:test";\ntest("forbidden literals sentinel", () => { expect(1).toBe(1); });\n',
+        "tests/checks/privacy-release.test.ts":
+          'import { test, expect } from "bun:test";\ntest("privacy release sentinel", () => { expect(1).toBe(1); });\n',
+        "tests/checks/namespace-gate-binding.test.ts":
+          'import { test, expect } from "bun:test";\ntest("namespace gate binding sentinel", () => { expect(1).toBe(1); });\n',
       },
       branchChanges: { "packages/core/src/added.ts": "export const added = 1;\n" },
       remoteBase: true,
