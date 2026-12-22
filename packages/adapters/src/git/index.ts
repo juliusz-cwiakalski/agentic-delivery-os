@@ -329,10 +329,10 @@ const unquoteGitPath = (value: string): string | undefined => {
     }
     index += 1;
     if (index >= end) return undefined;
-    const escape = value[index];
-    if (escape === undefined) return undefined;
+    const escaped = value[index];
+    if (escaped === undefined) return undefined;
     index += 1;
-    switch (escape) {
+    switch (escaped) {
       case "a":
         bytes.push(0x07);
         break;
@@ -361,8 +361,8 @@ const unquoteGitPath = (value: string): string | undefined => {
         bytes.push(0x5c);
         break;
       default: {
-        if (!/^[0-7]$/u.test(escape)) return undefined;
-        let digits = escape;
+        if (!/^[0-7]$/u.test(escaped)) return undefined;
+        let digits = escaped;
         while (digits.length < 3) {
           const next = value[index];
           if (next === undefined || !/^[0-7]$/u.test(next)) break;
