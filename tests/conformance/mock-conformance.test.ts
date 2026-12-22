@@ -1641,7 +1641,7 @@ describe("GH-336 TC-08 Jira mock conformance execution and coverage mutations", 
       expect(childGuard.calls).toEqual([]);
       expect(runtimeCoverageViolations(report, CONFORMANCE_ADAPTERS, "mock")).toEqual([]);
       const jiraSteps = report.steps.filter((step) => step.provider === "jira");
-      expect(jiraSteps).toHaveLength(15);
+      expect(jiraSteps).toHaveLength(16);
       const executed = new Set(
         jiraSteps.filter((step) => step.status === "executed").map((step) => step.operation),
       );
@@ -1672,7 +1672,7 @@ describe("GH-336 TC-08 Jira mock conformance execution and coverage mutations", 
         ).toBe(true);
       }
       expect(CONFORMANCE_FLOWS).toHaveLength(3);
-      expect(CONFORMANCE_FLOWS.flatMap((flow) => flow.steps)).toHaveLength(15);
+      expect(CONFORMANCE_FLOWS.flatMap((flow) => flow.steps)).toHaveLength(16);
       expect([...TRACKER_TRAP_FAMILIES]).toEqual([
         "auth-shape",
         "transport-failure",
