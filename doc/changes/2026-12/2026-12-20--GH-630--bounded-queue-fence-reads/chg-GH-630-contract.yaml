@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-630"
-revision: 72
-generatedBy: "contract set@0.1.0"
+revision: 73
+generatedBy: "contract path-sync@0.1.0"
 title: "Bound queue claim and mutation fence reads to live queue state"
 kind: "fix"
 changeType: "fix"
@@ -217,6 +217,8 @@ work:
         - "packages/core/src/app/queue.ts"
         - "tests/behaviour/queue-lane-lease-read-cost.test.ts"
         - {path: "tests/behaviour/queue-park.test.ts", access: "read"}
+        - "scripts/checks/privacy-literals.registry.json"
+        - "tests/fixtures/privacy-literals/registry.ts"
       steps:
         - id: "PH-05-S01"
           action: "In packages/core/src/app/queue.ts restore full pre-fence fold classification on the recoverQueueParks bounded path (readQueueFold or foldFromVerifiedSnapshot validation, DEC-01/AC-08): malformed queue.entry and queue.dependency records with valid checksums fail closed with the delivered state.schema.mismatch or state.store.torn error and zero append or replaceDocument. Add TC-09 to tests/behaviour/queue-lane-lease-read-cost.test.ts seeding a valid-checksum queue.entry payload with schema wrong.schema and asserting the fail-closed refusal and unchanged ledger. Keep bridge and bounded read behavior unchanged."
