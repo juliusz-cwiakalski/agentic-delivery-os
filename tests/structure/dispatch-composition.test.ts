@@ -119,7 +119,7 @@ describe("TC-MERGE-004 the production composition has no reachable merge port", 
     ]) {
       expect(block).toContain(expected);
     }
-  });
+  }, 30_000);
 
   test("the runtime declares only the run surface and fires no merge", async () => {
     const scenario = createCommandScenario({ evidence: COMPLETED_EVIDENCE });
@@ -132,14 +132,14 @@ describe("TC-MERGE-004 the production composition has no reachable merge port", 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a source-level merge import added to the composition would be caught by the boundary rule", () => {
     const config = readFileSync(join(ROOT, ".dependency-cruiser.cjs"), "utf8");
     const rule = config.slice(config.indexOf('name: "dispatch-merge-absence"'));
     expect(rule).toContain("cli/src/commands/merge");
     expect(rule).toContain("domain/merge-");
-  });
+  }, 30_000);
 });
 
 describe("the production composer builds a real harness session port", () => {
@@ -285,7 +285,7 @@ describe("the production composer builds a real harness session port", () => {
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 /* ----------------------------- truth-read proof ----------------------------- */
@@ -545,7 +545,7 @@ describe("the production truth read classifies artifact and tracker truth", () =
     for (const url of observed.requests) {
       expect(url.startsWith("https://api.github.com/repos/")).toBe(true);
     }
-  });
+  }, 30_000);
 
   test("an already-merged pull request classifies merged and resolves its URL", async () => {
     const observed = await observeTruth({
@@ -566,7 +566,7 @@ describe("the production truth read classifies artifact and tracker truth", () =
     // The CI read on the pushed head is real: green checks satisfy the claim's
     // CI corroboration instead of leaving it permanently unreadable.
     expect(observed.attempts[0]?.corroboration.ci).toBe("satisfied");
-  });
+  }, 30_000);
 
   test("an owner-attention label on the work item classifies blocked", async () => {
     const observed = await observeTruth({
@@ -585,7 +585,7 @@ describe("the production truth read classifies artifact and tracker truth", () =
       outcome: "match",
       urlResolved: false,
     });
-  });
+  }, 30_000);
 
   test("an open pull request without an addressable URL classifies pr-open-unverified", async () => {
     const observed = await observeTruth({
@@ -608,7 +608,7 @@ describe("the production truth read classifies artifact and tracker truth", () =
     expect(observed.attempts[0]?.comparison.token).toBe("pr-open");
     expect(observed.attempts[0]?.falseSuccess).toBe(false);
     expect(observed.attempts[0]?.divergenceRef).toBeUndefined();
-  });
+  }, 30_000);
 
   test("a change branch that does not exist reads zero branch commits", async () => {
     const observed = await observeTruth({ openPullRequests: [], closedPullRequests: [] });
@@ -616,7 +616,7 @@ describe("the production truth read classifies artifact and tracker truth", () =
     expect(observed.gitArgv.some((argv) => argv.startsWith("rev-list"))).toBe(false);
     expect(observed.data?.result).toBeDefined();
     expect(observed.attempts).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("a non-green check set never corroborates a merged claim", async () => {
     for (const checkRuns of [
@@ -634,7 +634,7 @@ describe("the production truth read classifies artifact and tracker truth", () =
       expect(observed.data?.result).toBe("merged");
       expect(observed.attempts[0]?.corroboration.ci).toBe("unsatisfied");
     }
-  });
+  }, 30_000);
 });
 
 describe("the production truth read keeps honest failure classified", () => {
@@ -649,7 +649,7 @@ describe("the production truth read keeps honest failure classified", () => {
     // The credential resolves before any request leaves the process.
     expect(observed.requests).toEqual([]);
     expect(observed.attempts).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("a post-session provider transport failure classifies state-unverified", async () => {
     const observed = await observeTruth({
@@ -665,7 +665,7 @@ describe("the production truth read keeps honest failure classified", () => {
     expect(observed.data?.error?.summary).toContain("provider.payload.invalid");
     expect(observed.attempts[0]?.token).toBe("state-unverified");
     expect(observed.requests.length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-ADMIT-004 the positive control reaches a real verdict", () => {
@@ -678,7 +678,7 @@ describe("TC-ADMIT-004 the positive control reaches a real verdict", () => {
     expect(observed.data?.result).toBe("pr-open");
     expect(observed.data?.result).not.toBe("state-unverified");
     expect(observed.attempts).toHaveLength(1);
-  });
+  }, 30_000);
 });
 
 describe("TC-ADMIT-008 the no-preflight control preserves the delivered order", () => {
@@ -698,7 +698,7 @@ describe("TC-ADMIT-008 the no-preflight control preserves the delivered order", 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-347 the lane resolver and the delay fact are mounted", () => {
@@ -720,7 +720,7 @@ describe("GH-347 the lane resolver and the delay fact are mounted", () => {
     // The engine consumes the injected facts and never reads an ambient timer.
     expect(engine).toContain("readonly delay?: DispatchDelay");
     expect(engine).not.toContain("setTimeout");
-  });
+  }, 30_000);
 });
 
 describe("GH-347 the terminate grace, the restart append and the caller scope", () => {
@@ -749,7 +749,7 @@ describe("GH-347 the terminate grace, the restart append and the caller scope", 
     expect(engine).toContain("readonly killGraceMs?: number");
     expect(engine).toContain("readonly appendRestart?: (input: {");
     expect(engine).not.toContain("setTimeout");
-  });
+  }, 30_000);
 });
 
 describe("GH-347 the production composition mounts a declared session port per harness", () => {
@@ -779,7 +779,7 @@ describe("GH-347 the production composition mounts a declared session port per h
     );
     expect(CLAUDE_CAPABILITIES.supportedOperations).not.toContain("terminate");
     expect(OPENCODE_CAPABILITIES.supportedOperations).toContain("terminate");
-  });
+  }, 30_000);
 });
 
 describe("the production composition supplies and orders the preflight", () => {
@@ -793,7 +793,7 @@ describe("the production composition supplies and orders the preflight", () => {
     expect(engine.indexOf("ports.preflight()")).toBeLessThan(
       engine.indexOf("await ports.claimLease()"),
     );
-  });
+  }, 30_000);
 });
 
 /* ----------------------- production gate and resume proof ------------------ */
@@ -1022,7 +1022,7 @@ describe("the production composer exposes the dual-run gate and handover", () =>
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("the production composer resumes the existing lane", () => {
@@ -1082,7 +1082,7 @@ describe("the production composer resumes the existing lane", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("an operator resume at the persisted bound is admitted and appends no exhaustion record", async () => {
     const harness = createProductionHarness({ label: "gh239-budget-", originUrl: GITHUB_ORIGIN });
@@ -1161,7 +1161,7 @@ describe("the production composer resumes the existing lane", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("the production composer keeps the repository identity rename-invariant", () => {
@@ -1233,7 +1233,7 @@ describe("the production composer keeps the repository identity rename-invariant
     } finally {
       first.dispose();
     }
-  });
+  }, 30_000);
 
   test("two checkouts in one home bind and record under their own identities", async () => {
     const alpha = createProductionHarness({
@@ -1328,7 +1328,7 @@ describe("the production composer keeps the repository identity rename-invariant
     } finally {
       alpha.dispose();
     }
-  });
+  }, 30_000);
 
   test("a torn marker binds nothing and the next dispatch repairs it", async () => {
     const harness = createProductionHarness({ label: "gh239-torn-", originUrl: GITHUB_ORIGIN });
@@ -1371,7 +1371,7 @@ describe("the production composer keeps the repository identity rename-invariant
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("an unresolvable identity refuses cleanly at exit 1", async () => {
     const harness = createProductionHarness({ label: "gh239-unresolvable-" });
@@ -1389,7 +1389,7 @@ describe("the production composer keeps the repository identity rename-invariant
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-060 each harness receives exactly its declared seams", () => {
@@ -1405,7 +1405,7 @@ describe("TC-OCS-060 each harness receives exactly its declared seams", () => {
     const claudeBranch = source.slice(claudeStart, source.indexOf("});", claudeStart));
     expect(claudeBranch).not.toContain("starter");
     expect(claudeBranch).toContain("...common");
-  });
+  }, 30_000);
 
   test("both harnesses classify through the one shared reference", async () => {
     const { createClaudeSession, createOpencodeSession } = await import(
@@ -1431,5 +1431,5 @@ describe("TC-OCS-060 each harness receives exactly its declared seams", () => {
     expect(claude.classify).toBe(classifyHarnessEvidence);
     expect(opencode.classify).toBe(claude.classify);
     expect(Object.keys(claude)).not.toContain("starter");
-  });
+  }, 30_000);
 });

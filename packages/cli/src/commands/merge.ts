@@ -56,11 +56,24 @@ export type MergeCommandRuntime = {
    * double-record or double-land. Absent runs immediately.
    */
   readonly runSerialized?: <T>(changeRef: string, run: () => Promise<T>) => Promise<T>;
+  /**
+   * GH-565 PH-03: the non-gating post-merge landing-pass hook. Called after
+   * the delivered transaction runs (never on a dry run or when the hook is
+   * absent); a fault is swallowed and never alters the merge verdict.
+   */
+  readonly afterMergeOutcome?: (
+    changeRef: string,
+    outcome: {
+      readonly dryRun: boolean;
+      readonly result: "merged" | "dry-run" | "refused";
+    },
+  ) => Promise<readonly string[] | undefined> | readonly string[] | undefined;
 };
 
 type MergeFailureEnvelope = {
   readonly ok: false;
   readonly error: Record<string, unknown>;
+  readonly warnings?: readonly string[];
 };
 
 type MergeSuccess = {
@@ -205,6 +218,20 @@ export const createMergeCommandDefinition = (runtime: MergeCommandRuntime): Comm
       });
     const outcome =
       runtime.runSerialized === undefined ? await run() : await runtime.runSerialized(ref, run);
+    let afterMergeWarnings: readonly string[] = [];
+    if (runtime.afterMergeOutcome !== undefined) {
+      try {
+        const hooked = await runtime.afterMergeOutcome(ref, {
+          dryRun: invocation.flags["--dry-run"] === true,
+          result: outcome.kind,
+        });
+        if (Array.isArray(hooked)) {
+          afterMergeWarnings = hooked.filter((entry): entry is string => typeof entry === "string");
+        }
+      } catch {
+        // The landing pass is non-gating on the merge verdict.
+      }
+    }
     if (outcome.kind === "merged") {
       // GH-495 DEC-06/RFIND-17: landing releases the ref's own peak-window park,
       // so a later dispatch admission is no longer refused
@@ -212,16 +239,25 @@ export const createMergeCommandDefinition = (runtime: MergeCommandRuntime): Comm
       // failed release writes nothing (the park stands), never rewrites the
       // landed report, and is disclosed through the bounded warning channel.
       const released = runtime.releasePeakParks?.(ref);
+      const warnings = [
+        ...(released === false ? [PEAK_PARK_RELEASE_FAILED_WARNING] : []),
+        ...afterMergeWarnings,
+      ];
       return {
         ok: true,
         data: outcome.report,
-        ...(released === false ? { warnings: [PEAK_PARK_RELEASE_FAILED_WARNING] } : {}),
+        ...(warnings.length === 0 ? {} : { warnings }),
       } satisfies MergeSuccess;
     }
     if (outcome.kind === "dry-run") {
-      return { ok: true, data: outcome.report } satisfies MergeSuccess;
+      return {
+        ok: true,
+        data: outcome.report,
+        ...(afterMergeWarnings.length === 0 ? {} : { warnings: afterMergeWarnings }),
+      } satisfies MergeSuccess;
     }
-    return failureEnvelope(outcome.failure, ref);
+    const refused = failureEnvelope(outcome.failure, ref);
+    return afterMergeWarnings.length === 0 ? refused : { ...refused, warnings: afterMergeWarnings };
   };
   return {
     flags: ["--dry-run", "--waive-reason", "--reland"],

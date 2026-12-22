@@ -234,7 +234,7 @@ describe("TC-CONF-020 live status matrix and writer", () => {
     expect(result.exitCode).toBe(0);
     expect(artifacts).toHaveLength(1);
     expect(validateConformanceArtifact(artifacts[0])).toEqual([]);
-  });
+  }, 30_000);
 
   test("passed exits 0 and writes one valid artifact", async () => {
     const { result, artifacts } = await runOnce({ environment: githubOnlyEnvironment() });
@@ -242,7 +242,7 @@ describe("TC-CONF-020 live status matrix and writer", () => {
     expect(result.exitCode).toBe(0);
     expect(artifacts).toHaveLength(1);
     expect(validateConformanceArtifact(artifacts[0])).toEqual([]);
-  });
+  }, 30_000);
 
   test("failed exits 1 and still writes one valid artifact", async () => {
     const { result, artifacts } = await runOnce({
@@ -253,7 +253,7 @@ describe("TC-CONF-020 live status matrix and writer", () => {
     expect(result.exitCode).toBe(1);
     expect(artifacts).toHaveLength(1);
     expect(validateConformanceArtifact(artifacts[0])).toEqual([]);
-  });
+  }, 30_000);
 
   test("the mock tier stays in memory and is never persisted as an artifact", async () => {
     const tenants = loadMockTenants();
@@ -281,7 +281,7 @@ describe("TC-CONF-020 live status matrix and writer", () => {
     expect(report.tier).toBe("mock");
     expect(report.status).toBe("passed");
     expect("schema" in report).toBe(false);
-  });
+  }, 30_000);
 
   test("a writer that skips on failure leaves no artifact and the presence check fails", async () => {
     const artifacts: ConformanceArtifact[] = [];
@@ -298,7 +298,7 @@ describe("TC-CONF-020 live status matrix and writer", () => {
       const artifact = artifacts[0];
       if (artifact === undefined) throw new Error(`missing artifact for ${result.status} run`);
     }).toThrow("missing artifact");
-  });
+  }, 30_000);
 });
 
 describe("TC-CONF-021 not-configured occupancy matrix", () => {
@@ -334,7 +334,7 @@ describe("TC-CONF-021 not-configured occupancy matrix", () => {
         true,
       );
       expect(JSON.stringify(artifact).includes("canary-token")).toBe(false);
-    });
+    }, 30_000);
   }
 
   test("occupancy is per provider: blanking one GitHub setting demotes only GitHub", async () => {
@@ -353,7 +353,7 @@ describe("TC-CONF-021 not-configured occupancy matrix", () => {
     expect(jira?.status).toBe("passed");
     expect(jira?.missingSettings).toEqual([]);
     expect(result.status).toBe("passed");
-  });
+  }, 30_000);
 
   test("the spawned entrypoint exits 0 and writes a valid artifact", () => {
     const directory = mkdtempSync(join(tmpdir(), "gh189-live-"));
@@ -373,7 +373,7 @@ describe("TC-CONF-021 not-configured occupancy matrix", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-CONF-022 configured-provider live failure", () => {
@@ -408,7 +408,7 @@ describe("TC-CONF-022 configured-provider live failure", () => {
     expect(typeof failed?.failure?.expected).toBe("string");
     expect(typeof failed?.failure?.received).toBe("string");
     expect((failed?.failure?.reference ?? "").length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-CONF-023 live read-only and no-mutation proof", () => {
@@ -423,7 +423,7 @@ describe("TC-CONF-023 live read-only and no-mutation proof", () => {
     expect(result.artifact.mutationRequests).toBe(0);
     expect(result.artifact.createdArtifacts).toBe(0);
     expect(artifacts).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("a synthetic POST fails the run naming the method and URL", async () => {
     const { result } = await runOnce({
@@ -436,7 +436,7 @@ describe("TC-CONF-023 live read-only and no-mutation proof", () => {
     const guard = result.artifact.steps.find((step) => step.stepId === "live-read-only.guard");
     expect(guard?.failure?.received).toBe("POST");
     expect(guard?.failure?.reference).toBe("https://github.example.com/mutate");
-  });
+  }, 30_000);
 
   test("a supported non-read step is a live-read-only deferral and never dispatches", async () => {
     let writes = 0;
@@ -450,7 +450,7 @@ describe("TC-CONF-023 live read-only and no-mutation proof", () => {
     const writeSteps = result.artifact.steps.filter((step) => step.operation === "write-comment");
     expect(writeSteps.some((step) => step.skipKind === "live-read-only")).toBe(true);
     expect(writes).toBe(0);
-  });
+  }, 30_000);
 
   test("an unsupported non-read step records its declared gap and never dispatches", async () => {
     // GitHub declares no gap once the backlog writes land, so the declared-gap
@@ -481,7 +481,7 @@ describe("TC-CONF-023 live read-only and no-mutation proof", () => {
     expect(declareGap?.status).toBe("skipped");
     expect(declareGap?.skipKind).toBe("declared-gap");
     expect(declareGap?.skipReason).toBe("adapter-not-implemented");
-  });
+  }, 30_000);
 
   test("the production GitHub comment write is a live-read-only deferral now that it is supported", async () => {
     const { result } = await runOnce({ environment: githubOnlyEnvironment() });
@@ -490,7 +490,7 @@ describe("TC-CONF-023 live read-only and no-mutation proof", () => {
     );
     expect(comment?.status).toBe("skipped");
     expect(comment?.skipKind).toBe("live-read-only");
-  });
+  }, 30_000);
 
   test("the production GitLab writes are live-read-only deferrals with unchanged keys", async () => {
     const { result } = await runOnce({ environment: fullEnvironment() });
@@ -514,7 +514,7 @@ describe("TC-CONF-023 live read-only and no-mutation proof", () => {
       "CONFORMANCE_LIVE_GITLAB_MR_IID",
       "CONFORMANCE_LIVE_GITLAB_COMMIT_SHA",
     ]);
-  });
+  }, 30_000);
 
   test("both mutation counters are pinned to zero in every status", async () => {
     const passed = await runOnce({ environment: githubOnlyEnvironment() });
@@ -530,7 +530,7 @@ describe("TC-CONF-023 live read-only and no-mutation proof", () => {
     expect(notConfigured.result.status).toBe("not-configured");
     expect(passed.result.status).toBe("passed");
     expect(failed.result.status).toBe("failed");
-  });
+  }, 30_000);
 });
 
 describe("TC-CONF-024 config reader and credential-port exclusivity", () => {
@@ -550,7 +550,7 @@ describe("TC-CONF-024 config reader and credential-port exclusivity", () => {
       const value = environment[tokenKey];
       if (value !== undefined) expect(serialized.includes(value)).toBe(false);
     }
-  });
+  }, 30_000);
 
   test("undefined, empty and whitespace-only values are missing", () => {
     const environment = fullEnvironment();
@@ -561,7 +561,7 @@ describe("TC-CONF-024 config reader and credential-port exclusivity", () => {
     expect(github?.occupancy).toBe("missing");
     expect(github === undefined ? true : isConfigured(github)).toBe(false);
     expect(github?.missingSettings).toContain("CONFORMANCE_LIVE_GITHUB_TOKEN");
-  });
+  }, 30_000);
 
   test("configured providers resolve tokens only through the credential port", async () => {
     const recording = recordingCredentialPort("canary-token-material");
@@ -574,7 +574,7 @@ describe("TC-CONF-024 config reader and credential-port exclusivity", () => {
     expect(recording.lookups[0]?.referenceName).toBe("CONFORMANCE_LIVE_GITHUB_TOKEN");
     const serialized = JSON.stringify(artifacts[0]);
     expect(serialized.includes("canary-token-material")).toBe(false);
-  });
+  }, 30_000);
 
   test("production source is non-empty and free of live reader references", () => {
     const files = listSourceFiles("packages").filter((file) => file.includes("/src/"));
@@ -585,7 +585,7 @@ describe("TC-CONF-024 config reader and credential-port exclusivity", () => {
     });
     expect(offenders).toEqual([]);
     expect(SECRET_READ_ALLOWLIST).toHaveLength(5);
-  });
+  }, 30_000);
 });
 
 describe("TC-CONF-025 live injection determinism", () => {
@@ -594,7 +594,7 @@ describe("TC-CONF-025 live injection determinism", () => {
     const second = await runOnce({ environment: fullEnvironment() });
     expect(second.result.artifact).toEqual(first.result.artifact);
     expect(JSON.stringify(second.result.artifact)).toBe(JSON.stringify(first.result.artifact));
-  });
+  }, 30_000);
 
   test("only the injected run id changes when it changes", async () => {
     const first = await runOnce({ environment: githubOnlyEnvironment(), runId: "run-a" });
@@ -602,7 +602,7 @@ describe("TC-CONF-025 live injection determinism", () => {
     expect({ ...first.result.artifact, runId: second.result.artifact.runId }).toEqual(
       second.result.artifact,
     );
-  });
+  }, 30_000);
 
   test("only the injected clock changes when it changes", async () => {
     const first = await runOnce({
@@ -616,7 +616,7 @@ describe("TC-CONF-025 live injection determinism", () => {
     expect({ ...first.result.artifact, generatedAt: second.result.artifact.generatedAt }).toEqual(
       second.result.artifact,
     );
-  });
+  }, 30_000);
 
   test("testkit source contains no ambient time, randomness or environment access", () => {
     expect(scanTestkitSource(ROOT)).toEqual([]);
@@ -628,5 +628,5 @@ describe("TC-CONF-025 live injection determinism", () => {
         "const a = Date.now();\nconst b = Math.random();\nconst c = process.env.SECRET;\n",
     });
     expect(hits.length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 });

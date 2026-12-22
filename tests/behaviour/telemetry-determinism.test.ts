@@ -66,7 +66,7 @@ describe("TC-TELEMETRY-032 determinism and zero model calls", () => {
       spendRuntimeOver(fixture.store),
     );
     expect(humanSecond.stdout).toBe(humanFirst.stdout);
-  });
+  }, 30_000);
 
   test("shuffled append order renders byte-identically (permutation invariance)", () => {
     const forward = foldTelemetryStore({ steps: steps([SESSION_A, SESSION_B]) }, "determinism-fwd");
@@ -82,7 +82,7 @@ describe("TC-TELEMETRY-032 determinism and zero model calls", () => {
     expect(foldedShuffled.ok).toBe(true);
     if (!foldedForward.ok || !foldedShuffled.ok) return;
     expect(JSON.stringify(foldedShuffled.data)).toBe(JSON.stringify(foldedForward.data));
-  });
+  }, 30_000);
 
   test("digest and brief renders are byte-identical across repeats", async () => {
     const fixture = foldTelemetryStore({ steps: steps([SESSION_A]) }, "determinism-brief");
@@ -110,7 +110,7 @@ describe("TC-TELEMETRY-032 determinism and zero model calls", () => {
     const briefFirst = renderBriefHuman(projectBrief(facts), SYNTHETIC_BRAND);
     const briefSecond = renderBriefHuman(projectBrief(facts), SYNTHETIC_BRAND);
     expect(briefSecond).toBe(briefFirst);
-  });
+  }, 30_000);
 
   test("rendering performs no model call or network open (throwing fetch seam)", async () => {
     const fixture = foldTelemetryStore({ steps: steps([SESSION_A]) }, "determinism-model");
@@ -131,5 +131,5 @@ describe("TC-TELEMETRY-032 determinism and zero model calls", () => {
     } finally {
       globalThis.fetch = originalFetch;
     }
-  });
+  }, 30_000);
 });

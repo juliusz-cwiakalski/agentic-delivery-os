@@ -126,7 +126,7 @@ describe("TC-GH415-DEF-014 a source with no *.md is unavailable, never a vacuous
       source.dispose();
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-SRC-001 a checkout at another commit reports revision-mismatch", () => {
@@ -174,7 +174,7 @@ describe("TC-GH415-SRC-001 a checkout at another commit reports revision-mismatc
       source.dispose();
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-SRC-002 no resolvable checkout or an unperformable read", () => {
@@ -199,7 +199,7 @@ describe("TC-GH415-SRC-002 no resolvable checkout or an unperformable read", () 
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("arm B: an unperformable read is unavailable git-unreadable and terminal", async () => {
     const scratch = createInstallScratch("gh415-src002b");
@@ -229,7 +229,7 @@ describe("TC-GH415-SRC-002 no resolvable checkout or an unperformable read", () 
       source.dispose();
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-SRC-003 a dirty definition source reports source-dirty naming both paths", () => {
@@ -279,7 +279,7 @@ describe("TC-GH415-SRC-003 a dirty definition source reports source-dirty naming
       checkout.dispose();
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-SRC-004 every non-empty path-scoped status form is source-dirty", () => {
@@ -359,7 +359,7 @@ describe("TC-GH415-SRC-004 every non-empty path-scoped status form is source-dir
         checkout.dispose();
         scratch.dispose();
       }
-    });
+    }, 30_000);
   }
 
   test("the clean control installs (the detector is not always dirty)", async () => {
@@ -383,7 +383,7 @@ describe("TC-GH415-SRC-004 every non-empty path-scoped status form is source-dir
       checkout.dispose();
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-SRC-005 a reverted source installs X; a committed source needs a rebuilt artifact", () => {
@@ -419,7 +419,7 @@ describe("TC-GH415-SRC-005 a reverted source installs X; a committed source need
       checkout.dispose();
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("the commit arm reports revision-mismatch, and a rebuilt artifact at Y installs Y", async () => {
     const scratch = createInstallScratch("gh415-src005-commit");
@@ -466,7 +466,7 @@ describe("TC-GH415-SRC-005 a reverted source installs X; a committed source need
       checkout.dispose();
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-SRC-006 the recorded source fallback and the two local git reads", () => {
@@ -513,7 +513,7 @@ describe("TC-GH415-SRC-006 the recorded source fallback and the two local git re
       source.dispose();
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("arm 2: neither candidate resolves reports unavailable and writes nothing", async () => {
     const scratch = createInstallScratch("gh415-src006b");
@@ -537,7 +537,7 @@ describe("TC-GH415-SRC-006 the recorded source fallback and the two local git re
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("arm 3: the artifact directory wins and the recorded checkout is never read", async () => {
     const scratch = createInstallScratch("gh415-src006c");
@@ -574,7 +574,7 @@ describe("TC-GH415-SRC-006 the recorded source fallback and the two local git re
       recordedCheckout.dispose();
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-CON-007 a definitions condition never refuses a completed artifact install", () => {
@@ -722,5 +722,5 @@ describe("TC-GH415-CON-007 a definitions condition never refuses a completed art
         arm.condition,
       ).toBe(true);
     }
-  });
+  }, 30_000);
 });

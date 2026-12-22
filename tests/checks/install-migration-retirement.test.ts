@@ -50,7 +50,7 @@ describe("TC-MIGRATE-011 the retired identity and the retired flag form", () => 
     ]) {
       expect(INSTALL_DOMAIN_CODES).toContain(code);
     }
-  });
+  }, 30_000);
 
   test("the retired code survives only in the declared corpora", () => {
     const grep = spawnSync("git", ["grep", "-l", RETIRED], {
@@ -72,7 +72,7 @@ describe("TC-MIGRATE-011 the retired identity and the retired flag form", () => 
         file !== "tests/checks/namespace-doc-battery.test.ts",
     );
     expect(outside).toEqual([]);
-  });
+  }, 30_000);
 
   test("install --migrate refuses with the remedy and the parser keeps the flag", async () => {
     const scratch = createInstallScratch("retirement");
@@ -98,7 +98,7 @@ describe("TC-MIGRATE-011 the retired identity and the retired flag form", () => 
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("the documented flag set omits --migrate while the verb entry exists", () => {
     const entries = allHelpEntries().filter((entry) => entry.path[0] === "install");
@@ -113,7 +113,7 @@ describe("TC-MIGRATE-011 the retired identity and the retired flag form", () => 
       expect(verbFlags.join(" ")).toContain(flag);
     }
     expect(verb?.summary.toLowerCase()).toContain("retired");
-  });
+  }, 30_000);
 
   test("the result-code corpus and the guide carry no retired code", () => {
     const corpus = JSON.parse(
@@ -130,14 +130,14 @@ describe("TC-MIGRATE-011 the retired identity and the retired flag form", () => 
     ]) {
       expect(guide, fact).toContain(fact);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-MIGRATE-012 the family surface and the prompt-required inventory", () => {
   test("the prompt-required inventory stays 44 with install in place", () => {
     expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(44);
     expect(PROMPT_REQUIRED_COMMANDS).toContain("install");
-  });
+  }, 30_000);
 
   test("the M4 page carries the verb, its flags and both self-description flags", () => {
     const page = readFileSync(
@@ -150,5 +150,5 @@ describe("TC-MIGRATE-012 the family surface and the prompt-required inventory", 
     expect(page).toContain("--stop-daemon");
     expect(page).toContain("--help");
     expect(page).toContain("--version");
-  });
+  }, 30_000);
 });

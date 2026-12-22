@@ -503,4 +503,39 @@ describe("GH-568 held-landing hook on workflow next pr completion", () => {
       state: "pr",
     });
   });
+
+  test("warnings returned by afterPrCompletion ride the workflow-next success envelope", async () => {
+    const events = [
+      completed("intake", 1),
+      completed("contract", 2),
+      completed("preflight", 3),
+      completed("pre_code_read", 4),
+      completed("delivery", 5),
+      completed("review", 6),
+      completed("gates", 7),
+      completed("dod", 8),
+    ];
+    const captured: CapturedCommit = { subject: undefined, body: undefined, files: undefined };
+    const warning =
+      "landing.engine-owned: outcome=failed; condition=merge.landing-unverified; state=landing-unverified";
+    const base = writingRuntimeOf(events, captured);
+    const runtime: WorkflowCommandRuntime = {
+      ...base,
+      guardFacts: () => ({
+        facts: { definitionOfDoneMet: true, requestOpen: true, ownerGatesCleared: true },
+        observations: [],
+        factSource: "events",
+      }),
+      afterPrCompletion: () => [warning],
+    };
+    const result = (await createWorkflowCommandDefinition(runtime).handler({
+      command: "workflow",
+      flags: {},
+      argv: [],
+      positionals: ["next", "GH-999"],
+      brand: { binaryName: "jaiship" } as never,
+    })) as Record<string, unknown>;
+    expect(result.error).toBeUndefined();
+    expect(result.warnings).toEqual([warning]);
+  });
 });

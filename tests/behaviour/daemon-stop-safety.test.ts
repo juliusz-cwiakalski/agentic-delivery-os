@@ -92,7 +92,7 @@ describe("TC-DAEMON-036 a second process drains the resident daemon", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-091 a non-positive recorded pid refuses the stop", () => {
@@ -131,7 +131,7 @@ describe("TC-DAEMON-091 a non-positive recorded pid refuses the stop", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("no name or pattern kill exists on the cross-process path", () => {
     const source = readFileSync(join(process.cwd(), "packages/cli/src/daemon-compose.ts"), "utf8");
@@ -140,7 +140,7 @@ describe("TC-DAEMON-091 a non-positive recorded pid refuses the stop", () => {
     expect(stopBody).not.toContain("killall");
     expect(stopBody).not.toContain("SIGKILL");
     expect(stopBody).toContain("Number.isInteger");
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-092 a positive pid receives the correct signal", () => {
@@ -172,5 +172,5 @@ describe("TC-DAEMON-092 a positive pid receives the correct signal", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

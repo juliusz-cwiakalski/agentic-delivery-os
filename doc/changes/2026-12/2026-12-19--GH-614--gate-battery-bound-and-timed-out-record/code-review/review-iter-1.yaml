@@ -1,0 +1,428 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-614
+branch: fix/GH-614/gate-battery-bound-and-timed-out-record
+status: FAIL
+round:
+  reader: reviewer
+  number: 1
+  verdict: fail
+  verdict_commit: 399e42fa4cfd9ace426d88c52f7a76cfdf31cffb
+  findings_commits:
+    - d8821377ec88951366074ebbf0b30b78244e085a
+    - 5027431fd56a21ab84f4670baa4ea781b38485f3
+    - 0826d8107ce6b20e058e23036a1ecbb5b9282564
+    - fecca96481d83e88135bd27ea33d007a4f7039a0
+  withdrawn_commit: ee1b0cdd717605155656ae9a48cec7e6e023f62b
+  further_round_allowed: true
+  further_round_reason: >-
+    jaiship review rounds allowed GH-614 --reader reviewer --round 2 (read arm, nothing recorded) answers
+    allowed=true, "round 2 is earned by a material finding", ceiling 3; request it before round 2 starts.
+  second_seat: none
+  second_seat_reason: the active flags are contract, thin-coverage, data and irreversible; no security flag
+summary: >-
+  Round 1 reviewed merge base f801a0648..0766ab1db (44 files: 33 inside the declared phase paths plus the change's
+  own 11 capsule artifacts) against contract revision 92. Thirteen findings are raised and one duplicate withdrawn.
+  The round fails on two material findings: the data-flag concurrency rehearsal achieves no concurrency and passes
+  a faulty writer, so AC-02's concurrency statement is unproven (RFIND-23); and the new step splitter silently
+  mis-executes a scripts.check that carries shell syntax where the previous single spawn ran it correctly, so the
+  API-4 fallback promise does not hold for non-flat chains (RFIND-24). Twelve of the thirteen runnable proofs are a
+  fresh PASS on the merge candidate with available tool-observed bodies; PROOF-08 (the ts-aggregate gate) was
+  reproduced twice and was not green either time for causes outside the diff, and the sixteen later chain steps are
+  green individually. The plan audit is clean: 12/12 steps done, per-phase evidence present, no scope deviation.
+lifecycle_notice: >-
+  The reviewer issued one jaiship workflow next GH-614 at state review by mistake. It was not a read: it landed
+  commit 76a77b6c8 and capsule event 271 (phase.transition review complete) and moved the folded state to gates,
+  although no reviewer verdict existed and RFIND-23 and RFIND-24 stood. The guard let it through because it folds
+  the pre-code-reader's round-3 pass as the latest review verdict (RFIND-34). The recorded fail verdict does not
+  displace that pass, so workflow status still reads state gates with "the review verdict stands on the candidate".
+  The review of round 1 is NOT complete; the premature completion must be disregarded and the change returned to
+  delivery (see next_step). The reviewer made no further lifecycle write.
+criteria:
+  AC-01: PASS
+  AC-02: FAIL
+  AC-03: PASS
+  AC-04: PASS
+  AC-05: PASS
+  AC-06: NOT_ESTABLISHED
+  AC-07: PASS
+  AC-08: PASS
+criteria_notes:
+  - >-
+    AC-01 PASS by PROOF-01 and PROOF-02 on the candidate; RFIND-27 (a configured bound of 2 147 483 648 ms or more
+    overflows the spawn timer) and RFIND-28 (fast-failing runs drag the adaptive median) are non-material.
+  - >-
+    AC-02 FAIL: PROOF-03 and PROOF-04 are PASS on the candidate, but PROOF-04's rehearsal never overlaps two
+    writers (0 overlapping pairs in 5/5 probe rounds) and a split-write or read-modify-write fault survives it, so
+    the concurrency statement is unproven (RFIND-23, material).
+  - >-
+    AC-03 PASS by PROOF-05, PROOF-06 and PROOF-11 on the candidate; the acceptance base leg for PROOF-11 is FAIL
+    assertion-failure (10 pass / 2 fail of 12), the recorded red-without-fix evidence.
+  - >-
+    AC-06 NOT_ESTABLISHED: PROOF-08 cites the ts-aggregate gate, which obligation run cannot execute. Two
+    reproductions exited 1 on causes outside the diff (see evidence); it is confirmed by the lifecycle
+    quality-gates outcome, which does not exist yet.
+spec_compliance: FAIL
+plan_compliance: PASS
+plan_audit:
+  open_phases: []
+  evidence_missing: []
+  scope_deviation: []
+  notes:
+    - >-
+      step.done is recorded for PH-01-S01, PH-02-S01..S04, PH-03-S01..S03, PH-04-S01..S02 and PH-05-S01..S02 (12
+      of 12 declared steps); pm-notes carry a notes entry per phase naming the phase commit and the test result.
+    - >-
+      Every changed path outside the change folder is inside a declared phase path; jaiship plan validate GH-614
+      answers valid over the contract projection (tier full); the watchlist names no owner gate and the diff
+      touches no CI workflow or test configuration.
+    - >-
+      jaiship verify change GH-614 answers verify.ledger.incomplete (partial, variant full, all eleven phases
+      missing) although the capsule holds complete transitions through delivery; the pm-notes phase map is null by
+      design and partial is expected mid-flight. The remaining discrepancy was not traced (the state registry is
+      read only through the command that owns it) and is left for the PM at dod_check.
+obligations:
+  PROOF-01: PASS
+  PROOF-02: PASS
+  PROOF-03: PASS
+  PROOF-04: PASS
+  PROOF-05: PASS
+  PROOF-06: PASS
+  PROOF-07: PASS
+  PROOF-08: NOT_RUNNABLE_NOT_GREEN_ON_REPRODUCTION
+  PROOF-09: PASS
+  PROOF-10: PASS
+  PROOF-11: PASS
+  PROOF-12: PASS
+  PROOF-13: PASS
+  PROOF-14: PASS
+obligations_note: >-
+  jaiship obligation run GH-614 --leg candidate at 0766ab1db (tree 7701e940): 13/13 PASS, bodies available,
+  trust tool-observed, origin tool. PROOF-04 passing establishes nothing for concurrency (RFIND-23).
+mutation: refused
+mutation_note: >-
+  jaiship obligation mutate GH-614 --id PROOF-01|04|05|06 --removal --role reviewer refuses each proof with
+  change.ref.unresolved "cites no command; a mutation needs one to run" (RFIND-29). The acceptance base leg for
+  PROOF-11 (FAIL, assertion-failure, evidence f3c0b081ed) is the only recorded red-without-fix evidence; the other
+  ten red-expected proofs have no base or mutant leg.
+test_coverage_gaps:
+  - >-
+    No rehearsal exercises two run-record writers whose append phases overlap, and none asserts that overlap was
+    achieved (RFIND-23).
+  - >-
+    No test pins the single-spawn fallback for a scripts.check segment that carries shell syntax (RFIND-24).
+  - >-
+    No test drives the gate.outcome payload past the capsule cap with many finished steps (RFIND-26).
+  - >-
+    No test refuses or clamps a configured bound above the spawn timer maximum (RFIND-27).
+severity_breakdown:
+  critical: 0
+  high: 3
+  medium: 6
+  low: 2
+  info: 2
+severity_note: >-
+  Severity grades impact; materiality decides the round. The two material findings are F-1 and F-2. F-11 is high
+  by impact but is tooling outside this change (process, never fails the round). F-13 is the withdrawn duplicate.
+materiality:
+  material: 2
+  useful: 8
+  cosmetic: 2
+  withdrawn: 1
+escalation_flags_named: none
+escalation_note: >-
+  No material finding is in design, contract, security or data, so no flag is earned. RFIND-24 is material code on
+  packages/cli/src/production.ts, a surface the active thin-coverage flag already covers; RFIND-23 is material
+  coverage. Both route to the coder.
+findings:
+  - id: F-1
+    rfind: RFIND-23
+    severity: high
+    confidence: high
+    materiality: material
+    category: coverage
+    location: tests/behaviour/verify-gates-persistence.test.ts:1305
+    message: >-
+      The multi-process writer rehearsal proves no concurrency. Its six bun writers each finish the 40-record
+      append loop in 0-1 ms while their append starts spread 70-109 ms, so no two append phases ever overlap
+      (probe through the production seam: 0 overlapping writers, maxConcurrent=1 in 5/5 rounds). A writer that
+      breaks the one-append-per-record invariant still passes the shipped start pattern (split-write fault
+      survives 9/12, read-modify-write 7/12), so AC-02's "append concurrently without interleaved or torn lines"
+      is unproven.
+    suggestion: >-
+      Release the writers behind a start barrier (ready files, then one go file) and assert that the overlap was
+      achieved. Behind a barrier both faults are detected 4/4 while the production append itself holds (240/240
+      clean lines in 6/6 rounds).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-24
+    severity: high
+    confidence: high
+    materiality: material
+    category: correctness
+    location: packages/cli/src/production.ts:3581
+    message: >-
+      declaredAggregateStepsOf and commandTokensOf accept every &&-split segment and spawn it without a shell, so
+      a scripts.check carrying shell syntax is silently mis-executed instead of falling back to the single spawn:
+      "pnpm test 2>&1" spawns [pnpm, test, 2>&1], a pipe or "||" is passed as literal arguments, an env assignment
+      or "cd" is spawned as the executable (status 127, empty stderr), and $(...) or an escaped quote is split.
+      The previous single "bun run check" spawn ran the same chains through a shell (reproduced with bun 1.4.4).
+      This repository's own 21-step chain is plain and unaffected; Windows .cmd shim resolution could not be
+      verified on this Linux host.
+    suggestion: >-
+      Fall back to the single spawn when a segment carries syntax the spawner cannot reproduce (operators,
+      redirections, pipes, globs, $, backslash, an env-assignment or builtin first token) and pin it with a test;
+      the helper docblock cites API-3 where API-4 owns step execution.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-25
+    severity: medium
+    confidence: high
+    materiality: useful
+    category: correctness
+    location: packages/cli/src/commands/verify.ts:243
+    message: >-
+      renderQualityGatesFailureHuman prints only target/mode/verdict, boundMs, origin, elapsedMs and the step
+      lines, so a timed-out or non-green run never lists the suite entries with their reason, shows no timed-out
+      marker or change ref on stdout, and its key=value header differs from the green header line; DEC-04 and
+      feature-verify-gates.md:173-175 state one line per suite entry with verdict and reason.
+    suggestion: Render the non-green path through the report renderer (suite lines plus a timed-out marker).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-26
+    severity: medium
+    confidence: high
+    materiality: useful
+    category: correctness
+    location: packages/cli/src/commands/verify-gates.ts:301
+    message: >-
+      boundedGatePayload never bounds steps: it only shrinks per-suite reasons, so the gate.outcome payload reaches
+      4152 B at 48 finished steps (2123 B for this repository's 21-step chain) against the 4096 B capsule cap; the
+      strict runtime then refuses capsule.payload-cap and records no gate.outcome while the command still exits 0
+      with capsule.appended=false.
+    suggestion: >-
+      Drop or truncate steps (keeping gateSet, headSha, gates and elapsedMs) once the reasons are spent, with a
+      test.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-27
+    severity: medium
+    confidence: high
+    materiality: useful
+    category: correctness
+    location: packages/core/src/domain/verify-gates.ts:1632
+    message: >-
+      resolveQualityGatesBoundMs accepts any positive integer, but a configured bound of 2 147 483 648 ms or more
+      overflows the 32-bit spawn timer: "sleep 1" under such a timeout resolves in 2 ms with status 1 and
+      timedOut true, so a mistyped large verify.quality-gates-bound-ms kills every step at once and records a
+      timed-out run instead of refusing config.value.invalid before any step.
+    suggestion: Add an upper bound (or clamp to the timer maximum) with a test.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-28
+    severity: medium
+    confidence: high
+    materiality: useful
+    category: design
+    location: packages/core/src/domain/verify-gates.ts:1678
+    message: >-
+      The adaptive sample counts every non-timed-out record as a completed battery, so quick-failing runs drag the
+      median down: [2160000, 2160000, 20000, 20000, 20000] resolves to the 3 600 000 ms floor with origin
+      adaptive, and the ticket's loaded 62-minute battery is lost again. Not material: AC-01 and DEC-02 define the
+      sample this way and the floor keeps today's behaviour.
+    suggestion: >-
+      Consider recording the outcome in the run record and sampling green runs only, or requiring a minimum sample
+      (a contract decision for the author).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    rfind: RFIND-29
+    severity: low
+    confidence: high
+    materiality: useful
+    category: process
+    location: packages/core/src/domain/obligation-mutate.ts:218
+    message: >-
+      obligation mutate refuses every GH-614 proof with change.ref.unresolved "cites no command; a mutation needs
+      one to run": it reads only proof.command while obligation run resolves a cited test to "bun test <file>",
+      and this change's thirteen test proofs cite tests only. Pre-existing tooling outside the change's scope.
+    suggestion: A ticket must be filed so mutate resolves a test-cited command as obligation run does.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    rfind: RFIND-30
+    severity: medium
+    confidence: high
+    materiality: useful
+    category: process
+    location: packages/adapters/src/host/index.ts:89
+    message: >-
+      The quality-gates steps run through createHostSpawnRunner, whose deadline SIGTERMs only the direct child and
+      then waits for the inherited pipes, so the bound is not prompt for a step that leads grandchildren: "pnpm
+      exec sleep 12" under a 500 ms timeout resolves after 12 182 ms. Pre-existing and outside the declared scope
+      (NG-01, NG-02).
+    suggestion: >-
+      A ticket must be filed to adopt a process-group kill for the aggregate; GH-581's createHostSpawnTreeRunner
+      already answers this for checks.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-9
+    rfind: RFIND-31
+    severity: low
+    confidence: high
+    materiality: cosmetic
+    category: correctness
+    location: packages/cli/src/production.ts:3560
+    message: >-
+      appendQualityGatesRunRecord creates quality-gates-runs.jsonl with the process umask (mode 0664 under umask
+      0002) while the sibling host-local stores pin 0o600; the 0700 project state root limits exposure today.
+    suggestion: Create the file with mode 0o600 for consistency.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-10
+    rfind: RFIND-32
+    severity: info
+    confidence: high
+    materiality: cosmetic
+    category: spec-compliance
+    location: doc/planning/oss-tooling/cli-command-registry.md:142
+    message: >-
+      The ados verify gates row says the recorder appends its outcome "(avoiding a second event at an unchanged
+      head)", but only a repeated same-verdict run is a duplicate; a later different verdict at the same head
+      appends. Three other pages word it correctly.
+    suggestion: >-
+      Align the parenthetical with "a repeated timed-out run at an unchanged head appends no second gate.outcome
+      event".
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-11
+    rfind: RFIND-34
+    severity: high
+    confidence: high
+    materiality: useful
+    category: process
+    location: packages/cli/src/production.ts:12885
+    message: >-
+      The review exit guard counts the pre-code-reader's verdicts as the reviewer's: latestReviewRound folds every
+      review.verdict by iteration and verdict only, so the pre-code-reader's round-3 pass reads as the latest
+      review verdict, noFurtherRound asks a round 4 the ceiling refuses, and one workflow next at state review
+      landed commit 76a77b6c8 (review complete, state gates) with no reviewer verdict and two material findings
+      standing. reviewVerdictStands reads the same pass and the recorded fail verdict does not displace it; only
+      the dod guard findingsClosed stops the lane. Tooling outside this change's scope.
+    suggestion: >-
+      A ticket must be filed so the fold keys the verdict by seat. For this change: disregard the premature
+      completion and reopen delivery (next_step).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-12
+    rfind: RFIND-35
+    severity: medium
+    confidence: high
+    materiality: useful
+    category: process
+    location: tests/behaviour/workflow-guard-completion.test.ts:2392
+    message: >-
+      The GH-581 tree-runner SIGTERM test is load-sensitive: it polls about one second for a TERM-ignoring
+      grandchild to die and received alive=true under host load about 10, failing the documented-environment
+      aggregate run (17041 pass / 1 fail) and 1 of 4 isolated reruns. The test and runner predate this change,
+      which adds two unrelated lines elsewhere in the file.
+    suggestion: >-
+      A ticket must be filed (widen the poll window or wait on the process group's exit); this is why the PROOF-08
+      reproduction is reported not green.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-13
+    rfind: RFIND-33
+    severity: info
+    confidence: high
+    materiality: withdrawn
+    category: process
+    location: packages/core/src/contracts/message.ts:141
+    message: >-
+      Raised in this round and withdrawn: it restated the batch Findings-trailer cap that the accepted RFIND-09
+      already records (an out-of-scope defect is recorded once).
+    suggestion: None; listed so a later round does not re-raise it.
+    suppressed: true
+    published_url: null
+    published_at: null
+reviewer_side_effects:
+  - >-
+    jaiship obligation run GH-614 --leg candidate appended 13 tool-written gate.run events (uncommitted until the
+    first findings commit, d8821377e).
+  - >-
+    jaiship lint change GH-614, run once to read the declared ledger, appended one gate.outcome (change.lint.v1,
+    all gates pass; capsule event 270).
+  - >-
+    jaiship workflow next GH-614, issued by mistake at state review, landed commit 76a77b6c8 and capsule event 271
+    (review complete); see lifecycle_notice and RFIND-34.
+  - >-
+    Reviewer probes live under the change's git-ignored .local/review-r1/ (probe-human, probe-steps,
+    probe-concurrency, probe-concurrency-model, probe-concurrency-barrier, probe-payload, probe-kill,
+    probe-bound-overflow, probe-run-file-mode); no source, doc, contract or pm-notes file was edited.
+evidence:
+  - command: git diff --check; git diff --name-status f801a0648...0766ab1db; ./scripts/lint-commit-range.sh --base f801a0648
+    result: >-
+      clean; 44 paths (33 inside declared phase paths, 11 change-folder artifacts); 164 commits in range, 0
+      offending, PASS.
+  - command: jaiship plan validate GH-614; jaiship context bundle GH-614 --for reviewer --ref GH-614
+    result: plan valid over the contract projection, tier full; contract revision 92, 14 proofs, 13 tests, flags contract, thin-coverage, data, irreversible.
+  - command: jaiship obligation run GH-614 --leg candidate (PROOF-01..07, 09..14)
+    result: >-
+      13/13 PASS at 0766ab1db, tree 7701e940, bodies available (tool-observed); acceptance base leg recorded once
+      for PROOF-11 as FAIL assertion-failure 10 pass / 2 fail of 12.
+  - command: jaiship obligation mutate GH-614 --id PROOF-01|04|05|06 --removal --role reviewer
+    result: refused each time, change.ref.unresolved "cites no command; a mutation needs one to run" (RFIND-29).
+  - command: pnpm check (plain environment) at 0766ab1db
+    result: >-
+      exit 1 at the test step: 17036 pass / 6 fail across 1984 files, all six outside the diff - one TMPDIR
+      filesystem check (lesson-2026-001) and five 5-second load timeouts; all six pass in isolation. The sixteen
+      later chain steps were then run individually and all exit 0.
+  - command: TMPDIR=$PWD/tmp/tmpdir BUN_OPTIONS=--timeout=30000 pnpm check at 0766ab1db
+    result: >-
+      exit 1 at the test step: 17041 pass / 1 fail across 1984 files; the one failure is the GH-581 tree-runner
+      SIGTERM test (RFIND-35), which passes 3 of 4 isolated reruns under the same load. Lint, format, typecheck and
+      build pass. PROOF-08 is therefore not green on reproduction.
+  - command: bun run .local/review-r1/probe-concurrency.ts; probe-concurrency-model.ts; probe-concurrency-barrier.ts
+    result: >-
+      real seam without a barrier: 0 overlapping writers, maxConcurrent=1 in 5/5 rounds; fault model without a
+      barrier: split survives 9/12, read-modify-write 7/12; with a barrier: 4/4 detected and the real seam 240/240
+      clean lines in 6/6 rounds (RFIND-23).
+  - command: bun run .local/review-r1/probe-steps.ts; bun run with a scripts.check carrying redirection, pipe, || and $()
+    result: >-
+      ten chains through the production composer: shell syntax is spawned as literal tokens or as the executable
+      (status 127, empty stderr); bun 1.4.4 runs the same chain through a shell (RFIND-24).
+  - command: bun run .local/review-r1/probe-human.ts; probe-payload.ts; probe-kill.ts; probe-bound-overflow.ts; probe-run-file-mode.ts
+    result: >-
+      human failure output carries no suite lines (RFIND-25); gate.outcome 2123 B at 21 steps, 4152 B at 48
+      (RFIND-26); 500 ms timeout resolving after 12 004-12 182 ms behind grandchildren (RFIND-30); bounds of
+      2 147 483 648 ms and above time out at once (RFIND-27); run-record file mode 0664 under umask 0002 (RFIND-31).
+  - command: bun run scripts/checks/privacy-literals.ts; bun run scripts/checks/forbidden-literals.ts (after the capsule appends)
+    result: privacy-literals 0 violations over 7111 files; forbidden-literals exit 0.
+reviewed_at: 2026-12-20T06:52:00Z
+next_step: RETURN_TO_DELIVERY
+next_step_detail: >-
+  The PM returns the change to delivery through jaiship workflow reopen GH-614 delivery --reason RFIND-24 (RFIND-23
+  rides the same reopen; both route to the coder and ride a declared plan step), which also supersedes the
+  premature review completion. RFIND-28 routes to the contract author through the PM. RFIND-29, RFIND-30, RFIND-34
+  and RFIND-35 are process findings for the PM (a ticket must be filed for each). RFIND-31 routes to the coder and
+  RFIND-32 to the PM as cosmetics. Round 2 is earned and must be requested with jaiship review rounds allowed
+  GH-614 --reader reviewer --round 2 before it starts. Do not run workflow next at state gates on the strength of
+  the guard display: it still reads the pre-code-reader's pass as the review verdict.

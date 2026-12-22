@@ -122,13 +122,6 @@ const signalProcessGroup = (pid: number, signal: ForwardedSignal | "SIGKILL"): v
 export const createHostSpawnTreeRunner = (): HarnessSpawnRunner => {
   return (file, args, options): Promise<HarnessSpawnRunnerResult> =>
     new Promise((resolve) => {
-      const child = spawn(file, [...args], {
-        cwd: options.cwd,
-        env: { ...options.env },
-        shell: false,
-        detached: true,
-        windowsHide: true,
-      });
       let stdout = "";
       let stderr = "";
       let truncated = false;
@@ -138,7 +131,7 @@ export const createHostSpawnTreeRunner = (): HarnessSpawnRunner => {
       let killTimer: ReturnType<typeof setTimeout> | undefined;
       let pendingSelfSignal: ForwardedSignal | undefined;
       let signalEscalationScheduled = false;
-      const childPid = typeof child.pid === "number" && child.pid > 0 ? child.pid : undefined;
+      let childPid: number | undefined;
       let signalForwarders: Array<{
         readonly signal: ForwardedSignal;
         readonly listener: () => void;
@@ -173,6 +166,10 @@ export const createHostSpawnTreeRunner = (): HarnessSpawnRunner => {
         signalEscalationScheduled = true;
         scheduleKillEscalation();
       };
+      // Install forwarders before spawning: a signal that lands immediately
+      // after the child exists must reach the escalation path, never the
+      // default termination disposition that would orphan a SIGTERM-ignoring
+      // descendant.
       for (const signal of FORWARDED_SIGNALS) {
         const listener = (): void => {
           handleForwardedSignal(signal);
@@ -180,6 +177,14 @@ export const createHostSpawnTreeRunner = (): HarnessSpawnRunner => {
         process.on(signal, listener);
         signalForwarders.push({ signal, listener });
       }
+      const child = spawn(file, [...args], {
+        cwd: options.cwd,
+        env: { ...options.env },
+        shell: false,
+        detached: true,
+        windowsHide: true,
+      });
+      childPid = typeof child.pid === "number" && child.pid > 0 ? child.pid : undefined;
       const finish = (status: number, timedOutFlag: boolean, keepEscalation = false): void => {
         if (settled) return;
         settled = true;

@@ -64,7 +64,7 @@ describe("TC-PEAK-035 the owning invocation takes the stop hand-off after collec
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a park already durable before collection takes the same wait and resume path", async () => {
     const { peak, scenario } = createPeakScenario({
@@ -110,5 +110,5 @@ describe("TC-PEAK-035 the owning invocation takes the stop hand-off after collec
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

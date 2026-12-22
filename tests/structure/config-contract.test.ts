@@ -11,19 +11,21 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import {
+  catalogPaths,
   evidencePathViolations,
   FAST_TIER_STEP_IDS,
   GATE_CHAIN_STEP_IDS,
   GATE_SET_FAST,
   GATE_SET_FULL,
   GATE_STEP_TABLE,
+  gateTierPlan,
   generateConfigSchema,
   PRODUCTION_CATALOG,
-  gateTierPlan,
   resolveConfig,
   resolveVerifyEvidencePaths,
   resolveVerifyTiers,
 } from "@delivery-os/core";
+import { fileFacts } from "../fixtures/config/facts";
 
 describe("TC-CONFIG-023 pure root API and unchanged composition declaration", () => {
   test("root exports the one production resolver and canonical schema without a public config subpath", () => {
@@ -33,9 +35,12 @@ describe("TC-CONFIG-023 pure root API and unchanged composition declaration", ()
       "provider",
       "commit",
       "merge",
+      "landing",
       "harness",
       // GH-394 DM-5: the declarable tracker credential reference.
       "github",
+      // GH-336 DEC-01: the Jira credential reference and per-prefix workflow map.
+      "jira",
       "verify",
       // GH-435 DM-6: the command policy's per-repository allowlist.
       "commandPolicy",
@@ -124,10 +129,13 @@ describe("TC-BACKLOG-009 no configuration surface is added for the mapping or th
       "provider",
       "commit",
       "merge",
+      "landing",
       "harness",
       // GH-394 DM-5: the declarable tracker credential reference. The branch
       // carries the credential source key only — no adapter surface.
       "github",
+      // GH-336 DEC-01: the Jira credential reference and per-prefix workflow map.
+      "jira",
       "verify",
       // GH-435 DM-6: the command policy's per-repository allowlist.
       "commandPolicy",
@@ -360,5 +368,45 @@ describe("GH-568 PH-02-S00 characterization: delivered merge configuration branc
     // GH-568 PH-02-S01: the delivered keys stay unchanged before the additive
     // held-landing budget key, which defaults to 1800 seconds.
     expect(values["held-landing-budget"]).toBe(1800);
+  });
+});
+
+describe("GH-565 PH-02 characterization: landing.engine-owned configuration baseline", () => {
+  test("landing.engine-owned is a typed boolean defaulting false, invalid values refuse config.value.invalid and the key count is 157", () => {
+    expect(catalogPaths(PRODUCTION_CATALOG).length).toBe(157);
+    expect(Object.keys(PRODUCTION_CATALOG)).toContain("landing");
+    const landing = PRODUCTION_CATALOG.landing;
+    expect(landing.type).toBe("object");
+    if (landing.type !== "object") return;
+    expect(Object.keys(landing.fields)).toEqual(["engine-owned"]);
+    expect(landing.fields["engine-owned"]?.type).toBe("boolean");
+
+    const resolved = resolveConfig();
+    expect(resolved.ok).toBe(true);
+    if (resolved.ok) {
+      expect((resolved.value.values.landing as Record<string, unknown>)["engine-owned"]).toBe(
+        false,
+      );
+      expect(resolved.value.origins["landing.engine-owned"]).toMatchObject({ layer: "defaults" });
+    }
+    for (const value of [true, false] as const) {
+      const read = resolveConfig({
+        sources: [fileFacts("system", { landing: { "engine-owned": value } }, 3)],
+      });
+      expect(read.ok).toBe(true);
+      if (read.ok) {
+        expect((read.value.values.landing as Record<string, unknown>)["engine-owned"]).toBe(value);
+      }
+    }
+    for (const invalid of ["true", 1, null]) {
+      const refused = resolveConfig({
+        sources: [fileFacts("system", { landing: { "engine-owned": invalid } }, 3)],
+      });
+      expect(refused.ok, String(invalid)).toBe(false);
+      if (!refused.ok) {
+        expect(refused.error.code).toBe("config.value.invalid");
+        expect(refused.error).not.toHaveProperty("key");
+      }
+    }
   });
 });

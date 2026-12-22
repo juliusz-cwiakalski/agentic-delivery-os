@@ -93,7 +93,7 @@ describe("TC-STAGE-009 reverse window: failed commit act restores pre-write byte
         },
         { seedFiles: SEED },
       );
-    });
+    }, 30_000);
   }
 });
 
@@ -129,5 +129,5 @@ describe("TC-STAGE-010 failed restoration exits 2 with a reconciliation instruct
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });

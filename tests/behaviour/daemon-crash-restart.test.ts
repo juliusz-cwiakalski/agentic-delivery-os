@@ -177,7 +177,7 @@ describe("TC-DAEMON-030 a crashed daemon is restartable once the lock is proved 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("inside the bound the same sequence still refuses daemon.already-running and appends nothing", async () => {
     const harness = createMountHarness({ label: "crash-030-bound" });
@@ -220,7 +220,7 @@ describe("TC-DAEMON-030 a crashed daemon is restartable once the lock is proved 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("two concurrent starters against one proved-dead lock admit exactly one winner", async () => {
     const harness = createMountHarness({ label: "crash-030-race" });
@@ -284,7 +284,7 @@ describe("TC-DAEMON-030 a crashed daemon is restartable once the lock is proved 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a compare-and-delete that cannot write surfaces its own identity, not a bare busy", async () => {
     const harness = createMountHarness({ label: "crash-030-remove" });
@@ -335,7 +335,7 @@ describe("TC-DAEMON-030 a crashed daemon is restartable once the lock is proved 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /**

@@ -100,7 +100,7 @@ describe("TC-WATCHDOG-060 the surface never dispatches, spawns, kills, or superv
   test("the command module and adapter seam import no session/host/opencode surface", () => {
     expect(runSurfaceViolations(readFileSync(join(ROOT, COMMAND), "utf8"), COMMAND)).toEqual([]);
     expect(runSurfaceViolations(readFileSync(join(ROOT, SEAM), "utf8"), SEAM)).toEqual([]);
-  });
+  }, 30_000);
 
   test("the grammar has no run-oriented verbs", () => {
     for (const probe of WATCHDOG_PROBES) {
@@ -115,7 +115,7 @@ describe("TC-WATCHDOG-060 the surface never dispatches, spawns, kills, or superv
         "supervise",
       ]).not.toContain(probe);
     }
-  });
+  }, 30_000);
 
   test("a mutant command importing a session adapter fails the scanner", () => {
     const root = mkdtempSync(join(tmpdir(), "watchdog-runner-"));
@@ -129,5 +129,5 @@ describe("TC-WATCHDOG-060 the surface never dispatches, spawns, kills, or superv
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

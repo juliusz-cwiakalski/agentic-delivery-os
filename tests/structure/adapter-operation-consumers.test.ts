@@ -71,7 +71,7 @@ describe("TC-SYNC-009 the operation set and its three postures", () => {
     });
   });
 
-  test("EXPECTED_SEED_POSTURES reads github 11 supported / gitlab 6 supported and 5 gaps / jira 8 gaps", () => {
+  test("EXPECTED_SEED_POSTURES reads github 11 supported / gitlab 6 supported and 5 gaps / jira 4 supported and 7 gaps", () => {
     expect(EXPECTED_SEED_POSTURES.github.supported).toHaveLength(11);
     expect(EXPECTED_SEED_POSTURES.github.supported).toContain("close-milestone");
     expect(EXPECTED_SEED_POSTURES.github.supported).toContain("archive-tag");
@@ -80,8 +80,9 @@ describe("TC-SYNC-009 the operation set and its three postures", () => {
     expect(EXPECTED_SEED_POSTURES.gitlab.supported).toContain("archive-tag");
     expect(Object.keys(EXPECTED_SEED_POSTURES.gitlab.gapReasons)).toHaveLength(5);
     expect(EXPECTED_SEED_POSTURES.gitlab.gapReasons["close-milestone"]).toBe("plan-restriction");
-    expect(EXPECTED_SEED_POSTURES.jira.supported).toHaveLength(3);
-    expect(Object.keys(EXPECTED_SEED_POSTURES.jira.gapReasons)).toHaveLength(8);
+    expect(EXPECTED_SEED_POSTURES.jira.supported).toHaveLength(4);
+    expect(EXPECTED_SEED_POSTURES.jira.supported).toContain("write-comment");
+    expect(Object.keys(EXPECTED_SEED_POSTURES.jira.gapReasons)).toHaveLength(7);
     expect(EXPECTED_SEED_POSTURES.jira.gapReasons["close-milestone"]).toBe("provider-unsupported");
     expect(EXPECTED_SEED_POSTURES.jira.gapReasons["archive-tag"]).toBe("provider-unsupported");
   });

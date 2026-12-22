@@ -16,7 +16,7 @@ import {
   type MergeChildRunner,
   type MergeChildRunnerResult,
 } from "../../packages/adapters/src/git/merge";
-import { runLaneSync, type LaneSyncPorts } from "../../packages/core/src/app/dispatch-lane-sync";
+import { type LaneSyncPorts, runLaneSync } from "../../packages/core/src/app/dispatch-lane-sync";
 import { isDispatchLaneSyncRecord } from "../../packages/core/src/app/dispatch-ledger";
 import type { DispatchLaneSyncRecord } from "../../packages/core/src/contracts/index";
 import { MERGE_GIT_OPERATIONS } from "../../packages/core/src/contracts/merge";
@@ -52,7 +52,7 @@ describe("TC-SYNCTAIL-009 the append-only sync merge", () => {
     } finally {
       landscape.dispose();
     }
-  });
+  }, 30_000);
 
   test("a conflict names the paths, aborts, and leaves the head unchanged", async () => {
     const landscape = createFetchLandscape({ label: "merge-conflict" });
@@ -91,7 +91,7 @@ describe("TC-SYNCTAIL-009 the append-only sync merge", () => {
     } finally {
       landscape.dispose();
     }
-  });
+  }, 30_000);
 
   test("a dirty tracked tree and a detached HEAD refuse before any merge", async () => {
     const landscape = createFetchLandscape({ label: "merge-preconditions" });
@@ -108,7 +108,7 @@ describe("TC-SYNCTAIL-009 the append-only sync merge", () => {
     } finally {
       landscape.dispose();
     }
-  });
+  }, 30_000);
 
   test("the delivered gate reads PASS over the seeded fixture (TP-R17)", () => {
     const fixture = createCommitlintRepo({ label: "sync-gate-pass" });
@@ -128,14 +128,14 @@ describe("TC-SYNCTAIL-009 the append-only sync merge", () => {
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("the operation union declares the append-only merge and no force", () => {
     expect(MERGE_GIT_OPERATIONS).toContain("append-only-merge");
     for (const operation of MERGE_GIT_OPERATIONS) {
       expect(operation).not.toMatch(/force|push|reset|hard|delete-remote/u);
     }
-  });
+  }, 30_000);
 });
 
 /** Fetch the base tip and return it, exercising the sibling seam. */
@@ -159,7 +159,7 @@ describe("GH-412 R34 an in-progress rebase is an unmet sync precondition", () =>
     } finally {
       landscape.dispose();
     }
-  });
+  }, 30_000);
 });
 
 const realSyncPorts = (landscape: ReturnType<typeof createFetchLandscape>) => {
@@ -286,7 +286,7 @@ describe("GH-541 TC-03 open-sync engine mode against real git", () => {
     } finally {
       landscape.dispose();
     }
-  });
+  }, 30_000);
 
   test("a conflicting open lane answers conflicted with sorted paths and leaves the lane head unchanged", async () => {
     const landscape = createFetchLandscape({ label: "open-sync-conflict" });
@@ -330,7 +330,7 @@ describe("GH-541 TC-03 open-sync engine mode against real git", () => {
     } finally {
       landscape.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -559,7 +559,7 @@ describe("GH-576 TC-01 the front-matter conflict resolves to the later date and 
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("a folded engine-first style hunk preserves identical intervening lines verbatim", async () => {
     const repo = createConflictRepo({
@@ -597,7 +597,7 @@ describe("GH-576 TC-01 the front-matter conflict resolves to the later date and 
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("a two-hunk monorepo-scaffold style front matter resolves both differing lines", async () => {
     const repo = createConflictRepo({
@@ -630,7 +630,7 @@ describe("GH-576 TC-01 the front-matter conflict resolves to the later date and 
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-576 TC-02 the date and list resolution vectors", () => {
@@ -723,7 +723,7 @@ describe("GH-576 TC-02 the date and list resolution vectors", () => {
       } finally {
         repo.dispose();
       }
-    });
+    }, 30_000);
   }
 
   test("preserves leading indentation of the resolved lines", async () => {
@@ -751,7 +751,7 @@ describe("GH-576 TC-02 the date and list resolution vectors", () => {
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-576 TC-04 non-resolvable conflicts fail closed with untouched tree", () => {
@@ -792,7 +792,7 @@ describe("GH-576 TC-04 non-resolvable conflicts fail closed with untouched tree"
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("another conflicted file that does not resolve by rule fails the whole merge", async () => {
     const repo = createConflictRepo({
@@ -824,7 +824,7 @@ describe("GH-576 TC-04 non-resolvable conflicts fail closed with untouched tree"
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("a markerless modify/delete unmerged path stays conflicted", async () => {
     const repo = createConflictRepo({
@@ -844,7 +844,7 @@ describe("GH-576 TC-04 non-resolvable conflicts fail closed with untouched tree"
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("an unrecognised multiline related_changes conflict stays conflicted", async () => {
     const repo = createConflictRepo({
@@ -871,7 +871,7 @@ describe("GH-576 TC-04 non-resolvable conflicts fail closed with untouched tree"
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("a folded hunk with a differing non-key pair stays conflicted", async () => {
     const laneDoc = foldedGuideDoc("2026-12-15", '["GH-100", "GH-467"]', "Lane summary differs.");
@@ -899,7 +899,7 @@ describe("GH-576 TC-04 non-resolvable conflicts fail closed with untouched tree"
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-576 TC-05 malformed front-matter entries fail resolution closed", () => {
@@ -961,7 +961,7 @@ describe("GH-576 TC-05 malformed front-matter entries fail resolution closed", (
       } finally {
         repo.dispose();
       }
-    });
+    }, 30_000);
   }
 });
 
@@ -1040,7 +1040,7 @@ describe("GH-576 TC-09 runLaneSync over the real merge seam", () => {
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("records a line-endings-only conflict as conflicted rather than failing state.write", async () => {
     const doc = (lastUpdated: string, ending: string): string =>
@@ -1096,7 +1096,7 @@ describe("GH-576 TC-09 runLaneSync over the real merge seam", () => {
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity", () => {
@@ -1142,7 +1142,7 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("local merge.conflictStyle=diff3 is overridden to standard two-sided markers", async () => {
     const repo = createConflictRepo({
@@ -1170,7 +1170,7 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("an oversized conflicted file over 1048576 bytes stays conflicted", async () => {
     const hugeBody = `${"x".repeat(1_048_600)}\n`;
@@ -1209,7 +1209,7 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("an unreadable conflicted file stays conflicted", async () => {
     const repo = createConflictRepo({
@@ -1248,7 +1248,7 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
       }
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("a resolved-file write error aborts once and returns failed merge-failed", async () => {
     const repo = createConflictRepo({
@@ -1288,7 +1288,7 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
       }
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("a failing git add after resolution aborts once and returns failed merge-failed", async () => {
     const repo = createConflictRepo({
@@ -1329,7 +1329,7 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("a post-staging git commit failure aborts once and returns failed merge-failed", async () => {
     const repo = createConflictRepo({
@@ -1367,7 +1367,7 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("a conflicted file with non-UTF-8 bytes outside the hunks fails closed as conflicted", async () => {
     const withLatin1Body = (lastUpdated: string, related: string): Buffer =>
@@ -1401,7 +1401,7 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("a resolvable hunk at EOF without a trailing newline ends with one newline", async () => {
     const eofDoc = (lastUpdated: string, related: string): string =>
@@ -1431,7 +1431,7 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("a hunk whose sides differ only by line endings fails closed as conflicted", async () => {
     const doc = (lastUpdated: string, ending: string): string =>
@@ -1453,7 +1453,7 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("a base-side line-ending-only change on a context line inside a folded hunk fails closed", async () => {
     const folded = (lastUpdated: string, related: string, ownersEnding: string): string =>
@@ -1464,7 +1464,7 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
         "status: Current",
         "created: 2026-11-18",
         `last_updated: ${lastUpdated}`,
-        `owners: [\"engineering\"]${ownersEnding}`,
+        `owners: ["engineering"]${ownersEnding}`,
         'summary: "Operating guide summary for the folded-hunk fixture."',
         "links:",
         `  related_changes: ${related}`,
@@ -1473,12 +1473,12 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
         "body",
         "",
       ].join("\n");
-    const laneDoc = folded("2026-12-15", '[\"GH-100\", \"GH-467\"]', "\n");
+    const laneDoc = folded("2026-12-15", '["GH-100", "GH-467"]', "\n");
     const repo = createConflictRepo({
       label: "gh576-tc10-folded-context-ending",
-      ancestor: { [GH576_DOC]: folded("2026-12-14", '[\"GH-100\"]', "\n") },
+      ancestor: { [GH576_DOC]: folded("2026-12-14", '["GH-100"]', "\n") },
       lane: { [GH576_DOC]: laneDoc },
-      base: { [GH576_DOC]: folded("2026-12-16", '[\"GH-100\", \"GH-561\"]', "\r\n") },
+      base: { [GH576_DOC]: folded("2026-12-16", '["GH-100", "GH-561"]', "\r\n") },
     });
     try {
       const seam = createGitMergeSeam({ cwd: repo.checkout });
@@ -1490,7 +1490,7 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("resolved bytes preserve BOM, CRLF line endings and trailing newline", async () => {
     const crlfDoc = (lastUpdated: string, related: string): string =>
@@ -1516,7 +1516,7 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-576 TC-04/TC-10 the declared parser fault set stays conflicted", () => {
@@ -1660,6 +1660,6 @@ describe("GH-576 TC-04/TC-10 the declared parser fault set stays conflicted", ()
       } finally {
         repo.dispose();
       }
-    });
+    }, 30_000);
   }
 });

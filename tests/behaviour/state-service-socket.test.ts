@@ -166,13 +166,13 @@ describe("TC-13 local-only socket", () => {
       await transport.close();
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a socket path outside the host root is refused", () => {
     expect(() =>
       createNodeServiceTransport({ root: "/var/lib/jaiship", socketPath: "/tmp/elsewhere.sock" }),
     ).toThrow();
-  });
+  }, 30_000);
 });
 
 describe("AC-08 oversize encode and declared-length frames return a non-empty refusal frame", () => {
@@ -242,7 +242,7 @@ describe("AC-08 oversize encode and declared-length frames return a non-empty re
       expect(decoded.value.refusal.reason).toBe("frame-oversize");
       expect(decoded.value.refusal.detail).toContain(String(STATE_SERVICE_MAX_FRAME_BYTES));
     }
-  });
+  }, 30_000);
 
   test("an oversize declared length returns a non-empty frame-oversize refusal at lastRequestId + 1", () => {
     const backend = buildServiceBackend({
@@ -273,7 +273,7 @@ describe("AC-08 oversize encode and declared-length frames return a non-empty re
       expect(decoded.value.refusal.reason).toBe("frame-oversize");
       expect(decoded.value.refusal.detail).toContain(String(STATE_SERVICE_MAX_FRAME_BYTES));
     }
-  });
+  }, 30_000);
 
   test("a malformed JSON frame returns a non-empty frame-malformed refusal at lastRequestId + 1", () => {
     const backend = buildServiceBackend({
@@ -304,7 +304,7 @@ describe("AC-08 oversize encode and declared-length frames return a non-empty re
       expect(decoded.value.requestId).toBe(2);
       expect(decoded.value.refusal.reason).toBe("frame-malformed");
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-05 server emits a prompt deterministic refusal for oversize responses", () => {
@@ -386,7 +386,7 @@ describe("TC-05 server emits a prompt deterministic refusal for oversize respons
       await transport.close();
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("TC-05 an oversize declared length returns a non-empty frame-oversize refusal at lastRequestId + 1", () => {
     const edge = createMemoryEdge();
@@ -429,7 +429,7 @@ describe("TC-05 server emits a prompt deterministic refusal for oversize respons
       expect(decoded.value.refusal.reason).toBe("frame-oversize");
       expect(decoded.value.refusal.detail).toContain(String(STATE_SERVICE_MAX_FRAME_BYTES));
     }
-  });
+  }, 30_000);
 });
 
 /* -------------------------------------------------------------------------- */
@@ -671,5 +671,5 @@ describe("AC-01 a real Node client transport exchange delivers a reply larger th
       await child.exited;
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

@@ -21,22 +21,31 @@ const WORK_ITEM_REF = CLOSEOUT_WORK_ITEM_REF;
 const NOW_ISO = "2026-11-12T10:00:00Z";
 const NOW_MS = Date.parse(NOW_ISO);
 
-/** Count every whole-store read the hook performs through one injected store. */
+/** Count every whole-store and recent-tail read the hook performs through one injected store. */
 const countingStore = (store: StateStorePort) => {
   let reads = 0;
+  let recentReads = 0;
   const wrapped = new Proxy(store, {
     get(target, property) {
       if (property === "readRecords") {
-        return () => {
+        return (...args: Parameters<StateStorePort["readRecords"]>) => {
           reads += 1;
-          return target.readRecords();
+          return target.readRecords(...args);
+        };
+      }
+      if (property === "readRecentRecords") {
+        const reader = target.readRecentRecords;
+        if (reader === undefined) return undefined;
+        return (...args: Parameters<NonNullable<StateStorePort["readRecentRecords"]>>) => {
+          recentReads += 1;
+          return reader.apply(target, args);
         };
       }
       const value = Reflect.get(target, property, target);
       return typeof value === "function" ? value.bind(target) : value;
     },
   });
-  return { store: wrapped, reads: () => reads };
+  return { store: wrapped, reads: () => reads, recentReads: () => recentReads };
 };
 
 describe("TC-QLC-082 hook operation cost", () => {
@@ -121,10 +130,12 @@ describe("TC-QLC-082 the hook's read budget is pinned", () => {
     }
   });
 
-  test("the apply path performs the hook fold, lease read, and the removal's reads", () => {
+  test("the apply path with the pre-fence snapshot performs zero whole reads and at most two recent reads under the caller fence", () => {
     const harness = createQueueRemovalHarness({ label: "cost-apply-reads", apply: true });
     try {
       seedQueueEntry(harness, WORK_ITEM_REF);
+      const snapshot = harness.store.readRecords("queue.");
+      expect(snapshot.ok).toBe(true);
       const fence = harness.store.acquireFence("cost-apply-fence");
       expect(fence.ok).toBe(true);
       if (!fence.ok) return;
@@ -137,12 +148,14 @@ describe("TC-QLC-082 the hook's read budget is pinned", () => {
           recordedAt: NOW_ISO,
           nowMs: NOW_MS,
           handle: fence.value.handle,
+          snapshot,
         });
         expect(data).toEqual({ outcome: "removed", ref: WORK_ITEM_REF, reason: "landed" });
-        // Hook fold (2) + hook lease read (1) + removal body (10: pre-fold 2,
-        // in-fence fold 2, lease 1, parks 1, pre-append 1, verification 1,
-        // final fold 2).
-        expect(counting.reads()).toBe(13);
+        // Bounded under the held fence: zero whole-ledger readRecords calls,
+        // one queue reconciliation tail read and one post-append tail read.
+        expect(counting.reads()).toBe(0);
+        expect(counting.recentReads()).toBeLessThanOrEqual(2);
+        expect(counting.recentReads()).toBe(2);
       } finally {
         harness.store.releaseFence(fence.value.handle);
       }

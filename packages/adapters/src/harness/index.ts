@@ -27,6 +27,14 @@ export {
   type OpencodeIdentityViolation,
 } from "./opencode.js";
 export {
+  createOpencodeTranscriptReader,
+  type OpencodeTranscriptAbsence,
+  type OpencodeTranscriptOptions,
+  type OpencodeTranscriptReader,
+  type OpencodeTranscriptResult,
+  TRANSCRIPT_STATEMENT_LIMIT,
+} from "./opencode-transcript.js";
+export {
   HARNESS_REVIEW_DEFERRALS,
   type HarnessReviewDeferral,
 } from "./review-deferrals.js";
@@ -40,24 +48,24 @@ export {
   openHarnessStoreReadOnly,
 } from "./sqlite-loader.js";
 export {
-  createOpencodeTranscriptReader,
-  type OpencodeTranscriptAbsence,
-  type OpencodeTranscriptOptions,
-  type OpencodeTranscriptReader,
-  type OpencodeTranscriptResult,
-  TRANSCRIPT_STATEMENT_LIMIT,
-} from "./opencode-transcript.js";
-export {
+  CLAUDE_CONTEXT_TRACE_GRAMMAR,
+  type ClaudeContextTraceExtractor,
+  type ClaudeContextTraceInput,
   type ClaudeTelemetryExtractor,
   type ClaudeTelemetryOptions,
+  createClaudeContextTraceExtractor,
   createClaudeTelemetryExtractor,
   createNodeFileReader,
   type HarnessFileRead,
   type HarnessFileReader,
 } from "./telemetry-claude.js";
 export {
-  createOpencodeTelemetryExtractor,
+  createOpencodeContextTraceExtractor,
   createOpencodeSeatProjection,
+  createOpencodeTelemetryExtractor,
+  OPENCODE_CONTEXT_TRACE_GRAMMAR,
+  type OpencodeContextTraceExtractor,
+  type OpencodeContextTraceInput,
   type OpencodeTelemetryExtractor,
   type OpencodeTelemetryOptions,
 } from "./telemetry-opencode.js";

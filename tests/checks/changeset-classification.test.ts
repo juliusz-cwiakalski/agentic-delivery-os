@@ -37,7 +37,7 @@ describe("TC-CHGSET-001..005 every documentation-only class is exempt", () => {
       expect(result.classification, path).toBe("documentation-only");
       expect(result.releaseAffecting, path).toEqual([]);
     }
-  });
+  }, 30_000);
 
   test("TC-CHGSET-002 DOC-2 top-level prose is documentation-only", () => {
     for (const path of ["README.md", "AGENTS.md", "CLAUDE.md"]) {
@@ -45,7 +45,7 @@ describe("TC-CHGSET-001..005 every documentation-only class is exempt", () => {
     }
     // LICENSE matches no class and is release-affecting (TC-CHGSET-007).
     expect(mod.classifyPath("LICENSE")).toBe("release-affecting");
-  });
+  }, 30_000);
 
   test("TC-CHGSET-003 DOC-3 .ai/memory/** is documentation-only", () => {
     const doc3 = docRowsOf("DOC-3");
@@ -54,7 +54,7 @@ describe("TC-CHGSET-001..005 every documentation-only class is exempt", () => {
     // The DOC-3 class must not swallow `.ai/**`.
     expect(mod.classifyPath(".ai/rules/testing-strategy.md")).toBe("release-affecting");
     expect(mod.classifyPath(".ai/agent/pm-instructions.md")).toBe("release-affecting");
-  });
+  }, 30_000);
 
   test("TC-CHGSET-004 DOC-4 .changeset/** is documentation-only and is not itself an added changeset", () => {
     for (const path of [".changeset/x-minor.md", ".changeset/config.json"]) {
@@ -63,7 +63,7 @@ describe("TC-CHGSET-001..005 every documentation-only class is exempt", () => {
     const result = mod.classifyChangedPaths([".changeset/x-minor.md"], []);
     expect(result.classification).toBe("documentation-only");
     expect(result.changesetsAdded).toBe(0);
-  });
+  }, 30_000);
 
   test("TC-CHGSET-005 DOC-5 testkit-only is documentation-only", () => {
     for (const path of docRowsOf("DOC-5")) {
@@ -72,7 +72,7 @@ describe("TC-CHGSET-001..005 every documentation-only class is exempt", () => {
     // Prefix-segment exact: a `testkit` prefix that is not the directory is not exempt.
     expect(mod.classifyPath("packages/testkit-notes.md")).toBe("release-affecting");
     expect(mod.classifyPath("packages/testkit-adjacent/x.ts")).toBe("release-affecting");
-  });
+  }, 30_000);
 });
 
 describe("TC-CHGSET-006..009 release-affecting areas, unknown paths, deletions, renames", () => {
@@ -88,7 +88,7 @@ describe("TC-CHGSET-006..009 release-affecting areas, unknown paths, deletions, 
     }
     // The subset is deterministic: sorted, so it is independent of input order.
     expect([...result.releaseAffecting]).toEqual([...result.releaseAffecting].sort());
-  });
+  }, 30_000);
 
   test("TC-CHGSET-007 an unknown path is release-affecting", () => {
     const unknown = [
@@ -106,7 +106,7 @@ describe("TC-CHGSET-006..009 release-affecting areas, unknown paths, deletions, 
     expect(result.classification).toBe("release-affecting");
     expect(result.releaseAffecting).toHaveLength(unknown.length);
     for (const path of unknown) expect(result.releaseAffecting, path).toContain(path);
-  });
+  }, 30_000);
 
   test("TC-CHGSET-008 a deletion contributes one changed path and classifies like any other", () => {
     const repo = createReleaseRepo({
@@ -143,7 +143,7 @@ describe("TC-CHGSET-006..009 release-affecting areas, unknown paths, deletions, 
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("TC-CHGSET-009 a rename across the boundary is release-affecting through both endpoints", () => {
     const repo = createReleaseRepo({
@@ -196,7 +196,7 @@ describe("TC-CHGSET-006..009 release-affecting areas, unknown paths, deletions, 
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-CHGSET-010..012 mutation probes over the classifier", () => {
@@ -223,7 +223,7 @@ describe("TC-CHGSET-010..012 mutation probes over the classifier", () => {
     } finally {
       mutant.cleanup();
     }
-  });
+  }, 30_000);
 
   test("TC-CHGSET-011 the testkit exemption widened to packages/**, and DOC-1 widened to any `doc`, are caught", async () => {
     const widenedTestkit = makeClassificationMutant([
@@ -261,7 +261,7 @@ describe("TC-CHGSET-010..012 mutation probes over the classifier", () => {
     }
 
     expect(tableMismatches(mod, BOUNDARY_CASES)).toEqual([]);
-  });
+  }, 30_000);
 
   test("TC-CHGSET-012 a removed documentation class is caught, and only that class", async () => {
     const removals: readonly {
@@ -293,7 +293,7 @@ describe("TC-CHGSET-010..012 mutation probes over the classifier", () => {
       }
     }
     expect(tableMismatches(mod, BOUNDARY_CASES)).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-CHGSET-013 classification is independent of path order and duplicates", () => {
@@ -321,7 +321,7 @@ describe("TC-CHGSET-013 classification is independent of path order and duplicat
     }
     // Duplicates do not inflate the count the message prints.
     expect(first.releaseAffecting).toHaveLength(3);
-  });
+  }, 30_000);
 });
 
 describe("TC-CHGSET-080 the dependency and import floor", () => {
@@ -341,5 +341,5 @@ describe("TC-CHGSET-080 the dependency and import floor", () => {
       expect(specifier).not.toContain("dist/");
       expect(specifier).not.toContain("@delivery-os/");
     }
-  });
+  }, 30_000);
 });

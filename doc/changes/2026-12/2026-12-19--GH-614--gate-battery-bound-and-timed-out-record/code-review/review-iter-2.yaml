@@ -1,0 +1,168 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-614
+branch: fix/GH-614/gate-battery-bound-and-timed-out-record
+status: PASS
+round:
+  reader: reviewer
+  number: 2
+  verdict: pass
+  second_seat: none
+  second_seat_reason: the active flags are contract, thin-coverage, data and irreversible; no security flag
+summary: >-
+  Round 2 reviewed the round-1 remediation (code commit 7a1a9d00d, doc-syncer commit 6ca012526, contract
+  revision 112, head 105fdd333) against contract revision 112 and re-audited the full diff
+  f801a0648...105fdd333. No material finding stands: all eight round-1 open findings RFIND-23..28,31,32 are
+  verified addressed, the 13 runnable proofs are a fresh candidate PASS at 105fdd333 with available
+  tool-observed bodies, and every changed path is inside a declared phase path. Two non-material findings are
+  raised: RFIND-36 (code, useful) is the residual edge of the shell-syntax fallback — SHELL_BUILTINS omits ':' and
+  'compopt'/'coproc', so ': && pnpm test' spawns ':' directly and exits 127 with empty stderr; RFIND-37 (contract,
+  useful) records that contract revision 112 was not propagated for the timer-ceiling, step-drop payload bound and
+  shell-syntax fallback safeguards now in code and the current-truth spec docs. The plan audit is clean (12/12
+  steps done, phase evidence present, no scope deviation).
+criteria:
+  AC-01: PASS
+  AC-02: PASS
+  AC-03: PASS
+  AC-04: PASS
+  AC-05: PASS
+  AC-06: NOT_ESTABLISHED
+  AC-07: PASS
+  AC-08: PASS
+criteria_notes:
+  - >-
+    AC-01 PASS by PROOF-01 and PROOF-02 on the candidate; the resolver refuses configured bounds above 2 147 483 647
+    ms config.value.invalid, clamps adaptive bounds to the timer ceiling, and parses only green verdict-pass,
+    non-timed-out, positive finite elapsedMs records (failed, timed-out, legacy verdict-less and torn lines skipped).
+  - >-
+    AC-02 PASS by PROOF-03 and PROOF-04 on the candidate; the multi-process writer rehearsal now releases 6x100 bun
+    writers from a ready/go barrier and asserts maxConcurrent>=2 (12/12 sequential and 4/4 parallel-load runs pass),
+    every line parses as one complete verdict-bearing record with 600 unique elapsedMs values and the torn line is
+    skipped, and the shell-syntax cases fall back to one unchanged `bun run check` spawn.
+  - >-
+    AC-03 PASS by PROOF-05, PROOF-06 and PROOF-11 on the candidate; the non-green human renderer prints the header,
+    bound/origin, elapsed, timedOut=true marker when timed out, finished step lines and suite verdict/reason lines
+    while the machine error envelope keeps summary and detail.report; the gate.outcome payload shrinks reasons first
+    and then drops trailing steps to the longest prefix under 4096 B (probe: 24 of 80 steps, 4087 B, matching the
+    computed longest prefix) keeping gateSet/headSha/gates/elapsedMs.
+  - >-
+    AC-04 PASS by PROOF-07 and PROOF-10 and the existing suites; the repository's flat 21-step scripts.check still
+    spawns every step in order; gate identity, reason vocabulary, error table and merge battery unchanged.
+  - AC-05/AC-07/AC-08 PASS by PROOF-09, PROOF-11, PROOF-12, PROOF-13 and PROOF-14; doc-conformance, t5-current-truth,
+    capsule-contract, preflight-pass and acceptance suites all pass.
+  - >-
+    AC-06 NOT_ESTABLISHED: PROOF-08 cites the ts-aggregate gate, which obligation run cannot execute; the previous
+    round's reproduction was not green on causes outside the diff (RFIND-35) and the lifecycle gate outcome has not
+    been recorded yet. No new regression was found; this is left for the PM at quality_gates.
+obligations:
+  PROOF-01: PASS
+  PROOF-02: PASS
+  PROOF-03: PASS
+  PROOF-04: PASS
+  PROOF-05: PASS
+  PROOF-06: PASS
+  PROOF-07: PASS
+  PROOF-08: NOT_RUNNABLE_GATE_ONLY
+  PROOF-09: PASS
+  PROOF-10: PASS
+  PROOF-11: PASS
+  PROOF-12: PASS
+  PROOF-13: PASS
+  PROOF-14: PASS
+obligations_note: >-
+  jaiship obligation run GH-614 --leg candidate --id PROOF-01..07,09..14 at head 105fdd333 (tree b57c27b3): 13/13
+  PASS, bodies available (jaiship evidence show confirms trust tool-observed, body status available). An earlier
+  batch at the same head before `pnpm build` recorded ERROR unresolved-import for the test proofs (packages/*/dist
+  absent); the rerun after build recorded the 13 PASS events. The events were committed with the RFIND-36/37 raise
+  commits af9d13ff5 and 81009313f, so the evidence is one commit behind the current head and the PM should refresh
+  the candidate leg at the final head before quality_gates. PROOF-08 stays gate-only; the base leg for PROOF-11 was
+  recorded once earlier (FAIL assertion-failure, 10 pass / 2 fail of 12).
+plan_audit:
+  open_phases: []
+  evidence_missing: []
+  scope_deviation: []
+  notes:
+    - >-
+      step.done is recorded for all 12 declared steps (PH-01-S01, PH-02-S01..S04, PH-03-S01..S03, PH-04-S01..S02,
+      PH-05-S01..S02) and the pm-notes carry a per-phase entry naming the phase commit and test result.
+    - >-
+      Every changed path outside doc/changes/** (37 declared paths in the contract work section) is inside a declared
+      phase path; jaiship plan validate GH-614 answers valid (tier full, readyForDevelopment=true).
+test_execution:
+  suites: >-
+    bun test over 11 files (quality-gates-execution-evidence, verify-gates-output, verify-gates-persistence,
+    verify-gates-lifecycle, doc-conformance, t5-current-truth, capsule-contract, preflight-pass, acceptance,
+    operator-contract-invariance, verify-gates-suite-map-contract): 309 pass / 0 fail, 5838 expect() calls.
+  concurrency: >-
+    verify-gates-persistence 'start barrier' rehearsal: 1 pass 0 fail in 12/12 sequential and 4/4 parallel runs.
+  typecheck: pnpm typecheck exit 0; pnpm build exit 0.
+  lint: git diff --check clean; ./scripts/lint-commit-range.sh --base f801a0648 -> 215 commits, 0 offending, PASS.
+probes:
+  - >-
+    tmp/review-r2/probe-prod.ts: shell fallback covers 2>&1, pipe+glob, ||, CI= assignment, cd, $(), escaped quote,
+    quoted &&, FOO+= assignment, quoted args; ': && pnpm test' and 'compopt && pnpm test' do NOT fall back and spawn
+    ':' / 'compopt' directly; configured 2147483647 passes the timeout and 2147483648 is refused config.value.invalid
+    with zero spawns; parser returns [1000,4000] for seeded green/fail/timedOut/legacy/torn lines; file mode 0600,
+    directory mode 0700 under umask 0002.
+  - >-
+    tmp/review-r2/probe-handler.ts: timed-out human output prints header, boundMs/origin, elapsedMs, timedOut=true,
+    step lines and suite lines; non-timed-out failure omits timedOut=true and shows aggregate-check-failed; machine
+    envelope keeps summary and detail.report; gate.outcome payload 4087 B with 24/80 steps (expected longest prefix
+    24), violations []; handler refuses a readBound seam of 2147483648 config.value.invalid with zero spawns.
+  - >-
+    tmp/review-r2/probe-builtin.ts: createHostSpawnRunner(':', [], ...), ('compopt'), ('coproc') -> status 127,
+    empty stderr; 'true' and 'echo' -> status 0.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 1
+  info: 0
+materiality:
+  material: 0
+  useful: 2
+  cosmetic: 0
+findings:
+  - id: F-1
+    rfind: RFIND-36
+    severity: medium
+    confidence: high
+    materiality: useful
+    category: code
+    location: packages/cli/src/production.ts:3605
+    message: >-
+      SHELL_BUILTINS omits ':' (POSIX special builtin) and 'compopt'/'coproc', so ': && pnpm test' and
+      'compopt && pnpm test' are still split and spawned as literal executables instead of falling back to the
+      single unchanged spawn; the host runner returns status 127 with empty stderr, making a chain that the base
+      single shell spawn ran cleanly fail its first step with no diagnostic, while feature-verify-gates.md promises
+      fallback for a shell builtin first token. Residual edge of RFIND-24; the practical shell-syntax cases are
+      covered.
+    suggestion: >-
+      Add ':', 'compopt' and 'coproc' (and consider a conservative check for builtins with no external twin) to
+      SHELL_BUILTINS or the fallback condition, and add a test case for ': && pnpm test'.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-37
+    severity: low
+    confidence: high
+    materiality: useful
+    category: contract
+    location: doc/changes/2026-12/2026-12-19--GH-614--gate-battery-bound-and-timed-out-record/chg-GH-614-contract.yaml:36
+    message: >-
+      Contract revision 112 was not propagated for the code/doc safeguards added in 7a1a9d00d and 6ca012526:
+      API-1/DEC-01/PROOF-01 still say a configured positive integer is used as-is and only a non-positive-integer is
+      refused (code and feature-verify-gates.md/feature-config-layer.md now refuse values above the 2 147 483 647 ms
+      timer ceiling and clamp adaptive bounds), API-3/DEC-04 still describe payload sizing as reasons-only (code also
+      drops trailing steps to the longest fitting prefix under 4096 B), and API-4/DEC-03 omit the shell-syntax
+      single-spawn fallback.
+    suggestion: >-
+      Update the contract interfaces, decisions and PROOF-01 predicate to match the delivered and documented
+      timer-ceiling, step-drop and shell-syntax fallback behavior (or record the deviation as accepted).
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-20T09:40:00Z
+next_step: PROCEED

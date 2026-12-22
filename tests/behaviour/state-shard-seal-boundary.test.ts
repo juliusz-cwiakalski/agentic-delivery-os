@@ -19,10 +19,20 @@
  * behaviour, never on a missing fixture.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { CloseoutOperationRecord } from "../../packages/core/src/contracts/index";
-import { appendCloseoutOutcome, appendPhaseTransition } from "../../packages/core/src/state/index";
+import {
+  type CloseoutOperationRecord,
+  STATE_SCHEMA_VERSION,
+} from "../../packages/core/src/contracts/index";
+import {
+  appendCloseoutOutcome,
+  appendPhaseTransition,
+  createNodeStateEdge,
+  createStateStore,
+  type StateRuntimeEdge,
+  sealActiveSegment,
+} from "../../packages/core/src/state/index";
 import { buildRecord, serializeRecord } from "../../packages/core/src/state/ledger";
 import {
   acquire,
@@ -33,6 +43,7 @@ import {
   containsString,
   ensureHeader,
   groupLedgerPath,
+  identityFor,
   ledgerIn,
   makeRoot,
   manifestFiles,
@@ -51,6 +62,7 @@ import {
 
 const REF = "GH-487";
 const BOUND = 16_777_216;
+const SEAL_BOUNDARY_TEST_TIMEOUT_MS = 30_000;
 
 const CLOSEOUT_NAMES = [
   "transition-work-item",
@@ -156,7 +168,9 @@ const sealByCloseout = (
 };
 
 describe("AC-29 the seal-versus-frame boundary", () => {
-  test("a crossing append seals first and the record is written whole into the new segment", () => {
+  test("a crossing append seals first and the record is written whole into the new segment", {
+    timeout: SEAL_BOUNDARY_TEST_TIMEOUT_MS,
+  }, () => {
     const { root, store, handle } = openRoot("seal-crossing");
     try {
       const kind = "phase.transition";
@@ -196,7 +210,9 @@ describe("AC-29 the seal-versus-frame boundary", () => {
     }
   });
 
-  test("a crossing batch seals once and both records land whole in the new segment", () => {
+  test("a crossing batch seals once and both records land whole in the new segment", {
+    timeout: SEAL_BOUNDARY_TEST_TIMEOUT_MS,
+  }, () => {
     const { root, store, handle } = openRoot("seal-batch");
     try {
       const kind = "phase.transition";
@@ -240,7 +256,9 @@ describe("AC-29 the seal-versus-frame boundary", () => {
     }
   });
 
-  test("an exact-bound line lands as an empty segment's only frame", () => {
+  test("an exact-bound line lands as an empty segment's only frame", {
+    timeout: SEAL_BOUNDARY_TEST_TIMEOUT_MS,
+  }, () => {
     const { root, store, handle } = openRoot("seal-exact");
     try {
       const kind = "phase.transition";
@@ -277,7 +295,9 @@ describe("AC-29 the seal-versus-frame boundary", () => {
     }
   });
 
-  test("a line one byte over the bound is refused not_landed and grows no segment", () => {
+  test("a line one byte over the bound is refused not_landed and grows no segment", {
+    timeout: SEAL_BOUNDARY_TEST_TIMEOUT_MS,
+  }, () => {
     const { root, store, handle } = openRoot("seal-over");
     try {
       const kind = "phase.transition";
@@ -339,6 +359,159 @@ describe("AC-30 state verify checks a sealed segment and its manifest and refuse
       expect(`${digestTampered.stdout}${digestTampered.stderr}`).toMatch(/digest|manifest|torn/iu);
     } finally {
       removeRoot(root);
+    }
+  });
+});
+
+describe("GH-594 TC-03 retained TDR-0004 read boundary and sealed-shard memo reuse", () => {
+  const sealedFixture = (label: string) => {
+    const root = makeRoot(label);
+    const edge = createNodeStateEdge();
+    const shard = shardDirectory(root, REF);
+    mkdirSync(shard, { recursive: true, mode: 0o700 });
+    const header = `${JSON.stringify({ schemaVersion: STATE_SCHEMA_VERSION })}\n`;
+    writeFileSync(join(root, "header.default.json"), header, { mode: 0o600 });
+    writeFileSync(join(shard, "header.default.json"), header, { mode: 0o600 });
+    let sequence = 1;
+    for (let segment = 0; segment < 2; segment += 1) {
+      const records = [1, 2].map(() => {
+        const record = buildRecord(
+          "phase.transition",
+          `phase.transitions:${REF}:s${String(sequence)}`,
+          sequence,
+          { changeRef: REF },
+        );
+        sequence += 1;
+        return record;
+      });
+      writeLedger(join(shard, "ledger.default.jsonl"), records);
+      const sealed = sealActiveSegment({
+        edge,
+        storeDirectory: shard,
+        workspaceId: "default",
+        shard: REF,
+        reason: "bound",
+        schemaVersion: STATE_SCHEMA_VERSION,
+      });
+      if (!sealed.sealed) throw new Error("fixture: seal refused");
+    }
+    writeLedger(join(shard, "ledger.default.jsonl"), [
+      buildRecord("phase.transition", `phase.transitions:${REF}:active`, sequence, {
+        changeRef: REF,
+      }),
+    ]);
+    return { root, shard };
+  };
+
+  const recordingEdge = () => {
+    const base = createNodeStateEdge();
+    const reads: string[] = [];
+    const writes: string[] = [];
+    const edge: StateRuntimeEdge = {
+      ...base,
+      readText: (path) => {
+        reads.push(path);
+        return base.readText(path);
+      },
+      readTail: (path, maxBytes) => {
+        reads.push(path);
+        return base.readTail(path, maxBytes);
+      },
+      writeFile: (path, text) => {
+        writes.push(path);
+        base.writeFile(path, text);
+      },
+      renameFile: (from, to) => {
+        writes.push(to);
+        base.renameFile(from, to);
+      },
+      indexWrite: (path, rows, metadata) => {
+        writes.push(path);
+        base.indexWrite(path, rows, metadata);
+      },
+      indexAppend: (path, row, metadata) => {
+        writes.push(path);
+        base.indexAppend(path, row, metadata);
+      },
+      indexRemove: (path) => {
+        writes.push(path);
+        base.indexRemove(path);
+      },
+    };
+    return { edge, reads, writes };
+  };
+
+  test("a torn active tail is refused on hot read as state.store.torn naming path and position only; a sealed-shard keyed read rebuilds once and reuses the memo", () => {
+    const fixture = sealedFixture("gh594-sealed-boundary");
+    const tornFixture = sealedFixture("gh594-torn-boundary");
+    const tearFixture = sealedFixture("gh594-sealed-tear");
+    try {
+      const rec = recordingEdge();
+      const store = createStateStore(identityFor(fixture.root), {
+        driver: "sqlite",
+        edge: rec.edge,
+      });
+      const indexFile = join(fixture.shard, "index.default.sqlite");
+      expect(existsSync(indexFile)).toBe(false);
+      const first = store.readRecords(`phase.transitions:${REF}`);
+      expect(first.ok).toBe(true);
+      if (!first.ok) return;
+      expect(first.value.records).toHaveLength(5);
+      expect(rec.reads.filter((path) => path.includes("/archive/")).length).toBeGreaterThan(0);
+      expect(existsSync(indexFile)).toBe(true);
+      const indexBytes = readFileSync(indexFile);
+      const readCount = rec.reads.length;
+      const writeCount = rec.writes.length;
+      const second = store.readRecords(`phase.transitions:${REF}`);
+      expect(second.ok).toBe(true);
+      if (!second.ok) return;
+      expect(second.value.records).toEqual(first.value.records);
+      expect(rec.reads.slice(readCount).filter((path) => path.includes("/archive/"))).toEqual([]);
+      expect(rec.writes.slice(writeCount)).toEqual([]);
+      expect(readFileSync(indexFile)).toEqual(indexBytes);
+
+      const tornStore = createStateStore(identityFor(tornFixture.root), {
+        driver: "sqlite",
+        edge: createNodeStateEdge(),
+      });
+      const active = ledgerIn(tornFixture.shard);
+      if (active === undefined) return;
+      const canary = "gh594-torn-payload-canary";
+      writeFileSync(
+        active,
+        `${readFileSync(active, "utf8")}{"schemaVersion":"delivery.state.v1","payload":"${canary}`,
+        { mode: 0o600 },
+      );
+      const torn = tornStore.readRecords(`phase.transitions:${REF}`);
+      expect(torn.ok).toBe(false);
+      if (!torn.ok) {
+        expect(torn.error.code).toBe("state.store.torn");
+        expect(torn.error.location.path).toBe(active);
+        expect(typeof torn.error.location.record).toBe("number");
+        expect(torn.error.location.record).toBeGreaterThan(0);
+        expect(Object.keys(torn.error.location).sort()).toEqual(["path", "record"]);
+        const serialized = JSON.stringify(torn.error);
+        expect(serialized).not.toContain(canary);
+        expect(serialized).not.toContain("checksum");
+      }
+
+      const segment = archiveSegments(tearFixture.shard)[0];
+      if (segment === undefined) return;
+      tamperChecksumAt(segment, 1);
+      const tearStore = createStateStore(identityFor(tearFixture.root), {
+        driver: "sqlite",
+        edge: createNodeStateEdge(),
+      });
+      const tearRead = tearStore.readRecords(`phase.transitions:${REF}`);
+      expect(tearRead.ok).toBe(false);
+      if (!tearRead.ok) {
+        expect(tearRead.error.code).toBe("state.store.torn");
+        expect(typeof tearRead.error.location.record).toBe("number");
+      }
+    } finally {
+      removeRoot(fixture.root);
+      removeRoot(tornFixture.root);
+      removeRoot(tearFixture.root);
     }
   });
 });

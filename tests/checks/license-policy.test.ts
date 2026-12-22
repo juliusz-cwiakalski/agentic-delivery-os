@@ -267,7 +267,7 @@ describe("license registry policy", () => {
       expect(Array.isArray(entry.uses)).toBe(true);
       expect(typeof entry.verdict).toBe("string");
     }
-  });
+  }, 30_000);
 
   test("TC-LICREG-002 five families and the full Appendix A baseline are denied", () => {
     const registry = loadRegistry(ROOT);
@@ -308,7 +308,7 @@ describe("license registry policy", () => {
       expect(identifier).not.toContain("(");
       expect(identifier).not.toContain(")");
     }
-  });
+  }, 30_000);
 
   test("TC-LICREG-003 existing entries, uses, verdicts, and allow list are preserved", () => {
     // Snapshot instead of a base-diff: a diff against origin/main-tools only
@@ -333,7 +333,7 @@ describe("license registry policy", () => {
     );
     expect(delivered.scope).toEqual(snapshot.scope as never);
     expect(delivered.c2_determination).toEqual(snapshot.c2_determination as never);
-  });
+  }, 30_000);
 
   test("TC-LICREG-004 old, absent, and unsupported schema versions fail closed", () => {
     const schemaCases = casesIn("schema");
@@ -351,7 +351,7 @@ describe("license registry policy", () => {
     const restored = loadLive();
     setField(restored, "schema_version", 3);
     expect(validate(ROOT, restored)).toEqual([]);
-  });
+  }, 30_000);
 
   test("TC-LICREG-005 human-readable policy notes state the five policy claims", () => {
     const comments = commentBlock();
@@ -387,7 +387,7 @@ describe("license registry policy", () => {
     expect(comments).not.toContain("apache-2.0");
     expect(data).toContain("apache-2.0");
     expect(licenseCases.empty).toBe("");
-  });
+  }, 30_000);
 
   test("TC-LICREG-007 deny wins over allow for an allow-listed approved identifier", () => {
     const representatives = [
@@ -435,7 +435,7 @@ describe("license registry policy", () => {
         identifier,
       ).toBe(true);
     }
-  });
+  }, 30_000);
 
   test("TC-LICREG-008 allow/deny overlap is a registry policy failure on its own", () => {
     const minimal: Registry = {
@@ -500,7 +500,7 @@ describe("license registry policy", () => {
       ),
     ).toBe(true);
     expect(liveFailures.some((message) => message.includes("denied"))).toBe(true);
-  });
+  }, 30_000);
 
   test("TC-LICREG-011 missing, non-array, or empty deny list fails closed", () => {
     const presenceCases = casesIn("presence");
@@ -518,7 +518,7 @@ describe("license registry policy", () => {
     expect(
       validateRegistryPolicy(loadLive()).filter((message) => message.includes("deny_list")),
     ).toEqual([]);
-  });
+  }, 30_000);
 
   test("TC-LICREG-012 malformed, empty, duplicate, compound, and padded entries fail closed", () => {
     const malformedCases = casesIn("malformed");
@@ -554,7 +554,7 @@ describe("license registry policy", () => {
     );
     if (!extension) throw new Error("extension-valid-floor fixture case is missing");
     expect(validateRegistryPolicy(applyPolicyCase(loadLive(), extension))).toEqual([]);
-  });
+  }, 30_000);
 
   test("TC-LICREG-013 removing any Appendix A identifier fails closed", () => {
     const codeFloor = new Set(MANDATORY_DENIED_IDENTIFIERS);
@@ -622,7 +622,7 @@ describe("license registry policy", () => {
     expect(
       validateRegistryPolicy(control).filter((message) => message.includes("missing mandatory")),
     ).toEqual([]);
-  });
+  }, 30_000);
 
   test("TC-LICREG-024 the matrix is complete, registered, and non-vacuous", () => {
     const declaredClasses = new Set(policyCases.classes);
@@ -700,7 +700,7 @@ describe("license registry policy", () => {
     expect([...licenseCases.unknownReferences].sort()).toEqual(
       [...declaredUnknownReferences].sort(),
     );
-  });
+  }, 30_000);
 
   test("TC-LICREG-031 schema-v3 registry with a wrong scope fails closed", () => {
     expect(validate(ROOT, loadLive())).toEqual([]);
@@ -730,5 +730,5 @@ describe("license registry policy", () => {
     const restored = loadLive();
     setField(restored, "scope", CANONICAL_SCOPE);
     expect(validate(ROOT, restored)).toEqual([]);
-  });
+  }, 30_000);
 });

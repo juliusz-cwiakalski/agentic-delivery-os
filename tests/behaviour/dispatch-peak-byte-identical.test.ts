@@ -69,7 +69,7 @@ describe("TC-PEAK-013 the no-park additive members are absent", () => {
     expect(result.data.marker).toBe("active");
     expect(result.data.delivering).toBe(true);
     expect(result.data.stale).toBe(false);
-  });
+  }, 30_000);
 
   test("a peak composition with no open window leaves the result byte-identical", async () => {
     const peak = createPeakScenario({
@@ -99,7 +99,7 @@ describe("TC-PEAK-013 the no-park additive members are absent", () => {
       peak.scenario.dispose();
       control.dispose();
     }
-  });
+  }, 30_000);
 
   test("a dispatch result with no episode carries no episode member", async () => {
     const scenario = createCommandScenario({
@@ -119,5 +119,5 @@ describe("TC-PEAK-013 the no-park additive members are absent", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

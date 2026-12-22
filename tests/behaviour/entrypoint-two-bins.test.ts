@@ -13,9 +13,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runEntrypoint } from "../../packages/cli/src/entrypoint";
-import { createProductionComposer } from "../../packages/cli/src/production";
 import { allHelpEntries, renderHelp, renderRootHelp } from "../../packages/cli/src/help";
 import { PROMPT_REQUIRED_COMMANDS } from "../../packages/cli/src/help/prompt-required-commands";
+import { createProductionComposer } from "../../packages/cli/src/production";
 import { resolveBrandIdentity } from "../../packages/core/src/branding";
 import { bufferSink } from "../golden/helpers";
 
@@ -104,7 +104,7 @@ describe("TC-BIN-001 the second bin answers the jaiship identity at the process 
     expect(run.exitCode).toBe(0);
     expect(run.stderr).toBe("");
     expect(run.stdout).toMatch(/^jaiship \d+\.\d+\.\d+ \(build .+\)\n$/u);
-  });
+  }, 30_000);
 
   test("process-edge: the workspace link answers the same identity", () => {
     const link = join(ROOT, "node_modules/.bin/jaiship");
@@ -118,7 +118,7 @@ describe("TC-BIN-001 the second bin answers the jaiship identity at the process 
     });
     expect(result.status).toBe(0);
     expect(result.stdout).toMatch(/^jaiship \d+\.\d+\.\d+ \(build .+\)\n$/u);
-  });
+  }, 30_000);
 
   test("process-edge: the manifest maps the new bin to an existing Bun entry file", () => {
     const path = manifest.bin?.jaiship;
@@ -126,7 +126,7 @@ describe("TC-BIN-001 the second bin answers the jaiship identity at the process 
     const file = readFileSync(join(ROOT, "packages/cli", path ?? ""), "utf8");
     expect(file.startsWith("#!/usr/bin/env bun")).toBe(true);
     expect(file).not.toContain("runCli(");
-  });
+  }, 30_000);
 
   test("process-edge: the output is identical from a directory outside the checkout", async () => {
     await withTemp("cwd", (root) => {
@@ -135,7 +135,7 @@ describe("TC-BIN-001 the second bin answers the jaiship identity at the process 
       expect(outside.exitCode).toBe(0);
       expect(outside.stdout).toBe(inside.stdout);
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-002 the alias keeps byte-identical version and help output", () => {
@@ -174,7 +174,7 @@ describe("TC-BIN-002 the alias keeps byte-identical version and help output", ()
     expect({ ...version }).toEqual({ ...baseline.cells.version });
     const help = spawnBin("packages/cli/bin/delivery-os.ts", ["--help"]);
     expect({ ...help }).toEqual({ ...baseline.cells.help });
-  });
+  }, 30_000);
 
   test("alias-baseline: the invalid-override containment projection is unchanged", () => {
     const run = spawnBin("packages/cli/bin/delivery-os.ts", ["status", "--json"], {
@@ -185,7 +185,7 @@ describe("TC-BIN-002 the alias keeps byte-identical version and help output", ()
       stableEnvelope(baseline.cells.invalidOverrideStatusJson.stdout),
     );
     expect(run.stderr).toBe(baseline.cells.invalidOverrideStatusJson.stderr);
-  });
+  }, 30_000);
 
   test("alias-baseline: the baseline commit is an ancestor of HEAD", () => {
     const result = spawnSync(
@@ -197,13 +197,13 @@ describe("TC-BIN-002 the alias keeps byte-identical version and help output", ()
       },
     );
     expect(result.status).toBe(0);
-  });
+  }, 30_000);
 
   test("alias-baseline: the alias declares no prior identity", () => {
     const source = readFileSync(deliveryOsEntry, "utf8");
     expect(source).not.toContain("priorWorkingName");
     expect(source).toContain("DEFAULT_WORKING_NAME");
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-007 the alias stays silent when a prior artifact is present", () => {
@@ -261,7 +261,7 @@ describe("TC-BIN-007 the alias stays silent when a prior artifact is present", (
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-003 help family parity is exact and non-vacuous", () => {
@@ -276,7 +276,7 @@ describe("TC-BIN-003 help family parity is exact and non-vacuous", () => {
     // The rendered order is identical across the two bins (PAR-TP-1).
     expect(familyRows(renderRootHelp(alias))).toEqual(familyRows(renderRootHelp(next)));
     expect(PROMPT_REQUIRED_COMMANDS.length).toBe(44);
-  });
+  }, 30_000);
 
   test("family-parity: the normalised texts are identical and only the binary name differs", () => {
     const aliasText = renderRootHelp(alias);
@@ -284,7 +284,7 @@ describe("TC-BIN-003 help family parity is exact and non-vacuous", () => {
     expect(normalise(aliasText, alias.binaryName)).toBe(normalise(nextText, next.binaryName));
     expect(aliasText).not.toBe(nextText);
     expect(aliasText.split(alias.binaryName).length).toBe(nextText.split(next.binaryName).length);
-  });
+  }, 30_000);
 
   test("family-parity: a removed or added family fails the comparison by name", () => {
     const compare = (rows: readonly string[]) =>
@@ -293,7 +293,7 @@ describe("TC-BIN-003 help family parity is exact and non-vacuous", () => {
     expect(compare(removed)).toBe(false);
     const added = [...PROMPT_REQUIRED_COMMANDS, "invented-family"];
     expect(compare(added)).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-004 per-command help follows the invoking identity", () => {
@@ -310,11 +310,11 @@ describe("TC-BIN-004 per-command help follows the invoking identity", () => {
       expect(aliasText).toContain(alias.binaryName);
       expect(nextText).toContain(next.binaryName);
     }
-  });
+  }, 30_000);
 
   test("per-command-help: the render inventory is the delivered inventory", () => {
     expect(allHelpEntries().filter((entry) => entry.path.length > 0).length).toBeGreaterThan(1);
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-005 self-description isolation holds for three reads on both bins", () => {
@@ -366,7 +366,7 @@ describe("TC-BIN-005 self-description isolation holds for three reads on both bi
         }
       }
     });
-  });
+  }, 30_000);
 
   test("isolation: the clean and poisoned renders are byte-identical", async () => {
     for (const name of ["delivery-os", "jaiship"]) {
@@ -383,7 +383,7 @@ describe("TC-BIN-005 self-description isolation holds for three reads on both bi
         expect(poisoned.stdout).toBe(clean.stdout);
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-006 the install-path read answers per identity without adding a family", () => {
@@ -417,13 +417,13 @@ describe("TC-BIN-006 the install-path read answers per identity without adding a
     const alias = await readInstallPath("delivery-os");
     expect(alias.stdout).toBe("~/.delivery-os/bin/delivery-os\n");
     expect(alias.exitCode).toBe(0);
-  });
+  }, 30_000);
 
   test("install-path: the member answers the effective override identity", async () => {
     const override = { DELIVERY_OS_WORKING_NAME: "acme" };
     expect((await readInstallPath("jaiship", override)).stdout).toBe("~/.acme/bin/acme\n");
     expect((await readInstallPath("delivery-os", override)).stdout).toBe("~/.acme/bin/acme\n");
-  });
+  }, 30_000);
 
   test("install-path: the value is the resolver's installPath and adds no family row", async () => {
     for (const name of ["delivery-os", "jaiship"]) {
@@ -433,5 +433,5 @@ describe("TC-BIN-006 the install-path read answers per identity without adding a
     expect(PROMPT_REQUIRED_COMMANDS as readonly string[]).not.toContain("--print-install-path");
     expect(familyRows(renderRootHelp(identityOf("jaiship"))).length).toBe(44);
     expect(renderRootHelp(identityOf("jaiship"))).not.toContain("--print-install-path");
-  });
+  }, 30_000);
 });

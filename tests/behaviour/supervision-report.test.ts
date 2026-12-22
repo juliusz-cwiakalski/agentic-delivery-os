@@ -65,7 +65,7 @@ describe("TC-SUP-001 the seed reports one lane's ref, heartbeat, and holder", ()
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SUP-004 the report shape is total over every population", () => {
@@ -99,7 +99,7 @@ describe("TC-SUP-004 the report shape is total over every population", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("a many-lane scope keeps the member set and derives per-lane heartbeats and counts", async () => {
     const harness = createSupervisionHarness({ label: "shape-many" });
@@ -139,5 +139,5 @@ describe("TC-SUP-004 the report shape is total over every population", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });

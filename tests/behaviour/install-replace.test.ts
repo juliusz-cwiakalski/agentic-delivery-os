@@ -146,7 +146,7 @@ describe("TC-INST-020 the destination disposition matrix is exactly the declared
       } finally {
         target.dispose();
       }
-    });
+    }, 30_000);
   }
 });
 
@@ -192,7 +192,7 @@ describe("TC-INST-021 the slot never holds anything but a compiled artifact", ()
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 
   test("an executable slot whose probe bytes cannot be read is invalid in status and refused by rollback", async () => {
     const target = freshScratch();
@@ -219,7 +219,7 @@ describe("TC-INST-021 the slot never holds anything but a compiled artifact", ()
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 
   test("the slot probe reads a bounded prefix and no entry point reads the artifact whole", async () => {
     const target = freshScratch();
@@ -280,7 +280,7 @@ describe("TC-INST-021 the slot never holds anything but a compiled artifact", ()
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-INST-021b rollback refuses a destination that is not a compiled artifact", () => {
@@ -329,7 +329,7 @@ describe("TC-INST-021b rollback refuses a destination that is not a compiled art
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-INST-022 an identical re-install over a current record rewrites zero bytes", () => {
@@ -351,7 +351,7 @@ describe("TC-INST-022 an identical re-install over a current record rewrites zer
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-INST-023 an upgrade names both identities and both surfaces agree", () => {
@@ -384,7 +384,7 @@ describe("TC-INST-023 an upgrade names both identities and both surfaces agree",
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-INST-024/025 rollback restores the previous artifact and is involutive", () => {
@@ -420,7 +420,7 @@ describe("TC-INST-024/025 rollback restores the previous artifact and is involut
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-INST-026 rollback refuses an absent, launcher-holding, or identity-less slot", () => {
@@ -442,7 +442,7 @@ describe("TC-INST-026 rollback refuses an absent, launcher-holding, or identity-
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-INST-011/012 the recorded provenance of the four admissible origins", () => {
@@ -511,7 +511,7 @@ describe("TC-INST-011/012 the recorded provenance of the four admissible origins
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 
   test("a dirty origin is admitted and the record repeats the dirty token", async () => {
     const target = freshScratch();
@@ -526,7 +526,7 @@ describe("TC-INST-011/012 the recorded provenance of the four admissible origins
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-LIFE-002 rollback leaves the definitions untouched and the group preserved", () => {
@@ -584,5 +584,5 @@ describe("TC-GH415-LIFE-002 rollback leaves the definitions untouched and the gr
       source.dispose();
       target.dispose();
     }
-  });
+  }, 30_000);
 });

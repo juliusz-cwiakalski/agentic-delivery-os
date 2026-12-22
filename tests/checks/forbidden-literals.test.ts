@@ -62,7 +62,7 @@ describe("delivered state", () => {
       "scriptSurface",
       "userFacingDocs",
     ]);
-  });
+  }, 30_000);
 
   test("the registry is baseline-anchored and exactly shaped", () => {
     const registry = liveRegistry();
@@ -74,13 +74,13 @@ describe("delivered state", () => {
     if (existsSync(join(ROOT, DRILL))) {
       expect(registry.registered).toContain(DRILL);
     }
-  });
+  }, 30_000);
 
   test("the scan is read-only over the live tree", () => {
     const before = git(ROOT, ["status", "--porcelain"]);
     scan(ROOT);
     expect(git(ROOT, ["status", "--porcelain"])).toBe(before);
-  });
+  }, 30_000);
 });
 
 describe("per-class failing mutations", () => {
@@ -91,7 +91,7 @@ describe("per-class failing mutations", () => {
     const outcome = scan(repo.root);
     expect(violationsFor(outcome, "packages/core/src/domain/bad.ts")).toContain("ados");
     rmSync(repo.root, { recursive: true, force: true });
-  });
+  }, 30_000);
 
   test("root manifest", () => {
     const repo = createTempRepo();
@@ -102,7 +102,7 @@ describe("per-class failing mutations", () => {
     const outcome = scan(repo.root);
     expect(violationsFor(outcome, "package.json")).toContain("ados");
     rmSync(repo.root, { recursive: true, force: true });
-  });
+  }, 30_000);
 
   test("root workspace file", () => {
     const repo = createTempRepo();
@@ -111,7 +111,7 @@ describe("per-class failing mutations", () => {
     const outcome = scan(repo.root);
     expect(violationsFor(outcome, "tsconfig.base.json")).toContain("ADOS_");
     rmSync(repo.root, { recursive: true, force: true });
-  });
+  }, 30_000);
 
   test("ignore rules", () => {
     const repo = createTempRepo();
@@ -122,7 +122,7 @@ describe("per-class failing mutations", () => {
     const outcome = scan(repo.root);
     expect(violationsFor(outcome, ".gitignore")).toContain("~/.ados");
     rmSync(repo.root, { recursive: true, force: true });
-  });
+  }, 30_000);
 
   test("registered user-facing doc added after the baseline", () => {
     const repo = createTempRepo();
@@ -131,7 +131,7 @@ describe("per-class failing mutations", () => {
     const outcome = scan(repo.root);
     expect(violationsFor(outcome, DRILL)).toContain("ados");
     rmSync(repo.root, { recursive: true, force: true });
-  });
+  }, 30_000);
 
   test("an unregistered doc absent at the baseline fails the meta-check", () => {
     const repo = createTempRepo();
@@ -144,7 +144,7 @@ describe("per-class failing mutations", () => {
       ),
     ).toBe(true);
     rmSync(repo.root, { recursive: true, force: true });
-  });
+  }, 30_000);
 
   test("all violations are reported in one run", () => {
     const repo = createTempRepo();
@@ -160,7 +160,7 @@ describe("per-class failing mutations", () => {
     expect(files).toContain("package.json");
     expect(files).toContain(".gitignore");
     rmSync(repo.root, { recursive: true, force: true });
-  });
+  }, 30_000);
 
   test("a shallow clone fails closed on an unreachable baseline", () => {
     const repo = createTempRepo();
@@ -175,7 +175,7 @@ describe("per-class failing mutations", () => {
     expect(outcome.failures.some((message) => message.includes("corpusBaseline"))).toBe(true);
     rmSync(parent, { recursive: true, force: true });
     rmSync(repo.root, { recursive: true, force: true });
-  });
+  }, 30_000);
 });
 
 describe("matching semantics", () => {
@@ -185,20 +185,20 @@ describe("matching semantics", () => {
     for (const entry of corpus("true-positives")) {
       expect(matchSeedLiteral(entry, seeds)).toBeDefined();
     }
-  });
+  }, 30_000);
 
   test("false-positive corpus all miss", () => {
     for (const entry of corpus("false-positives")) {
       expect(matchSeedLiteral(entry, seeds)).toBeUndefined();
     }
-  });
+  }, 30_000);
 
   test("case-insensitive forms report a seed literal", () => {
     expect(matchSeedLiteral("ADOS_HOME", seeds)).toBe("ADOS_");
     expect(matchSeedLiteral("ados_home", seeds)).toBeDefined();
     expect(seeds).toContain(matchSeedLiteral("ADOS_HOME", seeds) as string);
     expect(seeds).toContain(matchSeedLiteral("ados_home", seeds) as string);
-  });
+  }, 30_000);
 
   test("the corpus is not vacuous", () => {
     const directory = mkdtempSync(join(tmpdir(), "forbidden-corpus-"));
@@ -208,11 +208,11 @@ describe("matching semantics", () => {
     const failures = mutated.filter((entry) => matchSeedLiteral(entry, seeds) === undefined);
     expect(failures).toEqual(["shadow"]);
     rmSync(directory, { recursive: true, force: true });
-  });
+  }, 30_000);
 
   test("a lowercase embedded identifier is the reserved non-match (RSK-2)", () => {
     expect(matchSeedLiteral("myados", seeds)).toBeUndefined();
-  });
+  }, 30_000);
 });
 
 describe("prior-namespace matching corpora", () => {
@@ -223,20 +223,20 @@ describe("prior-namespace matching corpora", () => {
     for (const entry of priorCorpus("true-positives")) {
       expect(matchPriorNamespaceLiteral(entry, block)).toBeDefined();
     }
-  });
+  }, 30_000);
 
   test("false-positive prior rows all miss", () => {
     for (const entry of priorCorpus("false-positives")) {
       expect(matchPriorNamespaceLiteral(entry, block)).toBeUndefined();
     }
-  });
+  }, 30_000);
 
   test("the prior corpus is not vacuous", () => {
     const misses = [...priorCorpus("true-positives"), "shadow"].filter(
       (entry) => matchPriorNamespaceLiteral(entry, block) === undefined,
     );
     expect(misses).toEqual(["shadow"]);
-  });
+  }, 30_000);
 });
 
 describe("allowlist exactness", () => {
@@ -257,7 +257,7 @@ describe("allowlist exactness", () => {
     const masked = scan(repo.root);
     expect(violationsFor(masked, "packages/core/src/domain/bad.ts")).toContain("ados");
     rmSync(repo.root, { recursive: true, force: true });
-  });
+  }, 30_000);
 
   test("a header line is exempt but a body line still fails", () => {
     const repo = createTempRepo();
@@ -271,7 +271,7 @@ describe("allowlist exactness", () => {
     });
     expect(violationsFor(scan(repo.root), "packages/core/src/domain/index.ts")).toContain("ados");
     rmSync(repo.root, { recursive: true, force: true });
-  });
+  }, 30_000);
 
   test("registry-shape mutations fail closed", () => {
     const sixthAllowlist = liveRegistry();
@@ -311,7 +311,7 @@ describe("allowlist exactness", () => {
     expect(
       validateRegistryShape(missingPrior).some((message) => message.includes("priorNamespace")),
     ).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("docs-scope lifetime", () => {
@@ -403,7 +403,7 @@ describe("docs-scope lifetime", () => {
 
     expect(git(ROOT, ["status", "--porcelain"])).toBe(liveStatusBefore);
     rmSync(repo.root, { recursive: true, force: true });
-  });
+  }, 30_000);
 });
 
 describe("TC-GH223-013 audit identity seam carries no product token", () => {
@@ -426,7 +426,7 @@ describe("TC-GH223-013 audit identity seam carries no product token", () => {
         expect(text.includes(seed), `${file}: ${seed}`).toBe(false);
       }
     }
-  });
+  }, 30_000);
 
   test("the live scan includes the new audit files with zero violations", () => {
     const outcome = scan(ROOT);
@@ -434,7 +434,7 @@ describe("TC-GH223-013 audit identity seam carries no product token", () => {
       violation.file.includes("audit"),
     );
     expect(auditViolations).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-DOCTOR-023 doctor source carries no product literal", () => {
@@ -447,7 +447,7 @@ describe("TC-DOCTOR-023 doctor source carries no product literal", () => {
       expect(matchSeedLiteral(readFileSync(join(ROOT, source), "utf8"), ["ados"])).toBeFalsy();
       expect(matchSeedLiteral(readFileSync(join(ROOT, source), "utf8"), ["ADOS_"])).toBeFalsy();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ECON-084 the economics surface is brand- and privacy-conformant", () => {
@@ -466,7 +466,7 @@ describe("TC-ECON-084 the economics surface is brand- and privacy-conformant", (
       const text = readFileSync(join(ROOT, file), "utf8");
       expect(matchSeedLiteral(text, liveRegistry().seedLiterals), file).toBeUndefined();
     }
-  });
+  }, 30_000);
 
   test("a seeded product literal in a new module fails naming file and token", () => {
     const repo = createTempRepo();
@@ -477,7 +477,7 @@ describe("TC-ECON-084 the economics surface is brand- and privacy-conformant", (
     const outcome = scan(repo.root);
     expect(violationsFor(outcome, "packages/core/src/domain/economics-probe.ts")).toContain("ados");
     rmSync(repo.root, { recursive: true, force: true });
-  });
+  }, 30_000);
 
   test("the live scan includes the economics modules with zero violations", () => {
     const outcome = scan(ROOT);
@@ -485,7 +485,7 @@ describe("TC-ECON-084 the economics surface is brand- and privacy-conformant", (
     for (const file of ECONOMICS_MODULES) {
       expect(outcome.violations.filter((violation) => violation.file === file)).toEqual([]);
     }
-  });
+  }, 30_000);
 
   test("refusal and record payloads carry counts and refs only, never a content canary", async () => {
     const { formatStallEvidence, formatBudgetEvidence, formatUneconomicalEvidence } = await import(
@@ -514,5 +514,5 @@ describe("TC-ECON-084 the economics surface is brand- and privacy-conformant", (
       expect(corpus).not.toContain(canary);
     }
     expect(corpus).toContain("economics/GH-235");
-  });
+  }, 30_000);
 });

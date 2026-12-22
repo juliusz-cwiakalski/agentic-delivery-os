@@ -218,7 +218,7 @@ describe("TC-COMPOSE-458 the blockers change arm runs over the production compos
     });
     expect(typeof question?.askedAt).toBe("string");
     expect(listData.ranked).toEqual([{ list: "questions", ref: 1 }]);
-  });
+  }, 30_000);
 
   test("an identical publish replays at revision 1 with an unchanged HEAD", async () => {
     const composition = await buildComposition();
@@ -234,7 +234,7 @@ describe("TC-COMPOSE-458 the blockers change arm runs over the production compos
     expect(data.revision).toBe(1);
     expect(headOf(composition)).toBe(headAfterFirst);
     expect(readFileSync(join(composition.root, OPEN_ITEMS), "utf8")).toBe(bytesAfterFirst);
-  });
+  }, 30_000);
 
   test("an untracked stray outside the declared scope is not staged while the in-scope file lands", async () => {
     const composition = await buildComposition();
@@ -253,5 +253,5 @@ describe("TC-COMPOSE-458 the blockers change arm runs over the production compos
     expect(stored).toContain("confirm the deployment owner before the release");
     // The stray stays untracked and was never staged.
     expect(git(composition.root, ["status", "--porcelain"]).trim()).toBe("?? stray.txt");
-  });
+  }, 30_000);
 });

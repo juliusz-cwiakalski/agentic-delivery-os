@@ -60,7 +60,7 @@ describe("TC-MSG the last-message read", () => {
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-MSG-002 the answer is the assistant text, never the envelope's synthesized lastMessage", async () => {
     const transcript = createTranscriptDouble({ messages: { "ses-final": FINAL } });
@@ -84,7 +84,7 @@ describe("TC-MSG the last-message read", () => {
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-MSG-003 an active lane answers its latest assistant text with final=false", async () => {
     const transcript = createTranscriptDouble({ messages: { "ses-live": PARTIAL } });
@@ -107,7 +107,7 @@ describe("TC-MSG the last-message read", () => {
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-MSG-004 no lane answers no-lane at exit 1 with a null message", async () => {
     const transcript = createTranscriptDouble({ messages: { "ses-x": FINAL } });
@@ -131,7 +131,7 @@ describe("TC-MSG the last-message read", () => {
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-MSG-005 the closed ladder answers capability-gap, session-unknown, no-message and unreadable", async () => {
     // (a) A Claude lane whose harness declares the gap: the seam is never called.
@@ -221,7 +221,7 @@ describe("TC-MSG the last-message read", () => {
         h.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("TC-MSG-006 an unreadable lane store refuses its typed identity instead of a closed reason", async () => {
     const transcript = createTranscriptDouble({ messages: { "ses-x": FINAL } });
@@ -240,7 +240,7 @@ describe("TC-MSG the last-message read", () => {
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-MSG-007 a message read performs zero session operations and starts zero processes", async () => {
     const transcript = createTranscriptDouble({ messages: { "ses-final": FINAL } });
@@ -263,7 +263,7 @@ describe("TC-MSG the last-message read", () => {
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-MSG-009 the ladder is ordered: an earlier rung wins when two conditions hold", async () => {
     // (a) capability-gap beats session-unknown for a Claude lane.
@@ -309,7 +309,7 @@ describe("TC-MSG the last-message read", () => {
         h.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("TC-MSG-011 the environment-seeded credential reaches the operator runtime and is redacted before the cut", async () => {
     // The credential arrives ONLY through the injected environment: no
@@ -357,5 +357,5 @@ describe("TC-MSG the last-message read", () => {
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 });

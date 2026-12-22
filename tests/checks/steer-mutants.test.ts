@@ -50,7 +50,7 @@ describe("TC-STEER-008 schema-fork mutation arms", () => {
     const filing = validateSteerSend({ text: "a note", kind: "steer" });
     expect(filing.ok).toBe(false);
     if (!filing.ok) expect(filing.field).toBe("kind");
-  });
+  }, 30_000);
 
   test("an owner-specific record field is rejected naming the field", () => {
     const forked = { ...messageOf(), ownerNoteId: "note-1" };
@@ -68,7 +68,7 @@ describe("TC-STEER-008 schema-fork mutation arms", () => {
       kind: "ask",
     });
     expect(validateSteerMessage(nonOwner).ok).toBe(true);
-  });
+  }, 30_000);
 
   test("legitimate shared-vocabulary growth keeps the subset check green but filing refused", () => {
     const grownKinds = [...STEER_KINDS, "broadcast"];
@@ -85,7 +85,7 @@ describe("TC-STEER-008 schema-fork mutation arms", () => {
     // but not conflated.
     expect(validateSteerSend({ text: "a note", kind: "notify" }).ok).toBe(false);
     expect(validateSteerMessage(messageOf({ kind: "notify" })).ok).toBe(true);
-  });
+  }, 30_000);
 
   test("the fork detector is non-vacuous: the unmutated tree passes both assertions", () => {
     expect(validateSteerMessage(messageOf()).ok).toBe(true);
@@ -95,7 +95,7 @@ describe("TC-STEER-008 schema-fork mutation arms", () => {
     expect(source).toContain("STEER_KINDS");
     // No duplicate literal copy of the shared kind vocabulary exists.
     expect(source.match(/"ask",\s*"answer",\s*"notify"/gu)?.length ?? 0).toBe(1);
-  });
+  }, 30_000);
 });
 
 describe("TC-STEER-074/075/076 registration arms", () => {
@@ -128,7 +128,7 @@ describe("TC-STEER-074/075/076 registration arms", () => {
     for (const code of STEER_CODES) expect(source).toContain(`"${code}"`);
     expect(source).not.toContain('startsWith("steer.")');
     expect(source).not.toMatch(/steer\.\*/u);
-  });
+  }, 30_000);
 
   test("a fourth steer row without an allowlist entry is rejected naming the code", async () => {
     const { runSyncCheck } = await import("../../scripts/checks/error-table-sync");
@@ -146,7 +146,7 @@ describe("TC-STEER-074/075/076 registration arms", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a near-miss two-segment steer code is rejected by the checker", async () => {
     const { runSyncCheck } = await import("../../scripts/checks/error-table-sync");
@@ -165,7 +165,7 @@ describe("TC-STEER-074/075/076 registration arms", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("omitting one steer code from the checker copy fails naming the disagreement", async () => {
     const root = makeTree();
@@ -181,7 +181,7 @@ describe("TC-STEER-074/075/076 registration arms", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a stale non-mirror count pin is detected by the live scan", () => {
     const files = [
@@ -194,7 +194,7 @@ describe("TC-STEER-074/075/076 registration arms", () => {
       expect(text).not.toContain("BASELINE_ROWS.length + 106");
       expect(text).not.toMatch(/toHaveLength\(140\)/u);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-STEER-060/062/063/096 mounting arms", () => {
@@ -234,7 +234,7 @@ describe("TC-STEER-060/062/063/096 mounting arms", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a page stripped of --version fails naming the steer page", async () => {
     const { runHelpGuideCoverage } = await import("../../scripts/checks/help-guide-coverage");
@@ -249,7 +249,7 @@ describe("TC-STEER-060/062/063/096 mounting arms", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a prompt-set entry without the composition is refused naming steer", async () => {
     const { selectPromptRequiredProgram } = await import("../../packages/cli/src/entrypoint");
@@ -264,14 +264,14 @@ describe("TC-STEER-060/062/063/096 mounting arms", () => {
       ]),
     );
     expect(() => selectPromptRequiredProgram({ commands: withoutSteer })).toThrow(/steer/u);
-  });
+  }, 30_000);
 
   test("the mounted family is advertised in root help and has a family help entry", async () => {
     const { allHelpEntries, renderRootHelp } = await import("../../packages/cli/src/help");
     const { SYNTHETIC_BRAND } = await import("../golden/helpers");
     expect(allHelpEntries().some((entry) => entry.path[0] === "steer")).toBe(true);
     expect(renderRootHelp(SYNTHETIC_BRAND)).toContain("steer  ");
-  });
+  }, 30_000);
 
   test("a stale family-count pin at 22 is detected outside the declared residual", () => {
     const pinFiles = [
@@ -295,7 +295,7 @@ describe("TC-STEER-060/062/063/096 mounting arms", () => {
         readFileSync(join(ROOT, "tests/behaviour/queue-ready-negative-controls.test.ts"), "utf8"),
       ),
     ).toBe(true);
-  });
+  }, 30_000);
 
   test("the coverage inventory ends with the archive family after doctor", () => {
     const inventory = JSON.parse(
@@ -320,5 +320,5 @@ describe("TC-STEER-060/062/063/096 mounting arms", () => {
     for (const verb of ["steer send", "steer list", "steer read", "steer complete"]) {
       expect(text).toContain(verb);
     }
-  });
+  }, 30_000);
 });

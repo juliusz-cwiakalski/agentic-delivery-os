@@ -108,7 +108,7 @@ describe("TC-SEATB-PIVOT-003 the four closed verdicts", () => {
     expect(payload.counts).toEqual({ matched: 1, diverged: 1, unobserved: 1, unbound: 1 });
     expect(payload.basis).toBe("recorded");
     expect(isDispatchSeatBindingPayload(payload)).toBe(true);
-  });
+  }, 30_000);
 
   test("the variant is compared only when the binding declares one", () => {
     expect(
@@ -119,13 +119,13 @@ describe("TC-SEATB-PIVOT-003 the four closed verdicts", () => {
         },
       ]).entries[0]?.verdict,
     ).toBe("matched");
-  });
+  }, 30_000);
 
   test("the corner: a group with no recorded agent records no entry", () => {
     const payload = compare([{ sessionId: "ses-a", groups: [group("ses-a", null, null)] }]);
     expect(payload.entryCount).toBe(0);
     expect(payload.counts).toEqual({ matched: 0, diverged: 0, unobserved: 0, unbound: 0 });
-  });
+  }, 30_000);
 
   test("a binding entry with no seat and no model is unbound, never unobserved", () => {
     const payload = compareSeatBinding({
@@ -147,7 +147,7 @@ describe("TC-SEATB-PIVOT-003 the four closed verdicts", () => {
     expect(payload.entries[0]?.verdict).toBe("unbound");
     expect(payload.entries[0]?.reason).toBeUndefined();
     expect(payload.counts).toEqual({ matched: 0, diverged: 0, unobserved: 0, unbound: 1 });
-  });
+  }, 30_000);
 });
 
 describe("TC-SEATB-PIVOT-002 the ordered total fold", () => {
@@ -165,7 +165,7 @@ describe("TC-SEATB-PIVOT-002 the ordered total fold", () => {
     expect(fold.size).toBe(1);
     expect([...fold.values()]).toEqual(["diverged"]);
     expect(foldCounts(fold)).toMatchObject({ diverged: 1 });
-  });
+  }, 30_000);
 
   test("matched plus unobserved folds to unobserved, never matched", () => {
     const pm = set().entries.find((entry) => entry.agent === "pm");
@@ -177,7 +177,7 @@ describe("TC-SEATB-PIVOT-002 the ordered total fold", () => {
       },
     ]);
     expect([...foldSeatBinding(payload).values()]).toEqual(["unobserved"]);
-  });
+  }, 30_000);
 
   test("an unbound identity folds to unbound once", () => {
     const payload = compare([
@@ -187,7 +187,7 @@ describe("TC-SEATB-PIVOT-002 the ordered total fold", () => {
       },
     ]);
     expect([...foldSeatBinding(payload).values()]).toEqual(["unbound"]);
-  });
+  }, 30_000);
 
   test("the append-on-change key is order-independent", () => {
     const first = compare([
@@ -196,7 +196,7 @@ describe("TC-SEATB-PIVOT-002 the ordered total fold", () => {
     ]);
     const reversed = { ...first, entries: [...first.entries].reverse() };
     expect(seatBindingEntryKey(reversed)).toBe(seatBindingEntryKey(first));
-  });
+  }, 30_000);
 
   test("the key moves with the whole-pass totals, not only the kept entries", () => {
     const first = compare([
@@ -211,7 +211,7 @@ describe("TC-SEATB-PIVOT-002 the ordered total fold", () => {
         counts: { matched: 1, diverged: 0, unobserved: 0, unbound: 1 },
       }),
     ).not.toBe(seatBindingEntryKey(first));
-  });
+  }, 30_000);
 });
 
 /** One observed identity the projection and the delivered capture both state. */
@@ -288,7 +288,7 @@ describe("TC-SEATB-PIVOT-006 the bounds and the projection", () => {
     expect(payload.truncation).toEqual({ omitted: 7, cap: 64 });
     expect(payload.sessionCap).toEqual({ cap: 16, kept: 32, omitted: 3 });
     expect(isDispatchSeatBindingPayload(payload)).toBe(true);
-  });
+  }, 30_000);
 
   test("the projection reads the delivered multi-group store's usage-row-only group", () => {
     const store = buildOpencodeStore({ variant: "multi-group" });
@@ -302,7 +302,7 @@ describe("TC-SEATB-PIVOT-006 the bounds and the projection", () => {
     expect(sessions.flatMap((session) => session.groups)).toHaveLength(3);
     // Equality, not a lower bound: the delivered extractor is the oracle.
     expect(projectedIdentities(sessions)).toEqual(deliveredIdentities(store));
-  });
+  }, 30_000);
 
   test("the projection reads the delivered switched store without a phantom pair", () => {
     const store = buildOpencodeStore({ variant: "switched" });
@@ -316,7 +316,7 @@ describe("TC-SEATB-PIVOT-006 the bounds and the projection", () => {
     expect(
       groups.some((entry) => entry.agent === "agent-c" && entry.model === "zai/glm-5#judgment"),
     ).toBe(false);
-  });
+  }, 30_000);
 
   test("the projection reproduces store A's five groups over three sessions", () => {
     const store = buildStoreA();
@@ -331,7 +331,7 @@ describe("TC-SEATB-PIVOT-006 the bounds and the projection", () => {
       agent: "spec-writer",
       model: null,
     });
-  });
+  }, 30_000);
 
   test("the tree walk reaches a child session the held root alone does not name", () => {
     const store = buildOpencodeStore({ variant: "multi-group" });
@@ -340,7 +340,7 @@ describe("TC-SEATB-PIVOT-006 the bounds and the projection", () => {
       "ses_child_a",
       "ses_root",
     ]);
-  });
+  }, 30_000);
 
   test("the rootGroups: 17 fixture caps at 16 groups and discloses the omission", () => {
     const store = buildOpencodeStore({ rootGroups: 17 });
@@ -354,7 +354,7 @@ describe("TC-SEATB-PIVOT-006 the bounds and the projection", () => {
     expect(payload.entries).toHaveLength(17);
     expect(payload.truncation).toBeUndefined();
     expect(payload.sessionCap).toEqual({ cap: 16, kept: 16, omitted: 2 });
-  });
+  }, 30_000);
 
   test("the payload shrinks to the 16 KiB byte bound with a counted entry truncation", () => {
     const long = "m".repeat(180);
@@ -382,7 +382,7 @@ describe("TC-SEATB-PIVOT-006 the bounds and the projection", () => {
     expect(payload.truncation).toEqual({ omitted: 64 - payload.entries.length, cap: 64 });
     expect(Buffer.byteLength(JSON.stringify(payload), "utf8")).toBeLessThanOrEqual(16 * 1024);
     expect(isDispatchSeatBindingPayload(payload)).toBe(true);
-  });
+  }, 30_000);
 
   test("the ledger appends on change and never rewrites", () => {
     const state = createDispatchState("gh422-seat-binding-ledger");
@@ -396,7 +396,7 @@ describe("TC-SEATB-PIVOT-006 the bounds and the projection", () => {
     if (!read.ok) return;
     expect(read.records).toHaveLength(1);
     expect(read.records[0]).toEqual(payload);
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -428,7 +428,7 @@ describe("TC-SEATB-PIVOT-001 the walk bound covers a lane and discloses a cut", 
     expect(SEAT_BINDING_WALK_SESSION_BOUND).toBeGreaterThan(118);
     // The capture's spend-read bound is untouched and independent.
     expect(SEAT_BINDING_WALK_SESSION_BOUND).toBeGreaterThan(64);
-  });
+  }, 30_000);
 
   test("a 106-node lane is classified whole, last-sorting divergent seat included", () => {
     const store = buildWideTreeStore({ runnerChildren: 100, advisorChildren: 5 });
@@ -444,7 +444,7 @@ describe("TC-SEATB-PIVOT-001 the walk bound covers a lane and discloses a cut", 
     expect(advisor.every((entry) => entry.verdict === "diverged")).toBe(true);
     expect(payload.walkTruncation).toBeUndefined();
     expect(isDispatchSeatBindingPayload(payload)).toBe(true);
-  });
+  }, 30_000);
 
   test("a tree wider than the bound stops and discloses the counted cut", () => {
     const store = buildWideTreeStore({ runnerChildren: 10, advisorChildren: 1 });
@@ -462,14 +462,14 @@ describe("TC-SEATB-PIVOT-001 the walk bound covers a lane and discloses a cut", 
         walkTruncation: { bound: 4, read: [4], omitted: 8 },
       }),
     ).toBe(false);
-  });
+  }, 30_000);
 
   test("a tree that fits exactly states no truncation", () => {
     const store = buildWideTreeStore({ runnerChildren: 2, advisorChildren: 1 });
     const read = readTree(store.path, [store.rootId], 4);
     expect(read.sessions).toHaveLength(4);
     expect(read.walkTruncation).toBeUndefined();
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -719,7 +719,7 @@ describe("TC-SEATB-PIVOT-005 the per-moment bound and the derived lane total", (
     expect(lane.records).toHaveLength(0);
     expect(lane.attempts).toBe(1);
     expect(lane.laneRecords).toBe(0);
-  });
+  }, 30_000);
 
   test("(ii) one restart out of a budget of 3: one pass per moment, append-on-change", async () => {
     const lane = await runLane({
@@ -743,7 +743,7 @@ describe("TC-SEATB-PIVOT-005 the per-moment bound and the derived lane total", (
     // The lane took one restart of the injected budget, so it runs strictly
     // fewer passes than the derived bound and NEVER more.
     expect(lane.passes).toBeLessThan(derivedBound(3, 0));
-  });
+  }, 30_000);
 
   test("(iii) the budget of 3 exhausted: the realised total is the derived bound", async () => {
     let call = 0;
@@ -772,7 +772,7 @@ describe("TC-SEATB-PIVOT-005 the per-moment bound and the derived lane total", (
     );
     expect(new Set(identities).size).toBe(identities.length);
     expect(lane.result.ok).toBe(true);
-  });
+  }, 30_000);
 
   test("(iv) the bound moves with the injected budget, never with a constant", async () => {
     let call = 0;
@@ -791,7 +791,7 @@ describe("TC-SEATB-PIVOT-005 the per-moment bound and the derived lane total", (
     expect(lane.passes).toBe(6);
     // A lane-level constant of 4 (the shipped budget's total) would stop here.
     expect(lane.passes).toBeGreaterThan(4);
-  });
+  }, 30_000);
 
   test("(v) a standing-park resume is a moment that consumes no restart budget", async () => {
     const lane = await runLane({
@@ -810,7 +810,7 @@ describe("TC-SEATB-PIVOT-005 the per-moment bound and the derived lane total", (
     expect(lane.passes).toBe(2);
     expect(lane.passes).toBeLessThanOrEqual(derivedBound(3, 1));
     expect(lane.records).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("(vi) one invocation holding a restart and a resume: two moments, one pass each", async () => {
     let call = 0;
@@ -834,7 +834,7 @@ describe("TC-SEATB-PIVOT-005 the per-moment bound and the derived lane total", (
     expect(lane.passes - 1).toBeGreaterThan(1);
     expect(lane.collectsAtPass.every((count) => count >= 1)).toBe(true);
     expect(lane.passes).toBeLessThanOrEqual(derivedBound(3, 1));
-  });
+  }, 30_000);
   test("a refused verification append is disclosed, never silent", async () => {
     const lane = await runLane({
       label: "gh422-pivot-append-failed",
@@ -856,7 +856,7 @@ describe("TC-SEATB-PIVOT-005 the per-moment bound and the derived lane total", (
     expect(lane.evidenceRefs.some((refs) => refs.includes("seat-binding:append-failed"))).toBe(
       true,
     );
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -893,7 +893,7 @@ describe("TC-SEATB-PIVOT-005 every held session identity reaches every pass", ()
       "ses-loop-1",
       "ses-restart-1",
     ]);
-  });
+  }, 30_000);
 
   test("the single-root control: a resume of the same session requests one id", async () => {
     const lane = await runLane({
@@ -907,7 +907,7 @@ describe("TC-SEATB-PIVOT-005 every held session identity reaches every pass", ()
     // exists; the arm above is what makes the difference observable.
     expect(lane.requested).toEqual([["ses-loop-1"], ["ses-loop-1"]]);
     expect(lane.attemptSessionIds).toEqual([["ses-loop-1"]]);
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -978,7 +978,7 @@ describe("TC-SEATB-PIVOT-007 the recorded pass and the live projection", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 
   test("a mid-lane flip is visible at read time while the record stays put", () => {
     const state = createDispatchState("gh422-pivot-007-flip");
@@ -1002,5 +1002,5 @@ describe("TC-SEATB-PIVOT-007 the recorded pass and the live projection", () => {
     } finally {
       state.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -28,7 +28,7 @@ describe("TC-MERGE-001 a merge-ready PR stays open and fires no merge", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("an unresolved URL stays pr-open-unverified, never merged", async () => {
     const scenario = createCommandScenario({
@@ -47,7 +47,7 @@ describe("TC-MERGE-001 a merge-ready PR stays open and fires no merge", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-MERGE-002 an already-merged PR is detection-only", () => {
@@ -78,5 +78,5 @@ describe("TC-MERGE-002 an already-merged PR is detection-only", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

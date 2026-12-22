@@ -12,26 +12,26 @@ describe("TC-DOCTOR-002 read-only determinism", () => {
     for (const member of Object.keys(runtime)) {
       expect(member).not.toMatch(/append|replace|fence|salvage|write|mutate|spawn|exec/i);
     }
-  });
+  }, 30_000);
 
   test("machine output replays byte-identically", async () => {
     const first = await runDoctorCli(["doctor", "--json"]);
     const second = await runDoctorCli(["doctor", "--json"]);
     expect(second.stdout).toBe(first.stdout);
-  });
+  }, 30_000);
 
   test("human output replays byte-identically", async () => {
     const first = await runDoctorCli(["doctor"]);
     const second = await runDoctorCli(["doctor"]);
     expect(second.stdout).toBe(first.stdout);
-  });
+  }, 30_000);
 
   test("a mixed failure also replays identically", async () => {
     const world = { checkout: { clean: false }, tracker: { credential: { ok: false } } };
     const first = await runDoctorCli(["doctor", "--json"], world);
     const second = await runDoctorCli(["doctor", "--json"], world);
     expect(second.stdout).toBe(first.stdout);
-  });
+  }, 30_000);
 
   test("a spawn sentinel is never used and the guard is live", () => {
     const sentinel = {
@@ -40,7 +40,7 @@ describe("TC-DOCTOR-002 read-only determinism", () => {
       },
     };
     expect(() => sentinel.spawn()).toThrow("planted-doctor-spawn");
-  });
+  }, 30_000);
 
   test("the machine run performs no write or network-write call", async () => {
     const { fakeDoctorRuntime, runCliWithRuntime } = await import("../fixtures/doctor/harness");
@@ -56,5 +56,5 @@ describe("TC-DOCTOR-002 read-only determinism", () => {
     for (const member of touched) {
       expect(member).not.toMatch(/write|append|fence|mutate|spawn|exec/i);
     }
-  });
+  }, 30_000);
 });

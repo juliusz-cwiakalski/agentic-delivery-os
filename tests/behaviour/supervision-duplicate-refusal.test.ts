@@ -55,7 +55,7 @@ describe("TC-SUP-051 the acting-authority cell refuses per action", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("the retry control applies once the acting window has passed", async () => {
     const harness = createSupervisionHarness({ label: "dup-retry" });
@@ -75,7 +75,7 @@ describe("TC-SUP-051 the acting-authority cell refuses per action", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SUP-051 presence alone refuses nothing", () => {
@@ -110,7 +110,7 @@ describe("TC-SUP-051 presence alone refuses nothing", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SUP-051 the held-session cell is refused by neither identity", () => {
@@ -134,5 +134,5 @@ describe("TC-SUP-051 the held-session cell is refused by neither identity", () =
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });

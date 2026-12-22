@@ -9,16 +9,27 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { dirname, join, resolve } from "node:path";
 import {
   AFFECTED_TIMING_PATH_RELATIVE,
+  batteryIgnorePatterns,
   type ChildRunner,
   DATA_FILE_RELATIVE,
+  DEFAULT_TEST_PARALLEL_WORKERS,
   FAIL_OPEN_CONDITIONS,
   type GitReader,
+  PARALLEL_ISOLATED_SUITES,
+  PATH_IGNORE_PATTERNS_FLAG,
   runAffected,
   TIMING_FLAGS,
   TIMING_PATH_RELATIVE,
+  WALL_CLOCK_BUDGET_SUITES,
 } from "../../scripts/gate/battery-durations";
 
 const ROOT = process.cwd();
+const IGNORE_ARGUMENTS = batteryIgnorePatterns().map(
+  (pattern) => `${PATH_IGNORE_PATTERNS_FLAG}=${pattern}`,
+);
+const DAEMON_LATENCY_SUITE = "tests/behaviour/daemon-foreground-stop-latency.test.ts";
+const PROJECTS_PERFORMANCE_SUITE = "tests/behaviour/projects-performance.test.ts";
+const PARITY_BATTERY_SUITE = "tests/conformance/dispatch/dispatch-parity-battery.test.ts";
 const BASE = "refs/heads/example-base";
 const MAP = (name: string): string => `tests/fixtures/gate/maps/${name}`;
 const PATHS = (name: string): string => `tests/fixtures/gate/changed-paths/${name}`;
@@ -90,6 +101,8 @@ const runSelective = async (input: {
   readonly map?: string | undefined;
   readonly git?: GitReader;
   readonly steps: readonly ChildStep[];
+  readonly arguments?: readonly string[];
+  readonly isolatedSuites?: readonly string[];
 }): Promise<RunOnce> => {
   const root = mkScratch();
   try {
@@ -100,7 +113,10 @@ const runSelective = async (input: {
       root,
       git: input.git ?? scriptedGit({ committed: [...input.changed] }),
       loadMap: loadMapOf(input.map),
+      pathExists: () => true,
       childRunner: scriptedChild(input.steps, calls),
+      ...(input.arguments === undefined ? {} : { arguments: input.arguments }),
+      ...(input.isolatedSuites === undefined ? {} : { isolatedSuites: input.isolatedSuites }),
       write: (line) => lines.push(line),
       writeDiagnostic: () => undefined,
     });
@@ -114,17 +130,31 @@ const countLine = (out: string, prefix: string): number =>
   out.split("\n").filter((line) => line.startsWith(prefix)).length;
 
 describe("TC-SELECT-001 the declared remainder runs after --changed", () => {
-  test("exactly two invocations in order with the remainder as step two", async () => {
+  test("three invocations in order with the remainder as step two and the budget suites final", async () => {
     const { exitCode, out, calls } = await runSelective({
       changed: ["packages/core/src/example.ts"],
       map: fixtureText(MAP("valid.yaml")),
       steps: [{ code: 0, suites: ["tests/structure"] }, { code: 0 }],
     });
-    expect(calls.length).toBe(2);
+    expect(calls.length).toBe(3);
     expect(calls[0]).toContain(`--changed=${BASE}`);
     expect(calls[0]).toContain(`${TIMING_FLAGS[0]}=${AFFECTED_TIMING_PATH_RELATIVE}`);
     expect(calls[0]).toContain(TIMING_FLAGS[1]);
-    expect(calls[1]).toEqual(["test", "tests/behaviour", "tests/boundaries"]);
+    expect(calls[0]).toContain(`--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`);
+    expect(calls[1]).toEqual([
+      "test",
+      `--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`,
+      ...IGNORE_ARGUMENTS,
+      "tests/behaviour",
+      "tests/boundaries",
+    ]);
+    expect(calls[2]).toEqual([
+      "test",
+      "--max-concurrency=1",
+      DAEMON_LATENCY_SUITE,
+      PROJECTS_PERFORMANCE_SUITE,
+    ]);
+    expect(calls[2]).not.toContain("--parallel");
     expect(exitCode).toBe(0);
     expect(out).toContain("executed via --changed (1)");
     expect(out).toContain("declared remainder (2)");
@@ -139,13 +169,17 @@ describe("TC-SELECT-002 a changed data file runs its mapped suite in the remaind
       map: fixtureText(MAP("valid.yaml")),
       steps: [{ code: 0, suites: [] }, { code: 1 }],
     });
-    expect(calls.length).toBe(2);
+    expect(calls.length).toBe(3);
     expect(calls[0]).toContain(`--changed=${BASE}`);
     expect(calls[1]).toEqual([
       "test",
+      `--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`,
+      ...IGNORE_ARGUMENTS,
       "tests/checks/conformance-workflow.test.ts",
       "tests/conformance",
     ]);
+    expect(calls[2]).toEqual(["test", "--max-concurrency=1", PARITY_BATTERY_SUITE]);
+    expect(calls[2]).not.toContain("--parallel");
     expect(exitCode).toBe(1);
     expect(out).toContain("--changed selected nothing; the declared remainder supplies the suites");
     expect(out).toContain("executed via --changed (0)");
@@ -161,8 +195,21 @@ describe("TC-SELECT-003 an unreadable step-1 report runs the whole declared set"
       map: fixtureText(MAP("valid.yaml")),
       steps: [{ code: 0, garbage: true }, { code: 0 }],
     });
-    expect(calls.length).toBe(2);
-    expect(calls[1]).toEqual(["test", "tests/behaviour", "tests/boundaries", "tests/structure"]);
+    expect(calls.length).toBe(3);
+    expect(calls[1]).toEqual([
+      "test",
+      `--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`,
+      ...IGNORE_ARGUMENTS,
+      "tests/behaviour",
+      "tests/boundaries",
+      "tests/structure",
+    ]);
+    expect(calls[2]).toEqual([
+      "test",
+      "--max-concurrency=1",
+      DAEMON_LATENCY_SUITE,
+      PROJECTS_PERFORMANCE_SUITE,
+    ]);
     expect(exitCode).toBe(0);
     expect(out).toContain("was unreadable; the whole declared set runs");
     expect(out).not.toContain("whole battery");
@@ -238,12 +285,30 @@ describe("TC-SELECT-005 all five fail-open conditions run the whole battery", ()
         ...(arm.git === undefined ? {} : { git: arm.git }),
         steps: [{ code: 3 }],
       });
-      expect(calls.length, arm.name).toBe(1);
+      expect(calls.length, arm.name).toBe(3);
       expect(calls[0], arm.name).toEqual([
         "test",
+        `--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`,
         `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
         TIMING_FLAGS[1],
+        ...IGNORE_ARGUMENTS,
       ]);
+      expect(calls[1], arm.name).toEqual([
+        "test",
+        "--max-concurrency=1",
+        `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
+        TIMING_FLAGS[1],
+        ...PARALLEL_ISOLATED_SUITES,
+      ]);
+      expect(calls[1], arm.name).not.toContain("--parallel");
+      expect(calls[2], arm.name).toEqual([
+        "test",
+        "--max-concurrency=1",
+        `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
+        TIMING_FLAGS[1],
+        ...WALL_CLOCK_BUDGET_SUITES,
+      ]);
+      expect(calls[2], arm.name).not.toContain("--parallel");
       expect(calls[0], arm.name).not.toContain(`--changed=${BASE}`);
       expect(exitCode, arm.name).toBe(3);
       const reason = out.split("\n").find((line) => line.startsWith("whole battery will run: "));
@@ -264,7 +329,7 @@ describe("TC-SELECT-005 all five fail-open conditions run the whole battery", ()
   });
 });
 
-describe("TC-SELECT-006 the selective path aggregates codes and stays two invocations", () => {
+describe("TC-SELECT-006 the selective path aggregates codes across its children", () => {
   const combos: ReadonlyArray<{ readonly stepOne: number; readonly stepTwo: number }> = [
     { stepOne: 0, stepTwo: 0 },
     { stepOne: 0, stepTwo: 1 },
@@ -272,14 +337,20 @@ describe("TC-SELECT-006 the selective path aggregates codes and stays two invoca
     { stepOne: 1, stepTwo: 1 },
   ];
 
-  test("a non-zero child makes the aggregate non-zero, and no third child ever runs", async () => {
+  test("a non-zero child makes the aggregate non-zero across the selective children", async () => {
     for (const combo of combos) {
       const { exitCode, calls } = await runSelective({
         changed: ["packages/core/src/example.ts"],
         map: fixtureText(MAP("valid.yaml")),
         steps: [{ code: combo.stepOne, suites: ["tests/structure"] }, { code: combo.stepTwo }],
       });
-      expect(calls.length, `${combo.stepOne}/${combo.stepTwo}`).toBe(2);
+      expect(calls.length, `${combo.stepOne}/${combo.stepTwo}`).toBe(3);
+      expect(calls[2], `${combo.stepOne}/${combo.stepTwo}`).toEqual([
+        "test",
+        "--max-concurrency=1",
+        DAEMON_LATENCY_SUITE,
+        PROJECTS_PERFORMANCE_SUITE,
+      ]);
       if (combo.stepOne === 0 && combo.stepTwo === 0) expect(exitCode).toBe(0);
       else expect(exitCode).not.toBe(0);
     }
@@ -291,8 +362,20 @@ describe("TC-SELECT-006 the selective path aggregates codes and stays two invoca
       map: fixtureText(MAP("valid.yaml")),
       steps: [{ code: 1, suites: ["tests/structure"] }, { code: 0 }],
     });
-    expect(calls.length).toBe(2);
-    expect(calls[1]).toEqual(["test", "tests/behaviour", "tests/boundaries"]);
+    expect(calls.length).toBe(3);
+    expect(calls[1]).toEqual([
+      "test",
+      `--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`,
+      ...IGNORE_ARGUMENTS,
+      "tests/behaviour",
+      "tests/boundaries",
+    ]);
+    expect(calls[2]).toEqual([
+      "test",
+      "--max-concurrency=1",
+      DAEMON_LATENCY_SUITE,
+      PROJECTS_PERFORMANCE_SUITE,
+    ]);
     expect(exitCode).toBe(1);
     expect(out).toContain("executed via --changed (1)");
     expect(out).toContain("declared remainder (2)");
@@ -354,5 +437,109 @@ describe("the selector never spawns an empty-argument child", () => {
     });
     expect(calls.length).toBe(1);
     expect(calls[0]).toContain(`--changed=${BASE}`);
+  });
+});
+
+describe("GH-639 run-affected default parallel workers and isolated suites", () => {
+  const parallelTokens = (call: readonly string[]): string[] =>
+    call.filter((token) => token === "--parallel" || token.startsWith("--parallel="));
+
+  test("both non-final children carry exactly one --parallel=2 unless a caller override replaces it once", async () => {
+    const defaults = await runSelective({
+      changed: ["packages/core/src/example.ts"],
+      map: fixtureText(MAP("valid.yaml")),
+      steps: [{ code: 0, suites: ["tests/structure"] }, { code: 0 }],
+    });
+    expect(parallelTokens(defaults.calls[0] ?? [])).toEqual([
+      `--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`,
+    ]);
+    expect(parallelTokens(defaults.calls[1] ?? [])).toEqual([
+      `--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`,
+    ]);
+    expect(parallelTokens(defaults.calls[2] ?? [])).toEqual([]);
+
+    for (const override of ["--parallel=3", "--parallel"]) {
+      const overridden = await runSelective({
+        changed: ["packages/core/src/example.ts"],
+        map: fixtureText(MAP("valid.yaml")),
+        steps: [{ code: 0, suites: ["tests/structure"] }, { code: 0 }],
+        arguments: [override],
+      });
+      expect(parallelTokens(overridden.calls[0] ?? []), override).toEqual([override]);
+      expect(parallelTokens(overridden.calls[1] ?? []), override).toEqual([override]);
+      expect(parallelTokens(overridden.calls[2] ?? []), override).toEqual([]);
+      expect(overridden.calls[2], override).not.toContain("--parallel");
+    }
+  });
+
+  test("selected isolated suites are excluded from the step children and run serially between step two and the final child", async () => {
+    const custom = ["tests/checks/planted-a.test.ts", "tests/checks/planted-b.test.ts"];
+    const root = mkScratch();
+    try {
+      const calls: string[][] = [];
+      const existsCalls: string[] = [];
+      const outcome = await runAffected({
+        base: BASE,
+        root,
+        arguments: ["--parallel=2"],
+        isolatedSuites: custom,
+        git: scriptedGit({ committed: ["scripts/checks/example.ts"] }),
+        loadMap: loadMapOf(fixtureText(MAP("valid.yaml"))),
+        pathExists: (suite) => {
+          existsCalls.push(suite);
+          return true;
+        },
+        childRunner: scriptedChild([{ code: 0 }, { code: 0 }, { code: 0 }], calls),
+        write: () => undefined,
+        writeDiagnostic: () => undefined,
+      });
+      expect(outcome.exitCode).toBe(0);
+      expect(calls.length).toBe(3);
+      expect(parallelTokens(calls[0] ?? [])).toEqual(["--parallel=2"]);
+      expect(parallelTokens(calls[1] ?? [])).toEqual(["--parallel=2"]);
+      for (const suite of custom) {
+        expect(calls[0]).toContain(`${PATH_IGNORE_PATTERNS_FLAG}=${suite}`);
+        expect(calls[1]).toContain(`${PATH_IGNORE_PATTERNS_FLAG}=${suite}`);
+      }
+      expect(calls[1]).toContain("tests/checks");
+      expect(calls[2]).toEqual([
+        "test",
+        "--max-concurrency=1",
+        `${TIMING_FLAGS[0]}=${AFFECTED_TIMING_PATH_RELATIVE}`,
+        TIMING_FLAGS[1],
+        ...custom,
+      ]);
+      expect(parallelTokens(calls[2] ?? [])).toEqual([]);
+      expect(existsCalls).toEqual(custom);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a missing selected isolated suite refuses non-zero naming it before the isolated child", async () => {
+    const custom = ["tests/checks/planted-a.test.ts", "tests/checks/planted-missing.test.ts"];
+    const missing = "tests/checks/planted-missing.test.ts";
+    const root = mkScratch();
+    try {
+      const calls: string[][] = [];
+      const diagnostics: string[] = [];
+      const outcome = await runAffected({
+        base: BASE,
+        root,
+        isolatedSuites: custom,
+        git: scriptedGit({ committed: ["scripts/checks/example.ts"] }),
+        loadMap: loadMapOf(fixtureText(MAP("valid.yaml"))),
+        pathExists: (suite) => suite !== missing,
+        childRunner: scriptedChild([{ code: 0 }, { code: 0 }], calls),
+        write: () => undefined,
+        writeDiagnostic: (line) => diagnostics.push(line),
+      });
+      expect(calls.length).toBe(2);
+      expect(outcome.exitCode).toBe(2);
+      expect(diagnostics.join("\n")).toContain(missing);
+      expect(calls.some((call) => call.includes("--max-concurrency=1"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

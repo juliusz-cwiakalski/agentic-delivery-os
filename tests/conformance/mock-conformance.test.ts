@@ -30,6 +30,7 @@ import {
   runConformance,
   runtimeCoverageViolations,
   structuralCoverageViolations,
+  TRACKER_TRAP_FAMILIES,
 } from "@delivery-os/testkit";
 import {
   createCanaryCredentialPort,
@@ -361,6 +362,48 @@ describe("TC-CONF-011 runtime coverage is non-vacuous", () => {
     expect(
       runtimeCoverageViolations(mutated, CONFORMANCE_ADAPTERS, "mock").some(
         (message) => message.includes("gitlab") && message.includes("declared gap write-comment"),
+      ),
+    ).toBe(true);
+    const jiraMutated: ConformanceReport = {
+      ...report,
+      steps: report.steps.map((step) =>
+        step.provider === "jira" &&
+        step.operation === "read-pipeline-run" &&
+        step.skipKind === "declared-gap"
+          ? { ...step, skipReason: "wrong-reason" }
+          : step,
+      ),
+    };
+    expect(
+      runtimeCoverageViolations(jiraMutated, CONFORMANCE_ADAPTERS, "mock").some(
+        (message) => message.includes("jira") && message.includes("declared gap read-pipeline-run"),
+      ),
+    ).toBe(true);
+  });
+
+  test("losing the only executed Jira write-comment step fails by provider and operation", async () => {
+    const report = await runProduction();
+    const mutated: ConformanceReport = {
+      ...report,
+      steps: report.steps.map((step) =>
+        step.provider === "jira" &&
+        step.operation === "write-comment" &&
+        step.stepId === "change-lifecycle.comment"
+          ? {
+              ...step,
+              status: "skipped",
+              skipReason: "provider-unsupported",
+              skipKind: "declared-gap",
+            }
+          : step,
+      ),
+    };
+    expect(
+      runtimeCoverageViolations(mutated, CONFORMANCE_ADAPTERS, "mock").some(
+        (message) =>
+          message.includes("jira") &&
+          message.includes("write-comment") &&
+          message.includes("not executed"),
       ),
     ).toBe(true);
   });
@@ -886,8 +929,8 @@ describe("TC-PARITY-001 registry equals the closed set and coverage is non-vacuo
   });
 });
 
-describe("TC-PARITY-002 the carrier roundtrip is capability-absent for GitHub", () => {
-  test("GitHub records capability-absent and GitLab/Jira keep their declared gap", async () => {
+describe("TC-PARITY-002 the carrier roundtrip is capability-absent for GitHub and Jira", () => {
+  test("GitHub and Jira record capability-absent and GitLab keeps its declared gap", async () => {
     const report = await runProduction("carrier-skip-kinds");
     expect(carrierStepFor(report, "github")).toEqual({
       skipKind: "capability-absent",
@@ -898,25 +941,27 @@ describe("TC-PARITY-002 the carrier roundtrip is capability-absent for GitHub", 
       skipReason: "plan-restriction",
     });
     expect(carrierStepFor(report, "jira")).toEqual({
-      skipKind: "declared-gap",
-      skipReason: "adapter-not-implemented",
-    });
-  });
-
-  test("reclassifying the GitHub carrier skip as declared-gap fails the assertion", async () => {
-    const report = await runProduction("carrier-skip-mutant");
-    const mutated: ConformanceReport = {
-      ...report,
-      steps: report.steps.map((step) =>
-        step.provider === "github" && step.stepId === "comment-provenance.carrier-roundtrip"
-          ? { ...step, skipKind: "declared-gap" }
-          : step,
-      ),
-    };
-    expect(carrierStepFor(mutated, "github")).not.toEqual({
       skipKind: "capability-absent",
       skipReason: "no-declared-carrier",
     });
+  });
+
+  test("reclassifying the GitHub or Jira carrier skip as declared-gap fails the assertion", async () => {
+    for (const provider of ["github", "jira"]) {
+      const report = await runProduction(`carrier-skip-mutant-${provider}`);
+      const mutated: ConformanceReport = {
+        ...report,
+        steps: report.steps.map((step) =>
+          step.provider === provider && step.stepId === "comment-provenance.carrier-roundtrip"
+            ? { ...step, skipKind: "declared-gap" }
+            : step,
+        ),
+      };
+      expect(carrierStepFor(mutated, provider)).not.toEqual({
+        skipKind: "capability-absent",
+        skipReason: "no-declared-carrier",
+      });
+    }
   });
 });
 
@@ -1256,11 +1301,13 @@ describe("TC-CONF-009 Jira operation matrix", () => {
     const report = await runSingle("jira", tenant, "jira-matrix");
     const exec = (stepId: string) => report.steps.find((step) => step.stepId === stepId)?.status;
     expect(exec("change-lifecycle.read-work-item")).toBe("executed");
+    expect(exec("change-lifecycle.comment")).toBe("executed");
     expect(exec("comment-provenance.read-comments")).toBe("executed");
     expect(exec("label-semantics.read-labels")).toBe("executed");
+    expect(await client.writeComment?.()).toEqual({ ok: true, value: { commentId: "c-101" } });
   });
 
-  test("Jira gap reasons are exact per operation", async () => {
+  test("Jira gap reasons are exact per operation and write-comment is supported", async () => {
     const report = await runSingle("jira", loadMockTenant("jira"), "jira-gaps");
     const reasonFor = (operation: string): string | null | undefined =>
       report.steps.find((step) => step.operation === operation && step.status === "skipped")
@@ -1268,8 +1315,18 @@ describe("TC-CONF-009 Jira operation matrix", () => {
     expect(reasonFor("read-delivery-request")).toBe("provider-unsupported");
     expect(reasonFor("read-pipeline-run")).toBe("provider-unsupported");
     expect(reasonFor("write-delivery-request")).toBe("provider-unsupported");
-    expect(reasonFor("write-comment")).toBe("adapter-not-implemented");
     expect(reasonFor("resolve-delivery-thread")).toBe("provider-unsupported");
+    expect(reasonFor("merge-delivery-request")).toBe("provider-unsupported");
+    expect(reasonFor("close-milestone")).toBe("provider-unsupported");
+    expect(reasonFor("write-comment")).toBe("no-declared-carrier");
+    expect(
+      report.steps.find(
+        (step) =>
+          step.operation === "write-comment" &&
+          step.stepId === "change-lifecycle.comment" &&
+          step.status === "executed",
+      ),
+    ).toBeDefined();
   });
 
   test("an omitted comment payload preserves absence and a present empty set fails", async () => {
@@ -1323,17 +1380,14 @@ describe("TC-CONF-012 comment provenance and shipped carrier skip", () => {
     expect(carrierSteps).toHaveLength(3);
     for (const step of carrierSteps) {
       expect(step.status).toBe("skipped");
-      if (step.provider === "github") {
+      if (step.provider === "github" || step.provider === "jira") {
         // write-comment is supported now, so the shipped empty carrier arrays
         // make the roundtrip `capability-absent`, never `declared-gap`.
         expect(step.skipKind).toBe("capability-absent");
         expect(step.skipReason).toBe("no-declared-carrier");
-      } else if (step.provider === "gitlab") {
-        expect(step.skipKind).toBe("declared-gap");
-        expect(step.skipReason).toBe("plan-restriction");
       } else {
         expect(step.skipKind).toBe("declared-gap");
-        expect(step.skipReason).toBe("adapter-not-implemented");
+        expect(step.skipReason).toBe("plan-restriction");
       }
     }
   });
@@ -1391,7 +1445,7 @@ describe("TC-CLOSE-065 Jira closeout write execution", () => {
   test("the newly supported Jira writes execute in mock and coverage is empty", async () => {
     const report = await runProduction("jira-closeout-coverage");
     expect(runtimeCoverageViolations(report, CONFORMANCE_ADAPTERS, "mock")).toEqual([]);
-    for (const operation of ["write-work-item", "transition-work-item"]) {
+    for (const operation of ["write-work-item", "transition-work-item", "write-comment"]) {
       expect(
         report.steps.some(
           (step) =>
@@ -1560,5 +1614,107 @@ describe("TC-PARITY-007 a replay is deterministic across the whole change", () =
     const first = loadMockTenants();
     const second = loadMockTenants();
     expect(JSON.stringify(second)).toBe(JSON.stringify(first));
+  });
+});
+
+describe("GH-336 TC-08 Jira mock conformance execution and coverage mutations", () => {
+  test("the production mock report executes every supported Jira operation offline with zero fetch or child calls", async () => {
+    const tenants = loadMockTenants();
+    const guard = installThrowingFetchGuard();
+    const childGuard = installChildProcessGuard();
+    try {
+      const report = await runConformance({
+        adapters: CONFORMANCE_ADAPTERS,
+        tenants,
+        credentials: createCanaryCredentialPort(),
+        transportFactory: (provider) => {
+          const tenant = tenants[provider as keyof typeof tenants];
+          if (tenant === undefined) throw new Error(`missing tenant ${provider}`);
+          return createMockTenantTransport(tenant);
+        },
+        nowIso: CLOCK,
+        runId: "jira-tc08-offline",
+        tier: "mock",
+      });
+      expect(report.status).toBe("passed");
+      expect(guard.calls).toEqual([]);
+      expect(childGuard.calls).toEqual([]);
+      expect(runtimeCoverageViolations(report, CONFORMANCE_ADAPTERS, "mock")).toEqual([]);
+      const jiraSteps = report.steps.filter((step) => step.provider === "jira");
+      expect(jiraSteps).toHaveLength(15);
+      const executed = new Set(
+        jiraSteps.filter((step) => step.status === "executed").map((step) => step.operation),
+      );
+      expect([...executed].sort()).toEqual([
+        "read-work-item",
+        "transition-work-item",
+        "write-comment",
+        "write-work-item",
+      ]);
+      const carrier = jiraSteps.find(
+        (step) => step.stepId === "comment-provenance.carrier-roundtrip",
+      );
+      expect(carrier?.status).toBe("skipped");
+      expect(carrier?.skipKind).toBe("capability-absent");
+      expect(carrier?.skipReason).toBe("no-declared-carrier");
+      const jira = registrationFor("jira");
+      for (const gap of jira.contract.capabilities.declaredGaps) {
+        expect(gap.reason).toBe("provider-unsupported");
+        expect(
+          jiraSteps.some(
+            (step) =>
+              step.operation === gap.operation &&
+              step.status === "skipped" &&
+              step.skipKind === "declared-gap" &&
+              step.skipReason === gap.reason,
+          ),
+          gap.operation,
+        ).toBe(true);
+      }
+      expect(CONFORMANCE_FLOWS).toHaveLength(3);
+      expect(CONFORMANCE_FLOWS.flatMap((flow) => flow.steps)).toHaveLength(15);
+      expect([...TRACKER_TRAP_FAMILIES]).toEqual([
+        "auth-shape",
+        "transport-failure",
+        "rate-limit",
+        "payload-shape",
+        "workflow-state-mismatch",
+        "pagination-truncation",
+      ]);
+    } finally {
+      childGuard.restore();
+      guard.restore();
+    }
+  });
+
+  test("dropping a Jira supported operation without declaring a gap fails closed by provider and operation", async () => {
+    const jira = registrationFor("jira");
+    const undeclared: ConformanceAdapterRegistration = {
+      ...jira,
+      contract: {
+        ...jira.contract,
+        capabilities: {
+          ...jira.contract.capabilities,
+          supportedOperations: jira.contract.capabilities.supportedOperations.filter(
+            (operation) => operation !== "write-comment",
+          ),
+        },
+      },
+    };
+    const tenant = loadMockTenant("jira");
+    const error = await caught(
+      runConformance({
+        adapters: [undeclared],
+        tenants: { jira: tenant },
+        credentials: createCanaryCredentialPort(),
+        transportFactory: () => createMockTenantTransport(tenant),
+        nowIso: CLOCK,
+        runId: "jira-undeclared-write-comment",
+        tier: "mock",
+      }),
+    );
+    expect(error.message).toContain("jira");
+    expect(error.message).toContain("write-comment");
+    expect(error.message).toContain("undeclared unsupported operation");
   });
 });

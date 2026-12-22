@@ -761,3 +761,104 @@ export const DISPATCH_LANE_MERGE_FAILED = "failed" as const;
 export type DispatchLaneMergeOutcome =
   | typeof DISPATCH_LANE_MERGE_MERGED
   | typeof DISPATCH_LANE_MERGE_FAILED;
+
+/**
+ * The closed engine-owned landing vocabulary (GH-565 API-02, API-03).
+ *
+ * One pure evaluator classifies a change at `pr` into a closed class and
+ * action, records the reliance on one `merge.landing-decision` change-shard
+ * record, wakes a gate change once through one deterministic owner-audience
+ * question, and leaves a held change to the delivered GH-568 evaluator.
+ */
+export const LANDING_CLASSES = ["ready", "gate", "held"] as const;
+export type LandingClass = (typeof LANDING_CLASSES)[number];
+
+export const LANDING_ACTIONS = ["land", "wake", "hold"] as const;
+export type LandingAction = (typeof LANDING_ACTIONS)[number];
+
+/** The closed held-reason vocabulary (GH-565 API-02). */
+export const LANDING_HELD_REASONS = [
+  "verdict-not-ready",
+  "ci-not-green",
+  "finding-open",
+  "evidence-unavailable",
+] as const;
+export type LandingHeldReason = (typeof LANDING_HELD_REASONS)[number];
+
+/** The off-`pr` skip reason: no class, record or action is taken. */
+export const LANDING_SKIP_REASON_NOT_PR = "skip-not-pr" as const;
+
+/** Every closed landing reason, held reasons plus the off-`pr` skip reason. */
+export const LANDING_REASONS = [...LANDING_HELD_REASONS, LANDING_SKIP_REASON_NOT_PR] as const;
+export type LandingReason = (typeof LANDING_REASONS)[number];
+
+/** The bounded wake brief and verification output caps (GH-565 API-02). */
+export const LANDING_WAKE_BRIEF_MAX_CHARS = 400 as const;
+export const LANDING_WAKE_VERIFICATION_MAX_CHARS = 400 as const;
+
+/** The retro window landing-shadow listing cap (GH-565 API-02). */
+export const RETRO_MAX_LANDING_SHADOWS = 100 as const;
+
+/** The three ordered gate-wake options (GH-565 AC-05). */
+export const LANDING_WAKE_QUESTION_OPTIONS = [
+  "sign the owner gate",
+  "waive with recorded reason",
+  "bounce with resume prompt",
+] as const;
+
+/** The head-SHA prefix length carried by the deterministic landing question id. */
+export const LANDING_HEAD_SHA_PREFIX_LENGTH = 12 as const;
+
+/** The deterministic owner-audience gate-wake question id for one change and head. */
+export const landingWakeQuestionId = (changeRef: string, headSha: string): string =>
+  `q-landing-${changeRef}-${headSha.slice(0, LANDING_HEAD_SHA_PREFIX_LENGTH)}`;
+
+/** The landing-decision record kind (GH-565 API-03). */
+export const MERGE_LANDING_DECISION_RECORD_KIND = "merge.landing-decision" as const;
+/** The landing-decision payload schema identifier (GH-565 API-03). */
+export const MERGE_LANDING_DECISION_SCHEMA = "delivery.merge.landing-decision.v1" as const;
+
+/** The verdict facts a landing decision relies on (GH-565 API-03). */
+export type MergeLandingVerdict = {
+  readonly gateSet: MergeGateSetIdentity;
+  readonly verifiedAt: string;
+  readonly headSha: string;
+  readonly result: string;
+};
+
+/** The bounded gate-wake reference recorded on a landing decision. */
+export type MergeLandingWake = {
+  readonly questionId: string;
+  readonly wokenAt: string;
+  readonly brief: string;
+  readonly verification: string;
+};
+
+/** The landing transaction reference recorded on an applied landing decision. */
+export type MergeLandingReference = {
+  readonly transactionKey: string;
+  readonly squashSha?: string;
+};
+
+/** The closed failure code and outcome of an unfinished engine-owned landing. */
+export type MergeLandingFailure = {
+  readonly code: string;
+  readonly outcome: string;
+};
+
+/** The `merge.landing-decision` payload (GH-565 API-03). */
+export type MergeLandingDecisionRecord = {
+  readonly schema: typeof MERGE_LANDING_DECISION_SCHEMA;
+  readonly changeRef: string;
+  readonly headSha: string;
+  readonly class: LandingClass;
+  readonly reason?: LandingReason;
+  readonly action: LandingAction;
+  readonly applied: boolean;
+  readonly engineOwned: boolean;
+  readonly verdict: MergeLandingVerdict;
+  readonly wake?: MergeLandingWake;
+  readonly landing?: MergeLandingReference;
+  readonly failure?: MergeLandingFailure;
+  readonly recordedAt: string;
+};

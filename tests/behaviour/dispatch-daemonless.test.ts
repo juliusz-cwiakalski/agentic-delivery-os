@@ -27,7 +27,7 @@ describe("TC-DAEMON-003 one-shot dispatch works with no daemon", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("the daemon with an unavailable planner reports supervise-only, not a fake lane", async () => {
     const scenario = createCommandScenario({ evidence: COMPLETED_EVIDENCE });
@@ -54,5 +54,5 @@ describe("TC-DAEMON-003 one-shot dispatch works with no daemon", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

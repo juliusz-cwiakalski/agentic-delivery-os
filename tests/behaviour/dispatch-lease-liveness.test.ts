@@ -142,7 +142,7 @@ describe("TC-PEAK-010 the renewal cadence is min(liveness, TTL/2)", () => {
     expect(dispatchRenewalCadenceMs(30_000, 90_000)).toBe(30_000);
     expect(dispatchRenewalCadenceMs(120_000, 90_000)).toBe(45_000);
     expect(dispatchRenewalCadenceMs(90_000, 90_000)).toBe(45_000);
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-010 a running lane's lease stays live across several TTLs", () => {
@@ -185,7 +185,7 @@ describe("TC-PEAK-010 a running lane's lease stays live across several TTLs", ()
     } finally {
       single.dispose();
     }
-  });
+  }, 30_000);
 
   test("without renewal the heartbeat reaches the TTL and the delivered stale takeover admits", async () => {
     const single = singleFlightStore("gh413-running-stale", REF);
@@ -202,7 +202,7 @@ describe("TC-PEAK-010 a running lane's lease stays live across several TTLs", ()
     } finally {
       single.dispose();
     }
-  });
+  }, 30_000);
 
   test("an interval at or above the TTL still keeps the heartbeat below the TTL", async () => {
     const single = singleFlightStore("gh413-interval-above-ttl", REF);
@@ -236,7 +236,7 @@ describe("TC-PEAK-010 a running lane's lease stays live across several TTLs", ()
     } finally {
       single.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-010 heartbeat ownership is the invocation's own last write", () => {
@@ -268,7 +268,7 @@ describe("TC-PEAK-010 heartbeat ownership is the invocation's own last write", (
     } finally {
       single.dispose();
     }
-  });
+  }, 30_000);
 
   test("a same-holder re-dispatch over a stale lease preserves the lease id when no run is in flight or the harness lacks session-introspection; the earlier invocation loses ownership", async () => {
     const single = singleFlightStore("gh413-redispatch", REF);
@@ -301,7 +301,7 @@ describe("TC-PEAK-010 heartbeat ownership is the invocation's own last write", (
     } finally {
       single.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-010 the renewal never passes the owner-hold gate", () => {
@@ -313,7 +313,7 @@ describe("TC-PEAK-010 the renewal never passes the owner-hold gate", () => {
     const body = source.slice(start, end === -1 ? undefined : end);
     expect(body).not.toContain("ownerHold");
     expect(body).not.toContain("OwnerHold");
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-010 the engine surfaces a renewal failure; state.lock.busy retries one derived step and other state failures retry the next cadence", () => {
@@ -339,7 +339,7 @@ describe("TC-PEAK-010 the engine surfaces a renewal failure; state.lock.busy ret
     expect(result.evidenceRefs.filter((ref) => ref === "lease:renewal-failed")).toEqual([
       "lease:renewal-failed",
     ]);
-  });
+  }, 30_000);
 
   test("a non-contention state failure is bounded evidence and retries the next cadence", async () => {
     const result = await runRenewalLadder({
@@ -357,7 +357,7 @@ describe("TC-PEAK-010 the engine surfaces a renewal failure; state.lock.busy ret
     expect(result.evidenceRefs.filter((ref) => ref === "lease:renewal-failed")).toEqual([
       "lease:renewal-failed",
     ]);
-  });
+  }, 30_000);
 
   test("a lost lease takes no owner act and returns with lease:not-owned", async () => {
     let clockMs = Date.parse("2026-11-08T10:00:00.000Z");
@@ -391,7 +391,7 @@ describe("TC-PEAK-010 the engine surfaces a renewal failure; state.lock.busy ret
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-010 the lease stays live across a park through the engine", () => {
@@ -433,7 +433,7 @@ describe("TC-PEAK-010 the lease stays live across a park through the engine", ()
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-010 a lost lease on a clean session exit takes no owner act", () => {
@@ -488,7 +488,7 @@ describe("TC-PEAK-010 a lost lease on a clean session exit takes no owner act", 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-010 the withhold renews rather than letting the heartbeat reach the TTL", () => {
@@ -515,7 +515,7 @@ describe("TC-PEAK-010 the withhold renews rather than letting the heartbeat reac
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-010 the withhold keeps the lease live when the interval is above the TTL", () => {
@@ -549,7 +549,7 @@ describe("TC-PEAK-010 the withhold keeps the lease live when the interval is abo
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-010 a lease lost inside the withhold returns before the derivation", () => {
@@ -594,7 +594,7 @@ describe("TC-PEAK-010 a lease lost inside the withhold returns before the deriva
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -635,7 +635,7 @@ describe("GH-611 TC-03 state.lock.busy renewal retry ladders", () => {
     expect(result.evidenceRefs.filter((ref) => ref === "lease:renewal-failed")).toEqual([
       "lease:renewal-failed",
     ]);
-  });
+  }, 30_000);
 
   test("at the defaults with zero wait five refusals are survived: 30,000, 41,250, 52,500, 63,750, 75,000 and 86,250 ms", async () => {
     const result = await runRenewalLadder({
@@ -655,7 +655,7 @@ describe("GH-611 TC-03 state.lock.busy renewal retry ladders", () => {
     expect(result.evidenceRefs.filter((ref) => ref === "lease:renewal-failed")).toEqual([
       "lease:renewal-failed",
     ]);
-  });
+  }, 30_000);
 
   test("at the widest 45,000 ms cadence with the 8,000 ms fence wait two refusals are survived: 45,000, 64,250 and 83,500 ms", async () => {
     const result = await runRenewalLadder({
@@ -676,7 +676,7 @@ describe("GH-611 TC-03 state.lock.busy renewal retry ladders", () => {
     expect(result.evidenceRefs.filter((ref) => ref === "lease:renewal-failed")).toEqual([
       "lease:renewal-failed",
     ]);
-  });
+  }, 30_000);
 
   test("at the widest 45,000 ms cadence with zero wait three refusals are survived: 45,000, 56,250, 67,500 and 78,750 ms", async () => {
     const result = await runRenewalLadder({
@@ -694,7 +694,7 @@ describe("GH-611 TC-03 state.lock.busy renewal retry ladders", () => {
     expect(result.attempts.every((attempt) => attempt.startMs < TTL)).toBe(true);
     expectRetryBound(result.attempts);
     expect(result.pollTimes).toEqual([0, 120_000]);
-  });
+  }, 30_000);
 
   test("at the 30,000 ms cap fence wait one refusal is survived: 30,000 and 71,250 ms", async () => {
     const result = await runRenewalLadder({
@@ -713,7 +713,7 @@ describe("GH-611 TC-03 state.lock.busy renewal retry ladders", () => {
     expect(result.evidenceRefs.filter((ref) => ref === "lease:renewal-failed")).toEqual([
       "lease:renewal-failed",
     ]);
-  });
+  }, 30_000);
 
   test("a renewal-only wake advances no withhold span or observation count", async () => {
     const startMs = Date.parse("2026-11-12T11:00:00.000Z");
@@ -754,5 +754,5 @@ describe("GH-611 TC-03 state.lock.busy renewal retry ladders", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

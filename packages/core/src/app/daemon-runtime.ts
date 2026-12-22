@@ -66,6 +66,11 @@ export type DaemonRuntimePorts = {
   readonly supervision?: () => Promise<unknown>;
   /** The daemon's effect-detection duty; called on the heartbeat-cycle cadence. */
   readonly detectEffects?: () => Promise<unknown>;
+  /**
+   * The session-free landing duty (GH-565 AC-13); called on the heartbeat-cycle
+   * cadence beside `detectEffects`, serialized per change by its implementation.
+   */
+  readonly landingPass?: () => Promise<unknown>;
   /** The blocker-answer resume-intent consumer; called on the heartbeat cadence. */
   readonly processBlockerAnswers?: () =>
     | { readonly ok: true; readonly recorded: number }
@@ -121,6 +126,7 @@ export type DaemonTickResult =
       readonly heartbeat?: DaemonHeartbeatRecord;
       readonly supervision?: unknown;
       readonly effects?: unknown;
+      readonly landing?: unknown;
       readonly blockerAnswers?: unknown;
     }
   | DaemonRuntimeFailure;
@@ -167,6 +173,7 @@ export const createDaemonRuntime = (ports: DaemonRuntimePorts): DaemonRuntime =>
   let lastHeartbeatAtMs = 0;
   let lastSupervisionAtMs = 0;
   let lastEffectsAtMs = 0;
+  let lastLandingPassAtMs = 0;
   let lastBlockerAnswersAtMs = 0;
   let loopRunning = false;
   let loopCancelled = false;
@@ -259,6 +266,14 @@ export const createDaemonRuntime = (ports: DaemonRuntimePorts): DaemonRuntime =>
       effects = await ports.detectEffects();
       lastEffectsAtMs = now;
     }
+    let landing: unknown;
+    if (
+      ports.landingPass !== undefined &&
+      now - lastLandingPassAtMs >= Math.max(1, ports.settings.heartbeatCycleMs)
+    ) {
+      landing = await ports.landingPass();
+      lastLandingPassAtMs = now;
+    }
     // Live subscribers see only changed bounded snapshots; a no-change tick
     // publishes nothing. Bounded buffers and overflow degradation stay in the
     // session layer, and the never-awaited writes cannot block the loop.
@@ -268,6 +283,7 @@ export const createDaemonRuntime = (ports: DaemonRuntimePorts): DaemonRuntime =>
       ...(heartbeat === undefined ? {} : { heartbeat }),
       ...(supervision === undefined ? {} : { supervision }),
       ...(effects === undefined ? {} : { effects }),
+      ...(landing === undefined ? {} : { landing }),
       ...(blockerAnswers === undefined ? {} : { blockerAnswers }),
     };
   };
@@ -452,6 +468,7 @@ export const createDaemonRuntime = (ports: DaemonRuntimePorts): DaemonRuntime =>
       lastHeartbeatAtMs = startedAtMs;
       lastSupervisionAtMs = startedAtMs;
       lastEffectsAtMs = startedAtMs;
+      lastLandingPassAtMs = startedAtMs;
       lastBlockerAnswersAtMs = startedAtMs;
       if (ports.processBlockerAnswers !== undefined) ports.processBlockerAnswers();
       if (ports.wake !== undefined && ports.autoRun !== false) void runLoop();

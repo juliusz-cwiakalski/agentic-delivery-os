@@ -48,7 +48,7 @@ describe("TC-SUP-020 a lying lane reads stalled by artifact evidence alone", () 
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("heartbeat freshness alone never decides the verdict", async () => {
     // The control: a fresh heartbeat with no spanning trail reads progressing.
@@ -67,7 +67,7 @@ describe("TC-SUP-020 a lying lane reads stalled by artifact evidence alone", () 
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SUP-022 advancing artifacts defeat any out-of-shape reading", () => {
@@ -111,7 +111,7 @@ describe("TC-SUP-022 advancing artifacts defeat any out-of-shape reading", () =>
       base.remove();
       control.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SUP-021 a lying supervisor claim reads stalled by artifact evidence", () => {
@@ -148,5 +148,5 @@ describe("TC-SUP-021 a lying supervisor claim reads stalled by artifact evidence
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });

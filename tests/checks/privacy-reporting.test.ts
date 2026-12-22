@@ -66,7 +66,7 @@ describe("TC-PRIVACY-015 determinism, read-only, and no-network", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the import graph has no network module and only the licensed child process", () => {
     const source = readFileSync(join(ROOT, "scripts/checks/privacy-literals.ts"), "utf8");
@@ -84,7 +84,7 @@ describe("TC-PRIVACY-015 determinism, read-only, and no-network", () => {
     expect(source).not.toContain("fetch(");
     expect(source.match(/spawnSync\(/g)?.length ?? 0).toBe(1);
     expect(source).toContain('spawnSync(\n    "git"');
-  });
+  }, 30_000);
 
   test("a throwing fetch stub does not affect the scan", () => {
     const { repo } = withThreeViolations();
@@ -98,7 +98,7 @@ describe("TC-PRIVACY-015 determinism, read-only, and no-network", () => {
       globalThis.fetch = originalFetch;
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a writing mutant is caught by the snapshot assertion", async () => {
     const { repo } = withThreeViolations();
@@ -128,7 +128,7 @@ describe("TC-PRIVACY-015 determinism, read-only, and no-network", () => {
       mutant.cleanup();
       repo.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PRIVACY-016 no-echo reporting in both modes", () => {
@@ -162,7 +162,7 @@ describe("TC-PRIVACY-016 no-echo reporting in both modes", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the digest input is absent and every long hex string is a fingerprint", () => {
     const { repo } = withThreeViolations();
@@ -183,7 +183,7 @@ describe("TC-PRIVACY-016 no-echo reporting in both modes", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a line-1 violation prints no file body excerpt", () => {
     const { repo, body } = withThreeViolations();
@@ -194,7 +194,7 @@ describe("TC-PRIVACY-016 no-echo reporting in both modes", () => {
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("an echo-enabled mutant is detected by the same absence assertion", async () => {
     const { repo, body } = withThreeViolations();
@@ -219,7 +219,7 @@ describe("TC-PRIVACY-016 no-echo reporting in both modes", () => {
       mutant.cleanup();
       repo.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PRIVACY-017 fingerprint is identifier-only, short, and stable", () => {
@@ -237,7 +237,7 @@ describe("TC-PRIVACY-017 fingerprint is identifier-only, short, and stable", () 
     expect(privacyFingerprint("different-id")).not.toBe(
       privacyFingerprint("secret.credential-assignment"),
     );
-  });
+  }, 30_000);
 
   test("two files with different content but the same rule id share the fingerprint", () => {
     const repo = createPrivacyRepo({
@@ -251,5 +251,5 @@ describe("TC-PRIVACY-017 fingerprint is identifier-only, short, and stable", () 
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 });

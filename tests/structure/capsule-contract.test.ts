@@ -253,7 +253,7 @@ describe("TC-CAP-002 capsule contract", () => {
 });
 
 describe("TC-01 gate.outcome provenance is declared and the payload stays closed", () => {
-  test("the declared sets are the required three, the five provenance keys and the wait record", () => {
+  test("the declared sets are the required three, the five provenance keys, the lifecycle elapsed/step keys and the wait record", () => {
     expect([...CAPSULE_PAYLOAD_FIELDS["gate.outcome"].required]).toEqual([
       "gateSet",
       "headSha",
@@ -265,6 +265,8 @@ describe("TC-01 gate.outcome provenance is declared and the payload stays closed
       "baseTreeHash",
       "toolchainHash",
       "reusedFromSha",
+      "elapsedMs",
+      "steps",
       "waitSeconds",
     ]);
   });
@@ -289,6 +291,11 @@ describe("TC-01 gate.outcome provenance is declared and the payload stays closed
         baseTreeHash: "c".repeat(64),
         toolchainHash: "d".repeat(64),
         reusedFromSha: "e".repeat(40),
+        elapsedMs: 3_000_000,
+        steps: [
+          { step: "pnpm lint", verdict: "pass" },
+          { step: "pnpm format:check", verdict: "pass" },
+        ],
         waitSeconds: 5,
       },
       runId: "run-0001",
@@ -297,6 +304,14 @@ describe("TC-01 gate.outcome provenance is declared and the payload stays closed
     const file = `/changes/2026-11/${CAPSULE_FOLDER}/events.jsonl`;
     const parsed = parseCapsuleEvents(memory.files.get(file) ?? "");
     expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      const gate = parsed.events.find((event) => event.kind === "gate.outcome");
+      expect(gate?.payload.elapsedMs).toBe(3_000_000);
+      expect(gate?.payload.steps).toEqual([
+        { step: "pnpm lint", verdict: "pass" },
+        { step: "pnpm format:check", verdict: "pass" },
+      ]);
+    }
 
     const undeclared = runtime.append({
       changeRef: CAPSULE_REF,

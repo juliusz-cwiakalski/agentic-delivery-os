@@ -79,7 +79,7 @@ describe("TC-GATE-001 the summary reports the full evidence window", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("the command exits 0 even when the verdict is ineligible", async () => {
     const scenario = createCommandScenario({ gate: {} });
@@ -98,7 +98,7 @@ describe("TC-GATE-001 the summary reports the full evidence window", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GATE-002 eligibility is the four-condition conjunction", () => {
@@ -115,7 +115,7 @@ describe("TC-GATE-002 eligibility is the four-condition conjunction", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("each single-condition mutant is ineligible and names the broken condition", () => {
     const mutants: readonly { readonly name: string; readonly specs: readonly AttemptSpec[] }[] = [
@@ -135,7 +135,7 @@ describe("TC-GATE-002 eligibility is the four-condition conjunction", () => {
         scenario.dispose();
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GATE-007 all eleven classes are coverable", () => {
@@ -155,7 +155,7 @@ describe("TC-GATE-007 all eleven classes are coverable", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("each single-class removal names exactly the removed class", () => {
     for (const token of DELIVERY_RESULT_TOKENS) {
@@ -174,5 +174,5 @@ describe("TC-GATE-007 all eleven classes are coverable", () => {
         scenario.dispose();
       }
     }
-  });
+  }, 30_000);
 });

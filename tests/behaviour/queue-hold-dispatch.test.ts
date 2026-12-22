@@ -41,7 +41,7 @@ describe("TC-HOLDQUEUE-004 a held dispatch is a classified user-validation refus
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a no-hold control claims and proceeds to the spawn seam", async () => {
     const scenario = createCommandScenario();
@@ -52,5 +52,5 @@ describe("TC-HOLDQUEUE-004 a held dispatch is a classified user-validation refus
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

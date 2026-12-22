@@ -13,6 +13,8 @@
 import {
   type CloseoutQueueRemovalData,
   type CredentialFailureReason,
+  DISPATCH_LANE_KEY_PREFIX,
+  DISPATCH_LANE_SYNC_KEY_PREFIX,
   type DispatchDelay,
   type DispatchTranscriptRead,
   type HarnessKind,
@@ -73,6 +75,7 @@ import {
   type QueueRemovalResult,
   type QueueTrackerRead,
   type QueueWeightClass,
+  type StateAppendOutcome,
   type StateAppendRequest,
   type StateFailure,
   type StateFailureCode,
@@ -177,6 +180,8 @@ export type QueueIntentFailure =
       readonly code: StateFailureCode;
       readonly location: StateSafeLocation;
       readonly reason: QueueReadReason;
+      /** Additive on the bridge-exhausted busy failure (GH-630 AC-07). */
+      readonly consequence?: "not_landed";
     }
   | {
       readonly ok: false;
@@ -516,12 +521,28 @@ const ENTRY_SPEC = {
   isRecord: isEntryRecord,
 } as const;
 
+/** The dependency-ledger record spec shared by the read seams. */
+const DEPENDENCY_SPEC = {
+  prefix: QUEUE_DEPENDENCY_KEY_PREFIX,
+  kind: QUEUE_DEPENDENCY_RECORD_KIND,
+  schema: QUEUE_DEPENDENCY_SCHEMA,
+  isRecord: isDependencyRecord,
+} as const;
+
 /** The lease-ledger record spec shared by the read seams. */
 const LEASE_SPEC = {
   prefix: QUEUE_LEASE_KEY_PREFIX,
   kind: QUEUE_LEASE_RECORD_KIND,
   schema: QUEUE_LEASE_SCHEMA,
   isRecord: isLeaseRecord,
+} as const;
+
+/** The park-ledger record spec shared by the read seams. */
+const PARK_SPEC = {
+  prefix: QUEUE_PARK_KEY_PREFIX,
+  kind: QUEUE_PARK_RECORD_KIND,
+  schema: QUEUE_PARK_SCHEMA,
+  isRecord: isParkRecord,
 } as const;
 
 /** The success variant of a verified ledger read (records plus sequences). */
@@ -565,11 +586,7 @@ type QueueEntriesAndRemovals =
       readonly code: StateFailureCode;
     };
 
-const readQueueEntriesAndRemovals = (
-  store: StateStorePort,
-  view?: readonly StateRecord[],
-): QueueEntriesAndRemovals => {
-  const snapshot = verifiedSnapshot(store, view);
+const entriesAndRemovalsFromSnapshot = (snapshot: VerifiedSnapshot): QueueEntriesAndRemovals => {
   const read = classifyRecords(snapshot, ENTRY_SPEC);
   if (!read.ok) return read;
   const removals = classifyRecords(snapshot, REMOVAL_SPEC);
@@ -588,6 +605,11 @@ const readQueueEntriesAndRemovals = (
     removals,
   };
 };
+
+const readQueueEntriesAndRemovals = (
+  store: StateStorePort,
+  view?: readonly StateRecord[],
+): QueueEntriesAndRemovals => entriesAndRemovalsFromSnapshot(verifiedSnapshot(store, view));
 
 /**
  * Read every verified queue entry record, oldest first, with the presence rule
@@ -716,16 +738,514 @@ const readRecords = <T>(
   view?: readonly StateRecord[],
 ): QueueLedgerRead<T> => classifyRecords(verifiedSnapshot(store, view), spec);
 
+/** The declared bridge fence-acquisition bound (GH-630 AC-07, internal). */
+const QUEUE_TAIL_BRIDGE_MAX_ATTEMPTS = 3;
+
+/** Wrap managed raw records as the shared verified-snapshot shape. */
+const snapshotOfRaw = (
+  raw: readonly StateRecord[],
+  evidence: StateReadEvidence,
+): VerifiedSnapshot => ({ ok: true, value: { records: raw, evidence } });
+
+/** Build the queue graph fold from one already-verified raw snapshot. */
+const foldFromVerifiedSnapshot = (
+  snapshot: VerifiedSnapshot,
+  locationPath: string,
+): { readonly ok: true; readonly value: QueueGraphFold } | QueueIntentFailure => {
+  if (!snapshot.ok) {
+    return {
+      ok: false,
+      kind: "state",
+      code: snapshot.error.code,
+      location: snapshot.error.location,
+      reason: reasonFor(snapshot.error.code),
+    };
+  }
+  const entriesRead = entriesAndRemovalsFromSnapshot(snapshot);
+  if (!entriesRead.ok) {
+    return {
+      ok: false,
+      kind: "state",
+      code: entriesRead.code,
+      location: { path: locationPath },
+      reason: entriesRead.reason,
+    };
+  }
+  const dependencies = classifyRecords(snapshot, DEPENDENCY_SPEC);
+  if (!dependencies.ok) {
+    return {
+      ok: false,
+      kind: "state",
+      code: dependencies.code,
+      location: { path: locationPath },
+      reason: dependencies.reason,
+    };
+  }
+  return ok(
+    foldQueueGraph(
+      entriesRead.entries.records,
+      dependencies.records,
+      presenceFacts(entriesRead.entries, entriesRead.removals),
+    ),
+  );
+};
+
+/** Tolerant active-lease read over one already-verified raw snapshot. */
+const activeLeasesTolerantFromSnapshot = (
+  snapshot: VerifiedSnapshot,
+  nowMs: number,
+  repository: string,
+  ref: string,
+  refuseOwnMalformed: boolean,
+): QueueActiveLeaseRead | { readonly ok: false; readonly ownRecord: string } => {
+  if (!snapshot.ok) {
+    return {
+      ok: false,
+      reason: reasonFor(snapshot.error.code),
+      code: snapshot.error.code,
+    };
+  }
+  const records: QueueLeaseRecord[] = [];
+  const ownKey = queueLaneLeaseRecordKey(repository, ref);
+  for (const ledgerRecord of snapshot.value.records) {
+    if (!ledgerRecord.key.startsWith(QUEUE_LEASE_KEY_PREFIX)) continue;
+    const payload = ledgerRecord.payload;
+    if (
+      ledgerRecord.kind === QUEUE_LEASE_RECORD_KIND &&
+      isPlainRecord(payload) &&
+      payload.schema === QUEUE_LEASE_SCHEMA &&
+      isLeaseRecord(payload)
+    ) {
+      records.push(payload);
+      continue;
+    }
+    if (refuseOwnMalformed && ledgerRecord.key === ownKey) {
+      return { ok: false, ownRecord: ownKey };
+    }
+  }
+  const active = foldActiveLeases(records, nowMs);
+  if (active === undefined) {
+    return { ok: false, reason: "torn", code: "state.store.torn" };
+  }
+  return { ok: true, records, active, evidence: snapshot.value.evidence };
+};
+
+/** Active-lease read over one already-verified raw snapshot. */
+const activeLeasesFromVerifiedSnapshot = (
+  snapshot: VerifiedSnapshot,
+  nowMs: number,
+  resuming?: { readonly repository: string; readonly ref: string },
+): QueueActiveLeaseRead => {
+  if (resuming !== undefined) {
+    const tolerant = activeLeasesTolerantFromSnapshot(
+      snapshot,
+      nowMs,
+      resuming.repository,
+      resuming.ref,
+      false,
+    );
+    if (tolerant.ok) return tolerant;
+    if ("ownRecord" in tolerant) {
+      return { ok: false, reason: "torn", code: "state.store.torn" };
+    }
+    return tolerant;
+  }
+  const read = classifyRecords(snapshot, LEASE_SPEC);
+  if (!read.ok) return { ok: false, reason: read.reason, code: read.code };
+  const active = foldActiveLeases(read.records, nowMs);
+  if (active === undefined) {
+    return { ok: false, reason: "torn", code: "state.store.torn" };
+  }
+  return { ok: true, records: read.records, active, evidence: read.evidence };
+};
+
+/* --------------------- bounded fenced read bridge (GH-630) ----------------- */
+
+type QueueFenceSnapshot = {
+  readonly raw: readonly StateRecord[];
+  readonly lastSequence: number;
+  readonly evidence: StateReadEvidence;
+};
+
+type QueueFenceSnapshotRead =
+  | { readonly ok: true; readonly value: QueueFenceSnapshot }
+  | { readonly ok: false; readonly error: StateFailure };
+
+/** Whole-ledger pre-fence queue snapshot; `recordCount` is the ledger last sequence G. */
+const readQueueFenceSnapshot = (store: StateStorePort): QueueFenceSnapshotRead => {
+  const read = store.readRecords("queue.");
+  if (!read.ok) return { ok: false, error: read.error };
+  return {
+    ok: true,
+    value: {
+      raw: read.value.records,
+      lastSequence: read.value.evidence.recordCount,
+      evidence: read.value.evidence,
+    },
+  };
+};
+
+const readPrefixSnapshot = (
+  store: StateStorePort,
+  prefix: string,
+):
+  | { readonly ok: true; readonly records: readonly StateRecord[] }
+  | { readonly ok: false; readonly error: StateFailure } => {
+  const read = store.readRecords(prefix);
+  if (!read.ok) return { ok: false, error: read.error };
+  return { ok: true, records: read.value.records };
+};
+
+type TailTracker = {
+  aligned: boolean;
+  anyTailRecords: boolean;
+  tailReads: number;
+  allEmptyVerified: boolean;
+  failed: boolean;
+};
+
+type QueueReconciliation =
+  | {
+      readonly ok: true;
+      readonly raw: readonly StateRecord[];
+      readonly evidence: StateReadEvidence;
+    }
+  | { readonly ok: false; readonly error: StateFailure };
+
+type QueueFenceScope = {
+  readonly store: StateStorePort;
+  readonly lastSequence: number;
+  readonly snapshotRaw: readonly StateRecord[];
+  readonly tracker: TailTracker;
+  queue: QueueReconciliation | undefined;
+  currentRaw: readonly StateRecord[] | undefined;
+  currentEvidence: StateReadEvidence | undefined;
+};
+
+const createFenceScope = (
+  store: StateStorePort,
+  snapshot: QueueFenceSnapshot,
+): QueueFenceScope => ({
+  store,
+  lastSequence: snapshot.lastSequence,
+  snapshotRaw: snapshot.raw,
+  tracker: {
+    aligned: false,
+    anyTailRecords: false,
+    tailReads: 0,
+    allEmptyVerified: true,
+    failed: false,
+  },
+  queue: undefined,
+  currentRaw: undefined,
+  currentEvidence: undefined,
+});
+
+const observeTail = (
+  tracker: TailTracker,
+  records: readonly StateRecord[],
+  lastSequence: number,
+  evidence?: StateReadEvidence,
+): void => {
+  tracker.tailReads += 1;
+  if (records.length === 0) {
+    // An empty tail bridges (branch b) only when the reader verified the
+    // empty window: the dispatch-family observer does not receive evidence,
+    // and its successful reader already carries the verified-empty contract.
+    if (evidence !== undefined && (!evidence.verifiedEmpty || evidence.recordCount !== 0)) {
+      tracker.allEmptyVerified = false;
+    }
+    return;
+  }
+  tracker.anyTailRecords = true;
+  let minimum = Number.POSITIVE_INFINITY;
+  for (const record of records) {
+    if (record.sequence < minimum) minimum = record.sequence;
+  }
+  if (minimum <= lastSequence + 1) tracker.aligned = true;
+};
+
+const mergeSnapshotAndTail = (
+  snapshot: readonly StateRecord[],
+  tail: readonly StateRecord[],
+  lastSequence: number,
+): readonly StateRecord[] => {
+  const seen = new Set<number>();
+  const merged: StateRecord[] = [];
+  for (const record of snapshot) {
+    if (seen.has(record.sequence)) continue;
+    seen.add(record.sequence);
+    merged.push(record);
+  }
+  for (const record of tail) {
+    if (record.sequence <= lastSequence || seen.has(record.sequence)) continue;
+    seen.add(record.sequence);
+    merged.push(record);
+  }
+  merged.sort((left, right) => left.sequence - right.sequence);
+  return merged;
+};
+
+const scopeEnsureQueue = (scope: QueueFenceScope): QueueReconciliation => {
+  if (scope.queue !== undefined) return scope.queue;
+  const reader = scope.store.readRecentRecords;
+  if (reader === undefined) {
+    const error: StateFailure = {
+      kind: "state",
+      code: "state.store.unknown",
+      consequence: "not_landed",
+      location: { path: scope.store.identity.stateDirectory },
+    };
+    scope.queue = { ok: false, error };
+    return scope.queue;
+  }
+  const read = reader.call(scope.store, "queue.");
+  if (!read.ok) {
+    scope.tracker.failed = true;
+    scope.queue = { ok: false, error: read.error };
+    return scope.queue;
+  }
+  observeTail(scope.tracker, read.value.records, scope.lastSequence, read.value.evidence);
+  const raw = mergeSnapshotAndTail(scope.snapshotRaw, read.value.records, scope.lastSequence);
+  scope.currentRaw = raw;
+  scope.currentEvidence = read.value.evidence;
+  scope.queue = { ok: true, raw, evidence: read.value.evidence };
+  return scope.queue;
+};
+
+const tailBridged = (scope: QueueFenceScope): boolean =>
+  !scope.tracker.failed &&
+  (scope.tracker.aligned ||
+    (scope.tracker.tailReads > 0 &&
+      !scope.tracker.anyTailRecords &&
+      scope.tracker.allEmptyVerified));
+
+const scopeSnapshotView = (
+  scope: QueueFenceScope,
+  queue: QueueReconciliation,
+): VerifiedSnapshot => {
+  if (!queue.ok) return { ok: false, error: queue.error };
+  return snapshotOfRaw(scope.currentRaw ?? queue.raw, scope.currentEvidence ?? queue.evidence);
+};
+
+const currentScopeRaw = (
+  scope: QueueFenceScope,
+  queue: QueueReconciliation,
+):
+  | { readonly ok: true; readonly records: readonly StateRecord[] }
+  | { readonly ok: false; readonly error: StateFailure } => {
+  if (!queue.ok) return { ok: false, error: queue.error };
+  return { ok: true, records: scope.currentRaw ?? queue.raw };
+};
+
+const makeRecentLedgerOption = (scope: QueueFenceScope, snapshot: readonly StateRecord[]) => ({
+  snapshot,
+  lastSequence: scope.lastSequence,
+  observeTail: (records: readonly StateRecord[]) =>
+    observeTail(scope.tracker, records, scope.lastSequence),
+  observeFailure: () => {
+    scope.tracker.failed = true;
+  },
+});
+
+type BridgeAttempt<T> =
+  | { readonly kind: "retry-bridge" }
+  | { readonly kind: "result"; readonly value: T };
+
+const retryBridge = <T>(): BridgeAttempt<T> => ({ kind: "retry-bridge" });
+const bridgeResult = <T>(value: T): BridgeAttempt<T> => ({ kind: "result", value });
+
+/**
+ * Run one operation that owns its root fence: each attempt refreshes the
+ * pre-fence snapshot, reconciles live queue state from the bounded recent tail
+ * under the fence, and retries only on an unbridged tail up to the declared
+ * bridge bound. Caller-held seams never enter this loop.
+ */
+const runBoundedQueueFence = <T, P = undefined>(input: {
+  readonly store: StateStorePort;
+  readonly fenceToken: string;
+  readonly prepare: () =>
+    | { readonly ok: true; readonly snapshot: QueueFenceSnapshot; readonly extra: P }
+    | { readonly ok: false; readonly outcome: T };
+  readonly onAcquireFailure: (error: StateFailure) => T;
+  readonly body: (
+    handle: StateFenceHandle,
+    scope: QueueFenceScope,
+    snapshot: QueueFenceSnapshot,
+    extra: P,
+  ) => BridgeAttempt<T>;
+}): { readonly exhausted: true } | { readonly exhausted: false; readonly outcome: T } => {
+  for (let attempt = 1; attempt <= QUEUE_TAIL_BRIDGE_MAX_ATTEMPTS; attempt += 1) {
+    const prepared = input.prepare();
+    if (!prepared.ok) return { exhausted: false, outcome: prepared.outcome };
+    const scope = createFenceScope(input.store, prepared.snapshot);
+    const acquired = input.store.acquireFence(input.fenceToken);
+    if (!acquired.ok) {
+      return { exhausted: false, outcome: input.onAcquireFailure(acquired.error) };
+    }
+    let attemptOutcome: BridgeAttempt<T>;
+    try {
+      attemptOutcome = input.body(acquired.value.handle, scope, prepared.snapshot, prepared.extra);
+    } finally {
+      input.store.releaseFence(acquired.value.handle);
+    }
+    if (attemptOutcome.kind === "retry-bridge") continue;
+    return { exhausted: false, outcome: attemptOutcome.value };
+  }
+  return { exhausted: true };
+};
+
+type QueueStateIntentFailure = Extract<QueueIntentFailure, { readonly kind: "state" }>;
+
+const bridgeExhaustedFailure = (
+  store: StateStorePort,
+): QueueStateIntentFailure & { readonly consequence: "not_landed" } => ({
+  ok: false,
+  kind: "state",
+  code: "state.lock.busy",
+  consequence: "not_landed",
+  location: {
+    path: store.identity.stateDirectory,
+    attempts: QUEUE_TAIL_BRIDGE_MAX_ATTEMPTS,
+    bound: QUEUE_TAIL_BRIDGE_MAX_ATTEMPTS,
+  },
+  reason: "unreadable",
+});
+
+const intentReadFailure = (store: StateStorePort, error: StateFailure): QueueIntentFailure => ({
+  ok: false,
+  kind: "state",
+  code: error.code,
+  location: { path: store.identity.stateDirectory },
+  reason: reasonFor(error.code),
+});
+
+const queueReadFailure = (
+  store: StateStorePort,
+  read: { readonly code: StateFailureCode },
+): QueueIntentFailure => ({
+  ok: false,
+  kind: "state",
+  code: read.code,
+  location: { path: store.identity.stateDirectory },
+  reason: reasonFor(read.code),
+});
+
+const maxQueueSequence = (records: readonly StateRecord[]): number => {
+  let max = 0;
+  for (const record of records) {
+    if (record.sequence > max) max = record.sequence;
+  }
+  return max;
+};
+
+const tornAppendFailure = (
+  store: StateStorePort,
+  record: number,
+  evidencePath?: string,
+): QueueIntentFailure => ({
+  ok: false,
+  kind: "state",
+  code: "state.store.torn",
+  location: {
+    path: evidencePath ?? store.identity.stateDirectory,
+    record,
+  },
+  reason: "torn",
+});
+
+const checkAppendedRecords = (
+  store: StateStorePort,
+  records: readonly StateRecord[],
+  beforeMax: number,
+  appended: readonly StateAppendOutcome[],
+  expected: readonly { readonly kind: string; readonly recordKey: string }[],
+  evidencePath?: string,
+): QueueIntentFailure | undefined => {
+  const appendedSequences = new Set(appended.map((outcome) => outcome.sequence));
+  for (const [index, outcome] of appended.entries()) {
+    const spec = expected[index];
+    if (spec === undefined) continue;
+    const landed = records.some(
+      (record) =>
+        record.sequence === outcome.sequence &&
+        record.kind === spec.kind &&
+        record.key === spec.recordKey,
+    );
+    if (!landed) return tornAppendFailure(store, outcome.sequence, evidencePath);
+  }
+  for (const record of records) {
+    if (record.sequence > beforeMax && !appendedSequences.has(record.sequence)) {
+      return tornAppendFailure(store, record.sequence, evidencePath);
+    }
+  }
+  return undefined;
+};
+
+const applySyntheticAppends = (
+  scope: QueueFenceScope,
+  before: readonly StateRecord[],
+  appended: readonly StateAppendOutcome[],
+  appends: readonly StateAppendRequest[],
+): void => {
+  const extra: StateRecord[] = [];
+  for (const [index, outcome] of appended.entries()) {
+    const request = appends[index];
+    if (request === undefined) continue;
+    extra.push({
+      schemaVersion: scope.store.identity.schemaVersion,
+      kind: request.kind,
+      key: request.recordKey,
+      sequence: outcome.sequence,
+      checksum: outcome.checksum,
+      payload: request.payload,
+    });
+  }
+  scope.currentRaw = [...before, ...extra].sort((left, right) => left.sequence - right.sequence);
+};
+
+const verifyQueueAppendsBounded = (
+  store: StateStorePort,
+  scope: QueueFenceScope,
+  before: readonly StateRecord[],
+  appended: readonly StateAppendOutcome[],
+  expected: readonly { readonly kind: string; readonly recordKey: string }[],
+  appends: readonly StateAppendRequest[],
+): QueueIntentFailure | undefined => {
+  const reader = store.readRecentRecords;
+  if (reader === undefined) {
+    const after = store.readRecords("queue.");
+    if (!after.ok) return stateFailureOf(after.error);
+    return checkAppendedRecords(
+      store,
+      after.value.records,
+      maxQueueSequence(before),
+      appended,
+      expected,
+      after.value.evidence.storePath,
+    );
+  }
+  const after = reader.call(store, "queue.");
+  if (!after.ok) return stateFailureOf(after.error);
+  const failure = checkAppendedRecords(
+    store,
+    after.value.records,
+    maxQueueSequence(before),
+    appended,
+    expected,
+    after.value.evidence.storePath,
+  );
+  if (failure !== undefined) return failure;
+  applySyntheticAppends(scope, before, appended, appends);
+  scope.currentEvidence = after.value.evidence;
+  return undefined;
+};
+
 /** Read every verified queue dependency record, oldest first (latest folded). */
 export const readQueueDependencies = (
   store: StateStorePort,
 ): QueueLedgerRead<QueueDependencyRecord> => {
-  const read = readRecords(store, {
-    prefix: QUEUE_DEPENDENCY_KEY_PREFIX,
-    kind: QUEUE_DEPENDENCY_RECORD_KIND,
-    schema: QUEUE_DEPENDENCY_SCHEMA,
-    isRecord: isDependencyRecord,
-  });
+  const read = readRecords(store, DEPENDENCY_SPEC);
   if (!read.ok) return read;
   const latest = [...foldLatestDependencyRecords(read.records).values()].sort((left, right) =>
     left.ref < right.ref ? -1 : left.ref > right.ref ? 1 : 0,
@@ -797,13 +1317,10 @@ export const readQueueLeases = (store: StateStorePort): QueueLedgerRead<QueueLea
   readQueueLeasesTolerantOfLaneRecords(store);
 
 /** Read every verified queue park record, oldest first. */
-export const readQueueParks = (store: StateStorePort): QueueLedgerRead<QueueParkRecord> => {
-  const read = readRecords(store, {
-    prefix: QUEUE_PARK_KEY_PREFIX,
-    kind: QUEUE_PARK_RECORD_KIND,
-    schema: QUEUE_PARK_SCHEMA,
-    isRecord: isParkRecord,
-  });
+const parksFromVerifiedSnapshot = (
+  snapshot: VerifiedSnapshot,
+): QueueLedgerRead<QueueParkRecord> => {
+  const read = classifyRecords(snapshot, PARK_SPEC);
   if (!read.ok) return read;
   // At most one active park exists per entry. Two concurrently active `parked`
   // records are an Appendix D invariant violation and fail closed rather than
@@ -813,6 +1330,9 @@ export const readQueueParks = (store: StateStorePort): QueueLedgerRead<QueuePark
   }
   return read;
 };
+
+export const readQueueParks = (store: StateStorePort): QueueLedgerRead<QueueParkRecord> =>
+  parksFromVerifiedSnapshot(verifiedSnapshot(store));
 
 /** Read every verified queue incident record, oldest first. */
 export const readQueueIncidents = (store: StateStorePort): QueueLedgerRead<QueueIncidentRecord> =>
@@ -990,40 +1510,23 @@ const desiredEntry = (
 const verifyAppends = (
   store: StateStorePort,
   before: readonly { readonly sequence: number }[],
-  appended: readonly { readonly sequence: number }[],
+  appended: readonly StateAppendOutcome[],
   expected: readonly { readonly kind: string; readonly recordKey: string }[],
 ): QueueIntentFailure | undefined => {
   const after = store.readRecords("queue.");
   if (!after.ok) return stateFailureOf(after.error);
-  if (after.value.records.length !== before.length + appended.length) {
-    return {
-      ok: false,
-      kind: "state",
-      code: "state.store.torn",
-      location: { path: after.value.evidence.storePath },
-      reason: "torn",
-    };
+  let beforeMax = 0;
+  for (const record of before) {
+    if (record.sequence > beforeMax) beforeMax = record.sequence;
   }
-  for (const [index, outcome] of appended.entries()) {
-    const spec = expected[index];
-    if (spec === undefined) continue;
-    const landed = after.value.records.some(
-      (record) =>
-        record.sequence === outcome.sequence &&
-        record.kind === spec.kind &&
-        record.key === spec.recordKey,
-    );
-    if (!landed) {
-      return {
-        ok: false,
-        kind: "state",
-        code: "state.store.torn",
-        location: { path: after.value.evidence.storePath, record: outcome.sequence },
-        reason: "torn",
-      };
-    }
-  }
-  return undefined;
+  return checkAppendedRecords(
+    store,
+    after.value.records,
+    beforeMax,
+    appended,
+    expected,
+    after.value.evidence.storePath,
+  );
 };
 
 const withIntentFence = <T>(
@@ -1129,18 +1632,32 @@ const mutateIntent = (
     readonly recordedAt: string;
   },
 ): QueueIntentResult => {
-  const pre = readQueueFold(store);
-  if (!pre.ok) return pre;
-  const desiredPre = desiredEntry(pre.value, request);
+  const recent = store.readRecentRecords !== undefined;
+  let preFold: QueueGraphFold;
+  if (recent) {
+    const snapshot = readQueueFenceSnapshot(store);
+    if (!snapshot.ok) return intentReadFailure(store, snapshot.error);
+    const folded = foldFromVerifiedSnapshot(
+      snapshotOfRaw(snapshot.value.raw, snapshot.value.evidence),
+      store.identity.stateDirectory,
+    );
+    if (!folded.ok) return folded;
+    preFold = folded.value;
+  } else {
+    const pre = readQueueFold(store);
+    if (!pre.ok) return pre;
+    preFold = pre.value;
+  }
+  const desiredPre = desiredEntry(preFold, request);
   if (!desiredPre.ok) return desiredPre;
   const desired = desiredPre.value;
   const ref = desired.record.ref;
   if (desired.edgesChanged) {
-    const cycle = cycleFor(pre.value, ref, desired.edges);
+    const cycle = cycleFor(preFold, ref, desired.edges);
     if (cycle !== undefined) return cycleFailure(cycle);
   }
   if (!desired.entryChanged && !desired.edgesChanged) {
-    return intentOutcome("noop", desired.record, desired.edges, pre.value);
+    return intentOutcome("noop", desired.record, desired.edges, preFold);
   }
   // Assemble every payload before the fence is acquired (GH-486 AC-05): the two
   // intent records and the derived queue-graph document are all built from the
@@ -1148,53 +1665,85 @@ const mutateIntent = (
   // fence while the fold is unchanged and only recomputed when a concurrent
   // writer changed it.
   const preparedAppends = intentAppends(desired, request);
-  const preparedFold = predictedQueueFold(pre.value, desired);
+  const preparedFold = predictedQueueFold(preFold, desired);
   const preparedDocument = queueGraphDocument(preparedFold) as unknown as StateJsonValue;
-  return withIntentFence(store, request.fenceToken, (handle) => {
-    const inside = readQueueFold(store);
-    if (!inside.ok) return inside;
-    const desiredInsidePre = desiredEntry(inside.value, request);
-    if (!desiredInsidePre.ok) return desiredInsidePre;
+
+  const runBody = (
+    handle: StateFenceHandle,
+    scope: QueueFenceScope | undefined,
+  ): BridgeAttempt<QueueIntentResult> => {
+    let insideFold: QueueGraphFold;
+    let queueRead: QueueReconciliation | undefined;
+    if (scope !== undefined) {
+      const q = scopeEnsureQueue(scope);
+      if (!q.ok) return retryBridge();
+      if (!tailBridged(scope)) return retryBridge();
+      queueRead = q;
+      const inside = foldFromVerifiedSnapshot(
+        scopeSnapshotView(scope, q),
+        store.identity.stateDirectory,
+      );
+      if (!inside.ok) return bridgeResult(inside);
+      insideFold = inside.value;
+    } else {
+      const inside = readQueueFold(store);
+      if (!inside.ok) return bridgeResult(inside);
+      insideFold = inside.value;
+    }
+    const desiredInsidePre = desiredEntry(insideFold, request);
+    if (!desiredInsidePre.ok) return bridgeResult(desiredInsidePre);
     const desiredInside = desiredInsidePre.value;
     if (desiredInside.edgesChanged) {
-      const cycle = cycleFor(inside.value, ref, desiredInside.edges);
-      if (cycle !== undefined) return cycleFailure(cycle);
+      const cycle = cycleFor(insideFold, ref, desiredInside.edges);
+      if (cycle !== undefined) return bridgeResult(cycleFailure(cycle));
     }
     if (!desiredInside.entryChanged && !desiredInside.edgesChanged) {
-      return intentOutcome("noop", desiredInside.record, desiredInside.edges, inside.value);
+      return bridgeResult(
+        intentOutcome("noop", desiredInside.record, desiredInside.edges, insideFold),
+      );
     }
-    const before = store.readRecords("queue.");
-    if (!before.ok) return stateFailureOf(before.error);
+    let beforeRecords: readonly StateRecord[];
+    if (scope !== undefined && queueRead !== undefined) {
+      const current = currentScopeRaw(scope, queueRead);
+      if (!current.ok) return bridgeResult(stateFailureOf(current.error));
+      beforeRecords = current.records;
+    } else {
+      const before = store.readRecords("queue.");
+      if (!before.ok) return bridgeResult(stateFailureOf(before.error));
+      beforeRecords = before.value.records;
+    }
     const effectSame = sameDesired(desired, desiredInside);
     const appends = effectSame ? preparedAppends : intentAppends(desiredInside, request);
     // Reuse the pre-fence document only when the fold is byte-for-byte
     // unchanged; otherwise a concurrent writer changed a ref the document
     // projects, so recompute from the in-fence fold plus this intent's effect.
-    const reuse = effectSame && foldSignature(pre.value) === foldSignature(inside.value);
-    const appendedFold = reuse ? preparedFold : predictedQueueFold(inside.value, desiredInside);
+    const reuse = effectSame && foldSignature(preFold) === foldSignature(insideFold);
+    const appendedFold = reuse ? preparedFold : predictedQueueFold(insideFold, desiredInside);
     const document = reuse
       ? preparedDocument
       : (queueGraphDocument(appendedFold) as unknown as StateJsonValue);
     // One already-held fence covers the whole batch (GH-486 AC-05, DEC-05).
-    const appended: { readonly sequence: number }[] = [];
+    const appended: StateAppendOutcome[] = [];
     if (store.appendBatch !== undefined) {
       const outcome = store.appendBatch(handle, appends);
-      if (!outcome.ok) return stateFailureOf(outcome.error);
+      if (!outcome.ok) return bridgeResult(stateFailureOf(outcome.error));
       appended.push(...outcome.value);
     } else {
       for (const append of appends) {
         const outcome = store.append(handle, append);
-        if (!outcome.ok) return stateFailureOf(outcome.error);
+        if (!outcome.ok) return bridgeResult(stateFailureOf(outcome.error));
         appended.push(outcome.value);
       }
     }
-    const verification = verifyAppends(
-      store,
-      before.value.records,
-      appended,
-      appends.map((append) => ({ kind: append.kind, recordKey: append.recordKey })),
-    );
-    if (verification !== undefined) return verification;
+    const expected = appends.map((append) => ({
+      kind: append.kind,
+      recordKey: append.recordKey,
+    }));
+    const verification =
+      scope === undefined
+        ? verifyAppends(store, beforeRecords, appended, expected)
+        : verifyQueueAppendsBounded(store, scope, beforeRecords, appended, expected, appends);
+    if (verification !== undefined) return bridgeResult(verification);
     // The predicted fold already reflects the verified appends, so the document
     // content is identical to what a post-append fold would yield without
     // paying that whole read inside the fence.
@@ -1202,13 +1751,38 @@ const mutateIntent = (
       name: QUEUE_GRAPH_DOCUMENT_NAME,
       content: document,
     });
-    if (!replaced.ok) return stateFailureOf(replaced.error);
-    return intentOutcome(
-      desiredInside.existed ? "updated" : "added",
-      desiredInside.record,
-      desiredInside.edges,
-      appendedFold,
+    if (!replaced.ok) return bridgeResult(stateFailureOf(replaced.error));
+    return bridgeResult(
+      intentOutcome(
+        desiredInside.existed ? "updated" : "added",
+        desiredInside.record,
+        desiredInside.edges,
+        appendedFold,
+      ),
     );
+  };
+
+  if (recent) {
+    const run = runBoundedQueueFence<QueueIntentResult, undefined>({
+      store,
+      fenceToken: request.fenceToken,
+      prepare: () => {
+        const snapshot = readQueueFenceSnapshot(store);
+        if (!snapshot.ok) {
+          return { ok: false, outcome: intentReadFailure(store, snapshot.error) };
+        }
+        return { ok: true, snapshot: snapshot.value, extra: undefined };
+      },
+      onAcquireFailure: (error) => stateFailureOf(error),
+      body: (handle, scope) => runBody(handle, scope),
+    });
+    if (run.exhausted) return bridgeExhaustedFailure(store);
+    return run.outcome;
+  }
+  return withIntentFence(store, request.fenceToken, (handle) => {
+    const outcome = runBody(handle, undefined);
+    if (outcome.kind === "retry-bridge") return bridgeExhaustedFailure(store);
+    return outcome.value;
   });
 };
 
@@ -1474,6 +2048,161 @@ const sameDocument = (left: QueueGraphDocument, right: QueueGraphDocument): bool
  * truth changed. Presence follows append position (DM-2), so re-declaring the
  * ref later restores the entry with no record deleted, rewritten, or re-keyed.
  */
+type QueuePreFenceSnapshot =
+  | {
+      readonly ok: true;
+      readonly value: {
+        readonly records: readonly StateRecord[];
+        readonly evidence: StateReadEvidence;
+      };
+    }
+  | { readonly ok: false; readonly error: StateFailure }
+  | {
+      readonly records: readonly StateRecord[];
+      readonly evidence: StateReadEvidence;
+    };
+
+const normalizePreFenceSnapshot = (
+  snapshot: QueuePreFenceSnapshot | undefined,
+): QueueFenceSnapshot | undefined => {
+  if (snapshot === undefined) return undefined;
+  if ("ok" in snapshot) {
+    if (!snapshot.ok) return undefined;
+    return {
+      raw: snapshot.value.records,
+      lastSequence: snapshot.value.evidence.recordCount,
+      evidence: snapshot.value.evidence,
+    };
+  }
+  return {
+    raw: snapshot.records,
+    lastSequence: snapshot.evidence.recordCount,
+    evidence: snapshot.evidence,
+  };
+};
+
+const removeQueueEntryInScope = (
+  store: StateStorePort,
+  handle: StateFenceHandle,
+  scope: QueueFenceScope,
+  input: {
+    readonly ref: string;
+    readonly reason: QueueRemovalReason;
+    readonly recordedAt: string;
+    readonly nowMs: number;
+  },
+): QueueRemovalMutationResult => {
+  const q = scopeEnsureQueue(scope);
+  if (!q.ok) return bridgeExhaustedFailure(store);
+  if (!tailBridged(scope)) return bridgeExhaustedFailure(store);
+  const view = scopeSnapshotView(scope, q);
+  const inside = foldFromVerifiedSnapshot(view, store.identity.stateDirectory);
+  if (!inside.ok) return inside;
+  const entry = entryOf(inside.value, input.ref);
+  if (entry === undefined) {
+    return { ok: false, kind: "queue", code: "queue.entry.unobserved", ref: input.ref };
+  }
+  const repository = entry.repository;
+  if (repository !== undefined) {
+    const activeRead = activeLeasesFromVerifiedSnapshot(view, input.nowMs);
+    if (!activeRead.ok) {
+      return stateFailureOf({
+        ...activeRead,
+        kind: "state",
+        consequence: "not_landed",
+        location: { path: store.identity.stateDirectory },
+      });
+    }
+    const held = activeRead.active.find(
+      (lease) => lease.repository === repository && lease.ref === input.ref,
+    );
+    if (held !== undefined && !isLeaseStale(held.heartbeatAgeMs, held.ttlMs)) {
+      return {
+        ok: false,
+        kind: "queue",
+        code: "queue.precondition.unmet",
+        reason: "lease-held",
+        detail: `holder:${held.holder}; lease:${held.leaseId}`,
+      };
+    }
+  }
+  const parkRead = parksFromVerifiedSnapshot(view);
+  if (!parkRead.ok) {
+    return stateFailureOf({
+      ...parkRead,
+      kind: "state",
+      consequence: "not_landed",
+      location: { path: store.identity.stateDirectory },
+    });
+  }
+  const activePark = latestParkRecords(parkRead.records).find(
+    (park) => park.ref === input.ref && park.recoveryState === "parked",
+  );
+  const removal: QueueRemovalRecord = {
+    schema: QUEUE_REMOVAL_SCHEMA,
+    ref: input.ref,
+    reason: input.reason,
+    recordedAt: input.recordedAt,
+    callerPrincipal: LOCAL_CALLER_PRINCIPAL,
+  };
+  const appends: StateAppendRequest[] = [];
+  let parkWithdrawn: QueueParkRecord | undefined;
+  if (activePark !== undefined) {
+    parkWithdrawn = releasedParkRecord(activePark, { nowIso: input.recordedAt });
+    appends.push({
+      kind: QUEUE_PARK_RECORD_KIND,
+      recordKey: queueParkRecordKey(input.ref),
+      payload: parkWithdrawn as unknown as StateJsonValue,
+    });
+  }
+  appends.push({
+    kind: QUEUE_REMOVAL_RECORD_KIND,
+    recordKey: queueRemovalRecordKey(input.ref),
+    payload: removalPayload(removal),
+  });
+  const before = currentScopeRaw(scope, q);
+  if (!before.ok) return stateFailureOf(before.error);
+  const appended: StateAppendOutcome[] = [];
+  for (const append of appends) {
+    const outcome = store.append(handle, append);
+    if (!outcome.ok) return stateFailureOf(outcome.error);
+    appended.push(outcome.value);
+  }
+  const expected = appends.map((append) => ({
+    kind: append.kind,
+    recordKey: append.recordKey,
+  }));
+  const verification = verifyQueueAppendsBounded(
+    store,
+    scope,
+    before.records,
+    appended,
+    expected,
+    appends,
+  );
+  if (verification !== undefined) return verification;
+  const finalView = scopeSnapshotView(scope, q);
+  const final = foldFromVerifiedSnapshot(finalView, store.identity.stateDirectory);
+  if (!final.ok) return final;
+  const document = queueGraphDocument(final.value);
+  if (!sameDocument(queueGraphDocument(inside.value), document)) {
+    const replaced = store.replaceDocument(handle, {
+      name: QUEUE_GRAPH_DOCUMENT_NAME,
+      content: document as unknown as StateJsonValue,
+    });
+    if (!replaced.ok) return stateFailureOf(replaced.error);
+  }
+  return ok({
+    result: "removed",
+    ref: input.ref,
+    reason: input.reason,
+    removal,
+    ...(parkWithdrawn === undefined ? {} : { parkWithdrawn }),
+    fold: final.value,
+    graph: document,
+  });
+};
+
 export const removeQueueEntry = (
   store: StateStorePort,
   request: {
@@ -1504,10 +2233,40 @@ export const removeQueueEntry = (
       detail: `ref ${request.ref} is not a canonical work-item ref`,
     };
   }
+  const reason = request.reason;
+  if (store.readRecentRecords !== undefined) {
+    const run = runBoundedQueueFence<QueueRemovalMutationResult, undefined>({
+      store,
+      fenceToken: request.fenceToken,
+      prepare: () => {
+        const snapshot = readQueueFenceSnapshot(store);
+        if (!snapshot.ok) {
+          return { ok: false, outcome: intentReadFailure(store, snapshot.error) };
+        }
+        return { ok: true, snapshot: snapshot.value, extra: undefined };
+      },
+      onAcquireFailure: (error) => stateFailureOf(error),
+      body: (handle, scope) => {
+        const q = scopeEnsureQueue(scope);
+        if (!q.ok) return retryBridge();
+        if (!tailBridged(scope)) return retryBridge();
+        return bridgeResult(
+          removeQueueEntryInScope(store, handle, scope, {
+            ref,
+            reason,
+            recordedAt: request.recordedAt,
+            nowMs: request.nowMs,
+          }),
+        );
+      },
+    });
+    if (run.exhausted) return bridgeExhaustedFailure(store);
+    return run.outcome;
+  }
   return withRemovalFence(store, request.fenceToken, (handle) =>
     removeQueueEntryWithinFence(store, {
       ref,
-      ...(request.reason === undefined ? {} : { reason: request.reason }),
+      reason,
       recordedAt: request.recordedAt,
       nowMs: request.nowMs,
       handle,
@@ -1529,6 +2288,8 @@ export const removeQueueEntryWithinFence = (
     readonly recordedAt: string;
     readonly nowMs: number;
     readonly handle: StateFenceHandle;
+    /** Additive pre-fence queue snapshot (GH-630); omitted keeps the whole-read fallback. */
+    readonly snapshot?: QueuePreFenceSnapshot;
   },
 ): QueueRemovalMutationResult => {
   const reason = request.reason;
@@ -1551,6 +2312,19 @@ export const removeQueueEntryWithinFence = (
       code: "input.value.rejected",
       detail: `ref ${request.ref} is not a canonical work-item ref`,
     };
+  }
+  const suppliedSnapshot = normalizePreFenceSnapshot(request.snapshot);
+  if (suppliedSnapshot !== undefined && store.readRecentRecords !== undefined) {
+    const scope = createFenceScope(store, suppliedSnapshot);
+    const q = scopeEnsureQueue(scope);
+    if (!q.ok) return bridgeExhaustedFailure(store);
+    if (!tailBridged(scope)) return bridgeExhaustedFailure(store);
+    return removeQueueEntryInScope(store, request.handle, scope, {
+      ref,
+      reason,
+      recordedAt: request.recordedAt,
+      nowMs: request.nowMs,
+    });
   }
   const pre = readQueueFold(store);
   if (!pre.ok) return pre;
@@ -1625,7 +2399,7 @@ export const removeQueueEntryWithinFence = (
     });
     const before = store.readRecords("queue.");
     if (!before.ok) return stateFailureOf(before.error);
-    const appended: { readonly sequence: number }[] = [];
+    const appended: StateAppendOutcome[] = [];
     for (const append of appends) {
       const outcome = store.append(handle, append);
       if (!outcome.ok) return stateFailureOf(outcome.error);
@@ -1681,12 +2455,54 @@ export const queueRemovalForCloseout = (
     readonly recordedAt: string;
     readonly nowMs: number;
     readonly handle?: StateFenceHandle;
+    /** Additive pre-fence queue snapshot (GH-630); omitted keeps the whole-read fallback. */
+    readonly snapshot?: QueuePreFenceSnapshot;
   },
 ): CloseoutQueueRemovalData => {
   const ref = canonicalQueueRef(input.workItemRef);
   if (ref === undefined) return { outcome: "skipped", skipReason: "ref-not-canonical" };
   if (!input.mergedObserved) {
     return { outcome: "skipped", skipReason: "no-merge-truth", ref };
+  }
+  const suppliedSnapshot = normalizePreFenceSnapshot(input.snapshot);
+  if (
+    input.mode === "apply" &&
+    input.handle !== undefined &&
+    suppliedSnapshot !== undefined &&
+    store.readRecentRecords !== undefined
+  ) {
+    const scope = createFenceScope(store, suppliedSnapshot);
+    const q = scopeEnsureQueue(scope);
+    if (!q.ok) return { outcome: "skipped", skipReason: "state-unavailable", ref };
+    if (!tailBridged(scope)) return { outcome: "skipped", skipReason: "state-unavailable", ref };
+    const view = scopeSnapshotView(scope, q);
+    const inside = foldFromVerifiedSnapshot(view, store.identity.stateDirectory);
+    if (!inside.ok) return { outcome: "skipped", skipReason: "state-unavailable", ref };
+    const entry = entryOf(inside.value, ref);
+    if (entry === undefined) return { outcome: "satisfied", ref };
+    if (entry.repository !== undefined) {
+      const leases = activeLeasesFromVerifiedSnapshot(view, input.nowMs);
+      if (!leases.ok) return { outcome: "skipped", skipReason: "state-unavailable", ref };
+      const held = leases.active.find(
+        (lease) => lease.repository === entry.repository && lease.ref === ref,
+      );
+      if (held !== undefined && !isLeaseStale(held.heartbeatAgeMs, held.ttlMs)) {
+        return { outcome: "skipped", skipReason: "lease-held", ref };
+      }
+    }
+    const removal = removeQueueEntryInScope(store, input.handle, scope, {
+      ref,
+      reason: "landed",
+      recordedAt: input.recordedAt,
+      nowMs: input.nowMs,
+    });
+    if (!removal.ok) {
+      if (removal.kind === "queue" && removal.code === "queue.precondition.unmet") {
+        return { outcome: "skipped", skipReason: "lease-held", ref };
+      }
+      return { outcome: "skipped", skipReason: "state-unavailable", ref };
+    }
+    return { outcome: "removed", ref, reason: "landed" };
   }
   const fold = readQueueFold(store);
   if (!fold.ok) return { outcome: "skipped", skipReason: "state-unavailable", ref };
@@ -1782,21 +2598,55 @@ export const removeQueueDependency = (
       graph: queueGraphDocument(fold),
     });
   };
-  const pre = readQueueFold(store);
-  if (!pre.ok) return pre;
-  if (entryOf(pre.value, ref) === undefined) {
+  const recent = store.readRecentRecords !== undefined;
+  let preFoldValue: QueueGraphFold;
+  if (recent) {
+    const snapshot = readQueueFenceSnapshot(store);
+    if (!snapshot.ok) return stateFailureOf(snapshot.error);
+    const folded = foldFromVerifiedSnapshot(
+      snapshotOfRaw(snapshot.value.raw, snapshot.value.evidence),
+      store.identity.stateDirectory,
+    );
+    if (!folded.ok) return folded;
+    preFoldValue = folded.value;
+  } else {
+    const pre = readQueueFold(store);
+    if (!pre.ok) return pre;
+    preFoldValue = pre.value;
+  }
+  if (entryOf(preFoldValue, ref) === undefined) {
     return { ok: false, kind: "queue", code: "queue.entry.unobserved", ref };
   }
-  if (!edgesOf(pre.value, ref).includes(onRef)) return noopOutcome(pre.value);
-  return withIntentFence(store, request.fenceToken, (handle) => {
-    const inside = readQueueFold(store);
-    if (!inside.ok) return inside;
-    const entry = entryOf(inside.value, ref);
-    if (entry === undefined) {
-      return { ok: false, kind: "queue", code: "queue.entry.unobserved", ref };
+  if (!edgesOf(preFoldValue, ref).includes(onRef)) return noopOutcome(preFoldValue);
+
+  const runBody = (
+    handle: StateFenceHandle,
+    scope: QueueFenceScope | undefined,
+  ): BridgeAttempt<QueueDependencyRemovalResult> => {
+    let insideFold: QueueGraphFold;
+    let queueRead: QueueReconciliation | undefined;
+    if (scope !== undefined) {
+      const q = scopeEnsureQueue(scope);
+      if (!q.ok) return retryBridge();
+      if (!tailBridged(scope)) return retryBridge();
+      queueRead = q;
+      const inside = foldFromVerifiedSnapshot(
+        scopeSnapshotView(scope, q),
+        store.identity.stateDirectory,
+      );
+      if (!inside.ok) return bridgeResult(inside);
+      insideFold = inside.value;
+    } else {
+      const inside = readQueueFold(store);
+      if (!inside.ok) return bridgeResult(inside);
+      insideFold = inside.value;
     }
-    const current = edgesOf(inside.value, ref);
-    if (!current.includes(onRef)) return noopOutcome(inside.value);
+    const entry = entryOf(insideFold, ref);
+    if (entry === undefined) {
+      return bridgeResult({ ok: false, kind: "queue", code: "queue.entry.unobserved", ref });
+    }
+    const current = edgesOf(insideFold, ref);
+    if (!current.includes(onRef)) return bridgeResult(noopOutcome(insideFold));
     const edges = current.filter((edge) => edge !== onRef);
     const record: QueueDependencyRecord = {
       schema: QUEUE_DEPENDENCY_SCHEMA,
@@ -1805,41 +2655,89 @@ export const removeQueueDependency = (
       recordedAt: request.recordedAt,
       callerPrincipal: LOCAL_CALLER_PRINCIPAL,
     };
-    const before = store.readRecords("queue.");
-    if (!before.ok) return stateFailureOf(before.error);
+    let beforeRecords: readonly StateRecord[];
+    if (scope !== undefined && queueRead !== undefined) {
+      const currentRaw = currentScopeRaw(scope, queueRead);
+      if (!currentRaw.ok) return bridgeResult(stateFailureOf(currentRaw.error));
+      beforeRecords = currentRaw.records;
+    } else {
+      const before = store.readRecords("queue.");
+      if (!before.ok) return bridgeResult(stateFailureOf(before.error));
+      beforeRecords = before.value.records;
+    }
     const append: StateAppendRequest = {
       kind: QUEUE_DEPENDENCY_RECORD_KIND,
       recordKey: queueDependencyRecordKey(ref),
       payload: record as unknown as StateJsonValue,
     };
     const outcome = store.append(handle, append);
-    if (!outcome.ok) return stateFailureOf(outcome.error);
-    const verification = verifyAppends(
-      store,
-      before.value.records,
-      [outcome.value],
-      [{ kind: append.kind, recordKey: append.recordKey }],
-    );
-    if (verification !== undefined) return verification;
-    const final = readQueueFold(store);
-    if (!final.ok) return final;
-    const document = queueGraphDocument(final.value);
-    if (!sameDocument(queueGraphDocument(inside.value), document)) {
+    if (!outcome.ok) return bridgeResult(stateFailureOf(outcome.error));
+    const expected = [{ kind: append.kind, recordKey: append.recordKey }];
+    const verification =
+      scope === undefined
+        ? verifyAppends(store, beforeRecords, [outcome.value], expected)
+        : verifyQueueAppendsBounded(store, scope, beforeRecords, [outcome.value], expected, [
+            append,
+          ]);
+    if (verification !== undefined) return bridgeResult(verification);
+    let finalFold: QueueGraphFold;
+    if (scope === undefined) {
+      const finalRead = readQueueFold(store);
+      if (!finalRead.ok) return bridgeResult(finalRead);
+      finalFold = finalRead.value;
+    } else {
+      if (queueRead === undefined) {
+        return bridgeResult(bridgeExhaustedFailure(store));
+      }
+      const finalRead = foldFromVerifiedSnapshot(
+        scopeSnapshotView(scope, queueRead),
+        store.identity.stateDirectory,
+      );
+      if (!finalRead.ok) return bridgeResult(finalRead);
+      finalFold = finalRead.value;
+    }
+    const document = queueGraphDocument(finalFold);
+    if (!sameDocument(queueGraphDocument(insideFold), document)) {
       const replaced = store.replaceDocument(handle, {
         name: QUEUE_GRAPH_DOCUMENT_NAME,
         content: document as unknown as StateJsonValue,
       });
-      if (!replaced.ok) return stateFailureOf(replaced.error);
+      if (!replaced.ok) return bridgeResult(stateFailureOf(replaced.error));
     }
-    return ok({
-      result: "removed",
-      ref,
-      entry,
-      edges,
-      removedEdge: onRef,
-      fold: final.value,
-      graph: document,
+    return bridgeResult(
+      ok({
+        result: "removed",
+        ref,
+        entry,
+        edges,
+        removedEdge: onRef,
+        fold: finalFold,
+        graph: document,
+      }),
+    );
+  };
+
+  if (recent) {
+    const run = runBoundedQueueFence<QueueDependencyRemovalResult, undefined>({
+      store,
+      fenceToken: request.fenceToken,
+      prepare: () => {
+        const snapshot = readQueueFenceSnapshot(store);
+        if (!snapshot.ok) {
+          return { ok: false, outcome: stateFailureOf(snapshot.error) };
+        }
+        return { ok: true, snapshot: snapshot.value, extra: undefined };
+      },
+      onAcquireFailure: (error) => stateFailureOf(error),
+      body: (handle, scope) => runBody(handle, scope),
     });
+    if (run.exhausted) return bridgeExhaustedFailure(store);
+    return run.outcome;
+  }
+  return withIntentFence(store, request.fenceToken, (handle) => {
+    const outcome = runBody(handle, undefined);
+    if (outcome.kind === "retry-bridge") return bridgeExhaustedFailure(store);
+    return outcome.value;
   });
 };
 
@@ -2254,12 +3152,23 @@ type ClaimPending =
 
 type QueueClaimAttempt =
   | { readonly kind: "decision"; readonly result: QueueClaimResult }
+  | { readonly kind: "bridge-exhausted"; readonly result: QueueLeaseFailure }
   | ClaimPending;
 
 const attemptDecision = (result: QueueClaimResult): QueueClaimAttempt => ({
   kind: "decision",
   result,
 });
+
+const claimAttemptOf = (outcome: QueueClaimResult | ClaimPending): QueueClaimAttempt => {
+  if (
+    "kind" in outcome &&
+    (outcome.kind === "scope-mismatch" || outcome.kind === "stale-confirmation-needed")
+  ) {
+    return outcome;
+  }
+  return attemptDecision(outcome as QueueClaimResult);
+};
 
 const scopeUnresolvedFailure = (
   lease: QueueActiveLease,
@@ -2609,13 +3518,7 @@ const runClaimFence = (
   if (!acquired.ok) return attemptDecision(stateFailureOf(acquired.error));
   try {
     const outcome = body(acquired.value.handle);
-    if (
-      "kind" in outcome &&
-      (outcome.kind === "scope-mismatch" || outcome.kind === "stale-confirmation-needed")
-    ) {
-      return outcome;
-    }
-    return attemptDecision(outcome as QueueClaimResult);
+    return claimAttemptOf(outcome);
   } finally {
     store.releaseFence(acquired.value.handle);
   }
@@ -2654,21 +3557,34 @@ const appendLeaseRecords = (
   store: StateStorePort,
   handle: StateFenceHandle,
   appends: readonly StateAppendRequest[],
+  scope?: QueueFenceScope,
 ): { readonly ok: true; readonly sequences: readonly number[] } | QueueLeaseFailure => {
-  const before = store.readRecords("queue.");
-  if (!before.ok) return stateFailureOf(before.error);
-  const appended: { readonly sequence: number }[] = [];
+  let beforeRecords: readonly StateRecord[];
+  if (scope !== undefined) {
+    const q = scopeEnsureQueue(scope);
+    if (!q.ok) return stateFailureOf(q.error);
+    const current = currentScopeRaw(scope, q);
+    if (!current.ok) return stateFailureOf(current.error);
+    beforeRecords = current.records;
+  } else {
+    const before = store.readRecords("queue.");
+    if (!before.ok) return stateFailureOf(before.error);
+    beforeRecords = before.value.records;
+  }
+  const appended: StateAppendOutcome[] = [];
   for (const append of appends) {
     const outcome = store.append(handle, append);
     if (!outcome.ok) return stateFailureOf(outcome.error);
     appended.push(outcome.value);
   }
-  const verification = verifyAppends(
-    store,
-    before.value.records,
-    appended,
-    appends.map((append) => ({ kind: append.kind, recordKey: append.recordKey })),
-  );
+  const expected = appends.map((append) => ({
+    kind: append.kind,
+    recordKey: append.recordKey,
+  }));
+  const verification =
+    scope === undefined
+      ? verifyAppends(store, beforeRecords, appended, expected)
+      : verifyQueueAppendsBounded(store, scope, beforeRecords, appended, expected, appends);
   if (verification !== undefined) return verification;
   return { ok: true, sequences: appended.map((outcome) => outcome.sequence) };
 };
@@ -2810,8 +3726,22 @@ const claimQueueLeaseAttempt = (
       });
     }
   }
-  const fold = readQueueFold(store);
-  if (!fold.ok) return attemptDecision(fold);
+  const recent = store.readRecentRecords !== undefined;
+  let preFoldValue: QueueGraphFold;
+  if (recent) {
+    const snapshot = readQueueFenceSnapshot(store);
+    if (!snapshot.ok) return attemptDecision(intentReadFailure(store, snapshot.error));
+    const folded = foldFromVerifiedSnapshot(
+      snapshotOfRaw(snapshot.value.raw, snapshot.value.evidence),
+      store.identity.stateDirectory,
+    );
+    if (!folded.ok) return attemptDecision(folded);
+    preFoldValue = folded.value;
+  } else {
+    const fold = readQueueFold(store);
+    if (!fold.ok) return attemptDecision(fold);
+    preFoldValue = fold.value;
+  }
   const ref = canonicalQueueRef(request.ref);
   if (ref === undefined) {
     return attemptDecision({
@@ -2821,7 +3751,7 @@ const claimQueueLeaseAttempt = (
       detail: `ref ${request.ref} is not canonical`,
     });
   }
-  const resolved = entryRepository(fold.value, ref);
+  const resolved = entryRepository(preFoldValue, ref);
   if (!resolved.ok) return attemptDecision(resolved);
   const repository = resolved.repository;
   const ttlMs = request.ttlMs ?? QUEUE_DEFAULT_LEASE_TTL_MS;
@@ -2833,11 +3763,16 @@ const claimQueueLeaseAttempt = (
       detail: "ttlMs must be positive",
     });
   }
-  return runClaimFence(store, request.fenceToken, (handle) => {
+
+  const evaluateClaim = (
+    handle: StateFenceHandle,
+    scope: QueueFenceScope | undefined,
+    activeRead: TolerantActiveLeaseRead,
+    syncReadFor: (() => ReturnType<typeof readDispatchLaneSyncs>) | undefined,
+  ): QueueClaimResult | ClaimPending => {
+    const append = (appends: readonly StateAppendRequest[]) =>
+      appendLeaseRecords(store, handle, appends, scope);
     const resuming = request.lane?.resume === true;
-    const activeRead = resuming
-      ? readActiveLeasesTolerant(store, request.nowMs, repository, ref, true)
-      : readActiveLeases(store, request.nowMs);
     if (!activeRead.ok) {
       if ("ownRecord" in activeRead) {
         return {
@@ -2930,7 +3865,7 @@ const claimQueueLeaseAttempt = (
       // family read (GH-472 AC-04, PROOF-04): a consumed iteration blocks only
       // the ref that consumed it, never a different ref's claim. An unreadable
       // family fails admission closed with the delivered `state.*` identity.
-      const syncRead = readDispatchLaneSyncs(store);
+      const syncRead = syncReadFor === undefined ? readDispatchLaneSyncs(store) : syncReadFor();
       if (!syncRead.ok)
         return stateFailureOf({
           ...syncRead,
@@ -2989,7 +3924,7 @@ const claimQueueLeaseAttempt = (
           leaseId: staleSameLane.leaseId,
           scope: "worktree",
         });
-        const appended = appendLeaseRecords(store, handle, [
+        const appended = append([
           {
             kind: QUEUE_LEASE_RECORD_KIND,
             recordKey: queueLaneLeaseRecordKey(repository, ref),
@@ -3023,7 +3958,7 @@ const claimQueueLeaseAttempt = (
       });
       const recordKey = queueLaneLeaseRecordKey(repository, ref);
       if (staleSameLane === undefined) {
-        const appended = appendLeaseRecords(store, handle, [
+        const appended = append([
           {
             kind: QUEUE_LEASE_RECORD_KIND,
             recordKey,
@@ -3046,7 +3981,7 @@ const claimQueueLeaseAttempt = (
         ],
         recordedAt: request.nowIso,
       };
-      const appended = appendLeaseRecords(store, handle, [
+      const appended = append([
         { kind: QUEUE_LEASE_RECORD_KIND, recordKey, payload: leasePayload(record) },
         {
           kind: QUEUE_INCIDENT_RECORD_KIND,
@@ -3075,7 +4010,7 @@ const claimQueueLeaseAttempt = (
         ttlMs,
         nowIso: request.nowIso,
       });
-      const appended = appendLeaseRecords(store, handle, [
+      const appended = append([
         {
           kind: QUEUE_LEASE_RECORD_KIND,
           recordKey: queueLeaseRecordKey(repository),
@@ -3114,7 +4049,7 @@ const claimQueueLeaseAttempt = (
         acquiredAt: existing.acquiredAt,
         leaseId: existing.leaseId,
       });
-      const appended = appendLeaseRecords(store, handle, [
+      const appended = append([
         {
           kind: QUEUE_LEASE_RECORD_KIND,
           recordKey: queueLeaseRecordKey(repository),
@@ -3171,7 +4106,7 @@ const claimQueueLeaseAttempt = (
       ],
       recordedAt: request.nowIso,
     };
-    const appended = appendLeaseRecords(store, handle, [
+    const appended = append([
       {
         kind: QUEUE_LEASE_RECORD_KIND,
         recordKey: queueLeaseRecordKey(repository),
@@ -3185,6 +4120,105 @@ const claimQueueLeaseAttempt = (
     ]);
     if (!appended.ok) return appended;
     return { ok: true, value: { result: "taken-over", lease: record, incident } };
+  };
+
+  const runClaimBody = (
+    handle: StateFenceHandle,
+    scope: QueueFenceScope | undefined,
+    dispatchSnapshot: readonly StateRecord[] | undefined,
+    dispatchSnapshotError: StateFailure | undefined,
+  ): BridgeAttempt<QueueClaimResult | ClaimPending> => {
+    const resuming = request.lane?.resume === true;
+    let queueRead: QueueReconciliation | undefined;
+    if (scope !== undefined) {
+      const q = scopeEnsureQueue(scope);
+      if (!q.ok) return retryBridge();
+      queueRead = q;
+    }
+    let earlySyncRead: ReturnType<typeof readDispatchLaneSyncs> | undefined;
+    if (scope !== undefined && request.lane !== undefined) {
+      if (dispatchSnapshotError !== undefined) {
+        scope.tracker.failed = true;
+        earlySyncRead = {
+          ok: false,
+          code: dispatchSnapshotError.code,
+          path: dispatchSnapshotError.location.path,
+        };
+      } else {
+        earlySyncRead = readDispatchLaneSyncs(store, {
+          recent: makeRecentLedgerOption(scope, dispatchSnapshot ?? []),
+        });
+      }
+    }
+    if (scope !== undefined && !tailBridged(scope)) return retryBridge();
+    let activeRead: TolerantActiveLeaseRead;
+    if (scope === undefined) {
+      activeRead = resuming
+        ? readActiveLeasesTolerant(store, request.nowMs, repository, ref, true)
+        : readActiveLeases(store, request.nowMs);
+    } else {
+      if (queueRead === undefined || !queueRead.ok) {
+        return bridgeResult(bridgeExhaustedFailure(store));
+      }
+      const view = scopeSnapshotView(scope, queueRead);
+      activeRead = resuming
+        ? activeLeasesTolerantFromSnapshot(view, request.nowMs, repository, ref, true)
+        : activeLeasesFromVerifiedSnapshot(view, request.nowMs);
+    }
+    const early = earlySyncRead;
+    const syncReadFor = early === undefined ? undefined : () => early;
+    return bridgeResult(evaluateClaim(handle, scope, activeRead, syncReadFor));
+  };
+
+  if (recent) {
+    const run = runBoundedQueueFence<
+      QueueClaimResult | ClaimPending,
+      {
+        readonly dispatchSnapshot: readonly StateRecord[] | undefined;
+        readonly dispatchSnapshotError: StateFailure | undefined;
+      }
+    >({
+      store,
+      fenceToken: request.fenceToken,
+      prepare: () => {
+        const snapshot = readQueueFenceSnapshot(store);
+        if (!snapshot.ok) {
+          return { ok: false, outcome: stateFailureOf(snapshot.error) };
+        }
+        if (request.lane === undefined) {
+          return {
+            ok: true,
+            snapshot: snapshot.value,
+            extra: { dispatchSnapshot: undefined, dispatchSnapshotError: undefined },
+          };
+        }
+        const dispatch = readPrefixSnapshot(store, DISPATCH_LANE_SYNC_KEY_PREFIX);
+        if (!dispatch.ok) {
+          return {
+            ok: true,
+            snapshot: snapshot.value,
+            extra: { dispatchSnapshot: undefined, dispatchSnapshotError: dispatch.error },
+          };
+        }
+        return {
+          ok: true,
+          snapshot: snapshot.value,
+          extra: { dispatchSnapshot: dispatch.records, dispatchSnapshotError: undefined },
+        };
+      },
+      onAcquireFailure: (error) => stateFailureOf(error),
+      body: (handle, scope, _snapshot, extra) =>
+        runClaimBody(handle, scope, extra.dispatchSnapshot, extra.dispatchSnapshotError),
+    });
+    if (run.exhausted) return { kind: "bridge-exhausted", result: bridgeExhaustedFailure(store) };
+    return claimAttemptOf(run.outcome);
+  }
+  return runClaimFence(store, request.fenceToken, (handle) => {
+    const outcome = runClaimBody(handle, undefined, undefined, undefined);
+    if (outcome.kind === "retry-bridge") {
+      return bridgeExhaustedFailure(store);
+    }
+    return outcome.value;
   });
 };
 
@@ -3194,7 +4228,7 @@ export const claimQueueLease = (
   request: ClaimQueueLeaseRequest,
 ): QueueClaimResult => {
   const attempt = claimQueueLeaseAttempt(store, request);
-  if (attempt.kind === "decision") return attempt.result;
+  if (attempt.kind === "decision" || attempt.kind === "bridge-exhausted") return attempt.result;
   if (attempt.kind === "scope-mismatch") {
     if (request.lane?.resume === true) {
       return {
@@ -3264,24 +4298,32 @@ export const renewDispatchLease = (
     readonly fenceToken: string;
   },
 ): DispatchLeaseRenewalOutcome => {
-  const acquired = store.acquireFence(request.fenceToken);
-  if (!acquired.ok) {
-    return { ok: false, kind: "state", code: acquired.error.code };
-  }
-  try {
-    const activeRead = readActiveLeases(store, request.nowMs);
+  const recent = store.readRecentRecords !== undefined;
+  const runBody = (
+    handle: StateFenceHandle,
+    scope: QueueFenceScope | undefined,
+  ): BridgeAttempt<DispatchLeaseRenewalOutcome> => {
+    let activeRead: QueueActiveLeaseRead;
+    if (scope !== undefined) {
+      const q = scopeEnsureQueue(scope);
+      if (!q.ok) return retryBridge();
+      if (!tailBridged(scope)) return retryBridge();
+      activeRead = activeLeasesFromVerifiedSnapshot(scopeSnapshotView(scope, q), request.nowMs);
+    } else {
+      activeRead = readActiveLeases(store, request.nowMs);
+    }
     if (!activeRead.ok) {
-      return { ok: false, kind: "state", code: activeRead.code };
+      return bridgeResult({ ok: false, kind: "state", code: activeRead.code });
     }
     const existing = activeRead.active.find(
       (lease) => lease.repository === request.repository && lease.ref === request.ref,
     );
-    if (existing === undefined) return { ok: false, result: "not-owned" };
+    if (existing === undefined) return bridgeResult({ ok: false, result: "not-owned" });
     if (existing.holder !== request.holder || existing.ref !== request.ref) {
-      return { ok: false, result: "not-owned" };
+      return bridgeResult({ ok: false, result: "not-owned" });
     }
     if (existing.heartbeatAt !== request.expectedHeartbeatAt) {
-      return { ok: false, result: "not-owned" };
+      return bridgeResult({ ok: false, result: "not-owned" });
     }
     const record = newLeaseRecord({
       operation: "renewed",
@@ -3296,27 +4338,65 @@ export const renewDispatchLease = (
       leaseId: existing.leaseId,
       scope: existing.scope,
     });
-    const appended = appendLeaseRecords(store, acquired.value.handle, [
-      {
-        kind: QUEUE_LEASE_RECORD_KIND,
-        recordKey:
-          existing.scope === "worktree"
-            ? queueLaneLeaseRecordKey(request.repository, request.ref)
-            : queueLeaseRecordKey(request.repository),
-        payload: leasePayload(record),
-      },
-    ]);
+    const appended = appendLeaseRecords(
+      store,
+      handle,
+      [
+        {
+          kind: QUEUE_LEASE_RECORD_KIND,
+          recordKey:
+            existing.scope === "worktree"
+              ? queueLaneLeaseRecordKey(request.repository, request.ref)
+              : queueLeaseRecordKey(request.repository),
+          payload: leasePayload(record),
+        },
+      ],
+      scope,
+    );
     if (!appended.ok) {
-      return appended.kind === "state"
-        ? { ok: false, kind: "state", code: appended.code }
-        : { ok: false, result: "not-owned" };
+      return bridgeResult(
+        appended.kind === "state"
+          ? { ok: false, kind: "state", code: appended.code }
+          : { ok: false, result: "not-owned" },
+      );
     }
-    return {
+    return bridgeResult({
       ok: true,
       result: "renewed",
       heartbeatAt: record.heartbeatAt,
       leaseId: record.leaseId,
-    };
+    });
+  };
+  if (recent) {
+    const run = runBoundedQueueFence<DispatchLeaseRenewalOutcome, undefined>({
+      store,
+      fenceToken: request.fenceToken,
+      prepare: () => {
+        const snapshot = readQueueFenceSnapshot(store);
+        if (!snapshot.ok) {
+          return {
+            ok: false,
+            outcome: { ok: false, kind: "state", code: snapshot.error.code },
+          };
+        }
+        return { ok: true, snapshot: snapshot.value, extra: undefined };
+      },
+      onAcquireFailure: (error) => ({ ok: false, kind: "state", code: error.code }),
+      body: (handle, scope) => runBody(handle, scope),
+    });
+    if (run.exhausted) return { ok: false, kind: "state", code: "state.lock.busy" };
+    return run.outcome;
+  }
+  const acquired = store.acquireFence(request.fenceToken);
+  if (!acquired.ok) {
+    return { ok: false, kind: "state", code: acquired.error.code };
+  }
+  try {
+    const outcome = runBody(acquired.value.handle, undefined);
+    if (outcome.kind === "retry-bridge") {
+      return { ok: false, kind: "state", code: "state.lock.busy" };
+    }
+    return outcome.value;
   } finally {
     store.releaseFence(acquired.value.handle);
   }
@@ -3530,6 +4610,7 @@ export const claimDispatchLease = async (
       });
       continue;
     }
+    if (attempt.kind === "bridge-exhausted") return claimRefusalOf(attempt.result);
     if (attempt.kind === "scope-mismatch") {
       staleConfirmation = undefined;
       if (resuming && request.resolveDeclaredScopes === undefined) {
@@ -3636,141 +4717,182 @@ export const releaseQueueLease = (
   const resolved = entryRepository(fold.value, ref);
   if (!resolved.ok) return resolved;
   const repository = resolved.repository;
-  return runReleaseFence(store, request.fenceToken, (handle) => {
-    const activeRead = readActiveLeases(store, request.nowMs);
+  const recent = store.readRecentRecords !== undefined;
+  const runBody = (
+    handle: StateFenceHandle,
+    scope: QueueFenceScope | undefined,
+  ): BridgeAttempt<QueueReleaseResult> => {
+    const append = (appends: readonly StateAppendRequest[]) =>
+      appendLeaseRecords(store, handle, appends, scope);
+    let activeRead: QueueActiveLeaseRead;
+    if (scope !== undefined) {
+      const q = scopeEnsureQueue(scope);
+      if (!q.ok) return retryBridge();
+      if (!tailBridged(scope)) return retryBridge();
+      activeRead = activeLeasesFromVerifiedSnapshot(scopeSnapshotView(scope, q), request.nowMs);
+    } else {
+      activeRead = readActiveLeases(store, request.nowMs);
+    }
     if (!activeRead.ok) {
-      return stateFailureOf({
-        ...activeRead,
-        kind: "state",
-        consequence: "not_landed",
-        location: { path: store.identity.stateDirectory },
+      return bridgeResult(
+        stateFailureOf({
+          ...activeRead,
+          kind: "state",
+          consequence: "not_landed",
+          location: { path: store.identity.stateDirectory },
+        }),
+      );
+    }
+    const evaluate = (): QueueReleaseResult => {
+      const existing = activeRead.active.find(
+        (lease) => lease.repository === repository && lease.ref === ref,
+      );
+      if (existing === undefined) {
+        return { ok: true, value: { result: "noop" } };
+      }
+      if (
+        request.expectedHeartbeatAt !== undefined &&
+        existing.heartbeatAt !== request.expectedHeartbeatAt
+      ) {
+        // The live lease is not this invocation's own last write: it belongs to
+        // a successor, so the release is a no-op, never a deletion.
+        return { ok: true, value: { result: "noop" } };
+      }
+      if (request.holder !== undefined && existing.holder !== request.holder) {
+        const conflict = leaseConflict(existing);
+        return {
+          ok: false,
+          kind: "queue",
+          code: "queue.lease-conflict",
+          conflict,
+          detail: boundedConflictDetail({ holder: conflict.holder, leaseId: conflict.leaseId }),
+        };
+      }
+      const record = newLeaseRecord({
+        operation: "released",
+        repository,
+        holder: existing.holder,
+        ref: existing.ref,
+        runner: existing.runner,
+        weightClass: existing.weightClass,
+        ttlMs: existing.ttlMs,
+        nowIso: request.nowIso,
+        acquiredAt: existing.acquiredAt,
+        leaseId: existing.leaseId,
       });
-    }
-    const existing = activeRead.active.find(
-      (lease) => lease.repository === repository && lease.ref === ref,
-    );
-    if (existing === undefined) {
-      return { ok: true, value: { result: "noop" } };
-    }
-    if (
-      request.expectedHeartbeatAt !== undefined &&
-      existing.heartbeatAt !== request.expectedHeartbeatAt
-    ) {
-      // The live lease is not this invocation's own last write: it belongs to
-      // a successor, so the release is a no-op, never a deletion.
-      return { ok: true, value: { result: "noop" } };
-    }
-    if (request.holder !== undefined && existing.holder !== request.holder) {
-      const conflict = leaseConflict(existing);
-      return {
-        ok: false,
-        kind: "queue",
-        code: "queue.lease-conflict",
-        conflict,
-        detail: boundedConflictDetail({ holder: conflict.holder, leaseId: conflict.leaseId }),
-      };
-    }
-    const record = newLeaseRecord({
-      operation: "released",
-      repository,
-      holder: existing.holder,
-      ref: existing.ref,
-      runner: existing.runner,
-      weightClass: existing.weightClass,
-      ttlMs: existing.ttlMs,
-      nowIso: request.nowIso,
-      acquiredAt: existing.acquiredAt,
-      leaseId: existing.leaseId,
-    });
-    if (request.park === undefined) {
-      const appended = appendLeaseRecords(store, handle, [
+      if (request.park === undefined) {
+        const appended = append([
+          {
+            kind: QUEUE_LEASE_RECORD_KIND,
+            recordKey: queueLeaseRecordKey(repository),
+            payload: leasePayload(record),
+          },
+        ]);
+        if (!appended.ok) return appended;
+        return { ok: true, value: { result: "released", lease: record } };
+      }
+      const expectedConditionType = conditionTypeForCause(request.park.cause);
+      if (request.park.condition.type !== expectedConditionType) {
+        return {
+          ok: false,
+          kind: "input",
+          code: "input.value.rejected",
+          detail: `cause ${request.park.cause} pairs with condition type ${expectedConditionType}`,
+        };
+      }
+      // GH-295 DEC-9(a): the append-only ledger never receives a park record its
+      // own read validator rejects. The guard runs before the fenced write, so
+      // the store stays readable and every later park read stays healthy.
+      if (parkConditionExpiryMissing(request.park.cause, request.park.condition)) {
+        return {
+          ok: false,
+          kind: "input",
+          code: "input.value.rejected",
+          detail: `cause ${request.park.cause} requires a non-empty condition.expiresAt`,
+        };
+      }
+      const parkRecord = createParkRecord({
+        ref,
+        ...(resolved.record.repository === undefined
+          ? {}
+          : { repository: resolved.record.repository }),
+        cause: request.park.cause,
+        condition: request.park.condition,
+        recheckMs: request.park.recheckMs ?? defaultParkRecheckMs(expectedConditionType),
+        evaluatedAt: request.nowIso,
+        recordedAt: request.nowIso,
+        // GH-294 F-4: an operator `peak-window` park carries a minimal episode
+        // identity derived from the ref and the recorded instant, and the
+        // declared window end as `until` (DM-4's peak-window record shape; the
+        // value is the operator's own --until, carried verbatim). The DM-4
+        // episode facts the watcher writes (grace deadline, stoppedAt,
+        // preservation, profile) stay watcher-written — nothing is fabricated
+        // here, and the projection emits the episode frames only over records
+        // that carry them.
+        ...(request.park.cause === "peak-window"
+          ? {
+              episodeId: `peak-${ref}-${request.nowIso}`,
+              ...(request.park.condition.type === "provider-window"
+                ? { until: request.park.condition.expiresAt }
+                : {}),
+            }
+          : {}),
+      });
+      // Park first, then release. Both land or neither outcome lands: if the
+      // lease-release append fails after the park landed, append a compensating
+      // `released` park record so the fold observes no active park while the
+      // lease remains held, then return the classified state failure.
+      const parkWrite = append([
+        {
+          kind: QUEUE_PARK_RECORD_KIND,
+          recordKey: queueParkRecordKey(ref),
+          payload: parkRecord as unknown as StateJsonValue,
+        },
+      ]);
+      if (!parkWrite.ok) return parkWrite;
+      const releaseWrite = append([
         {
           kind: QUEUE_LEASE_RECORD_KIND,
           recordKey: queueLeaseRecordKey(repository),
           payload: leasePayload(record),
         },
       ]);
-      if (!appended.ok) return appended;
-      return { ok: true, value: { result: "released", lease: record } };
-    }
-    const expectedConditionType = conditionTypeForCause(request.park.cause);
-    if (request.park.condition.type !== expectedConditionType) {
-      return {
-        ok: false,
-        kind: "input",
-        code: "input.value.rejected",
-        detail: `cause ${request.park.cause} pairs with condition type ${expectedConditionType}`,
-      };
-    }
-    // GH-295 DEC-9(a): the append-only ledger never receives a park record its
-    // own read validator rejects. The guard runs before the fenced write, so
-    // the store stays readable and every later park read stays healthy.
-    if (parkConditionExpiryMissing(request.park.cause, request.park.condition)) {
-      return {
-        ok: false,
-        kind: "input",
-        code: "input.value.rejected",
-        detail: `cause ${request.park.cause} requires a non-empty condition.expiresAt`,
-      };
-    }
-    const parkRecord = createParkRecord({
-      ref,
-      ...(resolved.record.repository === undefined
-        ? {}
-        : { repository: resolved.record.repository }),
-      cause: request.park.cause,
-      condition: request.park.condition,
-      recheckMs: request.park.recheckMs ?? defaultParkRecheckMs(expectedConditionType),
-      evaluatedAt: request.nowIso,
-      recordedAt: request.nowIso,
-      // GH-294 F-4: an operator `peak-window` park carries a minimal episode
-      // identity derived from the ref and the recorded instant, and the
-      // declared window end as `until` (DM-4's peak-window record shape; the
-      // value is the operator's own --until, carried verbatim). The DM-4
-      // episode facts the watcher writes (grace deadline, stoppedAt,
-      // preservation, profile) stay watcher-written — nothing is fabricated
-      // here, and the projection emits the episode frames only over records
-      // that carry them.
-      ...(request.park.cause === "peak-window"
-        ? {
-            episodeId: `peak-${ref}-${request.nowIso}`,
-            ...(request.park.condition.type === "provider-window"
-              ? { until: request.park.condition.expiresAt }
-              : {}),
-          }
-        : {}),
+      if (!releaseWrite.ok) {
+        const withdrawn = releasedParkRecord(parkRecord, { nowIso: request.nowIso });
+        append([
+          {
+            kind: QUEUE_PARK_RECORD_KIND,
+            recordKey: queueParkRecordKey(ref),
+            payload: withdrawn as unknown as StateJsonValue,
+          },
+        ]);
+        return releaseWrite;
+      }
+      return { ok: true, value: { result: "parked", lease: record, park: parkRecord } };
+    };
+    return bridgeResult(evaluate());
+  };
+  if (recent) {
+    const run = runBoundedQueueFence<QueueReleaseResult, undefined>({
+      store,
+      fenceToken: request.fenceToken,
+      prepare: () => {
+        const snapshot = readQueueFenceSnapshot(store);
+        if (!snapshot.ok) {
+          return { ok: false, outcome: intentReadFailure(store, snapshot.error) };
+        }
+        return { ok: true, snapshot: snapshot.value, extra: undefined };
+      },
+      onAcquireFailure: (error) => stateFailureOf(error),
+      body: (handle, scope) => runBody(handle, scope),
     });
-    // Park first, then release. Both land or neither outcome lands: if the
-    // lease-release append fails after the park landed, append a compensating
-    // `released` park record so the fold observes no active park while the
-    // lease remains held, then return the classified state failure.
-    const parkWrite = appendLeaseRecords(store, handle, [
-      {
-        kind: QUEUE_PARK_RECORD_KIND,
-        recordKey: queueParkRecordKey(ref),
-        payload: parkRecord as unknown as StateJsonValue,
-      },
-    ]);
-    if (!parkWrite.ok) return parkWrite;
-    const releaseWrite = appendLeaseRecords(store, handle, [
-      {
-        kind: QUEUE_LEASE_RECORD_KIND,
-        recordKey: queueLeaseRecordKey(repository),
-        payload: leasePayload(record),
-      },
-    ]);
-    if (!releaseWrite.ok) {
-      const withdrawn = releasedParkRecord(parkRecord, { nowIso: request.nowIso });
-      appendLeaseRecords(store, handle, [
-        {
-          kind: QUEUE_PARK_RECORD_KIND,
-          recordKey: queueParkRecordKey(ref),
-          payload: withdrawn as unknown as StateJsonValue,
-        },
-      ]);
-      return releaseWrite;
-    }
-    return { ok: true, value: { result: "parked", lease: record, park: parkRecord } };
+    if (run.exhausted) return bridgeExhaustedFailure(store);
+    return run.outcome;
+  }
+  return runReleaseFence(store, request.fenceToken, (handle) => {
+    const outcome = runBody(handle, undefined);
+    if (outcome.kind === "retry-bridge") return bridgeExhaustedFailure(store);
+    return outcome.value;
   });
 };
 
@@ -3808,6 +4930,108 @@ export const reconcileQueueLeases = (
     readonly fenceToken: string;
   },
 ): QueueLeaseReconcileResult => {
+  const recent = store.readRecentRecords !== undefined;
+  if (recent) {
+    const run = runBoundedQueueFence<
+      QueueLeaseReconcileResult,
+      { readonly lanesSnapshot: readonly StateRecord[] }
+    >({
+      store,
+      fenceToken: request.fenceToken,
+      prepare: () => {
+        const snapshot = readQueueFenceSnapshot(store);
+        if (!snapshot.ok) {
+          return { ok: false, outcome: intentReadFailure(store, snapshot.error) };
+        }
+        const lanes = readPrefixSnapshot(store, DISPATCH_LANE_KEY_PREFIX);
+        if (!lanes.ok) {
+          return { ok: false, outcome: intentReadFailure(store, lanes.error) };
+        }
+        return {
+          ok: true,
+          snapshot: snapshot.value,
+          extra: { lanesSnapshot: lanes.records },
+        };
+      },
+      onAcquireFailure: (error) => stateFailureOf(error),
+      body: (_handle, scope, _snapshot, extra) => {
+        const q = scopeEnsureQueue(scope);
+        if (!q.ok) return retryBridge();
+        const lanesRead = readDispatchLanes(store, {
+          recent: makeRecentLedgerOption(scope, extra.lanesSnapshot),
+        });
+        if (!tailBridged(scope)) return retryBridge();
+        if (!lanesRead.ok) return bridgeResult(queueReadFailure(store, lanesRead));
+        const view = scopeSnapshotView(scope, q);
+        const fold = foldFromVerifiedSnapshot(view, store.identity.stateDirectory);
+        if (!fold.ok) return bridgeResult(fold);
+        const activeRead = activeLeasesFromVerifiedSnapshot(view, request.nowMs);
+        if (!activeRead.ok) {
+          return bridgeResult(
+            stateFailureOf({
+              ...activeRead,
+              kind: "state",
+              consequence: "not_landed",
+              location: { path: store.identity.stateDirectory },
+            }),
+          );
+        }
+        const liveLaneRefs = new Set(
+          lanesRead.records
+            .filter((record) => LIVE_LANE_STATES.has(record.state))
+            .map((record) => record.ref),
+        );
+        const released: string[] = [];
+        const retained: string[] = [];
+        const appends: StateAppendRequest[] = [];
+        for (const lease of [...activeRead.active].sort((left, right) =>
+          compareText(left.ref, right.ref),
+        )) {
+          const hasEntry = entryOf(fold.value, lease.ref) !== undefined;
+          const stale = lease.heartbeatAgeMs >= lease.ttlMs;
+          const laneLive = liveLaneRefs.has(lease.ref);
+          if (hasEntry || (laneLive && !stale)) {
+            retained.push(lease.ref);
+            continue;
+          }
+          const record = newLeaseRecord({
+            operation: "released",
+            repository: lease.repository,
+            holder: lease.holder,
+            ref: lease.ref,
+            runner: lease.runner,
+            weightClass: lease.weightClass,
+            ttlMs: lease.ttlMs,
+            nowIso: request.nowIso,
+            acquiredAt: lease.acquiredAt,
+            leaseId: lease.leaseId,
+            scope: lease.scope,
+          });
+          appends.push({
+            kind: QUEUE_LEASE_RECORD_KIND,
+            recordKey: queueLeaseRecordKey(lease.repository),
+            payload: leasePayload(record),
+          });
+          released.push(lease.ref);
+        }
+        if (appends.length > 0) {
+          const appended = appendLeaseRecords(store, _handle, appends, scope);
+          if (!appended.ok) return bridgeResult(appended);
+        }
+        return bridgeResult({
+          ok: true,
+          value: {
+            result: released.length === 0 ? "noop" : "released",
+            checked: activeRead.active.length,
+            released,
+            retained,
+          },
+        });
+      },
+    });
+    if (run.exhausted) return bridgeExhaustedFailure(store);
+    return run.outcome;
+  }
   const fold = readQueueFold(store);
   if (!fold.ok) return fold;
   return withRemovalFence(store, request.fenceToken, (handle) => {
@@ -3935,93 +5159,156 @@ export const recoverQueueParks = (
       value: { recovered: [], stuck, evaluations: pass.evaluations, records: pass.records },
     };
   }
+  const recent = store.readRecentRecords !== undefined;
+  const runBody = (
+    handle: StateFenceHandle,
+    scope: QueueFenceScope | undefined,
+  ): BridgeAttempt<QueueParkRecoveryResult> => {
+    const append = (appends: readonly StateAppendRequest[]) =>
+      appendLeaseRecords(store, handle, appends, scope);
+    let parkRecords: readonly QueueParkRecord[];
+    if (scope !== undefined) {
+      const q = scopeEnsureQueue(scope);
+      if (!q.ok) return retryBridge();
+      if (!tailBridged(scope)) return retryBridge();
+      const read = parksFromVerifiedSnapshot(scopeSnapshotView(scope, q));
+      if (!read.ok) {
+        return bridgeResult(
+          stateFailureOf({
+            ...read,
+            kind: "state",
+            consequence: "not_landed",
+            location: { path: store.identity.stateDirectory },
+          }),
+        );
+      }
+      parkRecords = read.records;
+    } else {
+      const read = readQueueParks(store);
+      if (!read.ok) {
+        return bridgeResult(
+          stateFailureOf({
+            ...read,
+            kind: "state",
+            consequence: "not_landed",
+            location: { path: store.identity.stateDirectory },
+          }),
+        );
+      }
+      parkRecords = read.records;
+    }
+    const evaluate = (): QueueParkRecoveryResult => {
+      const pass = evaluateParkPass(parkRecords, request.nowMs, request.context);
+      const recovered: string[] = [];
+      const stuck: string[] = [];
+      for (const record of pass.records) {
+        const evaluation = pass.evaluations[record.ref];
+        if (evaluation?.state === "stuck") {
+          stuck.push(record.ref);
+          continue;
+        }
+        if (evaluation?.state !== "resumable") continue;
+        // A record already in clear-observed skips a second marker and completes
+        // directly; a parked record records the marker first (GH-545 AC-03).
+        let recoveryBase = record;
+        let clearObservedAt = record.clearObservedAt ?? request.nowIso;
+        if (record.recoveryState !== "clear-observed") {
+          const marker = clearObservedRecord(record, {
+            nowIso: request.nowIso,
+            nowMs: request.nowMs,
+          });
+          const markerWrite = append([
+            {
+              kind: QUEUE_PARK_RECORD_KIND,
+              recordKey: queueParkRecordKey(record.ref),
+              payload: marker as unknown as StateJsonValue,
+            },
+          ]);
+          if (!markerWrite.ok) return markerWrite;
+          recoveryBase = marker;
+          clearObservedAt = marker.clearObservedAt ?? request.nowIso;
+        }
+        const recovery = recoveredRecord(recoveryBase, {
+          nowIso: request.nowIso,
+          nowMs: request.nowMs,
+        });
+        const incident: QueueIncidentRecord = {
+          schema: QUEUE_INCIDENT_SCHEMA,
+          type: "park-auto-recovery",
+          ref: record.ref,
+          ...(record.repository === undefined ? {} : { repository: record.repository }),
+          evidence: [
+            { key: "condition", value: record.conditionType },
+            { key: "clearObservedAt", value: clearObservedAt },
+            { key: "evaluatedAt", value: request.nowIso },
+            {
+              key: "observationGapMs",
+              value: String(observationGapMs(record.evaluatedAt, request.nowMs)),
+            },
+          ],
+          recordedAt: request.nowIso,
+        };
+        const recoveredWrite = append([
+          {
+            kind: QUEUE_PARK_RECORD_KIND,
+            recordKey: queueParkRecordKey(record.ref),
+            payload: recovery as unknown as StateJsonValue,
+          },
+          {
+            kind: QUEUE_INCIDENT_RECORD_KIND,
+            recordKey: queueIncidentRecordKey(record.ref),
+            payload: incidentPayload(incident),
+          },
+        ]);
+        if (!recoveredWrite.ok) {
+          // The durable marker persists; the pass reports the stuck class.
+          stuck.push(record.ref);
+          continue;
+        }
+        recovered.push(record.ref);
+      }
+      return {
+        ok: true,
+        value: { recovered, stuck, evaluations: pass.evaluations, records: pass.records },
+      };
+    };
+    return bridgeResult(evaluate());
+  };
+  if (recent) {
+    const run = runBoundedQueueFence<QueueParkRecoveryResult, undefined>({
+      store,
+      fenceToken: request.fenceToken,
+      prepare: () => {
+        const snapshot = readQueueFenceSnapshot(store);
+        if (!snapshot.ok) {
+          return { ok: false, outcome: intentReadFailure(store, snapshot.error) };
+        }
+        // Restore the delivered pre-fence fold classification on the bounded
+        // path: malformed queue.entry and queue.dependency payloads fail closed
+        // exactly as readQueueFold does (GH-630 AC-08).
+        const fold = foldFromVerifiedSnapshot(
+          snapshotOfRaw(snapshot.value.raw, snapshot.value.evidence),
+          store.identity.stateDirectory,
+        );
+        if (!fold.ok) {
+          return { ok: false, outcome: fold };
+        }
+        return { ok: true, snapshot: snapshot.value, extra: undefined };
+      },
+      onAcquireFailure: (error) => stateFailureOf(error),
+      body: (handle, scope) => runBody(handle, scope),
+    });
+    if (run.exhausted) return bridgeExhaustedFailure(store);
+    return run.outcome;
+  }
   const fold = readQueueFold(store);
   if (!fold.ok) return fold;
   const acquired = store.acquireFence(request.fenceToken);
   if (!acquired.ok) return stateFailureOf(acquired.error);
   try {
-    const read = readQueueParks(store);
-    if (!read.ok) {
-      return stateFailureOf({
-        ...read,
-        kind: "state",
-        consequence: "not_landed",
-        location: { path: store.identity.stateDirectory },
-      });
-    }
-    const pass = evaluateParkPass(read.records, request.nowMs, request.context);
-    const recovered: string[] = [];
-    const stuck: string[] = [];
-    for (const record of pass.records) {
-      const evaluation = pass.evaluations[record.ref];
-      if (evaluation?.state === "stuck") {
-        stuck.push(record.ref);
-        continue;
-      }
-      if (evaluation?.state !== "resumable") continue;
-      // A record already in clear-observed skips a second marker and completes
-      // directly; a parked record records the marker first (GH-545 AC-03).
-      let recoveryBase = record;
-      let clearObservedAt = record.clearObservedAt ?? request.nowIso;
-      if (record.recoveryState !== "clear-observed") {
-        const marker = clearObservedRecord(record, {
-          nowIso: request.nowIso,
-          nowMs: request.nowMs,
-        });
-        const markerWrite = appendLeaseRecords(store, acquired.value.handle, [
-          {
-            kind: QUEUE_PARK_RECORD_KIND,
-            recordKey: queueParkRecordKey(record.ref),
-            payload: marker as unknown as StateJsonValue,
-          },
-        ]);
-        if (!markerWrite.ok) return markerWrite;
-        recoveryBase = marker;
-        clearObservedAt = marker.clearObservedAt ?? request.nowIso;
-      }
-      const recovery = recoveredRecord(recoveryBase, {
-        nowIso: request.nowIso,
-        nowMs: request.nowMs,
-      });
-      const incident: QueueIncidentRecord = {
-        schema: QUEUE_INCIDENT_SCHEMA,
-        type: "park-auto-recovery",
-        ref: record.ref,
-        ...(record.repository === undefined ? {} : { repository: record.repository }),
-        evidence: [
-          { key: "condition", value: record.conditionType },
-          { key: "clearObservedAt", value: clearObservedAt },
-          { key: "evaluatedAt", value: request.nowIso },
-          {
-            key: "observationGapMs",
-            value: String(observationGapMs(record.evaluatedAt, request.nowMs)),
-          },
-        ],
-        recordedAt: request.nowIso,
-      };
-      const recoveredWrite = appendLeaseRecords(store, acquired.value.handle, [
-        {
-          kind: QUEUE_PARK_RECORD_KIND,
-          recordKey: queueParkRecordKey(record.ref),
-          payload: recovery as unknown as StateJsonValue,
-        },
-        {
-          kind: QUEUE_INCIDENT_RECORD_KIND,
-          recordKey: queueIncidentRecordKey(record.ref),
-          payload: incidentPayload(incident),
-        },
-      ]);
-      if (!recoveredWrite.ok) {
-        // The durable marker persists; the pass reports the stuck class.
-        stuck.push(record.ref);
-        continue;
-      }
-      recovered.push(record.ref);
-    }
-    return {
-      ok: true,
-      value: { recovered, stuck, evaluations: pass.evaluations, records: pass.records },
-    };
+    const outcome = runBody(acquired.value.handle, undefined);
+    if (outcome.kind === "retry-bridge") return bridgeExhaustedFailure(store);
+    return outcome.value;
   } finally {
     store.releaseFence(acquired.value.handle);
   }
@@ -4062,46 +5349,91 @@ export const releaseLandedPeakParks = (
     (park) => park.ref === request.ref && park.cause === "peak-window",
   );
   if (standing.length === 0) return { ok: true, released: 0 };
-  const acquired = store.acquireFence(request.fenceToken);
-  if (!acquired.ok) return stateFailureOf(acquired.error);
-  try {
-    // Re-resolve under the fence: a concurrent writer may have released the
-    // park between the pre-check read and the acquisition.
-    const reread = readQueueParks(store);
-    if (!reread.ok) {
-      return stateFailureOf({
-        ...reread,
-        kind: "state",
-        consequence: "not_landed",
-        location: { path: store.identity.stateDirectory },
-      });
+  const recent = store.readRecentRecords !== undefined;
+  const runBody = (
+    handle: StateFenceHandle,
+    scope: QueueFenceScope | undefined,
+  ): BridgeAttempt<QueueLandedParkRelease> => {
+    let reread: readonly QueueParkRecord[];
+    if (scope !== undefined) {
+      const q = scopeEnsureQueue(scope);
+      if (!q.ok) return retryBridge();
+      if (!tailBridged(scope)) return retryBridge();
+      const read = parksFromVerifiedSnapshot(scopeSnapshotView(scope, q));
+      if (!read.ok) {
+        return bridgeResult(
+          stateFailureOf({
+            ...read,
+            kind: "state",
+            consequence: "not_landed",
+            location: { path: store.identity.stateDirectory },
+          }),
+        );
+      }
+      reread = read.records;
+    } else {
+      const read = readQueueParks(store);
+      if (!read.ok) {
+        return bridgeResult(
+          stateFailureOf({
+            ...read,
+            kind: "state",
+            consequence: "not_landed",
+            location: { path: store.identity.stateDirectory },
+          }),
+        );
+      }
+      reread = read.records;
     }
-    const occupied = activeParkRecords(reread.records).filter(
+    const occupied = activeParkRecords(reread).filter(
       (park) => park.ref === request.ref && park.cause === "peak-window",
     );
-    if (occupied.length === 0) return { ok: true, released: 0 };
+    if (occupied.length === 0) return bridgeResult({ ok: true, released: 0 });
     const appended = appendLeaseRecords(
       store,
-      acquired.value.handle,
+      handle,
       occupied.map((park) => ({
         kind: QUEUE_PARK_RECORD_KIND,
         recordKey: queueParkRecordKey(park.ref),
         payload: releasedParkRecord(park, { nowIso: request.nowIso }) as unknown as StateJsonValue,
       })),
+      scope,
     );
     if (!appended.ok) {
-      // The append helper reports only state failures here; any other shape is
-      // still a write that did not land.
-      if (appended.kind === "state") return appended;
-      return {
+      if (appended.kind === "state") return bridgeResult(appended);
+      return bridgeResult({
         ok: false,
         kind: "state",
         code: "state.write.failed",
         location: { path: store.identity.stateDirectory },
         reason: "unreadable",
-      };
+      });
     }
-    return { ok: true, released: occupied.length };
+    return bridgeResult({ ok: true, released: occupied.length });
+  };
+  if (recent) {
+    const run = runBoundedQueueFence<QueueLandedParkRelease, undefined>({
+      store,
+      fenceToken: request.fenceToken,
+      prepare: () => {
+        const snapshot = readQueueFenceSnapshot(store);
+        if (!snapshot.ok) {
+          return { ok: false, outcome: intentReadFailure(store, snapshot.error) };
+        }
+        return { ok: true, snapshot: snapshot.value, extra: undefined };
+      },
+      onAcquireFailure: (error) => stateFailureOf(error),
+      body: (handle, scope) => runBody(handle, scope),
+    });
+    if (run.exhausted) return bridgeExhaustedFailure(store);
+    return run.outcome;
+  }
+  const acquired = store.acquireFence(request.fenceToken);
+  if (!acquired.ok) return stateFailureOf(acquired.error);
+  try {
+    const outcome = runBody(acquired.value.handle, undefined);
+    if (outcome.kind === "retry-bridge") return bridgeExhaustedFailure(store);
+    return outcome.value;
   } finally {
     store.releaseFence(acquired.value.handle);
   }

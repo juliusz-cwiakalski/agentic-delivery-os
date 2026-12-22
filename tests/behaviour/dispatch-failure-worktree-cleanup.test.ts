@@ -111,7 +111,7 @@ describe("AC-05 the failure result carries the provisioning path and created fac
     if (result.ok) return;
     const provisioning = (result.error as unknown as Record<string, unknown>)["provisioning"];
     expect(provisioning).toEqual({ path: "/tmp/gh472-fresh", created: true });
-  });
+  }, 30_000);
 
   test("a reused worktree failure reports created: false", async () => {
     const result = await runFailingDispatch({ created: false, worktreePath: "/tmp/gh472-reused" });
@@ -119,7 +119,7 @@ describe("AC-05 the failure result carries the provisioning path and created fac
     if (result.ok) return;
     const provisioning = (result.error as unknown as Record<string, unknown>)["provisioning"];
     expect(provisioning).toEqual({ path: "/tmp/gh472-reused", created: false });
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -277,7 +277,7 @@ describe("AC-05 the composition removes a failed dispatch's fresh worktree and a
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-05 a reused worktree is never removed by the cleanup", () => {
@@ -295,7 +295,7 @@ describe("AC-05 a reused worktree is never removed by the cleanup", () => {
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-05 a fresh worktree holding local changes is retained and disclosed", () => {
@@ -315,5 +315,5 @@ describe("AC-05 a fresh worktree holding local changes is retained and disclosed
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -245,7 +245,7 @@ describe("AC-08 exactly one stale recovery happens among contending acquirers", 
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-08 a fence held beyond the bound yields exactly one typed refusal", () => {
@@ -293,5 +293,5 @@ describe("AC-08 a fence held beyond the bound yields exactly one typed refusal",
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });

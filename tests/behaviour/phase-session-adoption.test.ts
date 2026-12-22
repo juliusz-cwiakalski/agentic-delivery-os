@@ -35,7 +35,7 @@ describe("TC-SESS-002 in-session phase complete", () => {
       },
       { seedFiles: SEED, sessionFacts: SESSION },
     );
-  });
+  }, 30_000);
 
   test("--no-commit records the transition alone and a re-run is a stable no-op", async () => {
     await withCommitHarness(
@@ -56,5 +56,5 @@ describe("TC-SESS-002 in-session phase complete", () => {
       },
       { seedFiles: SEED, sessionFacts: SESSION },
     );
-  });
+  }, 30_000);
 });

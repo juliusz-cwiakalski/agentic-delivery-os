@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-HARNESS-ADAPTERS
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-19
+last_updated: 2026-12-21
 owners: ["engineering"]
 service: delivery-os
-summary: "The delivered harness adapter seam: the HarnessInstance and HarnessSession primitive ports with closed harness-kind, operation, lifecycle-capability, and liveness-kind vocabularies and explicit capability gaps, including the additive optional capability-gated `terminate` operation and the additive optional session process id on the handle; the opencode delivery adapter (line-acquired streaming spawn and resume/steer over the JSONL stream with completion-scoped collection, the caller-supplied fresh-spawn `--title` rendering, read-only session listing, sourced liveness, heartbeat-age and token-delta sourced-signal declarations, and the supported terminate with its server exclusion and group-content-conservative target rule); the additive streaming spawn starter beside the one-shot runner, the process-group tree runner for delivery-completion static checks, with the benign child-stdin observer at all three host seams; the Claude Code headless adapter (spawn and collect) with deliver, resume/steer, session listing, terminate, liveness kinds, and both sourced-signal kinds declared as gaps; the built delivery-lifecycle prompt with its five stable sections; the additive sourced-signal carriage beside the exact-three liveness kinds; the deny-by-default execution-environment descriptor with build-from-declaration spawn environments and use-time credential resolution; the variable-only optional marker and the record-only marker on a declared environment variable, with the session-bearing path declaring one record-only entry per lane binding entry; the typed harness configuration branch; one shared harness-neutral classifier with the outcome-to-delivery-result token projection; read-only bounded telemetry extraction from both stores into one harness-neutral statistics shape at one record per session group, with a bounded Claude byte read and held-identity-scoped reads, beside the additive identity-only projection over the session row and every message row's identity fields; the optional per-step stream ingest sink feeding attributed telemetry-step records with a bounded per-session totals read at stream close; the non-gating, idempotent closeout capture into additive harness.telemetry state records with bounded output, union session attribution for the closeout compaction checkpoint, and the code-level GH-233 review-deferral record; the optional configured supported-version window with its shipped default and origin, the probe grammar with the version refusals, the declared integration mode with its origin, the per-spawn caller-supplied agent identity and single-seat binding mapped onto the honoured surface (the dispatch `pm` identity and the loop `ceo` identity), the observed-store telemetry contract with seat, resolved-model, duration, and observed-axis-absence facts, and the conformance extension scenarios on the delivered registry; the adapter-owned transcript read seam as the content use of the existing `session-introspection` lifecycle capability with its additive run-lifecycle `run` facts, implemented by opencode and a declared gap on Claude Code (whose statistics-only telemetry capture is `telemetry-extraction`, not this seam); the typed dispatch engine and the `loop` supervision profile are the production consumers of the session port; the committed lane permission block that confines a lane's read, grep and edit to the active worktree, its temporary directory, the repository-shared local scope and the default `~/.jaiship-state` root, with the managed-worktree sibling external deny, the repository-shared local external/read/edit carve-outs, the restated `.env`/`.env.*` ask with `.env.example` allow after the state-root read allow, the worktree and local-scope edit allows after the state-root edit deny (the rest of the state store stays edit-denied for coder/pm/contract-author and the four edit-* seats keep their override), its default-root-only allow and disclosed override and explicit-root limits, beside the declared shell, glob and list residuals and the withdrawn tool-call bound's live-source residual, all tracked by #468."
+summary: "The delivered harness adapter seam: the HarnessInstance and HarnessSession primitive ports with closed harness-kind, operation, lifecycle-capability, and liveness-kind vocabularies and explicit capability gaps, including the additive optional capability-gated `terminate` operation and the additive optional session process id on the handle; the opencode delivery adapter (line-acquired streaming spawn and resume/steer over the JSONL stream with completion-scoped collection, the caller-supplied fresh-spawn `--title` rendering, read-only session listing, sourced liveness, heartbeat-age and token-delta sourced-signal declarations, and the supported terminate with its server exclusion and group-content-conservative target rule); the additive streaming spawn starter beside the one-shot runner, the process-group tree runner for delivery-completion static checks, with the benign child-stdin observer at all three host seams; the Claude Code headless adapter (spawn and collect) with deliver, resume/steer, session listing, terminate, liveness kinds, and both sourced-signal kinds declared as gaps; the built delivery-lifecycle prompt with its five stable sections; the additive sourced-signal carriage beside the exact-three liveness kinds; the deny-by-default execution-environment descriptor with build-from-declaration spawn environments and use-time credential resolution; the variable-only optional marker and the record-only marker on a declared environment variable, with the session-bearing path declaring one record-only entry per lane binding entry; the typed harness configuration branch; one shared harness-neutral classifier with the outcome-to-delivery-result token projection; read-only bounded telemetry extraction from both stores into one harness-neutral statistics shape at one record per session group, with a bounded Claude byte read and held-identity-scoped reads, beside the additive identity-only projection over the session row and every message row's identity fields; the optional per-step stream ingest sink feeding attributed telemetry-step records with a bounded per-session totals read at stream close; the non-gating, idempotent closeout capture into additive harness.telemetry state records with bounded output, union session attribution for the closeout compaction checkpoint, and the code-level GH-233 review-deferral record; the optional configured supported-version window with its shipped default and origin, the probe grammar with the version refusals, the declared integration mode with its origin, the per-spawn caller-supplied agent identity and single-seat binding mapped onto the honoured surface (the dispatch `pm` identity and the loop `ceo` identity), the observed-store telemetry contract with seat, resolved-model, duration, and observed-axis-absence facts, and the conformance extension scenarios on the delivered registry; the adapter-owned transcript read seam as the content use of the existing `session-introspection` lifecycle capability with its additive run-lifecycle `run` facts, implemented by opencode and a declared gap on Claude Code (whose statistics-only telemetry capture is `telemetry-extraction`, not this seam); the typed dispatch engine and the `loop` supervision profile are the production consumers of the session port; the committed lane permission block that confines a lane's read, grep and edit to the active worktree, its temporary directory, the repository-shared local scope and the default `~/.jaiship-state` root, with the managed-worktree sibling external deny, the repository-shared local external/read/edit carve-outs, the restated `.env`/`.env.*` ask with `.env.example` allow after the state-root read allow, the worktree and local-scope edit allows after the state-root edit deny (the rest of the state store stays edit-denied for coder/pm/contract-author and the four edit-* seats keep their override), its default-root-only allow and disclosed override and explicit-root limits, beside the declared shell, glob and list residuals and the withdrawn tool-call bound's live-source residual, all tracked by #468; and the read-only context-trace grammars and extractors over held root session trees including delegate child sessions with observed agent/model propagation and classified absence."
 links:
-  related_changes: ["GH-233", "GH-234", "GH-235", "GH-236", "GH-238", "GH-239", "GH-240", "GH-241", "GH-275", "GH-277", "GH-286", "GH-291", "GH-335", "GH-347", "GH-348", "GH-354", "GH-422", "GH-426", "GH-427", "GH-480", "GH-495", "GH-528", "GH-532", "GH-541", "GH-581"]
+  related_changes: ["GH-233", "GH-234", "GH-235", "GH-236", "GH-238", "GH-239", "GH-240", "GH-241", "GH-275", "GH-277", "GH-286", "GH-291", "GH-335", "GH-347", "GH-348", "GH-354", "GH-422", "GH-426", "GH-427", "GH-480", "GH-495", "GH-528", "GH-532", "GH-541", "GH-581", "GH-556"]
   related_decisions: ["ADR-0008", "TDR-0005", "TDR-0016", "TDR-0021", "TDR-0040", "TDR-0041", "TDR-0042", "TDR-0043", "TDR-0051", "TDR-0054", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0082", "TDR-0088", "TDR-0089", "TDR-0091"]
   contracts:
     - "packages/core/src/contracts/harness.ts"
@@ -784,6 +784,51 @@ the delivered stream behavior unchanged. The record families, attribution
 dimensions, storage version, and reading bases are specified in
 [Harness Telemetry v2](feature-telemetry-v2.md).
 
+### Context-trace extraction
+
+Beside the statistics-only telemetry extractors, both adapters declare a
+read-only context-trace grammar and expose a context-trace extractor
+(`createOpencodeContextTraceExtractor`, `createClaudeContextTraceExtractor`),
+re-exported from the harness index with the grammar constants. The
+`OPENCODE_CONTEXT_TRACE_GRAMMAR` maps read tools `read`, write/edit tools
+`edit`, `write`, `patch`, search tools `grep`, `glob`, and shell tool `bash`;
+`CLAUDE_CONTEXT_TRACE_GRAMMAR` maps `Read`, `Edit`, `Write`, `MultiEdit`,
+`NotebookEdit`, `Grep`, `Glob`, and `Bash`. Both declare the shell grammar
+`readCommands` `cat`, `sed`, `head`, `tail`, `less`, `bat` and
+`searchCommands` `grep`, `rg`.
+
+Each extractor walks each held root session id's session tree breadth-first in
+session-id order, opencode children through `parent_id` and Claude Code children
+through `parentId`, bounded by `SEAT_BINDING_WALK_SESSION_BOUND` (1024) per
+change. Every discovered root and harness-spawned delegate child session returns
+one structural trace carrying its observed harness agent and model (the session
+row's agent and model fields), session start time, turns capped at 512, and the
+observed tool records; the observed agent and model propagate into the trace
+for domain attribution. Extraction stays read-only with bounded structured
+queries and no content projection. A readable store with held sessions but zero
+structured tool rows yields the classified `no-tool-source` absence (as with
+usage-only Claude lines and opencode fixtures without structured tool rows);
+zero held root sessions yields `no-session-identity`, a missing store
+`no-readable-store`, and a corrupt or unreadable store `unreadable-store`. A
+harness with no summaries returns its absence together with the count of
+discovered sessions; no zero summary is fabricated.
+
+The shell grammar classifies only single simple commands: `cat`, `less`, `bat`
+over path arguments; `sed -n <script> <path...>`; `head`/`tail` with
+`-n <digits>`, `--lines=<digits>` or `-<digits>` and path arguments; and
+`grep`/`rg` with a pattern and path as one search. Any shell operator, unknown
+command, disallowed flag, missing path, or unparseable command counts one
+`unclassified` and is never guessed. Read tools, shell reads, search tools and
+shell searches, and write/edit tools fold into reads, searches, and edits;
+edit sizes use explicit numeric `linesAdded`/`linesRemoved` else the
+structural non-empty line counts of `newString`/`new_string`/`content` and
+`oldString`/`old_string` ignoring one trailing newline (Claude `MultiEdit` sums
+its edits), with missing sizes recorded as `0`/`0`. `trackerReads` come only
+from structured tool arguments matching `<PREFIX>-<digits>`, deduped and sorted,
+with content, command, prompt, and output keys excluded; tool calls count by
+tool name sorted. The extractors add no probe, spawn, lifecycle, or content
+read, and the fixture DDL is unchanged.
+
 ## 6. Closeout capture
 
 The closeout composition constructs the telemetry capability from the resolved
@@ -924,7 +969,10 @@ Worktree-activity sourcing and Claude Code liveness remain declared gaps.
   `harness-telemetry-claude-budget.test.ts`,
   `harness-telemetry-opencode-orphan-scope.test.ts`,
   `harness-closeout-{capture,idempotency,nongating}.test.ts`,
-  `harness-output-bounds.test.ts`
+  `harness-output-bounds.test.ts` — including the GH-556 context-trace
+  grammar vectors, shell classification, edit sizes, session-tree delegate
+  discovery, observed agent/model propagation, and classified absences in
+  `harness-telemetry-opencode.test.ts` and `harness-telemetry-claude.test.ts`
 - `tests/behaviour/harness-version-gate.test.ts`,
   `harness-version-probe-seam.test.ts`, `harness-mode-refusal.test.ts`,
   `harness-profile-unrepresentable.test.ts`, `harness-refusal-side-effects.test.ts`
@@ -970,6 +1018,8 @@ Worktree-activity sourcing and Claude Code liveness remain declared gaps.
 - [State Layer](feature-state-layer.md) — the additive telemetry record kind.
 - [Spend Read Side](feature-spend.md) — the read-only consumer of the captured
   telemetry records.
+- [Retro Evidence Pipeline](feature-retro-pipeline.md) — the additive
+  context-trace evidence source fed by the adapter context-trace extractors.
 - [Configuration Layer and Inspection](feature-config-layer.md) — the harness
   branch.
 - [Closeout Transaction](feature-closeout.md) — the capture point, the capture

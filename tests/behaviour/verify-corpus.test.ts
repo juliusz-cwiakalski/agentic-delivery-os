@@ -107,7 +107,7 @@ describe("TC-VERIFY-006 real committed corpus", () => {
 
     for (const [file, expected] of digests) expect(digest(file), file).toBe(expected);
     expect(gitStatus()).toBe(before);
-  });
+  }, 30_000);
 
   test("GH-170 is partial naming test_planning and delivery_planning", async () => {
     const document = parse(readFileSync(join(ROOT, GH170), "utf8")) as Record<string, unknown>;
@@ -143,7 +143,7 @@ describe("TC-VERIFY-006 real committed corpus", () => {
       expect(String(error.summary)).not.toContain(opaque);
     }
     expect(Object.hasOwn(envelopeOf(run), "data")).toBe(false);
-  });
+  }, 30_000);
 
   test("GH-171 is lint.notes.malformed with no crash or raw parser bytes", async () => {
     const text = readFileSync(join(ROOT, GH171), "utf8");
@@ -159,7 +159,7 @@ describe("TC-VERIFY-006 real committed corpus", () => {
     expect(run.stdout).not.toContain("docs-scope");
     expect(run.stderr).not.toContain("docs-scope");
     expect(run.stderr).not.toContain("    at ");
-  });
+  }, 30_000);
 
   test("all three envelopes are valid and none is fallback.internal", async () => {
     for (const ref of ["GH-179", "GH-170", "GH-171"]) {
@@ -169,7 +169,7 @@ describe("TC-VERIFY-006 real committed corpus", () => {
         expect(errorOf(run).code).not.toBe("fallback.internal");
       }
     }
-  });
+  }, 30_000);
 
   test("temp-copy mutation controls prove the corpus assertions are live", async () => {
     const gh179Text = readFileSync(join(ROOT, GH179), "utf8");
@@ -202,5 +202,5 @@ describe("TC-VERIFY-006 real committed corpus", () => {
     } finally {
       rmSync(gh171Copy.root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

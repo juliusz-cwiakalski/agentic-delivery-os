@@ -196,6 +196,11 @@ export const CONFORMANCE_ADAPTERS: readonly ConformanceAdapterRegistration[] = [
             issueKey: addressing.issueKey,
             deliveryState: "done",
           }),
+        writeComment: () =>
+          client.writeComment({
+            issueKey: addressing.issueKey,
+            body: "Conformance carrier-free comment",
+          }),
       };
     },
   },

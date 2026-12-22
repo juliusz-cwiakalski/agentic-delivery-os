@@ -20,7 +20,7 @@ import {
   releaseVerdict,
   shapeArmOutcome,
   validateChangeset,
-} from "./privacy-release.test";
+} from "./privacy-release-support";
 import { ROOT } from "./privacy-support";
 
 const MAX_MESSAGE_BYTES = 2048;
@@ -56,7 +56,7 @@ describe("TC-CHGSET-040..046 the pure release verdict and its shared vocabulary"
     expect(message).not.toBe("packages/core/x.ts\nscripts/y.ts");
     expect(Buffer.byteLength(message, "utf8")).toBeLessThanOrEqual(MAX_MESSAGE_BYTES);
     for (const line of message.split("\n")) expect(line.startsWith("/")).toBe(false);
-  });
+  }, 30_000);
 
   test("TC-CHGSET-041 the documentation-only delivery still passes every arm", () => {
     const verdict = releaseVerdict({
@@ -68,7 +68,7 @@ describe("TC-CHGSET-040..046 the pure release verdict and its shared vocabulary"
     expect(shape.kind).toBe("skipped");
     if (shape.kind !== "skipped") return;
     expect(shape.message).toContain("no changeset required");
-  });
+  }, 30_000);
 
   test("TC-CHGSET-042 one valid changeset satisfies all five guarantees", () => {
     const text = validChangeset();
@@ -101,7 +101,7 @@ describe("TC-CHGSET-040..046 the pure release verdict and its shared vocabulary"
     ]) {
       expect(source, required).toContain(required);
     }
-  });
+  }, 30_000);
 
   test("TC-CHGSET-043 two changesets: the pre-check is satisfied, the suite fails exactly-one", () => {
     const repo = createReleaseRepo({
@@ -128,7 +128,7 @@ describe("TC-CHGSET-040..046 the pure release verdict and its shared vocabulary"
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("TC-CHGSET-044 a wrong-shaped changeset: the pre-check stays satisfied, the suite fails by reason", () => {
     const mutants: readonly { readonly text: string; readonly cause: string }[] = [
@@ -169,7 +169,7 @@ describe("TC-CHGSET-040..046 the pure release verdict and its shared vocabulary"
         repo.cleanup();
       }
     }
-  });
+  }, 30_000);
 
   test("TC-CHGSET-045 a modified or deleted pre-existing changeset fails the suite only", () => {
     const base = { ".changeset/old-minor.md": validChangeset() };
@@ -221,7 +221,7 @@ describe("TC-CHGSET-040..046 the pure release verdict and its shared vocabulary"
     } finally {
       deleteRepo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("TC-CHGSET-045 the live adapter fails a modified or deleted pre-existing changeset", () => {
     const base = { ".changeset/old-minor.md": validChangeset() };
@@ -266,7 +266,7 @@ describe("TC-CHGSET-040..046 the pure release verdict and its shared vocabulary"
     } finally {
       deleteRepo.cleanup();
     }
-  });
+  }, 30_000);
 
   test("TC-CHGSET-046 both surfaces use the same vocabulary and the same base anchor", () => {
     const repo = createReleaseRepo({
@@ -300,7 +300,7 @@ describe("TC-CHGSET-040..046 the pure release verdict and its shared vocabulary"
       expect(source, relative).toContain("BASE_ANCHOR");
       expect(source, relative).not.toContain('"origin/main-tools"');
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-CHGSET-071 install-lifecycle-minor.md stays a valid five-package minor changeset", () => {
@@ -321,5 +321,5 @@ describe("TC-CHGSET-071 install-lifecycle-minor.md stays a valid five-package mi
       );
     }
     expect((status.stdout ?? "").trim()).toBe("");
-  });
+  }, 30_000);
 });

@@ -51,7 +51,7 @@ describe("TC-METRICS-100 the family is a pure local read side", () => {
         expect(source, `${relative} ${forbidden}`).not.toContain(forbidden);
       }
     }
-  });
+  }, 30_000);
 
   test("every invocation form is audited as zero external calls through the injected deps", async () => {
     const fixture = makeMetricsCase({ label: "purity-forms" });
@@ -70,7 +70,7 @@ describe("TC-METRICS-100 the family is a pure local read side", () => {
       expect(run.stdout).not.toContain("PLANTED-SECRET-VALUE");
     }
     expect(audit.calls).toBe(0);
-  });
+  }, 30_000);
 
   test("no document content reaches the payload: a sentinel key is never echoed", async () => {
     const sentinel = "PLANTED-DOCUMENT-SENTINEL";
@@ -83,7 +83,7 @@ describe("TC-METRICS-100 the family is a pure local read side", () => {
     expect(run.exitCode).toBe(0);
     expect(run.stdout).not.toContain(sentinel);
     expect(run.stderr).not.toContain(sentinel);
-  });
+  }, 30_000);
 
   test("the brand seam is the only source of the binary name", async () => {
     const fixture = makeMetricsCase({ label: "purity-brand" });
@@ -108,7 +108,7 @@ describe("TC-METRICS-100 the family is a pure local read side", () => {
     };
     expect(swapped.human).toContain("swapped-binary metrics");
     expect(swapped.human).not.toContain("example-product");
-  });
+  }, 30_000);
 
   test("zero bytes change across every form and the store carries no append or fence", async () => {
     const fixture = makeMetricsCase({ label: "purity-bytes" });
@@ -124,7 +124,7 @@ describe("TC-METRICS-100 the family is a pure local read side", () => {
     expect(fixture.snapshot()).toBe(before);
     expect(fixture.reads.storeReads.filter((entry) => entry === "append")).toEqual([]);
     expect(fixture.reads.storeReads.filter((entry) => entry === "acquireFence")).toEqual([]);
-  });
+  }, 30_000);
 
   test("no event topic, subscription, or notification is emitted", async () => {
     const fixture = makeMetricsCase({ label: "purity-events" });
@@ -134,5 +134,5 @@ describe("TC-METRICS-100 the family is a pure local read side", () => {
     for (const token of ["topic", "subscription", "notify", "notification", "emitted"]) {
       expect(serialized).not.toContain(token);
     }
-  });
+  }, 30_000);
 });

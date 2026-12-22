@@ -46,7 +46,8 @@ type StoreOperation =
   | "append"
   | "replaceDocument"
   | "releaseFence"
-  | "readRecords";
+  | "readRecords"
+  | "readRecentRecords";
 
 type ObservingOptions = {
   /** Report the append as landed without writing it (verification mismatch). */
@@ -78,9 +79,17 @@ const observingStore = (base: StateStorePort, options: ObservingOptions = {}): O
   const store: StateStorePort = new Proxy(base, {
     get(target, property) {
       if (property === "readRecords") {
-        return () => {
+        return (...args: Parameters<StateStorePort["readRecords"]>) => {
           log.push("readRecords");
-          return target.readRecords();
+          return target.readRecords(...args);
+        };
+      }
+      if (property === "readRecentRecords") {
+        const reader = target.readRecentRecords;
+        if (reader === undefined) return undefined;
+        return (...args: Parameters<NonNullable<StateStorePort["readRecentRecords"]>>) => {
+          log.push("readRecentRecords");
+          return reader.apply(target, args);
         };
       }
       if (property === "append") {
@@ -154,10 +163,15 @@ const expectFencedVerifiedReplace = (log: readonly StoreOperation[]): void => {
   const replace = replaces[0] ?? -1;
   const lastAppend = appends[appends.length - 1] ?? -1;
   expect(replace).toBeGreaterThan(lastAppend);
-  const verifies = indicesOf(log, "readRecords").filter(
+  const verifies = indicesOf(log, "readRecentRecords").filter(
     (index) => index > lastAppend && index < replace,
   );
   expect(verifies.length).toBeGreaterThan(0);
+  // No whole-ledger read happens inside the held fence.
+  const wholeReads = indicesOf(log, "readRecords").filter(
+    (index) => index > acquire && index < release,
+  );
+  expect(wholeReads).toHaveLength(0);
 };
 
 const documentBytes = (store: StateStorePort): string | undefined => {

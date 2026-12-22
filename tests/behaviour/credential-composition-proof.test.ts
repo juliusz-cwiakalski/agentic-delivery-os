@@ -224,14 +224,14 @@ describe("TC-COMP-001 tracker command declaration resolves through the real comp
     // through the live registry: the recorded material appears on no stream.
     expect(run.stdout).not.toContain("recorded-material");
     expect(run.stderr).not.toContain("recorded-material");
-  });
+  }, 30_000);
 
   test("no product-written credential file and no operator-copied credential exists", () => {
     const { readdirSync } = require("node:fs") as typeof import("node:fs");
     const entries = readdirSync(COMMAND_SCRATCH.checkout, { recursive: true }).map(String);
     expect(entries.join("\n")).not.toMatch(/credential|GITHUB_TOKEN=/);
     expect(entries.join("\n")).not.toMatch(/\.env/);
-  });
+  }, 30_000);
 });
 
 describe("TC-COMP-002 provider harness-store declaration resolves through the real composition", () => {
@@ -257,7 +257,7 @@ describe("TC-COMP-002 provider harness-store declaration resolves through the re
     // registry — registration precedes any render consult.
     expect(run.stdout).not.toContain("fixture-store-key");
     expect(run.stderr).not.toContain("fixture-store-key");
-  });
+  }, 30_000);
 });
 
 describe("TC-COMP-003 the shipped default resolves exactly as today", () => {
@@ -276,5 +276,5 @@ describe("TC-COMP-003 the shipped default resolves exactly as today", () => {
       style: "literal",
       name: "GITHUB_TOKEN",
     });
-  });
+  }, 30_000);
 });

@@ -170,6 +170,39 @@ const reportHuman = (data: RetroReportData): string => {
       );
     }
   }
+  const context = data.context;
+  if (context !== undefined) {
+    lines.push(`context: ${String(context.roles.length)} role(s)`);
+    for (const role of context.roles) {
+      const paths =
+        role.mostReadPaths.length === 0
+          ? "none"
+          : role.mostReadPaths
+              .map((entry) => `${entry.pathClass}:${entry.path ?? ""}:${String(entry.count)}`)
+              .join(", ");
+      const edits =
+        role.edits.length === 0
+          ? "none"
+          : role.edits
+              .map(
+                (entry) =>
+                  `${entry.pathClass}:${entry.path ?? ""}:+${String(entry.added)}/-${String(entry.removed)}`,
+              )
+              .join(", ");
+      lines.push(
+        `- ${role.role}: sessions=${String(role.sessions)} turnsBeforeFirstWrite=${role.turnsBeforeFirstWrite === null ? "none" : String(role.turnsBeforeFirstWrite)} paths=${paths} searchShare=${String(role.searchShare)} edits=${edits} repeatSessions=${String(role.repeatSessions)} repeatSessionReads=${String(role.repeatSessionReads)} alreadyReadReads=${String(role.alreadyReadReads)} alreadyReadShare=${String(role.alreadyReadShare)} bundleComparison=${role.bundleComparison}${role.unservedPaths.length === 0 ? "" : ` unservedPaths=${role.unservedPaths.join(", ")}`}`,
+      );
+    }
+    if (context.absent.length > 0) {
+      const absent = context.absent
+        .map((entry) => `${entry.harness}:${entry.reason}:${String(entry.sessions)}`)
+        .join(", ");
+      lines.push(`context absent: ${absent}`);
+    }
+    if (context.changes !== undefined) {
+      lines.push(`context changes: ${context.changes.join(", ") || "none"}`);
+    }
+  }
   lines.push(`evidence: ${data.evidenceRefs.join(", ")}`);
   return `${lines.join("\n")}\n`;
 };
@@ -413,7 +446,7 @@ const handleAction = async (
 export const createRetroCommandDefinition = (
   runtime: RetroCommandRuntimeWithActions,
 ): CommandDefinition => ({
-  flags: [...new Set(["--level", ...actionDeclaredFlags])],
+  flags: [...new Set(["--level", "--change", ...actionDeclaredFlags])],
   positionals: { max: 16 },
   humanText: (data: unknown, _brand: BrandIdentity): string | undefined => renderHuman(data),
   humanFailureText: (error: unknown): string | undefined => renderFailure(error),
@@ -431,15 +464,24 @@ export const createRetroCommandDefinition = (
       }
       return handleAction(runtime.actions, tokens);
     }
-    const parsed = parseFlags(tokens, ["--level"], 2);
+    const parsed = parseFlags(tokens, ["--level", "--change"], 2);
     if (!parsed.ok) return reject(parsed.detail);
+    const changeRef = parsed.values["--change"];
+    if (subcommand === "report" && changeRef !== undefined) {
+      return reject('"--change" is accepted only by retro collect');
+    }
     const parsedLevel = parseLevel(parsed.values, {
       allowWindowReport: subcommand === "report",
     });
     if (!parsedLevel.ok) return { error: parsedLevel.error };
     const level = parsedLevel.level;
     const outcome =
-      subcommand === "collect" ? await runtime.collect({ level }) : await runtime.report({ level });
+      subcommand === "collect"
+        ? await runtime.collect({
+            level,
+            ...(changeRef === undefined ? {} : { changeRef }),
+          })
+        : await runtime.report({ level });
     return outcomeToHandler(outcome);
   },
 });

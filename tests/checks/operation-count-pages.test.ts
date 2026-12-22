@@ -64,7 +64,6 @@ const ELEVEN_STATEMENTS: readonly ElevenStatement[] = [
     carries: [
       "GitHub supports all eleven closed operations",
       "`close-milestone`",
-      "adapter-not-implemented",
       "provider-unsupported",
     ],
   },
@@ -83,16 +82,16 @@ const ELEVEN_STATEMENTS: readonly ElevenStatement[] = [
   {
     id: "seeds.conformance-row",
     file: SEEDS,
-    // Moved from line 297 by the GH-337 reconciliation: the seeds page grew by
-    // seven lines above the QA table (the GitLab codebase rows and data rows).
+    // Moved from line 297 by the GH-337 reconciliation and from line 304 by the
+    // GH-336 Jira reconciliation: the seeds page grew above the QA table.
     // The pin moves with the page in the same reconciliation commit (J-7).
-    line: 304,
+    line: 306,
     carries: ["Three primitive flows over the eleven closed operations"],
   },
   {
     id: "nonfunctional.parity",
     file: NONFUNCTIONAL,
-    line: 451,
+    line: 452,
     carries: ["a declared matrix over the eleven closed operations"],
   },
   {
@@ -120,7 +119,7 @@ const NEIGHBOURS: readonly Neighbour[] = [
   {
     id: "nonfunctional.clause-ids",
     file: NONFUNCTIONAL,
-    line: 454,
+    line: 455,
     carries: ["one of nine closed clause ids"],
     overreach: "one of eleven closed clause ids",
   },
@@ -150,7 +149,7 @@ const nineLinesOf = (text: string): readonly number[] =>
 /** The declared remaining `nine` lines per page (the two neighbours only). */
 const DECLARED_NINE_LINES: Readonly<Record<string, readonly number[]>> = {
   [SEEDS]: [],
-  [NONFUNCTIONAL]: [454],
+  [NONFUNCTIONAL]: [455],
   [ARCHITECTURE]: [127],
 };
 

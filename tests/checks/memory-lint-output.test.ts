@@ -37,13 +37,13 @@ describe("TC-MEMLAY-004 empty and populated verdict stability", () => {
     const result = evaluate(emptyTree());
     expect(result.findings.filter((finding) => finding.severity === "error")).toEqual([]);
     expect(result.exitCode).toBe(0);
-  });
+  }, 30_000);
 
   test("the populated tree reports no error findings", () => {
     const result = evaluate(populatedTree());
     expect(result.findings.filter((finding) => finding.severity === "error")).toEqual([]);
     expect(result.exitCode).toBe(0);
-  });
+  }, 30_000);
 
   test("the summary reports counts without a fixed population", () => {
     const empty = evaluate(emptyTree());
@@ -51,7 +51,7 @@ describe("TC-MEMLAY-004 empty and populated verdict stability", () => {
     expect(empty.summary.areas).toBe(8);
     expect(populated.summary.areas).toBe(8);
     expect(populated.summary.records).toBeGreaterThan(empty.summary.records);
-  });
+  }, 30_000);
 });
 
 describe("TC-MEMGATE-001 exit verdict and summary counts", () => {
@@ -83,7 +83,7 @@ describe("TC-MEMGATE-001 exit verdict and summary counts", () => {
       ),
     ).toBe(true);
     expect(result.summary.errors).toBe(3);
-  });
+  }, 30_000);
 
   test("an advisory-only tree exits zero and prints WARN lines", () => {
     const result = evaluate(
@@ -98,7 +98,7 @@ describe("TC-MEMGATE-001 exit verdict and summary counts", () => {
     expect(result.summary.advisories).toBe(2);
     expect(result.lines.filter((line) => line.startsWith("WARN memory-lint:"))).toHaveLength(2);
     expect(result.lines.some((line) => line.startsWith("FAIL memory-lint:"))).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-MEMGATE-002 determinism and declared ordering", () => {
@@ -107,7 +107,7 @@ describe("TC-MEMGATE-002 determinism and declared ordering", () => {
     const second = evaluate(errorFilesTree());
     expect(first.lines).toEqual(second.lines);
     expect(first.exitCode).toBe(second.exitCode);
-  });
+  }, 30_000);
 
   test("the printed stream is area-ordered across severities (F-9)", () => {
     const token = secretTokenFor("provider-token-prefix");
@@ -138,7 +138,7 @@ describe("TC-MEMGATE-002 determinism and declared ordering", () => {
     expect(result.summary).toMatchObject({ errors: 1, advisories: 1 });
     const again = evaluateMemory({ files, today: TODAY, privacy: memoryPrivacyVocabulary() });
     expect(again.lines).toEqual(result.lines);
-  });
+  }, 30_000);
 
   test("findings are ordered by area, path, line, and rule id", () => {
     const result = evaluate(errorFilesTree());
@@ -147,7 +147,7 @@ describe("TC-MEMGATE-002 determinism and declared ordering", () => {
     const withinArea = result.findings.filter((finding) => finding.area === "schema");
     const paths = withinArea.map((finding) => finding.path);
     expect(paths).toEqual([...paths].sort());
-  });
+  }, 30_000);
 
   test("the pure evaluation reads no ambient clock", () => {
     const original = Date.now;
@@ -160,7 +160,7 @@ describe("TC-MEMGATE-002 determinism and declared ordering", () => {
     } finally {
       Date.now = original;
     }
-  });
+  }, 30_000);
 });
 
 const areaOrder = [
@@ -197,7 +197,7 @@ describe("TC-MEMNFR-003 print ceiling and truncation line", () => {
     const truncation = result.lines.filter((line) => line.includes("truncated"));
     expect(truncation).toHaveLength(1);
     expect(truncation[0]).toContain("errors=150");
-  });
+  }, 30_000);
 
   test("150 advisories print 100 WARN lines and one truncation line", () => {
     const result = evaluate(truncatingTree({ errors: 0, advisories: 150 }));
@@ -205,7 +205,7 @@ describe("TC-MEMNFR-003 print ceiling and truncation line", () => {
     expect(result.lines.filter((line) => line.startsWith("WARN memory-lint:"))).toHaveLength(100);
     expect(result.summary.advisories).toBe(150);
     expect(result.lines.filter((line) => line.includes("truncated"))).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("exactly 100 errors do not truncate; 101 do", () => {
     expect(
@@ -218,13 +218,13 @@ describe("TC-MEMNFR-003 print ceiling and truncation line", () => {
         line.includes("truncated"),
       ),
     ).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("the printed prefix is deterministic under truncation", () => {
     const first = evaluate(truncatingTree({ errors: 150, advisories: 0 }));
     const second = evaluate(truncatingTree({ errors: 150, advisories: 0 }));
     expect(first.lines).toEqual(second.lines);
-  });
+  }, 30_000);
 });
 
 // --------------------------------------------------------------------------
@@ -252,7 +252,7 @@ describe("TC-MEMGATE-003 read-only, clock-free, offline evaluation", () => {
     expect(run.status).toBe(0);
     expect(run.stdout).toContain("memory-lint: records=");
     expect(after).toBe(before);
-  });
+  }, 30_000);
 
   test("the read/parse/date/print boundary is stated in the sources", () => {
     const domain = readFileSync(join(REPO, "packages/core/src/domain/memory-lint.ts"), "utf8");
@@ -275,7 +275,7 @@ describe("TC-MEMGATE-003 read-only, clock-free, offline evaluation", () => {
     expect((edge.match(/new Date\(\)/g) ?? []).length).toBe(1);
     expect(edge).toContain("scanMemoryTree");
     expect(edge).toContain("import.meta.main");
-  });
+  }, 30_000);
 
   test("the boundary configuration guards core against adapter imports", () => {
     const config = readFileSync(join(REPO, ".dependency-cruiser.cjs"), "utf8");
@@ -283,7 +283,7 @@ describe("TC-MEMGATE-003 read-only, clock-free, offline evaluation", () => {
     expect(readFileSync(join(REPO, "packages/core/src/domain/memory-lint.ts"), "utf8")).toContain(
       'from "../contracts/memory-record.js"',
     );
-  });
+  }, 30_000);
 
   test("the invariant closure resolves without a built dist", () => {
     // The `ts-invariants` job installs and runs this check with no build step,
@@ -298,7 +298,7 @@ describe("TC-MEMGATE-003 read-only, clock-free, offline evaluation", () => {
     );
     expect(edge).toContain("MEMORY_ROOT");
     expect(edge).not.toContain('from "#contracts"');
-  });
+  }, 30_000);
 });
 
 describe("TC-MEMNFR-001 byte-identical output and exactly one date read", () => {
@@ -307,7 +307,7 @@ describe("TC-MEMNFR-001 byte-identical output and exactly one date read", () => 
     const second = runMemoryLint({ root: REPO });
     expect(first.lines).toEqual(second.lines);
     expect(first.exitCode).toBe(second.exitCode);
-  });
+  }, 30_000);
 
   test("the edge performs exactly one injected date read per run", () => {
     const root = mkdtempSync(join(tmpdir(), "gh301-date-"));
@@ -336,7 +336,7 @@ describe("TC-MEMNFR-001 byte-identical output and exactly one date read", () => 
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a later injected date changes only date-derived findings", () => {
     const root = mkdtempSync(join(tmpdir(), "gh301-date-later-"));
@@ -364,5 +364,5 @@ describe("TC-MEMNFR-001 byte-identical output and exactly one date read", () => 
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

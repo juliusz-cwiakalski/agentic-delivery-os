@@ -52,7 +52,7 @@ describe("TC-ADMIT-001 two concurrent same-ref dispatches receive their declared
       expect(observation.attempts).toHaveLength(1);
       expect(observation.spawns).toBe(1);
       expect(observation.violations).toEqual([]);
-    });
+    }, 30_000);
   }
 
   test("the registry carries exactly the declared admission rows", () => {
@@ -65,7 +65,7 @@ describe("TC-ADMIT-001 two concurrent same-ref dispatches receive their declared
       "admission-sync-iteration-consumed",
     ]);
     for (const row of rows) expect(row.declaredSeam).toBe("claim");
-  });
+  }, 30_000);
 
   test("the registered same-ref scenario is the one asserted above", async () => {
     const entry = parityCasesOf("admission").find((row) => row.id === "admission-same-ref-race");
@@ -74,7 +74,7 @@ describe("TC-ADMIT-001 two concurrent same-ref dispatches receive their declared
     const sides = sideOf(observation);
     expect(sides.filter((side) => side.exit === 0)).toHaveLength(entry.expected.admitted ?? 1);
     expect(sides.filter((side) => side.exit !== 0)).toHaveLength(entry.expected.refused ?? 1);
-  });
+  }, 30_000);
 });
 
 describe("TC-ADMIT-002 a live other-ref lease refuses queue.lease-conflict pre-session", () => {
@@ -93,7 +93,7 @@ describe("TC-ADMIT-002 a live other-ref lease refuses queue.lease-conflict pre-s
     // dispatch appended no acquisition.
     expect(observation.leaseRecords).toBe(1);
     expect(observation.leaseAcquisitions).toBe(1);
-  });
+  }, 30_000);
 });
 
 describe("TC-ADMIT-003 fence contention is waited out and re-decided, never surfaced", () => {
@@ -125,7 +125,7 @@ describe("TC-ADMIT-003 fence contention is waited out and re-decided, never surf
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ADMIT-004 a persistent state failure keeps its state.* kind at exit 2", () => {
@@ -232,7 +232,7 @@ describe("TC-ADMIT-005 every refusal exits its mapped code with zero records", (
         h.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("a refused ref still admits after the live lease is gone", async () => {
     const h = createParityHarness({ label: "admit-recovery", extraRefs: ["GH-400"] });
@@ -256,5 +256,5 @@ describe("TC-ADMIT-005 every refusal exits its mapped code with zero records", (
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 });

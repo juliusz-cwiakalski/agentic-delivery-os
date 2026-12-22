@@ -525,6 +525,32 @@
           "state": "observed",
           "value": "writable=[];readable=[];participation=not-observable"
         }
+      },
+      "write-comment": {
+        "identity-scheme": {
+          "state": "observed",
+          "value": "provider-comment-id"
+        },
+        "pipeline-model": {
+          "state": "not-observable",
+          "why": "only read-pipeline-run observes a pipeline item"
+        },
+        "state-vocabulary": {
+          "state": "not-observable",
+          "why": "the operation models no delivery or review state"
+        },
+        "pagination-model": {
+          "state": "not-observable",
+          "why": "the operation is not a collection read"
+        },
+        "carrier-absent": {
+          "state": "observed",
+          "value": "writable=[];readable=[];participation=skipped:capability-absent"
+        },
+        "failure-classification": {
+          "state": "not-observable",
+          "why": "no error family fixture exercises this operation"
+        }
       }
     }
   }

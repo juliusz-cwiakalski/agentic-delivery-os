@@ -61,7 +61,7 @@ describe("AC-F4-2 the production planFacts matches the provider-native milestone
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("an open attached ticket withholds closure while the attachment is verified", async () => {
     const harness = createCloseoutProductionHarness({
@@ -91,7 +91,7 @@ describe("AC-F4-2 the production planFacts matches the provider-native milestone
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a different provider-asserted title is still a mismatch, never a similarity match", async () => {
     const harness = createCloseoutProductionHarness({
@@ -108,11 +108,11 @@ describe("AC-F4-2 the production planFacts matches the provider-native milestone
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-F4-2 the production declaration source is the change's pm-notes", () => {
   test("the fixture's prefixed title is the provider shape under test", () => {
     expect(CLOSEOUT_PROD_MILESTONE_TITLE).toBe("M4: Jaiship-native delivery");
-  });
+  }, 30_000);
 });

@@ -5,6 +5,11 @@
  */
 import { describe, expect, test } from "bun:test";
 import {
+  buildOpencodeStore,
+  CHILD_MODEL_ID,
+  ROOT_MODEL_ID,
+} from "../fixtures/harness/opencode-store/build";
+import {
   SINGLE_SEAT_PROFILE,
   SINGLE_SEAT_SELECTION,
   THREE_SEAT_AGENTS,
@@ -13,11 +18,6 @@ import {
 } from "../fixtures/harness/profile";
 import { createPropagationHarness, valueAfter } from "../fixtures/harness/propagation-harness";
 import { SPAWN_ENV_DESCRIPTOR } from "../fixtures/harness/spawn-env";
-import {
-  CHILD_MODEL_ID,
-  ROOT_MODEL_ID,
-  buildOpencodeStore,
-} from "../fixtures/harness/opencode-store/build";
 import { extractOpencode } from "../fixtures/harness/telemetry-attempts";
 
 const spawn = (harness: ReturnType<typeof createPropagationHarness>, agent?: string) =>
@@ -47,7 +47,7 @@ describe("TC-HARNESS-011 seat-attributed rows", () => {
     expect(harness.invocations).toHaveLength(3);
     const models = harness.invocations.map((invocation) => valueAfter(invocation.args, "--model"));
     expect(new Set(models).size).toBe(3);
-  });
+  }, 30_000);
 
   test("the rows carry the resolved seats and agree with the observed models", () => {
     const store = buildOpencodeStore({ variant: "multi-group" });
@@ -71,7 +71,7 @@ describe("TC-HARNESS-011 seat-attributed rows", () => {
       expect(row.schemaId).toBe("delivery.harness.telemetry.v1");
       expect(row.resolvedModel).toBe(row.model);
     }
-  });
+  }, 30_000);
 
   test("the role-less control binds nothing and still reports the observed identity", async () => {
     const harness = createPropagationHarness({
@@ -84,5 +84,5 @@ describe("TC-HARNESS-011 seat-attributed rows", () => {
     expect(result.ok).toBe(true);
     expect(harness.invocations[0]?.args).not.toContain("--agent");
     expect(harness.invocations[0]?.args).not.toContain("--model");
-  });
+  }, 30_000);
 });

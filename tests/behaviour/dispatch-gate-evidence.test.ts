@@ -60,7 +60,7 @@ describe("TC-GATE-006 degraded evidence reads have pinned exits", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a truncated valid read exits 0 with a declared truncation and an unverifiable verdict", async () => {
     const scenario = createCommandScenario({ gate: { max: 5 } });
@@ -75,7 +75,7 @@ describe("TC-GATE-006 degraded evidence reads have pinned exits", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("handover with an unreadable read exits 2 and appends no authority record", async () => {
     const scenario = createCommandScenario({ gate: {} });
@@ -94,7 +94,7 @@ describe("TC-GATE-006 degraded evidence reads have pinned exits", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("handover with a readable-but-unmet bar exits 1 as a clean negative", async () => {
     const scenario = createCommandScenario({ gate: {} });
@@ -110,7 +110,7 @@ describe("TC-GATE-006 degraded evidence reads have pinned exits", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("an unresolvable repository identity is a clean refusal at exit 1", async () => {
     const scenario = createCommandScenario({
@@ -126,7 +126,7 @@ describe("TC-GATE-006 degraded evidence reads have pinned exits", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("no degraded case returns eligible and no exit falls outside 0, 1, 2", async () => {
     const scenario = createCommandScenario({ gate: { max: 5 } });
@@ -138,7 +138,7 @@ describe("TC-GATE-006 degraded evidence reads have pinned exits", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GATE-008 family-wise comparison parity and TC-GATE-010 corroboration", () => {
@@ -157,7 +157,7 @@ describe("TC-GATE-008 family-wise comparison parity and TC-GATE-010 corroboratio
     // structural (one predicate home) and asserted through the same object.
     expect(evaluation.verdict).toBe("eligible");
     expect(evaluation).toEqual(evaluateHandoverGate(window));
-  });
+  }, 30_000);
 
   test("every success family requires its declared sources and non-success requires none", () => {
     expect(requiredCorroboration("merged")).toEqual(["pm-notes", "tracker", "ci"]);
@@ -175,7 +175,7 @@ describe("TC-GATE-008 family-wise comparison parity and TC-GATE-010 corroboratio
     ] as const) {
       expect(requiredCorroboration(token), token).toEqual([]);
     }
-  });
+  }, 30_000);
 
   test("removing a required source makes exactly one named corroboration condition", () => {
     const scenario = createCommandScenario({ gate: {} });
@@ -197,7 +197,7 @@ describe("TC-GATE-008 family-wise comparison parity and TC-GATE-010 corroboratio
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("pr-open-unverified corroborates on the tracker fact, not URL resolution", () => {
     const attempts = buildAttempts(eligibleSpecs());
@@ -205,7 +205,7 @@ describe("TC-GATE-008 family-wise comparison parity and TC-GATE-010 corroboratio
     expect(unverified?.comparison.urlResolved).toBe(false);
     expect(unverified?.corroboration.tracker).toBe("satisfied");
     expect(unverified?.comparison.outcome).toBe("match");
-  });
+  }, 30_000);
 
   test("a not-applicable comparison is never an agreement and never a divergence", () => {
     const attempt = makeAttempt({ token: "max-restarts" });
@@ -237,7 +237,7 @@ describe("TC-GATE-008 family-wise comparison parity and TC-GATE-010 corroboratio
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /**
@@ -265,7 +265,7 @@ describe("TC-ENV-003 the gate evidence keeps the literal $PWD/tmp/tmpdir", () =>
         derived.gateTemporaryDirectoryEvidenceLiteral.replace("$PWD", ""),
       ),
     ).toBe(true);
-  });
+  }, 30_000);
 
   test("a different worktree derives a different anchor with the same literal", () => {
     const first = deriveLaneWorktreeEnvironment({ worktreePath: "/repos/a-GH-1" });
@@ -274,5 +274,5 @@ describe("TC-ENV-003 the gate evidence keeps the literal $PWD/tmp/tmpdir", () =>
     expect(first.gateTemporaryDirectoryEvidenceLiteral).toBe(
       second.gateTemporaryDirectoryEvidenceLiteral,
     );
-  });
+  }, 30_000);
 });

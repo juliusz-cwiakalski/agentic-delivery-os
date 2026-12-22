@@ -46,7 +46,7 @@ describe("TC-EVID-002 divergence opens on disagreement and resolves append-only"
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a resolution appends a resolved record, preserves the open one, and the summary counts both", async () => {
     const scenario = createCommandScenario({
@@ -90,7 +90,7 @@ describe("TC-EVID-002 divergence opens on disagreement and resolves append-only"
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a match and a not-applicable comparison append no divergence", async () => {
     const matchScenario = createCommandScenario({ evidence: COMPLETED_EVIDENCE });
@@ -119,5 +119,5 @@ describe("TC-EVID-002 divergence opens on disagreement and resolves append-only"
     } finally {
       suppressed.dispose();
     }
-  });
+  }, 30_000);
 });

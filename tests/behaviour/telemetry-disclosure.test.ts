@@ -108,7 +108,7 @@ describe("TC-TELEMETRY-031 every summary states telemetry state and tolerance", 
     const reconciliation = data.reconciliation as Record<string, unknown>;
     expect(reconciliation.tolerance).toBe(0.02);
     expect(reconciliation.verdict).toBe("within");
-  });
+  }, 30_000);
 
   test("the digest projection states the same state and disclosure", async () => {
     const fixture = presentStore("disclosure-digest");
@@ -123,7 +123,7 @@ describe("TC-TELEMETRY-031 every summary states telemetry state and tolerance", 
     if (section === undefined) return;
     expect(section.spend?.telemetryState).toBe("present");
     expect(section.spend?.reconciliation?.tolerance).toBe(0.02);
-  });
+  }, 30_000);
 
   test("the brief states the disclosure on a present render", () => {
     const fixture = presentStore("disclosure-brief");
@@ -151,7 +151,7 @@ describe("TC-TELEMETRY-031 every summary states telemetry state and tolerance", 
     const human = renderBriefHuman(brief, SYNTHETIC_BRAND);
     expect(human).toContain("spend  present");
     expect(human).toContain("tolerance 0.02");
-  });
+  }, 30_000);
 
   test("the retro citation states the tolerance on a present report", () => {
     const fixture = makeRetroDir("disclosure-retro");
@@ -192,7 +192,7 @@ describe("TC-TELEMETRY-031 every summary states telemetry state and tolerance", 
     const spend = report.data.spend;
     if (spend === undefined || spend.state !== "present") throw new Error("spend citation missing");
     expect(spend.reconciliation?.tolerance).toBe(0.02);
-  });
+  }, 30_000);
 
   test("absent and unavailable-baseline stores still state a disclosure", async () => {
     const absent = absentStore("disclosure-absent");
@@ -208,7 +208,7 @@ describe("TC-TELEMETRY-031 every summary states telemetry state and tolerance", 
     const human = await commandHuman(unavailable);
     expect(human).toContain("telemetry  present");
     expect(human).toContain("reconcile  unavailable (tolerance 0.02");
-  });
+  }, 30_000);
 
   test("no path renders a reconciliation claim without the stated tolerance", async () => {
     const fixture = presentStore("disclosure-no-silent");
@@ -220,5 +220,5 @@ describe("TC-TELEMETRY-031 every summary states telemetry state and tolerance", 
       if (claims.length === 0) continue;
       expect(output).toContain("0.02");
     }
-  });
+  }, 30_000);
 });

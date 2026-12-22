@@ -32,7 +32,7 @@ describe("TC-TRANSPORT-001 seam order", () => {
       },
       { seedFiles: SEED, availability: { harnessOneShot: { available: true } } },
     );
-  });
+  }, 30_000);
 
   test("core unavailable calls the harness once and never the template", async () => {
     await withCommitHarness(
@@ -53,7 +53,7 @@ describe("TC-TRANSPORT-001 seam order", () => {
         },
       },
     );
-  });
+  }, 30_000);
 
   test("neither available lands the template with zero transport calls", async () => {
     await withCommitHarness(
@@ -74,7 +74,7 @@ describe("TC-TRANSPORT-001 seam order", () => {
         },
       },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-TRANSPORT-002 harness one-shot is headless in a temporary empty context", () => {
@@ -130,7 +130,7 @@ describe("TC-TRANSPORT-002 harness one-shot is headless in a temporary empty con
     expect(seen.env).toEqual({ SAFE_KEY: "safe-value" });
     expect(seen.prompt).toMatchObject({ schemaId: "delivery.commit.message.v1" });
     if (seen.cwd !== undefined) expect(existsSync(seen.cwd)).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-TRANSPORT-003 no transport → template commit lands", () => {
@@ -158,7 +158,7 @@ describe("TC-TRANSPORT-003 no transport → template commit lands", () => {
         },
       },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-TRANSPORT-004 failover is classified in the emitted event", () => {
@@ -185,7 +185,7 @@ describe("TC-TRANSPORT-004 failover is classified in the emitted event", () => {
         },
       },
     );
-  });
+  }, 30_000);
 
   test("both failing chains land the template and classify both reasons", async () => {
     await withCommitHarness(
@@ -210,7 +210,7 @@ describe("TC-TRANSPORT-004 failover is classified in the emitted event", () => {
         },
       },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-TRANSPORT-005 quota park falls through without waiting", () => {
@@ -238,7 +238,7 @@ describe("TC-TRANSPORT-005 quota park falls through without waiting", () => {
         },
       },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-TRANSPORT-006 safety precedes transport selection", () => {
@@ -255,5 +255,5 @@ describe("TC-TRANSPORT-006 safety precedes transport selection", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });

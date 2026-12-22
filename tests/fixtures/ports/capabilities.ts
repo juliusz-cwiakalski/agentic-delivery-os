@@ -209,9 +209,8 @@ export const EXPECTED_SEED_POSTURES = {
   jira: {
     adapterName: "jira",
     systemKind: "tracker",
-    supported: ["read-work-item", "write-work-item", "transition-work-item"],
+    supported: ["read-work-item", "write-work-item", "transition-work-item", "write-comment"],
     gapReasons: {
-      "write-comment": "adapter-not-implemented",
       "read-delivery-request": "provider-unsupported",
       "write-delivery-request": "provider-unsupported",
       "read-pipeline-run": "provider-unsupported",

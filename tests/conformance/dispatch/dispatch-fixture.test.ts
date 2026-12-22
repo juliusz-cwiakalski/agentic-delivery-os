@@ -45,7 +45,7 @@ describe("TC-E2E-003 fixture evidence is command-produced and never counted cros
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("every counted record is command-produced and controlled-proof", async () => {
     const repo = createControlledRepo();
@@ -70,7 +70,7 @@ describe("TC-E2E-003 fixture evidence is command-produced and never counted cros
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("a test-local pilot record under the controlled identity is excluded and not counted", async () => {
     const repo = createControlledRepo();
@@ -106,7 +106,7 @@ describe("TC-E2E-003 fixture evidence is command-produced and never counted cros
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 
   test("smoke and fixture attempts count toward no handover in either scope", async () => {
     const repo = createControlledRepo();
@@ -144,5 +144,5 @@ describe("TC-E2E-003 fixture evidence is command-produced and never counted cros
     } finally {
       repo.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -49,7 +49,7 @@ describe("TC-ISDEL the delivering fold", () => {
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-ISDEL-002 a terminal or absent lane answers exit 1 with the boolean in data and no error object", async () => {
     const rows = [
@@ -80,7 +80,7 @@ describe("TC-ISDEL the delivering fold", () => {
         h.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("TC-ISDEL-003 the ref-less form answers over the repository, and an empty repository is exit 1", async () => {
     const live = createFixedProbe("live");
@@ -117,7 +117,7 @@ describe("TC-ISDEL the delivering fold", () => {
     } finally {
       terminal.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-ISDEL-004 twenty-five delivering refs list twenty with one truncation fact", async () => {
     const h = createOperatorHarness({ label: "isdel-bound" });
@@ -136,7 +136,7 @@ describe("TC-ISDEL the delivering fold", () => {
     } finally {
       h.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-ISDEL-005 a stale lane never makes the ref or the repository look busy", async () => {
     // dead variant: both forms answer not in progress.
@@ -178,7 +178,7 @@ describe("TC-ISDEL the delivering fold", () => {
         h.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("TC-ISDEL-006 an unreadable lane store keeps its typed state.* identity, never a fabricated false", async () => {
     for (const row of [
@@ -204,7 +204,7 @@ describe("TC-ISDEL the delivering fold", () => {
         h.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("TC-ISDEL-007 only the current repository's lanes are counted, and a newer foreign record never decides", async () => {
     const h = createOperatorHarness({ label: "isdel-scope" });
@@ -290,5 +290,5 @@ describe("TC-ISDEL the delivering fold", () => {
         h.dispose();
       }
     }
-  });
+  }, 30_000);
 });

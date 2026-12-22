@@ -32,13 +32,18 @@ import {
   validate as validateScriptSurface,
 } from "../../scripts/checks/script-surface";
 import {
+  batteryIgnorePatterns,
   type ChildRunner,
   DATA_FILE_RELATIVE,
+  DEFAULT_TEST_PARALLEL_WORKERS,
   EMPTY_TIMING_DOCUMENT,
+  PARALLEL_ISOLATED_SUITES,
+  PATH_IGNORE_PATTERNS_FLAG,
   type PreCheckAnswer,
   runBattery,
   TIMING_FLAGS,
   TIMING_PATH_RELATIVE,
+  WALL_CLOCK_BUDGET_SUITES,
 } from "../../scripts/gate/battery-durations";
 import { createReleaseRepo, PRECHECK_PATH } from "../checks/changeset-support";
 import { childGreen } from "../fixtures/gate/scripts/child-green";
@@ -79,6 +84,7 @@ describe("TC-CHGSET-050..053 the runner's pre-spawn seam", () => {
       const message = "missing changeset: probe message for TC-050";
       const outcome = await runBattery({
         root,
+        pathExists: () => true,
         preCheck: () => ans("missing-changeset", 1, message),
         childRunner: recording(calls, childGreen(EMPTY_TIMING_DOCUMENT)),
         loadMap: loadMapOf(DECLARED_MAP),
@@ -93,7 +99,7 @@ describe("TC-CHGSET-050..053 the runner's pre-spawn seam", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("TC-CHGSET-051 cannot-classify spawns no test process and is never coerced to 0", async () => {
     const root = scratchRoot();
@@ -102,6 +108,7 @@ describe("TC-CHGSET-050..053 the runner's pre-spawn seam", () => {
       const message = "cannot-classify: the base could not be resolved; fetch the base branch";
       const outcome = await runBattery({
         root,
+        pathExists: () => true,
         preCheck: () => ans("cannot-classify", 2, message),
         childRunner: recording(calls, childGreen(EMPTY_TIMING_DOCUMENT)),
         loadMap: loadMapOf(DECLARED_MAP),
@@ -116,32 +123,51 @@ describe("TC-CHGSET-050..053 the runner's pre-spawn seam", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
-  test("TC-CHGSET-052 a satisfied pre-check spawns exactly one green child with unchanged arguments", async () => {
+  test("TC-CHGSET-052 a satisfied pre-check spawns the main and final children with the declared arguments", async () => {
     const root = scratchRoot();
     try {
       const calls: string[][] = [];
       const outcome = await runBattery({
         root,
+        pathExists: () => true,
         preCheck: () => ans("satisfied", 0, "satisfied"),
         childRunner: recording(calls, childGreen(EMPTY_TIMING_DOCUMENT)),
         loadMap: loadMapOf(DECLARED_MAP),
         write: () => undefined,
         writeDiagnostic: () => undefined,
       });
-      expect(calls).toHaveLength(1);
+      expect(calls).toHaveLength(3);
       expect(calls[0]).toEqual([
         "test",
+        `--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`,
         `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
         TIMING_FLAGS[1],
+        ...batteryIgnorePatterns().map((pattern) => `${PATH_IGNORE_PATTERNS_FLAG}=${pattern}`),
       ]);
+      expect(calls[1]).toEqual([
+        "test",
+        "--max-concurrency=1",
+        `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
+        TIMING_FLAGS[1],
+        ...PARALLEL_ISOLATED_SUITES,
+      ]);
+      expect(calls[1]).not.toContain("--parallel");
+      expect(calls[2]).toEqual([
+        "test",
+        "--max-concurrency=1",
+        `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
+        TIMING_FLAGS[1],
+        ...WALL_CLOCK_BUDGET_SUITES,
+      ]);
+      expect(calls[2]).not.toContain("--parallel");
       expect(outcome.exitCode).toBe(0);
       expect(outcome.table).toBeDefined();
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("TC-CHGSET-053 a satisfied pre-check keeps a red child red and still prints the table", async () => {
     for (const code of [1, 2] as const) {
@@ -156,24 +182,27 @@ describe("TC-CHGSET-050..053 the runner's pre-spawn seam", () => {
         };
         const outcome = await runBattery({
           root,
+          pathExists: () => true,
           preCheck: () => ans("satisfied", 0, "satisfied"),
           childRunner: recording(calls, failing),
           loadMap: loadMapOf(DECLARED_MAP),
           write: () => undefined,
           writeDiagnostic: () => undefined,
         });
-        expect(calls, String(code)).toHaveLength(1);
+        expect(calls, String(code)).toHaveLength(3);
         expect(outcome.exitCode).toBe(code);
         expect(outcome.table).toBeDefined();
       } finally {
         rmSync(root, { recursive: true, force: true });
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-CHGSET-054 process level: the real run command spawns nothing on a missing changeset", () => {
-  test("the real entry resolves the production anchor, spawns nothing on a missing changeset, and spawns once when satisfied", () => {
+  test("the real entry resolves the production anchor, spawns nothing on a missing changeset, and spawns the main and final children when satisfied", {
+    timeout: 30_000,
+  }, () => {
     const valid = [
       "---",
       '"@delivery-os/core": minor',
@@ -191,6 +220,18 @@ describe("TC-CHGSET-054 process level: the real run command spawns nothing on a 
         "package.json": "{}\n",
         "sentinel.test.ts":
           'import { appendFileSync } from "node:fs";\nimport { test, expect } from "bun:test";\nappendFileSync(new URL("./sentinel-ran.txt", import.meta.url), "ran\\n");\ntest("sentinel", () => { expect(1).toBe(1); });\n',
+        "tests/behaviour/daemon-foreground-stop-latency.test.ts":
+          'import { test, expect } from "bun:test";\ntest("daemon latency sentinel", () => { expect(1).toBe(1); });\n',
+        "tests/behaviour/projects-performance.test.ts":
+          'import { test, expect } from "bun:test";\ntest("projects performance sentinel", () => { expect(1).toBe(1); });\n',
+        "tests/conformance/dispatch/dispatch-parity-battery.test.ts":
+          'import { test, expect } from "bun:test";\ntest("dispatch parity sentinel", () => { expect(1).toBe(1); });\n',
+        "tests/checks/forbidden-literals.test.ts":
+          'import { test, expect } from "bun:test";\ntest("forbidden literals sentinel", () => { expect(1).toBe(1); });\n',
+        "tests/checks/privacy-release.test.ts":
+          'import { test, expect } from "bun:test";\ntest("privacy release sentinel", () => { expect(1).toBe(1); });\n',
+        "tests/checks/namespace-gate-binding.test.ts":
+          'import { test, expect } from "bun:test";\ntest("namespace gate binding sentinel", () => { expect(1).toBe(1); });\n',
       },
       branchChanges: { "packages/core/src/added.ts": "export const added = 1;\n" },
       remoteBase: true,
@@ -209,7 +250,8 @@ describe("TC-CHGSET-054 process level: the real run command spawns nothing on a 
       expect(existsSync(join(repo.root, "sentinel-ran.txt"))).toBe(false);
       expect(existsSync(join(repo.root, TIMING_PATH_RELATIVE))).toBe(false);
 
-      // Satisfied arm: add a changeset, re-run, observe exactly one spawn.
+      // Satisfied arm: add a changeset, re-run, observe the main child run the
+      // sentinel in tests/ while the final child runs the declared suites.
       repo.write(".changeset/gh-423-minor.md", valid);
       repo.git(["add", "-A"]);
       repo.git(["commit", "-qm", "add changeset"]);
@@ -288,7 +330,7 @@ describe("TC-CHGSET-080 the manifest half: no new dependency and an unchanged lo
     expect(sorted(Object.keys(rootImporter.devDependencies ?? {}))).toEqual(
       sorted(DELIVERED_DEV_DEPENDENCIES),
     );
-  });
+  }, 30_000);
 });
 
 const PRECHECK_COMMAND = "bun run scripts/checks/changeset-precheck.ts";
@@ -332,7 +374,7 @@ describe("TC-CHGSET-055 the aggregate runs the pre-check before the test step", 
     }
     expect(aggregate).not.toContain("scripts/gate/");
     expect(aggregate).toContain("scripts/checks/exports-parity.ts");
-  });
+  }, 30_000);
 });
 
 describe("TC-CHGSET-056 the aggregate stops at the failing pre-check step", () => {
@@ -378,7 +420,7 @@ describe("TC-CHGSET-056 the aggregate stops at the failing pre-check step", () =
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-CHGSET-057 the six assertion groups in five suites are re-pinned with intent preserved", () => {
@@ -392,7 +434,7 @@ describe("TC-CHGSET-057 the six assertion groups in five suites are re-pinned wi
       const source = readFileSync(join(ROOT, relative), "utf8");
       expect(source, relative).toContain(aggregate);
     }
-  });
+  }, 30_000);
 
   test("the structural pins moved together and the count assertions were replaced, not deleted", () => {
     const gateWiring = readFileSync(
@@ -420,7 +462,7 @@ describe("TC-CHGSET-057 the six assertion groups in five suites are re-pinned wi
     const without = aggregateSteps().filter((step) => step !== MEMBER);
     expect(without).toHaveLength(20);
     expect(without.indexOf(PRECHECK_COMMAND)).toBe(3);
-  });
+  }, 30_000);
 
   test("the import pin is unchanged and script-surface validates", () => {
     const toolSource = readFileSync(join(ROOT, RUNNER_PATH), "utf8");
@@ -432,7 +474,7 @@ describe("TC-CHGSET-057 the six assertion groups in five suites are re-pinned wi
     for (const alternate of ALTERNATE_AGGREGATES) {
       expect(manifestScripts()[alternate]).toBeUndefined();
     }
-  });
+  }, 30_000);
 
   test("mutations that remove the step, move it after the test step, or import the pre-check are caught", () => {
     const steps = aggregateSteps();
@@ -447,7 +489,7 @@ describe("TC-CHGSET-057 the six assertion groups in five suites are re-pinned wi
       (specifier) => !specifier.startsWith("node:"),
     );
     expect(mutatedNonBuiltin.sort()).not.toEqual(["yaml"]);
-  });
+  }, 30_000);
 });
 
 describe("TC-CHGSET-058 no CI job changes and both pre-check jobs still fetch the base", () => {
@@ -480,5 +522,5 @@ describe("TC-CHGSET-058 no CI job changes and both pre-check jobs still fetch th
       expect(job).not.toContain("continue-on-error");
       expect(job).not.toContain("|| true");
     }
-  });
+  }, 30_000);
 });

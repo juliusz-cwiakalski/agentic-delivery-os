@@ -38,7 +38,7 @@ describe("TC-PILOT-001 pilot repository seed", () => {
     expect(current.repo.commitCount()).toBeGreaterThanOrEqual(2);
     expect(existsSync(current.repo.remoteRoot)).toBe(true);
     expect(current.repo.run(["branch", "--list", PILOT_BASE]).stdout).toContain(PILOT_BASE);
-  });
+  }, 30_000);
 
   test("the seeded change folder is tracked after the real delivery completion", () => {
     const current = fixture();
@@ -53,7 +53,7 @@ describe("TC-PILOT-001 pilot repository seed", () => {
       `doc/changes/2026-11/2026-11-07--GH-310--pilot-delivery/chg-${PILOT_REF}-pm-notes.yaml`,
     );
     expect(current.repo.statusPorcelain()).toBe("");
-  });
+  }, 30_000);
 
   test("the state store is real and carries the ready item and typed question", () => {
     const current = fixture();
@@ -67,7 +67,7 @@ describe("TC-PILOT-001 pilot repository seed", () => {
     if (fold.ok) {
       expect(fold.value.entries.map((entry) => entry.ref)).toEqual(["GH-310", "GH-320", "GH-321"]);
     }
-  });
+  }, 30_000);
 
   test("plan validate and pm-notes lint accept the seeded artifacts", async () => {
     const current = fixture();
@@ -78,7 +78,7 @@ describe("TC-PILOT-001 pilot repository seed", () => {
 
     const lint = await current.run(["--json", "lint", PILOT_REF]);
     expect(lint.exitCode).toBe(0);
-  });
+  }, 30_000);
 
   test("teardown removes the temp repository and state root", () => {
     const current = fixture();
@@ -87,5 +87,5 @@ describe("TC-PILOT-001 pilot repository seed", () => {
     current.cleanup();
     expect(existsSync(root)).toBe(false);
     expect(existsSync(stateRoot)).toBe(false);
-  });
+  }, 30_000);
 });

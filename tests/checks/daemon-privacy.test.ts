@@ -140,7 +140,7 @@ describe("TC-DAEMON-123 privacy of the mounted paths", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a record carrying the lock token never renders it", async () => {
     const harness = createMountHarness({ label: "privacy-123b" });
@@ -159,5 +159,5 @@ describe("TC-DAEMON-123 privacy of the mounted paths", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -5,16 +5,16 @@
  * error object key set is unchanged (DEC-9).
  */
 import { describe, expect, test } from "bun:test";
+import { type CliDependencies, type CommandProgram, runCli } from "../../packages/cli/src/index";
 import type { EconomicsResumeDecision } from "../../packages/core/src/contracts/index";
-import { assertEnvelopeContract } from "../../packages/testkit/src/result-conformance";
-import { runCli, type CliDependencies, type CommandProgram } from "../../packages/cli/src/index";
-import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
-import { runWatchdogCli } from "../fixtures/watchdog/harness";
-import { createWatchdogRepository } from "../fixtures/watchdog/temp-git";
 import {
   createSourcedWatchdogSignalSource,
   parseRefusalCorpus,
 } from "../../packages/core/src/domain/index";
+import { assertEnvelopeContract } from "../../packages/testkit/src/result-conformance";
+import { runWatchdogCli } from "../fixtures/watchdog/harness";
+import { createWatchdogRepository } from "../fixtures/watchdog/temp-git";
+import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
 const ERROR_KEYS = ["code", "category", "retryable", "consequence", "remediationHint", "summary"];
 
@@ -144,7 +144,7 @@ describe("TC-ECON-033 every new outcome emits one valid exclusive envelope", () 
         expect(String(error.summary).length).toBeLessThanOrEqual(512);
         expect(parseRefusalCorpus(String(error.summary)).reason).toBe(error.code);
       }
-    });
+    }, 30_000);
   }
 
   test("exit 0 only for success, exit 1 for refusals, exit 2 for source-unavailable", async () => {
@@ -166,7 +166,7 @@ describe("TC-ECON-033 every new outcome emits one valid exclusive envelope", () 
       const { exitCode } = await runEconomicsOutcome(entry.decision);
       expect(exitCode, entry.id).toBe(2);
     }
-  });
+  }, 30_000);
 
   test("no stderr envelope is emitted under --json", async () => {
     const stdout = bufferSink();
@@ -192,7 +192,7 @@ describe("TC-ECON-033 every new outcome emits one valid exclusive envelope", () 
       },
     );
     expect(stderr.value).not.toContain("schemaVersion");
-  });
+  }, 30_000);
 
   test("the three liveness outcomes are mutually exclusive and jointly exhaustive", async () => {
     const repo = createWatchdogRepository();

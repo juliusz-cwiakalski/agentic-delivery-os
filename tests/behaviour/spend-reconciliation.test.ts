@@ -109,7 +109,7 @@ describe("TC-TELEMETRY-019 SC-M2-S14-01 within-tolerance reconciliation", () => 
     });
     expect(reconciliation.harnessTotals).toEqual(reconciliation.observedTotals);
     expect(reconciliation.excludedBaselineSessions).toBe(0);
-  });
+  }, 30_000);
 
   test("a 1% deviation is still within tolerance (R-02)", () => {
     const seeded = folded(
@@ -121,7 +121,7 @@ describe("TC-TELEMETRY-019 SC-M2-S14-01 within-tolerance reconciliation", () => 
     );
     expect(seeded.fold.data.reconciliation.verdict).toBe("within");
     expect(seeded.fold.data.reconciliation.tolerance).toBe(0.02);
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-020 over-tolerance deviation renders the outside verdict", () => {
@@ -138,7 +138,7 @@ describe("TC-TELEMETRY-020 over-tolerance deviation renders the outside verdict"
     expect(reconciliation.tolerance).toBe(0.02);
     expect(reconciliation.observedTotals.input).toBe(105);
     expect(reconciliation.harnessTotals?.input).toBe(100);
-  });
+  }, 30_000);
 
   test("the outside verdict is a stated outcome at exit 0, never a hidden error", async () => {
     const seeded = folded(
@@ -157,7 +157,7 @@ describe("TC-TELEMETRY-020 over-tolerance deviation renders the outside verdict"
       readonly data?: { readonly reconciliation?: { readonly verdict?: string } };
     };
     expect(envelope.data?.reconciliation?.verdict).toBe(TELEMETRY_VERDICT_OUTSIDE);
-  });
+  }, 30_000);
 
   test("the paired control still renders within (non-vacuity)", () => {
     const control = folded(
@@ -168,7 +168,7 @@ describe("TC-TELEMETRY-020 over-tolerance deviation renders the outside verdict"
       "r03-control",
     );
     expect(control.fold.data.reconciliation.verdict).toBe(TELEMETRY_VERDICT_WITHIN);
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-020 zero-base divergence rides one token class (RSK-1)", () => {
@@ -205,7 +205,7 @@ describe("TC-TELEMETRY-020 zero-base divergence rides one token class (RSK-1)", 
     expect(reconciliation.harnessTotals?.cacheWrite).toBe(0);
     expect(reconciliation.verdict).toBe(TELEMETRY_VERDICT_OUTSIDE);
     expect(reconciliation.tolerance).toBe(TELEMETRY_RECONCILIATION_TOLERANCE);
-  });
+  }, 30_000);
 
   test("the matched-classes control renders within (non-vacuity)", () => {
     const control = folded(
@@ -233,7 +233,7 @@ describe("TC-TELEMETRY-020 zero-base divergence rides one token class (RSK-1)", 
       "r-zero-base-control",
     );
     expect(control.fold.data.reconciliation.verdict).toBe(TELEMETRY_VERDICT_WITHIN);
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-021 multi-session summed baseline, one verdict", () => {
@@ -264,7 +264,7 @@ describe("TC-TELEMETRY-021 multi-session summed baseline, one verdict", () => {
       "tolerance",
       "verdict",
     ]);
-  });
+  }, 30_000);
 
   test("a shuffled seeding order renders byte-identically", () => {
     const forward = folded(
@@ -294,7 +294,7 @@ describe("TC-TELEMETRY-021 multi-session summed baseline, one verdict", () => {
       "r04-shuffled",
     );
     expect(JSON.stringify(shuffled.fold.data)).toBe(JSON.stringify(forward.fold.data));
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-022 a baseline gap is excluded with its named count", () => {
@@ -330,7 +330,7 @@ describe("TC-TELEMETRY-022 a baseline gap is excluded with its named count", () 
     expect(
       seeded.fold.warnings.some((warning) => warning.startsWith("baseline-session-excluded")),
     ).toBe(true);
-  });
+  }, 30_000);
 
   test("the excluded session never contributes a fabricated zero to the baseline", () => {
     const seeded = folded(
@@ -347,7 +347,7 @@ describe("TC-TELEMETRY-022 a baseline gap is excluded with its named count", () 
     expect(seeded.fold.data.reconciliation.verdict).toBe(TELEMETRY_VERDICT_OUTSIDE);
     expect(seeded.fold.data.reconciliation.excludedBaselineSessions).toBe(1);
     expect(seeded.fold.data.reconciliation.harnessTotals?.input).toBe(50);
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-023 no baseline is classified unavailability", () => {
@@ -363,7 +363,7 @@ describe("TC-TELEMETRY-023 no baseline is classified unavailability", () => {
     expect(reconciliation.observedTotals.input).toBe(30);
     expect(reconciliation.tolerance).toBe(0.02);
     expect(reconciliation.excludedBaselineSessions).toBe(1);
-  });
+  }, 30_000);
 
   test("the report still renders at exit 0 with the disclosure present", async () => {
     const seeded = folded(
@@ -380,14 +380,14 @@ describe("TC-TELEMETRY-023 no baseline is classified unavailability", () => {
     };
     expect(envelope.data?.reconciliation?.verdict).toBe(TELEMETRY_VERDICT_UNAVAILABLE);
     expect(envelope.data?.reconciliation?.tolerance).toBe(0.02);
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-024 double counting across planes is exposed", () => {
   test("the declared combination arithmetic is a contract constant", () => {
     expect(TELEMETRY_SESSION_COMBINATION_RULE).toContain("dedupe-by-sessionId");
     expect(TELEMETRY_SESSION_COMBINATION_RULE).toContain("observed takes stream step sums");
-  });
+  }, 30_000);
 
   test("the same session in both planes contributes its figures once", () => {
     const seeded = folded(
@@ -409,7 +409,7 @@ describe("TC-TELEMETRY-024 double counting across planes is exposed", () => {
     expect(reconciliation.basis).toBe("combined");
     expect(reconciliation.observedTotals.input).toBe(100);
     expect(reconciliation.verdict).toBe(TELEMETRY_VERDICT_WITHIN);
-  });
+  }, 30_000);
 
   test("inflation beyond tolerance surfaces the outside verdict, never a silent within", () => {
     const seeded = folded(
@@ -423,7 +423,7 @@ describe("TC-TELEMETRY-024 double counting across planes is exposed", () => {
     expect(seeded.fold.data.reconciliation.verdict).toBe(TELEMETRY_VERDICT_OUTSIDE);
     expect(seeded.fold.data.reconciliation.basis).toBe("combined");
     expect(seeded.fold.data.reconciliation.observedTotals.input).toBe(150);
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-019/020 R-08 cost sparsity is disclosed, never repaired", () => {
@@ -445,5 +445,5 @@ describe("TC-TELEMETRY-019/020 R-08 cost sparsity is disclosed, never repaired",
     expect(report.costTotals.models.every((entry) => entry.cost === null)).toBe(true);
     // No cost figure was fabricated to make a cost reconciliation pass.
     expect(JSON.stringify(report.costTotals)).not.toContain('"total":0');
-  });
+  }, 30_000);
 });

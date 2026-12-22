@@ -195,7 +195,7 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
       stableEnvelope(working.cells.invalidOverrideStatusJson.stdout),
     );
     expect(containment.stderr).toBe(working.cells.invalidOverrideStatusJson.stderr);
-  });
+  }, 30_000);
 
   test("every cell except the help Commands list is byte-identical to the pre-change baseline", () => {
     // The ancestry chain is unchanged: the pre-change baseline and the working
@@ -216,7 +216,7 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
     );
     expect(working.cells.help.exitCode).toBe(captured().cells.help.exitCode);
     expect(working.cells.help.stderr).toBe(captured().cells.help.stderr);
-  });
+  }, 30_000);
 
   test("the Commands list gained products and clones after supervise, and the install row carries the deprecation", () => {
     const before = splitHelp(captured().cells.help.stdout);
@@ -346,13 +346,13 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
     expect(afterOther).toHaveLength(43);
     expect(before.rows).toHaveLength(26);
     expect(after.rows).toHaveLength(44);
-  });
+  }, 30_000);
 
   test("the provenance note gained exactly the GH-350, GH-416, GH-412, GH-408, GH-434, GH-435, GH-436, GH-437, GH-415, GH-521, GH-438, GH-542 and GH-546 clauses", () => {
     expect(working.captureProvenanceNote).toBe(
       `${captured().captureProvenanceNote}${GH350_CLAUSE}${GH416_CLAUSE}${GH412_CLAUSE}${GH408_CLAUSE}${GH434_CLAUSE}${GH435_CLAUSE}${GH435_PREFLIGHT_CLAUSE}${GH415_CLAUSE}${GH436_CLAUSE}${GH436_STEP_WORKFLOW_CLAUSE}${GH436_REVIEW_CLAUSE}${GH436_PHASE_RETIREMENT_CLAUSE}${GH437_CLAUSE}${GH489_CLAUSE}${GH521_CLAUSE}${GH438_CLAUSE}${GH542_CLAUSE}${GH546_CLAUSE}`,
     );
-  });
+  }, 30_000);
 
   test("capturedFrom is an ancestor of HEAD and was not advanced", () => {
     const head = spawnSync("git", ["rev-parse", "HEAD"], {
@@ -366,5 +366,5 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
       { cwd: ROOT, encoding: "utf8" },
     );
     expect(ancestry.status).toBe(0);
-  });
+  }, 30_000);
 });

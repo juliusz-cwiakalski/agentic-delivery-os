@@ -32,7 +32,7 @@ describe("TC-RUNCLI-001 in-process, no spawn, no exit", () => {
     } finally {
       guard.restore();
     }
-  });
+  }, 30_000);
 
   test("runCli returns a numeric exit code without touching real streams", async () => {
     const guard = createNoSpawnGuard();
@@ -45,13 +45,13 @@ describe("TC-RUNCLI-001 in-process, no spawn, no exit", () => {
     }
     expect(exitCode).toBe(0);
     expect(guard.violations).toEqual([]);
-  });
+  }, 30_000);
 
   test("a failing command returns non-zero and the test process survives", async () => {
     const exitCode = (await runCase(successCase)).exitCode;
     expect(exitCode).toBe(0);
     expect(true).toBe(true);
-  });
+  }, 30_000);
 
   test("delivered surface and test file contain no spawn or exit constructs", () => {
     const failures: string[] = [];
@@ -82,7 +82,7 @@ describe("TC-RUNCLI-001 in-process, no spawn, no exit", () => {
       visit(source);
     }
     expect(failures).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-RUNCLI-002 determinism under injection", () => {
@@ -90,7 +90,7 @@ describe("TC-RUNCLI-002 determinism under injection", () => {
     const runs = [];
     for (let index = 0; index < 5; index += 1) runs.push(await runCase(successCase));
     for (const run of runs) expect(run).toEqual(runs[0] as typeof run);
-  });
+  }, 30_000);
 
   test("five interleaved runs remain byte-identical", async () => {
     const failureCase = cases.find((entry) => entry.id === "classified-user");
@@ -101,7 +101,7 @@ describe("TC-RUNCLI-002 determinism under injection", () => {
       expect(await runCase(failureCase)).toEqual(firstFailure);
       expect(await runCase(successCase)).toEqual(firstSuccess);
     }
-  });
+  }, 30_000);
 
   test("anti-vacuity: different argv differs", async () => {
     const different = cases.find((entry) => entry.id === "success-void");
@@ -109,7 +109,7 @@ describe("TC-RUNCLI-002 determinism under injection", () => {
     const first = await runCase(successCase);
     const second = await runCase(different);
     expect(second.stdout).not.toBe(first.stdout);
-  });
+  }, 30_000);
 
   test("a changed runId changes only the runId field", async () => {
     const baseline = await runCase(successCase);
@@ -124,7 +124,7 @@ describe("TC-RUNCLI-002 determinism under injection", () => {
     delete baselineEnvelope.runId;
     delete changedEnvelope.runId;
     expect(changedEnvelope).toEqual(baselineEnvelope);
-  });
+  }, 30_000);
 
   test("throwing ambient clock/randomness stubs do not affect injected runs", async () => {
     const originalNow = Date.now;
@@ -158,7 +158,7 @@ describe("TC-RUNCLI-002 determinism under injection", () => {
         value: originalRandomUuid,
       });
     }
-  });
+  }, 30_000);
 
   test("a changed injected delta changes only timing", async () => {
     const baseline = await runCase(successCase);
@@ -171,5 +171,5 @@ describe("TC-RUNCLI-002 determinism under injection", () => {
     delete baselineEnvelope.timing;
     delete changedEnvelope.timing;
     expect(changedEnvelope).toEqual(baselineEnvelope);
-  });
+  }, 30_000);
 });

@@ -96,7 +96,7 @@ describe("TC-DOUBLE-001 write-then-read is observable through the client factory
     expect(CONFORMANCE_FLOWS).toHaveLength(3);
     expect(CONFORMANCE_FLOWS.flatMap((flow) => flow.steps)).toHaveLength(16);
     expect(CONFORMANCE_ADAPTERS).toHaveLength(3);
-  });
+  }, 30_000);
 });
 
 describe("TC-DOUBLE-002 two replays are identical and match the committed golden", () => {
@@ -129,7 +129,7 @@ describe("TC-DOUBLE-002 two replays are identical and match the committed golden
     const firstRead = await firstClient.readWorkItem(addressing.issueNumber);
     const secondRead = await secondClient.readWorkItem(addressing.issueNumber);
     expect(secondRead).toEqual(firstRead);
-  });
+  }, 30_000);
 });
 
 describe("TC-DOUBLE-003 the three refusals fail closed by name", () => {
@@ -138,7 +138,7 @@ describe("TC-DOUBLE-003 the three refusals fail closed by name", () => {
     await expect(
       transport.send({ method: "GET", url: "https://api.github.example.com/unknown", headers: {} }),
     ).rejects.toThrow("unfixtured provider request GET https://api.github.example.com/unknown");
-  });
+  }, 30_000);
 
   test("an undeclared effect and a missing resource fail naming method, URL and effect, with state unchanged", async () => {
     const tenant = statefulTenant("github");
@@ -171,7 +171,7 @@ describe("TC-DOUBLE-003 the three refusals fail closed by name", () => {
       /effect set-field failed .*state resource absent is missing/,
     );
     expect(missing.canonicalState()).toBe(missingInitial);
-  });
+  }, 30_000);
 });
 
 describe("TC-DOUBLE-004 both guards observe zero calls and are provably armed", () => {
@@ -199,7 +199,7 @@ describe("TC-DOUBLE-004 both guards observe zero calls and are provably armed", 
       childGuard.restore();
       fetchGuard.restore();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DOUBLE-005 committed stateless tenants stay byte-identical and never mutate", () => {
@@ -216,7 +216,7 @@ describe("TC-DOUBLE-005 committed stateless tenants stay byte-identical and neve
         raw.routes.map(() => undefined),
       );
     }
-  });
+  }, 30_000);
 
   test("a write-shaped body on an effect-less route leaves state unchanged", async () => {
     const tenant = statefulTenant("github");
@@ -226,7 +226,7 @@ describe("TC-DOUBLE-005 committed stateless tenants stay byte-identical and neve
     await send(transport, "GET", "write-lookalike");
     await send(transport, "POST", "payload-lookalike", JSON.stringify({ state: "closed" }));
     expect(transport.canonicalState()).toBe(before);
-  });
+  }, 30_000);
 
   test("the stateless transport returns the same declared bodies", async () => {
     const tenant = decodeOrThrow(readJson(`${STATELESS}/github/tenant.json`), "github stateless");
@@ -238,7 +238,7 @@ describe("TC-DOUBLE-005 committed stateless tenants stay byte-identical and neve
       headers: {},
     };
     expect(await double.send(request)).toEqual(await stateless.send(request));
-  });
+  }, 30_000);
 });
 
 describe("TC-DOUBLE-006 the double is runtime-neutral", () => {
@@ -253,7 +253,7 @@ describe("TC-DOUBLE-006 the double is runtime-neutral", () => {
       "packages/testkit/src/conformance/stateful-double.ts",
     );
     expect(scanTestkitSource(ROOT)).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-DOUBLE-007 each of the five effects is applied and never inferred", () => {
@@ -265,7 +265,7 @@ describe("TC-DOUBLE-007 each of the five effects is applied and never inferred",
       "append-entry",
       "mark-resolved",
     ]);
-  });
+  }, 30_000);
 
   test("each effect lands and a later read observes it", async () => {
     const tenant = statefulTenant("github");
@@ -294,7 +294,7 @@ describe("TC-DOUBLE-007 each of the five effects is applied and never inferred",
     await send(transport, "POST", "mark-resolved");
     state = transport.state().issue;
     expect(state?.subResources?.thread).toEqual({ resolved: true });
-  });
+  }, 30_000);
 
   test("a mutating body, a write-looking GET and a state-named payload are never inferred as effects", async () => {
     const transport = createStatefulTenantTransport({ tenant: statefulTenant("github") });
@@ -303,13 +303,13 @@ describe("TC-DOUBLE-007 each of the five effects is applied and never inferred",
     await send(transport, "GET", "write-lookalike");
     await send(transport, "POST", "payload-lookalike", JSON.stringify({ title: "inferred" }));
     expect(transport.canonicalState()).toBe(before);
-  });
+  }, 30_000);
 });
 
 describe("TC-DMUT-001..004 malformed declarations fail at decode with a paired valid baseline", () => {
   test("the valid baseline decodes", () => {
     expect(decodeMockTenant(VALID_STATEFUL_BASELINE).ok).toBe(true);
-  });
+  }, 30_000);
 
   for (const testCase of INVALID_EFFECT_CASES) {
     test(`${testCase.id} fails naming the offending declaration`, () => {
@@ -318,6 +318,6 @@ describe("TC-DMUT-001..004 malformed declarations fail at decode with a paired v
       if (decoded.ok) throw new Error("expected decode failure");
       expect(decoded.detail).toContain(testCase.expected);
       expect(decoded.detail).toMatch(/route \d+/);
-    });
+    }, 30_000);
   }
 });

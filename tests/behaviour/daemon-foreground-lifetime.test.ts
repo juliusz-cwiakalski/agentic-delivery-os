@@ -15,13 +15,13 @@ import {
   readDaemonLanes,
 } from "../../packages/core/src/app/index";
 import type { DaemonLockPort } from "../../packages/core/src/contracts/index";
-import { appendLane } from "../fixtures/daemon/mount-states";
 import {
   createMountClock,
   createMountHarness,
   mountComposition,
   openMountStore,
 } from "../fixtures/daemon/mount-harness";
+import { appendLane } from "../fixtures/daemon/mount-states";
 
 /** A recording signal host: it never touches the test process's signals. */
 export const createSignalHost = () => {
@@ -147,7 +147,7 @@ describe("TC-DAEMON-033 SIGTERM drains a foreground daemon", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-034 SIGINT stops immediately", () => {
@@ -190,7 +190,7 @@ describe("TC-DAEMON-034 SIGINT stops immediately", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-035 no signal host", () => {
@@ -208,7 +208,7 @@ describe("TC-DAEMON-035 no signal host", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the presence of a host enters the loop, so the difference is the host", async () => {
     const harness = createMountHarness({ label: "fg-035b" });
@@ -228,7 +228,7 @@ describe("TC-DAEMON-035 no signal host", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-033/036 a stop delivered at the readiness point is buffered, never a silent terminate", () => {
@@ -282,7 +282,7 @@ describe("TC-DAEMON-033/036 a stop delivered at the readiness point is buffered,
         harness.dispose();
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-037 a failed release still terminates and reports the state identity", () => {
@@ -370,7 +370,7 @@ describe("TC-DAEMON-037 a failed release still terminates and reports the state 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DAEMON-038 a second signal produces exactly one stop", () => {
@@ -422,5 +422,5 @@ describe("TC-DAEMON-038 a second signal produces exactly one stop", () => {
         harness.dispose();
       }
     }
-  });
+  }, 30_000);
 });

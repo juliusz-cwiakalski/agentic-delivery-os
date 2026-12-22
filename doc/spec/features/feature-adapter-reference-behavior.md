@@ -3,13 +3,13 @@ ados_distribution: internal
 id: SPEC-ADAPTER-REFERENCE-BEHAVIOR
 status: Current
 created: 2026-11-18
-last_updated: 2026-12-04
+last_updated: 2026-12-21
 owners: ["engineering"]
 service: delivery-os provider adapters
-summary: "The normative reference behavior of the closed adapter contract: per-operation preferred and fallback transports, primary failure identities, absence semantics, the bounded milestone read and the read-back-verified close write, the two bounded evidence reads with their fixed caps and truncation signals, the CLI probe and composition-edge transport selection value, the mechanism-scoped GitHub Issues transition mapping with its injected seeded map and four read outcomes, and the deliberate limitations of both."
+summary: "The normative reference behavior of the closed adapter contract: per-operation preferred and fallback transports, primary failure identities, absence semantics, the bounded milestone read and the read-back-verified close write, the two bounded evidence reads with their fixed caps and truncation signals, the CLI/MCP probe and composition-edge transport selection value, the mechanism-scoped GitHub Issues transition mapping with its injected seeded map and four read outcomes, the Jira MCP-first transport with its external MCP stdio child, closed refusal codes and per-issue-key-prefix startup-validated workflow mapping, the offline-vs-EC-5 boundary, and the deliberate limitations of both."
 links:
-  related_changes: ["GH-338", "GH-339", "GH-349", "GH-337"]
-  related_decisions: ["ADR-0005", "TDR-0032", "TDR-0033", "TDR-0034", "TDR-0035", "TDR-0036", "ODR-0005", "TDR-0085"]
+  related_changes: ["GH-338", "GH-339", "GH-349", "GH-337", "GH-336"]
+  related_decisions: ["ADR-0005", "TDR-0032", "TDR-0033", "TDR-0034", "TDR-0035", "TDR-0036", "ODR-0005", "TDR-0085", "TDR-0099"]
   contracts:
     - "packages/core/src/contracts/adapter-capabilities.ts"
     - "packages/core/src/contracts/ports.ts"
@@ -19,6 +19,9 @@ links:
     - "packages/adapters/src/github/thread-discussion.ts"
     - "packages/adapters/src/gitlab/cli-transport.ts"
     - "packages/adapters/src/gitlab/log-excerpt.ts"
+    - "packages/adapters/src/jira/mcp-transport.ts"
+    - "packages/adapters/src/jira/workflow-map.ts"
+    - "packages/core/src/config/jira.ts"
 ---
 
 # Feature: Adapter Reference Behavior
@@ -33,7 +36,7 @@ The document is current truth, not a migration record. The values here are mecha
 
 ## Transport matrix
 
-Every closed operation declares a preferred transport and an API fallback. The CLI transport acts as an authenticated API caller over one fixed argv; both transports share the client's request shaping and normalization, so a consumer sees no surface change. The matrix is uniform because the CLI is transport-level, not primitive-level. The table below is the GitHub adapter's matrix. The GitLab adapter declares the same uniform shape over `glab` and `api` for the same closed operation set, compared against `GITLAB_TRANSPORT_MATRIX`, so it needs no second table here; the GitLab-specific probe, host identity, isolation, and endpoint rules are stated under [CLI transport, probe, and composition selection](#cli-transport-probe-and-composition-selection).
+Every closed operation declares a preferred transport and an API fallback. The CLI transport acts as an authenticated API caller over one fixed argv; both transports share the client's request shaping and normalization, so a consumer sees no surface change. The matrix is uniform because the CLI is transport-level, not primitive-level. The table below is the GitHub adapter's matrix. The GitLab adapter declares the same uniform shape over `glab` and `api` for the same closed operation set, compared against `GITLAB_TRANSPORT_MATRIX`, so it needs no second table here; the GitLab-specific probe, host identity, isolation, and endpoint rules are stated under [CLI transport, probe, and composition selection](#cli-transport-probe-and-composition-selection). The Jira adapter adds a third pair under the same `ProviderTransport` seam: its MCP-first transport over an external MCP stdio child (`uvx mcp-atlassian`) is preferred and the direct API over native `fetch` is the declared fallback; its probe, six-operation tool map, selection policy, isolated environment, status-less failure mapping and per-issue-key-prefix workflow mapping are stated under [Jira MCP transport and workflow mapping](#jira-mcp-transport-and-workflow-mapping) ([TDR-0099](../../decisions/TDR-0099-jira-mcp-transport-and-workflow-mapping.md)).
 
 | Operation | Preferred | Fallback |
 |---|---|---|
@@ -51,13 +54,13 @@ Every closed operation declares a preferred transport and an API fallback. The C
 
 ## Capability posture
 
-A declaration is honest: an operation is either supported or carries exactly one declared gap reason, and each reason states a different fact. `provider-unsupported` means the provider has no such capability; `adapter-not-implemented` means the provider offers it and this adapter does not implement it yet; `plan-restriction` means the operation is excluded by a product or delivery boundary — a role assignment or a declared scope decision — and never a provider limitation and never a backlog item. No operation's presence implies support for another adapter. GitHub declares the whole closed set with no gaps. GitLab is six supported / five gapped: it supports the two reads, the three code-host writes, and the archive tag write, and its five tracker-role operations carry `plan-restriction` because backlog management stays on GitHub Issues and Jira. Jira supports its three tracker operations, declares `write-comment` `adapter-not-implemented`, and declares the delivery-request, pipeline, thread, landing, milestone, and archive tag operations `provider-unsupported`.
+A declaration is honest: an operation is either supported or carries exactly one declared gap reason, and each reason states a different fact. `provider-unsupported` means the provider has no such capability; `adapter-not-implemented` means the provider offers it and this adapter does not implement it yet; `plan-restriction` means the operation is excluded by a product or delivery boundary — a role assignment or a declared scope decision — and never a provider limitation and never a backlog item. No operation's presence implies support for another adapter. GitHub declares the whole closed set with no gaps. GitLab is six supported / five gapped: it supports the two reads, the three code-host writes, and the archive tag write, and its five tracker-role operations carry `plan-restriction` because backlog management stays on GitHub Issues and Jira. Jira is four supported / seven gapped: it supports its three tracker operations and the carrier-free comment write (`read-work-item`, `write-work-item`, `transition-work-item`, `write-comment`), and declares the delivery-request, pipeline, thread, landing, `close-milestone`, and `archive-tag` operations `provider-unsupported` with empty carriers (`close-milestone` stays gapped). The Jira capability seed is the expected seed posture `4 supported / 7 provider-unsupported` (`GH-336`, [TDR-0099](../../decisions/TDR-0099-jira-mcp-transport-and-workflow-mapping.md)).
 
 | Adapter | Supported | Gaps | Gap reasons |
 |---|---|---|---|
 | github | 11 | 0 | none |
 | gitlab | 6 | 5 | plan-restriction |
-| jira | 3 | 8 | adapter-not-implemented; provider-unsupported |
+| jira | 4 | 7 | provider-unsupported |
 
 ## Failure identities
 
@@ -78,6 +81,8 @@ A failure is classifiable from structured data, never from prose. A read disting
 | `archive-tag` | any non-2xx (404 included) -> `provider.payload.invalid` with `httpStatus`; transport failure -> `provider.payload.invalid` without status; same-target existing tag is a no-op, conflicting-target is a typed conflict that never moves the tag, and a failed read-back is a refusal |
 
 Every row above describes the reference adapter, and an adapter that supports the same operation follows the same row. On GitLab the six supported operations classify this way: the two reads promote an explicit `404` to `provider.not-found` and carry the structured `httpStatus` on any other non-2xx response, the content write, the thread resolution, the squash landing, and the archive tag write classify any non-2xx, `404` included, as `provider.payload.invalid` with `httpStatus`, and a transport failure omits the status. The reference's `write-comment`, tracker transition, and milestone rows do not apply to GitLab, whose corresponding operations are declared `plan-restriction` gaps. Jira's supported writes classify without a structured status, which its own register entry records as a divergence.
+
+On Jira the four supported operations return the adapter-local `provider.payload.invalid` without a structured `httpStatus` on any non-2xx response, child failure, timeout, MCP tool error, JSON-RPC error or malformed MCP result, and a missing credential resolves before the transport as `config.credential.missing`. The existing status-less classification (`tracker.transport.failed`) is unchanged, and the MCP probe refusal codes `provider.mcp.unavailable`, `provider.mcp.version-unsupported` and `provider.mcp.capability-unsupported` stay adapter-local with no error-table row and no parity register entry. `write-comment` posts one carrier-free comment (`POST /rest/api/2/issue/<key>/comment`, mapped to the MCP add-comment tool on the MCP transport) and returns `{commentId}`; an empty key or body refuses with `provider.payload.invalid` and zero provider requests, and a response missing comment identity refuses typed. Jira `writeComment` is the carrier-free adapter path through which a PR/MR link is expressed as one comment, and no lifecycle consumer posts a PR/MR link in this change; issue links keep reading through `issuelinks` normalization into relations, and no link-create operation is added while the closed eleven-operation set is unchanged ([TDR-0099](../../decisions/TDR-0099-jira-mcp-transport-and-workflow-mapping.md)).
 
 ## Absence semantics
 
@@ -180,6 +185,27 @@ The probe returns exactly one of the following closed refusal codes:
 | `provider.cli.version-unsupported` | the reported version is outside the declared window |
 | `provider.cli.capability-unsupported` | the binary is present but cannot provide the declared capability |
 
+## Jira MCP transport and workflow mapping
+
+The Jira adapter is **MCP-first** ([TDR-0099](../../decisions/TDR-0099-jira-mcp-transport-and-workflow-mapping.md), `GH-336` DEC-02, DEC-05, DEC-07, DEC-09). Jira launches Cloud-first; Jira Server and Data Center are unsupported. Only an external MCP server is integrated — the tool's own MCP surface stays postponed.
+
+| Aspect | Jira MCP behavior |
+|---|---|
+| Transport seam | One `ProviderTransport` implementation over one fixed-argv, no-shell MCP stdio JSON-RPC child invocation per provider request (`packages/adapters/src/jira/mcp-transport.ts`), injectable through a `JiraChildRunner` seam whose production default wraps `execFile`; the native-`fetch` transport remains the declared fallback. |
+| Server and protocol | Default file `uvx`, args `["mcp-atlassian"]`; one declared protocol version (`JIRA_MCP_PROTOCOL_VERSION`, `2024-11-05`) and one declared six-operation tool map (`JIRA_MCP_TOOL_MAP`: issue read, search, issue update, transitions read, transition apply, add comment); bounded timeout (the delivered operation timeout) and bounded output (1 MiB default). |
+| Probe | One bounded probe spawns the server once, sends `initialize` with the declared protocol version, `notifications/initialized`, then `tools/list`, and returns `{ ok: true, version }` or one closed refusal code. |
+| Refusal codes | `provider.mcp.unavailable`, `provider.mcp.version-unsupported`, `provider.mcp.capability-unsupported`. They are adapter-local: no error-table row, no taxonomy row and no parity register entry. |
+| Policy | Closed `prefer-mcp` (default) or `api-only`, decided once at composition; `api-only` runs no probe; `prefer-mcp` selects `mcp` on an ok probe and `api` with a degradation code otherwise (default `provider.mcp.unavailable` when no probe result is supplied). No per-request failover; a write is never re-issued on the other transport. |
+| Selection and notice | `resolveJiraTransportSelection` is the pure resolver; `resolveJiraCompositionTransportSelection` in `packages/cli/src/production.ts` awaits the one probe; the optional `jiraTransportSelection` fact renders exactly one `Jira MCP transport unavailable (<code>); using the API transport.` notice when degraded and none otherwise. The selection is in-memory composition data, never persisted, and adds no readable surface to the composed program object. In this change the launcher resolves only the GitHub selection and no production caller constructs or wires a Jira client. |
+| Child environment | Built only from injected data plus CredentialPort material: `PATH` and absolute `TMPDIR` from the injected environment, `JIRA_URL` from the declared instance `baseUrl`, `JIRA_USERNAME` from injected `JIRA_USER`, and `JIRA_API_TOKEN` from resolved CredentialPort material. No ambient environment is read. |
+| Failure mapping | A child failure, timeout, output-bound breach, JSON-RPC error, tool error or malformed result throws from the transport so the client returns a status-less `provider.payload.invalid` (no `httpStatus`), classified under the delivered `tracker.transport.failed` class; a missing credential resolves before any spawn and preserves `config.credential.missing`. |
+
+**Per-issue-key-prefix workflow mapping.** Repository configuration carries a `jira` branch after `github` (`jira.credential.sourceKey` defaults to literal `JIRA_TOKEN`; `jira.workflows` defaults to `{}`). `jira.credential.sourceKey` is validated by the same shared source-key validator as `github.credential.sourceKey` over the same four styles, refusing invalid shapes as `config.value.invalid` naming `jira.credential.sourceKey...` with origin metadata. Each configured entry is keyed by a non-empty issue-key prefix and carries a non-empty `states` list of `{ nativeStatus, deliveryState, transitionMechanism }`; validation requires unique `nativeStatus` and `deliveryState`, a `deliveryState` in the closed six aliases, a `transitionMechanism` in the closed four mechanisms, and a `done` row. Invalid configuration fails `config.value.invalid` naming `jira.workflows.<prefix>...` with origin metadata at startup (`resolveJiraSettings` called from production `resolveConfig`, 157 configuration keys on the config-layer page), and the Jira client also validates any injected `workflowMaps` at construction, recording the first failure and refusing every operation with zero provider requests. An issue key with no configured prefix falls back to the delivered six-row `JIRA_WORKFLOW_MAP` and an absent prefix is never an error. Every issue-returning read — `searchWorkItems` and `listBlockedByDependents` included — resolves each returned issue through its own issue-key-prefix map (configured entry or the delivered fallback), so a cross-prefix dependent never normalizes through the queried ticket's map.
+
+**Mechanism-scoped transition planning.** `planJiraTransition` is synchronous and performs zero I/O: `api-transition` reads the issue transitions then posts the unique transition whose destination equals the mapped native status (zero or multiple matches, or a non-2xx transition read, refuse typed with no POST); `label-swap` requires current labels and plans a full-array label replace preserving unnamed labels; `field-update`, `manual`, a missing alias and a `label-swap` without current labels refuse typed with zero provider requests. `transitionWorkItem` accepts all six delivery aliases with optional current labels; a configured map may mark all six aliases `api-transition`, and the delivered seed stays intact.
+
+**Offline-vs-EC-5 boundary.** This change proves the Jira adapter, startup validation, transition planner, carrier-free comment write and conformance/parity lifecycle result classes offline against injected transports and the simulated stateful Jira tenant. No production composition constructs or wires a Jira client, no workflow-state→delivery-alias lifecycle mirror consumes `WORKFLOW_TRACKER_COLUMNS`, and no lifecycle consumer posts a PR/MR link; production Jira-tracker composition and a live end-to-end claim/phases/PR-link/done delivery are owed by M3-S6 and M3 EC-5 (`GH-336` DEC-09, OQ-05; [TDR-0099](../../decisions/TDR-0099-jira-mcp-transport-and-workflow-mapping.md)).
+
 ## Workflow mapping
 
 Issue reads and transition writes resolve through one injected `WorkflowMap`, seeded with this repository's lifecycle conventions. A status token is either a native issue state or a lifecycle label name exactly as the provider spells it. Rows are declared in precedence order, most specific first, and the order is load-bearing for read resolution.
@@ -199,12 +225,12 @@ The map is validated exactly once per client construction on the resolved map, b
 
 The deliberately unmapped tokens are `change`, `planning`, `spec-ready`, `readiness-passed`, `delivered`, `blocked`, and `backlog-capture`; the deliberately unmapped aliases are `backlog` and `canceled`.
 
-The mapping is construction data: no configuration key, file format, settings type, or catalog branch exists for it, and a configuration file cannot change it until a later configuration story.
+The GitHub mapping is construction data: no configuration key, file format, settings type, or catalog branch exists for it, and a configuration file cannot change it; Jira's per-issue-key-prefix mapping is the one configured `jira.workflows` branch validated at startup, with the delivered `JIRA_WORKFLOW_MAP` seed as the absent-prefix fallback ([TDR-0099](../../decisions/TDR-0099-jira-mcp-transport-and-workflow-mapping.md)).
 
 ## Deliberate limitations
 
 - `backlog` and `canceled` are not representable from the seed. A product that needs `backlog` supplies a row through the injected map; `canceled` needs an additive representation decision first.
 - A product whose completion signal is a label rather than issue closure cannot inject a map with a `label-swap` `done` row: the validator refuses it because the delivered closeout terminal write is a state-only `field-update`.
 - The two evidence reads have fixed caps and no caller-tunable bound, no pagination, no retry, and no archive download.
-- The mapping is not operator-configurable yet. Until the configuration story lands, a repository supplies the map as construction data.
+- The GitHub mapping is not operator-configurable yet. Until a configuration story for GitHub lands, a repository supplies that map as construction data; Jira's mapping is configured through `jira.workflows` (startup-validated, per issue-key prefix, fallback `JIRA_WORKFLOW_MAP`).
 - Transport selection is a composition decision. There is no per-request transport-in-use declaration, no `cli-only` proof mode, and no automatic re-issue of a write on the other transport.

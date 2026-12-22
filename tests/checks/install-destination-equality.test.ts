@@ -72,7 +72,7 @@ describe("TC-GH415-DEST-005 with the override unset, all three surfaces resolve 
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-DEST-006 with the override set all three resolve it and none reads XDG", () => {
@@ -130,7 +130,7 @@ describe("TC-GH415-DEST-006 with the override set all three resolve it and none 
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("an override outside the home is admitted and named by the derivation", () => {
     const scratch = scratchHome("006-outside");
@@ -145,5 +145,5 @@ describe("TC-GH415-DEST-006 with the override set all three resolve it and none 
     } finally {
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
