@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-593"
-revision: 8
-generatedBy: "contract classify@0.1.0"
+revision: 9
+generatedBy: "contract revise@0.1.0"
 title: "Opt-in resource accounting for worker and gate spans"
 kind: "feature"
 changeType: "feat"
