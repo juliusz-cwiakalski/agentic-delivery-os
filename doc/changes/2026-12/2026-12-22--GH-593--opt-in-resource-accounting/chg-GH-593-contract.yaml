@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-593"
-revision: 4
+revision: 5
 generatedBy: "contract set@0.1.0"
 title: "Opt-in resource accounting for worker and gate spans"
 kind: "feature"
@@ -10,7 +10,7 @@ deliveryRequest:
   description: "Add opt-in `resources.enabled` resource accounting: bounded host-local span records for harness worker sessions and gate executions, a bounded host sampler over an injected host-facts seam joined to uniquely overlapping spans, explicit zero/unknown/shared/partial coverage, a host-local JSONL sink capped at 4096 bytes with retentionDays/maxBytes retirement and aggregate-only privacy, and an additive bounded `resources` tenth section on the metrics report; default off keeps output byte-identical, and the ten current-truth pages, pins and five-package minor changeset are updated with the aggregate gate green."
 milestone: "M6: Efficient change delivery"
 goal:
-  statement: "With opt-in `resources.enabled: true`, record bounded spans for harness worker sessions and gate runs, sample host CPU-time delta and memory-used bytes at the configured interval, join an interval only to a uniquely overlapping span, and expose joined facts with explicit `zero`, `unknown`, `shared` and `partial` coverage in a bounded host-local store and an additive `metrics` `resources` section; default off stays byte-identical."
+  statement: "With opt-in `resources.enabled: true`, record bounded worker and gate spans, sample host CPU-time delta and memory-used bytes at the configured interval, join intervals only to a uniquely overlapping span, expose joined facts with explicit coverage in a bounded host-local store and additive `metrics` `resources` section; default off stays byte-identical."
   docs:
     - "doc/spec/features/feature-state-layer.md"
     - "doc/spec/features/feature-telemetry-v2.md"
@@ -24,91 +24,91 @@ goal:
     - "doc/spec/features/feature-adapter-reference-behavior.md"
   scope:
     in:
-      - "Additive `resources` branch (`enabled` false, `sampleIntervalMs` 1000, `retentionDays` 7, `maxBytes` 16777216); invalid fields refuse `config.value.invalid` at `resources.<field>` before work; off starts no sampler, appends/creates nothing and stays byte-identical."
+      - "Additive `resources` branch (`enabled` false, `sampleIntervalMs` 1000, `retentionDays` 7, `maxBytes` 16777216); invalid fields refuse `config.value.invalid` at `resources.<field>` before work; off starts no sampler, appends/creates nothing, byte-identical."
       - "Bounded worker span per session and gate span plus child per declared step for gate commands and tier/battery entries; existing identity refs only, no raw argv/pid/environment/prompt/transcript/credential."
-      - "Bounded host sampler via injected host facts at `sampleIntervalMs` recording CPU-time delta and memory-used bytes; unique overlap joins one span, multi-overlap marks affected spans `shared` with no per-span value; coverage/status covers `none`/`unknown`, `zero`, `partial`, `shared`."
-      - "Host-local JSONL sink `<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl` outside ledger/change folder, 0700/0600, 4096 cap, `retentionDays`/`maxBytes` oldest retirement with counted truncation, malformed-line skip, absence `resource.sink-missing`/`resource.sink-damaged`."
-      - "Additive bounded tenth `resources` key on `delivery.metrics.v1` for requested ref/window with spans, facts, coverage, counted omissions/truncation and classified absence, never zero, plus digest block."
-      - "Reconcile ten pages, 158-key count and doc pins; five-package minor changeset; aggregate gate green."
+      - "Bounded sampler over injected host facts at `sampleIntervalMs` recording CPU-time delta and memory-used bytes; unique overlap joins one span, multi-overlap marks affected spans `shared` with no per-span value; coverage/status `none`/`unknown`, `zero`, `partial`, `shared`."
+      - "Host-local JSONL sink `<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl` outside ledger/change folder, 0700/0600, 4096 cap, retentionDays/maxBytes oldest retirement with counted truncation, malformed-line skip, absence `resource.sink-missing`/`resource.sink-damaged`."
+      - "Additive bounded tenth `resources` key on `delivery.metrics.v1` for ref/window with spans, facts, coverage, counted omissions/truncation and classified absence, never zero; digest block."
+      - "Reconcile ten pages, 158 keys and doc pins; five-package minor changeset; aggregate gate green."
     interfaces:
-      - {id: "API-01", surface: "Config `resources` branch in catalog/defaults and pure `domain/resources.ts` resolution", impact: "added", contract: "`enabled` boolean false, numeric `sampleIntervalMs` 1000, `retentionDays` 7, `maxBytes` 16777216; invalid type/domain refuses `config.value.invalid` at `resources.<field>` before work."}
-      - {id: "API-02", surface: "`contracts/resources.ts` via contracts index", impact: "added", contract: "`delivery.resource.span.v1`/`sample.v1`, coverage/status vocabularies, 4096 record cap, 50 report cap, directory/file names, absence reasons and types; data only."}
-      - {id: "API-03", surface: "`domain/resources.ts` pure join/coverage/report; tenth metrics key in contracts/domain/text", impact: "modified", contract: "`METRICS_DATA_KEYS` appends `resources` after `truncated`; bounded section carries spans, facts, coverage, counted omissions/truncation and classified absence, never zero; digest block."}
-      - {id: "API-04", surface: "Host `resource-accounting-store.ts`, `resource-sampler.ts`, `resource-worker-spans.ts` via host index", impact: "added", contract: "Store owns host-local JSONL with 0700/0600 and bounded retirement; sampler reads injected host facts at `sampleIntervalMs`; decorator wraps injected port/clock; failures return non-gating refusal, never throw."}
-      - {id: "API-05", surface: "Gate helpers in `gate-run.ts`, `verify-gates.ts`, `scripts/gate/resource-spans.ts`, `tier.ts`, `battery-durations.ts`; wired in `edge.ts`/`production.ts`", impact: "modified", contract: "Opt-in gate span and child per declared step with identity/ref/head/tier/parent/step/start/end/status, no raw argv; outcomes/output/exit unchanged."}
+      - {id: "API-01", surface: "Config branch in catalog/defaults and pure `domain/resources.ts`", impact: "added", contract: "`enabled` false, numeric `sampleIntervalMs` 1000, `retentionDays` 7, `maxBytes` 16777216; invalid type/domain refuses `config.value.invalid` at `resources.<field>` before work."}
+      - {id: "API-02", surface: "`contracts/resources.ts` via contracts index", impact: "added", contract: "Schema ids `delivery.resource.span.v1`/`sample.v1`, coverage/status vocabularies, 4096 cap, 50 report cap, directory/file names, absence reasons, types; data only."}
+      - {id: "API-03", surface: "`domain/resources.ts` pure join/coverage/report; tenth metrics key in contracts/domain/text", impact: "modified", contract: "`METRICS_DATA_KEYS` appends `resources` after `truncated`; bounded section spans/facts/coverage/omissions/absence never zero; digest block."}
+      - {id: "API-04", surface: "Host store, sampler and worker-span adapters via host index", impact: "added", contract: "Store owns host-local JSONL 0700/0600 bounded retirement; sampler reads injected host facts; decorator wraps injected port/clock; failures non-gating, never throw."}
+      - {id: "API-05", surface: "Gate helpers in `gate-run.ts`, `verify-gates.ts`, `scripts/gate/resource-spans.ts`, `tier.ts`, `battery-durations.ts` wired in `edge.ts`/`production.ts`", impact: "modified", contract: "Opt-in gate span and child per declared step with identity/ref/head/tier/parent/step/start/end/status, no raw argv; outcomes unchanged."}
   nonGoals:
-    - {id: "NG-01", statement: "No per-PID attribution, per-process row or host process listing as telemetry."}
-    - {id: "NG-02", statement: "No change to gate concurrency, lane caps, gate pass/fail or step budgets."}
+    - {id: "NG-01", statement: "No per-PID attribution, per-process row or host process listing."}
+    - {id: "NG-02", statement: "No change to gate concurrency, lane caps, pass/fail or step budgets."}
     - {id: "NG-03", statement: "No tuning or weakening of existing tests, budgets or fixtures."}
-    - {id: "NG-04", statement: "No remote export, evidence-vault write or publishing of records."}
+    - {id: "NG-04", statement: "No remote export, evidence-vault write or publishing."}
     - {id: "NG-05", statement: "No state-ledger record kind, schema bump or capsule event per sample/span."}
     - {id: "NG-06", statement: "No new daemon, scheduler or long-lived service."}
     - {id: "NG-07", statement: "No raw command line, environment, prompt, transcript, diff, credential or host absolute path persisted."}
 criteria:
-  - {id: "AC-01", type: "example", statement: "Off or unset `resources`: worker and gate paths start no sampler, append nothing, create no file and stay byte-identical; invalid fields fail `config.value.invalid` naming the field before work; expected: off byte-identical and invalid config does zero work."}
-  - {id: "AC-02", type: "example", statement: "Option on: each spawned/resumed session records one bounded worker span with change ref, available attempt/run/session, role/seat and harness kind, no pid/argv/environment/transcript; unobserved end is `unclosed` with no fabricated end."}
-  - {id: "AC-03", type: "example", statement: "Option on: gate commands and tier/battery entries record one gate span plus one child per declared step with gate identity, ref, head, tier, step id, start/end and no raw argv; expected: one child per declared step, zero raw argv."}
-  - {id: "AC-04", type: "property", statement: "Sampler records CPU-time delta and memory-used bytes at the interval via injected host facts; unique active overlap joins one span, multi-overlap marks affected spans `shared` with no per-span value; expected: unique sums, multi-overlap shared."}
+  - {id: "AC-01", type: "example", statement: "`resources` off/unset: worker and gate paths start no sampler, append/create nothing and stay byte-identical; invalid fields fail `config.value.invalid` naming the field before work; expected: off byte-identical, invalid config does zero work."}
+  - {id: "AC-02", type: "example", statement: "Option on: spawned/resumed session records one bounded worker span with change ref, available attempt/run/session, role/seat, harness kind and no pid/argv/environment/transcript; unobserved end is `unclosed` with no fabricated end."}
+  - {id: "AC-03", type: "example", statement: "Option on: gate commands and tier/battery entries record one gate span plus child per declared step with identity/ref/head/tier/step id/start/end and no raw argv; expected: one child per step, zero raw argv."}
+  - {id: "AC-04", type: "property", statement: "Sampler records CPU-time delta and memory bytes at the interval via injected host facts; unique overlap joins one span, multi-overlap marks affected spans `shared` with no per-span value; expected: unique sums, multi-overlap shared."}
   - id: "AC-05"
     type: "table"
-    statement: "Coverage distinguishes no covering sample (`none`/`unknown`), covered measured zero (`zero`), gaps or incomplete boundaries (`partial`) and overlap (`shared`), never fabricating zero; expected: fixtures yield declared coverage/status."
+    statement: "Coverage distinguishes no covering sample (`none`/`unknown`), covered measured zero (`zero`), gaps/incomplete boundaries (`partial`) and overlap (`shared`), never fabricating zero; expected: fixtures yield declared coverage/status."
     vectors:
-      - {input: "empty samples over one closed span", expected: "coverage none, status unknown, facts absent"}
-      - {input: "covering sample with cpuTimeDeltaMs 0 and memoryUsedBytes 0 over one closed span", expected: "coverage complete, status zero, zero facts"}
-      - {input: "samples with a gap or an unclosed span boundary", expected: "coverage partial, status partial"}
-      - {input: "sample interval overlapping two active spans", expected: "both spans shared, no per-span value"}
+      - {input: "empty samples over one closed span", expected: "none/unknown, facts absent"}
+      - {input: "covering sample with cpuTimeDeltaMs 0 and memoryUsedBytes 0", expected: "complete/zero with zero facts"}
+      - {input: "samples with a gap or unclosed span boundary", expected: "partial/partial"}
+      - {input: "sample interval overlapping two active spans", expected: "both shared, no per-span value"}
   - {id: "AC-06", type: "example", statement: "`metrics` gains additive bounded `resources` section for ref/window with spans, facts, coverage, counted omissions/truncation and classified absence for missing/damaged sink, never zero; expected: tenth key returns present or classified-absent bounded content."}
-  - {id: "AC-07", type: "example", statement: "Local JSONL sink outside ledger/change folder, 4096-byte record cap, `retentionDays`/`maxBytes` oldest retirement with counted truncation, privacy canaries prove no raw argv/pid/prompt/transcript/environment/credential; expected: zero canary survivors."}
-  - {id: "AC-08", type: "example", statement: "Append or sampler failures never change worker/gate outcome, ledger/capsule bytes stay unchanged, existing suites green; expected: outcomes and snapshots identical and existing suites exit 0."}
-  - {id: "AC-09", type: "example", statement: "Ten reconciled pages state `resources` branch/defaults, records, join/coverage, sink bounds/retention/privacy, worker/gate spans, tenth metrics section and 158 keys while existing phrases hold; expected: doc-conformance and reference-behavior exit 0."}
-  - {id: "AC-10", type: "property", statement: "Enabled sampling starts only with active span, overhead below 1% of span wall time on fast tier, and missing root/append/sampler failure is non-gating while off adds zero work; expected: below-1% evidence recorded and failures never gate."}
+  - {id: "AC-07", type: "example", statement: "Local JSONL sink outside ledger/change folder, 4096-byte record cap, retentionDays/maxBytes oldest retirement with counted truncation, privacy canaries prove no raw argv/pid/prompt/transcript/environment/credential; expected: zero canary survivors."}
+  - {id: "AC-08", type: "example", statement: "Append or sampler failures never change worker/gate outcome, ledger/capsule bytes stay unchanged, existing suites green; expected: outcomes/snapshots identical and existing suites exit 0."}
+  - {id: "AC-09", type: "example", statement: "Ten reconciled pages state branch/defaults, records, join/coverage, sink bounds/retention/privacy, spans, tenth metrics section and 158 keys while existing phrases hold; expected: doc-conformance and reference-behavior exit 0."}
+  - {id: "AC-10", type: "property", statement: "Enabled sampling starts only with active span, overhead below 1% of span wall time on fast tier, and missing root/append/sampler failure non-gating while off adds zero work; expected: below-1% evidence recorded and failures never gate."}
 facts:
-  - {id: "VFACT-01", statement: "The declared tier runner prints per-step exit and wall durationMs and the total wall duration only, with no CPU or memory fact.",
-     check: {kind: "read", target: "scripts/gate/tier.ts", observed: "lines 46-59 print step exit/wall ms and tier total; no CPU/memory"}}
-  - {id: "VFACT-02", statement: "The gate battery reads Bun's `{version, files}` timing document and spawns children but records no resource sample.",
-     check: {kind: "read", target: "scripts/gate/battery-durations.ts", observed: "timings JSON path, TimingDocument {version, files}, spawnSync children; no resource record"}}
-  - {id: "VFACT-03", statement: "The metrics contract currently declares exactly nine data keys and tests pin the nine-key set.",
+  - {id: "VFACT-01", statement: "Tier runner prints only per-step exit/wall ms and tier total.",
+     check: {kind: "read", target: "scripts/gate/tier.ts", observed: "lines 46-59 print step exit/ms and tier total; no CPU/memory"}}
+  - {id: "VFACT-02", statement: "Battery reader parses Bun timings and spawns children without resource records.",
+     check: {kind: "read", target: "scripts/gate/battery-durations.ts", observed: "timings JSON, TimingDocument {version, files}, spawnSync; no resource record"}}
+  - {id: "VFACT-03", statement: "Metrics contract declares exactly nine data keys.",
      check: {kind: "command", target: "bun -e import METRICS_DATA_KEYS and print length", observed: "METRICS_DATA_KEYS length 9 (ref,window,metrics,dispatch,alarms,alarmEvaluation,comparisons,omitted,truncated)"}}
-  - {id: "VFACT-04", statement: "The production config catalog currently declares 154 `catalogPaths` and pins 154 in config and reference-behavior tests.",
+  - {id: "VFACT-04", statement: "Production catalog declares 154 paths and tests pin 154.",
      check: {kind: "command", target: "bun -e import PRODUCTION_CATALOG catalogPaths and print length", observed: "catalogPaths length 154; pinned by config/doc/reference tests and contract-baseline"}}
-  - {id: "VFACT-05", statement: "Host-local telemetry precedents append bounded JSONL outside the state ledger under the project state root with 0700 directory and 0600 file modes.",
+  - {id: "VFACT-05", statement: "Host telemetry precedents use 0700/0600 bounded JSONL under state root.",
      check: {kind: "read", target: "packages/adapters/src/host/compaction-telemetry-store.ts", observed: "compaction telemetry stateRoot/compaction-telemetry/<changeRef>, 0700/0600, cap 4096"}}
-  - {id: "VFACT-06", statement: "The harness session handle exposes optional pid only as terminate identity and the session port shape is spawn, deliver, resume, collect, classify, liveness, listSessions and optional terminate.",
-     check: {kind: "read", target: "packages/core/src/contracts/harness.ts", observed: "HarnessSessionHandle harnessKind/sessionId/treeRoot/workItemRef plus optional terminate pid; session port spawn/deliver/resume/collect/classify/liveness/listSessions/terminate"}}
-  - {id: "VFACT-07", statement: "The quality-gates recorder uses the declared aggregate script `check`, gate set `delivery.quality-gates.v1`, a 3,600,000 ms floor and host-local `quality-gates-runs.jsonl`.",
+  - {id: "VFACT-06", statement: "Harness session handle exposes optional pid as terminate identity only.",
+     check: {kind: "read", target: "packages/core/src/contracts/harness.ts", observed: "HarnessSessionHandle has optional terminate pid; port spawn/deliver/resume/collect/classify/liveness/listSessions/terminate"}}
+  - {id: "VFACT-07", statement: "Quality-gates recorder uses script check, 3600000 ms floor and host-local JSONL.",
      check: {kind: "read", target: "packages/core/src/contracts/verify-gates.ts", observed: "gate set delivery.quality-gates.v1, script check, timeout 3600000, runs file quality-gates-runs.jsonl"}}
-  - {id: "VFACT-08", statement: "Gate tier execution projects the closed step table through `gateTierPlan` and spawns each declared step through an injected `spawnStep`.",
-     check: {kind: "read", target: "packages/core/src/app/gate-run.ts", observed: "runGateRun calls gateTierPlan and spawns each step via ports.spawnStep; GATE_STEP_TABLE closed"}}
-  - {id: "VFACT-09", statement: "The liveness signal shape has no CPU field and no CPU signal source.",
-     check: {kind: "read", target: "doc/spec/features/feature-session-lifecycle-economics.md", observed: "lines 82/286: no CPU field, no CPU evaluation value, no CPU source"}}
-  - {id: "VFACT-10", statement: "The live state ledger is bounded at 16,777,216 bytes with no archive deletion policy, and host-local telemetry sits outside the ledger and capsule.",
-     check: {kind: "read", target: "doc/spec/features/feature-state-layer.md", observed: "ledger bound 16,777,216 bytes non-deletion archive; host-local telemetry JSONL outside record kinds/salvage/repair/capsule"}}
-  - {id: "VFACT-11", statement: "The merge-base command policy allowlist permits `bun test`, `bun run scripts/checks`, `pnpm typecheck`, `pnpm test`, `pnpm check:boundaries` and `git diff` only.",
-     check: {kind: "read", target: ".jaiship/config.yaml", observed: "allowlist [bun,test], [bun,run,scripts/checks], [pnpm,typecheck], [pnpm,test], [pnpm,check:boundaries], [git,diff]"}}
-  - {id: "VFACT-12", statement: "The surface map path-matches new adapter code as first-of-a-kind, new package source as thin-coverage, new contracts as contract and the changeset as irreversible.",
-     check: {kind: "read", target: ".jaiship/config.yaml", observed: "surfaceMap first-of-a-kind adapters src, thin-coverage package src, contract contracts dir+schemas, irreversible .changeset; protected config and .opencode agent/command/skill globs"}}
-  - {id: "VFACT-13", statement: "Existing privacy suites pin aggregate-only identity fields and planted canary absence for harness and telemetry records.",
-     check: {kind: "read", target: "tests/behaviour/telemetry-privacy.test.ts", observed: "telemetry-privacy plants CANARY-prompt-transcript-diff-7b21 asserting no survivor; harness-telemetry-privacy allows identity/count/cost/duration keys only"}}
-  - {id: "VFACT-14", statement: "The configuration layer page, the adapter reference-behavior page and the doc-conformance, config-contract and reference-behavior suites pin 154 configuration keys and existing phrases.",
-     check: {kind: "read", target: "doc/spec/features/feature-config-layer.md", observed: "states 154 keys; adapter-reference-behavior and config/doc/reference tests pin 154"}}
-  - {id: "VFACT-15", statement: "Package source files and executable exports are registered in the source inventory and content-inventory allowances, and the contracts export surface is pinned in the port contract inventory.",
-     check: {kind: "read", target: "tests/structure/content-inventory.test.ts", observed: "content-inventory EXECUTABLE_ALLOWANCES lists executable exports; inventory.json and v1-contract-inventory pin source files and exports"}}
+  - {id: "VFACT-08", statement: "Gate tier runner projects closed steps through gateTierPlan and injected spawnStep.",
+     check: {kind: "read", target: "packages/core/src/app/gate-run.ts", observed: "runGateRun calls gateTierPlan and ports.spawnStep; GATE_STEP_TABLE closed"}}
+  - {id: "VFACT-09", statement: "Liveness signal shape has no CPU field and no CPU signal source.",
+     check: {kind: "read", target: "doc/spec/features/feature-session-lifecycle-economics.md", observed: "lines 82/286: no CPU field, value or source"}}
+  - {id: "VFACT-10", statement: "Live ledger is bounded at 16,777,216 bytes with non-deletion archive; telemetry is host-local JSONL outside capsule.",
+     check: {kind: "read", target: "doc/spec/features/feature-state-layer.md", observed: "ledger bound 16,777,216 and non-deletion archive; telemetry outside record kinds/salvage/repair/capsule"}}
+  - {id: "VFACT-11", statement: "Command policy allowlist names only bun test/scripts/checks, pnpm typecheck/test/check:boundaries and git diff.",
+     check: {kind: "read", target: ".jaiship/config.yaml", observed: "allowlist bun test/scripts/checks, pnpm typecheck/test/check:boundaries, git diff"}}
+  - {id: "VFACT-12", statement: "Surface map path-matches adapter src first-of-a-kind, package src thin-coverage, contracts contract, changeset irreversible; config/opencode protected.",
+     check: {kind: "read", target: ".jaiship/config.yaml", observed: "surfaceMap flags and protected globs read from config"}}
+  - {id: "VFACT-13", statement: "Existing privacy suites allow identity/count/cost/duration keys only and assert planted canary absence.",
+     check: {kind: "read", target: "tests/behaviour/telemetry-privacy.test.ts", observed: "telemetry-privacy plants CANARY-prompt-transcript-diff-7b21; harness-telemetry-privacy allows identity keys only"}}
+  - {id: "VFACT-14", statement: "Config and adapter pages and doc/config/reference tests pin 154 configuration keys.",
+     check: {kind: "read", target: "doc/spec/features/feature-config-layer.md", observed: "states 154 keys; adapter-reference-behavior and tests pin 154"}}
+  - {id: "VFACT-15", statement: "Source, executable-export and contract inventories pin package files, exports and contract modules.",
+     check: {kind: "read", target: "tests/structure/content-inventory.test.ts", observed: "content-inventory allowances, inventory.json and v1-contract-inventory pin files/exports"}}
 decisions:
   taken:
   - {id: "DEC-01", question: "What configuration key path, types and defaults govern opt-in resource accounting?", choice: "Catalog branch `resources` with `enabled` boolean false, `sampleIntervalMs` 1000, `retentionDays` 7, `maxBytes` 16777216; pure resolution validates boolean/positive safe integers and refuses invalid `config.value.invalid` at `resources.<field>` before work.",
-   why: "Owner-fixed defaults and branch; catalog plus pure reader fails before work.", consequences: ["Catalog 154 to 158 and pins move; off stays byte-identical."], status: "accepted"}
-  - {id: "DEC-02", question: "What record identities, sink location, bounds and retirement rules apply to resource records?", choice: "Data-only contracts `delivery.resource.span.v1`/`sample.v1`; JSONL sink `<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl` with 0700/0600, 4096 cap, `retentionDays`/`maxBytes` oldest retirement with counted truncation, malformed-line skip, absence `resource.sink-missing`/`resource.sink-damaged`.",
-   why: "Host-local telemetry precedent; 16,777,216-byte ledger bound and non-deletion archive forbid ledger samples.", consequences: ["No record kind/document/capsule/migration; retirement touches only own records."], status: "accepted"}
-  - {id: "DEC-03", question: "Which identity and boundary fields do worker, gate and step span records carry?", choice: "Worker spans `workItemRef`, available `attemptId`/`runId`/`sessionId`, `role`/`seat`, `harnessKind`; gate spans `gateId`/`changeRef`/`headSha`/optional `tier`; steps `parentSpanId`/`stepId`; all `startedAtMs`, observed-only `endedAtMs`, `status` `closed`/`unclosed`; never pid/argv/environment/prompt/transcript/diff/credential.",
-   why: "Existing seam identity refs; handle pid is terminate identity only.", consequences: ["Optional identity omitted; unobserved end unclosed with no endedAtMs."], status: "accepted"}
-  - {id: "DEC-04", question: "How are host sample intervals joined to spans and how is coverage classified?", choice: "Samples `intervalStartMs`/`intervalEndMs`/`cpuTimeDeltaMs`/`memoryUsedBytes`; join only unique active overlap, multi-overlap marks affected spans `coverage: shared`/`status: shared` with no per-span value; coverage `none|complete|partial|shared`, status `unknown|zero|measured|partial|shared`; no covering sample `none`/`unknown`, contiguous measured zero `complete`/`zero`, gaps/unclosed/incomplete `partial`/`partial`, complete non-zero `complete`/`measured`.",
-   why: "Host-wide samples cannot split honestly; explicit shared/partial avoids fabrication.", consequences: ["No guessed split; absence never zero."], status: "accepted"}
-  - {id: "DEC-05", question: "What is the exact additive metrics `resources` read surface and its bounds?", choice: "Tenth `METRICS_DATA_KEYS` member `resources` after `truncated`; section for requested ref/window state `present` (bounded rows, coverage/status, attributable facts, counted omissions/truncation up to `RESOURCE_REPORT_MAX_SPANS = 50`) or `absent` with `resource.sink-missing`/`resource.sink-damaged`; report keeps `METRICS_MAX_MACHINE_BYTES = 65536`; digest bounded block.",
+   why: "Owner-fixed defaults; catalog plus pure reader fails before work.", consequences: ["Catalog 154 to 158 and pins move; off byte-identical."], status: "accepted"}
+  - {id: "DEC-02", question: "What record identities, sink location, bounds and retirement rules apply to resource records?", choice: "Data-only `delivery.resource.span.v1`/`sample.v1`; JSONL sink `<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`, 0700/0600, 4096 cap, retentionDays/maxBytes oldest retirement with counted truncation, malformed-line skip, absence `resource.sink-missing`/`resource.sink-damaged`.",
+   why: "Host-local precedent; ledger bound 16,777,216 and non-deletion archive forbid ledger samples.", consequences: ["No record kind/document/capsule/migration; retirement touches own records only."], status: "accepted"}
+  - {id: "DEC-03", question: "Which identity and boundary fields do worker, gate and step span records carry?", choice: "Worker spans `workItemRef`, available `attemptId`/`runId`/`sessionId`, `role`/`seat`, `harnessKind`; gate spans `gateId`/`changeRef`/`headSha`/optional `tier`; steps `parentSpanId`/`stepId`; all `startedAtMs`, observed-only `endedAtMs`, `status` closed/unclosed; never pid/argv/env/prompt/transcript/diff/credential.",
+   why: "Existing seam identity refs; pid is terminate identity only.", consequences: ["Optional identity omitted; unobserved end unclosed with no endedAtMs."], status: "accepted"}
+  - {id: "DEC-04", question: "How are host sample intervals joined to spans and how is coverage classified?", choice: "Samples `intervalStartMs`/`intervalEndMs`/`cpuTimeDeltaMs`/`memoryUsedBytes`; join only unique active overlap, multi-overlap marks affected spans `coverage: shared`/`status: shared` no per-span value; coverage `none|complete|partial|shared`, status `unknown|zero|measured|partial|shared`; no cover `none`/`unknown`, contiguous measured zero `complete`/`zero`, gaps/unclosed/incomplete `partial`/`partial`, complete non-zero `complete`/`measured`.",
+   why: "Host-wide samples cannot split honestly; shared/partial avoids fabrication.", consequences: ["No guessed split; absence never zero."], status: "accepted"}
+  - {id: "DEC-05", question: "What is the exact additive metrics `resources` read surface and its bounds?", choice: "Tenth `METRICS_DATA_KEYS` `resources` after `truncated`; section for requested ref/window state `present` (bounded rows, coverage/status, attributable facts, counted omissions/truncation up to `RESOURCE_REPORT_MAX_SPANS = 50`) or `absent` with `resource.sink-missing`/`resource.sink-damaged`; report keeps `METRICS_MAX_MACHINE_BYTES = 65536`; digest bounded block.",
    why: "Named read surface; classified absence and counted omissions match report posture.", consequences: ["Nine-key pins move to ten; absent/unjoined never zero."], status: "accepted"}
-  - {id: "DEC-06", question: "How do recording failures and the disabled path behave?", choice: "Append, sampler and span writes are best-effort non-gating: failures caught, never thrown, never alter outcome/output/exit/ledger/capsule bytes; off starts no sampler, appends/creates nothing, byte-identical.",
+  - {id: "DEC-06", question: "How do recording failures and the disabled path behave?", choice: "Append/sampler/span writes best-effort non-gating: failures caught, never thrown, never alter outcome/output/exit/ledger/capsule bytes; off starts no sampler, appends/creates nothing, byte-identical.",
    why: "Optional host-local telemetry outside ledger/capsule.", consequences: ["No record kind/capsule/daemon/gate change; failure tests snapshot bytes."], status: "accepted"}
-  - {id: "DEC-07", question: "How is the fast-tier overhead target assessed?", choice: "Measure fast-tier off vs on at one fixed green head requiring enabled overhead below 1% of span wall time; fast-tier is outside the command allowlist, so manual verification record.",
-   why: "Target required while allowlist permits only bun, pnpm and git diff entries.", consequences: ["Manual proof requiredForMerge false, expectedOnBase unknown; off adds zero work."], status: "accepted"}
+  - {id: "DEC-07", question: "How is the fast-tier overhead target assessed?", choice: "Measure fast-tier off vs on at one fixed green head requiring enabled overhead below 1% of span wall time; fast-tier is outside allowlist, so manual verification record.",
+   why: "Target required; allowlist permits only bun, pnpm and git diff entries.", consequences: ["Manual proof requiredForMerge false, expectedOnBase unknown; off adds zero."], status: "accepted"}
   openQuestions:
   - {id: "OQ-01", question: "Does the owner override default `resources` values or choose a separate read command before implementation?",
    default: "Use ticket defaults `enabled` false, `sampleIntervalMs` 1000, `retentionDays` 7, `maxBytes` 16777216 and the additive `metrics` `resources` section until overridden."}
@@ -118,40 +118,40 @@ decisions:
    default: "Skip malformed lines and report state present with counted damaged-line omissions; wholly missing is `resource.sink-missing`, wholly unreadable/undecodable is `resource.sink-damaged`, neither reported as zero."}
 proofs:
   obligations:
-    - {id: "PROOF-01", criterion: "AC-01", establishes: "`resources` defaults and invalid-field refusals.", observable: "`tests/behaviour/config-resolver.test.ts` via pure resolver/catalog.", predicate: "Exits 0: unset resolves false/1000/7/16777216; invalid type/domain refuses `config.value.invalid` at `resources.enabled|sampleIntervalMs|retentionDays|maxBytes` with zero work.", method: "test", notProven: "Operator overrides; proves defaults and refusal grammar.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-02", criterion: "AC-01", establishes: "Off keeps worker path inert and byte-identical.", observable: "`tests/behaviour/harness-opencode-stream.test.ts` with doubles/snapshots.", predicate: "Exits 0: sampler start 0, append 0, no resource file, worker output byte-identical.", method: "test", notProven: "External files; observes resource paths and worker output.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-15", criterion: "AC-01", establishes: "Off keeps gate path inert and byte-identical.", observable: "`tests/behaviour/verify-gates-output.test.ts` over handlers/recorder.", predicate: "Exits 0: sampler start 0, append 0, no resource file, gate output byte-identical.", method: "test", notProven: "External files; observes resource paths and gate output.", test: "TC-13", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-03", criterion: "AC-02", establishes: "Worker sessions record bounded span with identity refs and `unclosed` end.", observable: "`tests/behaviour/harness-opencode-resume-stream.test.ts` with injected port/clock/sink.", predicate: "Exits 0: spawn/resume appends one span at start/end with change ref, available attempt/run/session, role/seat, harness kind, no pid/argv/env/transcript; unobserved end is `unclosed` with no `endedAtMs`; within 4096 bytes.", method: "test", notProven: "Crash before boundary; covers injected seams, no fabricated end.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-04", criterion: "AC-03", establishes: "Gate commands record gate span and child per declared step.", observable: "`tests/behaviour/verify-gates-lifecycle.test.ts` over real handlers with injected runner/clock/sink.", predicate: "Exits 0: verify gates, gate-run and quality-gates each record gate span and child per declared step with identity/ref/head/tier/step id/start/end, no raw argv; outcomes unchanged.", method: "test", notProven: "External orchestrator; exercises production logic via injected runner.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-05", criterion: "AC-03", establishes: "Tier and battery entries record gate/step spans without raw argv.", observable: "`tests/gate/battery-durations-run.test.ts` with injected runner/clock/sink.", predicate: "Exits 0: entries record gate span and child per declared step with identity/ref/head/tier/step id/start/end and zero raw argv; off output/exit unchanged.", method: "test", notProven: "Live battery duration; uses injected runners.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-06", criterion: "AC-04", establishes: "Sampler joins unique overlap and marks multi-overlap shared with no value.", observable: "`tests/behaviour/telemetry-attribution.test.ts` over synthetic samples/spans.", predicate: "Exits 0: sampling at `sampleIntervalMs` records CPU delta and memory bytes; unique overlap sums into one span; multi-overlap marks affected spans `shared` with no per-span value.", method: "test", notProven: "Different host workload; pure join over synthetic samples.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-07", criterion: "AC-05", establishes: "Coverage classifies none/unknown, measured zero, partial and shared.", observable: "`tests/behaviour/telemetry-timing.test.ts` over seeded fixtures.", predicate: "Exits 0: empty yields `none`/`unknown`/absent; measured zero yields `zero` with zero facts; gap/incomplete boundary yield `partial`; overlap yields `shared` with no per-span value.", method: "test", notProven: "Live unsampled interval; fixtures prove table.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-08", criterion: "AC-06", establishes: "Metrics gains bounded additive `resources` section.", observable: "`tests/behaviour/metrics-report.test.ts` driving real metrics command with injected sink/clock/window.", predicate: "Exits 0: tenth `resources` key for ref/window with span rows (facts, coverage/status, counted omissions/truncation up to 50), absent state with `resource.sink-missing`/`resource.sink-damaged`, no zero for unknown, digest block matches.", method: "test", notProven: "External consumer; covers machine and human surfaces.", test: "TC-08", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-09", criterion: "AC-07", establishes: "Sink outside ledger/change folder with 4096 cap and retention/maxBytes.", observable: "`tests/behaviour/telemetry-storage-growth.test.ts` over temp state root.", predicate: "Exits 0: path `<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`, modes 0700/0600, oversize refused/bounded at 4096, `retentionDays` expiry retires old records, `maxBytes` retires oldest with counted truncation.", method: "test", notProven: "Non-POSIX modes; asserts modes on test platform.", test: "TC-09", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-10", criterion: "AC-07", establishes: "Privacy canaries leave zero survivors.", observable: "`tests/behaviour/telemetry-privacy.test.ts` planting canaries in inputs.", predicate: "Exits 0: zero canary survivors in sink bytes, report payload and human output; no record carries pid/argv/environment/prompt/transcript/credential keys.", method: "test", notProven: "Unplanted secrets; canaries cover added persisted/rendered surfaces.", test: "TC-10", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-11", criterion: "AC-08", establishes: "Failures never change outcomes or ledger/capsule bytes.", observable: "`tests/behaviour/state-service-telemetry.test.ts` over temp ledger/capsule with failing seams.", predicate: "Exits 0: worker/gate outcome, exit code and output match baseline under append failure, sampler failure and thrown errors; ledger/capsule files byte-identical before/after.", method: "test", notProven: "Unrelated writers; snapshots seeded files and observes changed paths.", test: "TC-11", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-12", criterion: "AC-08", establishes: "Existing worker, gate and telemetry suites stay green.", observable: "Exit status of six named suites under one command.", predicate: "`cmd-existing-suite` exits 0 with no skipped test over harness-opencode-stream, verify-gates-lifecycle, verify-gates-corpus, harness-telemetry-privacy, telemetry-privacy and state-service-telemetry.", method: "command", notProven: "Complete aggregate suite; PH-06 gate covers rest.", command: {cite: "cmd-existing-suite"}, expectedOnBase: "green", requiredForMerge: true}
-    - {id: "PROOF-13", criterion: "AC-09", establishes: "Ten reconciled pages and pins state contract preserving phrases.", observable: "`tests/checks/doc-conformance.test.ts` and `reference-behavior.test.ts` over ten pages.", predicate: "Exits 0: ten pages state resources defaults, records, join/coverage, sink bounds/retention/privacy, spans, tenth metrics section and 158 keys while pinned phrases hold.", method: "test", notProven: "Prose outside pins; pins and reviewer cover statements.", test: "TC-12", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-14", criterion: "AC-10", establishes: "Enabled overhead below 1%, sampling only active, off adds zero.", observable: "Fast-tier timing off vs on at one fixed green head recorded in verification evidence.", predicate: "Enabled exceeds disabled by less than 1% of span wall time, sampling starts only with an active span, and PROOF-11 proves non-gating failure.", method: "manual", notProven: "Fast-tier outside allowlist so manual; host variance not measured.", expectedOnBase: "unknown", requiredForMerge: false}
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "Default values and invalid-field refusals.", observable: "`tests/behaviour/config-resolver.test.ts` over pure resolver/catalog.", predicate: "Exits 0: unset resolves false/1000/7/16777216; invalid type/domain refuses `config.value.invalid` at `resources.enabled|sampleIntervalMs|retentionDays|maxBytes` with zero work.", method: "test", notProven: "Operator overrides; proves defaults/grammar.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-01", establishes: "Off keeps worker path inert and byte-identical.", observable: "`tests/behaviour/harness-opencode-stream.test.ts` with doubles/snapshots.", predicate: "Exits 0: sampler start 0, append 0, no resource file, worker output byte-identical.", method: "test", notProven: "External files; observes resource paths/output.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-15", criterion: "AC-01", establishes: "Off keeps gate path inert and byte-identical.", observable: "`tests/behaviour/verify-gates-output.test.ts` over handlers/recorder.", predicate: "Exits 0: sampler start 0, append 0, no resource file, gate output byte-identical.", method: "test", notProven: "External files; observes resource paths/output.", test: "TC-13", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-02", establishes: "Worker span identity and `unclosed` unobserved end.", observable: "`tests/behaviour/harness-opencode-resume-stream.test.ts` with injected port/clock/sink.", predicate: "Exits 0: spawn/resume appends one span at start/end with change ref, available attempt/run/session, role/seat, harness kind, no pid/argv/env/transcript; unobserved end `unclosed` with no `endedAtMs`; within 4096 bytes.", method: "test", notProven: "Crash before boundary; no fabricated end.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-03", establishes: "Gate commands record gate and child step spans.", observable: "`tests/behaviour/verify-gates-lifecycle.test.ts` with injected runner/clock/sink.", predicate: "Exits 0: verify gates, gate-run, quality-gates record gate plus child per declared step with identity/ref/head/tier/step id/start/end, no raw argv; outcomes unchanged.", method: "test", notProven: "External orchestrator; exercises production logic via injected runner.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-03", establishes: "Tier/battery entries record gate/step spans, no raw argv.", observable: "`tests/gate/battery-durations-run.test.ts` with injected runner/clock/sink.", predicate: "Exits 0: entries record gate plus child per declared step with identity/ref/head/tier/step id/start/end and zero raw argv; off output/exit unchanged.", method: "test", notProven: "Live battery duration; uses injected runners.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-04", establishes: "Unique overlap joins, multi-overlap shared no value.", observable: "`tests/behaviour/telemetry-attribution.test.ts` over synthetic samples/spans.", predicate: "Exits 0: sampling at `sampleIntervalMs` records CPU delta and memory bytes; unique overlap sums into one span; multi-overlap marks affected spans `shared` with no per-span value.", method: "test", notProven: "Different workload; pure join over synthetic samples.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-05", establishes: "Coverage none/unknown, zero, partial, shared.", observable: "`tests/behaviour/telemetry-timing.test.ts` over seeded fixtures.", predicate: "Exits 0: empty yields `none`/`unknown`/absent; measured zero yields `zero` with zero facts; gap/incomplete yield `partial`; overlap yields `shared` with no per-span value.", method: "test", notProven: "Live unsampled interval; fixtures prove table.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-06", establishes: "Bounded additive `resources` metrics section.", observable: "`tests/behaviour/metrics-report.test.ts` driving real command with injected sink/clock/window.", predicate: "Exits 0: tenth `resources` key for ref/window with span rows (facts, coverage/status, counted omissions/truncation up to 50), absent state with `resource.sink-missing`/`resource.sink-damaged`, no zero for unknown, digest block matches.", method: "test", notProven: "External consumer; covers machine/human output.", test: "TC-08", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-09", criterion: "AC-07", establishes: "Sink bounds, modes and retention/maxBytes retirement.", observable: "`tests/behaviour/telemetry-storage-growth.test.ts` over temp state root.", predicate: "Exits 0: path `<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`, modes 0700/0600, oversize refused/bounded at 4096, `retentionDays` expiry retires old records, `maxBytes` retires oldest with counted truncation.", method: "test", notProven: "Non-POSIX modes; asserts on test platform.", test: "TC-09", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-10", criterion: "AC-07", establishes: "Zero privacy canary survivors.", observable: "`tests/behaviour/telemetry-privacy.test.ts` planting canaries in inputs.", predicate: "Exits 0: zero canary survivors in sink bytes, report payload and human output; no pid/argv/env/prompt/transcript/credential keys.", method: "test", notProven: "Unplanted secrets; canaries cover added surfaces.", test: "TC-10", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-11", criterion: "AC-08", establishes: "Failures never change outcomes or ledger/capsule bytes.", observable: "`tests/behaviour/state-service-telemetry.test.ts` over temp ledger/capsule with failing seams.", predicate: "Exits 0: outcome/exit/output match baseline under append failure, sampler failure and thrown errors; ledger/capsule files byte-identical before/after.", method: "test", notProven: "Unrelated writers; snapshots seeded files.", test: "TC-11", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-12", criterion: "AC-08", establishes: "Existing worker/gate/telemetry suites stay green.", observable: "Exit status of six named suites under one command.", predicate: "`cmd-existing-suite` exits 0 with no skipped test over harness-opencode-stream, verify-gates-lifecycle, verify-gates-corpus, harness-telemetry-privacy, telemetry-privacy and state-service-telemetry.", method: "command", notProven: "Complete aggregate suite; PH-06 gate covers rest.", command: {cite: "cmd-existing-suite"}, expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-13", criterion: "AC-09", establishes: "Ten reconciled pages/pins state contract, phrases preserved.", observable: "`tests/checks/doc-conformance.test.ts` and `reference-behavior.test.ts` over ten pages.", predicate: "Exits 0: ten pages state defaults, records, join/coverage, sink bounds/retention/privacy, spans, tenth metrics section and 158 keys while pinned phrases hold.", method: "test", notProven: "Prose outside pins; pins and reviewer cover statements.", test: "TC-12", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-14", criterion: "AC-10", establishes: "Enabled overhead below 1%, active-only sampling, off adds zero.", observable: "Fast-tier off vs on timing at one fixed green head recorded in evidence.", predicate: "Enabled exceeds disabled by less than 1% of span wall time, sampling starts only with active span, and PROOF-11 proves non-gating failure.", method: "manual", notProven: "Fast-tier outside allowlist so manual; host variance not measured.", expectedOnBase: "unknown", requiredForMerge: false}
   tests:
     - {id: "TC-01", path: "tests/behaviour/config-resolver.test.ts", case: "defaults false/1000/7/16777216; invalid fields refuse config.value.invalid before work"}
     - {id: "TC-02", path: "tests/behaviour/harness-opencode-stream.test.ts", case: "off: worker starts no sampler, appends/creates nothing, output byte-identical"}
-    - {id: "TC-03", path: "tests/behaviour/harness-opencode-resume-stream.test.ts", case: "spawn/resume records one bounded span, existing refs, no pid/argv/env; unobserved end unclosed, no endedAtMs"}
-    - {id: "TC-04", path: "tests/behaviour/verify-gates-lifecycle.test.ts", case: "three gate paths record gate span plus child per declared step with identity/ref/head/tier/step id, no raw argv"}
-    - {id: "TC-05", path: "tests/gate/battery-durations-run.test.ts", case: "tier/battery entries record gate and child spans, no raw argv; off output/exit unchanged"}
-    - {id: "TC-06", path: "tests/behaviour/telemetry-attribution.test.ts", case: "sampler CPU/memory at sampleIntervalMs; unique overlap sums, multi-overlap shared with no value"}
+    - {id: "TC-03", path: "tests/behaviour/harness-opencode-resume-stream.test.ts", case: "spawn/resume records bounded span, existing refs, no pid/argv/env; unobserved end unclosed no endedAtMs"}
+    - {id: "TC-04", path: "tests/behaviour/verify-gates-lifecycle.test.ts", case: "three gate paths record gate plus child per declared step, identity/ref/head/tier/step id, no raw argv"}
+    - {id: "TC-05", path: "tests/gate/battery-durations-run.test.ts", case: "tier/battery entries record gate/child spans, no raw argv; off output/exit unchanged"}
+    - {id: "TC-06", path: "tests/behaviour/telemetry-attribution.test.ts", case: "CPU/memory at sampleIntervalMs; unique overlap sums, multi-overlap shared no value"}
     - {id: "TC-07", path: "tests/behaviour/telemetry-timing.test.ts", case: "empty none/unknown; zero yields zero; gap/incomplete partial; overlap shared"}
-    - {id: "TC-08", path: "tests/behaviour/metrics-report.test.ts", case: "tenth resources section with facts, coverage, counted omissions/truncation, classified absence, never zero, digest block"}
-    - {id: "TC-09", path: "tests/behaviour/telemetry-storage-growth.test.ts", case: "sink outside ledger/change folder, 0700/0600, 4096 cap, retentionDays/maxBytes retirement with counted truncation"}
-    - {id: "TC-10", path: "tests/behaviour/telemetry-privacy.test.ts", case: "canaries in argv/pid/prompt/transcript/env/credential have zero survivors in sink/report/output"}
-    - {id: "TC-11", path: "tests/behaviour/state-service-telemetry.test.ts", case: "append/sampler/throw failures keep outcomes, exit and output; ledger/capsule snapshots identical"}
-    - {id: "TC-12", path: "tests/checks/doc-conformance.test.ts", case: "ten pages state defaults, records, join/coverage, sink, spans, tenth key and 158 keys preserving pins; reference-behavior agrees"}
+    - {id: "TC-08", path: "tests/behaviour/metrics-report.test.ts", case: "tenth resources section facts/coverage/counted omissions/absence never zero; digest block"}
+    - {id: "TC-09", path: "tests/behaviour/telemetry-storage-growth.test.ts", case: "sink outside ledger/change folder, 0700/0600, 4096 cap, retention/maxBytes retirement counted"}
+    - {id: "TC-10", path: "tests/behaviour/telemetry-privacy.test.ts", case: "canaries in argv/pid/prompt/transcript/env/credential have zero survivors"}
+    - {id: "TC-11", path: "tests/behaviour/state-service-telemetry.test.ts", case: "append/sampler/throw failures keep outcomes/exit/output; ledger/capsule snapshots identical"}
+    - {id: "TC-12", path: "tests/checks/doc-conformance.test.ts", case: "ten pages state defaults/records/join/coverage/sink/spans/tenth key/158 keys preserving pins; reference-behavior agrees"}
     - {id: "TC-13", path: "tests/behaviour/verify-gates-output.test.ts", case: "off: gate starts no sampler, appends/creates nothing, output byte-identical"}
 work:
   phases:
     - id: "PH-01"
       title: "Define resource accounting contracts and configuration"
-      goal: "Add resources config, contracts, pure validation, join/coverage, report builder and changeset (AC-01, AC-04, AC-05)."
+      goal: "Add resources config, contracts, pure join/coverage, report builder and changeset (AC-01, AC-04, AC-05)."
       criteria: ["AC-01", "AC-04", "AC-05"]
       paths:
         - {path: "packages/core/src/contracts/resources.ts", edit: "add"}
@@ -167,13 +167,13 @@ work:
         - "tests/behaviour/telemetry-timing.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Create `.changeset/gh-593-opt-in-resource-accounting-minor.md` naming core, adapters, cli, mcp, opencode minor with testkit absent; add `contracts/resources.ts` with both schema ids, vocabularies, 4096/50 constants, directory/file names and types via contracts index."
+          action: "Create five-package minor changeset (core, adapters, cli, mcp, opencode; testkit absent) and `contracts/resources.ts` with schema ids, vocabularies, 4096/50 constants, names, absence reasons and types via contracts index."
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-01-S02"
-          action: "Add typed `resources` branch to catalog/defaults false/1000/7/16777216; implement `domain/resources.ts` `resolveResourceConfig` (invalid `config.value.invalid` at `resources.<field>`), record builders, overlap attribution, coverage classification and report builder; export via domain/core indexes."
+          action: "Add catalog/defaults `resources` branch false/1000/7/16777216; implement `domain/resources.ts` validation (`config.value.invalid` at `resources.<field>`), record builders, overlap attribution, coverage classification and report builder; export via indexes."
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-01-S03"
-          action: "Add resource cases to config-resolver, telemetry-attribution and telemetry-timing suites for defaults/refusals, unique/shared synthetic join and empty/zero/gap/incomplete/overlap coverage fixtures; tests stay hermetic."
+          action: "Add resource cases to config-resolver, telemetry-attribution and telemetry-timing suites for defaults/refusals, unique/shared join and empty/zero/gap/incomplete/overlap coverage fixtures."
           verify: [{cite: "cmd-resource-config"}, {cite: "cmd-resource-join"}, {cite: "cmd-resource-coverage"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-resource-config"}, {cite: "cmd-resource-join"}, {cite: "cmd-resource-coverage"}, {cite: "cmd-typecheck"}]
       dependsOn: []
@@ -182,7 +182,7 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Implement resource sink sampler and worker spans"
-      goal: "Implement host sink, sampler, opt-in worker decorator and sink/privacy/worker/off/failure cases (AC-01, AC-02, AC-07, AC-08)."
+      goal: "Implement host sink, sampler, worker decorator and sink/privacy/worker/off/failure cases (AC-01, AC-02, AC-07, AC-08)."
       criteria: ["AC-01", "AC-02", "AC-07", "AC-08"]
       paths:
         - {path: "packages/adapters/src/host/resource-accounting-store.ts", edit: "add"}
@@ -197,10 +197,10 @@ work:
         - "tests/behaviour/state-service-telemetry.test.ts"
       steps:
         - id: "PH-02-S01"
-          action: "Add `resource-accounting-store.ts` at host-local path with 0700/0600, 4096 cap, retentionDays/maxBytes retirement, counted truncation, malformed-line tolerance and classified absence; add `resource-sampler.ts` over injected host facts at sampleIntervalMs; add `resource-worker-spans.ts` decorating port/clock for bounded spans and `unclosed`; export via host index."
+          action: "Add host-local store (0700/0600, 4096 cap, retention/maxBytes retirement, counted truncation, malformed-line tolerance, classified absence), sampler over injected host facts, and worker decorator for bounded spans/`unclosed`; export via host index."
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-02-S02"
-          action: "Guard by `resolveResourceConfig`: off starts no sampler, appends/creates nothing; invalid refuses before work; failures caught non-gating preserving outcome, ledger and capsule bytes. Add resource cases to sink growth, privacy, resume-stream, opencode-stream, verify-gates-output and state-service-telemetry suites with temp roots."
+          action: "Guard by `resolveResourceConfig`: off inactive; invalid refuses before work; failures caught non-gating preserving outcome/ledger/capsule. Add resource cases to sink growth, privacy, resume-stream, opencode-stream, verify-gates-output and state-service-telemetry suites."
           verify: [{cite: "cmd-resource-sink"}, {cite: "cmd-resource-privacy"}, {cite: "cmd-resource-worker"}, {cite: "cmd-resource-off-worker"}, {cite: "cmd-resource-off-gate"}, {cite: "cmd-resource-failure"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-resource-sink"}, {cite: "cmd-resource-privacy"}, {cite: "cmd-resource-worker"}, {cite: "cmd-resource-off-worker"}, {cite: "cmd-resource-off-gate"}, {cite: "cmd-resource-failure"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-01"]
@@ -221,13 +221,13 @@ work:
         - "tests/gate/battery-durations-run.test.ts"
       steps:
         - id: "PH-03-S01"
-          action: "Add optional non-gating recorder seam to `GateRunPorts` and `VerifyGatesCommandRuntime`: gate span plus child per declared step with identity/ref/head/tier/parent/step/start/end/status, no raw argv; failure swallowed, outcomes unchanged."
+          action: "Add optional non-gating recorder seam to `GateRunPorts` and `VerifyGatesCommandRuntime`: gate plus child per declared step with identity/ref/head/tier/parent/step/start/end/status, no raw argv; failure swallowed."
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-03-S02"
-          action: "Add `scripts/gate/resource-spans.ts` reading resources config and recording gate/step spans; wire tier and battery-durations entries with injected runner/clock/sink; off starts no sampler, output/exit byte-identical."
+          action: "Add `scripts/gate/resource-spans.ts` reading resources config; wire tier and battery-durations entries with injected runner/clock/sink; off starts no sampler, output/exit byte-identical."
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-03-S03"
-          action: "Add resource cases to verify-gates-lifecycle (three gate paths) and battery-durations-run (tier/battery) for declared-step spans, identity, no raw argv, off output and non-gating failure."
+          action: "Add resource cases to verify-gates-lifecycle and battery-durations-run for declared-step spans, identity, no raw argv, off output and non-gating failure."
           verify: [{cite: "cmd-resource-gate"}, {cite: "cmd-resource-script"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-resource-gate"}, {cite: "cmd-resource-script"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-02"]
@@ -236,7 +236,7 @@ work:
         nextInputs: []
     - id: "PH-04"
       title: "Expose resources in metrics and composition"
-      goal: "Add tenth metrics resources key/digest, opt-in composition and metrics/config/inventory pins (AC-01, AC-03, AC-06, AC-08)."
+      goal: "Add metrics resources key/digest, opt-in composition and metrics/config/inventory pins (AC-01, AC-03, AC-06, AC-08)."
       criteria: ["AC-01", "AC-03", "AC-06", "AC-08"]
       paths:
         - "packages/core/src/contracts/metrics.ts"
@@ -254,13 +254,13 @@ work:
         - "tests/structure/config-contract.test.ts"
       steps:
         - id: "PH-04-S01"
-          action: "Append `resources` after `truncated` in `METRICS_DATA_KEYS`; add bounded type/read seam in contracts/metrics, fold into domain/metrics and render digest block in metrics-text with spans, facts, coverage, omissions/truncation and classified absence, never zero, capped at 50 rows/65536 bytes."
+          action: "Append `resources` after `truncated` in `METRICS_DATA_KEYS`; add bounded type/read seam, fold into domain/metrics and render digest block with spans/facts/coverage/omissions/absence never zero, capped 50 rows/65536 bytes."
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-04-S02"
-          action: "Wire `edge.ts`/`production.ts` to resolve resources before work, inject opt-in sink/sampler/worker decorator/gate recorder only when enabled, and give metrics the resource seam; off creates nothing; invalid refuses before work; absence classified."
+          action: "Wire `edge.ts`/`production.ts` to resolve resources before work and inject opt-in sink/sampler/decorator/gate recorder only when enabled; give metrics resource seam; off creates nothing, invalid refuses, absence classified."
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-04-S03"
-          action: "Add resource cases to metrics-report over present/missing/damaged sinks with injected sink/clock/window; update metrics-report, metrics-contract, metrics harness, v1-contract-inventory, content-inventory, inventory.json, contract-baseline and config-contract for tenth key, 158 keys and new sources/exports."
+          action: "Add resource cases to metrics-report over present/missing/damaged sinks; update metrics-report, metrics-contract, metrics harness, v1-contract-inventory, content-inventory, inventory.json, contract-baseline and config-contract for tenth key, 158 keys and new files/exports."
           verify: [{cite: "cmd-resource-metrics"}, {cite: "cmd-metrics"}, {cite: "cmd-pins"}, {cite: "cmd-existing-suite"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-resource-metrics"}, {cite: "cmd-metrics"}, {cite: "cmd-pins"}, {cite: "cmd-existing-suite"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-03"]
@@ -269,7 +269,7 @@ work:
         nextInputs: []
     - id: "PH-05"
       title: "Reconcile resource accounting spec pages"
-      goal: "Reconcile ten pages and doc/reference pins for resources config, records, join/coverage, sink, spans, metrics and 158 keys (AC-09)."
+      goal: "Reconcile ten pages and doc/reference pins for resources contract and 158 keys (AC-09)."
       criteria: ["AC-09"]
       paths:
         - "doc/spec/features/feature-state-layer.md"
@@ -286,7 +286,7 @@ work:
         - "tests/structure/reference-behavior.test.ts"
       steps:
         - id: "PH-05-S01"
-          action: "Reconcile ten pages: host-local JSONL outside ledger/archive/change folder with 0700/0600/4096/retirement; aggregate-only privacy; worker spans with existing refs and no pid/argv/env/prompt/transcript; gate/step spans; liveness/supervise shape keeps no CPU field; metrics tenth key; config defaults and 158 keys; preserve pins, update dates/related changes."
+          action: "Reconcile ten pages for host-local JSONL bounds/retention/privacy, aggregate-only privacy, worker/gate/step spans with existing refs and no raw payload, liveness/supervise no CPU field, tenth metrics section and config defaults/158 keys; preserve pins, update dates."
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-05-S02"
           action: "Extend doc-conformance with resource pins, move 154 to 158 and nine to ten metrics pins; update reference-behavior count to 158; run doc/reference suites and typecheck."
@@ -299,41 +299,29 @@ work:
       executor: "doc-syncer"
     - id: "PH-06"
       title: "Verify proofs boundary and aggregate gate"
-      goal: "Verify proofs, overhead evidence, boundaries and docs, then aggregate gate last (AC-01..AC-10)."
+      goal: "Verify proofs, overhead, boundaries and docs, then aggregate gate last (AC-01..AC-10)."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06", "AC-07", "AC-08", "AC-09", "AC-10"]
       paths:
-        - {path: "packages/core/src/contracts/resources.ts", access: "read"}
-        - {path: "packages/core/src/domain/resources.ts", access: "read"}
-        - {path: "packages/adapters/src/host/resource-accounting-store.ts", access: "read"}
-        - {path: "packages/adapters/src/host/resource-sampler.ts", access: "read"}
-        - {path: "packages/adapters/src/host/resource-worker-spans.ts", access: "read"}
-        - {path: "scripts/gate/resource-spans.ts", access: "read"}
-        - {path: "tests/checks/doc-conformance.test.ts", access: "read"}
-        - {path: "tests/structure/reference-behavior.test.ts", access: "read"}
         - {path: ".changeset/gh-593-opt-in-resource-accounting-minor.md", access: "read"}
+        - {path: "package.json", access: "read"}
+        - {path: ".jaiship/config.yaml", access: "read"}
         - {path: "doc/spec/features/feature-state-layer.md", access: "read"}
         - {path: "doc/spec/features/feature-metrics.md", access: "read"}
         - {path: "doc/spec/features/feature-config-layer.md", access: "read"}
-        - {path: "package.json", access: "read"}
-        - {path: ".jaiship/config.yaml", access: "read"}
-        - {path: "tests/behaviour/config-resolver.test.ts", access: "read"}
-        - {path: "tests/behaviour/harness-opencode-stream.test.ts", access: "read"}
-        - {path: "tests/behaviour/harness-opencode-resume-stream.test.ts", access: "read"}
-        - {path: "tests/behaviour/verify-gates-lifecycle.test.ts", access: "read"}
-        - {path: "tests/behaviour/verify-gates-output.test.ts", access: "read"}
-        - {path: "tests/behaviour/telemetry-attribution.test.ts", access: "read"}
-        - {path: "tests/behaviour/telemetry-timing.test.ts", access: "read"}
-        - {path: "tests/behaviour/telemetry-storage-growth.test.ts", access: "read"}
-        - {path: "tests/behaviour/telemetry-privacy.test.ts", access: "read"}
-        - {path: "tests/behaviour/state-service-telemetry.test.ts", access: "read"}
-        - {path: "tests/behaviour/metrics-report.test.ts", access: "read"}
-        - {path: "tests/gate/battery-durations-run.test.ts", access: "read"}
       steps:
         - id: "PH-06-S01"
-          action: "Run every cited proof command confirming exit 0/no skips and measure fast-tier off vs on at fixed head recording below-1% AC-10 manual evidence."
+          action: "Run every cited proof command confirming exit 0/no skips and measure fast-tier off vs on at fixed head recording below-1% AC-10 evidence."
+          paths:
+            - {path: ".changeset/gh-593-opt-in-resource-accounting-minor.md", access: "read"}
+            - {path: "package.json", access: "read"}
+            - {path: ".jaiship/config.yaml", access: "read"}
+            - {path: "doc/spec/features/feature-metrics.md", access: "read"}
           verify: [{cite: "cmd-resource-config"}, {cite: "cmd-resource-off-worker"}, {cite: "cmd-resource-off-gate"}, {cite: "cmd-resource-worker"}, {cite: "cmd-resource-gate"}, {cite: "cmd-resource-script"}, {cite: "cmd-resource-join"}, {cite: "cmd-resource-coverage"}, {cite: "cmd-resource-metrics"}, {cite: "cmd-resource-sink"}, {cite: "cmd-resource-privacy"}, {cite: "cmd-resource-failure"}, {cite: "cmd-metrics"}, {cite: "cmd-pins"}, {cite: "cmd-docs"}, {cite: "cmd-reference-behavior"}, {cite: "cmd-existing-suite"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}]
         - id: "PH-06-S02"
-          action: "Confirm changeset names core/adapters/cli/mcp/opencode minor with testkit absent; no record kind/schema/capsule/derived document/migration; failed recording leaves ledger/capsule bytes unchanged; protected config/opencode unchanged; ten pages reconciled; run aggregate gate last exit 0."
+          action: "Confirm changeset core/adapters/cli/mcp/opencode minor with testkit absent; no record kind/schema/capsule/derived document/migration; failed recording preserves ledger/capsule bytes; protected config/opencode unchanged; ten pages reconciled; aggregate gate exit 0."
+          paths:
+            - {path: "doc/spec/features/feature-state-layer.md", access: "read"}
+            - {path: "doc/spec/features/feature-config-layer.md", access: "read"}
           verify: [{cite: "cmd-docs"}, {cite: "cmd-reference-behavior"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-resource-config"}, {cite: "cmd-resource-off-worker"}, {cite: "cmd-resource-off-gate"}, {cite: "cmd-resource-worker"}, {cite: "cmd-resource-gate"}, {cite: "cmd-resource-script"}, {cite: "cmd-resource-join"}, {cite: "cmd-resource-coverage"}, {cite: "cmd-resource-metrics"}, {cite: "cmd-resource-sink"}, {cite: "cmd-resource-privacy"}, {cite: "cmd-resource-failure"}, {cite: "cmd-metrics"}, {cite: "cmd-pins"}, {cite: "cmd-docs"}, {cite: "cmd-reference-behavior"}, {cite: "cmd-existing-suite"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-05"]
@@ -453,6 +441,6 @@ flags:
   removed: []
   risks: []
 notes:
-  - {name: "resource-record-and-join-contract", readBy: ["coder", "doc-syncer", "readiness-reviewer", "reviewer", "pm"], text: "Config keys defaults false/1000/7/16777216; invalid type/domain refuses `config.value.invalid` at `resources.<field>` before work. Export `delivery.resource.span.v1`/`sample.v1`, `RESOURCE_RECORD_MAX_BYTES = 4096`, `RESOURCE_REPORT_MAX_SPANS = 50`, directory `resource-accounting`, file `resource-accounting.jsonl`, coverage/status vocabularies, absence `resource.sink-missing`/`resource.sink-damaged`. Sink `<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`, 0700/0600, one JSONL record per span/sample, oldest retirement for retentionDays/maxBytes with counted truncation, malformed lines skipped. Span fields include schemaVersion, spanId, kind worker/gate/gate-step, changeRef, optional attemptId/runId/sessionId/role/seat/harnessKind/gateId/headSha/tier/parentSpanId/stepId, startedAtMs, observed-only endedAtMs, status closed/unclosed; never pid/argv/env/prompt/transcript/diff/credential. Sample fields schemaVersion/intervalStartMs/intervalEndMs/cpuTimeDeltaMs/memoryUsedBytes; join/coverage per DEC-04; metrics tenth key after truncated bounded rows/omissions/absence never zero; digest bounded block."}
-  - {name: "scope-commands-writes-and-classification", readBy: ["pm", "coder", "readiness-reviewer", "reviewer"], text: "Declared work paths are final write paths; PH-06 read-only paths exist on base. Register new sources in inventory.json/content-inventory allowances, exports in v1-contract-inventory, 158 count in contract-baseline/config-contract/reference-behavior/doc-conformance. Changeset names exactly core/adapters/cli/mcp/opencode minor with testkit absent. `flags.active` empty for PM classification over declared paths: expected first-of-a-kind (adapters src), thin-coverage (package src), contract (contracts dir), irreversible (.changeset); no security/data/protected path, so no acceptance-author phase and owner irreversible gate is PM routing. Proof commands allowlisted bun test, pnpm typecheck, pnpm check:boundaries; aggregate gate `ts-aggregate`. Protected config/opencode unchanged."}
-  - {name: "doc-reconciliation-and-proof-posture", readBy: ["doc-syncer", "readiness-reviewer", "reviewer", "pm"], text: "PH-05 doc-syncer reconciles ten pages (state-layer, telemetry-v2, quality-gates-and-pr, verify-gates, harness-adapters, session-lifecycle-economics, supervise, metrics, config-layer, adapter-reference-behavior) preserving pinned phrases/TDR/front matter and updating dates. Resource cases in existing test files TC-01..TC-13 and doc-conformance TC-12 are red on base; PROOF-12 existing-suite green; AC-10 PROOF-14 manual requiredForMerge false because fast-tier is outside allowlist while PROOF-11 proves non-gating failure; no acceptance tests (no security/data flag)."}
+  - {name: "resource-record-and-join-contract", readBy: ["coder", "doc-syncer", "readiness-reviewer", "reviewer", "pm"], text: "Config keys defaults false/1000/7/16777216; invalid type/domain refuses `config.value.invalid` at `resources.<field>`. Export `delivery.resource.span.v1`/`sample.v1`, `RESOURCE_RECORD_MAX_BYTES = 4096`, `RESOURCE_REPORT_MAX_SPANS = 50`, directory `resource-accounting`, file `resource-accounting.jsonl`, coverage/status vocabularies, absence reasons. Sink `<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`, 0700/0600, one JSONL record per span/sample, oldest retirement with counted truncation, malformed lines skipped. Span fields: schemaVersion, spanId, kind worker/gate/gate-step, changeRef, optional attemptId/runId/sessionId/role/seat/harnessKind/gateId/headSha/tier/parentSpanId/stepId, startedAtMs, observed-only endedAtMs, status closed/unclosed; never pid/argv/env/prompt/transcript/diff/credential. Samples: schemaVersion, intervalStartMs, intervalEndMs, cpuTimeDeltaMs, memoryUsedBytes; join/coverage per DEC-04; metrics tenth key bounded rows/omissions/absence never zero; digest block."}
+  - {name: "scope-commands-writes-and-classification", readBy: ["pm", "coder", "readiness-reviewer", "reviewer"], text: "Declared work paths are final write paths. Register new sources in inventory.json/content-inventory, exports in v1-contract-inventory, 158 count in contract-baseline/config-contract/reference-behavior/doc-conformance. Changeset names exactly core/adapters/cli/mcp/opencode minor with testkit absent. `flags.active` empty for PM classification over declared paths: expected first-of-a-kind (adapters src), thin-coverage (package src), contract (contracts dir), irreversible (.changeset); no security/data/protected path, no acceptance-author phase, owner irreversible gate is PM routing. Proof commands allowlisted bun test, pnpm typecheck, pnpm check:boundaries; aggregate gate `ts-aggregate`. Protected config/opencode unchanged."}
+  - {name: "doc-reconciliation-and-proof-posture", readBy: ["doc-syncer", "readiness-reviewer", "reviewer", "pm"], text: "PH-05 doc-syncer reconciles ten pages (state-layer, telemetry-v2, quality-gates-and-pr, verify-gates, harness-adapters, session-lifecycle-economics, supervise, metrics, config-layer, adapter-reference-behavior) preserving pins/TDR/front matter and updating dates. Resource cases in existing test files TC-01..TC-13 and doc-conformance TC-12 are red on base; PROOF-12 existing-suite green; AC-10 PROOF-14 manual requiredForMerge false because fast-tier is outside allowlist while PROOF-11 proves non-gating failure; no acceptance tests (no security/data flag)."}
