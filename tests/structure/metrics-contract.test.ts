@@ -56,7 +56,7 @@ describe("TC-METRICS-005 one payload identity declared as contract data", () => 
     expect([...METRICS_DATA_KEYS]).not.toContain("schemaVersion");
   });
 
-  test("the data key set is exactly the nine declared members in order", () => {
+  test("the data key set is exactly the ten declared members in order", () => {
     expect([...METRICS_DATA_KEYS]).toEqual([
       "ref",
       "window",
@@ -67,7 +67,9 @@ describe("TC-METRICS-005 one payload identity declared as contract data", () => 
       "comparisons",
       "omitted",
       "truncated",
+      "resources",
     ]);
+    expect(METRICS_DATA_KEYS[METRICS_DATA_KEYS.length - 1]).toBe("resources");
   });
 
   test("the identity literal lives in the contract file only once", () => {

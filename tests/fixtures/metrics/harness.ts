@@ -20,6 +20,7 @@ import type {
   MetricsCommandRuntime,
   StateStorePort,
 } from "../../../packages/core/src/contracts/index";
+import type { MetricsResourcesRead } from "../../../packages/core/src/contracts/metrics";
 import { bufferSink, type CliStreams, SYNTHETIC_BRAND } from "../../golden/helpers";
 import { makeIdentity, openStore } from "../state/harness";
 
@@ -119,6 +120,8 @@ export type MetricsFixture = {
   readonly project: MemoryProjectFs;
   readonly reads: MetricsReadLog;
   readonly nowMs: number;
+  readonly resources: MetricsResourcesRead;
+  setResources(read: MetricsResourcesRead): void;
   setNow(nowMs: number): void;
   setActiveRef(ref: string | null): void;
   setConfig(text: string): void;
@@ -135,7 +138,22 @@ export type MetricsFixtureOptions = {
   readonly nowMs?: number;
   readonly activeRef?: string | null;
   readonly configurationDirectoryName?: string;
+  readonly readResources?: MetricsResourcesRead;
 };
+
+/** The classified absent read a missing host-local sink yields (never zero). */
+export const missingResourceRead = (): MetricsResourcesRead => ({
+  ok: false,
+  reason: "resource.sink-missing",
+  damagedLines: 0,
+});
+
+/** The classified absent read a wholly damaged host-local sink yields. */
+export const damagedResourceRead = (damagedLines = 1): MetricsResourcesRead => ({
+  ok: false,
+  reason: "resource.sink-damaged",
+  damagedLines,
+});
 
 /** Create one fixture: a temp store, an empty project tree, and the clock. */
 export const makeMetricsFixture = (options: MetricsFixtureOptions = {}): MetricsFixture => {
@@ -146,6 +164,7 @@ export const makeMetricsFixture = (options: MetricsFixtureOptions = {}): Metrics
   const reads: MetricsReadLog = { storeReads, documentReads: [], documentProbes: [] };
   const project = makeMemoryProjectFs(root);
   let nowMs = options.nowMs ?? METRICS_NOW_MS;
+  let resourcesRead: MetricsResourcesRead = options.readResources ?? missingResourceRead();
   const localContextPath = `${root}/.ai/local/pm-context.yaml`;
   const configurationDirectoryName = options.configurationDirectoryName ?? ".example-product";
 
@@ -183,6 +202,7 @@ export const makeMetricsFixture = (options: MetricsFixtureOptions = {}): Metrics
     platform: "linux",
     homeDirectory: `${root}/home`,
     environment: {},
+    readResources: () => resourcesRead,
   });
 
   const snapshot = (): string =>
@@ -204,6 +224,12 @@ export const makeMetricsFixture = (options: MetricsFixtureOptions = {}): Metrics
     reads,
     get nowMs() {
       return nowMs;
+    },
+    get resources() {
+      return resourcesRead;
+    },
+    setResources: (read: MetricsResourcesRead) => {
+      resourcesRead = read;
     },
     setNow: (value: number) => {
       nowMs = value;

@@ -192,5 +192,12 @@
     }
   ],
   "omitted": 0,
-  "truncated": false
+  "truncated": false,
+  "resources": {
+    "state": "absent",
+    "ref": "GH-299",
+    "reason": "resource.sink-missing",
+    "omitted": 0,
+    "omissions": []
+  }
 }

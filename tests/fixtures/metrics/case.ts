@@ -46,6 +46,7 @@ export type MetricsCaseOptions = {
   readonly ci?: readonly CiObservationInput[];
   readonly evidence?: readonly EvidenceInput[];
   readonly nowMs?: number;
+  readonly resources?: import("../../../packages/core/src/contracts/metrics").MetricsResourcesRead;
 };
 
 /** The committed log a full case renders by default: three consumed rows plus the fourth. */
@@ -92,6 +93,7 @@ export const makeMetricsCase = (options: MetricsCaseOptions = {}): MetricsFixtur
     label: options.label ?? "case",
     activeRef: options.activeRef === undefined ? METRICS_REF : options.activeRef,
     ...(options.nowMs === undefined ? {} : { nowMs: options.nowMs }),
+    ...(options.resources === undefined ? {} : { readResources: options.resources }),
   });
   if (options.omitConfig !== true) {
     fixture.setConfig(options.config ?? burnRateConfig(options.configInput ?? {}));
@@ -150,5 +152,6 @@ export const foldInputFor = (fixture: MetricsFixture): MetricsFoldInput => {
     baseline,
     node,
     corpus,
+    resources: fixture.resources,
   };
 };

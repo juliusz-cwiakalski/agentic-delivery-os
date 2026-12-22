@@ -6423,6 +6423,7 @@
       "MetricsReadSeams",
       "MetricsReport",
       "MetricsReportRequest",
+      "MetricsResourcesRead",
       "MetricsSample",
       "MetricsStateOutcome",
       "MetricsStateRead",
