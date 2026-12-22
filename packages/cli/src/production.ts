@@ -3348,7 +3348,9 @@ export const createLaneFilePreservation = (deps: {
     !value.startsWith("-") &&
     !value.includes("\\") &&
     !value.includes("\0") &&
-    !value.split("/").some((segment) => segment.length === 0 || segment === "." || segment === "..");
+    !value
+      .split("/")
+      .some((segment) => segment.length === 0 || segment === "." || segment === "..");
   return async (input) => {
     try {
       const listing = await deps.git.readUncommittedWorktreeEntries({ path: input.worktreePath });
