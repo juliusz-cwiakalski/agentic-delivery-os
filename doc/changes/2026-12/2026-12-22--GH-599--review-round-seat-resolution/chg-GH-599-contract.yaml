@@ -412,7 +412,7 @@ work:
     - {path: "tests/checks/provider-profile-hermetic.test.ts", reason: "References delivered identifier createProfileEvent from packages/core/src/provider/profile.ts; the change is additive and keeps that identifier and its contract unchanged, so this file needs no edit."}
     - {path: "tests/fixtures/provider/profile/selection/fixtures.ts", reason: "References delivered identifier ProfileHeuristicPolicy from packages/core/src/provider/profile.ts; the change is additive and keeps that identifier and its contract unchanged, so this file needs no edit."}
 flags:
-  active: ["thin-coverage"]
+  active: ["thin-coverage", "protected-path"]
   removed: []
   risks: []
 notes:
