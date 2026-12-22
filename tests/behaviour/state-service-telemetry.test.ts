@@ -4,9 +4,41 @@
  * the same five facts land in the append-only host-local telemetry artifact.
  */
 import { describe, expect, test } from "bun:test";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { createOpencodeSession } from "../../packages/adapters/src/harness/index";
+import {
+  createNodeResourceAccountingStore,
+  createResourceSampler,
+  guardResourceWorkerSpans,
+  type ResourceSpanSink,
+} from "../../packages/adapters/src/host/index";
 import { startOutboxDrain } from "../../packages/core/src/app/outbox-drainer";
 import type { AsyncEffectIntent } from "../../packages/core/src/contracts/index";
+import { buildResourceSpanRecord } from "../../packages/core/src/domain/resources";
 import { buildRecord } from "../../packages/core/src/state/ledger";
+import {
+  assembleLiveness,
+  classifier,
+  createFakeCredentialPort,
+  createFakeStreamStarter,
+  declaredBuildEnvironment,
+  type FakeStreamStarter,
+  FIXED_NOW,
+  HARNESS_COMMAND,
+  LIST_ARGS,
+  RESUME_ARGS,
+  SPAWN_ARGS,
+  SPAWN_ENV_DESCRIPTOR,
+} from "../fixtures/harness/harness-io";
 import {
   buildServiceBackend,
   createMemoryEdge,
@@ -230,4 +262,184 @@ describe("PH-05 an intent enqueued after the service starts drains without a res
       await loop.whenIdle();
     }
   });
+});
+
+/* ---------------- GH-593 TC-11 resource failures stay non-gating ---------- */
+
+describe("GH-593 TC-11 resource sink and sampler failures never change outcomes", () => {
+  const WORK_ITEM_REF = "GH-593";
+  const SESSION_ID = "ses_resource_failure";
+  const stepStart = (sessionID: string): string =>
+    JSON.stringify({ type: "step_start", timestamp: 1, sessionID, part: { type: "step-start" } });
+  const stepFinish = (sessionID: string): string =>
+    JSON.stringify({
+      type: "step_finish",
+      timestamp: 3,
+      sessionID,
+      part: { type: "step-finish", reason: "stop" },
+    });
+  const makePort = (fake: FakeStreamStarter) =>
+    createOpencodeSession({
+      command: HARNESS_COMMAND,
+      runner: async () => ({ stdout: "", stderr: "", status: 0, timedOut: false }),
+      starter: fake.starter,
+      buildEnvironment: declaredBuildEnvironment(createFakeCredentialPort()),
+      classify: classifier,
+      assembleLiveness,
+      now: () => FIXED_NOW,
+      spawnArgs: SPAWN_ARGS,
+      resumeArgs: RESUME_ARGS,
+      listArgs: LIST_ARGS,
+    });
+  const spawnInput = () => ({
+    workItemRef: WORK_ITEM_REF,
+    prompt: "worker prompt",
+    descriptor: SPAWN_ENV_DESCRIPTOR,
+  });
+
+  test("failing append and sampler seams keep worker output identical and ledger/capsule bytes unchanged", async () => {
+    mkdirSync(join(process.cwd(), "tmp/tmpdir"), { recursive: true });
+    const root = mkdtempSync(join(process.cwd(), "tmp/tmpdir/gh593-failure-"));
+    try {
+      const ledgerFile = join(root, "ledger.jsonl");
+      const capsuleFile = join(root, "events.jsonl");
+      writeFileSync(ledgerFile, '{"ledger":"seeded"}\n', "utf8");
+      writeFileSync(capsuleFile, '{"capsule":"seeded"}\n', "utf8");
+      const ledgerBefore = readFileSync(ledgerFile, "utf8");
+      const capsuleBefore = readFileSync(capsuleFile, "utf8");
+
+      const baselineFake = createFakeStreamStarter({
+        lines: [stepStart(SESSION_ID), stepFinish(SESSION_ID)],
+        autoEnd: true,
+      });
+      const baselinePort = makePort(baselineFake);
+      const baselineSpawn = await baselinePort.spawn(spawnInput());
+      expect(baselineSpawn.ok).toBe(true);
+      if (!baselineSpawn.ok) return;
+      const baselineCollect = await baselinePort.collect({ handle: baselineSpawn.value });
+      const baselineOutput = JSON.stringify({
+        spawn: baselineSpawn.value,
+        collect: baselineCollect,
+        invocations: baselineFake.invocations.map((entry) => ({
+          file: entry.file,
+          args: entry.args,
+        })),
+      });
+
+      const failingFake = createFakeStreamStarter({
+        lines: [stepStart(SESSION_ID), stepFinish(SESSION_ID)],
+        autoEnd: true,
+      });
+      const failingPort = makePort(failingFake);
+      const failingSink: ResourceSpanSink = {
+        append: () => {
+          throw new Error("resource sink append failed");
+        },
+      };
+      let tick = 1000;
+      const guard = guardResourceWorkerSpans(
+        failingPort,
+        { resources: { enabled: true } },
+        {
+          sink: failingSink,
+          nowMs: () => {
+            tick += 250;
+            return tick;
+          },
+          sampler: {
+            beginSpan: () => {
+              throw new Error("sampler begin failed");
+            },
+            endSpan: () => {
+              throw new Error("sampler end failed");
+            },
+          },
+        },
+      );
+      expect(guard.ok).toBe(true);
+      if (!guard.ok || !guard.active) return;
+      const spawn = await guard.port.spawn(spawnInput());
+      expect(spawn.ok).toBe(true);
+      if (!spawn.ok) return;
+      const collect = await guard.port.collect({ handle: spawn.value });
+      const guardedOutput = JSON.stringify({
+        spawn: spawn.value,
+        collect,
+        invocations: failingFake.invocations.map((entry) => ({
+          file: entry.file,
+          args: entry.args,
+        })),
+      });
+      expect(guardedOutput).toBe(baselineOutput);
+      expect(readFileSync(ledgerFile, "utf8")).toBe(ledgerBefore);
+      expect(readFileSync(capsuleFile, "utf8")).toBe(capsuleBefore);
+      expect(existsSync(join(root, "resource-accounting"))).toBe(false);
+      expect(readdirSync(root).sort()).toEqual(["events.jsonl", "ledger.jsonl"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  test("sampler host-fact, append and store failures are swallowed and counted", () => {
+    let now = 0;
+    const failingReader = createResourceSampler({
+      intervalMs: 1000,
+      nowMs: () => now,
+      readHostFacts: () => {
+        throw new Error("host facts unavailable");
+      },
+      append: () => {
+        throw new Error("sample append failed");
+      },
+    });
+    expect(() => {
+      failingReader.start();
+      failingReader.beginSpan();
+      failingReader.sampleNow();
+      failingReader.endSpan();
+    }).not.toThrow();
+    expect(failingReader.stats().samples).toBe(0);
+    expect(failingReader.stats().failures).toBeGreaterThan(0);
+
+    let cpuTimeTotalMs = 100;
+    let samplesAttempted = 0;
+    const failingAppend = createResourceSampler({
+      intervalMs: 1000,
+      nowMs: () => now,
+      readHostFacts: () => ({ cpuTimeTotalMs, memoryUsedBytes: 10 }),
+      append: () => {
+        samplesAttempted += 1;
+        throw new Error("sample append failed");
+      },
+    });
+    failingAppend.start();
+    failingAppend.beginSpan();
+    now = 1000;
+    cpuTimeTotalMs = 120;
+    const sample = failingAppend.sampleNow();
+    expect(sample?.cpuTimeDeltaMs).toBe(20);
+    expect(samplesAttempted).toBe(1);
+    expect(failingAppend.stats().samples).toBe(0);
+    expect(failingAppend.stats().failures).toBe(1);
+    expect(() => failingAppend.endSpan()).not.toThrow();
+
+    mkdirSync(join(process.cwd(), "tmp/tmpdir"), { recursive: true });
+    const root = mkdtempSync(join(process.cwd(), "tmp/tmpdir/gh593-store-fail-"));
+    try {
+      const store = createNodeResourceAccountingStore(join(root, "missing"), WORK_ITEM_REF);
+      const appended = store.append(
+        buildResourceSpanRecord({
+          spanId: "span-fail",
+          kind: "worker",
+          changeRef: WORK_ITEM_REF,
+          startedAtMs: 0,
+          endedAtMs: 10,
+        }),
+      );
+      expect(appended.ok).toBe(false);
+      if (!appended.ok) expect(appended.code).toBe("state.root.missing");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

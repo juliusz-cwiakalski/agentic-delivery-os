@@ -4,7 +4,25 @@
  * derived projection is materialized. Measured, never assumed.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { readdirSync, statSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import {
+  createNodeResourceAccountingStore,
+  resourceAccountingDirectory,
+  resourceAccountingFilePath,
+} from "../../packages/adapters/src/host/index";
+import { RESOURCE_RECORD_MAX_BYTES } from "../../packages/core/src/contracts/index";
+import {
+  buildResourceSampleRecord,
+  buildResourceSpanRecord,
+} from "../../packages/core/src/domain/resources";
 import { readTelemetrySteps } from "../../packages/core/src/state/index";
 import {
   ledgerPath,
@@ -84,5 +102,170 @@ describe("TC-TELEMETRY-013 linear growth and no unbounded projections", () => {
     if (!read.ok) return;
     expect(read.value.records).toHaveLength(1);
     expect(read.value.records[0]?.tokens.input).toBe(1);
+  }, 30_000);
+});
+
+describe("GH-593 TC-09 host-local resource accounting sink", () => {
+  const tempRoot = (label: string): string => {
+    mkdirSync(join(process.cwd(), "tmp/tmpdir"), { recursive: true });
+    const root = mkdtempSync(join(process.cwd(), `tmp/tmpdir/gh593-sink-${label}-`));
+    roots.push(root);
+    return root;
+  };
+
+  const span = (spanId: string, startedAtMs: number, overrides: Record<string, unknown> = {}) =>
+    buildResourceSpanRecord({
+      spanId,
+      kind: "worker",
+      changeRef: "GH-593",
+      startedAtMs,
+      ...overrides,
+    });
+
+  test("the sink is host-local with 0700/0600 modes, a 4096 record cap and typed readback", () => {
+    const root = tempRoot("modes");
+    const store = createNodeResourceAccountingStore(root, "GH-593", { nowMs: () => 1_000_000 });
+    expect(store.path).toBe(resourceAccountingFilePath(root, "GH-593"));
+    expect(store.path).toBe(
+      join(root, "resource-accounting", "GH-593", "resource-accounting.jsonl"),
+    );
+    expect(resourceAccountingDirectory(root, "GH-593")).toBe(
+      join(root, "resource-accounting", "GH-593"),
+    );
+    expect(store.path).not.toContain("doc/changes");
+    expect(store.path).not.toContain(".ai/state");
+
+    const first = store.append(span("span-001", 1000, { endedAtMs: 1100, status: "closed" }));
+    expect(first.ok).toBe(true);
+    expect(statSync(resourceAccountingDirectory(root, "GH-593")).mode & 0o777).toBe(0o700);
+    expect(statSync(store.path).mode & 0o777).toBe(0o600);
+
+    const sample = buildResourceSampleRecord({
+      intervalStartMs: 1000,
+      intervalEndMs: 2000,
+      cpuTimeDeltaMs: 3,
+      memoryUsedBytes: 64,
+    });
+    expect(store.append(sample).ok).toBe(true);
+
+    const oversized = store.append(
+      span("span-002", 1000, {
+        endedAtMs: 1100,
+        status: "closed",
+        role: "x".repeat(RESOURCE_RECORD_MAX_BYTES),
+      }),
+    );
+    expect(oversized.ok).toBe(false);
+    if (!oversized.ok) expect(oversized.code).toBe("resource.record.invalid");
+
+    const read = store.read();
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.records).toHaveLength(2);
+    expect(read.records[0]?.schemaVersion).toBe("delivery.resource.span.v1");
+    expect(read.records[1]?.schemaVersion).toBe("delivery.resource.sample.v1");
+    expect(read.damagedLines).toBe(0);
+  }, 30_000);
+
+  test("missing, damaged and partially malformed sinks are classified and tolerated", () => {
+    const missingRoot = tempRoot("missing");
+    const missingStore = createNodeResourceAccountingStore(missingRoot, "GH-593");
+    const missing = missingStore.read();
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) expect(missing.reason).toBe("resource.sink-missing");
+
+    const damagedRoot = tempRoot("damaged");
+    const damagedStore = createNodeResourceAccountingStore(damagedRoot, "GH-593");
+    mkdirSync(resourceAccountingDirectory(damagedRoot, "GH-593"), {
+      recursive: true,
+      mode: 0o700,
+    });
+    writeFileSync(damagedStore.path, "not-json\nstill not json\n", { encoding: "utf8" });
+    const damaged = damagedStore.read();
+    expect(damaged.ok).toBe(false);
+    if (!damaged.ok) {
+      expect(damaged.reason).toBe("resource.sink-damaged");
+      expect(damaged.damagedLines).toBe(2);
+    }
+
+    const partialRoot = tempRoot("partial");
+    const partialStore = createNodeResourceAccountingStore(partialRoot, "GH-593");
+    mkdirSync(resourceAccountingDirectory(partialRoot, "GH-593"), {
+      recursive: true,
+      mode: 0o700,
+    });
+    const validA = JSON.stringify(span("span-001", 1000, { endedAtMs: 1100, status: "closed" }));
+    const validB = JSON.stringify(span("span-002", 2000, { endedAtMs: 2100, status: "closed" }));
+    writeFileSync(partialStore.path, `${validA}\nbroken-line\n${validB}\n`, { encoding: "utf8" });
+    const partial = partialStore.read();
+    expect(partial.ok).toBe(true);
+    if (!partial.ok) return;
+    expect(partial.records).toHaveLength(2);
+    expect(partial.damagedLines).toBe(1);
+  }, 30_000);
+
+  test("retentionDays expires old records and maxBytes retires the oldest with counted truncation", () => {
+    const retentionRoot = tempRoot("retention");
+    let now = 1_000_000_000;
+    const retentionStore = createNodeResourceAccountingStore(retentionRoot, "GH-593", {
+      retentionDays: 1,
+      nowMs: () => now,
+    });
+    expect(
+      retentionStore.append(
+        span("span-old", now - 1000, { endedAtMs: now - 900, status: "closed" }),
+      ).ok,
+    ).toBe(true);
+    now += 2 * 86_400_000;
+    const afterRetention = retentionStore.append(
+      span("span-new", now - 1000, { endedAtMs: now - 900, status: "closed" }),
+    );
+    expect(afterRetention.ok).toBe(true);
+    if (afterRetention.ok) {
+      expect(afterRetention.retired).toBe(1);
+      expect(afterRetention.truncated).toBe(true);
+    }
+    const afterRead = retentionStore.read();
+    if (!afterRead.ok) throw new Error("retention read failed");
+    expect(afterRead.records.map((record) => ("spanId" in record ? record.spanId : ""))).toEqual([
+      "span-new",
+    ]);
+    expect(readFileSync(retentionStore.path, "utf8")).not.toContain("span-old");
+
+    const probeRoot = tempRoot("budget-probe");
+    const probeStore = createNodeResourceAccountingStore(probeRoot, "GH-593", {
+      nowMs: () => 5_000_000,
+    });
+    expect(
+      probeStore.append(span("span-001", 4_999_000, { endedAtMs: 4_999_100, status: "closed" })).ok,
+    ).toBe(true);
+    const singleSize = statSync(probeStore.path).size;
+    const budgetRoot = tempRoot("budget");
+    const budgetStore = createNodeResourceAccountingStore(budgetRoot, "GH-593", {
+      maxBytes: singleSize * 2,
+      nowMs: () => 5_000_000,
+    });
+    expect(
+      budgetStore.append(span("span-001", 4_999_000, { endedAtMs: 4_999_100, status: "closed" }))
+        .ok,
+    ).toBe(true);
+    expect(
+      budgetStore.append(span("span-002", 4_999_000, { endedAtMs: 4_999_100, status: "closed" }))
+        .ok,
+    ).toBe(true);
+    const third = budgetStore.append(
+      span("span-003", 4_999_000, { endedAtMs: 4_999_100, status: "closed" }),
+    );
+    expect(third.ok).toBe(true);
+    if (third.ok) {
+      expect(third.retired).toBe(1);
+      expect(third.truncated).toBe(true);
+    }
+    const budgetRead = budgetStore.read();
+    if (!budgetRead.ok) throw new Error("budget read failed");
+    expect(budgetRead.records.map((record) => ("spanId" in record ? record.spanId : ""))).toEqual([
+      "span-002",
+      "span-003",
+    ]);
   }, 30_000);
 });
