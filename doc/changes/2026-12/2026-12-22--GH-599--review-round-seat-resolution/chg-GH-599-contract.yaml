@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-599"
-revision: 17
-generatedBy: "contract revise@0.1.0"
+revision: 18
+generatedBy: "contract set@0.1.0"
 title: "Resolve the reviewer seat at review round start, record the seat that ran and substitute from the preference chain when its provider is unavailable"
 kind: "feature"
 changeType: "feat"
@@ -109,8 +109,8 @@ decisions:
    default: "No: closeout reports substituted rounds additively without changing its closed nine-kind residue vocabulary or step outcomes, and the status command exposes an additive optional top-level reviewSubstitutions list rendered in its output without changing the fixed nine-section digest, status schemaVersion or contracts/status.ts types."}
   - {id: "OQ-03", question: "Should launch-refusal classification add a new park cause or evidence field?",
    default: "No: reuse the existing closed PARK_CAUSES (quota-exhausted or provider-outage) and PARK_EVIDENCE_FIELDS bounded evidence in the review launch-refused classifier so the recorded-unavailability probe consumes the park with no schema change."}
-  - {id: "OQ-04", question: "Should this change add a five-package minor changeset?",
-   default: "No in this contract: the PM has not classified irreversible and the ticket release section says released with the build; if PM classifies irreversible and adds a changeset, it lands through a contract revision rather than silently widening the declared flags."}
+  - {id: "OQ-04", question: "Should this change add a five-package minor changeset, and under which sign-off?",
+   default: "Yes: PH-02-S03 adds .changeset/gh-599-review-round-seat-resolution-minor.md listing @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with a non-empty summary because PH-01/PH-02 change release-affecting packages paths; the owner irreversible sign-off (owner gate ref 2) permits .changeset/**, and PM confirms irreversible via contract classify after the owner signature event."}
 proofs:
   obligations:
     - {id: "PROOF-01", criterion: "AC-01", establishes: "A review round records the seat that ran it as the additive optional review_seat block written by the review verdict producer from the round-start resolver result and receipt, and jaiship review verdict output shows role/seat/provider/model/profile/substitution/replacedSeat while legacy records read unchanged.", observable: "The GH-599 TC-01 case in tests/behaviour/review-finding-lifecycle.test.ts driving the review command handler's round-start and verdict producer path over an injected file port and profile resolver port, then reading the written review_iter artifact and the verdict output produced through parseReviewSeatRecord and classifyReviewSeatRound imported from the core barrel.", predicate: "tests/behaviour/review-finding-lifecycle.test.ts exits 0 asserting review round-start writes the receipt from the resolver result with review_seat keys seat, role, provider, model, profile (supplying profile), substituted and replacedSeat ({profile, seat, provider, model} when substituted), review verdict uses the exported parseReviewSeatRecord and classifyReviewSeatRound helpers to merge that block into code-review/review-iter-<n>.yaml through the write port and commits it, verdict output contains role, seat, provider, model, profile, substituted and replacedSeat, and a record with no receipt or block parses and renders unchanged without rewrite.", method: "test", notProven: "It proves the shipped command handler producer path over injected file/profile ports, not a live orchestrator delegating a subagent or a real model launch.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
