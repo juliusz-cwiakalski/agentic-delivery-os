@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-BRIEF
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-20
+last_updated: 2026-12-23
 owners: ["engineering"]
 service: delivery-os
 summary: "The read-only brief command: its delivery.brief.v1 portfolio payload as one deterministic, decision-first, one-screen render projected from the same injected collector facts as the status digest (ten closed render surfaces, two named placeholders, three decision-first anchor groups, the spend citation, and the providers park fields), and its additive `brief change <ref>` form as delivery.change-brief.v1 carrying the folded state, the ranked typed open items, the flags with add-on met-ness from the one pure owner add-on rule, the accepted decisions, the last handover summary, the host-local read measures, the optional definition-of-done proof view over recorded obligation statuses, and the missing list, with no timestamp, duration, token count or retrospective note."
 links:
-  related_changes: ["GH-228", "GH-243", "GH-230", "GH-242", "GH-241", "GH-277", "GH-291", "GH-294", "GH-297", "GH-338", "GH-413", "GH-436", "GH-517", "GH-530", "GH-438", "GH-565"]
+  related_changes: ["GH-228", "GH-243", "GH-230", "GH-242", "GH-241", "GH-277", "GH-291", "GH-294", "GH-297", "GH-338", "GH-413", "GH-436", "GH-517", "GH-530", "GH-438", "GH-565", "GH-599"]
   contracts:
     - "packages/core/src/contracts/brief.ts"
 ---
@@ -60,6 +60,8 @@ Each add-on's met-ness comes from the one pure owner add-on rule over the active
 When the composition supplies recorded obligation readings, the brief also carries `definitionOfDone`: `criteriaProved`, the per-obligation views (`id`, `criterion`, `requiredForMerge`, `proven`, `status`, `reason`, optional `evidence`, `waiver` with reason/expiresAt/approvedBy, and `baseLeg`), and `unprovenObligations`. An obligation is proven only by a fresh `PASS` on the current merge candidate, tree and environment with an available vault evidence body and an attempted non-stale base leg, or by an authorized unexpired `WAIVED` exception by `owner`, `pm` or `ceo`; `FAIL`, `ERROR`, `FLAKY`, `SKIPPED`, `STALE`, a missing body, an expired waiver or an unattempted base leg (`status: "UNATTEMPTED"` with its reason) leaves it unproven and names the id and reason. A `WAIVED` exception is never rendered as `PASS`, and an absent input adds no obligation lines.
 
 The handover is `present` with its phase, `done` and `deviations`, or `absent`. The missing list names `open-items` when the typed store is absent and `handover` when no entry is committed. The brief adds no timestamp, duration, token count or retrospective note: the payload type declares none, by construction.
+
+When the composition supplies the shared review-seat reader, the brief also carries an additive optional `substitutedRounds` list when the change's review artifacts record at least one substituted round; a change with no substituted round adds nothing. Each entry names the round, the `role` and `seat` that ran, the supplying `profile`, `provider`, `model`, the `substituted`, `independent` and `nonIndependent` flags, `independentReview` (`satisfied` | `unsatisfied`) and the optional `replacedSeat` identity `{profile, seat, provider, model}`. A round run by a role or seat other than the reviewer seat is marked `independentReview: "unsatisfied"` as a non-independent substitution, while a reviewer-seat substitution from a later profile keeps `independentReview: "satisfied"`. The human brief renders a `substituted rounds:` block from the same entries. The field is additive, carries no timestamp, leaves existing brief fields and the no-timing rule unchanged, and legacy changes without seat records add nothing.
 
 When the host-local read store carries records for the change, the payload also carries `readTelemetry`: the bundle fetch rate overall and per role and phase against its reported 10 percent target, and the served-read amplification against its 5 times target. Both are reported signals and never a merge gate. The next command the payload names is `workflow next <ref>`.
 

@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-PROVIDER-PROFILES
 status: Current
 created: 2026-11-07
-last_updated: 2026-12-16
+last_updated: 2026-12-23
 owners: ["engineering"]
 service: delivery-os
 summary: "Model-profile selection and provider watching: the typed provider.profiles branch (tiers, profiles, seats with a typed pacingClass, preference chain, pacing rungs, watch targets, per-profile peakPolicy enabled/override with legacy peakWindows compatibility and central provider peakDefaults inheritance, and the one effective peak policy shared by admission and lane watch), the pure selection engine (declarative heuristics, hard capability gate, lazy memoized eligibility probes over declaration, enablement, effective peak policy, recorded parks, and watch freshness, with seat-level substitution and a named refusal), profile park/switch/revert with a persisted target record, the coding-plan/DeepSeek/OpenAI watch mappings, the provider profile resolve and provider watch status CLI surfaces, resolve-before-spawn with a hardened data-v1 env-record contract, and the per-lane seat binding that carries a nominated profile's seat models to the harness over the three-source roster."
 links:
-  related_changes: ["GH-234", "GH-182", "GH-233", "GH-242", "GH-294", "GH-335", "GH-350", "GH-374", "GH-377", "GH-412", "GH-413", "GH-419", "GH-422", "GH-529", "GH-541"]
+  related_changes: ["GH-234", "GH-182", "GH-233", "GH-242", "GH-294", "GH-335", "GH-350", "GH-374", "GH-377", "GH-412", "GH-413", "GH-419", "GH-422", "GH-529", "GH-541", "GH-599"]
   related_decisions: ["ADR-0003", "ADR-0005", "ADR-0007", "ADR-0013", "TDR-0028", "TDR-0032", "TDR-0062", "TDR-0075", "TDR-0082"]
   contracts:
     - "packages/core/src/contracts/provider-profile.ts"
@@ -60,6 +60,16 @@ The branch ships empty (`provider.profiles: {}`): no tier, profile, chain, rung,
 - **Fail-closed:** when no profile is eligible, selection emits a `profile.ineligible` event carrying the bounded blockers. The refusal is `provider.profile.capability-denied` (user-validation, exit 1) when every blocker on every losing candidate is a capability blocker; otherwise it is `provider.profile.unavailable`, projected as a refusal envelope with the full eligibility list at exit 2. The same identity covers a seat-level refusal in which the selected profile is eligible but no profile supplies the recorded-unavailable seat; `provider.profile.capability-denied` stays reserved for the selected profile's own seat failing the task's hard capability requirement.
 - **Heuristics (F-2, DEC-7):** `scoreProfileTask` evaluates consequence × reasoning depth ÷ volume under a supplied policy, with amplification and family-diversity rules read from the policy data. No weight is embedded in the evaluated path.
 - **Events (EVT-1..EVT-5):** selection, switch, revert, ineligible, and rung-change events join the guarded vocabulary with bounded evidence, deterministic identities, and dedupe.
+
+### Review round-start seat resolution
+
+A review round starts through `jaiship review round-start <ref> --round <n> [--role <role>]`, which the PM invokes before delegating `@reviewer`. The command resolves the reviewer seat at round start through the pure selection engine and the recorded-unavailability probe: the first eligible profile wins, a recorded-unavailable reviewer seat is taken from the first valid later profile in chain order (eligible under the same memoized probe, declaring that seat, on a provider not recorded-unavailable, and capability-adequate when the task's hard requirement applies), and the resolution performs no live quota fetch, no watch transport call, no credential read and no state write. `--role` defaults to `reviewer` and records the actual role the round runs as.
+
+The additive optional `reviewerSeatResolution` metadata is carried on `ProfileSelectionDecision` in `packages/core/src/contracts/provider-profile.ts` and on `HarnessSeatBinding` in `packages/core/src/contracts/harness.ts` as type-only optional fields under the active contract flag; they add no schema identifier, payload key or state record kind. It carries `{seat, role, provider, model, profile, substituted, replacedSeat?}`: `seat` is the resolved seat name, `provider` and `model` are the resolved model segments, `profile` is the supplying profile whose seat supplied the resolved model (the selected base profile when not substituted), `substituted` is true when a later profile supplied the seat or the role is not `reviewer`, and `replacedSeat` is the selected base profile's reviewer seat identity `{profile, seat, provider, model}` present when substituted. A later-profile reviewer-seat substitution is substituted and still independent; any other role or seat is a non-independent substitution.
+
+When no later profile supplies a recorded-available seat, `review round-start` refuses the delivered typed `provider.profile.unavailable` identity at exit `2` naming the seat and the provider, writes no round-start receipt, and invokes no launch or record port; the lane waits and no other role or general-purpose agent is launched as reviewer.
+
+`jaiship review launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]` classifies an observed quota or availability role-launch refusal through the exported pure `classifyLaunchRefusal` in `packages/core/src/provider/parks.ts` into one active provider park over the existing closed causes (`quota-exhausted` for `quota` and `provider-outage` for `availability`) and the bounded existing `PARK_EVIDENCE_FIELDS` (`providerName`, `conditionKinds`, `waitSeconds`, `failureClass`). `--wait-seconds` is a positive integer and defaults to the delivered provider-quota park default; the park is persisted through the delivered state fence so the next `review round-start` reads recorded unavailability and substitutes from the first valid later profile. No new park cause, evidence field, state record kind or live quota, watch or credential call is added, and `packages/core/src/provider/engine.ts` stays unchanged.
 
 ## Park, Switch, and Revert
 
@@ -174,6 +184,7 @@ All declared windows and expiries are evaluated on the provider engine's declare
 | GH-422 AC-F2-1, AC-F2-2 | the committed per-agent variable block with no literal and no legacy seat-family name, and the hostile launching environment yielding a child of exactly the declared set with every seat on the nominated model |
 | GH-422 AC-F3-1, AC-F3-2, AC-F3-3 | the record-only entry failing closed on absence without reading the parent, the record-only-plus-optional refusal as `config.value.invalid`, and the delivered minimal environment on the version probe |
 | GH-422 AC-F4-1, AC-F4-2 | the admission refusal naming the profile and the unbound seats in roster order with the counted remainder, and the unchanged `provider.profile.invalid` row, envelope, and remediation |
+| GH-599 AC-02, AC-03, AC-05 | review round-start seat resolution with supplying profile and `replacedSeat`, the typed `provider.profile.unavailable` refusal with no receipt, and launch-refusal park recording so the next round-start substitutes |
 
 ## Related Documents
 
