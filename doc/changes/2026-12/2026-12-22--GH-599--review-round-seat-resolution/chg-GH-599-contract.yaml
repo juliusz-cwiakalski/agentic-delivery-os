@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-599"
-revision: 22
-generatedBy: "contract path-sync@0.1.0"
+revision: 23
+generatedBy: "contract add@0.1.0"
 title: "Resolve the reviewer seat at review round start, record the seat that ran and substitute from the preference chain when its provider is unavailable"
 kind: "feature"
 changeType: "feat"
@@ -338,7 +338,7 @@ work:
         - "doc/planning/oss-tooling/milestones/m6/commands/review.md"
       steps:
         - id: "PH-05-S01"
-          action: "Reconcile the seven named doc/spec/features pages: feature-provider-profiles.md adds the review round-start and launch-refused CLI seams, round-start reviewer seat resolution with supplying profile and replacedSeat semantics, additive optional contract fields under active contract flag, launch-refusal park recording and refusal/no-other-role rule; feature-capsule.md states optional review_seat on review records produced by review verdict from the round-start receipt and legacy compatibility with payload keys unchanged; feature-local-code-review.md states the review round-start/verdict producer, round-start seat resolution and iteration record review_seat keys; feature-brief.md and feature-status-digest.md state substituted-round visibility naming the role/seat that ran, supplying profile and replacedSeat; feature-verify-change-and-exit-taxonomy.md states verify change reports non-independent substituted rounds read-only; feature-closeout.md states closeout reports substituted/non-independent rounds without residue-kind change. Also update doc/planning/oss-tooling/milestones/m6/commands/review.md grammar and sections for `jaiship review round-start <ref> --round <n> [--role <role>]` and `jaiship review launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]` with the --role, --provider, --failure-class and --wait-seconds flags. Preserve every existing pinned phrase, front-matter distribution marker, last_updated and related_changes style; doc-conformance and help-guide-coverage (under ts-aggregate) stay green."
+          action: "Reconcile the eight declared paths: seven doc/spec/features pages feature-provider-profiles.md, feature-capsule.md, feature-local-code-review.md, feature-brief.md, feature-status-digest.md, feature-verify-change-and-exit-taxonomy.md and feature-closeout.md plus doc/planning/oss-tooling/milestones/m6/commands/review.md for `review round-start` and `review launch-refused` grammar/flags (`--role`, `--provider`, `--failure-class`, `--wait-seconds`), receipt/verdict review_seat producer and supplying-profile/replacedSeat semantics, launch-refusal recording, refusal/lane-wait/no-other-role rule, substituted/non-independent reporting with legacy compatibility, and verify/closeout/status/brief visibility; preserve existing pinned phrases and front-matter markers; keep doc-conformance and help-guide-coverage green."
           verify: [{cite: "cmd-docs"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-docs"}, {gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-04"]
