@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-630"
-revision: 71
-generatedBy: "contract revise@0.1.0"
+revision: 72
+generatedBy: "contract set@0.1.0"
 title: "Bound queue claim and mutation fence reads to live queue state"
 kind: "fix"
 changeType: "fix"
@@ -306,6 +306,8 @@ work:
     - {path: "tests/fixtures/telemetry/index.ts", reason: "Existing reference to createTelemetryIngestSink; from packages/cli/src/edge.ts with the same declared surface; this change only wires the pre-fence queue snapshot through the closeout composition and queueRemoval hook without changing that exported identifier's contract."}
     - {path: "tests/structure/dispatch-composition.test.ts", reason: "Existing reference to DispatchComposition; from packages/cli/src/edge.ts with the same declared surface; this change only wires the pre-fence queue snapshot through the closeout composition and queueRemoval hook without changing that exported identifier's contract."}
     - {path: "tests/structure/dispatch-operator-composition.test.ts", reason: "Existing reference to createDispatchOperatorRuntime; from packages/cli/src/edge.ts with the same declared surface; this change only wires the pre-fence queue snapshot through the closeout composition and queueRemoval hook without changing that exported identifier's contract."}
+    - {path: "tests/behaviour/retro-report.test.ts", reason: "Existing main-tools test referencing retroContextBundlePathsForRole; from packages/cli/src/edge.ts with the same declared surface; this change only wires the pre-fence queue snapshot through the closeout composition and queueRemoval hook without changing that exported identifier's contract."}
+    - {path: "tests/behaviour/verify-gates-owner-composition.test.ts", reason: "Existing main-tools test referencing VerifyGatesRuntimeOptions; from packages/cli/src/edge.ts with the same declared surface; this change only wires the pre-fence queue snapshot through the closeout composition and queueRemoval hook without changing that exported identifier's contract."}
 flags:
   active: ["thin-coverage", "irreversible", "contract"]
   removed: []
