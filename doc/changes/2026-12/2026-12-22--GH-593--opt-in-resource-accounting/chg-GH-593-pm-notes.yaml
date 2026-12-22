@@ -46,3 +46,6 @@ notes:
   - text: "Retro (pre_code_read round 3 NOT_READY -> contract reopened via RFIND-10): the owner answer for the irreversible gate landed while the contract was already at revision 17, and the contract text and flags were not reconciled with the recorded signature before round 3 closed, leaving a false pending-gate statement and a missing active flag. Prevention: after an owner gate is answered, apply `contract classify --confirm <flag> --role owner`, re-read contract notes/decisions that mention the gate, and re-run lint/plan/preflight before requesting the next reader round."
     type: retro
     date: "2026-12-22"
+  - text: "Contract revision 19 by @contract-author fixes RFIND-10: DEC-08/DEC-09/VFACT-19/note 2/PH-06-S02 now record owner gate ref 1 answered and cleared (CEO-agent delegated authority cc5da44ff), irreversible active via contract classify role owner, `.changeset/**` recognized so change.map.protected no longer stalls ts-aggregate, no owner gate open, active flags contract/thin-coverage/first-of-a-kind/irreversible coherent; RFIND-11 unchanged. Verified lint change pass, plan validate valid/full/readyForDevelopment=true, preflight pass 8 checks 0 misses. PM resolved RFIND-10; advancing contract -> pre_code_read and requesting round 4 ceiling raise (material RFIND-10, ceiling 3)."
+    type: info
+    date: "2026-12-22"
