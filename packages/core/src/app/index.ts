@@ -7,6 +7,20 @@
 export type AppPlaceholder = { readonly __tier: "app" };
 
 export {
+  evaluateMergeLanding,
+  type LandingActionOutcome,
+  type LandingAppendResult,
+  type LandingConfigRead,
+  type LandingDecisionRecordsRead,
+  type LandingEvaluationPorts,
+  type LandingHeadRead,
+  landingDecisionMatches,
+  landingShadowRecord,
+  type MergeLandingEvaluationInput,
+  type MergeLandingEvaluationOutcome,
+  type MergeLandingEvaluationResult,
+} from "./merge-landing-decision.js";
+export {
   deriveCiFailureEvidence,
   evaluateHeldLanding,
   failingChecksOfPage,

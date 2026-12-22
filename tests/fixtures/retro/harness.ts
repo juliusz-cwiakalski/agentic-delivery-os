@@ -30,6 +30,8 @@ import {
   RETRO_CHAIN_KEY_PAYLOAD_SCHEMA,
   RETRO_EVIDENCE_PAYLOAD_SCHEMA,
   type RetroChangeFacts,
+  type RetroContextBundlePathsRead,
+  type RetroContextReadResult,
   type RetroEvidenceDraft,
   type RetroEvidenceRecord,
   type RetroLevelName,
@@ -72,6 +74,14 @@ export type RetroFixture = {
   scriptNotes(changeRef: string, notes: RetroNotesRead): void;
   readonly noteReads: readonly string[];
   scriptDeliveryChanges(changes: readonly RetroChangeFacts[]): void;
+  /** Script one change's additive context read; no script keeps the seam absent. */
+  scriptContext(changeRef: string, read: RetroContextReadResult): void;
+  readonly contextScripted: boolean;
+  readonly contextReads: readonly string[];
+  /** Script the additive context bundle served-path seam; absent keeps it absent. */
+  scriptContextBundlePaths(read: RetroContextBundlePathsRead): void;
+  readonly contextBundlePathsReader: RetroContextBundlePathsRead | undefined;
+  readonly readContextFor: (changeRef: string) => RetroContextReadResult;
   readonly readAuditLedgerQuery: (query: AuditReadQuery) => AuditReadOutcome;
   readonly readStateFamilies: (changeRef: string) => RetroStateFamilies;
   readonly readNotes: (changeRef: string) => RetroNotesRead;
@@ -188,6 +198,10 @@ export const makeRetroDir = (label = "retro"): RetroFixture => {
   const notes = new Map<string, RetroNotesRead>();
   const noteReads: string[] = [];
   let changes: readonly RetroChangeFacts[] = [];
+  const contextResults = new Map<string, RetroContextReadResult>();
+  const contextReads: string[] = [];
+  let contextScripted = false;
+  let contextBundlePathsReader: RetroContextBundlePathsRead | undefined;
 
   return {
     root,
@@ -217,6 +231,31 @@ export const makeRetroDir = (label = "retro"): RetroFixture => {
     },
     scriptDeliveryChanges: (value) => {
       changes = value;
+    },
+    scriptContext: (changeRef, read) => {
+      contextScripted = true;
+      contextResults.set(changeRef, read);
+    },
+    get contextScripted() {
+      return contextScripted;
+    },
+    get contextReads() {
+      return contextReads;
+    },
+    scriptContextBundlePaths: (read) => {
+      contextBundlePathsReader = read;
+    },
+    get contextBundlePathsReader() {
+      return contextBundlePathsReader;
+    },
+    readContextFor: (changeRef) => {
+      contextReads.push(changeRef);
+      return (
+        contextResults.get(changeRef) ?? {
+          ok: true,
+          value: { sessions: [], absences: [] },
+        }
+      );
     },
     readAuditLedgerQuery: (query) => {
       auditQueries.push(query);
@@ -432,6 +471,7 @@ export const collectDeps = (
       value: fixture.readStateFamilies(changeRef),
     }),
     readNotes: (changeRef) => ({ ok: true, value: fixture.readNotes(changeRef) }),
+    ...(fixture.contextScripted ? { readContext: fixture.readContextFor } : {}),
   },
   readChanges: fixture.readDeliveryChanges,
   clock: { nowMs: () => NOW_MS },
@@ -458,6 +498,9 @@ export const reportDeps = (
     seed: (token) => seedRetroRegistry(fixture.store, token),
   },
   level: "change",
+  ...(fixture.contextBundlePathsReader === undefined
+    ? {}
+    : { readContextBundlePaths: fixture.contextBundlePathsReader }),
   ...overrides,
 });
 
@@ -525,7 +568,11 @@ export const runRetro = async (
           collectDeps(fixture, {
             ...options.collect,
             level: input.level,
-            ...(options.target === undefined ? {} : { target: options.target }),
+            ...(input.changeRef !== undefined
+              ? { target: input.changeRef }
+              : options.target === undefined
+                ? {}
+                : { target: options.target }),
           }),
         ),
       ),

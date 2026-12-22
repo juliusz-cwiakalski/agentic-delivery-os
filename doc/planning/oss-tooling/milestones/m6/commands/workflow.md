@@ -112,6 +112,23 @@ failure never changes the recorded completion, printed output, or exit, and the
 hook runs inside this command path with no supervisor, loop cycle, or later
 command required.
 
+## Engine-owned landing at `pr` completion
+
+The same `workflow next` `pr` completion path invokes the pure engine-owned
+landing pass once as a non-gating hook when the folded state is `pr`; a hook
+failure never changes the recorded completion, printed output or exit. The
+pass appends one `merge.landing-decision` record for the change and head. Under
+`landing.engine-owned` false (the default) the record is shadow-only and no
+landing or wake occurs; with the flag true a `ready` class performs the
+engine-owned landing through the delivered merge transaction, a `gate` class
+never lands and wakes once through the delivered owner-audience question
+`q-landing-<changeRef>-<headSha12>` (options `sign the owner gate`, `waive with
+recorded reason`, `bounce with resume prompt`) surfaced on `jaiship status`
+typed-questions and observed by Mode A `@ceo` on its next status
+typed-questions iteration, and a `held` class hands off to the delivered held
+landing evaluator and its `q-held-<changeRef>-<headSha12>` wake. The path
+publishes no loop-cycle question and claims no engine-started session wake.
+
 ## Guards and durable completions
 
 Each state's exit guard is a set of named facts, including `flagsConfirmed` and

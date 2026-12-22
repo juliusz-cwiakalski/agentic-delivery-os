@@ -5,13 +5,22 @@
 import { describe, expect, test } from "bun:test";
 import { statSync } from "node:fs";
 import { RETRO_CHAIN_VALUE_HEX_LENGTH } from "../../packages/core/src/contracts/index";
-import { createRetroSidecar } from "../../packages/core/src/state/index";
+import { collectRetro } from "../../packages/core/src/domain/retro";
+import {
+  createRetroSidecar,
+  readRetroRegistry,
+  readRetroRuns,
+} from "../../packages/core/src/state/index";
 import {
   appendEvidence,
+  auditOutcome,
+  auditRecord,
+  collectDeps,
   makeRetroDir,
   NOW_MS,
   readSidecarBytes,
   sidecarLines,
+  transitionRecord,
 } from "../fixtures/retro/harness";
 
 describe("TC-RETRO-008 sidecar record shape", () => {
@@ -240,5 +249,155 @@ describe("TC-RETRO-019 batched collector append", () => {
     } finally {
       fixture.io.removeFile(fixture.sidecar.lockPath);
     }
+  });
+});
+
+describe("GH-556 TC-06 context evidence records", () => {
+  test("summary and absent records carry encoded refs, append additively under the chain and count as context evidence", () => {
+    const fixture = makeRetroDir("context-records");
+    fixture.scriptDeliveryChanges([
+      {
+        changeRef: "GH-556",
+        completedAt: "2026-11-06T10:00:00Z",
+        transitions: [transitionRecord({ changeRef: "GH-556" })],
+      },
+    ]);
+    fixture.scriptAudit(auditOutcome({ records: [auditRecord({ runId: "audit-GH-556" })] }));
+    fixture.scriptStateFamilies("GH-556", {
+      transitions: [transitionRecord({ changeRef: "GH-556" })],
+      closeouts: [{ outcome: "complete" }],
+      telemetry: [],
+    });
+    fixture.scriptNotes("GH-556", { retroNotes: [] });
+    appendEvidence(fixture, { source: "pm-notes", payloadRefs: ["note:prior"] });
+    const before = readSidecarBytes(fixture);
+
+    fixture.scriptContext("GH-556", {
+      ok: true,
+      value: {
+        sessions: [
+          {
+            sessionId: "sess:1/x",
+            harness: "opencode",
+            agent: "contract-author",
+            model: "provider/model#v",
+            sessionStartedAt: 1_700_000_000_000,
+            turns: 10,
+            firstWriteTurn: 2,
+            readsTotal: 2,
+            reads: [
+              {
+                pathClass: "repository-file",
+                path: "packages/core/src/domain/retro.ts",
+                count: 1,
+              },
+              { pathClass: "outside-declared-directories", count: 1 },
+            ],
+            readPathsOmitted: 0,
+            searches: 2,
+            unclassified: 1,
+            trackerReads: ["PDEV-12", "GH-556"],
+            edits: [
+              {
+                pathClass: "repository-file",
+                path: "packages/core/src/domain/retro.ts",
+                added: 3,
+                removed: 2,
+              },
+              { pathClass: "outside-declared-directories", added: 4, removed: 1 },
+            ],
+            tools: [
+              { tool: "MultiEdit", calls: 2 },
+              { tool: "bash", calls: 1 },
+            ],
+          },
+        ],
+        absences: [
+          { reason: "no-tool-source", harness: "claude-code", sessions: 2 },
+          { reason: "no-tool-source", harness: "claude-code", sessions: 1 },
+          { reason: "no-readable-store", harness: "claude-code", sessions: 1 },
+        ],
+      },
+    });
+    const result = collectRetro(collectDeps(fixture));
+    expect(result.ok).toBe(true);
+    const after = readSidecarBytes(fixture);
+    expect(after.subarray(0, before.length).equals(before)).toBe(true);
+
+    const read = fixture.sidecar.read();
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.value.chain.verified).toBe(true);
+    const contextRecords = read.value.records.filter((record) => record.source === "context-trace");
+    expect(contextRecords).toHaveLength(3);
+    const summaries = contextRecords.filter(
+      (record) => record.payloadSchemaId === "delivery.retro.context-trace.v1",
+    );
+    expect(summaries).toHaveLength(1);
+    const summaryRefs = summaries[0]?.payloadRefs ?? [];
+    for (const ref of [
+      "context:schema:context-trace.v1",
+      "context:session:sess%3A1%2Fx",
+      "context:harness:opencode",
+      "context:role:contract-author",
+      "context:model:provider%2Fmodel%23v",
+      "context:turns:10",
+      "context:first-write-turn:2",
+      "context:session-start:1700000000000",
+      "context:reads-total:2",
+      "context:read:repository-file:1:packages%2Fcore%2Fsrc%2Fdomain%2Fretro.ts",
+      "context:read:outside-declared-directories:1",
+      "context:read-paths-omitted:0",
+      "context:searches:2",
+      "context:unclassified:1",
+      "context:tracker-read:GH-556",
+      "context:tracker-read:PDEV-12",
+      "context:edit:repository-file:3:2:packages%2Fcore%2Fsrc%2Fdomain%2Fretro.ts",
+      "context:edit:outside-declared-directories:4:1",
+      "context:tool:MultiEdit:2",
+      "context:tool:bash:1",
+    ]) {
+      expect(summaryRefs, ref).toContain(ref);
+    }
+    expect(
+      summaryRefs.some((ref) => ref.startsWith("context:read:outside-declared-directories:1:")),
+    ).toBe(false);
+    expect(
+      summaryRefs.some((ref) => ref.startsWith("context:edit:outside-declared-directories:4:1:")),
+    ).toBe(false);
+    expect(summaryRefs.some((ref) => ref.includes("parent"))).toBe(false);
+
+    const absents = contextRecords.filter(
+      (record) => record.payloadSchemaId === "delivery.retro.context-trace-absent.v1",
+    );
+    expect(absents).toHaveLength(2);
+    const noTool = absents.find((record) =>
+      record.payloadRefs.includes("context:reason:no-tool-source"),
+    );
+    expect(noTool?.payloadRefs).toEqual(
+      expect.arrayContaining([
+        "context:state:absent",
+        "context:code:context.trace-absent",
+        "context:reason:no-tool-source",
+        "context:harness:claude-code",
+        "context:sessions:3",
+      ]),
+    );
+    const noReadable = absents.find((record) =>
+      record.payloadRefs.includes("context:reason:no-readable-store"),
+    );
+    expect(noReadable?.payloadRefs).toContain("context:sessions:1");
+
+    const registry = readRetroRegistry(fixture.store);
+    expect(registry.ok).toBe(true);
+    if (!registry.ok) return;
+    const runs = readRetroRuns(registry.value);
+    const latest = runs[runs.length - 1];
+    expect(latest?.consumed.find((entry) => entry.source === "context-trace")).toMatchObject({
+      verified: true,
+      records: 3,
+      truncated: false,
+    });
+    expect(latest?.counts.collected).toBeGreaterThanOrEqual(3);
   });
 });

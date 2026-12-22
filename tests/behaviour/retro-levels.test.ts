@@ -174,11 +174,142 @@ describe("TC-RETRO-059 omitted level defaults to change and the locked surface h
     expect(collect.stderr).toContain("owning story");
   });
 
+  test("window report carries the additive landingShadow defaults and invokes the injected read once", async () => {
+    const fixture = makeRetroDir("level-window-landing-shadow");
+    let shadowReads = 0;
+    const report = await runRetro(["retro", "report", "--level", "window", "--json"], fixture, {
+      report: {
+        nowMs: Date.parse("2026-12-16T12:00:00.000Z"),
+        readHeldLandings: () => ({ ok: true, records: [] }),
+        readLandingShadow: () => {
+          shadowReads += 1;
+          return {
+            ok: true,
+            decisions: [],
+            transactions: [],
+            waivers: [],
+            questions: [],
+            answers: [],
+            heldLandings: [],
+          };
+        },
+      },
+    });
+    expect(report.exitCode).toBe(0);
+    expect(report.data).toMatchObject({
+      level: "window",
+      landingShadow: [],
+      landingShadowOmitted: 0,
+      landingShadowCounts: { agree: 0, disagree: 0, unobserved: 0 },
+    });
+    expect(shadowReads).toBe(1);
+    expect(fixture.auditQueries).toEqual([]);
+    expect(fixture.stateFamilyReads).toEqual([]);
+    expect(fixture.noteReads).toEqual([]);
+  });
+
+  test("change report stays four keys and never invokes the landing-shadow read", async () => {
+    const { fixture } = await seedCollected("level-change-landing-shadow");
+    let shadowReads = 0;
+    const report = await runRetro(["retro", "report", "--level", "change", "--json"], fixture, {
+      report: {
+        readLandingShadow: () => {
+          shadowReads += 1;
+          return {
+            ok: true,
+            decisions: [],
+            transactions: [],
+            waivers: [],
+            questions: [],
+            answers: [],
+            heldLandings: [],
+          };
+        },
+      },
+    });
+    expect(report.exitCode).toBe(0);
+    const data = report.data as Record<string, unknown> | undefined;
+    expect(data).toBeDefined();
+    expect(Object.keys(data ?? {}).sort()).toEqual([
+      "evidenceRefs",
+      "findings",
+      "followThrough",
+      "level",
+    ]);
+    expect(data?.landingShadow).toBeUndefined();
+    expect(data?.landingShadowOmitted).toBeUndefined();
+    expect(data?.landingShadowCounts).toBeUndefined();
+    expect(shadowReads).toBe(0);
+  });
+
   test("--json is accepted globally and --ref is not on the locked surface", async () => {
     const { fixture } = await seedCollected("level-json");
     const stated = await runRetro(["retro", "report", "--level", "change", "--json"], fixture);
     expect(stated.exitCode).toBe(0);
     const envelope = JSON.parse(stated.stdout) as Record<string, unknown>;
     expect(Object.keys(envelope).sort()).toEqual(["data"]);
+  });
+});
+
+describe("GH-556 --change collection grammar", () => {
+  test("the definition declares --change uniquely and collect accepts it", async () => {
+    const { createRetroCommandDefinition } = await import("../../packages/cli/src/commands/retro");
+    const definition = createRetroCommandDefinition({
+      collect: () => ({
+        ok: true,
+        data: {
+          level: "change",
+          outcome: "no-target",
+          selection: { state: "empty" },
+          counts: { collected: 0, malformed: 0, skippedSource: 0 },
+        },
+      }),
+      report: () => ({
+        ok: true,
+        data: { level: "change", findings: [], followThrough: [], evidenceRefs: [] },
+      }),
+    });
+    expect(definition.flags).toContain("--change");
+    expect(definition.flags).toHaveLength(new Set(definition.flags).size);
+    expect(definition.positionals).toEqual({ max: 16 });
+
+    const { fixture } = await seedCollected("level-change-inflight");
+    fixture.scriptDeliveryChanges([
+      {
+        changeRef: "GH-556",
+        transitions: [transitionRecord({ changeRef: "GH-556" })],
+      },
+    ]);
+    fixture.scriptAudit(auditOutcome({ records: [auditRecord({ runId: "audit-GH-556" })] }));
+    fixture.scriptStateFamilies("GH-556", {
+      transitions: [transitionRecord({ changeRef: "GH-556" })],
+      closeouts: [{ outcome: "complete" }],
+      telemetry: [],
+    });
+    fixture.scriptNotes("GH-556", { retroNotes: ["note"] });
+    const result = await runRetro(["retro", "collect", "--change", "GH-556", "--json"], fixture);
+    expect(result.exitCode).toBe(0);
+    expect(result.data).toMatchObject({
+      outcome: "collected",
+      selection: { state: "selected", changeRef: "GH-556" },
+    });
+  });
+
+  test("report and action refuse --change, and unknown --change refuses before writes", async () => {
+    const { fixture } = await seedCollected("level-change-refusal");
+    const report = await runRetro(["retro", "report", "--change", "GH-232", "--json"], fixture);
+    expect(report.exitCode).toBe(1);
+    expect(codeOf(report.error)).toBe("input.value.rejected");
+
+    const action = await runRetro(
+      ["retro", "action", "list", "--change", "GH-232", "--json"],
+      fixture,
+    );
+    expect(action.exitCode).toBe(1);
+    expect(codeOf(action.error)).toBe("input.value.rejected");
+
+    const unknown = await runRetro(["retro", "collect", "--change", "GH-999", "--json"], fixture);
+    expect(unknown.exitCode).toBe(1);
+    expect(codeOf(unknown.error)).toBe("input.value.rejected");
   });
 });

@@ -14,6 +14,13 @@ GH-568 adds the evaluated-head held-landing episode bounded by
 `merge.held-landing-budget`, the evidence-derived CI failure class, the audited
 `merge --waive ci-green` waiver with its fix-ticket listing, and the
 deterministic budget wake question.
+GH-565 adds the typed `landing.engine-owned` flag (default false) and the
+engine-owned landing pass: with the flag off the pass records a shadow
+`merge.landing-decision` record only, and with the flag on a `ready` class lands
+through the transaction, a `gate` class wakes once through the owner-audience
+question, and a `held` class hands off to the held-landing evaluator. The
+command's flags, outputs, dry-run report, `landing-unverified` terminal state,
+refusal rows and exits are unchanged.
 Implemented contract; scenarios SC-M1-01..04.
 
 ## NAME
@@ -145,6 +152,16 @@ and reports non-retryable `merge.transaction-aborted`, whose remediation names
 the aborted pre-mutation condition and promises no convergence; a fired landing
 whose provider truth was not observed refuses `merge.landing-unverified` with
 consequence `unknown`.
+
+The engine-owned landing pass runs from the delivered write-capable command
+paths and the resident-daemon landing duty; after a merge invocation it is a
+non-gating hook. With `landing.engine-owned` false (default false) it records a
+shadow `merge.landing-decision` record only; with the flag true it classifies a
+change at `pr` as `ready`, `gate` or `held` and lands only `ready` through the
+merge transaction. A `gate` or `held` class is never passed to the landing
+call. The merge command reads no landing class of its own, adds no flag, and
+keeps its `--dry-run` report and its `merge.landing-unverified` terminal state
+unchanged.
 
 The refusal decision is total over the observed mergeability plus absence. A
 conflicting request refuses `merge.sync-required` with reason `dirty` and issues

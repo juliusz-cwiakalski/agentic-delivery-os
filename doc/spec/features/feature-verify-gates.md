@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the per-lane in-flight gate-battery guard over `<roots.projectRoot>/gate-batteries/<changeRef>.json` (exclusive acquire `wx` mode `0600`, `4,200,000` ms staleness above the `3,600,000` ms aggregate timeout, fail-closed I/O and corrupt refusal, `overStale` liveness-confirmed operator-removal recovery, refusal summary plus wait/removal `remediationHint`, zero persisted record and telemetry) guarding the battery-starting `verify gates` modes while `--head`, `verify gate-run`, `/check` and `/check-fix` stay exempt or unguarded, the additive non-head `--quality-gates` lifecycle recorder that resolves the `verify.quality-gates-bound-ms` or adaptive host-duration bound and runs the ordered declared `package.json` `scripts.check` steps under it with a single-spawn fallback, prints the bound and elapsed time, records `elapsedMs` and finished `{step, verdict}` entries in data, failure detail and the additive `gate.outcome` payload, reads parsed test-execution counts and recorded obligation statuses for the execution-evidence gate when composed, and appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite while writing no merge record and reading no ledger or CI, its green post-record exit `0` with a bounded deterministic `--quality-gates` human summary and the `post-success-render-failed` warning identity on a post-record presentation failure, the two-leg obligation runner and its closed statuses and red kinds, audited obligation waivers, the obligation watchlist and its owner gates, the reviewer's fault-set and removal mutation check, and the host-level evidence vault with provenance, trust levels, retention, caps and availability, the declared fast and full gate tiers with their gate-set identities, the product tree, merge-base and toolchain identities with their exclusion rule, the identity-scoped reuse of a green full-tier outcome, and the `verify gate-run` verb, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits."
 links:
-  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-597", "GH-614", "GH-617", "GH-582", "GH-596"]
+  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-597", "GH-614", "GH-617", "GH-582", "GH-596", "GH-565"]
   related_decisions: ["ADR-0003", "ADR-0006", "TDR-0005", "TDR-0032", "TDR-0094", "TDR-0097"]
   contracts:
     - "packages/core/src/contracts/verify-gates.ts"
@@ -393,6 +393,44 @@ The question surfaces on `jaiship status` typed-questions, the board `ASKS`
 section, the lane brief and `blockers list`. The evaluator runs from delivered
 write-capable command paths with no supervisor, coordinator tick or loop cycle,
 and it never writes from a read-only command.
+
+### Engine-owned landing after the battery
+
+The engine-owned landing classification runs at the delivered write-capable
+command paths — `workflow next` on `pr` completion, the PR-tail `push <ref>`
+wait, the `verify gates` battery path and `merge` — plus the resident-daemon
+landing duty at `daemon.heartbeat-cycle`, never from a read-only command. It
+appends one `merge.landing-decision` record per change and head and applies
+`landing.engine-owned` (default false): false records shadow only and performs
+no landing or wake, while true lands a `ready` class, never lands a gate change,
+and hands a `held` class to the GH-568 evaluator. A gate wake is the single
+owner-audience `decision-needed` question `q-landing-<changeRef>-<headSha12>`
+with the options `sign the owner gate`, `waive with recorded reason`, and
+`bounce with resume prompt`; its bounded brief and verification output (400
+characters each) are stored on the landing record. A repeat pass or existing
+question id appends nothing.
+
+
+The `verify gates` battery path is one of the delivered write-capable command
+paths that invoke the pure engine-owned landing pass once as a non-gating hook
+after a full battery evaluation appends its gate-verification record; a hook
+failure never changes the verdict, output, or exit. The pass runs when the
+folded state is `pr` and appends one closed `merge.landing-decision` record for
+the change and evaluated head. With `landing.engine-owned` false (default
+false) the record is shadow-only and no landing or wake occurs.
+
+With `landing.engine-owned` true a `ready` class lands through the delivered
+merge transaction; a `gate` class never lands a gate change and wakes once
+through the delivered owner-audience `decision-needed` question with
+deterministic id `q-landing-<changeRef>-<headSha12>`, bounded question text and
+options within the blocker caps, and the three ordered options `sign the owner
+gate`, `waive with recorded reason`, and `bounce with resume prompt`; a `held`
+class appends no landing wake and hands off to the delivered GH-568 held-landing
+evaluator and its `merge.held-landing-budget` wake
+`q-held-<changeRef>-<headSha12>`. The gate question surfaces on `jaiship status`
+typed-questions, the board ASKS section, the lane brief and `blockers list`, and
+is observed by Mode A `@ceo` on its next status typed-questions iteration. The
+pass follows the unchanged verify-gates gates and exit projection.
 
 ## Gate rules
 

@@ -124,6 +124,46 @@ const GITHUB_BRANCH = {
   },
 } as const satisfies CatalogField;
 
+const JIRA_WORKFLOW_STATE_FIELD = {
+  type: "object",
+  required: true,
+  fields: {
+    nativeStatus: { type: "string", required: true },
+    deliveryState: { type: "string", required: true },
+    transitionMechanism: { type: "string", required: true },
+  },
+} as const satisfies CatalogField;
+
+/**
+ * The Jira tracker branch (GH-336 DEC-01): the declarable credential reference
+ * mirroring `github.credential` plus the per-issue-key-prefix workflow map
+ * record validated at startup by `resolveJiraSettings`.
+ */
+const JIRA_BRANCH = {
+  type: "object",
+  fields: {
+    credential: {
+      type: "object",
+      fields: {
+        sourceKey: {
+          type: "object",
+          required: true,
+          fields: CREDENTIAL_SOURCE_KEY_FIELDS,
+        },
+      },
+    },
+    workflows: {
+      type: "record",
+      value: {
+        type: "object",
+        fields: {
+          states: { type: "array", items: JIRA_WORKFLOW_STATE_FIELD },
+        },
+      },
+    },
+  },
+} as const satisfies CatalogField;
+
 const PROVIDER_PEAK = {
   type: "object",
   fields: {
@@ -370,6 +410,21 @@ const MERGE_BRANCH = {
     },
     // GH-568: the held-landing budget in seconds; defaults to 1800.
     "held-landing-budget": { type: "number" },
+  },
+} as const satisfies CatalogField;
+
+/**
+ * The typed `landing` branch (GH-565 API-01, AC-02).
+ *
+ * One boolean leaf, `landing.engine-owned`, defaulting to false through
+ * PRODUCTION_DEFAULTS: absent resolves false (shadow only), true enables
+ * engine-owned landing, false records shadow decisions only. A non-boolean
+ * value is refused `config.value.invalid`.
+ */
+export const LANDING_BRANCH = {
+  type: "object",
+  fields: {
+    "engine-owned": { type: "boolean" },
   },
 } as const satisfies CatalogField;
 
@@ -885,8 +940,10 @@ export const PRODUCTION_CATALOG = {
     },
   },
   merge: MERGE_BRANCH,
+  landing: LANDING_BRANCH,
   harness: HARNESS_BRANCH,
   github: GITHUB_BRANCH,
+  jira: JIRA_BRANCH,
   verify: VERIFY_BRANCH,
   commandPolicy: COMMAND_POLICY_BRANCH,
   metrics: METRICS_BRANCH,
@@ -919,7 +976,10 @@ export const catalogPaths = (catalog: ConfigCatalog): Array<[string, CatalogFiel
   const walk = (fields: ConfigCatalog, prefix: string): void => {
     for (const [name, field] of Object.entries(fields)) {
       const path = prefix ? `${prefix}.${name}` : name;
-      result.push([path, field]);
+      // GH-565 API-01: the landing policy contributes its one declared leaf
+      // key `landing.engine-owned` to the operator configuration key count;
+      // the structural branch node is not itself an operator key.
+      if (path !== "landing") result.push([path, field]);
       if (field.type === "object") walk(field.fields, path);
     }
   };

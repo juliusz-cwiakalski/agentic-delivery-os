@@ -7,6 +7,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import {
+  CONTEXT_BUNDLE_MANDATORY_SECTIONS,
+  CONTEXT_BUNDLE_ROLES,
   RETRO_ACTION_CLOSURE_RECORD_KIND,
   RETRO_ACTION_RECORD_KIND,
   RETRO_ACTION_REGISTRY_BOUNDARY_DECLARATION,
@@ -14,11 +16,22 @@ import {
   RETRO_CHAIN_KEY_BYTES,
   RETRO_CHAIN_KEY_PAYLOAD_SCHEMA,
   RETRO_CHAIN_VALUE_HEX_LENGTH,
+  RETRO_CONTEXT_ABSENT_CODE,
+  RETRO_CONTEXT_ABSENT_REASONS,
+  RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT,
+  RETRO_CONTEXT_PATH_CLASSES,
+  RETRO_CONTEXT_ROLE_BY_AGENT,
+  RETRO_CONTEXT_TRACE_MAX_READ_PATHS,
+  RETRO_CONTEXT_TRACE_MAX_TURNS,
+  RETRO_CONTEXT_TRACE_SHARE_DECIMALS,
+  RETRO_CONTEXT_TRACE_SUMMARY_SCHEMA,
+  RETRO_CONTEXT_TRACE_TOP_PATHS,
   RETRO_DEFAULT_LEVEL,
   RETRO_ERROR_CODES,
   RETRO_EVIDENCE_FIELDS,
   RETRO_EVIDENCE_PAYLOAD_SCHEMA,
   RETRO_EVIDENCE_RECORD_KIND,
+  RETRO_EVIDENCE_SOURCES,
   RETRO_EXPORT_MAX_LIMIT,
   RETRO_EXPORT_SCHEMA,
   RETRO_FINDING_KINDS,
@@ -170,6 +183,10 @@ describe("TC-RETRO-001 contract vocabulary and data-only shapes", () => {
       "spend",
       "heldLandings",
       "heldLandingsOmitted",
+      "landingShadow",
+      "landingShadowOmitted",
+      "landingShadowCounts",
+      "context",
     ]);
     expect(fieldNames(source, "RetroHeldLandingEntry")).toEqual([
       "ref",
@@ -277,5 +294,186 @@ describe("TC-ACTION-034 the action boundary is an additive sibling", () => {
       expect(kind.payloadSchema?.startsWith("delivery.retro.")).toBe(true);
     }
     expect(RETRO_ACTION_REGISTRY_BOUNDARY_DECLARATION.recordKeyPrefix).toBe("retro.action");
+  });
+});
+
+describe("TC-RETRO-001 GH-556 context trace contract vocabulary", () => {
+  test("RETRO_EVIDENCE_SOURCES keeps the seven delivered sources and appends context-trace eighth", () => {
+    expect([...RETRO_EVIDENCE_SOURCES]).toEqual([
+      "audit-ledger",
+      "phase-transitions",
+      "closeout-outcomes",
+      "commit-telemetry",
+      "pm-notes",
+      "memory-audit",
+      "spend-telemetry",
+      "context-trace",
+    ]);
+    expect(distinct(RETRO_EVIDENCE_SOURCES)).toBe(true);
+  });
+
+  test("RETRO_PAYLOAD_SCHEMAS adds both context schemas without altering delivered ids", () => {
+    expect(RETRO_PAYLOAD_SCHEMAS.phaseTransition).toBe("delivery.retro.phase-transition.v1");
+    expect(RETRO_PAYLOAD_SCHEMAS.closeoutOutcome).toBe("delivery.retro.closeout-outcome.v1");
+    expect(RETRO_PAYLOAD_SCHEMAS.commitTelemetry).toBe("delivery.retro.commit-telemetry.v1");
+    expect(RETRO_PAYLOAD_SCHEMAS.retroNote).toBe("delivery.retro.retro-note.v1");
+    expect(RETRO_PAYLOAD_SCHEMAS.finding).toBe("delivery.retro.finding.v1");
+    expect(RETRO_PAYLOAD_SCHEMAS.verifiedEmpty).toBe("delivery.retro.verified-empty.v1");
+    expect(RETRO_PAYLOAD_SCHEMAS.auditOrphan).toBe("delivery.retro.audit-orphan.v1");
+    expect(RETRO_PAYLOAD_SCHEMAS.auditChain).toBe("delivery.retro.audit-chain.v1");
+    expect(RETRO_PAYLOAD_SCHEMAS.followThrough).toBe("delivery.retro.follow-through.v1");
+    expect(RETRO_PAYLOAD_SCHEMAS.memoryAudit).toBe("delivery.retro.memory-audit.v1");
+    expect(RETRO_PAYLOAD_SCHEMAS.spendTelemetry).toBe("delivery.retro.spend-telemetry.v1");
+    expect(RETRO_PAYLOAD_SCHEMAS.contextTrace).toBe("delivery.retro.context-trace.v1");
+    expect(RETRO_PAYLOAD_SCHEMAS.contextTraceAbsent).toBe("delivery.retro.context-trace-absent.v1");
+  });
+
+  test("closed context constants, path classes and absence reasons are exact", () => {
+    expect(RETRO_CONTEXT_TRACE_SUMMARY_SCHEMA).toBe("context-trace.v1");
+    expect(RETRO_CONTEXT_TRACE_MAX_READ_PATHS).toBe(50);
+    expect(RETRO_CONTEXT_TRACE_TOP_PATHS).toBe(5);
+    expect(RETRO_CONTEXT_TRACE_MAX_TURNS).toBe(512);
+    expect(RETRO_CONTEXT_TRACE_SHARE_DECIMALS).toBe(4);
+    expect(RETRO_CONTEXT_ABSENT_CODE).toBe("context.trace-absent");
+    expect([...RETRO_CONTEXT_PATH_CLASSES]).toEqual([
+      "repository-file",
+      "change-folder",
+      "documentation",
+      "configuration",
+      "outside-declared-directories",
+    ]);
+    expect([...RETRO_CONTEXT_ABSENT_REASONS]).toEqual([
+      "no-session-identity",
+      "no-readable-store",
+      "unreadable-store",
+      "no-tool-source",
+    ]);
+    for (const vocabulary of [RETRO_CONTEXT_PATH_CLASSES, RETRO_CONTEXT_ABSENT_REASONS]) {
+      expect(vocabulary.length).toBeGreaterThan(0);
+      expect(distinct(vocabulary)).toBe(true);
+    }
+  });
+
+  test("role and bundle-role maps are closed and exact", () => {
+    const roster = [
+      "acceptance-author",
+      "bootstrapper",
+      "ceo",
+      "ceo-assistant",
+      "coder",
+      "committer",
+      "contract-author",
+      "decision-advisor",
+      "decision-critic",
+      "designer",
+      "doc-syncer",
+      "editor",
+      "external-researcher",
+      "fixer",
+      "image-generator",
+      "image-reviewer",
+      "meeting-organizer",
+      "pm",
+      "pr-manager",
+      "readiness-reviewer",
+      "review-feedback-applier",
+      "reviewer",
+      "runner",
+      "toolsmith",
+    ];
+    expect(Object.keys(RETRO_CONTEXT_ROLE_BY_AGENT).sort()).toEqual([...roster].sort());
+    expect(roster).toHaveLength(24);
+    for (const agent of roster) {
+      expect(RETRO_CONTEXT_ROLE_BY_AGENT[agent as keyof typeof RETRO_CONTEXT_ROLE_BY_AGENT]).toBe(
+        agent,
+      );
+    }
+    const expectedBundleKeys = [...CONTEXT_BUNDLE_ROLES, "readiness-reviewer"].sort();
+    expect(Object.keys(RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT).sort()).toEqual(expectedBundleKeys);
+    expect(CONTEXT_BUNDLE_ROLES).toHaveLength(10);
+    for (const role of CONTEXT_BUNDLE_ROLES) {
+      expect(
+        RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT[role as keyof typeof RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT],
+      ).toBe(role);
+    }
+    expect(RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT["readiness-reviewer"]).toBe("pre-code-reader");
+    expect(Object.keys(CONTEXT_BUNDLE_MANDATORY_SECTIONS).sort()).toEqual(
+      [...CONTEXT_BUNDLE_ROLES].sort(),
+    );
+  });
+
+  test("context summary, absent, role report and context report shapes are closed data-only declarations", () => {
+    const source = sourceOf();
+    expect(fieldNames(source, "RetroContextTraceSummary")).toEqual([
+      "sessionId",
+      "changeRef",
+      "harness",
+      "role",
+      "model",
+      "turns",
+      "firstWriteTurn",
+      "sessionStartedAt",
+      "readsTotal",
+      "reads",
+      "readPathsOmitted",
+      "searches",
+      "unclassified",
+      "trackerReads",
+      "edits",
+      "tools",
+    ]);
+    expect(fieldNames(source, "RetroContextTraceAbsent")).toEqual([
+      "state",
+      "code",
+      "reason",
+      "harness",
+      "sessions",
+    ]);
+    expect(fieldNames(source, "RetroContextRoleReport")).toEqual([
+      "role",
+      "sessions",
+      "turnsBeforeFirstWrite",
+      "mostReadPaths",
+      "readsTotal",
+      "searches",
+      "searchShare",
+      "edits",
+      "repeatSessions",
+      "repeatSessionReads",
+      "alreadyReadReads",
+      "alreadyReadShare",
+      "bundleComparison",
+      "unservedPaths",
+    ]);
+    expect(fieldNames(source, "RetroContextReport")).toEqual(["roles", "absent", "changes"]);
+    expect(fieldNames(source, "RetroContextReadEntry")).toEqual(["pathClass", "path", "count"]);
+    expect(fieldNames(source, "RetroContextEditEntry")).toEqual([
+      "pathClass",
+      "path",
+      "added",
+      "removed",
+    ]);
+  });
+
+  test("context contract exports are re-exported from the contracts index", () => {
+    const index = readFileSync(join(ROOT, "packages/core/src/contracts/index.ts"), "utf8");
+    for (const name of [
+      "RETRO_CONTEXT_TRACE_SUMMARY_SCHEMA",
+      "RETRO_CONTEXT_TRACE_MAX_READ_PATHS",
+      "RETRO_CONTEXT_TRACE_TOP_PATHS",
+      "RETRO_CONTEXT_TRACE_MAX_TURNS",
+      "RETRO_CONTEXT_TRACE_SHARE_DECIMALS",
+      "RETRO_CONTEXT_PATH_CLASSES",
+      "RETRO_CONTEXT_ABSENT_REASONS",
+      "RETRO_CONTEXT_ABSENT_CODE",
+      "RETRO_CONTEXT_ROLE_BY_AGENT",
+      "RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT",
+      "type RetroContextTraceSummary",
+      "type RetroContextTraceAbsent",
+      "type RetroContextRoleReport",
+      "type RetroContextReport",
+    ]) {
+      expect(index).toContain(name);
+    }
   });
 });

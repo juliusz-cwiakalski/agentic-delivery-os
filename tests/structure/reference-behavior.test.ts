@@ -747,3 +747,557 @@ describe("TC-FLOOR-007 the change respects the declared non-decisions", () => {
     ]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// GH-336 TC-10 — the reconciled Jira docs, TDR-0099 and decision rows.
+// ---------------------------------------------------------------------------
+
+const GH336_SEEDS = "doc/spec/features/feature-provider-client-seeds.md";
+const GH336_REFERENCE = "doc/spec/features/feature-adapter-reference-behavior.md";
+const GH336_PORTS = "doc/spec/features/feature-adapter-ports.md";
+const GH336_CONFORMANCE = "doc/spec/features/feature-adapter-conformance.md";
+const GH336_CONFIG = "doc/spec/features/feature-config-layer.md";
+const GH336_CLOSEOUT = "doc/spec/features/feature-closeout.md";
+const GH336_MONOREPO = "doc/spec/features/feature-monorepo-scaffold-toolchain.md";
+const GH336_GLOSSARY = "doc/overview/glossary.md";
+const GH336_ARCHITECTURE = "doc/overview/architecture-overview.md";
+const GH336_TECH_STACK = "doc/overview/tech-stack.md";
+
+const GH336_SPEC_PAGES = [
+  GH336_SEEDS,
+  GH336_REFERENCE,
+  GH336_PORTS,
+  GH336_CONFORMANCE,
+  GH336_CONFIG,
+  GH336_CLOSEOUT,
+  GH336_MONOREPO,
+] as const;
+
+const GH336_OVERVIEW_PAGES = [GH336_GLOSSARY, GH336_ARCHITECTURE, GH336_TECH_STACK] as const;
+
+const GH336_PAGES: readonly string[] = [...GH336_SPEC_PAGES, ...GH336_OVERVIEW_PAGES];
+
+const GH336_PAGE_LINKS = ["GH-336", "TDR-0099"] as const;
+
+const GH336_TDR_PATH = "doc/decisions/TDR-0099-jira-mcp-transport-and-workflow-mapping.md";
+const GH336_INDEX_PATH = "doc/decisions/00-index.md";
+const GH336_REGISTER_PATH = "doc/decisions/00-register.md";
+const GH336_TDR_FILENAME = "TDR-0099-jira-mcp-transport-and-workflow-mapping.md";
+
+type Gh336Statement = {
+  readonly id: string;
+  readonly file: string;
+  readonly carries: readonly string[];
+};
+
+const GH336_STATEMENTS: readonly Gh336Statement[] = [
+  {
+    id: "seeds.mcp-config-posture",
+    file: GH336_SEEDS,
+    carries: [
+      "Jira is an MCP-first backlog adapter",
+      "four supported operations",
+      "six `provider-unsupported` gaps",
+      "`close-milestone` stays gapped",
+      "`jira.workflows`",
+      "config.value.invalid",
+      "carrier-free comment write",
+      "No shipped command composes a GitLab or Jira client yet",
+    ],
+  },
+  {
+    id: "seeds.confinement",
+    file: GH336_SEEDS,
+    carries: [
+      "Confinement exactness",
+      "Only `github`, `gitlab`, and `jira` are admitted as provider I/O subpaths",
+      "Jira bounded fixed-argv no-shell MCP stdio child transport",
+      "`packages/adapters/src/jira/mcp-transport.ts`",
+    ],
+  },
+  {
+    id: "reference-behavior.capability-seed",
+    file: GH336_REFERENCE,
+    carries: [
+      "Jira is four supported / six gapped",
+      "Jira capability seed",
+      "4 supported / 6 provider-unsupported",
+      "`close-milestone` stays gapped",
+    ],
+  },
+  {
+    id: "reference-behavior.mcp-transport",
+    file: GH336_REFERENCE,
+    carries: [
+      "Jira adapter is **MCP-first**",
+      "`uvx`",
+      "mcp-atlassian",
+      "`packages/adapters/src/jira/mcp-transport.ts`",
+      "`jira.workflows`",
+      "config.value.invalid",
+      "154 configuration keys",
+      "Offline-vs-EC-5 boundary",
+      "WORKFLOW_TRACKER_COLUMNS",
+      "PR/MR link",
+      "M3-S6 and M3 EC-5",
+    ],
+  },
+  {
+    id: "reference-behavior.write-comment",
+    file: GH336_REFERENCE,
+    carries: ["`write-comment` posts one carrier-free comment"],
+  },
+  {
+    id: "ports.confinement",
+    file: GH336_PORTS,
+    carries: [
+      "the provider client subpaths `github`, `gitlab`, and `jira`",
+      "Jira bounded fixed-argv no-shell MCP stdio child invocation in `packages/adapters/src/jira/mcp-transport.ts`",
+      "No provider subpath beyond these three carries a process edge.",
+    ],
+  },
+  {
+    id: "conformance.capability-parity",
+    file: GH336_CONFORMANCE,
+    carries: [
+      "Jira shares that case after GH-336",
+      "`capability-absent` / `no-declared-carrier`",
+      "11 gaps",
+      "19 supported",
+      "10 reference and 9 intersections",
+      "Jira's tenant adds its carrier-free comment write",
+      "Jira's MCP transport is proven offline over injected child runners and injected transports",
+    ],
+  },
+  {
+    id: "config.jira-branch",
+    file: GH336_CONFIG,
+    carries: [
+      "`jira` sits immediately after `github`",
+      "`github`, `jira`, `verify`",
+      "154 configuration keys",
+      "`jira.workflows`",
+      "config.value.invalid",
+    ],
+  },
+  {
+    id: "closeout.provider-matrix",
+    file: GH336_CLOSEOUT,
+    carries: [
+      "| `write-comment` | supported (carrier-free text only) | supported (carrier-free text only) | gap (`plan-restriction`) |",
+      "| `close-milestone` | supported (read-back verified; the `milestone-sync` step) | gap (`provider-unsupported`) | gap (`plan-restriction`) |",
+      "Jira's `write-comment` support is adapter posture only",
+      "no lifecycle consumer posts a PR/MR link",
+      "no link-create operation is added",
+    ],
+  },
+  {
+    id: "closeout.posture",
+    file: GH336_CLOSEOUT,
+    carries: [
+      "Jira is the MCP-first backlog adapter",
+      "external MCP stdio child transport",
+      "probe-gated native-`fetch` API fallback",
+    ],
+  },
+  {
+    id: "monorepo.confinement",
+    file: GH336_MONOREPO,
+    carries: [
+      "the provider client subpaths `github`, `gitlab`, and `jira`",
+      "the `jira` entry additionally admits one bounded fixed-argv no-shell MCP stdio child invocation",
+      "`packages/adapters/src/jira/mcp-transport.ts`",
+      "no provider subpath beyond these three carries a process edge",
+      "The GitHub and GitLab CLI transports and the Jira MCP transport add no allowlist entry",
+    ],
+  },
+  {
+    id: "glossary.mcp-transport",
+    file: GH336_GLOSSARY,
+    carries: [
+      "MCP-first transport",
+      "Jira backlog adapter's preferred provider transport",
+      "`uvx mcp-atlassian`, fixed argv, no shell, injectable child runner",
+      "`jira.workflows`",
+      "carrier-free comment write",
+    ],
+  },
+  {
+    id: "glossary.confinement",
+    file: GH336_GLOSSARY,
+    carries: [
+      "Jira bounded fixed-argv no-shell MCP stdio child invocation (`uvx mcp-atlassian`) in `packages/adapters/src/jira/mcp-transport.ts`",
+      "GitHub/GitLab CLI transports and the Jira MCP transport add no entry",
+    ],
+  },
+  {
+    id: "architecture.posture",
+    file: GH336_ARCHITECTURE,
+    carries: [
+      "Jira is an MCP-first backlog adapter (GH-336",
+      "four supported operations and six `provider-unsupported` gaps",
+      "per-issue-key-prefix `jira.workflows` mapping validated at startup",
+      "carrier-free comment write",
+      "child transport with a probe-gated native-`fetch` API fallback",
+      "no production composition constructs",
+      "wires a Jira client",
+      "WORKFLOW_TRACKER_COLUMNS",
+      "owed by M3-S6 and M3 EC-5",
+    ],
+  },
+  {
+    id: "tech-stack.posture",
+    file: GH336_TECH_STACK,
+    carries: [
+      "Jira is an MCP-first backlog adapter (GH-336",
+      "four supported operations and six `provider-unsupported` gaps",
+      "external MCP stdio child transport (`uvx mcp-atlassian`, fixed argv, no shell) preferred under `prefer-mcp`/`api-only`",
+      "no production Jira composition yet",
+      "live claim/phases/PR-link/done delivery are owed by M3-S6 and M3 EC-5",
+    ],
+  },
+  {
+    id: "tech-stack.confinement",
+    file: GH336_TECH_STACK,
+    carries: [
+      "Jira bounded fixed-argv no-shell MCP stdio child invocation (`packages/adapters/src/jira/mcp-transport.ts`)",
+      "GitHub/GitLab/Jira",
+    ],
+  },
+];
+
+const GH336_BOUNDARY_FILES = [GH336_SEEDS, GH336_CONFORMANCE, GH336_CLOSEOUT] as const;
+
+const GH336_BOUNDARY_CARRIES = [
+  "No production composition constructs or wires a Jira client",
+  "workflow-state→delivery-alias lifecycle mirror consumes",
+  "WORKFLOW_TRACKER_COLUMNS",
+  "no lifecycle consumer posts a PR/MR link",
+  "injected transports",
+  "simulated stateful Jira tenant",
+  "claim/phases/PR-link/done delivery",
+  "M3-S6 and M3 EC-5",
+] as const;
+
+/** Stale claims that only GitHub and GitLab carry a child-invocation edge. */
+const GH336_STALE_ONLY_CHILD_PATTERNS: readonly RegExp[] = [
+  /only\s+`?github`?\s+and\s+`?gitlab`?\s+additionally carry/iu,
+  /github and gitlab are the only/iu,
+  /only\s+`?github`?\s+and\s+`?gitlab`?\s+(?:subpaths|client subpaths|admissions)/iu,
+  /no (?:other )?provider subpath beyond (?:the )?(?:two|`?github`? and `?gitlab`?) carries a process edge/iu,
+  /the `github` and `gitlab` admissions each carry/iu,
+];
+
+/** What TDR-0099 itself must record for the offline-vs-EC-5 boundary. */
+const GH336_TDR_CARRIES = [
+  "D-7: Offline-vs-EC-5 boundary",
+  "production composition constructs or wires a Jira client",
+  "WORKFLOW_TRACKER_COLUMNS",
+  "M3-S6 and M3 EC-5",
+  "DEC-09",
+] as const;
+
+const GH336_INDEX_CARRIES = [GH336_TDR_FILENAME, "Proposed", "Offline-vs-EC-5 Boundary"] as const;
+
+const GH336_REGISTER_CARRIES = [
+  GH336_TDR_FILENAME,
+  "Proposed",
+  "no production composition constructs or wires a Jira client",
+  "WORKFLOW_TRACKER_COLUMNS",
+  "M3-S6",
+  "M3 EC-5",
+] as const;
+
+type Gh336Read = (file: string) => string | undefined;
+
+const readOptional = (file: string): string | undefined => {
+  try {
+    return read(file);
+  } catch {
+    return undefined;
+  }
+};
+
+const gh336LiveRead: Gh336Read = (file) => readOptional(file);
+
+const capabilityTableFailures = (referenceText: string): string[] => {
+  const failures: string[] = [];
+  const supported = [...JIRA_ADAPTER_CONTRACT.capabilities.supportedOperations];
+  const gaps = [...JIRA_ADAPTER_CONTRACT.capabilities.declaredGaps];
+  const expectedSupported = [
+    "read-work-item",
+    "write-work-item",
+    "transition-work-item",
+    "write-comment",
+  ];
+  const expectedGaps = [
+    "read-delivery-request",
+    "write-delivery-request",
+    "read-pipeline-run",
+    "resolve-delivery-thread",
+    "merge-delivery-request",
+    "close-milestone",
+  ];
+  if (JSON.stringify([...supported].sort()) !== JSON.stringify([...expectedSupported].sort())) {
+    failures.push(
+      `${GH336_REFERENCE} [gh336.capability-table] JIRA_ADAPTER_CONTRACT supportedOperations are [${supported.join(", ")}]`,
+    );
+  }
+  const gapOperations = gaps.map((gap) => gap.operation);
+  if (JSON.stringify([...gapOperations].sort()) !== JSON.stringify([...expectedGaps].sort())) {
+    failures.push(
+      `${GH336_REFERENCE} [gh336.capability-table] JIRA_ADAPTER_CONTRACT declaredGaps are [${gapOperations.join(", ")}]`,
+    );
+  }
+  if (gaps.some((gap) => gap.reason !== "provider-unsupported")) {
+    failures.push(
+      `${GH336_REFERENCE} [gh336.capability-table] every Jira gap reason must be provider-unsupported`,
+    );
+  }
+  if (gaps.find((gap) => gap.operation === "close-milestone")?.reason !== "provider-unsupported") {
+    failures.push(`${GH336_REFERENCE} [gh336.capability-table] close-milestone must stay gapped`);
+  }
+
+  const section = sectionOf(referenceText, "## Capability posture") ?? "";
+  const rows = tableOf(section);
+  if (rows.length === 0) {
+    failures.push(`${GH336_REFERENCE} [gh336.capability-table] capability table not found`);
+    return failures;
+  }
+  const jiraRow = rows.find((cells) => cells[0] === "jira");
+  if (jiraRow === undefined) {
+    failures.push(`${GH336_REFERENCE} [gh336.capability-table] jira capability row not found`);
+    return failures;
+  }
+  const expectedRow = [
+    "jira",
+    String(supported.length),
+    String(gaps.length),
+    "provider-unsupported",
+  ];
+  if (jiraRow.join("|") !== expectedRow.join("|")) {
+    failures.push(
+      `${GH336_REFERENCE} [gh336.capability-table] jira row ${jiraRow.join("|")} != ${expectedRow.join("|")}`,
+    );
+  }
+  return failures;
+};
+
+const gh336Failures = (readFile: Gh336Read = gh336LiveRead): string[] => {
+  const failures: string[] = [];
+  const pages = new Map<string, string>();
+  for (const page of GH336_PAGES) {
+    const text = readFile(page);
+    if (text === undefined) {
+      failures.push(`${page} [gh336.page] page does not exist`);
+      continue;
+    }
+    pages.set(page, text);
+    for (const link of GH336_PAGE_LINKS) {
+      if (!text.includes(link)) {
+        failures.push(`${page} [gh336.links] missing "${link}"`);
+      }
+    }
+    for (const pattern of GH336_STALE_ONLY_CHILD_PATTERNS) {
+      const match = text.match(pattern);
+      if (match !== null) {
+        failures.push(`${page} [gh336.stale-only-child] retains "${match[0]}"`);
+      }
+    }
+  }
+
+  for (const statement of GH336_STATEMENTS) {
+    const text = pages.get(statement.file) ?? readFile(statement.file) ?? "";
+    for (const fragment of statement.carries) {
+      if (!text.includes(fragment)) {
+        failures.push(`${statement.file} [${statement.id}] missing "${fragment}"`);
+      }
+    }
+  }
+
+  for (const file of GH336_BOUNDARY_FILES) {
+    const text = pages.get(file) ?? readFile(file) ?? "";
+    for (const fragment of GH336_BOUNDARY_CARRIES) {
+      if (!text.includes(fragment)) {
+        failures.push(`${file} [gh336.boundary] missing "${fragment}"`);
+      }
+    }
+  }
+
+  failures.push(...capabilityTableFailures(pages.get(GH336_REFERENCE) ?? ""));
+
+  const tdr = readFile(GH336_TDR_PATH);
+  if (tdr === undefined) {
+    failures.push(`${GH336_TDR_PATH} [gh336.tdr] TDR-0099 file does not exist`);
+  } else {
+    const frontmatter = tdr.match(/^---\n([\s\S]*?)\n---/u)?.[1] ?? "";
+    if (!/^status:\s*Proposed\s*$/mu.test(frontmatter)) {
+      failures.push(`${GH336_TDR_PATH} [gh336.tdr.status] frontmatter status is not Proposed`);
+    }
+    for (const fragment of GH336_TDR_CARRIES) {
+      if (!tdr.includes(fragment)) {
+        failures.push(`${GH336_TDR_PATH} [gh336.tdr] missing "${fragment}"`);
+      }
+    }
+  }
+
+  const index = readFile(GH336_INDEX_PATH) ?? "";
+  const indexRows = index
+    .split("\n")
+    .filter((line) => line.startsWith("|") && line.includes("TDR-0099"));
+  if (indexRows.length !== 1) {
+    failures.push(
+      `${GH336_INDEX_PATH} [gh336.index-row] expected 1 TDR-0099 row, found ${indexRows.length}`,
+    );
+  } else {
+    const row = indexRows[0] ?? "";
+    for (const fragment of GH336_INDEX_CARRIES) {
+      if (!row.includes(fragment)) {
+        failures.push(`${GH336_INDEX_PATH} [gh336.index-row] missing "${fragment}"`);
+      }
+    }
+  }
+
+  const register = readFile(GH336_REGISTER_PATH) ?? "";
+  const registerRows = register
+    .split("\n")
+    .filter((line) => line.startsWith("|") && line.includes("TDR-0099"));
+  if (registerRows.length !== 1) {
+    failures.push(
+      `${GH336_REGISTER_PATH} [gh336.register-row] expected 1 TDR-0099 row, found ${registerRows.length}`,
+    );
+  } else {
+    const row = registerRows[0] ?? "";
+    for (const fragment of GH336_REGISTER_CARRIES) {
+      if (!row.includes(fragment)) {
+        failures.push(`${GH336_REGISTER_PATH} [gh336.register-row] missing "${fragment}"`);
+      }
+    }
+  }
+
+  return failures;
+};
+
+const withMutatedGh336File =
+  (file: string, mutate: (text: string) => string): Gh336Read =>
+  (candidate) => {
+    const text = gh336LiveRead(candidate);
+    if (candidate !== file) return text;
+    return mutate(text ?? "");
+  };
+
+describe("GH-336 TC-10 reconciled seven spec pages, three overview pages and TDR-0099", () => {
+  test("the live tree carries every Jira capability, config, parity, link, closeout, confinement and boundary statement", () => {
+    expect(GH336_SPEC_PAGES).toHaveLength(7);
+    expect(GH336_OVERVIEW_PAGES).toHaveLength(3);
+    expect(gh336Failures()).toEqual([]);
+  });
+
+  test("each required statement fails by file, id and missing fragment when removed", () => {
+    expect(GH336_STATEMENTS.length).toBeGreaterThan(0);
+    for (const statement of GH336_STATEMENTS) {
+      const fragment = statement.carries[0] ?? "";
+      expect(fragment, statement.id).not.toBe("");
+      const failures = gh336Failures(
+        withMutatedGh336File(statement.file, (text) => text.split(fragment).join("")),
+      );
+      expect(failures.join("\n"), statement.id).toContain(
+        `${statement.file} [${statement.id}] missing "${fragment}"`,
+      );
+    }
+  });
+
+  test("a removed GH-336/TDR-0099 link and a stale capability row fail by name", () => {
+    const noLink = gh336Failures(
+      withMutatedGh336File(GH336_GLOSSARY, (text) => text.split("GH-336").join("")),
+    );
+    expect(noLink.join("\n")).toContain(`${GH336_GLOSSARY} [gh336.links] missing "GH-336"`);
+
+    const staleRow = gh336Failures(
+      withMutatedGh336File(GH336_REFERENCE, (text) =>
+        text.replace(
+          "| jira | 4 | 6 | provider-unsupported |",
+          "| jira | 3 | 7 | adapter-not-implemented; provider-unsupported |",
+        ),
+      ),
+    );
+    expect(staleRow.join("\n")).toContain("[gh336.capability-table]");
+  });
+
+  test("a stale only-GitHub-and-GitLab child-invocation claim fails by name", () => {
+    const stale = gh336Failures(
+      withMutatedGh336File(
+        GH336_SEEDS,
+        (text) =>
+          `${text}\nOnly \`github\` and \`gitlab\` additionally carry the one bounded child invocation each.\n`,
+      ),
+    );
+    const report = stale.join("\n");
+    expect(report).toContain(`${GH336_SEEDS} [gh336.stale-only-child]`);
+    expect(report).toContain("Only `github` and `gitlab` additionally carry");
+  });
+
+  test("every offline-vs-EC-5 boundary statement fails by file when removed", () => {
+    for (const file of GH336_BOUNDARY_FILES) {
+      for (const fragment of GH336_BOUNDARY_CARRIES) {
+        const failures = gh336Failures(
+          withMutatedGh336File(file, (text) => text.split(fragment).join("")),
+        );
+        expect(failures.join("\n"), `${file} ${fragment}`).toContain(
+          `${file} [gh336.boundary] missing "${fragment}"`,
+        );
+      }
+    }
+  });
+
+  test("TDR-0099, the index row and the register row fail by name on mutation", () => {
+    const accepted = gh336Failures(
+      withMutatedGh336File(GH336_TDR_PATH, (text) =>
+        text.replace("status: Proposed", "status: Accepted"),
+      ),
+    );
+    expect(accepted.join("\n")).toContain(`${GH336_TDR_PATH} [gh336.tdr.status]`);
+
+    const boundaryless = gh336Failures(
+      withMutatedGh336File(GH336_TDR_PATH, (text) =>
+        text.split("WORKFLOW_TRACKER_COLUMNS").join(""),
+      ),
+    );
+    expect(boundaryless.join("\n")).toContain(
+      `${GH336_TDR_PATH} [gh336.tdr] missing "WORKFLOW_TRACKER_COLUMNS"`,
+    );
+
+    const noIndexRow = gh336Failures(
+      withMutatedGh336File(GH336_INDEX_PATH, (text) =>
+        text
+          .split("\n")
+          .filter((line) => !(line.startsWith("|") && line.includes("TDR-0099")))
+          .join("\n"),
+      ),
+    );
+    expect(noIndexRow.join("\n")).toContain(
+      `${GH336_INDEX_PATH} [gh336.index-row] expected 1 TDR-0099 row, found 0`,
+    );
+
+    const duplicateRegisterRow = gh336Failures(
+      withMutatedGh336File(GH336_REGISTER_PATH, (text) => {
+        const row = text
+          .split("\n")
+          .find((line) => line.startsWith("|") && line.includes("TDR-0099"));
+        return row === undefined ? text : `${text}\n${row}\n`;
+      }),
+    );
+    expect(duplicateRegisterRow.join("\n")).toContain(
+      `${GH336_REGISTER_PATH} [gh336.register-row] expected 1 TDR-0099 row, found 2`,
+    );
+
+    const rowWithoutBoundary = gh336Failures(
+      withMutatedGh336File(GH336_REGISTER_PATH, (text) =>
+        text.split("WORKFLOW_TRACKER_COLUMNS").join(""),
+      ),
+    );
+    expect(rowWithoutBoundary.join("\n")).toContain(
+      `${GH336_REGISTER_PATH} [gh336.register-row] missing "WORKFLOW_TRACKER_COLUMNS"`,
+    );
+  });
+});

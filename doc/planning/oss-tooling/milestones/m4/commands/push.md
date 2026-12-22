@@ -141,6 +141,21 @@ unchanged, and non-terminal CI or an unmatched head within the bound appends
 nothing. The wait runs with no supervisor, daemon, external timer or later
 command required to observe a red landing after the last tail command.
 
+## Engine-owned landing at the PR tail
+
+The PR-tail push path is one of the delivered write-capable command paths that
+run the engine-owned landing pass after a `pushed` outcome at the PR tail; the
+pass is non-gating and never changes the push verdict, record, answer or exit.
+Under the typed `landing.engine-owned` flag (default false) the pass records
+one `merge.landing-decision` change-shard record for the change and head; with
+the flag false it is shadow-only and performs no landing or wake, while true
+lets a `ready` change land through the delivered merge transaction, wakes once
+for a `gate` change through the owner-audience question
+`q-landing-<changeRef>-<headSha12>`, and hands a `held` change to the delivered
+held-landing evaluator. `lane.ci-wait` (default `1800000` ms) bounds only the
+PR-tail push wait; a green CI after the last session command is also evaluated
+by the resident-daemon landing duty at `daemon.heartbeat-cycle`.
+
 ## Idempotence and reporting
 
 A second invocation performs another single act and appends another record; a

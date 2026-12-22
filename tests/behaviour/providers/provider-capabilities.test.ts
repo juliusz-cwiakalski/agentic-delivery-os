@@ -245,3 +245,30 @@ describe("TC-CAP-001 capability declarations", () => {
     );
   });
 });
+
+describe("GH-336 TC-06 Jira 4/6 posture", () => {
+  test("Jira supports four operations and declares six provider-unsupported gaps with empty carriers", () => {
+    expect([...JIRA_ADAPTER_CONTRACT.capabilities.supportedOperations]).toEqual([
+      "read-work-item",
+      "write-work-item",
+      "transition-work-item",
+      "write-comment",
+    ]);
+    expect(JIRA_ADAPTER_CONTRACT.capabilities.declaredGaps).toEqual([
+      { operation: "read-delivery-request", reason: "provider-unsupported" },
+      { operation: "write-delivery-request", reason: "provider-unsupported" },
+      { operation: "read-pipeline-run", reason: "provider-unsupported" },
+      { operation: "resolve-delivery-thread", reason: "provider-unsupported" },
+      { operation: "merge-delivery-request", reason: "provider-unsupported" },
+      { operation: "close-milestone", reason: "provider-unsupported" },
+    ]);
+    expect(JIRA_ADAPTER_CONTRACT.capabilities.writableCarriers).toEqual([]);
+    expect(JIRA_ADAPTER_CONTRACT.capabilities.readableCarriers).toEqual([]);
+    const methods = Object.keys(SEEDS.jira.client);
+    expect(methods).toContain("writeComment");
+    for (const gapped of JIRA_ADAPTER_CONTRACT.capabilities.declaredGaps) {
+      const method = WRITE_METHODS[gapped.operation] ?? READ_METHODS[gapped.operation];
+      if (method !== undefined) expect(methods).not.toContain(method);
+    }
+  });
+});

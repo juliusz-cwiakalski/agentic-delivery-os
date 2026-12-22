@@ -107,8 +107,9 @@ describe("TC-SEATB-BOUND-001 the declared identity-only projection", () => {
   test("no second store reader is added", () => {
     const source = text(ADAPTER);
     const opens = source.match(/openHarnessStoreReadOnly\(/gu) ?? [];
-    // The delivered extractor and the one added projection.
-    expect(opens).toHaveLength(2);
+    // The delivered extractor, the one added projection and the additive
+    // context-trace extractor.
+    expect(opens).toHaveLength(3);
   });
 
   test("the comparison module is pure: contracts only, no runtime access", () => {

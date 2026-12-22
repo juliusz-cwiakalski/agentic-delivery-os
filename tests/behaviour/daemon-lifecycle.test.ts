@@ -22,7 +22,10 @@ import {
   createDaemonCommandRuntime,
   type DaemonComposition,
 } from "../../packages/cli/src/daemon-compose";
-import { createProductionComposer } from "../../packages/cli/src/production";
+import {
+  createProductionComposer,
+  enumerateDaemonLandingPass,
+} from "../../packages/cli/src/production";
 import {
   createStateServiceRuntime,
   type StateServiceComposition,
@@ -2120,5 +2123,152 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
     expect(unit).not.toContain("PartOf");
     expect(unit).not.toContain("BindsTo");
     expect(unit).not.toContain("Requires=");
+  }, 30_000);
+});
+
+// ---------------------------------------------------------------------------
+// GH-565 AC-13 / TC-13 — resident-daemon landing duty cadence and composed
+// mergeCodePath, bounded open-request enumeration, and daemon merge-absence.
+// ---------------------------------------------------------------------------
+
+describe("GH-565 resident-daemon landing duty", () => {
+  test("the injected landingPass runs only after daemon.heartbeat-cycle and again on the next cycle", async () => {
+    const { root, store, lock, timer } = fixture();
+    try {
+      const calls: number[] = [];
+      const runtime = createDaemonRuntime({
+        store,
+        lock,
+        clock: timer,
+        settings: { ...settings(root), heartbeatIntervalMs: 5_000, heartbeatCycleMs: 60_000 },
+        restartBound: 3,
+        recover: recovery(),
+        newFenceToken: () => "fence-landing-cadence",
+        newLockToken: () => "lock-landing-cadence",
+        newInstanceId: () => "instance-landing-cadence",
+        pid: 4242,
+        landingPass: async () => {
+          calls.push(timer.nowMs());
+          return { ok: true };
+        },
+      });
+      const started = await runtime.start();
+      expect(started.ok).toBe(true);
+      await runtime.tick();
+      expect(calls).toHaveLength(0);
+      timer.advance(30_000);
+      await runtime.tick();
+      expect(calls).toHaveLength(0);
+      timer.advance(30_001);
+      const firstCycle = await runtime.tick();
+      expect(calls).toHaveLength(1);
+      expect(firstCycle.ok && firstCycle.landing).toEqual({ ok: true });
+      timer.advance(60_000);
+      const secondCycle = await runtime.tick();
+      expect(calls).toHaveLength(2);
+      expect(secondCycle.ok && secondCycle.landing).toEqual({ ok: true });
+      await runtime.stop("immediate");
+    } finally {
+      removeRoot(root);
+    }
+  }, 30_000);
+
+  test("the composed daemon runtime reports mergeCodePath present with a landing pass and absent without", async () => {
+    const { root, store, lock, timer } = fixture();
+    try {
+      const compositionFor = (withLanding: boolean): DaemonComposition => ({
+        store,
+        lock,
+        settings: settings(root),
+        restartBound: 3,
+        stateDirectory: root,
+        unit: "ados.service",
+        binary: "ados",
+        environmentName: "ADOS_STATE_DIR",
+        clock: timer,
+        newFenceToken: (() => {
+          let n = 0;
+          return () => {
+            n += 1;
+            return `fence-${n}`;
+          };
+        })(),
+        newLockToken: (() => {
+          let n = 0;
+          return () => {
+            n += 1;
+            return `lock-${n}`;
+          };
+        })(),
+        newInstanceId: (() => {
+          let n = 0;
+          return () => {
+            n += 1;
+            return `instance-${n}`;
+          };
+        })(),
+        ...(withLanding ? { landingPass: async () => ({ ok: true }) } : {}),
+      });
+      const withRuntime = createDaemonCommandRuntime(compositionFor(true));
+      const withStatus = await withRuntime.status({ live: false });
+      expect(withStatus).toHaveProperty("data");
+      expect((withStatus as { data?: { mergeCodePath?: string } }).data?.mergeCodePath).toBe(
+        "present",
+      );
+      const withoutRuntime = createDaemonCommandRuntime(compositionFor(false));
+      const withoutStatus = await withoutRuntime.status({ live: false });
+      expect(withoutStatus).toHaveProperty("data");
+      expect((withoutStatus as { data?: { mergeCodePath?: string } }).data?.mergeCodePath).toBe(
+        "absent",
+      );
+    } finally {
+      removeRoot(root);
+    }
+  }, 30_000);
+
+  test("the bounded open-request enumeration reads at most 100 requests and runs the landing pass per folded pr change at its sourceHeadSha", async () => {
+    const validHead = "a".repeat(40);
+    const otherHead = "b".repeat(40);
+    const lateHead = "c".repeat(40);
+    const limits: number[] = [];
+    const runs: { readonly ref: string; readonly headSha?: string }[] = [];
+    const items = [
+      { sourceRef: "feat/GH-565/engine-owned-landing", sourceHeadSha: validHead },
+      { sourceRef: "fix/GH-566/other-change", sourceHeadSha: otherHead },
+      { sourceRef: "chore/GH-567/not-pr", sourceHeadSha: "d".repeat(40) },
+      { sourceRef: "feat/GH-568/bad-head", sourceHeadSha: "not-a-sha" },
+      { sourceRef: "not-a-branch", sourceHeadSha: validHead },
+      ...Array.from({ length: 110 }, (_, index) => ({
+        sourceRef: `feat/GH-${String(700 + index)}/bulk`,
+        sourceHeadSha: lateHead,
+      })),
+    ];
+    const outcome = await enumerateDaemonLandingPass({
+      listOpenRequests: async (limit) => {
+        limits.push(limit);
+        return { ok: true as const, value: { items } };
+      },
+      foldedStateOf: (ref) => (ref === "GH-565" || ref === "GH-566" ? "pr" : "review"),
+      runLandingPass: async (ref, options) => {
+        runs.push({ ref, ...(options?.headSha === undefined ? {} : { headSha: options.headSha }) });
+        return { outcome: "recorded", changeRef: ref };
+      },
+    });
+    expect(limits).toEqual([100]);
+    expect(outcome).toMatchObject({ ok: true, evaluated: 2 });
+    expect(runs).toEqual([
+      { ref: "GH-565", headSha: validHead },
+      { ref: "GH-566", headSha: otherHead },
+    ]);
+  }, 30_000);
+
+  test("the daemon runtime and composition modules add no merge import edge", () => {
+    for (const relative of [
+      "packages/core/src/app/daemon-runtime.ts",
+      "packages/cli/src/daemon-compose.ts",
+    ]) {
+      const source = readFileSync(join(process.cwd(), relative), "utf8");
+      expect(source).not.toMatch(/(?:from\s+|import\()\s*["'][^"']*merge[^"']*["']/u);
+    }
   }, 30_000);
 });

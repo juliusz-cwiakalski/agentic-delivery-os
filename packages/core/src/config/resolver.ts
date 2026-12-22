@@ -19,6 +19,7 @@ import {
   PRODUCTION_CATALOG,
 } from "./catalog.js";
 import { defaultsFor, PRODUCTION_DEFAULTS } from "./defaults.js";
+import { resolveJiraSettings } from "./jira.js";
 import { copyOrigins, removeOrigins } from "./provenance.js";
 import { compileTrustedSchema, invalidKey } from "./schema.js";
 
@@ -448,6 +449,11 @@ export function resolveConfig(
   }
   if (!final(values))
     return fail(invalidKey(final.errors) ? "config.key.unknown" : "config.value.invalid");
+  if (catalog === PRODUCTION_CATALOG) {
+    // Guard-validated: final schema validation accepted every value.
+    const jira = resolveJiraSettings(values as Readonly<Record<string, ConfigValue>>, origins);
+    if (!jira.ok) return { ok: false, error: jira.error };
+  }
   if (input.strict && warnings.length)
     return fail("config.warning.strict", warnings[0]?.layer, warnings[0]?.key);
   return {

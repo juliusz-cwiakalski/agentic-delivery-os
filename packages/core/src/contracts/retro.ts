@@ -8,8 +8,15 @@
  * clock, randomness, environment, or filesystem access lives here.
  */
 import type { AuditReadOutcome, AuditReadQuery, AuditReadResult } from "./audit.js";
+import type { ContextBundleRole } from "./context-bundle.js";
+import type { HarnessKind, HarnessSeatBinding } from "./harness.js";
 import type { Result } from "./index.js";
-import type { CiFailureClass, MergeHeldLandingStatus } from "./merge.js";
+import type {
+  CiFailureClass,
+  LandingAction,
+  LandingClass,
+  MergeHeldLandingStatus,
+} from "./merge.js";
 import type { PhaseTransitionRecord } from "./registry.js";
 import type { SpendTokenTotals } from "./spend.js";
 import type {
@@ -181,6 +188,8 @@ export const RETRO_EVIDENCE_SOURCES = [
   "memory-audit",
   // GH-291: the spend telemetry figures join as collected evidence.
   "spend-telemetry",
+  // GH-556: read-only context trace joins as the eighth evidence source.
+  "context-trace",
 ] as const;
 
 export type RetroEvidenceSource = (typeof RETRO_EVIDENCE_SOURCES)[number];
@@ -274,6 +283,9 @@ export const RETRO_PAYLOAD_SCHEMAS = {
   followThrough: "delivery.retro.follow-through.v1",
   memoryAudit: "delivery.retro.memory-audit.v1",
   spendTelemetry: "delivery.retro.spend-telemetry.v1",
+  // GH-556: additive context-trace summary and classified absence schemas.
+  contextTrace: "delivery.retro.context-trace.v1",
+  contextTraceAbsent: "delivery.retro.context-trace-absent.v1",
 } as const;
 
 /** The declared payload schema ids an evidence record may carry (E-02). */
@@ -302,6 +314,211 @@ export const retroChainKeyPath = (stateDirectory: string, workspaceId: string): 
 /** The collector fence path inside a state directory. */
 export const retroEvidenceLockPath = (stateDirectory: string, workspaceId: string): string =>
   `${stateDirectory}/${RETRO_EVIDENCE_LOCK_NAME.replace(".lock", `.${encodeURIComponent(workspaceId)}.lock`)}`;
+
+/* ------------------------- context trace (GH-556) ------------------------- */
+
+/** The context-trace summary schema identity carried in payload refs. */
+export const RETRO_CONTEXT_TRACE_SUMMARY_SCHEMA = "context-trace.v1" as const;
+
+/** Bounds on one context-trace summary: read paths, top paths, turns, shares. */
+export const RETRO_CONTEXT_TRACE_MAX_READ_PATHS = 50 as const;
+export const RETRO_CONTEXT_TRACE_TOP_PATHS = 5 as const;
+export const RETRO_CONTEXT_TRACE_MAX_TURNS = 512 as const;
+export const RETRO_CONTEXT_TRACE_SHARE_DECIMALS = 4 as const;
+
+/** The five closed path classes context evidence may name. */
+export const RETRO_CONTEXT_PATH_CLASSES = [
+  "repository-file",
+  "change-folder",
+  "documentation",
+  "configuration",
+  "outside-declared-directories",
+] as const;
+
+export type RetroContextPathClass = (typeof RETRO_CONTEXT_PATH_CLASSES)[number];
+
+/** The four closed absence reasons in declared priority order. */
+export const RETRO_CONTEXT_ABSENT_REASONS = [
+  "no-session-identity",
+  "no-readable-store",
+  "unreadable-store",
+  "no-tool-source",
+] as const;
+
+export type RetroContextAbsentReason = (typeof RETRO_CONTEXT_ABSENT_REASONS)[number];
+
+/** The classified absence code every trace-absent record carries. */
+export const RETRO_CONTEXT_ABSENT_CODE = "context.trace-absent" as const;
+
+/** The closed repository roster agent-to-role mapping (same-named roles). */
+export const RETRO_CONTEXT_ROLE_BY_AGENT = {
+  "acceptance-author": "acceptance-author",
+  bootstrapper: "bootstrapper",
+  ceo: "ceo",
+  "ceo-assistant": "ceo-assistant",
+  coder: "coder",
+  committer: "committer",
+  "contract-author": "contract-author",
+  "decision-advisor": "decision-advisor",
+  "decision-critic": "decision-critic",
+  designer: "designer",
+  "doc-syncer": "doc-syncer",
+  editor: "editor",
+  "external-researcher": "external-researcher",
+  fixer: "fixer",
+  "image-generator": "image-generator",
+  "image-reviewer": "image-reviewer",
+  "meeting-organizer": "meeting-organizer",
+  pm: "pm",
+  "pr-manager": "pr-manager",
+  "readiness-reviewer": "readiness-reviewer",
+  "review-feedback-applier": "review-feedback-applier",
+  reviewer: "reviewer",
+  runner: "runner",
+  toolsmith: "toolsmith",
+} as const;
+
+/** The closed agent-to-bundle-role mapping; readiness-reviewer reads pre-code-reader. */
+export const RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT = {
+  pm: "pm",
+  "contract-author": "contract-author",
+  "acceptance-author": "acceptance-author",
+  coder: "coder",
+  "pre-code-reader": "pre-code-reader",
+  reviewer: "reviewer",
+  "doc-syncer": "doc-syncer",
+  runner: "runner",
+  "pr-manager": "pr-manager",
+  retrospective: "retrospective",
+  "readiness-reviewer": "pre-code-reader",
+} as const satisfies Readonly<Record<ContextBundleRole | "readiness-reviewer", string>>;
+
+/** One read entry aggregated by path class and optional repository-relative path. */
+export type RetroContextReadEntry = {
+  readonly pathClass: RetroContextPathClass;
+  readonly path?: string;
+  readonly count: number;
+};
+
+/** One edit entry carrying structural line sizes, never content. */
+export type RetroContextEditEntry = {
+  readonly pathClass: RetroContextPathClass;
+  readonly path?: string;
+  readonly added: number;
+  readonly removed: number;
+};
+
+/** One tool call count by tool name. */
+export type RetroContextToolCount = {
+  readonly tool: string;
+  readonly calls: number;
+};
+
+/** One discovered session's structural trace as an adapter returns it. */
+export type RetroContextSessionTrace = {
+  readonly sessionId: string;
+  readonly harness: HarnessKind;
+  readonly agent: string | null;
+  readonly model: string | null;
+  readonly sessionStartedAt: number | null;
+  readonly turns: number;
+  readonly firstWriteTurn: number | null;
+  readonly readsTotal: number;
+  readonly reads: readonly RetroContextReadEntry[];
+  readonly readPathsOmitted: number;
+  readonly searches: number;
+  readonly unclassified: number;
+  readonly trackerReads: readonly string[];
+  readonly edits: readonly RetroContextEditEntry[];
+  readonly tools: readonly RetroContextToolCount[];
+};
+
+/** The closed data-only context-trace summary shapes (DEC-02, AC-09). */
+export type RetroContextTraceSummary = {
+  readonly sessionId: string;
+  readonly changeRef: string;
+  readonly harness: HarnessKind;
+  readonly role: string;
+  readonly model: string;
+  readonly turns: number;
+  readonly firstWriteTurn: number | null;
+  readonly sessionStartedAt: number | null;
+  readonly readsTotal: number;
+  readonly reads: readonly RetroContextReadEntry[];
+  readonly readPathsOmitted: number;
+  readonly searches: number;
+  readonly unclassified: number;
+  readonly trackerReads: readonly string[];
+  readonly edits: readonly RetroContextEditEntry[];
+  readonly tools: readonly RetroContextToolCount[];
+};
+
+/** One classified absence summary shape (DEC-06, AC-09). */
+export type RetroContextTraceAbsent = {
+  readonly state: "absent";
+  readonly code: typeof RETRO_CONTEXT_ABSENT_CODE;
+  readonly reason: RetroContextAbsentReason;
+  readonly harness: HarnessKind;
+  readonly sessions: number;
+};
+
+/** One harness's classified absence as an adapter returns it. */
+export type RetroContextAbsence = {
+  readonly reason: RetroContextAbsentReason;
+  readonly harness: HarnessKind;
+  readonly sessions: number;
+};
+
+/** One adapter context-trace extraction: discovered sessions or one absence. */
+export type RetroContextHarnessCapture = {
+  readonly harness: HarnessKind;
+  readonly sessions: readonly RetroContextSessionTrace[];
+  readonly absence?: RetroContextAbsence;
+};
+
+/** The collector seam's combined context read across harnesses. */
+export type RetroContextRead = {
+  readonly sessions: readonly RetroContextSessionTrace[];
+  readonly absences: readonly RetroContextAbsence[];
+  /** The recorded per-session seat bindings used for role/model attribution. */
+  readonly bindings?: Readonly<Record<string, HarnessSeatBinding>>;
+};
+
+/** A context read result: values or a classified failure. */
+export type RetroContextReadResult =
+  | { readonly ok: true; readonly value: RetroContextRead }
+  | { readonly ok: false; readonly error: RetroFailure };
+
+/** The injected report seam returning the served path list of a role bundle. */
+export type RetroContextBundlePathsRead = (
+  changeRef: string,
+  role: string,
+) => readonly string[] | undefined;
+
+/** One role's folded context report row (DEC-07). */
+export type RetroContextRoleReport = {
+  readonly role: string;
+  readonly sessions: number;
+  readonly turnsBeforeFirstWrite: number | null;
+  readonly mostReadPaths: readonly RetroContextReadEntry[];
+  readonly readsTotal: number;
+  readonly searches: number;
+  readonly searchShare: number;
+  readonly edits: readonly RetroContextEditEntry[];
+  readonly repeatSessions: number;
+  readonly repeatSessionReads: number;
+  readonly alreadyReadReads: number;
+  readonly alreadyReadShare: number;
+  readonly bundleComparison: "available" | "unavailable";
+  readonly unservedPaths: readonly string[];
+};
+
+/** The optional additive context report section (DEC-07, DEC-09). */
+export type RetroContextReport = {
+  readonly roles: readonly RetroContextRoleReport[];
+  readonly absent: readonly RetroContextTraceAbsent[];
+  readonly changes?: readonly string[];
+};
 
 /* --------------------------- sidecar data types --------------------------- */
 
@@ -602,7 +819,7 @@ export type RetroHeldLandingEntry = {
   readonly wakeQuestionId?: string;
 };
 
-/** The four-key report data shape (DM-6, AC-F5-1) plus the window listing. */
+/** The four-key report data shape (DM-6, AC-F5-1) plus the window listings. */
 export type RetroReportData = {
   readonly level: RetroLevelName;
   readonly findings: readonly RetroFinding[];
@@ -614,6 +831,25 @@ export type RetroReportData = {
   readonly heldLandings?: readonly RetroHeldLandingEntry[];
   /** Episodes beyond the bounded window listing cap (GH-568 AC-09). */
   readonly heldLandingsOmitted?: number;
+  /** Window-level bounded landing-shadow comparison listing (GH-565 AC-08). */
+  readonly landingShadow?: readonly {
+    readonly ref: string;
+    readonly headSha: string;
+    readonly class: LandingClass;
+    readonly engineAction: LandingAction;
+    readonly ceoDecision: "landed" | "signed" | "waived" | "bounced" | "held" | "unobserved";
+    readonly agreement: "agree" | "disagree" | "unobserved";
+  }[];
+  /** Shadow decisions beyond the bounded window listing cap (GH-565 AC-08). */
+  readonly landingShadowOmitted?: number;
+  /** Agreement counts across the bounded landing-shadow listing (GH-565 AC-08). */
+  readonly landingShadowCounts?: {
+    readonly agree: number;
+    readonly disagree: number;
+    readonly unobserved: number;
+  };
+  /** The optional additive per-role context report (GH-556 DEC-07). */
+  readonly context?: RetroContextReport;
 };
 
 /** The bounded export bundle (DM-7). */
@@ -763,6 +999,11 @@ export type RetroCollectorRead = {
    * `{ state: "absent" }` value, never a damage re-projection.
    */
   readSpend?(changeRef: string): RetroSpendEvidence | undefined;
+  /**
+   * The additive context-trace read (GH-556). Optional: when undefined the
+   * context-trace source is absent and no context record is appended.
+   */
+  readContext?(changeRef: string): RetroContextReadResult;
 };
 
 /** A completed-change fact used for automatic target selection (DEC-5). */
