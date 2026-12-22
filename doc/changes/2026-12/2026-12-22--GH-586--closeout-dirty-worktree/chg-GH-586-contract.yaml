@@ -258,7 +258,7 @@ work:
     - {path: "tests/types/closeout-milestone.type-test.ts", reason: "Existing reference to CloseoutMilestoneArguments from packages/core/src/contracts/closeout.ts; this change keeps that exported identifier's contract and only adds the GH-586 closeout preservation, refusal naming and pr completion backfill behavior."}
     - {path: "tests/types/forbidden-acts.type-test.ts", reason: "Existing reference to CloseoutMilestoneArguments from packages/core/src/contracts/closeout.ts; this change keeps that exported identifier's contract and only adds the GH-586 closeout preservation, refusal naming and pr completion backfill behavior."}
 flags:
-  active: ["contract", "thin-coverage", "first-of-a-kind"]
+  active: ["contract", "thin-coverage", "first-of-a-kind", "irreversible"]
   removed: []
   risks: []
 notes:
