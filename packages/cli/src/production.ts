@@ -8195,6 +8195,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      */
     const closeout = {
       ...closeoutBase,
+      readReviewSeats: (changeRef: string) => reviewSeatReaderFor(changeRef),
       // The lane-log sweep (review F-2/F-8, Decision 3): the shared production
       // closure, bound to this state root and the git seam's POST-sweep
       // cleanliness observation.
