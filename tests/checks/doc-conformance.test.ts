@@ -8052,10 +8052,7 @@ describe("GH-591 TC-03 the performance-budget docs, test header and release boun
       const expectedLastUpdated = gh591ExpectedLastUpdated(row.page);
       const staleDate = (page: string): string | undefined =>
         page === row.page
-          ? original.replace(
-              `last_updated: ${expectedLastUpdated}`,
-              "last_updated: 2026-12-18",
-            )
+          ? original.replace(`last_updated: ${expectedLastUpdated}`, "last_updated: 2026-12-18")
           : pageText(page);
       if (
         !gh591Violations(GH591_ROWS, staleDate)
@@ -13553,9 +13550,7 @@ describe("GH-639 TC-06 the six pages state the parallel battery default, serial 
         ? original.replace("last_updated: 2026-12-21", "last_updated: 2026-12-20")
         : pageText(target);
     if (
-      !gh639FrontMatterViolations(staleDate)
-        .join("\n")
-        .includes("last_updated is not 2026-12-21")
+      !gh639FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-21")
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -13590,7 +13585,9 @@ describe("GH-639 TC-06 the six pages state the parallel battery default, serial 
 
   test("no new typed verify config key is added and feature-config-layer.md is unchanged", () => {
     const config = read("doc/spec/features/feature-config-layer.md");
-    expect(config).toContain("The production catalog declares a typed `verify` branch with six keys:");
+    expect(config).toContain(
+      "The production catalog declares a typed `verify` branch with six keys:",
+    );
     for (const key of [
       "`verify.suite-map`",
       "`verify.tiers`",
