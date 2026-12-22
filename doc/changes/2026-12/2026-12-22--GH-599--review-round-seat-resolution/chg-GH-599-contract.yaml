@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-599"
 revision: 18
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Resolve the reviewer seat at review round start, record the seat that ran and substitute from the preference chain when its provider is unavailable"
 kind: "feature"
 changeType: "feat"
@@ -490,7 +490,7 @@ work:
     - {path: "tests/types/provider-profile.type-test.ts", reason: "References delivered identifier EnvRecordName from packages/core/src/contracts/provider-profile.ts; this change only adds additive optional type-only field(s) to an existing exported type with no new export name, shape removal or closed-set value change, so this file needs no edit."}
     - {path: "doc/spec/features/feature-monorepo-scaffold-toolchain.md", reason: "References delivered identifiers RuntimeConfig, RuntimeAdapters, RuntimeStore, RuntimeClock and createRuntime from packages/core/src/index.ts; the change only adds re-export lines to packages/core/src/index.ts and keeps every local runtime type and identifier unchanged, so this file needs no edit."}
 flags:
-  active: ["thin-coverage", "protected-path", "contract"]
+  active: ["thin-coverage", "protected-path", "contract", "irreversible"]
   removed: []
   risks: []
 notes:
