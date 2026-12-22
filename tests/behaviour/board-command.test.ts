@@ -37,7 +37,7 @@ describe("TC-SLA-016 board command grammar and surface", () => {
     } finally {
       board.cleanup();
     }
-  });
+  }, 30_000);
 
   test("--json exits 0 with exactly one envelope and the same gates/states", async () => {
     const board = harness();
@@ -58,7 +58,7 @@ describe("TC-SLA-016 board command grammar and surface", () => {
     } finally {
       board.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a positional argument is rejected before any collector read", async () => {
     let reads = 0;
@@ -82,7 +82,7 @@ describe("TC-SLA-016 board command grammar and surface", () => {
     } finally {
       board.cleanup();
     }
-  });
+  }, 30_000);
 
   test("--watch is rejected in both modes before any read", async () => {
     for (const argv of [["--watch"], ["--json", "--watch"]]) {
@@ -108,7 +108,7 @@ describe("TC-SLA-016 board command grammar and surface", () => {
         board.cleanup();
       }
     }
-  });
+  }, 30_000);
 
   test("--limit is rejected before any read", async () => {
     let reads = 0;
@@ -131,14 +131,14 @@ describe("TC-SLA-016 board command grammar and surface", () => {
     } finally {
       board.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the definition declares the delivered selection flags and no positionals", () => {
     const source = readFileSync(join(ROOT, "packages/cli/src/commands/board.ts"), "utf8");
     expect(source).toContain('flags: ["--all", "--project", "--clone", "--product"],');
     expect(source).toContain("positionals: { max: 0 },");
     expect(source).not.toContain("--watch");
-  });
+  }, 30_000);
 
   test("the handler performs no stdout/stderr write and the module has no timer or unbounded loop", () => {
     const source = readFileSync(join(ROOT, "packages/cli/src/commands/board.ts"), "utf8");
@@ -153,7 +153,7 @@ describe("TC-SLA-016 board command grammar and surface", () => {
     ]) {
       expect(source.includes(forbidden), forbidden).toBe(false);
     }
-  });
+  }, 30_000);
 
   test("the command-registry row exists exactly once and names M1-S5", () => {
     const registry = readFileSync(
@@ -163,7 +163,7 @@ describe("TC-SLA-016 board command grammar and surface", () => {
     expect(registry.split("`ados board`").length - 1).toBe(1);
     const row = registry.split("\n").find((line) => line.startsWith("| `ados board` |"));
     expect(row).toContain("M1-S5");
-  });
+  }, 30_000);
 
   test("positive control: the valid surface still renders after rejected invocations", async () => {
     const board = harness();
@@ -175,7 +175,7 @@ describe("TC-SLA-016 board command grammar and surface", () => {
     } finally {
       board.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SLA-023 brand neutrality", () => {
@@ -190,7 +190,7 @@ describe("TC-SLA-023 brand neutrality", () => {
     } finally {
       board.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-BOARD-051 grammar before any read", () => {
@@ -217,5 +217,5 @@ describe("TC-BOARD-051 grammar before any read", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

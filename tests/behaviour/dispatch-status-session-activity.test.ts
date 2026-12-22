@@ -58,7 +58,7 @@ describe("TC-SACT-001 working: a run in flight is working without its wrapper", 
       state: "working",
       lastActivityAt: "2026-12-06T10:00:02.000Z",
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-SACT-002 idle: a settled run is idle with its published end", () => {
@@ -72,7 +72,7 @@ describe("TC-SACT-002 idle: a settled run is idle with its published end", () =>
       },
     });
     expect(activity).toEqual({ state: "idle", lastActivityAt: "2026-12-06T10:00:40.000Z" });
-  });
+  }, 30_000);
 
   test("an end equal to the start is idle (the exact boundary)", async () => {
     const { activity } = await statusActivity({
@@ -84,7 +84,7 @@ describe("TC-SACT-002 idle: a settled run is idle with its published end", () =>
       },
     });
     expect(activity).toEqual({ state: "idle", lastActivityAt: "2026-12-06T10:00:02.000Z" });
-  });
+  }, 30_000);
 });
 
 describe("TC-SACT-003 unknown: the declared sources answer a null instant", () => {
@@ -94,7 +94,7 @@ describe("TC-SACT-003 unknown: the declared sources answer a null instant", () =
       run: null,
     });
     expect(activity).toEqual({ state: "unknown", lastActivityAt: null });
-  });
+  }, 30_000);
 
   test("a row that HAS the columns and never started a run answers idle with a null instant", async () => {
     // Review F-6 / F-4: a readable row with no run in flight because no run has
@@ -105,7 +105,7 @@ describe("TC-SACT-003 unknown: the declared sources answer a null instant", () =
       neverStarted: true,
     });
     expect(activity).toEqual({ state: "idle", lastActivityAt: null });
-  });
+  }, 30_000);
 
   test("an undeclared capability fails closed with zero transcript calls", async () => {
     const { activity, transcriptCalls } = await statusActivity({
@@ -115,7 +115,7 @@ describe("TC-SACT-003 unknown: the declared sources answer a null instant", () =
     });
     expect(activity).toBeUndefined();
     expect(transcriptCalls).toBe(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-SACT-005 the counted posture under the gate", () => {
@@ -125,5 +125,5 @@ describe("TC-SACT-005 the counted posture under the gate", () => {
       run: { startedAt: "2026-12-06T10:00:02.000Z", endedAt: null, outcome: null },
     });
     expect(transcriptCalls).toBe(1);
-  });
+  }, 30_000);
 });

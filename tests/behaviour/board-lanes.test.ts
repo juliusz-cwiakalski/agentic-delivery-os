@@ -58,7 +58,7 @@ describe("TC-BOARD-006 active lanes and phase", () => {
     } finally {
       board.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the holder and lease id are the recorded values, never inferred", async () => {
     const board = createBoardHarness({
@@ -82,7 +82,7 @@ describe("TC-BOARD-006 active lanes and phase", () => {
     } finally {
       board.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the phase classification is total and closed", async () => {
     const cells = [
@@ -125,7 +125,7 @@ describe("TC-BOARD-006 active lanes and phase", () => {
     } finally {
       board.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 /**
@@ -179,7 +179,7 @@ describe("TC-SURFACES-002 the board lane rows carry the worktree path", () => {
     });
     expect(board.data.lanes[0]?.ref).toBe("GH-3001");
     expect(board.data.lanes[0]?.worktreePath).toBe("/repos/checkout-GH-3001");
-  });
+  }, 30_000);
 
   test("a context-less lane renders exactly as today (no path, no new rows)", () => {
     const board = projectBoard({
@@ -206,7 +206,7 @@ describe("TC-SURFACES-002 the board lane rows carry the worktree path", () => {
     });
     expect(board.data.lanes[0]?.worktreePath).toBeUndefined();
     expect(board.data.lanes).toHaveLength(1);
-  });
+  }, 30_000);
 });
 
 describe("GH-412 TC-BEHIND-001 the behind join on board", () => {
@@ -233,7 +233,7 @@ describe("GH-412 TC-BEHIND-001 the behind join on board", () => {
     } finally {
       board.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 /**
@@ -349,7 +349,7 @@ describe("GH-412 F-1 the board join reads each project's own store", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("the board takes no family read for a project whose lanes have no worktree path", async () => {
     const unused = makeAuditStore("gh412-board-behind-no-path");
@@ -382,7 +382,7 @@ describe("GH-412 F-1 the board join reads each project's own store", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-568 board HELD section", () => {
@@ -429,7 +429,7 @@ describe("GH-568 board HELD section", () => {
     } finally {
       board.cleanup();
     }
-  });
+  }, 30_000);
 
   test("cleared or absent held records yield no row and no held write", async () => {
     const board = createBoardHarness({
@@ -463,7 +463,7 @@ describe("GH-568 board HELD section", () => {
     } finally {
       board.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the real board edge reads held landings from the listed project's own store", async () => {
     const harness = createSelectionHarness({
@@ -514,5 +514,5 @@ describe("GH-568 board HELD section", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

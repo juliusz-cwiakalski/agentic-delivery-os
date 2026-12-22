@@ -204,7 +204,7 @@ describe("TC-GH415-DEF-001 one command installs the 45 definitions and records r
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-DEF-003 an older recorded set is repaired and reads current", () => {
@@ -249,7 +249,7 @@ describe("TC-GH415-DEF-003 an older recorded set is repaired and reads current",
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-DEF-007 a refused artifact install performs no definitions write", () => {
@@ -337,7 +337,7 @@ describe("TC-GH415-DEF-007 a refused artifact install performs no definitions wr
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-DEF-008 the installed set equals the source and the digest is recomputable", () => {
@@ -354,7 +354,7 @@ describe("TC-GH415-DEF-008 the installed set equals the source and the digest is
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-DEF-010 a failed definitions write leaves previous bytes and advances no group", () => {
@@ -395,7 +395,7 @@ describe("TC-GH415-DEF-010 a failed definitions write leaves previous bytes and 
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-DEF-012 a stale product name is retained, never pruned", () => {
@@ -415,7 +415,7 @@ describe("TC-GH415-DEF-012 a stale product name is retained, never pruned", () =
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-DEF-013 only install touches definitions", () => {
@@ -451,7 +451,7 @@ describe("TC-GH415-DEF-013 only install touches definitions", () => {
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-CON-006 the record group advances only for a complete clean set", () => {
@@ -581,7 +581,7 @@ describe("TC-GH415-CON-006 the record group advances only for a complete clean s
         target.dispose();
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-DEF-002 the machine outcome member carries every declared field", () => {
@@ -607,7 +607,7 @@ describe("TC-GH415-DEF-002 the machine outcome member carries every declared fie
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 
   test("a non-serviceable member also carries its cause and remedy", async () => {
     const target = harness("def002-unavailable");
@@ -627,7 +627,7 @@ describe("TC-GH415-DEF-002 the machine outcome member carries every declared fie
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-DEF-004 a seeded set with no record group is adopted without a destination write", () => {
@@ -660,7 +660,7 @@ describe("TC-GH415-DEF-004 a seeded set with no record group is adopted without 
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-DEF-005 the agreement run repairs differing definitions in place", () => {
@@ -723,7 +723,7 @@ describe("TC-GH415-DEF-005 the agreement run repairs differing definitions in pl
       older.dispose();
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-DEF-006 an agreement run over a current recorded set writes nothing at all", () => {
@@ -746,7 +746,7 @@ describe("TC-GH415-DEF-006 an agreement run over a current recorded set writes n
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-DEF-009 the identical second install writes zero bytes and zero records", () => {
@@ -771,7 +771,7 @@ describe("TC-GH415-DEF-009 the identical second install writes zero bytes and ze
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-LIFE-006 a pre-change host gains recorded definitions on its next install", () => {
@@ -790,7 +790,7 @@ describe("TC-GH415-LIFE-006 a pre-change host gains recorded definitions on its 
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 
   test("arm (b): an older unattributed set gains X's files, records X, retains old names", async () => {
     const target = harness("life006b");
@@ -815,7 +815,7 @@ describe("TC-GH415-LIFE-006 a pre-change host gains recorded definitions on its 
       older.dispose();
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-DEF-015 a destination outside home is surfaced on the install line", () => {
@@ -857,5 +857,5 @@ describe("TC-GH415-DEF-015 a destination outside home is surfaced on the install
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });

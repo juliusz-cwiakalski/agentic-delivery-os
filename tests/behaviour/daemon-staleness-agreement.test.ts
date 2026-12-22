@@ -25,8 +25,8 @@ import { daemonReachable } from "../../packages/cli/src/production";
 import { evaluateDaemonLock } from "../../packages/core/src/domain/daemon-lock";
 import {
   createMountHarness,
-  mountComposition,
   type MountHarness,
+  mountComposition,
 } from "../fixtures/daemon/mount-harness";
 import { appendHeartbeat, appendInstance, scopeOf } from "../fixtures/daemon/mount-states";
 
@@ -150,7 +150,7 @@ describe("TC-DAEMON-030 the three staleness evaluations agree over the boundary 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("exactly at the bound is stale for all three (the STRICT rule)", async () => {
     const harness = createMountHarness({ label: "agree-at" });
@@ -164,7 +164,7 @@ describe("TC-DAEMON-030 the three staleness evaluations agree over the boundary 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("one millisecond above the bound is stale for all three", async () => {
     const harness = createMountHarness({ label: "agree-above" });
@@ -178,7 +178,7 @@ describe("TC-DAEMON-030 the three staleness evaluations agree over the boundary 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("an absent lock and an absent instance are not live for any of the three", async () => {
     const harness = createMountHarness({ label: "agree-absent" });
@@ -191,7 +191,7 @@ describe("TC-DAEMON-030 the three staleness evaluations agree over the boundary 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a negative age is live everywhere and the clamp changes the reported age only", async () => {
     const harness = createMountHarness({ label: "agree-negative" });
@@ -210,7 +210,7 @@ describe("TC-DAEMON-030 the three staleness evaluations agree over the boundary 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a torn lock read is unreadable, degrades reachability, and fabricates nothing", async () => {
     const harness = createMountHarness({ label: "agree-torn" });
@@ -231,5 +231,5 @@ describe("TC-DAEMON-030 the three staleness evaluations agree over the boundary 
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

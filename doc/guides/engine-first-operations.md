@@ -3,11 +3,11 @@ ados_distribution: redistributable
 id: GUIDE-ENGINE-FIRST-OPERATIONS
 status: Current
 created: 2026-11-18
-last_updated: 2026-12-19
+last_updated: 2026-12-20
 owners: ["engineering"]
 summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the managed worktree hierarchy, the three local-state scopes and `jaiship context scopes <ref>`, the lane containment carve-outs and default-root limits, and the declared residuals."
 links:
-related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585", "GH-611"]
+related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585", "GH-611", "GH-565"]
   related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089"]
 ---
 
@@ -821,3 +821,64 @@ and [Test Specification: Merge and Verify Deploy](../quality/test-specs/test-spe
 those pages are reconciled at each change's `system_spec_update` lifecycle phase
 (phase 7), while this guide stays the operator reference. The contract details are
 in the feature pages linked above.
+
+## 7. Engine-owned landing
+
+The typed policy flag `landing.engine-owned` is a boolean with default false.
+The operating posture is shadow then hand-over: while the flag is false every
+change at `pr` receives one additive `merge.landing-decision` change-shard
+record carrying the engine's classification and would-be action (`applied:
+false`, `engineOwned: false`) and no landing or wake occurs; when the flag is
+true the engine acts on that classification.
+
+The pure bounded evaluator classifies a change at folded state `pr` into the
+closed classes `ready`, `gate` and `held` with actions `land`, `wake` and
+`hold`. Owner gate precedence comes first: an open owner gate classifies `gate`
+unless a recorded authorized owner-gate waiver clears it. Otherwise an
+unsettled finding yields `held` with `finding-open`, non-green CI yields `held`
+with `ci-not-green`, a verdict refusal yields `held` with `verdict-not-ready`,
+an unavailable fact yields `held` with `evidence-unavailable`, and only
+all-green facts yield `ready`. A change not at `pr` records no class and
+carries the skip reason `skip-not-pr`. Every decision is recorded once per
+change and head under the schema `delivery.merge.landing-decision.v1` and key
+prefix `merge.landing-decision:`.
+
+With the flag true:
+
+- **`ready`** lands through the delivered merge transaction and provider
+  landing seam at the verified head under the unchanged gate set and freshness
+  envelope, naming the consumed verdict and the resulting transaction key and
+  squash SHA. An unfinished landing keeps the delivered `merge.transaction`
+  state and is reported through the invoking command's refusal or result and
+  warning channel with no retry loop.
+- **`gate`** never lands. It wakes once through the durable owner-audience
+  `decision-needed` question `q-landing-<changeRef>-<headSha12>` with the three
+  ordered options `sign the owner gate`, `waive with recorded reason`, and
+  `bounce with resume prompt`. The question surfaces on `jaiship status`
+  typed-questions, the board ASKS section, the lane brief and `blockers list`,
+  and Mode A `@ceo` observes it on its next `jaiship status` typed-questions
+  iteration. No engine-started session wake is delivered (#562 is open; the
+  divergence is OQ-05).
+- **`held`** appends no landing wake and hands off to the delivered GH-568
+  held-landing evaluator and its `merge.held-landing-budget`
+  `q-held-<changeRef>-<headSha12>` wake.
+
+The pass runs at the delivered write-capable command paths (`workflow next` on
+`pr` completion, the PR-tail `push <ref>` wait, the `verify gates` battery
+path, and `merge`) and from the injected daemon landing duty on the resident
+daemon: the runtime calls the injected landing-pass duty at
+`daemon.heartbeat-cycle` (default 60000 ms, beside `detectEffects`), the CLI
+production daemon composition enumerates at most `STATUS_SOURCE_ITEM_LIMIT`
+(100) open delivery requests through `listDeliveryRequests`, and the daemon
+reports `mergeCodePath` present when the landing pass is composed while daemon
+modules import no merge execution. A change whose CI turns green after the last
+session command is therefore evaluated within one cycle with no session.
+
+`retro report --level window` compares the shadow decisions with the CEO
+outcome through the closed ceoDecision vocabulary (`ceoDecision`) and the closed
+agreement table, capped at `RETRO_MAX_LANDING_SHADOWS` (100) newest records, with
+`landingShadow`, `landingShadowOmitted`, `landingShadowCounts` and the
+`landing-shadow:unreadable` evidence reference. Read the comparison before
+handing the flag over: default false records shadow only, and hand-over means
+flipping `landing.engine-owned` true per repository once shadow agreement
+supports it. The immediate rollback lever is the same flag set back to false.

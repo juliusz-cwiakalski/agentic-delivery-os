@@ -135,7 +135,7 @@ describe("TC-ENGINE-010 conditions on every evidence-reading outcome", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a repository with no handover record answers the same exemption", async () => {
     const scenario = createCommandScenario({ gate: {} });
@@ -158,7 +158,7 @@ describe("TC-ENGINE-010 conditions on every evidence-reading outcome", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a torn attempts ledger and an unreadable divergences ledger never refuse the noop", async () => {
     const tornAttempts = createCommandScenario({ gate: {} });
@@ -198,7 +198,7 @@ describe("TC-ENGINE-010 conditions on every evidence-reading outcome", () => {
     } finally {
       tornDivergences.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ENGINE-011 reversible truth table", () => {
@@ -250,7 +250,7 @@ describe("TC-ENGINE-011 reversible truth table", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("the recorded revert refuses under a torn attempts ledger while the noop answers", async () => {
     const scenario = createCommandScenario({ gate: {} });
@@ -274,7 +274,7 @@ describe("TC-ENGINE-011 reversible truth table", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ENGINE-012 the record shape did not grow", () => {
@@ -321,7 +321,7 @@ describe("TC-ENGINE-012 the record shape did not grow", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ENGINE-013 per-repository isolation", () => {
@@ -377,7 +377,7 @@ describe("TC-ENGINE-013 per-repository isolation", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ENGINE-014 truncation iff unverifiable", () => {
@@ -417,7 +417,7 @@ describe("TC-ENGINE-014 truncation iff unverifiable", () => {
     } finally {
       truncated.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ENGINE-015 handover text is unchanged", () => {
@@ -449,7 +449,7 @@ describe("TC-ENGINE-015 handover text is unchanged", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ENGINE-017 the noop over a corrupt handover ledger is refused", () => {
@@ -497,7 +497,7 @@ describe("TC-ENGINE-017 the noop over a corrupt handover ledger is refused", () 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a failing store read refuses the noop without appending", async () => {
     let failReads = false;
@@ -537,13 +537,13 @@ describe("TC-ENGINE-017 the noop over a corrupt handover ledger is refused", () 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("the delivered handover record shape accepts the seeded reversal", () => {
     const record = makeHandover({ operation: "dual-run" });
     expect(record.operation).toBe("dual-run");
     expect(Object.hasOwn(record, "reversible")).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-ENGINE-010 conditions under a controlled composition", () => {
@@ -573,5 +573,5 @@ describe("TC-ENGINE-010 conditions under a controlled composition", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

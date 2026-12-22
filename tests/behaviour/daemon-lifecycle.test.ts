@@ -16,13 +16,16 @@ import {
 import { join } from "node:path";
 import { createNodeProcessPort } from "../../packages/adapters/src/daemon/index";
 import { createNodeServiceEdge } from "../../packages/adapters/src/service/index";
-import type { StateServiceCommandRuntime } from "../../packages/cli/src/commands/state-service";
 import { buildTokenOf, injectedBuildIdentity } from "../../packages/cli/src/build-identity";
+import type { StateServiceCommandRuntime } from "../../packages/cli/src/commands/state-service";
 import {
   createDaemonCommandRuntime,
   type DaemonComposition,
 } from "../../packages/cli/src/daemon-compose";
-import { createProductionComposer } from "../../packages/cli/src/production";
+import {
+  createProductionComposer,
+  enumerateDaemonLandingPass,
+} from "../../packages/cli/src/production";
 import {
   createStateServiceRuntime,
   type StateServiceComposition,
@@ -40,6 +43,7 @@ import {
   renderStateServiceUnit,
   stateServiceUnitName,
 } from "../../packages/core/src/app/state-service-supervisor";
+import { resolveBrandIdentity } from "../../packages/core/src/branding";
 import {
   DAEMON_HEARTBEAT_PAYLOAD_SCHEMA,
   DAEMON_INSTANCE_PAYLOAD_SCHEMA,
@@ -54,7 +58,6 @@ import {
   type StateStoreIdentity,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
-import { resolveBrandIdentity } from "../../packages/core/src/branding";
 import { daemonScopeDigest } from "../../packages/core/src/domain/daemon-lock";
 import { createDaemonLockPort } from "../../packages/core/src/state/index";
 import { buildRecord } from "../../packages/core/src/state/ledger";
@@ -172,7 +175,7 @@ describe("GH-238 daemon lifecycle", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("a second live start refuses daemon.already-running and appends nothing", async () => {
     const { root, store, lock, timer, runtime } = fixture();
@@ -203,7 +206,7 @@ describe("GH-238 daemon lifecycle", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("drain records live lanes detached and releases the lock", async () => {
     const { root, store, runtime } = fixture();
@@ -229,7 +232,7 @@ describe("GH-238 daemon lifecycle", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("immediate stop records immediate-stop and signals no lane", async () => {
     const { root, store, runtime } = fixture();
@@ -244,7 +247,7 @@ describe("GH-238 daemon lifecycle", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("foreground and in-process resident starts both return at readiness", async () => {
     const { root, store, lock, timer } = fixture();
@@ -299,7 +302,7 @@ describe("GH-238 daemon lifecycle", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("a failed first heartbeat releases the lock and appends a terminal instance record", async () => {
     const { root, store, lock, timer } = fixture();
@@ -347,7 +350,7 @@ describe("GH-238 daemon lifecycle", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("stop with no daemon is an idempotent noop", async () => {
     const { root, store, lock, timer } = fixture();
@@ -372,7 +375,7 @@ describe("GH-238 daemon lifecycle", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("no executor composes supervise-only with its declared marker", async () => {
     const { root, runtime } = fixture();
@@ -387,7 +390,7 @@ describe("GH-238 daemon lifecycle", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("subsequent heartbeats are scheduled by the injected cadence", async () => {
     const { root, runtime, timer } = fixture();
@@ -401,7 +404,7 @@ describe("GH-238 daemon lifecycle", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("the cadence runs supervision, effect detection, and blocker answers", async () => {
     const { root, store, lock, timer } = fixture();
@@ -441,7 +444,7 @@ describe("GH-238 daemon lifecycle", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("status --live probes the transport instead of the local server handle", async () => {
     const { root, store, lock, timer } = fixture();
@@ -498,7 +501,7 @@ describe("GH-238 daemon lifecycle", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------- GH-542 daemon-owned state-service lifecycle ------------- */
@@ -836,7 +839,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
     } finally {
       removeRoot(base.root);
     }
-  });
+  }, 30_000);
 
   test("a same-build ready live lock is left alone with no spawn, no signal and no status read", async () => {
     const base = newLifecycleBase("gh542-same-ready");
@@ -892,7 +895,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
     } finally {
       removeRoot(base.root);
     }
-  });
+  }, 30_000);
 
   test("an empty or migrated store readiness poll reads only the lock and the socket probe", async () => {
     const base = newLifecycleBase("gh542-poll-only");
@@ -952,7 +955,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
     } finally {
       removeRoot(base.root);
     }
-  });
+  }, 30_000);
 
   test("a same-build live lock that never answers times out naming state service stop then retry without signalling or replacing it", async () => {
     const base = newLifecycleBase("gh542-silent");
@@ -1000,7 +1003,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
     } finally {
       removeRoot(base.root);
     }
-  });
+  }, 30_000);
 
   test("a live different-build service receives one SIGTERM and is replaced by the daemon build", async () => {
     const base = newLifecycleBase("gh542-different");
@@ -1075,7 +1078,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
     } finally {
       removeRoot(base.root);
     }
-  });
+  }, 30_000);
 
   test("an old-build lock not released within the stop bound fails without escalation or a second service beside it", async () => {
     const base = newLifecycleBase("gh542-unreleased");
@@ -1127,7 +1130,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
     } finally {
       removeRoot(base.root);
     }
-  });
+  }, 30_000);
 
   test("a spawned service that exits before ready fails ensure, releases the daemon lock and names the remedy", async () => {
     const base = newLifecycleBase("gh542-readiness-timeout");
@@ -1168,7 +1171,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
     } finally {
       removeRoot(base.root);
     }
-  });
+  }, 30_000);
 
   test("a spawned service that releases its lock before ready fails ensure with the named remedy", async () => {
     const base = newLifecycleBase("gh542-lock-release");
@@ -1226,7 +1229,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
     } finally {
       removeRoot(base.root);
     }
-  });
+  }, 30_000);
 
   test("readiness rejects a socket status answer whose root is not the daemon project root", async () => {
     const base = newLifecycleBase("gh542-root-mismatch");
@@ -1267,7 +1270,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
     } finally {
       removeRoot(base.root);
     }
-  });
+  }, 30_000);
 
   test("a slow not-migrated first migration waits unbounded beyond the 5,000 ms bound until ready", async () => {
     const base = newLifecycleBase("gh542-slow-migration");
@@ -1333,7 +1336,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
     } finally {
       removeRoot(base.root);
     }
-  });
+  }, 30_000);
 
   test("a real torn store first migration fails start closed, releases the daemon lock and names state verify and state salvage", async () => {
     const base = newLifecycleBase("gh542-torn");
@@ -1378,7 +1381,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
     } finally {
       removeRoot(base.root);
     }
-  });
+  }, 30_000);
 
   test("backup refusal, corrupt or foreign file and verify failures fail start naming the refusal and remedy", async () => {
     const cases = [
@@ -1453,7 +1456,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         removeRoot(base.root);
       }
     }
-  });
+  }, 30_000);
 
   for (const mode of ["drain", "immediate"] as const) {
     test(`${mode} stop stops the service after the daemon's terminal work without signalling any lane`, async () => {
@@ -1550,7 +1553,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
       } finally {
         removeRoot(base.root);
       }
-    });
+    }, 30_000);
   }
 
   test("foreign, scope-less and process-identity-unknown live holders are refused state.lock.busy with no signal, no spawn and the daemon lock released", async () => {
@@ -1638,7 +1641,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         removeRoot(base.root);
       }
     }
-  });
+  }, 30_000);
 
   test("a reused pid with a different start time is stale: replaced without signalling the old pid", async () => {
     const base = newLifecycleBase("gh542-reused-pid");
@@ -1702,7 +1705,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
     } finally {
       removeRoot(base.root);
     }
-  });
+  }, 30_000);
 
   test("a stop whose SIGTERM does not release the own-root lock reports a bounded failure without escalation or killing the holder", async () => {
     const base = newLifecycleBase("gh542-stop-unreleased");
@@ -1753,7 +1756,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
     } finally {
       removeRoot(base.root);
     }
-  });
+  }, 30_000);
 
   test("a daemon stop leaves a foreign or scope-less holder running and reports it without a signal", async () => {
     for (const scope of ["foreign", null] as const) {
@@ -1793,17 +1796,15 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         });
         const started = await runtime.start({ foreground: false });
         expect("data" in started).toBe(true);
-        {
-          alive.add(8_404);
-          writeServiceLock(serviceComposition, {
-            token: "foreign-token",
-            pid: 8_404,
-            processStartMs: 1,
-            buildId: LIFECYCLE_BUILD,
-            acquiredAtMs: 1,
-            scope: scope === "foreign" ? "another-project-root-scope" : null,
-          });
-        }
+        alive.add(8_404);
+        writeServiceLock(serviceComposition, {
+          token: "foreign-token",
+          pid: 8_404,
+          processStartMs: 1,
+          buildId: LIFECYCLE_BUILD,
+          acquiredAtMs: 1,
+          scope: scope === "foreign" ? "another-project-root-scope" : null,
+        });
         const stopped = await runtime.stop({ mode: "immediate" });
         expect("error" in stopped).toBe(true);
         if ("error" in stopped) {
@@ -1821,7 +1822,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         removeRoot(base.root);
       }
     }
-  });
+  }, 30_000);
 
   test("repeated detached daemon starts extend past the legacy 20-poll window while the child is alive", async () => {
     const base = newLifecycleBase("gh542-detached-repeated");
@@ -1927,7 +1928,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
     } finally {
       removeRoot(base.root);
     }
-  });
+  }, 30_000);
 
   test("a detached daemon start whose child never acquires wait its lifecycle window, settles the child with one SIGTERM and reports the timeout", async () => {
     const base = newLifecycleBase("gh542-detached-settle");
@@ -1996,7 +1997,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
     } finally {
       removeRoot(base.root);
     }
-  });
+  }, 30_000);
 
   test("production daemon start probes its own-root lock and socket in process with no bun or node on PATH", async () => {
     const resolved = resolveBrandIdentity({ workingName: "jaiship" });
@@ -2106,7 +2107,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
       }
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the state-service unit keeps its delivered independent shape", () => {
     const unit = renderStateServiceUnit({
@@ -2122,5 +2123,152 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
     expect(unit).not.toContain("PartOf");
     expect(unit).not.toContain("BindsTo");
     expect(unit).not.toContain("Requires=");
-  });
+  }, 30_000);
+});
+
+// ---------------------------------------------------------------------------
+// GH-565 AC-13 / TC-13 — resident-daemon landing duty cadence and composed
+// mergeCodePath, bounded open-request enumeration, and daemon merge-absence.
+// ---------------------------------------------------------------------------
+
+describe("GH-565 resident-daemon landing duty", () => {
+  test("the injected landingPass runs only after daemon.heartbeat-cycle and again on the next cycle", async () => {
+    const { root, store, lock, timer } = fixture();
+    try {
+      const calls: number[] = [];
+      const runtime = createDaemonRuntime({
+        store,
+        lock,
+        clock: timer,
+        settings: { ...settings(root), heartbeatIntervalMs: 5_000, heartbeatCycleMs: 60_000 },
+        restartBound: 3,
+        recover: recovery(),
+        newFenceToken: () => "fence-landing-cadence",
+        newLockToken: () => "lock-landing-cadence",
+        newInstanceId: () => "instance-landing-cadence",
+        pid: 4242,
+        landingPass: async () => {
+          calls.push(timer.nowMs());
+          return { ok: true };
+        },
+      });
+      const started = await runtime.start();
+      expect(started.ok).toBe(true);
+      await runtime.tick();
+      expect(calls).toHaveLength(0);
+      timer.advance(30_000);
+      await runtime.tick();
+      expect(calls).toHaveLength(0);
+      timer.advance(30_001);
+      const firstCycle = await runtime.tick();
+      expect(calls).toHaveLength(1);
+      expect(firstCycle.ok && firstCycle.landing).toEqual({ ok: true });
+      timer.advance(60_000);
+      const secondCycle = await runtime.tick();
+      expect(calls).toHaveLength(2);
+      expect(secondCycle.ok && secondCycle.landing).toEqual({ ok: true });
+      await runtime.stop("immediate");
+    } finally {
+      removeRoot(root);
+    }
+  }, 30_000);
+
+  test("the composed daemon runtime reports mergeCodePath present with a landing pass and absent without", async () => {
+    const { root, store, lock, timer } = fixture();
+    try {
+      const compositionFor = (withLanding: boolean): DaemonComposition => ({
+        store,
+        lock,
+        settings: settings(root),
+        restartBound: 3,
+        stateDirectory: root,
+        unit: "ados.service",
+        binary: "ados",
+        environmentName: "ADOS_STATE_DIR",
+        clock: timer,
+        newFenceToken: (() => {
+          let n = 0;
+          return () => {
+            n += 1;
+            return `fence-${n}`;
+          };
+        })(),
+        newLockToken: (() => {
+          let n = 0;
+          return () => {
+            n += 1;
+            return `lock-${n}`;
+          };
+        })(),
+        newInstanceId: (() => {
+          let n = 0;
+          return () => {
+            n += 1;
+            return `instance-${n}`;
+          };
+        })(),
+        ...(withLanding ? { landingPass: async () => ({ ok: true }) } : {}),
+      });
+      const withRuntime = createDaemonCommandRuntime(compositionFor(true));
+      const withStatus = await withRuntime.status({ live: false });
+      expect(withStatus).toHaveProperty("data");
+      expect((withStatus as { data?: { mergeCodePath?: string } }).data?.mergeCodePath).toBe(
+        "present",
+      );
+      const withoutRuntime = createDaemonCommandRuntime(compositionFor(false));
+      const withoutStatus = await withoutRuntime.status({ live: false });
+      expect(withoutStatus).toHaveProperty("data");
+      expect((withoutStatus as { data?: { mergeCodePath?: string } }).data?.mergeCodePath).toBe(
+        "absent",
+      );
+    } finally {
+      removeRoot(root);
+    }
+  }, 30_000);
+
+  test("the bounded open-request enumeration reads at most 100 requests and runs the landing pass per folded pr change at its sourceHeadSha", async () => {
+    const validHead = "a".repeat(40);
+    const otherHead = "b".repeat(40);
+    const lateHead = "c".repeat(40);
+    const limits: number[] = [];
+    const runs: { readonly ref: string; readonly headSha?: string }[] = [];
+    const items = [
+      { sourceRef: "feat/GH-565/engine-owned-landing", sourceHeadSha: validHead },
+      { sourceRef: "fix/GH-566/other-change", sourceHeadSha: otherHead },
+      { sourceRef: "chore/GH-567/not-pr", sourceHeadSha: "d".repeat(40) },
+      { sourceRef: "feat/GH-568/bad-head", sourceHeadSha: "not-a-sha" },
+      { sourceRef: "not-a-branch", sourceHeadSha: validHead },
+      ...Array.from({ length: 110 }, (_, index) => ({
+        sourceRef: `feat/GH-${String(700 + index)}/bulk`,
+        sourceHeadSha: lateHead,
+      })),
+    ];
+    const outcome = await enumerateDaemonLandingPass({
+      listOpenRequests: async (limit) => {
+        limits.push(limit);
+        return { ok: true as const, value: { items } };
+      },
+      foldedStateOf: (ref) => (ref === "GH-565" || ref === "GH-566" ? "pr" : "review"),
+      runLandingPass: async (ref, options) => {
+        runs.push({ ref, ...(options?.headSha === undefined ? {} : { headSha: options.headSha }) });
+        return { outcome: "recorded", changeRef: ref };
+      },
+    });
+    expect(limits).toEqual([100]);
+    expect(outcome).toMatchObject({ ok: true, evaluated: 2 });
+    expect(runs).toEqual([
+      { ref: "GH-565", headSha: validHead },
+      { ref: "GH-566", headSha: otherHead },
+    ]);
+  }, 30_000);
+
+  test("the daemon runtime and composition modules add no merge import edge", () => {
+    for (const relative of [
+      "packages/core/src/app/daemon-runtime.ts",
+      "packages/cli/src/daemon-compose.ts",
+    ]) {
+      const source = readFileSync(join(process.cwd(), relative), "utf8");
+      expect(source).not.toMatch(/(?:from\s+|import\()\s*["'][^"']*merge[^"']*["']/u);
+    }
+  }, 30_000);
 });

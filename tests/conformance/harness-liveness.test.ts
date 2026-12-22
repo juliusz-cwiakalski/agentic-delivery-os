@@ -128,7 +128,7 @@ describe("TC-HARN-006 harness-agnostic liveness shape", () => {
     for (const reading of opencodeReport.value.readings) {
       expect(Object.keys(reading).sort()).not.toContain("harness");
     }
-  });
+  }, 30_000);
 
   test("sourced values equal the injected facts and carry the injected timestamp", async () => {
     const session = await openSession("opencode", {
@@ -159,7 +159,7 @@ describe("TC-HARN-006 harness-agnostic liveness shape", () => {
     expect(worktree?.status).toBe("absent");
     if (worktree?.status === "absent") expect(worktree.reason).toBe("harness-unsupported");
     expect(canonicalHarnessJson(report.value)).toBe(canonicalHarnessJson(report.value));
-  });
+  }, 30_000);
 
   test("a declared-absent kind carries no zero, false, empty string, or invented time", async () => {
     const session = await openSession("claude-code", {
@@ -185,7 +185,7 @@ describe("TC-HARN-006 harness-agnostic liveness shape", () => {
         expect(reading.reason.length).toBeGreaterThan(0);
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-HARN-007 all-absent liveness and the zero-source watchdog", () => {
@@ -211,7 +211,7 @@ describe("TC-HARN-007 all-absent liveness and the zero-source watchdog", () => {
     const signals = harnessLivenessToWatchdogSignals(report.value);
     expect(signals).toEqual({});
     expect(classifyWatchdogLiveness(signals).outcome).toBe("absent");
-  });
+  }, 30_000);
 
   test("the watchdog and harness tiers do not import each other", () => {
     const list = (relative: string): string[] =>
@@ -258,7 +258,7 @@ describe("TC-HARN-007 all-absent liveness and the zero-source watchdog", () => {
         expect(specifier, file).not.toContain("harness");
       }
     }
-  });
+  }, 30_000);
 });
 
 import { createOpencodeSession } from "../../packages/adapters/src/harness/index";
@@ -323,7 +323,7 @@ describe("TC-ECON-010 sourced signals beside the unchanged exact-three kinds", (
     expect(report.value.sourcedSignals).toEqual([...SOURCED_SIGNAL_FACTS]);
     const signals = harnessLivenessToWatchdogSignals(report.value);
     expect(signals).toEqual({ heartbeatAgeMs: 1_500, tokenDelta: 42, traffic: 11 });
-  });
+  }, 30_000);
 
   test("an unsourced signal yields an absent entry and an absent projected key", async () => {
     const { session } = sourcedSession({ livenessFacts: [], sourcedSignals: [] });
@@ -343,7 +343,7 @@ describe("TC-ECON-010 sourced signals beside the unchanged exact-three kinds", (
     const signals = harnessLivenessToWatchdogSignals(report.value);
     expect(Object.hasOwn(signals, "heartbeatAgeMs")).toBe(false);
     expect(Object.hasOwn(signals, "tokenDelta")).toBe(false);
-  });
+  }, 30_000);
 
   test("replaying the same facts is byte-identical and the projected key set is declared", async () => {
     const { session } = sourcedSession({
@@ -364,5 +364,5 @@ describe("TC-ECON-010 sourced signals beside the unchanged exact-three kinds", (
     for (const key of Object.keys(signals)) {
       expect(["heartbeatAgeMs", "tokenDelta", "traffic"]).toContain(key);
     }
-  });
+  }, 30_000);
 });

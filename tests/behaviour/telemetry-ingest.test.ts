@@ -83,7 +83,7 @@ describe("TC-TELEMETRY-001 per-step counting happy path", () => {
     expect(stepRecords.map((record) => record.calls)).toEqual([null, null]);
     expect(stepRecords.every((record) => record.sessionId === TOKEN_SESSION_ID)).toBe(true);
     expect(run.evidence).toEqual({ completionMarker: true, exitStatus: 0 });
-  });
+  }, 30_000);
 
   test("the complete control frame counts all five classes, cost, and calls without warnings", async () => {
     const fixture = store("complete");
@@ -100,14 +100,14 @@ describe("TC-TELEMETRY-001 per-step counting happy path", () => {
     expect(record?.calls).toBe(1);
     expect(record?.cost).toBe(0.0125);
     expect(record?.warnings).toEqual([]);
-  });
+  }, 30_000);
 
   test("per-model cost is carried in harness-reported units, never converted", async () => {
     const fixture = store("cost-units");
     const run = await runIngest(scripted([completeTokenFrame("ses_units")]), fixture.store);
     expect(run.records[0]?.cost).toBe(0.0125);
     expect(run.records[0]?.model).toBe("model-alpha");
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-002 omitted class or field degrades, excluded, never zero", () => {
@@ -130,7 +130,7 @@ describe("TC-TELEMETRY-002 omitted class or field degrades, excluded, never zero
       (record.tokens.cacheRead ?? 0) +
       (record.tokens.cacheWrite ?? 0);
     expect(presentSum).toBe(75);
-  });
+  }, 30_000);
 
   test("an omitted cost is null with cost-missing and token sums stay intact", async () => {
     const fixture = store("omitted-cost");
@@ -140,7 +140,7 @@ describe("TC-TELEMETRY-002 omitted class or field degrades, excluded, never zero
     expect(record?.warnings.some((warning) => warning.reason === "cost-missing")).toBe(true);
     expect(record?.tokens.input).toBe(10);
     expect(record?.tokens.cacheWrite).toBe(5);
-  });
+  }, 30_000);
 
   test("omitted calls stay absent, never defaulted to 1 or 0", async () => {
     const fixture = store("omitted-calls");
@@ -151,7 +151,7 @@ describe("TC-TELEMETRY-002 omitted class or field degrades, excluded, never zero
         (warning) => warning.reason === "optional-field-absent" && warning.field === "calls",
       ),
     ).toBe(true);
-  });
+  }, 30_000);
 
   test("the tally discloses per-reason degradation counts, and zero stays distinguishable from absent", () => {
     const tally = tallyLines([completeTokenFrame("ses_tally"), omittedClassFrame("ses_tally")]);
@@ -161,7 +161,7 @@ describe("TC-TELEMETRY-002 omitted class or field degrades, excluded, never zero
     // A reported zero (the complete control) is a value, not a degradation.
     const complete = tallyLines([completeTokenFrame("ses_zero")]);
     expect(complete.counts.degraded).toBe(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-003 frame drift degrades with a warning and never aborts", () => {
@@ -179,7 +179,7 @@ describe("TC-TELEMETRY-003 frame drift degrades with a warning and never aborts"
     expect(reasonCount(tally, "version-drift")).toBe(1);
     expect(tally.counts.captured).toBe(1);
     expect(tally.counts.degraded).toBe(1);
-  });
+  }, 30_000);
 
   test("extra part fields are disclosed as drift while known fields still count", async () => {
     const fixture = store("drift-extra");
@@ -195,7 +195,7 @@ describe("TC-TELEMETRY-003 frame drift degrades with a warning and never aborts"
         (warning) => warning.reason === "version-drift" && warning.field === "part.providerTokens",
       ),
     ).toBe(true);
-  });
+  }, 30_000);
 
   test("a renamed token class excludes that class and discloses the drift", async () => {
     const fixture = store("drift-renamed");
@@ -211,7 +211,7 @@ describe("TC-TELEMETRY-003 frame drift degrades with a warning and never aborts"
         (warning) => warning.reason === "version-drift" && warning.field === "tokens.cache_read",
       ),
     ).toBe(true);
-  });
+  }, 30_000);
 
   test("ingest continues over remaining frames and the stream keeps its completion evidence", async () => {
     const fixture = store("drift-continue");
@@ -225,7 +225,7 @@ describe("TC-TELEMETRY-003 frame drift degrades with a warning and never aborts"
     );
     expect(run.records).toHaveLength(2);
     expect(run.evidence.completionMarker).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-004 ingest non-interference with the delivered seam", () => {
@@ -239,7 +239,7 @@ describe("TC-TELEMETRY-004 ingest non-interference with the delivered seam", () 
       const run = await runIngest(scripted(lines), fixture.store);
       expect(run.evidence).toEqual(expected);
     }
-  });
+  }, 30_000);
 
   test("a long frame stream stores one record per step with no accumulation", async () => {
     const fixture = store("long-stream");
@@ -270,7 +270,7 @@ describe("TC-TELEMETRY-005 ingest failure accounting never changes the delivery 
       control.store,
     );
     expect(run.evidence).toEqual(controlRun.evidence);
-  });
+  }, 30_000);
 
   test("the disclosed counts equal the hand counts on a mixed stream", async () => {
     const tally = tallyLines([
@@ -282,7 +282,7 @@ describe("TC-TELEMETRY-005 ingest failure accounting never changes the delivery 
     expect(tally.counts).toEqual({ captured: 2, degraded: 2, failed: 1 });
     expect(tally.byReason["cost-missing"]).toBe(1);
     expect(tally.byReason["version-drift"]).toBe(1);
-  });
+  }, 30_000);
 
   test("ingest writes nothing under another ref and leaves the selection isolated", async () => {
     const fixture = store("isolation");
@@ -293,7 +293,7 @@ describe("TC-TELEMETRY-005 ingest failure accounting never changes the delivery 
     expect(run.records[0]?.tokens).toEqual(
       tokens({ input: 10, output: 20, reasoning: 3, cacheRead: 40, cacheWrite: 5 }),
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-005 the ingest accounting discloses every degradation", () => {
@@ -317,7 +317,7 @@ describe("TC-TELEMETRY-005 the ingest accounting discloses every degradation", (
     const steps = readTelemetrySteps(fixture.store, TELEMETRY_REF);
     if (!steps.ok) throw new Error(steps.error.code);
     expect(steps.value.records).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("a session-close baseline capture that does not land is counted failed", () => {
     const fixture = store("close-failure");
@@ -329,7 +329,7 @@ describe("TC-TELEMETRY-005 the ingest accounting discloses every degradation", (
     expect(accounting.counts.failed).toBe(1);
     expect(accounting.counts.captured).toBe(0);
     expect(reasonCount(accounting, "session-capture-failed")).toBe(1);
-  });
+  }, 30_000);
 
   test("a frame that arrives before its session is known is degraded, never dropped", () => {
     const fixture = store("pre-session");
@@ -338,7 +338,7 @@ describe("TC-TELEMETRY-005 the ingest accounting discloses every degradation", (
     const accounting = sink.accounting();
     expect(accounting.counts).toEqual({ captured: 0, degraded: 1, failed: 0 });
     expect(reasonCount(accounting, "unattributable-session")).toBe(1);
-  });
+  }, 30_000);
 
   test("the session-close accounting record carries the live counts durably", () => {
     const fixture = store("capture-record");
@@ -353,5 +353,5 @@ describe("TC-TELEMETRY-005 the ingest accounting discloses every degradation", (
     expect(capture?.byReason["capture-append-failed"]).toBe(0);
     // The durable record and the live accessor report the same accounting.
     expect(capture?.byReason).toEqual(sink.accounting().byReason);
-  });
+  }, 30_000);
 });

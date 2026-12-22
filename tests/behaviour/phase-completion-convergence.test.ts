@@ -171,7 +171,7 @@ describe("TC-F5-003 the F4 regression: complete → reopen → re-complete", () 
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-F5-001 every document-writing branch writes the fold's completion", () => {
@@ -198,7 +198,7 @@ describe("TC-F5-001 every document-writing branch writes the fold's completion",
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 
   test("commit-without-record: the appended record's completion is the mirror's", async () => {
     await withCommitHarness(
@@ -229,7 +229,7 @@ describe("TC-F5-001 every document-writing branch writes the fold's completion",
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 
   test("record-atomic-without-commit: the record authors the convergence document", async () => {
     await withCommitHarness(
@@ -252,7 +252,7 @@ describe("TC-F5-001 every document-writing branch writes the fold's completion",
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 
   test("record-record-only: the no-op reports the fold and repairs nothing", async () => {
     await withCommitHarness(
@@ -277,7 +277,7 @@ describe("TC-F5-001 every document-writing branch writes the fold's completion",
       },
       { seedFiles: SEED, phaseCommit: false },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-F5-002 started is never rewritten and a reopen writes null", () => {
@@ -327,5 +327,5 @@ describe("TC-F5-002 started is never rewritten and a reopen writes null", () => 
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });

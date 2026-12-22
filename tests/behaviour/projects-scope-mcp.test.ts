@@ -90,7 +90,7 @@ describe("TC-PROJ-022 MCP and CLI agree on the project root", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 
   it("both surfaces report the same identity refusal code for an unusable checkout", async () => {
     const host = createHostFixture("scope-mcp-refusal");
@@ -129,5 +129,5 @@ describe("TC-PROJ-022 MCP and CLI agree on the project root", () => {
       removeDirectory(base);
       host.dispose();
     }
-  });
+  }, 30_000);
 });

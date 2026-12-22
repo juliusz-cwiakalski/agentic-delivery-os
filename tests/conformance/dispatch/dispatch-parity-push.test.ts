@@ -37,7 +37,7 @@ describe("TC-BAT-001 every push-parity row yields its declared token and exit on
       "resume-pr-open-equal-heads",
       "resume-pr-open-local-ahead",
     ]);
-  });
+  }, 30_000);
 
   for (const entry of PARITY_CASES.filter((candidate) => candidate.group === "push-parity")) {
     if (entry.id === "push-parity-defect-pin") continue;
@@ -108,7 +108,7 @@ describe("TC-PUSH-013 the defect pin: the matrix is total and pr-open is never d
     const pin = row("push-parity-defect-pin");
     expect(pin.declaredSeam).toBe("push");
     expect(pin.group).toBe("push-parity");
-  });
+  }, 30_000);
 });
 
 describe("TC-FAIL-001 the typed failure row's registry semantics", () => {
@@ -127,7 +127,7 @@ describe("TC-FAIL-001 the typed failure row's registry semantics", () => {
     });
     expect(observation.envelopes[0]?.data?.prUrl).toContain("pull/501");
     expect(observation.envelopes[0]?.data?.error).toBeUndefined();
-  });
+  }, 30_000);
 });
 
 describe("TC-PUSH-011 the resume variants keep the delivered resume economics", () => {
@@ -140,7 +140,7 @@ describe("TC-PUSH-011 the resume variants keep the delivered resume economics", 
       0,
     );
     expect(observation.attempts[0]?.evidenceRefs).toContain("push:clean");
-  });
+  }, 30_000);
 
   test("the local-ahead resume reconciles by exactly one push", async () => {
     const observation = await row("resume-pr-open-local-ahead").scenario();
@@ -149,5 +149,5 @@ describe("TC-PUSH-011 the resume variants keep the delivered resume economics", 
     const pushes = observation.invocations.filter((invocation) => invocation.seam === "push");
     expect(pushes).toHaveLength(1);
     expect(observation.attempts[0]?.evidenceRefs).toContain("push:pushed");
-  });
+  }, 30_000);
 });

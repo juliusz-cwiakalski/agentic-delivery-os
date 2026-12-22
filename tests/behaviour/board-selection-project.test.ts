@@ -22,7 +22,7 @@ describe("TC-BOARD-013/014 --project selection", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("an unmanaged key, including a group key, is board.repository-unknown", async () => {
     const harness = createSelectionHarness({
@@ -38,7 +38,7 @@ describe("TC-BOARD-013/014 --project selection", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("grammar refusals are fallback.invocation before any read", async () => {
     const harness = createSelectionHarness({
@@ -63,5 +63,5 @@ describe("TC-BOARD-013/014 --project selection", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

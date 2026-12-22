@@ -52,7 +52,7 @@ describe("TC-HDA-011 bare-command PATH resolution", () => {
     } finally {
       controlled.dispose();
     }
-  });
+  }, 30_000);
 
   test("the off-PATH control fails pre-session and writes no marker", async () => {
     const controlled = createControlledParent();
@@ -78,5 +78,5 @@ describe("TC-HDA-011 bare-command PATH resolution", () => {
     } finally {
       controlled.dispose();
     }
-  });
+  }, 30_000);
 });

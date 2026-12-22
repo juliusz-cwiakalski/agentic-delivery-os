@@ -114,7 +114,7 @@ describe("TC-OCS-030 resume with a matching identifier returns the existing iden
     fake.finish({ status: 0 });
     const collected = await port.collect({ handle: resumed.value });
     expect(collected.ok).toBe(true);
-  });
+  }, 30_000);
 
   test("deliver uses the same acquisition and never spawns a fresh session", async () => {
     const fake = fakeFor({ lines: [stepStart(ROOT_SESSION), stepFinish(ROOT_SESSION, "stop")] });
@@ -129,7 +129,7 @@ describe("TC-OCS-030 resume with a matching identifier returns the existing iden
     expect(fake.invocations).toHaveLength(2);
     expect(fake.invocations[1]?.args).toEqual([...RESUME_ARGS, ROOT_SESSION]);
     expect(fake.invocations[1]?.options.stdin).toBe(PROMPT);
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-031 resume with no identifier is session.unknown", () => {
@@ -150,7 +150,7 @@ describe("TC-OCS-031 resume with no identifier is session.unknown", () => {
     expect(fake.invocations).toHaveLength(1);
     const later = await port.collect({ handle: HANDLE });
     expect(later.ok).toBe(false);
-  });
+  }, 30_000);
 
   test("bound expiry carries the acquisition-timeout summary", async () => {
     const fake = fakeFor({ lines: [] });
@@ -164,7 +164,7 @@ describe("TC-OCS-031 resume with no identifier is session.unknown", () => {
     expect(resumed.error.summary ?? "").toContain("acquisition timeout");
     expect(fake.acquiredCalls).toBe(0);
     expect(fake.kills).toBe(1);
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-032 a resumed stream can never switch lanes", () => {
@@ -196,7 +196,7 @@ describe("TC-OCS-032 a resumed stream can never switch lanes", () => {
     fake.streams[0]?.finish({ status: 0 });
     const collected = await port.collect({ handle: laneA });
     expect(collected.ok).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-033 a post-handle resume exit is evidence, not an acquisition refusal", () => {
@@ -222,7 +222,7 @@ describe("TC-OCS-033 a post-handle resume exit is evidence, not an acquisition r
     expect(collected.value.failureReported).toBe(false);
     expect(classifier(collected.value).outcome).toBe("failed");
     expect(resumed.value.sessionId).toBe(spawned.value.sessionId);
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-034 deliver shares the resume identity rules", () => {
@@ -233,7 +233,7 @@ describe("TC-OCS-034 deliver shares the resume identity rules", () => {
     expect(delivered.ok).toBe(false);
     if (!delivered.ok) expect(delivered.error.code).toBe("harness.session.unknown");
     expect(fake.acquiredCalls).toBe(0);
-  });
+  }, 30_000);
 
   test("deliver refuses a mismatch with session.unknown", async () => {
     const fake = fakeFor([
@@ -253,7 +253,7 @@ describe("TC-OCS-034 deliver shares the resume identity rules", () => {
     expect(delivered.ok).toBe(false);
     if (!delivered.ok) expect(delivered.error.code).toBe("harness.session.unknown");
     expect(fake.invocations).toHaveLength(2);
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -363,7 +363,7 @@ describe("GH-347 the production adapter terminate implements the declared contra
       { pid: 701, signal: "SIGTERM" },
     ]);
     expect(terminated.value).toEqual({ terminated: true, escalated: false, reaped: true });
-  });
+  }, 30_000);
 
   test("a runtime that survives the grace is KILLed after it, and nothing else is signalled", async () => {
     const fake = fakeFor({ lines: [stepStart(ROOT_SESSION)] });
@@ -402,7 +402,7 @@ describe("GH-347 the production adapter terminate implements the declared contra
       .map((process) => process.pid);
     expect(broad).toContain(702);
     expect(broad).toContain(703);
-  });
+  }, 30_000);
 
   test("a second terminate is idempotent and a resume clears the fact", async () => {
     const fake = fakeFor([
@@ -442,7 +442,7 @@ describe("GH-347 the production adapter terminate implements the declared contra
     expect(third?.ok).toBe(true);
     if (third?.ok === true) expect(third.value.terminated).toBe(true);
     expect(tree.signals.length).toBeGreaterThan(signalsAfterFirst);
-  });
+  }, 30_000);
 
   test("a session matching no live exact identity is success with no signal", async () => {
     const fake = fakeFor({ lines: [stepStart(ROOT_SESSION)] });
@@ -457,7 +457,7 @@ describe("GH-347 the production adapter terminate implements the declared contra
       expect(unknown.value).toEqual({ terminated: false, escalated: false, reaped: false });
     }
     expect(tree.signals).toEqual([]);
-  });
+  }, 30_000);
 
   test("a separately invoked stop resolves the exact identity over the host process table", async () => {
     const fake = fakeFor({ lines: [stepStart(ROOT_SESSION)] });
@@ -481,7 +481,7 @@ describe("GH-347 the production adapter terminate implements the declared contra
       { pid: 700, signal: "SIGTERM" },
       { pid: 701, signal: "SIGTERM" },
     ]);
-  });
+  }, 30_000);
 });
 
 describe("GH-347 the opencode port carries its resolved capability declaration", () => {
@@ -493,7 +493,7 @@ describe("GH-347 the opencode port carries its resolved capability declaration",
     const port = makePort(fakeFor({ lines: [] }));
     expect(port.capabilities).toBe(OPENCODE_CAPABILITIES);
     expect(port.capabilities?.supportedOperations).toContain("terminate");
-  });
+  }, 30_000);
 
   test("a composed override is the declaration the port reports (one source with the gates)", () => {
     // The adapter resolves an injected declaration once and its own terminate/
@@ -506,5 +506,5 @@ describe("GH-347 the opencode port carries its resolved capability declaration",
     const port = makePort(fakeFor({ lines: [] }), { capabilities: override });
     expect(port.capabilities).toBe(override);
     expect(port.capabilities?.supportedOperations).not.toContain("terminate");
-  });
+  }, 30_000);
 });

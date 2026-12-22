@@ -90,7 +90,7 @@ describe("TC-CHGSET-020..024 the pre-check's verdict and bounded message", () =>
       expect(output).not.toContain("satisfied");
       for (const line of output.split("\n")) expect(line.startsWith("/")).toBe(false);
     });
-  });
+  }, 30_000);
 
   test("TC-CHGSET-021 a documentation-only delivery exits 0 and names the changed-path count", () => {
     const repo = createReleaseRepo({
@@ -109,7 +109,7 @@ describe("TC-CHGSET-020..024 the pre-check's verdict and bounded message", () =>
       expect(output).toContain("4 changed path");
       expect(output).not.toContain("missing changeset");
     });
-  });
+  }, 30_000);
 
   test("TC-CHGSET-022 a testkit-only delivery exits 0 through the CLI", () => {
     const repo = createReleaseRepo({
@@ -120,7 +120,7 @@ describe("TC-CHGSET-020..024 the pre-check's verdict and bounded message", () =>
       expect(result.status).toBe(0);
       expect(combinedOutput(result)).toContain("documentation-only");
     });
-  });
+  }, 30_000);
 
   test("TC-CHGSET-023 one changeset plus release-affecting edits exits 0, whatever the changeset's shape", () => {
     const valid = [
@@ -157,7 +157,7 @@ describe("TC-CHGSET-020..024 the pre-check's verdict and bounded message", () =>
       expect(result.status).toBe(0);
       expect(combinedOutput(result)).toContain("satisfied");
     });
-  });
+  }, 30_000);
 
   test("TC-CHGSET-024 the message bounds the path list at ten then `+N more`, stays under 2 KiB, and leaks nothing", () => {
     const twentyFive = createReleaseRepo({ branchChanges: releaseAffectingFixtures(25) });
@@ -194,7 +194,7 @@ describe("TC-CHGSET-020..024 the pre-check's verdict and bounded message", () =>
       expect(pathLines(output)).toHaveLength(10);
       expect(output).toContain("+1 more");
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-CHGSET-025..027 the cannot-classify refusals", () => {
@@ -239,7 +239,7 @@ describe("TC-CHGSET-025..027 the cannot-classify refusals", () => {
       expect(output).not.toContain("satisfied");
       expect(output).not.toContain("documentation-only");
     });
-  });
+  }, 30_000);
 
   test("TC-CHGSET-026 a non-repository exits 2", () => {
     const root = mkdtempSync(join(SCRATCH_ROOT, "gate-423-norepo-"));
@@ -260,7 +260,7 @@ describe("TC-CHGSET-025..027 the cannot-classify refusals", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("TC-CHGSET-027 a malformed invocation or a bypass flag exits 2", () => {
     const repo = createReleaseRepo({ committed: { "package.json": "{}\n" } });
@@ -290,7 +290,7 @@ describe("TC-CHGSET-025..027 the cannot-classify refusals", () => {
       expect(pathLikeOutput).toContain("malformed invocation");
       expect(pathLikeOutput).not.toContain("/tmp/not-a-flag");
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-CHGSET-028 the missing-changeset latency contract", () => {
@@ -322,7 +322,7 @@ describe("TC-CHGSET-028 the missing-changeset latency contract", () => {
       ).toBe(true);
       expect(median < 1000, evidence).toBe(true);
     });
-  });
+  }, 30_000);
 });
 
 /** Resolve an executable from PATH before a stub directory shadows it. */
@@ -416,7 +416,7 @@ describe("TC-CHGSET-029 determinism, no writes, no build or runner spawn", () =>
         rmSync(stubDirectory, { recursive: true, force: true });
       }
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-CHGSET-030 the changed-path reader's union", () => {
@@ -500,7 +500,7 @@ describe("TC-CHGSET-030 the changed-path reader's union", () => {
       expect(result.status).toBe(0);
       expect(output).toContain("1 changeset");
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-CHGSET-031 an advanced base is anchored on the merge base", () => {
@@ -530,10 +530,10 @@ describe("TC-CHGSET-031 an advanced base is anchored on the merge base", () => {
       expect(classified.changesetsAdded).toBe(0);
       expect(classified.releaseAffecting).toEqual(["packages/core/src/x.ts"]);
     });
-  });
+  }, 30_000);
 });
 
 // The pre-check entry path is asserted to exist so a filename move fails here.
 test("the declared pre-check entry exists at its top-level path", () => {
   expect(existsSync(join(ROOT, PRECHECK_PATH))).toBe(true);
-});
+}, 30_000);

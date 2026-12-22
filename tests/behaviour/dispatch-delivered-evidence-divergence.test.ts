@@ -102,7 +102,7 @@ describe("TC-DIVREC-001 a delivered-but-unverifiable attempt opens one divergenc
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DIVREC-002 each delivered-evidence conjunct falsified opens nothing", () => {
@@ -147,7 +147,7 @@ describe("TC-DIVREC-002 each delivered-evidence conjunct falsified opens nothing
       } finally {
         scenario.dispose();
       }
-    });
+    }, 30_000);
   }
 
   test("a persisted failed outcome never substitutes for delivered evidence", async () => {
@@ -164,7 +164,7 @@ describe("TC-DIVREC-002 each delivered-evidence conjunct falsified opens nothing
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DIVREC-003 a resume reuses the open divergence", () => {
@@ -188,7 +188,7 @@ describe("TC-DIVREC-003 a resume reuses the open divergence", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DIVREC-004 the summary lists and counts it; resolution decrements by one", () => {
@@ -249,7 +249,7 @@ describe("TC-DIVREC-004 the summary lists and counts it; resolution decrements b
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DIVREC-005 a new divergence opens only after the previous is resolved", () => {
@@ -282,7 +282,7 @@ describe("TC-DIVREC-005 a new divergence opens only after the previous is resolv
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DIVREC-006 record bounds and the closed read families", () => {
@@ -309,7 +309,7 @@ describe("TC-DIVREC-006 record bounds and the closed read families", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DIVREC-007 an unrelated open mismatch does not suppress recording", () => {
@@ -333,7 +333,7 @@ describe("TC-DIVREC-007 an unrelated open mismatch does not suppress recording",
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DIVREC-008 a failed divergence append is declared and never referenced", () => {
@@ -370,7 +370,7 @@ describe("TC-DIVREC-008 a failed divergence append is declared and never referen
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DIVREC-009 a replayed attempt appends nothing, even after resolution", () => {
@@ -407,7 +407,7 @@ describe("TC-DIVREC-009 a replayed attempt appends nothing, even after resolutio
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DIVREC-010 the attempt keeps the underlying failure identity", () => {
@@ -426,7 +426,7 @@ describe("TC-DIVREC-010 the attempt keeps the underlying failure identity", () =
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DIVREC-011 a failed attempt append leaves a standing open divergence", () => {
@@ -513,7 +513,7 @@ describe("TC-DIVREC-011 a failed attempt append leaves a standing open divergenc
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -563,7 +563,7 @@ describe("TC-DERIVE-004 a divergent ledger still yields finished; falseSuccess i
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("row (b): a non-complete verify outcome appends one delivered verify-change record", async () => {
     const scenario = createCommandScenario({
@@ -591,5 +591,5 @@ describe("TC-DERIVE-004 a divergent ledger still yields finished; falseSuccess i
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

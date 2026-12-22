@@ -14,8 +14,14 @@ import {
   ERROR_TABLE,
   type ErrorTableEntry,
   type MergeGateEntry,
+  type ObligationCounts,
   type OpenPrResolution,
   type PipelineRun,
+  QUALITY_GATES_BOUND_CONFIG_KEY,
+  QUALITY_GATES_BOUND_MULTIPLIER,
+  QUALITY_GATES_BOUND_SAMPLE_SIZE,
+  QUALITY_GATES_RUNS_SCHEMA_ID,
+  QUALITY_GATES_TIMEOUT_MS,
   STATUS_OWNER_ATTENTION_LABELS,
   VERIFY_GATES_CI_RUN_LIMIT,
   VERIFY_GATES_GATE_ORDER,
@@ -37,15 +43,14 @@ import {
   type VerifyGateReason,
   type VerifyGateRecord,
   type VerifyGateSource,
-  type ObligationCounts,
   type VerifyGateSourceName,
+  type VerifyGatesQualityEvidenceEvaluation,
+  type VerifyGatesQualityObligationEvidence,
+  type VerifyGatesQualityObligationOutcome,
   type VerifyGatesReport,
   type VerifyGatesSummary,
   type VerifyGateVerdict,
   type WorkItem,
-  type VerifyGatesQualityEvidenceEvaluation,
-  type VerifyGatesQualityObligationEvidence,
-  type VerifyGatesQualityObligationOutcome,
 } from "#contracts";
 import { evaluateRequiredJobGate, ownerAttentionLabels } from "./merge-probe.js";
 import type { VerifyLedgerEvaluation } from "./verify-change.js";
@@ -1602,3 +1607,120 @@ export const evaluateQualityGateEvidence = (input: {
     obligations: outcomes,
   };
 };
+
+/** Where the resolved quality-gates bound came from. */
+export type QualityGatesBoundOrigin = "configured" | "adaptive" | "default";
+
+/** The largest timeout a runtime timer can represent without overflowing (2^31 - 1). */
+const QUALITY_GATES_MAX_TIMER_MS = 2_147_483_647;
+
+/** The pure quality-gates bound resolution result. */
+export type QualityGatesBoundResolution =
+  | {
+      readonly ok: true;
+      readonly boundMs: number;
+      readonly origin: QualityGatesBoundOrigin;
+    }
+  | { readonly ok: false; readonly code: "config.value.invalid"; readonly detail: string };
+
+/**
+ * Resolve the quality-gates aggregate bound from a configured value or the
+ * host's recorded completed durations (GH-614 AC-01).
+ *
+ * A configured positive integer wins as-is up to the timer ceiling. Otherwise
+ * the bound is `max(3_600_000, ceil(2.5 * median(last five valid positive
+ * durations)))` clamped to the timer ceiling when any recorded duration exists,
+ * else the 3_600_000 ms floor. Any other configured value is refused
+ * `config.value.invalid` naming the key.
+ */
+export const resolveQualityGatesBoundMs = (input: {
+  readonly configured?: unknown;
+  readonly recordedDurationsMs?: readonly number[];
+}): QualityGatesBoundResolution => {
+  if (input.configured !== undefined) {
+    const configured = input.configured;
+    if (
+      typeof configured !== "number" ||
+      !Number.isFinite(configured) ||
+      !Number.isInteger(configured) ||
+      configured <= 0 ||
+      configured > QUALITY_GATES_MAX_TIMER_MS
+    ) {
+      return {
+        ok: false,
+        code: "config.value.invalid",
+        detail: `${QUALITY_GATES_BOUND_CONFIG_KEY} must be a positive integer number of milliseconds no greater than ${String(QUALITY_GATES_MAX_TIMER_MS)}`,
+      };
+    }
+    return { ok: true, boundMs: configured, origin: "configured" };
+  }
+  const durations = (input.recordedDurationsMs ?? []).filter(
+    (value) => typeof value === "number" && Number.isFinite(value) && value > 0,
+  );
+  if (durations.length === 0) {
+    return { ok: true, boundMs: QUALITY_GATES_TIMEOUT_MS, origin: "default" };
+  }
+  const sample = durations.slice(-QUALITY_GATES_BOUND_SAMPLE_SIZE);
+  const sorted = [...sample].sort((left, right) => left - right);
+  const middle = Math.floor(sorted.length / 2);
+  const median =
+    sorted.length % 2 === 1
+      ? (sorted[middle] ?? 0)
+      : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
+  const boundMs = Math.min(
+    QUALITY_GATES_MAX_TIMER_MS,
+    Math.max(QUALITY_GATES_TIMEOUT_MS, Math.ceil(QUALITY_GATES_BOUND_MULTIPLIER * median)),
+  );
+  return { ok: true, boundMs, origin: "adaptive" };
+};
+
+/**
+ * Parse a host-local `quality-gates-runs.jsonl` document and return the
+ * elapsed milliseconds of the last five green recorded runs in file order
+ * (GH-614 AC-01). A green run carries verdict pass, timedOut false and a
+ * positive finite elapsedMs; malformed, torn, non-matching, failed, timed-out
+ * and legacy verdict-less lines are skipped.
+ */
+export const parseQualityGatesRunDurations = (text: string): number[] => {
+  const durations: number[] = [];
+  for (const rawLine of text.split("\n")) {
+    const line = rawLine.trim();
+    if (line.length === 0) continue;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) continue;
+    const record = parsed as Record<string, unknown>;
+    if (record.schemaId !== QUALITY_GATES_RUNS_SCHEMA_ID) continue;
+    if (typeof record.changeRef !== "string") continue;
+    if (record.verdict !== "pass") continue;
+    if (record.timedOut !== false) continue;
+    const elapsedMs = record.elapsedMs;
+    if (typeof elapsedMs !== "number" || !Number.isFinite(elapsedMs) || elapsedMs <= 0) continue;
+    durations.push(elapsedMs);
+  }
+  return durations.slice(-QUALITY_GATES_BOUND_SAMPLE_SIZE);
+};
+
+/**
+ * Serialize one compact single-line `delivery.quality-gates.run.v1` JSONL
+ * record with a trailing newline (GH-614 AC-01). JSON escaping keeps the
+ * line free of embedded newlines; `verdict` is the additive computed gate
+ * verdict (`pass` or `fail`).
+ */
+export const serializeQualityGatesRunRecord = (record: {
+  readonly changeRef: string;
+  readonly elapsedMs: number;
+  readonly timedOut: boolean;
+  readonly verdict: "pass" | "fail";
+}): string =>
+  `${JSON.stringify({
+    schemaId: QUALITY_GATES_RUNS_SCHEMA_ID,
+    changeRef: record.changeRef,
+    elapsedMs: record.elapsedMs,
+    timedOut: record.timedOut,
+    verdict: record.verdict,
+  })}\n`;

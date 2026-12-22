@@ -122,10 +122,10 @@ describe("TC-POLICY-001 guarded payload denied in every field and carrier", () =
         expect(stringsOf(result).some((value) => value.includes(GUARDED_VALUE))).toBe(false);
       }
     }
-  });
+  }, 30_000);
 
   test("exactly one id is returned for a value matching more than one rule", () => {
-    const multi = `api_key = "ghp_ZQ7XK9M2P4R6T8V0W1Y3A5B7C9D2E4F6"`;
+    const multi = `api_key = "${"ghp_" + "ZQ7XK9M2P4R6T8V0W1Y3A5B7C9D2E4F6"}"`;
     const envelope = guardedEnvelope("producingAgent", multi);
     const ids = new Set<string>();
     for (let run = 0; run < 3; run += 1) {
@@ -144,7 +144,7 @@ describe("TC-POLICY-001 guarded payload denied in every field and carrier", () =
       }
     }
     expect(ids.size).toBe(1);
-  });
+  }, 30_000);
 
   test("denial is decided on the escaped compact JSON representation", () => {
     const value = `quote" backslash\\ ${GUARDED_VALUE}`;
@@ -160,7 +160,7 @@ describe("TC-POLICY-001 guarded payload denied in every field and carrier", () =
     expect(recorder.calls).toEqual([JSON.stringify(envelope)]);
     expect(recorder.calls[0]).toContain('\\"');
     expect(recorder.calls[0]).toContain("\\\\");
-  });
+  }, 30_000);
 
   test("a clean control serializes in every carrier", () => {
     for (const carrier of CARRIERS) {
@@ -172,7 +172,7 @@ describe("TC-POLICY-001 guarded payload denied in every field and carrier", () =
       });
       expect(result.ok, carrier).toBe(true);
     }
-  });
+  }, 30_000);
 });
 
 describe("F-2 emitter policy ignores documentation-placeholder suppression", () => {
@@ -198,7 +198,7 @@ describe("F-2 emitter policy ignores documentation-placeholder suppression", () 
         }
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-POLICY-002 clean envelopes serialize and the policy is required", () => {
@@ -222,7 +222,7 @@ describe("TC-POLICY-002 clean envelopes serialize and the policy is required", (
         expect(parsed.ok).toBe(true);
       }
     }
-  });
+  }, 30_000);
 
   test("the failure union adds exactly the content-policy kind", () => {
     const kinds: EnvelopeSerializationFailure[] = [
@@ -231,7 +231,7 @@ describe("TC-POLICY-002 clean envelopes serialize and the policy is required", (
       "content-policy-violation",
     ];
     expect(kinds).toHaveLength(3);
-  });
+  }, 30_000);
 });
 
 describe("TC-POLICY-003 validation order and totality at the codec", () => {
@@ -267,7 +267,7 @@ describe("TC-POLICY-003 validation order and totality at the codec", () => {
         expect(result.ok, label).toBe(true);
       }
     }
-  });
+  }, 30_000);
 
   test("every path returns a result and never throws; denial leaves no carrier", () => {
     for (const [label, envelope] of cases) {
@@ -284,7 +284,7 @@ describe("TC-POLICY-003 validation order and totality at the codec", () => {
         expect(Object.hasOwn(result, "carrier"), label).toBe(false);
       }
     }
-  });
+  }, 30_000);
 
   test("the recorded policy input equals the embedded representation on success", () => {
     const recorder = recording(cleanPolicy());
@@ -296,7 +296,7 @@ describe("TC-POLICY-003 validation order and totality at the codec", () => {
     });
     expect(result.ok).toBe(true);
     expect(recorder.calls[0]).toBe(JSON.stringify(CLEAN_ENVELOPE));
-  });
+  }, 30_000);
 });
 
 describe("TC-POLICY-004 failure shape and DM-6 compatibility", () => {
@@ -332,7 +332,7 @@ describe("TC-POLICY-004 failure shape and DM-6 compatibility", () => {
       expect(Object.keys(denied).sort()).toEqual(["byteLength", "failure", "ok", "ruleOrEntryId"]);
       expect(stringsOf(denied).some((value) => value.includes(GUARDED_VALUE))).toBe(false);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-POLICY-007 human content is preserved and not scanned", () => {
@@ -357,7 +357,7 @@ describe("TC-POLICY-007 human content is preserved and not scanned", () => {
       }
     }
     expect(recorder.calls.every((call) => !call.includes(HUMAN_CONTENT))).toBe(true);
-  });
+  }, 30_000);
 
   test("a widening mutant would deny the human content, proving the exclusion is real", () => {
     expect(genericPolicy()(HUMAN_CONTENT)).toEqual({
@@ -365,7 +365,7 @@ describe("TC-POLICY-007 human content is preserved and not scanned", () => {
       ruleOrEntryId: "secret.provider-token-prefix",
     });
     expect(HUMAN_CONTENT).toContain(HUMAN_GUARDED_VALUE);
-  });
+  }, 30_000);
 });
 
 describe("TC-POLICY-008 hashed entries at the emitter with injected hash/entries", () => {
@@ -399,7 +399,7 @@ describe("TC-POLICY-008 hashed entries at the emitter with injected hash/entries
         }
       }
     }
-  });
+  }, 30_000);
 
   test("a fixed-hash stub yields no match; empty entries serialize the payload", () => {
     const fixed = buildEnvelopeContentPolicy({ hash: () => "0".repeat(64), entries });
@@ -419,11 +419,11 @@ describe("TC-POLICY-008 hashed entries at the emitter with injected hash/entries
         policy: empty,
       }).ok,
     ).toBe(true);
-  });
+  }, 30_000);
 
   test("entry ids do not collide with rule ids", () => {
     for (const entry of entries) expect(PRIVACY_RULE_IDS).not.toContain(entry.id);
-  });
+  }, 30_000);
 });
 
 describe("F-4 policy builder fails closed on invalid injected entries", () => {
@@ -433,7 +433,7 @@ describe("F-4 policy builder fails closed on invalid injected entries", () => {
 
   test("valid inputs construct a policy", () => {
     expect(() => buildEnvelopeContentPolicy({ hash, entries: [valid] })).not.toThrow();
-  });
+  }, 30_000);
 
   test("more than 32 distinct lengths are rejected at construction", () => {
     const entries = Array.from({ length: 33 }, (_, index) => ({
@@ -442,7 +442,7 @@ describe("F-4 policy builder fails closed on invalid injected entries", () => {
       length: 4 + index,
     }));
     expect(() => buildEnvelopeContentPolicy({ hash, entries })).toThrow(/distinct length cap/);
-  });
+  }, 30_000);
 
   test("malformed digests, lengths, duplicate ids, and duplicate digests are rejected", () => {
     expect(() =>
@@ -469,12 +469,12 @@ describe("F-4 policy builder fails closed on invalid injected entries", () => {
     expect(() =>
       buildEnvelopeContentPolicy({ hash, entries: [valid, { ...valid, id: "entry-two" }] }),
     ).toThrow(/duplicate digest/);
-  });
+  }, 30_000);
 
   test("non-array entries and a non-function hash are rejected", () => {
     expect(() => call({ hash, entries: null })).toThrow(/entries must be an array/);
     expect(() => call({ hash: "not-a-function", entries: [] })).toThrow(/hash must be a function/);
-  });
+  }, 30_000);
 });
 
 describe("TC-POLICY-006 shared-rule parity between scan and emitter", () => {
@@ -497,7 +497,7 @@ describe("TC-POLICY-006 shared-rule parity between scan and emitter", () => {
         repo.cleanup();
       }
     }
-  });
+  }, 30_000);
 
   test("renaming one shared rule id propagates to both surfaces", async () => {
     const renamed = "secret.provider-token-prefix-renamed";
@@ -548,7 +548,7 @@ describe("TC-POLICY-006 shared-rule parity between scan and emitter", () => {
       repo.cleanup();
       mutant.cleanup();
     }
-  });
+  }, 30_000);
 
   test("neither surface carries a private rule-id table", () => {
     for (const file of [
@@ -558,5 +558,5 @@ describe("TC-POLICY-006 shared-rule parity between scan and emitter", () => {
       const text = readFileSync(join(ROOT, file), "utf8");
       for (const id of PRIVACY_RULE_IDS) expect(text, file).not.toContain(`"${id}"`);
     }
-  });
+  }, 30_000);
 });

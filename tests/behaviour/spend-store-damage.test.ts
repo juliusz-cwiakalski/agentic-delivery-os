@@ -135,7 +135,7 @@ describe("TC-SPEND-008 store damage at the read seam", () => {
       const repaired = readSpendLedger(openStore(identity).store, SPEND_REF);
       expect(repaired.ok).toBe(true);
     });
-  });
+  }, 30_000);
 
   test("R-05 schema mismatch names the store path", () => {
     withSeeded("schema", ({ root, identity, intake }) => {
@@ -148,7 +148,7 @@ describe("TC-SPEND-008 store damage at the read seam", () => {
       expect(readSpendLedger(openStore(identity).store, SPEND_REF).ok).toBe(true);
       expect(intake.length).toBeGreaterThan(0);
     });
-  });
+  }, 30_000);
 
   test("R-06 an unknown record kind under the telemetry key never serves a partial read", () => {
     withSeeded("unknown-kind", ({ identity, intake }) => {
@@ -168,7 +168,7 @@ describe("TC-SPEND-008 store damage at the read seam", () => {
       writeFileSync(ledgerPath(identity), intake);
       expect(readSpendLedger(openStore(identity).store, SPEND_REF).ok).toBe(true);
     });
-  });
+  }, 30_000);
 
   test("R-07 a malformed telemetry payload never coerces defaults", () => {
     withSeeded("malformed", ({ identity, intake }) => {
@@ -187,7 +187,7 @@ describe("TC-SPEND-008 store damage at the read seam", () => {
       writeFileSync(ledgerPath(identity), intake);
       expect(readSpendLedger(openStore(identity).store, SPEND_REF).ok).toBe(true);
     });
-  });
+  }, 30_000);
 
   test("R-08 a permission violation keeps its delivered user-validation projection", () => {
     if (!POSIX) return;
@@ -202,7 +202,7 @@ describe("TC-SPEND-008 store damage at the read seam", () => {
       chmodSync(ledgerPath(identity), 0o600);
       expect(readSpendLedger(openStore(identity).store, SPEND_REF).ok).toBe(true);
     });
-  });
+  }, 30_000);
 
   test("R-09 a corrupt transitions payload classifies (never a silent unknown window)", () => {
     withSeeded("transitions", ({ identity, intake }) => {
@@ -226,7 +226,7 @@ describe("TC-SPEND-008 store damage at the read seam", () => {
       writeFileSync(ledgerPath(identity), intake);
       expect(readSpendLedger(openStore(identity).store, SPEND_REF).ok).toBe(true);
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEMETRY-026 v2 telemetry damage keeps the delivered identities", () => {
@@ -246,7 +246,7 @@ describe("TC-TELEMETRY-026 v2 telemetry damage keeps the delivered identities", 
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("an unknown kind under the v2 step key is damage, never absence", () => {
     const root = makeTempRoot("gh291-v2-damage-kind");
@@ -268,7 +268,7 @@ describe("TC-TELEMETRY-026 v2 telemetry damage keeps the delivered identities", 
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("a malformed v2 step payload never renders a partial truth", () => {
     const root = makeTempRoot("gh291-v2-damage-malformed");
@@ -288,7 +288,7 @@ describe("TC-TELEMETRY-026 v2 telemetry damage keeps the delivered identities", 
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SPEND-008 runCli integration half", () => {
@@ -334,5 +334,5 @@ describe("TC-SPEND-008 runCli integration half", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });

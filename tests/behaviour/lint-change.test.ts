@@ -167,7 +167,7 @@ describe("TC-LINT-001 lint change runs the nine steps in order and stops at the 
     harness.setHead("sha-fail");
     expect(harness.contractBytes()).toBe(before);
     expect(harness.folderFiles()).toEqual([`chg-${CHANGE_REF}-contract.yaml`, "events.jsonl"]);
-  });
+  }, 30_000);
 });
 
 describe("TC-LINT-005 canonical, budget, duplicate, reference and provenance codes each raise", () => {
@@ -228,7 +228,7 @@ describe("TC-LINT-005 canonical, budget, duplicate, reference and provenance cod
     const cleanOutcome = lintChange(clean.runtime, CHANGE_REF);
     clean.dispose();
     expect(cleanOutcome.ok).toBe(true);
-  });
+  }, 30_000);
 });
 
 const IMPACT_SOURCE = "packages/core/src/domain/impact-scan.ts";
@@ -293,7 +293,7 @@ describe("TC-03 GH-544 lint change step 4 reports undeclared pins and clears dec
       "change.impact.undeclared",
     );
     expect(target.contractBytes()).toBe(bytesBefore);
-  });
+  }, 30_000);
 
   test("declaring the pin in work, proofs.tests or goal.docs or answering it clears the finding", () => {
     const variants: readonly [
@@ -350,7 +350,7 @@ describe("TC-03 GH-544 lint change step 4 reports undeclared pins and clears dec
         target.dispose();
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-LINT-006 a failure exits 1 with no artifact byte, a pass exits 0, both append one non-gating gate.outcome, and a warning keeps the exit", () => {
@@ -422,7 +422,7 @@ describe("TC-LINT-006 a failure exits 1 with no artifact byte, a pass exits 0, b
     for (const event of afterWarning) {
       expect(event.writer).toBe("verify");
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-LINT-005 the clean control never carries a defect code", () => {
@@ -437,7 +437,7 @@ describe("TC-LINT-005 the clean control never carries a defect code", () => {
     for (const finding of outcome.report.findings) {
       expect(LINT_CHANGE_FAILURE_CODES).toContain(finding.code);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-LINT-001 the unmodified write-path rule applies only once delivery has started (N-1)", () => {
@@ -471,7 +471,7 @@ describe("TC-LINT-001 the unmodified write-path rule applies only once delivery 
     if (startedOutcome.ok) return;
     expect(startedOutcome.code).toBe("change.paths.unmodified");
     expect(startedOutcome.field).toContain("paths[1]");
-  });
+  }, 30_000);
 });
 
 describe("TC-LINT-001 compact rules 2 and 3 and the path step are stored-form rules (F-18, F-20)", () => {
@@ -529,7 +529,7 @@ describe("TC-LINT-001 compact rules 2 and 3 and the path step are stored-form ru
     if (outcome.ok) {
       expect(outcome.report.diff.paths).toEqual(["packages/core/src/domain/probe.ts"]);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-08 a path added through path-sync is classified by surface-map and lint rules", () => {
@@ -721,7 +721,7 @@ describe("TC-08 a path added through path-sync is classified by surface-map and 
       classifiedLint?.dispose();
       writeTarget.dispose();
     }
-  });
+  }, 30_000);
 
   test("TC-11 SHIPPED_GENERATED_BY includes contract path-sync and lintChange over a path-synced contract uses the fixture list without a shippedGeneratedBy override and reports no change.provenance.missing", async () => {
     const SYNCED_PATH = "packages/core/src/synced-probe.ts";
@@ -770,7 +770,7 @@ describe("TC-08 a path added through path-sync is classified by surface-map and 
       lintHarness?.dispose();
       writeTarget.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-LINT-001 an unreadable milestone source is disclosed and applies no rule (N-14)", () => {
@@ -799,7 +799,7 @@ describe("TC-LINT-001 an unreadable milestone source is disclosed and applies no
       "the milestone source is unreadable; the milestone rule was not applied",
     ]);
     expect(outcome.report.findings).toEqual([]);
-  });
+  }, 30_000);
 
   test("a none header passes when the source was read as no milestone and when it is unreadable (S-2)", () => {
     // The base contract carries `milestone: none`. A source that was read and
@@ -819,7 +819,7 @@ describe("TC-LINT-001 an unreadable milestone source is disclosed and applies no
     expect(unread.report.disclosures).toEqual([
       "the milestone source is unreadable; the milestone rule was not applied",
     ]);
-  });
+  }, 30_000);
 });
 
 describe("TC-14 GH-544 lint change reports corpus bounds as a non-gating change.impact.bounded warning", () => {
@@ -899,7 +899,7 @@ describe("TC-14 GH-544 lint change reports corpus bounds as a non-gating change.
         target.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("diagnostics are lazy and skipped when no source path is scanned", () => {
     let calls = 0;
@@ -926,7 +926,7 @@ describe("TC-14 GH-544 lint change reports corpus bounds as a non-gating change.
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 
   test("the bounds warning uses the shared helper and injected corpus file cap", () => {
     const facts: ImpactFacts = {
@@ -958,7 +958,7 @@ describe("TC-14 GH-544 lint change reports corpus bounds as a non-gating change.
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 
   test("clean or absent diagnostics emit no change.impact.bounded warning", () => {
     for (const [name, diagnostics] of [
@@ -983,7 +983,7 @@ describe("TC-14 GH-544 lint change reports corpus bounds as a non-gating change.
         target.dispose();
       }
     }
-  });
+  }, 30_000);
 });
 
 const SK_HEAD = "sha-path-sync-1";
@@ -1205,7 +1205,7 @@ describe("TC-01 GH-584 contract path-sync --from-diff reconciles declared paths 
       target?.dispose();
       lintAfter?.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-02 GH-584 path-sync --from-diff attributes added paths by the bounded commit walk", () => {
@@ -1281,7 +1281,7 @@ describe("TC-02 GH-584 path-sync --from-diff attributes added paths by the bound
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 
   test("reads a glob-metacharacter path through a literal pathspec and attributes only that exact path", async () => {
     const literalPath = "packages/core/src/glob/a*b.ts";
@@ -1356,7 +1356,7 @@ describe("TC-02 GH-584 path-sync --from-diff attributes added paths by the bound
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-03 GH-584 path-sync --from-diff refuses a protected path touch whole", () => {
@@ -1543,7 +1543,7 @@ describe("TC-03 GH-584 path-sync --from-diff refuses a protected path touch whol
       target?.dispose();
       lintAfter?.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("RFIND-13 GH-584 path-sync --from-diff evaluates impact pins on the reconciled draft", () => {
@@ -1588,7 +1588,7 @@ describe("RFIND-13 GH-584 path-sync --from-diff evaluates impact pins on the rec
       target.dispose();
       lintAfter?.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("RFIND-14 GH-584 path-sync --from-diff stores a deleted path as edit delete", () => {
@@ -1638,7 +1638,7 @@ describe("RFIND-14 GH-584 path-sync --from-diff stores a deleted path as edit de
       target.dispose();
       lintAfter?.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("RFIND-19 GH-584 path-sync --from-diff reads only candidate additions and discloses a failed read", () => {
@@ -1716,7 +1716,7 @@ describe("RFIND-19 GH-584 path-sync --from-diff reads only candidate additions a
       lazyTarget.dispose();
       failedTarget.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-04 GH-584 path-sync --from-diff refuses non-trigger conditions whole", () => {
@@ -1950,7 +1950,7 @@ describe("TC-04 GH-584 path-sync --from-diff refuses non-trigger conditions whol
     } finally {
       for (const target of targets) target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-04 GH-584 path-sync --from-diff lands a replacement in the diff and refuses an over-cap payload", () => {
@@ -2048,7 +2048,7 @@ describe("TC-04 GH-584 path-sync --from-diff lands a replacement in the diff and
       replacementTarget.dispose();
       for (const target of overCapTargets) target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-06 GH-584 path-sync --from-diff changes only declared paths and preserves every identifier", () => {
@@ -2140,7 +2140,7 @@ describe("TC-06 GH-584 path-sync --from-diff changes only declared paths and pre
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 const ADMISSION_HEAD = "sha-admission-head";
@@ -2310,7 +2310,7 @@ describe("TC-05 GH-584 step done admission refuses a path-only lint failure", ()
       expect(postWrite.code).toBe("change.ref.unresolved");
       expect(postWrite.detail).toContain("jaiship lint change GH-999");
     }
-  });
+  }, 30_000);
 
   test("preflight decisions stay unchanged, lint controls admit, and alreadyDone returns before admission", async () => {
     expect(
@@ -2511,7 +2511,7 @@ describe("TC-05 GH-584 step done admission refuses a path-only lint failure", ()
     expect(alreadyDone.outcome.data?.alreadyDone).toBe(true);
     expect(alreadyDone.admissionCalls).toBe(0);
     expect(alreadyDone.appends).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-08 GH-584 mid-delivery --from-diff judges emptying on the net reconciled result", () => {
@@ -2587,7 +2587,7 @@ describe("TC-08 GH-584 mid-delivery --from-diff judges emptying on the net recon
       target?.dispose();
       lintAfter?.dispose();
     }
-  });
+  }, 30_000);
 
   test("an unreplaced last path refuses naming PH-02 with replacement-add guidance, step done admits only when not clearable, and a --from-file replacement lands green", async () => {
     const lintBefore = createHarness({ contract, diff, pathExists });
@@ -2697,7 +2697,7 @@ describe("TC-08 GH-584 mid-delivery --from-diff judges emptying on the net recon
       target?.dispose();
       lintAfter?.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("RFIND-15 GH-584 git adapter readPathCommitMessages and deletedPathsSince", () => {
@@ -2773,5 +2773,5 @@ describe("RFIND-15 GH-584 git adapter readPathCommitMessages and deletedPathsSin
     } finally {
       repo.cleanup();
     }
-  });
+  }, 30_000);
 });

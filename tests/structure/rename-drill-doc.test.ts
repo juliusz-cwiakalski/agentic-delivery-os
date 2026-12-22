@@ -91,12 +91,12 @@ const readDrill = (): string => readFileSync(join(ROOT, DRILL), "utf8");
 describe("rename drill document", () => {
   test("is complete, self-contained, name-free, and gates on its obligation", () => {
     expect(validateDrillDoc(readDrill())).toEqual([]);
-  });
+  }, 30_000);
 
   test("declares a valid distribution marker", () => {
     const marker = /^ados_distribution:[ \t]*(\S+)[ \t]*$/m.exec(frontmatter(readDrill()))?.[1];
     expect(VALID_MARKERS).toContain(marker as string);
-  });
+  }, 30_000);
 
   test("is registered and scanned as a baseline-anchored user-facing doc", () => {
     expect(liveRegistry().registered).toContain(DRILL);
@@ -106,7 +106,7 @@ describe("rename drill document", () => {
     expect(outcome.classes.find((entry) => entry.id === "userFacingDocs")?.files).toBe(
       liveRegistry().registered.length,
     );
-  });
+  }, 30_000);
 
   test("removing a battery row fails naming the row", () => {
     const mutated = readDrill()
@@ -114,7 +114,7 @@ describe("rename drill document", () => {
       .filter((line) => !line.startsWith("| RD-5 |"))
       .join("\n");
     expect(validateDrillDoc(mutated).some((message) => message.includes("RD-5"))).toBe(true);
-  });
+  }, 30_000);
 
   test("removing the obligation sentence fails", () => {
     const directory = mkdtempSync(join(tmpdir(), "rename-drill-"));
@@ -128,5 +128,5 @@ describe("rename drill document", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

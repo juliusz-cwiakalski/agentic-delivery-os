@@ -1,0 +1,78 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-565
+branch: feat/GH-565/engine-owned-landing
+status: FAIL
+summary: "Contract rev 38, delivery PH-01..PH-06 and obligations PROOF-01..13 pass their recorded legs (reproduced merge-landing/acceptance/config 55/0 and lint/preflight/plan validate pass), but AC-05 wake verification omits required verdict verifiedAt/gateSet ids/failing gate ids+reasons, AC-07 unfinished-landing failure is not reported on workflow-next/pr-tail-push/merge triggers, gate wake-append failure is recorded as success and never retried, and the PROOF-11 removal mutation survived."
+severity_breakdown:
+  critical: 0
+  high: 4
+  medium: 1
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: coverage
+    location: doc/changes/2026-12/2026-12-20--GH-565--engine-owned-landing/events.jsonl
+    message: "RFIND-08: PROOF-11 removal mutation survived (evidence 4484e8e1b711ab041839f1b1baaed85042d1c832c7531bf7178374fd9bc0a1c9); cmd-consumer exits 0 because the declared test/fixture paths revert with the source, so the obligation cannot distinguish the change from base."
+    suggestion: "Add a discriminating fault set or source-only mutation for PROOF-11 so the structural baseline tests fail on the reverted candidate."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: high
+    confidence: high
+    category: code
+    location: packages/cli/src/production.ts:6421
+    message: "RFIND-09: AC-05/API-05 wake verification carries only head12, gateSet schemaVersion, result and owner-gate sources; it omits verdict verifiedAt, gateSet ids and failing gate ids/reasons, and tests assert only head+owner-gate."
+    suggestion: "Include verdict.verifiedAt, gateSet ids and failing gate ids/reasons in the bounded verification string and pin them in the AC-05 assertions."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: high
+    confidence: high
+    category: code
+    location: packages/cli/src/production.ts:14534
+    message: "RFIND-10: AC-07/API-04 unfinished-landing failure is dropped on workflow-next pr completion, PR-tail push and merge hooks (hooks return void or ignore runLandingPass result); only verify gates surfaces the warning."
+    suggestion: "Return and surface the landing failure warning through each invoking command's delivered result/warning channel, including push and workflow next."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: high
+    confidence: high
+    category: code
+    location: packages/cli/src/production.ts:6479
+    message: "RFIND-11: gate wake-append failure returns reportedCode wake-append-failed without failure or wake; the decision record is still written and landingDecisionCovers skips all later passes, leaving the gate change unwoken and unreported."
+    suggestion: "Map the wake append failure into the record failure fields (and warning), and do not let a wake-less gate record cover a later retry."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    severity: medium
+    confidence: high
+    category: code
+    location: packages/core/src/config/catalog.ts:927
+    message: "RFIND-13: catalogPaths special-cases path !== landing, dropping the landing branch node while every other branch node is enumerated."
+    suggestion: "Count operator keys by leaf consistently or declare the structural-node exclusion generically."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    severity: low
+    confidence: high
+    category: code
+    location: tests/structure/state-shard-routing.test.ts:500
+    message: "RFIND-14: PH-02-S00 characterization test title claims count 63 and 15 change-shard kinds but asserts 64/16 with merge.landing-decision."
+    suggestion: "Retitle the test to describe the post-change baseline it asserts."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-20T20:36:00Z
+next_step: RETURN_TO_DELIVERY

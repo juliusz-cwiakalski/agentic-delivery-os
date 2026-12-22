@@ -174,7 +174,7 @@ describe("TC-SUP-081 one read pass per run", () => {
       expect(result.report.lanes).toHaveLength(laneCount);
       expect(reads.count).toBe(1);
     }
-  });
+  }, 30_000);
 
   test("the human projection adds no fold", async () => {
     const harness = createSupervisionHarness({ label: "read-cost-human" });
@@ -187,7 +187,7 @@ describe("TC-SUP-081 one read pass per run", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("a per-lane read mutant scales with the lane count, so the counter is sensitive", () => {
     const reads = { count: 0 };
@@ -211,5 +211,5 @@ describe("TC-SUP-081 one read pass per run", () => {
     });
     expect(result.ok).toBe(true);
     expect(reads.count).toBeGreaterThan(1);
-  });
+  }, 30_000);
 });

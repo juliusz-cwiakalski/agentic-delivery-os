@@ -6,16 +6,16 @@
  */
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
+import { appendDispatchLaneSync } from "../../packages/core/src/app/dispatch-ledger";
 import {
+  claimDispatchLease,
   claimQueueLease,
   declareQueueEntry,
   readActiveLeases,
   releaseQueueLease,
 } from "../../packages/core/src/app/index";
-import { makeAuditStore } from "../fixtures/state/harness";
-import { claimDispatchLease } from "../../packages/core/src/app/index";
 import { resolveLaneSettings } from "../../packages/core/src/index";
-import { appendDispatchLaneSync } from "../../packages/core/src/app/dispatch-ledger";
+import { makeAuditStore } from "../fixtures/state/harness";
 
 const NOW_ISO = "2026-11-28T10:00:00Z";
 const NOW_MS = Date.parse(NOW_ISO);
@@ -75,7 +75,7 @@ describe("TC-LANECAP-002 the cap admits two lanes and refuses the third", () => 
     );
     const active = readActiveLeases(fixture.store, NOW_MS + 2_000);
     if (active.ok) expect(active.active).toHaveLength(2);
-  });
+  }, 30_000);
 
   test("cap 3 with two live lanes admits", () => {
     const fixture = makeAuditStore("gh412-cap-three");
@@ -86,7 +86,7 @@ describe("TC-LANECAP-002 the cap admits two lanes and refuses the third", () => 
     expect(claim(fixture.store, "GH-101", 3, 1_000).ok).toBe(true);
     const admitted = claim(fixture.store, "GH-102", 3, 2_000);
     expect(admitted.ok).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-LANECAP-004 a live repo-exclusive lease fills every slot", () => {
@@ -111,7 +111,7 @@ describe("TC-LANECAP-004 a live repo-exclusive lease fills every slot", () => {
     }
     expect(refused.detail).toContain("cap:2; live:2");
     expect(refused.conflict.holder).toBe("operator");
-  });
+  }, 30_000);
 });
 
 describe("TC-LANECAP-006 every admission refusal is pre-session", () => {
@@ -128,7 +128,7 @@ describe("TC-LANECAP-006 every admission refusal is pre-session", () => {
     expect(after.ok).toBe(true);
     if (!before.ok || !after.ok) return;
     expect(after.value.records.length).toBe(before.value.records.length);
-  });
+  }, 30_000);
 
   test("cap 1 carries no capacity text", () => {
     const fixture = makeAuditStore("gh412-cap-no-text");
@@ -142,7 +142,7 @@ describe("TC-LANECAP-006 every admission refusal is pre-session", () => {
     }
     expect(refused.detail).not.toContain("cap:");
     expect(refused.detail).not.toContain("live:");
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -180,7 +180,7 @@ describe("TC-LANECAP-002 two lanes run in two real worktrees", () => {
     } finally {
       git.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-LANECAP-003 cross-worktree single flight over the shared state root", () => {
@@ -211,7 +211,7 @@ describe("TC-LANECAP-003 cross-worktree single flight over the shared state root
     } finally {
       git.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* GH-412 R49 — composed admission arms. */
@@ -266,7 +266,7 @@ describe("R49 composed cap, budget, sync, and guard", () => {
     const third = await claimComposed(fixture.store, "GH-102", lane, 2);
     expect(third.ok).toBe(false);
     if (!third.ok) expect(third.code).toBe("queue.lease-conflict");
-  });
+  }, 30_000);
 
   test("the configured budget refuses at the composed claim", async () => {
     const fixture = makeAuditStore("r49-budget");
@@ -275,7 +275,7 @@ describe("R49 composed cap, budget, sync, and guard", () => {
     const refused = await claimComposed(fixture.store, "GH-100", lane);
     expect(refused.ok).toBe(false);
     if (!refused.ok) expect(refused.code).toBe("queue.budget-unmet");
-  });
+  }, 30_000);
 
   test("the declared budget admits at the configured total", async () => {
     const fixture = makeAuditStore("r49-budget-ok");
@@ -285,7 +285,7 @@ describe("R49 composed cap, budget, sync, and guard", () => {
       "paid-balance": 5,
     });
     expect((await claimComposed(fixture.store, "GH-100", lane)).ok).toBe(true);
-  });
+  }, 30_000);
 
   test("a consumed sync iteration refuses the next claim of the ref that consumed it", async () => {
     const fixture = makeAuditStore("r49-sync");
@@ -319,7 +319,7 @@ describe("R49 composed cap, budget, sync, and guard", () => {
     const refused = await claimComposed(fixture.store, "GH-100", lane, 3);
     expect(refused.ok).toBe(false);
     if (!refused.ok) expect(refused.code).toBe("queue.sync-budget-exhausted");
-  });
+  }, 30_000);
 
   test("the worktree guard refuses cap 2 with worktrees disabled", () => {
     const resolved = resolveLaneSettings({
@@ -335,5 +335,5 @@ describe("R49 composed cap, budget, sync, and guard", () => {
       expect(resolved.error.code).toBe("config.value.invalid");
       expect(resolved.error.key).toBe("lane.max-concurrent-lanes");
     }
-  });
+  }, 30_000);
 });

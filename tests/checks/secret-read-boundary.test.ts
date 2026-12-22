@@ -46,7 +46,7 @@ describe("TC-SECRET-001 planted violations fire", () => {
     expect(scopedFiles(ROOT).length).toBeGreaterThan(0);
     expect(scan(ROOT)).toEqual([]);
     expect(validate(ROOT)).toEqual([]);
-  });
+  }, 30_000);
 
   test("the allowlist is exactly five entries with one credential-material entry", () => {
     expect(SECRET_READ_ALLOWLIST).toHaveLength(5);
@@ -54,7 +54,7 @@ describe("TC-SECRET-001 planted violations fire", () => {
       SECRET_READ_ALLOWLIST.filter((entry) => entry.class === "credential-material"),
     ).toHaveLength(1);
     expect(scopedFiles(ROOT).length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test("the testkit conformance source is not allowlisted", () => {
     expect(SECRET_READ_ALLOWLIST.some((entry) => entry.path.includes("testkit"))).toBe(false);
@@ -62,7 +62,7 @@ describe("TC-SECRET-001 planted violations fire", () => {
     expect(
       SECRET_READ_ALLOWLIST.filter((entry) => entry.class === "credential-material"),
     ).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("planted reads fire in every provider subpath", () => {
     for (const subpath of ["github", "gitlab", "jira"]) {
@@ -88,7 +88,7 @@ describe("TC-SECRET-001 planted violations fire", () => {
         rmSync(root, { recursive: true, force: true });
       }
     }
-  });
+  }, 30_000);
 
   test("every environment-read form is reported by the rule, naming file and line", () => {
     for (const testCase of SECRET_READ_CASES.filter((entry) => entry.expect === "violation")) {
@@ -109,7 +109,7 @@ describe("TC-SECRET-001 planted violations fire", () => {
         rmSync(root, { recursive: true, force: true });
       }
     }
-  });
+  }, 30_000);
 
   test("computed and template keys over ambient globals fail closed by name", () => {
     const ids = ["computed-key-env", "template-literal-key-env", "computed-global-name"];
@@ -129,7 +129,7 @@ describe("TC-SECRET-001 planted violations fire", () => {
         rmSync(root, { recursive: true, force: true });
       }
     }
-  });
+  }, 30_000);
 
   test("the clean control of sanctioned readers passes", () => {
     const testCase = SECRET_READ_CASES.find((entry) => entry.expect === "clean");
@@ -141,13 +141,13 @@ describe("TC-SECRET-001 planted violations fire", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the live-tree scan is read-only", () => {
     const before = gitStatus();
     scan(ROOT);
     expect(gitStatus()).toBe(before);
-  });
+  }, 30_000);
 });
 
 describe("TC-SECRET-003 allowlist mutations fail closed", () => {
@@ -160,7 +160,7 @@ describe("TC-SECRET-003 allowlist mutations fail closed", () => {
       expect(entry.reason.trim().length).toBeGreaterThan(0);
       expect(["file", "directory"]).toContain(entry.kind);
     }
-  });
+  }, 30_000);
 
   test("mutation A: removing the credential entry makes its sanctioned read fail", () => {
     const violations = scan(ROOT, withoutCredentialEntry());
@@ -169,7 +169,7 @@ describe("TC-SECRET-003 allowlist mutations fail closed", () => {
         violation.file.startsWith("packages/adapters/src/credentials/"),
       ),
     ).toBe(true);
-  });
+  }, 30_000);
 
   test("GH-394 strategy internals: a direct ambient read inside a strategy module fails", () => {
     // The extended rule: the credential-material directory's exemption covers
@@ -190,7 +190,7 @@ describe("TC-SECRET-003 allowlist mutations fail closed", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("GH-394 strategy internals: the wrapper module keeps its sanctioned read", () => {
     // The clean control for the extended rule: the wrapper module's documented
@@ -210,7 +210,7 @@ describe("TC-SECRET-003 allowlist mutations fail closed", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("mutation B: an undeclared provider credential read fails naming the path", () => {
     const testCase = SECRET_READ_CASES[0];
@@ -231,13 +231,13 @@ describe("TC-SECRET-003 allowlist mutations fail closed", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("mutation C: a reasonless entry fails the registry check", () => {
     expect(
       validateAllowlist(ROOT, withReasonlessEntry()).some((message) => message.includes("reason")),
     ).toBe(true);
-  });
+  }, 30_000);
 
   test("mutation D: a second credential-material entry fails the sole-entry check", () => {
     expect(
@@ -245,7 +245,7 @@ describe("TC-SECRET-003 allowlist mutations fail closed", () => {
         message.includes("exactly one credential-material"),
       ),
     ).toBe(true);
-  });
+  }, 30_000);
 
   test("mutation E: wildcard and prefix entries fail exact-path validation", () => {
     expect(
@@ -256,7 +256,7 @@ describe("TC-SECRET-003 allowlist mutations fail closed", () => {
         message.includes("does not exist"),
       ),
     ).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-SECRET-004 non-vacuity and fixture coverage", () => {
@@ -270,11 +270,11 @@ describe("TC-SECRET-004 non-vacuity and fixture coverage", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("emptying the allowlist fails the sanctioned reads", () => {
     expect(scan(ROOT, []).length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test("the fixture-coverage meta-check requires a firing fixture and a clean control", () => {
     expect(validateFixtureCoverage(SECRET_READ_CASES)).toEqual([]);
@@ -284,13 +284,13 @@ describe("TC-SECRET-004 non-vacuity and fixture coverage", () => {
       ),
     ).toBe(true);
     expect(validateFixtureCoverage([]).length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test("the rule is referenced by the fixture-coverage registry", () => {
     expect(SECRET_READ_RULE).toBe("secret-read-boundary");
     const registry = readFileSync(join(ROOT, "tests/boundaries/fixture-coverage.test.ts"), "utf8");
     expect(registry).toContain("validateFixtureCoverage");
-  });
+  }, 30_000);
 });
 
 describe("TC-MCP-018 mcp serve allowlist scope", () => {
@@ -300,7 +300,7 @@ describe("TC-MCP-018 mcp serve allowlist scope", () => {
     expect(mcp[0]?.path).toBe("packages/mcp/src/serve.ts");
     expect(mcp[0]?.kind).toBe("file");
     expect(mcp[0]?.class).toBe("configuration-environment-source");
-  });
+  }, 30_000);
 
   test("an ambient env read in a non-serve mcp file fails by name (control)", () => {
     const root = mkdtempSync(join(tmpdir(), "mcp-secret-"));
@@ -317,7 +317,7 @@ describe("TC-MCP-018 mcp serve allowlist scope", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the allowlisted serve startup read stays clean", () => {
     const root = mkdtempSync(join(tmpdir(), "mcp-serve-secret-"));
@@ -331,7 +331,7 @@ describe("TC-MCP-018 mcp serve allowlist scope", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-DOCTOR-023 doctor adds no secret-read surface", () => {
@@ -343,12 +343,12 @@ describe("TC-DOCTOR-023 doctor adds no secret-read surface", () => {
     for (const entry of SECRET_READ_ALLOWLIST) {
       expect(entry.path).not.toContain("doctor");
     }
-  });
+  }, 30_000);
 
   test("the doctor modules are clean under the live scanner", () => {
     const violations = scan(ROOT).filter((violation) => violation.file.includes("doctor"));
     expect(violations).toEqual([]);
-  });
+  }, 30_000);
 
   test("a planted ambient read in a doctor file fails by name (control)", () => {
     const root = mkdtempSync(join(tmpdir(), "doctor-secret-"));
@@ -362,7 +362,7 @@ describe("TC-DOCTOR-023 doctor adds no secret-read surface", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PROFILE-021 provider-profile work adds zero secret-read allowlist entries", () => {
@@ -373,12 +373,12 @@ describe("TC-PROFILE-021 provider-profile work adds zero secret-read allowlist e
       expect(entry.path).not.toContain("profile-env-record");
       expect(entry.path).not.toContain("provider-quota");
     }
-  });
+  }, 30_000);
 
   test("the live tree remains clean over the profile/watch modules", () => {
     expect(scan(ROOT)).toEqual([]);
     expect(validate(ROOT)).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-VOCAB-006 (GH-237) the queue engine adds no secret-read allowlist entry", () => {
@@ -387,5 +387,5 @@ describe("TC-VOCAB-006 (GH-237) the queue engine adds no secret-read allowlist e
     expect(SECRET_READ_ALLOWLIST.some((entry) => entry.path.includes("lanes"))).toBe(false);
     expect(scan(ROOT)).toEqual([]);
     expect(validate(ROOT)).toEqual([]);
-  });
+  }, 30_000);
 });

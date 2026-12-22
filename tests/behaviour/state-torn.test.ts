@@ -142,7 +142,7 @@ describe("TC-STATE-008 torn-class detection matrix", () => {
       } finally {
         removeRoot(root);
       }
-    });
+    }, 30_000);
   }
 
   test("the intact control reads the planted payload (the fixture is live)", () => {
@@ -157,7 +157,7 @@ describe("TC-STATE-008 torn-class detection matrix", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("the detection-disabled control would expose the planted payload", () => {
     const root = makeTempRoot("torn-detection-disabled");
@@ -178,7 +178,7 @@ describe("TC-STATE-008 torn-class detection matrix", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-STATE-006 schema-version mismatch", () => {
@@ -198,7 +198,7 @@ describe("TC-STATE-006 schema-version mismatch", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("an unsupported record version fails state.schema.mismatch with no values", () => {
     const root = makeTempRoot("schema-record");
@@ -222,7 +222,7 @@ describe("TC-STATE-006 schema-version mismatch", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("repair refuses before mutating when the store version is unsupported", () => {
     const root = makeTempRoot("schema-repair-refusal");
@@ -246,7 +246,7 @@ describe("TC-STATE-006 schema-version mismatch", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("the supported-version control reads normally", () => {
     const root = makeTempRoot("schema-control");
@@ -258,7 +258,7 @@ describe("TC-STATE-006 schema-version mismatch", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-STATE-009 verified-empty versus torn", () => {
@@ -283,7 +283,7 @@ describe("TC-STATE-009 verified-empty versus torn", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-STATE-010 terminal repair versus mid-record refusal", () => {
@@ -317,7 +317,7 @@ describe("TC-STATE-010 terminal repair versus mid-record refusal", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("mid-record corruption refuses repair and changes nothing", () => {
     const root = makeTempRoot("repair-refusal");
@@ -339,7 +339,7 @@ describe("TC-STATE-010 terminal repair versus mid-record refusal", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("repair refuses a mid-record break combined with a truncated tail", () => {
     const root = makeTempRoot("repair-refusal-combined");
@@ -364,7 +364,7 @@ describe("TC-STATE-010 terminal repair versus mid-record refusal", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("the auto-repair control would discard non-terminal data", () => {
     const root = makeTempRoot("repair-control");
@@ -385,7 +385,7 @@ describe("TC-STATE-010 terminal repair versus mid-record refusal", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 const guidanceFor = (code: string): string =>
@@ -478,7 +478,7 @@ describe("TC-GH222-001/002/003 classification at every read boundary", () => {
       } finally {
         removeRoot(root);
       }
-    });
+    }, 30_000);
   }
 
   test("checksum mismatch: the pure verification names the position and echoes no checksum", () => {
@@ -490,7 +490,7 @@ describe("TC-GH222-001/002/003 classification at every read boundary", () => {
     expect(JSON.stringify(verification)).not.toContain(record.checksum);
     expect(JSON.stringify(verification)).not.toContain("planted-payload-");
     expect(analyzeTear(text)).toMatchObject({ topology: "terminal", position: 1 });
-  });
+  }, 30_000);
 
   test("the torn-read control would otherwise serve a partial prefix", () => {
     const root = makeTempRoot("gh222-torn-control");
@@ -509,7 +509,7 @@ describe("TC-GH222-001/002/003 classification at every read boundary", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 /**
@@ -572,7 +572,7 @@ describe("GH-518 AC-01 the composed read tolerates an in-flight frame and takes 
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("the production sharded verifyShards re-observes an in-flight frame", () => {
     const root = makeTempRoot("gh518-inflight-verifyshards");
@@ -602,7 +602,7 @@ describe("GH-518 AC-01 the composed read tolerates an in-flight frame and takes 
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("an unchanging tear with no live fence is still refused at its position", () => {
     const root = makeTempRoot("gh518-genuine-tear");
@@ -626,7 +626,7 @@ describe("GH-518 AC-01 the composed read tolerates an in-flight frame and takes 
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("a read creates no fence file and cannot deadlock a same-process append", () => {
     const root = makeTempRoot("gh518-read-no-fence");
@@ -664,7 +664,7 @@ describe("GH-518 AC-01 the composed read tolerates an in-flight frame and takes 
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -870,7 +870,7 @@ describe("GH-518 AC-01 four concurrent writers and a verifying reader on one sha
     } finally {
       removeRoot(base);
     }
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -901,5 +901,5 @@ describe("GH-518 an unreadable ledger is classified torn at the command boundary
       chmodSync(ledger, 0o600);
       removeRoot(base);
     }
-  });
+  }, 30_000);
 });

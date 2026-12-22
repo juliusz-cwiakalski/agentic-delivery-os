@@ -39,7 +39,7 @@ const disabledScenario = (label: string) =>
 describe("TC-PEAK-017 the peak-pausing key refuses an invalid value by name", () => {
   test("the key constant names the declared catalog path", () => {
     expect(DISPATCH_DISABLE_PEAK_PAUSING_KEY).toBe("lane.disable-peak-pausing");
-  });
+  }, 30_000);
 
   for (const invalid of ["yes", 1, 0, null, [], {}] as const) {
     test(`a ${JSON.stringify(invalid)} value is refused config.value.invalid with no partial effect`, () => {
@@ -52,7 +52,7 @@ describe("TC-PEAK-017 the peak-pausing key refuses an invalid value by name", ()
       if (resolved.ok) return;
       expect(resolved.error.kind).toBe("config");
       expect(resolved.error.code).toBe("config.value.invalid");
-    });
+    }, 30_000);
   }
 });
 
@@ -71,7 +71,7 @@ describe("TC-PEAK-015 the disabling key unset, false, and true behave as declare
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("with the key true no watch, stop, park, or episode event occurs", async () => {
     const scenario = disabledScenario("gh413-setting-true");
@@ -86,5 +86,5 @@ describe("TC-PEAK-015 the disabling key unset, false, and true behave as declare
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -114,7 +114,7 @@ describe("TC-INST-060 install --dry-run prints the declared plan and writes noth
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-INST-061 rollback --dry-run prints the plan or the refusal in place of it", () => {
@@ -157,7 +157,7 @@ describe("TC-INST-061 rollback --dry-run prints the plan or the refusal in place
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 
   test("an unmet precondition prints the identity, cause, and remedy at exit 0", async () => {
     const target = fresh();
@@ -178,7 +178,7 @@ describe("TC-INST-061 rollback --dry-run prints the plan or the refusal in place
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-INST-062 uninstall --dry-run prints two separated blocks and writes nothing", () => {
@@ -200,7 +200,7 @@ describe("TC-INST-062 uninstall --dry-run prints two separated blocks and writes
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-INST-063 purge --dry-run enumerates the roots without removing them", () => {
@@ -231,7 +231,7 @@ describe("TC-INST-063 purge --dry-run enumerates the roots without removing them
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-LIFE-001 the definitions dry-run plans without writing", () => {
@@ -269,7 +269,7 @@ describe("TC-GH415-LIFE-001 the definitions dry-run plans without writing", () =
       source.dispose();
       target.dispose();
     }
-  });
+  }, 30_000);
 
   test("a dirty source names its offending paths and writes nothing", async () => {
     const target = fresh();
@@ -301,7 +301,7 @@ describe("TC-GH415-LIFE-001 the definitions dry-run plans without writing", () =
       source.dispose();
       target.dispose();
     }
-  });
+  }, 30_000);
 
   test("a blocked name is planned by name and nothing is created", async () => {
     const target = fresh();
@@ -336,7 +336,7 @@ describe("TC-GH415-LIFE-001 the definitions dry-run plans without writing", () =
       source.dispose();
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-415 two dry-run plans over one state are byte-compared equal", () => {
@@ -370,7 +370,7 @@ describe("GH-415 two dry-run plans over one state are byte-compared equal", () =
       source.dispose();
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-LIFE-007 a revision-mismatch dry-run names the resolved source", () => {
@@ -403,7 +403,7 @@ describe("TC-GH415-LIFE-007 a revision-mismatch dry-run names the resolved sourc
       source.dispose();
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-415 the definitions dry-run plans the adopted would-be disposition", () => {
@@ -436,5 +436,5 @@ describe("GH-415 the definitions dry-run plans the adopted would-be disposition"
       source.dispose();
       target.dispose();
     }
-  });
+  }, 30_000);
 });

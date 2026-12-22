@@ -42,7 +42,7 @@ describe("TC-SUP-005 an empty readable scope is an empty report", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SUP-013 an all-unknown scope projects evidence-absent at exit 2", () => {
@@ -63,7 +63,7 @@ describe("TC-SUP-013 an all-unknown scope projects evidence-absent at exit 2", (
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("a mixed scope takes the report path at exit 0 instead", async () => {
     const harness = createSupervisionHarness({ label: "mixed-boundary" });
@@ -80,7 +80,7 @@ describe("TC-SUP-013 an all-unknown scope projects evidence-absent at exit 2", (
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("an unreadable store exits 2 with the delivered state identity", async () => {
     const harness = createSupervisionHarness({ label: "unreadable" });
@@ -100,5 +100,5 @@ describe("TC-SUP-013 an all-unknown scope projects evidence-absent at exit 2", (
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });

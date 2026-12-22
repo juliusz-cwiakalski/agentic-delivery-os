@@ -190,7 +190,7 @@ describe("TC-PARITY-003 every gap cell agrees with the capability declaration", 
         }
       }
     }
-    expect(gaps).toBe(12);
+    expect(gaps).toBe(11);
     clean(gate());
   });
 });
@@ -409,7 +409,7 @@ describe("TC-PARITY-006 per-class evidence reproduces its own dimension; the set
   });
 });
 
-describe("TC-PARITY-007 the census and the five-intersection adjudication record", () => {
+describe("TC-PARITY-007 the census and the nine-intersection adjudication record", () => {
   const adjudication = JSON.parse(
     readFileSync(join(ROOT, PARITY_ROOT, "adjudication.json"), "utf8"),
   ) as {
@@ -424,13 +424,13 @@ describe("TC-PARITY-007 the census and the five-intersection adjudication record
     }>;
   };
 
-  test("the delivered census is 30 cells, 12 gaps, 18 supported, 10 reference, 8 intersections", () => {
+  test("the delivered census is 30 cells, 11 gaps, 19 supported, 10 reference, 9 intersections", () => {
     const total = PARITY_MATRIX.columns.reduce((count, column) => count + column.cells.length, 0);
     const gaps = PARITY_MATRIX.columns.flatMap((column) =>
       column.cells.filter((entry) => entry.cell.kind === "gap"),
     );
     expect(total).toBe(30);
-    expect(gaps).toHaveLength(12);
+    expect(gaps).toHaveLength(11);
     expect(
       PARITY_MATRIX.columns
         .find((column) => column.provider === "gitlab")
@@ -440,10 +440,10 @@ describe("TC-PARITY-007 the census and the five-intersection adjudication record
       PARITY_MATRIX.columns
         .find((column) => column.provider === "jira")
         ?.cells.filter((entry) => entry.cell.kind === "gap").length,
-    ).toBe(7);
-    expect(supportedPairs()).toHaveLength(18);
+    ).toBe(6);
+    expect(supportedPairs()).toHaveLength(19);
     expect(supportedPairs().filter((pair) => pair.startsWith("github/"))).toHaveLength(10);
-    expect(intersectionPairs()).toHaveLength(8);
+    expect(intersectionPairs()).toHaveLength(9);
     expect(new Set(intersectionPairs())).toEqual(
       new Set([
         "gitlab/read-delivery-request",
@@ -454,8 +454,10 @@ describe("TC-PARITY-007 the census and the five-intersection adjudication record
         "jira/read-work-item",
         "jira/write-work-item",
         "jira/transition-work-item",
+        "jira/write-comment",
       ]),
     );
+    expect(PARITY_MATRIX.register).toHaveLength(3);
     clean(gate());
   });
 
@@ -464,7 +466,7 @@ describe("TC-PARITY-007 the census and the five-intersection adjudication record
       (entry) => `${entry.provider}/${entry.operation}`,
     );
     expect(new Set(recordPairs)).toEqual(new Set(intersectionPairs()));
-    expect(recordPairs).toHaveLength(8);
+    expect(recordPairs).toHaveLength(9);
     for (const entry of adjudication.intersections) {
       const matrixCell = cell(PARITY_MATRIX, entry.provider, entry.operation);
       expect(entry.posture).toBe(matrixCell?.kind);
@@ -509,6 +511,7 @@ describe("TC-PARITY-008 both adjudication arms and every dimension mutation run 
     { provider: "jira", operation: "read-work-item", posture: "declared-difference" },
     { provider: "jira", operation: "write-work-item", posture: "same-as-reference" },
     { provider: "jira", operation: "transition-work-item", posture: "same-as-reference" },
+    { provider: "jira", operation: "write-comment", posture: "same-as-reference" },
   ] as const;
 
   for (const arm of arms) {
@@ -642,11 +645,18 @@ describe("TC-PMUT-001..013 structural mutations", () => {
         clause: "declaration-agreement",
       },
     );
-    named(gate(setCellRaw(PARITY_MATRIX, "jira", "write-comment", { kind: "same-as-reference" })), {
-      provider: "jira",
-      operation: "write-comment",
-      clause: "declaration-agreement",
-    });
+    named(
+      gate(
+        setCellRaw(PARITY_MATRIX, "jira", "write-delivery-request", {
+          kind: "same-as-reference",
+        }),
+      ),
+      {
+        provider: "jira",
+        operation: "write-delivery-request",
+        clause: "declaration-agreement",
+      },
+    );
     named(
       gate(
         setCellRaw(PARITY_MATRIX, "jira", "read-pipeline-run", {
@@ -1205,6 +1215,14 @@ const replayOperation = async (tenant: MockTenant, operation: string): Promise<R
   }
   const client = createJiraClient({ instance: tenant.instance, credentials, transport });
   if (operation === "read-work-item") return shape(await client.readWorkItem(addressing.issueKey));
+  if (operation === "write-comment") {
+    return shape(
+      await client.writeComment({
+        issueKey: addressing.issueKey,
+        body: "static dimension replay",
+      }),
+    );
+  }
   throw new Error(`no jira replay for ${operation}`);
 };
 
@@ -1237,6 +1255,7 @@ const identitySchemeOf = (
   entityId: string,
   payload: unknown,
 ): string => {
+  if (operation === "write-comment") return "provider-comment-id";
   if (provider === "jira") {
     return /^[A-Za-z][A-Za-z0-9]*-\d+$/.test(entityId) ? "issue-key" : "provider-numeric-id";
   }
@@ -1253,7 +1272,6 @@ const identitySchemeOf = (
   }
   if (provider === "gitlab" && operation === "read-pipeline-run") return "bare-pipeline-id";
   if (operation === "write-delivery-request") return "provider-delivery-request-id";
-  if (operation === "write-comment") return "provider-comment-id";
   return "provider-numeric-id";
 };
 
@@ -1564,7 +1582,7 @@ const committedValue = (
 describe("review F-1 remediation: the four static dimensions are replay-corroborated", () => {
   test("identity-scheme equals the replayed identity scheme on every observed pair", async () => {
     const pairs = observedPairs("identity-scheme");
-    expect(pairs).toHaveLength(9);
+    expect(pairs).toHaveLength(10);
     for (const pair of pairs) {
       const derived = await derivedFor(pair.provider, pair.operation, "identity-scheme");
       expect(derived, `${pair.provider}/${pair.operation}`).toEqual(
@@ -1597,7 +1615,7 @@ describe("review F-1 remediation: the four static dimensions are replay-corrobor
 
   test("carrier-absent equals the declared carrier arrays plus the replayed participation", async () => {
     const pairs = observedPairs("carrier-absent");
-    expect(pairs).toHaveLength(18);
+    expect(pairs).toHaveLength(19);
     for (const pair of pairs) {
       const derived = await derivedFor(pair.provider, pair.operation, "carrier-absent");
       expect(derived, `${pair.provider}/${pair.operation}`).toEqual(
@@ -1605,10 +1623,12 @@ describe("review F-1 remediation: the four static dimensions are replay-corrobor
       );
     }
     // The participation half is not decoration: the carrier step is recorded as
-    // skipped for the one adapter that supports it and carries none.
-    expect(committedValue("github", "write-comment", "carrier-absent")).toMatchObject({
-      value: "writable=[];readable=[];participation=skipped:capability-absent",
-    });
+    // skipped for the adapters that support the write and declare no carrier.
+    for (const provider of ["github", "jira"]) {
+      expect(committedValue(provider, "write-comment", "carrier-absent")).toMatchObject({
+        value: "writable=[];readable=[];participation=skipped:capability-absent",
+      });
+    }
   });
 
   test("a dropped GitLab iid moves identity-scheme and the gate names that class", async () => {
@@ -1845,5 +1865,78 @@ describe("TC-GLB-CONF-003/004/012 the GitLab register is re-adjudicated with bot
     const gitlabColumn = reversed.columns.find((column) => column.provider === "gitlab");
     expect(gitlabColumn?.cells.filter((cell) => cell.cell.kind === "gap")).toHaveLength(5);
     expect(reversed.register.map((entry) => entry.adapter)).toContain("gitlab");
+  });
+});
+
+describe("GH-336 TC-07 Jira write-comment same-as-reference and observation/adjudication", () => {
+  test("Jira write-comment is same-as-reference, the register stays at three entries and the gate stays clean", () => {
+    expect(cell(PARITY_MATRIX, "jira", "write-comment")).toEqual({ kind: "same-as-reference" });
+    expect(PARITY_MATRIX.register).toHaveLength(3);
+    expect(
+      PARITY_MATRIX.register.some(
+        (entry) => entry.adapter === "jira" && entry.operation === "write-comment",
+      ),
+    ).toBe(false);
+    named(
+      gate(
+        setCellRaw(PARITY_MATRIX, "jira", "write-comment", {
+          kind: "gap",
+          reason: "provider-unsupported",
+        }),
+      ),
+      {
+        provider: "jira",
+        operation: "write-comment",
+        clause: "declaration-agreement",
+      },
+    );
+    clean(gate());
+  });
+
+  test("Jira write-comment observations match GitHub and adjudication records same-as-reference", () => {
+    const github = OBSERVATION.github?.["write-comment"];
+    const jira = OBSERVATION.jira?.["write-comment"];
+    expect(jira).toBeDefined();
+    expect(jira).toEqual(github);
+    expect(Object.keys(jira ?? {}).sort()).toEqual([...PARITY_DIFFERENCE_CLASSES].sort());
+    const adjudication = JSON.parse(
+      readFileSync(join(ROOT, PARITY_ROOT, "adjudication.json"), "utf8"),
+    ) as {
+      intersections: ReadonlyArray<{
+        provider: string;
+        operation: string;
+        posture: string;
+        observations: unknown;
+        classes: readonly unknown[];
+        adjudicatedBy: string;
+        rationale: string;
+      }>;
+    };
+    expect(adjudication.intersections).toHaveLength(9);
+    const entry = adjudication.intersections.find(
+      (candidate) => candidate.provider === "jira" && candidate.operation === "write-comment",
+    );
+    expect(entry).toBeDefined();
+    expect(entry?.posture).toBe("same-as-reference");
+    expect(entry?.observations).toEqual(jira);
+    expect(entry?.classes).toEqual([]);
+    expect(entry?.adjudicatedBy).toBe("TDR-0036");
+    expect(entry?.rationale.trim().length).toBeGreaterThan(0);
+  });
+
+  test("replaying Jira write-comment returns the expected commentId and derived dimensions", async () => {
+    const replay = await replayOperation(loadMockTenant("jira"), "write-comment");
+    expect(replay).toEqual({ ok: true, value: { commentId: "c-101" } });
+    expect(await derivedFor("jira", "write-comment", "identity-scheme")).toEqual({
+      state: "observed",
+      value: "provider-comment-id",
+    });
+    expect(await derivedFor("jira", "write-comment", "carrier-absent")).toEqual(
+      committedValue("jira", "write-comment", "carrier-absent"),
+    );
+    expect(committedValue("jira", "write-comment", "carrier-absent")).toEqual({
+      state: "observed",
+      value: "writable=[];readable=[];participation=skipped:capability-absent",
+    });
   });
 });

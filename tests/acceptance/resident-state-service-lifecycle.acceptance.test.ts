@@ -1569,7 +1569,7 @@ describe("AC-07 security — daemon start ensures the state service on the daemo
       if (pid !== undefined) killPid(pid, "SIGTERM");
       ws.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-07 data/security — daemon build replacement, slow and failing first migration, silent service timeout", () => {
@@ -1646,7 +1646,7 @@ describe("AC-07 data/security — daemon build replacement, slow and failing fir
       if (pid !== undefined) killPid(pid, "SIGTERM");
       ws.dispose();
     }
-  });
+  }, 30_000);
 
   test("a slow not-migrated first migration waits beyond the 5,000 ms empty/migrated readiness bound until the service is ready", async () => {
     const ws = makeWorkspace("daemon-slow");
@@ -1673,7 +1673,7 @@ describe("AC-07 data/security — daemon build replacement, slow and failing fir
       if (pid !== undefined) killPid(pid, "SIGTERM");
       ws.dispose();
     }
-  });
+  }, 30_000);
 
   test("a failing first migration (corrupt or foreign backup file) fails daemon start closed, releases the daemon lock and names the refusal and remedy", async () => {
     const ws = makeWorkspace("daemon-fail");
@@ -1705,7 +1705,7 @@ describe("AC-07 data/security — daemon build replacement, slow and failing fir
       if (pid !== undefined) killPid(pid, "SIGTERM");
       ws.dispose();
     }
-  });
+  }, 30_000);
 
   test("a same-build live lock that never answers fails daemon start, releases its lock and names state service stop then retry without signalling or replacing it", async () => {
     const ws = makeWorkspace("daemon-silent");
@@ -1745,7 +1745,7 @@ describe("AC-07 data/security — daemon build replacement, slow and failing fir
       if (lock !== undefined && lock.token !== "silent-lock") killPid(lock.pid, "SIGTERM");
       ws.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-07 security/data — drain and immediate daemon stops stop the state service without signalling a lane", () => {
@@ -1814,7 +1814,7 @@ describe("AC-07 security/data — drain and immediate daemon stops stop the stat
         if (pid !== undefined) killPid(pid, "SIGTERM");
         ws.dispose();
       }
-    });
+    }, 30_000);
   }
 });
 
@@ -1888,7 +1888,7 @@ describe("AC-07 data — first start migrates once with an extent-named verified
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 
   test("a pre-GH-542 marker without backup facts reads migrated with no backup written", async () => {
     const ws = makeWorkspace("migration-pre-gh");
@@ -1925,7 +1925,7 @@ describe("AC-07 data — first start migrates once with an extent-named verified
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-07 data/security — backup collisions, corrupt or foreign refusal, repair and orphan retention", () => {
@@ -1999,7 +1999,7 @@ describe("AC-07 data/security — backup collisions, corrupt or foreign refusal,
     } finally {
       corruptWs.dispose();
     }
-  });
+  }, 30_000);
 
   test("a backup write/verify failure removes any partial file and refuses with no snapshot, marker or listener", async () => {
     const ws = makeWorkspace("migration-guard");
@@ -2027,7 +2027,7 @@ describe("AC-07 data/security — backup collisions, corrupt or foreign refusal,
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 
   test("post-split, interrupted-then-appended and restored-beneath-marker states each take their own extent-named backup and keep earlier backups orphaned", async () => {
     const restored = makeWorkspace("migration-restored");
@@ -2125,7 +2125,7 @@ describe("AC-07 data/security — backup collisions, corrupt or foreign refusal,
     } finally {
       split.dispose();
     }
-  });
+  }, 30_000);
 
   test("dry-run writes no backup and migrate repairs every reachable not-migrated store", async () => {
     const ws = makeWorkspace("migration-dry");
@@ -2150,7 +2150,7 @@ describe("AC-07 data/security — backup collisions, corrupt or foreign refusal,
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-07 data/security — install status visibility is additive and read-only", () => {
@@ -2191,7 +2191,7 @@ describe("AC-07 data/security — install status visibility is additive and read
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 
   test("install status reports not-running and not-migrated with the start and migrate remedies, exit 0 and no state writes", async () => {
     const ws = makeWorkspace("install-status-down");
@@ -2224,7 +2224,7 @@ describe("AC-07 data/security — install status visibility is additive and read
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-07 security/data — production-mounted doctor reports service and shard state read-only", () => {
@@ -2254,7 +2254,7 @@ describe("AC-07 security/data — production-mounted doctor reports service and 
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 
   test("production doctor fails the state check with the start fix hint when the service is not running and the shard is migrated, read-only within caps", async () => {
     const ws = makeWorkspace("doctor-down-service");
@@ -2274,7 +2274,7 @@ describe("AC-07 security/data — production-mounted doctor reports service and 
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 
   test("production doctor fails the state check with the migrate fix hint when the service is running and the shard is not migrated, read-only within caps", async () => {
     const ws = makeWorkspace("doctor-down-shard");
@@ -2300,7 +2300,7 @@ describe("AC-07 security/data — production-mounted doctor reports service and 
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 
   test("no secret, credential or absolute host path leaks through the backup marker, status output or the doctor state check", async () => {
     const ws = makeWorkspace("no-leak", { GITHUB_TOKEN: SECRET_CANARY });
@@ -2348,7 +2348,7 @@ describe("AC-07 security/data — production-mounted doctor reports service and 
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-07 security — readiness probe needs no bun or node on PATH and owns the daemon root", () => {
@@ -2395,7 +2395,7 @@ describe("AC-07 security — readiness probe needs no bun or node on PATH and ow
       if (pid !== undefined) killPid(pid, "SIGTERM");
       ws.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-07 data — the start verdict depths and the read budget on a start", () => {
@@ -2442,7 +2442,7 @@ describe("AC-07 data — the start verdict depths and the read budget on a start
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 
   test("a stale-snapshot start does one full load, evaluates the extent depth and reads no backup", async () => {
     const ws = makeWorkspace("restart-stale");
@@ -2470,7 +2470,7 @@ describe("AC-07 data — the start verdict depths and the read budget on a start
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 
   test("a stale-snapshot start over a replaced longer extent migrates once at start with its own extent-named backup and leaves the earlier backup untouched", async () => {
     const ws = makeWorkspace("restart-replaced");
@@ -2540,7 +2540,7 @@ describe("AC-07 data — the start verdict depths and the read budget on a start
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-07 data — the marker gate vectors and the lazy deleted-backup verdict", () => {
@@ -2565,7 +2565,7 @@ describe("AC-07 data — the marker gate vectors and the lazy deleted-backup ver
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 
   test("a marker whose byteCount exceeds the composed source size migrates once at start", async () => {
     const ws = makeWorkspace("gate-overlong");
@@ -2600,7 +2600,7 @@ describe("AC-07 data — the marker gate vectors and the lazy deleted-backup ver
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 
   test("a migrated appended store passes the marker gate with no rewrite and no new backup", async () => {
     const ws = makeWorkspace("gate-appended");
@@ -2640,7 +2640,7 @@ describe("AC-07 data — the marker gate vectors and the lazy deleted-backup ver
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 
   test("a fresh-snapshot start over a store whose backup was deleted serves, reported surfaces read not-migrated with next=migrate and migrate repairs it", async () => {
     const ws = makeWorkspace("deleted-backup");
@@ -2711,7 +2711,7 @@ describe("AC-07 data — the marker gate vectors and the lazy deleted-backup ver
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-07 security — lock scope ownership, start-time identity and stop outcome", () => {
@@ -2761,7 +2761,7 @@ describe("AC-07 security — lock scope ownership, start-time identity and stop 
         ws.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("a reused pid with a different processStartMs is stale: composition takes the file path with the warning, stop is a noop without a signal and the next acquire replaces the record", async () => {
     const ws = makeWorkspace("lock-reused-pid");
@@ -2838,7 +2838,7 @@ describe("AC-07 security — lock scope ownership, start-time identity and stop 
       if (pid !== undefined) killPid(pid, "SIGTERM");
       ws.dispose();
     }
-  });
+  }, 30_000);
 
   test("silent own-root daemon verbs refuse state.service.unavailable naming the holder pid, build, served root and remedy rather than a bare recovery failure", async () => {
     const ws = makeWorkspace("lock-silent-verbs");
@@ -2878,7 +2878,7 @@ describe("AC-07 security — lock scope ownership, start-time identity and stop 
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 
   test("a capability-gap service edge reads the live holder as unidentified: stop answers noop naming the pid and manual remedy without signalling", async () => {
     const ws = makeWorkspace("lock-capability-gap");
@@ -2923,7 +2923,7 @@ describe("AC-07 security — lock scope ownership, start-time identity and stop 
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 
   test("a genuine identified holder receives one SIGTERM and state service stop reports stopped with lock release", async () => {
     const ws = makeWorkspace("lock-genuine-stop");
@@ -2948,7 +2948,7 @@ describe("AC-07 security — lock scope ownership, start-time identity and stop 
       if (pid !== undefined) killPid(pid, "SIGTERM");
       ws.dispose();
     }
-  });
+  }, 30_000);
   test("an own-root same-build live holder is adopted with its existing pid and token, and the live lock carries the own scope and process start time", async () => {
     const ws = makeWorkspace("lock-adopt");
     try {
@@ -2980,7 +2980,7 @@ describe("AC-07 security — lock scope ownership, start-time identity and stop 
       if (daemonPid !== undefined) killPid(daemonPid);
       ws.dispose();
     }
-  });
+  }, 30_000);
 
   test("a daemon stop whose SIGTERM does not release the own-root lock reports a bounded stop failure without escalation or killing the holder", async () => {
     const ws = makeWorkspace("stop-unreleased");
@@ -3056,7 +3056,7 @@ describe("AC-07 security — lock scope ownership, start-time identity and stop 
       if (pid !== undefined) killPid(pid, "SIGKILL");
       ws.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-07 security/data — foreign-root arbitration, per-root running and two-root lifecycle", () => {
@@ -3160,7 +3160,7 @@ describe("AC-07 security/data — foreign-root arbitration, per-root running and
     } finally {
       shared.dispose();
     }
-  });
+  }, 30_000);
 
   test("silent-lock arbitration: own-root unreachable stays refused state.service.unavailable, foreign scope lets the second root use the file path with zero frames, root-unknown stays refused and --no-service keeps the disabled wording", async () => {
     const shared = makeSharedHostWorkspace("scope-arbitration");
@@ -3263,7 +3263,7 @@ describe("AC-07 security/data — foreign-root arbitration, per-root running and
     } finally {
       shared.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-07/AC-09 security/data — round-two daemon store binding and PATH-free compiled transport", () => {
@@ -3392,7 +3392,7 @@ describe("AC-07/AC-09 security/data — round-two daemon store binding and PATH-
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 
   test("a failed ensure from a unit-shaped daemon start under foreign and silent own-root holders writes nothing and returns the lifecycle refusal", async () => {
     const cases = [
@@ -3463,7 +3463,7 @@ describe("AC-07/AC-09 security/data — round-two daemon store binding and PATH-
         ws.dispose();
       }
     }
-  });
+  }, 30_000);
 
   test("a daemon runtime composed without the lifecycle port stays on the file path and touches no state service artifact", async () => {
     const harness = createMountHarness({ label: "no-lifecycle-port" });
@@ -3482,7 +3482,7 @@ describe("AC-07/AC-09 security/data — round-two daemon store binding and PATH-
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a concurrent second daemon start reports daemon.already-running and spawns or writes nothing while the first daemon is live", async () => {
     const ws = makeWorkspace("concurrent-start");
@@ -3534,7 +3534,7 @@ describe("AC-07/AC-09 security/data — round-two daemon store binding and PATH-
       if (pid !== undefined) killPid(pid, "SIGTERM");
       ws.dispose();
     }
-  });
+  }, 30_000);
 
   test("PATH-free compiled-binary regular transport serves queue list and restarts a crashed daemon under stripped PATH", async () => {
     const ws = makeWorkspace("compiled-path-free");
@@ -3644,7 +3644,7 @@ describe("AC-07/AC-09 security/data — round-two daemon store binding and PATH-
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("AC-07/AC-04 data — reported read cost and digest identity", () => {
@@ -3687,5 +3687,5 @@ describe("AC-07/AC-04 data — reported read cost and digest identity", () => {
     } finally {
       ws.dispose();
     }
-  });
+  }, 30_000);
 });

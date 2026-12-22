@@ -124,6 +124,19 @@ zero writes. The executable is a non-installed Bun bin; see the
 [man page](../man-page.md).
 
 
+## Landing gate wake questions
+
+The `typed-questions` section renders the durable owner-audience
+`decision-needed` question `q-landing-<changeRef>-<headSha12>` appended once by
+the engine-owned landing pass when a change classifies `gate`. It carries the
+three ordered options `sign the owner gate`, `waive with recorded reason`, and
+`bounce with resume prompt`, with question text bounded to 120 characters and
+options to 60 characters; the bounded brief and verification output live on
+the `merge.landing-decision` record. The question ranks through the shared
+ordering and appears like any other open question; Mode A `@ceo` reads it on
+its next `status` typed-questions iteration. No section, state, finding code,
+schema version or exit changes.
+
 ## Owner hold
 
 An active owner hold is reported as one additive evidence-level member,

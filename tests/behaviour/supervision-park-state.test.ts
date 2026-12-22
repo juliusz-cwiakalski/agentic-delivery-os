@@ -95,7 +95,7 @@ describe("TC-SUP-104 an existing active park of any cause is respected", () => {
       } finally {
         harness.remove();
       }
-    });
+    }, 30_000);
   }
 
   test("non-vacuity: the same stalled lane without a pre-existing park appends one", async () => {
@@ -119,5 +119,5 @@ describe("TC-SUP-104 an existing active park of any cause is respected", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });

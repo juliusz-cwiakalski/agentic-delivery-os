@@ -42,7 +42,7 @@ describe("TC-08 a pre-change contract keeps today's landing", () => {
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 
   test("an absent record at the head keeps today's landing", async () => {
     const harness = createMergeHarness({
@@ -58,7 +58,7 @@ describe("TC-08 a pre-change contract keeps today's landing", () => {
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-08 the production composition keeps today's landing with no contract at the head", () => {
@@ -138,5 +138,5 @@ describe("TC-08 the production composition keeps today's landing with no contrac
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

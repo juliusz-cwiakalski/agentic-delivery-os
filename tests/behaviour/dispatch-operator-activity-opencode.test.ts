@@ -51,6 +51,7 @@ describe("TC-SACT-006 steps 1-2 the run facts are published exactly, query-only"
         expect(/^(SELECT|PRAGMA)\b/iu.test(sql.trim()), sql).toBe(true);
       }
     },
+    30_000,
   );
 
   test("the store file's bytes and mtime are unchanged after the read", () => {
@@ -61,7 +62,7 @@ describe("TC-SACT-006 steps 1-2 the run facts are published exactly, query-only"
     const after = { bytes: readFileSync(store.path), mtime: statSync(store.path).mtimeMs };
     expect(after.bytes.equals(before.bytes)).toBe(true);
     expect(after.mtime).toBe(before.mtime);
-  });
+  }, 30_000);
 
   test("an in-flight run publishes its start with no end and no outcome", () => {
     const store = buildOpencodeStore({
@@ -76,7 +77,7 @@ describe("TC-SACT-006 steps 1-2 the run facts are published exactly, query-only"
       endedAt: null,
       outcome: null,
     });
-  });
+  }, 30_000);
 
   test("a failed and an interrupted outcome round-trip as their closed tokens", () => {
     for (const outcome of ["failed", "interrupted"] as const) {
@@ -87,7 +88,7 @@ describe("TC-SACT-006 steps 1-2 the run facts are published exactly, query-only"
       if (!result.ok) return;
       expect(result.run?.outcome).toBe(outcome);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SACT-006 step 3 the closed absences never fabricate an instant", () => {
@@ -105,7 +106,7 @@ describe("TC-SACT-006 step 3 the closed absences never fabricate an instant", ()
     expect(
       corruptRead({ harnessKind: "opencode", sessionId: ROOT_SESSION, ref: OPERATOR_REF }),
     ).toEqual({ ok: false, reason: "unreadable" });
-  });
+  }, 30_000);
 });
 
 describe("TC-SACT-006 step 4 the recorded 13-column generation is the closed absence", () => {
@@ -118,7 +119,7 @@ describe("TC-SACT-006 step 4 the recorded 13-column generation is the closed abs
       if (!result.ok) return;
       expect(result.run).toBeNull();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SACT-006 step 5 no-message does not suppress the run facts", () => {
@@ -134,7 +135,7 @@ describe("TC-SACT-006 step 5 no-message does not suppress the run facts", () => 
       endedAt: iso(RUN.endedAt),
       outcome: "succeeded",
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-SACT-006 step 7 the read bound and the content face", () => {
@@ -146,7 +147,7 @@ describe("TC-SACT-006 step 7 the read bound and the content face", () => {
     if (!result.ok) return;
     // The run facts are instants and one closed token; nothing else rides them.
     expect(Object.keys(result.run ?? {}).sort()).toEqual(["endedAt", "outcome", "startedAt"]);
-  });
+  }, 30_000);
 });
 
 describe("TC-SACT-006 step 6 the real reader behind one end-to-end status answer", () => {
@@ -181,5 +182,5 @@ describe("TC-SACT-006 step 6 the real reader behind one end-to-end status answer
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

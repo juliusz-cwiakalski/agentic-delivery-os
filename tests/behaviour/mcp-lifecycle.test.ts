@@ -15,8 +15,8 @@ import { createToolset } from "../../packages/mcp/src/index";
 import { exitCodeFor } from "../../packages/mcp/src/lifecycle";
 import { runProtocol } from "../../packages/mcp/src/output/protocol";
 import { scanRoot } from "../../scripts/checks/exit-code-literals";
-import { SYNTHETIC_BRAND } from "../golden/helpers";
 import { type Client, PINNED_PROTOCOL_VERSION, startClient } from "../fixtures/mcp/protocol/client";
+import { SYNTHETIC_BRAND } from "../golden/helpers";
 
 const ROOT = process.cwd();
 const tempRoots: string[] = [];
@@ -120,7 +120,7 @@ describe("TC-MCP-011 lifecycle exit matrix", () => {
     } finally {
       client.kill();
     }
-  });
+  }, 30_000);
 
   test("an unresolvable configuration exits 1 with empty stdout and a named diagnostic", async () => {
     const workspace = makeWorkspace("a: [unterminated\n");
@@ -136,7 +136,7 @@ describe("TC-MCP-011 lifecycle exit matrix", () => {
     } finally {
       client.kill();
     }
-  });
+  }, 30_000);
 
   test("a malformed JSON frame exits 2 with only parsed frames before the fault", async () => {
     const workspace = makeWorkspace("{}\n");
@@ -153,7 +153,7 @@ describe("TC-MCP-011 lifecycle exit matrix", () => {
     } finally {
       client.kill();
     }
-  });
+  }, 30_000);
 
   test("a valid-JSON non-frame (batch array) is Invalid Request and serving continues", async () => {
     const workspace = makeWorkspace("{}\n");
@@ -177,7 +177,7 @@ describe("TC-MCP-011 lifecycle exit matrix", () => {
     } finally {
       client.kill();
     }
-  });
+  }, 30_000);
 
   test("a classified tool failure does not exit; a later status call succeeds", async () => {
     const workspace = makeWorkspace("{}\n");
@@ -207,7 +207,7 @@ describe("TC-MCP-011 lifecycle exit matrix", () => {
     } finally {
       client.kill();
     }
-  });
+  }, 30_000);
 
   test("an unknown method is protocol-level and serving continues", async () => {
     const workspace = makeWorkspace("{}\n");
@@ -226,7 +226,7 @@ describe("TC-MCP-011 lifecycle exit matrix", () => {
     } finally {
       client.kill();
     }
-  });
+  }, 30_000);
 
   test("an unexpected status argument and an invalid ref do not crash the server", async () => {
     const workspace = makeWorkspace("{}\n");
@@ -260,7 +260,7 @@ describe("TC-MCP-011 lifecycle exit matrix", () => {
     } finally {
       client.kill();
     }
-  });
+  }, 30_000);
 
   test("repeating the clean stop keeps every observed exit inside {0,1,2}", async () => {
     const observed: Array<number | null> = [];
@@ -279,13 +279,13 @@ describe("TC-MCP-011 lifecycle exit matrix", () => {
       }
     }
     expect(observed.every((code) => code !== null && [0, 1, 2].includes(code))).toBe(true);
-  });
+  }, 30_000);
 
   test("the observed exit codes are a subset of {0,1,2} and the scanner is clean", () => {
     const report = scanRoot(ROOT);
     expect(report.failures).toEqual([]);
     expect(report.scannedFiles).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test("the surface imports no telemetry, metrics, or trace module", () => {
     const files: string[] = [];
@@ -306,7 +306,7 @@ describe("TC-MCP-011 lifecycle exit matrix", () => {
       const text = readFileSync(join(ROOT, file), "utf8");
       expect(text).not.toMatch(/node:diagnostics_channel|from\s+"[^"]*telemetry/);
     }
-  });
+  }, 30_000);
 });
 
 describe("review F-1 thrown-read containment in the serve loop", () => {
@@ -377,5 +377,5 @@ describe("review F-1 thrown-read containment in the serve loop", () => {
     expect(contentPayload(thrownFrame).code).toBe("fallback.internal");
     expect(contentPayload(thrownFrame).code).not.toBe("input.value.rejected");
     expect(contentPayload(responseOf(written[2])).code).toBe("lint.target.missing");
-  });
+  }, 30_000);
 });

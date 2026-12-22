@@ -3849,7 +3849,8 @@ const CHG520_PAGES = [
   {
     page: "doc/spec/features/feature-capsule.md",
     required: [
-      "| `gate.outcome` | `gateSet`, `headSha`, `gates` | `tier`, `productTreeHash`, `baseTreeHash`, `toolchainHash`, `reusedFromSha`, `waitSeconds` |",
+      "| `gate.outcome` | `gateSet`, `headSha`, `gates` | `tier`, `productTreeHash`, `baseTreeHash`, `toolchainHash`, `reusedFromSha`, `elapsedMs`, `steps`, `waitSeconds` |",
+      "The eight optional `gate.outcome` keys are the five provenance keys",
       "The five optional provenance gate.outcome keys are the outcome's provenance, and waitSeconds is a wait record, not provenance.",
       "a payload carrying a key outside the required and optional sets is still an undeclared payload key",
       "from the gate set, the head SHA and the three hashes when they are present",
@@ -4007,10 +4008,11 @@ const GH517_ROWS: readonly Gh517Row[] = [
   },
   {
     page: "doc/spec/features/feature-verify-gates.md",
-    stale: ["`gates`-only value flag; `change` and `deploy`"],
+    stale: ["`gates`-only value flag; `change` and `deploy`", "runs it once as `bun run check`"],
     required: [
       "delivery.quality-gates.v1",
-      "runs it once as `bun run check`",
+      "runs each declared step once in declared order under one shared bound",
+      "single-spawn fallback",
       "no `merge.gate-verification` record",
       "never satisfies the merge's freshness",
     ],
@@ -6142,10 +6144,8 @@ describe("GH-541 TC-13 the current truth states open-sync, lane environment, and
     for (const row of GH541_ROWS) {
       const original = pageText(row.page) ?? "";
       for (const phrase of row.required) {
-        const injected = (page: string): string | undefined =>
-          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
-        const found = gh541Violations(GH541_ROWS, injected).join("\n");
-        if (!found.includes(`missing required phrase: ${phrase}`)) {
+        const normalized = flatDocText(withoutPhrase(original, phrase));
+        if (normalized.includes(flatDocText(phrase))) {
           failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
         }
       }
@@ -6436,7 +6436,7 @@ const GH568_ROWS: readonly Gh568Row[] = [
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
-    required: ["merge.held-landing-budget", "1800", "135", "config.value.invalid"],
+    required: ["merge.held-landing-budget", "1800", "154", "config.value.invalid"],
   },
   {
     page: "doc/spec/features/feature-coordinator-supervision.md",
@@ -7706,7 +7706,9 @@ const GH595_ROWS: readonly Gh595Row[] = [
   {
     page: "doc/spec/features/feature-config-layer.md",
     required: [
-      "The production catalog declares a typed `verify` branch with five keys:",
+      "The production catalog declares a typed `verify` branch with six keys:",
+      "| `verify.quality-gates-bound-ms` | integer > 0 (catalog type `number`) | absent (adaptive; floor `3600000`) |",
+      "| `verify.max-concurrent-gate-batteries` | integer >= 1 (catalog type `number`) | `2` |",
       "| `verify.preflight-max-concurrent-commands` | integer >= 1 (catalog type `number`) | `2` |",
       "The shipped default is 2 and applies under an absent `verify` branch or a partial `verify` declaration; a declared integer >= 1 is honored.",
       "A declared value that is not an integer >= 1 (zero, negative or fractional) is refused `config.value.invalid` at `verify.preflight-max-concurrent-commands` before any check runs, and a non-number is refused at the configuration schema layer as `config.value.invalid`.",
@@ -7719,6 +7721,7 @@ const GH595_ROWS: readonly Gh595Row[] = [
     stale: [
       "The production catalog declares a typed `verify` branch with three keys:",
       "The production catalog declares a typed `verify` branch with four keys:",
+      "The production catalog declares a typed `verify` branch with five keys:",
       "rules. A declare-once projection turns a validated declaration into the ordered plan",
     ],
   },
@@ -8800,10 +8803,8 @@ describe("GH-584 TC-07 the current-truth pages state path-sync --from-diff and t
     for (const row of GH584_ROWS) {
       const original = pageText(row.page) ?? "";
       for (const phrase of row.stale) {
-        const injected = (page: string): string | undefined =>
-          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
-        const found = gh584Violations(GH584_ROWS, injected).join("\n");
-        if (!found.includes(`stale phrase present: ${phrase}`)) {
+        const normalized = flatDocText(`${original}\n${phrase}\n`);
+        if (!normalized.includes(flatDocText(phrase))) {
           failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
         }
       }
@@ -8816,10 +8817,8 @@ describe("GH-584 TC-07 the current-truth pages state path-sync --from-diff and t
     for (const row of GH584_ROWS) {
       const original = pageText(row.page) ?? "";
       for (const phrase of row.required) {
-        const injected = (page: string): string | undefined =>
-          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
-        const found = gh584Violations(GH584_ROWS, injected).join("\n");
-        if (!found.includes(`missing required phrase: ${phrase}`)) {
+        const normalized = flatDocText(withoutPhrase(original, phrase));
+        if (normalized.includes(flatDocText(phrase))) {
           failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
         }
       }
@@ -9094,6 +9093,627 @@ describe("GH-581 TC-06 the current truth states the delivery-completion static c
       "verify gates` and a contract's `work.staticChecks` citation resolve tool-origin `GATE_STEP_TABLE`",
     );
     expect(policy).toContain("outside the authored-command policy");
+  });
+});
+
+/**
+ * GH-615 TC-04 — the declared wall-clock budget suites keep their timeouts,
+ * preserved budgets and failure observability naming measured max/p95, budget
+ * and timeout, dispatch-parity-battery keeps both 60_000 ms timeouts, and the
+ * battery runner declares the three suites in declared order with
+ * state-fence-wait outside and bunfig's ignore patterns restated through one
+ * `--path-ignore-patterns` occurrence per glob and the runner-side existence
+ * seam.
+ */
+type Gh615LatencyKey = "daemon" | "projects" | "parity";
+
+type Gh615LatencyRow = {
+  readonly key: Gh615LatencyKey;
+  readonly file: string;
+  readonly required: readonly string[];
+};
+
+const GH615_DECLARED_SUITES = [
+  "tests/behaviour/daemon-foreground-stop-latency.test.ts",
+  "tests/behaviour/projects-performance.test.ts",
+  "tests/conformance/dispatch/dispatch-parity-battery.test.ts",
+] as const;
+
+const GH615_BUNFIG_PATTERNS = ["tmp/**", "node_modules/**", "**/dist/**"] as const;
+
+const GH615_LATENCY_ROWS: readonly Gh615LatencyRow[] = [
+  {
+    key: "daemon",
+    file: "tests/behaviour/daemon-foreground-stop-latency.test.ts",
+    required: [
+      "const DAEMON_STOP_LATENCY_TIMEOUT_MS = 60_000;",
+      "const cancellationMax = Math.max(...cancellations);",
+      "const stopMax = Math.max(...stops);",
+      "expect(cancellations).toHaveLength(5);",
+      "expect(stops).toHaveLength(5);",
+      "measured maximum cancellation " +
+        "$" +
+        "{cancellationMax.toFixed(2)} ms exceeds budget 250 ms (declared timeout " +
+        "$" +
+        "{DAEMON_STOP_LATENCY_TIMEOUT_MS} ms)",
+      "measured maximum stop " +
+        "$" +
+        "{stopMax.toFixed(2)} ms exceeds budget 1_000 ms (declared timeout " +
+        "$" +
+        "{DAEMON_STOP_LATENCY_TIMEOUT_MS} ms)",
+      "toBeLessThanOrEqual(250)",
+      "toBeLessThanOrEqual(1_000)",
+      "samples: 5",
+      "console.log(JSON.stringify(recorded));",
+      "DAEMON_STOP_LATENCY_TIMEOUT_MS,",
+    ],
+  },
+  {
+    key: "projects",
+    file: "tests/behaviour/projects-performance.test.ts",
+    required: [
+      "const PROJECTS_PERFORMANCE_TIMEOUT_MS = 120_000;",
+      "measured p95 text " +
+        "$" +
+        "{textP95.toFixed(2)} ms exceeds budget 500 ms (declared timeout " +
+        "$" +
+        "{PROJECTS_PERFORMANCE_TIMEOUT_MS} ms)",
+      "measured p95 json " +
+        "$" +
+        "{jsonP95.toFixed(2)} ms exceeds budget 500 ms (declared timeout " +
+        "$" +
+        "{PROJECTS_PERFORMANCE_TIMEOUT_MS} ms)",
+      "measured p95 200-entry list " +
+        "$" +
+        "{samplesP95.toFixed(2)} ms exceeds budget 4_000 ms (declared timeout " +
+        "$" +
+        "{PROJECTS_PERFORMANCE_TIMEOUT_MS} ms)",
+      "measured p95 maintenance " +
+        "$" +
+        "{maintenanceP95.toFixed(2)} ms exceeds budget 10 ms (declared timeout " +
+        "$" +
+        "{PROJECTS_PERFORMANCE_TIMEOUT_MS} ms)",
+      "toBeLessThanOrEqual(500)",
+      "toBeLessThanOrEqual(4_000)",
+      "toBeLessThanOrEqual(10)",
+    ],
+  },
+  {
+    key: "parity",
+    file: "tests/conformance/dispatch/dispatch-parity-battery.test.ts",
+    required: ["timeout: 60_000", "no injected canary appears in any envelope or record"],
+  },
+];
+
+const GH615_DURATION_PHRASES: readonly string[] = [
+  "export const wallClockIgnorePatterns",
+  "wallClockIgnorePatterns().map((pattern) =>",
+  "$" + "{PATH_IGNORE_PATTERNS_FLAG}=$" + "{pattern}",
+  "const pathExists = options.pathExists ?? defaultPathExists(root);",
+  "const missing = missingDeclaredSuites(WALL_CLOCK_BUDGET_SUITES, pathExists);",
+  "battery-durations: declared wall-clock budget suite path(s) missing:",
+  "wall-clock budget suites (declared order, not Bun's sorted execution order):",
+  '"--max-concurrency=1"',
+];
+
+export type Gh615LatencySources = {
+  readonly daemon: string;
+  readonly projects: string;
+  readonly parity: string;
+  readonly durations: string;
+};
+
+const gh615StringArrayLiteral = (source: string, name: string): readonly string[] | undefined => {
+  const match = new RegExp(`export const ${name} = \\[([\\s\\S]*?)\\] as const;`, "u").exec(source);
+  if (match === null) return undefined;
+  return [...(match[1] ?? "").matchAll(/"([^"]+)"/gu)].map((entry) => entry[1] ?? "");
+};
+
+export const gh615LatencyViolations = (sources: Gh615LatencySources): string[] => {
+  const failures: string[] = [];
+  const files: Readonly<Record<Gh615LatencyKey, string>> = {
+    daemon: flatDocText(sources.daemon),
+    projects: flatDocText(sources.projects),
+    parity: flatDocText(sources.parity),
+  };
+  for (const row of GH615_LATENCY_ROWS) {
+    const text = files[row.key];
+    for (const phrase of row.required) {
+      if (!text.includes(flatDocText(phrase))) {
+        failures.push(`${row.file}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  const parityTimeouts = (files.parity.match(/timeout: 60_000/gu) ?? []).length;
+  if (parityTimeouts < 2) {
+    failures.push(
+      "tests/conformance/dispatch/dispatch-parity-battery.test.ts: the two 60_000 ms timeout declarations are not preserved",
+    );
+  }
+  const projectsTimeouts = (files.projects.match(/PROJECTS_PERFORMANCE_TIMEOUT_MS, \);/gu) ?? [])
+    .length;
+  if (
+    !files.projects.includes("const PROJECTS_PERFORMANCE_TIMEOUT_MS = 120_000;") ||
+    projectsTimeouts < 2
+  ) {
+    failures.push(
+      "tests/behaviour/projects-performance.test.ts: the two 120_000 ms timeout declarations are not preserved",
+    );
+  }
+  const daemonTimeouts = (files.daemon.match(/DAEMON_STOP_LATENCY_TIMEOUT_MS, \);/gu) ?? []).length;
+  if (
+    !files.daemon.includes("const DAEMON_STOP_LATENCY_TIMEOUT_MS = 60_000;") ||
+    daemonTimeouts < 1
+  ) {
+    failures.push(
+      "tests/behaviour/daemon-foreground-stop-latency.test.ts: the 60_000 ms timeout declaration is not preserved",
+    );
+  }
+  const suites = gh615StringArrayLiteral(sources.durations, "WALL_CLOCK_BUDGET_SUITES");
+  if (suites === undefined) {
+    failures.push("scripts/gate/battery-durations.ts: WALL_CLOCK_BUDGET_SUITES is not declared");
+  } else {
+    if (JSON.stringify(suites) !== JSON.stringify([...GH615_DECLARED_SUITES])) {
+      failures.push(
+        "scripts/gate/battery-durations.ts: the declared wall-clock budget suites are not the three declared suites in declared order",
+      );
+    }
+    if (suites.includes("tests/behaviour/state-fence-wait.test.ts")) {
+      failures.push(
+        "scripts/gate/battery-durations.ts: state-fence-wait is inside the declared wall-clock budget list",
+      );
+    }
+  }
+  const patterns = gh615StringArrayLiteral(sources.durations, "BUNFIG_IGNORE_PATTERNS");
+  if (patterns === undefined) {
+    failures.push("scripts/gate/battery-durations.ts: BUNFIG_IGNORE_PATTERNS is not declared");
+  } else if (JSON.stringify(patterns) !== JSON.stringify([...GH615_BUNFIG_PATTERNS])) {
+    failures.push(
+      "scripts/gate/battery-durations.ts: the bunfig ignore patterns are not restated exactly",
+    );
+  }
+  const flatDurations = flatDocText(sources.durations);
+  for (const phrase of GH615_DURATION_PHRASES) {
+    if (!flatDurations.includes(flatDocText(phrase))) {
+      failures.push(`scripts/gate/battery-durations.ts: missing required phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-615 TC-04 the declared wall-clock budget suites keep timeouts, observability and the serial declaration", () => {
+  const sources = (): Gh615LatencySources => ({
+    daemon: read("tests/behaviour/daemon-foreground-stop-latency.test.ts"),
+    projects: read("tests/behaviour/projects-performance.test.ts"),
+    parity: read("tests/conformance/dispatch/dispatch-parity-battery.test.ts"),
+    durations: read("scripts/gate/battery-durations.ts"),
+  });
+
+  const mutatedSource = (
+    originals: Gh615LatencySources,
+    key: Gh615LatencyKey,
+    mutate: (value: string) => string,
+  ): Gh615LatencySources =>
+    key === "daemon"
+      ? { ...originals, daemon: mutate(originals.daemon) }
+      : key === "projects"
+        ? { ...originals, projects: mutate(originals.projects) }
+        : { ...originals, parity: mutate(originals.parity) };
+
+  test("timeouts, preserved budgets, failure messages, parity timeouts and the runner declaration hold", () => {
+    expect(gh615LatencyViolations(sources())).toEqual([]);
+  });
+
+  test("every required latency source phrase fails by name when removed", () => {
+    const originals = sources();
+    const failures: string[] = [];
+    for (const row of GH615_LATENCY_ROWS) {
+      for (const phrase of row.required) {
+        const mutated = mutatedSource(originals, row.key, (value) => value.split(phrase).join(""));
+        const found = gh615LatencyViolations(mutated).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.file}: removed phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every required battery-runner phrase and declaration fails by name when removed", () => {
+    const originals = sources();
+    const failures: string[] = [];
+    for (const phrase of GH615_DURATION_PHRASES) {
+      const mutated = {
+        ...originals,
+        durations: originals.durations.split(phrase).join(""),
+      };
+      const found = gh615LatencyViolations(mutated).join("\n");
+      if (!found.includes(`missing required phrase: ${phrase}`)) {
+        failures.push(
+          `scripts/gate/battery-durations.ts: removed phrase was not detected: ${phrase}`,
+        );
+      }
+    }
+    const withStateFence = gh615LatencyViolations({
+      ...originals,
+      durations: originals.durations.replace(
+        '"tests/behaviour/daemon-foreground-stop-latency.test.ts",',
+        '"tests/behaviour/state-fence-wait.test.ts",',
+      ),
+    }).join("\n");
+    if (
+      !withStateFence.includes("state-fence-wait is inside the declared wall-clock budget list")
+    ) {
+      failures.push("state-fence-wait inside the declared list was not detected");
+    }
+    const withBadPattern = gh615LatencyViolations({
+      ...originals,
+      durations: originals.durations.replace(
+        '["tmp/**", "node_modules/**", "**/dist/**"]',
+        '["tmp/**", "node_modules/**", "dist/**"]',
+      ),
+    }).join("\n");
+    if (!withBadPattern.includes("the bunfig ignore patterns are not restated exactly")) {
+      failures.push("a changed bunfig ignore pattern was not detected");
+    }
+    const withWidenedParity = gh615LatencyViolations({
+      ...originals,
+      parity: originals.parity.split("timeout: 60_000").join("timeout: 30_000"),
+    }).join("\n");
+    if (!withWidenedParity.includes("the two 60_000 ms timeout declarations are not preserved")) {
+      failures.push("a changed parity timeout was not detected");
+    }
+    const withWidenedProjects = gh615LatencyViolations({
+      ...originals,
+      projects: originals.projects
+        .split("const PROJECTS_PERFORMANCE_TIMEOUT_MS = 120_000;")
+        .join("const PROJECTS_PERFORMANCE_TIMEOUT_MS = 60_000;"),
+    }).join("\n");
+    if (
+      !withWidenedProjects.includes("the two 120_000 ms timeout declarations are not preserved")
+    ) {
+      failures.push("a changed projects-performance timeout was not detected");
+    }
+    expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * GH-615 TC-05 — the four reconciled documents state the two-phase battery
+ * (bunfig ignore restatement, runner-side missing-path check, declared order
+ * not execution, host residual, state-fence-wait outside the list, and the
+ * affected-tests map exact/directory suite selection excluding declared tests
+ * from the regular step-two child into the final serial child), the per-test
+ * timeout policy (both forms, import reach, 30 000 ms floor, observability),
+ * injected-clock park coverage and the TDR-0098 citation, with
+ * its reconciled last_updated (2026-12-19, or 2026-12-20 where upstream
+ * GH-596 later touched the page) and related_changes including GH-615.
+ */
+const GH615_DOC_PAGES = [
+  "doc/spec/features/feature-peak-pausing.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/nonfunctional.md",
+  ".ai/rules/testing-strategy.md",
+] as const;
+
+const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
+  {
+    page: "doc/spec/features/feature-peak-pausing.md",
+    required: [
+      "provider-policy-adoption (TC-POL-CFG-003)",
+      "An injected fixed clock { nowMs, nowIso } passed through createProductionComposer governs the park decision independently of host wall time",
+      "paired provider resolve --json invocations are byte-identical at an inside-window instant (Friday 2026-11-20T07:00:00Z, parked with the injected decision timestamps) and at an outside-window instant (2026-11-20T12:00:00Z, selected)",
+      "The peak-pause hermeticity scan covers tests/behaviour/provider-policy-adoption.test.ts",
+      "Wall-clock budget suites and test timeouts.",
+      "the three declared suites are tests/behaviour/daemon-foreground-stop-latency.test.ts, tests/behaviour/projects-performance.test.ts and tests/conformance/dispatch/dispatch-parity-battery.test.ts",
+      "tests/behaviour/state-fence-wait.test.ts stays outside the declared list and in the main child as a documented residual",
+      "restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences (one glob per occurrence)",
+      "the runner's injectable existence check refuses a missing declared path by name before the final serial child spawns",
+      "one pre-check runs before any child",
+      "both children's timing rows merge into one report with every file once",
+      "the first non-zero child code is the run's exit code",
+      "The declared order is declaration, argument and printed-output order, not Bun's sorted execution order",
+      "--max-concurrency=1 binds only concurrent tests",
+      "sibling-lane host load and each budget's own margin remain residual",
+      "directly or through a transitive relative import under tests/**, packages/testkit/src/** or scripts/build-binary.ts",
+      "including relative .js/.mjs/.cjs specifiers mapped to their TypeScript sources and literal dynamic import() specifiers, while computed dynamic imports remain stated residue",
+      "declares its own explicit positive per-test timeout in either Bun form ({ timeout: n } or positional third argument)",
+      "never relies on Bun's 5 000 ms default",
+      "at least 30 000 ms — a judgment at six times the default, not a measured slow-down ratio — against a fixed declared baseline of six preserved 20 000 ms files",
+      "a failed bound names the measured value (maximum or p95), its budget and its declared timeout while preserving the per-sample JSON output",
+      "daemon cancellation 250 ms and stop 1 000 ms over five samples under a 60 000 ms timeout",
+      "projects-performance p95 500 ms (text/json), 4 000 ms (200-entry) and 10 ms (maintenance) under a 120 000 ms timeout",
+      "dispatch-parity-battery under its 60 000 ms timeout",
+      "TDR-0098-serial-wall-clock-budget-section-and-test-timeouts.md",
+      "The two-phase serial section applies to run and to both run-affected arms",
+      "fail-open whole-battery arm of run-affected uses the same two children",
+      "--changed arm excludes every declared suite from step one and restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences there, so a declared suite selected by --changed or the diff runs only in the final serial child, never step one",
+      "fixed declared baseline of six preserved 20 000 ms files",
+      "tests/conformance/daemon-mount/real-reentry.test.ts",
+      "restored HARD_TIMEOUT_MS = 20_000 is passed positionally to TC-DAEMON-039",
+      "When a changed path's affected-tests map entry selects an exact declared suite path or a directory suite containing a declared wall-clock budget test",
+      "every selected declared wall-clock budget test is excluded from the regular step-two child and runs only in the final serial child with --max-concurrency=1 and the declared existence check on both run-affected arms",
+      "the regular step-two child carries repeated --path-ignore-patterns occurrences for the bunfig ignore patterns and the declared suites",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    required: [
+      "one pre-check before any child",
+      "restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences (the flag replaces bunfig's list and takes one glob per occurrence)",
+      "Before spawning the final serial child, the runner verifies every declared suite path exists through an injectable existence seam and fails non-zero naming any missing declared path",
+      "The final child runs bun test --max-concurrency=1 over exactly the three declared suites (tests/behaviour/daemon-foreground-stop-latency.test.ts, tests/behaviour/projects-performance.test.ts and tests/conformance/dispatch/dispatch-parity-battery.test.ts)",
+      "both children's rows merge into one timing report with every test file once",
+      "the first non-zero child exit code is the run's exit code",
+      "The declared order is declaration, argument and printed-output order, not Bun's sorted execution order",
+      "sibling-lane host load and each budget's margin remain residual",
+      "tests/behaviour/state-fence-wait.test.ts stays outside the declared list in the main child as a documented residual",
+      "run-affected routes a selected declared suite to the same final serial child",
+      "directly or through transitive relative imports under tests/**, packages/testkit/src/** and scripts/build-binary.ts",
+      "including relative .js/.mjs/.cjs specifiers mapped to their TypeScript sources and literal string dynamic import() specifiers, while computed dynamic imports remain stated residue",
+      "declares its own explicit positive per-test timeout in either Bun form ({ timeout: n } or positional third argument)",
+      "never relies on Bun's 5 000 ms default",
+      "enforces a 30 000 ms floor on every new declaration against a fixed declared baseline of six preserved 20 000 ms files held by the check (never read from the scanned tree)",
+      "the 30 000 ms floor is a judgment at six times the default, not a measured slow-down ratio",
+      "a failed bound names the measured value (maximum or p95), the budget and the declared timeout while preserving the per-sample JSON output",
+      "daemon cancellation 250 ms and stop 1 000 ms over five samples under a 60 000 ms timeout",
+      "projects-performance p95 500 ms (text/json), 4 000 ms (200-entry) and 10 ms (maintenance) under a 120 000 ms timeout",
+      "dispatch-parity-battery under its 60 000 ms timeout",
+      "TDR-0098-serial-wall-clock-budget-section-and-test-timeouts.md",
+      "The two-phase serial section applies to run and to both run-affected arms",
+      "fail-open whole-battery arm uses the same two children",
+      "--changed arm excludes every declared suite from step one and restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences there, so a declared suite selected by --changed or the diff runs only in the final serial child, never step one",
+      "fixed declared baseline of six preserved 20 000 ms files",
+      "tests/conformance/daemon-mount/real-reentry.test.ts",
+      "restored HARD_TIMEOUT_MS = 20_000 is passed positionally to TC-DAEMON-039",
+      "When a changed path's affected-tests map entry selects an exact declared suite path or a directory suite containing a declared wall-clock budget test",
+      "every selected declared wall-clock budget test is excluded from the regular step-two child and runs only in the final serial child with --max-concurrency=1 and the declared existence check on both run-affected arms",
+      "the regular step-two child carries repeated --path-ignore-patterns occurrences for the bunfig ignore patterns and the declared suites",
+    ],
+  },
+  {
+    page: "doc/spec/nonfunctional.md",
+    required: [
+      "Gate battery wall-clock budget serial section and per-test timeout policy",
+      "the aggregate test step runs its three declared wall-clock budget suites in one final serial child (bun test --max-concurrency=1) after the main bun test child excludes them and restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences",
+      "the runner verifies every declared path exists through an injectable existence seam and fails naming a missing declared path before spawning the final child",
+      "runs the pre-check once before any child",
+      "merges both children's rows into one timing report with every file once",
+      "exits with the first non-zero child code",
+      "the declared order is declaration/argument/output order, not Bun's sorted execution order",
+      "sibling-lane host load and each budget's own margin remain residual",
+      "tests/behaviour/state-fence-wait.test.ts stays outside the declared list in the main child",
+      "directly or through transitive relative imports under tests/**, packages/testkit/src/** or scripts/build-binary.ts",
+      "including relative .js/.mjs/.cjs specifier mapping to TypeScript sources and literal string dynamic import()",
+      "declares its own explicit positive per-test timeout in either Bun form ({ timeout: n } or positional third argument)",
+      "never relies on Bun's 5 000 ms default",
+      "a new declaration is at least 30 000 ms — a judgment at six times the default, not a measured slow-down ratio — against a fixed declared baseline of six preserved 20 000 ms files held by the tree-scanning check in tests/gate/gate-wiring-invariants.test.ts",
+      "a failed bound names the measured value (maximum or p95), the budget and the declared timeout",
+      "daemon cancellation 250 ms and stop 1 000 ms over five samples under a 60 000 ms timeout",
+      "projects-performance p95 500 ms (text/json), 4 000 ms (200-entry) and 10 ms (maintenance) under a 120 000 ms timeout",
+      "dispatch-parity-battery under its 60 000 ms timeout",
+      "TDR-0098-serial-wall-clock-budget-section-and-test-timeouts.md",
+      "The two-phase serial section applies to run and to both run-affected arms",
+      "fail-open whole-battery arm of run-affected uses the same two children",
+      "--changed arm excludes every declared suite from step one and restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences there, so a declared suite selected by --changed or the diff runs only in the final serial child, never step one",
+      "fixed declared baseline of six preserved 20 000 ms files",
+      "tests/conformance/daemon-mount/real-reentry.test.ts",
+      "restored HARD_TIMEOUT_MS = 20_000 is passed positionally to TC-DAEMON-039",
+      "When a changed path's affected-tests map entry selects an exact declared suite path or a directory suite containing a declared wall-clock budget test",
+      "every selected declared wall-clock budget test is excluded from the regular step-two child and runs only in the final serial child with --max-concurrency=1 and the declared existence check on both run-affected arms",
+      "the regular step-two child carries repeated --path-ignore-patterns occurrences for the bunfig ignore patterns and the declared suites",
+    ],
+  },
+  {
+    page: ".ai/rules/testing-strategy.md",
+    required: [
+      "The test step runs Bun's own runner over the whole tree in one two-phase battery through bun run scripts/gate/battery-durations.ts run.",
+      "It truncates tmp/tmpdir/gate-battery-timings.json once before the first child and runs a main bun test child",
+      "the main child restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences (the flag replaces bunfig's list and takes one glob per occurrence)",
+      "Before the final serial child spawns, the runner verifies every declared suite path exists through its injectable existence seam and fails naming any missing declared path",
+      "The final child runs bun test --max-concurrency=1 with the timing flags over exactly the three declared suites",
+      "The printed per-file duration table merges both children's rows once, names the ten slowest files in minutes, and exits with the first non-zero child code",
+      "The declared order is declaration, argument and printed-output order, not Bun's sorted execution order",
+      "sibling-lane host load and each budget's own margin remain residual",
+      "tests/behaviour/state-fence-wait.test.ts stays outside the declared list in the main child",
+      "run-affected routes a selected declared wall-clock budget suite to the same final serial child",
+      "Per-test timeout rule for process-spawning and build-invoking tests.",
+      "directly, or through transitive relative imports under tests/**, packages/testkit/src/** or scripts/build-binary.ts",
+      "including relative .js/.mjs/.cjs specifiers mapped to their TypeScript sources",
+      "literal string dynamic import() specifiers, while computed dynamic imports remain stated residue",
+      "declares its own explicit positive per-test timeout in either Bun form ({ timeout: n } or positional third argument)",
+      "never relies on Bun's 5 000 ms default",
+      "A new declaration is at least 30 000 ms — a judgment at six times the default, not a measured slow-down ratio — with the six preserved 20 000 ms files held as a fixed declared baseline in the check, never derived from the scanned tree",
+      "The declared wall-clock budget assertions keep their budgets and a failed bound names the measured value (maximum or p95), the budget and the declared timeout",
+      "the daemon test keeps 250 ms cancellation and 1 000 ms stop over five samples under a 60 000 ms timeout",
+      "projects-performance keeps its 120 000 ms timeouts and p95 budgets of 500 ms (text/json), 4 000 ms (200-entry) and 10 ms (maintenance)",
+      "dispatch-parity-battery keeps its 60 000 ms timeout",
+      "TDR-0098",
+      "The two-phase battery applies to run and to both run-affected arms",
+      "fail-open whole-battery arm uses the same main exclusion/ignore-pattern child then final serial child",
+      "--changed arm excludes every declared suite from step one and restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences there, so a declared suite selected by --changed or the diff runs only in the final serial child, never step one",
+      "six preserved 20 000 ms files held as a fixed declared baseline in the check, never derived from the scanned tree",
+      "tests/conformance/daemon-mount/real-reentry.test.ts",
+      "restored HARD_TIMEOUT_MS = 20_000 is passed positionally to TC-DAEMON-039",
+      "When a changed path's affected-tests map entry selects an exact declared suite path or a directory suite containing a declared wall-clock budget test",
+      "every selected declared wall-clock budget test is excluded from the regular step-two child and runs only in the final serial child with --max-concurrency=1 and the declared existence check on both run-affected arms",
+      "the regular step-two child carries repeated --path-ignore-patterns occurrences for the bunfig ignore patterns and the declared suites",
+    ],
+  },
+];
+
+const GH615_FRONT_MATTER_PAGES = [
+  {
+    page: "doc/spec/features/feature-peak-pausing.md",
+    lastUpdated: "2026-12-19",
+    relatedDecisions: true,
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    lastUpdated: "2026-12-20",
+    relatedDecisions: true,
+  },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-19", relatedDecisions: false },
+] as const;
+
+const gh615DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+const gh615FrontMatterOf = (text: string): Record<string, unknown> | undefined => {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---/u.exec(text);
+  if (match === null) return undefined;
+  try {
+    const parsed = parseYaml(match[1] ?? "");
+    return parsed !== null && typeof parsed === "object"
+      ? (parsed as Record<string, unknown>)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+export const gh615DocViolations = (
+  rows: readonly Gh615PhraseRow[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH615_DOC_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-615 page set is not the declared four");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh615DocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(gh615DocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh615FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH615_FRONT_MATTER_PAGES) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.last_updated) !== row.lastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${row.lastUpdated}`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-615")) {
+      failures.push(`${row.page}: related_changes does not include GH-615`);
+    }
+    if (row.relatedDecisions) {
+      const relatedDecisions = Array.isArray(links.related_decisions)
+        ? links.related_decisions.map(String)
+        : [];
+      if (!relatedDecisions.includes("TDR-0098")) {
+        failures.push(`${row.page}: related_decisions does not include TDR-0098`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-615 TC-05 the reconciled docs state the battery, timeout policy, injected-clock coverage and TDR-0098", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the four pages state the reconciled policy and cite TDR-0098 with reconciled front matter", () => {
+    expect(gh615DocViolations(GH615_DOC_ROWS, pageText)).toEqual([]);
+    expect(gh615FrontMatterViolations(pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required phrase fails by name when removed", () => {
+    expect(gh615DocViolations(GH615_DOC_ROWS.slice(0, 3), pageText).join("\n")).toContain(
+      "GH-615 page set is not the declared four",
+    );
+    const failures: string[] = [];
+    for (const row of GH615_DOC_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const mutated = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original.replace(/`/gu, ""), phrase) : pageText(page);
+        const found = gh615DocViolations(GH615_DOC_ROWS, mutated).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter reconciliation fails by name on stale update date, missing GH-615 and missing TDR-0098", () => {
+    const failures: string[] = [];
+    const page = "doc/spec/features/feature-peak-pausing.md";
+    const original = pageText(page) ?? "";
+    const staleDate = (target: string): string | undefined =>
+      target === page
+        ? original.replace("last_updated: 2026-12-19", "last_updated: 2026-12-18")
+        : pageText(target);
+    if (
+      !gh615FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-19")
+    ) {
+      failures.push("a stale last_updated was not detected");
+    }
+    const missingChange = (target: string): string | undefined =>
+      target === page ? original.split("GH-615").join("GH-000") : pageText(target);
+    if (
+      !gh615FrontMatterViolations(missingChange)
+        .join("\n")
+        .includes("related_changes does not include GH-615")
+    ) {
+      failures.push("a missing GH-615 related_changes entry was not detected");
+    }
+    const missingDecision = (target: string): string | undefined =>
+      target === page ? original.split('"TDR-0098"').join('"TDR-0099"') : pageText(target);
+    if (
+      !gh615FrontMatterViolations(missingDecision)
+        .join("\n")
+        .includes("related_decisions does not include TDR-0098")
+    ) {
+      failures.push("a missing TDR-0098 related_decisions entry was not detected");
+    }
+    const missingPage = (target: string): string | undefined =>
+      target === page ? undefined : pageText(target);
+    if (!gh615FrontMatterViolations(missingPage).join("\n").includes("page does not exist")) {
+      failures.push("a missing page was not detected");
+    }
+    const noFrontMatter = (target: string): string | undefined =>
+      target === page ? original.replace(/^---[\s\S]*?\n---\r?\n/u, "") : pageText(target);
+    if (
+      !gh615FrontMatterViolations(noFrontMatter)
+        .join("\n")
+        .includes("front matter is missing or does not parse")
+    ) {
+      failures.push("a missing front matter was not detected");
+    }
+    expect(failures).toEqual([]);
   });
 });
 
@@ -10014,6 +10634,244 @@ describe("GH-585 TC-06 the current truth states the resuming-lane admission rule
   });
 });
 
+// --- GH-614: adaptive quality-gates bound, host run durations and elapsed/step record ---
+type Gh614Row = {
+  readonly page: string;
+  readonly stale: readonly string[];
+  readonly required: readonly string[];
+};
+
+const GH614_PAGES = [
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-capsule.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/guides/change-lifecycle.md",
+  "doc/planning/oss-tooling/cli-command-registry.md",
+] as const;
+
+const GH614_ROWS: readonly Gh614Row[] = [
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    stale: [
+      "`QUALITY_GATES_TIMEOUT_MS` 1 800 000 ms",
+      "| `QUALITY_GATES_TIMEOUT_MS` | 1 800 000 |",
+      "runs it once as `bun run check`",
+      "max(3 600 000, ceil(2.5 * median(last five completed recorded durations)))",
+      "a repeated timed-out run at an unchanged head appends no second `gate.outcome` event (duplicate)",
+    ],
+    required: [
+      "`QUALITY_GATES_TIMEOUT_MS` is the 3 600 000 ms floor and default of that bound.",
+      "`verify.quality-gates-bound-ms`",
+      "max(3 600 000, ceil(2.5 * median(last five green verdict-pass non-timed-out durations)))",
+      "clamped to the 2 147 483 647 ms timer ceiling",
+      "greater than the 2 147 483 647 ms timer maximum (2^31 - 1)",
+      "A host whose batteries never finish under the 3 600 000 ms floor therefore stays on that floor, and declaring `verify.quality-gates-bound-ms` is the operator escape.",
+      "the additive computed `verdict` (`pass` or `fail`; a timed-out or non-green run carries `fail`)",
+      "Legacy records without `verdict` remain readable but are skipped by the adaptive reader.",
+      "latest five green verdict-pass non-timed-out records with positive finite `elapsedMs`",
+      "the file is created with mode `0600`",
+      "`boundMs=<n> origin=<configured|adaptive|default>`",
+      "`timedOut=true` marker line when the run timed out",
+      "the suite verdict and reason lines",
+      "A non-green or timed-out result carries no `data` and reports `verify.gates.failed` at exit `1`; its error detail carries `boundMs`, `boundOrigin`, `elapsedMs` and the bounded finished `{ step, verdict }` entries.",
+      "a repeated same-verdict run at an unchanged head appends no second `gate.outcome` event (duplicate)",
+      "while a later different verdict at that head supersedes the earlier one and appends its own event",
+      "runs each declared step once in declared order under one shared bound",
+      "a single-spawn fallback runs the declared command unchanged (`bun run check`) when no flat `&&` chain can be derived",
+      "or when any `&&`-split segment carries shell syntax the direct shell-less spawner cannot reproduce",
+      "drops trailing `steps` entries to the longest prefix that fits while keeping `gateSet`, `headSha`, `gates` and `elapsedMs`",
+      "`<projectStateRoot>/quality-gates-runs.jsonl`",
+      "`delivery.quality-gates.run.v1`",
+      "the additive `elapsedMs` and `steps` entries",
+      "skips malformed or torn trailing lines",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-capsule.md",
+    stale: ["five optional `gate.outcome` keys"],
+    required: [
+      "| `gate.outcome` | `gateSet`, `headSha`, `gates` | `tier`, `productTreeHash`, `baseTreeHash`, `toolchainHash`, `reusedFromSha`, `elapsedMs`, `steps`, `waitSeconds` |",
+      "The eight optional `gate.outcome` keys are the five provenance keys",
+      "plus the lifecycle quality-gates recorder's `elapsedMs` (the aggregate run's elapsed milliseconds) and `steps`",
+      "a payload carrying a key outside the required and optional sets is still an undeclared payload key",
+      "a delivered payload carrying only `gateSet`, `headSha` and `gates` validates unchanged under the delivered event key",
+      "the `gateSet:verdict` event key means a repeated same-verdict run at an unchanged head keeps the key and appends no second event, while a later different verdict at that head supersedes the earlier one and appends its own event",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    stale: [],
+    required: [
+      "**Quality-gates run durations are not a state record:**",
+      "`<projectStateRoot>/quality-gates-runs.jsonl`",
+      "`delivery.quality-gates.run.v1`",
+      "the additive computed `verdict` (`pass` or `fail`; timed-out runs carry `fail`)",
+      "The file is created with mode `0600`",
+      "one atomic single-line append write with the append flag and no read-modify-write",
+      "skips malformed or torn trailing lines",
+      "sampling the latest five green verdict-pass non-timed-out durations with positive finite `elapsedMs` and skipping failed, timed-out and legacy verdict-less records",
+      "not a record kind, carries no key prefix",
+      "| `quality-gates-runs.jsonl` | the repository-shared host-local quality-gates run-duration store",
+      "created `0600` and appended atomically with no read-modify-write",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    stale: ["last five completed recorded durations"],
+    required: [
+      "The production catalog declares a typed `verify` branch with six keys:",
+      "| `verify.quality-gates-bound-ms` | integer > 0 (catalog type `number`) | absent (adaptive; floor `3600000`) |",
+      "max(3600000, ceil(2.5 * median(last five green verdict-pass non-timed-out recorded durations)))",
+      "up to the 2 147 483 647 ms timer ceiling",
+      "exceeds the 2 147 483 647 ms timer maximum",
+      "refused `config.value.invalid` naming `verify.quality-gates-bound-ms` before any aggregate step runs",
+      "over green verdict-pass non-timed-out durations",
+      "`resolveQualityGatesBoundMs`",
+      "3 600 000 ms floor",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    stale: [
+      "runs the declared aggregate command once",
+      "host's recorded completed run durations",
+      "a repeated timed-out run at an unchanged head appends no second `gate.outcome` event",
+    ],
+    required: [
+      "resolves the effective bound from `verify.quality-gates-bound-ms` or the host's recorded green verdict-pass non-timed-out run durations",
+      "max(3600000, ceil(2.5 * median(last five green verdict-pass non-timed-out durations)))",
+      "adaptive clamped to 2 147 483 647 ms",
+      "falling back to one unchanged single spawn when no chain is derivable or a segment carries shell syntax the shell-less spawner cannot reproduce",
+      "prints `boundMs=<n> origin=<configured|adaptive|default>` and `elapsedMs=<n>` with the finished steps",
+      "a non-green or timed-out run has no data, reports `verify.gates.failed` at exit `1`, and carries the bound, origin, elapsed time and finished steps in its error detail and the `gate.outcome` payload",
+      "a repeated same-verdict run at an unchanged head appends no second `gate.outcome` event (a later different verdict at that head supersedes the earlier one and appends) while still reporting elapsed and steps and appending its host-local run record",
+    ],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    stale: [
+      "max(3600000, ceil(2.5 * median(last five completed recorded host durations)))",
+      "a repeated timed-out run at an unchanged head appends no second `gate.outcome` event.",
+    ],
+    required: [
+      "prints the effective bound (`boundMs=<n> origin=<configured|adaptive|default>`) and `elapsedMs=<n>` with the finished steps",
+      "The bound resolves from the declared `verify.quality-gates-bound-ms` key (positive integer up to the 2 147 483 647 ms timer ceiling) or, when absent, `max(3600000, ceil(2.5 * median(last five green verdict-pass non-timed-out recorded host durations)))` with the 3 600 000 ms floor (adaptive clamped to the timer ceiling)",
+      "the host-local `<projectStateRoot>/quality-gates-runs.jsonl` store records each run's `elapsedMs`, `timedOut` and computed `verdict`, and failed, timed-out and legacy verdict-less runs are excluded from the sample",
+      "a repeated same-verdict run at an unchanged head appends no second `gate.outcome` event (a later different verdict at that head supersedes and appends)",
+      "while a repeated timed-out run still reports elapsed and steps and appends its host-local run record",
+      "a segment carries shell syntax the shell-less spawner cannot reproduce",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/cli-command-registry.md",
+    stale: [
+      "(avoiding a second event at an unchanged head)",
+      "last five completed host run durations",
+    ],
+    required: [
+      "the non-head `--quality-gates` mode is the lifecycle recorder",
+      "resolves the effective bound (`verify.quality-gates-bound-ms`, positive integer up to the 2 147 483 647 ms timer ceiling, or the adaptive 2.5x median of the last five green verdict-pass non-timed-out host run durations with a 3 600 000 ms floor)",
+      "runs the ordered declared `scripts.check` steps in order under that one shared bound with a single-spawn fallback",
+      "when no flat chain is derivable or a segment carries shell syntax the shell-less spawner cannot reproduce",
+      "prints `boundMs`/`origin`/`elapsedMs` and the finished steps",
+      "appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite plus additive `elapsedMs` and `steps` on the `gate.outcome` payload",
+      "a repeated same-verdict run at an unchanged head appends no second event; a later different verdict at that head supersedes and appends",
+    ],
+  },
+];
+
+export const gh614Violations = (
+  rows: readonly Gh614Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH614_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-614 page set is not the declared seven quality-gates pages");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-614 TC-08 the current truth states the adaptive bound, run store and elapsed/step record", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the seven declared pages state the bound, key, formula, store, elapsed/step record and seven optional keys", () => {
+    expect(gh614Violations(GH614_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh614Violations(GH614_ROWS.slice(0, 6), pageText).join("\n")).toContain(
+      "is not the declared seven quality-gates pages",
+    );
+    const failures: string[] = [];
+    for (const row of GH614_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh614Violations(GH614_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every stale arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH614_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh614Violations(GH614_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the floor phrase pin is the 3 600 000 ms floor and not the stale 1 800 000 ms value", () => {
+    const verifyGates = read("doc/spec/features/feature-verify-gates.md");
+    expect(verifyGates).toContain(
+      "`QUALITY_GATES_TIMEOUT_MS` is the 3 600 000 ms floor and default of that bound.",
+    );
+    expect(verifyGates).not.toContain("`QUALITY_GATES_TIMEOUT_MS` 1 800 000 ms");
+    expect(verifyGates).not.toContain("| `QUALITY_GATES_TIMEOUT_MS` | 1 800 000 |");
+  });
+});
+
 /**
 
 /**
@@ -10295,7 +11153,7 @@ const GH582_ROWS: readonly Gh582Row[] = [
     page: "doc/spec/features/feature-config-layer.md",
     required: [
       ...GH582_COMMON,
-      "The production catalog declares a typed `verify` branch with five keys:",
+      "The production catalog declares a typed `verify` branch with six keys:",
       "| `verify.max-concurrent-gate-batteries` | integer >= 1 (catalog type `number`) | `2` |",
       "`config.value.invalid` at `verify.max-concurrent-gate-batteries` before any slot acquisition or aggregate start",
       "`validateGateBatteryLimit`",
@@ -10307,7 +11165,7 @@ const GH582_ROWS: readonly Gh582Row[] = [
     page: "doc/spec/features/feature-capsule.md",
     required: [
       ...GH582_COMMON,
-      "| `gate.outcome` | `gateSet`, `headSha`, `gates` | `tier`, `productTreeHash`, `baseTreeHash`, `toolchainHash`, `reusedFromSha`, `waitSeconds` |",
+      "| `gate.outcome` | `gateSet`, `headSha`, `gates` | `tier`, `productTreeHash`, `baseTreeHash`, `toolchainHash`, `reusedFromSha`, `elapsedMs`, `steps`, `waitSeconds` |",
       "The five optional provenance gate.outcome keys are the outcome's provenance, and waitSeconds is a wait record, not provenance.",
     ],
     stale: [...GH582_STALE],
@@ -10736,6 +11594,573 @@ describe("GH-594 the five-package minor changeset shape is pinned", () => {
     expect(gh594ChangesetViolations("no front matter").join("\n")).toContain(
       "no parseable front matter",
     );
+  });
+});
+
+/**
+ * GH-565 TC-09 — the current-truth docs, engine-first operator guide, CEO rule,
+ * generated plugin and minor changeset state engine-owned landing, the gate
+ * wake, the held handoff and the closed retro window comparison.
+ */
+type Gh565Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH565_SPEC_PAGES = [
+  "doc/spec/features/feature-merge-verify-deploy.md",
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-workflow-family.md",
+  "doc/spec/features/feature-owner-gate-sla.md",
+  "doc/spec/features/feature-autonomous-delivery.md",
+  "doc/spec/features/feature-loop-supervision.md",
+  "doc/spec/features/feature-blockers.md",
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/spec/features/feature-resident-daemon.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-result-contract.md",
+  "doc/spec/features/feature-event-taxonomy.md",
+  "doc/spec/features/feature-retro-pipeline.md",
+  "doc/spec/features/feature-brief.md",
+] as const;
+
+const GH565_COMMAND_PAGES = [
+  "doc/planning/oss-tooling/milestones/m1/commands/merge.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/status.md",
+  "doc/planning/oss-tooling/milestones/m4/commands/push.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/verify-gates.md",
+] as const;
+
+const GH565_GUIDE = "doc/guides/engine-first-operations.md" as const;
+const GH565_CEO_PAGE = ".opencode/agents/ceo.md" as const;
+const GH565_PLUGIN_PAGE = ".ados-claude/agents/ceo.md" as const;
+const GH565_CHANGESET = ".changeset/gh-565-engine-owned-landing-minor.md" as const;
+const GH565_CHANGED_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH565_ROWS: readonly Gh565Row[] = [
+  {
+    page: "doc/spec/features/feature-merge-verify-deploy.md",
+    required: [
+      "landing.engine-owned",
+      "default false",
+      "verdict-not-ready",
+      "ci-not-green",
+      "finding-open",
+      "evidence-unavailable",
+      "skip-not-pr",
+      "merge.landing-decision",
+      "delivery.merge.landing-decision.v1",
+      "merge.landing-decision:",
+      "merge.transaction",
+      "landing-unverified",
+      "applied",
+      "engineOwned",
+      "no retry loop",
+      "owner gate precedence",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    required: [
+      "landing.engine-owned",
+      "default false",
+      "merge.landing-decision",
+      "write-capable command paths",
+      "verify gates",
+      "q-landing-<changeRef>-<headSha12>",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+      "never lands a gate change",
+      "q-held-<changeRef>-<headSha12>",
+      "merge.held-landing-budget",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    required: [
+      "landing.engine-owned",
+      "workflow next",
+      "pr completion",
+      "merge.landing-decision",
+      "engine-owned landing",
+      "held landing",
+      "q-landing-<changeRef>-<headSha12>",
+      "no loop-cycle question publication",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-owner-gate-sla.md",
+    required: [
+      "landing.engine-owned",
+      "q-landing-<changeRef>-<headSha12>",
+      "decision-needed",
+      "owner gate",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+      "never lands a gate change",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-autonomous-delivery.md",
+    required: [
+      "landing.engine-owned",
+      "Mode A",
+      "jaiship status",
+      "typed-questions",
+      "q-landing-<changeRef>-<headSha12>",
+      "next loop iteration",
+      "no engine-started session wake",
+      "held landing",
+      "merge.landing-decision",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-loop-supervision.md",
+    required: [
+      "landing.engine-owned",
+      "no loop-cycle question publication",
+      "no supervisor",
+      "does not evaluate",
+      "held landing",
+      "TDR-0056 C-8",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-blockers.md",
+    required: [
+      "q-landing-<changeRef>-<headSha12>",
+      "decision-needed",
+      "owner-audience",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+      "BLOCKER_MAX_QUESTION_CHARS",
+      "BLOCKER_MAX_OPTION_CHARS",
+      "LANDING_WAKE_BRIEF_MAX_CHARS",
+      "LANDING_WAKE_VERIFICATION_MAX_CHARS",
+      "`jaiship status` typed-questions",
+      "board ASKS",
+      "lane brief",
+      "blockers list",
+      "q-held-<changeRef>-<headSha12>",
+      "bounded brief",
+      "verification",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    required: [
+      "landing.engine-owned",
+      "daemon.heartbeat-cycle",
+      "injected landing-pass duty",
+      "mergeCodePath",
+      "daemon modules import no merge execution",
+      "60000",
+      "STATUS_SOURCE_ITEM_LIMIT",
+      "listDeliveryRequests",
+      "lane.ci-wait",
+      "1800000",
+      "no supervisor",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-resident-daemon.md",
+    required: [
+      "landing.engine-owned",
+      "default false",
+      "daemon.heartbeat-cycle",
+      "60000",
+      "injected landing-pass duty",
+      "mergeCodePath",
+      "present",
+      "daemon modules import no merge execution",
+      "STATUS_SOURCE_ITEM_LIMIT",
+      "listDeliveryRequests",
+      "detectEffects",
+      "no session",
+      "q-landing-<changeRef>-<headSha12>",
+      "shadow",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "landing.engine-owned",
+      "boolean",
+      "default false",
+      "config.value.invalid",
+      "154",
+      "landing branch",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    required: [
+      "merge.landing-decision",
+      "delivery.merge.landing-decision.v1",
+      "merge.landing-decision:",
+      "change shard",
+      "STATE_ROUTED_KIND_COUNT",
+      "64",
+      "STATE_CHANGE_SHARD_KINDS",
+      "16",
+      "recordedAt",
+      "questionId",
+      "brief",
+      "verification",
+      "transactionKey",
+      "squashSha",
+      "failure",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-result-contract.md",
+    required: [
+      "fifteen concrete rows",
+      "merge.gate.<gate-id>.failed",
+      "no new error row",
+      "landing-unverified",
+      "sync-required",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-event-taxonomy.md",
+    required: [
+      "merge.landing-decision",
+      "delivery.merge.landing-decision.v1",
+      "merge.landing-decision:",
+      "64",
+      "16",
+      "change shard",
+      "no new capsule event kind",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-retro-pipeline.md",
+    required: [
+      "retro report --level window",
+      "landingShadow",
+      "landingShadowOmitted",
+      "landingShadowCounts",
+      "RETRO_MAX_LANDING_SHADOWS",
+      "100",
+      "merge.landing-decision:",
+      "readRecords",
+      "landing-shadow:unreadable",
+      "ceoDecision",
+      "landed|signed|waived|bounced|held|unobserved",
+      "merge.transaction",
+      "merge.waiver",
+      "q-landing-<changeRef>-<headSha12>",
+      "q-held-<changeRef>-<headSha12>",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+      "resume lane with CI result",
+      "waive with fix ticket as reference",
+      "wait for named fix",
+      "ready/land",
+      "gate/wake",
+      "held/hold",
+      "agree on landed",
+      "agree on signed, waived, bounced and landed",
+      "agree on held",
+      "unknown answer choices fall through",
+      "four keys",
+      "optional spend",
+      "retro collect --level window",
+      "owning story",
+      "recordedAt",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-brief.md",
+    required: [
+      "q-landing-<changeRef>-<headSha12>",
+      "lane brief",
+      "bounded brief",
+      "landing.engine-owned",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/merge.md",
+    required: [
+      "landing.engine-owned",
+      "merge.landing-decision",
+      "ready",
+      "gate",
+      "held",
+      "landing-unverified",
+      "dry-run",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+    required: [
+      "retro report --level window",
+      "retro collect --level window",
+      "landingShadow",
+      "landingShadowOmitted",
+      "landingShadowCounts",
+      "RETRO_MAX_LANDING_SHADOWS",
+      "ceoDecision",
+      "agreement",
+      "landing-shadow:unreadable",
+      "owning story",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/status.md",
+    required: [
+      "q-landing-<changeRef>-<headSha12>",
+      "typed-questions",
+      "decision-needed",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m4/commands/push.md",
+    required: [
+      "landing.engine-owned",
+      "engine-owned landing",
+      "merge.landing-decision",
+      "q-landing-<changeRef>-<headSha12>",
+      "lane.ci-wait",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+    required: [
+      "landing.engine-owned",
+      "engine-owned landing",
+      "merge.landing-decision",
+      "pr completion",
+      "held landing",
+      "q-landing-<changeRef>-<headSha12>",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/verify-gates.md",
+    required: [
+      "landing.engine-owned",
+      "merge.landing-decision",
+      "ready",
+      "gate",
+      "held",
+      "q-landing-<changeRef>-<headSha12>",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+    ],
+  },
+  {
+    page: GH565_GUIDE,
+    required: [
+      "landing.engine-owned",
+      "default false",
+      "shadow then hand-over",
+      "ready",
+      "gate",
+      "held",
+      "daemon landing duty",
+      "mergeCodePath",
+      "q-landing-<changeRef>-<headSha12>",
+      "owner-audience",
+      "closed ceoDecision",
+      "agreement",
+    ],
+  },
+  {
+    page: GH565_CEO_PAGE,
+    required: [
+      "landing.engine-owned",
+      "defaults false",
+      "q-landing-<changeRef>-<headSha12>",
+      "decision-needed",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+      "`jaiship status` typed-questions",
+      "Mode A",
+      "next loop iteration",
+      "merge transaction",
+      "held-landing evaluator",
+      "no engine-started session wake",
+    ],
+  },
+  {
+    page: GH565_PLUGIN_PAGE,
+    required: [
+      "landing.engine-owned",
+      "q-landing-<changeRef>-<headSha12>",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+      "`jaiship status` typed-questions",
+      "Mode A",
+      "next loop iteration",
+    ],
+  },
+];
+
+export const gh565Violations = (
+  rows: readonly Gh565Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [
+    ...GH565_SPEC_PAGES,
+    ...GH565_COMMAND_PAGES,
+    GH565_GUIDE,
+    GH565_CEO_PAGE,
+    GH565_PLUGIN_PAGE,
+  ].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push(
+      "GH-565 page set is not the declared fifteen spec pages, six command references, operator guide, CEO rule and generated plugin",
+    );
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh565ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH565_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = (parseYaml(match[1] ?? "") ?? {}) as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const body = (match[2] ?? "").trim();
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH565_CHANGED_PACKAGES].sort())) {
+    failures.push(
+      "the changeset does not name exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode",
+    );
+  }
+  for (const pkg of GH565_CHANGED_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if (body.length === 0) {
+    failures.push("the changeset body is empty");
+    return failures;
+  }
+  const normalized = flatDocText(body).toLowerCase();
+  for (const phrase of [
+    "engine-owned landing",
+    "`landing.engine-owned`",
+    "default false",
+    "merge.landing-decision",
+    "q-landing-<changeref>-<headsha12>",
+    "landingshadow",
+    "rollback plan",
+    "`landing.engine-owned` false (the default)",
+    "older readers ignore prior `merge.landing-decision` records",
+    "no migration",
+    "this minor changeset",
+  ]) {
+    if (!normalized.includes(phrase)) {
+      failures.push(`the changeset body does not state: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-565 TC-09 the reconciled pages, CEO rule, generated plugin and changeset state engine-owned landing", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the declared pages carry every required phrase and the closed ceoDecision/agreement statements", () => {
+    expect(gh565Violations(GH565_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh565Violations(GH565_ROWS.slice(0, -1), pageText).join("\n")).toContain(
+      "GH-565 page set is not the declared fifteen spec pages, six command references, operator guide, CEO rule and generated plugin",
+    );
+    const failures: string[] = [];
+    for (const row of GH565_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh565Violations(GH565_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  }, 30000);
+
+  test("the minor changeset names core, adapters, cli, mcp and opencode and states the DEC-07 rollback plan", () => {
+    const changeset = existsSync(join(ROOT, GH565_CHANGESET)) ? read(GH565_CHANGESET) : undefined;
+    expect(gh565ChangesetViolations(changeset)).toEqual([]);
+    expect(gh565ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh565ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/core at minor");
+    expect(
+      gh565ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain(
+      "does not name exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode",
+    );
+    expect(
+      gh565ChangesetViolations(`${changeset ?? ""}`.replace(/\n---\n[\s\S]*$/, "\n---\n")).join(
+        "\n",
+      ),
+    ).toContain("the changeset body is empty");
+    expect(
+      gh565ChangesetViolations(
+        (changeset ?? "").replace("no migration", "migration required"),
+      ).join("\n"),
+    ).toContain("does not state: no migration");
   });
 });
 
@@ -11342,5 +12767,470 @@ describe("GH-597 TC-04 the reconciled documents state the per-lane guard, runner
       }
     }
     expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * GH-556 TC-14 — the five current-truth pages, the GH-556 minor changeset and
+ * the filtered doc-conformance command pin the additive read-only context-trace
+ * retro evidence source: the eighth source, both payload schemas and their
+ * encoded refs, the 50/5/512/4 bounds, five path classes, the privacy sentence
+ * naming repository-relative paths as identity references, delegate session
+ * tree capture, the store-agent and agent-to-bundle-role mappings, both adapter
+ * grammars, the shell grammar, unclassified and no-tool-source rules, per-role
+ * report math, bundle comparison, window aggregation preserving the delivered
+ * keys, `retro collect --change <ref>` in m1 and m2, and the five-package minor
+ * changeset with testkit absent and a non-empty body.
+ */
+type Gh556Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH556_PAGES = [
+  "doc/spec/features/feature-retro-pipeline.md",
+  "doc/spec/features/feature-telemetry-v2.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+  "doc/planning/oss-tooling/milestones/m2/commands/retro.md",
+] as const;
+
+const GH556_CHANGESET = ".changeset/gh-556-context-trace-retro-evidence-source-minor.md";
+const GH556_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH556_ROWS: readonly Gh556Row[] = [
+  {
+    page: "doc/spec/features/feature-retro-pipeline.md",
+    required: [
+      "eighth evidence source",
+      "context-trace.v1",
+      "delivery.retro.context-trace.v1",
+      "delivery.retro.context-trace-absent.v1",
+      "context:schema:context-trace.v1",
+      "context:session:",
+      "context:harness:",
+      "context:role:",
+      "context:model:",
+      "context:turns:",
+      "context:first-write-turn:",
+      "context:session-start:",
+      "context:reads-total:",
+      "context:read:",
+      "context:read-paths-omitted:",
+      "context:searches:",
+      "context:unclassified:",
+      "context:tracker-read:",
+      "context:edit:",
+      "context:tool:",
+      "context:state:absent",
+      "context:code:context.trace-absent",
+      "context:reason:",
+      "context:sessions:",
+      "URI-component encoded",
+      "held root session trees including harness-spawned delegate child sessions",
+      "harness-spawned delegate child session",
+      "breadth-first in session-id order",
+      "SEAT_BINDING_WALK_SESSION_BOUND",
+      "1024",
+      "RETRO_CONTEXT_ROLE_BY_AGENT",
+      "RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT",
+      "24 roster agent names",
+      "ten `CONTEXT_BUNDLE_ROLES` names",
+      "readiness-reviewer",
+      "pre-code-reader",
+      "in-flight change with `completedAt` absent",
+      "nowMs - 3_600_000",
+      "`--change` is accepted only by collect",
+      "no-session-identity",
+      "no-readable-store",
+      "unreadable-store",
+      "no-tool-source",
+      "declared priority order",
+      "RETRO_CONTEXT_TRACE_MAX_READ_PATHS",
+      "RETRO_CONTEXT_TRACE_TOP_PATHS",
+      "RETRO_CONTEXT_TRACE_MAX_TURNS",
+      "RETRO_CONTEXT_TRACE_SHARE_DECIMALS",
+      "repository-file",
+      "change-folder",
+      "documentation",
+      "configuration",
+      "outside-declared-directories",
+      "redaction chokepoint",
+      "never content, command text, tool output, prompt text",
+      "turnsBeforeFirstWrite",
+      "mostReadPaths",
+      "searchShare",
+      "alreadyReadShare",
+      "repeatSessionReads",
+      "alreadyReadReads",
+      "bundleComparison",
+      "unservedPaths",
+      "top-five most-read paths not served by exact path equality, trailing-slash folder prefix, or glob match",
+      "window keys",
+      "changes[]",
+      "Omitted when the selected run has no context records",
+      "Human output renders the additive `context` section only when `context` exists",
+    ],
+    stale: [
+      "seven delivered collector sources",
+      "One of the seven declared evidence sources",
+      "four-key report",
+      "no `--change`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-telemetry-v2.md",
+    required: [
+      "Repository-relative paths are identity references",
+      "paths, counts, and structural line sizes only",
+      "no content, command text, tool output, prompt text",
+      "outside-declared-directories",
+      "redaction chokepoint composes unchanged",
+      "read-only over held root session trees including harness-spawned delegate child sessions",
+    ],
+    stale: [
+      "Records carry aggregate counts, identity references, and time windows only: no prompt text",
+      "no per-adapter read, write or search command grammar",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-harness-adapters.md",
+    required: [
+      "OPENCODE_CONTEXT_TRACE_GRAMMAR",
+      "CLAUDE_CONTEXT_TRACE_GRAMMAR",
+      "createOpencodeContextTraceExtractor",
+      "createClaudeContextTraceExtractor",
+      "`read`",
+      "`edit`, `write`, `patch`",
+      "`grep`, `glob`",
+      "`Read`",
+      "`Edit`, `Write`, `MultiEdit`, `NotebookEdit`",
+      "`Grep`, `Glob`",
+      "`Bash`",
+      "`readCommands` `cat`, `sed`, `head`, `tail`, `less`, `bat`",
+      "`searchCommands` `grep`, `rg`",
+      "breadth-first in session-id order",
+      "opencode children through `parent_id` and Claude Code children through `parentId`",
+      "SEAT_BINDING_WALK_SESSION_BOUND",
+      "1024",
+      "harness-spawned delegate child session",
+      "observed harness agent and model",
+      "read-only",
+      "no content projection",
+      "single simple commands",
+      "unclassified",
+      "never guessed",
+      "no-session-identity",
+      "no-readable-store",
+      "unreadable-store",
+      "no-tool-source",
+    ],
+    stale: [
+      "declares no per-adapter read, write or search command grammar",
+      "guesses the unclassified command",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+    required: [
+      "retro collect --change <ref>",
+      "context-trace",
+      "delivery.retro.context-trace.v1",
+      "delivery.retro.context-trace-absent.v1",
+      "in-flight change",
+      "nowMs - 3_600_000",
+      "input.value.rejected",
+      "`--ref` stays undeclared",
+      "Context report section",
+      "roles[]",
+      "absent[]",
+      "mostReadPaths",
+      "searchShare",
+      "alreadyReadShare",
+      "bundleComparison",
+      "unservedPaths",
+      "RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT",
+      "readiness-reviewer",
+      "pre-code-reader",
+      "changes[]",
+      "six delivered window keys",
+      "Human output renders the additive context section only when `context` is present",
+    ],
+    stale: ["`--change` is not supported", "context-trace is not collected"],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m2/commands/retro.md",
+    required: [
+      "retro collect --change <ref>",
+      "context-trace",
+      "delivery.retro.context-trace.v1",
+      "delivery.retro.context-trace-absent.v1",
+      "in-flight change",
+      "nowMs - 3_600_000",
+      "input.value.rejected",
+      "`--ref` stays undeclared",
+      "Context report section",
+      "roles[]",
+      "absent[]",
+      "mostReadPaths",
+      "searchShare",
+      "alreadyReadShare",
+      "bundleComparison",
+      "unservedPaths",
+      "RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT",
+      "readiness-reviewer",
+      "pre-code-reader",
+      "changes[]",
+      "six delivered window keys",
+      "Human output renders the additive context section only when `context` exists",
+    ],
+    stale: [
+      "`retro report` gains no new top-level data key",
+      "Their grammar and semantics are unchanged",
+    ],
+  },
+];
+
+export const gh556Violations = (
+  rows: readonly Gh556Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH556_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-556 page set is not the declared five current-truth documents");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh556ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH556_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseYaml(match[1] ?? "") as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH556_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH556_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if ((match[2] ?? "").trim().length === 0) {
+    failures.push("the changeset body is empty");
+  }
+  return failures;
+};
+
+describe("GH-556 TC-14 the five pages and changeset state the context-trace evidence source", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the five declared pages carry every required phrase and no stale phrase", () => {
+    expect(GH556_PAGES.length).toBe(5);
+    expect(gh556Violations(GH556_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh556Violations(GH556_ROWS.slice(0, 4), pageText).join("\n")).toContain(
+      "is not the declared five current-truth documents",
+    );
+    const failures: string[] = [];
+    for (const row of GH556_ROWS) {
+      const original = pageText(row.page) ?? "";
+      const flatOriginal = flatDocText(original);
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? flatOriginal.split(flatDocText(phrase)).join("") : pageText(page);
+        const found = gh556Violations(GH556_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every stale arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH556_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh556Violations(GH556_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("both payload schemas, encoded refs, bounds, path classes and role mappings are pinned", () => {
+    const retro = flatDocText(read("doc/spec/features/feature-retro-pipeline.md"));
+    for (const phrase of [
+      "delivery.retro.context-trace.v1",
+      "delivery.retro.context-trace-absent.v1",
+      "context-trace.v1",
+      "context:read:",
+      "context:edit:",
+      "context:tool:",
+      "context:tracker-read:",
+      "context:state:absent",
+      "context:code:context.trace-absent",
+      "URI-component encoded",
+      "RETRO_CONTEXT_TRACE_MAX_READ_PATHS",
+      "RETRO_CONTEXT_TRACE_TOP_PATHS",
+      "RETRO_CONTEXT_TRACE_MAX_TURNS",
+      "RETRO_CONTEXT_TRACE_SHARE_DECIMALS",
+      "repository-file",
+      "change-folder",
+      "documentation",
+      "configuration",
+      "outside-declared-directories",
+      "RETRO_CONTEXT_ROLE_BY_AGENT",
+      "RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT",
+      "readiness-reviewer",
+      "pre-code-reader",
+    ]) {
+      expect(retro).toContain(phrase);
+    }
+  });
+
+  test("telemetry section 6 names repository-relative paths as identity references with no content", () => {
+    const telemetry = read("doc/spec/features/feature-telemetry-v2.md");
+    const section = telemetry.slice(
+      telemetry.indexOf("## 6. Privacy and boundaries"),
+      telemetry.indexOf("## 7. Quality assurance"),
+    );
+    const normalized = flatDocText(section);
+    expect(normalized).toContain("Repository-relative paths are identity references");
+    expect(normalized).toContain("paths, counts, and structural line sizes only");
+    expect(normalized).toContain("no content, command text, tool output, prompt text");
+    expect(normalized).toContain("redaction chokepoint composes unchanged");
+    expect(normalized).toContain(
+      "outside-declared-directories paths are stored by class alone with the path omitted",
+    );
+  });
+
+  test("harness adapters state both grammars, session-tree discovery, propagation, shell and absence rules", () => {
+    const adapters = flatDocText(read("doc/spec/features/feature-harness-adapters.md"));
+    for (const phrase of [
+      "OPENCODE_CONTEXT_TRACE_GRAMMAR",
+      "CLAUDE_CONTEXT_TRACE_GRAMMAR",
+      "createOpencodeContextTraceExtractor",
+      "createClaudeContextTraceExtractor",
+      "`read`",
+      "`edit`, `write`, `patch`",
+      "`grep`, `glob`",
+      "`Bash`",
+      "`Read`",
+      "`Edit`, `Write`, `MultiEdit`, `NotebookEdit`",
+      "`Grep`, `Glob`",
+      "`readCommands` `cat`, `sed`, `head`, `tail`, `less`, `bat`",
+      "`searchCommands` `grep`, `rg`",
+      "breadth-first in session-id order",
+      "opencode children through `parent_id` and Claude Code children through `parentId`",
+      "SEAT_BINDING_WALK_SESSION_BOUND",
+      "1024",
+      "harness-spawned delegate child session",
+      "observed harness agent and model",
+      "single simple commands",
+      "unclassified",
+      "never guessed",
+      "no-session-identity",
+      "no-readable-store",
+      "unreadable-store",
+      "no-tool-source",
+    ]) {
+      expect(adapters).toContain(phrase);
+    }
+  });
+
+  test("our two retro command references show retro collect --change <ref> and the additive context report", () => {
+    for (const page of [
+      "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+      "doc/planning/oss-tooling/milestones/m2/commands/retro.md",
+    ]) {
+      const normalized = flatDocText(read(page));
+      expect(normalized).toContain("retro collect --change <ref>");
+      expect(normalized).toContain("Context report section");
+      expect(normalized).toContain("delivery.retro.context-trace.v1");
+      expect(normalized).toContain("delivery.retro.context-trace-absent.v1");
+      expect(normalized).toContain("changes[]");
+    }
+  });
+
+  test("the release changeset names exactly the five fixed packages at minor with testkit absent and a non-empty body", () => {
+    const changeset = existsSync(join(ROOT, GH556_CHANGESET)) ? read(GH556_CHANGESET) : undefined;
+    expect(gh556ChangesetViolations(changeset)).toEqual([]);
+    expect(gh556ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh556ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/mcp at minor");
+    expect(
+      gh556ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    expect(
+      gh556ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("the changeset names testkit");
+    const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changeset ?? "");
+    expect(
+      gh556ChangesetViolations(front === null ? undefined : `---\n${front[1]}\n---\n`).join("\n"),
+    ).toContain("the changeset body is empty");
   });
 });

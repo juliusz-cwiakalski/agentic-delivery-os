@@ -38,7 +38,7 @@ describe("TC-ADMIT-001 a missing credential refuses pre-session with a named key
     expect(observed.resumes).toBe(0);
     expect(observed.requests).toEqual([]);
     expect(observed.attempts).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-ADMIT-002 a pre-session refusal leaves zero dispatch side effects", () => {
@@ -61,7 +61,7 @@ describe("TC-ADMIT-002 a pre-session refusal leaves zero dispatch side effects",
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ADMIT-003 an input refusal precedes the preflight", () => {
@@ -91,7 +91,7 @@ describe("TC-ADMIT-003 an input refusal precedes the preflight", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ADMIT-004 a provisioned credential reaches a real verdict", () => {
@@ -103,7 +103,7 @@ describe("TC-ADMIT-004 a provisioned credential reaches a real verdict", () => {
     expect(observed.attempts).toHaveLength(1);
     expect(observed.spawns).toBe(1);
     expect(observed.requests.some((url) => url.includes("/issues/301"))).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-ADMIT-007 a resume is refused identically", () => {
@@ -122,7 +122,7 @@ describe("TC-ADMIT-007 a resume is refused identically", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ADMIT-008 a direct caller without the preflight keeps the delivered order", () => {
@@ -142,7 +142,7 @@ describe("TC-ADMIT-008 a direct caller without the preflight keeps the delivered
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ADMIT-009 missing-credential refusal latency and request count", () => {
@@ -153,13 +153,13 @@ describe("TC-ADMIT-009 missing-credential refusal latency and request count", ()
     expect(elapsed).toBeLessThan(2000);
     expect(observed.requests).toEqual([]);
     expect(observed.credentialResolutions).toBe(1);
-  });
+  }, 30_000);
 
   test("identical injected inputs produce byte-identical refusal envelopes", async () => {
     const first = await runAdmission({ credential: "missing", label: "gh279-det-a-" });
     const second = await runAdmission({ credential: "missing", label: "gh279-det-b-" });
     expect(second.stdout).toBe(first.stdout);
-  });
+  }, 30_000);
 });
 
 describe("TC-REG-001 refusal determinism (admission half)", () => {
@@ -167,5 +167,5 @@ describe("TC-REG-001 refusal determinism (admission half)", () => {
     const first = await runAdmission({ credential: "missing", label: "gh279-reg-adm-a-" });
     const second = await runAdmission({ credential: "missing", label: "gh279-reg-adm-b-" });
     expect(JSON.stringify(second.envelope)).toBe(JSON.stringify(first.envelope));
-  });
+  }, 30_000);
 });

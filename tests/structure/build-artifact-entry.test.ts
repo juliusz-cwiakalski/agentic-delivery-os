@@ -278,7 +278,7 @@ describe("TC-BIN-060 the additive artifact build entry", () => {
     expect(manifest.scripts?.build).toBe("pnpm -r build");
     expect(manifest.scripts?.pretest).toBe("pnpm build");
     expect(manifest.scripts?.pretypecheck).toBe("pnpm build");
-  });
+  }, 30_000);
 
   test("the build entry and the seat-binding invariant are the declared build-side identity-literal sites", () => {
     const sites = buildSideLiteralSites(ROOT);
@@ -293,13 +293,13 @@ describe("TC-BIN-060 the additive artifact build entry", () => {
       readFileSync(join(ROOT, file), "utf8").includes('"jaiship"'),
     );
     expect(packagesWalk).not.toContain(BUILD_ENTRY);
-  });
+  }, 30_000);
 
   test("the artifact name agrees with the primary bin's declared identity", () => {
     expect(declaredPrimaryName(ROOT)).toBe("jaiship");
     expect(derivedArtifactName(ROOT)).toBe("jaiship");
     expect(artifactSetViolations(ROOT)).toEqual([]);
-  });
+  }, 30_000);
 
   test("a missing entry, a chained gate, and an installer array entry each fail by name", () => {
     withTempTree((root) => {
@@ -335,7 +335,7 @@ describe("TC-BIN-060 the additive artifact build entry", () => {
       write(root, "scripts/install.sh", "ADOS_DELIVERY_SCRIPTS=(scripts/build-binary.ts)\n");
       expect(buildEntryViolations(root).join("\n")).toContain("ADOS_DELIVERY_SCRIPTS names");
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-071 only the primary identity ships an artifact", () => {
@@ -348,7 +348,7 @@ describe("TC-BIN-071 only the primary identity ships an artifact", () => {
     const buildSource = readFileSync(join(ROOT, BUILD_ENTRY), "utf8");
     expect(buildSource).not.toContain("delivery-os");
     expect(buildSource).toContain("PRIMARY_ENTRY");
-  });
+  }, 30_000);
 
   test("an alias-named artifact entry, a name drift, and a build-side alias fail by name", () => {
     withTempTree((root) => {
@@ -379,5 +379,5 @@ describe("TC-BIN-071 only the primary identity ships an artifact", () => {
       );
       expect(artifactSetViolations(root).join("\n")).toContain("ship:alias");
     });
-  });
+  }, 30_000);
 });

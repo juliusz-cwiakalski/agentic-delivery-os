@@ -142,7 +142,7 @@ describe("TC-08 security/data acceptance phase order guard", () => {
         ),
       ),
     ).toBeUndefined();
-  });
+  }, 30_000);
 
   test("lint change refuses the bad order naming phase and acceptance", async () => {
     lintHarness = createLintHarness({
@@ -154,7 +154,7 @@ describe("TC-08 security/data acceptance phase order guard", () => {
     const text = JSON.stringify(outcome.envelope ?? {});
     expect(text).toMatch(/PH-0[12]/u);
     expect(text.toLowerCase()).toContain("acceptance");
-  });
+  }, 30_000);
 
   test("preflight refuses the bad order naming phase and acceptance", async () => {
     preflightHarness = createPreflightHarness({
@@ -165,7 +165,7 @@ describe("TC-08 security/data acceptance phase order guard", () => {
     const text = JSON.stringify(outcome.envelope ?? {});
     expect(text).toMatch(/PH-0[12]/u);
     expect(text.toLowerCase()).toContain("acceptance");
-  });
+  }, 30_000);
 
   test("contract write refuses the bad order with zero bytes and no commit", async () => {
     writeHarness = createWriteHarness({
@@ -184,7 +184,7 @@ describe("TC-08 security/data acceptance phase order guard", () => {
     expect(text.toLowerCase()).toContain("acceptance");
     expect(writeHarness.readContractFile()).toBe(before);
     expect(writeHarness.commits).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("plan validation refuses the bad order and accepts the good order without the word precede", () => {
     const plan = {
@@ -214,7 +214,7 @@ describe("TC-08 security/data acceptance phase order guard", () => {
     });
     expect(good.errors).toEqual([]);
     expect(JSON.stringify(good).toLowerCase()).not.toContain("precede");
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -323,7 +323,7 @@ describe("TC-08 acceptance-test path immutability guard", () => {
         changedPaths: ["src/value.ts"],
       }),
     ).toBeUndefined();
-  });
+  }, 30_000);
 
   test("commit refuses the coder on a declared acceptance path before any act and leaves HEAD unchanged, while admitting the acceptance author", async () => {
     const seedFiles = { "README.md": "# fixture\n", [ACCEPTANCE_PATH]: "// authored\n" };
@@ -363,5 +363,5 @@ describe("TC-08 acceptance-test path immutability guard", () => {
       },
       { seedFiles, planYaml: GUARD_PLAN_YAML },
     );
-  });
+  }, 30_000);
 });

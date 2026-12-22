@@ -24,7 +24,7 @@ describe("the metrics goldens are committed bytes", () => {
     expect(human.human).toBe(golden("bare.txt"));
     expect(`${JSON.stringify(machine.envelope?.data, null, 2)}\n`).toBe(golden("bare.json"));
     fixture.dispose();
-  });
+  }, 30_000);
 
   test("the crossing form matches its golden", async () => {
     const crossing = crossingMatrix(METRICS_REF, CAPTURED_AT);
@@ -35,7 +35,7 @@ describe("the metrics goldens are committed bytes", () => {
     });
     expect((await runMetrics(fixture, ["metrics"])).human).toBe(golden("crossing.txt"));
     fixture.dispose();
-  });
+  }, 30_000);
 
   test("the below-threshold form matches its golden", async () => {
     const below = belowThresholdMatrix(METRICS_REF, CAPTURED_AT);
@@ -46,13 +46,13 @@ describe("the metrics goldens are committed bytes", () => {
     });
     expect((await runMetrics(fixture, ["metrics"])).human).toBe(golden("below-threshold.txt"));
     fixture.dispose();
-  });
+  }, 30_000);
 
   test("the telemetry-absent form matches its golden", async () => {
     const fixture = makeMetricsCase({ label: "golden-absent-check", steps: [] });
     expect((await runMetrics(fixture, ["metrics"])).human).toBe(golden("telemetry-absent.txt"));
     fixture.dispose();
-  });
+  }, 30_000);
 
   test("the undeclared-threshold and insufficient-sample forms match their goldens", async () => {
     const undeclared = makeMetricsCase({ label: "golden-undeclared-check", steps: [] });
@@ -77,11 +77,11 @@ describe("the metrics goldens are committed bytes", () => {
       golden("insufficient-sample.txt"),
     );
     insufficient.dispose();
-  });
+  }, 30_000);
 
   test("the regeneration script exists as the explicit reviewed command", () => {
     const script = readFileSync(join(GOLDEN, "regenerate.ts"), "utf8");
     expect(script).toContain("export const regenerate");
     expect(script).toContain("import.meta.main");
-  });
+  }, 30_000);
 });

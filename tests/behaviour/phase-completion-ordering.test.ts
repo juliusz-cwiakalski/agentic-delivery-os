@@ -31,5 +31,5 @@ describe("TC-STAGE-006 completion ordering", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });

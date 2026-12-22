@@ -7,10 +7,10 @@ export {
   BOOTSTRAP_DESCRIPTOR,
   type CatalogField,
   COMPACTION_BRANCH,
+  COORDINATOR_BRANCH,
   type CompactionScope,
   type CompactionScopeOverride,
   type CompactionSettings,
-  COORDINATOR_BRANCH,
   type ConfigCatalog,
   type CoordinatorSettings,
   catalogPaths,
@@ -36,6 +36,7 @@ export {
   type HarnessSettings,
   resolveHarnessSettings,
 } from "./harness.js";
+export { type JiraSettings, resolveJiraSettings } from "./jira.js";
 export { originLabel } from "./provenance.js";
 export {
   type DefaultPositionManifest,

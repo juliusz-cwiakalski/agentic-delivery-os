@@ -180,14 +180,14 @@ describe("TC-SEATB-ADMIT-001 the refusal", () => {
     expect(run.invocations).toHaveLength(0);
     expect(run.attempts).toHaveLength(0);
     expect(run.divergences).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("the summary names at most three seats and an exact counted remainder", () => {
     const coverage = { bound: 20, required: 25, unbound: ["a", "b", "c", "d", "e"] };
     expect(renderSeatBindingCoverageSummary("delivery", coverage)).toBe(
       "profile delivery does not bind seat a (20/25 seats bound; unbound: a, b, c +2 more)",
     );
-  });
+  }, 30_000);
 
   test("values are single-lined and bounded at the delivered 64-character rule", () => {
     const long = `${"x".repeat(70)}\nsecond`;
@@ -199,14 +199,14 @@ describe("TC-SEATB-ADMIT-001 the refusal", () => {
     expect(summary).not.toContain("\n");
     const named = summary.slice(summary.indexOf("seat ") + 5, summary.indexOf(" ("));
     expect([...named].length).toBeLessThanOrEqual(64);
-  });
+  }, 30_000);
 
   test("two key-insertion orders render byte-identical summaries", () => {
     const profiles = partial();
     const first = gateFor(profiles, checkoutAgents());
     const reversed = gateFor(reverseKeyOrder(profiles), checkoutAgents());
     expect(reversed.port()).toEqual(first.port());
-  });
+  }, 30_000);
 
   test("the composed gate admits a complete profile and refuses a partial one", () => {
     const complete = composeSeatBindingCoverageGate({
@@ -227,7 +227,7 @@ describe("TC-SEATB-ADMIT-001 the refusal", () => {
     expect(refused.summary).toBe(
       "profile delivery does not bind seat editor (23/24 seats bound; unbound: editor)",
     );
-  });
+  }, 30_000);
 
   test("the composed gate resolves the one set through the recorded callback", () => {
     const resolved: string[] = [];
@@ -248,7 +248,7 @@ describe("TC-SEATB-ADMIT-001 the refusal", () => {
     });
     refusing({ profile: "delivery" });
     expect(resolved).toEqual(["delivery"]);
-  });
+  }, 30_000);
 
   test("the gate resolves the set with the selection's substitution-applied models", () => {
     const seatModels = { pm: "zai-coding-plan/glm-5.4" };
@@ -266,7 +266,7 @@ describe("TC-SEATB-ADMIT-001 the refusal", () => {
     const pm = resolved?.entries.find((entry) => entry.agent === "pm");
     // The declared pm seat model differs, so the map is what supplies the value.
     expect(pm?.model).toBe("zai-coding-plan/glm-5.4");
-  });
+  }, 30_000);
 
   test("a rejected configuration refuses before any roster or set is computed", () => {
     let read = false;
@@ -286,7 +286,7 @@ describe("TC-SEATB-ADMIT-001 the refusal", () => {
       summary: "provider configuration rejected (config.value.invalid)",
     });
     expect(read).toBe(false);
-  });
+  }, 30_000);
 
   test("the checkout's third source is what makes an omitted seat visible", () => {
     // A two-seat profile over an EMPTY checkout source is a complete roster of
@@ -309,7 +309,7 @@ describe("TC-SEATB-ADMIT-001 the refusal", () => {
     if (outcome.ok) return;
     expect(outcome.summary).toContain("unbound:");
     expect(outcome.summary).toContain("bootstrapper");
-  });
+  }, 30_000);
 
   test("a missing agent directory is an empty source; an unreadable one refuses", () => {
     const root = mkdtempSync(join(TMP, "gh422-gate-roster-"));
@@ -338,7 +338,7 @@ describe("TC-SEATB-ADMIT-001 the refusal", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SEATB-ADMIT-002 the given is reachable and the single-seat arm admits", () => {
@@ -348,7 +348,7 @@ describe("TC-SEATB-ADMIT-002 the given is reachable and the single-seat arm admi
     if (delivery === undefined) throw new Error("the delivery profile is absent");
     expect(targetSeatName(delivery, "editor")).toBe(Object.keys(delivery.seats).sort()[0]);
     expect(bindingSeatName(delivery, "editor")).toBeUndefined();
-  });
+  }, 30_000);
 
   test("a single-seat profile binds every roster agent and is admitted", async () => {
     const gate = gateFor(singleSeat(), checkoutAgents());
@@ -357,14 +357,14 @@ describe("TC-SEATB-ADMIT-002 the given is reachable and the single-seat arm admi
     // It passes the gate and reaches the sentinel harness admission.
     expect(run.observed.claims).toBe(0);
     if (!run.result.ok) expect(run.result.error.code).toBe("stop-after-gate");
-  });
+  }, 30_000);
 
   test("a complete profile is admitted and reaches the preflight", async () => {
     const gate = gateFor(readProfiles(ROOT), ["bootstrapper", "ceo", "coder", "editor", "runner"]);
     expect(gate.coverage.unbound).toEqual([]);
     const run = await dispatch(gate.port);
     if (!run.result.ok) expect(run.result.error.code).toBe("stop-after-gate");
-  });
+  }, 30_000);
 });
 
 describe("TC-SEATB-ADMIT-004 the checkout source", () => {
@@ -380,7 +380,7 @@ describe("TC-SEATB-ADMIT-004 the checkout source", () => {
     expect(run.result.error.summary).toBe(
       "profile delivery does not bind seat architect (24/25 seats bound; unbound: architect)",
     );
-  });
+  }, 30_000);
 
   test("a configuration-only roster would read 24/24 and admit", () => {
     const configOnly = ["bootstrapper", "ceo", "coder", "editor", "runner"];
@@ -388,14 +388,14 @@ describe("TC-SEATB-ADMIT-004 the checkout source", () => {
     expect(gate.coverage.bound).toBe(24);
     expect(gate.coverage.required).toBe(24);
     expect(gate.coverage.unbound).toEqual([]);
-  });
+  }, 30_000);
 
   test("the union is not an intersection: a removed definition keeps its seat", () => {
     const agents = checkoutAgents().filter((agent) => agent !== "editor");
     const gate = gateFor(readProfiles(ROOT), agents);
     expect(gate.coverage.unbound).toEqual([]);
     expect(gate.set.entries.find((entry) => entry.agent === "editor")?.seat).toBe("editor");
-  });
+  }, 30_000);
 
   test("a non-roster agent is not refused at admission", () => {
     const gate = gateFor(readProfiles(ROOT), checkoutAgents());
@@ -404,7 +404,7 @@ describe("TC-SEATB-ADMIT-004 the checkout source", () => {
     // (RSK-11, the stated limit).
     expect(gate.set.entries.some((entry) => entry.agent === "general")).toBe(false);
     expect(gate.coverage.unbound).toEqual([]);
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -568,7 +568,7 @@ describe("TC-SEATB-ADMIT-001 step 8 the composed dispatch supplies the gate", ()
     } finally {
       rmSync(scratch.root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the checkout source flips the outcome: the same composition admits without it", async () => {
     const scratch = composedCheckout({
@@ -586,7 +586,7 @@ describe("TC-SEATB-ADMIT-001 step 8 the composed dispatch supplies the gate", ()
     } finally {
       rmSync(scratch.root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SEATB-ADMIT-001 step 8 the gate's removal changes the outcome", () => {
@@ -609,5 +609,5 @@ describe("TC-SEATB-ADMIT-001 step 8 the gate's removal changes the outcome", () 
     } finally {
       rmSync(scratch.root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

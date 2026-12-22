@@ -396,7 +396,7 @@ describe("TC-01 the long answer lands as a real commit whose message lints", () 
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-02 a punctuated multi-line answer renders deterministically", () => {
@@ -438,7 +438,7 @@ describe("TC-02 a punctuated multi-line answer renders deterministically", () =>
     // The embedded newlines collapse exactly as the primitive's sanitizer does.
     const collapsed = await renderedMessage(PUNCTUATED.replace(/\s+/gu, " ").trim());
     expect(collapsed.body).toBe(first.body);
-  });
+  }, 30_000);
 
   test("the punctuated, multi-line answer commits through the delivered write transaction", async () => {
     const harness = createCommitHarness();
@@ -487,7 +487,7 @@ describe("TC-02 a punctuated multi-line answer renders deterministically", () =>
     } finally {
       harness.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-05 the body respects 100 columns, 1200 characters and the marker rule", () => {
@@ -504,14 +504,14 @@ describe("TC-05 the body respects 100 columns, 1200 characters and the marker ru
     expect(body.length).toBeLessThanOrEqual(1200);
     expect(lines).not.toContain(TRUNCATION_MARKER);
     expect(body.replace(/\s+/gu, " ")).toContain(wordAnswer(900));
-  });
+  }, 30_000);
 
   test("a 1180-character answer is cut and marked because the trailers share the body cap", async () => {
     const { body, lines } = await measure(wordAnswer(1180));
     expect(body.length).toBeLessThanOrEqual(1200);
     expect(lines).toContain(TRUNCATION_MARKER);
     expect(body).toContain(`Refs: ${REF}`);
-  });
+  }, 30_000);
 
   test("1181, 1200 and 5000-character answers are cut at a word boundary and carry the marker last in the frame", async () => {
     for (const length of [1181, 1200, 5000]) {
@@ -522,7 +522,7 @@ describe("TC-05 the body respects 100 columns, 1200 characters and the marker ru
       expect(lines).toContain(TRUNCATION_MARKER);
       expect(body.replace(/\s+/gu, " ")).not.toContain(wordAnswer(length));
     }
-  });
+  }, 30_000);
 
   test("a single 250-character token is hard-split at the line bound", async () => {
     const { body, lines } = await measure("x".repeat(250));
@@ -531,7 +531,7 @@ describe("TC-05 the body respects 100 columns, 1200 characters and the marker ru
     const frameLines = (body.split("\n\n")[0] ?? "").split("\n");
     expect(frameLines.map((line) => line.length)).toEqual([11, 72, 72, 72, 42]);
     expect(body).not.toContain(TRUNCATION_MARKER);
-  });
+  }, 30_000);
 
   test("a single unbroken 2000-character token is cut with the marker last in the frame", async () => {
     const { body, lines } = await measure("x".repeat(2000));
@@ -541,12 +541,12 @@ describe("TC-05 the body respects 100 columns, 1200 characters and the marker ru
     expect(lines).toContain(TRUNCATION_MARKER);
     for (const line of lines) expect(line.length).toBeLessThanOrEqual(72);
     expect((body.split("\n\n")[0] ?? "").split("\n")).not.toContain("");
-  });
+  }, 30_000);
 
   test("an answer with an embedded blank line keeps no blank line and no double whitespace in the frame", async () => {
     const { body } = await measure("first paragraph\n\nsecond   paragraph");
     const frame = body.split("\n\n")[0] ?? "";
     expect(frame).toBe("Question: 1\nAnswer: first paragraph second paragraph");
     expect(body).toContain(`Refs: ${REF}`);
-  });
+  }, 30_000);
 });

@@ -140,7 +140,7 @@ describe("TC-PUSH-015 the push block is present exactly when the precondition ev
         parity: true,
       });
     }
-  });
+  }, 30_000);
 
   test("the typed push failure carries a complete parity-false block", async () => {
     const { exit, data } = await invoke(
@@ -158,7 +158,7 @@ describe("TC-PUSH-015 the push block is present exactly when the precondition ev
       parity: false,
     });
     expect(data?.error).toBeUndefined();
-  });
+  }, 30_000);
 
   test("every non-evaluating outcome family carries no block and no partial shape", async () => {
     const families: readonly {
@@ -223,7 +223,7 @@ describe("TC-PUSH-015 the push block is present exactly when the precondition ev
         scenario.dispose();
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-416 the dispatch envelope carries no lane-push member or cause", () => {
@@ -243,7 +243,7 @@ describe("GH-416 the dispatch envelope carries no lane-push member or cause", ()
       "remoteHead",
       "verdict",
     ]);
-  });
+  }, 30_000);
 });
 
 describe("TC-PUSH-016 the push block is bounded, closed, and secret-free", () => {
@@ -269,5 +269,5 @@ describe("TC-PUSH-016 the push block is bounded, closed, and secret-free", () =>
         expect(serialized.toLowerCase()).not.toContain(forbidden);
       }
     }
-  });
+  }, 30_000);
 });

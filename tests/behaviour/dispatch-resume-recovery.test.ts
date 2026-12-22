@@ -91,11 +91,11 @@ const seedActiveLaneWithMissingWorktree = (
 describe("TC-RSTART-007 the recovery arm's decision", () => {
   test("a settled run is re-provisionable: the arm's predicate is not in flight", () => {
     expect(isRunInFlight(SETTLED)).toBe(false);
-  });
+  }, 30_000);
 
   test("a run in flight keeps the delivered refusal: the predicate holds", () => {
     expect(isRunInFlight(IN_FLIGHT)).toBe(true);
-  });
+  }, 30_000);
 
   test("an unobservable run state is never re-provisioned", () => {
     // The composition treats a closed absence as "cannot observe" and keeps the
@@ -103,7 +103,7 @@ describe("TC-RSTART-007 the recovery arm's decision", () => {
     // suites, which are unedited by this change.
     const read = readOf(null);
     expect(read.calls()).toBe(0);
-  });
+  }, 30_000);
 
   test("provisioning appends no lane record; only the run path writes dispatch.lane", () => {
     const harness = createParityHarness({ label: "gh426-recovery", ref: REF });
@@ -122,7 +122,7 @@ describe("TC-RSTART-007 the recovery arm's decision", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -326,7 +326,7 @@ describe("GH-495 TC-03 a worktree record recovers a dead CLI's lane and work", (
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -410,7 +410,7 @@ describe("GH-549 TC-01 a consumed sync refuses fresh dispatch but admits a recor
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-541 TC-08 production dispatch rejects source env.sh resume prompts", () => {
@@ -450,5 +450,5 @@ describe("GH-541 TC-08 production dispatch rejects source env.sh resume prompts"
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });

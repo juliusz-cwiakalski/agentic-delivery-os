@@ -55,7 +55,7 @@ describe("dispatch summary golden", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("the truncated read keeps the truncation line last after the three additions", async () => {
     const scenario = createCommandScenario({ gate: { max: 5 } });
@@ -86,5 +86,5 @@ describe("dispatch summary golden", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

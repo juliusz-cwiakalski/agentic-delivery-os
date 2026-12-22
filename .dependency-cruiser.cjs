@@ -303,8 +303,11 @@ module.exports = {
           // CLI transport owns. Exact path only; no wildcard, no new entry, and
           // no other provider subpath carries a process edge.
           "^packages/adapters/src/gitlab/",
-          // ADR-0005 C-2 — `jira` provider client subpath: Jira read slice for
-          // the tracker collector (GH-188).
+          // ADR-0005 C-2, refined by GH-336 — `jira` provider client subpath:
+          // network I/O for the Jira read slice and backlog adapter plus the
+          // one bounded, fixed-argv, no-shell `uvx mcp-atlassian` MCP stdio
+          // child invocation the MCP transport owns. Exact path only; no
+          // wildcard, no new entry.
           "^packages/adapters/src/jira/",
           // ADR-0005 (GH-182): the provider quota transport is the one declared
           // network-I/O edge for the quota-aware routing engine. Exact path only.

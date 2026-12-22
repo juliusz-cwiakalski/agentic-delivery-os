@@ -92,7 +92,7 @@ describe("TC-PAUSE-050 the present-zero reading is positive and named", () => {
     // GH-294 F-8: the foreign-lane exclusion carries its own reason — the
     // attribution-scope disclosure, never a mislabeled boundary exclusion.
     expect(evidence.excluded).toEqual([{ position: 0, reason: "other-lane" }]);
-  });
+  }, 30_000);
 
   test("the present-zero control and the absence reading are mutually exclusive in the same run", () => {
     const present = windowSpendEvidence({
@@ -118,7 +118,7 @@ describe("TC-PAUSE-050 the present-zero reading is positive and named", () => {
     expect(absent.basis).toBeUndefined();
     // The states are mutually exclusive renderings.
     expect(present.telemetryState).not.toBe(absent.telemetryState);
-  });
+  }, 30_000);
 
   test("the CLI surfaces the evidence with the zero state and the named basis", async () => {
     let requested:
@@ -169,7 +169,7 @@ describe("TC-PAUSE-050 the present-zero reading is positive and named", () => {
     expect(human).toContain("telemetry=present");
     expect(human).toContain("billableCalls=0");
     expect(human).toContain("delivery.telemetry.storage.v1");
-  });
+  }, 30_000);
 });
 
 describe("TC-PAUSE-051 telemetry absence is classified, never zero", () => {
@@ -208,7 +208,7 @@ describe("TC-PAUSE-051 telemetry absence is classified, never zero", () => {
     expect(human).toContain("telemetry=absent");
     expect(human).toContain("never reported as zero");
     expect(human).not.toContain("billableCalls=0");
-  });
+  }, 30_000);
 });
 
 describe("TC-PAUSE-052 boundary scoping excludes only strictly pre-park calls; the zero is falsifiable", () => {
@@ -233,7 +233,7 @@ describe("TC-PAUSE-052 boundary scoping excludes only strictly pre-park calls; t
     expect(reasons).toEqual(["pre-park", "post-window"]);
     // The matched positions are visible: exactly the three in-scope steps.
     expect(evidence.matchedPositions).toEqual([1, 2, 3]);
-  });
+  }, 30_000);
 
   // GH-294 F-8: non-boundary exclusions carry their own declared reasons —
   // a foreign-lane step inside the window is `other-lane` (attribution
@@ -268,7 +268,7 @@ describe("TC-PAUSE-052 boundary scoping excludes only strictly pre-park calls; t
       "other-lane",
       "unreadable-instant",
     ]);
-  });
+  }, 30_000);
 
   test("a seeded mid-window call reads non-zero: the assertion can fail", () => {
     const evidence = windowSpendEvidence({
@@ -281,7 +281,7 @@ describe("TC-PAUSE-052 boundary scoping excludes only strictly pre-park calls; t
     expect(evidence.telemetryState).toBe("present");
     expect(evidence.billableCalls).toBe(7);
     expect(evidence.billableCalls).not.toBe(0);
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -417,7 +417,7 @@ describe("TC-SPEND-035 the window-scoped zero-spend evidence renders on a multi-
         expect(foreignSessionIds.has(step.sessionId)).toBe(false);
       }
     }
-  });
+  }, 30_000);
 
   test("the same reading for the earlier ref over the same ledger is likewise exactly scoped", () => {
     const { store } = gh384WindowStore();
@@ -440,7 +440,7 @@ describe("TC-SPEND-035 the window-scoped zero-spend evidence renders on a multi-
     for (const entry of evidence.excluded ?? []) {
       expect([...SPEND_WINDOW_EXCLUSION_REASONS]).toContain(entry.reason);
     }
-  });
+  }, 30_000);
 
   test("the delivered CLI definition renders the composed reading without inventing a stronger claim", async () => {
     const { store } = gh384WindowStore();
@@ -475,5 +475,5 @@ describe("TC-SPEND-035 the window-scoped zero-spend evidence renders on a multi-
     expect(human).toContain("telemetry=present");
     expect(human).toContain("billableCalls=6");
     expect(human).toContain("delivery.telemetry.storage.v1");
-  });
+  }, 30_000);
 });

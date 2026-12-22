@@ -1,0 +1,13 @@
+findings:
+  - category: code
+    materiality: material
+    summary: "The --changed run-affected arm routes only exact WALL_CLOCK_BUDGET_SUITES paths to the final serial child; the repository affected-tests map declares directory suites (tests/behaviour contains daemon-foreground-stop-latency and projects-performance), so a diff such as packages/core/src/x.ts runs both declared suites inside the regular step-two child [test, tests/behaviour, tests/boundaries, tests/structure] with no --max-concurrency=1 and no existence check. Reproduced with runAffected (map entry packages/ -> [tests/structure, tests/behaviour, tests/boundaries], changed path packages/core/src/x.ts): only two invocations, step-one --changed with ignore patterns and the directory step-two child; no final serial child. tests/gate/battery-durations-run.test.ts:828 covers only a self-selected exact suite path with entries: [], so PROOF-01/TC-01 passes while AC-01 and DEC-01 (and the four docs) claim a declared suite selected by --changed or diff runs in the final serial child."
+    path: scripts/gate/battery-durations.ts
+    line: 1432
+    cites: ["AC-01", "DEC-01", "PROOF-01", "TC-01"]
+  - category: fact
+    materiality: useful
+    summary: "Contract revision 63 still states TDR-0097 is the fourth reading at 41744fcbd and that @decision-advisor must update it to six files (VFACT-14 statement and observed check, DEC-06/OQ-01, PROOF-05, PH-05/PH-06 actions); the record was already updated to the fifth reading in 60ace0b0a with the six-file 20 000 ms baseline and restored real-reentry member, and TDR-0097's unresolved question asks the next contract revision to name that landing. Twelve stale fourth-reading citations remain and none names the fifth reading."
+    path: doc/changes/2026-12/2026-12-19--GH-615--gate-battery-wall-clock-budgets/chg-GH-615-contract.yaml
+    line: 80
+    cites: ["VFACT-14", "DEC-06", "OQ-01", "PROOF-05", "AC-05"]

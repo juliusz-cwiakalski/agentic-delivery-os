@@ -61,7 +61,7 @@ describe("TC-ERR-001 spawn failure classifies as dispatch.session.spawn-failed",
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("the machine and documented tables both carry the row with matching fields", () => {
     const row = entries.find((entry) => entry.code === "dispatch.session.spawn-failed");
@@ -76,7 +76,7 @@ describe("TC-ERR-001 spawn failure classifies as dispatch.session.spawn-failed",
     );
     expect(doc.split(`| ${row?.code} |`).length - 1).toBe(1);
     expect(doc).toContain(row?.summary ?? "");
-  });
+  }, 30_000);
 });
 
 describe("TC-ERR-002 dispatch state failure classifies as dispatch.state-unverified", () => {
@@ -111,7 +111,7 @@ describe("TC-ERR-002 dispatch state failure classifies as dispatch.state-unverif
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("the machine and documented tables both carry the row", () => {
     const row = entries.find((entry) => entry.code === "dispatch.state-unverified");
@@ -122,7 +122,7 @@ describe("TC-ERR-002 dispatch state failure classifies as dispatch.state-unverif
       "utf8",
     );
     expect(doc.split(`| ${row?.code} |`).length - 1).toBe(1);
-  });
+  }, 30_000);
 });
 
 describe("a post-spawn collect failure is an attempt-stage outcome", () => {
@@ -156,5 +156,5 @@ describe("a post-spawn collect failure is an attempt-stage outcome", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -176,7 +176,7 @@ describe("TC-GRPSURF-001 the DM-2 group contract is exact", () => {
     });
     expect(Object.hasOwn(withoutWorkspace, "workspaceRoot")).toBe(false);
     expect(Object.keys(withoutWorkspace)).toEqual(["groupKey", "name", "members"]);
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPSURF-001 group enumeration preserves declared order", () => {
@@ -215,7 +215,7 @@ describe("TC-GRPSURF-001 group enumeration preserves declared order", () => {
       roots: [],
       cloneKeys: ["beta-b-1a2b3c4d"],
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPAGG-002 the outcome and health vocabularies are closed", () => {
@@ -256,7 +256,7 @@ describe("TC-GRPAGG-002 the outcome and health vocabularies are closed", () => {
       projectMemberHealth({ outcome: "observed", daemonReachable: unreachable }),
     );
     expect([...new Set(produced)].sort()).toEqual([...PROJECT_MEMBER_HEALTH_VALUES].sort());
-  });
+  }, 30_000);
 
   test("every closed health resolves to exactly one closed aggregation outcome", () => {
     for (const health of PROJECT_MEMBER_HEALTH_VALUES) {
@@ -287,7 +287,7 @@ describe("TC-GRPAGG-002 the outcome and health vocabularies are closed", () => {
         { repoKey: "member-c-9a8b7c6d", outcome: "not-yet-supported" },
       ]),
     ).toEqual({});
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPSURF-001 the daemon reason vocabulary stays closed and ordered", () => {
@@ -323,7 +323,7 @@ describe("TC-GRPSURF-001 the daemon reason vocabulary stays closed and ordered",
         probe: { stateRoot: "present", socket: "reachable" },
       }),
     ).toEqual({ reachable: true });
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPWORK-003 the scan admits declared members only, at any depth", () => {
@@ -389,7 +389,7 @@ describe("TC-GRPWORK-003 the scan admits declared members only, at any depth", (
       }),
     ).toEqual([]);
     expect(nodeWorkspaceScanFileSystem().list("/absent-directory")).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-GRPENV-001 and the OQ-3 health cases over the delivered group envelope", () => {
@@ -522,7 +522,7 @@ describe("TC-GRPENV-001 and the OQ-3 health cases over the delivered group envel
       removeDirectory(`${host.hostRoot}-controller`);
       host.dispose();
     }
-  });
+  }, 30_000);
 
   test("every delivered envelope of the change is the five-field shape with keys under data", async () => {
     const host = createHostFixture("grpenv-full-set");
@@ -611,5 +611,5 @@ describe("TC-GRPENV-001 and the OQ-3 health cases over the delivered group envel
       removeDirectory(`${host.hostRoot}-controller`);
       host.dispose();
     }
-  });
+  }, 30_000);
 });

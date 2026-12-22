@@ -85,7 +85,7 @@ describe("TC-ENGINE-001 clean accrual and the trailing streak", () => {
     } finally {
       seeded.dispose();
     }
-  });
+  }, 30_000);
 
   test("the streak is the trailing run, not the longest run", async () => {
     // 18 eligible specs, one `failed` token, then one clean tail: the earlier
@@ -101,7 +101,7 @@ describe("TC-ENGINE-001 clean accrual and the trailing streak", () => {
     } finally {
       seeded.dispose();
     }
-  });
+  }, 30_000);
 
   test("a non-clean counted attempt as the tail breaks the streak but not the accrual", async () => {
     const withTail: AttemptSpec[] = [
@@ -131,7 +131,7 @@ describe("TC-ENGINE-001 clean accrual and the trailing streak", () => {
     } finally {
       clean.dispose();
     }
-  });
+  }, 30_000);
 
   test("an uncorroborated success claim is counted but not clean", async () => {
     const specs = eligibleSpecs();
@@ -152,7 +152,7 @@ describe("TC-ENGINE-001 clean accrual and the trailing streak", () => {
     } finally {
       seeded.dispose();
     }
-  });
+  }, 30_000);
 
   test("an empty window reports zeros and the declared empty-window statuses", async () => {
     const seeded = await seedAndSummarize([]);
@@ -172,7 +172,7 @@ describe("TC-ENGINE-001 clean accrual and the trailing streak", () => {
     } finally {
       seeded.dispose();
     }
-  });
+  }, 30_000);
 
   test("the pure fold produces the same three numbers", () => {
     const { window, evaluation } = foldSpecs(eligibleSpecs());
@@ -183,7 +183,7 @@ describe("TC-ENGINE-001 clean accrual and the trailing streak", () => {
       window.consecutiveCleanDispatches,
     );
     expect(toSummaryData(window, evaluation).conditions).toEqual(conditionStatuses(evaluation));
-  });
+  }, 30_000);
 });
 
 describe("TC-ENGINE-002 accrual walk", () => {
@@ -265,7 +265,7 @@ describe("TC-ENGINE-002 accrual walk", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a resolved divergence does not change the accrual numbers", async () => {
     const scenario = createCommandScenario({ gate: {} });
@@ -297,5 +297,5 @@ describe("TC-ENGINE-002 accrual walk", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

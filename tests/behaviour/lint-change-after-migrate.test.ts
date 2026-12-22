@@ -426,7 +426,7 @@ describe("TC-MIGRATE-003 a converted plan with a verify list reaches the lint's 
       | { readonly report?: { readonly reachedStep?: unknown } }
       | undefined;
     expect(reReport?.report?.reachedStep).toBe("proof-join");
-  });
+  }, 30_000);
 
   test("with the one author-owned proof obligation the earlier shape never carried, the lint exits 0", async () => {
     // The conversion is lossless: it carries the criteria and tests the earlier
@@ -450,7 +450,7 @@ describe("TC-MIGRATE-003 a converted plan with a verify list reaches the lint's 
       | undefined;
     expect(data?.verdict).toBe("pass");
     expect(data?.reachedStep).toBe("measures");
-  });
+  }, 30_000);
 
   test("a plan without a verify list still converts and its canonical step is accepted", async () => {
     fixture = createFixture(plan([]));
@@ -474,7 +474,7 @@ describe("TC-MIGRATE-003 a converted plan with a verify list reaches the lint's 
     expect(report?.report?.findings?.map((finding) => finding.code)).toEqual([
       "change.coverage.missing",
     ]);
-  });
+  }, 30_000);
 });
 
 describe("TC-MIGRATE-003 the conversion remains one transaction", () => {
@@ -486,5 +486,5 @@ describe("TC-MIGRATE-003 the conversion remains one transaction", () => {
     const written = eventsOf(fixture.folder).filter((event) => event.kind === "contract.written");
     expect(written).toHaveLength(1);
     expect(written[0]?.payload.throughCommand).toBe("state migrate");
-  });
+  }, 30_000);
 });

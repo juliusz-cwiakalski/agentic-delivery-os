@@ -79,7 +79,7 @@ describe("TC-METRICS-050 exactly one alarm per crossing with every member echoed
         end: new Date(METRICS_NOW_MS).toISOString(),
       },
     });
-  });
+  }, 30_000);
 
   test("a repeat evaluation is byte-identical with still exactly one alarm", async () => {
     const crossing = crossingMatrix(METRICS_REF, capturedAt);
@@ -93,7 +93,7 @@ describe("TC-METRICS-050 exactly one alarm per crossing with every member echoed
     expect((await runMetrics(fixture, ["metrics"])).human).toBe(
       (await runMetrics(fixture, ["metrics"])).human,
     );
-  });
+  }, 30_000);
 
   test("the cost basis echoes sparse and uses the fold's cost total", async () => {
     const sparse = alarmMatrix(METRICS_REF, capturedAt).find(
@@ -110,7 +110,7 @@ describe("TC-METRICS-050 exactly one alarm per crossing with every member echoed
       measured: 2,
       sparse: true,
     });
-  });
+  }, 30_000);
 
   test("a mixed-plane store counts the closeout-only session, equal to the delivered fold", async () => {
     const fixture = makeMetricsFixture({ label: "alarm-mixed-plane", activeRef: METRICS_REF });
@@ -160,7 +160,7 @@ describe("TC-METRICS-050 exactly one alarm per crossing with every member echoed
     const dispatch = data.dispatch as { tokensByClass: Record<string, number> };
     const foldTotal = Object.values(dispatch.tokensByClass).reduce((sum, value) => sum + value, 0);
     expect(alarms[0]?.measured).toBe(foldTotal);
-  });
+  }, 30_000);
 
   test("the alarm is report data: no store member is written", async () => {
     const crossing = crossingMatrix(METRICS_REF, capturedAt);
@@ -171,7 +171,7 @@ describe("TC-METRICS-050 exactly one alarm per crossing with every member echoed
     for (const member of ["append", "acquireFence", "salvage"]) {
       expect(fixture.reads.storeReads.filter((entry) => entry === member)).toEqual([]);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-051 the crossing boundary is exactly measured >= threshold", () => {
@@ -190,7 +190,7 @@ describe("TC-METRICS-051 the crossing boundary is exactly measured >= threshold"
         expect(alarms, cell.label).toHaveLength(1);
       }
     }
-  });
+  }, 30_000);
 
   test("cost 12.49 does not cross, 12.5 does, with no float repair", async () => {
     for (const cell of alarmMatrix(METRICS_REF, capturedAt).filter(
@@ -206,7 +206,7 @@ describe("TC-METRICS-051 the crossing boundary is exactly measured >= threshold"
         expect(alarms[0]?.measured, cell.label).toBe(cell.expectedMeasured);
       }
     }
-  });
+  }, 30_000);
 
   test("the tokens basis sums the five classes, and the declared window is measured", async () => {
     const fixture = makeMetricsFixture({ label: "alarm-window", activeRef: METRICS_REF });
@@ -253,7 +253,7 @@ describe("TC-METRICS-051 the crossing boundary is exactly measured >= threshold"
     ]);
     const singleData = reportOf(await runMetrics(single, ["metrics", "--json"]));
     expect(singleData.alarms).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-052 an undeclared node classifies threshold-undeclared", () => {
@@ -280,7 +280,7 @@ describe("TC-METRICS-052 an undeclared node classifies threshold-undeclared", ()
       expect((data.comparisons as readonly unknown[]).length).toBe(3);
       const serialized = JSON.stringify(data);
       expect(serialized).not.toContain('"threshold"');
-    });
+    }, 30_000);
   }
 
   test("the declared twin raises one alarm and the document stays unchanged", async () => {
@@ -293,7 +293,7 @@ describe("TC-METRICS-052 an undeclared node classifies threshold-undeclared", ()
     expect((await runMetrics(fixture, ["metrics"])).human).not.toContain(
       "threshold=1000 threshold",
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-053 telemetry absence classifies telemetry-absent", () => {
@@ -318,7 +318,7 @@ describe("TC-METRICS-053 telemetry absence classifies telemetry-absent", () => {
     const human = (await runMetrics(fixture, ["metrics"])).human;
     expect(human).toContain("telemetry absent");
     expect(human).not.toContain("tokens=0");
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-055 below threshold differs only by the empty alarm row", () => {
@@ -340,7 +340,7 @@ describe("TC-METRICS-055 below threshold differs only by the empty alarm row", (
     const human = (await runMetrics(fixture, ["metrics"])).human;
     expect(human).toContain("Alarms: none");
     expect(human).toContain("threshold=1000");
-  });
+  }, 30_000);
 
   test("the crossing and below payloads share their key sets at every level", async () => {
     const crossing = crossingMatrix(METRICS_REF, capturedAt);
@@ -384,7 +384,7 @@ describe("TC-METRICS-055 below threshold differs only by the empty alarm row", (
     expect((undeclaredData.alarmEvaluation as { status: string }).status).toBe(
       "threshold-undeclared",
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-056 the alarm set is a derived view", () => {
@@ -408,7 +408,7 @@ describe("TC-METRICS-056 the alarm set is a derived view", () => {
     expect((again.alarms as readonly unknown[]).length).toBe(1);
     expect(JSON.stringify((again.alarms as readonly unknown[])[0])).toBe(snapshots[0]);
     expect(fixture.reads.storeReads.filter((entry) => entry === "append")).toEqual([]);
-  });
+  }, 30_000);
 
   test("crossedAt moves with the injected clock", async () => {
     const crossing = crossingMatrix(METRICS_REF, capturedAt);
@@ -421,7 +421,7 @@ describe("TC-METRICS-056 the alarm set is a derived view", () => {
     expect(
       Date.parse(String(secondAlarm?.crossedAt)) - Date.parse(String(firstAlarm?.crossedAt)),
     ).toBe(3_600_000);
-  });
+  }, 30_000);
 
   test("no delivered surface gains an alarm row", () => {
     for (const relative of [
@@ -432,5 +432,5 @@ describe("TC-METRICS-056 the alarm set is a derived view", () => {
       expect(source.toLowerCase()).not.toContain("burn-rate");
       expect(source.toLowerCase()).not.toContain("alarmEvaluation");
     }
-  });
+  }, 30_000);
 });

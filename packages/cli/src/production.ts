@@ -117,10 +117,20 @@ import {
   resolveGitlabTransportSelection,
 } from "@delivery-os/adapters/gitlab";
 import {
+  type JiraChildRunner,
+  type JiraTransportPolicy,
+  type JiraTransportSelection,
+  probeJiraMcp,
+  resolveJiraTransportSelection,
+} from "@delivery-os/adapters/jira";
+import {
   CLAUDE_CAPABILITIES,
   createBunSqliteStoreOpener,
+  createClaudeContextTraceExtractor,
   createClaudeInstance,
   createClaudeSession,
+  createNodeFileReader,
+  createOpencodeContextTraceExtractor,
   createOpencodeInstance,
   createOpencodeSeatProjection,
   createOpencodeSession,
@@ -179,6 +189,20 @@ import type {
 import {
   type AuthorityEvidence,
   aggregateProjectMemberOutcomes,
+  LANDING_WAKE_BRIEF_MAX_CHARS,
+  LANDING_WAKE_QUESTION_OPTIONS,
+  LANDING_WAKE_VERIFICATION_MAX_CHARS,
+  landingWakeQuestionId,
+  type LandingActionOutcome,
+  type LandingAppendResult,
+  type LandingCiFact,
+  type LandingClassification,
+  type LandingDecisionRecordsRead,
+  type LandingFindingsFact,
+  type LandingHeadRead,
+  type LandingOwnerGateFacts,
+  type LandingOwnerGateWaiverFact,
+  type LandingVerdictFact,
   appendDispatchLanePush,
   appendDispatchLaneSync,
   appendEffectsOnly,
@@ -188,6 +212,7 @@ import {
   bindingEnvironmentRecords,
   bindingInvocationArgs,
   branchConvention,
+  authorizeMergeWaiver,
   buildFindingRaise,
   buildHarnessSpawnEnvironment,
   buildLifecyclePrompt,
@@ -210,6 +235,8 @@ import {
   computeDeliveryOrder,
   computeSpendReport,
   contractConflictFlagsOf,
+  evaluateHeadCi,
+  evaluateMergeLanding,
   corroborateDelivery,
   createDispatchLogSink,
   createOutboxConsumer,
@@ -349,6 +376,7 @@ import {
   parseOpenItemsValue,
   parsePlanMembers,
   parseProjectIdentityMarker,
+  parseQualityGatesRunDurations,
   parseSurfaceMap,
   planCloseoutMeasurement,
   planLogAppend,
@@ -388,6 +416,7 @@ import {
   releaseQueueLease,
   renderedCommitBody,
   renderLogLine,
+  replaceRegisteredCredentials,
   renewDispatchLease,
   reposHandoverGateOf,
   reposListDataOf,
@@ -407,6 +436,7 @@ import {
   resolveObligationRunCommand,
   resolveOwnerHoldFact,
   resolveProjectGroupMember,
+  resolveQualityGatesBoundMs,
   resolveQueueSettings,
   reversibilityOf,
   reviewRoundsAllowed,
@@ -418,6 +448,7 @@ import {
   runGateRun,
   runLaneSync,
   runObservationOf,
+  runMergeTransaction,
   runOpenSync,
   runStateApply,
   type SeatBindingCoverage,
@@ -433,6 +464,7 @@ import {
   selectProjectGroups,
   serializeHostIndexDocument,
   serializeIdentityMarker,
+  serializeQualityGatesRunRecord,
   spawnTitleFor,
   spendChangeOutboxGap,
   spendChangeOutboxGapIsEmpty,
@@ -468,6 +500,7 @@ import type {
 } from "@delivery-os/core/contracts";
 import {
   type AdapterContract,
+  BLOCKER_MAX_QUESTION_CHARS,
   BLOCKER_QUESTION_PAYLOAD_SCHEMA,
   type BlockerQuestionRecord,
   type BrandIdentity,
@@ -581,9 +614,10 @@ import {
   type ProviderSleep,
   type ProviderWorkItemRefResolution,
   type ProviderZoneFacts,
+  QUALITY_GATES_BOUND_CONFIG_KEY,
   QUALITY_GATES_GATE_SET,
+  QUALITY_GATES_RUNS_FILE_NAME,
   QUALITY_GATES_SCRIPT_NAME,
-  QUALITY_GATES_TIMEOUT_MS,
   QUEUE_DEFAULT_NEXT_ACTIONS,
   QUEUE_PARK_RECORD_KIND,
   QUEUE_REF_PATTERN,
@@ -620,9 +654,9 @@ import {
   VERIFY_GATES_BATTERY_DIRECTORY,
   VERIFY_GATES_BATTERY_GUARD_SCHEMA,
   VERIFY_GATES_BATTERY_STALE_MS,
-  type VerifyGatesBatteryInFlight,
   VERIFY_GATES_CI_RUN_LIMIT,
   VERIFY_GATES_INTEGRATION_BASE,
+  type VerifyGatesBatteryInFlight,
   type WorkflowFactSource,
   type WorkflowFactSourceMap,
   type WorkItem,
@@ -647,6 +681,7 @@ import {
   appendEconomicsRestartEvent,
   appendMergeGateVerification,
   appendMergeHeldLanding,
+  appendMergeLandingDecision,
   createDaemonLockPort,
   createNodeStateEdge,
   createStateStore,
@@ -660,7 +695,9 @@ import {
   readLoopRecords,
   readMergeGateVerifications,
   readMergeHeldLandings,
+  readMergeLandingDecisions,
   readMergeTransactions,
+  readMergeWaivers,
   readSpendLedger,
   restoreShard,
   rollbackSplit,
@@ -688,9 +725,9 @@ import type { ReposRuntimeRead } from "./commands/repos.js";
 import type { StepCommitOptions } from "./commands/step.js";
 import type { SyncCommandRuntime } from "./commands/sync.js";
 import {
+  VERIFY_GATES_CI_POLL_MS,
   type VerifyGatesBatteryGuard,
   type VerifyGatesBatteryGuardAcquisition,
-  VERIFY_GATES_CI_POLL_MS,
 } from "./commands/verify-gates.js";
 import { createDaemonCommandRuntime, resolveProjectDaemonSettings } from "./daemon-compose.js";
 import {
@@ -727,6 +764,8 @@ import {
   readLiveDeclaredScope,
   readRetroRegistryState,
   resolveAgentIdentity,
+  resolveSessionAttribution,
+  retroContextBundlePathsForRole,
   unknownProviderPeakZone,
 } from "./edge.js";
 import type { EntrypointComposer, EntrypointInvocationFact } from "./entrypoint.js";
@@ -1493,6 +1532,15 @@ export type ProductionCompositionFacts = {
    * no probe and no selection value.
    */
   readonly gitlabTransportSelection?: GitlabTransportSelection;
+  /**
+   * The composition-edge Jira MCP transport selection (GH-336 DEC-02). It is
+   * consumed only to render exactly one human diagnostic line when
+   * `prefer-mcp` degraded; it is never persisted and adds no readable surface.
+   * An absent fact is the declared third state: no probe runs and no selection
+   * value is supplied. No production caller constructs or wires a Jira client
+   * in this change.
+   */
+  readonly jiraTransportSelection?: JiraTransportSelection;
   /**
    * The injected CLI child runner. Production omits it (the adapter's bounded
    * `execFile` default applies); tests inject a recording runner so composition
@@ -2958,6 +3006,43 @@ export const resolveGitlabCompositionTransportSelection = async (
   return resolveGitlabTransportSelection({ policy, probe });
 };
 
+/**
+ * The composition-edge Jira MCP transport facts (GH-336 DEC-02).
+ *
+ * Composition-edge helper only: no production caller constructs or wires a
+ * Jira client in this change and the launcher resolves only the GitHub
+ * transport selection.
+ */
+export type JiraCompositionTransportFacts = {
+  readonly policy?: JiraTransportPolicy;
+  readonly environment: Readonly<Record<string, string | undefined>>;
+  readonly instance: ExternalSystemInstance;
+  readonly credentials: CredentialPort;
+  readonly runner?: JiraChildRunner;
+  readonly timeoutMs?: number;
+};
+
+/**
+ * Resolve the Jira MCP transport selection at the composition edge (async).
+ *
+ * `api-only` never probes; `prefer-mcp` awaits exactly one bounded probe and
+ * degrades to the API transport with the probe refusal code.
+ */
+export const resolveJiraCompositionTransportSelection = async (
+  facts: JiraCompositionTransportFacts,
+): Promise<JiraTransportSelection> => {
+  const policy = facts.policy ?? "prefer-mcp";
+  if (policy === "api-only") return resolveJiraTransportSelection({ policy });
+  const probe = await probeJiraMcp({
+    ...(facts.runner === undefined ? {} : { runner: facts.runner }),
+    environment: facts.environment,
+    instance: facts.instance,
+    credentials: facts.credentials,
+    ...(facts.timeoutMs === undefined ? {} : { timeoutMs: facts.timeoutMs }),
+  });
+  return resolveJiraTransportSelection({ policy, probe });
+};
+
 /** One runner-log entry's date directory name (the runner writes `YYYY-MM-DD`). */
 const DATED_RUNNER_LOG_ENTRY = /^\d{4}-\d{2}-\d{2}$/u;
 
@@ -3591,6 +3676,249 @@ export const createProductionImpactFacts = (options: ProductionImpactFactsOption
   };
 };
 
+/** One open delivery-request fact the resident landing duty enumerates (GH-565 AC-13). */
+export type DaemonLandingOpenRequest = {
+  readonly sourceRef: string;
+  readonly sourceHeadSha?: string;
+};
+
+/**
+ * Enumerate at most `STATUS_SOURCE_ITEM_LIMIT` open delivery requests and run
+ * the landing pass for each request whose source branch maps to a change at
+ * folded state `pr` with a resolved 40-hex head (GH-565 AC-13, TC-13).
+ * Injected reads keep the enumeration testable without merge execution.
+ */
+export const enumerateDaemonLandingPass = async (input: {
+  readonly listOpenRequests: (
+    limit: number,
+  ) => Promise<
+    | { readonly ok: true; readonly value: { readonly items: readonly DaemonLandingOpenRequest[] } }
+    | { readonly ok: false; readonly code: string }
+  >;
+  readonly foldedStateOf: (changeRef: string) => string;
+  readonly runLandingPass: (
+    changeRef: string,
+    options?: { readonly headSha?: string },
+  ) => Promise<unknown>;
+}): Promise<
+  | { readonly ok: true; readonly evaluated: number; readonly results: readonly unknown[] }
+  | { readonly ok: false; readonly code: string }
+> => {
+  try {
+    const read = await input.listOpenRequests(STATUS_SOURCE_ITEM_LIMIT);
+    if (!read.ok) return { ok: false, code: read.code };
+    const refOfSource = (sourceRef: string): string | undefined => {
+      const match = /^[a-z][a-z0-9-]*\/([A-Z][A-Z0-9]*-\d+)\/.+$/u.exec(sourceRef);
+      if (match === null) return undefined;
+      const ref = match[1];
+      if (ref === undefined) return undefined;
+      return branchConvention(ref).test(sourceRef) ? ref : undefined;
+    };
+    const results: unknown[] = [];
+    for (const item of read.value.items.slice(0, STATUS_SOURCE_ITEM_LIMIT)) {
+      const changeRef = refOfSource(item.sourceRef);
+      if (changeRef === undefined) continue;
+      const head = item.sourceHeadSha;
+      if (typeof head !== "string" || !/^[0-9a-f]{40}$/iu.test(head)) continue;
+      if (input.foldedStateOf(changeRef) !== "pr") continue;
+      results.push(
+        (await input.runLandingPass(changeRef, { headSha: head })) ?? { outcome: "unavailable" },
+      );
+    }
+    return { ok: true, evaluated: results.length, results };
+  } catch {
+    return { ok: false, code: "state.unreadable" };
+  }
+};
+
+/** The mode for a newly created quality-gates run record file (umask-safe). */
+const QUALITY_GATES_RUNS_FILE_MODE = 0o600;
+
+/**
+ * Append one compact `delivery.quality-gates.run.v1` JSONL record to the
+ * host-local `<stateDirectory>/quality-gates-runs.jsonl` store with one atomic
+ * append write (GH-614 DEC-02, API-4). The call is one write with the append
+ * flag and no read-modify-write, so concurrent processes cannot interleave
+ * lines.
+ */
+export const appendQualityGatesRunRecord = (
+  stateDirectory: string,
+  record: {
+    readonly changeRef: string;
+    readonly elapsedMs: number;
+    readonly timedOut: boolean;
+    readonly verdict: "pass" | "fail";
+  },
+): void => {
+  mkdirSync(stateDirectory, { recursive: true, mode: 0o700 });
+  appendFileSync(
+    join(stateDirectory, QUALITY_GATES_RUNS_FILE_NAME),
+    serializeQualityGatesRunRecord(record),
+    { flag: "a", encoding: "utf8", mode: QUALITY_GATES_RUNS_FILE_MODE },
+  );
+};
+
+/** Shell syntax characters the direct (shell-less) spawner cannot reproduce. */
+const SHELL_SYNTAX_CHARACTERS: ReadonlySet<string> = new Set([
+  "|",
+  "&",
+  ";",
+  "<",
+  ">",
+  "(",
+  ")",
+  "$",
+  "`",
+  "*",
+  "?",
+  "[",
+  "]",
+  "{",
+  "}",
+  "~",
+  "#",
+  "!",
+  "\n",
+  "\r",
+]);
+
+/** Shell builtins and reserved words a direct executable spawn cannot run. */
+const SHELL_BUILTINS: ReadonlySet<string> = new Set([
+  ".",
+  "alias",
+  "bg",
+  "bind",
+  "break",
+  "builtin",
+  "caller",
+  "case",
+  "cd",
+  "command",
+  "compgen",
+  "complete",
+  "continue",
+  "declare",
+  "dirs",
+  "disown",
+  "do",
+  "done",
+  "elif",
+  "else",
+  "enable",
+  "esac",
+  "eval",
+  "exec",
+  "exit",
+  "export",
+  "fc",
+  "fg",
+  "fi",
+  "for",
+  "function",
+  "getopts",
+  "hash",
+  "help",
+  "history",
+  "if",
+  "in",
+  "jobs",
+  "let",
+  "local",
+  "logout",
+  "mapfile",
+  "popd",
+  "pushd",
+  "read",
+  "readarray",
+  "readonly",
+  "return",
+  "select",
+  "set",
+  "shift",
+  "shopt",
+  "source",
+  "suspend",
+  "then",
+  "time",
+  "times",
+  "trap",
+  "type",
+  "typeset",
+  "ulimit",
+  "umask",
+  "unalias",
+  "unset",
+  "until",
+  "wait",
+  "while",
+]);
+
+/**
+ * Split one declared flat step command into an executable and its arguments
+ * only when the direct spawner reproduces the shell command exactly. Shell
+ * syntax, expansions, globs, redirections, assignments and builtins yield no
+ * tokens so the declared chain falls back to one unchanged spawn.
+ */
+const commandTokensOf = (command: string): readonly string[] | undefined => {
+  if (command.length === 0 || command.includes("\\")) return undefined;
+  const tokens: string[] = [];
+  let current = "";
+  let quote: '"' | "'" | undefined;
+  let tokenStarted = false;
+  for (const character of command) {
+    if (quote !== undefined) {
+      if (character === quote) {
+        quote = undefined;
+        continue;
+      }
+      if (quote === '"' && (character === "$" || character === "`")) return undefined;
+      current += character;
+      tokenStarted = true;
+      continue;
+    }
+    if (character === '"' || character === "'") {
+      quote = character;
+      tokenStarted = true;
+      continue;
+    }
+    if (/\s/u.test(character)) {
+      if (tokenStarted) {
+        if (current.length === 0) return undefined;
+        tokens.push(current);
+        current = "";
+        tokenStarted = false;
+      }
+      continue;
+    }
+    if (SHELL_SYNTAX_CHARACTERS.has(character)) return undefined;
+    current += character;
+    tokenStarted = true;
+  }
+  if (quote !== undefined) return undefined;
+  if (tokenStarted) {
+    if (current.length === 0) return undefined;
+    tokens.push(current);
+  }
+  const executable = tokens[0];
+  if (executable === undefined) return undefined;
+  if (/^[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?\+?=/u.test(executable)) return undefined;
+  if (SHELL_BUILTINS.has(executable)) return undefined;
+  return tokens;
+};
+
+/**
+ * Split a flat `&&` scripts.check chain into its ordered declared step
+ * strings. A command with no `&&` chain, an empty segment, or a segment the
+ * direct spawner cannot reproduce yields no steps so the delivered
+ * single-spawn fallback runs unchanged (GH-614 API-4).
+ */
+const declaredAggregateStepsOf = (command: string): readonly string[] | undefined => {
+  const segments = command.split("&&").map((segment) => segment.trim());
+  if (segments.length < 2 || segments.some((segment) => segment.length === 0)) return undefined;
+  if (segments.some((segment) => commandTokensOf(segment) === undefined)) return undefined;
+  return segments;
+};
+
 const batteryMarkerErrorCode = (error: unknown): string => {
   if (isRecord(error)) {
     const code = error.code;
@@ -3801,6 +4129,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const gitlabSelectionDegradation = facts.gitlabTransportSelection?.degradation;
     if (gitlabSelectionDegradation !== undefined) {
       const selectionLine = `GitLab CLI transport unavailable (${gitlabSelectionDegradation.code}); using the API transport.`;
+      compositionNotices.push(selectionLine);
+      invocation?.onCompositionNotice?.(selectionLine);
+    }
+    const jiraSelectionDegradation = facts.jiraTransportSelection?.degradation;
+    if (jiraSelectionDegradation !== undefined) {
+      const selectionLine = `Jira MCP transport unavailable (${jiraSelectionDegradation.code}); using the API transport.`;
       compositionNotices.push(selectionLine);
       invocation?.onCompositionNotice?.(selectionLine);
     }
@@ -4343,6 +4677,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      */
     const daemonDirectory = stateDirectory;
     const daemonConfiguration = readDaemonConfiguration(daemonDirectory);
+    let runDaemonLandingDuty: (() => Promise<unknown>) | undefined;
     const daemonRuntime = ((): DaemonCommandRuntime => {
       if (daemonConfiguration === undefined) {
         return unavailableDaemonRuntime();
@@ -4401,6 +4736,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         newLockToken: () => globalThis.crypto.randomUUID(),
         newInstanceId: () => globalThis.crypto.randomUUID(),
         nowIso,
+        landingPass: async () =>
+          runDaemonLandingDuty === undefined ? { ok: true } : await runDaemonLandingDuty(),
       });
       // With no absolute `XDG_CONFIG_HOME` and no home the user configuration
       // root is unresolvable: `install` AND `uninstall` refuse with
@@ -6183,7 +6520,24 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const read = await client.readWorkflowRunEvidence(sha, MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT, {
           failingChecks: options.failingChecks,
         });
-        return read.ok ? { ok: true, value: read.value } : { ok: false, code: read.code };
+        if (read.ok) return { ok: true, value: read.value };
+        // A provider without an Actions runs read (404) contributes no workflow-run
+        // evidence; the check-run page remains the decisive red/green fact.
+        if (read.code === "provider.not-found") {
+          return {
+            ok: true,
+            value: {
+              runs: [],
+              workflowStartFailed: false,
+              startupFailureWorkflows: [],
+              rerunPassedChecks: [],
+              pageItemCount: 0,
+              truncated: false,
+              requestsUsed: 1,
+            },
+          };
+        }
+        return { ok: false, code: read.code };
       },
     });
 
@@ -6231,6 +6585,525 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       serializeHeldLandingEvaluation(heldLandingSerializationKey(changeRef), () =>
         runHeldLandingEvaluationUnserialized(changeRef, options),
       );
+
+    /** The resolved `landing.engine-owned` policy boolean (absent resolves false). */
+    const landingEngineOwnedNow = (): boolean => {
+      const configuration = mergeConfiguration();
+      if (!configuration.ok) return false;
+      const landing = configuration.values.landing;
+      const raw =
+        typeof landing === "object" && landing !== null && !Array.isArray(landing)
+          ? (landing as Record<string, unknown>)["engine-owned"]
+          : undefined;
+      return raw === true;
+    };
+
+    /** The per-change landing-pass serialization key over the store identity. */
+    const landingSerializationKey = (changeRef: string): string => {
+      const identity = (
+        store as {
+          readonly identity?: { readonly stateDirectory?: string; readonly workspaceId?: string };
+        }
+      ).identity;
+      return `landing:${identity?.stateDirectory ?? "-"}:${identity?.workspaceId ?? "-"}:${changeRef}`;
+    };
+
+    /** Resolve the resolved head from the bounded open-request read. */
+    const landingHeadFromOpenRequest = async (changeRef: string): Promise<LandingHeadRead> => {
+      const open = await readHeldLandingOpenRequests();
+      if (!open.ok) return { ok: false, ...(open.code === undefined ? {} : { code: open.code }) };
+      const pattern = branchConvention(changeRef);
+      const own = open.items.find(
+        (item): item is typeof item =>
+          typeof item.sourceRef === "string" && pattern.test(item.sourceRef),
+      );
+      const head = own?.sourceHeadSha;
+      if (typeof head === "string" && /^[0-9a-f]{40}$/iu.test(head)) {
+        return { ok: true, headSha: head };
+      }
+      return { ok: true };
+    };
+
+    /** The delivered merge dry-run verdict evaluation under the resolved gate set. */
+    const landingVerdictFor = async (input: {
+      readonly changeRef: string;
+      readonly headSha: string;
+      readonly nowIso: string;
+      readonly nowMs: number;
+    }): Promise<LandingVerdictFact> => {
+      try {
+        const configRead = merge.readConfig(input.changeRef);
+        if (!configRead.ok) {
+          return { ok: false, code: configRead.code };
+        }
+        const gateSet = {
+          schemaVersion: configRead.config.gateSet.schemaVersion,
+          ids: [...configRead.config.gateSet.ids],
+        };
+        const outcome = await runMergeTransaction({
+          changeRef: input.changeRef,
+          dryRun: true,
+          reland: false,
+          waiverDeclarations: [],
+          config: configRead.config,
+          ports: merge.createPorts(input.changeRef),
+        });
+        if (outcome.kind === "dry-run") {
+          const report = outcome.report;
+          return {
+            ok: true,
+            ready: report.result === "verified",
+            result: report.result,
+            verifiedAt: input.nowIso,
+            headSha: report.headSha.length > 0 ? report.headSha : input.headSha,
+            gateSet,
+          };
+        }
+        if (outcome.kind === "refused") {
+          const failure = outcome.failure;
+          if (
+            failure.code === "merge.state-unverified" ||
+            failure.code === "config.credential.missing" ||
+            failure.code === "provider.auth.rejected" ||
+            failure.code === "provider.outage"
+          ) {
+            return { ok: false, code: failure.code };
+          }
+          const failingGateIds =
+            failure.evidence.gateId === undefined ? [] : [failure.evidence.gateId];
+          const failingGateReasons =
+            failure.evidence.detail === undefined ? [failure.code] : [failure.evidence.detail];
+          return {
+            ok: true,
+            ready: false,
+            result: failure.code,
+            verifiedAt: input.nowIso,
+            headSha: input.headSha,
+            gateSet,
+            refusalCode: failure.code,
+            ...(failingGateIds.length === 0 ? {} : { failingGateIds }),
+            ...(failingGateReasons.length === 0 ? {} : { failingGateReasons }),
+          };
+        }
+        return { ok: false, code: "merge.state-unverified" };
+      } catch {
+        return { ok: false, code: "state.unreadable" };
+      }
+    };
+
+    /** The delivered CI-green evaluation at the resolved head. */
+    const landingCiFor = async (input: {
+      readonly changeRef: string;
+      readonly headSha: string;
+    }): Promise<LandingCiFact> => {
+      try {
+        const page = await client.readPipelineRun(input.headSha, VERIFY_GATES_CI_RUN_LIMIT);
+        if (!page.ok) return { ok: false, code: page.code };
+        const workflow = await mergeCiWorkflow();
+        const evaluated = evaluateHeadCi(
+          { items: page.value.items, pageItemCount: page.value.pageItemCount },
+          {
+            ...(workflow.outcome === "read" && workflow.names.length > 0
+              ? { expectedJobs: workflow.names }
+              : {}),
+            ...(page.value.pageItemCount >= VERIFY_GATES_CI_RUN_LIMIT ? { truncated: true } : {}),
+          },
+        );
+        const failingChecks = page.value.items
+          .flatMap((run) => run.jobs)
+          .filter((job) => job.jobState === "failed")
+          .map((job) => job.jobName);
+        const green = evaluated.verdict === "pass";
+        return {
+          ok: true,
+          green,
+          ...(green
+            ? {}
+            : {
+                failingChecks:
+                  failingChecks.length > 0 ? failingChecks : [String(evaluated.reason)],
+              }),
+          reason: String(evaluated.reason),
+        };
+      } catch {
+        return { ok: false, code: "state.unreadable" };
+      }
+    };
+
+    /** The delivered finding projection at the change. */
+    const landingFindingsFor = (changeRef: string): LandingFindingsFact => {
+      const events = readChangeEvents(changeRef);
+      if (!events.ok) return { ok: false, code: events.code };
+      const folded = foldFindings(events.events);
+      return {
+        ok: true,
+        findings: folded.map((finding) => ({ id: finding.id, status: finding.status })),
+      };
+    };
+
+    /** The open-owner-gate source facts over the open-items store, add-ons, labels and waivers. */
+    const landingOwnerGatesFor = async (changeRef: string): Promise<LandingOwnerGateFacts> => {
+      try {
+        const contract = contractRead(changeRef);
+        if (!contract.ok) return { ok: false };
+        const activeFlags = contract.document.flags.active;
+        let signedFlags: readonly string[] = [];
+        let touchesMap = false;
+        if (activeFlags.length > 0) {
+          const addOnInputs = await ownerAddOnInputsOf(changeRef);
+          if (addOnInputs === undefined) return { ok: false };
+          signedFlags = addOnInputs.signedFlags;
+          touchesMap = addOnInputs.touchesMap;
+        }
+        const located = contractStore.resolve(changeRef);
+        if (!located.ok) return { ok: false };
+        let openItemsOwnerGate = false;
+        const file = `${located.folder}/chg-${changeRef}-open-items.yaml`;
+        if (existsSync(file)) {
+          const parsed = parseOpenItemsValue(decodeChangeDocument(readFileSync(file, "utf8")));
+          if (!parsed.ok) return { ok: false };
+          openItemsOwnerGate = parsed.document.questions.some(
+            (item) =>
+              item.default === undefined && item.expires === undefined && item.answer === undefined,
+          );
+        }
+        const workItem = await mergeWorkItem(changeRef);
+        if (!workItem.ok) return { ok: false };
+        const configRead = merge.readConfig(changeRef);
+        if (!configRead.ok) return { ok: false };
+        const waivers = readMergeWaivers(store, changeRef);
+        if (!waivers.ok) return { ok: false };
+        const newestWaiver = waivers.records
+          .filter((record) => record.gateId === "owner-gate")
+          .at(-1);
+        let waiver: LandingOwnerGateWaiverFact | undefined;
+        if (newestWaiver !== undefined) {
+          const entry =
+            configRead.config.gateSet.enforcedMergeEntries.find(
+              (candidate) => candidate.id === "owner-gate",
+            ) ??
+            configRead.config.gateSet.mergeEntries.find(
+              (candidate) => candidate.id === "owner-gate",
+            );
+          const verdict = authorizeMergeWaiver({
+            declaration: {
+              gateId: "owner-gate",
+              authorizer: newestWaiver.authorizer,
+              ...(newestWaiver.reason === undefined ? {} : { reason: newestWaiver.reason }),
+            },
+            changeRef,
+            entry,
+            policy: configRead.config.policy,
+            ownerPrincipal: configRead.config.ownerPrincipal,
+            authorizedAt: nowIso(),
+          });
+          waiver = {
+            gateId: newestWaiver.gateId,
+            authorizer: newestWaiver.authorizer,
+            authorized: verdict.ok,
+            ...(newestWaiver.authorizedAt === undefined
+              ? {}
+              : { authorizedAt: newestWaiver.authorizedAt }),
+            ...(newestWaiver.reason === undefined ? {} : { reason: newestWaiver.reason }),
+          };
+        }
+        return {
+          ok: true,
+          openItemsOwnerGate,
+          activeFlags,
+          signedFlags,
+          touchesMap,
+          trackerLabels: workItem.item.labels,
+          ...(waiver === undefined ? {} : { waiver }),
+        };
+      } catch {
+        return { ok: false };
+      }
+    };
+
+    /** Append the deterministic landing wake question once; an existing id is success. */
+    const appendLandingWakeQuestionOnce = (
+      question: BlockerQuestionRecord,
+    ): LandingAppendResult => {
+      try {
+        const current = readBlockerLedger(store);
+        if (!current.ok) return { ok: false, code: current.error.code };
+        if (current.value.questions.some((entry) => entry.id === question.id)) {
+          return { ok: true };
+        }
+        const appended = appendBlockerQuestion(store, {
+          record: question,
+          fenceToken: newFenceToken(),
+          current: current.value,
+        });
+        if (appended.ok) return { ok: true };
+        const again = readBlockerLedger(store);
+        if (again.ok && again.value.questions.some((entry) => entry.id === question.id)) {
+          return { ok: true };
+        }
+        return { ok: false, code: appended.error.code };
+      } catch {
+        return { ok: false, code: "state.unreadable" };
+      }
+    };
+
+    /** The bounded gate-wake question, brief and verification payload for one change/head. */
+    const landingGateWakeFor = (wakeInput: {
+      readonly changeRef: string;
+      readonly headSha: string;
+      readonly nowIso: string;
+      readonly classification: LandingClassification & { readonly kind: "classified" };
+    }): {
+      readonly question: BlockerQuestionRecord;
+      readonly wake: import("@delivery-os/core/contracts").MergeLandingWake;
+    } => {
+      const questionId = landingWakeQuestionId(wakeInput.changeRef, wakeInput.headSha);
+      const rawQuestion = `Owner gate open for ${wakeInput.changeRef}: choose sign, waive with recorded reason, or bounce?`;
+      const question =
+        Array.from(rawQuestion).length <= BLOCKER_MAX_QUESTION_CHARS
+          ? rawQuestion
+          : `${Array.from(rawQuestion)
+              .slice(0, BLOCKER_MAX_QUESTION_CHARS - 1)
+              .join("")}…`;
+      const rawBrief = `${wakeInput.changeRef} is at pr with an open owner gate; the engine never lands a gate change. Choose sign the owner gate, waive with recorded reason, or bounce with resume prompt.`;
+      const brief =
+        Array.from(rawBrief).length <= LANDING_WAKE_BRIEF_MAX_CHARS
+          ? rawBrief
+          : `${Array.from(rawBrief)
+              .slice(0, LANDING_WAKE_BRIEF_MAX_CHARS - 1)
+              .join("")}…`;
+      const sources =
+        wakeInput.classification.ownerGates.length === 0
+          ? "owner-gate"
+          : wakeInput.classification.ownerGates.join(",");
+      const failingGateIds = wakeInput.classification.failingGateIds;
+      const failingGateReasons = wakeInput.classification.failingGateReasons;
+      const failingGates = failingGateIds.map((gateId, index) => {
+        const reason = failingGateReasons[index];
+        return reason === undefined || reason.length === 0 ? gateId : `${gateId}:${reason}`;
+      });
+      const rawVerification = `head=${wakeInput.headSha.slice(0, 12)} verifiedAt=${wakeInput.classification.verdict.verifiedAt} gateSet=${wakeInput.classification.verdict.gateSet.schemaVersion} ids=${wakeInput.classification.verdict.gateSet.ids.join(",")} result=${wakeInput.classification.verdict.result} failing=${failingGates.join(",")} owner-gate=${sources}`;
+      const verification =
+        Array.from(rawVerification).length <= LANDING_WAKE_VERIFICATION_MAX_CHARS
+          ? rawVerification
+          : `${Array.from(rawVerification)
+              .slice(0, LANDING_WAKE_VERIFICATION_MAX_CHARS - 1)
+              .join("")}…`;
+      return {
+        question: {
+          schemaId: BLOCKER_QUESTION_PAYLOAD_SCHEMA,
+          id: questionId,
+          type: "decision-needed",
+          audience: "owner",
+          lane: wakeInput.changeRef,
+          ref: wakeInput.changeRef,
+          question,
+          options: [...LANDING_WAKE_QUESTION_OPTIONS],
+          askedAt: wakeInput.nowIso,
+        },
+        wake: { questionId, wokenAt: wakeInput.nowIso, brief, verification },
+      };
+    };
+
+    /** The bounded failure outcome text for an unfinished landing decision. */
+    const landingFailureOutcomeOf = (failure: {
+      readonly evidence: {
+        readonly requestState?: string;
+        readonly detail?: string;
+      };
+    }): string => {
+      const candidate = failure.evidence.requestState ?? failure.evidence.detail;
+      return typeof candidate === "string" && candidate.length > 0 ? candidate : "refused";
+    };
+
+    /** Run the flag-on landing action for one classification. */
+    const performLandingAction = async (actionInput: {
+      readonly changeRef: string;
+      readonly headSha: string;
+      readonly nowIso: string;
+      readonly nowMs: number;
+      readonly classification: LandingClassification;
+      readonly engineOwned: boolean;
+    }): Promise<LandingActionOutcome> => {
+      if (!actionInput.engineOwned || actionInput.classification.kind !== "classified") {
+        return { applied: false, engineOwned: actionInput.engineOwned };
+      }
+      const { classification } = actionInput;
+      if (classification.class === "held") {
+        return { applied: false, engineOwned: true };
+      }
+      if (classification.class === "gate") {
+        const built = landingGateWakeFor({
+          changeRef: actionInput.changeRef,
+          headSha: actionInput.headSha,
+          nowIso: actionInput.nowIso,
+          classification,
+        });
+        const appended = appendLandingWakeQuestionOnce(built.question);
+        if (!appended.ok) {
+          const failureCode = appended.code ?? "merge.landing-wake-append-failed";
+          return {
+            applied: false,
+            engineOwned: true,
+            failure: { code: failureCode, outcome: "wake-append-failed" },
+            reportedCode: failureCode,
+            reportedOutcome: "wake-append-failed",
+          };
+        }
+        return { applied: false, engineOwned: true, wake: built.wake };
+      }
+      // Ready / land only; a gate or held classification never reaches the transaction.
+      if (classification.class !== "ready" || classification.action !== "land") {
+        return { applied: false, engineOwned: true };
+      }
+      try {
+        const configRead = merge.readConfig(actionInput.changeRef);
+        if (!configRead.ok) {
+          return {
+            applied: false,
+            engineOwned: true,
+            failure: { code: configRead.code, outcome: "config-refused" },
+            reportedCode: configRead.code,
+            reportedOutcome: "config-refused",
+          };
+        }
+        const run = () =>
+          runMergeTransaction({
+            changeRef: actionInput.changeRef,
+            dryRun: false,
+            reland: false,
+            waiverDeclarations: [],
+            config: configRead.config,
+            ports: merge.createPorts(actionInput.changeRef),
+          });
+        const outcome = merge.runSerialized
+          ? await merge.runSerialized(actionInput.changeRef, run)
+          : await run();
+        if (outcome.kind === "merged") {
+          merge.releasePeakParks?.(actionInput.changeRef);
+          return {
+            applied: true,
+            engineOwned: true,
+            landing: {
+              transactionKey: `merge.transaction:${actionInput.changeRef}`,
+              ...(outcome.report.squashSha.length === 0
+                ? {}
+                : { squashSha: outcome.report.squashSha }),
+            },
+          };
+        }
+        if (outcome.kind === "refused") {
+          const outcomeText = landingFailureOutcomeOf(outcome.failure);
+          return {
+            applied: false,
+            engineOwned: true,
+            failure: { code: outcome.failure.code, outcome: outcomeText },
+            reportedCode: outcome.failure.code,
+            reportedOutcome: outcomeText,
+          };
+        }
+        return {
+          applied: false,
+          engineOwned: true,
+          failure: { code: "merge.landing-unverified", outcome: "dry-run" },
+          reportedCode: "merge.landing-unverified",
+          reportedOutcome: "dry-run",
+        };
+      } catch {
+        return {
+          applied: false,
+          engineOwned: true,
+          failure: { code: "merge.transaction-aborted", outcome: "unexpected" },
+          reportedCode: "merge.transaction-aborted",
+          reportedOutcome: "unexpected",
+        };
+      }
+    };
+
+    /** The verified landing-decision read for one change. */
+    const readLandingDecisionsPort = (changeRef: string): LandingDecisionRecordsRead => {
+      const read = readMergeLandingDecisions(store, changeRef);
+      return read.ok ? { ok: true, records: read.records } : { ok: false, code: read.code };
+    };
+
+    /** The fenced landing-decision append. */
+    const appendLandingDecisionPort = (
+      record: import("@delivery-os/core/contracts").MergeLandingDecisionRecord,
+    ): LandingAppendResult => {
+      const appended = appendMergeLandingDecision(store, {
+        record,
+        fenceToken: newFenceToken(),
+      });
+      return appended.ok ? { ok: true } : { ok: false, code: appended.error.code };
+    };
+
+    /** One non-gating landing pass; any fault yields undefined. */
+    const runLandingPass = async (
+      changeRef: string,
+      options?: { readonly headSha?: string },
+    ): Promise<unknown> => {
+      try {
+        return await evaluateMergeLanding(
+          {
+            changeRef,
+            nowMs: nowMs(),
+            nowIso: nowIso(),
+            ...(options?.headSha === undefined ? {} : { headSha: options.headSha }),
+          },
+          {
+            readWorkflowState: () => foldedStateOf(changeRef),
+            readConfig: () => {
+              const configRead = merge.readConfig(changeRef);
+              if (!configRead.ok) return { ok: false, code: configRead.code };
+              return {
+                ok: true,
+                engineOwned: landingEngineOwnedNow(),
+                gateSet: {
+                  schemaVersion: configRead.config.gateSet.schemaVersion,
+                  ids: [...configRead.config.gateSet.ids],
+                },
+              };
+            },
+            readHead: landingHeadFromOpenRequest,
+            readVerdict: landingVerdictFor,
+            readCi: landingCiFor,
+            readFindings: landingFindingsFor,
+            readOwnerGates: landingOwnerGatesFor,
+            readLandingDecisions: readLandingDecisionsPort,
+            appendLandingDecision: appendLandingDecisionPort,
+            appendWakeQuestion: appendLandingWakeQuestionOnce,
+            performAction: performLandingAction,
+            serializationKey: landingSerializationKey,
+          },
+        );
+      } catch {
+        return undefined;
+      }
+    };
+
+    /** Bounded warning disclosure for an unfinished engine-owned landing. */
+    const landingWarningsOf = (result: unknown): readonly string[] => {
+      const failure = (
+        result as
+          | {
+              readonly record?: {
+                readonly failure?: { readonly code?: string; readonly outcome?: string };
+              };
+            }
+          | undefined
+      )?.record?.failure;
+      if (failure?.code === undefined) return [];
+      const outcome = failure.outcome ?? "unfinished";
+      return [`landing.engine-owned: outcome=failed; condition=${failure.code}; state=${outcome}`];
+    };
+
+    /** The resident-daemon landing duty: bounded open-request enumeration, folded pr only. */
+    runDaemonLandingDuty = () =>
+      enumerateDaemonLandingPass({
+        listOpenRequests: (limit) => client.listDeliveryRequests(limit),
+        foldedStateOf,
+        runLandingPass,
+      });
 
     /**
      * The PR-tail push bounded observation and budget wait (GH-568 API-07):
@@ -6319,8 +7192,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       nowMs,
       readSuiteMap,
       readShape: workflowShapeOf,
-      afterBatteryEvaluation: async ({ changeRef }) => {
+      afterBatteryEvaluation: async ({ changeRef, headSha }) => {
         await runHeldLandingEvaluation(changeRef);
+        const landed = await runLandingPass(
+          changeRef,
+          /^[0-9a-f]{40}$/iu.test(headSha) ? { headSha } : undefined,
+        );
+        return landingWarningsOf(landed);
       },
       batteryGuard: createVerifyGatesBatteryGuard({
         projectRoot: roots.projectRoot,
@@ -6370,18 +7248,119 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               detail: `package.json scripts.${QUALITY_GATES_SCRIPT_NAME} is absent`,
             };
           }
-          return { ok: true as const, file: "bun", args: ["run", QUALITY_GATES_SCRIPT_NAME], cwd };
+          const steps = declaredAggregateStepsOf(command);
+          return {
+            ok: true as const,
+            file: "bun",
+            args: ["run", QUALITY_GATES_SCRIPT_NAME],
+            cwd,
+            ...(steps === undefined ? {} : { steps }),
+          };
         },
-        runAggregate: async (command) => {
+        readBound: () => {
+          let recordedDurationsMs: number[] = [];
+          try {
+            recordedDurationsMs = parseQualityGatesRunDurations(
+              readFileSync(join(stateDirectory, QUALITY_GATES_RUNS_FILE_NAME), "utf8"),
+            );
+          } catch {
+            recordedDurationsMs = [];
+          }
+          const boundField = QUALITY_GATES_BOUND_CONFIG_KEY.replace(/^verify\./u, "");
+          let configured: unknown = verifyConfigurationNode(boundField);
+          if (configured === undefined) {
+            const { acquired } = projectConfigurationOnce;
+            if (acquired.ok) {
+              for (const source of [...acquired.sources].reverse()) {
+                if (source.layer === "defaults") continue;
+                const verify = source.values.verify;
+                if (isRecord(verify) && Object.hasOwn(verify, boundField)) {
+                  configured = verify[boundField];
+                  break;
+                }
+              }
+            }
+          }
+          return resolveQualityGatesBoundMs({
+            ...(configured === undefined ? {} : { configured }),
+            recordedDurationsMs,
+          });
+        },
+        recordRun: (record) => {
+          try {
+            appendQualityGatesRunRecord(stateDirectory, record);
+          } catch {
+            // The host-local run record is non-gating (GH-614 DEC-02).
+          }
+        },
+        runAggregate: async (command, options) => {
           const environment: Record<string, string> = {};
           for (const [key, value] of Object.entries(facts.environment)) {
             if (typeof value === "string") environment[key] = value;
           }
-          return harnessSpawnRunner(command.file, [...command.args], {
-            cwd: command.cwd,
-            env: environment,
-            timeout: QUALITY_GATES_TIMEOUT_MS,
-          });
+          const runSingle = () =>
+            harnessSpawnRunner(command.file, [...command.args], {
+              cwd: command.cwd,
+              env: environment,
+              timeout: options.timeoutMs,
+            });
+          if (command.steps === undefined || command.steps.length === 0) {
+            return runSingle();
+          }
+          const parsedSteps: {
+            readonly step: string;
+            readonly file: string;
+            readonly args: readonly string[];
+          }[] = [];
+          for (const step of command.steps) {
+            const tokens = commandTokensOf(step);
+            const file = tokens?.[0];
+            if (tokens === undefined || file === undefined) return runSingle();
+            parsedSteps.push({ step, file, args: tokens.slice(1) });
+          }
+          const startedAt = nowMs();
+          const stdoutParts: string[] = [];
+          const stderrParts: string[] = [];
+          const finishedSteps: {
+            readonly step: string;
+            readonly verdict: "pass" | "fail";
+          }[] = [];
+          let status = 0;
+          let timedOut = false;
+          for (const step of parsedSteps) {
+            const elapsedMs = Math.max(0, Math.trunc(nowMs() - startedAt));
+            const remainingMs = options.timeoutMs - elapsedMs;
+            if (remainingMs <= 0) {
+              timedOut = true;
+              status = 1;
+              break;
+            }
+            const result = await harnessSpawnRunner(step.file, [...step.args], {
+              cwd: command.cwd,
+              env: environment,
+              timeout: remainingMs,
+            });
+            stdoutParts.push(result.stdout);
+            stderrParts.push(result.stderr);
+            if (result.timedOut) {
+              timedOut = true;
+              status = result.status;
+              break;
+            }
+            if (result.status !== 0) {
+              status = result.status;
+              finishedSteps.push({ step: step.step, verdict: "fail" });
+              break;
+            }
+            finishedSteps.push({ step: step.step, verdict: "pass" });
+          }
+          return {
+            stdout: stdoutParts.join(""),
+            stderr: stderrParts.join(""),
+            status,
+            timedOut,
+            finishedSteps,
+          };
         },
         readLocalSuites: () => {
           const map = readSuiteMap();
@@ -6959,6 +7938,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       ...(mergeRuntimeBase.runSerialized === undefined
         ? {}
         : { runSerialized: mergeRuntimeBase.runSerialized }),
+      afterMergeOutcome: async (
+        changeRef: string,
+        outcome: { readonly dryRun: boolean },
+      ): Promise<readonly string[]> => {
+        if (outcome.dryRun) return [];
+        const landed = await runLandingPass(changeRef);
+        return landingWarningsOf(landed);
+      },
       readConfig: (changeRef: string) => {
         const configuration = mergeConfiguration();
         if (!configuration.ok) {
@@ -11335,14 +12322,19 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           },
           { ref: changeRef },
         );
+        let landingWarnings: readonly string[] = [];
         if (result.kind === "answered" && result.data.lanePush.verdict === "pushed") {
           try {
             await observeHeldLandingAfterPush(changeRef, result.data.lanePush.head);
+            const landed = await runLandingPass(changeRef, {
+              headSha: result.data.lanePush.head,
+            });
+            landingWarnings = landingWarningsOf(landed);
           } catch {
             // The PR-tail bounded observation is non-gating on the push verdict.
           }
         }
-        return result;
+        return landingWarnings.length === 0 ? result : { ...result, warnings: landingWarnings };
       },
     };
 
@@ -12996,7 +13988,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * (GH-517 API-4, API-6, DEC-04). An unreadable base, diff or map is absent,
      * never a fabricated clear.
      */
-    const ownerAddOnReportOf = async (ref: string): Promise<OwnerAddOnReport | undefined> => {
+    const ownerAddOnInputsOf = async (
+      ref: string,
+    ): Promise<
+      | {
+          readonly activeFlags: ContractDocument["flags"]["active"];
+          readonly signedFlags: readonly string[];
+          readonly touchesMap: boolean;
+        }
+      | undefined
+    > => {
       const read = contractRead(ref);
       if (!read.ok) return undefined;
       const base = await mergeBaseOf();
@@ -13009,11 +14010,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         revision.revision.map === undefined
           ? false
           : protectedTouches(revision.revision.map, changed).length > 0;
-      return ownerAddOnsOf({
+      return {
         activeFlags: read.document.flags.active,
-        state: foldedStateOf(ref),
         signedFlags: signedFlagsOf(ref),
         touchesMap,
+      };
+    };
+    const ownerAddOnReportOf = async (ref: string): Promise<OwnerAddOnReport | undefined> => {
+      const inputs = await ownerAddOnInputsOf(ref);
+      if (inputs === undefined) return undefined;
+      return ownerAddOnsOf({
+        activeFlags: inputs.activeFlags,
+        state: foldedStateOf(ref),
+        signedFlags: inputs.signedFlags,
+        touchesMap: inputs.touchesMap,
       });
     };
     const changeBriefRuntime: import("./commands/brief.js").ChangeBriefRuntime = {
@@ -14118,6 +15128,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       compaction: compactionBoundarySeam,
       afterPrCompletion: async (changeRef) => {
         await runHeldLandingEvaluation(changeRef);
+        const landed = await runLandingPass(changeRef);
+        return landingWarningsOf(landed);
       },
     };
     const reviewRuntime: import("./commands/review.js").ReviewCommandRuntime = {
@@ -14967,6 +15979,65 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         newActionId: () => globalThis.crypto.randomUUID(),
         newClosureId: () => globalThis.crypto.randomUUID(),
         newFenceToken,
+        readContext: (changeRef) => {
+          const resolution = resolveProductionHarnessSettings();
+          if (!resolution.ok) {
+            return {
+              ok: false as const,
+              error: {
+                kind: "input" as const,
+                code: "input.value.rejected" as const,
+                consequence: "not_landed" as const,
+                summary: `harness configuration rejected (${resolution.code})`,
+              },
+            };
+          }
+          const settings = resolution.settings;
+          const attribution = resolveSessionAttribution(store, changeRef, settings.kind);
+          const harnesses = new Set<HarnessKind>();
+          for (const sessionId of attribution.heldSessionIds) {
+            harnesses.add(attribution.harnessKinds[sessionId] ?? settings.kind);
+          }
+          if (harnesses.size === 0) harnesses.add(settings.kind);
+          const sessions: import("@delivery-os/core/contracts").RetroContextSessionTrace[] = [];
+          const absences: import("@delivery-os/core/contracts").RetroContextAbsence[] = [];
+          for (const kind of [...harnesses].sort()) {
+            const heldSessionIds = attribution.heldSessionIds.filter(
+              (sessionId) => (attribution.harnessKinds[sessionId] ?? settings.kind) === kind,
+            );
+            const capture =
+              kind === "claude-code"
+                ? createClaudeContextTraceExtractor({
+                    directory: settings.claudeCodeSessionDirectory,
+                    reader: createNodeFileReader(),
+                    now: nowIso,
+                    workspaceRoot: checkoutRoot,
+                  }).extract({ heldSessionIds })
+                : createOpencodeContextTraceExtractor({
+                    opener: createBunSqliteStoreOpener(),
+                    storePath: settings.opencodeDatabasePath,
+                    now: nowIso,
+                    workspaceRoot: checkoutRoot,
+                  }).extract({ heldSessionIds });
+            sessions.push(...capture.sessions.map((session) => ({ ...session, harness: kind })));
+            if (capture.absence !== undefined) {
+              absences.push({ ...capture.absence, harness: kind });
+            }
+          }
+          return {
+            ok: true as const,
+            value: { sessions, absences, bindings: attribution.bindings },
+          };
+        },
+        readContextBundlePaths: (changeRef, role) => {
+          const read = contractRead(changeRef);
+          return read.ok ? retroContextBundlePathsForRole(read.document, role) : undefined;
+        },
+        redact: (text) =>
+          replaceRegisteredCredentials(text, [
+            ...(registeredSecrets ?? []),
+            ...secretRegistry.values(),
+          ]),
       },
       ceremony: {
         store,

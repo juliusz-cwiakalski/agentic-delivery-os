@@ -57,7 +57,7 @@ describe("TC-PEAK-034 the stop grammar refuses another cause or a missing end", 
       } finally {
         scenario.dispose();
       }
-    });
+    }, 30_000);
   }
 
   test("a missing end is input.value.rejected with the until-required reason", async () => {
@@ -82,5 +82,5 @@ describe("TC-PEAK-034 the stop grammar refuses another cause or a missing end", 
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

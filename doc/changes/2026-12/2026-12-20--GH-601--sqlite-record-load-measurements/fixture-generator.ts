@@ -3,7 +3,7 @@
  *
  * Discovery artifact only: lives in the change folder, never imported by
  * product code. Builds one group store and 30 change stores with deterministic
- * payloads from a seed. The delivered 63-kind routing vocabulary is mirrored
+ * payloads from a seed. The delivered 64-kind routing vocabulary is mirrored
  * from packages/core/src/contracts/state-shard.ts and the 64 KiB / 16 KiB /
  * 256 KiB payload caps from the contracts (VFACT-02, VFACT-03).
  *
@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
-/** The 15 delivered change-shard record kinds (read-only mirror of VFACT-02). */
+/** The 16 delivered change-shard record kinds (read-only mirror of VFACT-02). */
 export const CHANGE_SHARD_KINDS = [
   "phase.transition",
   "blocker.question",
@@ -24,6 +24,7 @@ export const CHANGE_SHARD_KINDS = [
   "merge.waiver",
   "merge.transaction",
   "merge.held-landing",
+  "merge.landing-decision",
   "closeout.operation",
   "economics.restart",
   "economics.budget-exhaustion",
@@ -146,6 +147,7 @@ export const KIND_PROFILE: Readonly<Record<string, SizeProfileName>> = {
   "merge.waiver": "large64",
   "merge.transaction": "merge256",
   "merge.held-landing": "merge256",
+  "merge.landing-decision": "medium",
   "closeout.operation": "large64",
   "economics.restart": "tiny",
   "economics.budget-exhaustion": "small",
@@ -262,6 +264,7 @@ export const CHANGE_KIND_WEIGHTS: Readonly<Record<string, number>> = {
   "merge.waiver": 10,
   "merge.transaction": 30,
   "merge.held-landing": 12,
+  "merge.landing-decision": 15,
   "closeout.operation": 15,
   "economics.restart": 20,
   "economics.budget-exhaustion": 8,
@@ -601,6 +604,8 @@ const keyForChange = (kind: string, ref: string, recordIndex: number): string =>
       return `merge.transaction:${recordIndex}:${ref}`;
     case "merge.held-landing":
       return `merge.held-landing:${recordIndex}:${ref}`;
+    case "merge.landing-decision":
+      return `merge.landing-decision:${recordIndex}:${ref}`;
     case "closeout.operation":
       return `closeout.operations:${recordIndex}:${ref}`;
     case "economics.restart":

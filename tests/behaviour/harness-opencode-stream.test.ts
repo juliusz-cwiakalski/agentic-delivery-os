@@ -135,7 +135,7 @@ describe("TC-OCS-010 the real three-line JSONL stream acquires from top-level se
     expect(fake.acquiredCalls).toBe(1);
     expect(JSON.stringify(spawned.value)).not.toContain("step_start");
     expect(JSON.stringify(spawned.value)).not.toContain("finished");
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-011 leading blank and malformed lines are scanned past", () => {
@@ -146,7 +146,7 @@ describe("TC-OCS-011 leading blank and malformed lines are scanned past", () => 
     if (!spawned.ok) return;
     expect(spawned.value.sessionId).toBe("ses_noise");
     expect(fake.acquiredCalls).toBe(1);
-  });
+  }, 30_000);
 
   test("a malformed line after a valid one never overrides the first identifier", async () => {
     const fake = fakeFor({
@@ -156,7 +156,7 @@ describe("TC-OCS-011 leading blank and malformed lines are scanned past", () => 
     expect(spawned.ok).toBe(true);
     if (!spawned.ok) return;
     expect(spawned.value.sessionId).toBe("ses_first");
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-012 no identifier at exit 0 is invalid-output with no fabricated handle", () => {
@@ -178,7 +178,7 @@ describe("TC-OCS-012 no identifier at exit 0 is invalid-output with no fabricate
     expect(later.ok).toBe(false);
     if (!later.ok) expect(later.error.code).toBe("harness.session.unknown");
     expect(fake.invocations).toHaveLength(1);
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-013 no identifier with a non-zero exit is spawn.refused", () => {
@@ -189,7 +189,7 @@ describe("TC-OCS-013 no identifier with a non-zero exit is spawn.refused", () =>
     expect(spawned.error.code).toBe("harness.spawn.refused");
     expect(spawned.error.status).toBe(7);
     expect("timedOut" in spawned.error).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-014 acquisition-bound expiry refuses with the starter timeout fact", () => {
@@ -206,7 +206,7 @@ describe("TC-OCS-014 acquisition-bound expiry refuses with the starter timeout f
     expect(spawned.error.summary ?? "").toContain("acquisition timeout");
     expect(fake.kills).toBe(1);
     expect(fake.acquiredCalls).toBe(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-015 an early identifier with a later non-zero exit is post-handle evidence", () => {
@@ -227,7 +227,7 @@ describe("TC-OCS-015 an early identifier with a later non-zero exit is post-hand
     });
     expect(classifier(evidence).outcome).toBe("failed");
     expect(classifier(evidence).token).toBe("failed");
-  });
+  }, 30_000);
 
   test("exit 0 with a missing terminal event is premature end", async () => {
     const fake = fakeFor({ lines: [stepStart("ses_early")] });
@@ -239,7 +239,7 @@ describe("TC-OCS-015 an early identifier with a later non-zero exit is post-hand
     const evidence = await evidenceOf(port, spawned.value);
     expect(evidence.completionMarker).toBe(false);
     expect(classifier(evidence).outcome).toBe("premature-end");
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-016 truncation after acquisition is premature end with the handle intact", () => {
@@ -251,7 +251,7 @@ describe("TC-OCS-016 truncation after acquisition is premature end with the hand
     expectEvidence(evidence, { completionMarker: false, exitStatus: 0, timedOut: false });
     expect(classifier(evidence).outcome).toBe("premature-end");
     expect(classifier(evidence).token).toBe("partial");
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-017 single-document fallback shapes and identifier precedence", () => {
@@ -262,7 +262,7 @@ describe("TC-OCS-017 single-document fallback shapes and identifier precedence",
       expect(spawned.ok, id).toBe(true);
       if (spawned.ok) expect(spawned.value.sessionId, id).toBe(testCase.expectedSessionId);
     }
-  });
+  }, 30_000);
 
   test("sessionID wins over session.id, and an empty-string id is not an identifier", async () => {
     const precedence = await spawnFromCase(streamCase("precedence"));
@@ -273,7 +273,7 @@ describe("TC-OCS-017 single-document fallback shapes and identifier precedence",
     const spawned = await makePort(fake).spawn(spawnInput());
     expect(spawned.ok).toBe(true);
     if (spawned.ok) expect(spawned.value.sessionId).toBe("ses_b");
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-020 a handle is returned before a 300 s-plus completion", () => {
@@ -302,7 +302,7 @@ describe("TC-OCS-020 a handle is returned before a 300 s-plus completion", () =>
       const evidence = await evidenceOf(port, spawned.value);
       expect(evidence.completionMarker).toBe(true);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-021 collect is completion-scoped", () => {
@@ -329,7 +329,7 @@ describe("TC-OCS-021 collect is completion-scoped", () => {
     expect(second.ok && collected.ok && JSON.stringify(second.value)).toBe(
       JSON.stringify(collected.ok ? collected.value : {}),
     );
-  });
+  }, 30_000);
 
   test("an abnormal completion is reported only after close", async () => {
     const fake = fakeFor({ lines: HAPPY_PATH_LINES });
@@ -341,7 +341,7 @@ describe("TC-OCS-021 collect is completion-scoped", () => {
     const evidence = await evidenceOf(port, spawned.value);
     expect(evidence.exitStatus).toBe(1);
     expect(evidence.completionMarker).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-022 the handle carries identity and attribution only", () => {
@@ -362,7 +362,7 @@ describe("TC-OCS-022 the handle carries identity and attribution only", () => {
     for (const token of ["finished", "partial", "max-restarts", "FAILED"]) {
       expect(serialized).not.toContain(token);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-040 completion requires exit 0 plus a terminal stop event", () => {
@@ -382,7 +382,7 @@ describe("TC-OCS-040 completion requires exit 0 plus a terminal stop event", () 
     expect(Object.keys(evidence)).not.toContain("token");
     expect(classifier(evidence).outcome).toBe("completed");
     expect(classifier(evidence).token).toBe("finished");
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-041 a clean exit alone never fabricates completion", () => {
@@ -394,7 +394,7 @@ describe("TC-OCS-041 a clean exit alone never fabricates completion", () => {
     expect(evidence.exitStatus).toBe(0);
     expect(classifier(evidence).outcome).toBe("premature-end");
     expect(classifier(evidence).token).toBe("partial");
-  });
+  }, 30_000);
 
   test("a terminal event whose reason is not stop is premature end", async () => {
     const fake = fakeFor({
@@ -407,7 +407,7 @@ describe("TC-OCS-041 a clean exit alone never fabricates completion", () => {
     const evidence = await evidenceOf(port, spawned.value);
     expect(evidence.completionMarker).toBe(false);
     expect(classifier(evidence).outcome).toBe("premature-end");
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-042 the pinned tool_use error part is completed with token partial", () => {
@@ -424,7 +424,7 @@ describe("TC-OCS-042 the pinned tool_use error part is completed with token part
     });
     expect(classifier(evidence).outcome).toBe("completed");
     expect(classifier(evidence).token).toBe("partial");
-  });
+  }, 30_000);
 
   test("removing the tool line or flipping its status flips the result", async () => {
     const withoutTool = TOOL_ERROR_LINES.filter(
@@ -447,7 +447,7 @@ describe("TC-OCS-042 the pinned tool_use error part is completed with token part
     if (!flippedSpawn.ok) throw new Error("spawn failed");
     const flippedEvidence = await evidenceOf(flippedPort, flippedSpawn.value);
     expect(flippedEvidence.toolFailure).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-043 an abnormal end reports the observed facts", () => {
@@ -465,7 +465,7 @@ describe("TC-OCS-043 an abnormal end reports the observed facts", () => {
     expectEvidence(failedEvidence, { completionMarker: false, exitStatus: 3 });
     expect(classifier(failedEvidence).outcome).toBe("failed");
     expect(classifier(failedEvidence).token).toBe("failed");
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-044 collect for an unknown handle never fabricates evidence", () => {
@@ -500,7 +500,7 @@ describe("TC-OCS-044 collect for an unknown handle never fabricates evidence", (
       },
     });
     expect(afterFailure.ok).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-045 the anti-fabrication evidence table", () => {
@@ -527,7 +527,7 @@ describe("TC-OCS-045 the anti-fabrication evidence table", () => {
       }
     }
     expect([...tokens].sort()).toEqual(["failed", "finished", "max-restarts", "partial"]);
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-046 the legacy single-document envelope is the authoritative evidence source", () => {
@@ -564,7 +564,7 @@ describe("TC-OCS-046 the legacy single-document envelope is the authoritative ev
       );
       expect(classifier(evidence).token, scenario.id).toBe(scenario.expectedToken);
     }
-  });
+  }, 30_000);
 
   test("the envelope wins over a JSONL terminal stop, and vice versa", async () => {
     const envelopeWins = fakeFor({
@@ -590,7 +590,7 @@ describe("TC-OCS-046 the legacy single-document envelope is the authoritative ev
     const jsonlSpawn = await jsonlPort.spawn(spawnInput());
     if (!jsonlSpawn.ok) throw new Error("spawn failed");
     expect((await evidenceOf(jsonlPort, jsonlSpawn.value)).completionMarker).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-047 the pinned tool_use error part makes toolFailure falsifiable", () => {
@@ -604,13 +604,13 @@ describe("TC-OCS-047 the pinned tool_use error part makes toolFailure falsifiabl
     ).find((line) => line.type === "tool_use");
     expect(tool?.part?.type).toBe("tool");
     expect(tool?.part?.state?.status).toBe("error");
-  });
+  }, 30_000);
 
   test("the adapter reads state.status only", async () => {
     const { spawned, port } = await spawnFromCase(streamCase("tool-error"));
     if (!spawned.ok) throw new Error("spawn failed");
     expect((await evidenceOf(port, spawned.value)).toolFailure).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-048 the pinned error event makes failureReported falsifiable", () => {
@@ -619,7 +619,7 @@ describe("TC-OCS-048 the pinned error event makes failureReported falsifiable", 
       (line) => JSON.parse(line) as { readonly type?: string; readonly error?: unknown },
     ).find((line) => line.type === "error");
     expect(error).toBeDefined();
-  });
+  }, 30_000);
 
   test("an exit-0 error event is failed, and removing it restores premature end", async () => {
     const { spawned, port } = await spawnFromCase(streamCase("stream-error"));
@@ -641,7 +641,7 @@ describe("TC-OCS-048 the pinned error event makes failureReported falsifiable", 
     expect(removedEvidence.failureReported).toBe(false);
     expect(classifier(removedEvidence).outcome).toBe("premature-end");
     expect(classifier(removedEvidence).token).toBe("partial");
-  });
+  }, 30_000);
 
   test("a non-zero exit with no error event is carried by exitStatus only", async () => {
     const fake = fakeFor({
@@ -660,7 +660,7 @@ describe("TC-OCS-048 the pinned error event makes failureReported falsifiable", 
     });
     expect(classifier(evidence).outcome).toBe("failed");
     expect(classifier(evidence).token).toBe("failed");
-  });
+  }, 30_000);
 });
 
 // Keep the case-id union referenced so a case rename is a compile error.

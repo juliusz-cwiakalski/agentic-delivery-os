@@ -520,3 +520,36 @@ describe("GH-568 PH-02-S00 characterization: delivered owner-gate and non-waivab
     }
   });
 });
+
+describe("GH-565 PH-02 landing vocabulary and record kind baseline", () => {
+  test("the landing decision kind, schema, closed vocabularies and bounds are declared while delivered held-landing constants stay pinned", async () => {
+    const contracts = (await import("../../packages/core/src/contracts/index")) as Record<
+      string,
+      unknown
+    >;
+    expect(contracts.MERGE_LANDING_DECISION_RECORD_KIND).toBe("merge.landing-decision");
+    expect(contracts.MERGE_LANDING_DECISION_SCHEMA).toBe("delivery.merge.landing-decision.v1");
+    expect(contracts.LANDING_CLASSES).toEqual(["ready", "gate", "held"]);
+    expect(contracts.LANDING_ACTIONS).toEqual(["land", "wake", "hold"]);
+    expect(contracts.LANDING_HELD_REASONS).toEqual([
+      "verdict-not-ready",
+      "ci-not-green",
+      "finding-open",
+      "evidence-unavailable",
+    ]);
+    expect(contracts.LANDING_SKIP_REASON_NOT_PR).toBe("skip-not-pr");
+    expect(contracts.LANDING_WAKE_BRIEF_MAX_CHARS).toBe(400);
+    expect(contracts.LANDING_WAKE_VERIFICATION_MAX_CHARS).toBe(400);
+    expect(contracts.RETRO_MAX_LANDING_SHADOWS).toBe(100);
+    expect(contracts.LANDING_WAKE_QUESTION_OPTIONS).toEqual([
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+    ]);
+    const idHelper = contracts.landingWakeQuestionId as (ref: string, head: string) => string;
+    expect(idHelper("GH-565", "a".repeat(40))).toBe("q-landing-GH-565-aaaaaaaaaaaa");
+    expect(contracts.MERGE_HELD_LANDING_RECORD_KIND).toBe("merge.held-landing");
+    expect(contracts.MERGE_HELD_LANDING_SCHEMA).toBe("delivery.merge.held-landing.v1");
+    expect(contracts.RETRO_MAX_HELD_EPISODES).toBe(100);
+  });
+});
