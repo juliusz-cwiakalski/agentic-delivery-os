@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-593"
-revision: 1
+revision: 2
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-efb0652696f4b4fbd2fda854bea78931"
+  key: "idem-747e635c95f04d521e4c0c75bf9cd5ef"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Sign the irreversible flag for .changeset/gh-593-opt-in-resource-accounting-minor.md with the rollback plan: revert the source, test, doc and changeset commits together because host-local resource JSONL is opt-in and carries no stored migration or product data."
-    owner: "owner"
-    askedAt: "2026-12-22T21:00:15.330Z"
+questions: []
 decisions: []
