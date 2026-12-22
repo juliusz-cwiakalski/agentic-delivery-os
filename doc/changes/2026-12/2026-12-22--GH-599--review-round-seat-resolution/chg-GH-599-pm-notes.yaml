@@ -1,0 +1,24 @@
+change_id: GH-599
+title: "A review round resolves the reviewer seat at round start, records the seat it ran on, and substitutes from the preference chain when its provider is recorded unavailable"
+branch: feat/GH-599/review-round-seat-resolution
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "Intake 2026-12-22. Ticket GH-599 is OPEN with labels change, priority:high and milestone `M6: Efficient change delivery` attached (number 7). State detection: no change folder, branch, pull request, or prior lane session existed; worktree detached at main-tools tip ed770ebb55e406a1b2da2545330aaf5f40ec140b, equal to origin/main-tools (`git ls-remote` confirms refs/heads/main-tools at same SHA); branch `feat/GH-599/review-round-seat-resolution` created from that tip; change folder `doc/changes/2026-12/2026-12-22--GH-599--review-round-seat-resolution/`. Scope from ticket: each review round resolves the reviewer seat at round start through the preference chain, records the seat that ran it (provider, model, profile, substituted flag, replaced seat), refuses `provider.profile.unavailable` naming the seat when no later profile supplies an available seat, records a quota/availability launch refusal as provider unavailability so the next resolution substitutes, reports substituted rounds in `verify change`, closeout, `status`, and `brief change`, and pins the orchestrator rule in `.opencode/agents/pm.md` and `.opencode/agents/reviewer.md`. Spec cross-check: `doc/spec/features/feature-provider-profiles.md` already documents pure profile selection, recorded-unavailability probe (active provider-attributable park or stale watch observation), seat substitution from the first valid later profile, and `provider.profile.unavailable` refusal naming seat and provider at exit 2; ticket requires exposing that same resolution at review-round start and adding the seat record + reporting. Doc impacts likely: the seven specs listed in the ticket context map (`feature-provider-profiles.md`, `feature-capsule.md`, `feature-local-code-review.md`, `feature-brief.md`, `feature-status-digest.md`, `feature-verify-change-and-exit-taxonomy.md`, `feature-closeout.md`). Risks: protected-path flag on `.opencode/agents/**` requires owner gate; additive record fields only, no migration. No blocking requirement gap found; next: classify flags and delegate contract authoring to @contract-author."
+    type: info
+    date: "2026-12-22"
+  - text: "Contract complete at revision 4 (commits a36da6e20, 9745b38be, 4ae8c5303, 2cced1112; classify eeccf7e8e; owner-gate publish abe0f50ba): authored by @contract-author with AC-01..11, VFACT-01..12, DEC-01..08, OQ-01..04, PROOF-01..12, TC-01..11, PH-01..06 (17 steps), API-1..5, NG-01..06. `jaiship lint change GH-599` pass 9/9, `jaiship plan validate GH-599` valid (tier full, readyForDevelopment true), `jaiship preflight GH-599` pass 8 checks 0 misses. Flags: PM confirmed thin-coverage (role pm) on the surface-map path proposal; protected-path owner sign-off is the open owner gate question ref 1 (protected .opencode/agents/pm.md and .opencode/agents/reviewer.md plus generated .ados-claude counterparts; rollback is revert of those commits), and will be activated with `contract classify --confirm protected-path --role owner` after the owner signs via `blockers answer GH-599 1 --flag protected-path`. History-only flags (contract, irreversible, data, security, first-of-a-kind, environment-bound) not activated because declared paths avoid their patterns; no changeset per OQ-04. Workflow transitions intake -> contract -> preflight recorded; next state pre_code_read (phased shape, DoR pre-code reading round 1)."
+    type: info
+    date: "2026-12-22"
