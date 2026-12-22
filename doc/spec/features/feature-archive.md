@@ -99,9 +99,10 @@ config layer that disabled it.
 
 Archiving runs after the landing is verified and before the branch is deleted.
 The three-step post-landing order is `archive-tag`, `branch-deletion`,
-`closeout-ready`; branch deletion is `ok` only after `archive-tag` succeeded.
-When `archive.enabled` is false the archive step is skipped, branch deletion
-proceeds as today, and the report carries the disabling layer.
+`closeout-ready`; branch deletion is `ok` only after `archive-tag` succeeded
+or was skipped-disabled. When `archive.enabled` is false the archive step is
+skipped, branch deletion proceeds as today, and the report carries the
+disabling layer.
 
 Before a tag is created, every branch commit is scanned with the delivered
 secret scanner using `SECRET_CONTENT_PATTERNS` and
@@ -128,7 +129,7 @@ store's `TRANSACTION_KEYS` validation).
 annotated tag with the rendered message and verifies it by reading the tag back
 through the provider API; GitHub uses the Git Data API tag object and ref
 creation endpoints, and GitLab uses the repository tags API. Jira declares its
-eighth gap for `archive-tag` with reason `provider-unsupported`.
+seventh gap for `archive-tag` with reason `provider-unsupported`.
 
 Backfill discovery uses the non-closed `LandedRequestDiscoveryPort` (the
 GitHub and GitLab `listLandedRequestsSince` reads), bounded to 100 requests per
@@ -155,10 +156,11 @@ unknown keys are refused on append.
   read-back without moving an existing tag.
 - `archive backfill --since <date or ref> [--apply]` defaults to a dry-run that
   reports `planned` and `skipped` entries without creating tags; `--apply`
-  creates only resolved, parseable, in-range tags and skips unresolved heads,
-  unparseable refs, entries before the bound and same-target existing tags.
-  A conflicting target refuses without moving tags. Discovery failure fails
-  closed with no tag writes.
+  creates only resolved, parseable, in-range tags, reports an existing
+  same-target tag as `already-present` without writing, and skips unresolved
+  heads, unparseable refs and entries before the bound. A conflicting target
+  refuses without moving tags. Discovery failure fails closed with no tag
+  writes.
 
 ## Consumer exclusion and workflow guard
 
