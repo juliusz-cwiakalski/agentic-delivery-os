@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-599"
-revision: 20
-generatedBy: "contract path-sync@0.1.0"
+revision: 21
+generatedBy: "contract revise@0.1.0"
 title: "Resolve the reviewer seat at review round start, record the seat that ran and substitute from the preference chain when its provider is unavailable"
 kind: "feature"
 changeType: "feat"
@@ -253,7 +253,7 @@ work:
         - {path: "tests/checks/reviewer-second-seat.test.ts", access: "read"}
       steps:
         - id: "PH-03-S01"
-          action: "The PM dispatches @toolsmith before this phase to edit .opencode/agents/pm.md step 7 and .opencode/agents/reviewer.md second-seat/method block and review_yaml_schema: state invoking `jaiship review round-start <ref> --round <n> --role reviewer` before delegating each review round and passing the returned resolved model to the `@reviewer` subagent launch; invoking `jaiship review launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]` when a launch is refused on a quota or availability error; refusal provider.profile.unavailable at exit 2 naming the seat and provider means the lane waits and never launches another role or general-purpose agent as reviewer; report a round run by any role other than the reviewer seat as a substitution that does not satisfy independent review; add optional review_seat keys seat, role, provider, model, profile, substituted and replacedSeat to the reviewer schema and state that `jaiship review verdict` records/merges the block from the round-start receipt rather than the reviewer inventing it; add no model literal. No coder step edits .opencode/agents/**; mechanically regenerate .ados-claude/agents/pm.md and .ados-claude/agents/reviewer.md with scripts/build-claude-plugin.sh and never hand-edit them."
+          action: "PM dispatches @toolsmith pre-phase to edit .opencode/agents/pm.md step 7 and .opencode/agents/reviewer.md second-seat/review_yaml_schema: invoke `jaiship review round-start <ref> --round <n> --role reviewer`, passing resolved model to `@reviewer` launch; invoke `jaiship review launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]` on quota/availability refusal; exit 2 provider.profile.unavailable naming seat/provider: lane waits; no other role/general-purpose agent as reviewer; report non-reviewer rounds as non-independent substitutions; reviewer schema adds optional review_seat keys seat/role/provider/model/profile/substituted/replacedSeat; `jaiship review verdict` records/merges from the round-start receipt, not reviewer-written; no model literal. Coder never edits .opencode/agents/**; regenerate .ados-claude/agents/pm.md and .ados-claude/agents/reviewer.md with scripts/build-claude-plugin.sh, never hand-edit."
           paths:
             - ".ados-claude/agents/pm.md"
             - ".ados-claude/agents/reviewer.md"
