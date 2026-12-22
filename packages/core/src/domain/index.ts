@@ -962,6 +962,17 @@ export {
   resolveMergeGateSetFromConfig,
 } from "./merge-gate-set.js";
 export {
+  evaluateLandingClass,
+  type LandingCiFact,
+  type LandingClassification,
+  type LandingEvaluationInput,
+  type LandingFindingFact,
+  type LandingFindingsFact,
+  type LandingOwnerGateFacts,
+  type LandingOwnerGateWaiverFact,
+  type LandingVerdictFact,
+} from "./merge-landing-decision.js";
+export {
   type CiFailureClassification,
   type CiFailureEvidenceBundle,
   classifyCiFailure,

@@ -87,6 +87,9 @@ export const PRODUCTION_DEFAULTS = {
     "gate-freshness": 1800,
     "held-landing-budget": 1800,
   },
+  landing: {
+    "engine-owned": false,
+  },
   verify: {
     "preflight-max-concurrent-commands": 2,
     "max-concurrent-gate-batteries": 2,

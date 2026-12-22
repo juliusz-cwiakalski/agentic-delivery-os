@@ -183,6 +183,9 @@ describe("TC-RETRO-001 contract vocabulary and data-only shapes", () => {
       "spend",
       "heldLandings",
       "heldLandingsOmitted",
+      "landingShadow",
+      "landingShadowOmitted",
+      "landingShadowCounts",
       "context",
     ]);
     expect(fieldNames(source, "RetroHeldLandingEntry")).toEqual([

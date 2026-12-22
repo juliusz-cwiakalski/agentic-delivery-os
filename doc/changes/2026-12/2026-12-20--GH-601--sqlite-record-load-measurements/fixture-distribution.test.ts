@@ -29,17 +29,17 @@ setDefaultTimeout(180_000);
 
 const EXPECTED_QUANTILES = {
   min: 320,
-  p50: 867,
-  p90: 2301,
-  p95: 3603,
-  p99: 10617,
+  p50: 869,
+  p90: 2316,
+  p95: 3635,
+  p99: 10531,
   max: 260417,
-  mean: 1465,
-  totalBytes: 1_465_448_330,
+  mean: 1462,
+  totalBytes: 1_461_632_065,
 } as const;
 
 const EXPECTED_SAMPLE_DIGEST =
-  "a9ee741d4386ac2e8080e56163a0bfb9bfd3e24865cf8488b56fac186f5b740f";
+  "8bbdc7b5b7523ced637af0f95eda125dec81cc330644ce4830408d6f1bbac962";
 
 const nearestRank = (sorted: readonly number[], rank: number): number => {
   if (sorted.length === 0) return 0;
@@ -69,13 +69,13 @@ const scratchRoot = (): string => {
 };
 
 describe("GH-601 fixture distribution", () => {
-  test("routing vocabulary covers the delivered 63 kinds with declared caps and profiles", () => {
+  test("routing vocabulary covers the delivered 64 kinds with declared caps and profiles", () => {
     expect([...CHANGE_SHARD_KINDS]).toEqual([...STATE_CHANGE_SHARD_KINDS]);
     expect([...GROUP_SHARD_KINDS]).toEqual([...STATE_GROUP_SHARD_KINDS]);
     expect([...SHARD_LOCAL_KINDS]).toEqual([...STATE_SHARD_LOCAL_KINDS]);
-    expect(CHANGE_SHARD_KINDS).toHaveLength(15);
+    expect(CHANGE_SHARD_KINDS).toHaveLength(16);
     expect(GROUP_SHARD_KINDS).toHaveLength(46);
-    expect(DELIVERED_KINDS).toHaveLength(63);
+    expect(DELIVERED_KINDS).toHaveLength(64);
     for (const kind of DELIVERED_KINDS) {
       expect(KIND_PROFILE[kind]).toBeDefined();
     }

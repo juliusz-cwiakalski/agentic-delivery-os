@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-MERGE-VERIFY-DEPLOY
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-17
+last_updated: 2026-12-20
 owners: ["engineering"]
 service: delivery-os
 summary: "The merge transaction and verify-deploy engine: the config-declared versioned gate registry shared by verify gates and merge, the fenced EVT-1 gate-verification record and the freshness envelope that accepts records from both producers — the verify-gates battery projection and the merge dry-run merge-applicable projection — under total equality of the full-declared-sequence gate-set identity, the post-verification tracker and CI probe extended to every not-green declared required job with its recorded-or-probe attribution, owner-gate classification as merge authority, recorded authorized waivers, the one composed provider-side squash landing whose title and message are derived from the change contract at the asserted head (squash, else deliveryRequest, else the compatibility path), with the divergent-title and unreadable-record refusals, an evaluated, normalized, or refused landing subject under the repository commitlint contract, and an exact-head guard, the total mergeability refusal taxonomy and its closed sync-required reason pair, the retained local landing and refresh capabilities with no composed caller, the post-landing branch-deletion deferral to closeout while a linked worktree holds the branch, the recorded landing identity's provider provenance and the truthful `shaOnBase` third state, the verify deploy trace verdict taxonomy, the recorded merge commit that anchors closeout's merged-diff sweep, the credential-condition refusal's name-shaped evidence (the declared reference, the resolved source identity, and the classified source/reason/remedy projection — never material), the merged-in base a synced lane carries with `merge.sync-required` as the run-time backstop for a base that moved after the fetch, the CI-only `verify gates <ref> --head <sha>` head read that appends no verification record so it never feeds the freshness envelope, the landed-ref release of a standing `peak-window` park after a `merged` outcome (leaving an `owner-hold` or `liveness-stall` park byte-unchanged), and the merge.* / verify.deploy.* error identities."
 links:
-  related_changes: ["GH-225", "GH-237", "GH-240", "GH-242", "GH-300", "GH-293", "GH-338", "GH-349", "GH-366", "GH-388", "GH-394", "GH-404", "GH-412", "GH-445", "GH-436", "GH-495", "GH-496", "GH-493", "GH-520", "GH-541", "GH-568"]
+  related_changes: ["GH-225", "GH-237", "GH-240", "GH-242", "GH-300", "GH-293", "GH-338", "GH-349", "GH-366", "GH-388", "GH-394", "GH-404", "GH-412", "GH-445", "GH-436", "GH-495", "GH-496", "GH-493", "GH-520", "GH-541", "GH-568", "GH-565"]
   related_decisions: ["ADR-0003", "ADR-0004", "ADR-0014", "PDR-0003", "TDR-0031", "TDR-0033", "ADR-0012", "TDR-0094"]
   contracts:
     - "packages/core/src/contracts/merge.ts"
@@ -564,6 +564,57 @@ loop cycle required. The wake question is appended once at the declared budget
 and surfaces on the blocker surfaces named in [Typed Blocker and Question
 Channel](feature-blockers.md).
 
+## Engine-owned landing
+
+The typed policy flag `landing.engine-owned` is a boolean with default false:
+absent or false records shadow decisions only and performs no landing or wake,
+while true enables engine-owned landing and the gate wake. A non-boolean
+value is refused `config.value.invalid`.
+
+One pure bounded evaluator classifies a change at folded workflow state `pr`
+from the engine's own facts into the closed classes `ready`, `gate` and `held`
+with the closed actions `land`, `wake` and `hold`. The first rule is owner gate
+precedence: an open owner gate (an unanswered owner-gate item, an applicable
+unmet owner-signable add-on, or a tracker owner-attention label) classifies
+`gate` unless a recorded authorized owner-gate waiver clears it. An unavailable
+owner-gate, verdict, CI or finding fact then classifies `held` with
+`evidence-unavailable`; an unsettled finding classifies `held` with
+`finding-open`; non-green CI classifies `held` with `ci-not-green`; and a
+verdict refusal classifies `held` with `verdict-not-ready`; only all-green facts
+classify `ready`. A change not at `pr` records no class and no action and
+carries the closed skip reason `skip-not-pr`. The closed reasons are
+`verdict-not-ready`, `ci-not-green`, `finding-open`, `evidence-unavailable` and
+`skip-not-pr`.
+
+The pass records one additive change-shard record per change and head with the
+kind `merge.landing-decision`, the payload schema
+`delivery.merge.landing-decision.v1` and the key prefix
+`merge.landing-decision:` under a closed validator. Its fields are `schema`,
+`changeRef`, `headSha`, `class`, optional closed `reason`, `action`, `applied`,
+`engineOwned`, `verdict` (the relied-on gate set identity `{schemaVersion,
+ids}`, `verifiedAt`, `headSha` and `result`), optional `wake` (`questionId`,
+`wokenAt`, `brief`, `verification`), optional `landing` (`transactionKey`,
+`squashSha`), optional `failure` (`code`, `outcome`) and `recordedAt`. A repeat
+pass or an identical class, action and policy mode for the same change and head
+appends nothing.
+
+With `landing.engine-owned` false the record is shadow-only (`applied: false`,
+`engineOwned: false`) and neither a landing call nor a wake append occurs. With
+the flag true a `ready` class lands through the delivered merge transaction and
+its one provider landing seam at the verified head under the unchanged gate set
+and freshness envelope, serialized per change, naming the consumed verdict and
+the resulting `merge.transaction` reference (`transactionKey`, optional
+`squashSha`); a `gate` class never lands and wakes once through the delivered
+owner-audience gate question; a `held` class appends no landing wake and hands
+off to the delivered held-landing evaluator. An unfinished engine-owned landing
+keeps the delivered merge transaction state unchanged — a recorded
+`landing-unverified` stays terminal until provider truth or `--reland`, a
+pre-mutation abort lands nothing, a definite 4xx refusal appends no transaction,
+and `merge.sync-required` means no landing — and is reported through the
+invoking command's delivered refusal or result and warning channel plus the
+record's `failure` fields with no retry loop and no automatic second landing.
+The merge error table is unchanged.
+
 ## Mergeability refusal taxonomy
 
 The decision rule is total over the four normalized mergeability states plus
@@ -733,7 +784,10 @@ transaction record.
 carries the not-green required-job findings and, where the finding came from a
 declared required job, the `recorded` or `probe` attribution. A declared landing
 gap is refused through the delivered `merge.transaction-aborted` row and adds no
-identity.
+identity. Engine-owned landing adds no new error row: the table stays at
+fifteen concrete rows plus `merge.gate.<gate-id>.failed`, and an unfinished
+engine landing reuses the delivered `merge.landing-unverified` and
+`merge.sync-required` identities.
 
 ## Invariants
 

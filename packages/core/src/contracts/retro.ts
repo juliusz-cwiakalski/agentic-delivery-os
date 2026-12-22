@@ -11,7 +11,12 @@ import type { AuditReadOutcome, AuditReadQuery, AuditReadResult } from "./audit.
 import type { ContextBundleRole } from "./context-bundle.js";
 import type { HarnessKind, HarnessSeatBinding } from "./harness.js";
 import type { Result } from "./index.js";
-import type { CiFailureClass, MergeHeldLandingStatus } from "./merge.js";
+import type {
+  CiFailureClass,
+  LandingAction,
+  LandingClass,
+  MergeHeldLandingStatus,
+} from "./merge.js";
 import type { PhaseTransitionRecord } from "./registry.js";
 import type { SpendTokenTotals } from "./spend.js";
 import type {
@@ -814,7 +819,7 @@ export type RetroHeldLandingEntry = {
   readonly wakeQuestionId?: string;
 };
 
-/** The four-key report data shape (DM-6, AC-F5-1) plus the window listing. */
+/** The four-key report data shape (DM-6, AC-F5-1) plus the window listings. */
 export type RetroReportData = {
   readonly level: RetroLevelName;
   readonly findings: readonly RetroFinding[];
@@ -826,6 +831,23 @@ export type RetroReportData = {
   readonly heldLandings?: readonly RetroHeldLandingEntry[];
   /** Episodes beyond the bounded window listing cap (GH-568 AC-09). */
   readonly heldLandingsOmitted?: number;
+  /** Window-level bounded landing-shadow comparison listing (GH-565 AC-08). */
+  readonly landingShadow?: readonly {
+    readonly ref: string;
+    readonly headSha: string;
+    readonly class: LandingClass;
+    readonly engineAction: LandingAction;
+    readonly ceoDecision: "landed" | "signed" | "waived" | "bounced" | "held" | "unobserved";
+    readonly agreement: "agree" | "disagree" | "unobserved";
+  }[];
+  /** Shadow decisions beyond the bounded window listing cap (GH-565 AC-08). */
+  readonly landingShadowOmitted?: number;
+  /** Agreement counts across the bounded landing-shadow listing (GH-565 AC-08). */
+  readonly landingShadowCounts?: {
+    readonly agree: number;
+    readonly disagree: number;
+    readonly unobserved: number;
+  };
   /** The optional additive per-role context report (GH-556 DEC-07). */
   readonly context?: RetroContextReport;
 };

@@ -41,6 +41,7 @@ describe("TC-CONFIG-008/009/011 canonical schema, partial and final", () => {
       "provider",
       "commit",
       "merge",
+      "landing",
       "harness",
       "github",
       "jira",
@@ -524,6 +525,35 @@ describe("TC-MERGE-003 merge config branch origin and classified validation", ()
     }
     const validZero = mergeRuntime({ merge: { "held-landing-budget": 0 } }).readConfig("GH-301");
     expect(validZero.ok).toBe(true);
+  });
+
+  test("GH-565 landing.engine-owned defaults false, accepts booleans and refuses a non-boolean value", () => {
+    const resolved = resolveConfig();
+    expect(resolved.ok).toBe(true);
+    if (resolved.ok) {
+      expect((resolved.value.values.landing as Record<string, unknown>)["engine-owned"]).toBe(
+        false,
+      );
+      expect(resolved.value.origins["landing.engine-owned"]).toMatchObject({ layer: "defaults" });
+    }
+    for (const value of [true, false] as const) {
+      const read = resolveConfig({
+        sources: [fileFacts("system", { landing: { "engine-owned": value } }, 3)],
+      });
+      expect(read.ok).toBe(true);
+      if (read.ok) {
+        expect((read.value.values.landing as Record<string, unknown>)["engine-owned"]).toBe(value);
+      }
+    }
+    for (const invalid of ["yes", 1, null]) {
+      const refused = resolveConfig({
+        sources: [fileFacts("system", { landing: { "engine-owned": invalid } }, 3)],
+      });
+      expect(refused.ok, String(invalid)).toBe(false);
+      if (!refused.ok) expect(refused.error.code).toBe("config.value.invalid");
+    }
+    const runtimeRead = mergeRuntime({ landing: { "engine-owned": "yes" } }).readConfig("GH-301");
+    expect(runtimeRead).toMatchObject({ ok: false, code: "config.value.invalid" });
   });
 
   test("an invalid merge.gates declaration is a classified config failure", () => {

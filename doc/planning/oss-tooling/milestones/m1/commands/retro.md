@@ -1,9 +1,11 @@
 # retro(1)
 
 Status: Delivered M1-S8 (GH-232); the scoped `retro report --level window`
-held-landing listing is delivered by GH-568, and the additive read-only
-context-trace source with `retro collect --change <ref>` targeting is delivered
-by GH-556. Implemented contract.
+held-landing listing is delivered by GH-568, the window landing-shadow
+comparison (`landingShadow`, `landingShadowOmitted`, `landingShadowCounts`) is
+delivered by GH-565, and the additive read-only context-trace source with
+`retro collect --change <ref>` targeting is delivered by GH-556. Implemented
+contract.
 
 ## NAME
 
@@ -49,7 +51,8 @@ Collect `data`: `level`, `outcome` (`collected` | `no-target`),
 `selection`, `counts`, and (for a collected run) `runId` and `truth`.
 Report `data`: `level`, `findings[]`, `followThrough[]`, and
 `evidenceRefs[]` (plus the optional `spend` citation; for `--level window`
-also `heldLandings` and `heldLandingsOmitted`). Findings carry `kind`, `text`,
+also `heldLandings`, `heldLandingsOmitted`, `landingShadow`,
+`landingShadowOmitted` and `landingShadowCounts`). Findings carry `kind`, `text`,
 and evidence refs; follow-through entries carry `action`, `verdict` (`verified`
 | `unverified` | `unknown`), and an optional artifact ref.
 
@@ -84,6 +87,35 @@ episode uses its cleared-record `ageMs`. An unreadable held-landing read yields
 empty `heldLandings`, `heldLandingsOmitted: 0`, and evidence reference
 `held-landings:unreadable`. `retro collect --level window` keeps the
 owning-story refusal and appends no record.
+
+### Window landing-shadow comparison
+
+`retro report --level window` also compares engine shadow decisions with the
+CEO outcome: it reads the bounded `merge.landing-decision:` records through the
+injected state-store read and returns `landingShadow[]` (per entry `ref`,
+`headSha`, `class`, `engineAction`, `ceoDecision`, `agreement`),
+`landingShadowOmitted` and `landingShadowCounts` (`agree`, `disagree`,
+`unobserved`). The listing is capped at `RETRO_MAX_LANDING_SHADOWS` (100)
+newest records by `recordedAt` then ref. An unreadable read yields an empty
+listing, omitted 0, zero counts and the evidence reference
+`landing-shadow:unreadable`.
+
+The closed `ceoDecision` vocabulary is
+`landed|signed|waived|bounced|held|unobserved`, derived by one declared
+precedence from `merge.transaction` (`merged` -> `landed`), `merge.waiver`
+(`waived`), answered gate questions `q-landing-<changeRef>-<headSha12>` (`sign
+the owner gate` -> `signed`, `waive with recorded reason` -> `waived`, `bounce
+with resume prompt` -> `bounced`), answered held questions
+`q-held-<changeRef>-<headSha12>` (`resume lane with CI result` -> `bounced`,
+`waive with fix ticket as reference` -> `waived`, `wait for named fix` ->
+`held`), and a `merge.held-landing` held record (`held`); unknown answer
+choices fall through and no matching record derives `unobserved`. The closed
+agreement table marks a `ready/land` decision agreeing on landed only, a
+`gate/wake` decision agreeing on signed, waived, bounced and landed, a
+`held/hold` decision agreeing on held only, and an `unobserved` decision as
+`unobserved`. The window additions are additive on the report data; the four
+delivered report keys plus optional spend stay intact, and `retro collect
+--level window` keeps its owning story refusal at exit 1.
 
 ## EXIT STATUS
 

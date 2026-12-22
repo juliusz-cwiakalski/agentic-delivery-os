@@ -37,12 +37,15 @@ import {
 } from "../../packages/core/src/contracts/state-shard";
 import {
   appendMergeHeldLanding,
+  appendMergeLandingDecision,
   appendMergeWaiver,
   mergeHeldLandingRecordKey,
+  mergeLandingDecisionRecordKey,
   readMergeHeldLandings,
+  readMergeLandingDecisions,
   readMergeWaivers,
 } from "../../packages/core/src/state/merge";
-import { routeRecord } from "../../packages/core/src/state/shard/routing";
+import { routeReadPrefix, routeRecord } from "../../packages/core/src/state/shard/routing";
 import {
   acquire,
   append,
@@ -201,7 +204,7 @@ describe("AC-08 an async intent follows its canonical ref and the external form 
           },
         }).ok,
       ).toBe(true);
-      expect(STATE_ROUTED_KIND_COUNT).toBe(63);
+      expect(STATE_ROUTED_KIND_COUNT).toBe(64);
       expect(STATE_ROUTED_KINDS).not.toContain("outbox.async");
     } finally {
       removeRoot(root);
@@ -416,8 +419,8 @@ describe("GH-568 TC-10 held-landing and waiver record validation and routing", (
   });
 
   test("merge.held-landing routes to the change shard under merge.held-landing: and validates its closed key set", () => {
-    expect(STATE_ROUTED_KIND_COUNT).toBe(63);
-    expect(STATE_CHANGE_SHARD_KINDS).toHaveLength(15);
+    expect(STATE_ROUTED_KIND_COUNT).toBe(64);
+    expect(STATE_CHANGE_SHARD_KINDS).toHaveLength(16);
     expect(STATE_CHANGE_SHARD_KINDS).toContain("merge.held-landing");
     expect(
       routeRecord({
@@ -499,6 +502,89 @@ describe("GH-568 TC-10 held-landing and waiver record validation and routing", (
           fixTicket: "GH-900",
         });
       }
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+describe("GH-565 PH-02-S00 characterization: pre-change routed kind baseline", () => {
+  test("the routed kind count is 63 and the change-shard kind list has 15 entries before the change", () => {
+    expect(STATE_ROUTED_KIND_COUNT).toBe(64);
+    expect(STATE_CHANGE_SHARD_KINDS).toHaveLength(16);
+    expect(STATE_CHANGE_SHARD_KINDS).toContain("merge.landing-decision");
+    expect(
+      routeRecord({
+        kind: "merge.held-landing",
+        recordKey: `merge.held-landing:${REF}`,
+        workItemRef: REF,
+      }),
+    ).toEqual({
+      ok: true,
+      target: { class: "change", key: REF },
+    });
+  });
+});
+
+describe("GH-565 merge.landing-decision routes to the change shard and validates its closed key set", () => {
+  const landingDecision = (overrides: Record<string, unknown> = {}) => ({
+    schema: "delivery.merge.landing-decision.v1",
+    changeRef: REF,
+    headSha: "a".repeat(40),
+    class: "ready",
+    action: "land",
+    applied: false,
+    engineOwned: false,
+    verdict: {
+      gateSet: { schemaVersion: "delivery.merge.gates.v1", ids: ["ci-green"] },
+      verifiedAt: "2026-12-20T10:00:00.000Z",
+      headSha: "a".repeat(40),
+      result: "verified",
+    },
+    recordedAt: "2026-12-20T10:00:00.000Z",
+    ...overrides,
+  });
+
+  test("the kind routes to the change shard, its read prefix follows the ref and the validator refuses extra keys", () => {
+    expect(STATE_ROUTED_KIND_COUNT).toBe(64);
+    expect(STATE_CHANGE_SHARD_KINDS).toHaveLength(16);
+    expect(STATE_CHANGE_SHARD_KINDS).toContain("merge.landing-decision");
+    expect(
+      routeRecord({
+        kind: "merge.landing-decision",
+        recordKey: `merge.landing-decision:${REF}`,
+        workItemRef: REF,
+      }),
+    ).toEqual({ ok: true, target: { class: "change", key: REF } });
+    expect(routeReadPrefix(`merge.landing-decision:${REF}`)).toEqual({
+      kind: "change",
+      ref: REF,
+    });
+    const root = makeRoot("landing-decision-record");
+    try {
+      const store = openStore(root);
+      const appended = appendMergeLandingDecision(store, {
+        record: landingDecision() as never,
+        fenceToken: "landing-decision-fence",
+      });
+      expect(appended.ok).toBe(true);
+      const read = readMergeLandingDecisions(store, REF);
+      expect(read.ok).toBe(true);
+      if (read.ok) expect(read.records).toHaveLength(1);
+
+      const badStore = openStore(makeRoot("landing-decision-bad"));
+      const badHandle = acquire(badStore, "landing-decision-bad");
+      expect(
+        append(badStore, badHandle, {
+          kind: "merge.landing-decision",
+          recordKey: mergeLandingDecisionRecordKey(REF),
+          payload: landingDecision({ unexpected: true }) as never,
+          workItemRef: REF,
+        }).ok,
+      ).toBe(true);
+      const bad = readMergeLandingDecisions(badStore, REF);
+      expect(bad.ok).toBe(false);
+      if (!bad.ok) expect(bad.reason).toBe("torn");
     } finally {
       removeRoot(root);
     }

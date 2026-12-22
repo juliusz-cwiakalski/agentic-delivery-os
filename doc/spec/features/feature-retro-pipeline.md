@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The retro evidence pipeline: the `retro collect` and `retro report` command family over an independent append-only evidence sidecar outside the delivery state store, a distinct HMAC-SHA-256 keyed chain with its own store-managed key artifact, collector-assigned trace ids and claimed collector identity, one collector fence, verified reads that flag tamper, the two-level shape-crash guard, five pipeline-truth checks, the explicit no-target collect success, the validated retro registry with three record kinds and levels R1-R6, the periodic memory-audit trigger home, the eight delivered collector sources including the spend-telemetry citation and the additive read-only context-trace source, the bounded library-only export bundle, doctor state-store visibility, deterministic zero-model-call render paths, the read-only closeout coverage consumer, and the four evidence-plane `retro` error identities (the action-registry rows are owned by Retro Action Registry)."
 links:
-  related_changes: ["GH-232", "GH-240", "GH-291", "GH-296", "GH-287", "GH-568", "GH-556"]
+  related_changes: ["GH-232", "GH-240", "GH-291", "GH-296", "GH-287", "GH-568", "GH-565", "GH-556"]
   related_decisions: ["TDR-0009", "ADR-0003", "TDR-0004", "TDR-0005"]
   contracts:
     - "packages/core/src/contracts/retro.ts"
@@ -211,11 +211,49 @@ and the evidence reference `held-landings:unreadable`, while the report's
 `level`, `findings`, `followThrough`, and `evidenceRefs` keys remain present
 with the delivered change-report shape unchanged.
 
+#### Window landing-shadow comparison
+
+`retro report --level window` also returns the additive landing-shadow
+comparison over the bounded `merge.landing-decision:` records, read through the
+injected state-store `readRecords` port. The listing `landingShadow[]` carries
+per entry `ref`, `headSha`, `class`, `engineAction`, `ceoDecision` and
+`agreement`, capped at `RETRO_MAX_LANDING_SHADOWS` (100) newest records by
+`recordedAt` then ref; `landingShadowOmitted` counts the entries beyond the cap
+and `landingShadowCounts` counts `{ agree, disagree, unobserved }` over the
+listing. A failed or torn read is not an error: the listing is empty, the
+omitted count is 0, the counts are zero, and `evidenceRefs` carries
+`landing-shadow:unreadable`. The change report keeps its four keys plus
+optional spend; the window additions are additive members of the same report
+data, and `retro collect --level window` keeps its owning story refusal at
+exit 1.
+
+The closed `ceoDecision` vocabulary is `landed|signed|waived|bounced|held|unobserved`,
+derived by one declared precedence from the delivered records compared with the
+landing decision's `recordedAt`: a `merge.transaction` record for the change
+with result `merged` recorded at or after the decision gives `landed`; a
+`merge.waiver` record with `authorizedAt` at or after the decision gives
+`waived`; an answered gate question `q-landing-<changeRef>-<headSha12>` maps
+`sign the owner gate` to `signed`, `waive with recorded reason` to `waived`,
+and `bounce with resume prompt` to `bounced`; an answered held question
+`q-held-<changeRef>-<headSha12>` maps `resume lane with CI result` to
+`bounced`, `waive with fix ticket as reference` to `waived`, and `wait for
+named fix` to `held`; a `merge.held-landing` record with status `held` for the
+change and head gives `held`; otherwise the decision is `unobserved`. when
+unknown answer choices fall through to the next step of the precedence.
+
+The closed agreement table derives `agreement` from the engine class and action
+against the derived `ceoDecision`: ready/land is declared to agree on landed
+only; gate/wake is declared to agree on signed, waived, bounced and landed
+(a `held` CEO decision disagrees); held/hold is declared to agree on held only;
+an unobserved CEO decision yields `unobserved`; every other combination
+disagrees.
+
 The window report reads the latest change-level collect run per change scope
 and adds optional `context` only when at least one contributing change carries
-context records; when none does, `context` is omitted and exactly the six
-delivered window keys (`level`, `findings`, `followThrough`, `evidenceRefs`,
-`heldLandings`, `heldLandingsOmitted`) remain. With context, `changes[]` names
+context records; when none does, `context` is omitted and the delivered window
+keys (`level`, `findings`, `followThrough`, `evidenceRefs`, `heldLandings`,
+`heldLandingsOmitted`, plus the GH-565 `landingShadow`, `landingShadowOmitted`,
+and `landingShadowCounts` additions) remain. With context, `changes[]` names
 the contributing change scopes sorted ascending and each role row sums
 `sessions`, `readsTotal`, `searches`, edit `added`/`removed`, `repeatSessions`,
 `repeatSessionReads`, and `alreadyReadReads` across the contributing changes and

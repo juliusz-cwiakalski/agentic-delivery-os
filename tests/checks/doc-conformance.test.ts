@@ -6434,7 +6434,7 @@ const GH568_ROWS: readonly Gh568Row[] = [
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
-    required: ["merge.held-landing-budget", "1800", "153", "config.value.invalid"],
+    required: ["merge.held-landing-budget", "1800", "154", "config.value.invalid"],
   },
   {
     page: "doc/spec/features/feature-coordinator-supervision.md",
@@ -11369,6 +11369,573 @@ describe("GH-582 TC-05 the five-package minor changeset shape is pinned", () => 
     expect(gh582ChangesetViolations("no front matter").join("\n")).toContain(
       "no parseable front matter",
     );
+  });
+});
+
+/**
+ * GH-565 TC-09 — the current-truth docs, engine-first operator guide, CEO rule,
+ * generated plugin and minor changeset state engine-owned landing, the gate
+ * wake, the held handoff and the closed retro window comparison.
+ */
+type Gh565Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH565_SPEC_PAGES = [
+  "doc/spec/features/feature-merge-verify-deploy.md",
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-workflow-family.md",
+  "doc/spec/features/feature-owner-gate-sla.md",
+  "doc/spec/features/feature-autonomous-delivery.md",
+  "doc/spec/features/feature-loop-supervision.md",
+  "doc/spec/features/feature-blockers.md",
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/spec/features/feature-resident-daemon.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-result-contract.md",
+  "doc/spec/features/feature-event-taxonomy.md",
+  "doc/spec/features/feature-retro-pipeline.md",
+  "doc/spec/features/feature-brief.md",
+] as const;
+
+const GH565_COMMAND_PAGES = [
+  "doc/planning/oss-tooling/milestones/m1/commands/merge.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/status.md",
+  "doc/planning/oss-tooling/milestones/m4/commands/push.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/verify-gates.md",
+] as const;
+
+const GH565_GUIDE = "doc/guides/engine-first-operations.md" as const;
+const GH565_CEO_PAGE = ".opencode/agents/ceo.md" as const;
+const GH565_PLUGIN_PAGE = ".ados-claude/agents/ceo.md" as const;
+const GH565_CHANGESET = ".changeset/gh-565-engine-owned-landing-minor.md" as const;
+const GH565_CHANGED_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH565_ROWS: readonly Gh565Row[] = [
+  {
+    page: "doc/spec/features/feature-merge-verify-deploy.md",
+    required: [
+      "landing.engine-owned",
+      "default false",
+      "verdict-not-ready",
+      "ci-not-green",
+      "finding-open",
+      "evidence-unavailable",
+      "skip-not-pr",
+      "merge.landing-decision",
+      "delivery.merge.landing-decision.v1",
+      "merge.landing-decision:",
+      "merge.transaction",
+      "landing-unverified",
+      "applied",
+      "engineOwned",
+      "no retry loop",
+      "owner gate precedence",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    required: [
+      "landing.engine-owned",
+      "default false",
+      "merge.landing-decision",
+      "write-capable command paths",
+      "verify gates",
+      "q-landing-<changeRef>-<headSha12>",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+      "never lands a gate change",
+      "q-held-<changeRef>-<headSha12>",
+      "merge.held-landing-budget",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    required: [
+      "landing.engine-owned",
+      "workflow next",
+      "pr completion",
+      "merge.landing-decision",
+      "engine-owned landing",
+      "held landing",
+      "q-landing-<changeRef>-<headSha12>",
+      "no loop-cycle question publication",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-owner-gate-sla.md",
+    required: [
+      "landing.engine-owned",
+      "q-landing-<changeRef>-<headSha12>",
+      "decision-needed",
+      "owner gate",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+      "never lands a gate change",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-autonomous-delivery.md",
+    required: [
+      "landing.engine-owned",
+      "Mode A",
+      "jaiship status",
+      "typed-questions",
+      "q-landing-<changeRef>-<headSha12>",
+      "next loop iteration",
+      "no engine-started session wake",
+      "held landing",
+      "merge.landing-decision",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-loop-supervision.md",
+    required: [
+      "landing.engine-owned",
+      "no loop-cycle question publication",
+      "no supervisor",
+      "does not evaluate",
+      "held landing",
+      "TDR-0056 C-8",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-blockers.md",
+    required: [
+      "q-landing-<changeRef>-<headSha12>",
+      "decision-needed",
+      "owner-audience",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+      "BLOCKER_MAX_QUESTION_CHARS",
+      "BLOCKER_MAX_OPTION_CHARS",
+      "LANDING_WAKE_BRIEF_MAX_CHARS",
+      "LANDING_WAKE_VERIFICATION_MAX_CHARS",
+      "`jaiship status` typed-questions",
+      "board ASKS",
+      "lane brief",
+      "blockers list",
+      "q-held-<changeRef>-<headSha12>",
+      "bounded brief",
+      "verification",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    required: [
+      "landing.engine-owned",
+      "daemon.heartbeat-cycle",
+      "injected landing-pass duty",
+      "mergeCodePath",
+      "daemon modules import no merge execution",
+      "60000",
+      "STATUS_SOURCE_ITEM_LIMIT",
+      "listDeliveryRequests",
+      "lane.ci-wait",
+      "1800000",
+      "no supervisor",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-resident-daemon.md",
+    required: [
+      "landing.engine-owned",
+      "default false",
+      "daemon.heartbeat-cycle",
+      "60000",
+      "injected landing-pass duty",
+      "mergeCodePath",
+      "present",
+      "daemon modules import no merge execution",
+      "STATUS_SOURCE_ITEM_LIMIT",
+      "listDeliveryRequests",
+      "detectEffects",
+      "no session",
+      "q-landing-<changeRef>-<headSha12>",
+      "shadow",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "landing.engine-owned",
+      "boolean",
+      "default false",
+      "config.value.invalid",
+      "154",
+      "landing branch",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    required: [
+      "merge.landing-decision",
+      "delivery.merge.landing-decision.v1",
+      "merge.landing-decision:",
+      "change shard",
+      "STATE_ROUTED_KIND_COUNT",
+      "64",
+      "STATE_CHANGE_SHARD_KINDS",
+      "16",
+      "recordedAt",
+      "questionId",
+      "brief",
+      "verification",
+      "transactionKey",
+      "squashSha",
+      "failure",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-result-contract.md",
+    required: [
+      "fifteen concrete rows",
+      "merge.gate.<gate-id>.failed",
+      "no new error row",
+      "landing-unverified",
+      "sync-required",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-event-taxonomy.md",
+    required: [
+      "merge.landing-decision",
+      "delivery.merge.landing-decision.v1",
+      "merge.landing-decision:",
+      "64",
+      "16",
+      "change shard",
+      "no new capsule event kind",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-retro-pipeline.md",
+    required: [
+      "retro report --level window",
+      "landingShadow",
+      "landingShadowOmitted",
+      "landingShadowCounts",
+      "RETRO_MAX_LANDING_SHADOWS",
+      "100",
+      "merge.landing-decision:",
+      "readRecords",
+      "landing-shadow:unreadable",
+      "ceoDecision",
+      "landed|signed|waived|bounced|held|unobserved",
+      "merge.transaction",
+      "merge.waiver",
+      "q-landing-<changeRef>-<headSha12>",
+      "q-held-<changeRef>-<headSha12>",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+      "resume lane with CI result",
+      "waive with fix ticket as reference",
+      "wait for named fix",
+      "ready/land",
+      "gate/wake",
+      "held/hold",
+      "agree on landed",
+      "agree on signed, waived, bounced and landed",
+      "agree on held",
+      "unknown answer choices fall through",
+      "four keys",
+      "optional spend",
+      "retro collect --level window",
+      "owning story",
+      "recordedAt",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-brief.md",
+    required: [
+      "q-landing-<changeRef>-<headSha12>",
+      "lane brief",
+      "bounded brief",
+      "landing.engine-owned",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/merge.md",
+    required: [
+      "landing.engine-owned",
+      "merge.landing-decision",
+      "ready",
+      "gate",
+      "held",
+      "landing-unverified",
+      "dry-run",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+    required: [
+      "retro report --level window",
+      "retro collect --level window",
+      "landingShadow",
+      "landingShadowOmitted",
+      "landingShadowCounts",
+      "RETRO_MAX_LANDING_SHADOWS",
+      "ceoDecision",
+      "agreement",
+      "landing-shadow:unreadable",
+      "owning story",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/status.md",
+    required: [
+      "q-landing-<changeRef>-<headSha12>",
+      "typed-questions",
+      "decision-needed",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m4/commands/push.md",
+    required: [
+      "landing.engine-owned",
+      "engine-owned landing",
+      "merge.landing-decision",
+      "q-landing-<changeRef>-<headSha12>",
+      "lane.ci-wait",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+    required: [
+      "landing.engine-owned",
+      "engine-owned landing",
+      "merge.landing-decision",
+      "pr completion",
+      "held landing",
+      "q-landing-<changeRef>-<headSha12>",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/verify-gates.md",
+    required: [
+      "landing.engine-owned",
+      "merge.landing-decision",
+      "ready",
+      "gate",
+      "held",
+      "q-landing-<changeRef>-<headSha12>",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+    ],
+  },
+  {
+    page: GH565_GUIDE,
+    required: [
+      "landing.engine-owned",
+      "default false",
+      "shadow then hand-over",
+      "ready",
+      "gate",
+      "held",
+      "daemon landing duty",
+      "mergeCodePath",
+      "q-landing-<changeRef>-<headSha12>",
+      "owner-audience",
+      "closed ceoDecision",
+      "agreement",
+    ],
+  },
+  {
+    page: GH565_CEO_PAGE,
+    required: [
+      "landing.engine-owned",
+      "defaults false",
+      "q-landing-<changeRef>-<headSha12>",
+      "decision-needed",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+      "`jaiship status` typed-questions",
+      "Mode A",
+      "next loop iteration",
+      "merge transaction",
+      "held-landing evaluator",
+      "no engine-started session wake",
+    ],
+  },
+  {
+    page: GH565_PLUGIN_PAGE,
+    required: [
+      "landing.engine-owned",
+      "q-landing-<changeRef>-<headSha12>",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+      "`jaiship status` typed-questions",
+      "Mode A",
+      "next loop iteration",
+    ],
+  },
+];
+
+export const gh565Violations = (
+  rows: readonly Gh565Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [
+    ...GH565_SPEC_PAGES,
+    ...GH565_COMMAND_PAGES,
+    GH565_GUIDE,
+    GH565_CEO_PAGE,
+    GH565_PLUGIN_PAGE,
+  ].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push(
+      "GH-565 page set is not the declared fifteen spec pages, six command references, operator guide, CEO rule and generated plugin",
+    );
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh565ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH565_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = (parseYaml(match[1] ?? "") ?? {}) as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const body = (match[2] ?? "").trim();
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH565_CHANGED_PACKAGES].sort())) {
+    failures.push(
+      "the changeset does not name exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode",
+    );
+  }
+  for (const pkg of GH565_CHANGED_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if (body.length === 0) {
+    failures.push("the changeset body is empty");
+    return failures;
+  }
+  const normalized = flatDocText(body).toLowerCase();
+  for (const phrase of [
+    "engine-owned landing",
+    "`landing.engine-owned`",
+    "default false",
+    "merge.landing-decision",
+    "q-landing-<changeref>-<headsha12>",
+    "landingshadow",
+    "rollback plan",
+    "`landing.engine-owned` false (the default)",
+    "older readers ignore prior `merge.landing-decision` records",
+    "no migration",
+    "this minor changeset",
+  ]) {
+    if (!normalized.includes(phrase)) {
+      failures.push(`the changeset body does not state: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-565 TC-09 the reconciled pages, CEO rule, generated plugin and changeset state engine-owned landing", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the declared pages carry every required phrase and the closed ceoDecision/agreement statements", () => {
+    expect(gh565Violations(GH565_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh565Violations(GH565_ROWS.slice(0, -1), pageText).join("\n")).toContain(
+      "GH-565 page set is not the declared fifteen spec pages, six command references, operator guide, CEO rule and generated plugin",
+    );
+    const failures: string[] = [];
+    for (const row of GH565_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh565Violations(GH565_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  }, 30000);
+
+  test("the minor changeset names core, adapters, cli, mcp and opencode and states the DEC-07 rollback plan", () => {
+    const changeset = existsSync(join(ROOT, GH565_CHANGESET)) ? read(GH565_CHANGESET) : undefined;
+    expect(gh565ChangesetViolations(changeset)).toEqual([]);
+    expect(gh565ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh565ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/core at minor");
+    expect(
+      gh565ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain(
+      "does not name exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode",
+    );
+    expect(
+      gh565ChangesetViolations(`${changeset ?? ""}`.replace(/\n---\n[\s\S]*$/, "\n---\n")).join(
+        "\n",
+      ),
+    ).toContain("the changeset body is empty");
+    expect(
+      gh565ChangesetViolations(
+        (changeset ?? "").replace("no migration", "migration required"),
+      ).join("\n"),
+    ).toContain("does not state: no migration");
   });
 });
 
