@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-579"
-revision: 1
-generatedBy: "contract classify@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "A control client that disconnects while the daemon is busy no longer ends the daemon"
 kind: "fix"
 changeType: "fix"
@@ -23,6 +23,7 @@ goal:
     interfaces:
       - {id: "API-1", surface: "`packages/adapters/src/daemon/transport.ts` `createLineConnection` used by unix and stdio control connections", impact: "modified", contract: "The line connection attaches error handling to the readline interface, the readable stream and the writable stream, and guards `write` so a stream error or failed write marks the connection closed, invokes each close handler once, makes later writes no-ops, and never rethrows or emits an unhandled error on the process; no wire frame, codec, control-server, protocol version or transport `listen`/`connect` shape changes."}
       - {id: "API-2", surface: "`DaemonComposition.logLine` and production daemon log wiring", impact: "added", contract: "Optional `logLine?: (line: string) => void` on `DaemonComposition`; the composed daemon wraps the accepted control connections from `composition.transport.listen` so each close writes exactly one bounded line `daemon: control connection closed id=<connection.id>` (no error text, payload, secret or host path); `packages/cli/src/production.ts` supplies it from the existing `facts.waitLineSink` through `writeNoticeLine` and the registered-secret redaction, absent sink writes nothing; no new exported executable name and no new configuration key, flag or error code."}
+      - {id: "API-3", surface: "`scripts/checks/vulnerability-accepted.json` accepted-advisory register", impact: "modified", contract: "The accepted-advisory register keeps `schemaVersion` and the existing picomatch entry (`expiresOn` 2026-12-31) unchanged and gains one time-boxed es-toolkit entry per the owner-gate answer recorded 2026-12-22 (`change.classified:GH-579:owner-gate:1`, commit a0a71e922): package `es-toolkit`, matching advisory title `es-toolkit `compat` `template` compiles attacker-controlled options into executable source (three injection sites)`, reason naming pnpm advisory 1254465 and GHSA-mc5p-3gj7-h877 (dev-only transitive via @commitlint, lockfile and dependency set unchanged, pending the separate es-toolkit bump issue), and `expiresOn` 2027-01-21; no product code, `pnpm-lock.yaml` or dependency change is made, and the separate fix removes the entry when the bump lands."}
   nonGoals:
     - {id: "NG-01", statement: "No change to control protocol v1: wire types, frame envelope, codec, session layer, event taxonomy, topic set, `packages/core/src/app/control-server.ts`, control error codes or the daemon command grammar/output/exit codes stay unchanged."}
     - {id: "NG-02", statement: "No change to the duration or algorithm of start-up reconciliation or store loading, no new timeout or wait behavior and no attempt to stop the client waiting; the duration of reconciliation is another ticket."}
@@ -81,6 +82,8 @@ facts:
      check: {kind: "read", target: ["tests/structure/content-inventory.test.ts", "tests/structure/inventory.json"], observed: "EXECUTABLE_ALLOWANCES lists cli/src/daemon-compose.ts [createBlockerAnswerConsumer, createDaemonCommandRuntime, resolveProjectDaemonSettings], adapters/src/daemon/transport.ts [createConnectionIdFactory, createLineConnection], adapters/src/daemon/unix.ts [createUnixTransport, probeDaemonSocket]; inventory allows an internal helper inside an allowed file; no new file is added, so tests/structure/inventory.json is unchanged."}}
   - {id: "VFACT-13", statement: "The daemon hermeticity check forbids `process.env` reads and `node:http`/`node:https` imports in `packages/cli/src/daemon-compose.ts` and `production.ts`, so the log sink must arrive as an injected fact rather than an ambient process read.",
      check: {kind: "read", target: "tests/checks/daemon-hermetic.test.ts", observed: "COMPOSITION_FILES is [packages/cli/src/production.ts, packages/cli/src/daemon-compose.ts]; the test rejects /process\\.env[.[]/u and node:http/node:https imports; the daemon construction already receives clock, processPort, signalHost, pid as injected facts."}}
+  - {id: "VFACT-14", statement: "The live `pnpm audit` vulnerability gate in `tests/checks/ci-checks.test.ts` fails on the unchanged `pnpm-lock.yaml` because es-toolkit 1.53.0 carries high advisory GHSA-mc5p-3gj7-h877 / pnpm advisory 1254465 via @commitlint (dev-only transitive, fixed in 1.53.1); `tests/checks/ci-checks.test.ts`, `tests/checks/ci-baseline-parity.test.ts`, `scripts/checks/vulnerability-gate.ts`, `scripts/checks/vulnerability-accepted.json` and `pnpm-lock.yaml` are byte-identical to main-tools; the owner-gate answer recorded 2026-12-22 (change.classified owner-gate reference 1, commit a0a71e922) directs a time-boxed accepted-advisory entry in `scripts/checks/vulnerability-accepted.json` (package `es-toolkit`, matching advisory title, reason naming pnpm advisory 1254465 and GHSA-mc5p-3gj7-h877, dev-only transitive via @commitlint, lockfile and dependency set unchanged, pending the separate bump issue, expiresOn 2027-01-21), with no product code or lockfile change, and the separate fix removes the entry when the bump lands; the accepted-advisory list already carries a picomatch entry with expiresOn 2026-12-31.",
+     check: {kind: "read", target: ["tests/checks/ci-checks.test.ts", "tests/checks/ci-baseline-parity.test.ts", "scripts/checks/vulnerability-gate.ts", "scripts/checks/vulnerability-accepted.json", "pnpm-lock.yaml"], observed: "Live `pnpm audit --json` on the unchanged lockfile reports advisory 1254465 for es-toolkit 1.53.0 (high, title `es-toolkit `compat` `template` compiles attacker-controlled options into executable source (three injection sites)`, GHSA-mc5p-3gj7-h877, fixed in 1.53.1) via `.>@commitlint/lint>@commitlint/rules>@commitlint/ensure>es-toolkit`; the five named files are byte-identical to main-tools; `scripts/checks/vulnerability-accepted.json` holds one picomatch entry with `expiresOn` 2026-12-31; capsule event `change.classified:GH-579:owner-gate:1` (commit a0a71e922) records the owner answer."}}
 decisions:
   taken:
   - {id: "DEC-01", question: "Where is the control stream error handled so a client disconnect never ends the daemon?", choice: "Handle it in `packages/adapters/src/daemon/transport.ts` `createLineConnection`: attach an error listener to the readline interface (`reader.on(\"error\", finish)`), the readable stream (`end`, `error`, `close`) and the writable stream (`error`), make `finish` idempotent and safely close the reader, guard `write` with `if (closed) return` plus try/catch and a write callback that calls `finish` on error, and invoke close handlers once. Both unix and stdio transports reuse this line connection, so a socket EPIPE or readline re-emitted error closes only that connection, removes its session via the existing `onClose` handler, turns later writes into no-ops and never escapes as an unhandled process error. No process-level uncaughtException handler is added, and `packages/core/src/app/control-server.ts`, the wire codec, session layer, protocol version and transport `listen`/`connect` shapes are untouched.",
@@ -193,6 +196,21 @@ work:
           verify: [{cite: "cmd-daemon-suite"}, {cite: "cmd-doc"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-daemon-suite"}, {cite: "cmd-doc"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-04"
+      title: "Record the time-boxed accepted advisory entry"
+      goal: "Restore the aggregate gate without a dependency bump by adding the owner-directed time-boxed es-toolkit accepted-advisory entry to `scripts/checks/vulnerability-accepted.json` alongside the unchanged picomatch entry, with package `es-toolkit`, matching advisory title, reason naming pnpm advisory 1254465 and GHSA-mc5p-3gj7-h877 (dev-only transitive via @commitlint), lockfile and dependency set unchanged, pending the separate bump issue, and `expiresOn` 2027-01-21; no product code or `pnpm-lock.yaml` change is made and the separate fix removes the entry when the bump lands."
+      criteria: ["AC-03"]
+      paths:
+        - "scripts/checks/vulnerability-accepted.json"
+      steps:
+        - id: "PH-04-S01"
+          action: "Add the time-boxed es-toolkit accepted-advisory entry to the accepted register `scripts/checks/vulnerability-accepted.json` per the owner-gate answer: keep `schemaVersion` and the existing picomatch entry (`expiresOn` 2026-12-31) unchanged and append one entry with package `es-toolkit`, title `es-toolkit `compat` `template` compiles attacker-controlled options into executable source (three injection sites)`, reason naming pnpm advisory 1254465 and GHSA-mc5p-3gj7-h877 (dev-only transitive via @commitlint, lockfile and dependency set unchanged, pending the separate es-toolkit bump issue), and `expiresOn` 2027-01-21; do not modify `pnpm-lock.yaml`, dependencies or product code."
+          verify: [{cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-typecheck"}]
+      dependsOn: ["PH-03"]
       handover:
         required: false
         nextInputs: []
