@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-594"
 revision: 26
-generatedBy: "contract path-sync@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Read sharded state once per call"
 kind: "fix"
 changeType: "fix"
@@ -338,7 +338,7 @@ work:
     - {path: "tests/behaviour/verify-gates-lifecycle.test.ts", reason: "Existing test or fixture references pre-existing createVerifyGatesBatteryGuard from a declared source path; GH-594 changes only the sharded state read probe, keyed read and memo path, leaving its export list, behavior and surface unchanged."}
     - {path: "tests/fixtures/verify-gates/production-composition.ts", reason: "Existing test or fixture references pre-existing appendQualityGatesRunRecord from a declared source path; GH-594 changes only the sharded state read probe, keyed read and memo path, leaving its export list, behavior and surface unchanged."}
 flags:
-  active: ["thin-coverage", "data", "irreversible", "contract"]
+  active: ["thin-coverage", "data", "irreversible", "contract", "first-of-a-kind"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "Torn-ledger detection could regress when the hot read stops scanning every sealed segment: a torn active tail must still be refused on read and a tear deeper in a sealed segment must still be caught by `state verify`, closeout and upgrade.", mitigation: "DEC-02 keeps TDR-0004 verify-then-rebuild, refuses a torn active tail on read as `state.store.torn` naming path and record position only with no payload or checksum bytes, and keeps whole-store verification for `state verify`, closeout and upgrade; TC-03 and the acceptance carrier TC-06 test both the active-tail tear and a tampered sealed segment or manifest."}
