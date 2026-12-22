@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-593"
-revision: 9
+revision: 10
 generatedBy: "contract revise@0.1.0"
 title: "Opt-in resource accounting for worker and gate spans"
 kind: "feature"
@@ -44,6 +44,7 @@ goal:
     - {id: "NG-05", statement: "No state-ledger record kind, schema bump or capsule event per sample/span."}
     - {id: "NG-06", statement: "No new daemon, scheduler or long-lived service."}
     - {id: "NG-07", statement: "No raw command, environment, prompt, transcript, diff, credential or host absolute path persisted."}
+    - {id: "NG-08", statement: "probe"}
 criteria:
   - {id: "AC-01", type: "example", statement: "`resources` off/unset: worker/gate paths start no sampler, append/create nothing and stay byte-identical; invalid fields fail `config.value.invalid` naming the field before work; expected: off byte-identical, invalid config zero work."}
   - {id: "AC-02", type: "example", statement: "Option on: spawned/resumed session records one bounded worker span with refs, available attempt/run/session, role/seat, harness kind, no pid/argv/env/transcript; unobserved end is `unclosed` with no fabricated end."}
