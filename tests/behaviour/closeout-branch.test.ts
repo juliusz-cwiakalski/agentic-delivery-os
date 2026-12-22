@@ -156,9 +156,7 @@ type BranchCloseoutFixture = {
   readonly worktreePath: string;
   readonly tree: ReturnType<typeof makeChangeTree>;
   readonly destination: string;
-  readonly run: (
-    apply: boolean,
-  ) => Promise<{
+  readonly run: (apply: boolean) => Promise<{
     readonly exitCode: number;
     readonly envelope: Record<string, unknown>;
     readonly stderr: string;
@@ -387,9 +385,7 @@ describe("GH-586 closeout dirty worktree and pr completion backfill", () => {
       expect(String(error.summary)).toContain("notes/wip.txt");
       expect(applied.stderr).toContain("feature.txt");
       expect(applied.stderr).toContain("notes/wip.txt");
-      expect(fixture.repo.run(["worktree", "list", "--porcelain"])).toContain(
-        fixture.worktreePath,
-      );
+      expect(fixture.repo.run(["worktree", "list", "--porcelain"])).toContain(fixture.worktreePath);
       expect(readFileSync(join(fixture.worktreePath, "feature.txt"), "utf8")).toBe(
         "modified delivery\n",
       );

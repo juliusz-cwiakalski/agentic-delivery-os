@@ -1972,11 +1972,7 @@ const gateWorktreeRemoval = async (
     step.detail !== undefined &&
     Array.isArray(step.detail.preserve) &&
     step.detail.preserve.length > 0;
-  if (
-    preserveRequested &&
-    input.preserveLaneFiles !== undefined &&
-    worktreePath !== undefined
-  ) {
+  if (preserveRequested && input.preserveLaneFiles !== undefined && worktreePath !== undefined) {
     const preserved = await input.preserveLaneFiles({
       workItemRef: input.plan.workItemRef,
       worktreePath,
