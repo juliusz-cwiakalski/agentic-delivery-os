@@ -52,6 +52,12 @@ notes:
   - text: "Range lint gate on HEAD 6b8bdef6a: VERDICT PASS over 68 commits (base main-tools merge-base ed770ebb55e406a1b2da2545330aaf5f40ec140b, head 6b8bdef6a12322fafcbcdfeee503bf340f6bae7b), 0 offending commits, 0 distinct rules, mode none, commitlint binary node_modules/.bin/commitlint origin repository-local ref refs/remotes/origin/main-tools. Fold advanced review -> gates (commit 6b8bdef6a). Next: quality-gates battery via @runner at this frozen HEAD after refreshing required candidate obligations PROOF-01..04, PROOF-06."
     type: info
     date: "2026-12-22"
+  - text: "Quality-gates battery attempt 1 at frozen HEAD 33151204d: `jaiship verify gates GH-586 --quality-gates` exit 1, 1232.1s (20m32s), 0/8 gates (shared aggregate-check-failed); steps pnpm lint pass, pnpm format:check pass, pnpm typecheck pass, changeset-precheck pass, pnpm test FAIL exit 1 (recorder evidence 'failed 1 of 64 executed tests', failing test name not surfaced; child stdout not persisted). Targeted repros pass: closeout*.test.ts 79 files/473 tests, closeout-composition-facts 9, GH-601 fixture 3. Obligations at frozen HEAD: candidate PROOF-01 PASS 180414a3e602, PROOF-02 PASS 657cc6c291dc, PROOF-03 PASS bf0160cd7020, PROOF-04 PASS baaa08daf7a3, PROOF-06 PASS 1ad77aa8fb6f; base legs ERROR unresolved-import (accepted RFIND-08, not fabricated); PROOF-05 not required. Log tmp/run-logs-runner/2026-12-22/215845-verify-gates-gh-586-quality-gates.log. Next: @fixer reproduces and classifies the single pnpm test failure."
+    type: info
+    date: "2026-12-22"
+  - text: "Retro: the quality-gates recorder reported only 'failed 1 of 64 executed tests' without the failing test name, so diagnosis requires a capture-wrapper reproduction run (~15+ minutes); preventive: when adding a fix commit, run the relevant broader check suites (including privacy-literals, surface-map-ci-check, doc-conformance, vocabulary-prose, operation-count-pages and changeset-additivity) at the new head before re-running the full battery."
+    type: retro
+    date: "2026-12-22"
   - text: "Retro: the RFIND-05 remediation commit landed with a lint violation (noShadowRestrictedNames on variable escape in packages/adapters/src/git/index.ts) caught only by the delivery completion guard after commit; preventive: run pnpm lint alongside pnpm format:check, typecheck and affected tests on every changed source file before every commit."
     type: retro
     date: "2026-12-22"
