@@ -31,7 +31,7 @@ const CHANGE_KINDS: ReadonlySet<string> = new Set(STATE_CHANGE_SHARD_KINDS);
 const GROUP_KINDS: ReadonlySet<string> = new Set(STATE_GROUP_SHARD_KINDS);
 const SALVAGE_KINDS: ReadonlySet<string> = new Set(STATE_SHARD_LOCAL_KINDS);
 
-/** True when the kind is one of the fifteen change-shard kinds. */
+/** True when the kind is one of the sixteen change-shard kinds. */
 export const isChangeShardKind = (kind: string): boolean => CHANGE_KINDS.has(kind);
 
 /** True when the kind is one of the forty-six group-store kinds. */
@@ -196,6 +196,7 @@ const CHANGE_KEY_PREFIXES = [
   "merge.waiver:",
   "merge.gate-verification:",
   "merge.held-landing:",
+  "merge.landing-decision:",
   "economics/",
   "harness.telemetry:",
   "harness.telemetry.capture:",

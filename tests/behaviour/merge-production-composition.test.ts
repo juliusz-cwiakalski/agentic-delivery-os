@@ -41,8 +41,11 @@ import {
 import {
   ERROR_TABLE,
   MERGE_GATE_VERIFICATION_SCHEMA,
+  MERGE_LANDING_DECISION_SCHEMA,
   MERGE_MAX_HUMAN_BYTES,
   MERGE_TRANSACTION_SCHEMA,
+  STATE_CHANGE_SHARD_KINDS,
+  STATE_ROUTED_KIND_COUNT,
   QUEUE_PARK_RECORD_KIND,
   type QueueParkRecord,
   type StateStorePort,
@@ -51,7 +54,10 @@ import { createParkRecord, evaluateParkRecord } from "../../packages/core/src/do
 import {
   appendMergeGateVerification,
   appendMergeTransaction,
+  appendPhaseTransition,
+  readBlockerLedger,
   readMergeGateVerifications,
+  readMergeLandingDecisions,
   readMergeTransactions,
   readMergeWaivers,
 } from "../../packages/core/src/state/index";
@@ -2977,4 +2983,552 @@ describe("GH-541 TC-14 unlanded lane facts resolve in the lane worktree", () => 
       guard.restore();
     }
   }, 30_000);
+});
+
+// ---------------------------------------------------------------------------
+// GH-565 AC-03 — the flag-off shadow pass through the production composition.
+// ---------------------------------------------------------------------------
+
+describe("GH-565 AC-03 flag-off landing classification writes one shadow decision", () => {
+  const contractText = [
+    'schemaVersion: "change.contract.v1"',
+    `changeRef: "${VG_PROD_REF}"`,
+    "revision: 1",
+    'generatedBy: "contract set@0.1.0"',
+    `title: "Fixture ${VG_PROD_REF}"`,
+    'kind: "feature"',
+    "milestone: none",
+    "goal:",
+    '  statement: "Fixture over the delivered production composition."',
+    "  docs: none",
+    "  scope:",
+    "    in:",
+    '      - "One fixture."',
+    "    interfaces: []",
+    "  nonGoals: []",
+    "criteria:",
+    '  - { id: "AC-01", type: "property", statement: "The fixture parses." }',
+    "facts: []",
+    "decisions:",
+    "  taken: []",
+    "  openQuestions: []",
+    "proofs:",
+    "  obligations: []",
+    "  tests: []",
+    "work:",
+    "  phases:",
+    '    - id: "PH-01"',
+    '      title: "Fixture phase"',
+    '      goal: "One fixture phase."',
+    '      criteria: ["AC-01"]',
+    "      paths:",
+    '        - "tests/fixtures/contract/valid/minimal.yaml"',
+    "      steps:",
+    '        - id: "PH-01-S01"',
+    '          action: "Assert the fixture parses."',
+    '          verify: [{ gate: "bun test" }]',
+    '      verify: [{ gate: "bun test" }]',
+    "      dependsOn: []",
+    "      handover:",
+    "        required: false",
+    "        nextInputs: []",
+    "flags:",
+    "  active: []",
+    "  removed: []",
+    "  risks: []",
+    "notes: []",
+    "",
+  ].join("\n");
+  const seedPrContract = (harness: VerifyGatesProductionHarness): void => {
+    const folder = join(
+      harness.checkout,
+      `doc/changes/2026-11/2026-11-23--${VG_PROD_REF}--verify-gates-persistence`,
+    );
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, `chg-${VG_PROD_REF}-contract.yaml`), contractText, "utf8");
+    const states = [
+      "intake",
+      "contract",
+      "preflight",
+      "pre_code_read",
+      "delivery",
+      "review",
+      "gates",
+      "dod",
+      "pr",
+    ];
+    const baseMs = Date.parse("2026-11-23T09:50:00.000Z");
+    states.forEach((state, index) => {
+      const appended = appendPhaseTransition(harness.store, {
+        changeRef: VG_PROD_REF,
+        phaseId: state,
+        operation: "complete",
+        timestamp: new Date(baseMs + index * 1000).toISOString(),
+        fenceToken: `gh565-pr-state-${String(index)}`,
+      });
+      if (!appended.ok) throw new Error(`transition seed refused: ${appended.error.code}`);
+    });
+  };
+
+  test("verify gates at pr writes one closed ready shadow record with no landing or wake, and a repeat appends nothing", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createVerifyGatesProductionHarness({ label: "gh565-production-shadow" });
+    seedPrContract(harness);
+    try {
+      const before = harness.transportRequests.length;
+      const run = await harness.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(run.exitCode, run.stderr).toBe(0);
+      expect(
+        harness.transportRequests.slice(before).filter((request) => request.url.endsWith("/merge")),
+      ).toHaveLength(0);
+      const transactions = readMergeTransactions(harness.store, VG_PROD_REF);
+      expect(transactions.ok && transactions.records).toEqual([]);
+      const ledger = readBlockerLedger(harness.store);
+      expect(ledger.ok && ledger.value.questions).toEqual([]);
+
+      const read = readMergeLandingDecisions(harness.store, VG_PROD_REF);
+      expect(read.ok).toBe(true);
+      if (!read.ok) return;
+      expect(read.records).toHaveLength(1);
+      const record = read.records[0];
+      expect(record).toMatchObject({
+        schema: MERGE_LANDING_DECISION_SCHEMA,
+        changeRef: VG_PROD_REF,
+        headSha: harness.headSha,
+        class: "ready",
+        action: "land",
+        applied: false,
+        engineOwned: false,
+      });
+      expect(record?.reason).toBeUndefined();
+      expect(record?.verdict).toMatchObject({
+        headSha: harness.headSha,
+        result: "verified",
+      });
+      expect(record?.verdict.gateSet.schemaVersion).toBe("delivery.merge.gates.v1");
+      expect(record?.verdict.gateSet.ids).toContain("ci-green");
+
+      const repeat = await harness.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(repeat.exitCode, repeat.stderr).toBe(0);
+      const after = readMergeLandingDecisions(harness.store, VG_PROD_REF);
+      expect(after.ok && after.records).toHaveLength(1);
+      const transactionsAfter = readMergeTransactions(harness.store, VG_PROD_REF);
+      expect(transactionsAfter.ok && transactionsAfter.records).toEqual([]);
+
+      expect(STATE_ROUTED_KIND_COUNT).toBe(64);
+      expect(STATE_CHANGE_SHARD_KINDS).toHaveLength(16);
+      expect(STATE_CHANGE_SHARD_KINDS).toContain("merge.landing-decision");
+      expect(guard.calls).toEqual([]);
+    } finally {
+      guard.restore();
+      harness.dispose();
+    }
+  }, 60_000);
+
+  const landingConfigYaml = (enabled: boolean): string =>
+    `landing:\n  engine-owned: ${enabled ? "true" : "false"}\n`;
+  const seedOpenOwnerGate = (harness: VerifyGatesProductionHarness): void => {
+    const folder = join(
+      harness.checkout,
+      `doc/changes/2026-11/2026-11-23--${VG_PROD_REF}--verify-gates-persistence`,
+    );
+    writeFileSync(
+      join(folder, `chg-${VG_PROD_REF}-open-items.yaml`),
+      [
+        'schemaVersion: "change.open-items.v1"',
+        `changeRef: "${VG_PROD_REF}"`,
+        "revision: 1",
+        'generatedBy: "blockers publish@0.1.0"',
+        "blockers: []",
+        "questions:",
+        "  - ref: 1",
+        '    text: "Approve the landing policy gate for this change"',
+        '    owner: "owner"',
+        '    askedAt: "2026-11-23T09:00:00Z"',
+        "decisions: []",
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+  };
+  const landingQuestionsOf = (harness: VerifyGatesProductionHarness) => {
+    const ledger = readBlockerLedger(harness.store);
+    if (!ledger.ok) return [];
+    return ledger.value.questions.filter((question) =>
+      String(question.id).startsWith(`q-landing-${VG_PROD_REF}-`),
+    );
+  };
+
+  test("AC-04 flag-on ready lands once through the merge transaction naming the verdict and replays without a second landing", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh565-production-ready",
+      configYaml: landingConfigYaml(true),
+    });
+    seedPrContract(harness);
+    try {
+      let landingCalls = 0;
+      const base = harness.defaultReply;
+      harness.setReply((url) => {
+        if (url.endsWith("/merge")) landingCalls += 1;
+        return base(url);
+      });
+      const run = await harness.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(run.exitCode, run.stderr).toBe(0);
+      expect(landingCalls).toBe(1);
+      const transactions = readMergeTransactions(harness.store, VG_PROD_REF);
+      expect(transactions.ok).toBe(true);
+      if (!transactions.ok) return;
+      expect(transactions.records).toHaveLength(1);
+      expect(transactions.records[0]).toMatchObject({ result: "merged", changeRef: VG_PROD_REF });
+      const mergedSha = transactions.records[0]?.squashSha;
+      expect(mergedSha).toBeDefined();
+      const decisions = readMergeLandingDecisions(harness.store, VG_PROD_REF);
+      expect(decisions.ok).toBe(true);
+      if (!decisions.ok) return;
+      expect(decisions.records).toHaveLength(1);
+      const record = decisions.records[0];
+      expect(record).toMatchObject({
+        schema: MERGE_LANDING_DECISION_SCHEMA,
+        changeRef: VG_PROD_REF,
+        headSha: harness.headSha,
+        class: "ready",
+        action: "land",
+        applied: true,
+        engineOwned: true,
+        landing: { transactionKey: `merge.transaction:${VG_PROD_REF}`, squashSha: mergedSha },
+      });
+      expect(record?.verdict).toMatchObject({
+        headSha: harness.headSha,
+        result: "verified",
+      });
+      expect(record?.verdict.gateSet.ids).toContain("ci-green");
+      expect(landingQuestionsOf(harness)).toEqual([]);
+
+      const replay = await harness.run(["--json", "merge", VG_PROD_REF]);
+      expect(replay.exitCode, replay.stderr).toBe(0);
+      expect(landingCalls).toBe(1);
+      const transactionsAfter = readMergeTransactions(harness.store, VG_PROD_REF);
+      expect(transactionsAfter.ok && transactionsAfter.records).toHaveLength(1);
+      const decisionsAfter = readMergeLandingDecisions(harness.store, VG_PROD_REF);
+      expect(decisionsAfter.ok && decisionsAfter.records).toHaveLength(1);
+      expect(guard.calls).toEqual([]);
+    } finally {
+      guard.restore();
+      harness.dispose();
+    }
+  }, 60_000);
+
+  test("AC-05 flag-on gate wakes once through the bounded owner question, never lands, and is observed on the next status read", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh565-production-gate",
+      configYaml: landingConfigYaml(true),
+    });
+    seedPrContract(harness);
+    seedOpenOwnerGate(harness);
+    try {
+      let landingCalls = 0;
+      const base = harness.defaultReply;
+      harness.setReply((url) => {
+        if (url.endsWith("/merge")) landingCalls += 1;
+        return base(url);
+      });
+      const run = await harness.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(run.exitCode, run.stderr).toBe(0);
+      expect(landingCalls).toBe(0);
+      const transactions = readMergeTransactions(harness.store, VG_PROD_REF);
+      expect(transactions.ok && transactions.records).toEqual([]);
+      const expectedId = `q-landing-${VG_PROD_REF}-${harness.headSha.slice(0, 12)}`;
+      const questions = landingQuestionsOf(harness);
+      expect(questions).toHaveLength(1);
+      const question = questions[0];
+      expect(question).toMatchObject({
+        id: expectedId,
+        type: "decision-needed",
+        audience: "owner",
+        options: ["sign the owner gate", "waive with recorded reason", "bounce with resume prompt"],
+      });
+      expect(String(question?.question).length).toBeLessThanOrEqual(120);
+      expect(String(question?.question)).toContain(VG_PROD_REF);
+      expect(String(question?.question).toLowerCase()).toContain("gate");
+      const decisions = readMergeLandingDecisions(harness.store, VG_PROD_REF);
+      expect(decisions.ok).toBe(true);
+      if (!decisions.ok) return;
+      expect(decisions.records).toHaveLength(1);
+      const record = decisions.records[0];
+      expect(record).toMatchObject({ class: "gate", action: "wake", engineOwned: true });
+      expect(record?.wake?.questionId).toBe(expectedId);
+      expect(record?.wake?.brief.length).toBeGreaterThan(0);
+      expect(record?.wake?.brief.length).toBeLessThanOrEqual(400);
+      expect(record?.wake?.brief).toContain(VG_PROD_REF);
+      const verification = record?.wake?.verification ?? "";
+      expect(verification.length).toBeGreaterThan(0);
+      expect(verification.length).toBeLessThanOrEqual(400);
+      expect(verification).toContain(harness.headSha.slice(0, 12));
+      expect(verification).toContain(String(record?.verdict.verifiedAt));
+      for (const gateId of record?.verdict.gateSet.ids ?? []) {
+        expect(verification).toContain(gateId);
+      }
+      expect(verification.toLowerCase()).toContain("owner-gate");
+      expect(verification).toContain("open-items");
+
+      const statusRun = await harness.run(["--json", "status"]);
+      expect(statusRun.exitCode, statusRun.stderr).toBe(0);
+      const sections = Array.isArray(statusRun.envelope?.data?.sections)
+        ? (statusRun.envelope?.data?.sections as readonly Record<string, unknown>[])
+        : [];
+      const typed = sections.find((section) => section.id === "typed-questions");
+      expect(typed?.state).toBe("observed");
+      const typedQuestions = Array.isArray(typed?.questions)
+        ? (typed?.questions as readonly Record<string, unknown>[])
+        : [];
+      expect(typedQuestions.filter((entry) => entry.id === expectedId)).toHaveLength(1);
+
+      const repeat = await harness.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(repeat.exitCode, repeat.stderr).toBe(0);
+      expect(landingCalls).toBe(0);
+      expect(landingQuestionsOf(harness)).toHaveLength(1);
+      const decisionsAfter = readMergeLandingDecisions(harness.store, VG_PROD_REF);
+      expect(decisionsAfter.ok && decisionsAfter.records).toHaveLength(1);
+      expect(guard.calls).toEqual([]);
+    } finally {
+      guard.restore();
+      harness.dispose();
+    }
+  }, 60_000);
+
+  test("AC-07 unfinished landing keeps the delivered transaction state, reports the failure, and performs no second landing", async () => {
+    const guard = createNoNetworkGuard();
+    const unverified = createVerifyGatesProductionHarness({
+      label: "gh565-production-unverified",
+      configYaml: landingConfigYaml(true),
+    });
+    seedPrContract(unverified);
+    try {
+      let landingCalls = 0;
+      const base = unverified.defaultReply;
+      unverified.setReply((url) => {
+        if (url.endsWith("/merge")) {
+          landingCalls += 1;
+          return { status: 200, body: { merged: false } };
+        }
+        return base(url);
+      });
+      const run = await unverified.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(landingCalls).toBe(1);
+      const transactions = readMergeTransactions(unverified.store, VG_PROD_REF);
+      expect(transactions.ok && transactions.records).toHaveLength(1);
+      if (transactions.ok) {
+        expect(transactions.records[0]).toMatchObject({
+          changeRef: VG_PROD_REF,
+          result: "landing-unverified",
+        });
+      }
+      const decisions = readMergeLandingDecisions(unverified.store, VG_PROD_REF);
+      expect(decisions.ok && decisions.records).toHaveLength(1);
+      if (decisions.ok) {
+        expect(decisions.records[0]?.failure?.code).toBe("merge.landing-unverified");
+        expect(decisions.records[0]?.failure?.outcome).toBeDefined();
+      }
+      const combined = `${run.stdout}\n${run.stderr}`;
+      expect(combined).toContain("merge.landing-unverified");
+      expect(combined).not.toContain("result=merged");
+      const repeat = await unverified.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(repeat.exitCode, repeat.stderr).toBe(0);
+      expect(landingCalls).toBe(1);
+      const transactionsAfter = readMergeTransactions(unverified.store, VG_PROD_REF);
+      expect(transactionsAfter.ok && transactionsAfter.records).toHaveLength(1);
+    } finally {
+      unverified.dispose();
+    }
+
+    const syncRequired = createVerifyGatesProductionHarness({
+      label: "gh565-production-sync-required",
+      configYaml: landingConfigYaml(true),
+    });
+    seedPrContract(syncRequired);
+    try {
+      let landingCalls = 0;
+      const base = syncRequired.defaultReply;
+      syncRequired.setReply((url) => {
+        if (url.endsWith("/merge")) {
+          landingCalls += 1;
+          return { status: 409, body: { message: "Head branch is not up to date" } };
+        }
+        return base(url);
+      });
+      const run = await syncRequired.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(landingCalls).toBe(1);
+      const transactions = readMergeTransactions(syncRequired.store, VG_PROD_REF);
+      expect(transactions.ok && transactions.records).toEqual([]);
+      const decisions = readMergeLandingDecisions(syncRequired.store, VG_PROD_REF);
+      expect(decisions.ok && decisions.records).toHaveLength(1);
+      if (decisions.ok) {
+        expect(decisions.records[0]?.failure?.code).toBe("merge.sync-required");
+        expect(decisions.records[0]?.failure?.outcome).toBeDefined();
+      }
+      expect(`${run.stdout}\n${run.stderr}`).toContain("merge.sync-required");
+      const repeat = await syncRequired.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(repeat.exitCode, repeat.stderr).toBe(0);
+      expect(landingCalls).toBe(1);
+      const transactionsAfter = readMergeTransactions(syncRequired.store, VG_PROD_REF);
+      expect(transactionsAfter.ok && transactionsAfter.records).toEqual([]);
+      expect(guard.calls).toEqual([]);
+    } finally {
+      guard.restore();
+      syncRequired.dispose();
+    }
+  }, 60_000);
+
+  test("AC-12 concurrent ready passes hold one decision, one transaction and at most one landing call", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh565-production-concurrent-ready",
+      configYaml: landingConfigYaml(true),
+    });
+    seedPrContract(harness);
+    try {
+      let landingCalls = 0;
+      const base = harness.defaultReply;
+      harness.setReply((url) => {
+        if (url.endsWith("/merge")) landingCalls += 1;
+        return base(url);
+      });
+      const [first, second] = await Promise.all([
+        harness.run(["--json", "verify", "gates", VG_PROD_REF]),
+        harness.run(["--json", "verify", "gates", VG_PROD_REF]),
+      ]);
+      expect(first.exitCode).toBeDefined();
+      expect(second.exitCode).toBeDefined();
+      expect(landingCalls).toBe(1);
+      const decisions = readMergeLandingDecisions(harness.store, VG_PROD_REF);
+      expect(decisions.ok && decisions.records).toHaveLength(1);
+      if (decisions.ok) {
+        expect(decisions.records[0]).toMatchObject({
+          class: "ready",
+          action: "land",
+          applied: true,
+          engineOwned: true,
+        });
+      }
+      const transactions = readMergeTransactions(harness.store, VG_PROD_REF);
+      expect(transactions.ok && transactions.records).toHaveLength(1);
+      expect(guard.calls).toEqual([]);
+    } finally {
+      guard.restore();
+      harness.dispose();
+    }
+  }, 60_000);
+
+  test("AC-12 concurrent gate passes hold one decision and one deterministic wake question with no landing", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh565-production-concurrent-gate",
+      configYaml: landingConfigYaml(true),
+    });
+    seedPrContract(harness);
+    seedOpenOwnerGate(harness);
+    try {
+      let landingCalls = 0;
+      const base = harness.defaultReply;
+      harness.setReply((url) => {
+        if (url.endsWith("/merge")) landingCalls += 1;
+        return base(url);
+      });
+      const [first, second] = await Promise.all([
+        harness.run(["--json", "verify", "gates", VG_PROD_REF]),
+        harness.run(["--json", "verify", "gates", VG_PROD_REF]),
+      ]);
+      expect(first.exitCode).toBeDefined();
+      expect(second.exitCode).toBeDefined();
+      expect(landingCalls).toBe(0);
+      const transactions = readMergeTransactions(harness.store, VG_PROD_REF);
+      expect(transactions.ok && transactions.records).toEqual([]);
+      const questions = landingQuestionsOf(harness);
+      expect(questions).toHaveLength(1);
+      expect(questions[0]?.id).toBe(`q-landing-${VG_PROD_REF}-${harness.headSha.slice(0, 12)}`);
+      const decisions = readMergeLandingDecisions(harness.store, VG_PROD_REF);
+      expect(decisions.ok && decisions.records).toHaveLength(1);
+      if (decisions.ok) {
+        expect(decisions.records[0]).toMatchObject({ class: "gate", action: "wake" });
+      }
+      expect(guard.calls).toEqual([]);
+    } finally {
+      guard.restore();
+      harness.dispose();
+    }
+  }, 60_000);
+
+  test("AC-05 wake-append failure records closed failure fields and warns, and a wake-less gate record retries on the next pass", async () => {
+    const guard = createNoNetworkGuard();
+    let failWakeAppend = true;
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh565-production-wake-append-failed",
+      configYaml: landingConfigYaml(true),
+      stateStoreWrap: (inner) =>
+        ({
+          ...inner,
+          append: (handle, request) => {
+            if (failWakeAppend && request.kind === "blocker.question") {
+              return {
+                ok: false as const,
+                error: {
+                  kind: "state" as const,
+                  code: "state.write.failed" as const,
+                  consequence: "not_landed" as const,
+                  location: { path: "synthetic-store" },
+                },
+              };
+            }
+            return inner.append(handle as never, request as never);
+          },
+        }) as unknown as StateStorePort,
+    });
+    seedPrContract(harness);
+    seedOpenOwnerGate(harness);
+    try {
+      let landingCalls = 0;
+      const base = harness.defaultReply;
+      harness.setReply((url) => {
+        if (url.endsWith("/merge")) landingCalls += 1;
+        return base(url);
+      });
+      const first = await harness.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(first.exitCode, first.stderr).toBe(0);
+      expect(landingCalls).toBe(0);
+      expect(landingQuestionsOf(harness)).toEqual([]);
+      const firstDecisions = readMergeLandingDecisions(harness.store, VG_PROD_REF);
+      expect(firstDecisions.ok && firstDecisions.records).toHaveLength(1);
+      if (firstDecisions.ok) {
+        const failed = firstDecisions.records[0];
+        expect(failed?.failure).toMatchObject({
+          code: "state.write.failed",
+          outcome: "wake-append-failed",
+        });
+        expect(failed?.wake).toBeUndefined();
+      }
+      expect(first.stderr).toContain("state.write.failed");
+
+      failWakeAppend = false;
+      const retry = await harness.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(retry.exitCode, retry.stderr).toBe(0);
+      expect(landingCalls).toBe(0);
+      const questions = landingQuestionsOf(harness);
+      expect(questions).toHaveLength(1);
+      const expectedId = `q-landing-${VG_PROD_REF}-${harness.headSha.slice(0, 12)}`;
+      expect(questions[0]?.id).toBe(expectedId);
+      const retried = readMergeLandingDecisions(harness.store, VG_PROD_REF);
+      expect(retried.ok && retried.records.length).toBeGreaterThan(1);
+      if (retried.ok) {
+        const wakeRecord = retried.records.find((record) => record.wake?.questionId === expectedId);
+        expect(wakeRecord).toBeDefined();
+        expect(wakeRecord?.failure).toBeUndefined();
+      }
+      expect(guard.calls).toEqual([]);
+    } finally {
+      guard.restore();
+      harness.dispose();
+    }
+  }, 60_000);
 });

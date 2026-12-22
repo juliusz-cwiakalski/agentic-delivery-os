@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-OWNER-GATE-SLA
 status: Current
 created: 2026-11-06
-last_updated: 2026-11-16
+last_updated: 2026-12-20
 owners: ["engineering"]
 service: delivery-os
 summary: "The owner-gate SLA: the shared owner-gate population and its provider-native age clock, the pinned 24 h escalation and 72 h default-on-expiry thresholds with `>=` boundary semantics, the three-value `slaState` with declared unknown age, the PDR-0003 two-row policy-as-data default map (owner-review never-merge and non-defaultable, waiver defaulting to owner-review-first), the per-class waiver-authorization policy consumed by the merge transaction, the append-only idempotent EVT-1 decision record, recorded merge waivers folded into gate kind and `waivedBy`, structural never-merge protection, never-silence declared collector unavailability, the GATES section of the `board` command with its deterministic rank key, per-repository cap, bounds, and truncation marks, and the owner/coordinator audience seam."
 links:
-  related_changes: ["GH-229", "GH-225", "GH-230", "GH-237", "GH-240", "GH-277", "GH-288", "GH-297", "GH-287"]
+  related_changes: ["GH-229", "GH-225", "GH-230", "GH-237", "GH-240", "GH-277", "GH-288", "GH-297", "GH-287", "GH-565"]
   related_decisions: ["ADR-0003", "ADR-0004", "ADR-0006", "PDR-0003"]
   contracts:
     - "packages/core/src/contracts/owner-gate-sla.ts"
@@ -163,6 +163,20 @@ The tracker collector maps every observed owner-attention item to kind `owner-re
 ### Waiver authority and recording
 
 The per-class policy map carries its waiver-authorization datum: `owner-review` is `owner-authored` (only the provider-resolved owner principal authorizes an override) and `waiver` is `defaultable`. The merge transaction consumes this declared map as its authority for every override decision; the two-row vocabulary and the SLA thresholds stay as declared. An authorized override is appended as a `merge.waiver` record before any landing mutation; an unauthorized declaration records no waiver while the audit ledger still captures the attempt. See [Merge and Verify Deploy](feature-merge-verify-deploy.md).
+
+### Gate wake for engine-owned landing
+
+The pure engine-owned landing evaluator consumes the owner-gate facts reused
+from this page: an open owner gate is an unanswered owner-gate item in the
+change open-items store, an applicable unmet owner-signable add-on, or a tracker
+owner-attention label (`hand-back` or `human-input-needed`), and a recorded
+authorized owner-gate waiver clears it. Under `landing.engine-owned` (default
+false) a change whose class is `gate` never lands a gate change: with the flag
+true the pass appends once one owner-audience `decision-needed` question with
+deterministic id `q-landing-<changeRef>-<headSha12>` and the three ordered
+options `sign the owner gate`, `waive with recorded reason`, and `bounce with
+resume prompt`. The answer is recorded through the delivered blocker channel;
+the SLA mechanism itself starts no timer and authors no question.
 
 ## Technical Architecture & Codebase Map
 

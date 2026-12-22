@@ -1,0 +1,97 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-594
+branch: fix/GH-594/sharded-state-read-once
+status: FAIL
+summary: >-
+  Local review round 1 of GH-594 against contract revision 23. The implementation
+  is sound and well covered: the metadata-only empty-key probe opens no archive
+  segment and preserves verifiedEmpty/recordCount/atSeq evidence, keyed and prefix
+  reads match the verified scan through the stat-revalidated per-process shard
+  memo dropped on own append, the retained TDR-0004 boundary (torn active tail
+  refusal, sealed-shard rebuild/index write, whole-store state verify), optional
+  non-gating read telemetry, unchanged INDEXED_READ_COMMANDS and no ledger/index
+  format or dependency change all reproduce green (acceptance 14/14, behaviour 38
+  pass, doc-conformance 175 pass, all candidate obligations PASS). One material
+  contract-artifact defect fails the round: the final contract declares the PH-05
+  privacy-literals registry paths without declaring the doc pinning them, so
+  jaiship lint change and jaiship preflight both fail with
+  change.impact.undeclared on doc/spec/features/feature-privacy-guard.md.
+  Non-material process/coverage notes are recorded for the doc reconciliation and
+  test assertions.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 1
+  low: 1
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: contract
+    location: doc/changes/2026-12/2026-12-20--GH-594--sharded-state-read-once/chg-GH-594-contract.yaml:243
+    message: >-
+      RFIND-08 (material): the final contract revision 23 declares PH-05 write
+      paths scripts/checks/privacy-literals.registry.json and
+      tests/fixtures/privacy-literals/registry.ts (path-sync rev22) without
+      declaring the doc that pins them, doc/spec/features/feature-privacy-guard.md,
+      or a work.impactAnswers reason. Both `jaiship lint change GH-594` and
+      `jaiship preflight GH-594` fail at the paths/impact step with
+      change.impact.undeclared (the declared source path
+      scripts/checks/privacy-literals.registry.json is referenced by
+      doc/spec/features/feature-privacy-guard.md through identifier
+      privacy.registry.v1; finding RFIND-66 / RFIND-18). Escalates flag
+      `contract` (role pm, add-ons: the pre-code reader due delivery, a consumer
+      check due gates; `jaiship contract classify GH-594 --confirm contract --role pm`).
+    suggestion: >-
+      In the contract work section declare doc/spec/features/feature-privacy-guard.md
+      (for example a readable path on PH-05 or in goal.docs) or add a
+      work.impactAnswers entry with a non-empty reason, then re-run `jaiship lint
+      change GH-594` and `jaiship preflight GH-594` to green before re-review.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: medium
+    confidence: high
+    category: process
+    location: doc/spec/features/feature-state-layer.md:127
+    message: >-
+      RFIND-09 (useful): the reconciled feature-state-layer.md repeats the
+      torn-active-tail refusal sentence twice at line 127, and line 121 says
+      atSeq is absent on a single-shard read although the sharded composition
+      probeEvidence() and keyed read() always emit atSeq for a sharded root (only
+      the single-directory readRecords branch returning single-store evidence
+      omits it).
+    suggestion: >-
+      Remove the duplicate clause and scope the atSeq wording to the single-store
+      readRecords delegation (or state that the probe's atSeq maps participating
+      shards on any sharded root).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: low
+    confidence: high
+    category: coverage
+    location: tests/behaviour/state-read-latency.test.ts:620
+    message: >-
+      RFIND-10 (useful): TC-01 assertShardedPerCallMaterialisation and TC-08's
+      telemetry check (tests/behaviour/state-shard-composition.test.ts:521), plus
+      the matching acceptance assertions, test entry.materialisationCount === 0 &&
+      entry.shards.every(shard => shard.source !== 'read'), which is vacuously
+      true for the probe entry {materialisationCount: 0, shards: []}; the
+      memo-reuse arm is therefore satisfied by the probe alone.
+    suggestion: >-
+      In the coder-owned behaviour tests assert a non-empty shard entry with
+      source memo on a memo reuse (as TC-02/TC-05 already do), leaving the
+      read-only acceptance carrier untouched.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-20T20:05:00Z
+next_step: REVISION_REQUESTED

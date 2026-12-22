@@ -1,0 +1,18 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-565
+branch: feat/GH-565/engine-owned-landing
+status: PASS
+summary: "Targeted re-review of remediation delta at rev 41: PROOF-11 source-only fault set proof11-consumer kills cmd-consumer (exit 1, evidence 82632eb4…); wake verification now carries verifiedAt, gateSet ids and failing gate ids/reasons bounded to 400; unfinished-landing failure warnings ride workflow-next pr completion, PR-tail push and merge hooks; gate wake-append failure records failure {code,outcome} with warning and a wake-less gate record no longer covers a later retry. 125 tests pass across acceptance and changed behaviour suites; RFIND-08..11 settle."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings: []
+reviewed_at: 2026-12-20T21:55:00Z
+next_step: PROCEED

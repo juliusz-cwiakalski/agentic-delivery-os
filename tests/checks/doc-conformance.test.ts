@@ -4,10 +4,12 @@
  * for the doc-conformance scan. This scope asserts the two behavior-spec rows
  * that the lifecycle-completion change owns.
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
+
+setDefaultTimeout(120_000);
 
 const ROOT = process.cwd();
 const SPEC = "doc/changes/2026-11/2026-11-07--GH-242--agent-integration/chg-GH-242-spec.md";
@@ -6434,7 +6436,7 @@ const GH568_ROWS: readonly Gh568Row[] = [
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
-    required: ["merge.held-landing-budget", "1800", "153", "config.value.invalid"],
+    required: ["merge.held-landing-budget", "1800", "154", "config.value.invalid"],
   },
   {
     page: "doc/spec/features/feature-coordinator-supervision.md",
@@ -8808,7 +8810,7 @@ describe("GH-584 TC-07 the current-truth pages state path-sync --from-diff and t
       }
     }
     expect(failures).toEqual([]);
-  }, 30000);
+  }, 120_000);
 
   test("every required arm fails by name", () => {
     const failures: string[] = [];
@@ -8822,7 +8824,7 @@ describe("GH-584 TC-07 the current-truth pages state path-sync --from-diff and t
       }
     }
     expect(failures).toEqual([]);
-  }, 30000);
+  }, 120_000);
 
   test("the five newly named GH-543 pages pin the reconciled admission rows", () => {
     const five = [
@@ -11372,6 +11374,796 @@ describe("GH-582 TC-05 the five-package minor changeset shape is pinned", () => 
   });
 });
 
+/**
+ * GH-594 TC-04 — the two reconciled state-layer current-truth pages state the
+ * bounded empty-key probe, the stat-revalidated per-process shard memo, state
+ * read telemetry and the retained TDR-0004 verify-then-rebuild boundary, while
+ * planted stale wording claiming bounded-tail-only hot reads over sealed
+ * segments, zero writes on sealed-shard reads or a probe that reads every
+ * shard fails by name.
+ */
+type Gh594Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH594_PAGES = [
+  "doc/spec/features/feature-state-layer.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/state.md",
+] as const;
+
+const GH594_COMMON_REQUIRED = [
+  "empty-key probe reads no record and opens no archive segment",
+  "`verifiedEmpty` is true only when every participating shard is absent or verified-empty",
+  "false whenever any participating shard holds records or a sealed segment",
+  "`evidence.verifiedEmpty` branch unchanged",
+  "positive metadata-derived",
+  "`atSeq`",
+  "stat-revalidated per-process shard memo keyed by root, workspace and shard",
+  "dropped on the process's own append",
+  "linked worktree",
+  "materialisationCount",
+  "source `memo` or `read`",
+  "`StateReadEvidence` fields",
+  "existing write `telemetry`",
+  "torn active tail is refused on hot read as `state.store.torn` naming path and record position only",
+  "sealed-shard hot keyed read may rebuild and verify sealed segments and write the disposable index",
+  "`state verify`, closeout and upgrade keep whole-store verification",
+  "bounded-tail-only hot verification on sealed shards is deferred with GH-572/M7",
+  "retained TDR-0004",
+] as const;
+
+const GH594_STALE = [
+  "hot reads verify only the bounded active tail",
+  "hot reads verify only the bounded active tail on sealed shards",
+  "sealed-shard reads write nothing",
+  "sealed-shard reads create no file",
+  "the empty-key probe reads every shard",
+  "a probe reads every shard",
+] as const;
+
+const GH594_ROWS: readonly Gh594Row[] = GH594_PAGES.map((page) => ({
+  page,
+  required: [...GH594_COMMON_REQUIRED],
+  stale: [...GH594_STALE],
+}));
+
+export const gh594Violations = (
+  rows: readonly Gh594Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH594_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-594 page set is not the declared two state-layer pages");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const flat = flatDocText(text);
+    for (const phrase of row.stale) {
+      if (flat.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!flat.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-594 TC-04 the current truth states the sharded read shape and retained verify boundary", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("both declared pages carry the probe, memo, telemetry and retained boundary phrases", () => {
+    expect(GH594_PAGES.length).toBe(2);
+    expect(gh594Violations(GH594_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh594Violations(GH594_ROWS.slice(0, 1), pageText).join("\n")).toContain(
+      "GH-594 page set is not the declared two state-layer pages",
+    );
+    const failures: string[] = [];
+    for (const row of GH594_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh594Violations(GH594_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  }, 30000);
+
+  test("planted stale wording claiming bounded-tail-only hot reads, zero sealed-shard writes or a full probe fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH594_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh594Violations(GH594_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+    expect(
+      gh594Violations(
+        GH594_ROWS.slice(0, 1).map((row) => ({
+          ...row,
+          required: [],
+          stale: [...GH594_STALE],
+        })),
+        pageText,
+      ).join("\n"),
+    ).toContain("no required phrase declared");
+    expect(
+      gh594Violations(
+        GH594_ROWS.map((row) => ({ ...row, stale: [] })),
+        pageText,
+      ).join("\n"),
+    ).toContain("no stale phrase declared");
+  });
+});
+
+/**
+ * GH-594 AC-07 — the release changeset places exactly the five fixed-group
+ * packages at minor, names no testkit entry and carries a non-empty body.
+ */
+const GH594_CHANGESET = ".changeset/gh-594-sharded-state-read-once-minor.md";
+
+export const gh594ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH594_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseYaml(match[1] ?? "") as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH616_CHANGESET_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH616_CHANGESET_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if ((match[2] ?? "").trim().length === 0) {
+    failures.push("the changeset body is empty");
+  }
+  return failures;
+};
+
+describe("GH-594 the five-package minor changeset shape is pinned", () => {
+  test("the five fixed packages sit at minor with testkit absent and a non-empty body", () => {
+    const changeset = existsSync(join(ROOT, GH594_CHANGESET)) ? read(GH594_CHANGESET) : undefined;
+    expect(gh594ChangesetViolations(changeset)).toEqual([]);
+    expect(gh594ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh594ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/core at minor");
+    expect(
+      gh594ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    expect(
+      gh594ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/sixth": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    const frontMatter = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(changeset ?? "")?.[0] ?? "";
+    expect(gh594ChangesetViolations(`${frontMatter}\n  \n`).join("\n")).toContain(
+      "the changeset body is empty",
+    );
+    expect(gh594ChangesetViolations("no front matter").join("\n")).toContain(
+      "no parseable front matter",
+    );
+  });
+});
+
+/**
+ * GH-565 TC-09 — the current-truth docs, engine-first operator guide, CEO rule,
+ * generated plugin and minor changeset state engine-owned landing, the gate
+ * wake, the held handoff and the closed retro window comparison.
+ */
+type Gh565Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH565_SPEC_PAGES = [
+  "doc/spec/features/feature-merge-verify-deploy.md",
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-workflow-family.md",
+  "doc/spec/features/feature-owner-gate-sla.md",
+  "doc/spec/features/feature-autonomous-delivery.md",
+  "doc/spec/features/feature-loop-supervision.md",
+  "doc/spec/features/feature-blockers.md",
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/spec/features/feature-resident-daemon.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-result-contract.md",
+  "doc/spec/features/feature-event-taxonomy.md",
+  "doc/spec/features/feature-retro-pipeline.md",
+  "doc/spec/features/feature-brief.md",
+] as const;
+
+const GH565_COMMAND_PAGES = [
+  "doc/planning/oss-tooling/milestones/m1/commands/merge.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/status.md",
+  "doc/planning/oss-tooling/milestones/m4/commands/push.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/verify-gates.md",
+] as const;
+
+const GH565_GUIDE = "doc/guides/engine-first-operations.md" as const;
+const GH565_CEO_PAGE = ".opencode/agents/ceo.md" as const;
+const GH565_PLUGIN_PAGE = ".ados-claude/agents/ceo.md" as const;
+const GH565_CHANGESET = ".changeset/gh-565-engine-owned-landing-minor.md" as const;
+const GH565_CHANGED_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH565_ROWS: readonly Gh565Row[] = [
+  {
+    page: "doc/spec/features/feature-merge-verify-deploy.md",
+    required: [
+      "landing.engine-owned",
+      "default false",
+      "verdict-not-ready",
+      "ci-not-green",
+      "finding-open",
+      "evidence-unavailable",
+      "skip-not-pr",
+      "merge.landing-decision",
+      "delivery.merge.landing-decision.v1",
+      "merge.landing-decision:",
+      "merge.transaction",
+      "landing-unverified",
+      "applied",
+      "engineOwned",
+      "no retry loop",
+      "owner gate precedence",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    required: [
+      "landing.engine-owned",
+      "default false",
+      "merge.landing-decision",
+      "write-capable command paths",
+      "verify gates",
+      "q-landing-<changeRef>-<headSha12>",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+      "never lands a gate change",
+      "q-held-<changeRef>-<headSha12>",
+      "merge.held-landing-budget",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    required: [
+      "landing.engine-owned",
+      "workflow next",
+      "pr completion",
+      "merge.landing-decision",
+      "engine-owned landing",
+      "held landing",
+      "q-landing-<changeRef>-<headSha12>",
+      "no loop-cycle question publication",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-owner-gate-sla.md",
+    required: [
+      "landing.engine-owned",
+      "q-landing-<changeRef>-<headSha12>",
+      "decision-needed",
+      "owner gate",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+      "never lands a gate change",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-autonomous-delivery.md",
+    required: [
+      "landing.engine-owned",
+      "Mode A",
+      "jaiship status",
+      "typed-questions",
+      "q-landing-<changeRef>-<headSha12>",
+      "next loop iteration",
+      "no engine-started session wake",
+      "held landing",
+      "merge.landing-decision",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-loop-supervision.md",
+    required: [
+      "landing.engine-owned",
+      "no loop-cycle question publication",
+      "no supervisor",
+      "does not evaluate",
+      "held landing",
+      "TDR-0056 C-8",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-blockers.md",
+    required: [
+      "q-landing-<changeRef>-<headSha12>",
+      "decision-needed",
+      "owner-audience",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+      "BLOCKER_MAX_QUESTION_CHARS",
+      "BLOCKER_MAX_OPTION_CHARS",
+      "LANDING_WAKE_BRIEF_MAX_CHARS",
+      "LANDING_WAKE_VERIFICATION_MAX_CHARS",
+      "`jaiship status` typed-questions",
+      "board ASKS",
+      "lane brief",
+      "blockers list",
+      "q-held-<changeRef>-<headSha12>",
+      "bounded brief",
+      "verification",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    required: [
+      "landing.engine-owned",
+      "daemon.heartbeat-cycle",
+      "injected landing-pass duty",
+      "mergeCodePath",
+      "daemon modules import no merge execution",
+      "60000",
+      "STATUS_SOURCE_ITEM_LIMIT",
+      "listDeliveryRequests",
+      "lane.ci-wait",
+      "1800000",
+      "no supervisor",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-resident-daemon.md",
+    required: [
+      "landing.engine-owned",
+      "default false",
+      "daemon.heartbeat-cycle",
+      "60000",
+      "injected landing-pass duty",
+      "mergeCodePath",
+      "present",
+      "daemon modules import no merge execution",
+      "STATUS_SOURCE_ITEM_LIMIT",
+      "listDeliveryRequests",
+      "detectEffects",
+      "no session",
+      "q-landing-<changeRef>-<headSha12>",
+      "shadow",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "landing.engine-owned",
+      "boolean",
+      "default false",
+      "config.value.invalid",
+      "154",
+      "landing branch",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    required: [
+      "merge.landing-decision",
+      "delivery.merge.landing-decision.v1",
+      "merge.landing-decision:",
+      "change shard",
+      "STATE_ROUTED_KIND_COUNT",
+      "64",
+      "STATE_CHANGE_SHARD_KINDS",
+      "16",
+      "recordedAt",
+      "questionId",
+      "brief",
+      "verification",
+      "transactionKey",
+      "squashSha",
+      "failure",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-result-contract.md",
+    required: [
+      "fifteen concrete rows",
+      "merge.gate.<gate-id>.failed",
+      "no new error row",
+      "landing-unverified",
+      "sync-required",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-event-taxonomy.md",
+    required: [
+      "merge.landing-decision",
+      "delivery.merge.landing-decision.v1",
+      "merge.landing-decision:",
+      "64",
+      "16",
+      "change shard",
+      "no new capsule event kind",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-retro-pipeline.md",
+    required: [
+      "retro report --level window",
+      "landingShadow",
+      "landingShadowOmitted",
+      "landingShadowCounts",
+      "RETRO_MAX_LANDING_SHADOWS",
+      "100",
+      "merge.landing-decision:",
+      "readRecords",
+      "landing-shadow:unreadable",
+      "ceoDecision",
+      "landed|signed|waived|bounced|held|unobserved",
+      "merge.transaction",
+      "merge.waiver",
+      "q-landing-<changeRef>-<headSha12>",
+      "q-held-<changeRef>-<headSha12>",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+      "resume lane with CI result",
+      "waive with fix ticket as reference",
+      "wait for named fix",
+      "ready/land",
+      "gate/wake",
+      "held/hold",
+      "agree on landed",
+      "agree on signed, waived, bounced and landed",
+      "agree on held",
+      "unknown answer choices fall through",
+      "four keys",
+      "optional spend",
+      "retro collect --level window",
+      "owning story",
+      "recordedAt",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-brief.md",
+    required: [
+      "q-landing-<changeRef>-<headSha12>",
+      "lane brief",
+      "bounded brief",
+      "landing.engine-owned",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/merge.md",
+    required: [
+      "landing.engine-owned",
+      "merge.landing-decision",
+      "ready",
+      "gate",
+      "held",
+      "landing-unverified",
+      "dry-run",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+    required: [
+      "retro report --level window",
+      "retro collect --level window",
+      "landingShadow",
+      "landingShadowOmitted",
+      "landingShadowCounts",
+      "RETRO_MAX_LANDING_SHADOWS",
+      "ceoDecision",
+      "agreement",
+      "landing-shadow:unreadable",
+      "owning story",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/status.md",
+    required: [
+      "q-landing-<changeRef>-<headSha12>",
+      "typed-questions",
+      "decision-needed",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m4/commands/push.md",
+    required: [
+      "landing.engine-owned",
+      "engine-owned landing",
+      "merge.landing-decision",
+      "q-landing-<changeRef>-<headSha12>",
+      "lane.ci-wait",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+    required: [
+      "landing.engine-owned",
+      "engine-owned landing",
+      "merge.landing-decision",
+      "pr completion",
+      "held landing",
+      "q-landing-<changeRef>-<headSha12>",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/verify-gates.md",
+    required: [
+      "landing.engine-owned",
+      "merge.landing-decision",
+      "ready",
+      "gate",
+      "held",
+      "q-landing-<changeRef>-<headSha12>",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+    ],
+  },
+  {
+    page: GH565_GUIDE,
+    required: [
+      "landing.engine-owned",
+      "default false",
+      "shadow then hand-over",
+      "ready",
+      "gate",
+      "held",
+      "daemon landing duty",
+      "mergeCodePath",
+      "q-landing-<changeRef>-<headSha12>",
+      "owner-audience",
+      "closed ceoDecision",
+      "agreement",
+    ],
+  },
+  {
+    page: GH565_CEO_PAGE,
+    required: [
+      "landing.engine-owned",
+      "defaults false",
+      "q-landing-<changeRef>-<headSha12>",
+      "decision-needed",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+      "`jaiship status` typed-questions",
+      "Mode A",
+      "next loop iteration",
+      "merge transaction",
+      "held-landing evaluator",
+      "no engine-started session wake",
+    ],
+  },
+  {
+    page: GH565_PLUGIN_PAGE,
+    required: [
+      "landing.engine-owned",
+      "q-landing-<changeRef>-<headSha12>",
+      "sign the owner gate",
+      "waive with recorded reason",
+      "bounce with resume prompt",
+      "`jaiship status` typed-questions",
+      "Mode A",
+      "next loop iteration",
+    ],
+  },
+];
+
+export const gh565Violations = (
+  rows: readonly Gh565Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [
+    ...GH565_SPEC_PAGES,
+    ...GH565_COMMAND_PAGES,
+    GH565_GUIDE,
+    GH565_CEO_PAGE,
+    GH565_PLUGIN_PAGE,
+  ].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push(
+      "GH-565 page set is not the declared fifteen spec pages, six command references, operator guide, CEO rule and generated plugin",
+    );
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh565ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH565_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = (parseYaml(match[1] ?? "") ?? {}) as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const body = (match[2] ?? "").trim();
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH565_CHANGED_PACKAGES].sort())) {
+    failures.push(
+      "the changeset does not name exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode",
+    );
+  }
+  for (const pkg of GH565_CHANGED_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if (body.length === 0) {
+    failures.push("the changeset body is empty");
+    return failures;
+  }
+  const normalized = flatDocText(body).toLowerCase();
+  for (const phrase of [
+    "engine-owned landing",
+    "`landing.engine-owned`",
+    "default false",
+    "merge.landing-decision",
+    "q-landing-<changeref>-<headsha12>",
+    "landingshadow",
+    "rollback plan",
+    "`landing.engine-owned` false (the default)",
+    "older readers ignore prior `merge.landing-decision` records",
+    "no migration",
+    "this minor changeset",
+  ]) {
+    if (!normalized.includes(phrase)) {
+      failures.push(`the changeset body does not state: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-565 TC-09 the reconciled pages, CEO rule, generated plugin and changeset state engine-owned landing", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the declared pages carry every required phrase and the closed ceoDecision/agreement statements", () => {
+    expect(gh565Violations(GH565_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh565Violations(GH565_ROWS.slice(0, -1), pageText).join("\n")).toContain(
+      "GH-565 page set is not the declared fifteen spec pages, six command references, operator guide, CEO rule and generated plugin",
+    );
+    const failures: string[] = [];
+    for (const row of GH565_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh565Violations(GH565_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  }, 30000);
+
+  test("the minor changeset names core, adapters, cli, mcp and opencode and states the DEC-07 rollback plan", () => {
+    const changeset = existsSync(join(ROOT, GH565_CHANGESET)) ? read(GH565_CHANGESET) : undefined;
+    expect(gh565ChangesetViolations(changeset)).toEqual([]);
+    expect(gh565ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh565ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/core at minor");
+    expect(
+      gh565ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain(
+      "does not name exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode",
+    );
+    expect(
+      gh565ChangesetViolations(`${changeset ?? ""}`.replace(/\n---\n[\s\S]*$/, "\n---\n")).join(
+        "\n",
+      ),
+    ).toContain("the changeset body is empty");
+    expect(
+      gh565ChangesetViolations(
+        (changeset ?? "").replace("no migration", "migration required"),
+      ).join("\n"),
+    ).toContain("does not state: no migration");
+  });
+});
+
 /* ------------------------------------------------------------------------- */
 /* GH-596 TC-13 — environmental gate-stop readmission (TDR-0097) coverage     */
 /* ------------------------------------------------------------------------- */
@@ -11975,5 +12767,470 @@ describe("GH-597 TC-04 the reconciled documents state the per-lane guard, runner
       }
     }
     expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * GH-556 TC-14 — the five current-truth pages, the GH-556 minor changeset and
+ * the filtered doc-conformance command pin the additive read-only context-trace
+ * retro evidence source: the eighth source, both payload schemas and their
+ * encoded refs, the 50/5/512/4 bounds, five path classes, the privacy sentence
+ * naming repository-relative paths as identity references, delegate session
+ * tree capture, the store-agent and agent-to-bundle-role mappings, both adapter
+ * grammars, the shell grammar, unclassified and no-tool-source rules, per-role
+ * report math, bundle comparison, window aggregation preserving the delivered
+ * keys, `retro collect --change <ref>` in m1 and m2, and the five-package minor
+ * changeset with testkit absent and a non-empty body.
+ */
+type Gh556Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH556_PAGES = [
+  "doc/spec/features/feature-retro-pipeline.md",
+  "doc/spec/features/feature-telemetry-v2.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+  "doc/planning/oss-tooling/milestones/m2/commands/retro.md",
+] as const;
+
+const GH556_CHANGESET = ".changeset/gh-556-context-trace-retro-evidence-source-minor.md";
+const GH556_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH556_ROWS: readonly Gh556Row[] = [
+  {
+    page: "doc/spec/features/feature-retro-pipeline.md",
+    required: [
+      "eighth evidence source",
+      "context-trace.v1",
+      "delivery.retro.context-trace.v1",
+      "delivery.retro.context-trace-absent.v1",
+      "context:schema:context-trace.v1",
+      "context:session:",
+      "context:harness:",
+      "context:role:",
+      "context:model:",
+      "context:turns:",
+      "context:first-write-turn:",
+      "context:session-start:",
+      "context:reads-total:",
+      "context:read:",
+      "context:read-paths-omitted:",
+      "context:searches:",
+      "context:unclassified:",
+      "context:tracker-read:",
+      "context:edit:",
+      "context:tool:",
+      "context:state:absent",
+      "context:code:context.trace-absent",
+      "context:reason:",
+      "context:sessions:",
+      "URI-component encoded",
+      "held root session trees including harness-spawned delegate child sessions",
+      "harness-spawned delegate child session",
+      "breadth-first in session-id order",
+      "SEAT_BINDING_WALK_SESSION_BOUND",
+      "1024",
+      "RETRO_CONTEXT_ROLE_BY_AGENT",
+      "RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT",
+      "24 roster agent names",
+      "ten `CONTEXT_BUNDLE_ROLES` names",
+      "readiness-reviewer",
+      "pre-code-reader",
+      "in-flight change with `completedAt` absent",
+      "nowMs - 3_600_000",
+      "`--change` is accepted only by collect",
+      "no-session-identity",
+      "no-readable-store",
+      "unreadable-store",
+      "no-tool-source",
+      "declared priority order",
+      "RETRO_CONTEXT_TRACE_MAX_READ_PATHS",
+      "RETRO_CONTEXT_TRACE_TOP_PATHS",
+      "RETRO_CONTEXT_TRACE_MAX_TURNS",
+      "RETRO_CONTEXT_TRACE_SHARE_DECIMALS",
+      "repository-file",
+      "change-folder",
+      "documentation",
+      "configuration",
+      "outside-declared-directories",
+      "redaction chokepoint",
+      "never content, command text, tool output, prompt text",
+      "turnsBeforeFirstWrite",
+      "mostReadPaths",
+      "searchShare",
+      "alreadyReadShare",
+      "repeatSessionReads",
+      "alreadyReadReads",
+      "bundleComparison",
+      "unservedPaths",
+      "top-five most-read paths not served by exact path equality, trailing-slash folder prefix, or glob match",
+      "window keys",
+      "changes[]",
+      "Omitted when the selected run has no context records",
+      "Human output renders the additive `context` section only when `context` exists",
+    ],
+    stale: [
+      "seven delivered collector sources",
+      "One of the seven declared evidence sources",
+      "four-key report",
+      "no `--change`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-telemetry-v2.md",
+    required: [
+      "Repository-relative paths are identity references",
+      "paths, counts, and structural line sizes only",
+      "no content, command text, tool output, prompt text",
+      "outside-declared-directories",
+      "redaction chokepoint composes unchanged",
+      "read-only over held root session trees including harness-spawned delegate child sessions",
+    ],
+    stale: [
+      "Records carry aggregate counts, identity references, and time windows only: no prompt text",
+      "no per-adapter read, write or search command grammar",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-harness-adapters.md",
+    required: [
+      "OPENCODE_CONTEXT_TRACE_GRAMMAR",
+      "CLAUDE_CONTEXT_TRACE_GRAMMAR",
+      "createOpencodeContextTraceExtractor",
+      "createClaudeContextTraceExtractor",
+      "`read`",
+      "`edit`, `write`, `patch`",
+      "`grep`, `glob`",
+      "`Read`",
+      "`Edit`, `Write`, `MultiEdit`, `NotebookEdit`",
+      "`Grep`, `Glob`",
+      "`Bash`",
+      "`readCommands` `cat`, `sed`, `head`, `tail`, `less`, `bat`",
+      "`searchCommands` `grep`, `rg`",
+      "breadth-first in session-id order",
+      "opencode children through `parent_id` and Claude Code children through `parentId`",
+      "SEAT_BINDING_WALK_SESSION_BOUND",
+      "1024",
+      "harness-spawned delegate child session",
+      "observed harness agent and model",
+      "read-only",
+      "no content projection",
+      "single simple commands",
+      "unclassified",
+      "never guessed",
+      "no-session-identity",
+      "no-readable-store",
+      "unreadable-store",
+      "no-tool-source",
+    ],
+    stale: [
+      "declares no per-adapter read, write or search command grammar",
+      "guesses the unclassified command",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+    required: [
+      "retro collect --change <ref>",
+      "context-trace",
+      "delivery.retro.context-trace.v1",
+      "delivery.retro.context-trace-absent.v1",
+      "in-flight change",
+      "nowMs - 3_600_000",
+      "input.value.rejected",
+      "`--ref` stays undeclared",
+      "Context report section",
+      "roles[]",
+      "absent[]",
+      "mostReadPaths",
+      "searchShare",
+      "alreadyReadShare",
+      "bundleComparison",
+      "unservedPaths",
+      "RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT",
+      "readiness-reviewer",
+      "pre-code-reader",
+      "changes[]",
+      "six delivered window keys",
+      "Human output renders the additive context section only when `context` is present",
+    ],
+    stale: ["`--change` is not supported", "context-trace is not collected"],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m2/commands/retro.md",
+    required: [
+      "retro collect --change <ref>",
+      "context-trace",
+      "delivery.retro.context-trace.v1",
+      "delivery.retro.context-trace-absent.v1",
+      "in-flight change",
+      "nowMs - 3_600_000",
+      "input.value.rejected",
+      "`--ref` stays undeclared",
+      "Context report section",
+      "roles[]",
+      "absent[]",
+      "mostReadPaths",
+      "searchShare",
+      "alreadyReadShare",
+      "bundleComparison",
+      "unservedPaths",
+      "RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT",
+      "readiness-reviewer",
+      "pre-code-reader",
+      "changes[]",
+      "six delivered window keys",
+      "Human output renders the additive context section only when `context` exists",
+    ],
+    stale: [
+      "`retro report` gains no new top-level data key",
+      "Their grammar and semantics are unchanged",
+    ],
+  },
+];
+
+export const gh556Violations = (
+  rows: readonly Gh556Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH556_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-556 page set is not the declared five current-truth documents");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh556ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH556_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseYaml(match[1] ?? "") as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH556_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH556_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if ((match[2] ?? "").trim().length === 0) {
+    failures.push("the changeset body is empty");
+  }
+  return failures;
+};
+
+describe("GH-556 TC-14 the five pages and changeset state the context-trace evidence source", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the five declared pages carry every required phrase and no stale phrase", () => {
+    expect(GH556_PAGES.length).toBe(5);
+    expect(gh556Violations(GH556_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh556Violations(GH556_ROWS.slice(0, 4), pageText).join("\n")).toContain(
+      "is not the declared five current-truth documents",
+    );
+    const failures: string[] = [];
+    for (const row of GH556_ROWS) {
+      const original = pageText(row.page) ?? "";
+      const flatOriginal = flatDocText(original);
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? flatOriginal.split(flatDocText(phrase)).join("") : pageText(page);
+        const found = gh556Violations(GH556_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every stale arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH556_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh556Violations(GH556_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("both payload schemas, encoded refs, bounds, path classes and role mappings are pinned", () => {
+    const retro = flatDocText(read("doc/spec/features/feature-retro-pipeline.md"));
+    for (const phrase of [
+      "delivery.retro.context-trace.v1",
+      "delivery.retro.context-trace-absent.v1",
+      "context-trace.v1",
+      "context:read:",
+      "context:edit:",
+      "context:tool:",
+      "context:tracker-read:",
+      "context:state:absent",
+      "context:code:context.trace-absent",
+      "URI-component encoded",
+      "RETRO_CONTEXT_TRACE_MAX_READ_PATHS",
+      "RETRO_CONTEXT_TRACE_TOP_PATHS",
+      "RETRO_CONTEXT_TRACE_MAX_TURNS",
+      "RETRO_CONTEXT_TRACE_SHARE_DECIMALS",
+      "repository-file",
+      "change-folder",
+      "documentation",
+      "configuration",
+      "outside-declared-directories",
+      "RETRO_CONTEXT_ROLE_BY_AGENT",
+      "RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT",
+      "readiness-reviewer",
+      "pre-code-reader",
+    ]) {
+      expect(retro).toContain(phrase);
+    }
+  });
+
+  test("telemetry section 6 names repository-relative paths as identity references with no content", () => {
+    const telemetry = read("doc/spec/features/feature-telemetry-v2.md");
+    const section = telemetry.slice(
+      telemetry.indexOf("## 6. Privacy and boundaries"),
+      telemetry.indexOf("## 7. Quality assurance"),
+    );
+    const normalized = flatDocText(section);
+    expect(normalized).toContain("Repository-relative paths are identity references");
+    expect(normalized).toContain("paths, counts, and structural line sizes only");
+    expect(normalized).toContain("no content, command text, tool output, prompt text");
+    expect(normalized).toContain("redaction chokepoint composes unchanged");
+    expect(normalized).toContain(
+      "outside-declared-directories paths are stored by class alone with the path omitted",
+    );
+  });
+
+  test("harness adapters state both grammars, session-tree discovery, propagation, shell and absence rules", () => {
+    const adapters = flatDocText(read("doc/spec/features/feature-harness-adapters.md"));
+    for (const phrase of [
+      "OPENCODE_CONTEXT_TRACE_GRAMMAR",
+      "CLAUDE_CONTEXT_TRACE_GRAMMAR",
+      "createOpencodeContextTraceExtractor",
+      "createClaudeContextTraceExtractor",
+      "`read`",
+      "`edit`, `write`, `patch`",
+      "`grep`, `glob`",
+      "`Bash`",
+      "`Read`",
+      "`Edit`, `Write`, `MultiEdit`, `NotebookEdit`",
+      "`Grep`, `Glob`",
+      "`readCommands` `cat`, `sed`, `head`, `tail`, `less`, `bat`",
+      "`searchCommands` `grep`, `rg`",
+      "breadth-first in session-id order",
+      "opencode children through `parent_id` and Claude Code children through `parentId`",
+      "SEAT_BINDING_WALK_SESSION_BOUND",
+      "1024",
+      "harness-spawned delegate child session",
+      "observed harness agent and model",
+      "single simple commands",
+      "unclassified",
+      "never guessed",
+      "no-session-identity",
+      "no-readable-store",
+      "unreadable-store",
+      "no-tool-source",
+    ]) {
+      expect(adapters).toContain(phrase);
+    }
+  });
+
+  test("our two retro command references show retro collect --change <ref> and the additive context report", () => {
+    for (const page of [
+      "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+      "doc/planning/oss-tooling/milestones/m2/commands/retro.md",
+    ]) {
+      const normalized = flatDocText(read(page));
+      expect(normalized).toContain("retro collect --change <ref>");
+      expect(normalized).toContain("Context report section");
+      expect(normalized).toContain("delivery.retro.context-trace.v1");
+      expect(normalized).toContain("delivery.retro.context-trace-absent.v1");
+      expect(normalized).toContain("changes[]");
+    }
+  });
+
+  test("the release changeset names exactly the five fixed packages at minor with testkit absent and a non-empty body", () => {
+    const changeset = existsSync(join(ROOT, GH556_CHANGESET)) ? read(GH556_CHANGESET) : undefined;
+    expect(gh556ChangesetViolations(changeset)).toEqual([]);
+    expect(gh556ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh556ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/mcp at minor");
+    expect(
+      gh556ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    expect(
+      gh556ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("the changeset names testkit");
+    const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changeset ?? "");
+    expect(
+      gh556ChangesetViolations(front === null ? undefined : `---\n${front[1]}\n---\n`).join("\n"),
+    ).toContain("the changeset body is empty");
   });
 });

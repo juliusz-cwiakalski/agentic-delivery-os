@@ -227,6 +227,12 @@ export const EXPECTED_ALLOWLIST: readonly ExpectedAllowlist[] = [
     rules: ["private.absolute-user-path"],
   },
   {
+    id: "gh-594-pm-notes-intake-worktree-path",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-20--GH-594--sharded-state-read-once/chg-GH-594-pm-notes.yaml",
+    rules: ["private.absolute-user-path"],
+  },
+  {
     id: "gh-596-capsule-events",
     kind: "file",
     path: "doc/changes/2026-12/2026-12-20--GH-596--environmental-gate-stop-readmission/events.jsonl",
@@ -236,6 +242,18 @@ export const EXPECTED_ALLOWLIST: readonly ExpectedAllowlist[] = [
     id: "gh-615-capsule-obligation-run-paths",
     kind: "file",
     path: "doc/changes/2026-12/2026-12-19--GH-615--gate-battery-wall-clock-budgets/events.jsonl",
+    rules: ["private.absolute-user-path"],
+  },
+  {
+    id: "gh-565-capsule-obligation-run-paths",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-20--GH-565--engine-owned-landing/events.jsonl",
+    rules: ["private.absolute-user-path"],
+  },
+  {
+    id: "gh-556-capsule-obligation-run-paths",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-21--GH-556--context-trace-retro-evidence-source/events.jsonl",
     rules: ["private.absolute-user-path"],
   },
   {

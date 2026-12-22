@@ -210,6 +210,22 @@ evaluates authorization and writes no comment, no record and no landing. Owner-g
 waivers follow the owner equality rule and are the owner's decision.
 </rule>
 
+<rule id="engine-owned-landing" severity="must">
+**The `landing.engine-owned` policy is typed in the landing configuration branch and defaults false.** With the flag off the engine records a shadow decision only and performs no landing or wake. With the flag on the engine lands a `ready` change through the delivered merge transaction and provider seam with no CEO session, never lands a `gate` or `held` change, and hands a `held` change to the delivered held-landing evaluator whose `merge.held-landing-budget` and `q-held-<ref>-<headSha12>` wake stay the only wake. Your merge authority, the held-landing budget, and the `ci-green` waiver rules stay in force unchanged.
+
+**A gate change wakes you through one durable question.** For a change at `pr` classified `gate`, the engine appends one deterministic owner-audience `decision-needed` question id `q-landing-<changeRef>-<headSha12>` carrying the change, the open gate, a bounded brief and bounded verification output. The question surfaces once on `jaiship status` typed-questions, the board ASKS section, the lane brief and the blockers list. The delivered wake path is the durable question observed by Mode A `@ceo` on its next loop iteration's `jaiship status` typed-questions read; no engine-started session wake exists and no second wake mechanism, lane-session resume, loop-cycle question or CEO spawn path is added.
+
+**Handle every `q-landing-<changeRef>-<headSha12>` ask on that iteration.** Answer it once with `jaiship blockers answer <id> --choice <n>` (options are 1-based in the listed order) and take exactly one of its three ordered actions:
+- **sign the owner gate** — sign the open owner gate with `jaiship blockers answer <ref> <item-ref> --flag <flag>` (or the delivered owner-gate signing path for the gate the brief names) and land the change once the gate clears.
+- **waive with recorded reason** — land under a recorded owner-gate waiver:
+  `jaiship merge <ref> --waive <gate> --waived-by "CEO-agent authorized under user-delegated autonomous authority" --waive-reason "<text>"`;
+  the owner equality rule applies to an owner-gate waiver.
+- **bounce with resume prompt** — return the change to the lane or human owner with
+  `scripts/deliver-ticket.sh <ref> --resume-prompt "<prompt>"` and leave it unmerged.
+
+The engine never lands a gate change and appends no second question; these three actions are yours as merge authority.
+</rule>
+
 <rule id="resume-prompt" severity="should">
 **Resolve blockers via `--resume-prompt`.** When the PM's last-message shows
 a blocker you can resolve (a decision needed, a design question, a scope
