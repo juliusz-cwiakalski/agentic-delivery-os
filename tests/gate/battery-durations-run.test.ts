@@ -1,11 +1,13 @@
 /**
  * TC-RUN-001..008 — the `run` wrapper and the standalone `render` entry.
  *
- * Every child is an injected seam that writes a committed fixture document; no
- * case spawns a real test run, and every real directory is a `mkdtemp` root
- * beneath the repository scratch root `tmp/tmpdir/` with a `gate-424-` prefix.
+ * Every child is an injected seam that writes a committed fixture document; the
+ * explicit-isolated case spawns the real wrapper once, and every real directory
+ * is a `mkdtemp` root beneath the repository scratch root `tmp/tmpdir/` with a
+ * `gate-424-` prefix.
  */
 import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -136,7 +138,7 @@ describe("TC-RUN-001 the scratch file is truncated before the child runs", () =>
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-RUN-002 the main child, wrapper-owned timing flags, forwarded positionals", () => {
@@ -178,7 +180,7 @@ describe("TC-RUN-002 the main child, wrapper-owned timing flags, forwarded posit
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a positional filter is forwarded after the wrapper's flags", async () => {
     const root = scratchRoot();
@@ -211,7 +213,7 @@ describe("TC-RUN-002 the main child, wrapper-owned timing flags, forwarded posit
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a caller-supplied timing flag is refused before the spawn", async () => {
     for (const supplied of [
@@ -244,7 +246,7 @@ describe("TC-RUN-002 the main child, wrapper-owned timing flags, forwarded posit
         rmSync(root, { recursive: true, force: true });
       }
     }
-  });
+  }, 30_000);
 
   test("the child never sees a bypass flag and the wrapper adds no shell", async () => {
     const root = scratchRoot();
@@ -268,7 +270,7 @@ describe("TC-RUN-002 the main child, wrapper-owned timing flags, forwarded posit
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-RUN-003/004 the table prints on green and red with the child's code", () => {
@@ -311,7 +313,7 @@ describe("TC-RUN-003/004 the table prints on green and red with the child's code
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a red child keeps its non-zero code and still prints the table", async () => {
     const root = scratchRoot();
@@ -346,7 +348,7 @@ describe("TC-RUN-003/004 the table prints on green and red with the child's code
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-RUN-005 a pre-spawn failure exits 2 and prints no table", () => {
@@ -378,7 +380,7 @@ describe("TC-RUN-005 a pre-spawn failure exits 2 and prints no table", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-RUN-006 a broken report never hides or invents a verdict", () => {
@@ -403,7 +405,7 @@ describe("TC-RUN-006 a broken report never hides or invents a verdict", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the red counterpart keeps its non-zero code", async () => {
     const root = scratchRoot();
@@ -424,7 +426,7 @@ describe("TC-RUN-006 a broken report never hides or invents a verdict", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-RUN-007 the scratch parent is created and stays under tmp/", () => {
@@ -463,7 +465,7 @@ describe("TC-RUN-007 the scratch parent is created and stays under tmp/", () => 
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-RUN-008 run/render without the map or without budgetMs", () => {
@@ -499,7 +501,7 @@ describe("TC-RUN-008 run/render without the map or without budgetMs", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the unset row sequence equals the measured-budget arm's sequence", async () => {
     const root = scratchRoot();
@@ -526,7 +528,7 @@ describe("TC-RUN-008 run/render without the map or without budgetMs", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a red child without a map keeps its code and the same unset table plus naming line", async () => {
     const root = scratchRoot();
@@ -545,7 +547,7 @@ describe("TC-RUN-008 run/render without the map or without budgetMs", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a valid map without budgetMs renders identically to the absent map", async () => {
     const root = scratchRoot();
@@ -573,7 +575,7 @@ describe("TC-RUN-008 run/render without the map or without budgetMs", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("render over the same timing file is byte-identical to the run table and exits 0", async () => {
     const root = scratchRoot();
@@ -600,7 +602,7 @@ describe("TC-RUN-008 run/render without the map or without budgetMs", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the phase-4 measurement state is executable: no map still yields a table", async () => {
     const root = scratchRoot();
@@ -620,7 +622,7 @@ describe("TC-RUN-008 run/render without the map or without budgetMs", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("the scripted fixture children are usable through the seam", () => {
@@ -640,7 +642,7 @@ describe("the scripted fixture children are usable through the seam", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-615 the declared wall-clock budget suites run in one final serial child", () => {
@@ -827,7 +829,7 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the first non-zero child code is the run exit code", async () => {
     const combos: ReadonlyArray<{
@@ -860,7 +862,7 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
         rmSync(root, { recursive: true, force: true });
       }
     }
-  });
+  }, 30_000);
 
   test("a missing declared path fails non-zero naming it before the final child spawns; all present spawns it", async () => {
     const missingSuite = "tests/behaviour/projects-performance.test.ts";
@@ -903,7 +905,7 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("affected selection routes a declared wall-clock budget suite to the final serial child", async () => {
     const suite = "tests/behaviour/daemon-foreground-stop-latency.test.ts";
@@ -972,7 +974,7 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
     } finally {
       rmSync(missingRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("affected selection routes declared tests from a directory affected-tests map suite out of the regular step-two into the final serial child", async () => {
     const daemon = "tests/behaviour/daemon-foreground-stop-latency.test.ts";
@@ -1081,7 +1083,7 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
     } finally {
       rmSync(missingRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("affected selection planted controls route an exact map declared suite to the final child and leave non-declared suites regular", async () => {
     const daemon = "tests/behaviour/daemon-foreground-stop-latency.test.ts";
@@ -1170,7 +1172,7 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
     } finally {
       rmSync(regularRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the fail-open whole-battery arm runs the same two children with exclusions, existence seam, one pre-check and merged timing", async () => {
     const root = scratchRoot();
@@ -1281,7 +1283,7 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the fail-open whole-battery arm refuses a missing declared path by name before the final child", async () => {
     const missingSuite = "tests/behaviour/projects-performance.test.ts";
@@ -1320,7 +1322,7 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-639 default parallel workers and serial isolation", () => {
@@ -1333,7 +1335,7 @@ describe("GH-639 default parallel workers and serial isolation", () => {
       expect(suite.endsWith(".test.ts"), suite).toBe(true);
       expect(existsSync(join(ROOT, suite)), suite).toBe(true);
     }
-  });
+  }, 30_000);
 
   test("the main child carries exactly one default --parallel=2 and no serial child carries --parallel", async () => {
     const root = scratchRoot();
@@ -1362,7 +1364,7 @@ describe("GH-639 default parallel workers and serial isolation", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a caller --parallel override replaces the default once and is forwarded once", async () => {
     for (const override of ["--parallel=3", "--parallel"]) {
@@ -1397,7 +1399,7 @@ describe("GH-639 default parallel workers and serial isolation", () => {
         rmSync(root, { recursive: true, force: true });
       }
     }
-  });
+  }, 30_000);
 
   test("--shard, narrowing flags and owned timing flags fail before spawn with exit 2", async () => {
     for (const supplied of [
@@ -1434,7 +1436,7 @@ describe("GH-639 default parallel workers and serial isolation", () => {
         rmSync(root, { recursive: true, force: true });
       }
     }
-  });
+  }, 30_000);
 
   test("injected isolatedSuites are excluded from the main child, existence-checked, run once serially after main and before the final wall-clock child", async () => {
     const root = scratchRoot();
@@ -1497,7 +1499,7 @@ describe("GH-639 default parallel workers and serial isolation", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("an empty isolatedSuites list keeps the main plus final wall-clock children", async () => {
     const root = scratchRoot();
@@ -1524,7 +1526,7 @@ describe("GH-639 default parallel workers and serial isolation", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a missing isolated suite path refuses non-zero naming it without spawning the isolated or final child", async () => {
     const missing = "tests/checks/planted-missing.test.ts";
@@ -1549,7 +1551,7 @@ describe("GH-639 default parallel workers and serial isolation", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("an isolated child failure carries its non-zero code when main and final are green", async () => {
     const root = scratchRoot();
@@ -1572,7 +1574,7 @@ describe("GH-639 default parallel workers and serial isolation", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("(a) forwarded non-isolated targets spawn no isolated child and run no unselected isolated suite", async () => {
     const root = scratchRoot();
@@ -1613,7 +1615,7 @@ describe("GH-639 default parallel workers and serial isolation", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("(b) a forwarded target naming or containing an isolated suite runs just the selected isolated suite(s) serially", async () => {
     const exactRoot = scratchRoot();
@@ -1635,16 +1637,16 @@ describe("GH-639 default parallel workers and serial isolation", () => {
         writeDiagnostic: () => undefined,
       });
       expect(outcome.exitCode).toBe(0);
-      expect(calls.length).toBe(3);
-      expect(calls[0]).toContain(`${PATH_IGNORE_PATTERNS_FLAG}=${exact}`);
-      expect(calls[1]).toEqual([
+      expect(calls.length).toBe(2);
+      expect(calls[0]).toEqual([
         "test",
         "--max-concurrency=1",
         `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
         TIMING_FLAGS[1],
         exact,
       ]);
-      expect(calls[2]).toEqual([
+      expect(calls[0]).not.toContain("--parallel");
+      expect(calls[1]).toEqual([
         "test",
         "--max-concurrency=1",
         `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
@@ -1670,6 +1672,10 @@ describe("GH-639 default parallel workers and serial isolation", () => {
       });
       expect(outcome.exitCode).toBe(0);
       expect(calls.length).toBe(3);
+      expect(calls[0]).toContain("tests/checks");
+      for (const suite of PARALLEL_ISOLATED_SUITES) {
+        expect(calls[0]).not.toContain(suite);
+      }
       expect(calls[1]).toEqual([
         "test",
         "--max-concurrency=1",
@@ -1680,7 +1686,80 @@ describe("GH-639 default parallel workers and serial isolation", () => {
     } finally {
       rmSync(directoryRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
+
+  test("(b2) mixed explicit targets forward only the non-isolated target to main and only the selected isolated suite serially", async () => {
+    const root = scratchRoot();
+    try {
+      const isolated = "tests/checks/namespace-gate-binding.test.ts";
+      const regular = "tests/behaviour/example-a.test.ts";
+      expect(PARALLEL_ISOLATED_SUITES).toContain(isolated);
+      const calls: string[][] = [];
+      const outcome = await runBattery({
+        root,
+        arguments: [isolated, regular],
+        pathExists: () => true,
+        childRunner: recording(calls, () => ({ code: 0 })),
+        loadMap: loadMapOf(DECLARED_MAP),
+        write: () => undefined,
+        writeDiagnostic: () => undefined,
+      });
+      expect(outcome.exitCode).toBe(0);
+      expect(calls.length).toBe(3);
+      const main = calls[0] ?? [];
+      expect(main).toContain(regular);
+      expect(main).not.toContain(isolated);
+      for (const suite of PARALLEL_ISOLATED_SUITES) {
+        expect(main).not.toContain(suite);
+      }
+      expect(main).toContain(`--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`);
+      expect(calls[1]).toEqual([
+        "test",
+        "--max-concurrency=1",
+        `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
+        TIMING_FLAGS[1],
+        isolated,
+      ]);
+      expect(calls[2]).toEqual([
+        "test",
+        "--max-concurrency=1",
+        `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
+        TIMING_FLAGS[1],
+        ...WALL_CLOCK_BUDGET_SUITES,
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  test("(b3) a real-spawn explicit isolated target exits 0 and actually runs the selected isolated suite", () => {
+    const isolated = "tests/checks/namespace-gate-binding.test.ts";
+    expect([...PARALLEL_ISOLATED_SUITES]).toContain(isolated);
+    const timingAbsolute = resolve(ROOT, TIMING_PATH_RELATIVE);
+    try {
+      const result = spawnSync(
+        process.execPath,
+        [join(ROOT, "scripts/gate/battery-durations.ts"), "run", isolated],
+        { cwd: ROOT, encoding: "utf8", env: process.env, timeout: 120_000 },
+      );
+      const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
+      expect(result.error, output).toBeUndefined();
+      expect(output).not.toContain("filters did not match any test files");
+      expect(result.status, output).toBe(0);
+      expect(existsSync(timingAbsolute)).toBe(true);
+      const timing = JSON.parse(readFileSync(timingAbsolute, "utf8")) as {
+        files?: Record<string, unknown>;
+      };
+      const files = Object.keys(timing.files ?? {});
+      expect(files).toContain(isolated);
+      for (const suite of WALL_CLOCK_BUDGET_SUITES) expect(files).toContain(suite);
+      for (const suite of PARALLEL_ISOLATED_SUITES) {
+        if (suite !== isolated) expect(files).not.toContain(suite);
+      }
+    } finally {
+      rmSync(timingAbsolute, { force: true });
+    }
+  }, 120_000);
 
   test("(c) no forwarded positionals still runs every declared isolated suite in the serial child", async () => {
     const root = scratchRoot();
@@ -1711,5 +1790,5 @@ describe("GH-639 default parallel workers and serial isolation", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

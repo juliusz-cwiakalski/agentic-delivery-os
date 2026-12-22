@@ -618,6 +618,14 @@ const withoutParallelTokens = (arguments_: readonly string[]): readonly string[]
 const positionalTargetsOf = (arguments_: readonly string[]): readonly string[] =>
   arguments_.filter((token) => !token.startsWith("-"));
 
+const isDeclaredIsolatedTarget = (
+  target: string,
+  isolatedSuites: readonly string[],
+): boolean => {
+  const normalized = target.endsWith("/") ? target.slice(0, -1) : target;
+  return isolatedSuites.some((suite) => suite === normalized);
+};
+
 const defaultPathExists = (root: string): PathExists => (repositoryRelativePath) =>
   existsSync(resolve(root, repositoryRelativePath));
 
@@ -773,22 +781,38 @@ export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> 
 
   const timingArguments = [`${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`, TIMING_FLAGS[1]];
   const parallelArguments = parallelArgumentsFor(forwarded);
+  const forwardedTargets = positionalTargetsOf(forwarded);
+  const declaredIsolatedSuites = isolatedSuites;
+  const mainTargets = forwardedTargets.filter(
+    (target) => !isDeclaredIsolatedTarget(target, declaredIsolatedSuites),
+  );
+  const mainIsSkipped = forwardedTargets.length > 0 && mainTargets.length === 0;
+  const mainForwarded =
+    forwardedTargets.length === 0
+      ? withoutParallelTokens(forwarded)
+      : withoutParallelTokens(forwarded).filter(
+          (token) => !isDeclaredIsolatedTarget(token, declaredIsolatedSuites),
+        );
   const childArguments = [
     "test",
     ...parallelArguments,
     ...timingArguments,
     ...pathIgnoreArguments(isolatedSuites),
-    ...withoutParallelTokens(forwarded),
+    ...mainForwarded,
   ];
   const childRunner = options.childRunner ?? defaultSpawnChild;
-  const mainChild = await childRunner({
-    arguments: childArguments,
-    timingPath: TIMING_PATH_RELATIVE,
-    root,
-  });
+  let mainChildCode = 0;
+  if (!mainIsSkipped) {
+    const mainChild = await childRunner({
+      arguments: childArguments,
+      timingPath: TIMING_PATH_RELATIVE,
+      root,
+    });
+    mainChildCode = mainChild.code;
+  }
+  const mainChild = { code: mainChildCode };
 
   const pathExists = options.pathExists ?? defaultPathExists(root);
-  const forwardedTargets = positionalTargetsOf(forwarded);
   if (forwardedTargets.length > 0) {
     isolatedSuites = selectedDeclaredTests(isolatedSuites, {
       mapSuites: forwardedTargets,
