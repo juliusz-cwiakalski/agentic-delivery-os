@@ -1,15 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-602"
-revision: 1
+revision: 2
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-18afa4d6fd9be3917eedf13bc58f6012"
+  key: "idem-2c28db2da27177e4db578936106f6f5e"
   outcome: "applied"
-blockers:
-  - ref: 1
-    text: "step done PH-01-S04 refused commit.commitlint-failed: rendered step.done body is 1264 characters over the 1200-char commit body cap because the declared PH-01-S04 action is 1104 characters (rendered overhead about 161 chars). PH-01-S01..S03 landed (efb8c36cb, b7ea05bb8, f72383aae); all four PH-01 artifacts are written but uncommitted. Remediation: @contract-author shortens the PH-01-S04 action through contract revise (target well under ~950 chars; keep PH-01-S05 action plus its handover done/deviations within the same 1200-char rendered body cap), then @coder reruns PH-01-S04 and PH-01-S05."
-    owner: "pm"
-    due: "PH-01"
-    raisedAt: "2026-12-22T19:29:11.529Z"
+blockers: []
 questions: []
 decisions: []
