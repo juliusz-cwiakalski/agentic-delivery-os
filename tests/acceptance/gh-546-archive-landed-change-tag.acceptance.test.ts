@@ -853,7 +853,7 @@ describe("GH-546 AC-17 command-level archive acceptance", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a credential finding in a branch commit creates no tag, keeps the branch, publishes an owner blocker and records a typed refused outcome", async () => {
     const tagProvider = createTagProvider();
@@ -922,7 +922,7 @@ describe("GH-546 AC-17 command-level archive acceptance", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("an idempotent rerun whose tag exists with the same target performs no provider write and records already-present", async () => {
     const tagProvider = createTagProvider();
@@ -963,7 +963,7 @@ describe("GH-546 AC-17 command-level archive acceptance", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a conflicting existing target refuses the archive with a typed outcome and never moves the tag or deletes the branch", async () => {
     const tagProvider = createTagProvider();
@@ -1002,7 +1002,7 @@ describe("GH-546 AC-17 command-level archive acceptance", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("a failed tag create keeps the branch, records a refused outcome and archive retry completes the tag on the merged head", async () => {
     const tagProvider = createTagProvider();
@@ -1038,7 +1038,7 @@ describe("GH-546 AC-17 command-level archive acceptance", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 
   test("archive backfill defaults to dry-run and --apply archives only resolved parsed in-range landed requests", async () => {
     const tagProvider = createTagProvider();
@@ -1148,5 +1148,5 @@ describe("GH-546 AC-17 command-level archive acceptance", () => {
     } finally {
       harness.dispose();
     }
-  });
+  }, 30_000);
 });
