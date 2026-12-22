@@ -1,10 +1,16 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-586"
-revision: 2
+revision: 3
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-73c57f449d2cc4561c427d6aa709ef53"
+  key: "idem-a9b3950221a7c3c79119dd6b74bd6145"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "GH-586 quality gates are blocked by an external advisory, not a change defect: jaiship verify gates GH-586 --quality-gates fails pnpm test (verify.gates.failed, aggregate-check-failed) because pnpm audit --audit-level high now reports high advisory 1254465 GHSA-mc5p-3gj7-h877 (created 2026-12-22T18:43:31Z, fixed 1.53.1) for es-toolkit@1.53.0 via @commitlint/lint in the committed lockfile; tests/checks/ci-checks.test.ts vulnerability gate fails (1 of 64 nested; full file 59 pass/5 fail/64) and GH-579 hit the same failure concurrently. GH-586 diff touches no dependency, lockfile or vulnerability-gate file; lint, format:check, typecheck and changeset-precheck are green and required candidate obligations PROOF-01..04, PROOF-06 are fresh PASS. Owner action: authorize an out-of-scope bump of es-toolkit to >=1.53.1 on main-tools (or accept GHSA-mc5p-3gj7-h877), then re-admit the lane to refresh from main-tools and re-run the quality-gates battery."
+    owner: "owner"
+    askedAt: "2026-12-22T22:16:38.626Z"
+    expires: "2026-12-25T18:00:00Z"
+    default: "Do not change GH-586 scope; wait for the owner decision and re-run gates after es-toolkit >=1.53.1 lands on main-tools or the advisory is accepted."
 decisions: []
