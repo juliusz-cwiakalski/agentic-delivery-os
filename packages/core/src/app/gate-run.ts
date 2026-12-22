@@ -13,6 +13,7 @@ import {
   FAST_TIER_STEP_CEILING_MS,
   GATE_SET_BY_TIER,
   type GateTierId,
+  type ResourceSpanRecord,
   type ToolchainPins,
   type TreeReadPort,
 } from "#contracts";
@@ -36,6 +37,7 @@ import {
   productTreeIdentity,
   toolchainIdentity,
 } from "../domain/product-tree.js";
+import { buildResourceSpanRecord } from "../domain/resources.js";
 
 /** The declared cap on a failing step's output tail, in characters. */
 export const GATE_RUN_OUTPUT_TAIL_CHARS = 512 as const;
@@ -54,6 +56,18 @@ export type GateRunFailingStep = {
   readonly exitCode: number;
   readonly outputTail: string;
   readonly outputTruncated: boolean;
+};
+
+/** The optional non-gating gate/step resource span recorder seam (GH-593). */
+export type GateRunResourceRecorder = {
+  readonly nowMs: () => number;
+  readonly record: (span: ResourceSpanRecord) => unknown;
+  readonly newSpanId?: (input: {
+    readonly kind: "gate" | "gate-step";
+    readonly changeRef: string;
+    readonly gateId: string;
+    readonly stepId?: string;
+  }) => string;
 };
 
 /** Everything the orchestration reads or writes; all effects arrive injected. */
@@ -78,6 +92,8 @@ export type GateRunPorts = {
   ) => GateStepSpawnResult | Promise<GateStepSpawnResult>;
   /** Redact host roots and secrets before the tail is bounded; optional at the seam. */
   readonly redactOutput?: (text: string) => string;
+  /** Optional non-gating gate/step resource span recorder (GH-593). */
+  readonly resourceRecorder?: GateRunResourceRecorder;
 };
 
 /** One gate-run request as the CLI parser serves it. */
@@ -118,6 +134,43 @@ export type GateRunOutcome =
       readonly retryable?: boolean;
       readonly failingStep?: GateRunFailingStep;
     };
+
+const GATE_RUN_RESOURCE_GATE_ID = "gate-run" as const;
+
+const safeResourceNow = (recorder: GateRunResourceRecorder): number | undefined => {
+  try {
+    const now = recorder.nowMs();
+    return Number.isFinite(now) ? now : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const safeResourceSpanId = (
+  recorder: GateRunResourceRecorder,
+  input: {
+    readonly kind: "gate" | "gate-step";
+    readonly changeRef: string;
+    readonly gateId: string;
+    readonly stepId?: string;
+  },
+): string => {
+  const fallback = `${input.changeRef}:${input.kind}:${input.gateId}${input.stepId === undefined ? "" : `:${input.stepId}`}`;
+  try {
+    const generated = recorder.newSpanId?.(input);
+    return typeof generated === "string" && generated.length > 0 ? generated : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const safeRecordSpan = (recorder: GateRunResourceRecorder, span: ResourceSpanRecord): void => {
+  try {
+    recorder.record(span);
+  } catch {
+    // Resource observation is non-gating and never changes a gate outcome.
+  }
+};
 
 const refusal = (
   code: string,
@@ -331,11 +384,52 @@ export const runGateRun = async (
   // DEC-04: the fast tier bounds each step at 120 s; the full tier's steps may
   // legitimately run the whole battery, so they carry no per-step kill.
   const stepTimeoutMs = request.tier === "fast" ? FAST_TIER_STEP_CEILING_MS : undefined;
+  const recorder = ports.resourceRecorder;
+  const gateStartedAtMs = recorder === undefined ? undefined : safeResourceNow(recorder);
+  const gateSpanId =
+    recorder === undefined || gateStartedAtMs === undefined
+      ? undefined
+      : safeResourceSpanId(recorder, {
+          kind: "gate",
+          changeRef: request.changeRef,
+          gateId: GATE_RUN_RESOURCE_GATE_ID,
+        });
+  const recordStepSpan = (
+    stepId: string,
+    startedAtMs: number | undefined,
+    endedAtMs: number | undefined,
+  ): void => {
+    if (recorder === undefined || gateSpanId === undefined) return;
+    const start = startedAtMs ?? gateStartedAtMs;
+    if (start === undefined) return;
+    const span = buildResourceSpanRecord({
+      spanId: safeResourceSpanId(recorder, {
+        kind: "gate-step",
+        changeRef: request.changeRef,
+        gateId: GATE_RUN_RESOURCE_GATE_ID,
+        stepId,
+      }),
+      kind: "gate-step",
+      changeRef: request.changeRef,
+      gateId: GATE_RUN_RESOURCE_GATE_ID,
+      headSha: head,
+      tier: request.tier,
+      parentSpanId: gateSpanId,
+      stepId,
+      startedAtMs: start,
+      ...(endedAtMs === undefined ? {} : { endedAtMs }),
+      status: endedAtMs === undefined ? "unclosed" : "closed",
+    });
+    safeRecordSpan(recorder, span);
+  };
   for (const step of plan.plan) {
+    const stepStartedAtMs = recorder === undefined ? undefined : safeResourceNow(recorder);
     const spawned = await ports.spawnStep(step.argv, {
       tier: request.tier,
       timeoutMs: stepTimeoutMs,
     });
+    const stepEndedAtMs = recorder === undefined ? undefined : safeResourceNow(recorder);
+    recordStepSpan(step.identifier, stepStartedAtMs, stepEndedAtMs);
     steps.push({ identifier: step.identifier, exitCode: spawned.exitCode });
     gates.push({ gate: step.identifier, verdict: spawned.exitCode === 0 ? "pass" : "fail" });
     if (spawned.exitCode !== 0) {
@@ -350,6 +444,21 @@ export const runGateRun = async (
       };
       break;
     }
+  }
+  if (recorder !== undefined && gateSpanId !== undefined && gateStartedAtMs !== undefined) {
+    const gateEndedAtMs = safeResourceNow(recorder);
+    const span = buildResourceSpanRecord({
+      spanId: gateSpanId,
+      kind: "gate",
+      changeRef: request.changeRef,
+      gateId: GATE_RUN_RESOURCE_GATE_ID,
+      headSha: head,
+      tier: request.tier,
+      startedAtMs: gateStartedAtMs,
+      ...(gateEndedAtMs === undefined ? {} : { endedAtMs: gateEndedAtMs }),
+      status: gateEndedAtMs === undefined ? "unclosed" : "closed",
+    });
+    safeRecordSpan(recorder, span);
   }
   const gateSet = GATE_SET_BY_TIER[request.tier];
   const appended = ports.appendOutcome.append({
