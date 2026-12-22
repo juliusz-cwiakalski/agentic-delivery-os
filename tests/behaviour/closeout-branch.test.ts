@@ -194,6 +194,8 @@ const stepOf = (data: ReturnType<typeof closeoutData>, stepId: string) =>
 const makeBranchFixture = async (options: {
   readonly open: boolean;
   readonly dirty: boolean;
+  readonly mutate?: (repo: TempRepo, worktreePath: string) => void;
+  readonly failUncommittedListing?: string;
 }): Promise<BranchCloseoutFixture> => {
   const repo = createTempRepo();
   const stateRoot = mkdtempSync(join(tmpdir(), "gh586-branch-"));
@@ -230,6 +232,7 @@ const makeBranchFixture = async (options: {
       mkdirSync(join(worktreePath, "notes"), { recursive: true });
       writeFileSync(join(worktreePath, "notes", "wip.txt"), "untracked notes\n");
     }
+    options.mutate?.(repo, worktreePath);
     const identity = makeIdentity(stateRoot);
     const { store } = openStore(identity);
     const provider = makeProvider({
@@ -244,15 +247,26 @@ const makeBranchFixture = async (options: {
       ),
     });
     const seam = createGitBranchSeam({ cwd: repo.directory, timeoutMs: 30_000 });
+    const listedSeam =
+      options.failUncommittedListing === undefined
+        ? seam
+        : {
+            ...seam,
+            readUncommittedWorktreeEntries: async () => ({
+              ok: false as const,
+              code: "closeout.branch.unsafe",
+              detail: options.failUncommittedListing as string,
+            }),
+          };
     const createLaneFilePreservation = await loadPreservationFactory();
     const preserveLaneFiles = createLaneFilePreservation({
       stateDirectory: stateRoot,
-      git: seam,
+      git: listedSeam,
     });
     const composition = createCloseoutComposition({
       workspaceId: "workspace-a",
       providerRuntime: provider.runtime,
-      git: seam,
+      git: listedSeam,
       store,
       nowIso: () => "2026-12-22T00:00:00Z",
       newFenceToken: (() => {
@@ -451,5 +465,162 @@ describe("GH-586 closeout dirty worktree and pr completion backfill", () => {
     } finally {
       fixture.cleanup();
     }
+  }, 120_000);
+
+  test("TC-01b merged lane preserves quoted, non-ASCII and rename entries and removes the worktree", async () => {
+    const fixture = await makeBranchFixture({
+      open: false,
+      dirty: false,
+      mutate: (repo, worktreePath) => {
+        writeFileSync(join(worktreePath, "my notes.txt"), "my notes content\n");
+        writeFileSync(join(worktreePath, "naïve.txt"), "non ascii content\n");
+        repo.run(["-C", worktreePath, "mv", "feature.txt", "renamed file.txt"]);
+        writeFileSync(join(worktreePath, "renamed file.txt"), "renamed modified\n");
+      },
+    });
+    try {
+      const plan = await fixture.run(false);
+      expect(plan.exitCode).toBe(0);
+      const planStep = stepOf(closeoutData(plan.envelope), "worktree-cleanup");
+      expect(planStep?.outcome).toBe("would-apply");
+      expect(JSON.stringify(planStep?.evidence)).toContain("my notes.txt");
+      expect(JSON.stringify(planStep?.evidence)).toContain("naïve.txt");
+      expect(JSON.stringify(planStep?.evidence)).toContain("renamed file.txt");
+
+      const applied = await fixture.run(true);
+      expect(applied.exitCode).toBe(0);
+      const data = closeoutData(applied.envelope);
+      const step = stepOf(data, "worktree-cleanup");
+      expect(step?.outcome).toBe("applied");
+      const detail = (step?.detail ?? {}) as Record<string, unknown>;
+      expect(detail.keptFiles).toEqual(["my notes.txt", "naïve.txt", "renamed file.txt"]);
+      expect(fixture.repo.run(["worktree", "list", "--porcelain"])).not.toContain(
+        fixture.worktreePath,
+      );
+      expect(readFileSync(join(fixture.destination, "my notes.txt"), "utf8")).toBe(
+        "my notes content\n",
+      );
+      expect(readFileSync(join(fixture.destination, "naïve.txt"), "utf8")).toBe(
+        "non ascii content\n",
+      );
+      expect(readFileSync(join(fixture.destination, "renamed file.txt"), "utf8")).toBe(
+        "renamed modified\n",
+      );
+      const human = renderCloseoutHuman(data);
+      expect(human).toContain("my notes.txt");
+      expect(human).toContain("naïve.txt");
+      expect(human).toContain("renamed file.txt");
+    } finally {
+      fixture.cleanup();
+    }
+  }, 120_000);
+
+  test("TC-02b open change refusal names quoted, non-ASCII and rename paths", async () => {
+    const fixture = await makeBranchFixture({
+      open: true,
+      dirty: false,
+      mutate: (repo, worktreePath) => {
+        writeFileSync(join(worktreePath, "my notes.txt"), "my notes content\n");
+        writeFileSync(join(worktreePath, "naïve.txt"), "non ascii content\n");
+        repo.run(["-C", worktreePath, "mv", "feature.txt", "renamed file.txt"]);
+      },
+    });
+    try {
+      const plan = await fixture.run(false);
+      expect(plan.exitCode).toBe(0);
+      const planStep = stepOf(closeoutData(plan.envelope), "worktree-cleanup");
+      expect(planStep?.outcome).toBe("would-refuse");
+      expect(planStep?.reason).toBe("closeout.branch.unsafe");
+      const evidence = JSON.stringify(planStep?.evidence);
+      expect(evidence).toContain("my notes.txt");
+      expect(evidence).toContain("naïve.txt");
+      expect(evidence).toContain("renamed file.txt");
+      expect(evidence).toContain("feature.txt");
+      const human = renderCloseoutHuman(closeoutData(plan.envelope));
+      expect(human).toContain("my notes.txt");
+      expect(human).toContain("naïve.txt");
+      expect(human).toContain("renamed file.txt");
+
+      const applied = await fixture.run(true);
+      expect(applied.exitCode).toBe(1);
+      const error = errorOf(applied.envelope);
+      expect(error.code).toBe("closeout.branch.unsafe");
+      expect(String(error.summary)).toContain("my notes.txt");
+      expect(String(error.summary)).toContain("naïve.txt");
+      expect(String(error.summary)).toContain("renamed file.txt");
+      expect(fixture.repo.run(["worktree", "list", "--porcelain"])).toContain(fixture.worktreePath);
+      expect(existsSync(fixture.destination)).toBe(false);
+    } finally {
+      fixture.cleanup();
+    }
+  }, 120_000);
+
+  test("TC-04 failed uncommitted listing fails closed naming the listing error", async () => {
+    const fixture = await makeBranchFixture({
+      open: false,
+      dirty: true,
+      failUncommittedListing: "simulated uncommitted listing failure",
+    });
+    try {
+      const plan = await fixture.run(false);
+      expect(plan.exitCode).toBe(0);
+      const planStep = stepOf(closeoutData(plan.envelope), "worktree-cleanup");
+      expect(planStep?.outcome).toBe("would-refuse");
+      expect(planStep?.reason).toBe("closeout.branch.unsafe");
+      expect(JSON.stringify(planStep?.evidence)).toContain("simulated uncommitted listing failure");
+      expect(JSON.stringify(planStep?.detail)).toContain("simulated uncommitted listing failure");
+      const human = renderCloseoutHuman(closeoutData(plan.envelope));
+      expect(human).toContain("simulated uncommitted listing failure");
+
+      const applied = await fixture.run(true);
+      expect(applied.exitCode).toBe(1);
+      const error = errorOf(applied.envelope);
+      expect(error.code).toBe("closeout.branch.unsafe");
+      expect(String(error.summary)).toContain("simulated uncommitted listing failure");
+      expect(applied.stderr).toContain("simulated uncommitted listing failure");
+      expect(fixture.repo.run(["worktree", "list", "--porcelain"])).toContain(fixture.worktreePath);
+      expect(readFileSync(join(fixture.worktreePath, "feature.txt"), "utf8")).toBe(
+        "modified delivery\n",
+      );
+      expect(existsSync(fixture.destination)).toBe(false);
+    } finally {
+      fixture.cleanup();
+    }
+  }, 120_000);
+
+  test("TC-05 porcelain parser handles NUL copy entries and legacy quoted non-ASCII rename lines", async () => {
+    repo = createTempRepo();
+    let stdout = "";
+    const seam = createGitBranchSeam({
+      cwd: repo.directory,
+      timeoutMs: 5_000,
+      childRunner: async () => ({ stdout, stderr: "", status: 0, timedOut: false }),
+    });
+    stdout = "C  new copy.txt\0old copy.txt\0";
+    const copyListing = await seam.readUncommittedWorktreeEntries({ path: "/fake/worktree" });
+    expect(copyListing).toEqual({
+      ok: true,
+      entries: [
+        {
+          path: "new copy.txt",
+          sourcePath: "old copy.txt",
+          status: "C ",
+          untracked: false,
+          deleted: false,
+        },
+      ],
+    });
+    stdout = '?? "my notes.txt"\n?? "na\\303\\257ve.txt"\nR  old name.txt -> "new name.txt"\n';
+    const legacyListing = await seam.readUncommittedWorktreeEntries({ path: "/fake/worktree" });
+    expect(legacyListing.ok).toBe(true);
+    if (!legacyListing.ok) return;
+    expect(legacyListing.entries.map((entry) => entry.path).sort()).toEqual([
+      "my notes.txt",
+      "naïve.txt",
+      "new name.txt",
+    ]);
+    expect(legacyListing.entries.find((entry) => entry.path === "new name.txt")?.sourcePath).toBe(
+      "old name.txt",
+    );
   }, 120_000);
 });

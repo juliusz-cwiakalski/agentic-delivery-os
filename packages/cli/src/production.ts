@@ -3374,6 +3374,11 @@ export const createLaneFilePreservation = (deps: {
         if (!safeRelative(entry.path)) {
           return failure(`the uncommitted entry ${entry.path} is not a safe relative path`);
         }
+        if (entry.sourcePath !== undefined && !safeRelative(entry.sourcePath)) {
+          return failure(
+            `the uncommitted entry source ${entry.sourcePath} is not a safe relative path`,
+          );
+        }
         const source = join(input.worktreePath, ...entry.path.split("/"));
         const target = join(destination, ...entry.path.split("/"));
         let sourceBytes: Buffer;
@@ -3404,6 +3409,7 @@ export const createLaneFilePreservation = (deps: {
         }
         if (entry.untracked) untrackedPaths.push(entry.path);
         else trackedPaths.push(entry.path);
+        if (entry.sourcePath !== undefined) trackedPaths.push(entry.sourcePath);
         keptFiles.push(entry.path);
       }
       const restored = await deps.git.restorePreservedWorktree({

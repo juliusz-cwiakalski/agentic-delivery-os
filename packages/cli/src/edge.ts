@@ -3415,11 +3415,21 @@ export const createCloseoutComposition = (
         git.readUncommittedWorktreeEntries === undefined
           ? undefined
           : await git.readUncommittedWorktreeEntries({ path: deliveryWorktree.path });
+      const uncommittedListingError =
+        uncommittedListing !== undefined && !uncommittedListing.ok
+          ? uncommittedListing.detail
+          : undefined;
       const uncommittedEntries =
         uncommittedListing?.ok === true
           ? uncommittedListing.entries.filter((entry) => !isLaneSweptPath(entry.path))
           : [];
-      const uncommittedPaths = uncommittedEntries.map((entry) => entry.path);
+      const uncommittedPaths = [
+        ...new Set(
+          uncommittedEntries.flatMap((entry) =>
+            entry.sourcePath === undefined ? [entry.path] : [entry.path, entry.sourcePath],
+          ),
+        ),
+      ].sort((left, right) => left.localeCompare(right));
       const mergedObserved =
         mergedRequest.observation === "observed" && mergedRequest.value.reviewState === "merged";
       const safety: WorktreeSafetyInput = {
@@ -3450,6 +3460,7 @@ export const createCloseoutComposition = (
       };
       const verdict = evaluateWorktreeSafety(safety);
       const preservable =
+        uncommittedListingError === undefined &&
         !verdict.safe &&
         verdict.reason === "dirty" &&
         uncommittedListing?.ok === true &&
@@ -3464,14 +3475,17 @@ export const createCloseoutComposition = (
         ...(deliveryWorktree.head === undefined ? {} : { head: deliveryWorktree.head }),
         ...(deliveryWorktree.branch === undefined ? {} : { branch: deliveryWorktree.branch }),
         ...(uncommittedPaths.length === 0 ? {} : { uncommittedPaths }),
+        ...(uncommittedListingError === undefined ? {} : { uncommittedListingError }),
         ...(preservable ? { preservable: true } : {}),
       };
     }
 
     // A safe or preservable delivery worktree is removed before branch
     // cleanup, so it no longer holds the branch when the branch predicate is
-    // evaluated.
-    const worktreeWillRemove = worktree.safe || worktree.preservable === true;
+    // evaluated. A failed uncommitted listing fails closed and keeps it.
+    const worktreeWillRemove =
+      worktree.uncommittedListingError === undefined &&
+      (worktree.safe || worktree.preservable === true);
     const effectiveCheckedOutElsewhere = checkedOutElsewhere.filter(
       (name) => !(worktreeWillRemove && name === deliveryBranch),
     );

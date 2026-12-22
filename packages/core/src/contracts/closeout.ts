@@ -561,6 +561,8 @@ export type CloseoutWorktreeFacts = {
   readonly branch?: string;
   /** Additive uncommitted entry paths (GH-586); worktree-relative. */
   readonly uncommittedPaths?: readonly string[];
+  /** Additive fact: the uncommitted listing failed; the refusal names the failure. */
+  readonly uncommittedListingError?: string;
   /** Additive fact: a merged dirty worktree whose files may be preserved before removal. */
   readonly preservable?: boolean;
 };

@@ -1355,6 +1355,25 @@ const worktreeStep = (facts: CloseoutPlanFacts): CloseoutStep => {
     });
   }
   const uncommitted = worktree.uncommittedPaths ?? [];
+  const listingError = worktree.uncommittedListingError;
+  if (listingError !== undefined) {
+    return planStep("worktree-cleanup", "would-refuse", {
+      reason: "closeout.branch.unsafe",
+      evidence: evidence(
+        field("worktree", worktree.path ?? "unknown"),
+        ...(worktree.head === undefined ? [] : [field("head", worktree.head)]),
+        field("retained", 1),
+        ...(worktree.reason === undefined ? [] : [field("condition", worktree.reason)]),
+        field("uncommittedListingError", listingError),
+      ),
+      detail: {
+        retained: 1,
+        ...(worktree.path === undefined ? {} : { path: worktree.path }),
+        ...(worktree.reason === undefined ? {} : { condition: worktree.reason }),
+        uncommittedListingError: listingError,
+      },
+    });
+  }
   if (!worktree.safe) {
     const preservable =
       worktree.preservable === true && worktree.reason === "dirty" && uncommitted.length > 0;
@@ -3374,11 +3393,16 @@ export const runCloseout = async (input: CloseoutRunInput): Promise<CloseoutRunR
       refused.detail.uncommitted.every((entry): entry is string => typeof entry === "string")
         ? refused.detail.uncommitted
         : [];
+    const listingError =
+      typeof refused.detail?.uncommittedListingError === "string"
+        ? refused.detail.uncommittedListingError
+        : undefined;
     const evidence = [
       retained === undefined ? "" : `retained=${String(retained)}`,
       path === undefined ? "" : `path=${String(path)}`,
       condition === undefined ? "" : `condition=${String(condition)}`,
       uncommitted.length === 0 ? "" : `uncommitted=${uncommitted.join(",")}`,
+      listingError === undefined ? "" : `uncommittedListingError=${listingError}`,
     ]
       .filter((part) => part.length > 0)
       .join(" ");
@@ -3439,6 +3463,9 @@ export const renderCloseoutHuman = (data: CloseoutData): string => {
       : [];
     if (uncommitted.length > 0) {
       lines.push(`   - uncommitted: ${uncommitted.join(", ")}`);
+    }
+    if (typeof step.detail?.uncommittedListingError === "string") {
+      lines.push(`   - uncommitted listing failed: ${step.detail.uncommittedListingError}`);
     }
   });
   if (data.residue !== undefined && data.residue.length > 0) {
