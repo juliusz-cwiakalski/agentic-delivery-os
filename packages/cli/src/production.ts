@@ -155,9 +155,16 @@ import {
   createNodeObligationGit,
   createNodeObligationTree,
   createNodeReadTelemetryStore,
+  createNodeResourceAccountingStore,
+  createNodeResourceSamplerTimer,
+  createResourceSampler,
   createObligationPolicyRunner,
+  guardResourceWorkerSpans,
   readCommandPolicyDeclaration,
   readMutationFaultSet,
+  resolveResourceConfig,
+  type ResourceAccountingStore,
+  type ResourceConfigSettings,
 } from "@delivery-os/adapters/host";
 import { createProviderQuotaTransport } from "@delivery-os/adapters/provider-quota";
 import {
@@ -433,6 +440,7 @@ import {
   resolveLaneSettings,
   resolveLaneWorktreePlacement,
   resolveLocalStateScopes,
+  resolveMergeGateSet,
   resolveObligationRunCommand,
   resolveOwnerHoldFact,
   resolveProjectGroupMember,
@@ -628,6 +636,10 @@ import {
   type QuotaTransport,
   REPOS_COMMAND_FAMILY,
   type ReadTelemetryRecord,
+  RESOURCE_SAMPLE_SCHEMA_ID,
+  RESOURCE_SPAN_SCHEMA_ID,
+  type ResourceSampleRecord,
+  type ResourceSpanRecord,
   type ReposHandoverGate,
   renderPriorIdentityNotice,
   type SeatBindingBasis,
@@ -728,6 +740,7 @@ import {
   VERIFY_GATES_CI_POLL_MS,
   type VerifyGatesBatteryGuard,
   type VerifyGatesBatteryGuardAcquisition,
+  type VerifyGatesCommandRuntime,
 } from "./commands/verify-gates.js";
 import { createDaemonCommandRuntime, resolveProjectDaemonSettings } from "./daemon-compose.js";
 import {
@@ -4639,6 +4652,126 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     })();
 
     /**
+     * Resolve and guard the `resources` branch over the one project
+     * configuration (GH-593 DEC-01, DEC-06). An absent or disabled branch is
+     * inactive and creates nothing; an invalid field refuses
+     * `config.value.invalid` naming `resources.<field>` before any work.
+     */
+    const resolveProductionResources = ():
+      | { readonly ok: true; readonly active: boolean; readonly settings: ResourceConfigSettings }
+      | { readonly ok: false; readonly error: ConfigFailure } => {
+      const { acquired, resolved } = projectConfigurationOnce;
+      if (!acquired.ok) return { ok: false, error: acquired.error };
+      if (resolved === undefined) {
+        return {
+          ok: false,
+          error: { kind: "config", code: "config.value.invalid", key: "resources" },
+        };
+      }
+      if (!resolved.ok) return { ok: false, error: resolved.error };
+      return resolveResourceConfig(resolved.value.values, resolved.value.origins);
+    };
+
+    /** The injected host facts reader for the production resource sampler. */
+    const readProductionHostResourceFacts = ():
+      | { readonly cpuTimeTotalMs: number; readonly memoryUsedBytes: number }
+      | undefined => {
+      try {
+        const usage = process.cpuUsage();
+        const cpuTimeTotalMs = (usage.user + usage.system) / 1000;
+        const memoryUsedBytes = process.memoryUsage().rss;
+        return Number.isFinite(cpuTimeTotalMs) && Number.isFinite(memoryUsedBytes)
+          ? { cpuTimeTotalMs, memoryUsedBytes }
+          : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+
+    /** The gate/step resource recorder over a per-change lazy sink (GH-593). */
+    const createProductionGateResourceRecorder = (settings: ResourceConfigSettings): {
+      readonly nowMs: () => number;
+      readonly newSpanId: (input: {
+        readonly kind: "gate" | "gate-step";
+        readonly changeRef: string;
+        readonly gateId: string;
+        readonly stepId?: string;
+      }) => string;
+      readonly record: (span: ResourceSpanRecord) => unknown;
+    } => {
+      const stores = new Map<string, ResourceAccountingStore>();
+      const storeFor = (changeRef: string): ResourceAccountingStore => {
+        const existing = stores.get(changeRef);
+        if (existing !== undefined) return existing;
+        const store = createNodeResourceAccountingStore(stateDirectory, changeRef, {
+          retentionDays: settings.retentionDays,
+          maxBytes: settings.maxBytes,
+          nowMs,
+        });
+        stores.set(changeRef, store);
+        return store;
+      };
+      let ordinal = 0;
+      return {
+        nowMs,
+        newSpanId: (input) => {
+          ordinal += 1;
+          return `${input.changeRef}:${input.kind}:${input.gateId}${input.stepId === undefined ? "" : `:${input.stepId}`}:${ordinal}`;
+        },
+        record: (span) => {
+          try {
+            return storeFor(span.changeRef).append(span);
+          } catch {
+            return undefined;
+          }
+        },
+      };
+    };
+
+    /** The production gate-set read refuses an invalid resources branch first. */
+    const readProductionGateSet = (): ReturnType<VerifyGatesCommandRuntime["readGateSet"]> => {
+      const resources = resolveProductionResources();
+      if (!resources.ok) {
+        return {
+          ok: false,
+          code: resources.error.code,
+          ...(resources.error.key === undefined ? {} : { detail: resources.error.key }),
+        };
+      }
+      const resolved = resolveMergeGateSet(undefined);
+      return resolved.ok
+        ? { ok: true, value: resolved.value }
+        : { ok: false, code: resolved.failure.code, detail: resolved.failure.detail };
+    };
+
+    /**
+     * Read the host-local resource sink for the metrics `resources` section
+     * (GH-593 DEC-05): a missing or damaged sink is classified absence with
+     * counted malformed lines, never zero.
+     */
+    const readProductionResources = (
+      ref: string,
+    ): ReturnType<NonNullable<import("./edge.js").MetricsCompositionOptions["readResources"]>> => {
+      const store = createNodeResourceAccountingStore(stateDirectory, ref);
+      const read = store.read();
+      if (!read.ok) {
+        return { ok: false, reason: read.reason, damagedLines: read.damagedLines };
+      }
+      const spans: ResourceSpanRecord[] = [];
+      const samples: ResourceSampleRecord[] = [];
+      for (const record of read.records) {
+        if (record.schemaVersion === RESOURCE_SPAN_SCHEMA_ID) spans.push(record);
+        else if (record.schemaVersion === RESOURCE_SAMPLE_SCHEMA_ID) samples.push(record);
+      }
+      return {
+        ok: true,
+        spans,
+        samples,
+        damagedLines: read.damagedLines,
+      };
+    };
+
+    /**
      * Resolve the daemon settings and the lane restart bound over the one
      * shared configuration acquisition. A missing configuration resolves the
      * same resolvers over an empty branch, so the shipped defaults apply; a
@@ -5166,6 +5299,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const gateReadRecorded = (changeRef: string): readonly RecordedGateOutcome[] =>
         readGateRunRecordedIn(gateCwd, changeRef);
       const gateCapsule = createGateRunCapsuleFor(gateCwd);
+      const resourceResolution = resolveProductionResources();
+      const resourceRecorder =
+        resourceResolution.ok && resourceResolution.active
+          ? createProductionGateResourceRecorder(resourceResolution.settings)
+          : undefined;
       return {
         readHead: () => {
           const result = processGitRunner("git", ["rev-parse", "HEAD"], { cwd: gateCwd });
@@ -5201,6 +5339,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           0,
         changeFolderOf: gateReadChangeFolder,
         appendOutcome: gateCapsule,
+        ...(resourceRecorder === undefined ? {} : { resourceRecorder }),
         redactOutput: (text) => text.split(gateCwd).join("<repo>").split(homeDirectory).join("~"),
         spawnStep: async (argv, context) => {
           const [file, ...args] = argv;
@@ -5225,7 +5364,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readShape: workflowShapeOf,
       }),
       gateRun: {
-        runGateRun: (request: GateRunRequest) => runGateRun(request, gateRunPorts),
+        runGateRun: (request: GateRunRequest) => {
+          const resources = resolveProductionResources();
+          if (!resources.ok) {
+            return {
+              ok: false as const,
+              code: resources.error.code,
+              summary: `configuration rejected (${resources.error.code})${resources.error.key === undefined ? "" : ` at ${resources.error.key}`}`,
+            };
+          }
+          return runGateRun(request, gateRunPorts);
+        },
       },
     };
 
@@ -7180,6 +7329,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
     };
 
+    const gatesResourceResolution = resolveProductionResources();
     const gates = createVerifyGatesCommandRuntime({
       ciWaitMs: configuredCiWaitMs,
       sleep: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
@@ -7190,6 +7340,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       workflow: { baseDirectory: cwd, fs: localFs },
       github: { instance, credentials, transport },
       nowMs,
+      readGateSet: readProductionGateSet,
+      ...(gatesResourceResolution.ok && gatesResourceResolution.active
+        ? {
+            resourceRecorder: createProductionGateResourceRecorder(gatesResourceResolution.settings),
+          }
+        : {}),
       readSuiteMap,
       readShape: workflowShapeOf,
       afterBatteryEvaluation: async ({ changeRef, headSha }) => {
@@ -7223,6 +7379,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // allowlist, no pm-notes ledger and no CI.
       qualityGates: {
         readAggregateCommand: () => {
+          const resources = resolveProductionResources();
+          if (!resources.ok) {
+            return {
+              ok: false as const,
+              code: resources.error.code,
+              detail: resources.error.key ?? "resources",
+            };
+          }
           let manifest: unknown;
           try {
             manifest = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
@@ -8272,6 +8436,86 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             mode: dispatchHarnessFacts.mode,
           };
 
+    /**
+     * Wrap one session port with the opt-in, non-gating worker-span decorator
+     * (GH-593 DEC-03, DEC-06). Disabled or invalid resolves the untouched port
+     * and creates no sink, sampler or decorator; enabled opens a per-change
+     * sink lazily and samples only while a span is active.
+     */
+    const decorateProductionHarnessPort = (
+      port: HarnessSessionPort,
+      kind: HarnessKind,
+    ): HarnessSessionPort => {
+      const resolution = resolveProductionResources();
+      if (!resolution.ok || !resolution.active) return port;
+      const { acquired, resolved } = projectConfigurationOnce;
+      if (!acquired.ok || resolved === undefined || !resolved.ok) return port;
+      const settings = resolution.settings;
+      const stores = new Map<string, ResourceAccountingStore>();
+      const storeFor = (changeRef: string): ResourceAccountingStore => {
+        const existing = stores.get(changeRef);
+        if (existing !== undefined) return existing;
+        const store = createNodeResourceAccountingStore(stateDirectory, changeRef, {
+          retentionDays: settings.retentionDays,
+          maxBytes: settings.maxBytes,
+          nowMs,
+        });
+        stores.set(changeRef, store);
+        return store;
+      };
+      let currentRef: string | undefined;
+      const trackingPort: HarnessSessionPort = {
+        ...port,
+        spawn: (input) => {
+          currentRef = input.workItemRef;
+          return port.spawn(input);
+        },
+        resume: (input) => {
+          currentRef = input.handle.workItemRef;
+          return port.resume(input);
+        },
+        deliver: (input) => {
+          currentRef = input.handle.workItemRef;
+          return port.deliver(input);
+        },
+      };
+      const sampler = createResourceSampler({
+        intervalMs: settings.sampleIntervalMs,
+        nowMs,
+        readHostFacts: readProductionHostResourceFacts,
+        append: (record) => {
+          if (currentRef === undefined) return undefined;
+          try {
+            return storeFor(currentRef).append(record);
+          } catch {
+            return undefined;
+          }
+        },
+        timer: createNodeResourceSamplerTimer(),
+        enabled: true,
+      });
+      const guard = guardResourceWorkerSpans(
+        trackingPort,
+        resolved.value.values,
+        {
+          sink: {
+            append: (span) => {
+              try {
+                return storeFor(span.changeRef).append(span);
+              } catch {
+                return undefined;
+              }
+            },
+          },
+          nowMs,
+          harnessKind: kind,
+          sampler,
+        },
+        resolved.value.origins,
+      );
+      return guard.ok && guard.active ? guard.port : port;
+    };
+
     /** Build the delivered session port for one configured kind. */
     const harnessFor = (
       kind: HarnessKind,
@@ -8364,7 +8608,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // adapter's own declaration reaches the engine. An absent declaration is
       // filled from the adapter's exported constant; a present one is never
       // overridden.
-      return harnessWithDeclaration(adapter, harnessDeclaration(kind));
+      const declared = harnessWithDeclaration(adapter, harnessDeclaration(kind));
+      return decorateProductionHarnessPort(declared, kind);
     };
 
     const phaseSummary = (changeRef: string): DispatchPhaseLedger => {
@@ -10519,6 +10764,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       readonly resumePrompt?: string;
       readonly mode?: "prep";
     }): Promise<Awaited<ReturnType<DispatchCommandRuntime["run"]["run"]>>> => {
+      const resources = resolveProductionResources();
+      if (!resources.ok) {
+        return {
+          ok: false,
+          error: {
+            kind: "config",
+            code: resources.error.code,
+            summary: `resources configuration rejected (${resources.error.code})${resources.error.key === undefined ? "" : ` at ${resources.error.key}`}`,
+          },
+        };
+      }
       const resolution = resolveProductionHarnessSettings();
       if (!resolution.ok) {
         return {
@@ -10762,6 +11018,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             readonly kind: HarnessKind;
           }
         | { readonly ok: false; readonly code: string } => {
+        const resources = resolveProductionResources();
+        if (!resources.ok) return { ok: false, code: resources.error.key ?? resources.error.code };
         const resolution = resolveProductionHarnessSettings();
         if (!resolution.ok) return { ok: false, code: resolution.code };
         const lane = laneFact();
@@ -10965,6 +11223,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             readonly kind: HarnessKind;
           }
         | { readonly ok: false; readonly code: string } => {
+        const resources = resolveProductionResources();
+        if (!resources.ok) return { ok: false, code: resources.error.key ?? resources.error.code };
         const resolution = resolveProductionHarnessSettings();
         if (!resolution.ok) return { ok: false, code: resolution.code };
         const kind = resolution.settings.kind;
@@ -15966,6 +16226,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         configurationDirectoryName: brand.configDirectoryName,
         fs: { ...nodeFileSystemFacts(), list: (path) => readdirSync(path) },
         clock: { nowMs },
+        readResources: readProductionResources,
       },
       retro: {
         store,
