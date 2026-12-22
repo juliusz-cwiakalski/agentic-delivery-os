@@ -3,9 +3,17 @@
  * copy of one production module with one guard disabled; the corresponding
  * oracle must fail by name. A passing mutant fails this meta-check.
  */
-import { afterEach, describe, expect, test } from "bun:test";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, relative as relativePath } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   adapterNormalizationViolations,
@@ -17,6 +25,28 @@ import {
 const ROOT = process.cwd();
 const temporary: string[] = [];
 
+type MutantMirror = { readonly absolute: string; readonly relative: string };
+let mirror: MutantMirror | undefined;
+
+/** Copy the live package sources once under git-ignored scratch so mutants never touch the shared tree. */
+const prepareMirror = (): MutantMirror => {
+  if (mirror !== undefined) return mirror;
+  const base = join(ROOT, "tmp", "tmpdir");
+  mkdirSync(base, { recursive: true });
+  const absolute = mkdtempSync(join(base, "harness-mutants-"));
+  for (const packageName of ["core", "adapters", "cli", "testkit"]) {
+    const packageRoot = join("packages", packageName);
+    cpSync(join(ROOT, packageRoot, "src"), join(absolute, packageRoot, "src"), {
+      recursive: true,
+    });
+    cpSync(join(ROOT, packageRoot, "package.json"), join(absolute, packageRoot, "package.json"));
+    symlinkSync(join(ROOT, packageRoot, "dist"), join(absolute, packageRoot, "dist"), "dir");
+  }
+  symlinkSync(join(ROOT, "node_modules"), join(absolute, "node_modules"), "dir");
+  mirror = { absolute, relative: relativePath(ROOT, absolute) };
+  return mirror;
+};
+
 const mutantPath = (source: string, name: string): string =>
   source.replace(/\.ts$/, `.__mutant_${name}.ts`);
 
@@ -24,12 +54,24 @@ const loadMutant = async (
   source: string,
   name: string,
   transform: (text: string) => string,
-): Promise<{ readonly url: string; readonly text: string; readonly path: string }> => {
+): Promise<{
+  readonly url: string;
+  readonly text: string;
+  readonly path: string;
+  readonly root: string;
+}> => {
+  const prepared = prepareMirror();
   const path = mutantPath(source, name);
   const text = transform(readFileSync(join(ROOT, source), "utf8"));
-  writeFileSync(join(ROOT, path), text);
-  temporary.push(path);
-  return { url: pathToFileURL(join(ROOT, path)).href, text, path };
+  const mirrored = join(prepared.relative, path);
+  writeFileSync(join(prepared.absolute, path), text);
+  temporary.push(mirrored);
+  return {
+    url: pathToFileURL(join(ROOT, mirrored)).href,
+    text,
+    path: mirrored,
+    root: prepared.relative,
+  };
 };
 
 const passed = (name: string): never => {
@@ -38,6 +80,10 @@ const passed = (name: string): never => {
 
 afterEach(() => {
   for (const path of temporary.splice(0)) rmSync(join(ROOT, path), { force: true });
+});
+
+afterAll(() => {
+  if (mirror !== undefined) rmSync(mirror.absolute, { recursive: true, force: true });
 });
 
 const fixtureParent = {
@@ -143,8 +189,8 @@ describe("TC-HARN-029 named guard mutants", () => {
       "ambient-read",
       (text) => `${text}\nconst ambient = process.env.EXAMPLE;\n`,
     );
-    const files = listTypeScriptFiles("packages/core/src/domain").filter((file) =>
-      file.startsWith("packages/core/src/domain/harness-spawn-env"),
+    const files = listTypeScriptFiles(dirname(mutant.path)).filter((file) =>
+      file.includes("harness-spawn-env"),
     );
     const violation = ambientReadViolations(files).find((entry) => entry.file === mutant.path);
     if (violation === undefined || !violation.message.includes("process.env")) {
@@ -158,7 +204,7 @@ describe("TC-HARN-029 named guard mutants", () => {
       "adapter-classify",
       (text) => `${text}\nexport const divergentToken = "finished";\n`,
     );
-    const files = listTypeScriptFiles("packages/adapters/src/harness");
+    const files = listTypeScriptFiles(dirname(mutant.path));
     const violation = adapterNormalizationViolations(files).find(
       (entry) => entry.file === mutant.path && entry.message.includes("finished"),
     );
@@ -514,7 +560,9 @@ describe("TC-HARN-029 named guard mutants", () => {
       "harness-literal",
       (text) => `const seededHarness = "opencode";\n${text}`,
     );
-    const violations = harnessLiteralViolations(listTypeScriptFiles("packages/core/src"));
+    const violations = harnessLiteralViolations(
+      listTypeScriptFiles(join(mutant.root, "packages/core/src")),
+    );
     const violation = violations.find(
       (entry) => entry.file === mutant.path && entry.message.includes("opencode"),
     );
