@@ -1411,3 +1411,24 @@ describe("GH-639 the wrapper declares the parallel default and serial isolation 
     expect(affectedFinalBlock).not.toContain("--parallel");
   }, 30_000);
 });
+
+describe("TC-16 characterization baseline: resources unset leaves the tier runner inert", () => {
+  test("the tier runner usage output and exit stay unchanged and create no resource file", () => {
+    mkdirSync(join(ROOT, "tmp/tmpdir"), { recursive: true });
+    const root = mkdtempSync(join(ROOT, "tmp/tmpdir/gh593-tier-baseline-"));
+    try {
+      const result = spawnSync("bun", ["run", "scripts/gate/tier.ts"], {
+        cwd: ROOT,
+        encoding: "utf8",
+        timeout: 30_000,
+      });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toBe("tier.ts: usage: bun run scripts/gate/tier.ts <fast|full>\n");
+      expect(readdirSync(ROOT)).not.toContain("resource-accounting");
+      expect(readdirSync(root)).toEqual([]);
+      expect(existsSync(join(root, "resource-accounting"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+});

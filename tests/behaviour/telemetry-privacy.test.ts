@@ -5,6 +5,8 @@
  * chokepoint composes unchanged (NFR-7, §20).
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { projectBrief, renderBriefHuman } from "../../packages/core/src/domain/brief";
 import { computeSpendReport } from "../../packages/core/src/domain/spend";
 import { decodeTelemetryStepFrame } from "../../packages/core/src/domain/telemetry-ingest";
@@ -123,5 +125,31 @@ describe("TC-TELEMETRY-035 telemetry privacy", () => {
       "warnings",
       "workItemRef",
     ]);
+  }, 30_000);
+});
+
+describe("TC-16 characterization baseline: resources unset preserves zero-canary privacy", () => {
+  test("the telemetry tree keeps zero canary survivors and creates no resource file", async () => {
+    const fixture = foldTelemetryStore(
+      { steps: [makeStepRecord({ sessionId: SESSION_A, tokens: tokens({ input: 10 }) })] },
+      "privacy-resource-baseline",
+    );
+    roots.push(fixture.root);
+    const decoded = decodeTelemetryStepFrame(JSON.parse(frameWithPrompt()), frameContext());
+    expect(decoded.kind).toBe("captured");
+    if (decoded.kind !== "captured") return;
+    expect(JSON.stringify(decoded.record)).not.toContain(CANARY);
+    expect(existsSync(join(fixture.root, "resource-accounting"))).toBe(false);
+    const files: string[] = [];
+    const walk = (directory: string): void => {
+      for (const entry of readdirSync(directory, { withFileTypes: true })) {
+        const absolute = join(directory, entry.name);
+        if (entry.isDirectory()) walk(absolute);
+        else files.push(absolute);
+      }
+    };
+    walk(fixture.root);
+    expect(files.some((file) => file.includes("resource-accounting"))).toBe(false);
+    for (const file of files) expect(readFileSync(file, "utf8")).not.toContain(CANARY);
   }, 30_000);
 });

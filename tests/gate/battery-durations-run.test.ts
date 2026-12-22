@@ -1805,3 +1805,35 @@ describe("GH-639 default parallel workers and serial isolation", () => {
     }
   }, 30_000);
 });
+
+describe("TC-16 characterization baseline: resources unset leaves the battery runner inert", () => {
+  test("green battery output and exit stay byte-identical and create no resource file", async () => {
+    const root = scratchRoot();
+    try {
+      const runOnce = async (): Promise<{ readonly exitCode: number; readonly table: string }> => {
+        const lines: string[] = [];
+        const outcome = await runBattery({
+          root,
+          pathExists: () => true,
+          childRunner: (input) => {
+            writeFileSync(resolve(input.root, input.timingPath), fixtureText(THREE), "utf8");
+            return { code: 0 };
+          },
+          loadMap: loadMapOf(DECLARED_MAP),
+          write: (line) => lines.push(line),
+          writeDiagnostic: () => undefined,
+        });
+        return { exitCode: outcome.exitCode, table: lines.join("\n") };
+      };
+      const first = await runOnce();
+      const second = await runOnce();
+      expect(first.exitCode).toBe(0);
+      expect(second).toEqual(first);
+      expect(first.table).not.toContain("resource-accounting");
+      expect(listFiles(root).some((path) => path.includes("resource-accounting"))).toBe(false);
+      expect(existsSync(join(root, "resource-accounting"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+});

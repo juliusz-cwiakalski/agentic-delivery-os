@@ -7,6 +7,8 @@
  * through the fake starter; no harness CLI is invoked.
  */
 import { describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { createOpencodeSession } from "../../packages/adapters/src/harness/index";
 import type { HarnessEvidence, HarnessSessionPort } from "../../packages/core/src/contracts/index";
 import {
@@ -660,6 +662,42 @@ describe("TC-OCS-048 the pinned error event makes failureReported falsifiable", 
     });
     expect(classifier(evidence).outcome).toBe("failed");
     expect(classifier(evidence).token).toBe("failed");
+  }, 30_000);
+});
+
+describe("TC-16 characterization baseline: resources unset leaves the worker path inert", () => {
+  test("the worker stream output and exit stay byte-identical and create no resource file", async () => {
+    mkdirSync(join(process.cwd(), "tmp/tmpdir"), { recursive: true });
+    const root = mkdtempSync(join(process.cwd(), "tmp/tmpdir/gh593-worker-baseline-"));
+    try {
+      const runOnce = async (): Promise<string> => {
+        const fake = fakeFor({ lines: HAPPY_PATH_LINES, autoEnd: true });
+        const port = makePort(fake);
+        const spawned = await port.spawn({
+          ...spawnInput(),
+          descriptor: { ...SPAWN_ENV_DESCRIPTOR, workDirectory: root },
+        });
+        expect(spawned.ok).toBe(true);
+        if (!spawned.ok) throw new Error("spawn failed");
+        const collected = await evidenceOf(port, spawned.value);
+        return JSON.stringify({
+          handle: spawned.value,
+          evidence: collected,
+          invocations: fake.invocations.map((entry) => ({
+            file: entry.file,
+            args: entry.args,
+          })),
+        });
+      };
+      const first = await runOnce();
+      const second = await runOnce();
+      expect(second).toBe(first);
+      expect(first).not.toContain("resource-accounting");
+      expect(readdirSync(root)).toEqual([]);
+      expect(existsSync(join(root, "resource-accounting"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   }, 30_000);
 });
 

@@ -1,6 +1,6 @@
 /** TC-VGATES-040..046, 052, 063 — output, redaction, exit matrix, replay. */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { VerifyCommandRuntime } from "../../packages/cli/src/commands/verify";
 import { createVerifyCommandDefinition } from "../../packages/cli/src/commands/verify";
@@ -616,4 +616,24 @@ describe("GH-614 quality-gates human and machine output", () => {
     expect(detail?.field).toBe("verify.quality-gates-bound-ms");
     expect(ran).toBe(0);
   });
+});
+
+describe("TC-16 characterization baseline: resources unset leaves the gate path inert", () => {
+  test("verify gates output and exit stay byte-identical and create no resource file", async () => {
+    mkdirSync(join(ROOT, "tmp/tmpdir"), { recursive: true });
+    const root = mkdtempSync(join(ROOT, "tmp/tmpdir/gh593-gate-baseline-"));
+    try {
+      const first = await runVerify(combinedRuntime(), ["gates", "GH-178"]);
+      const second = await runVerify(combinedRuntime(), ["gates", "GH-178"]);
+      expect(first.exitCode).toBe(0);
+      expect(second.exitCode).toBe(first.exitCode);
+      expect(second.stdout).toBe(first.stdout);
+      expect(second.stderr).toBe(first.stderr);
+      expect(first.stdout).not.toContain("resource-accounting");
+      expect(readdirSync(root)).toEqual([]);
+      expect(existsSync(join(root, "resource-accounting"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
 });
