@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-593"
-revision: 7
-generatedBy: "contract set@0.1.0"
+revision: 8
+generatedBy: "contract add@0.1.0"
 title: "Opt-in resource accounting for worker and gate spans"
 kind: "feature"
 changeType: "feat"
@@ -509,7 +509,10 @@ work:
 flags:
   active: []
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "Host-wide intervals cannot split between concurrent spans.", mitigation: "Join unique overlap only; multi-overlap marks shared with no per-span value; coverage states tested."}
+    - {id: "RSK-02", statement: "Enabled sampling could add overhead or affect outcomes.", mitigation: "Sampling only with active span; failures non-gating; off zero work; failure tests snapshot outcomes/bytes."}
+    - {id: "RSK-03", statement: "Retirement could delete other data or hide truncation.", mitigation: "Sink owns only its change file; retirement touches own records; counted truncation reported."}
 notes:
   - {name: "resource-record-and-join-contract", readBy: ["coder", "doc-syncer", "readiness-reviewer", "reviewer", "pm"], text: "Config defaults false/1000/7/16777216; invalid type/domain refuses `config.value.invalid` at `resources.<field>`. Export schema ids `delivery.resource.span.v1`/`sample.v1`, `RESOURCE_RECORD_MAX_BYTES = 4096`, `RESOURCE_REPORT_MAX_SPANS = 50`, directory `resource-accounting`, file `resource-accounting.jsonl`, vocabularies, absence reasons. Sink `<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`, 0700/0600, one JSONL record per span/sample, oldest retirement counted, malformed lines skipped. Span fields: schemaVersion, spanId, kind worker/gate/gate-step, changeRef, optional attemptId/runId/sessionId/role/seat/harnessKind/gateId/headSha/tier/parentSpanId/stepId, startedAtMs, observed endedAtMs, status closed/unclosed; never pid/argv/env/prompt/transcript/diff/credential. Sample fields: schemaVersion, intervalStartMs, intervalEndMs, cpuTimeDeltaMs, memoryUsedBytes; join/coverage per DEC-04; metrics tenth key after truncated bounded rows/omissions/absence never zero; digest block."}
   - {name: "scope-commands-writes-and-classification", readBy: ["pm", "coder", "readiness-reviewer", "reviewer"], text: "Declared work paths are final writes. Register new sources/export pins in inventory.json, content-inventory and v1-contract-inventory; 158 count in contract-baseline/config-contract/reference-behavior/doc-conformance. Changeset names exactly core/adapters/cli/mcp/opencode minor with testkit absent. `flags.active` empty for PM classification over declared paths: expected first-of-a-kind (adapters src), thin-coverage (package src), contract (contracts dir), irreversible (.changeset); no security/data/protected path, no acceptance-author phase, owner irreversible gate is PM routing. Proof commands allowlisted bun test, pnpm typecheck, pnpm check:boundaries; aggregate gate ts-aggregate. Protected config/opencode unchanged."}
