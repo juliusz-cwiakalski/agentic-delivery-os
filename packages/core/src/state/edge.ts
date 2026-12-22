@@ -73,6 +73,12 @@ export interface StateRuntimeEdge {
   readTail(path: string, maxBytes: number): string;
   /** The file's byte size; 0 when the file does not exist (index staleness). */
   byteSize(path: string): number;
+  /**
+   * An opaque observation of a file's stat metadata (size, modification and
+   * change times, inode), or undefined when the path is absent. Used by the
+   * per-process shard memo to revalidate a cached shard without reading it.
+   */
+  statSignature?(path: string): string | undefined;
   /** Synchronous sleep through the injected runtime (bounded fence wait). */
   sleep(milliseconds: number): void;
   /**

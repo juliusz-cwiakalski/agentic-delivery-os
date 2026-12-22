@@ -186,6 +186,55 @@ decides one of four outcomes:
 - Finding identifiers are allocated from the next free `RFIND-<nn>` in operation order. The contract operation then runs through the delivered write transaction, every event is appended, and one commit lands with the derived subject `docs(<ref>): apply <n> operations`.
 - A failure after a write restores the capsule and the contract bytes, so ten findings never land as six. The report carries the operation count, the appended event count, the commit SHA, the contract revision and the allocated identifiers.
 
+### Read shape, shard memo and state read telemetry
+
+On the sharded composition the empty-key probe reads no record and opens no
+archive segment, and its record-read opens and returned bytes are unchanged
+when sealed records or shard count double. `verifiedEmpty` is true only when
+every participating shard is absent or verified-empty (an absent or zero-byte
+active ledger and no sealed segment) and false whenever any participating shard
+holds records or a sealed segment, so every probe site keeps its
+`evidence.verifiedEmpty` branch unchanged. When non-empty, `recordCount` is a
+positive metadata-derived count (per shard the highest sealed segment `toSeq`
+plus one for a non-zero active ledger, summed across shards, or the fresh-index
+metadata count when present) and `atSeq` maps each participating shard to the
+same per-shard count; `verification` carries only the classes actually
+performed (`[]` on a metadata-only probe, `["index"]` from fresh-index
+metadata), and `rebuild`, `repair`, `recovery` and `unreadable` are omitted.
+
+Keyed and prefix reads select only the addressed shard(s), match the verified
+scan driver record for record, and materialise each addressed shard at most
+once per call. A stat-revalidated per-process shard memo keyed by root,
+workspace and shard caches each shard's verified records, is revalidated by
+stat on every reuse, and is dropped on the process's own append, so an append
+through another handle or a linked worktree is visible on the next read. A
+stat change forces a fresh verified read rather than a stale reuse.
+
+State read telemetry is an optional injected `readTelemetry` sink on
+`StateStoreOptions` that receives one `StateReadTelemetryEntry` per read path
+call naming the shard `materialisationCount` and each shard's source `memo` or
+`read`: an empty-key probe emits `materialisationCount` 0 with no shard reads,
+a first keyed shard read emits 1 with source `read`, an unchanged-stat reuse
+emits 0 with source `memo`, and the process's own append followed by a read
+emits 1 with source `read`. The sink is absent by default, a throw is
+swallowed, and `StateReadEvidence` fields and existing write `telemetry` stay
+unchanged. The probe creates no file and no ledger record, a keyed read on a
+fresh unsealed index creates no file, and a keyed read on a stale or sealed
+shard may write only the disposable index through the retained TDR-0004
+rebuild or update and appends no ledger record or other artifact.
+
+The retained TDR-0004 verify-then-rebuild boundary holds: a torn active tail is
+refused on hot read as `state.store.torn` naming path and record position only,
+never payload or checksum bytes, and serves no unread record. A sealed-shard
+hot keyed read may rebuild and verify sealed segments and write the disposable
+index under retained TDR-0004, and a tear deeper in a sealed segment is caught
+by `state verify` and by that retained rebuild. `state verify`, closeout and
+upgrade keep whole-store verification. Bounded-tail-only hot verification on
+sealed shards is deferred with GH-572/M7 and is not claimed; no freshness key
+or whole-store verification is added to the hot read path beyond the retained
+index rebuild, so the index-freshness zero-write and reference-store
+performance criteria are not measurable on this tree.
+
 `state verify` verifies the selected shards of the invoking composition's root:
 
 - The selector is `--shard all` (the default), `--shard group` for the
@@ -203,9 +252,13 @@ decides one of four outcomes:
 - A healthy selection reports each shard's base, record and segment counts, the
   total record count and the verification classes it applied. The no-selector
   form widens from the invoking store to every shard of the root.
-- This is the only read path that verifies whole segments besides an index
-  rebuild; an append reads only a bounded tail and a size-fresh indexed read
-  serves without a whole-ledger verification (GH-486).
+- `state verify`, closeout and upgrade keep whole-store verification; an append
+  reads only a bounded tail and a size-fresh indexed read serves without a
+  whole-ledger verification (GH-486). A sealed-shard hot keyed read may rebuild
+  and verify sealed segments and write the disposable index under retained
+  TDR-0004, while bounded-tail-only hot verification on sealed shards is
+  deferred with GH-572/M7, and a torn active tail is refused on hot read as
+  `state.store.torn` naming path and record position only.
 
 `state salvage [--dry-run]` recovers a genuine terminal tear of the invoking
 store, and is the only verb that truncates a ledger:

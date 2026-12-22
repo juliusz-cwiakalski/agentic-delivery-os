@@ -9,6 +9,7 @@
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -49,11 +50,13 @@ import {
 import {
   createNodeStateEdge,
   createStateStore,
+  type StateReadTelemetryEntry,
+  type StateRuntimeEdge,
   type StateTelemetryEntry,
 } from "../../packages/core/src/state/index";
 import { buildRecord, serializeRecord } from "../../packages/core/src/state/ledger";
 import { makeTempRoot, removeRoot } from "../fixtures/state/harness";
-import { identityFor, shardDirectory } from "../fixtures/state/shard-harness";
+import { identityFor, makeRoot, shardDirectory } from "../fixtures/state/shard-harness";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
 setDefaultTimeout(120_000);
@@ -545,6 +548,208 @@ describe("GH-617 TC-04 production failure telemetry sink", () => {
       expect(statSync(telemetryPath).isDirectory()).toBe(true);
     } finally {
       removeRoot(root);
+    }
+  });
+});
+
+describe("GH-594 TC-05 state read telemetry and the retained disposable-index write", () => {
+  const recordingEdge = () => {
+    const base = createNodeStateEdge();
+    const writes: string[] = [];
+    const edge: StateRuntimeEdge = {
+      ...base,
+      writeFile: (path, text) => {
+        writes.push(path);
+        base.writeFile(path, text);
+      },
+      appendFile: (path, text) => {
+        writes.push(path);
+        base.appendFile(path, text);
+      },
+      createExclusiveFile: (path, text) => {
+        writes.push(path);
+        return base.createExclusiveFile(path, text);
+      },
+      writeTemporaryFile: (path, content) => {
+        writes.push(path);
+        base.writeTemporaryFile(path, content);
+      },
+      renameFile: (from, to) => {
+        writes.push(to);
+        base.renameFile(from, to);
+      },
+      truncateFile: (path, length) => {
+        writes.push(path);
+        base.truncateFile(path, length);
+      },
+      removeFile: (path) => {
+        writes.push(path);
+        base.removeFile(path);
+      },
+      ensureDirectory: (path) => {
+        writes.push(path);
+        base.ensureDirectory(path);
+      },
+      indexWrite: (path, rows, metadata) => {
+        writes.push(path);
+        base.indexWrite(path, rows, metadata);
+      },
+      indexAppend: (path, row, metadata) => {
+        writes.push(path);
+        base.indexAppend(path, row, metadata);
+      },
+      indexRemove: (path) => {
+        writes.push(path);
+        base.indexRemove(path);
+      },
+    };
+    return { edge, writes };
+  };
+
+  test("probe, keyed read, memo reuse, own append and throwing sink emit the declared entries without artifacts; a stale keyed read writes only the disposable index", () => {
+    const root = makeRoot("gh594-read-telemetry");
+    const rebuildRoot = makeRoot("gh594-read-rebuild");
+    try {
+      const rec = recordingEdge();
+      const entries: StateReadTelemetryEntry[] = [];
+      const driver = rec.edge.indexAvailable() ? ("sqlite" as const) : ("jsonl" as const);
+      const store = createStateStore(identityFor(root), {
+        driver,
+        edge: rec.edge,
+        readTelemetry: (entry) => {
+          entries.push(entry);
+        },
+      });
+      const ref = "GH-594";
+      const prefix = `phase.transitions:${ref}`;
+      const seed = store.acquireFence("seed", ref);
+      expect(seed.ok).toBe(true);
+      if (!seed.ok) return;
+      for (const marker of ["a", "b"]) {
+        expect(
+          store.append(seed.value.handle, {
+            kind: "phase.transition",
+            recordKey: prefix,
+            payload: { changeRef: ref, marker },
+            workItemRef: ref,
+          }).ok,
+        ).toBe(true);
+      }
+      store.releaseFence(seed.value.handle);
+
+      rec.writes.length = 0;
+      const probe = store.read({ requiredKeys: [] });
+      expect(probe.ok).toBe(true);
+      expect(entries.at(-1)).toEqual({ materialisationCount: 0, shards: [] });
+      expect(rec.writes).toEqual([]);
+
+      rec.writes.length = 0;
+      const first = store.readRecords(prefix);
+      expect(first.ok).toBe(true);
+      if (!first.ok) return;
+      expect(first.value.records).toHaveLength(2);
+      expect(entries.at(-1)).toEqual({
+        materialisationCount: 1,
+        shards: [{ shard: ref, source: "read" }],
+      });
+      expect(rec.writes).toEqual([]);
+      expect(
+        Object.keys(first.value.evidence).every((key) =>
+          [
+            "atSeq",
+            "cleanedTemporaries",
+            "closed",
+            "rebuild",
+            "recordCount",
+            "recovery",
+            "repair",
+            "storePath",
+            "unreadable",
+            "verification",
+            "verifiedEmpty",
+          ].includes(key),
+        ),
+      ).toBe(true);
+
+      rec.writes.length = 0;
+      const reuse = store.readRecords(prefix);
+      expect(reuse.ok).toBe(true);
+      if (!reuse.ok) return;
+      expect(reuse.value.records).toEqual(first.value.records);
+      expect(entries.at(-1)).toEqual({
+        materialisationCount: 0,
+        shards: [{ shard: ref, source: "memo" }],
+      });
+      expect(rec.writes).toEqual([]);
+
+      const own = store.acquireFence("own", ref);
+      expect(own.ok).toBe(true);
+      if (!own.ok) return;
+      expect(
+        store.append(own.value.handle, {
+          kind: "phase.transition",
+          recordKey: prefix,
+          payload: { changeRef: ref, marker: "c" },
+          workItemRef: ref,
+        }).ok,
+      ).toBe(true);
+      store.releaseFence(own.value.handle);
+      rec.writes.length = 0;
+      const afterOwn = store.readRecords(prefix);
+      expect(afterOwn.ok).toBe(true);
+      if (afterOwn.ok) expect(afterOwn.value.records).toHaveLength(3);
+      expect(entries.at(-1)).toEqual({
+        materialisationCount: 1,
+        shards: [{ shard: ref, source: "read" }],
+      });
+      expect(rec.writes).toEqual([]);
+
+      const throwing = createStateStore(identityFor(root), {
+        driver,
+        edge: rec.edge,
+        readTelemetry: () => {
+          throw new Error("sink boom");
+        },
+      });
+      expect(throwing.read({ requiredKeys: [] }).ok).toBe(true);
+      const throwingRead = throwing.readRecords(prefix);
+      expect(throwingRead.ok).toBe(true);
+      if (throwingRead.ok) expect(throwingRead.value.records).toHaveLength(3);
+
+      const seedStore = createStateStore(identityFor(rebuildRoot), {
+        driver: "jsonl",
+        edge: createNodeStateEdge(),
+      });
+      const seedHandle = seedStore.acquireFence("seed", ref);
+      expect(seedHandle.ok).toBe(true);
+      if (!seedHandle.ok) return;
+      expect(
+        seedStore.append(seedHandle.value.handle, {
+          kind: "phase.transition",
+          recordKey: prefix,
+          payload: { changeRef: ref, marker: "rebuild" },
+          workItemRef: ref,
+        }).ok,
+      ).toBe(true);
+      seedStore.releaseFence(seedHandle.value.handle);
+      const ledgerPath = join(shardDirectory(rebuildRoot, ref), "ledger.default.jsonl");
+      const ledgerBefore = readFileSync(ledgerPath, "utf8");
+      const rebuildRec = recordingEdge();
+      const rebuildStore = createStateStore(identityFor(rebuildRoot), {
+        driver: "sqlite",
+        edge: rebuildRec.edge,
+      });
+      rebuildRec.writes.length = 0;
+      const rebuilt = rebuildStore.readRecords(prefix);
+      expect(rebuilt.ok).toBe(true);
+      expect(rebuildRec.writes.every((path) => /\/index\.[^/]+\.sqlite(\.tmp)?$/u.test(path))).toBe(
+        true,
+      );
+      expect(existsSync(join(shardDirectory(rebuildRoot, ref), "index.default.sqlite"))).toBe(true);
+      expect(readFileSync(ledgerPath, "utf8")).toBe(ledgerBefore);
+    } finally {
+      removeRoot(root);
+      removeRoot(rebuildRoot);
     }
   });
 });
