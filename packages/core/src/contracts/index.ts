@@ -4441,3 +4441,35 @@ export {
   type WorkflowStatusProjection,
   type WorkflowTransitionSource,
 } from "./workflow.js";
+// The opt-in resource accounting vocabulary (GH-593 API-02, DEC-02..DEC-05):
+// schema ids, closed vocabularies, bounds, sink names, absence reasons and
+// record/section types. Data and types only; the pure join lives in the domain.
+export {
+  RESOURCE_ABSENCE_REASONS,
+  RESOURCE_COVERAGES,
+  RESOURCE_COVERAGE_STATUSES,
+  RESOURCE_DIRECTORY_NAME,
+  RESOURCE_FILE_NAME,
+  RESOURCE_RECORD_MAX_BYTES,
+  RESOURCE_REPORT_MAX_SPANS,
+  RESOURCE_REPORT_OMISSION_REASONS,
+  RESOURCE_SAMPLE_SCHEMA_ID,
+  RESOURCE_SPAN_KINDS,
+  RESOURCE_SPAN_SCHEMA_ID,
+  RESOURCE_SPAN_STATUSES,
+  type ResourceAbsenceReason,
+  type ResourceCoverage,
+  type ResourceCoverageStatus,
+  type ResourceJoinedSpan,
+  type ResourceReportAbsent,
+  type ResourceReportOmission,
+  type ResourceReportOmissionReason,
+  type ResourceReportPresent,
+  type ResourceReportRow,
+  type ResourceReportSection,
+  type ResourceSampleRecord,
+  type ResourceSpanFacts,
+  type ResourceSpanKind,
+  type ResourceSpanRecord,
+  type ResourceSpanStatus,
+} from "./resources.js";
