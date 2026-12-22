@@ -354,7 +354,7 @@ work:
     - {path: "doc/spec/features/feature-provider-engine.md", reason: "The word Placement in this provider-engine page is unrelated prose; scripts/gate/battery-durations.ts exports the affected-suite Placement type, so the page does not pin this change and is not modified."}
     - {path: "doc/spec/features/feature-dispatch-engine.md", reason: "The word Placement in this dispatch-engine page is unrelated prose; scripts/gate/battery-durations.ts exports the affected-suite Placement type, so the page does not pin this change and is not modified."}
 flags:
-  active: ["irreversible"]
+  active: ["irreversible", "contract"]
   removed:
     - {flag: "environment-bound", reason: "VFACT-11: history-only from GH-615; no declared path matches an environment-bound surface-map pattern and the change touches no CI workflow, deploy plumbing, build image or environment configuration path"}
   risks: []
