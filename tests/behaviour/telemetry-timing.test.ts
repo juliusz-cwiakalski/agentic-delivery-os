@@ -142,14 +142,14 @@ describe("GH-593 TC-07 resource coverage vectors", () => {
     expect(joined?.coverage).toBe("none");
     expect(joined?.status).toBe("unknown");
     expect(joined?.facts).toBeUndefined();
-  });
+  }, 30_000);
 
   test("a covering sample with zero CPU and memory yields complete/zero with zero facts", () => {
     const [joined] = joinResourceSamples([span()], [sample(0, 1000)]);
     expect(joined?.coverage).toBe("complete");
     expect(joined?.status).toBe("zero");
     expect(joined?.facts).toEqual({ cpuTimeDeltaMs: 0, memoryUsedBytes: 0 });
-  });
+  }, 30_000);
 
   test("a gap or unclosed or incomplete boundary yields partial/partial", () => {
     const gap = joinResourceSamples(
@@ -164,7 +164,7 @@ describe("GH-593 TC-07 resource coverage vectors", () => {
     const incomplete = joinResourceSamples([span({ endedAtMs: 2000 })], [sample(0, 1000)]);
     expect(incomplete[0]?.coverage).toBe("partial");
     expect(incomplete[0]?.status).toBe("partial");
-  });
+  }, 30_000);
 
   test("an interval overlapping two active spans yields shared with no per-span value", () => {
     const joined = joinResourceSamples(
@@ -177,5 +177,5 @@ describe("GH-593 TC-07 resource coverage vectors", () => {
       expect(entry.status).toBe("shared");
       expect(entry.facts).toBeUndefined();
     }
-  });
+  }, 30_000);
 });

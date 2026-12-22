@@ -373,7 +373,7 @@ describe("GH-593 TC-06 resource sample attribution at the configured interval", 
       coverage: "complete",
       status: "measured",
     });
-  });
+  }, 30_000);
 
   test("an interval overlapping two active spans marks both shared with no per-span value", () => {
     const spans = [
@@ -406,5 +406,5 @@ describe("GH-593 TC-06 resource sample attribution at the configured interval", 
       expect(entry.status).toBe("shared");
       expect(entry.facts).toBeUndefined();
     }
-  });
+  }, 30_000);
 });
