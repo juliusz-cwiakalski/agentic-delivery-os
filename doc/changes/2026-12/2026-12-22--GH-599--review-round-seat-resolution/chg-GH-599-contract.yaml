@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-599"
-revision: 21
-generatedBy: "contract revise@0.1.0"
+revision: 22
+generatedBy: "contract path-sync@0.1.0"
 title: "Resolve the reviewer seat at review round start, record the seat that ran and substitute from the preference chain when its provider is unavailable"
 kind: "feature"
 changeType: "feat"
@@ -287,6 +287,8 @@ work:
         - "tests/behaviour/brief-change-state.test.ts"
         - "tests/behaviour/closeout-capsule-review-ingest.test.ts"
         - "tests/structure/content-inventory.test.ts"
+        - "packages/cli/src/edge.ts"
+        - "tests/fixtures/closeout/cli.ts"
       steps:
         - id: "PH-04-S01"
           action: "Implement verify change reporting in packages/cli/src/commands/verify.ts and packages/core/src/domain/verify-change.ts and wire the verify change reader in packages/cli/src/production.ts: export createProductionReviewSeatReader in packages/cli/src/production.ts over parseReviewSeatRecord and classifyReviewSeatRound imported through packages/core/src/index.ts and add its name to tests/structure/content-inventory.test.ts EXECUTABLE_ALLOWANCES for cli/src/production.ts; read the review round record through the shared production review-seat reader, classify a round whose recorded role or seat is not the reviewer seat as a non-independent substitution while a later-profile reviewer-seat substitution stays independent, add the additive reviewSubstitutions report without writing or fencing, and keep legacy changes without seat records unchanged; extend tests/behaviour/verify-change-classification.test.ts with TC-06 using the shared reader helper and a producer-written artifact."
