@@ -13834,3 +13834,105 @@ describe("GH-604 TC-10 the current truth states the store conformance suite, cla
     ).toContain("no stale phrase declared");
   });
 });
+
+/**
+ * GH-604 TC-11 — the five-package minor changeset
+ * .changeset/gh-604-store-conformance-suite-minor.md exists with exactly the
+ * five fixed-group packages at minor, @delivery-os/testkit absent and a
+ * non-empty body summarizing the store conformance suite, classification
+ * list/test and CI step.
+ */
+const GH604_CHANGESET = ".changeset/gh-604-store-conformance-suite-minor.md" as const;
+const GH604_CHANGESET_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+export const gh604ChangesetViolations = (text: string | undefined): string[] => {
+  if (text === undefined) return [`missing changeset: ${GH604_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
+  if (match === null) {
+    return [`${GH604_CHANGESET} has malformed front matter: no parseable --- block`];
+  }
+  const frontMatter = match[1] ?? "";
+  const body = match[2] ?? "";
+  const failures: string[] = [];
+  const parsed: Record<string, string> = {};
+  for (const line of frontMatter.split(/\r?\n/)) {
+    if (line.trim().length === 0) continue;
+    const entry = /^"([^"]+)":\s*(minor|patch|major)\s*$/.exec(line);
+    if (entry === null) {
+      failures.push(`${GH604_CHANGESET}: malformed front matter line: ${line}`);
+      continue;
+    }
+    parsed[entry[1] as string] = entry[2] as string;
+  }
+  const expected = new Set<string>(GH604_CHANGESET_PACKAGES);
+  for (const packageName of GH604_CHANGESET_PACKAGES) {
+    if (!Object.hasOwn(parsed, packageName)) {
+      failures.push(`${GH604_CHANGESET}: missing package ${packageName}`);
+    } else if (parsed[packageName] !== "minor") {
+      failures.push(
+        `${GH604_CHANGESET}: ${packageName} is ${parsed[packageName] ?? ""}, expected minor`,
+      );
+    }
+  }
+  for (const packageName of Object.keys(parsed).sort()) {
+    if (packageName === "@delivery-os/testkit") {
+      failures.push(`${GH604_CHANGESET}: declares @delivery-os/testkit, which must be absent`);
+    } else if (!expected.has(packageName)) {
+      failures.push(`${GH604_CHANGESET}: unexpected package ${packageName}`);
+    }
+  }
+  if (body.trim().length === 0) {
+    failures.push(`${GH604_CHANGESET}: body is empty`);
+  }
+  return failures;
+};
+
+describe("GH-604 TC-11 the five-package minor changeset shape", () => {
+  test("the GH-604 changeset exists with the exact five-package minor shape and non-empty body", () => {
+    const text = existsSync(join(ROOT, GH604_CHANGESET)) ? read(GH604_CHANGESET) : undefined;
+    expect(gh604ChangesetViolations(text)).toEqual([]);
+    expect(text).toContain("store conformance");
+    expect(text).toContain("classification");
+    expect(text).toContain("ts-test");
+  });
+
+  test("each changeset shape arm fails by name when mutated", () => {
+    const original = read(GH604_CHANGESET);
+    expect(gh604ChangesetViolations(undefined).join("\n")).toContain(
+      `missing changeset: ${GH604_CHANGESET}`,
+    );
+    expect(gh604ChangesetViolations("not a changeset").join("\n")).toContain(
+      "malformed front matter",
+    );
+    expect(
+      gh604ChangesetViolations(
+        original.replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("@delivery-os/mcp is patch, expected minor");
+    expect(
+      gh604ChangesetViolations(
+        original.replace(
+          '"@delivery-os/opencode": minor\n---',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor\n---',
+        ),
+      ).join("\n"),
+    ).toContain("declares @delivery-os/testkit, which must be absent");
+    expect(
+      gh604ChangesetViolations(original.replace(/\n---\n[\s\S]*$/, "\n---\n\n")).join("\n"),
+    ).toContain("body is empty");
+    expect(
+      gh604ChangesetViolations(
+        original.replace(
+          '"@delivery-os/core": minor\n',
+          '"@delivery-os/core": minor\n"@delivery-os/extra": minor\n',
+        ),
+      ).join("\n"),
+    ).toContain("unexpected package @delivery-os/extra");
+  });
+});
