@@ -13,9 +13,9 @@ import {
   appendBatchUnderFreshFence,
   appendUnderFreshFence,
   type ConformanceRoot,
-  projectAppendResult,
-  projectReadResult,
-  projectRecordsResult,
+  observableAppendResult,
+  observableReadResult,
+  observableRecordsResult,
   type SeedAppend,
   type StoreConformanceCase,
   type StoreConformanceContext,
@@ -69,8 +69,8 @@ export const STORE_CONFORMANCE_CASES: readonly StoreConformanceCase[] = [
       seedThroughPort(store, [
         { kind: "queue.park", recordKey: "queue.park:1", payload: { reason: "quota" } },
       ]);
-      const keyed = projectReadResult(store.read({ requiredKeys: ["queue.park:1"] }));
-      const records = projectRecordsResult(store.readRecords("queue.park:"));
+      const keyed = observableReadResult(store.read({ requiredKeys: ["queue.park:1"] }));
+      const records = observableRecordsResult(store.readRecords("queue.park:"));
       expect(keyed.status).toBe("ok");
       expect(keyed.values).toEqual({ "queue.park:1": { reason: "quota" } });
       expect(records.status).toBe("ok");
@@ -89,8 +89,8 @@ export const STORE_CONFORMANCE_CASES: readonly StoreConformanceCase[] = [
         { kind: "queue.park", recordKey: "queue.park:a", payload: "one" },
         { kind: "queue.park", recordKey: "queue.park:b", payload: "two" },
       ]);
-      const appendObservable = projectAppendResult(batch);
-      const records = projectRecordsResult(store.readRecords("queue.park:"));
+      const appendObservable = observableAppendResult(batch);
+      const records = observableRecordsResult(store.readRecords("queue.park:"));
       expect(appendObservable.status).toBe("ok");
       expect(records.status).toBe("ok");
       expect(records.records?.map((record) => [record.key, record.sequence])).toEqual([
@@ -111,7 +111,7 @@ export const STORE_CONFORMANCE_CASES: readonly StoreConformanceCase[] = [
         blockerQuestion("blockers.questions:GH-10:b", { marker: "GH-10-2" }, "GH-10"),
         blockerQuestion(GROUP_KEY, { marker: "group" }),
       ]);
-      const observable = projectRecordsResult(store.readRecords("blockers."));
+      const observable = observableRecordsResult(store.readRecords("blockers."));
       expect(observable.status).toBe("ok");
       expect(observable.records?.map((record) => [record.key, record.sequence])).toEqual([
         [GROUP_KEY, 1],
@@ -136,7 +136,7 @@ export const STORE_CONFORMANCE_CASES: readonly StoreConformanceCase[] = [
         blockerQuestion(SHARED_KEY, "source GH-20", "GH-20"),
         blockerQuestion(SHARED_KEY, "source group"),
       ]);
-      const observable = projectReadResult(store.read({ requiredKeys: [SHARED_KEY] }));
+      const observable = observableReadResult(store.read({ requiredKeys: [SHARED_KEY] }));
       expect(observable.status).toBe("ok");
       expect(observable.values).toEqual({ [SHARED_KEY]: "source GH-20" });
       expect(observable.evidence).toMatchObject({
@@ -151,7 +151,7 @@ export const STORE_CONFORMANCE_CASES: readonly StoreConformanceCase[] = [
     name: "composed empty-store probe",
     run: (context) => {
       const store = openRoot(context, "empty-probe").open();
-      const observable = projectReadResult(store.read({ requiredKeys: [] }));
+      const observable = observableReadResult(store.read({ requiredKeys: [] }));
       expect(observable.status).toBe("ok");
       expect(observable.values).toEqual({});
       expect(observable.evidence).toMatchObject({ verifiedEmpty: true, recordCount: 0 });
@@ -169,7 +169,7 @@ export const STORE_CONFORMANCE_CASES: readonly StoreConformanceCase[] = [
         blockerQuestion("blockers.questions:GH-20", { marker: "GH-20" }, "GH-20"),
         blockerQuestion(GROUP_KEY, { marker: "group" }),
       ]);
-      const observable = projectReadResult(store.read({ requiredKeys: [] }));
+      const observable = observableReadResult(store.read({ requiredKeys: [] }));
       expect(observable.status).toBe("ok");
       expect(observable.values).toEqual({});
       expect(observable.evidence).toEqual({
@@ -191,7 +191,7 @@ export const STORE_CONFORMANCE_CASES: readonly StoreConformanceCase[] = [
         blockerQuestion(GROUP_KEY, { marker: "group" }),
       ]);
       const faultedStore = root.open(malformedGh20HeaderEdge(context, root.root));
-      const observable = projectRecordsResult(faultedStore.readRecords("blockers."));
+      const observable = observableRecordsResult(faultedStore.readRecords("blockers."));
       expect(observable.status).toBe("ok");
       expect(observable.records?.map((record) => record.key)).toEqual([
         GROUP_KEY,
@@ -216,7 +216,7 @@ export const STORE_CONFORMANCE_CASES: readonly StoreConformanceCase[] = [
       const singleRoot = openRoot(context, "single-evidence");
       const singleStore = singleRoot.open();
       seedShardedGroupRecord(singleStore, [blockerQuestion(GROUP_KEY, { marker: "group" })]);
-      const single = projectRecordsResult(singleStore.readRecords("blockers."));
+      const single = observableRecordsResult(singleStore.readRecords("blockers."));
       expect(single.status).toBe("ok");
       expect(single.evidence).toMatchObject({ verifiedEmpty: false, recordCount: 1 });
       expect(Object.hasOwn(single.evidence ?? {}, "atSeq")).toBe(false);
@@ -227,7 +227,7 @@ export const STORE_CONFORMANCE_CASES: readonly StoreConformanceCase[] = [
         blockerQuestion("blockers.questions:GH-10", { marker: "GH-10" }, "GH-10"),
         blockerQuestion(GROUP_KEY, { marker: "group" }),
       ]);
-      const composed = projectRecordsResult(composedStore.readRecords("blockers."));
+      const composed = observableRecordsResult(composedStore.readRecords("blockers."));
       expect(composed.status).toBe("ok");
       expect(composed.evidence).toMatchObject({
         verifiedEmpty: false,
@@ -245,12 +245,12 @@ export const STORE_CONFORMANCE_CASES: readonly StoreConformanceCase[] = [
         blockerQuestion("blockers.questions:GH-10", { marker: "GH-10" }, "GH-10"),
         blockerQuestion("blockers.questions:GH-20", { marker: "GH-20" }, "GH-20"),
       ]);
-      const before = projectReadResult(store.read({ requiredKeys: [] }));
+      const before = observableReadResult(store.read({ requiredKeys: [] }));
       expect(before.evidence).toMatchObject({
         recordCount: 2,
         atSeq: { group: 0, "GH-10": 1, "GH-20": 1 },
       });
-      const appended = projectAppendResult(
+      const appended = observableAppendResult(
         appendUnderFreshFence(store, "unknown-group-writer", {
           kind: "unknown.contract.kind",
           recordKey: "unknown.key",
@@ -258,12 +258,12 @@ export const STORE_CONFORMANCE_CASES: readonly StoreConformanceCase[] = [
         }),
       );
       expect(appended.status).toBe("ok");
-      const after = projectReadResult(store.read({ requiredKeys: [] }));
+      const after = observableReadResult(store.read({ requiredKeys: [] }));
       expect(after.evidence).toMatchObject({
         recordCount: 3,
         atSeq: { group: 1, "GH-10": 1, "GH-20": 1 },
       });
-      const keyed = projectReadResult(store.read({ requiredKeys: ["unknown.key"] }));
+      const keyed = observableReadResult(store.read({ requiredKeys: ["unknown.key"] }));
       expect(keyed.status).toBe("ok");
       expect(keyed.values).toEqual({ "unknown.key": { marker: "group-placement" } });
       return [before, appended, after, keyed];
@@ -277,12 +277,12 @@ export const STORE_CONFORMANCE_CASES: readonly StoreConformanceCase[] = [
         blockerQuestion("blockers.questions:GH-10", { marker: "GH-10" }, "GH-10"),
         blockerQuestion("blockers.questions:GH-20", { marker: "GH-20" }, "GH-20"),
       ]);
-      const before = projectReadResult(store.read({ requiredKeys: [] }));
+      const before = observableReadResult(store.read({ requiredKeys: [] }));
       expect(before.evidence).toMatchObject({
         recordCount: 2,
         atSeq: { group: 0, "GH-10": 1, "GH-20": 1 },
       });
-      const refused = projectAppendResult(
+      const refused = observableAppendResult(
         appendUnderFreshFence(store, "unknown-refusal-writer", {
           kind: "unknown.contract.kind",
           recordKey: "unknown.key",
@@ -291,7 +291,7 @@ export const STORE_CONFORMANCE_CASES: readonly StoreConformanceCase[] = [
         }),
       );
       expect(refused).toEqual({ status: "error", error: { code: "state.store.unknown" } });
-      const after = projectReadResult(store.read({ requiredKeys: [] }));
+      const after = observableReadResult(store.read({ requiredKeys: [] }));
       expect(after.evidence).toMatchObject({
         recordCount: 2,
         atSeq: { group: 0, "GH-10": 1, "GH-20": 1 },

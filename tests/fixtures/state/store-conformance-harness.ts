@@ -62,12 +62,12 @@ export type StoreObservable = {
   readonly evidence?: StoreObservableEvidence;
 };
 
-export const projectFailure = (code: StateFailureCode): StoreObservable => ({
+export const observableFailure = (code: StateFailureCode): StoreObservable => ({
   status: "error",
   error: { code },
 });
 
-export const projectEvidence = (evidence: StateReadEvidence): StoreObservableEvidence => ({
+export const observableEvidence = (evidence: StateReadEvidence): StoreObservableEvidence => ({
   verifiedEmpty: evidence.verifiedEmpty,
   recordCount: evidence.recordCount,
   ...(evidence.atSeq === undefined ? {} : { atSeq: { ...evidence.atSeq } }),
@@ -83,39 +83,39 @@ export const projectEvidence = (evidence: StateReadEvidence): StoreObservableEvi
   ...(evidence.closed === undefined ? {} : { closed: evidence.closed }),
 });
 
-export const projectRecord = (record: StateRecord): StoreObservableRecord => ({
+export const observableRecord = (record: StateRecord): StoreObservableRecord => ({
   kind: record.kind,
   key: record.key,
   sequence: record.sequence,
   payload: record.payload,
 });
 
-export const projectReadResult = (result: StateResult<StateReadOutcome>): StoreObservable => {
-  if (!result.ok) return projectFailure(result.error.code);
+export const observableReadResult = (result: StateResult<StateReadOutcome>): StoreObservable => {
+  if (!result.ok) return observableFailure(result.error.code);
   return {
     status: "ok",
     values: { ...result.value.values },
-    evidence: projectEvidence(result.value.evidence),
+    evidence: observableEvidence(result.value.evidence),
   };
 };
 
-export const projectRecordsResult = (
+export const observableRecordsResult = (
   result: StateResult<{
     readonly records: readonly StateRecord[];
     readonly evidence: StateReadEvidence;
   }>,
 ): StoreObservable => {
-  if (!result.ok) return projectFailure(result.error.code);
+  if (!result.ok) return observableFailure(result.error.code);
   return {
     status: "ok",
-    records: result.value.records.map(projectRecord),
-    evidence: projectEvidence(result.value.evidence),
+    records: result.value.records.map(observableRecord),
+    evidence: observableEvidence(result.value.evidence),
   };
 };
 
-export const projectAppendResult = (
+export const observableAppendResult = (
   result: StateResult<StateAppendOutcome> | StateResult<readonly StateAppendOutcome[]>,
-): StoreObservable => (result.ok ? { status: "ok" } : projectFailure(result.error.code));
+): StoreObservable => (result.ok ? { status: "ok" } : observableFailure(result.error.code));
 
 export const conformanceIdentity = (
   stateDirectory: string,
