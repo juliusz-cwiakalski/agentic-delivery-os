@@ -91,6 +91,9 @@ notes:
   - text: "Branch-range commit-message lint at head cafb321e6 passed: `./scripts/lint-commit-range.sh --base main-tools` verdict PASS — 64 commit(s) in range; 0 offending commit(s); 0 distinct rule(s) hit; mode none; commitlint binary node_modules/.bin/commitlint origin repository-local; merge-base ed770ebb55e406a1b2da2545330aaf5f40ec140b."
     type: info
     date: "2026-12-22"
+  - text: "PR created for GH-628: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/649 (PR #649, base main-tools, head fix/GH-628/contract-revise-coherent-set, title verbatim fix(GH-628): land one finding's coherent contract revise set in one call, body rendered by `jaiship message pr GH-628 --json` used verbatim)."
+    type: info
+    date: "2026-12-22"
   - text: "Phase PH-01 complete. PH-01-S01 landed commit 8ec9d101d6dc7906e6e58e8d13fd5444b1ec5445 (contract revision 6 commit 7f0cdddd2 changed PH-01-S01's action to start 'Dispatch @toolsmith ...'; @toolsmith authored .opencode/agents/contract-author.md and coder mechanically regenerated .ados-claude/agents/contract-author.md with scripts/build-claude-plugin.sh). PH-01-S02 landed commit 10852e66cd42e1fb5c4ffcfa3f624e0d31baa43f (TC-06 added to tests/behaviour/contract-cli-revise.test.ts pinning both contract-author definitions in <finding_disposition>, process step 8 and the notes bullet and no 'where the grammar permits'). Verification: bun test tests/behaviour/contract-cli-revise.test.ts 8 pass / 0 fail, 76 expects; pnpm typecheck exit 0; biome check clean. Next: PH-02."
     type: info
     date: "2026-12-20"
