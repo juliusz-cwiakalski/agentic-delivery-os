@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-593"
 revision: 8
-generatedBy: "contract add@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Opt-in resource accounting for worker and gate spans"
 kind: "feature"
 changeType: "feat"
@@ -507,7 +507,7 @@ work:
     - {path: "tests/gate/changeset-precheck-wiring.test.ts", reason: "same"}
     - {path: "tests/gate/gate-wiring-invariants.test.ts", reason: "same"}
 flags:
-  active: []
+  active: ["contract", "thin-coverage", "first-of-a-kind"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "Host-wide intervals cannot split between concurrent spans.", mitigation: "Join unique overlap only; multi-overlap marks shared with no per-span value; coverage states tested."}
