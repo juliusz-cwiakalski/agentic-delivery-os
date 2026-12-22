@@ -1,16 +1,12 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-604"
-revision: 8
+revision: 9
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-2421ae4c7f7f59c7999aa4aac8f71f0b"
+  key: "idem-4e105e38573c7c0740da1b5317476e3d"
   outcome: "applied"
 blockers: []
 questions:
-  - ref: 1
-    text: "owner gate: ci-workflow touch on .github/workflows/ci.yml affects PROOF-01, PROOF-02, PROOF-03, PROOF-04, PROOF-05, PROOF-06, PROOF-07, PROOF-08, PROOF-09, PROOF-10, PROOF-11, PROOF-12, PROOF-13, PROOF-14"
-    owner: "owner"
-    askedAt: "2026-12-22T22:42:14.262Z"
   - ref: 2
     text: "Quality gates battery is blocked by the external es-toolkit high advisory (tests/checks/ci-checks.test.ts:192 vulnerability gate; pnpm advisory 1254465 / GHSA-mc5p-3gj7-h877 affects es-toolkit <1.53.1, dev-only transitively via @commitlint; lockfile unchanged by this change). Request owner authorization for the time-boxed accepted-advisory entry in scripts/checks/vulnerability-accepted.json (package es-toolkit, matching advisory title, reason naming the advisory and fix 1.53.1, expiresOn 2027-01-21) without bumping dependencies or changing the lockfile, and a contract revision with the owner-answer verified fact and declared path."
     owner: "owner"
