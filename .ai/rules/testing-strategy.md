@@ -101,6 +101,37 @@ in the data file before it gets a narrow run.
   `run-affected` arms; the regular step-two child carries repeated
   `--path-ignore-patterns` occurrences for the bunfig ignore patterns and the
   declared suites.
+- Parallel workers and declared serial isolation (GH-639): `bun run
+  scripts/gate/battery-durations.ts run` runs the main `bun test` child with
+  the default `--parallel=2` (`DEFAULT_TEST_PARALLEL_WORKERS = 2`); a caller
+  `--parallel` or `--parallel=<n>` replaces the default once. The
+  contention-sensitive live-tree reader suites in `PARALLEL_ISOLATED_SUITES`
+  (`tests/checks/forbidden-literals.test.ts`,
+  `tests/checks/privacy-release.test.ts` and
+  `tests/checks/namespace-gate-binding.test.ts`) are excluded from the main and
+  non-final children through repeated `--path-ignore-patterns`, verified through
+  the injectable existence check, and run in a dedicated serial
+  `bun test --max-concurrency=1` child with the timing flags and no `--parallel`
+  after the main child and before the final wall-clock child, never removed or
+  skipped; an explicit-target invocation runs only the requested targets and
+  only declared isolated suites among them, injecting no unrelated isolated
+  suites. The final serial wall-clock child stays exactly
+  `bun test --max-concurrency=1` over the three `WALL_CLOCK_BUDGET_SUITES` with
+  the timing flags and no `--parallel`, and the two-phase wall-clock serial
+  section still applies to `run` and to both `run-affected` arms (each
+  non-final child carries the default parallel token once). The wrapper refuses
+  `--changed`, `--shard`, `--filter`, `--passWithNoTests`, `--bail` and the
+  wrapper-owned timing flags before spawning any child; full suite breadth, the
+  timing report, `--update-timings`, truncation, the budget target and affected
+  selection stay unchanged. Duplicate test registration under parallel workers
+  is removed by moving shared helpers from `*.test` modules into non-test
+  `*-support.ts` modules without dropping any test or assertion, never with
+  `--no-isolate` or runtime filtering. No new typed verify configuration key is
+  added; `.jaiship/config.yaml`, `bunfig.toml` and
+  `doc/spec/features/feature-config-layer.md` stay unchanged. The change's
+  committed `benchmark.md` records the PH-03 measured default `--parallel=2`
+  batteries finishing in at most 1,440 s each against the same-head serial
+  reference with equal executed test count, suite set and verdicts.
 - **Per-test timeout rule for process-spawning and build-invoking tests.** Every
   test under `tests/**` (and `packages/*/test/**` when present) that spawns a
   process or invokes a build — directly, or through transitive relative imports
