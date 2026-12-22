@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-602"
-revision: 3
+revision: 4
 generatedBy: "contract revise@0.1.0"
 title: "Discovery: a synchronous client bridge to the state daemon: three candidates measured, with their failure behaviour"
 kind: "docs"
@@ -150,7 +150,7 @@ work:
         - {path: "doc/changes/2026-12/2026-12-22--GH-602--synchronous-client-bridge/notify-probe.ts", edit: "add"}
       steps:
         - id: "PH-01-S01"
-          action: "Write bridge-prototypes.ts with throwaway prototypes against a local test daemon over a unix byte stream: candidate 1 an in-process Worker thread that owns the connection and answers the main thread synchronously (built with the worker file as a second entrypoint of a scratch compiled binary), candidate 2 a scratch compiled binary that re-executes itself in bridge mode and returns before the production composer runs, and candidate 3 one bridge child process per command call; measure one command-shaped exchange end-to-end p50 and p95 and peak resident memory of the client process tree over at least 100 measured exchanges per candidate after a stated warm-up, measure candidate 2 with PATH restricted to contain no bun and no node and verify that absence, state the child entry cost separately, use only a local test daemon with no real record and no secret, and keep compiled scratch binaries and logs under git-ignored scratch so nothing outside the change folder is committed."
+          action: "Write bridge-prototypes.ts with throwaway prototypes against a local test daemon over a unix byte stream: candidate 1 an in-process Worker thread owning the connection that answers the main thread synchronously (worker file as second entrypoint of a scratch compiled binary), candidate 2 a scratch compiled binary re-executing itself in bridge mode before the production composer runs, and candidate 3 one bridge child process per command call; measure one command-shaped exchange p50/p95 and peak client-process-tree RSS over at least 100 exchanges per candidate after a stated warm-up, measure candidate 2 with PATH lacking bun and node and verify that absence, state child entry cost separately, use only a local test daemon with no real record and no secret, and keep compiled scratch binaries and logs under git-ignored scratch."
           paths:
             - {path: "doc/changes/2026-12/2026-12-22--GH-602--synchronous-client-bridge/bridge-prototypes.ts", edit: "add"}
           verify: [{cite: "cmd-state-conformance"}, {gate: "ts-typecheck"}]
@@ -165,12 +165,12 @@ work:
             - {path: "doc/changes/2026-12/2026-12-22--GH-602--synchronous-client-bridge/notify-probe.ts", edit: "add"}
           verify: [{gate: "ts-typecheck"}, {cite: "cmd-state-conformance"}]
         - id: "PH-01-S04"
-          action: "Run the prototypes, failure test and notification probe on the named reference host in one batch and write measurements.md with the five ticket outputs: the three-candidate table of p50/p95 end-to-end latency and peak client-process-tree RSS with method and measured values; candidate 2 under the restricted PATH with runtime condition and child entry cost stated separately; the failure behaviour outcomes with test command/exit or unproven reason and fallback; the single recommendation comparing measured numbers against the 0.30 s and 0.15 s targets with met or not met margin; and the compiled-binary READY=1/WATCHDOG=1 notification means, cost per message, systemd-notify presence and recorded errors; state host OS, kernel, CPU, memory, Bun version, method and run count beside every table, one lane size S, local test daemon only, no credential or real record, no secret over the wire, throwaway prototypes, accessibility N/A, compatibility and migration N/A, release and rollout N/A, privacy-safe placeholders with no absolute host path or real record payload, and each prototype's fidelity gap."
+          action: "Run the prototypes, failure test and probe on the named reference host in one batch and write measurements.md with the five ticket outputs: three-candidate p50/p95 latency and peak client RSS table with method and measured values; candidate 2 under restricted PATH, runtime condition and separate child entry cost; failure outcomes with command/exit or unproven reason and fallback; recommendation against the 0.30 s and 0.15 s targets with met/not met margin; compiled-binary READY=1/WATCHDOG=1 means, cost per message, systemd-notify presence and errors; state host OS, kernel, CPU, memory, Bun version, method and run count beside every table, plus lane S, local daemon only, no credential/record/secret, throwaway prototypes, accessibility/compatibility/migration/release N/A, placeholders, and prototype fidelity gaps."
           paths:
             - {path: "doc/changes/2026-12/2026-12-22--GH-602--synchronous-client-bridge/measurements.md", edit: "add"}
           verify: [{cite: "cmd-state-conformance"}, {gate: "ts-typecheck"}]
         - id: "PH-01-S05"
-          action: "Self-check PROOF-01 to PROOF-06 against their recorded predicates and fix any gap in the four change-folder artifacts: confirm every number names method, run count and host, candidate 2's PATH condition and separate child entry cost are stated, every failure behaviour has a test or reason and fallback, the recommendation compares against both targets, every notification means and failure error and systemd-notify presence is recorded, no absolute host path or real record payload appears, and no path outside the change folder or compiled scratch artifact was committed."
+          action: "Self-check PROOF-01 to PROOF-06 against their predicates and fix any gap in the four change-folder artifacts: confirm every number names method, run count and host; candidate 2's PATH condition and separate child entry cost are stated; every failure behaviour has a test or reason and fallback; the recommendation compares both targets; every notification means, error and systemd-notify presence is recorded; no absolute host path or real record payload appears; and nothing outside the change folder or compiled scratch was committed."
           paths:
             - "doc/changes/2026-12/2026-12-22--GH-602--synchronous-client-bridge/measurements.md"
             - "doc/changes/2026-12/2026-12-22--GH-602--synchronous-client-bridge/bridge-prototypes.ts"
