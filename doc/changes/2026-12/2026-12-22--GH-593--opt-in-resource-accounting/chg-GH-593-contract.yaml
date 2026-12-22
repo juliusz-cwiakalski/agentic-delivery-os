@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-593"
-revision: 5
+revision: 6
 generatedBy: "contract set@0.1.0"
 title: "Opt-in resource accounting for worker and gate spans"
 kind: "feature"
@@ -168,12 +168,26 @@ work:
       steps:
         - id: "PH-01-S01"
           action: "Create five-package minor changeset (core, adapters, cli, mcp, opencode; testkit absent) and `contracts/resources.ts` with schema ids, vocabularies, 4096/50 constants, names, absence reasons and types via contracts index."
+          paths:
+            - {path: "packages/core/src/contracts/resources.ts", edit: "add"}
+            - "packages/core/src/contracts/index.ts"
+            - {path: ".changeset/gh-593-opt-in-resource-accounting-minor.md", edit: "add"}
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-01-S02"
           action: "Add catalog/defaults `resources` branch false/1000/7/16777216; implement `domain/resources.ts` validation (`config.value.invalid` at `resources.<field>`), record builders, overlap attribution, coverage classification and report builder; export via indexes."
+          paths:
+            - "packages/core/src/config/catalog.ts"
+            - "packages/core/src/config/defaults.ts"
+            - {path: "packages/core/src/domain/resources.ts", edit: "add"}
+            - "packages/core/src/domain/index.ts"
+            - "packages/core/src/index.ts"
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-01-S03"
           action: "Add resource cases to config-resolver, telemetry-attribution and telemetry-timing suites for defaults/refusals, unique/shared join and empty/zero/gap/incomplete/overlap coverage fixtures."
+          paths:
+            - "tests/behaviour/config-resolver.test.ts"
+            - "tests/behaviour/telemetry-attribution.test.ts"
+            - "tests/behaviour/telemetry-timing.test.ts"
           verify: [{cite: "cmd-resource-config"}, {cite: "cmd-resource-join"}, {cite: "cmd-resource-coverage"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-resource-config"}, {cite: "cmd-resource-join"}, {cite: "cmd-resource-coverage"}, {cite: "cmd-typecheck"}]
       dependsOn: []
@@ -198,9 +212,24 @@ work:
       steps:
         - id: "PH-02-S01"
           action: "Add host-local store (0700/0600, 4096 cap, retention/maxBytes retirement, counted truncation, malformed-line tolerance, classified absence), sampler over injected host facts, and worker decorator for bounded spans/`unclosed`; export via host index."
+          paths:
+            - {path: "packages/adapters/src/host/resource-accounting-store.ts", edit: "add"}
+            - {path: "packages/adapters/src/host/resource-sampler.ts", edit: "add"}
+            - {path: "packages/adapters/src/host/resource-worker-spans.ts", edit: "add"}
+            - "packages/adapters/src/host/index.ts"
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-02-S02"
           action: "Guard by `resolveResourceConfig`: off inactive; invalid refuses before work; failures caught non-gating preserving outcome/ledger/capsule. Add resource cases to sink growth, privacy, resume-stream, opencode-stream, verify-gates-output and state-service-telemetry suites."
+          paths:
+            - {path: "packages/adapters/src/host/resource-accounting-store.ts", edit: "add"}
+            - {path: "packages/adapters/src/host/resource-sampler.ts", edit: "add"}
+            - {path: "packages/adapters/src/host/resource-worker-spans.ts", edit: "add"}
+            - "tests/behaviour/telemetry-storage-growth.test.ts"
+            - "tests/behaviour/telemetry-privacy.test.ts"
+            - "tests/behaviour/harness-opencode-resume-stream.test.ts"
+            - "tests/behaviour/harness-opencode-stream.test.ts"
+            - "tests/behaviour/verify-gates-output.test.ts"
+            - "tests/behaviour/state-service-telemetry.test.ts"
           verify: [{cite: "cmd-resource-sink"}, {cite: "cmd-resource-privacy"}, {cite: "cmd-resource-worker"}, {cite: "cmd-resource-off-worker"}, {cite: "cmd-resource-off-gate"}, {cite: "cmd-resource-failure"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-resource-sink"}, {cite: "cmd-resource-privacy"}, {cite: "cmd-resource-worker"}, {cite: "cmd-resource-off-worker"}, {cite: "cmd-resource-off-gate"}, {cite: "cmd-resource-failure"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-01"]
@@ -222,12 +251,22 @@ work:
       steps:
         - id: "PH-03-S01"
           action: "Add optional non-gating recorder seam to `GateRunPorts` and `VerifyGatesCommandRuntime`: gate plus child per declared step with identity/ref/head/tier/parent/step/start/end/status, no raw argv; failure swallowed."
+          paths:
+            - "packages/core/src/app/gate-run.ts"
+            - "packages/cli/src/commands/verify-gates.ts"
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-03-S02"
           action: "Add `scripts/gate/resource-spans.ts` reading resources config; wire tier and battery-durations entries with injected runner/clock/sink; off starts no sampler, output/exit byte-identical."
+          paths:
+            - {path: "scripts/gate/resource-spans.ts", edit: "add"}
+            - "scripts/gate/tier.ts"
+            - "scripts/gate/battery-durations.ts"
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-03-S03"
           action: "Add resource cases to verify-gates-lifecycle and battery-durations-run for declared-step spans, identity, no raw argv, off output and non-gating failure."
+          paths:
+            - "tests/behaviour/verify-gates-lifecycle.test.ts"
+            - "tests/gate/battery-durations-run.test.ts"
           verify: [{cite: "cmd-resource-gate"}, {cite: "cmd-resource-script"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-resource-gate"}, {cite: "cmd-resource-script"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-02"]
@@ -255,12 +294,28 @@ work:
       steps:
         - id: "PH-04-S01"
           action: "Append `resources` after `truncated` in `METRICS_DATA_KEYS`; add bounded type/read seam, fold into domain/metrics and render digest block with spans/facts/coverage/omissions/absence never zero, capped 50 rows/65536 bytes."
+          paths:
+            - "packages/core/src/contracts/metrics.ts"
+            - "packages/core/src/domain/metrics.ts"
+            - "packages/core/src/domain/metrics-text.ts"
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-04-S02"
           action: "Wire `edge.ts`/`production.ts` to resolve resources before work and inject opt-in sink/sampler/decorator/gate recorder only when enabled; give metrics resource seam; off creates nothing, invalid refuses, absence classified."
+          paths:
+            - "packages/cli/src/edge.ts"
+            - "packages/cli/src/production.ts"
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-04-S03"
           action: "Add resource cases to metrics-report over present/missing/damaged sinks; update metrics-report, metrics-contract, metrics harness, v1-contract-inventory, content-inventory, inventory.json, contract-baseline and config-contract for tenth key, 158 keys and new files/exports."
+          paths:
+            - "tests/behaviour/metrics-report.test.ts"
+            - "tests/structure/metrics-contract.test.ts"
+            - "tests/fixtures/metrics/harness.ts"
+            - "tests/fixtures/ports/v1-contract-inventory.json"
+            - "tests/structure/content-inventory.test.ts"
+            - "tests/structure/inventory.json"
+            - "tests/fixtures/dispatch/operator/contract-baseline.ts"
+            - "tests/structure/config-contract.test.ts"
           verify: [{cite: "cmd-resource-metrics"}, {cite: "cmd-metrics"}, {cite: "cmd-pins"}, {cite: "cmd-existing-suite"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-resource-metrics"}, {cite: "cmd-metrics"}, {cite: "cmd-pins"}, {cite: "cmd-existing-suite"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-03"]
@@ -287,9 +342,23 @@ work:
       steps:
         - id: "PH-05-S01"
           action: "Reconcile ten pages for host-local JSONL bounds/retention/privacy, aggregate-only privacy, worker/gate/step spans with existing refs and no raw payload, liveness/supervise no CPU field, tenth metrics section and config defaults/158 keys; preserve pins, update dates."
+          paths:
+            - "doc/spec/features/feature-state-layer.md"
+            - "doc/spec/features/feature-telemetry-v2.md"
+            - "doc/spec/features/feature-quality-gates-and-pr.md"
+            - "doc/spec/features/feature-verify-gates.md"
+            - "doc/spec/features/feature-harness-adapters.md"
+            - "doc/spec/features/feature-session-lifecycle-economics.md"
+            - "doc/spec/features/feature-supervise.md"
+            - "doc/spec/features/feature-metrics.md"
+            - "doc/spec/features/feature-config-layer.md"
+            - "doc/spec/features/feature-adapter-reference-behavior.md"
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-05-S02"
           action: "Extend doc-conformance with resource pins, move 154 to 158 and nine to ten metrics pins; update reference-behavior count to 158; run doc/reference suites and typecheck."
+          paths:
+            - "tests/checks/doc-conformance.test.ts"
+            - "tests/structure/reference-behavior.test.ts"
           verify: [{cite: "cmd-docs"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-docs"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-04"]
@@ -320,7 +389,8 @@ work:
         - id: "PH-06-S02"
           action: "Confirm changeset core/adapters/cli/mcp/opencode minor with testkit absent; no record kind/schema/capsule/derived document/migration; failed recording preserves ledger/capsule bytes; protected config/opencode unchanged; ten pages reconciled; aggregate gate exit 0."
           paths:
-            - {path: "doc/spec/features/feature-state-layer.md", access: "read"}
+            - {path: "package.json", access: "read"}
+            - {path: ".jaiship/config.yaml", access: "read"}
             - {path: "doc/spec/features/feature-config-layer.md", access: "read"}
           verify: [{cite: "cmd-docs"}, {cite: "cmd-reference-behavior"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-resource-config"}, {cite: "cmd-resource-off-worker"}, {cite: "cmd-resource-off-gate"}, {cite: "cmd-resource-worker"}, {cite: "cmd-resource-gate"}, {cite: "cmd-resource-script"}, {cite: "cmd-resource-join"}, {cite: "cmd-resource-coverage"}, {cite: "cmd-resource-metrics"}, {cite: "cmd-resource-sink"}, {cite: "cmd-resource-privacy"}, {cite: "cmd-resource-failure"}, {cite: "cmd-metrics"}, {cite: "cmd-pins"}, {cite: "cmd-docs"}, {cite: "cmd-reference-behavior"}, {cite: "cmd-existing-suite"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}, {gate: "ts-aggregate"}]
