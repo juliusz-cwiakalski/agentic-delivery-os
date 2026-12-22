@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-599"
-revision: 1
+revision: 2
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-950d0ac5f61d5e0d799dbf1f0cfceeaf"
+  key: "idem-ae81d01afd45b33ba23a86cc3b6d38c5"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Owner sign-off for protected-path: GH-599 modifies protected agent definitions .opencode/agents/pm.md and .opencode/agents/reviewer.md and their generated .ados-claude counterparts to state the review round-start reviewer seat resolution, refusal and substitution rule. Sign with --flag protected-path; rollback is a normal revert of the protected-definition commits."
-    owner: "owner"
-    askedAt: "2026-12-22T19:11:24.860Z"
+questions: []
 decisions: []
