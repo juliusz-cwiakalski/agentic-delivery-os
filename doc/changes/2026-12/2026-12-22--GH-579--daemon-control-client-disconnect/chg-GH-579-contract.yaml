@@ -155,7 +155,7 @@ work:
         - "doc/spec/features/feature-resident-daemon.md"
       steps:
         - id: "PH-02-S01"
-          action: "Update `doc/spec/features/feature-resident-daemon.md` Control protocol v1 with one sentence stating that a control stream error or closed client connection closes only that connection, never ends the daemon, and is recorded as one bounded closed-connection log line; keep every existing pinned phrase and the protocol description unchanged; do not edit `doc/planning/oss-tooling/milestones/m1/commands/daemon.md`."
+          action: "In `doc/spec/features/feature-resident-daemon.md` update Control protocol v1 with one sentence stating that a control stream error or closed client connection closes only that connection, never ends the daemon, and is recorded as one bounded closed-connection log line; keep every existing pinned phrase and the protocol description unchanged; do not edit `doc/planning/oss-tooling/milestones/m1/commands/daemon.md`."
           verify: [{cite: "cmd-doc"}]
       verify: [{cite: "cmd-doc"}]
       dependsOn: ["PH-01"]
