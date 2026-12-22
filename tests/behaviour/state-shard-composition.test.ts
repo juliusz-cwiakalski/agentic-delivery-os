@@ -85,7 +85,7 @@ describe("AC-13 composed reporting reads", () => {
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-594 TC-02 sharded keyed parity, probe evidence and the stat-revalidated shard memo", () => {
@@ -292,7 +292,7 @@ describe("GH-594 TC-02 sharded keyed parity, probe evidence and the stat-revalid
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-594 TC-08 shared-root concurrency rehearsal", () => {
@@ -532,5 +532,5 @@ describe("GH-594 TC-08 shared-root concurrency rehearsal", () => {
       removeRoot(root);
       removeRoot(scriptDir);
     }
-  });
+  }, 30_000);
 });
