@@ -7849,6 +7849,36 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       if (name === undefined || email === undefined) return undefined;
       return { name, email, date: input.mergedAt };
     };
+    /**
+     * Scan `refs/tags/archive/` for names whose target differs from the landing
+     * target. A same-target tag is excluded so a rerun reuses its exact name
+     * (the adapter reports `already-present`); every differing target forces
+     * the next free `-2`/`-3` suffix (GH-546 DEC-03).
+     */
+    const readArchiveTagNamesFromGit = (input: {
+      readonly targetSha: string;
+    }): readonly string[] => {
+      const result = processGitRunner(
+        "git",
+        [
+          "for-each-ref",
+          "--format=%(refname)%00%(objectname)%00%(*objectname)",
+          "refs/tags/archive/",
+        ],
+        { cwd },
+      );
+      if (result.status !== 0) return [];
+      const names: string[] = [];
+      for (const line of result.stdout.split(/\r?\n/u)) {
+        if (line.length === 0) continue;
+        const [ref, objectSha = "", peeledSha = ""] = line.split("\0");
+        if (ref === undefined || !ref.startsWith("refs/tags/archive/")) continue;
+        const targetSha = peeledSha.length > 0 ? peeledSha : objectSha;
+        if (targetSha === input.targetSha) continue;
+        names.push(ref.slice("refs/tags/".length));
+      }
+      return names;
+    };
     const resolveGitCommitSha = (ref: string): string | undefined => {
       const result = processGitRunner("git", ["rev-parse", "--verify", `${ref}^{commit}`], { cwd });
       const sha = result.stdout.trim();
@@ -8118,7 +8148,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
       const mergedAt = item.mergedAt;
       if (Number.isNaN(Date.parse(mergedAt))) return { ok: false, reason: "invalid-merged-at" };
-      const tagName = deriveArchiveTagName({ changeRef, mergedAt });
+      const tagName = deriveArchiveTagName({
+        changeRef,
+        mergedAt,
+        existingTagNames: readArchiveTagNamesFromGit({ targetSha: headSha }),
+      });
       if (tagName === undefined) return { ok: false, reason: "invalid-change-ref" };
       const baseSha = resolveBaseShaFor(item.baseRef, item.baseSha, headSha);
       if (baseSha === undefined) return { ok: false, reason: "unresolved-base" };
@@ -8337,6 +8371,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       publishOwnerBlocker: (input) => publishArchiveOwnerBlocker(input),
       scanBranchCommits: (input) => scanBranchCommitsFromGit(input),
       archiveTag: (input) => client.archiveTag(input),
+      readArchiveTagNames: (input) => readArchiveTagNamesFromGit(input),
       readArchiveTagger: (input) => readArchiveTaggerFromGit(input),
       nowIso,
       nowMs,

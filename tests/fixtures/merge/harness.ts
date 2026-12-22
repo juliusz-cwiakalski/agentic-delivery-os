@@ -250,6 +250,7 @@ export type MergeHarnessOptions = {
   /** GH-546: overrides for the archive ports (defaults model a created tag). */
   readonly scanBranchCommits?: MergeTransactionPorts["scanBranchCommits"];
   readonly archiveTag?: MergeTransactionPorts["archiveTag"];
+  readonly readArchiveTagNames?: MergeTransactionPorts["readArchiveTagNames"];
   readonly readArchiveTagger?: MergeTransactionPorts["readArchiveTagger"];
   readonly signArchiveTag?: MergeTransactionPorts["signArchiveTag"];
   readonly appendArchiveEvent?: MergeTransactionPorts["appendArchiveEvent"];
@@ -741,6 +742,9 @@ export const createMergeHarness = (options: MergeHarnessOptions = {}): MergeHarn
       };
       return Promise.resolve({ ok: true as const, value: result });
     },
+    ...(options.readArchiveTagNames === undefined
+      ? {}
+      : { readArchiveTagNames: options.readArchiveTagNames }),
     readArchiveTagger: (input) => {
       if (options.readArchiveTagger !== undefined) {
         return options.readArchiveTagger(input);

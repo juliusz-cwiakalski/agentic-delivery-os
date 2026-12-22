@@ -70,7 +70,7 @@ export type MergeProductionHarnessOptions = {
   /** A project-committed configuration document, or none. */
   readonly configYaml?: string;
   /** Per-URL provider reply; the default answers a healthy dry run. */
-  readonly reply?: (url: string) => MergeProviderReply;
+  readonly reply?: (url: string, request?: MergeTransportRequest) => MergeProviderReply;
   /** Wrap the main state store (targeted append faults). */
   readonly stateStoreWrap?: (store: StateStorePort) => StateStorePort;
   /** The clock the composed program reads; defaults to a fixed instant. */
@@ -101,7 +101,7 @@ export type MergeProductionHarness = {
   readonly transportRequests: readonly MergeTransportRequest[];
   readonly credentialReads: () => number;
   /** Replace the provider reply between invocations (one fixture, two phases). */
-  setReply: (reply: (url: string) => MergeProviderReply) => void;
+  setReply: (reply: (url: string, request?: MergeTransportRequest) => MergeProviderReply) => void;
   /** The composed healthy reply the fixture started from (for fault composition). */
   readonly defaultReply: (url: string) => MergeProviderReply;
   /** Replace the credential port's outcome between invocations. */
@@ -209,6 +209,10 @@ const healthyReply = (input: {
             state: "closed",
             merged_at: "2026-11-18T09:30:00Z",
             merged: true,
+            title: "Engine-first operations",
+            html_url: `https://github.com/${MERGE_PROD_OWNER}/engine-first-merge/pull/301`,
+            commits: 1,
+            changed_files: 1,
             head: { ref: branch.branch, sha: branch.headSha },
             base: { ref: MERGE_PROD_BASE },
             merge_commit_sha: "b1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
@@ -297,7 +301,13 @@ const buildCheckout = (
       "utf8",
     );
     git(root, ["add", "doc/changes"]);
-    git(root, ["commit", "-m", `docs(${ref.split("/")[1]}): declare the change branch`]);
+    git(root, [
+      "commit",
+      "-m",
+      `docs(${ref.split("/")[1]}): declare the change branch`,
+      "-m",
+      "Step: PH-01-S01",
+    ]);
   };
   recordFor(
     MERGE_PROD_BRANCH,
@@ -390,7 +400,8 @@ export const createMergeProductionHarness = (
   );
   const store = options.stateStoreWrap?.(opened) ?? opened;
   const defaultReply = healthyReply({ branches: checkout.branches });
-  let reply = options.reply ?? defaultReply;
+  let reply: (url: string, request?: MergeTransportRequest) => MergeProviderReply =
+    options.reply ?? defaultReply;
   let clockIso = options.clockIso ?? (() => "2026-11-18T10:00:00.000Z");
   let credentialMode: "resolved" | "missing" = options.credential ?? "resolved";
   // The configuration sandbox intercepts only the configuration document;
@@ -430,12 +441,13 @@ export const createMergeProductionHarness = (
       githubTransport: {
         send: async (request) => {
           transportCalls.push(request.url);
-          transportRequests.push({
+          const recorded: MergeTransportRequest = {
             method: request.method,
             url: request.url,
             ...(request.body === undefined ? {} : { body: request.body }),
-          });
-          const result = reply(request.url);
+          };
+          transportRequests.push(recorded);
+          const result = reply(request.url, recorded);
           if ("throw" in result) throw new Error("synthetic transport failure");
           return { status: result.status, body: result.body };
         },

@@ -2172,6 +2172,7 @@ export type MergeCommandComposition = {
   readonly publishOwnerBlocker?: MergeTransactionPorts["publishOwnerBlocker"];
   readonly scanBranchCommits?: MergeTransactionPorts["scanBranchCommits"];
   readonly archiveTag?: MergeTransactionPorts["archiveTag"];
+  readonly readArchiveTagNames?: MergeTransactionPorts["readArchiveTagNames"];
   readonly readArchiveTagger?: MergeTransactionPorts["readArchiveTagger"];
   readonly signArchiveTag?: MergeTransactionPorts["signArchiveTag"];
   readonly ownerPrincipal?: string | undefined;
@@ -2385,6 +2386,9 @@ export const createMergeCommandRuntime = (
         ? {}
         : { scanBranchCommits: composition.scanBranchCommits }),
       ...(composition.archiveTag === undefined ? {} : { archiveTag: composition.archiveTag }),
+      ...(composition.readArchiveTagNames === undefined
+        ? {}
+        : { readArchiveTagNames: composition.readArchiveTagNames }),
       ...(composition.readArchiveTagger === undefined
         ? {}
         : { readArchiveTagger: composition.readArchiveTagger }),

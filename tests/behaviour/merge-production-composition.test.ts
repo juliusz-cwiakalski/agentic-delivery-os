@@ -70,6 +70,7 @@ import {
   MERGE_PROD_REPOSITORY,
   type MergeProductionHarness,
   type MergeProviderReply,
+  type MergeTransportRequest,
 } from "../fixtures/merge/production-composition";
 import { createNoNetworkGuard } from "../fixtures/verify-gates/cases/network-guard";
 import {
@@ -3531,4 +3532,295 @@ describe("GH-565 AC-03 flag-off landing classification writes one shadow decisio
       harness.dispose();
     }
   }, 60_000);
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-546 TC-15 same-day archive tag suffixing at the production composition */
+/* ------------------------------------------------------------------------- */
+
+type FakeArchiveTag = {
+  readonly tagName: string;
+  readonly tagObjectSha: string;
+  readonly targetSha: string;
+  readonly message: string;
+};
+
+type FakeTagObject = {
+  readonly sha: string;
+  readonly tag: string;
+  readonly message: string;
+  readonly object: { readonly sha: string; readonly type: "commit" };
+};
+
+const createFakeArchiveTagProvider = () => {
+  const tags = new Map<string, FakeArchiveTag>();
+  const tagObjects = new Map<string, FakeTagObject>();
+  const refPosts: Array<{ readonly tagName: string; readonly targetSha: string }> = [];
+  const seed = (tagName: string, targetSha: string, message: string): FakeArchiveTag => {
+    const tagObjectSha = createHash("sha1")
+      .update(`tc15-tag-object:${tagName}:${targetSha}:${message}`)
+      .digest("hex");
+    tagObjects.set(tagObjectSha, {
+      sha: tagObjectSha,
+      tag: tagName,
+      message,
+      object: { sha: targetSha, type: "commit" },
+    });
+    const stored: FakeArchiveTag = { tagName, tagObjectSha, targetSha, message };
+    tags.set(tagName, stored);
+    return stored;
+  };
+  const jsonBody = (body: string | undefined): Record<string, unknown> => {
+    if (body === undefined) return {};
+    try {
+      const parsed: unknown = JSON.parse(body);
+      return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : {};
+    } catch {
+      return {};
+    }
+  };
+  const handle = (url: string, request?: MergeTransportRequest): MergeProviderReply | undefined => {
+    if (request === undefined) return undefined;
+    const decoded = (() => {
+      try {
+        return decodeURIComponent(url);
+      } catch {
+        return url;
+      }
+    })();
+    const pathPart = decoded.split("?")[0] ?? decoded;
+    const method = request.method.toUpperCase();
+    const refMarker = "/git/ref/tags/";
+    const refIndex = pathPart.indexOf(refMarker);
+    if (method === "GET" && refIndex >= 0) {
+      const tagName = pathPart.slice(refIndex + refMarker.length);
+      const stored = tags.get(tagName);
+      if (stored === undefined) return { status: 404, body: { message: "Not Found" } };
+      return {
+        status: 200,
+        body: {
+          ref: `refs/tags/${tagName}`,
+          object: { sha: stored.tagObjectSha, type: "tag" },
+        },
+      };
+    }
+    if (method === "GET" && pathPart.includes("/git/tags/")) {
+      const sha = pathPart.slice(pathPart.lastIndexOf("/") + 1);
+      const stored = tagObjects.get(sha);
+      if (stored === undefined) return { status: 404, body: { message: "Not Found" } };
+      return { status: 200, body: { ...stored } };
+    }
+    if (method === "POST" && /\/git\/tags$/u.test(pathPart)) {
+      const body = jsonBody(request.body);
+      const tag = typeof body.tag === "string" ? body.tag : "";
+      const message = typeof body.message === "string" ? body.message : "";
+      const object = body.object as Record<string, unknown> | undefined;
+      const targetSha = typeof object?.sha === "string" ? object.sha : "";
+      const tagObjectSha = createHash("sha1")
+        .update(`tc15-created:${tag}:${targetSha}:${String(tagObjects.size)}`)
+        .digest("hex");
+      const stored: FakeTagObject = {
+        sha: tagObjectSha,
+        tag,
+        message,
+        object: { sha: targetSha, type: "commit" },
+      };
+      tagObjects.set(tagObjectSha, stored);
+      return { status: 201, body: { ...stored } };
+    }
+    if (method === "POST" && /\/git\/refs\/?$/u.test(pathPart)) {
+      const body = jsonBody(request.body);
+      const ref = typeof body.ref === "string" ? body.ref : "";
+      const sha = typeof body.sha === "string" ? body.sha : "";
+      const tagName = ref.startsWith("refs/tags/") ? ref.slice("refs/tags/".length) : ref;
+      if (tags.has(tagName)) {
+        return { status: 422, body: { message: "Reference already exists" } };
+      }
+      const tagObject = tagObjects.get(sha);
+      const stored: FakeArchiveTag = {
+        tagName,
+        tagObjectSha: sha,
+        targetSha: tagObject?.object.sha ?? "",
+        message: tagObject?.message ?? "",
+      };
+      tags.set(tagName, stored);
+      refPosts.push({ tagName, targetSha: stored.targetSha });
+      return { status: 201, body: { ref, object: { sha, type: "tag" } } };
+    }
+    return undefined;
+  };
+  return { tags, tagObjects, refPosts, seed, handle };
+};
+
+const configureArchiveGitIdentity = (checkout: string): void => {
+  openGit(checkout, ["config", "user.name", "GH-546 fixture"]);
+  openGit(checkout, ["config", "user.email", "fixture@example.invalid"]);
+};
+
+describe("GH-546 TC-15 same-day archive tags suffix only a repeated tag name", () => {
+  test("GH-546 a second same-day landing of the same change produces archive/<UTC-date>/<ref>-2 and a third -3 without moving the first tag, while a distinct change landing on the same UTC date receives the unsuffixed archive/<UTC-date>/<otherRef>", async () => {
+    const guard = createNoNetworkGuard();
+    const firstTag = "archive/2026-11-18/GH-293";
+    const secondTag = `${firstTag}-2`;
+    const thirdTag = `${firstTag}-3`;
+    const otherTag = "archive/2026-11-18/ABC2-12";
+    const tagProviderFor = (harness: MergeProductionHarness) => {
+      const provider = createFakeArchiveTagProvider();
+      const base = harness.defaultReply;
+      harness.setReply((url, request) => provider.handle(url, request) ?? base(url));
+      return provider;
+    };
+    try {
+      // Second same-day landing: the first tag exists at another target, so
+      // the landing takes -2 and leaves the first tag byte-identical.
+      {
+        const harness = createMergeProductionHarness({ label: "gh546-tc15-second" });
+        try {
+          configureArchiveGitIdentity(harness.checkout);
+          const provider = tagProviderFor(harness);
+          const firstTarget = openGit(harness.checkout, ["rev-parse", "HEAD~1"]);
+          const seeded = provider.seed(firstTag, firstTarget, "Archive of GH-293 (first landing)");
+          openGit(harness.checkout, [
+            "tag",
+            "-a",
+            firstTag,
+            "-m",
+            "Archive of GH-293 (first landing)",
+            firstTarget,
+          ]);
+          const dry = await harness.run(["merge", MERGE_PROD_REF, "--dry-run", "--json"]);
+          expect(dry.exitCode, dry.stderr).toBe(0);
+          const live = await harness.run(["merge", MERGE_PROD_REF, "--json"]);
+          expect(live.exitCode, live.stderr).toBe(0);
+          const data = envelopeOf(live).data ?? {};
+          expect(data.result).toBe("merged");
+          const archive = (data.archive ?? {}) as Record<string, unknown>;
+          expect(archive.outcome).toBe("created");
+          expect(archive.tagName).toBe(secondTag);
+          expect(archive.targetSha).toBe(harness.headSha);
+
+          const storedFirst = provider.tags.get(firstTag);
+          expect(storedFirst?.tagObjectSha).toBe(seeded.tagObjectSha);
+          expect(storedFirst?.targetSha).toBe(firstTarget);
+          const storedSecond = provider.tags.get(secondTag);
+          expect(storedSecond?.targetSha).toBe(harness.headSha);
+          expect(provider.refPosts).toEqual([{ tagName: secondTag, targetSha: harness.headSha }]);
+          expect(openGit(harness.checkout, ["rev-parse", `${firstTag}^{}`])).toBe(firstTarget);
+        } finally {
+          harness.dispose();
+        }
+      }
+
+      // Third same-day landing: both the base and -2 names exist at other
+      // targets, so the landing takes -3 and moves neither earlier tag.
+      {
+        const harness = createMergeProductionHarness({ label: "gh546-tc15-third" });
+        try {
+          configureArchiveGitIdentity(harness.checkout);
+          const provider = tagProviderFor(harness);
+          const firstTarget = openGit(harness.checkout, ["rev-parse", "main-tools"]);
+          const secondTarget = openGit(harness.checkout, ["rev-parse", "HEAD~1"]);
+          const seededFirst = provider.seed(firstTag, firstTarget, "Archive of GH-293 (first)");
+          const seededSecond = provider.seed(secondTag, secondTarget, "Archive of GH-293 (second)");
+          openGit(harness.checkout, ["tag", "-a", firstTag, "-m", "first", firstTarget]);
+          openGit(harness.checkout, ["tag", "-a", secondTag, "-m", "second", secondTarget]);
+          const dry = await harness.run(["merge", MERGE_PROD_REF, "--dry-run", "--json"]);
+          expect(dry.exitCode, dry.stderr).toBe(0);
+          const live = await harness.run(["merge", MERGE_PROD_REF, "--json"]);
+          expect(live.exitCode, live.stderr).toBe(0);
+          const data = envelopeOf(live).data ?? {};
+          expect(data.result).toBe("merged");
+          const archive = (data.archive ?? {}) as Record<string, unknown>;
+          expect(archive.outcome).toBe("created");
+          expect(archive.tagName).toBe(thirdTag);
+          expect(archive.targetSha).toBe(harness.headSha);
+
+          expect(provider.tags.get(firstTag)?.tagObjectSha).toBe(seededFirst.tagObjectSha);
+          expect(provider.tags.get(firstTag)?.targetSha).toBe(firstTarget);
+          expect(provider.tags.get(secondTag)?.tagObjectSha).toBe(seededSecond.tagObjectSha);
+          expect(provider.tags.get(secondTag)?.targetSha).toBe(secondTarget);
+          expect(provider.tags.get(thirdTag)?.targetSha).toBe(harness.headSha);
+          expect(provider.refPosts).toEqual([{ tagName: thirdTag, targetSha: harness.headSha }]);
+          expect(openGit(harness.checkout, ["rev-parse", `${firstTag}^{}`])).toBe(firstTarget);
+          expect(openGit(harness.checkout, ["rev-parse", `${secondTag}^{}`])).toBe(secondTarget);
+        } finally {
+          harness.dispose();
+        }
+      }
+
+      // Distinct change ref on the same UTC date: the existing GH-293 tag
+      // never forces a suffix onto ABC2-12.
+      {
+        const harness = createMergeProductionHarness({ label: "gh546-tc15-distinct-ref" });
+        try {
+          configureArchiveGitIdentity(harness.checkout);
+          const provider = createFakeArchiveTagProvider();
+          const branch = "feat/ABC2-12/digit-prefix";
+          const otherRef = "ABC2-12";
+          const otherHead = openGit(harness.checkout, ["rev-parse", `refs/heads/${branch}`]);
+          const firstTarget = openGit(harness.checkout, ["rev-parse", "main-tools"]);
+          const seeded = provider.seed(firstTag, firstTarget, "Archive of GH-293 (first)");
+          openGit(harness.checkout, ["tag", "-a", firstTag, "-m", "first", firstTarget]);
+          let landed = false;
+          const mergedUrl = `https://github.com/${MERGE_PROD_OWNER}/engine-first-merge/pull/302`;
+          const base = harness.defaultReply;
+          const branchReply = (url: string): MergeProviderReply => {
+            const pullEntry = (state: "open" | "closed") => ({
+              number: 302,
+              state,
+              merged_at: state === "closed" ? "2026-11-18T09:30:00Z" : null,
+              merged: state === "closed",
+              title: "Digit prefix",
+              html_url: mergedUrl,
+              commits: 1,
+              changed_files: 1,
+              head: { ref: branch, sha: otherHead },
+              base: { ref: "main-tools" },
+              merge_commit_sha: "b1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+            });
+            if (url.endsWith("/merge")) {
+              landed = true;
+              return { status: 200, body: { merged: true } };
+            }
+            if (url.includes("/pulls?")) {
+              if (url.includes("state=closed")) {
+                return { status: 200, body: landed ? [pullEntry("closed")] : [] };
+              }
+              return { status: 200, body: landed ? [] : [pullEntry("open")] };
+            }
+            if (url.includes("/pulls/")) {
+              const entry = pullEntry(landed ? "closed" : "open");
+              return {
+                status: 200,
+                body: landed ? entry : { ...entry, mergeable: true, mergeable_state: "clean" },
+              };
+            }
+            return base(url);
+          };
+          harness.setReply((url, request) => provider.handle(url, request) ?? branchReply(url));
+          const dry = await harness.run(["merge", otherRef, "--dry-run", "--json"]);
+          expect(dry.exitCode, dry.stderr).toBe(0);
+          const live = await harness.run(["merge", otherRef, "--json"]);
+          expect(live.exitCode, live.stderr).toBe(0);
+          const data = envelopeOf(live).data ?? {};
+          expect(data.result).toBe("merged");
+          const archive = (data.archive ?? {}) as Record<string, unknown>;
+          expect(archive.outcome).toBe("created");
+          expect(archive.tagName).toBe(otherTag);
+          expect(archive.targetSha).toBe(otherHead);
+          expect(provider.tags.get(otherTag)?.targetSha).toBe(otherHead);
+          expect(provider.tags.get(firstTag)?.tagObjectSha).toBe(seeded.tagObjectSha);
+          expect(provider.refPosts).toEqual([{ tagName: otherTag, targetSha: otherHead }]);
+          expect(openGit(harness.checkout, ["rev-parse", `${firstTag}^{}`])).toBe(firstTarget);
+        } finally {
+          harness.dispose();
+        }
+      }
+      expect(guard.calls).toEqual([]);
+    } finally {
+      guard.restore();
+    }
+  }, 120_000);
 });

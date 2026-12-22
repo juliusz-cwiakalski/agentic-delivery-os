@@ -418,6 +418,15 @@ export type MergeTransactionPorts = {
     | { readonly ok: true; readonly value: ArchiveTagResult }
     | { readonly ok: false; readonly code: string }
   >;
+  /**
+   * Existing archive tag names whose target differs from the landing target
+   * (GH-546 DEC-03). A same-target tag is excluded so an idempotent rerun
+   * reuses its exact name and the adapter reports `already-present`; every
+   * differing target contributes to the next free `-2`/`-3` suffix.
+   */
+  readonly readArchiveTagNames?: (input: {
+    readonly targetSha: string;
+  }) => Promise<readonly string[] | undefined> | readonly string[] | undefined;
   /** The landing actor tagger identity resolved from the checkout. */
   readonly readArchiveTagger?: (input: {
     readonly mergedAt: string;
@@ -2162,7 +2171,13 @@ export const runMergeTransaction = async (input: {
         `archive refused for ${changeRef}: landing facts unavailable; no tag created and branch kept`,
       );
     }
-    const tagName = deriveArchiveTagName({ changeRef, mergedAt: facts.mergedAt });
+    const existingTagNames =
+      (await ports.readArchiveTagNames?.({ targetSha: facts.mergedHeadSha })) ?? [];
+    const tagName = deriveArchiveTagName({
+      changeRef,
+      mergedAt: facts.mergedAt,
+      existingTagNames,
+    });
     if (tagName === undefined) {
       return refuse(
         { outcome: "refused", reason: "tag-name-invalid" },
