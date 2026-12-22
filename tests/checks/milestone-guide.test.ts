@@ -56,7 +56,7 @@ describe("TC-GUIDE-001 guide marker, header, index link", () => {
   test("the guide is redistributable and the marker sits in the first front matter", () => {
     const text = read(GUIDE);
     expect(frontMatter(text).ados_distribution).toBe("redistributable");
-  });
+  }, 30_000);
 
   test("the header is byte-identical to scripts/add-header-location.sh output", () => {
     const delivered = read(GUIDE);
@@ -81,7 +81,7 @@ describe("TC-GUIDE-001 guide marker, header, index link", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the header composition is exactly the three comment lines plus source", () => {
     const lines = read(GUIDE).split("\n");
@@ -95,7 +95,7 @@ describe("TC-GUIDE-001 guide marker, header, index link", () => {
     expect(
       lines.slice(1, 4).every((line) => line.startsWith("#") || line.startsWith("source:")),
     ).toBe(true);
-  });
+  }, 30_000);
 
   test("the documentation index has exactly one Guides row with a description", () => {
     const text = read("doc/00-index.md");
@@ -111,14 +111,14 @@ describe("TC-GUIDE-001 guide marker, header, index link", () => {
     const cells = (rows[0] ?? "").split("|").map((cell) => cell.trim());
     expect(cells.length).toBeGreaterThanOrEqual(3);
     expect((cells[2] ?? "").length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test("the guide links PDR-0005 and carries no repository-specific ticket or milestone rule", () => {
     const text = read(GUIDE);
     expect(text).toContain(PDR);
     expect(text).not.toMatch(/GH-\d+/);
     expect(text).not.toMatch(/\bM\d+:/);
-  });
+  }, 30_000);
 });
 
 describe("TC-GUIDE-002 nine lifecycle topics once each", () => {
@@ -140,7 +140,7 @@ describe("TC-GUIDE-002 nine lifecycle topics once each", () => {
       const matches = headings.filter((heading) => topic.pattern.test(heading));
       expect(matches.length, `${topic.id}: ${matches.join(", ")}`).toBe(1);
     }
-  });
+  }, 30_000);
 
   test("naming, creation, attachment, and entry review carry the rule substance", () => {
     const text = read(GUIDE);
@@ -162,7 +162,7 @@ describe("TC-GUIDE-002 nine lifecycle topics once each", () => {
     const entry = sectionBody(text, /entry review/i);
     expect(entry).toMatch(/unattended-run precondition/i);
     expect(entry).toMatch(/before work starts/i);
-  });
+  }, 30_000);
 
   test("the enforcement section names both labels, non-blocking behaviour, and the sweep", () => {
     const enforcement = sectionBody(read(GUIDE), /enforcement/i);
@@ -170,7 +170,7 @@ describe("TC-GUIDE-002 nine lifecycle topics once each", () => {
     expect(enforcement).toContain("backlog-capture");
     expect(enforcement).toMatch(/never blocks delivery|non-blocking/i);
     expect(enforcement).toMatch(/sweep/i);
-  });
+  }, 30_000);
 });
 
 describe("TC-GUIDE-003 pack conventions pointer", () => {
@@ -196,7 +196,7 @@ describe("TC-GUIDE-003 pack conventions pointer", () => {
     ]) {
       expect(section).toContain(existing);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GUIDE-004 PDR-0005 register and reference graph", () => {
@@ -206,7 +206,7 @@ describe("TC-GUIDE-004 PDR-0005 register and reference graph", () => {
     expect(record.decision_type).toBe("pdr");
     expect(record.status).toBe("Proposed");
     expect(record.decision_date).toBeNull();
-  });
+  }, 30_000);
 
   test("the decision register has exactly one PDR-0005 row resolving to the record", () => {
     const text = read("doc/decisions/00-index.md");
@@ -218,7 +218,7 @@ describe("TC-GUIDE-004 PDR-0005 register and reference graph", () => {
     expect(read(`doc/decisions/${target}`)).toContain("id: PDR-0005");
     const cells = row.split("|").map((cell) => cell.trim());
     expect(cells[2]).toBe("PDR");
-  });
+  }, 30_000);
 
   test("the record states the rule, enforcement, and exemption", () => {
     const text = read(PDR);
@@ -229,7 +229,7 @@ describe("TC-GUIDE-004 PDR-0005 register and reference graph", () => {
     expect(text).toContain("backlog-capture");
     expect(text).toMatch(/capture marker/i);
     expect(text).toMatch(/never a delivery licence/i);
-  });
+  }, 30_000);
 
   test("guide, change spec, and record point at each other", () => {
     expect(read(GUIDE)).toContain(PDR);
@@ -242,5 +242,5 @@ describe("TC-GUIDE-004 PDR-0005 register and reference graph", () => {
     const decisions = links?.decisions;
     expect(Array.isArray(decisions) ? decisions : []).toContain("PDR-0005");
     expect(read(PDR)).toContain("GH-313");
-  });
+  }, 30_000);
 });

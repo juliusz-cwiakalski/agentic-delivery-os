@@ -10,7 +10,8 @@
  * rebuild is paid once (the cold index); the measured reads are warm.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { parseDocument } from "yaml";
 import type { ChangeBriefRuntime } from "../../packages/cli/src/commands/brief";
 import { createBriefCommandDefinition } from "../../packages/cli/src/commands/brief";
@@ -21,7 +22,9 @@ import {
   type ContractDocument,
   type ContractYamlPort,
   STATE_SCHEMA_VERSION,
+  type StateRecord,
   type StateStoreIdentity,
+  type StateStorePort,
   type WorkflowState,
 } from "../../packages/core/src/contracts/index";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
@@ -34,10 +37,14 @@ import {
 import {
   createNodeStateEdge,
   createSingleStateStore,
+  createStateStore,
   readChangeTransitionsTolerant,
+  type StateReadTelemetryEntry,
   type StateRuntimeEdge,
+  sealActiveSegment,
   workflowTransitionsFromRegistry,
 } from "../../packages/core/src/state/index";
+import { buildRecord, serializeRecord } from "../../packages/core/src/state/ledger";
 import {
   independentChecksum,
   ledgerPath,
@@ -45,6 +52,12 @@ import {
   makeTempRoot,
   removeRoot,
 } from "../fixtures/state/harness";
+import {
+  identityFor,
+  makeRoot as makeShardRoot,
+  removeRoot as removeShardRoot,
+  shardDirectory,
+} from "../fixtures/state/shard-harness";
 
 setDefaultTimeout(180_000);
 
@@ -215,20 +228,24 @@ flags:
   risks: []
 `;
 
-const contractDocument = (): ContractDocument => {
-  const parsed = parseContractDocument(CONTRACT_YAML, CONTRACT_PORT, {
+const contractDocumentFor = (ref: string): ContractDocument => {
+  const yaml = CONTRACT_YAML.replace(`changeRef: "${CHANGE_REF}"`, `changeRef: "${ref}"`);
+  const parsed = parseContractDocument(yaml, CONTRACT_PORT, {
     milestone: { required: false },
   });
   if (!parsed.ok) throw new Error(JSON.stringify(parsed.failures));
   return parsed.document;
 };
 
+const contractDocument = (): ContractDocument => contractDocumentFor(CHANGE_REF);
+
 /** The production folded state: the registry read merged under capsule precedence. */
 const foldedStateOf = (
-  store: ReturnType<typeof createSingleStateStore>,
+  store: StateStorePort,
   document: ContractDocument,
+  ref: string = CHANGE_REF,
 ): WorkflowState => {
-  const ledger = readChangeTransitionsTolerant(store, CHANGE_REF);
+  const ledger = readChangeTransitionsTolerant(store, ref);
   const fromRegistry = ledger.ok
     ? workflowTransitionsFromRegistry(ledger.value.transitions, workflowStateOf)
     : [];
@@ -238,24 +255,26 @@ const foldedStateOf = (
 
 /** The `brief change` runtime whose state read is the measured path. */
 const briefRuntime = (
-  store: ReturnType<typeof createSingleStateStore>,
+  store: StateStorePort,
   document: ContractDocument,
+  ref: string = CHANGE_REF,
 ): ChangeBriefRuntime => ({
-  read: () => ({ ok: true, ref: CHANGE_REF, document }),
+  read: () => ({ ok: true, ref, document }),
   openItems: () => ({ ok: true }),
   handover: () => undefined,
-  state: () => foldedStateOf(store, document),
+  state: () => foldedStateOf(store, document, ref),
 });
 
 /** The `workflow status` runtime whose legacy-transition read is the measured path. */
 const workflowRuntime = (
-  store: ReturnType<typeof createSingleStateStore>,
+  store: StateStorePort,
   document: ContractDocument,
+  ref: string = CHANGE_REF,
 ): WorkflowCommandRuntime => ({
-  read: () => ({ ok: true, ref: CHANGE_REF, document }),
+  read: () => ({ ok: true, ref, document }),
   events: () => ({ ok: true, events: [], folder: "", file: "" }),
-  legacyTransitions: (ref) => {
-    const read = readChangeTransitionsTolerant(store, ref);
+  legacyTransitions: (changeRef) => {
+    const read = readChangeTransitionsTolerant(store, changeRef);
     return read.ok ? read.value.transitions : [];
   },
   branch: () => "test-branch",
@@ -357,6 +376,402 @@ describe("AC-02 a current index serves the hot reads under 100 ms without the le
       expect(statSync(ledgerPath(identity)).size).toBe(ledgerBytes);
     } finally {
       removeRoot(root);
+    }
+  });
+});
+
+type ProbeReadEvent = {
+  readonly method: "readText" | "readTail";
+  readonly path: string;
+  readonly bytes: number;
+};
+
+const probeRecordingEdge = () => {
+  const base = createNodeStateEdge();
+  const reads: ProbeReadEvent[] = [];
+  const writes: string[] = [];
+  const edge: StateRuntimeEdge = {
+    ...base,
+    readText: (path) => {
+      const text = base.readText(path);
+      reads.push({ method: "readText", path, bytes: Buffer.byteLength(text, "utf8") });
+      return text;
+    },
+    readTail: (path, maxBytes) => {
+      const text = base.readTail(path, maxBytes);
+      reads.push({ method: "readTail", path, bytes: Buffer.byteLength(text, "utf8") });
+      return text;
+    },
+    writeFile: (path, text) => {
+      writes.push(path);
+      base.writeFile(path, text);
+    },
+    appendFile: (path, text) => {
+      writes.push(path);
+      base.appendFile(path, text);
+    },
+    createExclusiveFile: (path, text) => {
+      writes.push(path);
+      return base.createExclusiveFile(path, text);
+    },
+    writeTemporaryFile: (path, content) => {
+      writes.push(path);
+      base.writeTemporaryFile(path, content);
+    },
+    renameFile: (from, to) => {
+      writes.push(to);
+      base.renameFile(from, to);
+    },
+    truncateFile: (path, length) => {
+      writes.push(path);
+      base.truncateFile(path, length);
+    },
+    removeFile: (path) => {
+      writes.push(path);
+      base.removeFile(path);
+    },
+    ensureDirectory: (path) => {
+      writes.push(path);
+      base.ensureDirectory(path);
+    },
+    indexWrite: (path, rows, metadata) => {
+      writes.push(path);
+      base.indexWrite(path, rows, metadata);
+    },
+    indexAppend: (path, row, metadata) => {
+      writes.push(path);
+      base.indexAppend(path, row, metadata);
+    },
+    indexRemove: (path) => {
+      writes.push(path);
+      base.indexRemove(path);
+    },
+  };
+  return { edge, reads, writes };
+};
+
+const SHARD_TARGET = "GH-101";
+const shardedRefs = (count: number): readonly string[] =>
+  Array.from({ length: count }, (_, index) => `GH-${String(101 + index)}`);
+
+const shardedTransitionPayload = (ref: string, sequence: number) => {
+  const transition = {
+    changeRef: ref,
+    phaseId: `PH-${String(sequence).padStart(2, "0")}`,
+    operation: "complete",
+    timestamp: "2026-12-20T00:00:00.000Z",
+    outcome: "landed",
+  };
+  return { ...transition, transitions: [transition] };
+};
+
+const shardedRecord = (ref: string, sequence: number): StateRecord =>
+  buildRecord(
+    "phase.transition",
+    `phase.transitions:${ref}`,
+    sequence,
+    shardedTransitionPayload(ref, sequence),
+  );
+
+const buildShardedFixture = (
+  label: string,
+  spec: {
+    readonly shardCount?: number;
+    readonly sealedSegments?: number;
+    readonly recordsPerSegment?: number;
+    readonly activeRecords?: number;
+  } = {},
+) => {
+  const root = makeShardRoot(label);
+  const shardCount = spec.shardCount ?? 30;
+  const sealedSegments = spec.sealedSegments ?? 2;
+  const recordsPerSegment = spec.recordsPerSegment ?? 2;
+  const activeRecords = spec.activeRecords ?? 1;
+  const refs = shardedRefs(shardCount);
+  const edge = createNodeStateEdge();
+  const header = `${JSON.stringify({ schemaVersion: STATE_SCHEMA_VERSION })}\n`;
+  mkdirSync(root, { recursive: true, mode: 0o700 });
+  writeFileSync(join(root, "header.default.json"), header, { mode: 0o600 });
+  for (const ref of refs) {
+    const directory = shardDirectory(root, ref);
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    writeFileSync(join(directory, "header.default.json"), header, { mode: 0o600 });
+    let sequence = 1;
+    for (let segment = 0; segment < sealedSegments; segment += 1) {
+      const records: StateRecord[] = [];
+      for (let index = 0; index < recordsPerSegment; index += 1) {
+        records.push(shardedRecord(ref, sequence));
+        sequence += 1;
+      }
+      writeFileSync(
+        join(directory, "ledger.default.jsonl"),
+        records.map(serializeRecord).join(""),
+        { mode: 0o600 },
+      );
+      const sealed = sealActiveSegment({
+        edge,
+        storeDirectory: directory,
+        workspaceId: "default",
+        shard: ref,
+        reason: "bound",
+        schemaVersion: STATE_SCHEMA_VERSION,
+      });
+      if (!sealed.sealed) throw new Error(`fixture: seal refused for ${ref}`);
+    }
+    if (activeRecords > 0) {
+      const records: StateRecord[] = [];
+      for (let index = 0; index < activeRecords; index += 1) {
+        records.push(shardedRecord(ref, sequence));
+        sequence += 1;
+      }
+      writeFileSync(
+        join(directory, "ledger.default.jsonl"),
+        records.map(serializeRecord).join(""),
+        { mode: 0o600 },
+      );
+    }
+  }
+  return { root, refs };
+};
+
+const expectShardedProbeEvidence = (
+  store: StateStorePort,
+  recording: ReturnType<typeof probeRecordingEdge>,
+  label: string,
+): {
+  readonly recordCount: number;
+  readonly summary: { readonly opens: number; readonly bytes: number };
+} => {
+  recording.reads.length = 0;
+  recording.writes.length = 0;
+  const probe = store.read({ requiredKeys: [] });
+  expect(probe.ok, `${label}: probe answered`).toBe(true);
+  if (!probe.ok) return { recordCount: 0, summary: { opens: 0, bytes: 0 } };
+  const evidence = probe.value.evidence;
+  expect(evidence.verifiedEmpty, `${label}: verifiedEmpty false when records exist`).toBe(false);
+  expect(Number.isInteger(evidence.recordCount), `${label}: integer recordCount`).toBe(true);
+  expect(evidence.recordCount, `${label}: positive metadata-derived recordCount`).toBeGreaterThan(
+    0,
+  );
+  expect(evidence.atSeq, `${label}: per-shard atSeq present`).toBeDefined();
+  if (evidence.atSeq !== undefined) {
+    const values = Object.values(evidence.atSeq);
+    expect(values.length, `${label}: atSeq names participating shards`).toBeGreaterThan(0);
+    expect(
+      evidence.atSeq[SHARD_TARGET] ?? 0,
+      `${label}: atSeq names the target shard`,
+    ).toBeGreaterThan(0);
+    for (const value of values) {
+      expect(value, `${label}: per-shard count non-negative`).toBeGreaterThanOrEqual(0);
+    }
+    expect(evidence.recordCount, `${label}: recordCount is the sum of per-shard counts`).toBe(
+      values.reduce((total, value) => total + value, 0),
+    );
+  }
+  expect(
+    evidence.verification.every((className) => className === "index"),
+    `${label}: only performed verification classes`,
+  ).toBe(true);
+  expect(evidence.rebuild, `${label}: no rebuild reported`).toBeUndefined();
+  expect(evidence.repair, `${label}: no repair reported`).toBeUndefined();
+  expect(evidence.recovery, `${label}: no recovery reported`).toBeUndefined();
+  expect(evidence.unreadable, `${label}: no unreadable shard`).toBeUndefined();
+  expect(recording.writes, `${label}: probe writes no file`).toEqual([]);
+  expect(
+    recording.reads.filter(
+      (event) => event.path.includes("/archive/") || /\/ledger\.[^/]+\.jsonl$/u.test(event.path),
+    ),
+    `${label}: probe reads no ledger or archive record`,
+  ).toEqual([]);
+  return {
+    recordCount: evidence.recordCount,
+    summary: {
+      opens: recording.reads.length,
+      bytes: recording.reads.reduce((total, event) => total + event.bytes, 0),
+    },
+  };
+};
+
+const assertShardedPerCallMaterialisation = (
+  entries: readonly StateReadTelemetryEntry[],
+  label: string,
+): void => {
+  expect(entries.length, `${label}: read telemetry emitted`).toBeGreaterThan(0);
+  const totalMaterialised = entries.reduce((total, entry) => total + entry.materialisationCount, 0);
+  expect(
+    totalMaterialised,
+    `${label}: addressed shard materialised at most once`,
+  ).toBeLessThanOrEqual(1);
+  for (const entry of entries) {
+    expect(
+      entry.materialisationCount,
+      `${label}: non-negative materialisation count`,
+    ).toBeGreaterThanOrEqual(0);
+    for (const shard of entry.shards) {
+      expect(["memo", "read"], `${label}: source is memo or read`).toContain(shard.source);
+      if (entry.materialisationCount > 0) {
+        expect(shard.shard, `${label}: only the addressed shard materialised`).toBe(SHARD_TARGET);
+      }
+    }
+  }
+  expect(
+    entries.some(
+      (entry) =>
+        entry.materialisationCount === 0 && entry.shards.every((shard) => shard.source !== "read"),
+    ),
+    `${label}: the probe emits zero materialisations and no shard reads`,
+  ).toBe(true);
+};
+
+describe("GH-594 TC-01 sharded empty-key probe, parity and real workflow/brief handlers", () => {
+  test("the probe reads no record and opens no archive segment, keeps evidence semantics and stays invariant when sealed records or shards double", () => {
+    const base = buildShardedFixture("gh594-tc01-base");
+    const doubledSealed = buildShardedFixture("gh594-tc01-sealed-double", { recordsPerSegment: 4 });
+    const doubledShards = buildShardedFixture("gh594-tc01-shards-double", { shardCount: 60 });
+    try {
+      const baseRec = probeRecordingEdge();
+      const baseStore = createStateStore(identityFor(base.root), {
+        driver: baseRec.edge.indexAvailable() ? "sqlite" : "jsonl",
+        edge: baseRec.edge,
+      });
+      const baseProbe = expectShardedProbeEvidence(baseStore, baseRec, "base fixture");
+
+      const sealedRec = probeRecordingEdge();
+      const sealedStore = createStateStore(identityFor(doubledSealed.root), {
+        driver: sealedRec.edge.indexAvailable() ? "sqlite" : "jsonl",
+        edge: sealedRec.edge,
+      });
+      const sealedProbe = expectShardedProbeEvidence(
+        sealedStore,
+        sealedRec,
+        "doubled sealed records",
+      );
+
+      const shardsRec = probeRecordingEdge();
+      const shardsStore = createStateStore(identityFor(doubledShards.root), {
+        driver: shardsRec.edge.indexAvailable() ? "sqlite" : "jsonl",
+        edge: shardsRec.edge,
+      });
+      const shardsProbe = expectShardedProbeEvidence(shardsStore, shardsRec, "doubled shards");
+
+      expect(sealedProbe.summary).toEqual(baseProbe.summary);
+      expect(shardsProbe.summary).toEqual(baseProbe.summary);
+      expect(baseProbe.recordCount).toBeGreaterThan(0);
+
+      const keyPrefix = `phase.transitions:${SHARD_TARGET}`;
+      const keyed = baseStore.readRecords(keyPrefix);
+      const scan = createSingleStateStore(
+        { ...identityFor(base.root), stateDirectory: shardDirectory(base.root, SHARD_TARGET) },
+        { driver: "jsonl", edge: createNodeStateEdge() },
+      ).readRecords(keyPrefix);
+      expect(keyed.ok, "keyed read answered").toBe(true);
+      expect(scan.ok, "verified scan answered").toBe(true);
+      if (keyed.ok && scan.ok) {
+        expect(keyed.value.records).toEqual(scan.value.records);
+        expect(keyed.value.records.length).toBeGreaterThan(0);
+      }
+      const tolerant = readChangeTransitionsTolerant(baseStore, SHARD_TARGET);
+      expect(tolerant.ok, "probe site answered").toBe(true);
+      if (tolerant.ok) {
+        expect(tolerant.value.verifiedEmpty).toBe(false);
+        expect(tolerant.value.present).toBe(true);
+        expect(tolerant.value.transitions.length).toBeGreaterThan(0);
+      }
+
+      const verifiedEmptyRoot = makeShardRoot("gh594-tc01-empty");
+      try {
+        const header = `${JSON.stringify({ schemaVersion: STATE_SCHEMA_VERSION })}\n`;
+        mkdirSync(verifiedEmptyRoot, { recursive: true, mode: 0o700 });
+        writeFileSync(join(verifiedEmptyRoot, "header.default.json"), header, { mode: 0o600 });
+        for (const ref of shardedRefs(30)) {
+          const directory = shardDirectory(verifiedEmptyRoot, ref);
+          mkdirSync(directory, { recursive: true, mode: 0o700 });
+          writeFileSync(join(directory, "header.default.json"), header, { mode: 0o600 });
+        }
+        const emptyRec = probeRecordingEdge();
+        const emptyStore = createStateStore(identityFor(verifiedEmptyRoot), {
+          driver: emptyRec.edge.indexAvailable() ? "sqlite" : "jsonl",
+          edge: emptyRec.edge,
+        });
+        const emptyProbe = emptyStore.read({ requiredKeys: [] });
+        expect(emptyProbe.ok, "verified-empty probe answered").toBe(true);
+        if (emptyProbe.ok) {
+          const evidence = emptyProbe.value.evidence;
+          expect(evidence.verifiedEmpty).toBe(true);
+          expect(evidence.recordCount).toBe(0);
+          expect(evidence.atSeq).toBeDefined();
+          if (evidence.atSeq !== undefined) {
+            for (const value of Object.values(evidence.atSeq)) expect(value).toBe(0);
+          }
+          expect(evidence.verification.every((className) => className === "index")).toBe(true);
+        }
+        expect(emptyRec.writes).toEqual([]);
+        expect(
+          emptyRec.reads.filter(
+            (event) =>
+              event.path.includes("/archive/") || /\/ledger\.[^/]+\.jsonl$/u.test(event.path),
+          ),
+        ).toEqual([]);
+      } finally {
+        removeShardRoot(verifiedEmptyRoot);
+      }
+
+      const repoRoot = process.cwd();
+      for (const path of [
+        "packages/core/src/state/registry.ts",
+        "packages/core/src/provider/parks.ts",
+        "packages/core/src/provider/profile-lifecycle.ts",
+      ]) {
+        expect(readFileSync(join(repoRoot, path), "utf8"), path).toContain(
+          "probe.value.evidence.verifiedEmpty",
+        );
+      }
+      expect(readFileSync(join(repoRoot, "packages/cli/src/edge.ts"), "utf8")).toContain(
+        "verifiedEmpty",
+      );
+    } finally {
+      removeShardRoot(base.root);
+      removeShardRoot(doubledSealed.root);
+      removeShardRoot(doubledShards.root);
+    }
+  });
+
+  test("real workflow status and brief change handlers each materialise the addressed shard at most once over 30 shards and two sealed segments", async () => {
+    const fixture = buildShardedFixture("gh594-tc01-handlers");
+    try {
+      const recording = probeRecordingEdge();
+      const entries: StateReadTelemetryEntry[] = [];
+      const store = createStateStore(identityFor(fixture.root), {
+        driver: recording.edge.indexAvailable() ? "sqlite" : "jsonl",
+        edge: recording.edge,
+        readTelemetry: (entry) => entries.push(entry),
+      });
+      const document = contractDocumentFor(SHARD_TARGET);
+      const counter: ByteCounter = { bytes: 0 };
+
+      entries.length = 0;
+      const workflow = await invokeHandler(
+        createWorkflowCommandDefinition(workflowRuntime(store, document, SHARD_TARGET)),
+        ["status", SHARD_TARGET],
+        counter,
+      );
+      const workflowEntries = [...entries];
+      expect(workflow.result, "workflow status answers data").toHaveProperty("data");
+      expect(workflow.result.error, "workflow status has no error").toBeUndefined();
+      assertShardedPerCallMaterialisation(workflowEntries, "workflow status");
+
+      entries.length = 0;
+      const brief = await invokeHandler(
+        createBriefCommandDefinition({} as never, briefRuntime(store, document, SHARD_TARGET)),
+        ["change", SHARD_TARGET],
+        counter,
+      );
+      const briefEntries = [...entries];
+      expect(brief.result, "brief change answers data").toHaveProperty("data");
+      expect(brief.result.error, "brief change has no error").toBeUndefined();
+      assertShardedPerCallMaterialisation(briefEntries, "brief change");
+    } finally {
+      removeShardRoot(fixture.root);
     }
   });
 });

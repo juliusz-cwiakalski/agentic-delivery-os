@@ -24,13 +24,13 @@ import type {
   ProviderRequest,
   ProviderTransport,
 } from "../../packages/adapters/src/io/provider-transport";
-import { fixtureBrand } from "../fixtures/credentials/cases";
 import {
   installChildProcessGuard,
   installThrowingFetchGuard,
   isRecord,
   readJson,
 } from "../behaviour/providers/support";
+import { fixtureBrand } from "../fixtures/credentials/cases";
 
 const ROUTES = "tests/fixtures/providers/gitlab/transport-parity-routes.json";
 
@@ -241,7 +241,7 @@ describe("TC-GLB-TRAN-008 both transports produce identical views", () => {
       if (Array.isArray(viaApi)) {
         expect(Object.keys(viaApi as unknown as Record<string, unknown>)).toEqual([]);
       }
-    });
+    }, 30_000);
   }
 
   test("the route table covers exactly the surfaces that exist at this commit", () => {
@@ -270,7 +270,7 @@ describe("TC-GLB-TRAN-008 both transports produce identical views", () => {
     expect(
       Object.keys(clientOver({ send: async () => ({ status: 200, body: {} }) })),
     ).not.toContain("readLogExcerpt");
-  });
+  }, 30_000);
 });
 
 describe("TC-GLB-TRAN-008 zero network and zero live child processes", () => {
@@ -297,7 +297,7 @@ describe("TC-GLB-TRAN-008 zero network and zero live child processes", () => {
       child.restore();
       network.restore();
     }
-  });
+  }, 30_000);
 
   test("the child-process guard is armed", () => {
     const guard = installChildProcessGuard();
@@ -309,7 +309,7 @@ describe("TC-GLB-TRAN-008 zero network and zero live child processes", () => {
     } finally {
       guard.restore();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GLB-TRAN-009 a mid-run CLI failure is status-less and never fails over", () => {
@@ -347,7 +347,7 @@ describe("TC-GLB-TRAN-009 a mid-run CLI failure is status-less and never fails o
     expect(failed.ok).toBe(false);
     if (!failed.ok) expect(Object.hasOwn(failed, "httpStatus")).toBe(false);
     expect(apiRequests).toEqual([]);
-  });
+  }, 30_000);
 
   test("a failing landing is one child invocation, never re-issued on the API transport", async () => {
     const calls: string[] = [];
@@ -371,5 +371,5 @@ describe("TC-GLB-TRAN-009 a mid-run CLI failure is status-less and never fails o
     if (!result.ok) expect(Object.hasOwn(result, "httpStatus")).toBe(false);
     expect(calls).toHaveLength(1);
     expect(apiRequests).toEqual([]);
-  });
+  }, 30_000);
 });

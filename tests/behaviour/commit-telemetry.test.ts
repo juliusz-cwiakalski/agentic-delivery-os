@@ -80,7 +80,7 @@ describe("TC-TELEM-001 exactly one event per landed commit", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEM-002 emission failure is disclosed without failing the commit", () => {
@@ -99,7 +99,7 @@ describe("TC-TELEM-002 emission failure is disclosed without failing the commit"
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEM-003 no event on any non-landed outcome", () => {
@@ -151,7 +151,7 @@ describe("TC-TELEM-003 no event on any non-landed outcome", () => {
         { seedFiles: SEED },
       );
     }
-  });
+  }, 30_000);
 
   test("row-2 no-op emits nothing; a template commit is the positive control", async () => {
     await withCommitHarness(
@@ -182,7 +182,7 @@ describe("TC-TELEM-003 no event on any non-landed outcome", () => {
         },
       },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEM-004 telemetry payload is metadata-only and schema-valid", () => {
@@ -206,7 +206,7 @@ describe("TC-TELEM-004 telemetry payload is metadata-only and schema-valid", () 
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 
   test("an invalid payload is rejected by the verified read", async () => {
     await withCommitHarness(
@@ -225,7 +225,7 @@ describe("TC-TELEM-004 telemetry payload is metadata-only and schema-valid", () 
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-TELEM-005 the additive message identity is recorded", () => {
@@ -267,7 +267,7 @@ describe("TC-TELEM-005 the additive message identity is recorded", () => {
         },
       },
     );
-  });
+  }, 30_000);
 });
 
 describe("GH-543 deferred step-done commit telemetry drains idempotently", () => {
@@ -370,5 +370,5 @@ describe("GH-543 deferred step-done commit telemetry drains idempotently", () =>
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });

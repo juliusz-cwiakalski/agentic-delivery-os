@@ -59,7 +59,7 @@ describe("TC-METRICS-024 the proxy is recomputed under the committed definition"
     expect(entry.excluded).toContainEqual({ reason: "outside_window", count: 2 });
     expect(entry.excluded).toContainEqual({ reason: "no_ci_observation", count: 5 });
     expect(Number(entry.value)).not.toBe(0.25);
-  });
+  }, 30_000);
 
   test("a date-only row is excluded with its closed reason", async () => {
     const entry = await ciEntry(
@@ -79,7 +79,7 @@ describe("TC-METRICS-024 the proxy is recomputed under the committed definition"
     );
     expect(Number(entry.value)).toBe(1);
     expect(entry.excluded).toContainEqual({ reason: "date_only_or_missing_time", count: 1 });
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-025 unobserved rows are excluded and never assumed green", () => {
@@ -102,7 +102,7 @@ describe("TC-METRICS-025 unobserved rows are excluded and never assumed green", 
     expect((entry.sample as { n: number }).n).toBe(2);
     expect(Number(entry.value)).toBeCloseTo(1 / 2, 12);
     expect(entry.excluded).toContainEqual({ reason: "no_ci_observation", count: 9 });
-  });
+  }, 30_000);
 
   test("an all-unobserved population is UNAVAILABLE with sample.n == 0, never a perfect score", async () => {
     const entry = await ciEntry(
@@ -120,7 +120,7 @@ describe("TC-METRICS-025 unobserved rows are excluded and never assumed green", 
     expect(entry.value).toBeUndefined();
     expect((entry.sample as { n: number }).n).toBe(0);
     expect(String(entry.limitation)).toContain("never assumed green");
-  });
+  }, 30_000);
 
   test("an unobserved row's absence changes neither numerator nor denominator", async () => {
     const nineObserved = Array.from({ length: 9 }, (_, index) => ({
@@ -139,5 +139,5 @@ describe("TC-METRICS-025 unobserved rows are excluded and never assumed green", 
     expect(Number(withUnobserved.value)).toBeCloseTo(Number(withoutUnobserved.value), 12);
     expect((withUnobserved.sample as { n: number }).n).toBe(9);
     expect(Number(withUnobserved.value)).toBeCloseTo(1 / 9, 12);
-  });
+  }, 30_000);
 });

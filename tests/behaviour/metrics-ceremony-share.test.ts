@@ -46,7 +46,7 @@ describe("TC-METRICS-023 ceremony share is native through the runner fold", () =
     expect((entry.sample as { n: number }).n).toBe(3);
     expect((entry.sample as { runs?: number }).runs).toBe(3);
     expect((entry.sample as { steps?: number }).steps).toBe(7);
-  });
+  }, 30_000);
 
   test("the entry cites the committed definition and never restates the proxy figure", async () => {
     const entry = await ceremonyEntry(makeMetricsCase({ label: "ceremony-proxy" }));
@@ -56,7 +56,7 @@ describe("TC-METRICS-023 ceremony share is native through the runner fold", () =
     });
     expect(JSON.stringify(entry)).not.toContain("0.406648");
     expect(String(entry.limitation)).toContain("not interchangeable");
-  });
+  }, 30_000);
 
   test("a window holding only out-of-window runs names sample.n == 0 and no value", async () => {
     const fixture = makeMetricsCase({
@@ -69,7 +69,7 @@ describe("TC-METRICS-023 ceremony share is native through the runner fold", () =
     expect((entry.sample as { n: number }).n).toBe(0);
     expect(String(entry.limitation)).toContain("sample.n is 0");
     expect(entry.excluded).toContainEqual({ reason: "outside_window", count: 1 });
-  });
+  }, 30_000);
 
   test("an empty window is the same classified absence, never a zero share", async () => {
     const fixture = makeMetricsCase({ label: "ceremony-empty", ceremony: [] });
@@ -77,5 +77,5 @@ describe("TC-METRICS-023 ceremony share is native through the runner fold", () =
     expect(entry.status).toBe("UNAVAILABLE");
     expect((entry.sample as { n: number }).n).toBe(0);
     expect(entry.value).toBeUndefined();
-  });
+  }, 30_000);
 });

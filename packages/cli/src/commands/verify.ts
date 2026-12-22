@@ -16,7 +16,6 @@ import {
   renderVerifyGatesHuman,
 } from "@delivery-os/core";
 import type {
-  BrandIdentity,
   PhaseTransitionRecord,
   PmNotesParseFailure,
   StateFailure,
@@ -185,104 +184,148 @@ const renderHeadHuman = (data: {
     ...(data.remedy === undefined ? [] : [`remedy=${data.remedy}`]),
   ].join("\n") + "\n";
 
-const isGatesReport = (data: unknown): data is VerifyGatesReport =>
-  typeof data === "object" &&
-  data !== null &&
-  !Array.isArray(data) &&
-  (data as { readonly target?: unknown }).target === "gates";
+type QualityGatesFinishedStep = {
+  readonly step: string;
+  readonly verdict: string;
+};
 
-type QualityGatesReportData = {
+type QualityGatesHumanGate = {
+  readonly id: string;
+  readonly verdict: string;
+  readonly reason: string;
+};
+
+type QualityGatesHumanData = {
   readonly target: "gates";
   readonly mode: "quality-gates";
   readonly changeRef: string;
-  readonly summary: {
-    readonly passed: number;
-    readonly failed: number;
-    readonly gates: number;
+  readonly gateSet?: string;
+  readonly boundMs?: number;
+  readonly boundOrigin?: string;
+  readonly elapsedMs?: number;
+  readonly steps?: readonly QualityGatesFinishedStep[];
+  readonly gates?: readonly QualityGatesHumanGate[];
+  readonly summary?: {
+    readonly gates?: number;
+    readonly passed?: number;
+    readonly failed?: number;
   };
-  readonly gates: readonly {
-    readonly id: string;
-    readonly verdict: string;
-    readonly reason: string;
-  }[];
   readonly capsule?: {
     readonly appended?: boolean;
     readonly code?: string;
   };
 };
 
-const isQualityGatesReport = (data: unknown): data is QualityGatesReportData => {
-  if (typeof data !== "object" || data === null || Array.isArray(data)) return false;
-  const record = data as {
-    readonly target?: unknown;
-    readonly mode?: unknown;
-    readonly changeRef?: unknown;
-    readonly summary?: unknown;
-    readonly gates?: unknown;
-    readonly capsule?: unknown;
-  };
-  if (record.target !== "gates" || record.mode !== "quality-gates") return false;
-  if (typeof record.changeRef !== "string") return false;
-  if (record.capsule !== undefined) {
-    if (
-      typeof record.capsule !== "object" ||
-      record.capsule === null ||
-      Array.isArray(record.capsule)
-    ) {
-      return false;
-    }
-    const capsule = record.capsule as {
-      readonly appended?: unknown;
-      readonly code?: unknown;
-    };
-    if (capsule.appended !== undefined && typeof capsule.appended !== "boolean") return false;
-    if (capsule.code !== undefined && typeof capsule.code !== "string") return false;
-  }
-  if (
-    typeof record.summary !== "object" ||
-    record.summary === null ||
-    Array.isArray(record.summary)
-  ) {
-    return false;
-  }
-  const summary = record.summary as {
-    readonly passed?: unknown;
-    readonly failed?: unknown;
-    readonly gates?: unknown;
-  };
-  if (
-    typeof summary.passed !== "number" ||
-    typeof summary.failed !== "number" ||
-    typeof summary.gates !== "number"
-  ) {
-    return false;
-  }
-  if (!Array.isArray(record.gates)) return false;
-  return record.gates.every((gate) => {
-    if (typeof gate !== "object" || gate === null || Array.isArray(gate)) return false;
-    const entry = gate as {
-      readonly id?: unknown;
-      readonly verdict?: unknown;
-      readonly reason?: unknown;
-    };
-    return (
-      typeof entry.id === "string" &&
-      typeof entry.verdict === "string" &&
-      typeof entry.reason === "string"
-    );
-  });
-};
+const isQualityGatesReport = (data: unknown): data is QualityGatesHumanData =>
+  typeof data === "object" &&
+  data !== null &&
+  !Array.isArray(data) &&
+  (data as { readonly target?: unknown }).target === "gates" &&
+  (data as { readonly mode?: unknown }).mode === "quality-gates";
 
-const renderQualityGatesHuman = (report: QualityGatesReportData, brand: BrandIdentity): string => {
-  const headerVerdict = report.summary.failed === 0 ? "pass" : "fail";
-  const header = `${brand.binaryName} verify gates ${report.changeRef}  ${headerVerdict}  ${String(report.summary.passed)}/${String(report.summary.gates)}`;
-  const lines = report.gates.map((gate) => `${gate.id}  ${gate.verdict}  ${gate.reason}`);
+const qualityGatesStepLines = (steps: readonly QualityGatesFinishedStep[]): string[] =>
+  steps.map((entry) => `step=${entry.step} verdict=${entry.verdict}`);
+
+const qualityGatesGateLines = (gates: readonly QualityGatesHumanGate[]): string[] =>
+  gates.map((gate) => `${gate.id}  ${gate.verdict}  reason=${gate.reason}`);
+
+const renderQualityGatesReportHuman = (report: QualityGatesHumanData, brand: string): string => {
+  const failed =
+    report.summary?.gates === undefined ? 0 : report.summary.gates - (report.summary.passed ?? 0);
+  const verdict = failed > 0 ? "fail" : "pass";
+  const total = report.summary?.gates ?? report.gates?.length ?? 0;
+  const passed = report.summary?.passed ?? (verdict === "pass" ? total : 0);
   const capsule =
     report.capsule?.appended === false
       ? [`capsule: not appended (${report.capsule.code ?? "unknown"})`]
       : [];
-  return `${[header, ...lines, ...capsule].join("\n")}\n`;
+  const lines = [
+    `${brand} verify gates ${report.changeRef}  quality-gates  ${verdict}  ${String(passed)}/${String(total)}`,
+    `boundMs=${String(report.boundMs ?? 0)} origin=${report.boundOrigin ?? "default"}`,
+    `elapsedMs=${String(report.elapsedMs ?? 0)}`,
+    ...qualityGatesStepLines(report.steps ?? []),
+    ...qualityGatesGateLines(report.gates ?? []),
+    ...capsule,
+  ];
+  return `${lines.join("\n")}\n`;
 };
+
+const renderQualityGatesHuman = (
+  data: QualityGatesHumanData,
+  brand: { readonly binaryName: string },
+): string => renderQualityGatesReportHuman(data, brand.binaryName);
+
+const renderQualityGatesFailureHuman = (
+  error: unknown,
+  brand: { readonly binaryName: string },
+): string | undefined => {
+  if (typeof error !== "object" || error === null || Array.isArray(error)) return undefined;
+  const record = error as Record<string, unknown>;
+  if (record.code !== "verify.gates.failed") return undefined;
+  const detail = record.detail;
+  if (typeof detail !== "object" || detail === null || Array.isArray(detail)) return undefined;
+  const report = (detail as Record<string, unknown>).report;
+  if (typeof report !== "object" || report === null || Array.isArray(report)) return undefined;
+  const facts = report as Record<string, unknown>;
+  if (
+    typeof facts.boundMs !== "number" ||
+    typeof facts.boundOrigin !== "string" ||
+    typeof facts.elapsedMs !== "number"
+  ) {
+    return undefined;
+  }
+  const steps = Array.isArray(facts.steps)
+    ? facts.steps.filter(
+        (entry): entry is QualityGatesFinishedStep =>
+          typeof entry === "object" &&
+          entry !== null &&
+          !Array.isArray(entry) &&
+          typeof (entry as Record<string, unknown>).step === "string" &&
+          typeof (entry as Record<string, unknown>).verdict === "string",
+      )
+    : [];
+  const gates = Array.isArray(facts.gates)
+    ? facts.gates.filter(
+        (entry): entry is QualityGatesHumanGate =>
+          typeof entry === "object" &&
+          entry !== null &&
+          !Array.isArray(entry) &&
+          typeof (entry as Record<string, unknown>).id === "string" &&
+          typeof (entry as Record<string, unknown>).verdict === "string" &&
+          typeof (entry as Record<string, unknown>).reason === "string",
+      )
+    : [];
+  const timedOut = facts.timedOut === true;
+  const changeRef = typeof facts.changeRef === "string" ? facts.changeRef : undefined;
+  const lines =
+    changeRef !== undefined && gates.length > 0
+      ? [
+          `${brand.binaryName} verify gates ${changeRef}  quality-gates  fail  ${String(
+            gates.filter((gate) => gate.verdict === "pass").length,
+          )}/${String(gates.length)}`,
+          `boundMs=${String(facts.boundMs)} origin=${facts.boundOrigin}`,
+          `elapsedMs=${String(facts.elapsedMs)}`,
+          ...(timedOut ? ["timedOut=true"] : []),
+          ...qualityGatesStepLines(steps),
+          ...qualityGatesGateLines(gates),
+        ]
+      : [
+          "target=gates",
+          "mode=quality-gates",
+          "verdict=fail",
+          `boundMs=${String(facts.boundMs)} origin=${facts.boundOrigin}`,
+          `elapsedMs=${String(facts.elapsedMs)}`,
+          ...(timedOut ? ["timedOut=true"] : []),
+          ...qualityGatesStepLines(steps),
+        ];
+  return `${lines.join("\n")}\n`;
+};
+
+const isGatesReport = (data: unknown): data is VerifyGatesReport =>
+  typeof data === "object" &&
+  data !== null &&
+  !Array.isArray(data) &&
+  (data as { readonly target?: unknown }).target === "gates";
 
 /**
  * Build the one verify command definition. `positionals.max` is two so a third
@@ -330,6 +373,7 @@ export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): Co
                 : isDeployReport(data)
                   ? renderDeployHuman(data, brand)
                   : undefined,
+    humanFailureText: (error, brand) => renderQualityGatesFailureHuman(error, brand),
     handler: (invocation) => {
       const grammar = parseGrammar(invocation.positionals);
       if ("ok" in grammar && grammar.ok === false) {

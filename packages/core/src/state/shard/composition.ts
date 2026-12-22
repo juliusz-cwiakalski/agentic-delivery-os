@@ -43,9 +43,15 @@ import {
   type StateStorePort,
 } from "#contracts";
 import { verifyAuditChain } from "../audit.js";
-import type { StateStoreOptions } from "../index.js";
+import type { StateReadTelemetryEntry, StateStoreOptions } from "../index.js";
 import { resolveDocumentFamily } from "./documents.js";
-import { activeLedgerPath, changesDirectory, shardDirectory } from "./layout.js";
+import {
+  activeLedgerPath,
+  archiveDirectory,
+  changesDirectory,
+  listSealedSegments,
+  shardDirectory,
+} from "./layout.js";
 import {
   changeRefOfRecordLike,
   isChangeShardKind,
@@ -60,6 +66,15 @@ export type SingleStoreFactory = (
   identity: StateStoreIdentity,
   options: StateStoreOptions,
 ) => StateStorePort;
+
+type ShardMemoEntry = {
+  readonly signature: string;
+  readonly records: readonly StateRecord[];
+  readonly evidence: StateReadEvidence;
+};
+
+/** The process-local shard read memo, keyed by root, workspace and shard. */
+const shardMemo = new Map<string, ShardMemoEntry>();
 
 const fail = (code: StateFailureCode, location: StateSafeLocation): StateResult<never> => ({
   ok: false,
@@ -87,6 +102,7 @@ export const createShardedStateStore = (
 ): StateStorePort => {
   const root = identity.stateDirectory;
   const workspaceId = identity.workspaceId;
+  const workspaceSegment = encodeURIComponent(workspaceId);
   const single = new Map<string, StateStorePort>();
   const activeHandles = new Map<StateFenceHandle, HeldFence>();
 
@@ -157,6 +173,134 @@ export const createShardedStateStore = (
 
   const shardNameOf = (directory: string): string =>
     directory === root ? "group" : (directory.split("/").at(-1) ?? directory);
+
+  const memoKeyOf = (directory: string): string =>
+    `${root}\u0000${workspaceId}\u0000${shardNameOf(directory)}`;
+
+  const dropShardMemo = (directory: string): void => {
+    shardMemo.delete(memoKeyOf(directory));
+  };
+
+  const fileStamp = (path: string): string => {
+    if (!options.edge.exists(path)) return "absent";
+    return options.edge.statSignature?.(path) ?? `size:${String(options.edge.byteSize(path))}`;
+  };
+
+  const shardSignature = (directory: string): string => {
+    const archive = archiveDirectory(directory);
+    const names = options.edge.exists(archive)
+      ? [...options.edge.listDirectory(archive)].sort()
+      : [];
+    const parts = [
+      `ledger:${fileStamp(activeLedgerPath(directory, workspaceId))}`,
+      `header:${fileStamp(`${directory}/header.${workspaceSegment}.json`)}`,
+    ];
+    for (const name of names) parts.push(`archive:${name}:${fileStamp(`${archive}/${name}`)}`);
+    return parts.join("|");
+  };
+
+  const recordsWithPrefix = (
+    records: readonly StateRecord[],
+    prefix: string | undefined,
+  ): readonly StateRecord[] =>
+    prefix === undefined ? records : records.filter((record) => record.key.startsWith(prefix));
+
+  const materialiseShard = (
+    directory: string,
+  ): StateResult<{
+    readonly records: readonly StateRecord[];
+    readonly evidence: StateReadEvidence;
+    readonly source: "memo" | "read";
+  }> => {
+    const key = memoKeyOf(directory);
+    const signature = shardSignature(directory);
+    const cached = shardMemo.get(key);
+    if (cached !== undefined && cached.signature === signature) {
+      return {
+        ok: true,
+        value: { records: cached.records, evidence: cached.evidence, source: "memo" },
+      };
+    }
+    const read = storeFor(directory).readRecords();
+    if (!read.ok) return read;
+    shardMemo.set(key, {
+      signature,
+      records: read.value.records,
+      evidence: read.value.evidence,
+    });
+    return {
+      ok: true,
+      value: { records: read.value.records, evidence: read.value.evidence, source: "read" },
+    };
+  };
+
+  const emitReadTelemetry = (
+    sources: readonly {
+      readonly shard: string;
+      readonly source: "memo" | "read";
+      readonly recordCount: number;
+    }[],
+    single: boolean,
+  ): void => {
+    const sink = options.readTelemetry;
+    if (sink === undefined) return;
+    const reported = single ? sources : sources.filter((entry) => entry.recordCount > 0);
+    const entry: StateReadTelemetryEntry = {
+      materialisationCount: reported.filter((source) => source.source === "read").length,
+      shards: reported.map((source) => ({ shard: source.shard, source: source.source })),
+    };
+    try {
+      sink(entry);
+    } catch {
+      // Best effort: a read telemetry failure never changes a read outcome.
+    }
+  };
+
+  const probeShardMetadata = (
+    directory: string,
+  ): { readonly count: number; readonly freshIndex: boolean } => {
+    const segments = listSealedSegments(options.edge, directory);
+    const ledger = activeLedgerPath(directory, workspaceId);
+    const activeBytes = options.edge.exists(ledger) ? options.edge.byteSize(ledger) : 0;
+    if (segments.length === 0 && options.driver === "sqlite") {
+      const indexPath = `${directory}/index.${workspaceSegment}.sqlite`;
+      if (options.edge.exists(indexPath)) {
+        const metadata = options.edge.indexMetadataRead(indexPath);
+        if (
+          metadata !== undefined &&
+          metadata.ledgerBytes === activeBytes &&
+          metadata.schemaVersion === identity.schemaVersion
+        ) {
+          return { count: metadata.recordCount, freshIndex: true };
+        }
+      }
+    }
+    const last = segments[segments.length - 1];
+    return {
+      count: (last === undefined ? 0 : last.to) + (activeBytes > 0 ? 1 : 0),
+      freshIndex: false,
+    };
+  };
+
+  const probeEvidence = (): StateReadEvidence => {
+    const atSeq: Record<string, number> = {};
+    let recordCount = 0;
+    let freshIndex = false;
+    for (const directory of dirForTarget({ kind: "all" })) {
+      const metadata = probeShardMetadata(directory);
+      atSeq[shardNameOf(directory)] = metadata.count;
+      recordCount += metadata.count;
+      if (metadata.freshIndex) freshIndex = true;
+    }
+    const verification: StateReadEvidence["verification"] = freshIndex ? ["index"] : [];
+    return {
+      storePath: activeLedgerPath(root, workspaceId),
+      verification,
+      verifiedEmpty: recordCount === 0,
+      recordCount,
+      atSeq,
+    };
+  };
 
   const atSeqEvidence = (
     parts: readonly { readonly shard: string; readonly evidence: StateReadEvidence }[],
@@ -231,6 +375,7 @@ export const createShardedStateStore = (
     if ("error" in target) return { ok: false, error: target.error };
     const sub = storeFor(directory);
     const appended = sub.append(target.handle, request);
+    dropShardMemo(directory);
     if (target.transient) sub.releaseFence(target.handle);
     return appended;
   };
@@ -326,6 +471,9 @@ export const createShardedStateStore = (
       }
       return { ok: true, value: outcomes };
     } finally {
+      for (const directory of new Set(planned.map((entry) => entry.directory))) {
+        dropShardMemo(directory);
+      }
       for (const transient of transientDirs) {
         const transientHandle = held.dirs.get(transient);
         if (transientHandle !== undefined) {
@@ -477,20 +625,40 @@ export const createShardedStateStore = (
     identity,
 
     read(request: StateReadRequest): StateResult<StateReadOutcome> {
-      if (changeShards().length === 0) return group().read(request);
+      if (changeShards().length === 0) {
+        const read = group().read(request);
+        if (request.requiredKeys.length === 0) emitReadTelemetry([], true);
+        return read;
+      }
+      if (request.requiredKeys.length === 0) {
+        emitReadTelemetry([], true);
+        return { ok: true, value: { values: {}, evidence: probeEvidence() } };
+      }
       const directories = selectDirs(request.requiredKeys);
+      const single = directories.length === 1;
       const values: Record<string, StateJsonValue> = {};
       const parts: { shard: string; evidence: StateReadEvidence }[] = [];
       const records: StateRecord[] = [];
+      const sources: { shard: string; source: "memo" | "read"; recordCount: number }[] = [];
       for (const directory of directories) {
-        const read = storeFor(directory).readRecords();
-        if (!read.ok) return read;
-        parts.push({ shard: shardNameOf(directory), evidence: read.value.evidence });
-        records.push(...read.value.records);
-        for (const record of read.value.records) values[record.key] = record.payload;
+        const materialised = materialiseShard(directory);
+        if (!materialised.ok) {
+          emitReadTelemetry(sources, single);
+          return materialised;
+        }
+        const shard = shardNameOf(directory);
+        parts.push({ shard, evidence: materialised.value.evidence });
+        sources.push({
+          shard,
+          source: materialised.value.source,
+          recordCount: materialised.value.evidence.recordCount,
+        });
+        records.push(...materialised.value.records);
+        for (const record of materialised.value.records) values[record.key] = record.payload;
       }
       const missing = request.requiredKeys.filter((key) => !Object.hasOwn(values, key));
       if (missing.length > 0) {
+        emitReadTelemetry(sources, single);
         return fail("state.keys.missing", {
           path: activeLedgerPath(root, workspaceId),
           record: records.length,
@@ -499,6 +667,7 @@ export const createShardedStateStore = (
       }
       const picked: Record<string, StateJsonValue> = {};
       for (const key of request.requiredKeys) picked[key] = values[key] as StateJsonValue;
+      emitReadTelemetry(sources, single);
       return {
         ok: true,
         value: { values: picked, evidence: atSeqEvidence(parts, records) },
@@ -512,20 +681,51 @@ export const createShardedStateStore = (
       const target = prefix === undefined ? { kind: "all" as const } : routeReadPrefixOf(prefix);
       const directories = dirsForRead(target);
       if (directories.length === 1) {
-        return storeFor(directories[0] as string).readRecords(prefix);
+        const directory = directories[0] as string;
+        const materialised = materialiseShard(directory);
+        if (!materialised.ok) {
+          emitReadTelemetry([], true);
+          return materialised;
+        }
+        emitReadTelemetry(
+          [
+            {
+              shard: shardNameOf(directory),
+              source: materialised.value.source,
+              recordCount: materialised.value.evidence.recordCount,
+            },
+          ],
+          true,
+        );
+        return {
+          ok: true,
+          value: {
+            records: recordsWithPrefix(materialised.value.records, prefix),
+            evidence: materialised.value.evidence,
+          },
+        };
       }
       const records: StateRecord[] = [];
       const parts: { shard: string; evidence: StateReadEvidence }[] = [];
       const unreadable: { shard: string; code: string }[] = [];
+      const sources: { shard: string; source: "memo" | "read"; recordCount: number }[] = [];
       for (const directory of directories) {
-        const read = storeFor(directory).readRecords(prefix);
-        if (!read.ok) {
-          unreadable.push({ shard: shardNameOf(directory), code: read.error.code });
+        const materialised = materialiseShard(directory);
+        if (!materialised.ok) {
+          unreadable.push({ shard: shardNameOf(directory), code: materialised.error.code });
+          sources.push({ shard: shardNameOf(directory), source: "read", recordCount: 0 });
           continue;
         }
-        parts.push({ shard: shardNameOf(directory), evidence: read.value.evidence });
-        records.push(...read.value.records);
+        const shard = shardNameOf(directory);
+        parts.push({ shard, evidence: materialised.value.evidence });
+        sources.push({
+          shard,
+          source: materialised.value.source,
+          recordCount: materialised.value.evidence.recordCount,
+        });
+        records.push(...recordsWithPrefix(materialised.value.records, prefix));
       }
+      emitReadTelemetry(sources, false);
       return {
         ok: true,
         value: { records, evidence: atSeqEvidence(parts, records, unreadable) },
@@ -572,6 +772,7 @@ export const createShardedStateStore = (
       if ("error" in target) return { ok: false, error: target.error };
       const sub = storeFor(directory);
       const replaced = sub.replaceDocument(target.handle, request);
+      dropShardMemo(directory);
       if (target.transient) sub.releaseFence(target.handle);
       return replaced;
     },
@@ -644,7 +845,9 @@ export const createShardedStateStore = (
     },
 
     repairTornTail(): StateResult<StateRepairOutcome> {
-      return group().repairTornTail();
+      const repaired = group().repairTornTail();
+      if (repaired.ok) dropShardMemo(root);
+      return repaired;
     },
 
     salvage(handle: StateFenceHandle): StateResult<StateSalvageOutcome> {
@@ -660,10 +863,13 @@ export const createShardedStateStore = (
         if ("error" in target) return { ok: false, error: target.error };
         const sub = storeFor(directory);
         const salvaged = sub.salvage(target.handle);
+        dropShardMemo(directory);
         if (target.transient) sub.releaseFence(target.handle);
         return salvaged;
       }
-      return storeFor(directory).salvage(subHandle);
+      const salvaged = storeFor(directory).salvage(subHandle);
+      dropShardMemo(directory);
+      return salvaged;
     },
 
     /**

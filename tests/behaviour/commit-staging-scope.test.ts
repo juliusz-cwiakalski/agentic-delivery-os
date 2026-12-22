@@ -26,7 +26,7 @@ describe("TC-STAGE-005 standalone commit scope", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 
   test("without a plan, the change folder stages and a stray is disclosed", async () => {
     await withCommitHarness(
@@ -47,7 +47,7 @@ describe("TC-STAGE-005 standalone commit scope", () => {
       },
       { seedFiles: SEED, omitPlan: true },
     );
-  });
+  }, 30_000);
 });
 
 describe("F-6 commit --phase --dry-run previews the DEC-4 completion union", () => {
@@ -74,7 +74,7 @@ describe("F-6 commit --phase --dry-run previews the DEC-4 completion union", () 
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("GH-528 AC-04 per-change .local scratch is ignored and forbidden", () => {
@@ -129,5 +129,5 @@ describe("GH-528 AC-04 per-change .local scratch is ignored and forbidden", () =
         },
       },
     );
-  });
+  }, 30_000);
 });

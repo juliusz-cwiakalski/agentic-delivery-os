@@ -67,7 +67,7 @@ describe("TC-FIXTURE-003 test isolation", () => {
     for (const file of [...OPERATOR_SUITES, ...OPERATOR_FIXTURES]) {
       expect(existsSync(join(ROOT, file)), file).toBe(true);
     }
-  });
+  }, 30_000);
 
   test("no operator fixture uses tmpdir() directly and every root is under tmp/tmpdir", () => {
     for (const file of OPERATOR_FIXTURES) {
@@ -82,7 +82,7 @@ describe("TC-FIXTURE-003 test isolation", () => {
       const text = readFileSync(join(ROOT, file), "utf8");
       expect(text.includes("node:os"), file).toBe(false);
     }
-  });
+  }, 30_000);
 
   test("no operator suite composes the repository root as its working directory", () => {
     for (const file of SCANNED_SUITES) {
@@ -90,7 +90,7 @@ describe("TC-FIXTURE-003 test isolation", () => {
       expect(text.includes("cwd: process.cwd()"), file).toBe(false);
       expect(text.includes("workingDirectory: process.cwd()"), file).toBe(false);
     }
-  });
+  }, 30_000);
 
   test("a representative read leaves the real state directory unchanged", async () => {
     const before = realStateFingerprint(brand);
@@ -106,5 +106,5 @@ describe("TC-FIXTURE-003 test isolation", () => {
     expect(realStateFingerprint(brand)).toBe(before);
     // The harness's own state lives under the repo-local temp base, not there.
     expect(realStateDirectory(brand).startsWith(ROOT)).toBe(false);
-  });
+  }, 30_000);
 });

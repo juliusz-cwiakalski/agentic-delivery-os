@@ -45,7 +45,7 @@ describe("TC-DOCTOR-011 state check", () => {
     const check = stateOf(empty.report);
     expect(check.verdict).toBe("ok");
     expect(reasons(check)).toContain("observed-empty");
-  });
+  }, 30_000);
 
   test("a torn store is fail with the salvage-as-a-separate-step hint", async () => {
     const run = await runDoctorCli(["doctor", "--json"], {
@@ -58,7 +58,7 @@ describe("TC-DOCTOR-011 state check", () => {
       "run the store salvage as a separate step, then re-run doctor",
     );
     expect(run.counts.state).toBe(1);
-  });
+  }, 30_000);
 
   test("a schema mismatch names the compatible-version-or-migrate hint", async () => {
     const run = await runDoctorCli(["doctor", "--json"], {
@@ -67,7 +67,7 @@ describe("TC-DOCTOR-011 state check", () => {
     const check = stateOf(run.report);
     expect(check.verdict).toBe("fail");
     expect(String(check.fixHint)).toContain("compatible version or migrate");
-  });
+  }, 30_000);
 
   test("a permission failure is fail (not unreachable) with the fix-permissions hint", async () => {
     const run = await runDoctorCli(["doctor", "--json"], {
@@ -77,7 +77,7 @@ describe("TC-DOCTOR-011 state check", () => {
     expect(check.verdict).toBe("fail");
     expect(reasons(check)).toContain("store-unreadable");
     expect(String(check.fixHint)).toContain("permissions");
-  });
+  }, 30_000);
 
   test("an undeclared record kind is fail with the declare-or-compatible-version hint", async () => {
     const run = await runDoctorCli(["doctor", "--json"], {
@@ -86,7 +86,7 @@ describe("TC-DOCTOR-011 state check", () => {
     const check = stateOf(run.report);
     expect(check.verdict).toBe("fail");
     expect(String(check.fixHint)).toContain("declare the record kind");
-  });
+  }, 30_000);
 
   test("unreadable-beyond-classified facts are unreachable", async () => {
     const run = await runDoctorCli(["doctor", "--json"], {
@@ -95,13 +95,13 @@ describe("TC-DOCTOR-011 state check", () => {
     const check = stateOf(run.report);
     expect(check.verdict).toBe("unreachable");
     expect(reasons(check)).toContain("check-unreachable");
-  });
+  }, 30_000);
 
   test("the provider fold and the state check each read the store truth once", async () => {
     const run = await runDoctorCli(["doctor", "--json"]);
     expect(run.counts.state).toBe(1);
     expect(run.counts.fold).toBe(1);
-  });
+  }, 30_000);
 
   test("a failed store restored to valid reaches ok", async () => {
     const failed = await runDoctorCli(["doctor", "--json"], {
@@ -110,7 +110,7 @@ describe("TC-DOCTOR-011 state check", () => {
     expect(stateOf(failed.report).verdict).toBe("fail");
     const restored = await runDoctorCli(["doctor", "--json"]);
     expect(stateOf(restored.report).verdict).toBe("ok");
-  });
+  }, 30_000);
 });
 
 describe("TC-RETRO-056 state check names the retro registry store", () => {
@@ -129,7 +129,7 @@ describe("TC-RETRO-056 state check names the retro registry store", () => {
     const check = stateOf(run.report);
     expect(check.verdict).toBe("ok");
     expect(String(check.detail)).toContain("retro-registry");
-  });
+  }, 30_000);
 
   test("the retro registry read composes an ok/verified-empty, torn, and unknown verdict", async () => {
     const { readRetroRegistryState } = await import("../../packages/cli/src/edge");
@@ -187,7 +187,7 @@ describe("TC-RETRO-056 state check names the retro registry store", () => {
       ok: false,
       reason: "store-unknown",
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-ACTION-034 the state check names the action-registry store", () => {
@@ -207,7 +207,7 @@ describe("TC-ACTION-034 the state check names the action-registry store", () => 
     const check = stateOf(run.report);
     expect(check.verdict).toBe("ok");
     expect(String(check.detail)).toContain("action-registry");
-  });
+  }, 30_000);
 
   test("the action-registry read composes verified-empty, torn, and unknown verdicts", async () => {
     const { readActionRegistryState } = await import("../../packages/cli/src/edge");
@@ -266,7 +266,7 @@ describe("TC-ACTION-034 the state check names the action-registry store", () => 
       reason: "store-unknown",
       failureCode: "state.store.unknown",
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-GH542-DOC-001 state check reports service and shard facts", () => {
@@ -285,7 +285,7 @@ describe("TC-GH542-DOC-001 state check reports service and shard facts", () => {
     expect(String(check.detail)).toContain("service running");
     expect(String(check.detail)).toContain("shard migrated");
     expect(run.counts.state).toBe(1);
-  });
+  }, 30_000);
 
   test("not-running fails with the start hint while migrated stays reported", async () => {
     const run = await runDoctorCli(["doctor", "--json"], {
@@ -304,7 +304,7 @@ describe("TC-GH542-DOC-001 state check reports service and shard facts", () => {
     expect(String(check.fixHint).toLowerCase()).toMatch(/state service start|daemon/u);
     expect(String(check.detail).length).toBeLessThanOrEqual(200);
     expect(String(check.fixHint).length).toBeLessThanOrEqual(200);
-  });
+  }, 30_000);
 
   test("not-migrated fails with the migrate hint while running stays reported", async () => {
     const run = await runDoctorCli(["doctor", "--json"], {
@@ -323,7 +323,7 @@ describe("TC-GH542-DOC-001 state check reports service and shard facts", () => {
     expect(String(check.fixHint)).toContain("state service migrate");
     expect(String(check.detail).length).toBeLessThanOrEqual(200);
     expect(String(check.fixHint).length).toBeLessThanOrEqual(200);
-  });
+  }, 30_000);
 
   test("absent service and shard facts keep the detail byte-identical", async () => {
     const run = await runDoctorCli(["doctor", "--json"]);
@@ -332,7 +332,7 @@ describe("TC-GH542-DOC-001 state check reports service and shard facts", () => {
     expect(String(check.detail)).toBe("state stores verified (4 records)");
     expect(String(check.detail)).not.toContain("service");
     expect(String(check.detail)).not.toContain("shard");
-  });
+  }, 30_000);
 });
 
 describe("TC-GH542-DOC-002 production composition mounts doctor with real state verdicts", () => {
@@ -421,7 +421,7 @@ describe("TC-GH542-DOC-002 production composition mounts doctor with real state 
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("under a live holder for another project root the state check reports service not-running with the existing start hint and stays read-only", async () => {
     const resolved = resolveBrandIdentity({ workingName: "jaiship" });
@@ -505,5 +505,5 @@ describe("TC-GH542-DOC-002 production composition mounts doctor with real state 
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

@@ -55,9 +55,9 @@ describe("PH-05 the out-of-scope behaviours are untouched", () => {
   });
 
   test("the delivered record-kind set is still exactly 62 and the schema version is unchanged", () => {
-    expect(STATE_ROUTED_KIND_COUNT).toBe(63);
-    expect(STATE_ROUTED_KINDS).toHaveLength(63);
-    expect(STATE_CHANGE_SHARD_KINDS).toHaveLength(15);
+    expect(STATE_ROUTED_KIND_COUNT).toBe(64);
+    expect(STATE_ROUTED_KINDS).toHaveLength(64);
+    expect(STATE_CHANGE_SHARD_KINDS).toHaveLength(16);
     expect(STATE_GROUP_SHARD_KINDS).toHaveLength(46);
     expect(STATE_SHARD_LOCAL_KINDS).toEqual(["state.salvage"]);
     expect(STATE_GROUP_DOCUMENTS).toEqual([
@@ -82,7 +82,7 @@ describe("PH-05 the out-of-scope behaviours are untouched", () => {
     }
     // The async intent is the delivered kind under its own key prefix, so the
     // routed kind count is unchanged while the intent follows its change ref.
-    expect(STATE_ROUTED_KIND_COUNT).toBe(63);
+    expect(STATE_ROUTED_KIND_COUNT).toBe(64);
     expect(STATE_ROUTED_KINDS).toContain("outbox.effect");
     const asyncIntent = routeRecord({
       kind: "outbox.effect",

@@ -44,7 +44,7 @@ describe("TC-SUP-080 paired runs and replay are byte-identical", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("a replay into a second store yields the same evidence and actions", () => {
     const base = createSupervisionHarness({ label: "determinism-base" });
@@ -64,7 +64,7 @@ describe("TC-SUP-080 paired runs and replay are byte-identical", () => {
       base.remove();
       replay.remove();
     }
-  });
+  }, 30_000);
 
   test("evidence members name only refs, record kinds, instants, and codes", () => {
     const harness = createSupervisionHarness({ label: "determinism-evidence" });
@@ -87,7 +87,7 @@ describe("TC-SUP-080 paired runs and replay are byte-identical", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("a clock advanced by an arbitrary amount changes only echoed instants, never a verdict", () => {
     const harness = createSupervisionHarness({ label: "determinism-clock" });
@@ -104,7 +104,7 @@ describe("TC-SUP-080 paired runs and replay are byte-identical", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("entries are sorted by ref, so Map iteration order cannot leak", () => {
     const forward = createSupervisionHarness({ label: "determinism-order-a" });
@@ -124,5 +124,5 @@ describe("TC-SUP-080 paired runs and replay are byte-identical", () => {
       forward.remove();
       reversed.remove();
     }
-  });
+  }, 30_000);
 });

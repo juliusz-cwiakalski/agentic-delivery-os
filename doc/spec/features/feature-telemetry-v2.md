@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-TELEMETRY-V2
 status: Current
 created: 2026-11-13
-last_updated: 2026-12-19
+last_updated: 2026-12-21
 owners: ["engineering"]
 service: delivery-os
 summary: "Harness telemetry v2: per-step token, calls, and cost ingest beside the delivered opencode JSONL drain with present-zero distinguished from omitted, five-dimension attribution joined from session economics and command-audit identity, one bounded read-only per-session totals query at stream close captured as a harness.telemetry.baseline record, schema-versioned additive step and baseline record families under delivery.telemetry.storage.v1 with re-read migration, classified damage, linear growth, the captured delivery.harness.telemetry.v1 row's additive seat, resolved-model, store-sourced duration, and observed-axis-absence members over the observed store contract, the stream-ingest/closeout-capture/combined reading bases with the declared session-dedup combination rule, the storage identity the peak-pause window-scoped zero-spend evidence counts over, the metrics report's dispatch and burn-rate reads over the same families, aggregates-only privacy, the separate trigger-only host-local JSONL lifecycle compaction telemetry (`delivery.compaction.telemetry.v1`) at `<state root>/compaction-telemetry/<REF>/compaction-telemetry.jsonl` outside the state record kinds and capsule events, and the host-local step done command telemetry (`delivery.command.telemetry.v1`) at `<projectStateRoot>/command-telemetry/<changeRef>/command-telemetry.jsonl` with its eight-part duration split, declared bounds and breaches."
 links:
-  related_changes: ["GH-291", "GH-294", "GH-299", "GH-335", "GH-381", "GH-384", "GH-532", "GH-543", "GH-584", "GH-616"]
+  related_changes: ["GH-291", "GH-294", "GH-299", "GH-335", "GH-381", "GH-384", "GH-532", "GH-543", "GH-584", "GH-616", "GH-556"]
   related_decisions: ["ADR-0003", "ADR-0008", "TDR-0004", "TDR-0016", "TDR-0040", "TDR-0043"]
   contracts:
     - "packages/core/src/contracts/telemetry.ts"
@@ -181,7 +181,8 @@ The metrics report is the second declared consumer: its `dispatch` block reads t
 
 ## 6. Privacy and boundaries
 
-- Records carry aggregate counts, identity references, and time windows only: no prompt text, message body, transcript, diff, tool output, or credential material. The delivered redaction chokepoint composes unchanged.
+- Records carry aggregate counts, identity references, and time windows only. Repository-relative paths are identity references: context-trace summary records carry paths, counts, and structural line sizes only (plus tool names and tracker refs), with no content, command text, tool output, prompt text, message body, transcript, diff, or credential material. The delivered redaction chokepoint composes unchanged, and production redacts every context-trace draft payload ref with the registered-secret transform.
+- Context-trace extraction is read-only over held root session trees including harness-spawned delegate child sessions and performs no session resume, steer, spawn, or content projection; outside-declared-directories paths are stored by class alone with the path omitted.
 - Ingest runs on the composition edge only, beside the delivered adapter drain. It adds no process primitive, spawn/kill capability, environment-variable handling, blocking work, or network call.
 - The spend read path performs zero harness-store queries; baseline records are capture-time only.
 
@@ -194,6 +195,7 @@ The metrics report is the second declared consumer: its `dispatch` block reads t
 | Reading bases | `telemetry-foreign-ref-skip` | The multi-ref classification matrix (TC-TELEMETRY-040..056) over every per-ref telemetry read — the families projection, the steps read, and the baseline idempotency pre/post reads through the real delivered helper: well-formed foreign family keys skipped without kind or payload inspection, bare-prefix malformed keys tearing at their own position in both families, requested-ref kind-mismatch and payload tears preserved at exact locations, idempotency preserved with pre-existing records byte-identical, the single-verified-pass bound at ledger scale with no added store read, single-ref golden equality, and the golden-before-fix regression named for the GH-381 review advisory, joined by the spend fold. |
 | Timing and basis | `telemetry-timing`, `spend-v2-fold-basis` | Delivered-record durations, stall and restart joins, S-01..S-09 basis cells. |
 | Cross-cutting | `telemetry-disclosure`, `telemetry-determinism`, `telemetry-privacy`, `telemetry-audit-compose`, `telemetry-hermetic`, `telemetry-mutants` | Disclosure, determinism, privacy, audit composition, offline posture, and the disabling honesty mutants. |
+| Context trace extraction | `harness-telemetry-opencode`, `harness-telemetry-claude` | The declared read/write/search/shell grammars, session-tree discovery of delegate child sessions, observed agent/model propagation, unclassified shell commands, and `no-tool-source` absence. |
 | Contract | `telemetry-contract`, `telemetry-imports`, `content-inventory` | Declared constants, brand neutrality, boundary confinement, inventory registration. |
 
 ## 8. Related
@@ -201,7 +203,8 @@ The metrics report is the second declared consumer: its `dispatch` block reads t
 - [Spend Read Side](feature-spend.md) — the fold, breakdowns, timing summaries, window-scoped zero-spend evidence, and reconciliation disclosure over these records.
 - [Metrics Report and Burn-Rate Alarms](feature-metrics.md) — the per-dispatch block and the windowed burn-rate evaluation over these records.
 - [Provider Peak Pausing](feature-peak-pausing.md) — the peak-pause consumer of the window-scoped evidence.
-- [Harness Adapters](feature-harness-adapters.md) — the delivered port surface, the streaming drain, and the closeout capture path.
+- [Harness Adapters](feature-harness-adapters.md) — the delivered port surface, the streaming drain, the closeout capture path, and the context-trace extractors.
+- [Retro Evidence Pipeline](feature-retro-pipeline.md) — the additive read-only context-trace evidence source and per-role context report over these bounded summaries.
 - [Session Lifecycle Economics](feature-session-lifecycle-economics.md) — the run and session identity the attribution joins.
 - [State Layer](feature-state-layer.md) — the record kind, fencing, verification, and classified damage identities.
 - [Workflow Family](feature-workflow-family.md) — the `step done` command and its admission, verify evidence, command telemetry and two-batch commit closure.

@@ -58,12 +58,15 @@ import {
   type PhaseTransitionRecord,
   type PlanMemberDeclaration,
   type PmNotesParseFailure,
+  QUALITY_GATES_BOUND_CONFIG_KEY,
   QUALITY_GATES_GATE_SET,
   QUALITY_GATES_PAYLOAD_CAP_BYTES,
+  QUALITY_GATES_TIMEOUT_MS,
   type ReviewObservation,
   type StateFailure,
   VERIFY_GATES_CI_RUN_LIMIT,
   VERIFY_GATES_MAX_MEMBERS,
+  VERIFY_GATES_MAX_NAME_CHARS,
   VERIFY_GATES_OPEN_PR_LIMIT,
   VERIFY_GATES_SCHEMA_VERSION,
   type VerifyGatesQualityEvidenceEvaluation,
@@ -120,6 +123,12 @@ export type VerifyGatesMemberRuntime = {
   readonly readReviewObservations?: (changeRef: string) => readonly ReviewObservation[];
 };
 
+/** One finished declared aggregate step and its verdict (GH-614 API-2). */
+export type VerifyGatesFinishedStep = {
+  readonly step: string;
+  readonly verdict: "pass" | "fail";
+};
+
 /** The resolved aggregate quality command the lifecycle recorder runs once. */
 export type VerifyGatesAggregateCommand =
   | {
@@ -127,6 +136,8 @@ export type VerifyGatesAggregateCommand =
       readonly file: string;
       readonly args: readonly string[];
       readonly cwd: string;
+      /** The declared ordered `scripts.check` steps when derivable (GH-614). */
+      readonly steps?: readonly string[];
     }
   | { readonly ok: false; readonly code: string; readonly detail?: string };
 
@@ -136,6 +147,33 @@ export type VerifyGatesAggregateRun = {
   readonly stderr: string;
   readonly status: number;
   readonly timedOut: boolean;
+  /** Finished declared steps in execution order (GH-614 API-2). */
+  readonly finishedSteps?: readonly VerifyGatesFinishedStep[];
+};
+
+/** The resolved quality-gates bound or its classified refusal (GH-614 API-2). */
+export type VerifyGatesBoundRead =
+  | {
+      readonly ok: true;
+      readonly boundMs: number;
+      readonly origin: "configured" | "adaptive" | "default";
+    }
+  | {
+      readonly ok: false;
+      readonly code: string;
+      readonly detail?: string;
+      readonly field?: string;
+    };
+
+/** The largest timeout a Node/Bun timer can represent without overflowing (2^31 - 1). */
+const QUALITY_GATES_MAX_TIMER_MS = 2_147_483_647;
+
+/** One completed quality-gates run record supplied to the host-local store. */
+export type VerifyGatesQualityRunRecord = {
+  readonly changeRef: string;
+  readonly elapsedMs: number;
+  readonly timedOut: boolean;
+  readonly verdict: "pass" | "fail";
 };
 
 /**
@@ -148,11 +186,25 @@ export type VerifyGatesAggregateRun = {
  */
 export type VerifyGatesQualityRuntime = {
   readonly readAggregateCommand: () => VerifyGatesAggregateCommand;
-  readonly runAggregate: (command: {
-    readonly file: string;
-    readonly args: readonly string[];
-    readonly cwd: string;
-  }) => Promise<VerifyGatesAggregateRun>;
+  readonly runAggregate: (
+    command: {
+      readonly file: string;
+      readonly args: readonly string[];
+      readonly cwd: string;
+      readonly steps?: readonly string[];
+    },
+    options: { readonly timeoutMs: number },
+  ) => Promise<VerifyGatesAggregateRun>;
+  /**
+   * The resolved aggregate bound (GH-614 API-2). Absent keeps the delivered
+   * 3_600_000 ms floor with origin default.
+   */
+  readonly readBound?: () => VerifyGatesBoundRead;
+  /**
+   * The non-gating host-local run-record append point (GH-614 DEC-02). A throw
+   * never changes the gate verdict.
+   */
+  readonly recordRun?: (record: VerifyGatesQualityRunRecord) => void;
   readonly readLocalSuites: () => readonly string[];
   readonly readHeadSha: () => Promise<string | undefined>;
   /** The non-gating `gate.outcome` append point; absent appends no event. */
@@ -277,7 +329,7 @@ export type VerifyGatesCommandRuntime = {
     readonly changeRef: string;
     readonly headSha: string;
     readonly overall: string;
-  }) => Promise<void> | void;
+  }) => Promise<readonly string[] | void> | readonly string[] | void;
 };
 
 const SHARED_GATE_REASON = "shared: see first gate";
@@ -285,14 +337,27 @@ const SHARED_GATE_REASON = "shared: see first gate";
 const utf8JsonBytes = (value: unknown): number =>
   new TextEncoder().encode(JSON.stringify(value)).length;
 
+/** Clamp finished step labels to the declared name bound and normalize verdicts. */
+const boundedFinishedSteps = (
+  steps: readonly VerifyGatesFinishedStep[] | undefined,
+): readonly VerifyGatesFinishedStep[] =>
+  (steps ?? []).map((entry) => ({
+    step:
+      entry.step.length > VERIFY_GATES_MAX_NAME_CHARS
+        ? entry.step.slice(0, VERIFY_GATES_MAX_NAME_CHARS)
+        : entry.step,
+    verdict: entry.verdict === "pass" ? "pass" : "fail",
+  }));
+
 /**
  * Bound a `gate.outcome` payload under the capsule event cap while keeping
- * `gateSet`, `headSha`, one entry per gate with its id and verdict, and the
- * detailed reason text (including cited evidence references) at least once.
- * When repeating the same detailed reason per gate would breach the cap, the
- * first gate carries the detailed reason and the remaining gates share a
- * marker; when even one copy is too large, the first reason is truncated to
- * fit the cap. A payload already within the cap is returned unchanged.
+ * `gateSet`, `headSha`, one entry per gate with its id and verdict, and
+ * `elapsedMs`. When repeating the same detailed reason per gate would breach
+ * the cap, the first gate carries the detailed reason and the remaining gates
+ * share a marker; when even one copy is too large, the first reason is
+ * truncated, then the remaining reasons are spent. If the finished step entries
+ * still breach the cap, steps are dropped from the end to the longest prefix
+ * that fits. A payload already within the cap is returned unchanged.
  */
 const boundedGatePayload = (input: {
   readonly gateSet: string;
@@ -302,20 +367,28 @@ const boundedGatePayload = (input: {
     readonly verdict: string;
     readonly reason: string;
   }[];
+  readonly elapsedMs?: number;
+  readonly steps?: readonly VerifyGatesFinishedStep[];
   readonly waitSeconds?: number;
 }): {
   readonly gateSet: string;
   readonly headSha: string;
   readonly gates: readonly Readonly<Record<string, unknown>>[];
+  readonly elapsedMs?: number;
+  readonly steps?: readonly VerifyGatesFinishedStep[];
   readonly waitSeconds?: number;
 } => {
   const gateList = input.gates;
+  const normalizedSteps = input.steps === undefined ? undefined : boundedFinishedSteps(input.steps);
   const payloadOf = (
     reasons: readonly string[],
+    steps: readonly VerifyGatesFinishedStep[] | undefined = normalizedSteps,
   ): {
     readonly gateSet: string;
     readonly headSha: string;
     readonly gates: readonly Readonly<Record<string, unknown>>[];
+    readonly elapsedMs?: number;
+    readonly steps?: readonly VerifyGatesFinishedStep[];
     readonly waitSeconds?: number;
   } => ({
     gateSet: input.gateSet,
@@ -325,22 +398,47 @@ const boundedGatePayload = (input: {
       verdict: gate.verdict,
       reason: reasons[index] ?? "",
     })),
+    ...(input.elapsedMs === undefined ? {} : { elapsedMs: input.elapsedMs }),
+    ...(normalizedSteps === undefined || steps === undefined ? {} : { steps }),
     ...(input.waitSeconds === undefined ? {} : { waitSeconds: input.waitSeconds }),
   });
+  const fits = (payload: ReturnType<typeof payloadOf>): boolean =>
+    utf8JsonBytes(payload) <= CAPSULE_MAX_EVENT_PAYLOAD_BYTES;
   const full = payloadOf(gateList.map((gate) => gate.reason));
-  if (utf8JsonBytes(full) <= CAPSULE_MAX_EVENT_PAYLOAD_BYTES) return full;
+  if (fits(full)) return full;
   const reasonsWithShared = (firstReason: string): readonly string[] =>
     gateList.map((_, index) => (index === 0 ? firstReason : SHARED_GATE_REASON));
   const firstReason = gateList[0]?.reason ?? "";
   const shared = payloadOf(reasonsWithShared(firstReason));
-  if (utf8JsonBytes(shared) <= CAPSULE_MAX_EVENT_PAYLOAD_BYTES) return shared;
+  if (fits(shared)) return shared;
+  const emptyReasons = gateList.map(() => "");
+  const noFirstReason = payloadOf(reasonsWithShared(""));
+  if (fits(noFirstReason)) {
+    let low = 0;
+    let high = firstReason.length - 1;
+    let best = noFirstReason;
+    while (low <= high) {
+      const mid = Math.floor((low + high) / 2);
+      const candidate = payloadOf(reasonsWithShared(firstReason.slice(0, mid)));
+      if (fits(candidate)) {
+        best = candidate;
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return best;
+  }
+  const reasonsSpent = payloadOf(emptyReasons);
+  if (fits(reasonsSpent)) return reasonsSpent;
+  if (normalizedSteps === undefined || normalizedSteps.length === 0) return reasonsSpent;
   let low = 0;
-  let high = firstReason.length;
-  let best = payloadOf(reasonsWithShared(""));
+  let high = normalizedSteps.length - 1;
+  let best = payloadOf(emptyReasons, []);
   while (low <= high) {
     const mid = Math.floor((low + high) / 2);
-    const candidate = payloadOf(reasonsWithShared(firstReason.slice(0, mid)));
-    if (utf8JsonBytes(candidate) <= CAPSULE_MAX_EVENT_PAYLOAD_BYTES) {
+    const candidate = payloadOf(emptyReasons, normalizedSteps.slice(0, mid));
+    if (fits(candidate)) {
       best = candidate;
       low = mid + 1;
     } else {
@@ -362,6 +460,8 @@ const appendGateCapsule = (
       readonly verdict: string;
       readonly reason: string;
     }[];
+    readonly elapsedMs?: number;
+    readonly steps?: readonly VerifyGatesFinishedStep[];
     /** The recorder's per-verdict key; absent keeps the shared merge-path key. */
     readonly eventKey?: string;
     /** The lifecycle recorder's wait rounded to whole seconds (GH-582). */
@@ -381,6 +481,8 @@ const appendGateCapsule = (
           gateSet: input.gateSet,
           headSha: input.headSha,
           gates: input.gates,
+          ...(input.elapsedMs === undefined ? {} : { elapsedMs: input.elapsedMs }),
+          ...(input.steps === undefined ? {} : { steps: input.steps }),
           ...(input.waitSeconds === undefined ? {} : { waitSeconds: input.waitSeconds }),
         }),
       }),
@@ -396,8 +498,16 @@ const appendGateCapsule = (
   }
 };
 
-type VerifyGatesFailure = { readonly ok: false; readonly error: Record<string, unknown> };
-type VerifyGatesSuccess = { readonly ok: true; readonly data: Record<string, unknown> };
+type VerifyGatesFailure = {
+  readonly ok: false;
+  readonly error: Record<string, unknown>;
+  readonly warnings?: readonly string[];
+};
+type VerifyGatesSuccess = {
+  readonly ok: true;
+  readonly data: Record<string, unknown>;
+  readonly warnings?: readonly string[];
+};
 
 const GRAMMAR_SUMMARY = "result=failed; variant=unknown; missing=-";
 
@@ -853,13 +963,17 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
         headSha: record.headSha,
         gates: evaluated.gates,
       });
+      let landingWarnings: readonly string[] = [];
       if (runtime.afterBatteryEvaluation !== undefined) {
         try {
-          await runtime.afterBatteryEvaluation({
+          const hook = await runtime.afterBatteryEvaluation({
             changeRef: ref,
             headSha: record.headSha,
             overall: evaluated.overall,
           });
+          if (Array.isArray(hook)) {
+            landingWarnings = hook.filter((entry): entry is string => typeof entry === "string");
+          }
         } catch {
           // The held-landing evaluator is non-gating on the verify outcome.
         }
@@ -875,7 +989,11 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
           ...breadthFields(citation),
           ...(capsule === undefined ? {} : { capsule }),
         };
-        return { ok: true, data } satisfies VerifyGatesSuccess;
+        return {
+          ok: true,
+          data,
+          ...(landingWarnings.length === 0 ? {} : { warnings: landingWarnings }),
+        } satisfies VerifyGatesSuccess;
       }
       const summary = renderVerifyGatesFailureSummary(evaluated);
       const failed = (kind: string, code: string): VerifyGatesFailure => ({
@@ -886,6 +1004,7 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
           summary,
           ...(capsule === undefined ? {} : { capsule }),
         },
+        ...(landingWarnings.length === 0 ? {} : { warnings: landingWarnings }),
       });
       if (evaluated.overall === "fail") {
         return failed("verify", "verify.gates.failed");
@@ -982,12 +1101,48 @@ export const createVerifyGatesQualityHandler = (
     const admission = admitBattery(runtime, ref, "quality-gates");
     if (!admission.ok) return admission;
     try {
+      let boundMs: number = QUALITY_GATES_TIMEOUT_MS;
+      let boundOrigin: "configured" | "adaptive" | "default" = "default";
+      if (quality.readBound !== undefined) {
+        let bound: VerifyGatesBoundRead;
+        try {
+          bound = quality.readBound();
+        } catch (error) {
+          return failure("config", "config.value.invalid", undefined, {
+            cause: boundedError(error),
+            detail: { field: QUALITY_GATES_BOUND_CONFIG_KEY },
+          });
+        }
+        if (!bound.ok) {
+          return failure("config", "config.value.invalid", undefined, {
+            ...(bound.detail === undefined ? {} : { cause: bound.detail }),
+            detail: {
+              field: bound.field === undefined ? QUALITY_GATES_BOUND_CONFIG_KEY : bound.field,
+            },
+          });
+        }
+        if (
+          typeof bound.boundMs !== "number" ||
+          !Number.isFinite(bound.boundMs) ||
+          !Number.isInteger(bound.boundMs) ||
+          bound.boundMs <= 0 ||
+          bound.boundMs > QUALITY_GATES_MAX_TIMER_MS
+        ) {
+          return failure("config", "config.value.invalid", undefined, {
+            cause: `${QUALITY_GATES_BOUND_CONFIG_KEY} must be a positive integer number of milliseconds no greater than ${String(QUALITY_GATES_MAX_TIMER_MS)}`,
+            detail: { field: QUALITY_GATES_BOUND_CONFIG_KEY },
+          });
+        }
+        boundMs = bound.boundMs;
+        boundOrigin = bound.origin;
+      }
       const gateBatterySlots: GateBatterySlotPort | undefined = quality.gateBatterySlots;
       const nowMs = quality.nowMs ?? runtime.nowMs;
       const sleep =
         quality.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
       let waitedMs = 0;
       let gateLease: GateBatterySlotLease | undefined;
+      let runStartedAt: number;
       let run: VerifyGatesAggregateRun | undefined;
       try {
         if (gateBatterySlots !== undefined) {
@@ -1023,11 +1178,16 @@ export const createVerifyGatesQualityHandler = (
             }
           }
         }
-        run = await quality.runAggregate({
-          file: command.file,
-          args: command.args,
-          cwd: command.cwd,
-        });
+        runStartedAt = runtime.nowMs();
+        run = await quality.runAggregate(
+          {
+            file: command.file,
+            args: command.args,
+            cwd: command.cwd,
+            ...(command.steps === undefined ? {} : { steps: command.steps }),
+          },
+          { timeoutMs: boundMs },
+        );
       } catch (error) {
         return unavailable("run", error);
       } finally {
@@ -1042,6 +1202,12 @@ export const createVerifyGatesQualityHandler = (
       if (run === undefined) {
         return unavailable("run", new Error("the aggregate returned no result"));
       }
+      const runEndedAt = runtime.nowMs();
+      const elapsedMs =
+        Number.isFinite(runStartedAt) && Number.isFinite(runEndedAt)
+          ? Math.max(0, Math.trunc(runEndedAt - runStartedAt))
+          : 0;
+      const finishedSteps = boundedFinishedSteps(run.finishedSteps);
       let evidenceEvaluation: VerifyGatesQualityEvidenceEvaluation | undefined;
       if (quality.readExecutionEvidence !== undefined) {
         let readings: readonly VerifyGatesQualityObligationEvidence[];
@@ -1064,6 +1230,18 @@ export const createVerifyGatesQualityHandler = (
             ? "pass"
             : "fail"
           : evidenceEvaluation.verdict;
+      if (quality.recordRun !== undefined) {
+        try {
+          quality.recordRun({
+            changeRef: ref,
+            elapsedMs,
+            timedOut: run.timedOut,
+            verdict,
+          });
+        } catch {
+          // The host-local run record is non-gating (GH-614 DEC-02).
+        }
+      }
       const reason =
         evidenceEvaluation === undefined
           ? verdict === "pass"
@@ -1090,6 +1268,8 @@ export const createVerifyGatesQualityHandler = (
                 gateSet,
                 headSha,
                 gates,
+                elapsedMs,
+                steps: finishedSteps,
                 // A later verdict at the same head supersedes the earlier one;
                 // the same verdict at the same head keeps one idempotent key.
                 eventKey: capsuleGateEventKey(`${gateSet}:${verdict}`, headSha),
@@ -1114,6 +1294,10 @@ export const createVerifyGatesQualityHandler = (
         command: [command.file, ...command.args].join(" "),
         status: run.status,
         timedOut: run.timedOut,
+        boundMs,
+        boundOrigin,
+        elapsedMs,
+        steps: finishedSteps,
         summary: {
           gates: gates.length,
           passed: verdict === "pass" ? gates.length : 0,
@@ -1145,6 +1329,18 @@ export const createVerifyGatesQualityHandler = (
               ? `the aggregate quality command exited ${String(run.status)}${run.timedOut ? " (timed out)" : ""}`
               : evidenceEvaluation.reason,
           ...(capsule === undefined ? {} : { capsule }),
+          detail: {
+            report: {
+              changeRef: ref,
+              gateSet,
+              timedOut: run.timedOut,
+              boundMs,
+              boundOrigin,
+              elapsedMs,
+              steps: finishedSteps,
+              gates,
+            },
+          },
         },
       };
     } finally {
@@ -1152,7 +1348,6 @@ export const createVerifyGatesQualityHandler = (
     }
   };
 };
-
 /** The bounded minimum interval between check-run reads in the head window. */
 export const VERIFY_GATES_CI_POLL_MS = 10_000 as const;
 

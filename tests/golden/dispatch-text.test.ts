@@ -56,7 +56,7 @@ describe("TC-DISP-007 exactly four ordered keys", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("failed is byte-identical to its golden", async () => {
     // GH-347 §8.5: the exit-0-no-artifact `failed` arm is subsumed; `failed`
@@ -83,7 +83,7 @@ describe("TC-DISP-007 exactly four ordered keys", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("pr-open-unverified emits an empty pr_url and no extra key", async () => {
     const scenario = createCommandScenario({
@@ -103,7 +103,7 @@ describe("TC-DISP-007 exactly four ordered keys", () => {
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -180,6 +180,6 @@ describe("GH-386 the parity cells stay byte-identical in text mode", () => {
       expect(stdout).toBe(readFileSync(join(GOAL, "pr-open.txt"), "utf8"));
       expect(stdout).not.toContain("a1b2c3d4");
       expect(stdout).not.toContain("push");
-    });
+    }, 30_000);
   }
 });

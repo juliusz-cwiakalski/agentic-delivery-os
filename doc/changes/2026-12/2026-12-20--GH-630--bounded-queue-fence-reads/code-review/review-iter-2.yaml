@@ -1,0 +1,29 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-630
+branch: fix/GH-630/bounded-queue-fence-reads
+status: PASS
+summary: >-
+  Targeted review round 2 verifies all five open round-1/pre-code findings
+  (RFIND-11..15). recoverQueueParks restores the delivered pre-fence
+  foldFromVerifiedSnapshot classification on the bounded path (fa48bee2f,
+  TC-09 green) and the whole-fence edge.readTail bounds now count every
+  under-fence tail call against DEC-08 constants (claim 5 calls / 1,310,720 B,
+  mutation/reconcile/closeout 4 calls / 1,048,576 B) with a live non-zero
+  under-fence tail observation. claimDispatchLease and renewDispatchLease match
+  DEC-09 narrower delivered outcomes with the 3-acquisition bound and terminal
+  bridge exhaustion; PH-05 verify includes cmd-queue-park and the aggregate
+  closure, whose recorded log holds 17156 pass / 0 fail across 1985 files. All
+  nine candidate proof obligations PASS at b1454f2e7; no new material findings.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings: []
+reviewed_at: 2026-12-20T17:16:08Z
+next_step: PROCEED

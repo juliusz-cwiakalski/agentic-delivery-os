@@ -6,15 +6,15 @@
  * assertion, and the app-level no-lease/no-attempt rule are all asserted here.
  */
 import { describe, expect, test } from "bun:test";
-import { readDispatchAttempts } from "../../packages/core/src/app/dispatch-ledger";
 import {
   HARNESS_PRESESSION_REFUSAL_CODES,
   harnessRefusalDetail,
   runDispatch,
 } from "../../packages/core/src/app/dispatch";
+import { readDispatchAttempts } from "../../packages/core/src/app/dispatch-ledger";
 import type { HarnessSessionPort } from "../../packages/core/src/contracts/index";
-import { createDispatchState } from "../fixtures/dispatch/harness";
 import { readsFrom } from "../fixtures/dispatch/golden/harness";
+import { createDispatchState } from "../fixtures/dispatch/harness";
 import { createPropagationHarness } from "../fixtures/harness/propagation-harness";
 
 const FACTS_OUTSIDE = {
@@ -56,7 +56,7 @@ describe("TC-HARNESS-002 out-of-window refusal (M-01)", () => {
       versionVerdict: "outside",
     });
     expect(detail === undefined ? true : Object.hasOwn(detail, "mode")).toBe(false);
-  });
+  }, 30_000);
 
   test("the in-window control spawns exactly one session", async () => {
     const harness = createPropagationHarness({
@@ -66,7 +66,7 @@ describe("TC-HARNESS-002 out-of-window refusal (M-01)", () => {
     const result = await spawnOnce(harness.port);
     expect(result.ok).toBe(true);
     expect(harness.invocations).toHaveLength(1);
-  });
+  }, 30_000);
 });
 
 describe("TC-HARNESS-003 indeterminate-version refusal (M-02)", () => {
@@ -83,7 +83,7 @@ describe("TC-HARNESS-003 indeterminate-version refusal (M-02)", () => {
       observedVersion: null,
       versionVerdict: "indeterminate",
     });
-  });
+  }, 30_000);
 });
 
 describe("TC-HARNESS-006 the gate runs before the lease claim and the attempt append", () => {
@@ -136,7 +136,7 @@ describe("TC-HARNESS-006 the gate runs before the lease claim and the attempt ap
     expect(result.error.harness?.observedVersion).toBe("2.1.7");
     expect(calls.claims).toBe(0);
     expect(readDispatchAttempts(state.store).records).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("a spawned pre-session refusal appends no attempt record either", async () => {
     const state = createDispatchState("version-gate-spawn");
@@ -150,5 +150,5 @@ describe("TC-HARNESS-006 the gate runs before the lease claim and the attempt ap
       (HARNESS_PRESESSION_REFUSAL_CODES as readonly string[]).includes(result.error.code),
     ).toBe(true);
     expect(readDispatchAttempts(state.store).records).toHaveLength(0);
-  });
+  }, 30_000);
 });

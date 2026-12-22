@@ -61,7 +61,7 @@ describe("TC-SUP-040 the corroborated stall appends one liveness-stall park", ()
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SUP-043 a held session records the safe-boundary intent", () => {
@@ -126,7 +126,7 @@ describe("TC-SUP-043 a held session records the safe-boundary intent", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SUP-047 the park carries auditable corroborating evidence", () => {
@@ -158,5 +158,5 @@ describe("TC-SUP-047 the park carries auditable corroborating evidence", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });

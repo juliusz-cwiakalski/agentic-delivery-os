@@ -793,7 +793,7 @@ describe("GH-582 AC-04 poll floor and waitSeconds", () => {
     expect(waitedHandle.requests[0]?.kind).toBe("gate.outcome");
   });
 
-  test("waitSeconds is the optional sixth key after the five provenance keys and existing payloads validate", () => {
+  test("waitSeconds follows the five provenance keys and the lifecycle elapsed/step keys, and existing payloads validate", () => {
     const optional = [...CAPSULE_PAYLOAD_FIELDS["gate.outcome"].optional];
     expect(optional).toEqual([
       "tier",
@@ -801,9 +801,11 @@ describe("GH-582 AC-04 poll floor and waitSeconds", () => {
       "baseTreeHash",
       "toolchainHash",
       "reusedFromSha",
+      "elapsedMs",
+      "steps",
       "waitSeconds",
     ]);
-    expect(optional.indexOf("waitSeconds")).toBe(5);
+    expect(optional.indexOf("waitSeconds")).toBe(7);
     expect(
       payloadFieldViolations("gate.outcome", {
         gateSet: "delivery.quality-gates.v1:tests",

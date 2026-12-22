@@ -178,6 +178,8 @@ export type DaemonComposition = {
   readonly newInstanceId: () => string;
   readonly nowIso?: () => string;
   readonly mergeCodePath?: "absent" | "present";
+  /** The injected resident-daemon landing duty (GH-565 AC-13); absent keeps it uncomposed. */
+  readonly landingPass?: () => Promise<unknown> | unknown;
   readonly runtime?: ReturnType<typeof createDaemonRuntime>;
   /** The platform supervisor adapter; absent composes the real systemd adapter on Linux. */
   readonly supervisor?: SupervisorPort;
@@ -969,6 +971,8 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
               },
             },
           });
+  const mergeCodePath: "absent" | "present" =
+    composition.mergeCodePath ?? (composition.landingPass === undefined ? "absent" : "present");
   const runtime =
     composition.runtime ??
     createDaemonRuntime({
@@ -999,6 +1003,9 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
                 detectDaemonEffects({ ...composition.effects!, nowIso: nowIso() }),
             }
         : { detectEffects: composition.detectEffects }),
+      ...(composition.landingPass === undefined
+        ? {}
+        : { landingPass: async () => await composition.landingPass?.() }),
       ...(composition.buildId === undefined ? {} : { buildId: composition.buildId }),
       ...(stateServiceLifecycle === undefined ? {} : { stateService: stateServiceLifecycle }),
       openServer: async () => {
@@ -1135,7 +1142,7 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
         installed: false,
         linger: false,
       }),
-      mergeCodePath: composition.mergeCodePath ?? "absent",
+      mergeCodePath: mergeCodePath,
       degraded: runtime.state()?.degraded ?? [],
       mode: currentMode(),
     });
@@ -1239,7 +1246,7 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
                 installed: false,
                 linger: false,
               }),
-              mergeCodePath: composition.mergeCodePath ?? "absent",
+              mergeCodePath: mergeCodePath,
               degraded: [],
             });
             if (reports.ok && reports.data.instance !== null) {
@@ -1541,7 +1548,8 @@ const controlHandlers = (
         installed: false,
         linger: false,
       }),
-      mergeCodePath: composition.mergeCodePath ?? "absent",
+      mergeCodePath:
+        composition.mergeCodePath ?? (composition.landingPass === undefined ? "absent" : "present"),
       degraded: [],
     });
     if (!read.ok) return { ok: false as const, code: read.code };

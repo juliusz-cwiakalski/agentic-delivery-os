@@ -25,7 +25,7 @@ import {
   SUPERVISION_TRUNCATION_REASONS,
   WATCHDOG_VERDICTS,
 } from "../../packages/core/src/contracts/index";
-import { dataOnlyViolations } from "./watchdog-contract.test";
+import { dataOnlyViolations } from "./watchdog-contract-support";
 
 const ROOT = process.cwd();
 const CONTRACT = "packages/core/src/contracts/supervise.ts";

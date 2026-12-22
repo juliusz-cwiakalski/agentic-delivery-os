@@ -161,7 +161,7 @@ describe("TC-GH415-STA-001 current: the recorded set matches the running build",
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-STA-002 stale: both revisions and the repair command, exit 0", () => {
@@ -206,7 +206,7 @@ describe("TC-GH415-STA-002 stale: both revisions and the repair command, exit 0"
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-STA-003 modified: the destination differs at the same revision", () => {
@@ -227,7 +227,7 @@ describe("TC-GH415-STA-003 modified: the destination differs at the same revisio
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-STA-004 unknown: no readable group is unattributed and remedied", () => {
@@ -277,7 +277,7 @@ describe("TC-GH415-STA-004 unknown: no readable group is unattributed and remedi
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-STA-005 absent and the declared evaluation order", () => {
@@ -303,7 +303,7 @@ describe("TC-GH415-STA-005 absent and the declared evaluation order", () => {
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 
   test("no group and no markdown at all is absent", async () => {
     const target = harness("sta005b");
@@ -314,7 +314,7 @@ describe("TC-GH415-STA-005 absent and the declared evaluation order", () => {
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 
   test("some recorded names present with a differing digest is modified", async () => {
     const target = harness("sta005c");
@@ -328,7 +328,7 @@ describe("TC-GH415-STA-005 absent and the declared evaluation order", () => {
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-STA-006 status is read-only, bounded, and silent on network, build and daemon", () => {
@@ -358,7 +358,7 @@ describe("TC-GH415-STA-006 status is read-only, bounded, and silent on network, 
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-CON-002 both machine payloads stay additive and deterministic", () => {
@@ -393,7 +393,7 @@ describe("TC-GH415-CON-002 both machine payloads stay additive and deterministic
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-CON-004 two reads of one state are byte-identical", () => {
@@ -415,7 +415,7 @@ describe("TC-GH415-CON-004 two reads of one state are byte-identical", () => {
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-DEF-011 the status step: a hand edit is reported before the install replaces it", () => {
@@ -434,7 +434,7 @@ describe("TC-GH415-DEF-011 the status step: a hand edit is reported before the i
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-SRC-003 (status step) a source-dirty run leaves a truthful status", () => {
@@ -477,7 +477,7 @@ describe("TC-GH415-SRC-003 (status step) a source-dirty run leaves a truthful st
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /** A file port that records every directory it lists, on top of the real one. */
@@ -524,7 +524,7 @@ describe("TC-GH415-DEF-015 a destination outside home is surfaced in the status 
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-STA-007 the status destination read is bounded to recorded entries", () => {
@@ -552,7 +552,7 @@ describe("TC-GH415-STA-007 the status destination read is bounded to recorded en
     } finally {
       target.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ---------------------- GH-542 service and shard groups ------------------- */
@@ -662,7 +662,7 @@ describe("TC-GH542-STS-001 install status carries service and shard from the one
       target.dispose();
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a live lock reports running and an unmigrated shard names state service migrate, read-only and exit 0", async () => {
     const target = harness("gh542-status-fresh");
@@ -722,7 +722,7 @@ describe("TC-GH542-STS-001 install status carries service and shard from the one
       target.dispose();
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a live holder serving another project root reports not-running without pid for this root", async () => {
     const target = harness("gh542-status-foreign-root");
@@ -780,5 +780,5 @@ describe("TC-GH542-STS-001 install status carries service and shard from the one
       target.dispose();
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

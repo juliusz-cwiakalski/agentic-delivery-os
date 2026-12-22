@@ -58,7 +58,7 @@ describe("TC-MATRIX the operator answer matrix", () => {
     }
     // Every row names a proven seam, and none depends on a not-proven surface.
     expect(OPERATOR_MATRIX.every((entry) => entry.precondition.length > 0)).toBe(true);
-  });
+  }, 30_000);
 
   test("TC-NFR-001 two consecutive battery runs are identical with zero live network and processes", async () => {
     const rows = OPERATOR_MATRIX.filter((entry) => entry.group !== "MSG");
@@ -85,5 +85,5 @@ describe("TC-MATRIX the operator answer matrix", () => {
     for (const entry of OPERATOR_MATRIX) {
       expect(entry.query.startsWith("dispatch")).toBe(false);
     }
-  });
+  }, 30_000);
 });

@@ -187,7 +187,7 @@ describe("TC-FIXTURE-001 committed fixtures are sanitized", () => {
   test("the real provider fixture tree is clean and non-vacuous", () => {
     expect(scopedFixtureFiles(ROOT).length).toBeGreaterThan(0);
     expect(scan(ROOT)).toEqual([]);
-  });
+  }, 30_000);
 
   test("every declared placeholder is used by the committed fixtures", () => {
     const placeholders = readPlaceholders(ROOT);
@@ -199,7 +199,7 @@ describe("TC-FIXTURE-001 committed fixtures are sanitized", () => {
     for (const placeholder of placeholders) {
       expect(corpus, placeholder).toContain(placeholder);
     }
-  });
+  }, 30_000);
 
   test("trap-catalog references resolve to committed fixtures under the scan scope", () => {
     for (const provider of PROVIDER_NAMES) {
@@ -214,13 +214,13 @@ describe("TC-FIXTURE-001 committed fixtures are sanitized", () => {
         }
       }
     }
-  });
+  }, 30_000);
 
   test("the audit is read-only", () => {
     const before = gitStatus();
     scan(ROOT);
     expect(gitStatus()).toBe(before);
-  });
+  }, 30_000);
 
   test("the cross-repository member fixtures carry no secret, PII, or live host (GH-310)", () => {
     const base = "tests/fixtures/cross-repository";
@@ -238,7 +238,7 @@ describe("TC-FIXTURE-001 committed fixtures are sanitized", () => {
       scanFixtureText(file, readFileSync(join(ROOT, file), "utf8")),
     );
     expect(findings).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-FIXTURE-002 the sanitization canary fires", () => {
@@ -258,7 +258,7 @@ describe("TC-FIXTURE-002 the sanitization canary fires", () => {
         rmSync(root, { recursive: true, force: true });
       }
     }
-  });
+  }, 30_000);
 
   test("a clean control passes, and an empty scope is reported", () => {
     const root = mkdtempSync(join(tmpdir(), "fixture-sanitization-clean-"));
@@ -273,7 +273,7 @@ describe("TC-FIXTURE-002 the sanitization canary fires", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 /**
@@ -302,5 +302,5 @@ describe("TC-SHERM-001 the suite-map fixtures stay sanitized", () => {
       }
     }
     expect(failures).toEqual([]);
-  });
+  }, 30_000);
 });

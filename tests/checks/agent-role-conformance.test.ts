@@ -9,17 +9,27 @@ import { dirname, join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import {
   AFFECTED_TIMING_PATH_RELATIVE,
+  batteryIgnorePatterns,
   type ChildRunner,
   DATA_FILE_RELATIVE,
+  DEFAULT_TEST_PARALLEL_WORKERS,
   FAIL_OPEN_CONDITIONS,
   type GitReader,
   loadMap,
+  PARALLEL_ISOLATED_SUITES,
+  PATH_IGNORE_PATTERNS_FLAG,
   runAffected,
   TIMING_FLAGS,
   TIMING_PATH_RELATIVE,
+  WALL_CLOCK_BUDGET_SUITES,
 } from "../../scripts/gate/battery-durations";
 
 const ROOT = process.cwd();
+const IGNORE_ARGUMENTS = batteryIgnorePatterns().map(
+  (pattern) => `${PATH_IGNORE_PATTERNS_FLAG}=${pattern}`,
+);
+const DAEMON_LATENCY_SUITE = "tests/behaviour/daemon-foreground-stop-latency.test.ts";
+const PROJECTS_PERFORMANCE_SUITE = "tests/behaviour/projects-performance.test.ts";
 const read = (relative: string): string => readFileSync(join(ROOT, relative), "utf8");
 
 const pm = read(".opencode/agents/pm.md");
@@ -268,6 +278,7 @@ const runLaneFixture = async (
       root,
       git: scriptedGitFor(changedPaths),
       loadMap: (path) => (path === DATA_FILE_RELATIVE ? affectedMapText : undefined),
+      pathExists: () => true,
       childRunner,
       write: () => undefined,
       writeDiagnostic: () => undefined,
@@ -289,14 +300,29 @@ describe("GH-574 PH-02 the lane post-fix affected selection", () => {
     expect(outcome.failOpen).toBeUndefined();
     expect(outcome.exitCode).toBe(0);
     expect(outcome.executed).toEqual(["tests/structure"]);
-    expect(calls.length).toBe(2);
+    expect(calls.length).toBe(3);
     expect(calls[0]).toEqual([
       "test",
+      `--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`,
       `--changed=${LAST_GREEN}`,
       `${TIMING_FLAGS[0]}=${AFFECTED_TIMING_PATH_RELATIVE}`,
       TIMING_FLAGS[1],
+      ...IGNORE_ARGUMENTS,
     ]);
-    expect(calls[1]).toEqual(["test", "tests/behaviour", "tests/boundaries"]);
+    expect(calls[1]).toEqual([
+      "test",
+      `--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`,
+      ...IGNORE_ARGUMENTS,
+      "tests/behaviour",
+      "tests/boundaries",
+    ]);
+    expect(calls[2]).toEqual([
+      "test",
+      "--max-concurrency=1",
+      DAEMON_LATENCY_SUITE,
+      PROJECTS_PERFORMANCE_SUITE,
+    ]);
+    expect(calls[2]).not.toContain("--parallel");
     const wholeBatteryArgs = `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`;
     for (const call of calls) {
       expect(call).not.toEqual(["test", wholeBatteryArgs, TIMING_FLAGS[1]]);
@@ -368,12 +394,30 @@ describe("GH-574 PH-02 the lane post-fix affected selection", () => {
     );
     expect(outcome.failOpen).toBe("unplaced-path");
     expect([...FAIL_OPEN_CONDITIONS]).toContain("unplaced-path");
-    expect(calls.length).toBe(1);
+    expect(calls.length).toBe(3);
     expect(calls[0]).toEqual([
       "test",
+      `--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`,
       `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
       TIMING_FLAGS[1],
+      ...IGNORE_ARGUMENTS,
     ]);
+    expect(calls[1]).toEqual([
+      "test",
+      "--max-concurrency=1",
+      `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
+      TIMING_FLAGS[1],
+      ...PARALLEL_ISOLATED_SUITES,
+    ]);
+    expect(calls[1]).not.toContain("--parallel");
+    expect(calls[2]).toEqual([
+      "test",
+      "--max-concurrency=1",
+      `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
+      TIMING_FLAGS[1],
+      ...WALL_CLOCK_BUDGET_SUITES,
+    ]);
+    expect(calls[2]).not.toContain("--parallel");
     expect(calls.every((call) => !call.some((arg) => arg.startsWith("--changed=")))).toBe(true);
     expect(flat(fixtureFixer)).toContain("the whole battery still runs");
     expect(flat(fixtureFixer)).toContain("unplaced path still runs the whole battery");

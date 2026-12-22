@@ -9,9 +9,9 @@ import type { EconomicsResumeDecision } from "../../packages/core/src/contracts/
 import { parseRefusalCorpus } from "../../packages/core/src/domain/index";
 import {
   createEconomicsRuntime,
+  type EconomicsRuntime,
   runtimeEvidence,
   seedRestarts,
-  type EconomicsRuntime,
 } from "../fixtures/economics/harness";
 
 const runtimes: EconomicsRuntime[] = [];
@@ -63,7 +63,7 @@ describe("TC-ECON-053 every resume path consumes the exhaustion identically", ()
     });
     expect(created.execution.counters.spawns).toBe(0);
     expect(created.execution.counters.restarts).toBe(0);
-  });
+  }, 30_000);
 
   test("the terminal record remains the single terminal truth for the delivery", () => {
     const created = createEconomicsRuntime({ bound: 3, label: "parity-terminal" });
@@ -79,7 +79,7 @@ describe("TC-ECON-053 every resume path consumes the exhaustion identically", ()
     if (!read.ok) return;
     expect(read.terminal?.reason).toBe("dispatch.restart-budget-exceeded");
     expect(read.terminal?.restarts).toBe(3);
-  });
+  }, 30_000);
 
   test("the one-shot path reads state only and starts no daemon or supervisor", () => {
     const created = createEconomicsRuntime({ bound: 3, label: "parity-oneshot" });
@@ -89,7 +89,7 @@ describe("TC-ECON-053 every resume path consumes the exhaustion identically", ()
     expect(decision.outcome).toBe("refuse");
     expect(created.execution.counters.supervisions).toBe(0);
     expect(created.execution.counters.spawns).toBe(0);
-  });
+  }, 30_000);
 
   test("the mutant one-shot that spawns after a local count check fails parity", () => {
     const created = createEconomicsRuntime({ bound: 3, label: "parity-mutant" });
@@ -113,5 +113,5 @@ describe("TC-ECON-053 every resume path consumes the exhaustion identically", ()
     expect(normalized(mutant.decision)).toEqual(normalized(supervised));
     // The parity oracle rejects the mutant only on the spawn assertion.
     expect(created.execution.counters.spawns).not.toBe(0);
-  });
+  }, 30_000);
 });

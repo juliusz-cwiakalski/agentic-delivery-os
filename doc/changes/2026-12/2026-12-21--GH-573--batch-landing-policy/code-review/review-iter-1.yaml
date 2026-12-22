@@ -1,0 +1,120 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-573
+branch: docs/GH-573/batch-landing-policy
+status: PASS
+summary: >-
+  Local review round 1 of GH-573 at contract revision 2 (bundle
+  sha256:4ddae798461edf88225f47bb0ca8fe1863c08b2e4d131776746ecddaf77bac73),
+  base main-tools 8a1d8244c, head 01e214836. All criteria AC-01..AC-11 and
+  proofs PROOF-01..PROOF-11 pass by manual read and the one test proof: ADR-0015
+  is a Proposed R2 ADR with decision_date null, complete template front matter
+  (including revisit_triggers naming protection change or CI well under 20
+  minutes and ados_distribution internal), canonical R2 heading order, an
+  explicit ADR-0012 relationship, one chosen option (Option 4, no batch) with
+  reasons rejecting Options 1-3, per-option CI time of three ready PRs with
+  measurement methods and effects on the three rules, the 2026-12-21
+  main-tools protection facts (strict, enforce_admins, required_linear_history,
+  eight contexts), the delivery-window evidence (37-40 min battery over
+  17,272-17,292 tests, concurrency 2, 41 min median over 23 merged PRs, waits
+  and six stale-head cancellations), merge-queue constraints and the
+  protection rule/merge method Option 2 needs, the explicit batch-of-three
+  estimate with its owner/delivery-session measurement limitation, the in-scope
+  investigation surfaces and out-of-scope exclusions (no implementation,
+  GH-565/GH-541 not absorbed). AC-07/AC-08: 00-index.md has the ADR-0015 row
+  and prose paragraph, 00-register.md is unchanged per its update rule and the
+  reason is stated, both guides reconcile ADR-0015 as Proposed without claiming
+  implementation, and all four named spec pages are unchanged. AC-09: the diff
+  touches only ADR-0015, 00-index.md, the two guides and the change folder (no
+  production code, test, CI, protection, merge-method or .ai/local change).
+  AC-10: `bash scripts/.tests/test-doc-distribution.sh` exits 0 (96 in-scope
+  docs, no drift); decision-record, doc-conformance,
+  engine-first-doc-reconciliation and v1-frontmatter suites pass (249/249);
+  `./scripts/lint-commit-range.sh --base main-tools` PASS (24 commits, 0
+  offending). Settlement: the five accepted pre-code useful findings
+  RFIND-01..RFIND-05 stand settled and were not re-raised. Three new useful
+  non-material findings (RFIND-06..RFIND-08) are recorded; none fails the round
+  and no escalation flag is named.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 3
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+plan_gaps: []
+obligations: >-
+  Manual proofs PROOF-01..PROOF-09 and PROOF-11 verified by read of the
+  delivered record, index, guides and diff; PROOF-10 (test TC-01) exercised by
+  running `bash scripts/.tests/test-doc-distribution.sh` with bun/node on PATH:
+  exit 0, "(guard-doc-distribution)[OK] no drift — 96 in-scope docs; install
+  set matches ados_distribution markers". Plan audit: all five declared steps
+  PH-01-S01, PH-01-S02, PH-02-S01, PH-02-S02, PH-02-S03 have step.done events;
+  both phases have pm-notes completion notes (PH-01 note lacks only the phase
+  commit SHA, recorded as RFIND-08) and derived phase commits exist (12ebca411
+  for PH-01, b49b3d11a for PH-02); no OPEN_PHASES, EVIDENCE_MISSING or
+  SCOPE_DEVIATION. `jaiship verify change GH-573` reports
+  verify.ledger.incomplete (partial, missing all 11 phase names), the same
+  result observed for GH-627/GH-629/GH-601; treated as tooling state, not a
+  change gap.
+findings:
+  - id: F-1
+    ref: RFIND-06
+    severity: low
+    confidence: high
+    category: format
+    materiality: useful
+    location: doc/guides/engine-first-operations.md:68
+    message: >-
+      doc/guides/engine-first-operations.md links ADR-0015 under the label
+      "ADR-0015 — Batch Landing Policy", which is not the record's title
+      ("Multi-PR Landing Policy Under Strict Up-to-Date Squash Landings — No
+      Batch by Default"); 00-index.md and delivery-modes.md use the full title.
+    suggestion: >-
+      Use the record's full title as the link text, matching delivery-modes.md
+      and 00-index.md.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    ref: RFIND-07
+    severity: low
+    confidence: high
+    category: fact
+    materiality: useful
+    location: doc/decisions/ADR-0015-batch-landing-policy.md:34
+    message: >-
+      ADR-0015 governance.contributors describes RFIND-03, RFIND-04 and
+      RFIND-05 as "round 1 coverage findings", but readiness-iter-1.md records
+      RFIND-03 as category fact (doc-distribution guard scope) and only
+      RFIND-04/RFIND-05 as coverage (RFIND-01/RFIND-02 were contract).
+    suggestion: >-
+      Name the contributors' findings accurately (for example "round 1 findings
+      RFIND-03, RFIND-04 and RFIND-05") or drop the category label.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    ref: RFIND-08
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: >-
+      doc/changes/2026-12/2026-12-21--GH-573--batch-landing-policy/chg-GH-573-pm-notes.yaml:28
+    message: >-
+      The PH-01 completion entry in chg-GH-573-pm-notes.yaml names PH-01 and a
+      self-check PASS and describes the phase commit by derived subject, but
+      does not carry the derived phase commit SHA 12ebca411 (PH-02 names
+      b49b3d11a); the plan-audit completion-evidence rule asks for the phase
+      commit in the note, though the commit exists and is recoverable.
+    suggestion: >-
+      PM records the PH-01 derived phase commit SHA (12ebca411) in the PH-01
+      note for parity with PH-02.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-21T19:16:49Z
+next_step: PROCEED

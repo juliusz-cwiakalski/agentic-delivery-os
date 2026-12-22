@@ -7,14 +7,14 @@ import { buildCloseoutPlan } from "../../packages/core/src/domain/closeout";
 import { makeFacts, makeWorkItem, observed } from "../fixtures/closeout/harness";
 
 describe("TC-CLOSE-054 Jira posture", () => {
-  test("Jira supports writes and the done transition and gaps the rest", () => {
+  test("Jira supports writes, the done transition and the comment write and gaps the rest", () => {
     expect([...JIRA_ADAPTER_CONTRACT.capabilities.supportedOperations]).toEqual([
       "read-work-item",
       "write-work-item",
       "transition-work-item",
+      "write-comment",
     ]);
     expect(JIRA_ADAPTER_CONTRACT.capabilities.declaredGaps).toEqual([
-      { operation: "write-comment", reason: "adapter-not-implemented" },
       { operation: "read-delivery-request", reason: "provider-unsupported" },
       { operation: "write-delivery-request", reason: "provider-unsupported" },
       { operation: "read-pipeline-run", reason: "provider-unsupported" },

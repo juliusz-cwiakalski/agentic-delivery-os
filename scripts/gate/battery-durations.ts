@@ -9,18 +9,66 @@
  * with the declared map and fails open to the whole battery.
  *
  * The binding inputs are Bun's timing document (`{version, files}`) and the
- * declared YAML map. Nothing here spawns a second test execution, parses an
- * XML/JUnit report, reads the network, or reads a credential. The renderer
- * reads no clock and produces byte-identical output for a fixed input.
+ * declared YAML map. A battery run executes a main `bun test` child over the
+ * whole test tree and then one final serial child for the declared wall-clock
+ * budget suites; nothing here parses an XML/JUnit report, reads the network, or
+ * reads a credential. The renderer reads no clock and produces byte-identical
+ * output for a fixed input.
  */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 
 /** The scratch timing file, repository-relative (under the git-ignored `tmp/`). */
 export const TIMING_PATH_RELATIVE = "tmp/tmpdir/gate-battery-timings.json";
+
+/**
+ * The ordered declared wall-clock budget suites. The main battery child excludes
+ * every path in this list and one final serial child runs exactly this list.
+ * The order is the declaration and argument order; Bun executes named files in
+ * its own sorted order. `tests/behaviour/state-fence-wait.test.ts` stays outside
+ * this list as a documented residual and runs in the main child.
+ */
+export const WALL_CLOCK_BUDGET_SUITES = [
+  "tests/behaviour/daemon-foreground-stop-latency.test.ts",
+  "tests/behaviour/projects-performance.test.ts",
+  "tests/conformance/dispatch/dispatch-parity-battery.test.ts",
+] as const;
+
+/**
+ * The default worker count the non-final battery children run with.
+ *
+ * The measured smallest wall-time-passing provisional candidate; PH-03
+ * validates it at the fixed PH-02 head.
+ */
+export const DEFAULT_TEST_PARALLEL_WORKERS = 2;
+
+/**
+ * The contention-sensitive suites that run in a dedicated serial child after
+ * the parallel children and before the final wall-clock child. Every entry is
+ * excluded from the non-final children through repeated
+ * `--path-ignore-patterns` occurrences and never removed or skipped.
+ */
+export const PARALLEL_ISOLATED_SUITES = [
+  "tests/checks/forbidden-literals.test.ts",
+  "tests/checks/privacy-release.test.ts",
+  "tests/checks/namespace-gate-binding.test.ts",
+] as const;
+
+/** The parallel flag the wrapper owns and injects by default. */
+const PARALLEL_FLAG = "--parallel";
+
+/**
+ * The three ignore patterns bunfig.toml declares. `--path-ignore-patterns`
+ * replaces bunfig's list instead of extending it, so the main child restates
+ * them beside the declared wall-clock suite exclusions, one glob per occurrence.
+ */
+export const BUNFIG_IGNORE_PATTERNS = ["tmp/**", "node_modules/**", "**/dist/**"] as const;
+
+/** The path-ignore flag the main child repeats once per glob. */
+export const PATH_IGNORE_PATTERNS_FLAG = "--path-ignore-patterns";
 
 /** The one declared data file: the path-prefix-to-suite map plus `budgetMs`. */
 export const DATA_FILE_RELATIVE = "scripts/gate/affected-tests.yaml";
@@ -417,13 +465,18 @@ export type PreCheckAnswer = {
 /** The injectable pre-check seam; production spawns the real entry. */
 export type PreCheck = (input: { readonly root: string }) => PreCheckAnswer;
 
+/** The injectable existence seam for the declared wall-clock budget suite paths. */
+export type PathExists = (repositoryRelativePath: string) => boolean;
+
 /** The wrapper's injectable seams; production wires the real filesystem and child. */
 export type RunOptions = {
   readonly root?: string;
   readonly arguments?: readonly string[];
+  readonly isolatedSuites?: readonly string[];
   readonly budgetOverrideMs?: number;
   readonly childRunner?: ChildRunner;
   readonly preCheck?: PreCheck;
+  readonly pathExists?: PathExists;
   readonly loadMap?: (path: string) => string | undefined;
   readonly ensureDirectory?: (absolutePath: string) => void;
   readonly writeTimingText?: (absolutePath: string, text: string) => void;
@@ -483,6 +536,110 @@ const defaultSpawnChild: ChildRunner = (input) => {
   return { code: result.status ?? PRE_SPAWN_FAILURE_EXIT_CODE };
 };
 
+/** The main child's repeated path-ignore patterns: bunfig's list plus declared suites. */
+export const wallClockIgnorePatterns = (): readonly string[] => [
+  ...BUNFIG_IGNORE_PATTERNS,
+  ...WALL_CLOCK_BUDGET_SUITES,
+];
+
+/**
+ * The ignore patterns every non-final child restates: bunfig's list, the
+ * declared wall-clock budget suites and the declared isolated suites.
+ */
+export const batteryIgnorePatterns = (
+  isolatedSuites: readonly string[] = PARALLEL_ISOLATED_SUITES,
+): readonly string[] => [...wallClockIgnorePatterns(), ...isolatedSuites];
+
+const suiteSelectsDeclaredTest = (suite: string, declared: string): boolean => {
+  const normalized = suite.endsWith("/") ? suite.slice(0, -1) : suite;
+  return (
+    normalized.length > 0 &&
+    (declared === normalized || declared.startsWith(`${normalized}/`))
+  );
+};
+
+/**
+ * True when a selected suite names a declared wall-clock budget test exactly or
+ * is a directory suite containing one (for example `tests/behaviour`).
+ */
+export const suiteSelectsWallClockBudgetTest = (suite: string, declared: string): boolean =>
+  suiteSelectsDeclaredTest(suite, declared);
+
+const selectedDeclaredTests = (
+  declaredTests: readonly string[],
+  input: {
+    readonly mapSuites: readonly string[];
+    readonly changedPaths: readonly string[];
+    readonly executed: readonly string[];
+  },
+): readonly string[] =>
+  declaredTests.filter((declared) =>
+    [...input.mapSuites, ...input.changedPaths, ...input.executed].some((selected) =>
+      suiteSelectsDeclaredTest(selected, declared),
+    ),
+  );
+
+/**
+ * The declared wall-clock budget tests selected by the affected-tests map, a
+ * diff path or the step-one `--changed` run, in declaration order. A directory
+ * suite such as `tests/behaviour` selects every declared test beneath it so the
+ * regular step-two child can exclude them and the final serial child can run them.
+ */
+export const selectedWallClockBudgetTests = (input: {
+  readonly mapSuites: readonly string[];
+  readonly changedPaths: readonly string[];
+  readonly executed: readonly string[];
+}): readonly string[] => selectedDeclaredTests(WALL_CLOCK_BUDGET_SUITES, input);
+
+/** The declared isolated suites selected by the map, diff or step-one run. */
+export const selectedParallelIsolatedSuites = (input: {
+  readonly mapSuites: readonly string[];
+  readonly changedPaths: readonly string[];
+  readonly executed: readonly string[];
+}): readonly string[] => selectedDeclaredTests(PARALLEL_ISOLATED_SUITES, input);
+
+const pathIgnoreArguments = (isolatedSuites: readonly string[]): string[] => [
+  ...wallClockIgnorePatterns().map((pattern) => `${PATH_IGNORE_PATTERNS_FLAG}=${pattern}`),
+  ...isolatedSuites.map((pattern) => `${PATH_IGNORE_PATTERNS_FLAG}=${pattern}`),
+];
+
+const isParallelFlag = (token: string): boolean =>
+  token === PARALLEL_FLAG || token.startsWith(`${PARALLEL_FLAG}=`);
+
+const parallelArgumentsFor = (callerArguments: readonly string[]): readonly string[] => {
+  const supplied = callerArguments.find(isParallelFlag);
+  if (supplied !== undefined) return [supplied];
+  return [`${PARALLEL_FLAG}=${String(DEFAULT_TEST_PARALLEL_WORKERS)}`];
+};
+
+const withoutParallelTokens = (arguments_: readonly string[]): readonly string[] =>
+  arguments_.filter((token) => !isParallelFlag(token));
+
+const positionalTargetsOf = (arguments_: readonly string[]): readonly string[] =>
+  arguments_.filter((token) => !token.startsWith("-"));
+
+const isDeclaredIsolatedTarget = (
+  target: string,
+  isolatedSuites: readonly string[],
+): boolean => {
+  const normalized = target.endsWith("/") ? target.slice(0, -1) : target;
+  return isolatedSuites.some((suite) => suite === normalized);
+};
+
+const defaultPathExists = (root: string): PathExists => (repositoryRelativePath) =>
+  existsSync(resolve(root, repositoryRelativePath));
+
+const missingDeclaredSuites = (
+  suites: readonly string[],
+  pathExists: PathExists,
+): readonly string[] => suites.filter((suite) => !pathExists(suite));
+
+const missingDeclaredPathDiagnostic = (missing: readonly string[]): string =>
+  `battery-durations: declared wall-clock budget suite path(s) missing: ${missing.join(", ")}`;
+
+const missingIsolatedPathDiagnostic = (missing: readonly string[]): string =>
+  `battery-durations: declared isolated suite path(s) missing: ${missing.join(", ")}`;
+
 /**
  * The flags the wrapper owns: the two timing flags and `--changed` (which would
  * narrow the whole-tree gate). A caller may supply none of them.
@@ -500,7 +657,7 @@ const ownedFlagOf = (arguments_: readonly string[]): string | undefined =>
 /** The child flags the wrapper refuses to forward (they would bypass or narrow). */
 const forbiddenChildFlagOf = (arguments_: readonly string[]): string | undefined =>
   arguments_.find((token) =>
-    ["--passWithNoTests", "--filter", "--bail"].some(
+    ["--passWithNoTests", "--filter", "--bail", "--shard"].some(
       (flag) => token === flag || token.startsWith(`${flag}=`),
     ),
   );
@@ -559,21 +716,29 @@ const reportTiming = (input: ReportInput): ReportOutcome => {
  * pre-check's own exit code and message, spawns no child, prints no table, and
  * writes no timing file; on that arm exit 1 also means a gate precondition
  * failed and no test ran, while 2 keeps its meaning for `cannot-classify` and
- * the existing pre-spawn refusals. A `satisfied` answer proceeds to the single
- * unchanged test spawn.
+ * the existing pre-spawn refusals. A `satisfied` answer proceeds to the two
+ * children.
  *
- * The scratch file is truncated to the canonical empty document before the
- * spawn, exactly one `bun test` child runs with the wrapper's timing flags plus
- * any forwarded positionals, the table is rendered on green and on red, and
- * once a child has been spawned the exit code is the child's. A pre-spawn stop
- * prints no table: on the pre-check arm it exits with the pre-check's own code,
- * and for the other refusals and a setup failure it exits with the declared
- * pre-spawn code. A `satisfied` pre-check's message is also written as a
- * diagnostic, so the gate log records the verdict on both wired surfaces.
+ * The scratch file is truncated once to the canonical empty document before the
+ * first child. The main `bun test` child runs with the wrapper's timing flags,
+ * the bunfig ignore patterns restated as repeated `--path-ignore-patterns`
+ * occurrences beside each declared wall-clock budget suite path, plus any
+ * forwarded positionals. Before the final serial child spawns, the injectable
+ * existence seam verifies every declared suite path exists; a missing path
+ * stops the run non-zero naming it without spawning that child. The final child
+ * runs `bun test --max-concurrency=1` over exactly the declared suites with the
+ * timing flags, so both children's timing rows merge in one file. The table is
+ * rendered on green and on red, and once a child has been spawned the exit code
+ * is the first non-zero child code. The declared order is observable in the
+ * exported declaration, the arguments and the printed line; it is not a claim
+ * that Bun executes named files in that order. A pre-spawn stop prints no
+ * table. A `satisfied` pre-check's message is also written as a diagnostic, so
+ * the gate log records the verdict on both wired surfaces.
  */
 export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> => {
   const root = options.root ?? process.cwd();
   const forwarded = options.arguments ?? [];
+  let isolatedSuites = options.isolatedSuites ?? PARALLEL_ISOLATED_SUITES;
   const write = options.write ?? defaultWrite;
   const writeDiagnostic = options.writeDiagnostic ?? defaultWriteDiagnostic;
 
@@ -614,31 +779,122 @@ export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> 
     return { exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, diagnostic, childArguments: [] };
   }
 
+  const timingArguments = [`${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`, TIMING_FLAGS[1]];
+  const parallelArguments = parallelArgumentsFor(forwarded);
+  const forwardedTargets = positionalTargetsOf(forwarded);
+  const declaredIsolatedSuites = isolatedSuites;
+  const mainTargets = forwardedTargets.filter(
+    (target) => !isDeclaredIsolatedTarget(target, declaredIsolatedSuites),
+  );
+  const mainIsSkipped = forwardedTargets.length > 0 && mainTargets.length === 0;
+  const mainForwarded =
+    forwardedTargets.length === 0
+      ? withoutParallelTokens(forwarded)
+      : withoutParallelTokens(forwarded).filter(
+          (token) => !isDeclaredIsolatedTarget(token, declaredIsolatedSuites),
+        );
   const childArguments = [
     "test",
-    `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
-    TIMING_FLAGS[1],
-    ...forwarded,
+    ...parallelArguments,
+    ...timingArguments,
+    ...pathIgnoreArguments(isolatedSuites),
+    ...mainForwarded,
   ];
   const childRunner = options.childRunner ?? defaultSpawnChild;
-  const child = await childRunner({
-    arguments: childArguments,
+  let mainChildCode = 0;
+  if (!mainIsSkipped) {
+    const mainChild = await childRunner({
+      arguments: childArguments,
+      timingPath: TIMING_PATH_RELATIVE,
+      root,
+    });
+    mainChildCode = mainChild.code;
+  }
+  const mainChild = { code: mainChildCode };
+
+  const pathExists = options.pathExists ?? defaultPathExists(root);
+  if (forwardedTargets.length > 0) {
+    isolatedSuites = selectedDeclaredTests(isolatedSuites, {
+      mapSuites: forwardedTargets,
+      changedPaths: [],
+      executed: [],
+    });
+  }
+  let isolatedChildCode = 0;
+  if (isolatedSuites.length > 0) {
+    const missingIsolated = missingDeclaredSuites(isolatedSuites, pathExists);
+    if (missingIsolated.length > 0) {
+      const diagnostic = missingIsolatedPathDiagnostic(missingIsolated);
+      writeDiagnostic(diagnostic);
+      return {
+        exitCode: mainChild.code !== 0 ? mainChild.code : PRE_SPAWN_FAILURE_EXIT_CODE,
+        childArguments,
+        diagnostic,
+      };
+    }
+    const isolatedChildArguments = [
+      "test",
+      "--max-concurrency=1",
+      ...timingArguments,
+      ...isolatedSuites,
+    ];
+    const isolatedChild = await childRunner({
+      arguments: isolatedChildArguments,
+      timingPath: TIMING_PATH_RELATIVE,
+      root,
+    });
+    isolatedChildCode = isolatedChild.code;
+  }
+
+  const missing = missingDeclaredSuites(WALL_CLOCK_BUDGET_SUITES, pathExists);
+  if (missing.length > 0) {
+    const diagnostic = missingDeclaredPathDiagnostic(missing);
+    writeDiagnostic(diagnostic);
+    return {
+      exitCode:
+        mainChild.code !== 0
+          ? mainChild.code
+          : isolatedChildCode !== 0
+            ? isolatedChildCode
+            : PRE_SPAWN_FAILURE_EXIT_CODE,
+      childArguments,
+      diagnostic,
+    };
+  }
+
+  const finalChildArguments = [
+    "test",
+    "--max-concurrency=1",
+    ...timingArguments,
+    ...WALL_CLOCK_BUDGET_SUITES,
+  ];
+  const finalChild = await childRunner({
+    arguments: finalChildArguments,
     timingPath: TIMING_PATH_RELATIVE,
     root,
   });
+  const exitCode =
+    mainChild.code !== 0
+      ? mainChild.code
+      : isolatedChildCode !== 0
+        ? isolatedChildCode
+        : finalChild.code;
+  write(
+    `wall-clock budget suites (declared order, not Bun's sorted execution order): ${WALL_CLOCK_BUDGET_SUITES.join(", ")}`,
+  );
   const mapText = (options.loadMap ?? defaultLoadMap(root))(DATA_FILE_RELATIVE);
   const report = reportTiming({
     root,
     timingRelative: TIMING_PATH_RELATIVE,
     mapText,
     budgetOverrideMs: options.budgetOverrideMs,
-    childCode: child.code,
+    childCode: exitCode,
     readTimingText: options.readTimingText ?? defaultReadTimingText,
     write,
     writeDiagnostic,
   });
   return {
-    exitCode: child.code,
+    exitCode,
     childArguments,
     ...(report.table === undefined ? {} : { table: report.table }),
     ...(report.diagnostic === undefined ? {} : { diagnostic: report.diagnostic }),
@@ -1139,9 +1395,13 @@ export const declareAffected = (options: DeclarationOptions): DeclarationResult 
 export type SelectiveRunOptions = {
   readonly base: string | undefined;
   readonly root?: string;
+  readonly arguments?: readonly string[];
+  readonly isolatedSuites?: readonly string[];
   readonly git?: GitReader;
   readonly loadMap?: (path: string) => string | undefined;
   readonly childRunner?: ChildRunner;
+  readonly pathExists?: PathExists;
+  readonly preCheck?: PreCheck;
   readonly ensureDirectory?: (absolutePath: string) => void;
   readonly writeTimingText?: (absolutePath: string, text: string) => void;
   readonly readTimingText?: (absolutePath: string) => string | undefined;
@@ -1176,6 +1436,9 @@ const readExecutedSuites = (
  */
 export const runAffected = async (options: SelectiveRunOptions): Promise<SelectiveRunOutcome> => {
   const root = options.root ?? process.cwd();
+  const forwarded = options.arguments ?? [];
+  const parallelArguments = parallelArgumentsFor(forwarded);
+  const isolatedSuites = options.isolatedSuites ?? PARALLEL_ISOLATED_SUITES;
   const write = options.write ?? defaultWrite;
   const writeDiagnostic = options.writeDiagnostic ?? defaultWriteDiagnostic;
   if (options.base === undefined || options.base.length === 0) {
@@ -1195,6 +1458,15 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
   const childRunner = options.childRunner ?? defaultSpawnChild;
   const invocations: string[][] = [];
 
+  if (options.preCheck !== undefined) {
+    const answer = options.preCheck({ root });
+    if (answer.verdict !== "satisfied") {
+      writeDiagnostic(answer.message);
+      return { exitCode: answer.exitCode, executed: [], remainder: [], invocations };
+    }
+    if (answer.message.length > 0) writeDiagnostic(answer.message);
+  }
+
   const evaluation = evaluateDeclaration({ ...options, base });
   const runWholeBattery = async (reason: string): Promise<SelectiveRunOutcome> => {
     write(`whole battery will run: ${reason}`);
@@ -1208,25 +1480,98 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
       writeDiagnostic(diagnostic);
       return { exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, executed: [], remainder: [], invocations };
     }
-    const childArguments = ["test", `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`, TIMING_FLAGS[1]];
+    const timingArguments = [`${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`, TIMING_FLAGS[1]];
+    const childArguments = [
+      "test",
+      ...parallelArguments,
+      ...timingArguments,
+      ...pathIgnoreArguments(isolatedSuites),
+    ];
     invocations.push([...childArguments]);
-    const child = await childRunner({
+    const mainChild = await childRunner({
       arguments: childArguments,
       timingPath: TIMING_PATH_RELATIVE,
       root,
     });
+    const pathExists = options.pathExists ?? defaultPathExists(root);
+    let isolatedChildCode = 0;
+    if (isolatedSuites.length > 0) {
+      const missingIsolated = missingDeclaredSuites(isolatedSuites, pathExists);
+      if (missingIsolated.length > 0) {
+        const diagnostic = missingIsolatedPathDiagnostic(missingIsolated);
+        writeDiagnostic(diagnostic);
+        return {
+          exitCode: mainChild.code !== 0 ? mainChild.code : PRE_SPAWN_FAILURE_EXIT_CODE,
+          ...(evaluation.failOpen === undefined ? {} : { failOpen: evaluation.failOpen }),
+          executed: [],
+          remainder: [],
+          invocations,
+        };
+      }
+      const isolatedChildArguments = [
+        "test",
+        "--max-concurrency=1",
+        ...timingArguments,
+        ...isolatedSuites,
+      ];
+      invocations.push([...isolatedChildArguments]);
+      const isolatedChild = await childRunner({
+        arguments: isolatedChildArguments,
+        timingPath: TIMING_PATH_RELATIVE,
+        root,
+      });
+      isolatedChildCode = isolatedChild.code;
+    }
+    const missing = missingDeclaredSuites(WALL_CLOCK_BUDGET_SUITES, pathExists);
+    if (missing.length > 0) {
+      const diagnostic = missingDeclaredPathDiagnostic(missing);
+      writeDiagnostic(diagnostic);
+      return {
+        exitCode:
+          mainChild.code !== 0
+            ? mainChild.code
+            : isolatedChildCode !== 0
+              ? isolatedChildCode
+              : PRE_SPAWN_FAILURE_EXIT_CODE,
+        ...(evaluation.failOpen === undefined ? {} : { failOpen: evaluation.failOpen }),
+        executed: [],
+        remainder: [],
+        invocations,
+      };
+    }
+    const finalChildArguments = [
+      "test",
+      "--max-concurrency=1",
+      ...timingArguments,
+      ...WALL_CLOCK_BUDGET_SUITES,
+    ];
+    invocations.push([...finalChildArguments]);
+    const finalChild = await childRunner({
+      arguments: finalChildArguments,
+      timingPath: TIMING_PATH_RELATIVE,
+      root,
+    });
+    const exitCode =
+      mainChild.code !== 0
+        ? mainChild.code
+        : isolatedChildCode !== 0
+          ? isolatedChildCode
+          : finalChild.code;
+    write(
+      `wall-clock budget suites (declared order, not Bun's sorted execution order): ${WALL_CLOCK_BUDGET_SUITES.join(", ")}`,
+    );
     reportTiming({
       root,
       timingRelative: TIMING_PATH_RELATIVE,
       mapText: (options.loadMap ?? defaultLoadMap(root))(DATA_FILE_RELATIVE),
       budgetOverrideMs: undefined,
-      childCode: child.code,
+      childCode: exitCode,
       readTimingText,
       write,
       writeDiagnostic,
     });
     return {
-      exitCode: child.code,
+      exitCode,
       ...(evaluation.failOpen === undefined ? {} : { failOpen: evaluation.failOpen }),
       executed: [],
       remainder: [],
@@ -1252,9 +1597,11 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
   }
   const stepOneArguments = [
     "test",
+    ...parallelArguments,
     `--changed=${base}`,
     `${TIMING_FLAG_PREFIX}${AFFECTED_TIMING_PATH_RELATIVE}`,
     TIMING_FLAGS[1],
+    ...pathIgnoreArguments(isolatedSuites),
   ];
   invocations.push([...stepOneArguments]);
   const stepOne = await childRunner({
@@ -1264,7 +1611,13 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
   });
 
   const executedReport = readExecutedSuites(readTimingText(stepOneAbsolute));
-  const executed = executedReport.readable ? executedReport.suites : [];
+  const executed = executedReport.readable
+    ? executedReport.suites.filter(
+        (suite) =>
+          !(WALL_CLOCK_BUDGET_SUITES as readonly string[]).includes(suite) &&
+          !isolatedSuites.includes(suite),
+      )
+    : [];
   const plan = planSelection({ declared, executed });
 
   if (executedReport.readable && executed.length > 0) {
@@ -1298,9 +1651,25 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
   write(`declared remainder (${String(plan.remainder.length)}):`);
   for (const suite of plan.remainder) write(`  ${suite}`);
 
+  const budgetRemainder = selectedWallClockBudgetTests({
+    mapSuites: declared,
+    changedPaths: evaluation.changedPaths,
+    executed: executedReport.readable ? executedReport.suites : [],
+  });
+  const regularRemainder = plan.remainder.filter(
+    (suite) =>
+      !(WALL_CLOCK_BUDGET_SUITES as readonly string[]).includes(suite) &&
+      !isolatedSuites.includes(suite),
+  );
+
   let stepTwoCode = 0;
-  if (plan.remainder.length > 0) {
-    const stepTwoArguments = ["test", ...plan.remainder];
+  if (regularRemainder.length > 0) {
+    const stepTwoArguments = [
+      "test",
+      ...parallelArguments,
+      ...pathIgnoreArguments(isolatedSuites),
+      ...regularRemainder,
+    ];
     invocations.push([...stepTwoArguments]);
     const stepTwo = await childRunner({
       arguments: stepTwoArguments,
@@ -1309,18 +1678,98 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
     });
     stepTwoCode = stepTwo.code;
   }
+
+  const isolatedRemainder = selectedDeclaredTests(isolatedSuites, {
+    mapSuites: declared,
+    changedPaths: evaluation.changedPaths,
+    executed: executedReport.readable ? executedReport.suites : [],
+  });
+  let isolatedCode = 0;
+  if (isolatedRemainder.length > 0) {
+    const pathExists = options.pathExists ?? defaultPathExists(root);
+    const missingIsolated = missingDeclaredSuites(isolatedRemainder, pathExists);
+    if (missingIsolated.length > 0) {
+      const diagnostic = missingIsolatedPathDiagnostic(missingIsolated);
+      writeDiagnostic(diagnostic);
+      const failureCode =
+        stepOne.code !== 0
+          ? stepOne.code
+          : stepTwoCode !== 0
+            ? stepTwoCode
+            : PRE_SPAWN_FAILURE_EXIT_CODE;
+      return { exitCode: failureCode, executed, remainder: plan.remainder, invocations };
+    }
+    const isolatedArguments = [
+      "test",
+      "--max-concurrency=1",
+      `${TIMING_FLAG_PREFIX}${AFFECTED_TIMING_PATH_RELATIVE}`,
+      TIMING_FLAGS[1],
+      ...isolatedRemainder,
+    ];
+    invocations.push([...isolatedArguments]);
+    const isolatedChild = await childRunner({
+      arguments: isolatedArguments,
+      timingPath: AFFECTED_TIMING_PATH_RELATIVE,
+      root,
+    });
+    isolatedCode = isolatedChild.code;
+  }
+
+  let finalCode = 0;
+  if (budgetRemainder.length > 0) {
+    const pathExists = options.pathExists ?? defaultPathExists(root);
+    const missing = missingDeclaredSuites(budgetRemainder, pathExists);
+    if (missing.length > 0) {
+      const diagnostic = missingDeclaredPathDiagnostic(missing);
+      writeDiagnostic(diagnostic);
+      const failureCode =
+        stepOne.code !== 0
+          ? stepOne.code
+          : stepTwoCode !== 0
+            ? stepTwoCode
+            : isolatedCode !== 0
+              ? isolatedCode
+              : PRE_SPAWN_FAILURE_EXIT_CODE;
+      return { exitCode: failureCode, executed, remainder: plan.remainder, invocations };
+    }
+    const finalArguments = ["test", "--max-concurrency=1", ...budgetRemainder];
+    invocations.push([...finalArguments]);
+    const finalChild = await childRunner({
+      arguments: finalArguments,
+      timingPath: AFFECTED_TIMING_PATH_RELATIVE,
+      root,
+    });
+    finalCode = finalChild.code;
+  }
   write("affected set only: the full pnpm check is the gate");
-  const exitCode = stepOne.code !== 0 ? stepOne.code : stepTwoCode;
+  const exitCode =
+    stepOne.code !== 0
+      ? stepOne.code
+      : stepTwoCode !== 0
+        ? stepTwoCode
+        : isolatedCode !== 0
+          ? isolatedCode
+          : finalCode;
   return { exitCode, executed, remainder: plan.remainder, invocations };
 };
 
-/** Parse the one `--base <ref>` flag; anything else is a malformed invocation. */
+/** Parse the `--base <ref>` flag and the optional caller `--parallel` override. */
 export const parseBaseArguments = (
   arguments_: readonly string[],
-): { readonly ok: true; readonly base: string } | { readonly ok: false; readonly detail: string } => {
+):
+  | { readonly ok: true; readonly base: string; readonly parallel?: string }
+  | { readonly ok: false; readonly detail: string } => {
   let base: string | undefined;
+  let parallel: string | undefined;
   for (let index = 0; index < arguments_.length; index += 1) {
     const token = arguments_[index];
+    if (token === "--parallel" || /^--parallel=[1-9]\d*$/u.test(token ?? "")) {
+      if (parallel !== undefined) {
+        return { ok: false, detail: "--parallel was supplied more than once" };
+      }
+      parallel = token;
+      continue;
+    }
     if (token !== "--base") {
       return { ok: false, detail: `unrecognised argument "${String(token)}"; --base <ref> is required` };
     }
@@ -1335,7 +1784,9 @@ export const parseBaseArguments = (
     index += 1;
   }
   if (base === undefined) return { ok: false, detail: "no --base <ref> value was supplied" };
-  return { ok: true, base };
+  return parallel === undefined
+    ? { ok: true, base }
+    : { ok: true, base, parallel };
 };
 
 const runAffectedCommand = async (arguments_: readonly string[]): Promise<number> => {
@@ -1344,7 +1795,10 @@ const runAffectedCommand = async (arguments_: readonly string[]): Promise<number
     process.stderr.write(`battery-durations: ${parsed.detail}\n`);
     return PRE_SPAWN_FAILURE_EXIT_CODE;
   }
-  const outcome = await runAffected({ base: parsed.base });
+  const outcome = await runAffected({
+    base: parsed.base,
+    ...(parsed.parallel === undefined ? {} : { arguments: [parsed.parallel] }),
+  });
   return outcome.exitCode;
 };
 

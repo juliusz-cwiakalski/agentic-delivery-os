@@ -15,7 +15,7 @@ import {
   type FamilyPosture,
   familyAccountingViolations,
 } from "../conformance/support/fixtures";
-import { loadCatalogs, validateCatalogs } from "./trap-catalog.test";
+import { loadCatalogs, validateCatalogs } from "./trap-catalog-support";
 
 const ROOT = process.cwd();
 const ACCOUNTING = "tests/fixtures/providers/conformance/families/accounting.json";

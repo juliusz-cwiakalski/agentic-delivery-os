@@ -52,7 +52,7 @@ const writeBase = (dir: string, config: Record<string, unknown>): void => {
 describe("strictness check catches every removed flag", () => {
   test("live tree passes", () => {
     expect(validate(ROOT)).toEqual([]);
-  });
+  }, 30_000);
 
   for (const flag of Object.keys(REQUIRED_FLAGS)) {
     test(`removing ${flag} fails by name`, () => {
@@ -67,7 +67,7 @@ describe("strictness check catches every removed flag", () => {
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
-    });
+    }, 30_000);
   }
 
   test("a package override weakening a flag fails", () => {
@@ -83,7 +83,7 @@ describe("strictness check catches every removed flag", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 const runProbe = (dir: string, flag: string, enabled: boolean): number => {

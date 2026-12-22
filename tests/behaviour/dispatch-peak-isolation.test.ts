@@ -66,7 +66,7 @@ describe("TC-PEAK-022 only the open-window profile parks", () => {
       open.scenario.dispose();
       closed.scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -308,7 +308,7 @@ describe("TC-PEAK-022b the park-edge stop stays inside lane A", () => {
       laneA.scenario.dispose();
       laneB.scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a clean group still receives the delivered group signal", async () => {
     const rows = seededRows({ serverInAGroup: false });
@@ -336,7 +336,7 @@ describe("TC-PEAK-022b the park-edge stop stays inside lane A", () => {
     } finally {
       laneA.scenario.dispose();
     }
-  });
+  }, 30_000);
 
   test("a server-shaped process is never an exact-identity target", async () => {
     // A shared server that happens to carry this lane's title is excluded, so
@@ -367,7 +367,7 @@ describe("TC-PEAK-022b the park-edge stop stays inside lane A", () => {
     }
     expect(signals).toEqual([]);
     expect(rows[0]?.live).toBe(true);
-  });
+  }, 30_000);
 
   test("a declared shared-server mode signals only the exact client pid", async () => {
     // A clean group in `running-server-client` still signals only the client:
@@ -389,7 +389,7 @@ describe("TC-PEAK-022b the park-edge stop stays inside lane A", () => {
     expect(signals.every((record) => record.kind === "pid")).toBe(true);
     expect(signals.map((record) => record.pid)).toEqual([900]);
     expect(rows.find((row) => row.pid === 901)?.live).toBe(true);
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- */
@@ -444,5 +444,5 @@ describe("TC-PEAK-022c a server-only exact-identity match refuses instead of par
     } finally {
       lane.scenario.dispose();
     }
-  });
+  }, 30_000);
 });

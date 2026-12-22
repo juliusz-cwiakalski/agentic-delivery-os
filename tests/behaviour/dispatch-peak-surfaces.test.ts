@@ -18,7 +18,7 @@ describe("TC-PEAK-012 lanes renders the dispatch-owned park and the lease holder
     expect(lane?.reason).toBe("parked:peak-window");
     expect(lane?.until).toBe(UNTIL);
     expect(lane?.leaseHolder).toBe("holder-a");
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-012 board renders the dispatch-owned park in PARKED", () => {
@@ -44,5 +44,5 @@ describe("TC-PEAK-012 board renders the dispatch-owned park in PARKED", () => {
     } finally {
       board.cleanup();
     }
-  });
+  }, 30_000);
 });

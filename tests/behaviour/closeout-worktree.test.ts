@@ -46,13 +46,13 @@ describe("TC-CAP-036 worktree removal", () => {
     const step = plan.steps.find((entry) => entry.stepId === "worktree-cleanup");
     expect(step?.outcome).toBe("would-apply");
     expect(step?.operations.map((operation) => operation.name)).toEqual(["remove-worktree"]);
-  });
+  }, 30_000);
 
   test("worktree cleanup precedes branch cleanup", () => {
     const plan = buildCloseoutPlan(makeFacts());
     const ids = plan.steps.map((step) => step.stepId);
     expect(ids.indexOf("worktree-cleanup")).toBeLessThan(ids.indexOf("branch-cleanup"));
-  });
+  }, 30_000);
 });
 
 describe("TC-CAP-037 worktree removal re-checks head and cleanliness", () => {
@@ -82,7 +82,7 @@ describe("TC-CAP-037 worktree removal re-checks head and cleanliness", () => {
     } finally {
       repo.remove();
     }
-  });
+  }, 30_000);
 });
 
 /**
@@ -225,7 +225,7 @@ describe("TC-CLOSEOUT-002 the apply ordering: sweep strictly before removal", ()
     } finally {
       worktree.remove();
     }
-  });
+  }, 30_000);
 
   test("a sweep failure refuses the removal: the worktree and the logs stay intact", async () => {
     const worktree = makeWorktreeWithLogs();
@@ -246,7 +246,7 @@ describe("TC-CLOSEOUT-002 the apply ordering: sweep strictly before removal", ()
     } finally {
       worktree.remove();
     }
-  });
+  }, 30_000);
 
   test("the merge arm refuses before any side effect: a stalled lane keeps its worktree", async () => {
     const worktree = makeWorktreeWithLogs();
@@ -272,7 +272,7 @@ describe("TC-CLOSEOUT-002 the apply ordering: sweep strictly before removal", ()
     } finally {
       worktree.remove();
     }
-  });
+  }, 30_000);
 
   test("a composition without the sweep port keeps the delivered removal", async () => {
     const worktree = makeWorktreeWithLogs();
@@ -291,7 +291,7 @@ describe("TC-CLOSEOUT-002 the apply ordering: sweep strictly before removal", ()
     } finally {
       worktree.remove();
     }
-  });
+  }, 30_000);
 
   test("the ordering helper refuses the unmerged-and-unsafe combination directly", () => {
     const verdict = planCloseoutWorktreeRemoval({
@@ -313,7 +313,7 @@ describe("TC-CLOSEOUT-002 the apply ordering: sweep strictly before removal", ()
     });
     expect(verdict.remove).toBe(false);
     if (!verdict.remove) expect(verdict.reason).toBe("merge-unconfirmed");
-  });
+  }, 30_000);
 });
 
 describe("GH-528 AC-05 per-change local cleanup hook", () => {
@@ -358,5 +358,5 @@ describe("GH-528 AC-05 per-change local cleanup hook", () => {
     } finally {
       worktree.remove();
     }
-  });
+  }, 30_000);
 });

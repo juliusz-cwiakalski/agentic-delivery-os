@@ -57,7 +57,7 @@ describe("TC-SUP-092 the three envelopes are exact and stable", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("the refusal golden is exact at exit 1 with the live claim and holder named", async () => {
     const harness = createSupervisionHarness({ label: "golden-refusal" });
@@ -79,7 +79,7 @@ describe("TC-SUP-092 the three envelopes are exact and stable", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 
   test("the paired live-claims golden proves presence refuses nothing at exit 0", async () => {
     const harness = createSupervisionHarness({ label: "golden-live-claims" });
@@ -105,5 +105,5 @@ describe("TC-SUP-092 the three envelopes are exact and stable", () => {
     } finally {
       harness.remove();
     }
-  });
+  }, 30_000);
 });

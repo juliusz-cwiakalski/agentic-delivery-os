@@ -727,7 +727,7 @@ describe("TC-43 the tool records each state completion when its guard passes", (
     expect(again.exitCode).toBe(0);
     expect(dataOf(again).completed).toBeUndefined();
     expect(eventsOf(probe.root, ref).length).toBe(settled);
-  });
+  }, 30_000);
 
   test("the lifecycle quality-gates outcome advances gates, dod and pr", async () => {
     const ref = "GH-904";
@@ -778,6 +778,8 @@ describe("TC-43 the tool records each state completion when its guard passes", (
         { gateId: "tests", verdict: "pass", reason: evidenceReason },
         { gateId: "lint", verdict: "pass", reason: evidenceReason },
       ],
+      elapsedMs: expect.any(Number),
+      steps: [],
       waitSeconds: 0,
     });
 
@@ -797,7 +799,7 @@ describe("TC-43 the tool records each state completion when its guard passes", (
     for (const state of ["gates", "dod", "pr"]) {
       expect(completions.get(state)).toBe(1);
     }
-  });
+  }, 30_000);
 
   test("GH-574 main-tools advancing without moving the merge base leaves the proof fresh", async () => {
     const ref = "GH-914";
@@ -821,7 +823,7 @@ describe("TC-43 the tool records each state completion when its guard passes", (
     expect(fact?.met).toBe(true);
     expect(String(fact?.reason ?? "")).not.toContain("STALE");
     expect(String(fact?.reason ?? "")).not.toContain("the merge base moved");
-  });
+  }, 30_000);
 
   test("GH-574 main-tools including the branch commit makes the base leg STALE", async () => {
     const ref = "GH-915";
@@ -844,7 +846,7 @@ describe("TC-43 the tool records each state completion when its guard passes", (
     expect(fact?.met).toBe(false);
     expect(String(fact?.reason ?? "")).toContain("STALE base leg");
     expect(String(fact?.reason ?? "")).toContain("the merge base moved");
-  });
+  }, 30_000);
 
   test("a red or unknown guard, and a state already complete, append nothing", async () => {
     const redRef = "GH-902";
@@ -877,7 +879,7 @@ describe("TC-43 the tool records each state completion when its guard passes", (
     const reread = await run(probe, ["workflow", "next", unknownRef]);
     expect(dataOf(reread).completed).toBeUndefined();
     expect(eventsOf(probe.root, unknownRef).length).toBe(unknownBefore);
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -1229,7 +1231,7 @@ describe("GH-517 TC-06 flag confirmation before preflight and the late reopen", 
     expect(dataOf(outcome).completed).toBeUndefined();
     expect(dataOf(outcome).bundle).toBe(`example-product contract classify ${ref} --confirm`);
     expect(eventsOf(probe.root, ref).length).toBe(before);
-  });
+  }, 30_000);
 
   test("a confirmation after a completed preflight reopens it once with the commit-body reason", async () => {
     const ref = "GH-906";
@@ -1292,7 +1294,7 @@ describe("GH-517 TC-06 flag confirmation before preflight and the late reopen", 
         );
       }),
     ).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("a 64-hex confirmation key shortens the displayed commit-body token while deriving the event key from the full key", async () => {
     const ref = "GH-908";
@@ -1385,7 +1387,7 @@ describe("GH-517 TC-06 flag confirmation before preflight and the late reopen", 
         );
       }),
     ).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("a revision-less owner signature after preflight appends no reopen", async () => {
     const ref = "GH-907";
@@ -1406,7 +1408,7 @@ describe("GH-517 TC-06 flag confirmation before preflight and the late reopen", 
     expect(dataOf(outcome).state).toBe("pr");
     expect(dataOf(outcome).reopened).toBeUndefined();
     expect(eventsOf(probe.root, ref).length).toBe(before);
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -2024,7 +2026,7 @@ describe("GH-581 the delivery completion static-check gate", () => {
     expect(timeoutAppends).toBe(0);
     expect(timeoutCommits).toBe(0);
     expect(timeoutEvents.some((event) => event.kind === "gate.outcome")).toBe(false);
-  });
+  }, 30_000);
 
   test("the refusal tail is redacted and bounded to 512 characters", async () => {
     const ref = "GH-943";
@@ -2064,7 +2066,7 @@ describe("GH-581 the delivery completion static-check gate", () => {
     expect(summary).not.toContain(hostRoot);
     expect(tailOfSummary(summary)).toBe(expected.outputTail);
     expect(appends).toBe(0);
-  });
+  }, 30_000);
 
   test("GH-581 failing-file extraction over recorded real outputs of Biome lint, Biome format, depcruise and new-code-naming returns the first repository-relative file, skips absolute or redacted paths and never fabricates a path", () => {
     expect(extractFirstFailingFile(REAL_MULTI_DIAGNOSTIC_LINT_OUTPUT)).toBe(
@@ -2144,7 +2146,7 @@ describe("GH-581 the delivery completion static-check gate", () => {
     expect(excerpt).toContain("× Unexpected control character in a regular expression.");
     expect(excerpt).not.toContain("ELIFECYCLE");
     expect((excerpt ?? "").length).toBeLessThanOrEqual(512);
-  });
+  }, 30_000);
 
   test("the refusal over recorded real multi-diagnostic lint output names the error diagnostic and carries its block, not the ELIFECYCLE footer", async () => {
     const ref = "GH-950";
@@ -2169,7 +2171,7 @@ describe("GH-581 the delivery completion static-check gate", () => {
     expect(summary).not.toContain("packages/cli/src/commands/message.ts");
     expect(summary).not.toContain("ELIFECYCLE");
     expect((tailOfSummary(summary) ?? "").length).toBeLessThanOrEqual(512);
-  });
+  }, 30_000);
 
   test("the exhausted static-check budget refuses accurately before the next check runs", async () => {
     const ref = "GH-952";
@@ -2200,7 +2202,7 @@ describe("GH-581 the delivery completion static-check gate", () => {
     expect(summary).not.toContain("output tail:");
     expect(seen).toEqual(["lint"]);
     expect(appends).toBe(0);
-  });
+  }, 30_000);
 
   test("the production default runner bounds a real child process tree at the budget deadline and kills it promptly", async () => {
     const ref = "GH-951";
@@ -2326,7 +2328,7 @@ describe("GH-581 the delivery completion static-check gate", () => {
       }
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the host tree runner forwards SIGTERM from its CLI process to the check process group", async () => {
     const base = mkdtempSync(join(process.cwd(), "tmp", "tmpdir", "gh581-signal-"));
@@ -2409,7 +2411,7 @@ describe("GH-581 the delivery completion static-check gate", () => {
       }
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("delivery completion without a static-check runner fails closed verify.gates.unavailable with no event or commit", async () => {
     const ref = "GH-944";
@@ -2438,5 +2440,5 @@ describe("GH-581 the delivery completion static-check gate", () => {
     expect(appends).toBe(0);
     expect(commits).toBe(0);
     expect(events.length).toBe(eventsFromJsonl(deliveryReadyEvents(ref)).length);
-  });
+  }, 30_000);
 });

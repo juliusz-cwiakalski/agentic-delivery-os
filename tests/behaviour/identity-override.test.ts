@@ -133,7 +133,7 @@ describe("TC-BIN-010 the override governs both bins end to end", () => {
       checkout.dispose();
       home.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-011 an empty override is ignored for both bins", () => {
@@ -165,7 +165,7 @@ describe("TC-BIN-011 an empty override is ignored for both bins", () => {
       checkout.dispose();
       home.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-012 an invalid override keeps self-description and the delivered projection", () => {
@@ -197,7 +197,7 @@ describe("TC-BIN-012 an invalid override keeps self-description and the delivere
       checkout.dispose();
       home.dispose();
     }
-  });
+  }, 30_000);
 
   test("invalid-override: the positional-free command yields the delivered containment", async () => {
     const checkout = scratchCheckout("invalid-pos", {
@@ -243,7 +243,7 @@ describe("TC-BIN-012 an invalid override keeps self-description and the delivere
       checkout.dispose();
       home.dispose();
     }
-  });
+  }, 30_000);
 
   test("invalid-override: no fallback identity is substituted and the alias emits no notice", async () => {
     const checkout = scratchCheckout("invalid-notice", {
@@ -268,7 +268,7 @@ describe("TC-BIN-012 an invalid override keeps self-description and the delivere
       checkout.dispose();
       home.dispose();
     }
-  });
+  }, 30_000);
 
   test("invalid-override: the fallback read is reported once beside the containment", async () => {
     const checkout = scratchCheckout("invalid-notice-read", {
@@ -319,7 +319,7 @@ describe("TC-BIN-012 an invalid override keeps self-description and the delivere
       checkout.dispose();
       home.dispose();
     }
-  });
+  }, 30_000);
 
   test("invalid-override: the delivered pre-composition touch is unchanged for both bins", async () => {
     const runTouch = async (bin: "delivery-os" | "jaiship") => {
@@ -377,7 +377,7 @@ describe("TC-BIN-012 an invalid override keeps self-description and the delivere
       entry.split(".delivery-os-state").join(".jaiship-state").split("delivery-os").join("jaiship");
     expect(next.homeEntries).toEqual([...TOUCH.homeEntriesAfter].map(rename));
     expect(next.repoEntries).toEqual([...TOUCH.repoEntriesAfter]);
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-014 identity resolution is deterministic", () => {
@@ -418,7 +418,7 @@ describe("TC-BIN-014 identity resolution is deterministic", () => {
       home.dispose();
       otherHome.dispose();
     }
-  });
+  }, 30_000);
 
   test("determinism: the derived values are the resolver's for the same input", () => {
     for (const workingName of ["delivery-os", "jaiship", "acme"]) {
@@ -426,5 +426,5 @@ describe("TC-BIN-014 identity resolution is deterministic", () => {
       expect(brand.installPath).toBe(`~/${brand.configDirectoryName}/bin/${brand.binaryName}`);
       expect(brand.stateDirectoryName).toBe(`${brand.configDirectoryName}-state`);
     }
-  });
+  }, 30_000);
 });

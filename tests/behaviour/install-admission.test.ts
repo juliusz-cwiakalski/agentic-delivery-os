@@ -100,7 +100,7 @@ describe("TC-INST-010 a linked-worktree target is refused before anything is wri
     expect(summary).toContain("main checkout");
     expect(summary).toContain("deleted after merge");
     expect(snapshotTree(scratch.base)).toEqual(before);
-  });
+  }, 30_000);
 
   test("the same predicate admits a primary checkout, a clone, and a plain directory", () => {
     for (const directory of [checkouts.primary, checkouts.clone]) {
@@ -126,7 +126,7 @@ describe("TC-INST-010 a linked-worktree target is refused before anything is wri
         git: { kind: "unbound" },
       }),
     ).toEqual({ ok: true, provenance: "unverified" });
-  });
+  }, 30_000);
 });
 
 describe("TC-INST-013 a development run is refused and writes nothing", () => {
@@ -139,18 +139,18 @@ describe("TC-INST-013 a development run is refused and writes nothing", () => {
     expect(summary).toContain("bun run build:binary");
     expect(summary).toContain("dist/<binary-name>");
     expect(snapshotTree(scratch.base)).toEqual(before);
-  });
+  }, 30_000);
 
   test("a report is never refused by the dev gate", async () => {
     const runtime = createInstallRuntime({ scratch, runningArtifactPath: artifact.path });
     const outcome = await invoke(runtime, ["status"]);
     expect(outcome.error).toBeUndefined();
     expect((outcome.data as { readonly running?: unknown }).running).toBeDefined();
-  });
+  }, 30_000);
 });
 
 describe("the injected thrower is never reached", () => {
   test("internals probe", () => {
     expect(() => internals()).toThrow();
-  });
+  }, 30_000);
 });

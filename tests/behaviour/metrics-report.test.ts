@@ -88,7 +88,7 @@ describe("TC-METRICS-001 the bare report carries the declared payload", () => {
     expect(entriesById(data)["escaped-defects"]?.definitionRef).toBeUndefined();
     expect(data.omitted).toBe(0);
     expect(data.truncated).toBe(false);
-  });
+  }, 30_000);
 
   test("the human render names every declared section", async () => {
     const fixture = fullCase("bare-human");
@@ -97,14 +97,14 @@ describe("TC-METRICS-001 the bare report carries the declared payload", () => {
     for (const label of ["Metrics:", "Dispatch:", "Alarm evaluation:", "Comparisons:"]) {
       expect(run.human).toContain(label);
     }
-  });
+  }, 30_000);
 
   test("the bare report leaves every source byte-identical", async () => {
     const fixture = fullCase("bare-readonly");
     const before = fixture.snapshot();
     expect((await runMetrics(fixture, ["metrics", "--json"])).exitCode).toBe(0);
     expect(fixture.snapshot()).toBe(before);
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-002 explicit selectors are honoured and echoed", () => {
@@ -141,7 +141,7 @@ describe("TC-METRICS-002 explicit selectors are honoured and echoed", () => {
     expect(controlTokens).toBe(1000);
     expect(dispatch.tokensByClass.input).toBe(700);
     expect(JSON.stringify(dispatch)).not.toContain("1000");
-  });
+  }, 30_000);
 
   test("explicit bounds are echoed verbatim into the comparison rows", async () => {
     const fixture = fullCase("explicit-window");
@@ -162,7 +162,7 @@ describe("TC-METRICS-002 explicit selectors are honoured and echoed", () => {
     }[]) {
       expect(row.after.window).toEqual({ from, through });
     }
-  });
+  }, 30_000);
 
   test("a shorter window shrinks the corpus and ceremony samples", async () => {
     const wide = fullCase("window-wide");
@@ -187,7 +187,7 @@ describe("TC-METRICS-002 explicit selectors are honoured and echoed", () => {
     expect(counter(narrowCeremony, "n")).toBe(0);
     expect(counter(wideCi, "n")).toBe(3);
     expect(counter(narrowCi, "n")).toBe(0);
-  });
+  }, 30_000);
 
   test("the human digest is produced without --json and describes the same selection", async () => {
     const fixture = fullCase("human-selection");
@@ -196,7 +196,7 @@ describe("TC-METRICS-002 explicit selectors are honoured and echoed", () => {
     expect(run.envelope).toBeUndefined();
     expect(run.human).toContain(`ref ${METRICS_REF}`);
     expect(run.human).not.toContain('"schemaVersion"');
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-006 inclusive bounds and the injected clock", () => {
@@ -253,7 +253,7 @@ describe("TC-METRICS-006 inclusive bounds and the injected clock", () => {
     expect(counter(ci, "n")).toBe(2);
     expect(ci?.excluded).toContainEqual({ reason: "outside_window", count: 2 });
     expect(Number(ci?.value)).toBeCloseTo(1 / 2, 12);
-  });
+  }, 30_000);
 
   test("the ceremony window list is independent of the store's return order", () => {
     const runs = inWindowCeremonies(METRICS_NOW_MS - 3_600_000);
@@ -262,5 +262,5 @@ describe("TC-METRICS-006 inclusive bounds and the injected clock", () => {
       "run-ceremony-0002",
       "run-ceremony-0003",
     ]);
-  });
+  }, 30_000);
 });

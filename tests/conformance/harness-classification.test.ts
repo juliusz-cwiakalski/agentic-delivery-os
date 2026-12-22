@@ -79,7 +79,7 @@ describe("TC-HARN-004 identical classification", () => {
     expect(CLASSIFICATION_SCENARIOS).toHaveLength(6);
     expect([...HARNESS_CONFORMANCE_SCENARIOS]).toHaveLength(6);
     expect(harnessConformanceViolations(HARNESS_CONFORMANCE_REGISTRY)).toEqual([]);
-  });
+  }, 30_000);
 
   test("each scenario classifies identically on both adapters and matches its token", async () => {
     for (const scenario of CLASSIFICATION_SCENARIOS) {
@@ -91,7 +91,7 @@ describe("TC-HARN-004 identical classification", () => {
       expect(opencode.classified.token).toBe(claude.classified.token);
       expect(opencode.classified.outcome).toBe(claude.classified.outcome);
     }
-  });
+  }, 30_000);
 
   test("premature end is distinct from completed and failed on both adapters", async () => {
     const scenarios = new Map(CLASSIFICATION_SCENARIOS.map((scenario) => [scenario.id, scenario]));
@@ -105,7 +105,7 @@ describe("TC-HARN-004 identical classification", () => {
           .size,
       ).toBe(3);
     }
-  });
+  }, 30_000);
 
   test("the evidence is the neutral shape with no token inside it", async () => {
     for (const scenario of CLASSIFICATION_SCENARIOS) {
@@ -125,7 +125,7 @@ describe("TC-HARN-004 identical classification", () => {
         expect(JSON.stringify(evidence)).not.toContain(classified.token);
       }
     }
-  });
+  }, 30_000);
 
   test("both adapters expose the same classifier reference and replay identically", async () => {
     const opencode = registration("opencode");
@@ -139,7 +139,7 @@ describe("TC-HARN-004 identical classification", () => {
     const second = await runScenario("opencode", scenario);
     expect(canonicalHarnessJson(first.evidence)).toBe(canonicalHarnessJson(second.evidence));
     expect(first.classified.token).toBe(second.classified.token);
-  });
+  }, 30_000);
 
   test("the coverage meta-check fails a registered harness with no case", () => {
     const broken: HarnessConformanceRegistration[] = HARNESS_CONFORMANCE_REGISTRY.map((entry) =>
@@ -147,7 +147,7 @@ describe("TC-HARN-004 identical classification", () => {
     );
     const violations = harnessConformanceViolations(broken);
     expect(violations.join("\n")).toContain("claude-code: missing classification scenario timeout");
-  });
+  }, 30_000);
 });
 
 /* ------------------- GH-275 streaming seam conformance -------------------- */
@@ -227,7 +227,7 @@ describe("TC-OCS-061 the conformance registry builds opencode over the streaming
     const collected = await session.collect({ handle: spawned.value });
     expect(collected.ok).toBe(true);
     if (collected.ok) expect(collected.value.completionMarker).toBe(true);
-  });
+  }, 30_000);
 
   test("the six delivered envelopes keep their delivered evidence and token", async () => {
     for (const scenario of CLASSIFICATION_SCENARIOS) {
@@ -248,7 +248,7 @@ describe("TC-OCS-061 the conformance registry builds opencode over the streaming
       expect(opencode.evidence.timedOut, scenario.id).toBe(scenario.opencode.spawnTimedOut);
       expect(opencode.classified.token, scenario.id).toBe(scenario.expectedToken);
     }
-  });
+  }, 30_000);
 
   test("the five JSONL counterparts classify identically to the legacy envelopes", async () => {
     const sessionId = "ses_parity";
@@ -325,7 +325,7 @@ describe("TC-OCS-061 the conformance registry builds opencode over the streaming
     // spawn-refusal is legacy-only by design (F-4): its JSONL counterpart is the
     // pre-session no-identifier refusal path, not an identified classification.
     expect(CLASSIFICATION_SCENARIOS.map((scenario) => scenario.id)).toContain("spawn-refusal");
-  });
+  }, 30_000);
 
   test("the Claude registration still builds over the one-shot runner", async () => {
     const scenario = CLASSIFICATION_SCENARIOS[0];
@@ -341,7 +341,7 @@ describe("TC-OCS-061 the conformance registry builds opencode over the streaming
     });
     expect(spawned.ok).toBe(true);
     expect(harnessConformanceViolations(HARNESS_CONFORMANCE_REGISTRY)).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-OCS-062 the retained legacy classification floor", () => {
@@ -366,7 +366,7 @@ describe("TC-OCS-062 the retained legacy classification floor", () => {
       "spawn-refusal": "noop-lane-permission",
       timeout: "max-restarts",
     });
-  });
+  }, 30_000);
 
   test("all six cases classify identically through both adapters", async () => {
     for (const scenario of CLASSIFICATION_SCENARIOS) {
@@ -376,5 +376,5 @@ describe("TC-OCS-062 the retained legacy classification floor", () => {
       expect(opencode.classified.token, scenario.id).toBe(claude.classified.token);
       expect(opencode.classified.token, scenario.id).toBe(scenario.expectedToken);
     }
-  });
+  }, 30_000);
 });

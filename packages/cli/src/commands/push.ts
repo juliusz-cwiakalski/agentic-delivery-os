@@ -11,9 +11,16 @@ import type { DispatchLanePushResult } from "@delivery-os/core";
 import type { CommandDefinition } from "../index.js";
 import { renderPushText } from "../output/push-text.js";
 
+/** The runtime answer, carrying optional bounded contextual warnings. */
+export type PushCommandRunResult =
+  | Extract<DispatchLanePushResult, { readonly kind: "refused" }>
+  | (Extract<DispatchLanePushResult, { readonly kind: "answered" }> & {
+      readonly warnings?: readonly string[];
+    });
+
 /** The injected push surface runtime; every I/O edge is a port. */
 export type PushCommandRuntime = {
-  readonly run: (ref: string) => Promise<DispatchLanePushResult> | DispatchLanePushResult;
+  readonly run: (ref: string) => Promise<PushCommandRunResult> | PushCommandRunResult;
 };
 
 const REF_PATTERN = /^[A-Z][A-Z0-9]*-\d+$/;
@@ -46,6 +53,12 @@ export const createPushCommandDefinition = (runtime: PushCommandRuntime): Comman
     if (!REF_PATTERN.test(ref)) return failure(`"${ref}" is not a work item ref`);
     const result = await runtime.run(ref);
     if (result.kind === "refused") return failure(result.detail);
-    return { data: result.data };
+    const warnings = Array.isArray(result.warnings)
+      ? result.warnings.filter((entry): entry is string => typeof entry === "string")
+      : [];
+    return {
+      data: result.data,
+      ...(warnings.length === 0 ? {} : { warnings }),
+    };
   },
 });

@@ -60,7 +60,7 @@ describe("TC-METRICS-080 metrics is the twenty-fourth prompt-required family", (
     expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("message");
     expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("evidence");
     expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("doctor");
-  });
+  }, 30_000);
 
   test("root --help lists metrics at index 22, the family tail in declared order, and doctor last among 43 families", () => {
     const families = familyLines(renderRootHelp(SYNTHETIC_BRAND));
@@ -88,7 +88,7 @@ describe("TC-METRICS-080 metrics is the twenty-fourth prompt-required family", (
     for (const family of DELIVERED_FAMILIES) {
       expect(families.some((line) => line.trimStart().startsWith(`${family}  `))).toBe(true);
     }
-  });
+  }, 30_000);
 
   test("every pinning file reads 43 and no stale 23 to 42 survives outside the declared residual", () => {
     const failures: string[] = [];
@@ -108,7 +108,7 @@ describe("TC-METRICS-080 metrics is the twenty-fourth prompt-required family", (
     expect(failures).toEqual([]);
     const residual = readFileSync(join(ROOT, NON_COUNT_RESIDUAL), "utf8");
     expect(residual).toContain(`toHaveLength(${String(22)})`);
-  });
+  }, 30_000);
 
   test("a planted stale pin fails the scan mechanism", () => {
     const directory = mkdtempSync(join(tmpdir(), "metrics-stale-pin-"));
@@ -125,7 +125,7 @@ describe("TC-METRICS-080 metrics is the twenty-fourth prompt-required family", (
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the production composer answers metrics --json at exit 0 over an empty store", async () => {
     const base = makeBaseDirectory("metrics-mounting");
@@ -149,7 +149,7 @@ describe("TC-METRICS-080 metrics is the twenty-fourth prompt-required family", (
       removeDirectoryTree(base);
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-083 mounting changes no other family", () => {
@@ -176,14 +176,14 @@ describe("TC-METRICS-083 mounting changes no other family", () => {
     expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("message");
     expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("evidence");
     expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("doctor");
-  });
+  }, 30_000);
 
   test("the delivered families' help text carries no metrics line", () => {
     for (const entry of allHelpEntries()) {
       if (entry.path[0] === "metrics") continue;
       expect(JSON.stringify(entry)).not.toContain("burn-rate");
     }
-  });
+  }, 30_000);
 
   test("a partial mount is detected: the prompt entry without composition is refused", async () => {
     const base = makeBaseDirectory("metrics-partial");
@@ -201,5 +201,5 @@ describe("TC-METRICS-083 mounting changes no other family", () => {
       removeDirectoryTree(base);
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

@@ -5,7 +5,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { installerArrayViolations } from "./install-launcher.test";
+import { installerArrayViolations } from "./install-launcher-support";
 
 const ROOT = process.cwd();
 const installScript = readFileSync(join(ROOT, "scripts/install.sh"), "utf8");

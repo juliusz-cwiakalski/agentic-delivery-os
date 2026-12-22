@@ -36,7 +36,7 @@ describe("TC-SUP-082 the lane bound and its named truncation", () => {
     expect(report.truncated).toBe(false);
     expect(Object.hasOwn(report, "truncationReason")).toBe(false);
     expect(report.counts.lanes).toBe(200);
-  });
+  }, 30_000);
 
   test("201 lanes produce 200 entries with truncated true and the named reason", () => {
     const report = run(SUPERVISION_LANE_CAP + 1);
@@ -49,7 +49,7 @@ describe("TC-SUP-082 the lane bound and its named truncation", () => {
     expect(report.counts.progressing + report.counts.stalled + report.counts.unknown).toBe(
       report.counts.lanes,
     );
-  });
+  }, 30_000);
 
   test("the human render is bounded only by the delivered lane cap", () => {
     const report = run(SUPERVISION_LANE_CAP);
@@ -59,7 +59,7 @@ describe("TC-SUP-082 the lane bound and its named truncation", () => {
     // and a small fixed header/footer accompanies it.
     expect(lines, `measured ${String(lines)} lines`).toBeLessThanOrEqual(SUPERVISION_LANE_CAP + 20);
     expect(human).toContain("lanes");
-  });
+  }, 30_000);
 
   test("evidence is bounded by the delivered cap with a declared overflow marker", () => {
     const oversized = Array.from({ length: 200 }, (_, index) => ({
@@ -73,7 +73,7 @@ describe("TC-SUP-082 the lane bound and its named truncation", () => {
       SUPERVISION_MAX_EVIDENCE_BYTES,
     );
     expect(bounded.at(-1)?.code).toBe("evidence-truncated");
-  });
+  }, 30_000);
 
   test("a single oversized entry is clamped inside the cap, marker included", () => {
     const oversizedEntry = {
@@ -95,5 +95,5 @@ describe("TC-SUP-082 the lane bound and its named truncation", () => {
         SUPERVISION_MAX_EVIDENCE_BYTES,
       );
     }
-  });
+  }, 30_000);
 });

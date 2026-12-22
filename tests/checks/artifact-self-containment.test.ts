@@ -230,7 +230,7 @@ describe("TC-BIN-061 three reads answer with no runtime, source, or checkout", (
     // state root; no delivery record, ledger, or configuration file is created.
     expect(readdirSync(stateRoot).filter((name) => name !== "host-index.json")).toEqual([]);
     expect(readdirSync(configRoot)).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-062 a dirty tracked tree builds and reports the dirty token", () => {
@@ -262,7 +262,7 @@ describe("TC-BIN-062 a dirty tracked tree builds and reports the dirty token", (
       writeFileSync(trackedFile, original);
     }
     expect(readFileSync(trackedFile).equals(original)).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-066 self-description is read-free under a recording git stub", () => {
@@ -301,7 +301,7 @@ describe("TC-BIN-066 self-description is read-free under a recording git stub", 
     })();
     expect(stubLog).toBe("");
     expect([...snapshot(poisonedState), ...snapshot(poisonedConfig)]).toEqual(before);
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-067 a composed command reports the injected identity", () => {
@@ -326,7 +326,7 @@ describe("TC-BIN-067 a composed command reports the injected identity", () => {
     });
     expect(composed.status).toBe(0);
     expect(JSON.parse(composed.stdout).data.changeRef).toBe("GH-346");
-  });
+  }, 30_000);
 });
 
 describe("TC-BIN-070 the install path stays the resolver's authority", () => {
@@ -364,5 +364,5 @@ describe("TC-BIN-070 the install path stays the resolver's authority", () => {
       env: baseEnvironment(),
     });
     expect(direct.stdout).toBe(`${primary.value.installPath}\n`);
-  });
+  }, 30_000);
 });

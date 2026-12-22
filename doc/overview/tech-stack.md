@@ -2,13 +2,13 @@
 id: TOOLING-TECH-STACK
 status: Draft
 created: 2026-11-01
-last_updated: 2026-12-04
+last_updated: 2026-12-20
 owners: [engineering]
 area: engineering
 document_classification: working-analysis
 links:
-  related_decisions: [ADR-0003, TDR-0003, TDR-0004, TDR-0006, TDR-0007]
-  related_changes: [GH-200, GH-222, GH-227, GH-231, GH-337]
+  related_decisions: [ADR-0003, TDR-0003, TDR-0004, TDR-0006, TDR-0007, TDR-0032, TDR-0085, TDR-0099]
+  related_changes: [GH-200, GH-222, GH-227, GH-231, GH-337, GH-336]
 summary: "Phase 3 evidence-based OSS tooling stack inventory, decision rationale, existing alternatives, compatibility limits, and validation risks."
 ---
 
@@ -56,7 +56,7 @@ environment, clock, randomness and timers; injected facts keep policy testable.
 |---|---|---|
 | Ajv | `8.20.0`, core dependency | Trusted draft-07 schema generated from typed config catalog; partial-layer and final-tree validation. No coercion, inserted defaults or removed unknown keys. |
 | `yaml` | `2.9.1`, adapters dependency | Position-preserving config and pm-notes parsing/staging; syntax failures are mapped to safe metadata. |
-| Native `fetch` | Runtime built-in | GitHub/GitLab/Jira reads and the supported GitHub, GitLab, and Jira writes, as the declared API fallback transport; injectable and offline-deterministic. GitLab is five supported / five gapped over the closed operation set: code-host reads and writes supported, tracker-role operations excluded by plan. Quota transport bounds GET/timeout and disables redirects with credentials. |
+| Native `fetch` | Runtime built-in | GitHub/GitLab/Jira reads and the supported GitHub, GitLab, and Jira writes, as the declared API fallback transport (and GitHub/GitLab's direct API); injectable and offline-deterministic. GitLab is five supported / five gapped over the closed operation set: code-host reads and writes supported, tracker-role operations excluded by plan. Jira is an MCP-first backlog adapter (GH-336, [TDR-0099](../decisions/TDR-0099-jira-mcp-transport-and-workflow-mapping.md)): four supported operations and six `provider-unsupported` gaps, with an external MCP stdio child transport (`uvx mcp-atlassian`, fixed argv, no shell) preferred under `prefer-mcp`/`api-only` and native `fetch` as the declared fallback; Jira Cloud first, Server/Data Center unsupported, external MCP only. Quota transport bounds GET/timeout and disables redirects with credentials. |
 | Built-in SQLite bindings | Bun `bun:sqlite`, then Node `node:sqlite` | Optional state index. No third-party native SQLite dependency is declared. |
 | Handwritten CLI parser | Local TypeScript | Injected `runCli` argument/stream boundary. No adopted CLI framework appears in the CLI dependencies. |
 | JSON Schema / closed contracts | Generated and typed local schemas | Configuration, results, state, metadata and conformance vocabulary; each owns its version contract. |
@@ -87,7 +87,7 @@ plus negative fixtures. Runtime APIs are admitted only at specific edges:
 
 - Core state driver edge, not the whole state/domain/config tree.
 - File, repository, session, legacy and credential adapters, plus the dedicated git seam for branch, checkout, and commit operations.
-- Exact provider client subpaths GitHub/GitLab/Jira, the provider-quota transport, and the inference transport.
+- Exact provider client subpaths GitHub/GitLab/Jira — each also carrying one bounded child invocation beside its network I/O: the `gh` and `glab` vendor-CLI transports and the Jira bounded fixed-argv no-shell MCP stdio child invocation (`packages/adapters/src/jira/mcp-transport.ts`) — the provider-quota transport, and the inference transport.
 - CLI and OpenCode integration tiers, and the exact `packages/mcp/src/serve.ts` stdio edge, within the wider runtime/API rules.
 
 The provider-client exceptions are implemented rules; their refining
@@ -172,9 +172,15 @@ and Node import probes do not demonstrate all three operating systems tested.
 - Capability declarations distinguish supported operations from explicit gaps.
   Missing comments/activity are unknown, not invented emptiness. Current provider
   mock conformance executes supported production writes, GitLab's code-host writes
-  included. GitLab is five supported / five gapped, its tracker-role operations
-  excluded by plan rather than by provider limitation; live conformance is
-  read-only, not live-write parity or create/teardown evidence.
+  included, and Jira's carrier-free comment write against the simulated stateful
+  Jira tenant. GitLab is five supported / five gapped, its tracker-role operations
+  excluded by plan rather than by provider limitation; Jira is four supported /
+  six `provider-unsupported` gapped with the MCP transport proven offline over
+  injected child runners and transports (zero network, zero live child
+  processes) and no production Jira composition yet — production composition and
+  live claim/phases/PR-link/done delivery are owed by M3-S6 and M3 EC-5
+  (GH-336, [TDR-0099](../decisions/TDR-0099-jira-mcp-transport-and-workflow-mapping.md));
+  live conformance is read-only, not live-write parity or create/teardown evidence.
 
 Sources: [result](../../packages/core/src/contracts/result.ts),
 [classification](../../packages/cli/src/classify.ts), [serialization](../../packages/cli/src/output/serialize.ts),

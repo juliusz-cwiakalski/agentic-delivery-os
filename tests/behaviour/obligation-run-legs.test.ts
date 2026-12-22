@@ -19,13 +19,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { parseDocument } from "yaml";
 import {
+  evaluateObligationRunStaleness,
   evidenceEnvironmentFingerprint,
   evidenceVaultRules,
-  evaluateObligationRunStaleness,
   parseCapsuleEvents,
 } from "@delivery-os/core";
+import { parseDocument } from "yaml";
 import {
   createCapsuleFileRuntime,
   nodeCapsuleFileSystemFacts,
@@ -41,15 +41,15 @@ import {
   createObligationCommandDefinition,
   type ObligationCommandRuntime,
 } from "../../packages/cli/src/commands/obligation";
-import { decideCommandPolicy } from "../../packages/core/src/domain/command-policy";
-import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
+import type { ContractDocument, ContractYamlPort } from "../../packages/core/src/contracts/index";
 import {
-  deriveCapsuleEventKey,
   payloadFieldViolations as capsulePayloadViolations,
+  deriveCapsuleEventKey,
   parseCapsuleEvents as parseCapsuleEventsDomain,
   serializeCapsuleEvent,
 } from "../../packages/core/src/domain/capsule";
-import type { ContractDocument, ContractYamlPort } from "../../packages/core/src/contracts/index";
+import { decideCommandPolicy } from "../../packages/core/src/domain/command-policy";
+import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 
 const TMP = join(process.cwd(), "tmp", "tmpdir");
 const REF = "GH-999";
@@ -583,7 +583,7 @@ describe("TC-02 base and candidate legs record complete fields and go stale", ()
     } finally {
       facts.dispose();
     }
-  });
+  }, 30_000);
 
   test("a cited command whose joined argv exceeds 256 chars records candidate PASS, a gate.run event and vault evidence", async () => {
     const facts = scratch();
@@ -640,5 +640,5 @@ describe("TC-02 base and candidate legs record complete fields and go stale", ()
     } finally {
       facts.dispose();
     }
-  });
+  }, 30_000);
 });

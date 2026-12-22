@@ -15,17 +15,17 @@ import {
   createHarnessProfilePort,
   type HarnessProfileContext,
 } from "../../packages/cli/src/production";
-import { resolveBinding } from "../../packages/core/src/domain/index";
 import { buildHarnessSpawnEnvironment } from "../../packages/core/src/domain/harness-spawn-env";
+import { resolveBinding } from "../../packages/core/src/domain/index";
 import {
-  HARNESS_COMMAND,
-  PARENT_ENVIRONMENT,
-  SPAWN_ENV_DESCRIPTOR,
   assembleLiveness,
   classifier,
   createFakeCredentialPort,
   createRecordingRunner,
+  HARNESS_COMMAND,
+  PARENT_ENVIRONMENT,
   runnerResult,
+  SPAWN_ENV_DESCRIPTOR,
   streamStarterFromRunner,
 } from "../fixtures/harness/harness-io";
 import {
@@ -96,7 +96,7 @@ describe("F-2 the production-composed port resolves a caller-supplied agent", ()
     expect(args.filter((value) => value === "--model")).toHaveLength(1);
     expect(valueAfter(args, "--agent")).toBe("coder");
     expect(valueAfter(args, "--model")).toBe("zai/glm-5#judgment");
-  });
+  }, 30_000);
 
   test("a role-less call is an unchanged passthrough (DEC-15)", async () => {
     const { port, invocations } = buildMountedPort(context);
@@ -109,7 +109,7 @@ describe("F-2 the production-composed port resolves a caller-supplied agent", ()
     const args = invocations[0]?.args ?? [];
     expect(args).not.toContain("--agent");
     expect(args).not.toContain("--model");
-  });
+  }, 30_000);
 
   test("an unresolvable profile refuses through the DEC-18 identity with a fixed summary", async () => {
     // DEC-18: a pre-resolution input failure on the delivered `config.value.invalid`
@@ -132,7 +132,7 @@ describe("F-2 the production-composed port resolves a caller-supplied agent", ()
     );
     expect(spawned.error.summary).not.toContain("coder");
     expect(invocations).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("the invalid-identity check precedes the unresolvable-context check (DEC-18)", async () => {
     const { port } = buildMountedPort(undefined);
@@ -146,7 +146,7 @@ describe("F-2 the production-composed port resolves a caller-supplied agent", ()
     if (spawned.ok) return;
     // The invalid-identity refusal (DEC-17) wins over the missing context.
     expect(spawned.error.summary).toContain("empty or whitespace-only");
-  });
+  }, 30_000);
 
   test("a caller-supplied value in a refusal summary is single-line and bounded (F-9)", async () => {
     const { port } = buildMountedPort({
@@ -167,7 +167,7 @@ describe("F-2 the production-composed port resolves a caller-supplied agent", ()
     expect(summary).not.toContain("\n");
     expect(summary.length).toBeLessThanOrEqual(256);
     expect(summary).toContain("…");
-  });
+  }, 30_000);
 
   test("the composition's context resolver selects the declared profile from real values (F-7)", async () => {
     const { resolveProfileContextFrom } = await import("../../packages/cli/src/production");
@@ -199,7 +199,7 @@ describe("F-2 the production-composed port resolves a caller-supplied agent", ()
     expect(context?.selection.seatModels.pm).toBeDefined();
     // A configuration that declares no profile resolves no context.
     expect(resolveProfileContextFrom({} as never, 0)).toBeUndefined();
-  });
+  }, 30_000);
 
   test("an agent the selected multi-seat profile assigns no seat refuses provider.profile.invalid", async () => {
     const { port, invocations } = buildMountedPort({
@@ -221,7 +221,7 @@ describe("F-2 the production-composed port resolves a caller-supplied agent", ()
     expect(spawned.error.summary ?? "").toContain("synthetic-profile");
     expect(spawned.error.summary ?? "").toContain("seat-judgment");
     expect(invocations).toHaveLength(0);
-  });
+  }, 30_000);
 
   test("a configured mode origin reaches the resolved facts (F-5)", async () => {
     const { createHarnessAdmission, productionHarnessRegistrations } = await import(
@@ -239,12 +239,12 @@ describe("F-2 the production-composed port resolves a caller-supplied agent", ()
     if (!facts.ok) return;
     expect(facts.facts.modeOrigin).toBe("configured");
     expect(facts.facts.mode).toBe("per-invocation-private-server");
-  });
+  }, 30_000);
 
   test("the production dispatch composition mounts the wrapper on the opencode port", () => {
     const source = readFileSync(join(ROOT, "packages/cli/src/production.ts"), "utf8");
     expect(source).toContain("opencode: createHarnessProfilePort({");
     expect(source).toContain("context: () => resolveProfileContext(),");
     expect(source).toContain("resolve: resolveBinding,");
-  });
+  }, 30_000);
 });

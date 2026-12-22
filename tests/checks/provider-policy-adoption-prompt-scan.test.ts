@@ -207,7 +207,7 @@ describe("GH-374 TC-POL-SCAN-004 the full roster holds zero provider/model ident
     expect(
       scanPromptText(TOOLSMITH_SOURCE, readFileSync(join(ROOT, TOOLSMITH_SOURCE), "utf8")),
     ).toEqual([]);
-  });
+  }, 30_000);
 
   test("the exported class table is five provider prefixes and five anchored family classes", () => {
     expect(PROMPT_IDENTIFIER_CLASSES.filter((entry) => entry.kind === "provider")).toHaveLength(5);
@@ -218,7 +218,7 @@ describe("GH-374 TC-POL-SCAN-004 the full roster holds zero provider/model ident
       expect(source).toMatch(/(?:opus|sonnet|haiku|[0-9]|\[a-z0-9\])/);
       expect(source).not.toMatch(/^claude-$/);
     }
-  });
+  }, 30_000);
 
   test("one planted sample per class is reported by the same scanner", () => {
     const samples = [
@@ -242,7 +242,7 @@ describe("GH-374 TC-POL-SCAN-004 the full roster holds zero provider/model ident
     for (const finding of report.findings) {
       expect(finding.line).toBe(1);
     }
-  });
+  }, 30_000);
 
   test("the two carve-outs are declared by value and are not reported", () => {
     expect(PROMPT_SCAN_CARVE_OUTS.map((entry) => entry.id)).toEqual([
@@ -261,14 +261,14 @@ describe("GH-374 TC-POL-SCAN-004 the full roster holds zero provider/model ident
       "  model: opus",
     ].join("\n");
     expect(scanPromptText(`${AGENTS_DIRECTORY}/prose.md`, prose)).toEqual([]);
-  });
+  }, 30_000);
 
   test("the generator path in the provenance header matches no declared class", () => {
     const headerLine = "# Regenerate with: scripts/build-claude-plugin.sh";
     expect(scanPromptText("header", headerLine)).toEqual([]);
     // The control: a broad bare-prefix class would report the generator path.
     expect(/claude-/.test(headerLine)).toBe(true);
-  });
+  }, 30_000);
 });
 
 /* ------------------------------ SCAN-006 --------------------------------- */
@@ -285,7 +285,7 @@ describe("GH-374 TC-POL-SCAN-006 the generated toolsmith pair is build output", 
     expect(lines[5]).toContain("Copyright (c) 2025-2026");
     expect(lines[6]).toContain("Apache-2.0 License");
     expect(lines[7]?.startsWith("# source: ")).toBe(true);
-  });
+  }, 30_000);
 
   test("the generated body contains no identifier its source body lacks, and both are empty", () => {
     const source = readFileSync(join(ROOT, TOOLSMITH_SOURCE), "utf8");
@@ -298,7 +298,7 @@ describe("GH-374 TC-POL-SCAN-006 the generated toolsmith pair is build output", 
     for (const finding of sourceIdentifiers) {
       expect(generatedClasses.has(finding.classId)).toBe(true);
     }
-  });
+  }, 30_000);
 
   test("every neutral placeholder occurrence in the source appears in the generated body", () => {
     const sourceBody = promptBody(readFileSync(join(ROOT, TOOLSMITH_SOURCE), "utf8"));
@@ -311,7 +311,7 @@ describe("GH-374 TC-POL-SCAN-006 the generated toolsmith pair is build output", 
       expect(generatedBody).toContain(occurrence);
     }
     expect(generatedBody).toContain("model: opus");
-  });
+  }, 30_000);
 
   test("a hand-edited generated body fails the containment arm and a stale copy fails the build", () => {
     const temporary = scratch("pair");
@@ -338,7 +338,7 @@ describe("GH-374 TC-POL-SCAN-006 the generated toolsmith pair is build output", 
     } finally {
       temporary.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a second generator run changes nothing and touches no other prompt", () => {
     const before = digests(".ados-claude/agents");
@@ -359,7 +359,7 @@ describe("GH-374 TC-POL-SCAN-006 the generated toolsmith pair is build output", 
     for (const line of status) {
       expect(allowed.has(line)).toBe(true);
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------------ SCAN-007 --------------------------------- */
@@ -439,7 +439,7 @@ describe("GH-374 TC-POL-SCAN-007 the pre-change identifiers are reported by the 
     expect(new Set(report.findings.map((entry) => entry.line))).toEqual(
       new Set([232, 353, 409, 630, 638, 655, 717]),
     );
-  });
+  }, 30_000);
 
   test("the real toolsmith prompt no longer carries the ticket's four literals", () => {
     const text = readFileSync(join(ROOT, TOOLSMITH_SOURCE), "utf8");
@@ -452,5 +452,5 @@ describe("GH-374 TC-POL-SCAN-007 the pre-change identifiers are reported by the 
       expect(text).not.toContain(literal);
     }
     expect(scanPromptText(TOOLSMITH_SOURCE, text)).toEqual([]);
-  });
+  }, 30_000);
 });

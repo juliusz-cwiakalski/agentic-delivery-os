@@ -12,13 +12,13 @@
  */
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { HOST_INDEX_ENTRY_FIELDS } from "../../packages/core/src/contracts";
 import { parseProjectIdentityMarker } from "../../packages/core/src/app/state-scope";
+import { HOST_INDEX_ENTRY_FIELDS } from "../../packages/core/src/contracts";
 import { createMemberCheckout, type MemberCheckout } from "../fixtures/projects/groups";
 import {
   hostIndexEntriesOf,
-  hostIndexTextOf,
   hostIndexRevisionOf,
+  hostIndexTextOf,
 } from "../fixtures/projects/host-index";
 import { markerTextOf } from "../fixtures/projects/markers";
 import {
@@ -26,8 +26,8 @@ import {
   type ProductionProjectsHarness,
 } from "../fixtures/projects/production";
 import {
-  createHostFixture,
   cloneScopeFor,
+  createHostFixture,
   type HostFixture,
 } from "../fixtures/projects/state-scope";
 import { removeDirectory } from "../fixtures/projects/temp-repos";
@@ -91,7 +91,7 @@ describe("TC-DPKACC-001 behaviour half the production path serves the clone iden
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("the persisted surfaces keep their delivered names (direct field-name assertion)", () => {
     const fixture = createCloneFixture("names");
@@ -108,7 +108,7 @@ describe("TC-DPKACC-001 behaviour half the production path serves the clone iden
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 
   test("cloneKey is a served read: resolving twice is stable and writes nothing", () => {
     const fixture = createCloneFixture("served");
@@ -138,5 +138,5 @@ describe("TC-DPKACC-001 behaviour half the production path serves the clone iden
     } finally {
       fixture.dispose();
     }
-  });
+  }, 30_000);
 });

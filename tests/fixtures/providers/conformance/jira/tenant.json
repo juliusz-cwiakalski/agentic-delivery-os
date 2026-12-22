@@ -97,6 +97,14 @@
       "url": "https://jira.example.com/rest/api/2/issue/TRACK-101/transitions",
       "status": 204,
       "body": {}
+    },
+    {
+      "method": "POST",
+      "url": "https://jira.example.com/rest/api/2/issue/TRACK-101/comment",
+      "status": 201,
+      "body": {
+        "id": "c-101"
+      }
     }
   ],
   "expected": {
@@ -189,6 +197,9 @@
         }
       ],
       "updatedAt": "2026-10-28T09:15:00.000+0000"
+    },
+    "change-lifecycle.comment": {
+      "commentId": "c-101"
     }
   }
 }

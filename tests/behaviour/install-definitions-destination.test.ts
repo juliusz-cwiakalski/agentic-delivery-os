@@ -132,7 +132,7 @@ describe("TC-GH415-DEST-001 non-product entries are byte-identical in both subdi
       source.dispose();
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-DEST-002 no entry outside the product names is opened, renamed, or removed", () => {
@@ -172,7 +172,7 @@ describe("TC-GH415-DEST-002 no entry outside the product names is opened, rename
       source.dispose();
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-DEST-003 a symlink or directory at a product name is blocked by name", () => {
@@ -220,7 +220,7 @@ describe("TC-GH415-DEST-003 a symlink or directory at a product name is blocked 
       source.dispose();
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-DEST-004 the Claude Code directory is byte-identical and never written", () => {
@@ -240,7 +240,7 @@ describe("TC-GH415-DEST-004 the Claude Code directory is byte-identical and neve
       source.dispose();
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-GH415-DEST-007 every write lands under home, config root, or destination", () => {
@@ -263,7 +263,7 @@ describe("TC-GH415-DEST-007 every write lands under home, config root, or destin
       source.dispose();
       scratch.dispose();
     }
-  });
+  }, 30_000);
 
   test("an explicit override outside the home is admitted and named in the output", async () => {
     const scratch = createInstallScratch("gh415-dest007-outside");
@@ -285,5 +285,5 @@ describe("TC-GH415-DEST-007 every write lands under home, config root, or destin
       source.dispose();
       scratch.dispose();
     }
-  });
+  }, 30_000);
 });

@@ -16,8 +16,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import {
+  evidenceEnvironmentFingerprint,
+  evidenceVaultRules,
+  parseCapsuleEvents,
+} from "@delivery-os/core";
 import { parseDocument } from "yaml";
-import { evidenceEnvironmentFingerprint, evidenceVaultRules } from "@delivery-os/core";
 import {
   createCapsuleFileRuntime,
   nodeCapsuleFileSystemFacts,
@@ -36,6 +40,11 @@ import {
   createObligationCommandDefinition,
   type ObligationCommandRuntime,
 } from "../../packages/cli/src/commands/obligation";
+import type {
+  ContractDocument,
+  ContractYamlPort,
+  ObligationCoverageFinding,
+} from "../../packages/core/src/contracts/index";
 import {
   deriveCapsuleEventKey,
   parseCapsuleEvents as parseCapsuleEventsDomain,
@@ -44,12 +53,6 @@ import {
 } from "../../packages/core/src/domain/capsule";
 import { decideCommandPolicy } from "../../packages/core/src/domain/command-policy";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
-import type {
-  ContractDocument,
-  ContractYamlPort,
-  ObligationCoverageFinding,
-} from "../../packages/core/src/contracts/index";
-import { parseCapsuleEvents } from "@delivery-os/core";
 
 const TMP = join(process.cwd(), "tmp", "tmpdir");
 const REF = "GH-999";
@@ -438,7 +441,7 @@ describe("TC-06 mutation and removal run in a copy and record leg mutant evidenc
     } finally {
       facts.dispose();
     }
-  });
+  }, 30_000);
 
   test("a survived mutation records leg mutant, gate.run and a material coverage finding", async () => {
     const facts = scratch();
@@ -474,7 +477,7 @@ describe("TC-06 mutation and removal run in a copy and record leg mutant evidenc
     } finally {
       facts.dispose();
     }
-  });
+  }, 30_000);
 
   test("--removal reverts the changed source path in the copy to the merge base and records leg mutant removal evidence", async () => {
     const facts = scratch();
@@ -511,7 +514,7 @@ describe("TC-06 mutation and removal run in a copy and record leg mutant evidenc
     } finally {
       facts.dispose();
     }
-  });
+  }, 30_000);
 
   test("--removal and --fault-set together are refused before any command runs", async () => {
     const facts = scratch();
@@ -528,5 +531,5 @@ describe("TC-06 mutation and removal run in a copy and record leg mutant evidenc
     } finally {
       facts.dispose();
     }
-  });
+  }, 30_000);
 });

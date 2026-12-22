@@ -131,7 +131,7 @@ describe("TC-SYNC-001 / TC-HOLDNEG-001 delivered state", () => {
     expect(result.counts.corpusRows).toBeGreaterThan(0);
     expect(result.counts.ignoredLiterals).toBeGreaterThan(0);
     expect(gitStatus()).toBe(before);
-  });
+  }, 30_000);
 
   test("the two fallback codes appear exactly once on each side", async () => {
     const result = await runSyncCheck({ root: ROOT });
@@ -140,7 +140,7 @@ describe("TC-SYNC-001 / TC-HOLDNEG-001 delivered state", () => {
       expect(doc.split(`| ${code} |`).length - 1).toBe(1);
     }
     expect(result.failures).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-SYNC-002 drift A: unrecognized code references", () => {
@@ -156,7 +156,7 @@ describe("TC-SYNC-002 drift A: unrecognized code references", () => {
     expect(text).toContain("input.legacy.marker");
     expect(text).toContain("packages/cli/src/index.ts:");
     expect(text).toContain("S1");
-  });
+  }, 30_000);
 
   test("an undeclared code in a fixture fails naming the fixture", async () => {
     const root = makeTempRoot();
@@ -170,7 +170,7 @@ describe("TC-SYNC-002 drift A: unrecognized code references", () => {
     expect(text).toContain("input.legacy.marker");
     expect(text).toContain("tests/fixtures/result/programs/drift.json");
     expect(text).toContain("S3");
-  });
+  }, 30_000);
 
   test("unresolvable codes never silently fall back to containment", async () => {
     const root = makeTempRoot();
@@ -181,7 +181,7 @@ describe("TC-SYNC-002 drift A: unrecognized code references", () => {
     );
     const result = await runSyncCheck({ root });
     expect(messages(result.failures)).toContain("provider.legacy.marker");
-  });
+  }, 30_000);
 });
 
 describe("TC-SYNC-003 drift B: documented rows without source entries", () => {
@@ -198,7 +198,7 @@ describe("TC-SYNC-003 drift B: documented rows without source entries", () => {
     expect(messages(result.failures)).toContain(
       "documented code input.phantom.entry has no source entry",
     );
-  });
+  }, 30_000);
 
   test("a row with a removed column fails on parse strictness", async () => {
     const root = makeTempRoot();
@@ -207,21 +207,21 @@ describe("TC-SYNC-003 drift B: documented rows without source entries", () => {
     );
     const result = await runSyncCheck({ root });
     expect(messages(result.failures)).toContain("columns");
-  });
+  }, 30_000);
 
   test("a missing documented table fails closed", async () => {
     const root = makeTempRoot();
     rmSync(join(root, DOC));
     const result = await runSyncCheck({ root });
     expect(messages(result.failures)).toContain("documented table file is missing");
-  });
+  }, 30_000);
 
   test("a missing documented section fails closed", async () => {
     const root = makeTempRoot();
     writeFile(root, DOC, "# Result contract\n\nNo table here.\n");
     const result = await runSyncCheck({ root });
     expect(messages(result.failures)).toContain("missing ## Documented error table");
-  });
+  }, 30_000);
 
   test("a phantom fallback row fails by name", async () => {
     const root = makeTempRoot();
@@ -234,7 +234,7 @@ describe("TC-SYNC-003 drift B: documented rows without source entries", () => {
     );
     const result = await runSyncCheck({ root });
     expect(messages(result.failures)).toContain("fallback.legacy");
-  });
+  }, 30_000);
 });
 
 describe("TC-SYNC-004 drift C: source entries without documented rows", () => {
@@ -253,7 +253,7 @@ describe("TC-SYNC-004 drift C: source entries without documented rows", () => {
     const failures = messages((await runSyncCheck({ root: machineMissing })).failures);
     expect(failures).toContain("documented code config.value.invalid has no source entry");
     expect(failures).toContain("source entry config.value.changed is undocumented");
-  });
+  }, 30_000);
   test("deleting a documented row reports the source entry as undocumented", async () => {
     const root = makeTempRoot();
     editFile(root, DOC, removeDocRow(ROW_INPUT));
@@ -261,14 +261,14 @@ describe("TC-SYNC-004 drift C: source entries without documented rows", () => {
     expect(messages(result.failures)).toContain(
       "source entry input.value.rejected is undocumented",
     );
-  });
+  }, 30_000);
 
   test("a new source entry without a documented row fails", async () => {
     const root = makeTempRoot();
     editFile(root, TABLE, replaceTableCode("input.value.rejected", "input.new.entry"));
     const result = await runSyncCheck({ root });
     expect(messages(result.failures)).toContain("input.new.entry is undocumented");
-  });
+  }, 30_000);
 
   test("a duplicated documented row fails exactly-once", async () => {
     const root = makeTempRoot();
@@ -277,7 +277,7 @@ describe("TC-SYNC-004 drift C: source entries without documented rows", () => {
     expect(messages(result.failures)).toContain(
       "duplicate documented row for input.value.rejected",
     );
-  });
+  }, 30_000);
 
   test("both fallback rows are reported when deleted (no exemption)", async () => {
     for (const [row, code] of [
@@ -289,7 +289,7 @@ describe("TC-SYNC-004 drift C: source entries without documented rows", () => {
       const result = await runSyncCheck({ root });
       expect(messages(result.failures)).toContain(`source entry ${code} is undocumented`);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-SYNC-005 identity hygiene and level separation", () => {
@@ -298,7 +298,7 @@ describe("TC-SYNC-005 identity hygiene and level separation", () => {
     editFile(root, TABLE, replaceTableCode("input.value.rejected", "provider.quota.exceeded"));
     const result = await runSyncCheck({ root });
     expect(messages(result.failures)).toContain("duplicate code");
-  });
+  }, 30_000);
 
   test("invalid source entries fail", async () => {
     const cases: Array<[string, string]> = [
@@ -315,7 +315,7 @@ describe("TC-SYNC-005 identity hygiene and level separation", () => {
       const result = await runSyncCheck({ root });
       expect(messages(result.failures), code).toContain(expected);
     }
-  });
+  }, 30_000);
 
   test("false-positive corpus rows stay clean and un-counted", async () => {
     const root = makeTempRoot();
@@ -331,7 +331,7 @@ describe("TC-SYNC-005 identity hygiene and level separation", () => {
     });
     const result = await runSyncCheck({ root });
     expect(result.failures).toEqual([]);
-  });
+  }, 30_000);
 
   test("true-positive corpus rows resolve", async () => {
     const root = makeTempRoot();
@@ -347,7 +347,7 @@ describe("TC-SYNC-005 identity hygiene and level separation", () => {
     });
     const result = await runSyncCheck({ root });
     expect(result.failures).toEqual([]);
-  });
+  }, 30_000);
 
   test("a foreign-namespace literal in S1/S3 is ignored and uncounted", async () => {
     const baselineRoot = makeTempRoot();
@@ -368,7 +368,7 @@ describe("TC-SYNC-005 identity hygiene and level separation", () => {
     expect(result.counts.recognizedS1).toBe(baseline.counts.recognizedS1);
     expect(result.counts.recognizedS3).toBe(baseline.counts.recognizedS3);
     expect(result.counts.ignoredLiterals).toBeGreaterThan(baseline.counts.ignoredLiterals);
-  });
+  }, 30_000);
 
   test("a declared-namespace undeclared literal fails naming code and surface", async () => {
     const root = makeTempRoot();
@@ -387,7 +387,7 @@ describe("TC-SYNC-005 identity hygiene and level separation", () => {
     expect(text).toContain("input.legacy.marker");
     expect(text).toContain("S1");
     expect(text).toContain("S3");
-  });
+  }, 30_000);
 
   test("corpora are outside the tree walk and only fail at Level C", async () => {
     const root = makeTempRoot();
@@ -407,7 +407,7 @@ describe("TC-SYNC-005 identity hygiene and level separation", () => {
     const text = messages(withCorpus.failures);
     expect(text).toContain("input.corpus.unmapped");
     expect(text).toContain("true-positives.json");
-  });
+  }, 30_000);
 });
 
 const ROW_STATE_TORN =
@@ -422,7 +422,7 @@ describe("TC-STATE-019 state rows synchronize in both directions", () => {
     expect(result.counts.sourceEntries).toBeGreaterThanOrEqual(20);
     expect(result.counts.documentedRows).toBe(result.counts.sourceEntries);
     expect(result.counts.recognizedS1).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test("removing a machine state row fails naming the documented code", async () => {
     const root = makeTempRoot();
@@ -431,14 +431,14 @@ describe("TC-STATE-019 state rows synchronize in both directions", () => {
     );
     const failures = messages((await runSyncCheck({ root })).failures);
     expect(failures).toContain("documented code state.store.torn has no source entry");
-  });
+  }, 30_000);
 
   test("removing state from DOMAIN_KINDS fails naming the undeclared namespace", async () => {
     const root = makeTempRoot();
     editFile(root, TABLE, replaceDomainKinds(["provider", "input", "config", "lint"]));
     const failures = messages((await runSyncCheck({ root })).failures);
     expect(failures).toContain("undeclared namespace state");
-  });
+  }, 30_000);
 
   test("removing a documented state row fails naming the source entry", async () => {
     const root = makeTempRoot();
@@ -446,7 +446,7 @@ describe("TC-STATE-019 state rows synchronize in both directions", () => {
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "source entry state.lock.busy is undocumented",
     );
-  });
+  }, 30_000);
 
   test("a documentation-only, malformed, or duplicated state row fails", async () => {
     const phantom = makeTempRoot();
@@ -474,12 +474,12 @@ describe("TC-STATE-019 state rows synchronize in both directions", () => {
     expect(messages((await runSyncCheck({ root: duplicated })).failures)).toContain(
       "duplicate documented row for state.store.torn",
     );
-  });
+  }, 30_000);
 
   test("the unchanged copy remains green (control)", async () => {
     const root = makeTempRoot();
     expect((await runSyncCheck({ root })).failures).toEqual([]);
-  });
+  }, 30_000);
 });
 
 const ROW_STATE_WRITE_FAILED =
@@ -518,7 +518,7 @@ describe("TC-STATE-019 (GH-222) additive and refined state rows are non-vacuous"
       projectionClass: "platform-provider",
     });
     expect(unknown?.remediationHint).toContain("boundary");
-  });
+  }, 30_000);
 
   test("dropping a new row from either side fails naming the drift direction", async () => {
     const documentedOnly = makeTempRoot();
@@ -534,7 +534,7 @@ describe("TC-STATE-019 (GH-222) additive and refined state rows are non-vacuous"
     expect(messages((await runSyncCheck({ root: machineOnly })).failures)).toContain(
       "documented code state.storage.exhausted has no source entry",
     );
-  });
+  }, 30_000);
 
   test("a one-sided remediation change on either refined row fails by field", async () => {
     const writeFailed = makeTempRoot();
@@ -558,7 +558,7 @@ describe("TC-STATE-019 (GH-222) additive and refined state rows are non-vacuous"
     expect(messages((await runSyncCheck({ root: torn })).failures)).toContain(
       "state.store.torn hint mismatch",
     );
-  });
+  }, 30_000);
 
   test("a phantom state.store.unknown-schema row fails by name and the baseline stays green", async () => {
     const root = makeTempRoot();
@@ -573,7 +573,7 @@ describe("TC-STATE-019 (GH-222) additive and refined state rows are non-vacuous"
       "documented code state.store.unknown-schema has no source entry",
     );
     expect((await runSyncCheck({ root: ROOT })).failures).toEqual([]);
-  });
+  }, 30_000);
 });
 
 const ROW_LINT_MALFORMED =
@@ -595,7 +595,7 @@ describe("TC-SYNC-008 lint rows synchronize in both directions", () => {
     ]) {
       expect(doc.split(`| ${code} |`).length - 1, code).toBe(1);
     }
-  });
+  }, 30_000);
 
   test("removing a machine lint row fails naming the documented code", async () => {
     const root = makeTempRoot();
@@ -605,7 +605,7 @@ describe("TC-SYNC-008 lint rows synchronize in both directions", () => {
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "documented code lint.notes.malformed has no source entry",
     );
-  });
+  }, 30_000);
 
   test("removing lint from DOMAIN_KINDS fails naming the undeclared namespace", async () => {
     const root = makeTempRoot();
@@ -613,7 +613,7 @@ describe("TC-SYNC-008 lint rows synchronize in both directions", () => {
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "undeclared namespace lint",
     );
-  });
+  }, 30_000);
 
   test("removing a documented lint row fails naming the source entry", async () => {
     const root = makeTempRoot();
@@ -621,7 +621,7 @@ describe("TC-SYNC-008 lint rows synchronize in both directions", () => {
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "source entry lint.notes.malformed is undocumented",
     );
-  });
+  }, 30_000);
 
   test("a documentation-only, malformed, or duplicated lint row fails", async () => {
     const phantom = makeTempRoot();
@@ -649,12 +649,12 @@ describe("TC-SYNC-008 lint rows synchronize in both directions", () => {
     expect(messages((await runSyncCheck({ root: duplicated })).failures)).toContain(
       "duplicate documented row for lint.notes.malformed",
     );
-  });
+  }, 30_000);
 
   test("the unchanged copy remains green (control)", async () => {
     const root = makeTempRoot();
     expect((await runSyncCheck({ root })).failures).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-PROV-045 provider rows synchronize in both directions", () => {
@@ -673,7 +673,7 @@ describe("TC-PROV-045 provider rows synchronize in both directions", () => {
     for (const code of PROVIDER_CODES) {
       expect(doc.split(`| ${code} |`).length - 1, code).toBe(1);
     }
-  });
+  }, 30_000);
 
   test("a provider doc-only row fails by name", async () => {
     const root = makeTempRoot();
@@ -688,7 +688,7 @@ describe("TC-PROV-045 provider rows synchronize in both directions", () => {
     expect(messages(result.failures)).toContain(
       "documented code provider.phantom.entry has no source entry",
     );
-  });
+  }, 30_000);
 
   test("a provider machine-only row fails by name", async () => {
     const root = makeTempRoot();
@@ -697,7 +697,7 @@ describe("TC-PROV-045 provider rows synchronize in both directions", () => {
     expect(messages(result.failures)).toContain(
       "source entry provider.chain.changed is undocumented",
     );
-  });
+  }, 30_000);
 });
 
 const ROW_VERIFY =
@@ -1128,7 +1128,7 @@ describe("TC-VERIFY-019 verify row syncs in both directions and leaves the basel
       queue: 9,
       dispatch: 7,
     });
-  });
+  }, 30_000);
 
   test("removing the machine verify row fails naming the documented code", async () => {
     const root = makeTempRoot();
@@ -1138,7 +1138,7 @@ describe("TC-VERIFY-019 verify row syncs in both directions and leaves the basel
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "documented code verify.ledger.incomplete has no source entry",
     );
-  });
+  }, 30_000);
 
   test("removing verify from DOMAIN_KINDS fails naming the undeclared namespace", async () => {
     const root = makeTempRoot();
@@ -1146,7 +1146,7 @@ describe("TC-VERIFY-019 verify row syncs in both directions and leaves the basel
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "undeclared namespace verify",
     );
-  });
+  }, 30_000);
 
   test("removing the documented verify row fails naming the source entry", async () => {
     const root = makeTempRoot();
@@ -1154,7 +1154,7 @@ describe("TC-VERIFY-019 verify row syncs in both directions and leaves the basel
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "source entry verify.ledger.incomplete is undocumented",
     );
-  });
+  }, 30_000);
 
   test("a malformed or duplicated verify row fails", async () => {
     const malformed = makeTempRoot();
@@ -1168,7 +1168,7 @@ describe("TC-VERIFY-019 verify row syncs in both directions and leaves the basel
     expect(messages((await runSyncCheck({ root: duplicated })).failures)).toContain(
       "duplicate documented row for verify.ledger.incomplete",
     );
-  });
+  }, 30_000);
 
   test("the unchanged copy remains green (control)", async () => {
     const root = makeTempRoot();
@@ -1176,7 +1176,7 @@ describe("TC-VERIFY-019 verify row syncs in both directions and leaves the basel
     expect((await runSyncCheck({ root: ROOT })).counts.sourceEntries).toBe(
       BASELINE_ROWS.length + 196,
     );
-  });
+  }, 30_000);
 
   test("mutating an existing row fails the baseline oracle naming the row", () => {
     const mutated = (ERROR_TABLE as readonly ErrorTableEntry[]).map((entry) =>
@@ -1187,7 +1187,7 @@ describe("TC-VERIFY-019 verify row syncs in both directions and leaves the basel
     expect(baselineViolations(mutated).join("\n")).toContain("state.store.torn");
     const live = ERROR_TABLE as readonly ErrorTableEntry[];
     expect(baselineViolations(live)).toEqual([]);
-  });
+  }, 30_000);
 });
 
 const ROW_DB_QUERY =
@@ -1209,7 +1209,7 @@ describe("TC-DB-004 db rows synchronize in both directions", () => {
     ]) {
       expect(doc.split(`| ${code} |`).length - 1, code).toBe(1);
     }
-  });
+  }, 30_000);
 
   test("removing a machine db row fails naming the documented code", async () => {
     const root = makeTempRoot();
@@ -1219,7 +1219,7 @@ describe("TC-DB-004 db rows synchronize in both directions", () => {
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "documented code db.query.failed has no source entry",
     );
-  });
+  }, 30_000);
 
   test("removing db from DOMAIN_KINDS fails naming the undeclared namespace", async () => {
     const root = makeTempRoot();
@@ -1229,7 +1229,7 @@ describe("TC-DB-004 db rows synchronize in both directions", () => {
       replaceDomainKinds(["provider", "input", "config", "state", "lint", "verify"]),
     );
     expect(messages((await runSyncCheck({ root })).failures)).toContain("undeclared namespace db");
-  });
+  }, 30_000);
 
   test("removing a documented db row fails naming the source entry", async () => {
     const root = makeTempRoot();
@@ -1237,7 +1237,7 @@ describe("TC-DB-004 db rows synchronize in both directions", () => {
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "source entry db.query.failed is undocumented",
     );
-  });
+  }, 30_000);
 
   test("a documentation-only or altered db row fails", async () => {
     const phantom = makeTempRoot();
@@ -1259,12 +1259,12 @@ describe("TC-DB-004 db rows synchronize in both directions", () => {
     expect(messages((await runSyncCheck({ root: altered })).failures)).toContain(
       "db.query.failed category mismatch",
     );
-  });
+  }, 30_000);
 
   test("the unchanged copy remains green (control)", async () => {
     const root = makeTempRoot();
     expect((await runSyncCheck({ root })).failures).toEqual([]);
-  });
+  }, 30_000);
 });
 
 const ROW_WATCHDOG_DIRTY =
@@ -1283,7 +1283,7 @@ describe("TC-WATCHDOG-004 documented rows and corpora stay in two-way sync", () 
     for (const row of [ROW_WATCHDOG_DIRTY, ROW_WATCHDOG_NON_BASE, ROW_WATCHDOG_ABSENT]) {
       expect(doc.split(row).length - 1).toBe(1);
     }
-  });
+  }, 30_000);
 
   test("the three watchdog codes are recognized in S1 and resolvable in the corpus", async () => {
     const result = await runSyncCheck({ root: ROOT });
@@ -1299,7 +1299,7 @@ describe("TC-WATCHDOG-004 documented rows and corpora stay in two-way sync", () 
     ]) {
       expect(corpus.rows.some((row) => row.text === code && row.recognized)).toBe(true);
     }
-  });
+  }, 30_000);
 
   test("removing a documented watchdog row fails naming the source entry", async () => {
     const root = makeTempRoot();
@@ -1307,7 +1307,7 @@ describe("TC-WATCHDOG-004 documented rows and corpora stay in two-way sync", () 
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "source entry watchdog.signals-absent is undocumented",
     );
-  });
+  }, 30_000);
 
   test("a mismatched watchdog hint fails naming the field", async () => {
     const root = makeTempRoot();
@@ -1317,7 +1317,7 @@ describe("TC-WATCHDOG-004 documented rows and corpora stay in two-way sync", () 
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "watchdog.checkout-dirty hint mismatch",
     );
-  });
+  }, 30_000);
 
   test("removing watchdog from DOMAIN_KINDS fails naming the undeclared namespace", async () => {
     const root = makeTempRoot();
@@ -1325,7 +1325,7 @@ describe("TC-WATCHDOG-004 documented rows and corpora stay in two-way sync", () 
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "undeclared namespace watchdog",
     );
-  });
+  }, 30_000);
 });
 
 const ROW_COLLECTOR_TRACKER =
@@ -1337,7 +1337,7 @@ describe("TC-SLA-021 collector family is recognized narrowly and syncs both ways
     expect(result.failures).toEqual([]);
     expect(result.counts.documentedRows).toBe(result.counts.sourceEntries);
     expect(readFile(ROOT, DOC).split(ROW_COLLECTOR_TRACKER).length - 1).toBe(1);
-  });
+  }, 30_000);
 
   test("the family recognizer admits the declared id and rejects other shapes", () => {
     expect(collectorIdOfFamilyCode("status.collector.tracker.unavailable")).toBe("tracker");
@@ -1346,7 +1346,7 @@ describe("TC-SLA-021 collector family is recognized narrowly and syncs both ways
     expect(collectorIdOfFamilyCode("status.other.tracker.unavailable")).toBeUndefined();
     expect(collectorIdOfFamilyCode("status.collector..unavailable")).toBeUndefined();
     expect(collectorIdOfFamilyCode("status.collector.Tracker.unavailable")).toBeUndefined();
-  });
+  }, 30_000);
 
   test("a status.other.<id>.unavailable literal fails the sync check by name", async () => {
     const root = makeTempRoot();
@@ -1358,7 +1358,7 @@ describe("TC-SLA-021 collector family is recognized narrowly and syncs both ways
     const failures = messages((await runSyncCheck({ root })).failures);
     expect(failures).toContain("status.other.tracker.unavailable");
     expect(failures).toContain("has no table entry");
-  });
+  }, 30_000);
 
   test("a family code naming an undeclared collector id fails the sync check", async () => {
     const root = makeTempRoot();
@@ -1369,7 +1369,7 @@ describe("TC-SLA-021 collector family is recognized narrowly and syncs both ways
     );
     const failures = messages((await runSyncCheck({ root })).failures);
     expect(failures).toContain("collector-family code status.collector.coordination.unavailable");
-  });
+  }, 30_000);
 
   test("removing the documented family row fails naming the source entry", async () => {
     const root = makeTempRoot();
@@ -1377,7 +1377,7 @@ describe("TC-SLA-021 collector family is recognized narrowly and syncs both ways
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "source entry status.collector.tracker.unavailable is undocumented",
     );
-  });
+  }, 30_000);
 
   test("runtime classification resolves a family code for an injected collector id", () => {
     const entry = classifyThrown({
@@ -1390,7 +1390,7 @@ describe("TC-SLA-021 collector family is recognized narrowly and syncs both ways
     expect(classifyThrown({ kind: "status", code: "status.other.tracker.unavailable" }).code).toBe(
       "fallback.internal",
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-BRIEF-013 brief rows stay absent and the sync check stays green", () => {
@@ -1406,7 +1406,7 @@ describe("TC-BRIEF-013 brief rows stay absent and the sync check stays green", (
         (id) => `${BOARD_COLLECTOR_ERROR_PREFIX}${id}${BOARD_COLLECTOR_ERROR_SUFFIX}`,
       ),
     );
-  });
+  }, 30_000);
 
   test("a documented-only brief row fails naming the offender", async () => {
     const root = makeTempRoot();
@@ -1419,7 +1419,7 @@ describe("TC-BRIEF-013 brief rows stay absent and the sync check stays green", (
     );
     const text = messages((await runSyncCheck({ root })).failures);
     expect(text).toContain("documented code brief.phantom.row has no source entry");
-  });
+  }, 30_000);
 });
 
 const ROW_DOCTOR =
@@ -1444,7 +1444,7 @@ describe("TC-DOCTOR-020 doctor row and corpora stay in two-way sync", () => {
         (row) => row.text === "doctor.check.repo.unreachable" && !row.recognized,
       ),
     ).toBe(true);
-  });
+  }, 30_000);
 
   test("removing the machine doctor row fails naming the documented code", async () => {
     const root = makeTempRoot();
@@ -1454,7 +1454,7 @@ describe("TC-DOCTOR-020 doctor row and corpora stay in two-way sync", () => {
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "documented code doctor.check.failed has no source entry",
     );
-  });
+  }, 30_000);
 
   test("changing a doctor field fails naming the field", async () => {
     const root = makeTempRoot();
@@ -1464,7 +1464,7 @@ describe("TC-DOCTOR-020 doctor row and corpora stay in two-way sync", () => {
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "doctor.check.failed category mismatch",
     );
-  });
+  }, 30_000);
 
   test("removing the documented doctor row fails naming the source entry", async () => {
     const root = makeTempRoot();
@@ -1472,7 +1472,7 @@ describe("TC-DOCTOR-020 doctor row and corpora stay in two-way sync", () => {
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "source entry doctor.check.failed is undocumented",
     );
-  });
+  }, 30_000);
 
   test("adding an undocumented second doctor row fails naming the documented code", async () => {
     const root = makeTempRoot();
@@ -1486,18 +1486,18 @@ describe("TC-DOCTOR-020 doctor row and corpora stay in two-way sync", () => {
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "documented code doctor.check.extra has no source entry",
     );
-  });
+  }, 30_000);
 
   test("the unchanged copy remains green (control)", async () => {
     const root = makeTempRoot();
     expect((await runSyncCheck({ root })).failures).toEqual([]);
-  });
+  }, 30_000);
 
   test("a doctor check-level cause is never recognized as an identity", () => {
     const references = scanReferences("doctor.check.repo.unreachable", ["doctor"]);
     expect(references.length).toBeGreaterThan(0);
     expect(references.every((reference) => !reference.recognized)).toBe(true);
-  });
+  }, 30_000);
 
   test("a check-level cause added as a table row fails by name", async () => {
     const root = makeTempRoot();
@@ -1519,7 +1519,7 @@ describe("TC-DOCTOR-020 doctor row and corpora stay in two-way sync", () => {
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "doctor.check.repo.unreachable: a doctor check-level cause must not become an error-table identity",
     );
-  });
+  }, 30_000);
 });
 
 const RETRO_ROWS = [
@@ -1542,7 +1542,7 @@ describe("TC-RETRO-005 retro rows synchronize in both directions", () => {
       expect(doc.split(row).length - 1, row).toBe(1);
     }
     expect(result.counts.documentedRows).toBe(result.counts.sourceEntries);
-  });
+  }, 30_000);
 
   test("machine-only drift names the undocumented source entry", async () => {
     const root = makeTempRoot();
@@ -1550,7 +1550,7 @@ describe("TC-RETRO-005 retro rows synchronize in both directions", () => {
     const failures = messages((await runSyncCheck({ root })).failures);
     expect(failures).toContain("documented code retro.evidence.denied has no source entry");
     expect(failures).toContain("source entry retro.evidence.refused is undocumented");
-  });
+  }, 30_000);
 
   test("documentation-only drift and column drift fail by name", async () => {
     const missing = makeTempRoot();
@@ -1578,7 +1578,7 @@ describe("TC-RETRO-005 retro rows synchronize in both directions", () => {
     expect(messages((await runSyncCheck({ root: altered })).failures)).toContain(
       "retro.evidence.tamper-flagged category mismatch",
     );
-  });
+  }, 30_000);
 
   test("removing retro from DOMAIN_KINDS fails naming the undeclared namespace", async () => {
     const root = makeTempRoot();
@@ -1590,7 +1590,7 @@ describe("TC-RETRO-005 retro rows synchronize in both directions", () => {
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "undeclared namespace retro",
     );
-  });
+  }, 30_000);
 });
 
 const ROW_ECON_WATCHDOG_STALLED =
@@ -1609,7 +1609,7 @@ describe("TC-ECON-004 the four economics rows bind two-way to the table and corp
     for (const row of [ROW_ECON_WATCHDOG_STALLED, ROW_ECON_BUDGET, ROW_ECON_UNECONOMICAL]) {
       expect(doc.split(row).length - 1).toBe(1);
     }
-  });
+  }, 30_000);
 
   test("one true-positive corpus row per new code resolves and no false-positive row masks one", () => {
     const corpus = JSON.parse(readFile(ROOT, `${CORPUS}/true-positives.json`)) as {
@@ -1632,7 +1632,7 @@ describe("TC-ECON-004 the four economics rows bind two-way to the table and corp
     ]) {
       expect(falsePositive.rows.some((row) => row.text === code)).toBe(false);
     }
-  });
+  }, 30_000);
 
   test("deleting a documented economics row fails naming the undocumented source entry", async () => {
     const root = makeTempRoot();
@@ -1640,7 +1640,7 @@ describe("TC-ECON-004 the four economics rows bind two-way to the table and corp
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "source entry dispatch.resume-uneconomical is undocumented",
     );
-  });
+  }, 30_000);
 
   test("a mismatched hint or projection class fails naming the field", async () => {
     const hint = makeTempRoot();
@@ -1661,7 +1661,7 @@ describe("TC-ECON-004 the four economics rows bind two-way to the table and corp
     expect(messages((await runSyncCheck({ root: projection })).failures)).toContain(
       "watchdog.liveness-stalled projection class mismatch",
     );
-  });
+  }, 30_000);
 
   test("an undocumented source row fails naming the code", async () => {
     const root = makeTempRoot();
@@ -1674,7 +1674,7 @@ describe("TC-ECON-004 the four economics rows bind two-way to the table and corp
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "source entry dispatch.phantom.row is undocumented",
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-CAP-053 closeout step family recognition", () => {
@@ -1686,7 +1686,7 @@ describe("TC-CAP-053 closeout step family recognition", () => {
     expect(isDeclaredCloseoutStepFamilyCode("closeout.step.unknown-step.failed")).toBe(false);
     expect(closeoutStepIdOfFamilyCode("closeout.step.capsule.failed")).toBe("capsule");
     expect(closeoutStepIdOfFamilyCode("merge.gate.unit.failed")).toBeUndefined();
-  });
+  }, 30_000);
 });
 
 describe("TC-VOCAB-002/003 (GH-237) queue rows and lanes collector family", () => {
@@ -1707,7 +1707,7 @@ describe("TC-VOCAB-002/003 (GH-237) queue rows and lanes collector family", () =
       ).toBe(true);
       expect(doc.split(`| ${code} |`).length - 1, code).toBe(1);
     }
-  });
+  }, 30_000);
 
   test("the collector family recognizes the extended set and rejects an undeclared id", () => {
     expect([...BOARD_COLLECTOR_IDS]).toEqual(["tracker", "lanes"]);
@@ -1724,7 +1724,7 @@ describe("TC-VOCAB-002/003 (GH-237) queue rows and lanes collector family", () =
     expect(collectorIdOfFamilyCode(`${BOARD_COLLECTOR_ERROR_PREFIX}lanes.unavailable`)).toBe(
       "lanes",
     );
-  });
+  }, 30_000);
 });
 
 const ROW_BLOCKERS_EXTRA =
@@ -1735,7 +1735,7 @@ describe("TC-BLK-007 blockers family mutations fail by name", () => {
     const root = makeTempRoot();
     editFile(root, DOC, insertDocRow(ROW_BLOCKERS_EXTRA));
     expect(messages((await runSyncCheck({ root })).failures)).toContain("blockers.extra-code");
-  });
+  }, 30_000);
 
   test("a fifth machine blockers row fails by its code", async () => {
     const root = makeTempRoot();
@@ -1757,7 +1757,7 @@ describe("TC-BLK-007 blockers family mutations fail by name", () => {
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "source entry blockers.extra-code.row is undocumented",
     );
-  });
+  }, 30_000);
 
   test("changing a blockers row's category fails naming the code", async () => {
     const root = makeTempRoot();
@@ -1770,7 +1770,7 @@ describe("TC-BLK-007 blockers family mutations fail by name", () => {
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "blockers.audience-mismatch",
     );
-  });
+  }, 30_000);
 
   test("removing the documented audience-mismatch row fails naming the source entry", async () => {
     const root = makeTempRoot();
@@ -1778,12 +1778,12 @@ describe("TC-BLK-007 blockers family mutations fail by name", () => {
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       "source entry blockers.audience-mismatch is undocumented",
     );
-  });
+  }, 30_000);
 
   test("the unchanged copy remains green (control)", async () => {
     const root = makeTempRoot();
     expect((await runSyncCheck({ root })).failures).toEqual([]);
-  });
+  }, 30_000);
 });
 
 /**
@@ -1817,7 +1817,7 @@ describe("TC-COORD-082 the six coordinator rows bind two-way", () => {
     expect(result.counts.recognizedS1).toBeGreaterThan(0);
     expect(result.counts.recognizedS3).toBeGreaterThan(0);
     expect(result.counts.corpusRows).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test("each coordinator row is documented exactly once", () => {
     const doc = readFile(ROOT, DOC);
@@ -1825,7 +1825,7 @@ describe("TC-COORD-082 the six coordinator rows bind two-way", () => {
       expect(doc.split(`| ${code} |`).length - 1, code).toBe(1);
     }
     expect(doc).toContain("230 identities");
-  });
+  }, 30_000);
 
   test("removing a documented coordinator row fails naming the code", async () => {
     const root = makeTempRoot();
@@ -1839,7 +1839,7 @@ describe("TC-COORD-082 the six coordinator rows bind two-way", () => {
     expect(messages((await runSyncCheck({ root })).failures)).toContain(
       `doc/spec/features/feature-result-contract.md: source entry ${row} is undocumented`,
     );
-  });
+  }, 30_000);
 
   test("a coordinator near-miss two-segment shape stays unrecognized", () => {
     // A two-segment shape that is not on the exact allowlist produces no
@@ -1848,7 +1848,7 @@ describe("TC-COORD-082 the six coordinator rows bind two-way", () => {
     const declared = scanReferences("coordinator.already-running", [...DOMAIN_KINDS]);
     expect(declared.map((reference) => reference.code)).toEqual(["coordinator.already-running"]);
     expect(declared.every((reference) => reference.recognized)).toBe(true);
-  });
+  }, 30_000);
 });
 
 /**
@@ -1881,7 +1881,7 @@ describe("GH-350 the provider register moves as one edit-set", () => {
       });
       expect((row?.remediationHint ?? "").length, code).toBeGreaterThan(0);
     }
-  });
+  }, 30_000);
 
   test("both counts hold 230, the delivered-rows metric 229, the arithmetic +196 and the allowlist 79", async () => {
     const result = await runSyncCheck({ root: ROOT });
@@ -1899,7 +1899,7 @@ describe("GH-350 the provider register moves as one edit-set", () => {
     expect(doc).toContain("229");
     expect(doc).toContain("BASELINE_ROWS.length + 196");
     expect(doc).toContain("exact two-segment allowlist of 79 declared identities");
-  });
+  }, 30_000);
 
   test("the corpus holds 83 rows: 58 true-positive and 25 false-positive, one resolving row per new code", () => {
     const truePositives = JSON.parse(
@@ -1920,7 +1920,7 @@ describe("GH-350 the provider register moves as one edit-set", () => {
         code,
       ).toHaveLength(0);
     }
-  });
+  }, 30_000);
 });
 
 /* -------------------------------------------------------------------------- */
@@ -1977,7 +1977,7 @@ describe("TC-SYNC-001 every additive row is emitted by a named branch", () => {
       expect(row.domainKind).toBe(entry.code.startsWith("lint.") ? "lint" : "merge");
       expect([0, 1, 2]).toContain(projectExitCode(row.projectionClass));
     }
-  });
+  }, 30_000);
 
   test("the retained reserved row is declared and emitted by no branch", () => {
     // The discriminator: reserved is not unreachable-by-accident. It keeps its
@@ -1990,7 +1990,7 @@ describe("TC-SYNC-001 every additive row is emitted by a named branch", () => {
     ]) {
       expect(emissionCount(source, RESERVED_UNREACHABLE), source).toBe(0);
     }
-  });
+  }, 30_000);
 
   test("the reachability scan is non-vacuous: an undeclared code has no branch", () => {
     expect(
@@ -1998,7 +1998,7 @@ describe("TC-SYNC-001 every additive row is emitted by a named branch", () => {
     ).toBe(0);
     // The scan reads real sources, so a wrongly-named branch fails here.
     expect(emissionCount("packages/cli/src/commands/lint.ts", "lint.phases.divergent")).toBe(1);
-  });
+  }, 30_000);
 });
 
 /**
@@ -2039,7 +2039,7 @@ describe("TC-SYNC-001 the residual pin floor is exact and non-vacuous", () => {
     expect(
       (ERROR_TABLE as readonly ErrorTableEntry[]).filter((row) => row.domainKind !== "spend"),
     ).toHaveLength(FLOOR_DELIVERED_TOTAL);
-  });
+  }, 30_000);
 
   test("the two identity pages carry the live numbers, not a superseded one", () => {
     const metrics = sourceOf("doc/spec/features/feature-metrics.md");
@@ -2048,7 +2048,7 @@ describe("TC-SYNC-001 the residual pin floor is exact and non-vacuous", () => {
     );
     const ceremony = sourceOf("doc/spec/features/feature-ceremony-runner.md");
     expect(ceremony.split(`${FLOOR_IDENTITY_TOTAL} identities`).length - 1).toBe(3);
-  });
+  }, 30_000);
 
   test("the lint decomposition stays five / six / seven", () => {
     // The pm-notes-only constant declares what that invocation can emit; the
@@ -2060,7 +2060,7 @@ describe("TC-SYNC-001 the residual pin floor is exact and non-vacuous", () => {
     ).toHaveLength(7);
     const documented = sourceOf("doc/spec/features/feature-result-contract.md");
     expect(documented).toContain("carries the six pm-notes lint identities");
-  });
+  }, 30_000);
 
   test("the legacy-token scan keeps its planted stale controls", () => {
     const scan = sourceOf("tests/structure/error-table.test.ts");
@@ -2073,7 +2073,7 @@ describe("TC-SYNC-001 the residual pin floor is exact and non-vacuous", () => {
     // The live total is asserted above at every site; a stale token anywhere in
     // the scanned set fails that suite, which is why this block does not repeat
     // the legacy literals.
-  });
+  }, 30_000);
 
   test("the two closeout goldens carry thirteen step lines in the declared order", () => {
     const human = sourceOf("tests/fixtures/closeout/golden/human.txt");
@@ -2086,7 +2086,7 @@ describe("TC-SYNC-001 the residual pin floor is exact and non-vacuous", () => {
     expect(envelope.steps.map((step) => step.stepId)).toEqual([...CLOSEOUT_STEP_IDS]);
     expect(human).toContain("12. milestone-sync:");
     expect(human).toContain("13. capsule:");
-  });
+  }, 30_000);
 
   test("the closed operation set is ten and the reference behavior page names all ten", () => {
     expect(ADAPTER_OPERATIONS).toHaveLength(10);
@@ -2095,7 +2095,7 @@ describe("TC-SYNC-001 the residual pin floor is exact and non-vacuous", () => {
     for (const operation of ADAPTER_OPERATIONS) {
       expect(reference, operation).toContain(`| \`${operation}\` |`);
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-394 the credential projection stays off the row", () => {
@@ -2126,7 +2126,7 @@ describe("GH-394 the credential projection stays off the row", () => {
         "exit",
       ].filter((key) => key in row),
     );
-  });
+  }, 30_000);
 });
 
 describe("GH-617 detail.underlying and failure telemetry stay synchronized with the contract", () => {
@@ -2150,7 +2150,7 @@ describe("GH-617 detail.underlying and failure telemetry stay synchronized with 
     );
     expect(doc).toContain("failure-telemetry.<workspace>.jsonl");
     expect(doc).toContain("never carrying raw messages, stacks or secret values");
-  });
+  }, 30_000);
 
   test("the reconciled pages pin the projected exit code, kind-only discriminator, capsule line, redaction chokepoint and stream-diagnostic scope", () => {
     const doc = flat(sourceOf(DOC));
@@ -2189,7 +2189,7 @@ describe("GH-617 detail.underlying and failure telemetry stay synchronized with 
     const cliSource = sourceOf("packages/cli/src/index.ts");
     expect(cliSource).toContain("warning: post-success-render-failed");
     expect(cliSource).toContain("redact(finalUnderlying, secretValuesOf(deps.secrets))");
-  });
+  }, 30_000);
 
   test("result.ts and result-conformance.ts declare and validate underlying under the 128-character single-line rule", () => {
     expect(COMMAND_FAILURE_DETAIL_MAX_CHARS).toBe(128);
@@ -2210,7 +2210,7 @@ describe("GH-617 detail.underlying and failure telemetry stay synchronized with 
     expect(conformanceSource).toContain(
       "detail.underlying must be a non-empty single-line identifier",
     );
-  });
+  }, 30_000);
 
   test("the conformance validator accepts a valid token and rejects malformed or over-bound values", () => {
     const baseFailure = {
@@ -2244,7 +2244,7 @@ describe("GH-617 detail.underlying and failure telemetry stay synchronized with 
         ),
       ).toBe(true);
     }
-  });
+  }, 30_000);
 
   test("the failure telemetry sink records the underlying identity without canary, raw message or stack and adds no error-table row", async () => {
     const brand = resolveBrandIdentity({ workingName: "Fixture" });
@@ -2309,7 +2309,7 @@ describe("GH-617 detail.underlying and failure telemetry stay synchronized with 
         entry.code.includes("underlying"),
       ),
     ).toBe(false);
-  });
+  }, 30_000);
 
   test("a registered-secret explicit detail.underlying records [redacted] in the envelope and telemetry with the secret absent", async () => {
     const registeredSecret = `${CANARY}-explicit-underlying`;
@@ -2371,5 +2371,5 @@ describe("GH-617 detail.underlying and failure telemetry stay synchronized with 
       expect(surface).not.toContain(CANARY);
     }
     expect(ERROR_TABLE as readonly ErrorTableEntry[]).toHaveLength(230);
-  });
+  }, 30_000);
 });

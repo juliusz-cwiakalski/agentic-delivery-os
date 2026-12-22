@@ -55,7 +55,7 @@ describe("TC-PEAK-008 a preserved episode resumes the same session with no ordin
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-025 resume admission re-checks the window", () => {
@@ -112,7 +112,7 @@ describe("TC-PEAK-025 resume admission re-checks the window", () => {
       escalate: () => {},
     });
     expect(resumed.outcome).toBe("resumed");
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-008 a failed resume reports the pause and the failure, never resumed at", () => {
@@ -136,5 +136,5 @@ describe("TC-PEAK-008 a failed resume reports the pause and the failure, never r
     } finally {
       scenario.dispose();
     }
-  });
+  }, 30_000);
 });

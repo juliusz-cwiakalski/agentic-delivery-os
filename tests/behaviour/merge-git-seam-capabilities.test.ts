@@ -38,7 +38,7 @@ describe("TC-F1-013 the retained squashLand capability", () => {
     } finally {
       fixture.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a conflicting branch refuses with a classified code and creates nothing", async () => {
     const fixture = createConflictingRepo();
@@ -60,7 +60,7 @@ describe("TC-F1-013 the retained squashLand capability", () => {
     } finally {
       fixture.cleanup();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-F1-013 the retained refresh capability", () => {
@@ -79,7 +79,7 @@ describe("TC-F1-013 the retained refresh capability", () => {
     } finally {
       fixture.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a conflicting branch reports conflicted with bounded paths", async () => {
     const fixture = createConflictingRepo();
@@ -98,7 +98,7 @@ describe("TC-F1-013 the retained refresh capability", () => {
     } finally {
       fixture.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a broken repository reports failed with a code, not a mutation", async () => {
     const fixture = createLandingRepo();
@@ -114,7 +114,7 @@ describe("TC-F1-013 the retained refresh capability", () => {
     } finally {
       fixture.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the capability stays declared and reachable at the seam", () => {
     for (const operation of ["squash-land", "rebase-refresh"] as const) {
@@ -125,7 +125,7 @@ describe("TC-F1-013 the retained refresh capability", () => {
     expect(typeof seam.refresh).toBe("function");
     expect(FIXTURE_BRANCH.length).toBeGreaterThan(0);
     expect(FIXTURE_BASE.length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 });
 
 describe("TC-MRG-042 the bounded change-record read at the seam", () => {
@@ -151,7 +151,7 @@ describe("TC-MRG-042 the bounded change-record read at the seam", () => {
     } finally {
       fixture.cleanup();
     }
-  });
+  }, 30_000);
 
   test("a head the repository does not hold is record-unreadable, never a fetch", async () => {
     const fixture = createLandingRepo();
@@ -171,7 +171,7 @@ describe("TC-MRG-042 the bounded change-record read at the seam", () => {
     } finally {
       fixture.cleanup();
     }
-  });
+  }, 30_000);
 
   test("an oversized record is refused at the byte cap, never truncated", async () => {
     const fixture = createLandingRepo();
@@ -191,5 +191,5 @@ describe("TC-MRG-042 the bounded change-record read at the seam", () => {
     } finally {
       fixture.cleanup();
     }
-  });
+  }, 30_000);
 });

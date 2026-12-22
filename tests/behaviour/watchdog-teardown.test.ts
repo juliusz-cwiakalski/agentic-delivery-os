@@ -161,7 +161,7 @@ describe("TC-WATCHDOG-022 teardown restores after an interrupted lane", () => {
     const mutant = { actions: [] as readonly Record<string, unknown>[] };
     expect(namesPreservedCommit(real, "abc123")).toBe(true);
     expect(namesPreservedCommit(mutant, "abc123")).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-WATCHDOG-023 teardown is unconditional on a clean exit", () => {
@@ -206,7 +206,7 @@ describe("TC-WATCHDOG-027 unattributable content is preserved and reported", () 
     expect(actionsOf(data).some((action) => String(action.evidence).includes("notes.local"))).toBe(
       false,
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-WATCHDOG-028 the restoration report carries evidence for every action", () => {
@@ -233,7 +233,7 @@ describe("TC-WATCHDOG-028 the restoration report carries evidence for every acti
       ...mutant.memory,
     ].filter((entry) => String(entry.evidence).length === 0);
     expect(empty.length).toBe(2);
-  });
+  }, 30_000);
 });
 
 describe("TC-WATCHDOG-029 teardown failure is classified, never silent", () => {

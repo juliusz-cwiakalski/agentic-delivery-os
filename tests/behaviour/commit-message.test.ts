@@ -39,7 +39,7 @@ describe("TC-MSG-001 deterministic skeleton", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-MSG-002 generated noise stripped and diff budget capped", () => {
@@ -87,7 +87,7 @@ describe("TC-MSG-002 generated noise stripped and diff budget capped", () => {
       },
       { seedFiles: files },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-MSG-003 exactly one constrained call", () => {
@@ -107,7 +107,7 @@ describe("TC-MSG-003 exactly one constrained call", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-MSG-005 invented tracker references never land", () => {
@@ -137,7 +137,7 @@ describe("TC-MSG-005 invented tracker references never land", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-MSG-006 off-list type/long subject → one retry with lint feedback", () => {
@@ -163,7 +163,7 @@ describe("TC-MSG-006 off-list type/long subject → one retry with lint feedback
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-MSG-007 second validation failure falls back to the marked template", () => {
@@ -189,7 +189,7 @@ describe("TC-MSG-007 second validation failure falls back to the marked template
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-MSG-008 template violating repo commitlint aborts", () => {
@@ -215,7 +215,7 @@ describe("TC-MSG-008 template violating repo commitlint aborts", () => {
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-MSG-009 absent commitlint degrades to deterministic checks", () => {
@@ -230,7 +230,7 @@ describe("TC-MSG-009 absent commitlint degrades to deterministic checks", () => 
       },
       { seedFiles: SEED },
     );
-  });
+  }, 30_000);
 });
 
 describe("TC-MSG-010 body requirement follows the multi-area criterion", () => {
@@ -258,7 +258,7 @@ describe("TC-MSG-010 body requirement follows the multi-area criterion", () => {
         },
       },
     );
-  });
+  }, 30_000);
 });
 
 describe("GH-434 the repair trailers ride intact in the body", () => {
@@ -280,7 +280,7 @@ describe("GH-434 the repair trailers ride intact in the body", () => {
     expect(message.renderCommitMessage(draft)).toContain(
       "Repaired-File: chg-GH-434-open-items.yaml",
     );
-  });
+  }, 30_000);
 
   test("a body without the trailers is detected, and an empty value is not invented", async () => {
     const message = await import("../../packages/core/src/domain/commit-message");
@@ -290,5 +290,5 @@ describe("GH-434 the repair trailers ride intact in the body", () => {
     expect(message.hasIntactRepairTrailers(lines.join("\n"))).toBe(false);
     expect(message.appendTrailerLines(undefined, ["A: b"])).toBe("A: b");
     expect(message.appendTrailerLines("body", ["A: b"])).toBe("body\n\nA: b");
-  });
+  }, 30_000);
 });

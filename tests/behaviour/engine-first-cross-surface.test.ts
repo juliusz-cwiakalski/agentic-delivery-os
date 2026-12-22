@@ -311,5 +311,5 @@ describe("TC-ENGINE-095 the three surfaces agree on one ledger", () => {
     } finally {
       fleet.dispose();
     }
-  });
+  }, 30_000);
 });

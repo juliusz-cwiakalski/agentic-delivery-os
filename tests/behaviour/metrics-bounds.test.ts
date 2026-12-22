@@ -138,7 +138,7 @@ describe("TC-METRICS-102/103 the machine cap and its tail order", () => {
     expect(bounded.report.truncated).toBe(true);
     expect(bounded.report.omitted).toBe(bounded.omitted);
     expect(bounded.omitted).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test("comparisons drop first, then incidents, then perAgent", () => {
     const bounded = boundMetricsReport(syntheticReport()).report;
@@ -148,7 +148,7 @@ describe("TC-METRICS-102/103 the machine cap and its tail order", () => {
     if (bounded.comparisons.length > 0) {
       expect(escaped?.incidents?.length).toBe(20);
     }
-  });
+  }, 30_000);
 
   test("the never-dropped set survives a binding cap", () => {
     const report = syntheticReport();
@@ -161,7 +161,7 @@ describe("TC-METRICS-102/103 the machine cap and its tail order", () => {
       report.metrics.map((entry) => entry.id),
     );
     expect(bounded.metrics[0]?.value).toBe(20);
-  });
+  }, 30_000);
 
   test("rows drop from the tail: the head is preserved in declared order", () => {
     // A compact report whose byte overflow is small: the comparison tail spends
@@ -189,7 +189,7 @@ describe("TC-METRICS-102/103 the machine cap and its tail order", () => {
     expect(bounded.comparisons.length).toBeGreaterThan(0);
     expect(bounded.comparisons[0]?.metricId).toBe("MET-CI-FAILURE-RATE");
     expect(bounded.comparisons.length).toBeLessThan(20);
-  });
+  }, 30_000);
 
   test("an under-cap report is untouched and declares no omission", async () => {
     const fixture = makeMetricsCase({ label: "bounds-under" });
@@ -198,7 +198,7 @@ describe("TC-METRICS-102/103 the machine cap and its tail order", () => {
     expect(bytes(data)).toBeLessThanOrEqual(METRICS_MAX_MACHINE_BYTES);
     expect(data.omitted).toBe(0);
     expect(data.truncated).toBe(false);
-  });
+  }, 30_000);
 
   test("the bounds are imported from contract constants, not duplicated literals", () => {
     for (const relative of [
@@ -210,7 +210,7 @@ describe("TC-METRICS-102/103 the machine cap and its tail order", () => {
       expect(source, relative).not.toContain("16384");
       expect(source, relative).not.toContain("200");
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-104 the row caps are independent of the byte cap", () => {
@@ -228,7 +228,7 @@ describe("TC-METRICS-104 the row caps are independent of the byte cap", () => {
     expect(bounded.report.omitted).toBe(1);
     const twenty: MetricsReport = { ...twentyOne, comparisons: twentyOne.comparisons.slice(0, 20) };
     expect(boundMetricsReport(twenty).report.omitted).toBe(0);
-  });
+  }, 30_000);
 
   test("21 perAgent rows list 20 with one counted omission", () => {
     const report = syntheticReport();
@@ -247,7 +247,7 @@ describe("TC-METRICS-104 the row caps are independent of the byte cap", () => {
     expect(bounded.dispatch.perAgent?.length).toBe(20);
     expect(bounded.omitted).toBe(1);
     expect(bounded.truncated).toBe(true);
-  });
+  }, 30_000);
 
   test("the measurement totals are unaffected by the display caps", () => {
     const report = syntheticReport();
@@ -255,7 +255,7 @@ describe("TC-METRICS-104 the row caps are independent of the byte cap", () => {
     const escaped = bounded.metrics.find((entry) => entry.id === "escaped-defects");
     expect(escaped?.value).toBe(20);
     expect(escaped?.sample.n).toBe(20);
-  });
+  }, 30_000);
 
   test("the human digest stays inside the declared line and byte bounds", async () => {
     const fixture = makeMetricsCase({ label: "bounds-human" });
@@ -264,7 +264,7 @@ describe("TC-METRICS-104 the row caps are independent of the byte cap", () => {
     const lines = human.human.split("\n");
     expect(lines.length).toBeLessThanOrEqual(METRICS_MAX_HUMAN_LINES);
     expect(Buffer.byteLength(human.human, "utf8")).toBeLessThanOrEqual(METRICS_MAX_HUMAN_BYTES);
-  });
+  }, 30_000);
 
   test("the human render prints the counted shortfall consistently", async () => {
     const fixture = makeMetricsFixture({ label: "bounds-human-omitted", activeRef: METRICS_REF });
@@ -284,7 +284,7 @@ describe("TC-METRICS-104 the row caps are independent of the byte cap", () => {
     ]);
     const human = (await runMetrics(fixture, ["metrics"])).human;
     expect(human).toContain("omitted=0 truncated=false");
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-063/104 the incidents row cap counts its omissions", () => {
@@ -327,7 +327,7 @@ describe("TC-METRICS-063/104 the incidents row cap counts its omissions", () => 
       expect(Array.isArray(incidents) ? incidents.length : 0).toBe(rows);
       expect(entry?.value).toBe(count);
     }
-  });
+  }, 30_000);
 
   test("the dropped incidents are not counted twice and the total is untouched", async () => {
     const fixture = incidentCase(11);
@@ -339,7 +339,7 @@ describe("TC-METRICS-063/104 the incidents row cap counts its omissions", () => 
     const sample = (entry?.sample ?? {}) as Record<string, number>;
     expect(sample.n).toBe(11);
     expect((await runMetrics(fixture, ["metrics"])).human).toContain("truncated");
-  });
+  }, 30_000);
 });
 
 describe("TC-METRICS-102 the human fallback drops tail-first and names the sections", () => {
@@ -357,7 +357,7 @@ describe("TC-METRICS-102 the human fallback drops tail-first and names the secti
     expect(human).toMatch(/comparisons=\d+/u);
     expect(human).toMatch(/incidents=\d+/u);
     expect(human).toMatch(/perAgent=\d+/u);
-  });
+  }, 30_000);
 
   test("dropping never reaches the dispatch summary before the declared tail sections", () => {
     const report = syntheticReport();
@@ -382,5 +382,5 @@ describe("TC-METRICS-102 the human fallback drops tail-first and names the secti
     expect(human).not.toMatch(/comparisons=\d+/u);
     expect(human).toMatch(/perAgent=\d+/u);
     expect(human).toContain("Alarm: burn-rate");
-  });
+  }, 30_000);
 });

@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-BRIEF
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-16
+last_updated: 2026-12-20
 owners: ["engineering"]
 service: delivery-os
 summary: "The read-only brief command: its delivery.brief.v1 portfolio payload as one deterministic, decision-first, one-screen render projected from the same injected collector facts as the status digest (ten closed render surfaces, two named placeholders, three decision-first anchor groups, the spend citation, and the providers park fields), and its additive `brief change <ref>` form as delivery.change-brief.v1 carrying the folded state, the ranked typed open items, the flags with add-on met-ness from the one pure owner add-on rule, the accepted decisions, the last handover summary, the host-local read measures, the optional definition-of-done proof view over recorded obligation statuses, and the missing list, with no timestamp, duration, token count or retrospective note."
 links:
-  related_changes: ["GH-228", "GH-243", "GH-230", "GH-242", "GH-241", "GH-277", "GH-291", "GH-294", "GH-297", "GH-338", "GH-413", "GH-436", "GH-517", "GH-530", "GH-438"]
+  related_changes: ["GH-228", "GH-243", "GH-230", "GH-242", "GH-241", "GH-277", "GH-291", "GH-294", "GH-297", "GH-338", "GH-413", "GH-436", "GH-517", "GH-530", "GH-438", "GH-565"]
   contracts:
     - "packages/core/src/contracts/brief.ts"
 ---
@@ -116,6 +116,19 @@ The payload's `placeholders` array is the closed v0 catalog:
 | `lane-queue-engine` | M1-S17 | `not-delivered` | The queue/lane engine is shipped and read by `lanes list` and the board, but the brief does not render it; the digest's `lanes-or-queue` section stays `not-delivered` |
 
 The catalog is exactly two entries and grows only through a reviewed change that updates the contract, tests, and documentation together. `spend` is a real render surface, not a catalog entry. Each placeholder renders as a named line with its owning story and state; none may render as observed, empty, zero, or as an action. `gate-sla-states` renders immediately after the anchored-action block.
+
+### Landing wake questions on the lane brief
+
+The lane brief is one of the blocker surfaces that renders the durable
+owner-audience landing questions; it invents no question and reads the same
+verified blocker ledger record. Under the typed `landing.engine-owned` flag
+(default false), a gate change appends once one owner-audience `decision-needed`
+question with deterministic id `q-landing-<changeRef>-<headSha12>` and the
+bounded brief and verification output carried on the `merge.landing-decision`
+record; the lane brief renders that bounded brief within the delivered question
+bounds, beside the held-landing wake question `q-held-<changeRef>-<headSha12>`
+and the other ranked open questions. The brief's surfaces, anchors, payload
+shape, and read set are unchanged.
 
 ### Machine envelope and human brief
 
