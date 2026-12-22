@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-586"
-revision: 1
-generatedBy: "contract classify@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "Remove a merged lane's worktree with uncommitted files preserved and record the pr transition before capsule close"
 kind: "fix"
 changeType: "fix"
