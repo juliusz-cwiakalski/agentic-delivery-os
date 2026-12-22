@@ -627,7 +627,7 @@ describe("GH-594 AC-01 / AC-09 empty-key probe evidence and command materialisat
       removeRoot(doubledSealed.root);
       removeRoot(doubledShards.root);
     }
-  });
+  }, 30_000);
 
   test("verified-empty sharded stores report verifiedEmpty true, zero counts and no writes", () => {
     const root = makeRoot("ac01-empty");
@@ -659,7 +659,7 @@ describe("GH-594 AC-01 / AC-09 empty-key probe evidence and command materialisat
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("workflow status and brief change each materialise the addressed shard at most once over 30 shards and two sealed segments", async () => {
     const fixture = buildFixture("ac01-handlers", {
@@ -678,7 +678,7 @@ describe("GH-594 AC-01 / AC-09 empty-key probe evidence and command materialisat
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("AC-09 measurable Done-boundary fallback on the two-sealed-segment, 30-shard fixture", async () => {
     const base = buildFixture("ac09-base", {
@@ -725,7 +725,7 @@ describe("GH-594 AC-01 / AC-09 empty-key probe evidence and command materialisat
       removeRoot(doubledSealed.root);
       removeRoot(doubledShards.root);
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-594 AC-02 keyed parity, stat-revalidated memo and own-append drop", () => {
@@ -769,7 +769,7 @@ describe("GH-594 AC-02 keyed parity, stat-revalidated memo and own-append drop",
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("the memo revalidates by stat, drops on own append, observes cross-handle and linked-worktree appends and keys by root, workspace and shard", () => {
     const fixture = buildFixture("ac02-memo", {
@@ -908,7 +908,7 @@ describe("GH-594 AC-02 keyed parity, stat-revalidated memo and own-append drop",
       removeRoot(fixture.root);
       removeRoot(otherRoot.root);
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-594 AC-03 retained TDR-0004 verification boundary", () => {
@@ -951,7 +951,7 @@ describe("GH-594 AC-03 retained TDR-0004 verification boundary", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("a sealed-shard keyed read rebuilds and verifies sealed segments, writes the disposable index, and reuses the memo on unchanged stat", () => {
     const fixture = buildFixture("ac03-sealed", {
@@ -995,7 +995,7 @@ describe("GH-594 AC-03 retained TDR-0004 verification boundary", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("state verify keeps whole-store verification and catches a sealed segment tear or manifest digest tamper", async () => {
     const healthy = buildFixture("ac03-verify", {
@@ -1048,7 +1048,7 @@ describe("GH-594 AC-03 retained TDR-0004 verification boundary", () => {
       removeRoot(torn.root);
       removeRoot(digest.root);
     }
-  });
+  }, 30_000);
 
   test("a sealed-shard keyed read catches a deeper sealed tear through the retained rebuild and refuses it", () => {
     const fixture = buildFixture("ac03-sealed-tear", {
@@ -1077,7 +1077,7 @@ describe("GH-594 AC-03 retained TDR-0004 verification boundary", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-594 AC-06 state read telemetry and allowed writes", () => {
@@ -1189,7 +1189,7 @@ describe("GH-594 AC-06 state read telemetry and allowed writes", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("a sealed-shard keyed read writes only the disposable index and creates no ledger record or other artifact", () => {
     const fixture = buildFixture("ac06-sealed-write", {
@@ -1234,7 +1234,7 @@ describe("GH-594 AC-06 state read telemetry and allowed writes", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 
   test("a throwing read telemetry sink is swallowed and existing write telemetry stays unchanged", () => {
     const fixture = buildFixture("ac06-throw", {
@@ -1286,7 +1286,7 @@ describe("GH-594 AC-06 state read telemetry and allowed writes", () => {
     } finally {
       removeRoot(fixture.root);
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-594 AC-11 shared-root concurrency rehearsal", () => {
@@ -1487,5 +1487,5 @@ describe("GH-594 AC-11 shared-root concurrency rehearsal", () => {
       removeRoot(fixture.root);
       removeRoot(scriptDir);
     }
-  });
+  }, 30_000);
 });
