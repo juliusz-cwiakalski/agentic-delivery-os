@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-546"
-revision: 70
-generatedBy: "contract path-sync@0.1.0"
+revision: 71
+generatedBy: "contract set@0.1.0"
 title: "Archive each landed change as an annotated git tag (archive/<date>/<ref>) composed from the message templates"
 kind: "feature"
 changeType: "feat"
@@ -968,6 +968,9 @@ work:
     - {path: "tests/types/merge-delivery-request.type-test.ts", reason: "existing test or fixture references pre-existing exports of a declared source path that GH-546 leaves unchanged"}
     - {path: "tests/types/merge-landing.type-test.ts", reason: "existing test or fixture references pre-existing exports of a declared source path that GH-546 leaves unchanged"}
     - {path: "tests/types/merge-sha-on-base.type-test.ts", reason: "existing test or fixture references pre-existing exports of a declared source path that GH-546 leaves unchanged"}
+    - {path: "tests/behaviour/daemon-lifecycle.test.ts", reason: "existing test or fixture references pre-existing exports of a declared source path that GH-546 leaves unchanged"}
+    - {path: "tests/fixtures/verify-gates/production-composition.ts", reason: "existing test or fixture references pre-existing exports of a declared source path that GH-546 leaves unchanged"}
+    - {path: "tests/acceptance/engine-owned-landing.acceptance.test.ts", reason: "existing test or fixture references pre-existing exports of a declared source path that GH-546 leaves unchanged"}
 flags:
   active: ["thin-coverage", "first-of-a-kind", "contract", "irreversible", "data"]
   removed: []
