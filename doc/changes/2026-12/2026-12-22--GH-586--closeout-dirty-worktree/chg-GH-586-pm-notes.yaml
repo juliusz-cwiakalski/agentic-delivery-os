@@ -85,3 +85,9 @@ notes:
   - text: "Retro: the PH-02-S04 proof command `bun test tests/checks/ci-checks.test.ts` exceeded the 120s preflight command bound (~253s because the file includes the retired-surface mutation battery), so preflight went red and blocked step admission until the command was filtered to the vulnerability-gate test (~1.16s); preventive: cite a focused test filter for proof commands whose file also runs slow suites."
     type: retro
     date: "2026-12-23"
+  - text: "Quality-gates battery attempt 3 (first after resume/owner answer) at frozen HEAD 4fcb157d7 with TMPDIR=$PWD/tmp/tmpdir: `jaiship verify gates GH-586 --quality-gates` exit 1, 43m00.7s (2580731ms), 0/8 gates; steps pnpm lint PASS, format:check PASS, typecheck PASS, changeset-precheck PASS, pnpm test FAIL (failed 3 of 17503 executed tests; selected/passed/skipped and failing test names not surfaced; log tmp/run-logs-runner/2026-12-23/000613-gh586-final-gates.log lines 160-161,169). Candidate obligations all fresh PASS at frozen HEAD: PROOF-01 88c45f8f, PROOF-02 2144d996, PROOF-03 c165566b, PROOF-04 4e9c284c, PROOF-06 79229977, PROOF-07 2dc762ee; base PROOF-07 FAIL assertion-failure b325e764 (expected red on base without the accepted-advisory entry, contract expectedOnBase red). Next: @fixer reproduces the 3 pnpm test failures with full capture."
+    type: info
+    date: "2026-12-23"
+  - text: "Retro: battery attempt 3 ran 43 minutes and again surfaced only 'failed 3 of 17503 executed tests' without failing test names/logs; diagnosis needs a full capture-wrapper reproduction with TMPDIR on the worktree disk; preventive: keep a per-test failure capture path available for battery failures and run likely-affected checks at the final head before a full battery."
+    type: retro
+    date: "2026-12-23"
