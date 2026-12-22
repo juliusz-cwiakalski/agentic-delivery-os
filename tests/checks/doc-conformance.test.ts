@@ -13679,3 +13679,436 @@ describe("GH-639 TC-06 the six pages state the parallel battery default, serial 
     expect(config).not.toContain("verify.parallel-workers");
   });
 });
+
+/**
+ * GH-599 TC-10 — the seven reconciled feature specs, the M6 review command
+ * reference page and the review help family entry pin the delivered review
+ * `round-start` and `launch-refused` seams and their `--role`, `--provider`,
+ * `--failure-class` and `--wait-seconds` flags, the round-start receipt and
+ * verdict `review_seat` producer with supplying-profile and `replacedSeat`
+ * semantics, the `provider.profile.unavailable` refusal, launch-refusal park
+ * recording, substituted/non-independent reporting and legacy compatibility,
+ * while preserving front-matter distribution and existing doc-conformance pins.
+ */
+const GH599_PAGES = [
+  "doc/spec/features/feature-provider-profiles.md",
+  "doc/spec/features/feature-capsule.md",
+  "doc/spec/features/feature-local-code-review.md",
+  "doc/spec/features/feature-brief.md",
+  "doc/spec/features/feature-status-digest.md",
+  "doc/spec/features/feature-verify-change-and-exit-taxonomy.md",
+  "doc/spec/features/feature-closeout.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/review.md",
+] as const;
+
+const GH599_HELP = "packages/cli/src/help.ts";
+
+const GH599_ROWS: readonly Gh350Row[] = [
+  {
+    page: "doc/spec/features/feature-provider-profiles.md",
+    required: [
+      "Review round-start seat resolution",
+      "A review round starts through `jaiship review round-start <ref> --round <n> [--role <role>]`, which the PM invokes before delegating `@reviewer`.",
+      "The command resolves the reviewer seat at round start through the pure selection engine and the recorded-unavailability probe",
+      "the resolution performs no live quota fetch, no watch transport call, no credential read and no state write.",
+      "`--role` defaults to `reviewer` and records the actual role the round runs as.",
+      "The additive optional `reviewerSeatResolution` metadata is carried on `ProfileSelectionDecision` in `packages/core/src/contracts/provider-profile.ts` and on `HarnessSeatBinding` in `packages/core/src/contracts/harness.ts` as type-only optional fields under the active contract flag; they add no schema identifier, payload key or state record kind.",
+      "`profile` is the supplying profile whose seat supplied the resolved model (the selected base profile when not substituted)",
+      "`substituted` is true when a later profile supplied the seat or the role is not `reviewer`",
+      "`replacedSeat` is the selected base profile's reviewer seat identity `{profile, seat, provider, model}` present when substituted.",
+      "A later-profile reviewer-seat substitution is substituted and still independent; any other role or seat is a non-independent substitution.",
+      "When no later profile supplies a recorded-available seat, `review round-start` refuses the delivered typed `provider.profile.unavailable` identity at exit `2` naming the seat and the provider, writes no round-start receipt, and invokes no launch or record port; the lane waits and no other role or general-purpose agent is launched as reviewer.",
+      "`jaiship review launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]` classifies an observed quota or availability role-launch refusal through the exported pure `classifyLaunchRefusal` in `packages/core/src/provider/parks.ts`",
+      "(`quota-exhausted` for `quota` and `provider-outage` for `availability`)",
+      "the bounded existing `PARK_EVIDENCE_FIELDS` (`providerName`, `conditionKinds`, `waitSeconds`, `failureClass`)",
+      "`--wait-seconds` is a positive integer and defaults to the delivered provider-quota park default; the park is persisted through the delivered state fence so the next `review round-start` reads recorded unavailability and substitutes from the first valid later profile.",
+      "No new park cause, evidence field, state record kind or live quota, watch or credential call is added, and `packages/core/src/provider/engine.ts` stays unchanged.",
+    ],
+    stale: [
+      "the round-start resolution performs a live quota fetch",
+      "review round-start is not a CLI seam",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-capsule.md",
+    required: [
+      "Review round artifacts and `review_seat`",
+      "A change's review round artifacts stay plain files under the change folder's `code-review/` directory until closeout and are not capsule events or state records.",
+      "`jaiship review round-start` writes and commits the additive change-local receipt `code-review/round-start-<n>.yaml` carrying the resolved `review_seat` mapping.",
+      "`jaiship review verdict` reads that receipt when one exists and merges the additive optional `review_seat` mapping into `code-review/review-iter-<n>.yaml`, preserving existing keys and committing the artifact together with its `review.verdict` event.",
+      "`review_seat` has exact keys `seat`, `role`, `provider`, `model`, `profile`, `substituted` and the optional `replacedSeat` mapping `{profile, seat, provider, model}`",
+      "`replacedSeat` is present when substituted",
+      "The block is parsed and classified through the pure `parseReviewSeatRecord` and `classifyReviewSeatRound` helpers.",
+      "Legacy review records without a receipt or `review_seat` block read and render unchanged with no rewrite or migration",
+      "`review_seat` is never carried on a capsule event; no new capsule event kind, writer or schema identifier is added.",
+    ],
+    stale: [
+      "the round-start receipt is a capsule event",
+      "legacy review records are rewritten on read",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-local-code-review.md",
+    required: [
+      "Review round start and seat record",
+      "Each review round starts through `jaiship review round-start <ref> --round <n> [--role <role>]`, which the PM invokes before delegating `@reviewer` and whose returned resolved model the PM passes to the reviewer subagent launch.",
+      "records `profile` as the supplying profile whose seat supplied the resolved model and `replacedSeat` as the selected base profile's reviewer seat `{profile, seat, provider, model}`",
+      "writes and commits the change-local round-start receipt `code-review/round-start-<n>.yaml` carrying the `review_seat` mapping.",
+      "When no later profile supplies a recorded-available seat it refuses `provider.profile.unavailable` at exit `2` naming the seat and the provider, writes no receipt and invokes no launch or record port; the lane waits and no other role or general-purpose agent is launched as reviewer.",
+      "A quota or availability role-launch refusal reported to the PM is recorded through `jaiship review launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]` over the existing closed park causes and bounded park evidence so the next round-start substitutes.",
+      "`review_seat` has exact keys `seat`, `role`, `provider`, `model`, `profile`, `substituted` and optional `replacedSeat` (`{profile, seat, provider, model}`), present when substituted",
+      "The record is parsed and classified through the pure `parseReviewSeatRecord` and `classifyReviewSeatRound` helpers.",
+      "A round whose recorded role or seat is not the reviewer seat is a non-independent substitution that does not satisfy independent review, while a reviewer-seat substitution from a later profile is substituted and independent.",
+      "Legacy records without a receipt or block read and render unchanged with no rewrite; the `review.verdict` payload keys, capsule schema and finding lifecycle stay unchanged, and the receipt is a plain change-local file, not a capsule event or state record.",
+    ],
+    stale: [
+      "the round-start receipt is recorded as a capsule event",
+      "a round run by another role satisfies independent review",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-brief.md",
+    required: [
+      "additive optional `substitutedRounds` list",
+      "a change with no substituted round adds nothing",
+      "Each entry names the round, the `role` and `seat` that ran, the supplying `profile`, `provider`, `model`, the `substituted`, `independent` and `nonIndependent` flags, `independentReview` (`satisfied` | `unsatisfied`) and the optional `replacedSeat` identity `{profile, seat, provider, model}`.",
+      'A round run by a role or seat other than the reviewer seat is marked `independentReview: "unsatisfied"` as a non-independent substitution, while a reviewer-seat substitution from a later profile keeps `independentReview: "satisfied"`.',
+      "The human brief renders a `substituted rounds:` block from the same entries.",
+      "The field is additive, carries no timestamp, leaves existing brief fields and the no-timing rule unchanged, and legacy changes without seat records add nothing.",
+    ],
+    stale: [
+      "the brief adds a timestamp for each substituted round",
+      "the brief rewrites legacy changes without seat records",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-status-digest.md",
+    required: [
+      "additive optional top-level `reviewSubstitutions` list",
+      "present only when the active change's review artifacts record at least one substituted round",
+      "`independentReview` (`satisfied` | `unsatisfied`)",
+      "Human mode renders one deterministic `review round <n> role <role> seat <seat> profile <profile> provider <provider> model <model> independent review <independentReview>` line per entry before the attention rollup",
+      "with ` replaced <replacedSeat.profile>/<replacedSeat.seat> (<replacedSeat.provider>/<replacedSeat.model>)` inserted when `replacedSeat` is present",
+      "The list is additive on the CLI answer: the `delivery.status.v1` schema version, the nine-section digest and the `packages/core/src/contracts/status.ts` types stay unchanged",
+      "a change with no substituted round shows none (legacy changes are unchanged).",
+    ],
+    stale: [
+      "status adds a fourteenth digest section for substituted rounds",
+      "`delivery.status.v2`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-verify-change-and-exit-taxonomy.md",
+    required: [
+      "reads the change's review artifacts through the shared read-only review-seat reader to report substituted and non-independent review rounds additively",
+      "The success `data` also carries an additive optional `reviewSubstitutions` list when the change's review artifacts record at least one substituted review round, read through the shared production review-seat reader over `parseReviewSeatRecord` and `classifyReviewSeatRound`.",
+      "Each entry names the round, the `role` and `seat` that ran, the supplying `profile`, `provider`, `model`, the `substituted`, `independent` and `nonIndependent` flags, `independentReview` (`satisfied` | `unsatisfied`) and the optional `replacedSeat` identity `{profile, seat, provider, model}`.",
+      'A round whose recorded role or seat is not the reviewer seat is a non-independent substitution marked `independentReview: "unsatisfied"`, while a reviewer-seat substitution from a later profile keeps `independentReview: "satisfied"`.',
+      "The report is read-only: it adds no write, fence or network call, leaves the ledger evaluation, result token, summary and exit taxonomy unchanged, and a legacy change without seat records carries no `reviewSubstitutions` field.",
+    ],
+    stale: [
+      "verify change writes the substitution report to state",
+      "legacy changes without seat records carry an empty `reviewSubstitutions` list",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-closeout.md",
+    required: [
+      "The plan and applied answers also carry an additive optional `reviewSubstitutions` list when the change's review artifacts record at least one substituted round, read through the shared production review-seat reader over `parseReviewSeatRecord` and `classifyReviewSeatRound`.",
+      "Each entry names the round, the `role` and `seat` that ran, the supplying `profile`, `provider`, `model`, the `substituted`, `independent` and `nonIndependent` flags, `independentReview` (`satisfied` | `unsatisfied`) and the optional `replacedSeat` identity `{profile, seat, provider, model}`",
+      'a round whose recorded role or seat is not the reviewer seat is marked `independentReview: "unsatisfied"` as a non-independent substitution, while a reviewer-seat substitution from a later profile keeps `independentReview: "satisfied"`.',
+      "Human mode renders a `REVIEW SUBSTITUTIONS` section from the same entries.",
+      "The list adds no step, changes no step outcome or summary, adds no residue kind and changes no exit projection or edit to the closed residue-kind vocabulary, and a legacy change without seat records reports none.",
+    ],
+    stale: [
+      "substituted review rounds add a closeout step",
+      "legacy changes without seat records report a substitution",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/review.md",
+    required: [
+      "jaiship review round-start <ref> --round <n> [--role <role>]",
+      "jaiship review launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]",
+      "The `round-start` and `launch-refused` flags are `--round <n>`, `--role <role>` (the role the round runs as; defaults to `reviewer`), `--provider <name>` (the provider whose role launch was refused), `--failure-class <quota|availability>` (the observed launch refusal class) and `--wait-seconds <n>` (how long to park the provider before the next resolution, a positive integer).",
+      "Round start and reviewer seat resolution",
+      "Launch refusal recording",
+      "Round records and substituted reporting",
+      "`--role` defaults to `reviewer` and records the actual role the round runs as.",
+      "The `review_seat` mapping has exact keys `seat`, `role`, `provider`, `model`, `profile`, `substituted` and optional `replacedSeat` (`{profile, seat, provider, model}`)",
+      "`replacedSeat` is present when substituted carrying the selected base profile's reviewer seat identity.",
+      "When no later profile supplies a recorded-available seat, the command refuses `provider.profile.unavailable` at exit `2` naming the seat and the provider, writes no round-start receipt and invokes no launch or record port.",
+      "The lane then waits and no other role or general-purpose agent is launched as reviewer.",
+      "classifies a reported quota or availability role-launch refusal as one active provider park over the existing closed causes (`quota-exhausted` for `quota` and `provider-outage` for `availability`) and the bounded existing `PARK_EVIDENCE_FIELDS` (`providerName`, `conditionKinds`, `waitSeconds`, `failureClass`).",
+      "The park is persisted through the state fence so the next `review round-start` reads recorded unavailability and substitutes from the first valid later profile.",
+      "No new park cause, evidence field, state record kind or live quota, watch or credential call is added.",
+      "Legacy review records without a receipt or block read and render unchanged",
+      "The round-start receipt is a plain change-local file, not a capsule event or a state record.",
+      "A round whose recorded role or seat is not the reviewer seat is a non-independent substitution; a reviewer-seat substitution from a later profile is substituted and still independent.",
+      "`verify change`, `closeout`, `status` and `brief change` report substituted and non-independent rounds additively",
+    ],
+    stale: ["the round-start receipt is a capsule event", "launch-refused adds a new park cause"],
+  },
+];
+
+const GH599_FRONT_MATTER: readonly {
+  readonly page: string;
+  readonly distribution: string;
+  readonly lastUpdated?: string;
+  readonly tracesChange: boolean;
+}[] = [
+  {
+    page: "doc/spec/features/feature-provider-profiles.md",
+    distribution: "internal",
+    lastUpdated: "2026-12-23",
+    tracesChange: true,
+  },
+  {
+    page: "doc/spec/features/feature-capsule.md",
+    distribution: "internal",
+    lastUpdated: "2026-12-23",
+    tracesChange: true,
+  },
+  {
+    page: "doc/spec/features/feature-local-code-review.md",
+    distribution: "internal",
+    lastUpdated: "2026-12-23",
+    tracesChange: true,
+  },
+  {
+    page: "doc/spec/features/feature-brief.md",
+    distribution: "internal",
+    lastUpdated: "2026-12-23",
+    tracesChange: true,
+  },
+  {
+    page: "doc/spec/features/feature-status-digest.md",
+    distribution: "internal",
+    lastUpdated: "2026-12-23",
+    tracesChange: true,
+  },
+  {
+    page: "doc/spec/features/feature-verify-change-and-exit-taxonomy.md",
+    distribution: "internal",
+    lastUpdated: "2026-12-23",
+    tracesChange: true,
+  },
+  {
+    page: "doc/spec/features/feature-closeout.md",
+    distribution: "internal",
+    lastUpdated: "2026-12-23",
+    tracesChange: true,
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/review.md",
+    distribution: "redistributable",
+    tracesChange: false,
+  },
+];
+
+const GH599_HELP_REQUIRED = [
+  "<binary> review round-start <ref> --round <n> [--role <role>]",
+  "<binary> review launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]",
+  '["--role <role>", "The role the round runs as; defaults to reviewer"]',
+  '["--provider <name>", "The provider whose role launch was refused"]',
+  '["--failure-class <quota|availability>", "The observed launch refusal class"]',
+  '["--wait-seconds <n>", "How long to park the provider before the next resolution"]',
+  "<binary> review round-start GH-436 --round 1 --role reviewer",
+  "<binary> review launch-refused GH-436 --round 1 --provider zai-coding-plan --failure-class quota --wait-seconds 300",
+] as const;
+
+export const gh599Violations = (
+  rows: readonly Gh350Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH599_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-599 page set is not the declared eight");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh599FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH599_FRONT_MATTER) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.ados_distribution) !== row.distribution) {
+      failures.push(`${row.page}: ados_distribution is not ${row.distribution}`);
+    }
+    if (row.lastUpdated !== undefined && String(parsed.last_updated) !== row.lastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${row.lastUpdated}`);
+    }
+    if (row.tracesChange) {
+      const links = (parsed.links ?? {}) as Record<string, unknown>;
+      const relatedChanges = Array.isArray(links.related_changes)
+        ? links.related_changes.map(String)
+        : [];
+      if (!relatedChanges.includes("GH-599")) {
+        failures.push(`${row.page}: related_changes does not include GH-599`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh599HelpViolations = (helpText: string | undefined): string[] => {
+  if (helpText === undefined) return [`missing help surface: ${GH599_HELP}`];
+  const failures: string[] = [];
+  for (const phrase of GH599_HELP_REQUIRED) {
+    if (!helpText.includes(phrase)) {
+      failures.push(`${GH599_HELP}: missing review help phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-599 TC-10 the seven specs, the M6 review page and the review help entry state the review seat truth", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the eight declared pages carry every required phrase and no stale phrase, and front matter is preserved", () => {
+    expect(GH599_PAGES.length).toBe(8);
+    expect(gh599Violations(GH599_ROWS, pageText)).toEqual([]);
+    expect(gh599FrontMatterViolations(pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name when removed", () => {
+    expect(gh599Violations(GH599_ROWS.slice(0, 7), pageText).join("\n")).toContain(
+      "GH-599 page set is not the declared eight",
+    );
+    const failures: string[] = [];
+    for (const row of GH599_ROWS) {
+      const original = pageText(row.page) ?? "";
+      const flatOriginal = flatDocText(original);
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(flatOriginal, flatDocText(phrase)) : pageText(page);
+        const found = gh599Violations(GH599_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every stale arm fails by name when injected", () => {
+    const failures: string[] = [];
+    for (const row of GH599_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh599Violations(GH599_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter pins fail by name on altered distribution, stale date and missing GH-599", () => {
+    const page = "doc/spec/features/feature-provider-profiles.md";
+    const original = pageText(page) ?? "";
+    const failures: string[] = [];
+    const alteredDistribution = (target: string): string | undefined =>
+      target === page
+        ? original.replace("ados_distribution: internal", "ados_distribution: other")
+        : pageText(target);
+    if (
+      !gh599FrontMatterViolations(alteredDistribution)
+        .join("\n")
+        .includes("ados_distribution is not internal")
+    ) {
+      failures.push("an altered ados_distribution was not detected");
+    }
+    const staleDate = (target: string): string | undefined =>
+      target === page
+        ? original.replace("last_updated: 2026-12-23", "last_updated: 2026-12-22")
+        : pageText(target);
+    if (
+      !gh599FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-23")
+    ) {
+      failures.push("a stale last_updated was not detected");
+    }
+    const missingChange = (target: string): string | undefined =>
+      target === page ? original.split("GH-599").join("GH-000") : pageText(target);
+    if (
+      !gh599FrontMatterViolations(missingChange)
+        .join("\n")
+        .includes("related_changes does not include GH-599")
+    ) {
+      failures.push("a missing GH-599 related_changes entry was not detected");
+    }
+    const referencePage = "doc/planning/oss-tooling/milestones/m6/commands/review.md";
+    const referenceOriginal = pageText(referencePage) ?? "";
+    const relaxedReference = (target: string): string | undefined =>
+      target === referencePage
+        ? referenceOriginal.replace(
+            "ados_distribution: redistributable",
+            "ados_distribution: internal",
+          )
+        : pageText(target);
+    if (
+      !gh599FrontMatterViolations(relaxedReference)
+        .join("\n")
+        .includes("ados_distribution is not redistributable")
+    ) {
+      failures.push("an altered M6 review page ados_distribution was not detected");
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the review help family entry lists both verbs, all four flags and both examples", () => {
+    const help = read(GH599_HELP);
+    expect(gh599HelpViolations(help)).toEqual([]);
+    expect(gh599HelpViolations(undefined).join("\n")).toContain("missing help surface");
+    const failures: string[] = [];
+    for (const phrase of GH599_HELP_REQUIRED) {
+      const found = gh599HelpViolations(help.split(phrase).join("")).join("\n");
+      if (!found.includes(`missing review help phrase: ${phrase}`)) {
+        failures.push(`removed help phrase was not detected: ${phrase}`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+});
