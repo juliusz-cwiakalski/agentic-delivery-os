@@ -2618,6 +2618,8 @@ export type CloseoutComposition = {
    * delivered).
    */
   readonly sweepLaneLogs?: CloseoutRunInput["sweepLaneLogs"];
+  /** The GH-586 uncommitted-file preservation port. */
+  readonly preserveLaneFiles?: CloseoutRunInput["preserveLaneFiles"];
   /** The non-gating harness telemetry capture capability (GH-240 F-10). */
   readonly telemetry?: CloseoutTelemetryRuntime;
   /**
@@ -2705,6 +2707,8 @@ export type CloseoutCompositionOptions = {
    * delivered).
    */
   readonly sweepLaneLogs?: CloseoutRunInput["sweepLaneLogs"];
+  /** The GH-586 uncommitted-file preservation port. */
+  readonly preserveLaneFiles?: CloseoutRunInput["preserveLaneFiles"];
   /** The non-gating harness telemetry capture capability (GH-240 F-10). */
   readonly telemetry?: CloseoutTelemetryRuntime;
   /** The resolved harness configuration used to construct the capture capability. */
@@ -3233,6 +3237,14 @@ const mergedSquashSha = (store: StateStorePort, workItemRef: string): string | u
  */
 const LANE_SWEPT_PATHSPECS = ["tmp/run-logs-runner", "tmp/tmpdir", "tmp/*.log"] as const;
 
+const isLaneSweptPath = (path: string): boolean =>
+  LANE_SWEPT_PATHSPECS.some((spec) => {
+    if (spec === "tmp/*.log") {
+      return path.startsWith("tmp/") && path.endsWith(".log") && path.split("/").length === 2;
+    }
+    return path === spec || path.startsWith(`${spec}/`);
+  });
+
 export const createCloseoutComposition = (
   options: CloseoutCompositionOptions,
 ): CloseoutComposition => {
@@ -3399,6 +3411,15 @@ export const createCloseoutComposition = (
               path: deliveryWorktree.path,
               exclude: LANE_SWEPT_PATHSPECS,
             });
+      const uncommittedListing =
+        git.readUncommittedWorktreeEntries === undefined
+          ? undefined
+          : await git.readUncommittedWorktreeEntries({ path: deliveryWorktree.path });
+      const uncommittedEntries =
+        uncommittedListing?.ok === true
+          ? uncommittedListing.entries.filter((entry) => !isLaneSweptPath(entry.path))
+          : [];
+      const uncommittedPaths = uncommittedEntries.map((entry) => entry.path);
       const mergedObserved =
         mergedRequest.observation === "observed" && mergedRequest.value.reviewState === "merged";
       const safety: WorktreeSafetyInput = {
@@ -3428,6 +3449,13 @@ export const createCloseoutComposition = (
         safety,
       };
       const verdict = evaluateWorktreeSafety(safety);
+      const preservable =
+        !verdict.safe &&
+        verdict.reason === "dirty" &&
+        uncommittedListing?.ok === true &&
+        uncommittedEntries.length > 0 &&
+        uncommittedEntries.every((entry) => !entry.deleted) &&
+        evaluateWorktreeSafety({ ...safety, clean: true }).safe;
       worktree = {
         present: true,
         safe: verdict.safe,
@@ -3435,13 +3463,17 @@ export const createCloseoutComposition = (
         path: deliveryWorktree.path,
         ...(deliveryWorktree.head === undefined ? {} : { head: deliveryWorktree.head }),
         ...(deliveryWorktree.branch === undefined ? {} : { branch: deliveryWorktree.branch }),
+        ...(uncommittedPaths.length === 0 ? {} : { uncommittedPaths }),
+        ...(preservable ? { preservable: true } : {}),
       };
     }
 
-    // A safe delivery worktree is removed before branch cleanup, so it no
-    // longer holds the branch when the branch predicate is evaluated.
+    // A safe or preservable delivery worktree is removed before branch
+    // cleanup, so it no longer holds the branch when the branch predicate is
+    // evaluated.
+    const worktreeWillRemove = worktree.safe || worktree.preservable === true;
     const effectiveCheckedOutElsewhere = checkedOutElsewhere.filter(
-      (name) => !(worktree.safe && name === deliveryBranch),
+      (name) => !(worktreeWillRemove && name === deliveryBranch),
     );
 
     const squashSha = mergedSquashSha(options.store, workItemRef);
@@ -3713,6 +3745,9 @@ export const createCloseoutComposition = (
     diffReadFor: (workItemRef) => diffReads.get(workItemRef),
     ...(telemetry === undefined ? {} : { telemetry }),
     ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
+    ...(options.preserveLaneFiles === undefined
+      ? {}
+      : { preserveLaneFiles: options.preserveLaneFiles }),
     ...(cleanupChangeLocal === undefined ? {} : { cleanupChangeLocal }),
     capsuleExpected: (workItemRef) => capsuleExpectedEvents(options.store, workItemRef),
   };
@@ -3767,6 +3802,9 @@ export const createCloseoutCommandRuntime = (
       ...(composition.sweepLaneLogs === undefined
         ? {}
         : { sweepLaneLogs: composition.sweepLaneLogs }),
+      ...(composition.preserveLaneFiles === undefined
+        ? {}
+        : { preserveLaneFiles: composition.preserveLaneFiles }),
       ...(composition.cleanupChangeLocal === undefined
         ? {}
         : { cleanupChangeLocal: composition.cleanupChangeLocal }),

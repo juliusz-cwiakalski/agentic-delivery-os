@@ -12,6 +12,8 @@
  * a spawn surface.
  */
 import { execFile, execFileSync } from "node:child_process";
+import { rmSync } from "node:fs";
+import { resolve, sep } from "node:path";
 import {
   CAPSULE_MAX_DIFF_BYTES as CLOSEOUT_DIFF_MAX_BYTES,
   CLOSEOUT_OPERATION_TIMEOUT_MS,
@@ -112,6 +114,19 @@ export type GitWorktreeFact = {
   readonly locked: boolean;
 };
 
+/** One uncommitted worktree entry read from `status --porcelain` (GH-586). */
+export type GitWorktreeUncommittedEntry = {
+  readonly path: string;
+  readonly status: string;
+  readonly untracked: boolean;
+  readonly deleted: boolean;
+};
+
+/** The uncommitted-entry listing outcome (GH-586). */
+export type GitWorktreeUncommittedListing =
+  | { readonly ok: true; readonly entries: readonly GitWorktreeUncommittedEntry[] }
+  | { readonly ok: false; readonly code: string; readonly detail: string };
+
 export type GitBranchSeam = {
   readonly readCheckout: (input: {
     readonly deliveryBranch: string;
@@ -158,6 +173,24 @@ export type GitBranchSeam = {
     readonly path: string;
     readonly exclude?: readonly string[];
   }) => Promise<boolean>;
+  /**
+   * List one worktree's uncommitted entries (GH-586): fixed argv, no shell,
+   * `git -C <path> status --porcelain --untracked-files=all`. An unsafe,
+   * absolute, escaping or unreadable listing is a typed refusal.
+   */
+  readonly readUncommittedWorktreeEntries: (input: {
+    readonly path: string;
+  }) => Promise<GitWorktreeUncommittedListing>;
+  /**
+   * Restore tracked and staged index entries to HEAD without a force flag and
+   * remove the preserved untracked entries (GH-586): fixed argv, no shell,
+   * local only.
+   */
+  readonly restorePreservedWorktree: (input: {
+    readonly path: string;
+    readonly trackedPaths: readonly string[];
+    readonly untrackedPaths: readonly string[];
+  }) => Promise<GitMutationResult>;
   /**
    * One bounded added-line read of a recorded squash landing: fixed argv,
    * no shell, local only. Absent refs are a classified absence, never a throw.
@@ -256,6 +289,55 @@ const FORBIDDEN_REF = /(\.\.|~|\^|:|\?|\*|\[|\\|\s)/;
 const GIT_REFUSAL_STDERR_TAIL_CHARS = 400;
 const isSafeRef = (value: string): boolean =>
   REF_PATTERN.test(value) && !FORBIDDEN_REF.test(value) && !value.startsWith("-");
+
+const isSafeRelativeWorktreePath = (value: string): boolean =>
+  value.length > 0 &&
+  !value.startsWith("/") &&
+  !value.startsWith("-") &&
+  !value.includes("\\") &&
+  !value.includes("\0") &&
+  !value.split("/").some((segment) => segment.length === 0 || segment === "." || segment === "..");
+
+const resolveWithinWorktree = (worktreePath: string, relativePath: string): string | undefined => {
+  if (!isSafeRelativeWorktreePath(relativePath)) return undefined;
+  const root = resolve(worktreePath);
+  const target = resolve(root, relativePath);
+  if (target !== root && !target.startsWith(`${root}${sep}`)) return undefined;
+  return target;
+};
+
+const parseUncommittedListing = (stdout: string): GitWorktreeUncommittedListing => {
+  const entries: GitWorktreeUncommittedEntry[] = [];
+  for (const raw of stdout.split("\n")) {
+    if (raw.length === 0) continue;
+    if (raw.length < 4) {
+      return { ok: false, code: "closeout.branch.unsafe", detail: "malformed worktree status" };
+    }
+    const status = raw.slice(0, 2);
+    const path = raw.slice(3);
+    if (path.startsWith('"') || path.includes(" -> ")) {
+      return {
+        ok: false,
+        code: "closeout.branch.unsafe",
+        detail: `unsupported worktree status entry ${path}`,
+      };
+    }
+    if (!isSafeRelativeWorktreePath(path)) {
+      return {
+        ok: false,
+        code: "closeout.branch.unsafe",
+        detail: `unsafe uncommitted entry path ${path}`,
+      };
+    }
+    entries.push({
+      path,
+      status,
+      untracked: status === "??",
+      deleted: status.includes("D"),
+    });
+  }
+  return { ok: true, entries: entries.sort((left, right) => left.path.localeCompare(right.path)) };
+};
 
 const execFileRunner: GitChildRunner = (file, args, options) =>
   new Promise((resolve) => {
@@ -557,6 +639,77 @@ export const createGitBranchSeam = (options: GitBranchSeamOptions = {}): GitBran
         ...(excludes.length === 0 ? [] : ["--", ".", ...excludes]),
       ]);
       return result.status === 0 && result.stdout.trim().length === 0;
+    },
+    readUncommittedWorktreeEntries: async (input) => {
+      if (!input.path.startsWith("/") || input.path.includes("\0")) {
+        return { ok: false, code: "closeout.branch.unsafe", detail: "unsafe worktree path" };
+      }
+      const result = await git([
+        "-C",
+        input.path,
+        "status",
+        "--porcelain",
+        "--untracked-files=all",
+      ]);
+      if (result.status !== 0) {
+        return {
+          ok: false,
+          code: "closeout.branch.unsafe",
+          detail: `worktree status failed (${result.timedOut ? "timeout" : String(result.status)})`,
+        };
+      }
+      return parseUncommittedListing(result.stdout);
+    },
+    restorePreservedWorktree: async (input) => {
+      if (!input.path.startsWith("/") || input.path.includes("\0")) {
+        return { ok: false, code: "closeout.branch.unsafe", detail: "unsafe worktree path" };
+      }
+      const tracked = [...new Set(input.trackedPaths)];
+      const untracked = [...new Set(input.untrackedPaths)];
+      for (const entry of [...tracked, ...untracked]) {
+        if (resolveWithinWorktree(input.path, entry) === undefined) {
+          return {
+            ok: false,
+            code: "closeout.branch.unsafe",
+            detail: `unsafe uncommitted entry path ${entry}`,
+          };
+        }
+      }
+      if (tracked.length > 0) {
+        const restored = await git([
+          "-C",
+          input.path,
+          "restore",
+          "--source=HEAD",
+          "--staged",
+          "--worktree",
+          "--",
+          ...tracked,
+        ]);
+        if (restored.status !== 0) {
+          return {
+            ok: false,
+            code: "closeout.branch.unsafe",
+            detail: `the tracked and staged entries could not be restored to HEAD (${restored.timedOut ? "timeout" : String(restored.status)})`,
+          };
+        }
+      }
+      for (const entry of untracked) {
+        const target = resolveWithinWorktree(input.path, entry);
+        if (target === undefined) {
+          return { ok: false, code: "closeout.branch.unsafe", detail: `unsafe path ${entry}` };
+        }
+        try {
+          rmSync(target, { force: false, recursive: false });
+        } catch (error) {
+          return {
+            ok: false,
+            code: "closeout.branch.unsafe",
+            detail: `the preserved untracked entry ${entry} could not be removed (${error instanceof Error ? error.message : String(error)})`,
+          };
+        }
+      }
+      return { ok: true };
     },
     readMergedDiff: async (input) => {
       if (!/^[0-9a-f]{40}$/.test(input.squashSha)) return undefined;

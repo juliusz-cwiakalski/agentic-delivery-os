@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-586"
-revision: 5
-generatedBy: "contract set@0.1.0"
+revision: 6
+generatedBy: "contract revise@0.1.0"
 title: "Remove a merged lane's worktree with uncommitted files preserved and record the pr transition before capsule close"
 kind: "fix"
 changeType: "fix"
@@ -113,7 +113,7 @@ work:
             - "tests/behaviour/closeout-composition-facts.test.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-01-S02"
-          action: "Implement the worktree preservation and refusal naming per DEC-01, DEC-02, API-01 and PROOF-01/02: add an optional uncommitted-file listing/read to the git seam (fixed-argv git -C path status --porcelain --untracked-files=all, no shell) plus a fixed-argv, no-shell local git seam operation that after the verified copy restores tracked and staged index entries to HEAD without a force flag (clearing modified and staged paths) and removes the preserved untracked entries, and a preservation runtime composing byte-identical copy, verification and that clean-state restoration under <state root>/closeout-lane-files/<workItemRef>/ with fail-closed refusal leaving worktree and unpreserved files intact; extend worktree facts and step disclosure additively; make the merged preservable dirty worktree plan would-apply and apply preserve, verify, restore tracked/index entries and remove untracked entries, then evaluate post-preservation cleanliness before remove-worktree; keep the unmerged refusal closeout.branch.unsafe and surface every uncommitted relative path in plan detail, apply evidence, human diagnostic and error summary; keep EvaluateWorktreeSafety, planCloseoutWorktreeRemoval, the other twelve closeout steps and the park unchanged."
+          action: "Implement DEC-01, DEC-02, API-01, PROOF-01/02: extend the git seam with fixed-argv no-shell uncommitted listing (git -C path status --porcelain --untracked-files=all) and fixed-argv no-shell local restore of tracked and staged entries to HEAD (no force) plus removal of preserved untracked entries; add a preservation runtime under <state root>/closeout-lane-files/<workItemRef>/ doing byte-identical copy, verify and restore, fail-closed leaving worktree and unpreserved files intact; extend worktree facts and disclosure additively; merged preservable dirty worktree plans would-apply and apply preserves, checks post-preservation cleanliness, then removes; unmerged stays closeout.branch.unsafe naming uncommitted relative paths in plan detail, apply evidence, human diagnostic and error summary; keep evaluateWorktreeSafety and planCloseoutWorktreeRemoval unchanged."
           paths:
             - "packages/core/src/contracts/closeout.ts"
             - "packages/core/src/domain/closeout.ts"
