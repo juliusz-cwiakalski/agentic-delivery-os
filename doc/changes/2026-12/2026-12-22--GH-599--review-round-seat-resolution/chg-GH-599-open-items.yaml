@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-599"
-revision: 7
+revision: 8
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-19b8fca280a5d312e7e6dd43de52763e"
+  key: "idem-af0f9a3240997ede164b85bd8d531d0d"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 2
-    text: "Owner sign-off for irreversible: GH-599 changes release-affecting package paths (packages/core, packages/cli) and the aggregate gate requires a changeset under .changeset/; add .changeset/gh-599-review-round-seat-resolution-minor.md listing the five fixed-group packages at minor. Rollback is a normal revert of the changeset commit together with the change; no migration or publish."
-    owner: "owner"
-    askedAt: "2026-12-22T20:59:55.414Z"
+questions: []
 decisions: []
