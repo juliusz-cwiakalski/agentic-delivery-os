@@ -4,14 +4,14 @@
  * fixture, and the unmutated module keeps the control.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   METRICS_MAX_MACHINE_BYTES,
   type MetricsReport,
 } from "../../packages/core/src/contracts/index";
 import { boundMetricsReport, computeMetricsReport } from "../../packages/core/src/domain/metrics";
+import { materializeMutantModule, removeMutantModule } from "../fixtures/harness/neutrality-scans";
 import { foldInputFor, makeMetricsCase } from "../fixtures/metrics/case";
 import { burnRateConfig } from "../fixtures/metrics/config";
 import type { EvidenceInput } from "../fixtures/metrics/corpus";
@@ -33,19 +33,17 @@ const withMutant = async (
   replacements: readonly Replacement[],
   body: (module: Module) => void,
 ): Promise<void> => {
-  const absolute = join(ROOT, MODULE);
-  let source = readFileSync(absolute, "utf8");
+  let source = readFileSync(join(ROOT, MODULE), "utf8");
   for (const [from, to] of replacements) {
     if (!source.includes(from)) throw new Error(`${id}: mutant anchor missing: ${from}`);
     source = source.replace(from, to);
   }
-  const temp = join(dirname(absolute), `.metrics-mutant-${id}.ts`);
-  writeFileSync(temp, source);
+  const mutant = materializeMutantModule(MODULE, id, source);
   try {
-    const module = (await import(`${pathToFileURL(temp).href}`)) as Module;
+    const module = (await import(mutant.url)) as Module;
     body(module);
   } finally {
-    rmSync(temp, { force: true });
+    removeMutantModule(mutant);
   }
 };
 

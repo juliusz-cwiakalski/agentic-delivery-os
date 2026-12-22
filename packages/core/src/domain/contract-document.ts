@@ -203,7 +203,14 @@ const createValidator = (): ValidatorMethod => {
     if (!isRecord(value)) return fail(field, "expected an object");
     const allowed = new Set([...required, ...optional]);
     for (const key of Object.keys(value)) {
-      if (!allowed.has(key)) failures.push(invalid(`${field}.${key}`, "undeclared field"));
+      if (!allowed.has(key)) {
+        failures.push(
+          invalid(
+            `${field}.${key}`,
+            `undeclared field ${key}; accepted keys: ${[...allowed].join(", ")}`,
+          ),
+        );
+      }
     }
     for (const key of required) {
       if (!(key in value)) failures.push(invalid(`${field}.${key}`, "missing required field"));

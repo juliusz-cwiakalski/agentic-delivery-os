@@ -5,10 +5,103 @@
  * callable checkers: a mutant written into a scanned directory must be returned
  * by the checker by name, so a "passing" mutant cannot be a self-text check.
  */
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const ROOT = process.cwd();
+const SCRATCH_ROOT = join(ROOT, "tmp", "tmpdir");
+
+export type MaterializedMutant = {
+  readonly directory: string;
+  readonly relativePath: string;
+  readonly absolutePath: string;
+  readonly url: string;
+};
+
+const packageRootOf = (sourceRelative: string): string | undefined => {
+  const match = /^(packages\/[^/]+)\//u.exec(sourceRelative);
+  return match?.[1];
+};
+
+const conditionTarget = (value: unknown): string | undefined => {
+  if (typeof value === "string") return value;
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const record = value as Readonly<Record<string, unknown>>;
+  for (const key of ["bun", "import", "default", "node"]) {
+    const nested = record[key];
+    if (nested !== undefined) {
+      const target = conditionTarget(nested);
+      if (target !== undefined) return target;
+    }
+  }
+  return undefined;
+};
+
+const resolveImportAlias = (sourceRelative: string, specifier: string): string => {
+  const packageRoot = packageRootOf(sourceRelative);
+  if (packageRoot === undefined) return specifier;
+  const packageDirectory = join(ROOT, packageRoot);
+  const manifest = JSON.parse(readFileSync(join(packageDirectory, "package.json"), "utf8")) as {
+    readonly imports?: Readonly<Record<string, unknown>>;
+  };
+  const imports = manifest.imports ?? {};
+  for (const [key, rawTarget] of Object.entries(imports)) {
+    if (key.endsWith("/*")) {
+      const prefix = key.slice(0, -1);
+      if (!specifier.startsWith(prefix)) continue;
+      const target = conditionTarget(rawTarget);
+      if (target === undefined) continue;
+      const rest = specifier.slice(prefix.length);
+      return resolve(packageDirectory, target.replace("*", rest));
+    }
+    if (key === specifier) {
+      const target = conditionTarget(rawTarget);
+      if (target !== undefined) return resolve(packageDirectory, target);
+    }
+  }
+  return specifier;
+};
+
+/** Resolve relative `.js` imports and package `#` aliases to absolute repository paths. */
+export const absolutizeMutantImports = (source: string, sourceRelative: string): string => {
+  const relativeResolved = source.replace(
+    /(\bfrom\s+|\bimport\s*)["'](\.\.?\/[^"']+)\.js["']/gu,
+    (_all, lead: string, specifier: string) => {
+      const absolute = resolve(dirname(join(ROOT, sourceRelative)), specifier);
+      return `${lead}${JSON.stringify(`${absolute}.ts`)}`;
+    },
+  );
+  return relativeResolved.replace(
+    /(\bfrom\s+)["'](#[^"']+)["']/gu,
+    (_all, lead: string, specifier: string) =>
+      `${lead}${JSON.stringify(resolveImportAlias(sourceRelative, specifier))}`,
+  );
+};
+
+/**
+ * Hermitic mutant materialization: a mutated module copy is written under the
+ * ignored `tmp/tmpdir` scratch root with its relative and package-alias imports
+ * resolved onto the repository's real source, so a mutant never enters the live
+ * source tree that other suites scan.
+ */
+export const materializeMutantModule = (
+  sourceRelative: string,
+  name: string,
+  mutatedSource: string,
+): MaterializedMutant => {
+  mkdirSync(SCRATCH_ROOT, { recursive: true });
+  const directory = mkdtempSync(join(SCRATCH_ROOT, "mutant-"));
+  const relativePath = sourceRelative.replace(/\.ts$/u, `.__mutant_${name}.ts`);
+  const absolutePath = join(directory, relativePath);
+  mkdirSync(dirname(absolutePath), { recursive: true });
+  writeFileSync(absolutePath, absolutizeMutantImports(mutatedSource, sourceRelative));
+  return { directory, relativePath, absolutePath, url: pathToFileURL(absolutePath).href };
+};
+
+export const removeMutantModule = (mutant: Pick<MaterializedMutant, "directory">): void => {
+  rmSync(mutant.directory, { recursive: true, force: true });
+};
 
 export type ScanViolation = {
   readonly file: string;
@@ -16,10 +109,10 @@ export type ScanViolation = {
 };
 
 /** List TypeScript source files under a repository-relative directory. */
-export const listTypeScriptFiles = (relative: string): string[] => {
+export const listTypeScriptFiles = (relative: string, root: string = ROOT): string[] => {
   const results: string[] = [];
   const walk = (next: string): void => {
-    for (const entry of readdirSync(join(ROOT, next), { withFileTypes: true })) {
+    for (const entry of readdirSync(join(root, next), { withFileTypes: true })) {
       if (entry.isDirectory()) {
         if (entry.name === "dist" || entry.name === "node_modules") continue;
         walk(`${next}/${entry.name}`);
@@ -40,10 +133,13 @@ export const AMBIENT_READ_PATTERNS = [
 ] as const;
 
 /** Return every ambient-environment read, naming file and line. */
-export const ambientReadViolations = (files: readonly string[]): ScanViolation[] => {
+export const ambientReadViolations = (
+  files: readonly string[],
+  root: string = ROOT,
+): ScanViolation[] => {
   const violations: ScanViolation[] = [];
   for (const file of files) {
-    const lines = readFileSync(join(ROOT, file), "utf8").split("\n");
+    const lines = readFileSync(join(root, file), "utf8").split("\n");
     lines.forEach((line, index) => {
       for (const pattern of AMBIENT_READ_PATTERNS) {
         if (line.includes(pattern)) {
@@ -64,10 +160,13 @@ export const RESULT_TOKEN_LITERALS = [
 ] as const;
 
 /** Return every adapter-local classification or result-token literal. */
-export const adapterNormalizationViolations = (files: readonly string[]): ScanViolation[] => {
+export const adapterNormalizationViolations = (
+  files: readonly string[],
+  root: string = ROOT,
+): ScanViolation[] => {
   const violations: ScanViolation[] = [];
   for (const file of files) {
-    const text = readFileSync(join(ROOT, file), "utf8");
+    const text = readFileSync(join(root, file), "utf8");
     if (text.includes("classifyHarnessEvidence")) {
       violations.push({ file, message: `${file}: classification reference` });
     }
@@ -94,11 +193,14 @@ export const HARNESS_LITERAL_ALLOWED = new Set([
 ]);
 
 /** Return every harness-name literal outside the declared allowance. */
-export const harnessLiteralViolations = (files: readonly string[]): ScanViolation[] => {
+export const harnessLiteralViolations = (
+  files: readonly string[],
+  root: string = ROOT,
+): ScanViolation[] => {
   const violations: ScanViolation[] = [];
   for (const file of files) {
     if (HARNESS_LITERAL_ALLOWED.has(file)) continue;
-    const text = readFileSync(join(ROOT, file), "utf8");
+    const text = readFileSync(join(root, file), "utf8");
     for (const literal of ['"opencode"', '"claude-code"']) {
       if (text.includes(literal)) {
         violations.push({ file, message: `${file}: harness literal ${literal}` });
