@@ -615,6 +615,9 @@ const parallelArgumentsFor = (callerArguments: readonly string[]): readonly stri
 const withoutParallelTokens = (arguments_: readonly string[]): readonly string[] =>
   arguments_.filter((token) => !isParallelFlag(token));
 
+const positionalTargetsOf = (arguments_: readonly string[]): readonly string[] =>
+  arguments_.filter((token) => !token.startsWith("-"));
+
 const defaultPathExists = (root: string): PathExists => (repositoryRelativePath) =>
   existsSync(resolve(root, repositoryRelativePath));
 
@@ -727,7 +730,7 @@ const reportTiming = (input: ReportInput): ReportOutcome => {
 export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> => {
   const root = options.root ?? process.cwd();
   const forwarded = options.arguments ?? [];
-  const isolatedSuites = options.isolatedSuites ?? PARALLEL_ISOLATED_SUITES;
+  let isolatedSuites = options.isolatedSuites ?? PARALLEL_ISOLATED_SUITES;
   const write = options.write ?? defaultWrite;
   const writeDiagnostic = options.writeDiagnostic ?? defaultWriteDiagnostic;
 
@@ -785,6 +788,14 @@ export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> 
   });
 
   const pathExists = options.pathExists ?? defaultPathExists(root);
+  const forwardedTargets = positionalTargetsOf(forwarded);
+  if (forwardedTargets.length > 0) {
+    isolatedSuites = selectedDeclaredTests(isolatedSuites, {
+      mapSuites: forwardedTargets,
+      changedPaths: [],
+      executed: [],
+    });
+  }
   let isolatedChildCode = 0;
   if (isolatedSuites.length > 0) {
     const missingIsolated = missingDeclaredSuites(isolatedSuites, pathExists);

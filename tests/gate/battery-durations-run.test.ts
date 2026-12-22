@@ -193,15 +193,21 @@ describe("TC-RUN-002 the main child, wrapper-owned timing flags, forwarded posit
         write: () => undefined,
         writeDiagnostic: () => undefined,
       });
-      expect(calls.length).toBe(3);
+      expect(calls.length).toBe(2);
       expect(calls[0]?.at(-1)).toBe("tests/behaviour/example-a.test.ts");
       expect(calls[0]?.slice(1, 4)).toEqual([
         `--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`,
         `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
         TIMING_FLAGS[1],
       ]);
+      expect(calls[1]).toEqual([
+        "test",
+        "--max-concurrency=1",
+        `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
+        TIMING_FLAGS[1],
+        ...WALL_CLOCK_BUDGET_SUITES,
+      ]);
       expect(calls[1]).not.toContain("tests/behaviour/example-a.test.ts");
-      expect(calls[2]).not.toContain("tests/behaviour/example-a.test.ts");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -1372,7 +1378,7 @@ describe("GH-639 default parallel workers and serial isolation", () => {
           write: () => undefined,
           writeDiagnostic: () => undefined,
         });
-        expect(calls.length, override).toBe(3);
+        expect(calls.length, override).toBe(2);
         const main = calls[0] ?? [];
         expect(
           main.filter((token) => token === "--parallel" || token.startsWith("--parallel=")),
@@ -1563,6 +1569,148 @@ describe("GH-639 default parallel workers and serial isolation", () => {
       });
       expect(calls).toBe(3);
       expect(outcome.exitCode).toBe(4);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("(a) forwarded non-isolated targets spawn no isolated child and run no unselected isolated suite", async () => {
+    const root = scratchRoot();
+    try {
+      const calls: string[][] = [];
+      const existsCalls: string[] = [];
+      const outcome = await runBattery({
+        root,
+        arguments: [
+          "tests/behaviour/example-a.test.ts",
+          "tests/behaviour/example-b.test.ts",
+        ],
+        pathExists: (suite) => {
+          existsCalls.push(suite);
+          return true;
+        },
+        childRunner: recording(calls, () => ({ code: 0 })),
+        loadMap: loadMapOf(DECLARED_MAP),
+        write: () => undefined,
+        writeDiagnostic: () => undefined,
+      });
+      expect(outcome.exitCode).toBe(0);
+      expect(calls.length).toBe(2);
+      expect(calls[0]).toContain("tests/behaviour/example-a.test.ts");
+      expect(calls[0]).toContain("tests/behaviour/example-b.test.ts");
+      expect(calls[1]).toEqual([
+        "test",
+        "--max-concurrency=1",
+        `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
+        TIMING_FLAGS[1],
+        ...WALL_CLOCK_BUDGET_SUITES,
+      ]);
+      expect(
+        calls.some(
+          (call) =>
+            call.includes("--max-concurrency=1") &&
+            PARALLEL_ISOLATED_SUITES.some((suite) => call.includes(suite)),
+        ),
+      ).toBe(false);
+      expect(existsCalls).toEqual([...WALL_CLOCK_BUDGET_SUITES]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("(b) a forwarded target naming or containing an isolated suite runs just the selected isolated suite(s) serially", async () => {
+    const exactRoot = scratchRoot();
+    try {
+      const exact = "tests/checks/privacy-release.test.ts";
+      expect(PARALLEL_ISOLATED_SUITES).toContain(exact);
+      const calls: string[][] = [];
+      const existsCalls: string[] = [];
+      const outcome = await runBattery({
+        root: exactRoot,
+        arguments: [exact],
+        pathExists: (suite) => {
+          existsCalls.push(suite);
+          return true;
+        },
+        childRunner: recording(calls, () => ({ code: 0 })),
+        loadMap: loadMapOf(DECLARED_MAP),
+        write: () => undefined,
+        writeDiagnostic: () => undefined,
+      });
+      expect(outcome.exitCode).toBe(0);
+      expect(calls.length).toBe(3);
+      expect(calls[0]).toContain(`${PATH_IGNORE_PATTERNS_FLAG}=${exact}`);
+      expect(calls[1]).toEqual([
+        "test",
+        "--max-concurrency=1",
+        `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
+        TIMING_FLAGS[1],
+        exact,
+      ]);
+      expect(calls[2]).toEqual([
+        "test",
+        "--max-concurrency=1",
+        `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
+        TIMING_FLAGS[1],
+        ...WALL_CLOCK_BUDGET_SUITES,
+      ]);
+      expect(existsCalls).toEqual([exact, ...WALL_CLOCK_BUDGET_SUITES]);
+    } finally {
+      rmSync(exactRoot, { recursive: true, force: true });
+    }
+
+    const directoryRoot = scratchRoot();
+    try {
+      const calls: string[][] = [];
+      const outcome = await runBattery({
+        root: directoryRoot,
+        arguments: ["tests/checks"],
+        pathExists: () => true,
+        childRunner: recording(calls, () => ({ code: 0 })),
+        loadMap: loadMapOf(DECLARED_MAP),
+        write: () => undefined,
+        writeDiagnostic: () => undefined,
+      });
+      expect(outcome.exitCode).toBe(0);
+      expect(calls.length).toBe(3);
+      expect(calls[1]).toEqual([
+        "test",
+        "--max-concurrency=1",
+        `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
+        TIMING_FLAGS[1],
+        ...PARALLEL_ISOLATED_SUITES,
+      ]);
+    } finally {
+      rmSync(directoryRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("(c) no forwarded positionals still runs every declared isolated suite in the serial child", async () => {
+    const root = scratchRoot();
+    try {
+      const calls: string[][] = [];
+      const existsCalls: string[] = [];
+      const outcome = await runBattery({
+        root,
+        pathExists: (suite) => {
+          existsCalls.push(suite);
+          return true;
+        },
+        childRunner: recording(calls, () => ({ code: 0 })),
+        loadMap: loadMapOf(DECLARED_MAP),
+        write: () => undefined,
+        writeDiagnostic: () => undefined,
+      });
+      expect(outcome.exitCode).toBe(0);
+      expect(calls.length).toBe(3);
+      expect(calls[1]).toEqual([
+        "test",
+        "--max-concurrency=1",
+        `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
+        TIMING_FLAGS[1],
+        ...PARALLEL_ISOLATED_SUITES,
+      ]);
+      expect(existsCalls).toEqual([...PARALLEL_ISOLATED_SUITES, ...WALL_CLOCK_BUDGET_SUITES]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
