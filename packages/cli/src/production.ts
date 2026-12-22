@@ -4231,6 +4231,21 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const checkoutRoot =
       scope.value.scope.kind === "project" ? scope.value.scope.checkoutRoot : cwd;
     const changesDirectory = `${cwd}/doc/changes`;
+    // The repository's primary checkout root (the parent of the shared git
+    // directory). For a linked worktree this differs from the invocation's
+    // `cwd`; post-landing archive events must not dirty the disposable lane
+    // worktree closeout is about to remove (GH-546).
+    const primaryCheckoutRoot = (() => {
+      if (checkoutIdentity.kind !== "resolved") return checkoutRoot;
+      try {
+        return dirname(realpathSync(checkoutIdentity.commonDir));
+      } catch {
+        return checkoutRoot;
+      }
+    })();
+    const isLinkedWorktree =
+      checkoutIdentity.kind === "resolved" &&
+      checkoutIdentity.gitDir !== checkoutIdentity.commonDir;
     // One per-pass owner-hold resolution over the injected environment and the
     // host root (GH-280 F-1, D12; GH-288 F-7 keeps the hold host-wide). Never
     // cached.
@@ -7782,6 +7797,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       };
     };
 
+    // The last successful single-request detail read per entity id. The merge
+    // decision's pre-landing read is reused for the archive branch log so a
+    // branch without Step trailers never pays a second detail read (GH-546).
+    const requestDetailCache = new Map<string, DeliveryRequest>();
     const mergeRequestDetail = async (
       changeRef: string,
       entityId?: string,
@@ -7797,7 +7816,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // declared provider-outage default, never a request reason or the abort.
       if (entityId !== undefined && /^\d+$/u.test(entityId)) {
         const read = await client.readDeliveryRequest(Number(entityId));
-        if (read.ok) return { ok: true, request: read.value };
+        if (read.ok) {
+          requestDetailCache.set(entityId, read.value);
+          return { ok: true, request: read.value };
+        }
         const credential = mergeCredentialFacts(read);
         return {
           ok: false,
@@ -8025,7 +8047,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       if (input.path !== undefined) payload.path = input.path;
       if (input.reason !== undefined) payload.reason = input.reason;
       if (input.commitCount !== undefined) payload.commitCount = input.commitCount;
-      const appended = changeCapsule.append({
+      const appended = archiveCapsule.append({
         changeRef,
         writer: "archive",
         kind: "archive.created",
@@ -8222,44 +8244,73 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       if (landed.ok) {
         let landing: import("@delivery-os/core").ArchiveLandingFacts | undefined;
         if (changeRef !== undefined) {
-          const detailRead = await client.readDeliveryRequest(
-            Number(input.deliveryRequest.entityId),
-          );
-          const detail = detailRead.ok ? detailRead.value : undefined;
-          const mergedAt = detail?.mergedAt ?? nowIso();
-          const headSha = detail?.headSha ?? detail?.sourceHeadSha;
-          const branch = detail?.sourceRef;
-          const title = detail?.title;
-          const requestUrl = detail?.requestUrl;
-          const squashSha = detail?.mergeCommitSha ?? landed.value.mergeCommitSha;
-          if (
-            headSha !== undefined &&
-            branch !== undefined &&
-            title !== undefined &&
-            requestUrl !== undefined &&
-            squashSha !== undefined &&
-            !Number.isNaN(Date.parse(mergedAt))
-          ) {
-            const baseSha = resolveBaseShaFor(detail?.targetRef, detail?.baseSha, headSha);
-            const log = readArchiveBranchLog(baseSha, headSha);
-            if (baseSha !== undefined && log !== undefined && log.steps.length > 0) {
-              const changeFolder =
-                readChangeFolder(changeRef) ?? `doc/changes/unknown/${changeRef}`;
-              const entityId = detail?.identity.entityId ?? input.deliveryRequest.entityId;
-              landing = {
-                changeRef,
-                title,
-                branch,
-                mergedHeadSha: headSha,
-                baseSha,
-                squashSha,
-                requestUrl,
-                mergedAt,
-                changeFolder,
-                steps: log.steps,
-                commitCount: log.commitCount,
-                ...(/^\d+$/u.test(entityId) ? { requestNumber: Number(entityId) } : {}),
-              };
+          const entityKey = String(input.deliveryRequest.entityId);
+          const cachedDetail = requestDetailCache.get(entityKey);
+          // The merge decision's pre-landing detail already carries the branch
+          // and base, so the branch log can be computed before any post-landing
+          // read. A branch with no Step trailers builds no landing fact set and
+          // therefore pays no second detail read; one with steps re-reads the
+          // merged request for its mergedAt (GH-546).
+          let observedDetail = cachedDetail;
+          if (observedDetail === undefined) {
+            const detailRead = await client.readDeliveryRequest(
+              Number(input.deliveryRequest.entityId),
+            );
+            observedDetail = detailRead.ok ? detailRead.value : undefined;
+          }
+          const preHeadSha = observedDetail?.headSha ?? observedDetail?.sourceHeadSha;
+          const preBranch = observedDetail?.sourceRef;
+          if (preHeadSha !== undefined && preBranch !== undefined) {
+            const preBaseSha = resolveBaseShaFor(
+              observedDetail?.targetRef,
+              observedDetail?.baseSha,
+              preHeadSha,
+            );
+            const preLog = readArchiveBranchLog(preBaseSha, preHeadSha);
+            if (preLog !== undefined && preLog.steps.length > 0) {
+              let detail = observedDetail;
+              if (cachedDetail !== undefined) {
+                const detailRead = await client.readDeliveryRequest(
+                  Number(input.deliveryRequest.entityId),
+                );
+                if (detailRead.ok) detail = detailRead.value;
+              }
+              const mergedAt = detail?.mergedAt ?? nowIso();
+              const headSha = detail?.headSha ?? detail?.sourceHeadSha ?? preHeadSha;
+              const branch = detail?.sourceRef ?? preBranch;
+              const title = detail?.title;
+              const requestUrl = detail?.requestUrl;
+              const squashSha = detail?.mergeCommitSha ?? landed.value.mergeCommitSha;
+              if (
+                headSha !== undefined &&
+                branch !== undefined &&
+                title !== undefined &&
+                requestUrl !== undefined &&
+                squashSha !== undefined &&
+                !Number.isNaN(Date.parse(mergedAt))
+              ) {
+                const baseSha = resolveBaseShaFor(detail?.targetRef, detail?.baseSha, headSha);
+                const log = readArchiveBranchLog(baseSha, headSha);
+                if (baseSha !== undefined && log !== undefined && log.steps.length > 0) {
+                  const changeFolder =
+                    readChangeFolder(changeRef) ?? `doc/changes/unknown/${changeRef}`;
+                  const entityId = detail?.identity.entityId ?? input.deliveryRequest.entityId;
+                  landing = {
+                    changeRef,
+                    title,
+                    branch,
+                    mergedHeadSha: headSha,
+                    baseSha,
+                    squashSha,
+                    requestUrl,
+                    mergedAt,
+                    changeFolder,
+                    steps: log.steps,
+                    commitCount: log.commitCount,
+                    ...(/^\d+$/u.test(entityId) ? { requestNumber: Number(entityId) } : {}),
+                  };
+                }
+              }
             }
           }
         }
@@ -8490,6 +8541,35 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }).ok,
     };
 
+    const closeoutBase = createCloseoutComposition({
+      workspaceId,
+      provider: {
+        kind: "github",
+        client,
+        // GH-410: the identifier-only declared source identity, threaded so a
+        // closeout credential refusal names the source even when the injected
+        // port carries no projection.
+        ...(truthReadReference === undefined
+          ? {}
+          : { credentialSource: credentialSourceIdentity(truthReadReference.sourceKey) }),
+      },
+      git: gitBranches,
+      store,
+      // GH-528 AC-05: resolve the change folder so merged applied closeout
+      // removes only the per-change `.local` scratch.
+      changeFolderOf: (workItemRef) => {
+        const folder = readChangeFolder(workItemRef);
+        if (folder === undefined) return undefined;
+        return isAbsolute(folder) ? folder : join(cwd, folder);
+      },
+      nowIso,
+      nowMs,
+      newFenceToken,
+      // GH-490 PH-05: the real closeout producer co-builds its sync record and
+      // the change's spend-row intent in one batch through the seam.
+      spendRowEffect: true,
+    });
+
     /* ------------------------- GH-546 archive family ---------------------- */
     const archiveRetryImpl = async (changeRef: string) => {
       const discovered = await archiveDiscoveryAll("1970-01-01T00:00:00.000Z");
@@ -8687,35 +8767,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       retry: archiveRetryImpl,
       backfill: archiveBackfillImpl,
     };
-
-    const closeoutBase = createCloseoutComposition({
-      workspaceId,
-      provider: {
-        kind: "github",
-        client,
-        // GH-410: the identifier-only declared source identity, threaded so a
-        // closeout credential refusal names the source even when the injected
-        // port carries no projection.
-        ...(truthReadReference === undefined
-          ? {}
-          : { credentialSource: credentialSourceIdentity(truthReadReference.sourceKey) }),
-      },
-      git: gitBranches,
-      store,
-      // GH-528 AC-05: resolve the change folder so merged applied closeout
-      // removes only the per-change `.local` scratch.
-      changeFolderOf: (workItemRef) => {
-        const folder = readChangeFolder(workItemRef);
-        if (folder === undefined) return undefined;
-        return isAbsolute(folder) ? folder : join(cwd, folder);
-      },
-      nowIso,
-      nowMs,
-      newFenceToken,
-      // GH-490 PH-05: the real closeout producer co-builds its sync record and
-      // the change's spend-row intent in one batch through the seam.
-      spendRowEffect: true,
-    });
 
     /**
      * The declared milestone (GH-349 F-4): the change's pm-notes `milestone`,
@@ -13279,6 +13330,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return parsed.ok ? parsed.facts.values : undefined;
     };
     const changeCapsule = createCapsuleProducerPort({ changesDirectory, nowIso });
+    // Point the post-landing archive event at the primary checkout's change
+    // folder when the merge ran inside a linked worktree: the lane worktree is
+    // discarded by closeout and must stay clean for its removal.
+    const archiveCapsule = isLinkedWorktree
+      ? createCapsuleProducerPort({
+          changesDirectory: `${primaryCheckoutRoot}/doc/changes`,
+          nowIso,
+        })
+      : changeCapsule;
     // F-2: the capsule rollback point. A refused commit restores these exact
     // bytes, so no event survives that a retry would replay.
     const snapshotCapsule = (

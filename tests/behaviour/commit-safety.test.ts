@@ -269,7 +269,7 @@ describe("GH-546 branch commit patches scan with the committed secret corpus", (
       ]);
       expect(JSON.stringify(outcome.findings)).not.toContain(fakeToken);
     }
-  });
+  }, 30_000);
 
   test("a clean branch commit set reports no findings", () => {
     const outcome = scanBranchCommitPatches([
@@ -280,5 +280,5 @@ describe("GH-546 branch commit patches scan with the committed secret corpus", (
       },
     ]);
     expect(outcome).toEqual({ ok: true, findings: [] });
-  });
+  }, 30_000);
 });

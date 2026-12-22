@@ -480,7 +480,25 @@ export const createPilot = async (options: PilotOptions = {}): Promise<Pilot> =>
         target: `${input.deliveryRequest.systemName}#${input.deliveryRequest.entityId}`,
         outbound: false,
       });
-      return { ok: true, requestState: "merged", mergeCommitSha: PILOT_LANDING_SHA };
+      return {
+        ok: true,
+        requestState: "merged",
+        mergeCommitSha: PILOT_LANDING_SHA,
+        landing: {
+          changeRef: PILOT_REF,
+          title: "Pilot delivery",
+          branch: PILOT_BRANCH,
+          mergedHeadSha: deliveryHead,
+          baseSha: repo.branchHead(PILOT_BASE) ?? deliveryHead,
+          squashSha: PILOT_LANDING_SHA,
+          requestUrl: `https://github.com/${PILOT_REPOSITORY}/pull/504`,
+          requestNumber: 504,
+          mergedAt: nowIso,
+          changeFolder: PILOT_CHANGE_FOLDER,
+          steps: [{ stepId: "delivery", sha: deliveryHead }],
+          commitCount: 1,
+        },
+      };
     },
     landingGap: () => undefined,
     restoreCheckout: async (baseRef) => {
@@ -508,6 +526,21 @@ export const createPilot = async (options: PilotOptions = {}): Promise<Pilot> =>
     }),
     baseRef: PILOT_BASE,
     branch: PILOT_BRANCH,
+    // GH-546: the reduced pilot fixture simulates a successful archive step
+    // without a tag provider; the archive ports record the outcomes in process.
+    appendArchiveEvent: () => ({ ok: true as const }),
+    publishOwnerBlocker: async () => ({ ok: true as const }),
+    scanBranchCommits: async () => ({ ok: true as const, findings: [] }),
+    archiveTag: async (input) => ({
+      ok: true as const,
+      value: {
+        outcome: "created" as const,
+        tagName: input.tagName,
+        targetSha: input.targetSha,
+      },
+    }),
+    readArchiveTagNames: () => [],
+    readArchiveTagger: () => ({ name: "Pilot Author", email: "pilot@example.invalid" }),
     nowIso: () => nowIso,
     nowMs: () => nowMs,
     newFenceToken: nextFence,

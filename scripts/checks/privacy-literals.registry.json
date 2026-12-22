@@ -280,6 +280,13 @@
       "path": "doc/changes/2026-12/2026-12-20--GH-630--bounded-queue-fence-reads/events.jsonl",
       "rules": ["private.absolute-user-path"],
       "reason": "The GH-630 capsule records tool-written obligation gate.run error results whose Bun missing-symbol output quotes the invoking developer host path; the verify identity writes the capsule, so it cannot be redacted without rewriting tool-written state. Scoped to this one rule and this one file."
+    },
+    {
+      "id": "gh-546-capsule-obligation-run-paths",
+      "kind": "file",
+      "path": "doc/changes/2026-12/2026-12-21--GH-546--archive-landed-change-tag/events.jsonl",
+      "rules": ["private.absolute-user-path"],
+      "reason": "The GH-546 capsule records tool-written obligation gate.run error results whose Bun output quotes the invoking developer host path; the verify identity writes the capsule, so it cannot be redacted without rewriting tool-written state. Scoped to this one rule and this one file."
     }
   ],
   "exclusions": [

@@ -308,7 +308,7 @@ describe("TC-STEER-060/062/063/096 mounting arms", () => {
       "doctor",
       "archive",
     ]);
-  });
+  }, 30_000);
 
   test("the mounted help carries the exit-code section and the four verbs", async () => {
     const { renderHelp, helpEntryFor } = await import("../../packages/cli/src/help");

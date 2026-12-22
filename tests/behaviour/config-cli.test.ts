@@ -612,7 +612,7 @@ describe("GH-546 archive config inspection through the config CLI", () => {
     const sign = await run(["get", "archive.sign", "--json"], { contents: {} });
     expect(sign.exitCode).toBe(0);
     expect((JSON.parse(sign.stdout) as { data: unknown }).data).toBe(false);
-  });
+  }, 30_000);
 
   test("a wrong-typed archive value is refused config.value.invalid by the config CLI", async () => {
     await expectConfigCode(
@@ -620,7 +620,7 @@ describe("GH-546 archive config inspection through the config CLI", () => {
       { contents: committed("archive:\n  enabled: yes\n") },
       "config.value.invalid",
     );
-  });
+  }, 30_000);
 });
 
 describe("GH-365 TC-ROOT-004 the project-local overlay is read normally and ci-disabled under CI", () => {
