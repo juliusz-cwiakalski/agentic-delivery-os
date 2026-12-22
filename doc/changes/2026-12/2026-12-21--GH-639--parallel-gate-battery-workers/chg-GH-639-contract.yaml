@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-639"
-revision: 29
-generatedBy: "contract revise@0.1.0"
+revision: 30
+generatedBy: "contract path-sync@0.1.0"
 title: "A full gate battery finishes in at most 24 minutes through parallel test workers and slow-suite fixes"
 kind: "feature"
 changeType: "perf"
@@ -314,6 +314,7 @@ work:
         - {path: "bunfig.toml", access: "read"}
         - {path: ".jaiship/config.yaml", access: "read"}
         - {path: ".changeset/gh-639-parallel-gate-battery-workers-minor.md", access: "read"}
+        - "tests/checks/operation-count-pages.test.ts"
       steps:
         - id: "PH-05-S01"
           action: "Run every cited proof command (cmd-battery-run, cmd-battery-render, cmd-affected-select, cmd-changeset-wiring, cmd-gate-wiring, cmd-doc-conformance, cmd-typecheck, cmd-boundaries, and the five cmd-dedup commands) and confirm exit 0; confirm benchmark.md records the pre-change comparison plus the PH-02-head serial reference and two default batteries with all required fields, `DEFAULT_TEST_PARALLEL_WORKERS` equals 2, both default batteries <=1,440 s with matching reference count/suite set/verdicts and gate outcome, the refactor holds, and doc pins hold (AC-01..AC-06)."
