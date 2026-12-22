@@ -1,9 +1,31 @@
 /** TC-CLOSE-045..052 and TC-CLOSE-066 — squash-safe branch cleanup matrix. */
 import { afterEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createGitBranchSeam } from "../../packages/adapters/src/git/index";
-import { evaluateBranchSafety } from "../../packages/core/src/domain/closeout";
+import { createCloseoutCommandDefinition } from "../../packages/cli/src/commands/closeout";
+import {
+  createCloseoutCommandRuntime,
+  createCloseoutComposition,
+} from "../../packages/cli/src/edge";
+import { type CliDependencies, runCli } from "../../packages/cli/src/index";
+import { capsuleDigest, parseCapsuleEvents } from "../../packages/core/src/domain/capsule";
+import { evaluateBranchSafety, renderCloseoutHuman } from "../../packages/core/src/domain/closeout";
+import { eventsText, makeChangeTree, makeEvent } from "../fixtures/capsule/harness";
+import { makeCapsuleRuntime } from "../fixtures/capsule/producer";
+import { closeoutData, errorOf } from "../fixtures/closeout/cli";
 import { BRANCH_CASES } from "../fixtures/closeout/branch";
+import {
+  makeMergedRequest,
+  makeProvider,
+  makeWorkItem,
+  observed,
+  WORK_ITEM_REF,
+} from "../fixtures/closeout/harness";
 import { createTempRepo, type TempRepo } from "../fixtures/closeout/temp-git";
+import { makeIdentity, openStore, removeRoot } from "../fixtures/state/harness";
+import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
 let repo: TempRepo | undefined;
 
@@ -126,4 +148,312 @@ describe("TC-CLOSE-052 provider failure retains the branch", () => {
     expect(verdict.safe).toBe(false);
     expect(verdict.reason).toBe("earlier-failure");
   }, 30_000);
+});
+
+type BranchCloseoutFixture = {
+  readonly repo: TempRepo;
+  readonly stateRoot: string;
+  readonly worktreePath: string;
+  readonly tree: ReturnType<typeof makeChangeTree>;
+  readonly destination: string;
+  readonly run: (
+    apply: boolean,
+  ) => Promise<{
+    readonly exitCode: number;
+    readonly envelope: Record<string, unknown>;
+    readonly stderr: string;
+  }>;
+  readonly cleanup: () => void;
+};
+
+type PreservationPort = (input: {
+  readonly workItemRef: string;
+  readonly worktreePath: string;
+}) => Promise<
+  | {
+      readonly ok: true;
+      readonly keptFiles: readonly string[];
+      readonly destination?: string;
+      readonly postPreservationClean?: boolean;
+    }
+  | { readonly ok: false; readonly code: string; readonly detail: string }
+>;
+
+const loadPreservationFactory = async (): Promise<
+  (deps: Record<string, unknown>) => PreservationPort
+> => {
+  const mod = (await import("../../packages/cli/src/production")) as Record<string, unknown>;
+  const factory = mod.createLaneFilePreservation;
+  if (typeof factory !== "function") {
+    throw new Error("createLaneFilePreservation is not exported");
+  }
+  return factory as (deps: Record<string, unknown>) => PreservationPort;
+};
+
+const stepOf = (data: ReturnType<typeof closeoutData>, stepId: string) =>
+  data.steps.find((step) => step.stepId === stepId);
+
+const makeBranchFixture = async (options: {
+  readonly open: boolean;
+  readonly dirty: boolean;
+}): Promise<BranchCloseoutFixture> => {
+  const repo = createTempRepo();
+  const stateRoot = mkdtempSync(join(tmpdir(), "gh586-branch-"));
+  const worktreePath = join(stateRoot, "delivery-worktree");
+  const tree = makeChangeTree({
+    ref: WORK_ITEM_REF,
+    month: "2026-12",
+    name: `2026-12-22--${WORK_ITEM_REF}--closeout-dirty-worktree`,
+    files: {
+      "events.jsonl": eventsText([
+        makeEvent(
+          1,
+          "capsule.opened",
+          "closeout",
+          { contractVersion: "delivery.capsule.v1", workItemRef: WORK_ITEM_REF },
+          { workItemRef: WORK_ITEM_REF },
+        ),
+        makeEvent(
+          2,
+          "phase.transition",
+          "phase",
+          { phaseId: "dod", operation: "complete", outcome: "landed" },
+          { workItemRef: WORK_ITEM_REF },
+        ),
+      ]),
+    },
+  });
+  try {
+    repo.run(["checkout", repo.baseRef]);
+    repo.run(["worktree", "add", worktreePath, repo.deliveryBranch]);
+    if (options.dirty) {
+      writeFileSync(join(worktreePath, "feature.txt"), "modified delivery\n");
+      repo.run(["-C", worktreePath, "add", "feature.txt"]);
+      mkdirSync(join(worktreePath, "notes"), { recursive: true });
+      writeFileSync(join(worktreePath, "notes", "wip.txt"), "untracked notes\n");
+    }
+    const identity = makeIdentity(stateRoot);
+    const { store } = openStore(identity);
+    const provider = makeProvider({
+      workItem: observed(makeWorkItem()),
+      merged: observed(
+        makeMergedRequest({
+          sourceRef: repo.deliveryBranch,
+          targetRef: repo.baseRef,
+          headSha: repo.deliveryHead,
+          ...(options.open ? { reviewState: "open" as const } : {}),
+        }),
+      ),
+    });
+    const seam = createGitBranchSeam({ cwd: repo.directory, timeoutMs: 30_000 });
+    const createLaneFilePreservation = await loadPreservationFactory();
+    const preserveLaneFiles = createLaneFilePreservation({
+      stateDirectory: stateRoot,
+      git: seam,
+    });
+    const composition = createCloseoutComposition({
+      workspaceId: "workspace-a",
+      providerRuntime: provider.runtime,
+      git: seam,
+      store,
+      nowIso: () => "2026-12-22T00:00:00Z",
+      newFenceToken: (() => {
+        let counter = 0;
+        return () => {
+          counter += 1;
+          return `fence-gh586-${counter}`;
+        };
+      })(),
+      capsule: makeCapsuleRuntime(tree.changes),
+      preserveLaneFiles,
+    } as unknown as Parameters<typeof createCloseoutComposition>[0]);
+    const runtime = createCloseoutCommandRuntime(composition);
+    const deps: CliDependencies = {
+      brand: SYNTHETIC_BRAND,
+      clock: { now: () => 1_000 },
+      newRunId: () => "run-gh586-branch",
+      secrets: [],
+      program: { commands: { closeout: createCloseoutCommandDefinition(runtime) } },
+    };
+    const destination = join(stateRoot, "closeout-lane-files", WORK_ITEM_REF);
+    const cleanup = () => {
+      repo.remove();
+      tree.cleanup();
+      removeRoot(stateRoot);
+    };
+    return {
+      repo,
+      stateRoot,
+      worktreePath,
+      tree,
+      destination,
+      cleanup,
+      run: async (apply: boolean) => {
+        const stdout = bufferSink();
+        const stderr = bufferSink();
+        const exitCode = await runCli(
+          ["--json", "closeout", WORK_ITEM_REF, ...(apply ? ["--apply"] : [])],
+          { stdout, stderr },
+          deps,
+        );
+        const text = stdout.value.trim();
+        return {
+          exitCode,
+          envelope: text.length === 0 ? {} : (JSON.parse(text) as Record<string, unknown>),
+          stderr: stderr.value,
+        };
+      },
+    };
+  } catch (error) {
+    repo.remove();
+    tree.cleanup();
+    removeRoot(stateRoot);
+    throw error;
+  }
+};
+
+describe("GH-586 closeout dirty worktree and pr completion backfill", () => {
+  test("TC-01 merged lane worktree keeps tracked-modified and untracked files byte-identically and is removed", async () => {
+    const fixture = await makeBranchFixture({ open: false, dirty: true });
+    try {
+      const plan = await fixture.run(false);
+      expect(plan.exitCode).toBe(0);
+      expect(stepOf(closeoutData(plan.envelope), "worktree-cleanup")?.outcome).toBe("would-apply");
+
+      const applied = await fixture.run(true);
+      expect(applied.exitCode).toBe(0);
+      const data = closeoutData(applied.envelope);
+      const step = stepOf(data, "worktree-cleanup");
+      expect(step?.outcome).toBe("applied");
+      const detail = (step?.detail ?? {}) as Record<string, unknown>;
+      expect(detail.keptFiles).toEqual(["feature.txt", "notes/wip.txt"]);
+      expect(JSON.stringify(step?.detail)).toContain("feature.txt");
+      expect(JSON.stringify(step?.detail)).toContain("notes/wip.txt");
+      expect(fixture.repo.run(["worktree", "list", "--porcelain"])).not.toContain(
+        fixture.worktreePath,
+      );
+
+      expect(readFileSync(join(fixture.destination, "feature.txt"), "utf8")).toBe(
+        "modified delivery\n",
+      );
+      expect(readFileSync(join(fixture.destination, "notes", "wip.txt"), "utf8")).toBe(
+        "untracked notes\n",
+      );
+      const human = renderCloseoutHuman(data);
+      expect(human).toContain("feature.txt");
+      expect(human).toContain("notes/wip.txt");
+
+      const parsed = parseCapsuleEvents(
+        readFileSync(join(fixture.tree.folder, "events.jsonl"), "utf8"),
+      );
+      expect(parsed.ok).toBe(true);
+      if (parsed.ok) {
+        expect(parsed.events.some((event) => event.kind === "capsule.closed")).toBe(true);
+      }
+      // Kept files survive the capsule close byte-identically.
+      expect(readFileSync(join(fixture.destination, "feature.txt"), "utf8")).toBe(
+        "modified delivery\n",
+      );
+      expect(readFileSync(join(fixture.destination, "notes", "wip.txt"), "utf8")).toBe(
+        "untracked notes\n",
+      );
+    } finally {
+      fixture.cleanup();
+    }
+  }, 120_000);
+
+  test("TC-02 open change refuses closeout.branch.unsafe naming both uncommitted paths and copies nothing", async () => {
+    const fixture = await makeBranchFixture({ open: true, dirty: true });
+    try {
+      const plan = await fixture.run(false);
+      expect(plan.exitCode).toBe(0);
+      const planStep = stepOf(closeoutData(plan.envelope), "worktree-cleanup");
+      expect(planStep?.outcome).toBe("would-refuse");
+      expect(planStep?.reason).toBe("closeout.branch.unsafe");
+      expect(JSON.stringify(planStep?.evidence)).toContain("feature.txt");
+      expect(JSON.stringify(planStep?.evidence)).toContain("notes/wip.txt");
+      expect(JSON.stringify(planStep?.detail)).toContain("feature.txt");
+      expect(JSON.stringify(planStep?.detail)).toContain("notes/wip.txt");
+      const planHuman = renderCloseoutHuman(closeoutData(plan.envelope));
+      expect(planHuman).toContain("feature.txt");
+      expect(planHuman).toContain("notes/wip.txt");
+      expect(existsSync(fixture.destination)).toBe(false);
+
+      const applied = await fixture.run(true);
+      expect(applied.exitCode).toBe(1);
+      const error = errorOf(applied.envelope);
+      expect(error.code).toBe("closeout.branch.unsafe");
+      expect(String(error.summary)).toContain("feature.txt");
+      expect(String(error.summary)).toContain("notes/wip.txt");
+      expect(applied.stderr).toContain("feature.txt");
+      expect(applied.stderr).toContain("notes/wip.txt");
+      expect(fixture.repo.run(["worktree", "list", "--porcelain"])).toContain(
+        fixture.worktreePath,
+      );
+      expect(readFileSync(join(fixture.worktreePath, "feature.txt"), "utf8")).toBe(
+        "modified delivery\n",
+      );
+      expect(readFileSync(join(fixture.worktreePath, "notes", "wip.txt"), "utf8")).toBe(
+        "untracked notes\n",
+      );
+      expect(existsSync(fixture.destination)).toBe(false);
+    } finally {
+      fixture.cleanup();
+    }
+  }, 120_000);
+
+  test("TC-03 capsule ending at dod complete gets one idempotent pr completion before capsule.closed", async () => {
+    const fixture = await makeBranchFixture({ open: false, dirty: false });
+    try {
+      const first = await fixture.run(true);
+      expect(first.exitCode).toBe(0);
+      const file = join(fixture.tree.folder, "events.jsonl");
+      const parsed = parseCapsuleEvents(readFileSync(file, "utf8"));
+      expect(parsed.ok).toBe(true);
+      if (!parsed.ok) return;
+      const prEvents = parsed.events.filter(
+        (event) =>
+          event.kind === "phase.transition" &&
+          event.payload.phaseId === "pr" &&
+          event.payload.operation === "complete",
+      );
+      expect(prEvents).toHaveLength(1);
+      expect(prEvents[0]?.writer).toBe("phase");
+      expect(prEvents[0]?.payload).toMatchObject({
+        phaseId: "pr",
+        operation: "complete",
+        outcome: "landed",
+      });
+      const closedIndex = parsed.events.findIndex((event) => event.kind === "capsule.closed");
+      const prIndex = parsed.events.findIndex(
+        (event) => event.kind === "phase.transition" && event.payload.phaseId === "pr",
+      );
+      const dodIndex = parsed.events.findIndex(
+        (event) => event.kind === "phase.transition" && event.payload.phaseId === "dod",
+      );
+      expect(dodIndex).toBeGreaterThanOrEqual(0);
+      expect(prIndex).toBeGreaterThan(dodIndex);
+      expect(closedIndex).toBeGreaterThan(prIndex);
+      const preClose = parsed.events.slice(0, closedIndex);
+      const closed = parsed.events[closedIndex];
+      expect(closed?.payload.eventCount).toBe(preClose.length);
+      expect(closed?.payload.digest).toBe(capsuleDigest(preClose));
+
+      const second = await fixture.run(true);
+      expect(second.exitCode).toBe(0);
+      const parsedAgain = parseCapsuleEvents(readFileSync(file, "utf8"));
+      expect(parsedAgain.ok).toBe(true);
+      if (!parsedAgain.ok) return;
+      expect(
+        parsedAgain.events.filter(
+          (event) =>
+            event.kind === "phase.transition" &&
+            event.payload.phaseId === "pr" &&
+            event.payload.operation === "complete",
+        ),
+      ).toHaveLength(1);
+    } finally {
+      fixture.cleanup();
+    }
+  }, 120_000);
 });
