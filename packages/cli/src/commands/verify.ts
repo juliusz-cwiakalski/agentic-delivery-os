@@ -64,6 +64,31 @@ export type VerifyRegistryRead =
     }
   | { readonly ok: false; readonly error: StateFailure };
 
+/** One substituted review round reported by verify change (GH-599 DEC-04). */
+export type VerifyReviewSubstitutionRead = {
+  readonly round: number;
+  readonly role: string;
+  readonly seat: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly profile: string;
+  readonly substituted: boolean;
+  readonly independent: boolean;
+  readonly nonIndependent: boolean;
+  readonly independentReview: "satisfied" | "unsatisfied";
+  readonly replacedSeat?: {
+    readonly profile: string;
+    readonly seat: string;
+    readonly provider: string;
+    readonly model: string;
+  };
+};
+
+/** The shared review-seat read result verify change consumes (GH-599). */
+export type VerifyReviewSeatsRead =
+  | { readonly ok: true; readonly rounds: readonly VerifyReviewSubstitutionRead[] }
+  | { readonly ok: false; readonly reason?: string };
+
 /** Everything the verify surface reads; all I/O and state access is injected. */
 export type VerifyCommandRuntime = {
   readonly readPmNotes: (changeRef: string) => VerifyPmNotesRead;
@@ -74,6 +99,8 @@ export type VerifyCommandRuntime = {
    * variant; absent keeps the delivered `full` fallback.
    */
   readonly readShape?: (changeRef: string) => WorkflowShape | undefined;
+  /** The shared review-seat reader; absent or unreadable reports no substitution. */
+  readonly readReviewSeats?: (changeRef: string) => VerifyReviewSeatsRead;
   /** The gates reads; absent means the `gates` subcommand is not composed. */
   readonly gates?: VerifyGatesCommandRuntime;
   /** The deploy reads; absent means the `deploy` subcommand is not composed. */
@@ -133,7 +160,15 @@ const changeHandler =
     if (!document.ok) return failure(document.kind, document.code, document.summary);
 
     const registry = runtime.readRegistry(changeRef);
-    const verdict = classifyVerifyChange({ changeRef, document, registry });
+    const reviewSeats = runtime.readReviewSeats?.(changeRef);
+    const reviewSubstitutions =
+      reviewSeats !== undefined && reviewSeats.ok ? reviewSeats.rounds : [];
+    const verdict = classifyVerifyChange({
+      changeRef,
+      document,
+      registry,
+      ...(reviewSubstitutions.length === 0 ? {} : { reviewSubstitutions }),
+    });
     if (!verdict.ok) return failure(verdict.kind, verdict.code, verdict.summary);
     return { ok: true, data: verdict.data };
   };

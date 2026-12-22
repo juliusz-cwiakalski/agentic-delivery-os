@@ -69,6 +69,26 @@ export type VerifyEvidence = {
   };
 };
 
+/** One substituted review round reported by verify change (GH-599 DEC-04). */
+export type VerifyReviewSubstitution = {
+  readonly round: number;
+  readonly role: string;
+  readonly seat: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly profile: string;
+  readonly substituted: boolean;
+  readonly independent: boolean;
+  readonly nonIndependent: boolean;
+  readonly independentReview: "satisfied" | "unsatisfied";
+  readonly replacedSeat?: {
+    readonly profile: string;
+    readonly seat: string;
+    readonly provider: string;
+    readonly model: string;
+  };
+};
+
 /** The success `data` payload: only `finished` ever yields one (C-6, D12). */
 export type VerifyChangeSuccessData = {
   readonly changeRef: string;
@@ -79,6 +99,8 @@ export type VerifyChangeSuccessData = {
   readonly completedPhases: readonly string[];
   readonly missingPhases: readonly string[];
   readonly evidence: VerifyEvidence;
+  /** Additive read-only report of substituted review rounds (GH-599). */
+  readonly reviewSubstitutions?: readonly VerifyReviewSubstitution[];
 };
 
 /** The final verdict: one success payload or one classified failure. */
@@ -380,6 +402,7 @@ export const classifyVerifyChange = (input: {
   readonly changeRef: string;
   readonly document: VerifyDocumentReady;
   readonly registry: VerifyRegistryEvidence;
+  readonly reviewSubstitutions?: readonly VerifyReviewSubstitution[];
 }): VerifyChangeVerdict => {
   const evaluation = EvaluateVerifyChange({
     changeRef: input.changeRef,
@@ -405,6 +428,9 @@ export const classifyVerifyChange = (input: {
           },
           registry: evaluation.registry,
         },
+        ...(input.reviewSubstitutions === undefined || input.reviewSubstitutions.length === 0
+          ? {}
+          : { reviewSubstitutions: input.reviewSubstitutions }),
       },
     };
   }

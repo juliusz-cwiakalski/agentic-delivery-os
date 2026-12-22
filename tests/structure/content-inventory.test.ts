@@ -3952,6 +3952,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "cli/src/help/prompt-required-commands.ts": ["PROMPT_REQUIRED_COMMANDS"],
   "cli/src/production.ts": [
     "createVerifyGatesBatteryGuard",
+    "createProductionReviewSeatReader",
     "MERGE_COMPOSITION_EMITTABLE_CODES",
     "MERGE_COMPOSITION_GATE_FAMILY",
     "appendQualityGatesRunRecord",
