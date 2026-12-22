@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-604"
-revision: 10
-generatedBy: "contract set@0.1.0"
+revision: 11
+generatedBy: "contract path-sync@0.1.0"
 title: "Add implementation-parametrised store conformance suite and state test classification"
 kind: "feature"
 changeType: "test"
@@ -239,7 +239,6 @@ work:
       goal: "Close the release, spec-reconciliation and scope obligations for AC-11: confirm the reconciled docs still match the implemented suite, registry, composed cases, classification list/test and CI step with no doc drift, add the five-package minor changeset .changeset/gh-604-store-conformance-suite-minor.md, add its GH-604 shape assertion to tests/checks/doc-conformance.test.ts, confirm the diff touches only declared paths with no production/schema/stored-data/compatibility change and no existing state test rewrite beyond classification entries, confirm fixtures are temp-generated only, measure the conformance suite duration and state any battery increase in the PR description, and run the aggregate ts-aggregate gate last with changeset-precheck satisfied."
       criteria: ["AC-11"]
       paths:
-        - {path: ".changeset/gh-604-store-conformance-suite-minor.md", edit: "add"}
         - "tests/checks/doc-conformance.test.ts"
       steps:
         - id: "PH-05-S01"
