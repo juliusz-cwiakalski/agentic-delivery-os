@@ -1,0 +1,88 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-639
+head: 6ccb308fdfa9cd20f235970f8f2c507adaae1377
+base: 75a1232403b6cbcae88b952eeb091ae0ae1843b7
+base_branch: main-tools
+branch: perf/GH-639/parallel-gate-battery-workers
+status: FAIL
+summary: >-
+  Round 2 re-review of GH-639 after round-1 remediation. RFIND-05 is addressed
+  for ordinary explicit targets: the wrapper skips the main child when only
+  declared isolated targets are requested, forwards only non-isolated targets
+  otherwise, and selects only declared isolated suites by exact path or
+  containing directory; `bun test tests/gate/battery-durations-run.test.ts`
+  passes 39/39 and `bun run scripts/gate/battery-durations.ts run
+  tests/checks/namespace-gate-binding.test.ts` is covered by the new real-spawn
+  case. RFIND-06 is addressed at contract revision 29: PROOF-07/TC-01 wording
+  is aligned and required PROOF-13..23/TC-07..17 bind the five PH-02-S04
+  refactor suite pairs. However, the new real-spawn case (b3) is a material
+  code defect: it invokes the live wrapper CLI from inside the main battery
+  child, re-running the isolated live-tree suite and the three wall-clock
+  budget suites concurrently with the outer main child, depending on
+  origin/main-tools changeset state, and truncating/deleting the shared timing
+  file; it postdates the 8a5874605 PH-03 full-battery measurement, so the
+  delivered head's full-battery evidence is not covered.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    rfinding: RFIND-09
+    severity: high
+    confidence: high
+    category: code
+    location: tests/gate/battery-durations-run.test.ts:1735
+    message: >-
+      Case (b3) spawns the real wrapper CLI (`scripts/gate/battery-durations.ts
+      run tests/checks/namespace-gate-binding.test.ts`) from inside the main
+      battery child using cwd ROOT and process.env. During a full battery this
+      executes the isolated live-tree suite and all three WALL_CLOCK_BUDGET_SUITES
+      concurrently with the outer parallel main-child tests (violating the
+      declared serial isolation and risking contention failures in exactly the
+      suites isolated), requires git origin/main-tools plus an added changeset
+      via the live precheck (fails post-merge/shallow checkouts), truncates and
+      deletes the shared tmp/tmpdir/gate-battery-timings.json timing file, and
+      was added after the 8a5874605 PH-03 measurement so the recorded
+      17,513-test full-battery evidence no longer covers the delivered head.
+      Standalone reproduction: 39 pass in 13.69s; tmp/tmpdir/real-spawn-final.log
+      shows the nested 5 isolated + 14 wall-clock tests.
+    suggestion: >-
+      Make the real-spawn case hermetic: run it in a temporary root with fixture
+      test files and a satisfied precheck/no live-tree isolated or wall-clock
+      suites, or inject the child runner while still spawning a real fixture
+      child, so it never re-enters the wrapper against the live tree or mutates
+      the shared timing path; then refresh the full-battery evidence/benchmark
+      for the delivered head or show the full-battery path is unchanged.
+    suppressed: false
+    published_url: null
+    published_at: null
+verification:
+  round1_closure: >-
+    RFIND-05 wrapper behavior verified in code and by 39/39 pass of
+    tests/gate/battery-durations-run.test.ts; RFIND-06 verified at contract
+    revision 29 (PROOF-13..23/TC-07..17 required and bound to refactor suites).
+  candidate_obligations: >-
+    `jaiship obligation run GH-639 --leg candidate` at 6ccb308fd PASS for all
+    19 recorded obligations PROOF-02..08,11,13..23 (candidate 6ccb308fd, tree
+    e10bb7feb; log tmp/tmpdir/r2-candidate-obligations.log); no base leg
+    recorded in events.jsonl (acceptance base leg unattempted; noted, not a new
+    finding).
+  plan_audit: >-
+    All ten declared steps have step.done events; phase evidence present in
+    pm-notes (PH-01..PH-05). `jaiship plan diff GH-639` refused ("repository
+    diff for GH-639 could not be read"), so scope was audited against
+    `git diff 75a1232...HEAD`; all touched paths fall inside declared PH-02/
+    PH-03/PH-05 paths, no undeclared files. Runtime refusal left with owner.
+  forbidden_paths: >-
+    package.json, bunfig.toml, .jaiship/config.yaml, .opencode/** and
+    doc/spec/features/feature-config-layer.md are unchanged vs base; changeset
+    lists the five fixed-group packages minor and omits @delivery-os/testkit.
+reviewed_at: 2026-12-22T14:12:00Z
+next_step: RETURN_TO_DELIVERY

@@ -19,8 +19,8 @@ import { renderRootHelp } from "../../packages/cli/src/help";
 import { resolveBrandIdentity } from "../../packages/core/src/branding";
 import { ERROR_TABLE } from "../../packages/core/src/contracts/index";
 import { bufferSink } from "../golden/helpers";
-import { validateSeam } from "./branding-seam.test";
-import { buildSideLiteralSites, buildSideViolations } from "./build-artifact-entry.test";
+import { validateSeam } from "./branding-seam-support";
+import { buildSideLiteralSites, buildSideViolations } from "./build-artifact-entry-support";
 
 const ROOT = process.cwd();
 const CLI_DIR = join(ROOT, "packages/cli");

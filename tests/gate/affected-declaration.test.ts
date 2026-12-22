@@ -470,12 +470,18 @@ describe("TC-DECL-008 self-selection covers changed test files and fixtures stay
         write: () => undefined,
         writeDiagnostic: () => undefined,
       });
-      expect(invocations.length).toBe(2);
+      expect(invocations.length).toBe(3);
       expect(invocations[0]).not.toContain("--changed");
       expect(invocations[1]).toContain("--max-concurrency=1");
-      expect(invocations[1]).toContain("tests/behaviour/daemon-foreground-stop-latency.test.ts");
-      expect(invocations[1]).toContain("tests/behaviour/projects-performance.test.ts");
-      expect(invocations[1]).toContain(
+      expect(invocations[1]).not.toContain("--parallel");
+      expect(invocations[1]).toContain("tests/checks/forbidden-literals.test.ts");
+      expect(invocations[1]).toContain("tests/checks/privacy-release.test.ts");
+      expect(invocations[1]).toContain("tests/checks/namespace-gate-binding.test.ts");
+      expect(invocations[2]).toContain("--max-concurrency=1");
+      expect(invocations[2]).not.toContain("--parallel");
+      expect(invocations[2]).toContain("tests/behaviour/daemon-foreground-stop-latency.test.ts");
+      expect(invocations[2]).toContain("tests/behaviour/projects-performance.test.ts");
+      expect(invocations[2]).toContain(
         "tests/conformance/dispatch/dispatch-parity-battery.test.ts",
       );
       expect(outcome.failOpen).toBe("unplaced-path");

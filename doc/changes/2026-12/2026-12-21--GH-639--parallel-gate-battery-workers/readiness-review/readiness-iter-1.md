@@ -1,0 +1,62 @@
+# Readiness Review Iteration 1
+
+Verdict: NOT_READY
+Work Item: GH-639
+Date: 2026-12-21
+Pause Required: no
+
+Reader: pre-code-reader (readiness-reviewer), round 1. Read at contract revision 6 (bundle `sha256:106f5c121ce496b541c9b8de35faf66904e65559154484b4e6eeadcf2fbcdddc`, sections ticket/goal/facts/criteria/decisions/proofs/work/flags, missing none) on branch `perf/GH-639/parallel-gate-battery-workers`, base `main-tools` at `7009e0429`, change folder `doc/changes/2026-12/2026-12-21--GH-639--parallel-gate-battery-workers/`. Shape `phased`, active flags none (`environment-bound` removed).
+
+## Scope and reproduction
+
+- Ticket read: `gh issue view 639` returned the full GH-639 issue (title, kind/size/gate/areas/checks/stages YAML, Outcome, Why, eight acceptance criteria, Scope/Out of scope/Not to do, Context map, NFRs, What is already known, Dependencies/order, Related, Risk surfaces, owner decisions, rollout). The command with `-R juliusz-cwiakowski/agentic-delivery-os` failed with a GraphQL repository-not-found error while the same command from the repository cwd succeeded; the tracker content was read from the cwd-resolved issue.
+- Contract validation: `jaiship plan validate GH-639` -> `verdict=valid artifact=yaml:chg-GH-639-contract.yaml tier=full readyForDevelopment=true`; `jaiship lint change GH-639` -> `verdict=pass`, `reachedStep=measures` (warnings only: `change.paths.not-started` and `change.impact.bounded`); `jaiship workflow status GH-639` -> `state: pre_code_read shape: phased`, flags none; `jaiship review finding list GH-639` -> 0 findings; `jaiship review rounds allowed GH-639 --reader pre-code-reader --round 1` -> `allowed=yes material_findings=0 large=yes ceiling=3` (round 1 runs for every flagged or phased change). `jaiship preflight` was not re-run (PM notes record pass 8 checks 0 misses at the contract revision).
+- Ticket facts reproduced/cross-checked with cheap read-only commands:
+  - `bun --version` -> `1.4.4`; `bun test --help` lists `--max-concurrency=<val>`, `--path-ignore-patterns=<val>`, `--isolate`, `--no-isolate`, `--parallel=<val>` ("Implies --isolate. Defaults to CPU core count"), `--shard=<val>`, `--timings=<val>` ("Balances --shard by total time and makes --parallel start the slowest files first"), `--update-timings`. Matches ticket fact and VFACT-03; wrapper passes no `--parallel`.
+  - `package.json` `scripts.test` is exactly `bun run scripts/gate/battery-durations.ts run`; `scripts.check` is the 21-step `&&` chain containing `pnpm test` at position 5 after `changeset-precheck` (matches VFACT-01). `tests/gate/gate-wiring-invariants.test.ts:48,128,248` and `tests/checks/privacy-ci-wiring.test.ts:34,250`, `tests/checks/parity-gate-wiring.test.ts:219`, `tests/checks/merge-suite-discovery.test.ts:123`, `tests/checks/milestone-gate.test.ts:152` pin `scripts.test`; `tests/fixtures/dispatch/operator/contract-baseline.ts:183` `configurationKeyCount: 153` matches VFACT-05.
+  - `scripts/gate/battery-durations.ts` read: `WALL_CLOCK_BUDGET_SUITES` is exactly the three declared suites (lines 34-38); `BUNFIG_IGNORE_PATTERNS` is `tmp/**`, `node_modules/**`, `**/dist/**` (43); `ownedFlagOf` refuses `--timings`/`--update-timings`/`--changed`; `forbiddenChildFlagOf` refuses `--passWithNoTests`, `--filter`, `--bail` (lines 565-575); `runBattery` builds main child `test + timingArgs + pathIgnoreArgs + forwarded` with no `--parallel` (lines 706-711) and final child `test --max-concurrency=1 + timingArgs + WALL_CLOCK_BUDGET_SUITES` (lines 718-725); `runAffected` has no `arguments` option (`SelectiveRunOptions` lines 1253-1266) and its CLI `parseBaseArguments` (1512) accepts only `--base`; affected path runs only `selectedWallClockBudgetTests` (1460-1480). Matches VFACT-02 and the ticket's wrapper description.
+  - `bun test tests/gate/battery-durations-render.test.ts` -> 28 pass, 0 fail, 398 expect calls, 150 ms (cheap targeted base-green check).
+  - All seven ticket-named slow suite paths exist: `tests/checks/ci-checks.test.ts`, `tests/boundaries/boundaries.test.ts`, `tests/acceptance/resident-state-service-lifecycle.acceptance.test.ts`, `tests/checks/prior-identity-hermetic.test.ts`, `tests/behaviour/queue-reconcile-bounds.test.ts`, `tests/behaviour/queue-reconcile-read-cost.test.ts`, `tests/checks/install-launcher-installer.test.ts`; all cited test paths exist (including `tests/checks/doc-conformance.test.ts`).
+  - Docs to reconcile exist; `tests/checks/doc-conformance.test.ts` GH-615 pins read: `GH615_FRONT_MATTER_PAGES` pins `feature-peak-pausing.md` (2026-12-19), `feature-quality-gates-and-pr.md` (2026-12-20), `nonfunctional.md` (2026-12-19); `.ai/rules/testing-strategy.md` and `doc/planning/oss-tooling/cli-command-registry.md` carry no last_updated/related_changes front matter; `feature-config-layer.md` documents the six verify keys. Matches VFACT-05/07 and PH-04's "where front matter declares them".
+  - `.jaiship/config.yaml` read: `commandPolicy.allow` is the six declared prefixes `[bun,test]`, `[bun,run,scripts/checks]`, `[pnpm,typecheck]`, `[pnpm,test]`, `[pnpm,check:boundaries]`, `[git,diff]`; `surfaceMap.flags.environment-bound` lists `.github/workflows/**`, `scripts/install.sh`, `scripts/build-binary.ts`, `bunfig.toml`, `.bun-version`; `surfaceMap.protected` lists `.jaiship/config.yaml` and `.opencode/{agents,commands,skills}/**`; `.changeset/**` is irreversible and open-items question ref 1 records the owner gate. Matches VFACT-05/11.
+  - `packages/cli/src/commands/verify-gates.ts` read: `--quality-gates` runs the declared `scripts.check` steps once and appends up to one `gate.outcome` capsule event with event key `${gateSet}:${verdict}` plus headSha (same-head same-verdict idempotent, lines 1254-1277); capsule append does not commit; marker is per-lane in-flight guard released on finish. Supports VFACT-04 and PROOF-10's duplicate-suppression note.
+- Facts not reproduced: the ticket's baseline numbers (2,390 s / 2,266 s, 17,289 tests across 1,988 files, 1,590/52/7-file timing distribution) cite GH-614/GH-594 run timing documents; no such timing artifact exists in this worktree (`tmp/tmpdir/gate-battery-timings.json` absent) and the reference host is running sibling lanes' batteries, so no full battery or benchmark was launched. This matches VFACT-09: the contract treats those figures as ticket claims re-measured in PH-01 rather than proof premises, which is correct. Host CPU/load/memory claims likewise left as ticket context/PH-01 measurements.
+
+## Facet Summary
+
+- spec_completeness: PASS
+- ac_quality: PASS
+- plan_coverage: PASS
+- test_traceability: PASS
+- cross_artifact_consistency: FAIL
+- decision_capture: PASS
+- system_spec_consistency: PASS
+- plan_doc_update_coverage: PASS
+- plan_code_area_coverage: PASS
+- dod_defined: PASS
+
+## Findings
+
+1. [material|critical] cross_artifact_consistency — `chg-GH-639-contract.yaml` AC-03 line 53, API-3 line 35, PROOF-10 line 112, PH-01 lines 124-134, PH-02-S03 line 162, PH-03-S01 line 185
+   Gap: AC-03/API-3/PROOF-10 require the two PH-03 full quality-gates batteries at the PH-02 fixed green head to execute the same test count (and verdicts) as the serial baseline, and PROOF-10's predicate fails "any ... count/suite/verdict mismatch". The serial baseline row is measured in PH-01 (`bun run scripts/gate/battery-durations.ts run` serial and forwarded `--parallel=2/3/4`) on the pre-change base tree (PH-01 head; its command verify cites base-green `cmd-battery-render`/`cmd-typecheck`), whereas PH-02-S03 adds new test cases to `tests/gate/battery-durations-run.test.ts`, `tests/gate/affected-select.test.ts`, `tests/gate/changeset-precheck-wiring.test.ts` and `tests/gate/gate-wiring-invariants.test.ts` and dependsOn PH-01. The PH-01 head therefore has fewer executed tests than PH-03's head by construction (and cannot include the new default-parallel assertions because they fail on the base wrapper), so executed-test-count equality with the PH-01 serial baseline is unsatisfiable and PROOF-10 fails by design. Evidence: contract lines 53/103-112/124-134/139-172/178-185 read; work PH-02-S03 action "add cases for..." (line 162); `jaiship plan validate GH-639` tier=full readyForDevelopment=true.
+   Suggested remediation target: contract
+   Suggested fix: define the serial baseline for AC-03/PROOF-10 at the same fixed green head as the two runs (e.g. record a serial comparison run at the PH-02 head, or compare test-file/suite set and verdicts with executed test count equal to the PH-01 serial baseline plus the change's own declared added test-case count), and align AC-03, API-3, DEC-02, PROOF-10, PH-01 and PH-03 so the count comparison is satisfiable and no test is lost/skipped.
+
+2. [useful|minor] cross_artifact_consistency — `chg-GH-639-contract.yaml` API-1 line 33, scope line 27, DEC-01, PROOF-03 line 105, PH-02-S02 line 158
+   Gap: the contract says both `runAffected` arms add the default parallel token unless the caller supplied `--parallel`/`--parallel=<n>` and PROOF-03 expects affected children to carry the caller override once, but `run-affected` CLI accepts only `--base <ref>` (`parseBaseArguments`, scripts/gate/battery-durations.ts:1512) and `SelectiveRunOptions` (lines 1253-1266) has no `arguments` field, so run-affected cannot receive a caller `--parallel`; only `runBattery` can. A coder/test trying to prove the parenthetical on affected arms must invent a new seam/flag beyond the wrapper change. Non-material reason: interface-description inaccuracy; material if caller-override on run-affected becomes an acceptance assertion or a new CLI flag is added for it.
+   Suggested remediation target: contract
+   Suggested fix: drop the caller-override clause for runAffected/API-1/PROOF-03 (default token only on both affected arms), or declare the intended caller-flag seam explicitly.
+
+3. [useful|minor] cross_artifact_consistency — `chg-GH-639-contract.yaml` API-1 line 33, DEC-03 line 86, PROOF-08 line 110, AC-05 line 55, PH-02-S02 line 158
+   Gap: API-1/DEC-03/PROOF-08 say the dedicated serial child runs exactly the `PARALLEL_ISOLATED_SUITES` entries while AC-05/PROOF-03 require affected selection unchanged; existing runAffected runs only `selectedWallClockBudgetTests` (scripts/gate/battery-durations.ts:1460-1480), not all three wall-clock suites, on its affected path, yet the contract never states whether an affected run's isolated serial child executes only isolated suites selected by the declaration/`--changed` or all declared isolated suites unconditionally. Implementing the literal "runs exactly those entries" on run-affected would execute unaffected isolated suites and change affected-selection behaviour. Non-material reason: wording ambiguity; material if PARALLEL_ISOLATED_SUITES is non-empty and affected runs execute every isolated suite.
+   Suggested remediation target: contract
+   Suggested fix: state that run-affected routes only isolated suites selected by the affected declaration/diff to the dedicated serial child (mirroring `selectedWallClockBudgetTests`), and whole-battery/fail-open arms run all declared isolated suites.
+
+4. [useful|minor] cross_artifact_consistency — `chg-GH-639-contract.yaml` DEC-02 line 84, AC-01/AC-03, PH-01-S01 line 132, PH-03-S01 line 185, PROOF-01/PROOF-10
+   Gap: DEC-02 selects the smallest worker count whose "full battery wall time" is at most 1,440 s, but PH-01-S01 measures only `bun run scripts/gate/battery-durations.ts run` (the test step), while AC-03/PROOF-10/PH-03-S01 measure the full quality-gates battery (`pnpm check` / `jaiship verify gates --quality-gates`) including lint/format/typecheck/changeset-precheck/boundary steps; a worker count chosen on test-step time can miss 1,440 s on the full battery, and PH-03-S01's remedy list (isolation or targeted slow-suite speedup re-runs) does not name selecting the next already-measured worker candidate from the benchmark. Non-material reason: measurement-scope risk; material if the chosen count meets 1,440 s on the wrapper test step but misses it on the full quality-gates battery and PH-03 stalls.
+   Suggested remediation target: contract
+   Suggested fix: choose/measure the target on the same command AC-03 measures (or state the 1,440 s test-step budget plus recorded non-test overhead), and add to PH-03-S01 that the next measured worker candidate may be selected and the benchmark/two runs repeated if the full battery misses 1,440 s.
+
+## Prior findings
+
+None (`jaiship review finding list GH-639` -> findings 0).

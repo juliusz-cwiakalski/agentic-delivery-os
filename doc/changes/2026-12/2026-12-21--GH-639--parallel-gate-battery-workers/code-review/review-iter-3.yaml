@@ -1,0 +1,87 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-639
+head: 164b5779cfe1ec78c0ec7860e1d58a83307718d1
+remediation_commit: 3c56bc5f0920d81b64410f0ddf364fb4fcd00d39
+base: 75a1232403b6cbcae88b952eeb091ae0ae1843b7
+base_branch: main-tools
+branch: perf/GH-639/parallel-gate-battery-workers
+status: PASS
+summary: >-
+  Round 3 re-review after remediation of material RFIND-09. Commit 3c56bc5f0
+  makes the real-spawn case (b3) hermetic: it builds a `createReleaseRepo`
+  fixture (fixture map, tiny fixture tests at the isolated target and the three
+  wall-clock budget suites, a fixture changeset, and `origin/main-tools`),
+  spawns the real wrapper with `cwd=repo.root`, asserts the fixture-local timing
+  file, and removes the fixture in `finally`; the shared
+  `tmp/tmpdir/gate-battery-timings.json` is absent before and after.
+  `bun test tests/gate/battery-durations-run.test.ts` passes 39/39 in 249 ms
+  (was 13.69 s with live suites), the related gate suites pass, typecheck /
+  boundaries / format:check are green, and all 19 candidate proof obligations
+  (PROOF-02..08, 11, 13..23) pass at the current head/tree. No material or new
+  findings; RFIND-09 closes on this verdict. The acceptance base leg remains
+  unattempted pending the PM pre-final refresh (noted, non-material).
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings: []
+verification:
+  rfinding_09_remediation: >-
+    tests/gate/battery-durations-run.test.ts:1736-1775 now creates an isolated
+    `createReleaseRepo` fixture with committed `scripts/gate/affected-tests.yaml`
+    (DECLARED_MAP), fixture tests at `tests/checks/namespace-gate-binding.test.ts`
+    and all three `WALL_CLOCK_BUDGET_SUITES`, a `.changeset` branch change and
+    `remoteBase: true` (refs/remotes/origin/main-tools). The wrapper is spawned
+    from `cwd=repo.root`; `runBattery` resolves root from `process.cwd()` so the
+    timing file is `repo.root/tmp/tmpdir/gate-battery-timings.json`, and the
+    fixture precheck runs against the fixture repo. The test asserts the output
+    has no `filters did not match any test files`, exit status 0, and the timing
+    rows contain the selected isolated suite plus the three wall-clock suites and
+    no other isolated suite; `repo.cleanup()` runs in `finally`. No shared
+    `tmp/tmpdir/gate-battery-timings.json` is touched (absent before and after).
+    Preserves the RFIND-05 regression signal: a forwarded ignored target would
+    fail the main child and the output assertion.
+  hermeticity_evidence: >-
+    `bun test tests/gate/battery-durations-run.test.ts` -> 39 pass / 0 fail,
+    426 expect() calls, 249.00 ms (log tmp/r3-battery-run.log); no leftover
+    `tmp/tmpdir/gate-423-*` fixture dirs; shared timing file absent before/after.
+  proof_commands: >-
+    battery-durations-run 39 pass; battery-durations-render 28; affected-select
+    14; affected-declaration 20; changeset-precheck-wiring 13;
+    gate-wiring-invariants 34; changeset-release-verdict 9; `pnpm typecheck`
+    exit 0; `pnpm check:boundaries` exit 0; `pnpm format:check` exit 0 (logs
+    tmp/r3-*.log).
+  candidate_obligations: >-
+    `jaiship obligation run GH-639 --leg candidate` at 164b5779c PASS for all 19
+    recorded obligations PROOF-02..08, PROOF-11, PROOF-13..23 (candidate
+    164b5779cfe1ec78c0ec7860e1d58a83307718d1, tree
+    883a96197e2556d1ad68bf341d53f89dd8891bd9; log
+    tmp/r3-candidate-obligations.log; evidence bodies available in vault, e.g.
+    0c73c21a1c8bd130172f9534c02eb1131dd7decb3ee8b913a43e11e48a1c0b09 for
+    PROOF-02/07/08).
+  base_leg: >-
+    No base leg gate.run is recorded in events.jsonl; acceptance base leg
+    remains unattempted pending the PM pre-final refresh. Noted, not a finding.
+  plan_audit: >-
+    `jaiship plan validate GH-639` valid (yaml artifact, tier full). All ten
+    declared steps have step.done events; pm-notes carries PH-01..PH-05 phase
+    evidence. Remediation commit 3c56bc5f0 touches only the declared
+    tests/gate/battery-durations-run.test.ts path (no scope deviation). `jaiship
+    plan diff GH-639` refusal remains a runtime defect left with its owner,
+    audited in round 2 against `git diff 75a1232...HEAD`.
+  forbidden_paths: >-
+    vs base 75a1232: package.json, bunfig.toml, .jaiship/config.yaml,
+    .opencode/** and doc/spec/features/feature-config-layer.md unchanged; the
+    changeset still lists the five fixed-group packages at minor and omits
+    @delivery-os/testkit.
+  rfinding_09_status: >-
+    Claimed resolved at c8c8f1df6; verified by round 3 and closed by the round 3
+    verdict.
+reviewed_at: 2026-12-22T14:17:00Z
+next_step: PROCEED
