@@ -62,7 +62,9 @@
     "ProviderWatchMappingPort",
     "ProviderWatchNormalization",
     "ProviderWatchSnapshot",
-    "ProviderWatchTarget"
+    "ProviderWatchTarget",
+    "ReviewReplacedSeat",
+    "ReviewerSeatResolution"
   ],
   "closedSets": {
     "pacingClasses": ["judgment", "execution"],
