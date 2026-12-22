@@ -1,0 +1,25 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-602"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-01"
+    done:
+      - "S01: bridge-prototypes.ts + 3-candidate bench"
+      - "S02: bridge-failure.test.ts 4 behaviours pass"
+      - "S03: notify-probe.ts READY/WATCHDOG probe"
+      - "S04: measurements.md five outputs; host H0"
+      - "S05: PROOF-01..06 self-check; checks pass"
+    deviations:
+      - "Failure tests in Bun runtime, not compiled binary"
+      - "C1 sampled RSS differs from reported VmHWM"
+      - "0.15 s target missed at compiled entry floor"
+    openRisks: []
+    nextInputs:
+      - "Committed change-folder bridge-prototypes.ts, bridge-failure.test.ts, notify-probe.ts and measurements.md covering the five discovery outputs, read back by PH-02 for documentation reconciliation and scope confirmation"
+    evidence:
+      - kind: "run"
+        digest: "488f554464c04ae39b29bfd05ce4c37dc9841596e241a83a628976cab394c090"
+        bytes: 209
+        runId: "step-write"
+        summary: "4 step event(s) recorded in PH-01"
