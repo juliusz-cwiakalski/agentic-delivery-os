@@ -5132,6 +5132,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       github: { instance },
       readOwnerHold,
       readProjectGroup: (productKey: string) => readProjectGroupWork(productKey),
+      readReviewSeats: (changeRef: string) => reviewSeatReaderFor(changeRef),
       ...(truthReadCredential === undefined ? {} : { credentialReference: truthReadCredential }),
     });
     const noChain = () => ({
@@ -14208,6 +14209,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       state: (ref) => foldedStateOf(ref),
       ownerAddOns: (ref) => ownerAddOnReportOf(ref),
+      readReviewSeats: (changeRef: string) => reviewSeatReaderFor(changeRef),
       // GH-436 DEC-17, AC-32: the brief reports the fetch rate per role and
       // phase and the served-read amplification from the host-local store. Both
       // are reported signals against their targets, never a gate; a missing or

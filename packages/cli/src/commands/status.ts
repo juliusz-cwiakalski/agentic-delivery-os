@@ -32,6 +32,31 @@ import {
   renderProductScopedWorkText,
 } from "./projects.js";
 
+/** One substituted review round reported by status (GH-599 DEC-04). */
+export type StatusReviewSubstitution = {
+  readonly round: number;
+  readonly role: string;
+  readonly seat: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly profile: string;
+  readonly substituted: boolean;
+  readonly independent: boolean;
+  readonly nonIndependent: boolean;
+  readonly independentReview: "satisfied" | "unsatisfied";
+  readonly replacedSeat?: {
+    readonly profile: string;
+    readonly seat: string;
+    readonly provider: string;
+    readonly model: string;
+  };
+};
+
+/** The shared review-seat read result status consumes (GH-599). */
+export type StatusReviewSeatsRead =
+  | { readonly ok: true; readonly rounds: readonly StatusReviewSubstitution[] }
+  | { readonly ok: false; readonly reason?: string };
+
 /** Everything the status handler reads, injected at the edge. */
 export type StatusCommandRuntime = {
   readonly readRepository: () => StatusRepositoryFacts;
@@ -67,6 +92,8 @@ export type StatusCommandRuntime = {
   readonly readProjectGroup?: (
     productKey: string,
   ) => ProjectGroupWorkRead | Promise<ProjectGroupWorkRead>;
+  /** The shared review-seat reader for the active change; absent reports none (GH-599). */
+  readonly readReviewSeats?: (changeRef: string) => StatusReviewSeatsRead;
   readonly nowIso: () => string;
   readonly nowMs: () => number;
 };
@@ -177,6 +204,18 @@ export const createStatusCommandDefinition = (
       }
       return { data: scoped.data };
     }
-    return { data: aggregateStatus(await collectStatusFacts(runtime)) };
+    const facts = await collectStatusFacts(runtime);
+    const digest = aggregateStatus(facts);
+    const activeRef = facts.localContext.ok
+      ? facts.localContext.context.activeChange?.workItemRef
+      : undefined;
+    const reviewSeats =
+      activeRef !== undefined && runtime.readReviewSeats !== undefined
+        ? runtime.readReviewSeats(activeRef)
+        : undefined;
+    const reviewSubstitutions =
+      reviewSeats !== undefined && reviewSeats.ok ? reviewSeats.rounds : [];
+    if (reviewSubstitutions.length === 0) return { data: digest };
+    return { data: { ...digest, reviewSubstitutions } };
   },
 });

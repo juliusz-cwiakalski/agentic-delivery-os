@@ -2564,6 +2564,8 @@ export type StatusComposition = {
   readonly readProjectGroup?: (
     productKey: string,
   ) => ProjectGroupWorkRead | Promise<ProjectGroupWorkRead>;
+  /** The shared review-seat reader for the active change (GH-599). */
+  readonly readReviewSeats?: StatusCommandRuntime["readReviewSeats"];
 };
 
 /**
@@ -4280,6 +4282,9 @@ export const createStatusCommandRuntime = (
     ...(options.readProjectGroup === undefined
       ? {}
       : { readProjectGroup: options.readProjectGroup }),
+    ...(options.readReviewSeats === undefined
+      ? {}
+      : { readReviewSeats: options.readReviewSeats }),
     nowIso: options.clock.nowIso,
     nowMs: options.clock.nowMs,
   };

@@ -68,6 +68,26 @@ export type ChangeBriefHandover =
     }
   | { readonly state: "absent" };
 
+/** One substituted review round carried by the brief (GH-599 DEC-04). */
+export type ChangeBriefSubstitutedRound = {
+  readonly round: number;
+  readonly role: string;
+  readonly seat: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly profile: string;
+  readonly substituted: boolean;
+  readonly independent: boolean;
+  readonly nonIndependent: boolean;
+  readonly independentReview: "satisfied" | "unsatisfied";
+  readonly replacedSeat?: {
+    readonly profile: string;
+    readonly seat: string;
+    readonly provider: string;
+    readonly model: string;
+  };
+};
+
 /** The complete `delivery.change-brief.v1` payload (DEC-07). */
 export type ChangeBriefPayload = {
   readonly schemaVersion: typeof CHANGE_BRIEF_SCHEMA_ID;
@@ -87,6 +107,8 @@ export type ChangeBriefPayload = {
    * gate, and neither carries a time.
    */
   readonly readTelemetry?: BundleReadReport;
+  /** Additive report of substituted review rounds (GH-599); absent adds nothing. */
+  readonly substitutedRounds?: readonly ChangeBriefSubstitutedRound[];
   /** The sections the brief could not read; never silence (DEC-07). */
   readonly missing: readonly string[];
   /** The definition-of-done proof view when the composition supplied it (AC-07). */
@@ -377,6 +399,8 @@ export type ChangeBriefInput = {
   readonly ownerAddOns?: OwnerAddOnReport;
   /** The definition-of-done proof view; absent adds no obligation lines. */
   readonly definitionOfDone?: ChangeBriefDefinitionOfDone;
+  /** Additive report of substituted review rounds (GH-599); absent adds nothing. */
+  readonly substitutedRounds?: readonly ChangeBriefSubstitutedRound[];
 };
 
 /**
@@ -587,6 +611,9 @@ export const changeBriefProjection = (input: ChangeBriefInput): ChangeBriefPaylo
             deviations: input.handover.deviations,
           },
     ...(input.readTelemetry === undefined ? {} : { readTelemetry: input.readTelemetry }),
+    ...(input.substitutedRounds === undefined || input.substitutedRounds.length === 0
+      ? {}
+      : { substitutedRounds: input.substitutedRounds }),
     ...(input.definitionOfDone === undefined ? {} : { definitionOfDone: input.definitionOfDone }),
     missing,
   };
@@ -639,6 +666,18 @@ export const renderChangeBriefHuman = (payload: ChangeBriefPayload, binaryName: 
       ? "handover  absent"
       : `handover  ${payload.handover.phase}  done: ${listText(payload.handover.done)}  deviations: ${listText(payload.handover.deviations)}`,
   );
+  if (payload.substitutedRounds !== undefined && payload.substitutedRounds.length > 0) {
+    out.push("substituted rounds:");
+    for (const round of payload.substitutedRounds) {
+      const replaced =
+        round.replacedSeat === undefined
+          ? ""
+          : `  replaced ${round.replacedSeat.profile}/${round.replacedSeat.seat} (${round.replacedSeat.provider}/${round.replacedSeat.model})`;
+      out.push(
+        `  round ${String(round.round)}  role ${round.role} seat ${round.seat}  profile ${round.profile}  provider ${round.provider} model ${round.model}${replaced}  independent review ${round.independentReview}`,
+      );
+    }
+  }
   if (payload.readTelemetry !== undefined) {
     const read = payload.readTelemetry;
     out.push("read telemetry:");
