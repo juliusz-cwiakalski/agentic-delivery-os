@@ -1,15 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-604"
-revision: 3
+revision: 4
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-1a076d525ded5756e6f770a0f7cde05f"
+  key: "idem-4e33986a89df6864fb1e73d934082c6b"
   outcome: "applied"
-blockers:
-  - ref: 1
-    text: "PH-03 classification count mismatch: DEC-06/AC-09/PROOF-09/PH-03 require 424 store-using test files (422 base: 350 non-prefixed, 9 state-prefixed non-store). A faithful DEC-06 AST scanner (state imports from packages/core/src/state/**, @delivery-os/core/state, tests/fixtures/state/**; the 14 raw helper identifiers; node:fs/edge calls with ledger/header/index/archive/split/fence layout literals) measures 405 completed (403 base): acceptance 11, behaviour 341, checks 15, conformance 9, golden 6, structure 23; 71 state-prefixed store-using, 10 state-prefixed non-store, 334 non-prefixed. Need contract revision of the counts/vectors in AC-09/PROOF-09/DEC-06/PH-03 or a clarified rule."
-    owner: "pm"
-    due: "PH-03"
-    raisedAt: "2026-12-22T20:47:36.310Z"
+blockers: []
 questions: []
 decisions: []
