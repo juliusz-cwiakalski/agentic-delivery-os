@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-604"
 revision: 4
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Add implementation-parametrised store conformance suite and state test classification"
 kind: "feature"
 changeType: "test"
@@ -259,7 +259,7 @@ work:
     - {name: "cmd-changeset", spec: {argv: ["bun", "test", "--timeout", "30000", "tests/structure/changeset-additivity.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-scope", spec: {argv: ["git", "diff", "--name-only", "origin/main-tools...HEAD"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["environment-bound"]
   removed: []
   risks:
     - {id: "RSK-01", statement: ".github/workflows/ci.yml is a protected/watchlist path (environment-bound) and .changeset/** maps to irreversible, so the branch cannot clear the aggregate protected-surface check until PM confirms the flags and owner gates materialize; this contract invents no owner sign-off.", mitigation: "PM runs contract classify for the evidence-backed flags (environment-bound, irreversible) after authoring; workflow watchlist and irreversible owner gates are tracked through the normal blockers/owner-gate flow and the PR waits for explicit owner answers."}
