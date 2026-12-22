@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-639"
-revision: 3
+revision: 4
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-76b7a480282102e7b95a14ced63d806a"
+  key: "idem-450b984c5aaaf6ac84bcec1ee8d27448"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Sign the irreversible owner gate for GH-639: the change adds the release-affecting five-package minor changeset .changeset/gh-639-parallel-gate-battery-workers-minor.md (all five fixed-group packages at minor, testkit absent). Rollback plan: reverting the wrapper, tests, docs and changeset commits restores the serial battery invocation; no data, state format, schema or migration change. Answer with: jaiship blockers answer GH-639 <item-ref> --flag irreversible"
-    owner: "owner"
-    askedAt: "2026-12-21T21:38:05.294Z"
+questions: []
 decisions: []
