@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-599"
-revision: 14
-generatedBy: "contract path-sync@0.1.0"
+revision: 15
+generatedBy: "contract revise@0.1.0"
 title: "Resolve the reviewer seat at review round start, record the seat that ran and substitute from the preference chain when its provider is unavailable"
 kind: "feature"
 changeType: "feat"
@@ -213,7 +213,7 @@ work:
             - "tests/behaviour/provider-profile-spawn.test.ts"
           verify: [{cite: "cmd-profile-spawn"}, {gate: "ts-typecheck"}]
         - id: "PH-02-S02"
-          action: "Add the pure exported launch-refusal classifier classifyLaunchRefusal in packages/core/src/provider/parks.ts mapping a quota or availability error class to an active provider park over the existing closed cause set (quota-exhausted or provider-outage) with bounded existing PARK_EVIDENCE_FIELDS evidence (providerName, conditionKinds, waitSeconds, failureClass), re-export it through packages/core/src/provider/index.ts and packages/core/src/index.ts, add its name to tests/structure/content-inventory.test.ts EXECUTABLE_ALLOWANCES, leave packages/core/src/provider/engine.ts unchanged, add `review launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]` in packages/cli/src/commands/review.ts, wire packages/cli/src/production.ts to persist the active provider park through the delivered state fence and persistProviderResolution, update the review family entry in packages/cli/src/help.ts (usage, options for --role, --provider, --failure-class, --wait-seconds and examples) to list both added verbs, and extend tests/behaviour/provider-chain-resolution.test.ts with TC-05 driving the review launch-refused command handler using classifyLaunchRefusal then the next review round-start command asserting recorded unavailability, substitution and no live quota, watch or credential reads."
+          action: "Add pure exported classifyLaunchRefusal in packages/core/src/provider/parks.ts mapping a quota/availability error to an active park over closed causes (quota-exhausted, provider-outage) with bounded PARK_EVIDENCE_FIELDS (providerName, conditionKinds, waitSeconds, failureClass); re-export via provider/index.ts and core/src/index.ts, add to content-inventory.test.ts EXECUTABLE_ALLOWANCES, leave engine.ts unchanged; add `review launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]` in review.ts, wire production.ts via the state fence and persistProviderResolution, update help.ts review entry (both verbs, --role/--provider/--failure-class/--wait-seconds, examples), and add TC-05 in provider-chain-resolution.test.ts asserting unavailability, substitution and no live quota/watch/credential reads."
           paths:
             - "packages/core/src/provider/parks.ts"
             - "packages/core/src/provider/index.ts"
