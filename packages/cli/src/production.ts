@@ -156,6 +156,7 @@ import {
   createNodeObligationTree,
   createNodeReadTelemetryStore,
   createNodeResourceAccountingStore,
+  createNodeResourceHostFactsReader,
   createNodeResourceSamplerTimer,
   createResourceSampler,
   createObligationPolicyRunner,
@@ -4672,22 +4673,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return resolveResourceConfig(resolved.value.values, resolved.value.origins);
     };
 
-    /** The injected host facts reader for the production resource sampler. */
-    const readProductionHostResourceFacts = ():
-      | { readonly cpuTimeTotalMs: number; readonly memoryUsedBytes: number }
-      | undefined => {
-      try {
-        const usage = process.cpuUsage();
-        const cpuTimeTotalMs = (usage.user + usage.system) / 1000;
-        const memoryUsedBytes = process.memoryUsage().rss;
-        return Number.isFinite(cpuTimeTotalMs) && Number.isFinite(memoryUsedBytes)
-          ? { cpuTimeTotalMs, memoryUsedBytes }
-          : undefined;
-      } catch {
-        return undefined;
-      }
-    };
-
     /** The gate/step resource recorder over a per-change lazy sink (GH-593). */
     const createProductionGateResourceRecorder = (
       settings: ResourceConfigSettings,
@@ -8486,7 +8471,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const sampler = createResourceSampler({
         intervalMs: settings.sampleIntervalMs,
         nowMs,
-        readHostFacts: readProductionHostResourceFacts,
+        readHostFacts: createNodeResourceHostFactsReader(),
         append: (record) => {
           if (currentRef === undefined) return undefined;
           try {

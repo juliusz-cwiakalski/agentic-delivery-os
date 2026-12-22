@@ -193,6 +193,20 @@ export const createNodeResourceSamplerTimer = (): ResourceSamplerTimer => {
   };
 };
 
+/** The default Node host-facts reader: cumulative CPU time and RSS memory. */
+export const createNodeResourceHostFactsReader = (): ResourceHostFactsReader => () => {
+  try {
+    const usage = process.cpuUsage();
+    const cpuTimeTotalMs = (usage.user + usage.system) / 1000;
+    const memoryUsedBytes = process.memoryUsage().rss;
+    return Number.isFinite(cpuTimeTotalMs) && Number.isFinite(memoryUsedBytes)
+      ? { cpuTimeTotalMs, memoryUsedBytes }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 const isFiniteNonNegative = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0;
 

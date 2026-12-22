@@ -572,6 +572,7 @@ export {
   resourceAccountingFilePath,
 } from "./resource-accounting-store.js";
 export {
+  createNodeResourceHostFactsReader,
   createNodeResourceSamplerTimer,
   createResourceSampler,
   type ResourceConfigResolution,

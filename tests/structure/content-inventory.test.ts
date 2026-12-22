@@ -5535,6 +5535,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "resourceAccountingFilePath",
   ],
   "adapters/src/host/resource-sampler.ts": [
+    "createNodeResourceHostFactsReader",
     "createNodeResourceSamplerTimer",
     "createResourceSampler",
     "resolveResourceConfig",
