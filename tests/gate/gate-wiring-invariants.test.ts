@@ -32,9 +32,12 @@ import {
   validate as validateScriptSurface,
 } from "../../scripts/checks/script-surface";
 import {
+  batteryIgnorePatterns,
   BUNFIG_IGNORE_PATTERNS,
   DATA_FILE_RELATIVE,
   declareAffected,
+  DEFAULT_TEST_PARALLEL_WORKERS,
+  PARALLEL_ISOLATED_SUITES,
   PATH_IGNORE_PATTERNS_FLAG,
   renderTable,
   TIMING_FLAGS,
@@ -1030,15 +1033,17 @@ describe("GH-615 the battery runner's declared wall-clock serial section", () =>
     expect(source).toContain("wallClockIgnorePatterns().map");
     expect(source).not.toMatch(/path-ignore-patterns[^\n]*join\(/u);
     const runSource = runBatterySource();
-    expect(runSource).toContain("...pathIgnoreArguments()");
-    expect(runSource).toMatch(/const childArguments = \[[\s\S]*?\.\.\.pathIgnoreArguments\(\)/u);
+    expect(runSource).toContain("...pathIgnoreArguments(isolatedSuites)");
+    expect(runSource).toMatch(
+      /const childArguments = \[[\s\S]*?\.\.\.pathIgnoreArguments\(isolatedSuites\)/u,
+    );
     // A join rule: a new elapsed-time budget suite added to the declaration joins
     // the main child's exclusions through wallClockIgnorePatterns without a second list.
     const marker = "tests/behaviour/new-elapsed-time-suite.test.ts";
     const simulated = [...wallClockIgnorePatterns(), marker];
     expect(simulated).toContain(marker);
     expect(simulated.slice(0, -1)).toEqual(wallClockIgnorePatterns());
-    expect(runSource).toContain(`...pathIgnoreArguments()`);
+    expect(runSource).toContain(`...pathIgnoreArguments(isolatedSuites)`);
     expect(source).toContain("...BUNFIG_IGNORE_PATTERNS,");
     expect(source).toContain("...WALL_CLOCK_BUDGET_SUITES,");
     expect(source).toContain("export const wallClockIgnorePatterns =");
@@ -1064,7 +1069,9 @@ describe("GH-615 the battery runner's declared wall-clock serial section", () =>
     expect(existsIndex).toBeGreaterThan(mainIndex);
     expect(finalArgsIndex).toBeGreaterThan(existsIndex);
     expect(finalIndex).toBeGreaterThan(finalArgsIndex);
-    expect(runSource).toContain("mainChild.code !== 0 ? mainChild.code : finalChild.code");
+    expect(runSource).toContain("mainChild.code !== 0");
+    expect(runSource).toContain("isolatedChildCode !== 0");
+    expect(runSource).toContain("finalChild.code");
   }, 30_000);
 
   test("one pre-check before any child, one timing truncation, merged report and observable declared order", () => {
@@ -1092,8 +1099,8 @@ describe("GH-615 the battery runner's declared wall-clock serial section", () =>
   test("both run-affected arms route declared suites through the two-phase serial section", () => {
     const source = sourceOfTool();
     const affectedSource = runAffectedSource();
-    expect(affectedSource).toContain(
-      'const childArguments = ["test", ...timingArguments, ...pathIgnoreArguments()]',
+    expect(affectedSource).toMatch(
+      /const childArguments = \[[\s\S]*?\.\.\.parallelArguments,[\s\S]*?\.\.\.pathIgnoreArguments\(isolatedSuites\),/u,
     );
     expect(affectedSource).toContain("missingDeclaredSuites(WALL_CLOCK_BUDGET_SUITES, pathExists)");
     expect(affectedSource).toContain("options.preCheck({ root })");
@@ -1107,9 +1114,11 @@ describe("GH-615 the battery runner's declared wall-clock serial section", () =>
     expect(mainIndex).toBeGreaterThan(preCheckIndex);
     expect(existsIndex).toBeGreaterThan(mainIndex);
     expect(finalIndex).toBeGreaterThan(existsIndex);
-    expect(affectedSource).toContain("mainChild.code !== 0 ? mainChild.code : finalChild.code");
+    expect(affectedSource).toContain("mainChild.code !== 0");
+    expect(affectedSource).toContain("isolatedChildCode !== 0");
+    expect(affectedSource).toContain("finalChild.code");
     expect(affectedSource).toMatch(
-      /const stepOneArguments = \[[\s\S]*?\.\.\.pathIgnoreArguments\(\)/u,
+      /const stepOneArguments = \[[\s\S]*?\.\.\.pathIgnoreArguments\(isolatedSuites\)/u,
     );
     expect(affectedSource).toContain(
       "!(WALL_CLOCK_BUDGET_SUITES as readonly string[]).includes(suite)",
@@ -1123,8 +1132,8 @@ describe("GH-615 the battery runner's declared wall-clock serial section", () =>
     expect(affectedSource).toContain("selectedWallClockBudgetTests({");
     expect(affectedSource).toContain("mapSuites: declared,");
     expect(affectedSource).toContain("changedPaths: evaluation.changedPaths,");
-    expect(affectedSource).toContain(
-      'const stepTwoArguments = ["test", ...pathIgnoreArguments(), ...regularRemainder]',
+    expect(affectedSource).toMatch(
+      /const stepTwoArguments = \[[\s\S]*?\.\.\.parallelArguments,[\s\S]*?\.\.\.pathIgnoreArguments\(isolatedSuites\),[\s\S]*?\.\.\.regularRemainder,/u,
     );
     expect(source).toMatch(
       /declared === normalized \|\| declared\.startsWith\(`\$\{normalized\}\//u,
@@ -1332,5 +1341,73 @@ describe("GH-615 per-test process timeout declarations and tree scan", () => {
     expect(live.reachedFiles).toContain("tests/checks/artifact-identity.test.ts");
     expect(live.reachedFiles).toContain("tests/golden/watchdog-output.test.ts");
     expect(formatTimeoutFindings(live.findings)).toBe("");
+  }, 30_000);
+});
+
+describe("GH-639 the wrapper declares the parallel default and serial isolation without changing the scripts", () => {
+  test("package.json scripts.test and scripts.check stay unchanged with pnpm test in the chain", () => {
+    expect(scripts().test).toBe(TOOL_INVOCATION);
+    expect(scripts().check ?? "").toContain("pnpm test");
+    const steps = (scripts().check ?? "").split(" && ");
+    expect(steps.length).toBe(21);
+    expect(steps.filter((step) => step === "pnpm test")).toHaveLength(1);
+    expect(scripts().check ?? "").not.toContain("scripts/gate/");
+    for (const bypass of BYPASS_TOKENS) {
+      expect(scripts().test).not.toContain(bypass);
+      expect(scripts().check).not.toContain(bypass);
+    }
+  }, 30_000);
+
+  test("DEFAULT_TEST_PARALLEL_WORKERS is 2 and PARALLEL_ISOLATED_SUITES names existing contention-sensitive suites", () => {
+    expect(DEFAULT_TEST_PARALLEL_WORKERS).toBe(2);
+    const isolated = [...PARALLEL_ISOLATED_SUITES];
+    expect(isolated).toContain("tests/checks/forbidden-literals.test.ts");
+    expect(isolated).toContain("tests/checks/privacy-release.test.ts");
+    expect(isolated).toContain("tests/checks/namespace-gate-binding.test.ts");
+    expect(isolated.length).toBeGreaterThanOrEqual(3);
+    for (const suite of isolated) {
+      expect(suite.endsWith(".test.ts"), suite).toBe(true);
+      expect(suite.startsWith("/"), suite).toBe(false);
+      expect(existsSync(join(ROOT, suite)), suite).toBe(true);
+    }
+    expect(batteryIgnorePatterns()).toEqual([
+      ...wallClockIgnorePatterns(),
+      ...PARALLEL_ISOLATED_SUITES,
+    ]);
+    expect(new Set(batteryIgnorePatterns()).size).toBe(batteryIgnorePatterns().length);
+  }, 30_000);
+
+  test("both run and both run-affected arms add the parallel token and isolate declared suites", () => {
+    const source = sourceOfTool();
+    expect(source).toContain("export const DEFAULT_TEST_PARALLEL_WORKERS = 2;");
+    expect(source).toContain("export const PARALLEL_ISOLATED_SUITES = [");
+    expect(source).toContain('"--passWithNoTests", "--filter", "--bail", "--shard"');
+    expect(source).not.toContain("--no-isolate");
+    const runSource = runBatterySource();
+    expect(runSource).toContain("parallelArgumentsFor(forwarded)");
+    expect(runSource).toContain("...parallelArguments,");
+    expect(runSource).toContain("...pathIgnoreArguments(isolatedSuites)");
+    expect(runSource).toContain("missingDeclaredSuites(isolatedSuites, pathExists)");
+    expect(runSource).toContain("missingIsolatedPathDiagnostic");
+    const finalBlock = runSource.slice(
+      runSource.indexOf("const finalChildArguments ="),
+      runSource.indexOf("const finalChild = await childRunner"),
+    );
+    expect(finalBlock).toContain("--max-concurrency=1");
+    expect(finalBlock).not.toContain("--parallel");
+    const affectedSource = runAffectedSource();
+    expect(affectedSource).toContain("parallelArgumentsFor(forwarded)");
+    expect(affectedSource).toContain("...parallelArguments,");
+    expect(affectedSource).toContain("...pathIgnoreArguments(isolatedSuites)");
+    expect(affectedSource).toContain("selectedDeclaredTests(isolatedSuites, {");
+    expect(affectedSource).toContain("missingDeclaredSuites(isolatedSuites, pathExists)");
+    expect(affectedSource).toContain("missingIsolatedPathDiagnostic");
+    const affectedFinalStart = affectedSource.indexOf("const finalArguments =");
+    const affectedFinalBlock = affectedSource.slice(
+      affectedFinalStart,
+      affectedSource.indexOf("const finalChild = await childRunner", affectedFinalStart),
+    );
+    expect(affectedFinalBlock).toContain('"test", "--max-concurrency=1", ...budgetRemainder');
+    expect(affectedFinalBlock).not.toContain("--parallel");
   }, 30_000);
 });
