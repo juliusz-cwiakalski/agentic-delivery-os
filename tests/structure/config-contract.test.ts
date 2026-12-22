@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import {
+  catalogPaths,
   evidencePathViolations,
   FAST_TIER_STEP_IDS,
   GATE_CHAIN_STEP_IDS,
@@ -20,7 +21,6 @@ import {
   gateTierPlan,
   generateConfigSchema,
   PRODUCTION_CATALOG,
-  catalogPaths,
   resolveConfig,
   resolveVerifyEvidencePaths,
   resolveVerifyTiers,
@@ -55,6 +55,7 @@ describe("TC-CONFIG-023 pure root API and unchanged composition declaration", ()
       "coordinator",
       "poll",
       "compaction",
+      "resources",
     ]);
     expect(PRODUCTION_CATALOG.provider.type).toBe("object");
     expect(PRODUCTION_CATALOG.commit.type).toBe("object");
@@ -148,6 +149,7 @@ describe("TC-BACKLOG-009 no configuration surface is added for the mapping or th
       "coordinator",
       "poll",
       "compaction",
+      "resources",
     ]);
     expect(Object.keys(PRODUCTION_CATALOG).filter((key) => /adapter/iu.test(key))).toEqual([]);
   });
@@ -349,8 +351,8 @@ describe("GH-568 PH-02-S00 characterization: delivered merge configuration branc
 });
 
 describe("GH-565 PH-02 characterization: landing.engine-owned configuration baseline", () => {
-  test("landing.engine-owned is a typed boolean defaulting false, invalid values refuse config.value.invalid and the key count is 154", () => {
-    expect(catalogPaths(PRODUCTION_CATALOG).length).toBe(154);
+  test("landing.engine-owned is a typed boolean defaulting false, invalid values refuse config.value.invalid and the key count is 159", () => {
+    expect(catalogPaths(PRODUCTION_CATALOG).length).toBe(159);
     expect(Object.keys(PRODUCTION_CATALOG)).toContain("landing");
     const landing = PRODUCTION_CATALOG.landing;
     expect(landing.type).toBe("object");

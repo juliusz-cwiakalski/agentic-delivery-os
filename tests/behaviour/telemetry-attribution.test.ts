@@ -11,6 +11,11 @@ import {
   RESULT_SCHEMA_VERSION,
   TELEMETRY_UNATTRIBUTED_DIMENSION_RULE,
 } from "../../packages/core/src/contracts/index";
+import {
+  buildResourceSampleRecord,
+  buildResourceSpanRecord,
+  joinResourceSamples,
+} from "../../packages/core/src/domain/resources";
 import { joinAttributionSubstrates } from "../../packages/core/src/domain/telemetry-attribution";
 import { decodeTelemetryStepFrame } from "../../packages/core/src/domain/telemetry-ingest";
 import {
@@ -307,4 +312,99 @@ describe("TC-TELEMETRY-008 the production composition joins the delivered substr
     expect(steps.value.records[0]?.agentRole).toBe("coder-invocation");
     expect(steps.value.records[0]?.runId).toBe(RUN_A);
   }, 30_000);
+});
+
+describe("GH-593 TC-06 resource sample attribution at the configured interval", () => {
+  test("unique overlap sums CPU-time delta and memory bytes into one span", () => {
+    const spans = [
+      buildResourceSpanRecord({
+        spanId: "span-worker",
+        kind: "worker",
+        changeRef: "GH-593",
+        startedAtMs: 0,
+        endedAtMs: 2000,
+      }),
+      buildResourceSpanRecord({
+        spanId: "span-gate",
+        kind: "gate",
+        changeRef: "GH-593",
+        gateId: "fast",
+        startedAtMs: 20000,
+        endedAtMs: 21000,
+      }),
+    ];
+    const samples = [
+      buildResourceSampleRecord({
+        intervalStartMs: 0,
+        intervalEndMs: 1000,
+        cpuTimeDeltaMs: 5,
+        memoryUsedBytes: 100,
+      }),
+      buildResourceSampleRecord({
+        intervalStartMs: 1000,
+        intervalEndMs: 2000,
+        cpuTimeDeltaMs: 7,
+        memoryUsedBytes: 200,
+      }),
+      buildResourceSampleRecord({
+        intervalStartMs: 20000,
+        intervalEndMs: 21000,
+        cpuTimeDeltaMs: 3,
+        memoryUsedBytes: 50,
+      }),
+      buildResourceSampleRecord({
+        intervalStartMs: 5000,
+        intervalEndMs: 6000,
+        cpuTimeDeltaMs: 99,
+        memoryUsedBytes: 999,
+      }),
+    ];
+    const joined = joinResourceSamples(spans, samples);
+    expect(joined).toHaveLength(2);
+    expect(joined[0]).toMatchObject({
+      span: { spanId: "span-worker" },
+      facts: { cpuTimeDeltaMs: 12, memoryUsedBytes: 300 },
+      coverage: "complete",
+      status: "measured",
+    });
+    expect(joined[1]).toMatchObject({
+      span: { spanId: "span-gate" },
+      facts: { cpuTimeDeltaMs: 3, memoryUsedBytes: 50 },
+      coverage: "complete",
+      status: "measured",
+    });
+  });
+
+  test("an interval overlapping two active spans marks both shared with no per-span value", () => {
+    const spans = [
+      buildResourceSpanRecord({
+        spanId: "span-one",
+        kind: "worker",
+        changeRef: "GH-593",
+        startedAtMs: 0,
+        endedAtMs: 5000,
+      }),
+      buildResourceSpanRecord({
+        spanId: "span-two",
+        kind: "gate",
+        changeRef: "GH-593",
+        startedAtMs: 0,
+        endedAtMs: 5000,
+      }),
+    ];
+    const samples = [
+      buildResourceSampleRecord({
+        intervalStartMs: 1000,
+        intervalEndMs: 2000,
+        cpuTimeDeltaMs: 10,
+        memoryUsedBytes: 1000,
+      }),
+    ];
+    const joined = joinResourceSamples(spans, samples);
+    for (const entry of joined) {
+      expect(entry.coverage).toBe("shared");
+      expect(entry.status).toBe("shared");
+      expect(entry.facts).toBeUndefined();
+    }
+  });
 });

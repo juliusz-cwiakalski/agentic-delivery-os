@@ -5,6 +5,11 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import {
+  buildResourceSampleRecord,
+  buildResourceSpanRecord,
+  joinResourceSamples,
+} from "../../packages/core/src/domain/resources";
+import {
   foldTelemetryStore,
   makeRestartRecord,
   makeStepRecord,
@@ -112,4 +117,65 @@ describe("TC-TELEMETRY-009 timing from delivered records", () => {
     if (fold === undefined || !fold.ok) return;
     expect(fold.data.phaseTiming).toEqual(first.fold.data.phaseTiming);
   }, 30_000);
+});
+
+describe("GH-593 TC-07 resource coverage vectors", () => {
+  const span = (overrides: Record<string, unknown> = {}) =>
+    buildResourceSpanRecord({
+      spanId: "span-a",
+      kind: "worker",
+      changeRef: "GH-593",
+      startedAtMs: 0,
+      endedAtMs: 1000,
+      ...overrides,
+    });
+  const sample = (start: number, end: number, cpu = 0, memory = 0) =>
+    buildResourceSampleRecord({
+      intervalStartMs: start,
+      intervalEndMs: end,
+      cpuTimeDeltaMs: cpu,
+      memoryUsedBytes: memory,
+    });
+
+  test("empty samples over one closed span yield none/unknown with absent facts", () => {
+    const [joined] = joinResourceSamples([span()], []);
+    expect(joined?.coverage).toBe("none");
+    expect(joined?.status).toBe("unknown");
+    expect(joined?.facts).toBeUndefined();
+  });
+
+  test("a covering sample with zero CPU and memory yields complete/zero with zero facts", () => {
+    const [joined] = joinResourceSamples([span()], [sample(0, 1000)]);
+    expect(joined?.coverage).toBe("complete");
+    expect(joined?.status).toBe("zero");
+    expect(joined?.facts).toEqual({ cpuTimeDeltaMs: 0, memoryUsedBytes: 0 });
+  });
+
+  test("a gap or unclosed or incomplete boundary yields partial/partial", () => {
+    const gap = joinResourceSamples(
+      [span({ endedAtMs: 3000 })],
+      [sample(0, 1000), sample(2000, 3000)],
+    );
+    expect(gap[0]?.coverage).toBe("partial");
+    expect(gap[0]?.status).toBe("partial");
+    const unclosed = joinResourceSamples([span({ endedAtMs: undefined })], [sample(0, 1000)]);
+    expect(unclosed[0]?.coverage).toBe("partial");
+    expect(unclosed[0]?.status).toBe("partial");
+    const incomplete = joinResourceSamples([span({ endedAtMs: 2000 })], [sample(0, 1000)]);
+    expect(incomplete[0]?.coverage).toBe("partial");
+    expect(incomplete[0]?.status).toBe("partial");
+  });
+
+  test("an interval overlapping two active spans yields shared with no per-span value", () => {
+    const joined = joinResourceSamples(
+      [span(), span({ spanId: "span-b" })],
+      [sample(500, 1500, 4, 40)],
+    );
+    expect(joined).toHaveLength(2);
+    for (const entry of joined) {
+      expect(entry.coverage).toBe("shared");
+      expect(entry.status).toBe("shared");
+      expect(entry.facts).toBeUndefined();
+    }
+  });
 });

@@ -962,17 +962,6 @@ export {
   resolveMergeGateSetFromConfig,
 } from "./merge-gate-set.js";
 export {
-  evaluateLandingClass,
-  type LandingCiFact,
-  type LandingClassification,
-  type LandingEvaluationInput,
-  type LandingFindingFact,
-  type LandingFindingsFact,
-  type LandingOwnerGateFacts,
-  type LandingOwnerGateWaiverFact,
-  type LandingVerdictFact,
-} from "./merge-landing-decision.js";
-export {
   type CiFailureClassification,
   type CiFailureEvidenceBundle,
   classifyCiFailure,
@@ -987,6 +976,17 @@ export {
   mergeEvidenceRequestPlan,
   resolveHeldLandingBudgetSeconds,
 } from "./merge-held-landing.js";
+export {
+  evaluateLandingClass,
+  type LandingCiFact,
+  type LandingClassification,
+  type LandingEvaluationInput,
+  type LandingFindingFact,
+  type LandingFindingsFact,
+  type LandingOwnerGateFacts,
+  type LandingOwnerGateWaiverFact,
+  type LandingVerdictFact,
+} from "./merge-landing-decision.js";
 export {
   classifyTrackerTransition,
   evaluateRequiredJobGate,
@@ -2022,6 +2022,21 @@ export {
   selectProjectGroups,
   validateProjectGroupsDocument,
 } from "./project-groups.js";
+// The pure opt-in resource accounting rules (GH-593 PH-01; API-01, API-03):
+// settings validation, record builders, unique overlap join, coverage and the
+// bounded report section.
+export {
+  buildResourceReport,
+  buildResourceSampleRecord,
+  buildResourceSpanRecord,
+  joinResourceSamples,
+  RESOURCE_DEFAULTS,
+  type ResourceReportInput,
+  type ResourceSampleInput,
+  type ResourceSpanInput,
+  type ResourcesSettings,
+  resolveResourcesSettings,
+} from "./resources.js";
 export {
   isLargeChange,
   isReviewReader,
@@ -2162,18 +2177,3 @@ export {
   workflowStateOf,
   workflowTransitionsOf,
 } from "./workflow-state.js";
-// The pure opt-in resource accounting rules (GH-593 PH-01; API-01, API-03):
-// settings validation, record builders, unique overlap join, coverage and the
-// bounded report section.
-export {
-  buildResourceReport,
-  buildResourceSampleRecord,
-  buildResourceSpanRecord,
-  joinResourceSamples,
-  RESOURCE_DEFAULTS,
-  type ResourceReportInput,
-  type ResourceSampleInput,
-  type ResourceSpanInput,
-  type ResourcesSettings,
-  resolveResourcesSettings,
-} from "./resources.js";

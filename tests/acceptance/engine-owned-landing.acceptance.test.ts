@@ -12,7 +12,7 @@
  * Acceptance coverage:
  *
  * 1. `landing.engine-owned` catalog/default false, boolean acceptance,
- *    non-boolean refusal (`config.value.invalid`), key count 154 and the
+ *    non-boolean refusal (`config.value.invalid`), key count 159 and the
  *    delivered daemon cadence / lane CI-wait defaults.
  * 2. Command-level classification vectors through the write-capable
  *    `verify gates` path: ready, gate (owner gate precedence over red CI),
@@ -48,8 +48,8 @@ import { createMergeCommandRuntime } from "../../packages/cli/src/edge";
 import { runCli } from "../../packages/cli/src/index";
 import { createProductionComposer } from "../../packages/cli/src/production";
 import { createDaemonRuntime } from "../../packages/core/src/app/index";
-import { PRODUCTION_CATALOG, resolveConfig } from "../../packages/core/src/index";
 import type { StateStorePort } from "../../packages/core/src/contracts/index";
+import { PRODUCTION_CATALOG, resolveConfig } from "../../packages/core/src/index";
 import {
   appendBlockerAnswer,
   appendBlockerQuestion,
@@ -830,7 +830,7 @@ const createLandingCommandProbe = (
 // ---------------------------------------------------------------------------
 
 describe("AC-02 landing.engine-owned configuration policy", () => {
-  test("absent resolves false, true/false are accepted, a non-boolean refuses config.value.invalid and the key count is 154", async () => {
+  test("absent resolves false, true/false are accepted, a non-boolean refuses config.value.invalid and the key count is 159", async () => {
     const catalogRoot = asRecord(PRODUCTION_CATALOG as unknown as JsonRecord);
     const landingBranch = asRecord(catalogRoot.landing);
     expect(landingBranch.type).toBe("object");
@@ -876,7 +876,7 @@ describe("AC-02 landing.engine-owned configuration policy", () => {
         expect(refused.error).not.toHaveProperty("key");
       }
     }
-    expect(CONTRACT_BASELINE.configurationKeyCount).toBe(154);
+    expect(CONTRACT_BASELINE.configurationKeyCount).toBe(159);
 
     // The delivered merge command runtime resolves the same typed branch.
     const read = createMergeCommandRuntime({

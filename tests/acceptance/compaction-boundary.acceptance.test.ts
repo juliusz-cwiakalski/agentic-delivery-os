@@ -572,9 +572,11 @@ const telemetryAllowedKey = (key: string): boolean =>
 // ---------------------------------------------------------------------------
 
 describe("AC-05/AC-01 compaction configuration branch defaults", () => {
-  test("the catalog appends compaction after poll and shipped defaults resolve it", async () => {
+  test("the catalog appends compaction after poll, then resources after compaction, and shipped defaults resolve it", async () => {
     expect(Object.keys(PRODUCTION_CATALOG)).toContain("compaction");
-    expect(Object.keys(PRODUCTION_CATALOG).at(-1)).toBe("compaction");
+    const branches = Object.keys(PRODUCTION_CATALOG);
+    expect(branches.at(-2)).toBe("compaction");
+    expect(branches.at(-1)).toBe("resources");
 
     const resolved = resolveConfig();
     expect(resolved.ok).toBe(true);
