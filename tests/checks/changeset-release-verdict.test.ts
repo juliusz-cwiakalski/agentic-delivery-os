@@ -20,7 +20,7 @@ import {
   releaseVerdict,
   shapeArmOutcome,
   validateChangeset,
-} from "./privacy-release.test";
+} from "./privacy-release-support";
 import { ROOT } from "./privacy-support";
 
 const MAX_MESSAGE_BYTES = 2048;
