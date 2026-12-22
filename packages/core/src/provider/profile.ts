@@ -547,9 +547,7 @@ export const selectProfile = (
   if (options.reviewerSeat !== undefined) {
     const requestedRole = options.reviewerSeat.role;
     const role =
-      requestedRole === undefined || requestedRole.trim().length === 0
-        ? "reviewer"
-        : requestedRole;
+      requestedRole === undefined || requestedRole.trim().length === 0 ? "reviewer" : requestedRole;
     const reviewerSeatName = targetSeatName(selected, "reviewer");
     const reviewerSeat =
       reviewerSeatName === undefined ? undefined : selected.seats[reviewerSeatName];

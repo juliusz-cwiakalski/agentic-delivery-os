@@ -117,13 +117,6 @@ import {
   resolveGitlabTransportSelection,
 } from "@delivery-os/adapters/gitlab";
 import {
-  type JiraChildRunner,
-  type JiraTransportPolicy,
-  type JiraTransportSelection,
-  probeJiraMcp,
-  resolveJiraTransportSelection,
-} from "@delivery-os/adapters/jira";
-import {
   CLAUDE_CAPABILITIES,
   createBunSqliteStoreOpener,
   createClaudeContextTraceExtractor,
@@ -159,6 +152,13 @@ import {
   readCommandPolicyDeclaration,
   readMutationFaultSet,
 } from "@delivery-os/adapters/host";
+import {
+  type JiraChildRunner,
+  type JiraTransportPolicy,
+  type JiraTransportSelection,
+  probeJiraMcp,
+  resolveJiraTransportSelection,
+} from "@delivery-os/adapters/jira";
 import { createProviderQuotaTransport } from "@delivery-os/adapters/provider-quota";
 import {
   findGitRoot,
@@ -189,30 +189,16 @@ import type {
 import {
   type AuthorityEvidence,
   aggregateProjectMemberOutcomes,
-  LANDING_WAKE_BRIEF_MAX_CHARS,
-  LANDING_WAKE_QUESTION_OPTIONS,
-  LANDING_WAKE_VERIFICATION_MAX_CHARS,
-  landingWakeQuestionId,
-  type LandingActionOutcome,
-  type LandingAppendResult,
-  type LandingCiFact,
-  type LandingClassification,
-  type LandingDecisionRecordsRead,
-  type LandingFindingsFact,
-  type LandingHeadRead,
-  type LandingOwnerGateFacts,
-  type LandingOwnerGateWaiverFact,
-  type LandingVerdictFact,
   appendDispatchLanePush,
   appendDispatchLaneSync,
   appendEffectsOnly,
   artifactAdvancedSince,
   assembleHarnessLiveness,
+  authorizeMergeWaiver,
   type BundleReadReport,
   bindingEnvironmentRecords,
   bindingInvocationArgs,
   branchConvention,
-  authorizeMergeWaiver,
   buildFindingRaise,
   buildHarnessSpawnEnvironment,
   buildLifecyclePrompt,
@@ -235,8 +221,6 @@ import {
   computeDeliveryOrder,
   computeSpendReport,
   contractConflictFlagsOf,
-  evaluateHeadCi,
-  evaluateMergeLanding,
   corroborateDelivery,
   createDispatchLogSink,
   createOutboxConsumer,
@@ -276,7 +260,9 @@ import {
   encodeStateServiceFrame,
   evaluateCoordinatorRestartAdmission,
   evaluateHarnessModeAvailability,
+  evaluateHeadCi,
   evaluateHeldLanding,
+  evaluateMergeLanding,
   evaluateModelExpressibility,
   evaluateObligationRunStaleness,
   evaluatePathSyncFromDiff,
@@ -311,6 +297,9 @@ import {
   isRunInFlight,
   joinFigures,
   joinSpendByRunId,
+  LANDING_WAKE_BRIEF_MAX_CHARS,
+  LANDING_WAKE_QUESTION_OPTIONS,
+  LANDING_WAKE_VERIFICATION_MAX_CHARS,
   LANE_DEFAULTS,
   LANE_LOG_SWEEP_BYTE_CAP,
   LANE_PROVISIONING_STDERR_TAIL_CHARS,
@@ -318,6 +307,16 @@ import {
   LANE_RUNNER_LOG_DIRECTORY,
   LANE_SCRATCH_DIRECTORY,
   LANE_WORKTREE_INSTALL_COMMAND,
+  type LandingActionOutcome,
+  type LandingAppendResult,
+  type LandingCiFact,
+  type LandingClassification,
+  type LandingDecisionRecordsRead,
+  type LandingFindingsFact,
+  type LandingHeadRead,
+  type LandingOwnerGateFacts,
+  type LandingOwnerGateWaiverFact,
+  type LandingVerdictFact,
   type LaneProvisioningStep,
   type LaneSettings,
   type LaneWorktreeEnvironment,
@@ -325,6 +324,7 @@ import {
   type LoopDelay,
   type LoopLogSink,
   type LoopSessionFacts,
+  landingWakeQuestionId,
   latestDispatchLaneFor,
   latestDispatchLaneWorktreeFor,
   legacyStoreWarning,
@@ -416,8 +416,8 @@ import {
   releaseQueueLease,
   renderedCommitBody,
   renderLogLine,
-  replaceRegisteredCredentials,
   renewDispatchLease,
+  replaceRegisteredCredentials,
   reposHandoverGateOf,
   reposListDataOf,
   resolveBinding,
@@ -447,8 +447,8 @@ import {
   runDispatchTrackerLadder,
   runGateRun,
   runLaneSync,
-  runObservationOf,
   runMergeTransaction,
+  runObservationOf,
   runOpenSync,
   runStateApply,
   type SeatBindingCoverage,
@@ -670,6 +670,7 @@ import {
   parseAndValidateProfileConfiguration,
   parseAndValidateProviderConfiguration,
   parseCredentialSourceKey,
+  persistProviderResolution,
   resolveSeatBindingSet,
   type SeatBindingRecordValues,
   selectProfile,
@@ -15312,6 +15313,25 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         } catch {
           return false;
         }
+      },
+      // GH-599: record one classified role-launch refusal as an active provider
+      // park through the delivered state fence and persistProviderResolution.
+      recordProviderPark: (park) => {
+        const persisted = persistProviderResolution({
+          store,
+          fenceToken: newFenceToken(),
+          nowMs: nowMs(),
+          parks: [park],
+          announcements: [],
+        });
+        if (!persisted.ok) {
+          return {
+            ok: false as const,
+            code: persisted.error.code,
+            detail: `the provider park ${park.name} could not be recorded (${persisted.error.code})`,
+          };
+        }
+        return { ok: true as const, recorded: persisted.value.appendedParks, park };
       },
       watchlist: async (_ref, document) => watchlistReportOf(document),
       nowIso,

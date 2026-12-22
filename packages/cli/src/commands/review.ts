@@ -19,6 +19,7 @@ import {
   buildMessageContext,
   buildReviewVerdict,
   buildVerdictClosures,
+  classifyLaunchRefusal,
   classifyReviewSeatRound,
   definitionOfDoneOf,
   deriveCapsuleEventKey,
@@ -29,17 +30,18 @@ import {
   isLargeChange,
   isReviewFindingId,
   isReviewReader,
+  type LaunchFailureClass,
   messageMetaOf,
   normalizeCompactionUsageObservation,
+  type ObligationWatchlistReport,
   parseReviewSeatRecord,
   REVIEW_READERS,
+  type ReviewSeatRecord,
   reviewFindingsRaisedPayload,
   reviewFindingsTransitionedPayload,
   reviewRoundAllowedPayload,
   reviewRoundsAllowed,
   reviewVerdictPayload,
-  type ObligationWatchlistReport,
-  type ReviewSeatRecord,
   type StateApplyOperation,
   type StateApplyOutcome,
   type StateApplyRequest,
@@ -63,6 +65,7 @@ import {
   FALLBACK_INVOCATION_CODE,
   type MessageContext,
   type MessageMeta,
+  type ProviderParkRecord,
   type ReviewFindingAcceptor,
   type ReviewFindingCategory,
   type ReviewFindingCheckableBy,
@@ -167,7 +170,16 @@ export type ReviewCommandRuntime = {
   ) => ReviewSeatResolutionOutcome | Promise<ReviewSeatResolutionOutcome>;
   /** GH-599: the change-local file write port for the receipt and review artifact. */
   readonly writeTextFile?: (path: string, text: string) => boolean;
+  /** GH-599: the state park-record port `review launch-refused` persists through. */
+  readonly recordProviderPark?: (
+    park: ProviderParkRecord,
+  ) => ProviderParkRecordOutcome | Promise<ProviderParkRecordOutcome>;
 };
+
+/** The outcome of persisting one classified launch-refusal provider park. */
+export type ProviderParkRecordOutcome =
+  | { readonly ok: true; readonly recorded: boolean; readonly park: ProviderParkRecord }
+  | { readonly ok: false; readonly code: string; readonly detail: string };
 
 /** The input of one round-start reviewer-seat resolution (GH-599). */
 export type ReviewSeatResolveInput = {
@@ -1078,7 +1090,10 @@ const roundStartHandler = async (
   const receiptPath = `${inputs.folder}/code-review/round-start-${round}.yaml`;
   const written = runtime.writeTextFile(receiptPath, serializeReviewYaml({ review_seat: record }));
   if (written === false) {
-    return refusalOf("state.write.failed", `the round-start receipt ${receiptPath} could not be written`);
+    return refusalOf(
+      "state.write.failed",
+      `the round-start receipt ${receiptPath} could not be written`,
+    );
   }
   const committed = await runtime.commit(
     [receiptPath],
@@ -1097,6 +1112,67 @@ const roundStartHandler = async (
       receipt: receiptPath,
       commitSha: committed.sha,
       nextCommand: `review verdict ${changeRef} --reader reviewer --round ${round} --verdict pass`,
+    },
+  };
+};
+
+const isLaunchFailureClass = (value: string): value is LaunchFailureClass =>
+  value === "quota" || value === "availability";
+
+const launchRefusedHandler = async (
+  runtime: ReviewCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  changeRef: string,
+): Promise<Record<string, unknown>> => {
+  const round = numberFlag(flags, "--round");
+  const providerName = required(flags, "--provider")?.trim();
+  const failureClass = required(flags, "--failure-class");
+  if (
+    round === undefined ||
+    round < 1 ||
+    providerName === undefined ||
+    providerName.length === 0 ||
+    failureClass === undefined ||
+    !isLaunchFailureClass(failureClass)
+  ) {
+    return invocationFailure(
+      "review launch-refused requires: launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]",
+    );
+  }
+  const waitFlag = required(flags, "--wait-seconds");
+  const waitSeconds = waitFlag === undefined ? undefined : Number(waitFlag);
+  if (
+    waitFlag !== undefined &&
+    (waitSeconds === undefined || !Number.isInteger(waitSeconds) || waitSeconds < 1)
+  ) {
+    return invocationFailure("review launch-refused --wait-seconds must be a positive integer");
+  }
+  const port = runtime.recordProviderPark;
+  if (port === undefined) {
+    return invocationFailure("the provider park record port is not composed");
+  }
+  const parsedNow = Date.parse(runtime.nowIso());
+  const nowMs = Number.isFinite(parsedNow) ? parsedNow : Date.now();
+  const park = classifyLaunchRefusal({
+    providerName,
+    failureClass,
+    nowMs,
+    ...(waitSeconds === undefined ? {} : { waitSeconds }),
+  });
+  const recorded = await port(park);
+  if (!recorded.ok) return refusalOf(recorded.code, recorded.detail);
+  return {
+    data: {
+      arm: "review-launch-refused",
+      changeRef,
+      round,
+      provider: park.subjectName,
+      failureClass,
+      cause: park.cause,
+      waitSeconds: park.evidence.waitSeconds,
+      park,
+      recorded: true,
+      nextCommand: `review round-start ${changeRef} --round ${String(round)} --role reviewer`,
     },
   };
 };
@@ -1139,7 +1215,7 @@ const verdictHandler = async (
   const receiptText = runtime.readTextFile?.(receiptPath);
   if (receiptText !== undefined) {
     const parsedReceipt = runtime.parseYaml?.(receiptText);
-    if (parsedReceipt !== undefined && parsedReceipt.ok) {
+    if (parsedReceipt?.ok) {
       const value = parsedReceipt.value;
       const block = isRecordValue(value) && "review_seat" in value ? value.review_seat : value;
       seatRecord = parseReviewSeatRecord(block);
@@ -1157,7 +1233,11 @@ const verdictHandler = async (
     };
     if (existingText !== undefined) {
       const parsedArtifact = runtime.parseYaml?.(existingText);
-      if (parsedArtifact === undefined || !parsedArtifact.ok || !isRecordValue(parsedArtifact.value)) {
+      if (
+        parsedArtifact === undefined ||
+        !parsedArtifact.ok ||
+        !isRecordValue(parsedArtifact.value)
+      ) {
         return refusalOf(
           "change.schema.invalid",
           `the review artifact ${artifactPath} does not parse`,
@@ -1171,7 +1251,10 @@ const verdictHandler = async (
     const merged = { ...base, review_seat: seatRecord };
     const written = runtime.writeTextFile(artifactPath, serializeReviewYaml(merged));
     if (written === false) {
-      return refusalOf("state.write.failed", `the review artifact ${artifactPath} could not be written`);
+      return refusalOf(
+        "state.write.failed",
+        `the review artifact ${artifactPath} could not be written`,
+      );
     }
   }
   const closures = buildVerdictClosures(changeRef, inputs.events);
@@ -1251,7 +1334,7 @@ const verdictHandler = async (
   };
 };
 
-const VERBS = ["finding", "round-start", "rounds", "verdict"] as const;
+const VERBS = ["finding", "round-start", "launch-refused", "rounds", "verdict"] as const;
 
 /** Build the `review` command definition over the injected runtime. */
 export const createReviewCommandDefinition = (
@@ -1280,6 +1363,9 @@ export const createReviewCommandDefinition = (
     "--goal-changed",
     "--from-file",
     "--role",
+    "--provider",
+    "--failure-class",
+    "--wait-seconds",
   ],
   requiresValue: [
     "--category",
@@ -1302,6 +1388,9 @@ export const createReviewCommandDefinition = (
     "--verdict",
     "--from-file",
     "--role",
+    "--provider",
+    "--failure-class",
+    "--wait-seconds",
   ],
   positionals: { max: 4 },
   humanSuccess: true,
@@ -1320,6 +1409,15 @@ export const createReviewCommandDefinition = (
         );
       }
       return roundStartHandler(runtime, flags, changeRef);
+    }
+    if (verb === "launch-refused") {
+      const changeRef = positionals[1];
+      if (!isChangeRef(changeRef)) {
+        return invocationFailure(
+          "review launch-refused requires: launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]",
+        );
+      }
+      return launchRefusedHandler(runtime, flags, changeRef);
     }
     if (verb === "finding") {
       const action = positionals[1];

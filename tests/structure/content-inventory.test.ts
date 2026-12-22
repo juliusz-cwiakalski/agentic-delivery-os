@@ -4191,6 +4191,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "announcementEvidence",
     "announcementIdentity",
     "chainParkName",
+    "classifyLaunchRefusal",
     "clearParkRecord",
     "compareParks",
     "createAnnouncementRecord",

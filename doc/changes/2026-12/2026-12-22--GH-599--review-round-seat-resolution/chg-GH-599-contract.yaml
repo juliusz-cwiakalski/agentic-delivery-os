@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-599"
-revision: 13
-generatedBy: "contract revise@0.1.0"
+revision: 14
+generatedBy: "contract path-sync@0.1.0"
 title: "Resolve the reviewer seat at review round start, record the seat that ran and substitute from the preference chain when its provider is unavailable"
 kind: "feature"
 changeType: "feat"
@@ -201,6 +201,9 @@ work:
         - "tests/structure/content-inventory.test.ts"
         - "tests/behaviour/provider-profile-spawn.test.ts"
         - "tests/behaviour/provider-chain-resolution.test.ts"
+        - "packages/core/src/domain/finding-lifecycle.ts"
+        - "packages/core/src/provider/profile.ts"
+        - "tests/behaviour/provider-profile-selection.test.ts"
       steps:
         - id: "PH-02-S01"
           action: "Wire the review round-start refusal and success answer in packages/cli/src/commands/review.ts and packages/cli/src/production.ts: production supplies the resolver port over the additive optional contract fields; a no-supplier refusal returns error code provider.profile.unavailable at exit 2 naming the seat and provider, writes no round-start receipt and calls no launch/record port so the lane waits and no other role or general-purpose agent is launched, while a later supplier writes the substituted receipt and answers the resolved model for the PM to pass to the @reviewer subagent launch; extend tests/behaviour/provider-profile-spawn.test.ts with TC-03 driving the review round-start command handler over injected resolver/receipt ports for the refusal, no-launch, and two-profile substituted cases."

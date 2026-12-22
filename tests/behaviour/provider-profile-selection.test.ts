@@ -864,9 +864,7 @@ describe("GH-599 TC-02 round-start reviewer seat resolution through additive con
     expect(binding.outcome).toBe("binding");
     if (binding.outcome !== "binding") return;
     expect(binding.binding.resolvedModel).toBe("b/secondary-model");
-    expect(binding.binding.reviewerSeatResolution).toEqual(
-      result.decision.reviewerSeatResolution,
-    );
+    expect(binding.binding.reviewerSeatResolution).toEqual(result.decision.reviewerSeatResolution);
   });
 
   test("the no-unavailability control keeps the selected profile, substituted false and no replacedSeat", () => {

@@ -740,7 +740,12 @@ const replacedSeatOf = (value: unknown): ReviewSeatReplacedIdentity | undefined 
   const seat = nonEmptyText(value.seat);
   const provider = nonEmptyText(value.provider);
   const model = nonEmptyText(value.model);
-  if (profile === undefined || seat === undefined || provider === undefined || model === undefined) {
+  if (
+    profile === undefined ||
+    seat === undefined ||
+    provider === undefined ||
+    model === undefined
+  ) {
     return undefined;
   }
   return { profile, seat, provider, model };
