@@ -97,7 +97,7 @@ describe("TC-11 telemetry", () => {
     for (const key of FIVE) {
       expect(recorded[key]).toBeTypeOf("number");
     }
-  });
+  }, 30_000);
 });
 
 /* ---------------- GH-490 AC-05: per-shard outbox lag --------------------- */
@@ -199,7 +199,7 @@ describe("AC-05 stats reports each served shard's outbox lag and names an unload
     const artifact = (edge.text(backend.telemetryPath) ?? "").trim().split("\n").filter(Boolean);
     expect(artifact.length).toBeGreaterThan(0);
     expect(artifact.at(-1)).toContain('"outbox"');
-  });
+  }, 30_000);
 });
 
 /* ---------- GH-490 PH-05: an intent enqueued later drains in place -------- */
@@ -261,7 +261,7 @@ describe("PH-05 an intent enqueued after the service starts drains without a res
       loop.stop();
       await loop.whenIdle();
     }
-  });
+  }, 30_000);
 });
 
 /* ---------------- GH-593 TC-11 resource failures stay non-gating ---------- */

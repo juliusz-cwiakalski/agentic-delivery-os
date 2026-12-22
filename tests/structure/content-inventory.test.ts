@@ -5505,6 +5505,44 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "gateBatteryWaitSeconds",
     "validateGateBatteryLimit",
   ],
+  "core/src/contracts/resources.ts": [
+    "RESOURCE_ABSENCE_REASONS",
+    "RESOURCE_COVERAGES",
+    "RESOURCE_COVERAGE_STATUSES",
+    "RESOURCE_DIRECTORY_NAME",
+    "RESOURCE_FILE_NAME",
+    "RESOURCE_RECORD_MAX_BYTES",
+    "RESOURCE_REPORT_MAX_SPANS",
+    "RESOURCE_REPORT_OMISSION_REASONS",
+    "RESOURCE_SAMPLE_SCHEMA_ID",
+    "RESOURCE_SPAN_KINDS",
+    "RESOURCE_SPAN_SCHEMA_ID",
+    "RESOURCE_SPAN_STATUSES",
+  ],
+  "core/src/domain/resources.ts": [
+    "RESOURCE_DEFAULTS",
+    "buildResourceReport",
+    "buildResourceSampleRecord",
+    "buildResourceSpanRecord",
+    "joinResourceSamples",
+    "resolveResourcesSettings",
+  ],
+  "adapters/src/host/resource-accounting-store.ts": [
+    "RESOURCE_STORE_DEFAULTS",
+    "createNodeResourceAccountingStore",
+    "parseResourceAccountingRecord",
+    "resourceAccountingDirectory",
+    "resourceAccountingFilePath",
+  ],
+  "adapters/src/host/resource-sampler.ts": [
+    "createNodeResourceSamplerTimer",
+    "createResourceSampler",
+    "resolveResourceConfig",
+  ],
+  "adapters/src/host/resource-worker-spans.ts": [
+    "decorateResourceWorkerSpans",
+    "guardResourceWorkerSpans",
+  ],
 };
 
 const listTypeScriptFiles = (packageDir: string): string[] => {

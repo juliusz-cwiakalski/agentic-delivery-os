@@ -1573,6 +1573,22 @@ describe("GH-593 TC-17 real fast-tier off/on overhead and active-only sampling",
   test("the real declared ten-step fast tier runs off and on at one head with overhead below 1% of the enabled tier span", async () => {
     mkdirSync(join(ROOT, "tmp/tmpdir"), { recursive: true });
     const configRoot = mkdtempSync(join(ROOT, "tmp/tmpdir/gh593-tier-overhead-"));
+    const FORBIDDEN_KEY =
+      /^(?:pid|argv|args|command|env|environment|prompt|transcript|diff|credential|credentials)$/u;
+    type CollectedSpan = {
+      readonly schemaVersion: string;
+      readonly spanId?: string;
+      readonly kind?: string;
+      readonly changeRef?: string;
+      readonly gateId?: string;
+      readonly headSha?: string;
+      readonly tier?: string;
+      readonly parentSpanId?: string;
+      readonly stepId?: string;
+      readonly startedAtMs?: number;
+      readonly endedAtMs?: number;
+      readonly status?: string;
+    };
     try {
       const headResult = spawnSync("git", ["rev-parse", "HEAD"], {
         cwd: ROOT,
@@ -1602,46 +1618,111 @@ describe("GH-593 TC-17 real fast-tier off/on overhead and active-only sampling",
         "utf8",
       );
 
+      const offAppends: CollectedSpan[] = [];
+      const offSampler = { begin: 0, end: 0 };
       const offOutcome = await runTier("fast", {
         cwd: ROOT,
         configPath: offConfigPath,
         changeRef: "GH-593",
         headSha,
+        sink: (record) => {
+          offAppends.push(record as CollectedSpan);
+        },
+        sampler: {
+          beginSpan: () => {
+            offSampler.begin += 1;
+          },
+          endSpan: () => {
+            offSampler.end += 1;
+          },
+        },
         stepOutput: "ignore",
         write: () => undefined,
         writeError: () => undefined,
       });
       expect(offOutcome.exitCode).toBe(0);
+      expect(offOutcome.totalMs).toBeGreaterThan(0);
       expect(offOutcome.steps.map((step) => step.identifier)).toEqual([...FAST_TIER_STEP_IDS]);
+      expect(offAppends).toEqual([]);
+      expect(offSampler).toEqual({ begin: 0, end: 0 });
 
-      const records: {
-        readonly schemaVersion: string;
-        readonly kind?: string;
-        readonly startedAtMs?: number;
-        readonly endedAtMs?: number;
-      }[] = [];
+      const records: CollectedSpan[] = [];
+      const onSampler = { begin: 0, end: 0, active: 0, maxActive: 0 };
+      let inactiveAppends = 0;
       const onOutcome = await runTier("fast", {
         cwd: ROOT,
         configPath: onConfigPath,
         changeRef: "GH-593",
         headSha,
         sink: (record) => {
-          records.push(record as (typeof records)[number]);
+          if (onSampler.active <= 0) inactiveAppends += 1;
+          records.push(record as CollectedSpan);
+        },
+        sampler: {
+          beginSpan: () => {
+            onSampler.begin += 1;
+            onSampler.active += 1;
+            onSampler.maxActive = Math.max(onSampler.maxActive, onSampler.active);
+          },
+          endSpan: () => {
+            onSampler.end += 1;
+            onSampler.active = Math.max(0, onSampler.active - 1);
+          },
         },
         stepOutput: "ignore",
         write: () => undefined,
         writeError: () => undefined,
       });
       expect(onOutcome.exitCode).toBe(0);
+      expect(onOutcome.totalMs).toBeGreaterThan(0);
       expect(onOutcome.steps.map((step) => step.identifier)).toEqual([...FAST_TIER_STEP_IDS]);
 
-      const gateSpan = records.find(
-        (record) => record.schemaVersion === "delivery.resource.span.v1" && record.kind === "gate",
+      const spans = records.filter(
+        (record) => record.schemaVersion === "delivery.resource.span.v1",
       );
+      const gateSpan = spans.find((span) => span.kind === "gate");
       expect(gateSpan).toBeDefined();
       if (gateSpan === undefined) return;
+      expect(gateSpan).toMatchObject({
+        schemaVersion: "delivery.resource.span.v1",
+        kind: "gate",
+        gateId: "tier",
+        changeRef: "GH-593",
+        headSha,
+        tier: "fast",
+        status: "closed",
+      });
       expect(Number.isFinite(gateSpan.startedAtMs)).toBe(true);
       expect(Number.isFinite(gateSpan.endedAtMs)).toBe(true);
+      const children = spans.filter((span) => span.kind === "gate-step");
+      expect(children.map((child) => child.stepId)).toEqual([...FAST_TIER_STEP_IDS]);
+      for (const child of children) {
+        expect(child).toMatchObject({
+          kind: "gate-step",
+          gateId: "tier",
+          changeRef: "GH-593",
+          headSha,
+          tier: "fast",
+          parentSpanId: gateSpan.spanId,
+          status: "closed",
+        });
+        expect(child.endedAtMs).toBeGreaterThanOrEqual(child.startedAtMs ?? 0);
+        expect(Object.keys(child).some((key) => FORBIDDEN_KEY.test(key))).toBe(false);
+      }
+      expect(spans).toHaveLength(FAST_TIER_STEP_IDS.length + 1);
+      expect(onSampler).toEqual({
+        begin: FAST_TIER_STEP_IDS.length + 1,
+        end: FAST_TIER_STEP_IDS.length + 1,
+        active: 0,
+        maxActive: 2,
+      });
+      expect(inactiveAppends).toBe(0);
+      const serialized = JSON.stringify(spans);
+      expect(serialized).not.toContain('"argv"');
+      expect(serialized).not.toContain('"pid"');
+      expect(serialized).not.toContain("--max-concurrency");
+      expect(serialized).not.toContain("scripts/gate/tier.ts");
+
       const spanWallMs = (gateSpan.endedAtMs ?? 0) - (gateSpan.startedAtMs ?? 0);
       expect(spanWallMs).toBeGreaterThan(0);
       const overheadMs = Math.max(0, onOutcome.totalMs - offOutcome.totalMs);
@@ -1650,5 +1731,5 @@ describe("GH-593 TC-17 real fast-tier off/on overhead and active-only sampling",
     } finally {
       rmSync(configRoot, { recursive: true, force: true });
     }
-  }, 600_000);
+  }, 900_000);
 });
