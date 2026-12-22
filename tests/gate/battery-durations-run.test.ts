@@ -1837,3 +1837,215 @@ describe("TC-16 characterization baseline: resources unset leaves the battery ru
     }
   }, 30_000);
 });
+
+describe("GH-593 TC-05 battery entries record bounded gate and step spans", () => {
+  const HEAD_SHA = "b".repeat(40);
+  const FORBIDDEN_KEY =
+    /^(?:pid|argv|args|command|env|environment|prompt|transcript|diff|credential|credentials)$/u;
+  type CollectedSpan = {
+    readonly schemaVersion: string;
+    readonly spanId?: string;
+    readonly kind?: string;
+    readonly changeRef?: string;
+    readonly gateId?: string;
+    readonly headSha?: string;
+    readonly tier?: string;
+    readonly parentSpanId?: string;
+    readonly stepId?: string;
+    readonly startedAtMs?: number;
+    readonly endedAtMs?: number;
+    readonly status?: string;
+  };
+
+  const batteryRun = async (options: {
+    readonly enabled: boolean;
+    readonly failingSeams?: boolean;
+    readonly preCheckRefusal?: boolean;
+    readonly clockFailure?: boolean;
+  }) => {
+    const root = scratchRoot();
+    const spans: CollectedSpan[] = [];
+    const sampler = { begin: 0, end: 0 };
+    const lines: string[] = [];
+    let tick = 5000;
+    try {
+      const outcome = await runBattery({
+        root,
+        pathExists: () => true,
+        childRunner: (input) => {
+          writeFileSync(resolve(input.root, input.timingPath), fixtureText(THREE), "utf8");
+          return { code: 0 };
+        },
+        loadMap: loadMapOf(DECLARED_MAP),
+        write: (line) => lines.push(line),
+        writeDiagnostic: () => undefined,
+        resources: { resources: { enabled: options.enabled } },
+        clock: () => {
+          if (options.clockFailure) throw new Error("clock failed");
+          tick += 25;
+          return tick;
+        },
+        sink: (record) => {
+          if (options.failingSeams) throw new Error("sink append failed");
+          if (record.schemaVersion === "delivery.resource.span.v1") {
+            spans.push(record as CollectedSpan);
+          }
+        },
+        sampler: {
+          beginSpan: () => {
+            if (options.failingSeams) throw new Error("sampler begin failed");
+            sampler.begin += 1;
+          },
+          endSpan: () => {
+            if (options.failingSeams) throw new Error("sampler end failed");
+            sampler.end += 1;
+          },
+        },
+        changeRef: "GH-593",
+        headSha: HEAD_SHA,
+        tier: "fast",
+        ...(options.preCheckRefusal
+          ? {
+              preCheck: () => ({
+                verdict: "missing-changeset" as const,
+                exitCode: 1 as const,
+                message: "missing changeset",
+              }),
+            }
+          : {}),
+      });
+      return { outcome, spans, sampler, lines };
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+
+  test("active runBattery records one gate span plus main, isolated and final children with no raw argv", async () => {
+    const active = await batteryRun({ enabled: true });
+    expect(active.outcome.exitCode).toBe(0);
+    const gate = active.spans.find((span) => span.kind === "gate");
+    expect(gate).toMatchObject({
+      schemaVersion: "delivery.resource.span.v1",
+      kind: "gate",
+      gateId: "battery",
+      changeRef: "GH-593",
+      headSha: HEAD_SHA,
+      tier: "fast",
+      status: "closed",
+    });
+    expect(gate?.spanId).toBeDefined();
+    expect(Number.isFinite(gate?.startedAtMs)).toBe(true);
+    expect(gate?.endedAtMs).toBeGreaterThanOrEqual(gate?.startedAtMs ?? 0);
+    const children = active.spans.filter((span) => span.kind === "gate-step");
+    expect(children.map((child) => child.stepId)).toEqual(["main", "isolated", "final"]);
+    for (const child of children) {
+      expect(child).toMatchObject({
+        kind: "gate-step",
+        gateId: "battery",
+        changeRef: "GH-593",
+        headSha: HEAD_SHA,
+        tier: "fast",
+        parentSpanId: gate?.spanId,
+        status: "closed",
+      });
+      expect(Number.isFinite(child.startedAtMs)).toBe(true);
+      expect(child.endedAtMs).toBeGreaterThanOrEqual(child.startedAtMs ?? 0);
+      expect(Object.keys(child).some((key) => FORBIDDEN_KEY.test(key))).toBe(false);
+    }
+    expect(active.spans).toHaveLength(4);
+    expect(active.sampler).toEqual({ begin: 4, end: 4 });
+    const serialized = JSON.stringify(active.spans);
+    expect(serialized).not.toContain('"argv"');
+    expect(serialized).not.toContain('"pid"');
+    expect(serialized).not.toContain("--max-concurrency=1");
+    expect(serialized).not.toContain("tests/behaviour");
+  }, 30_000);
+
+  test("off config and seam failure keep output/exit unchanged; no active span starts no sampler", async () => {
+    const off = await batteryRun({ enabled: false });
+    expect(off.outcome.exitCode).toBe(0);
+    expect(off.spans).toEqual([]);
+    expect(off.sampler).toEqual({ begin: 0, end: 0 });
+
+    const active = await batteryRun({ enabled: true });
+    expect(active.lines).toEqual(off.lines);
+    expect(active.outcome.exitCode).toBe(off.outcome.exitCode);
+
+    const failedSeams = await batteryRun({ enabled: true, failingSeams: true });
+    expect(failedSeams.outcome.exitCode).toBe(0);
+    expect(failedSeams.lines).toEqual(off.lines);
+
+    const refused = await batteryRun({ enabled: true, preCheckRefusal: true });
+    expect(refused.outcome.exitCode).toBe(1);
+    expect(refused.spans).toEqual([]);
+    expect(refused.sampler).toEqual({ begin: 0, end: 0 });
+
+    const failedClock = await batteryRun({ enabled: true, clockFailure: true });
+    expect(failedClock.outcome.exitCode).toBe(0);
+    expect(failedClock.spans).toEqual([]);
+    expect(failedClock.sampler).toEqual({ begin: 0, end: 0 });
+  }, 30_000);
+
+  test("active runAffected records a gate span and its declared changed child without raw argv", async () => {
+    const root = scratchRoot();
+    const spans: CollectedSpan[] = [];
+    const sampler = { begin: 0, end: 0 };
+    let tick = 9000;
+    try {
+      const outcome = await runAffected({
+        base: "refs/heads/example-base",
+        root,
+        git: (arguments_) => ({
+          status: 0,
+          stdout: arguments_[2]?.endsWith("...HEAD") ? "" : "",
+        }),
+        loadMap: loadMapOf(DECLARED_MAP),
+        pathExists: () => true,
+        childRunner: (input) => {
+          writeFileSync(resolve(input.root, input.timingPath), EMPTY_TIMING_DOCUMENT, "utf8");
+          return { code: 0 };
+        },
+        write: () => undefined,
+        writeDiagnostic: () => undefined,
+        resources: { resources: { enabled: true } },
+        clock: () => {
+          tick += 10;
+          return tick;
+        },
+        sink: (record) => {
+          if (record.schemaVersion === "delivery.resource.span.v1") {
+            spans.push(record as CollectedSpan);
+          }
+        },
+        sampler: {
+          beginSpan: () => {
+            sampler.begin += 1;
+          },
+          endSpan: () => {
+            sampler.end += 1;
+          },
+        },
+        changeRef: "GH-593",
+        headSha: HEAD_SHA,
+      });
+      expect(outcome.exitCode).toBe(0);
+      const gate = spans.find((span) => span.kind === "gate");
+      expect(gate).toMatchObject({
+        kind: "gate",
+        gateId: "battery",
+        changeRef: "GH-593",
+        headSha: HEAD_SHA,
+        status: "closed",
+      });
+      const children = spans.filter((span) => span.kind === "gate-step");
+      expect(children.map((child) => child.stepId)).toEqual(["changed"]);
+      expect(children[0]?.parentSpanId).toBe(gate?.spanId);
+      expect(sampler).toEqual({ begin: spans.length, end: spans.length });
+      const serialized = JSON.stringify(spans);
+      expect(serialized).not.toContain('"argv"');
+      expect(serialized).not.toContain("--changed=refs/heads/example-base");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+});

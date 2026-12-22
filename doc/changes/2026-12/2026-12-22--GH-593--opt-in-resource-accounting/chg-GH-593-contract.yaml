@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-593"
-revision: 19
-generatedBy: "contract revise@0.1.0"
+revision: 20
+generatedBy: "contract path-sync@0.1.0"
 title: "Opt-in resource accounting for worker and gate spans"
 kind: "feature"
 changeType: "feat"
@@ -299,6 +299,11 @@ work:
         - "tests/behaviour/verify-gates-lifecycle.test.ts"
         - "tests/gate/battery-durations-run.test.ts"
         - "tests/gate/gate-wiring-invariants.test.ts"
+        - "tests/structure/inventory.json"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "tests/fixtures/events/state-additivity-baseline.json"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/behaviour/state-service-telemetry.test.ts"
       steps:
         - id: "PH-03-S01"
           action: "Add optional non-gating recorder seam to `GateRunPorts` and `VerifyGatesCommandRuntime`: gate plus child per declared step with identity/ref/head/tier/parent/step/start/end/status, no raw argv; failure swallowed."

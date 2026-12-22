@@ -19,11 +19,12 @@ import {
 } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import ts from "typescript";
-import { parse as parseYaml } from "yaml";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import {
   FAST_TIER_STEP_IDS,
   GATE_CHAIN_STEP_IDS,
   GATE_STEP_TABLE,
+  type ResourceSpanRecord,
 } from "../../packages/core/src/contracts/index";
 import { gateTierPlan, resolveVerifyTiers } from "../../packages/core/src/domain/index";
 import {
@@ -45,6 +46,7 @@ import {
   WALL_CLOCK_BUDGET_SUITES,
   wallClockIgnorePatterns,
 } from "../../scripts/gate/battery-durations";
+import { runTier } from "../../scripts/gate/tier";
 
 const ROOT = process.cwd();
 const TOOL_PATH = "scripts/gate/battery-durations.ts";
@@ -337,7 +339,7 @@ describe("TC-GWIRE-005 no new dependency and `yaml` is the one non-builtin impor
     const specifiers = importSpecifiers(sourceOfTool());
     expect(specifiers.length).toBeGreaterThan(0);
     const nonBuiltin = specifiers.filter((specifier) => !specifier.startsWith("node:"));
-    expect(sorted(nonBuiltin)).toEqual(["yaml"]);
+    expect(sorted(nonBuiltin)).toEqual(["./resource-spans", "yaml"]);
     for (const forbidden of ["junit", "xml", "fast-xml", "xml2js", "jest", "vitest"]) {
       expect(
         specifiers.some((specifier) => specifier.toLowerCase().includes(forbidden)),
@@ -1431,4 +1433,222 @@ describe("TC-16 characterization baseline: resources unset leaves the tier runne
       rmSync(root, { recursive: true, force: true });
     }
   }, 30_000);
+});
+
+describe("GH-593 TC-14 exported tier seam records bounded gate and step spans", () => {
+  const HEAD = "a".repeat(40);
+  const FORBIDDEN_KEY =
+    /^(?:pid|argv|args|command|env|environment|prompt|transcript|diff|credential|credentials)$/u;
+  const tierDocument = (enabled: boolean): unknown => ({
+    verify: {
+      tiers: {
+        fast: declaredTierNode("fast"),
+        full: declaredTierNode("full"),
+      },
+    },
+    resources: { enabled },
+  });
+  const harness = async (
+    tier: "fast" | "full",
+    enabled: boolean,
+    options: {
+      readonly failingSeams?: boolean;
+      readonly failingClock?: boolean;
+    } = {},
+  ) => {
+    const spans: ResourceSpanRecord[] = [];
+    const sampler = { begin: 0, end: 0 };
+    const spawned: { stepId: string; argv: readonly string[] }[] = [];
+    const lines: string[] = [];
+    let tick = 1000;
+    const outcome = await runTier(tier, {
+      configDocument: tierDocument(enabled),
+      spawnStep: (input) => {
+        spawned.push({ stepId: input.stepId, argv: input.argv });
+        return { exitCode: 0 };
+      },
+      clock: () => {
+        if (options.failingClock) throw new Error("clock failed");
+        tick += 10;
+        return tick;
+      },
+      sink: (record) => {
+        if (options.failingSeams) throw new Error("sink append failed");
+        if (record.schemaVersion === "delivery.resource.span.v1") spans.push(record);
+      },
+      sampler: {
+        beginSpan: () => {
+          if (options.failingSeams) throw new Error("sampler begin failed");
+          sampler.begin += 1;
+        },
+        endSpan: () => {
+          if (options.failingSeams) throw new Error("sampler end failed");
+          sampler.end += 1;
+        },
+      },
+      changeRef: "GH-593",
+      headSha: HEAD,
+      write: (line) => lines.push(line),
+      writeError: () => undefined,
+    });
+    return { outcome, spans, sampler, spawned, lines };
+  };
+
+  test("fast and full runs each record one gate span plus one closed child per declared step with no raw argv", async () => {
+    for (const [tier, expectedIds] of [
+      ["fast", FAST_TIER_STEP_IDS],
+      ["full", GATE_CHAIN_STEP_IDS],
+    ] as const) {
+      const { outcome, spans, sampler, spawned } = await harness(tier, true);
+      expect(outcome.exitCode).toBe(0);
+      expect(spawned.map((entry) => entry.stepId)).toEqual([...expectedIds]);
+      const gate = spans.find((span) => span.kind === "gate");
+      expect(gate).toBeDefined();
+      if (gate === undefined) continue;
+      expect(gate).toMatchObject({
+        schemaVersion: "delivery.resource.span.v1",
+        kind: "gate",
+        gateId: "tier",
+        changeRef: "GH-593",
+        headSha: HEAD,
+        tier,
+        status: "closed",
+      });
+      expect(Number.isFinite(gate.startedAtMs)).toBe(true);
+      expect(gate.endedAtMs).toBeGreaterThanOrEqual(gate.startedAtMs);
+      const children = spans.filter((span) => span.kind === "gate-step");
+      expect(children).toHaveLength(expectedIds.length);
+      expect(children.map((child) => child.stepId)).toEqual([...expectedIds]);
+      for (const child of children) {
+        expect(child).toMatchObject({
+          kind: "gate-step",
+          gateId: "tier",
+          changeRef: "GH-593",
+          headSha: HEAD,
+          tier,
+          parentSpanId: gate.spanId,
+          status: "closed",
+        });
+        expect(Number.isFinite(child.startedAtMs)).toBe(true);
+        expect(child.endedAtMs).toBeGreaterThanOrEqual(child.startedAtMs);
+        expect(Object.keys(child).some((key) => FORBIDDEN_KEY.test(key))).toBe(false);
+      }
+      expect(spans).toHaveLength(expectedIds.length + 1);
+      expect(sampler).toEqual({ begin: expectedIds.length + 1, end: expectedIds.length + 1 });
+      const serialized = JSON.stringify(spans);
+      expect(serialized).not.toContain('"argv"');
+      expect(serialized).not.toContain('"pid"');
+      expect(serialized).not.toContain('"prompt"');
+      expect(serialized).not.toContain("pnpm");
+      expect(serialized).not.toContain("bun");
+      expect(serialized).not.toContain("--max-concurrency");
+    }
+  }, 30_000);
+
+  test("disabled config starts no sampler and keeps output/exit identical; clock or seam failure is non-gating", async () => {
+    const baseline = await harness("fast", false);
+    expect(baseline.outcome.exitCode).toBe(0);
+    expect(baseline.spans).toEqual([]);
+    expect(baseline.sampler).toEqual({ begin: 0, end: 0 });
+    expect(baseline.lines).toHaveLength(11);
+
+    const active = await harness("fast", true);
+    expect(active.outcome.exitCode).toBe(0);
+    expect(active.lines).toEqual(baseline.lines);
+
+    const failedSeams = await harness("fast", true, { failingSeams: true });
+    expect(failedSeams.outcome.exitCode).toBe(0);
+    expect(failedSeams.outcome.steps).toEqual(active.outcome.steps);
+    expect(failedSeams.lines).toEqual(baseline.lines);
+
+    const failedClock = await harness("fast", true, { failingClock: true });
+    expect(failedClock.outcome.exitCode).toBe(0);
+    expect(failedClock.spans).toEqual([]);
+    expect(failedClock.sampler).toEqual({ begin: 0, end: 0 });
+    expect(failedClock.lines).toHaveLength(11);
+  }, 30_000);
+});
+
+describe("GH-593 TC-17 real fast-tier off/on overhead and active-only sampling", () => {
+  test("the real declared ten-step fast tier runs off and on at one head with overhead below 1% of the enabled tier span", async () => {
+    mkdirSync(join(ROOT, "tmp/tmpdir"), { recursive: true });
+    const configRoot = mkdtempSync(join(ROOT, "tmp/tmpdir/gh593-tier-overhead-"));
+    try {
+      const headResult = spawnSync("git", ["rev-parse", "HEAD"], {
+        cwd: ROOT,
+        encoding: "utf8",
+      });
+      expect(headResult.status).toBe(0);
+      const headSha = (headResult.stdout ?? "").trim();
+      expect(headSha).toMatch(/^[0-9a-f]{40}$/u);
+
+      const parsedConfig = parseYaml(read(".jaiship/config.yaml")) as Record<string, unknown>;
+      const existingResources =
+        typeof parsedConfig.resources === "object" &&
+        parsedConfig.resources !== null &&
+        !Array.isArray(parsedConfig.resources)
+          ? (parsedConfig.resources as Record<string, unknown>)
+          : {};
+      const offConfigPath = join(configRoot, "off.yaml");
+      const onConfigPath = join(configRoot, "on.yaml");
+      writeFileSync(
+        offConfigPath,
+        stringifyYaml({ ...parsedConfig, resources: { ...existingResources, enabled: false } }),
+        "utf8",
+      );
+      writeFileSync(
+        onConfigPath,
+        stringifyYaml({ ...parsedConfig, resources: { ...existingResources, enabled: true } }),
+        "utf8",
+      );
+
+      const offOutcome = await runTier("fast", {
+        cwd: ROOT,
+        configPath: offConfigPath,
+        changeRef: "GH-593",
+        headSha,
+        stepOutput: "ignore",
+        write: () => undefined,
+        writeError: () => undefined,
+      });
+      expect(offOutcome.exitCode).toBe(0);
+      expect(offOutcome.steps.map((step) => step.identifier)).toEqual([...FAST_TIER_STEP_IDS]);
+
+      const records: {
+        readonly schemaVersion: string;
+        readonly kind?: string;
+        readonly startedAtMs?: number;
+        readonly endedAtMs?: number;
+      }[] = [];
+      const onOutcome = await runTier("fast", {
+        cwd: ROOT,
+        configPath: onConfigPath,
+        changeRef: "GH-593",
+        headSha,
+        sink: (record) => {
+          records.push(record as (typeof records)[number]);
+        },
+        stepOutput: "ignore",
+        write: () => undefined,
+        writeError: () => undefined,
+      });
+      expect(onOutcome.exitCode).toBe(0);
+      expect(onOutcome.steps.map((step) => step.identifier)).toEqual([...FAST_TIER_STEP_IDS]);
+
+      const gateSpan = records.find(
+        (record) => record.schemaVersion === "delivery.resource.span.v1" && record.kind === "gate",
+      );
+      expect(gateSpan).toBeDefined();
+      if (gateSpan === undefined) return;
+      expect(Number.isFinite(gateSpan.startedAtMs)).toBe(true);
+      expect(Number.isFinite(gateSpan.endedAtMs)).toBe(true);
+      const spanWallMs = (gateSpan.endedAtMs ?? 0) - (gateSpan.startedAtMs ?? 0);
+      expect(spanWallMs).toBeGreaterThan(0);
+      const overheadMs = Math.max(0, onOutcome.totalMs - offOutcome.totalMs);
+      const ratio = overheadMs / spanWallMs;
+      expect(ratio).toBeLessThan(0.01);
+    } finally {
+      rmSync(configRoot, { recursive: true, force: true });
+    }
+  }, 600_000);
 });

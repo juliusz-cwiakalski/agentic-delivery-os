@@ -961,10 +961,14 @@ export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> 
     ...pathIgnoreArguments(isolatedSuites),
     ...mainForwarded,
   ];
-  const childRunner = options.childRunner ?? defaultSpawnChild;
+  const baseChildRunner = options.childRunner ?? defaultSpawnChild;
+  let nextChildStepId = "main";
+  const childRunner: ChildRunner = (input) =>
+    runBatteryChild(gateResource, nextChildStepId, baseChildRunner, input);
   let mainChildCode = 0;
   if (!mainIsSkipped) {
-    const mainChild = await runBatteryChild(gateResource, "main", childRunner, {
+    nextChildStepId = "main";
+    const mainChild = await childRunner({
       arguments: childArguments,
       timingPath: TIMING_PATH_RELATIVE,
       root,
@@ -1000,7 +1004,8 @@ export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> 
       ...timingArguments,
       ...isolatedSuites,
     ];
-    const isolatedChild = await runBatteryChild(gateResource, "isolated", childRunner, {
+    nextChildStepId = "isolated";
+    const isolatedChild = await childRunner({
       arguments: isolatedChildArguments,
       timingPath: TIMING_PATH_RELATIVE,
       root,
@@ -1031,7 +1036,8 @@ export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> 
     ...timingArguments,
     ...WALL_CLOCK_BUDGET_SUITES,
   ];
-  const finalChild = await runBatteryChild(gateResource, "final", childRunner, {
+  nextChildStepId = "final";
+  const finalChild = await childRunner({
     arguments: finalChildArguments,
     timingPath: TIMING_PATH_RELATIVE,
     root,
@@ -1629,8 +1635,12 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
   const ensureDirectory = options.ensureDirectory ?? defaultEnsureDirectory;
   const writeTimingText = options.writeTimingText ?? defaultWriteTimingText;
   const readTimingText = options.readTimingText ?? defaultReadTimingText;
-  const childRunner = options.childRunner ?? defaultSpawnChild;
+  const baseChildRunner = options.childRunner ?? defaultSpawnChild;
   const invocations: string[][] = [];
+  let activeGateResource: ActiveBatteryResource | undefined;
+  let nextChildStepId = "changed";
+  const childRunner: ChildRunner = (input) =>
+    runBatteryChild(activeGateResource, nextChildStepId, baseChildRunner, input);
   const preparedResource = prepareBatteryResource(options, "battery");
   if (!preparedResource.ok) {
     writeDiagnostic(preparedResource.diagnostic);
@@ -1665,6 +1675,7 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
       return { exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, executed: [], remainder: [], invocations };
     }
     const gateResource = startBatteryGate(preparedResource.prepared);
+    activeGateResource = gateResource;
     const timingArguments = [`${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`, TIMING_FLAGS[1]];
     const childArguments = [
       "test",
@@ -1673,7 +1684,8 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
       ...pathIgnoreArguments(isolatedSuites),
     ];
     invocations.push([...childArguments]);
-    const mainChild = await runBatteryChild(gateResource, "main", childRunner, {
+    nextChildStepId = "main";
+    const mainChild = await childRunner({
       arguments: childArguments,
       timingPath: TIMING_PATH_RELATIVE,
       root,
@@ -1701,7 +1713,8 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
         ...isolatedSuites,
       ];
       invocations.push([...isolatedChildArguments]);
-      const isolatedChild = await runBatteryChild(gateResource, "isolated", childRunner, {
+      nextChildStepId = "isolated";
+      const isolatedChild = await childRunner({
         arguments: isolatedChildArguments,
         timingPath: TIMING_PATH_RELATIVE,
         root,
@@ -1733,7 +1746,8 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
       ...WALL_CLOCK_BUDGET_SUITES,
     ];
     invocations.push([...finalChildArguments]);
-    const finalChild = await runBatteryChild(gateResource, "final", childRunner, {
+    nextChildStepId = "final";
+    const finalChild = await childRunner({
       arguments: finalChildArguments,
       timingPath: TIMING_PATH_RELATIVE,
       root,
@@ -1784,6 +1798,7 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
     return { exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, executed: [], remainder: [], invocations };
   }
   const gateResource = startBatteryGate(preparedResource.prepared);
+  activeGateResource = gateResource;
   const stepOneArguments = [
     "test",
     ...parallelArguments,
@@ -1793,7 +1808,8 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
     ...pathIgnoreArguments(isolatedSuites),
   ];
   invocations.push([...stepOneArguments]);
-  const stepOne = await runBatteryChild(gateResource, "changed", childRunner, {
+  nextChildStepId = "changed";
+  const stepOne = await childRunner({
     arguments: stepOneArguments,
     timingPath: AFFECTED_TIMING_PATH_RELATIVE,
     root,
@@ -1861,7 +1877,8 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
       ...regularRemainder,
     ];
     invocations.push([...stepTwoArguments]);
-    const stepTwo = await runBatteryChild(gateResource, "remainder", childRunner, {
+    nextChildStepId = "remainder";
+    const stepTwo = await childRunner({
       arguments: stepTwoArguments,
       timingPath: AFFECTED_TIMING_PATH_RELATIVE,
       root,
@@ -1898,7 +1915,8 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
       ...isolatedRemainder,
     ];
     invocations.push([...isolatedArguments]);
-    const isolatedChild = await runBatteryChild(gateResource, "isolated", childRunner, {
+    nextChildStepId = "isolated";
+    const isolatedChild = await childRunner({
       arguments: isolatedArguments,
       timingPath: AFFECTED_TIMING_PATH_RELATIVE,
       root,
@@ -1926,7 +1944,8 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
     }
     const finalArguments = ["test", "--max-concurrency=1", ...budgetRemainder];
     invocations.push([...finalArguments]);
-    const finalChild = await runBatteryChild(gateResource, "final", childRunner, {
+    nextChildStepId = "final";
+    const finalChild = await childRunner({
       arguments: finalArguments,
       timingPath: AFFECTED_TIMING_PATH_RELATIVE,
       root,

@@ -25,12 +25,16 @@ import type {
 import { createVerifyGatesBatteryGuard } from "../../packages/cli/src/production";
 import {
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
-  type CapsuleEvent,
   CAPSULE_PAYLOAD_FIELDS,
+  type CapsuleEvent,
   type CapsuleProducerPort,
   type CapsuleProducerRequest,
+  FAST_TIER_STEP_IDS,
+  GATE_CHAIN_STEP_IDS,
+  type ProductTreeEntry,
   QUALITY_GATES_GATE_SET,
   QUALITY_GATES_TIMEOUT_MS,
+  type TreeReadPort,
   VERIFY_GATES_BATTERY_DIRECTORY,
   VERIFY_GATES_BATTERY_GUARD_SCHEMA,
   VERIFY_GATES_BATTERY_STALE_MS,
@@ -45,6 +49,7 @@ import {
   recordedGateOutcomeOf,
   verifyGatesUnknownIdentity,
 } from "../../packages/core/src/domain/index";
+import { type GateRunPorts, runGateRun } from "../../packages/core/src/index";
 import { API_MEMBER } from "../fixtures/cross-repository/constants";
 import {
   declaredMember,
@@ -2349,4 +2354,257 @@ describe("GH-597 TC-01 real-filesystem marker lifecycle and fail-closed states",
       temp.dispose();
     }
   });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-593 TC-04 gate and declared-step spans for verify gates, gate-run and   */
+/* quality-gates.                                                             */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-593 TC-04 gate paths record bounded gate and child spans with no raw argv", () => {
+  const HEAD_SHA = "e".repeat(40);
+  const BASE_SHA = "f".repeat(40);
+  const FORBIDDEN_KEY =
+    /^(?:pid|argv|args|command|env|environment|prompt|transcript|diff|credential|credentials)$/u;
+  type CollectedSpan = {
+    readonly schemaVersion: string;
+    readonly spanId: string;
+    readonly kind: string;
+    readonly changeRef: string;
+    readonly gateId?: string;
+    readonly headSha?: string;
+    readonly tier?: string;
+    readonly parentSpanId?: string;
+    readonly stepId?: string;
+    readonly startedAtMs: number;
+    readonly endedAtMs?: number;
+    readonly status: string;
+  };
+  const recorderHarness = (options: { readonly failing?: boolean } = {}) => {
+    const spans: CollectedSpan[] = [];
+    let tick = 1000;
+    return {
+      spans,
+      recorder: {
+        record: (span: CollectedSpan) => {
+          if (options.failing) throw new Error("resource sink failed");
+          if (span.schemaVersion === "delivery.resource.span.v1") spans.push(span);
+        },
+        nowMs: () => {
+          if (options.failing) throw new Error("resource clock failed");
+          tick += 5;
+          return tick;
+        },
+      },
+    };
+  };
+  const expectBounded = (
+    spans: readonly CollectedSpan[],
+    gateId: string,
+    stepIds: readonly string[],
+  ) => {
+    const gate = spans.find((span) => span.kind === "gate");
+    expect(gate).toBeDefined();
+    if (gate === undefined) return;
+    expect(gate).toMatchObject({
+      schemaVersion: "delivery.resource.span.v1",
+      kind: "gate",
+      gateId,
+      status: "closed",
+    });
+    expect(typeof gate.changeRef).toBe("string");
+    expect(gate.changeRef.length).toBeGreaterThan(0);
+    expect(Number.isFinite(gate.startedAtMs)).toBe(true);
+    expect(gate.endedAtMs).toBeGreaterThanOrEqual(gate.startedAtMs);
+    const children = spans.filter((span) => span.kind === "gate-step");
+    expect(children).toHaveLength(stepIds.length);
+    expect(children.map((child) => child.stepId)).toEqual([...stepIds]);
+    for (const child of children) {
+      expect(child).toMatchObject({
+        kind: "gate-step",
+        gateId,
+        parentSpanId: gate.spanId,
+        status: "closed",
+      });
+      expect(child.changeRef).toBe(gate.changeRef);
+      expect(Number.isFinite(child.startedAtMs)).toBe(true);
+      expect(child.endedAtMs).toBeGreaterThanOrEqual(child.startedAtMs);
+      expect(Object.keys(child).some((key) => FORBIDDEN_KEY.test(key))).toBe(false);
+    }
+    const serialized = JSON.stringify(spans);
+    expect(serialized).not.toContain('"argv"');
+    expect(serialized).not.toContain('"pid"');
+    expect(serialized).not.toContain('"prompt"');
+    expect(serialized).not.toContain("pnpm");
+    expect(serialized).not.toContain("bun run check");
+  };
+
+  test("verify gates merge path records one gate span and a child per declared battery entry", async () => {
+    const { spans, recorder } = recorderHarness();
+    const base = combinedRuntime();
+    const gateSet = base.gates?.readGateSet();
+    expect(gateSet?.ok).toBe(true);
+    const declaredStepIds =
+      gateSet?.ok === true ? gateSet.value.batteryEntries.map((entry) => entry.id) : [];
+    expect(declaredStepIds.length).toBeGreaterThan(0);
+    const result = await runVerify(withGateOverrides({ resourceRecorder: recorder }, base), [
+      "gates",
+      "GH-178",
+    ]);
+    expect(result.exitCode).toBe(0);
+    expectBounded(spans, "verify-gates", declaredStepIds);
+    const gate = spans.find((span) => span.kind === "gate");
+    expect(gate?.changeRef).toBe("GH-178");
+    expect((gate?.headSha ?? "").length).toBeGreaterThan(0);
+  }, 30_000);
+
+  test("gate-run records one gate span plus a closed child per declared fast step", async () => {
+    const { spans, recorder } = recorderHarness();
+    const folder = "doc/changes/2026-12/2026-12-22--GH-593--opt-in-resource-accounting";
+    const treeEntry = (path: string): ProductTreeEntry => ({
+      path,
+      mode: "100644",
+      type: "blob",
+      blobSha: "d".repeat(40),
+    });
+    const treeEntries = [
+      treeEntry(`${folder}/chg-GH-593-contract.yaml`),
+      treeEntry("package.json"),
+    ];
+    const tree: TreeReadPort = {
+      readTree: async () => ({ ok: true, entries: treeEntries, truncated: false }),
+    };
+    const spawned: string[][] = [];
+    const ports: GateRunPorts = {
+      readHead: () => HEAD_SHA,
+      readMergeBase: () => BASE_SHA,
+      readTree: tree,
+      readToolchainPins: () => ({
+        bunVersion: "1.4.4",
+        packageManager: "pnpm@10.18.3",
+        lockfileSha: "c".repeat(64),
+      }),
+      readDirtyPaths: () => [],
+      readRecordedOutcomes: () => [],
+      readTiers: () => ({ fast: [...FAST_TIER_STEP_IDS], full: [...GATE_CHAIN_STEP_IDS] }),
+      readEvidencePaths: () => [],
+      isCommittedDirectory: () => true,
+      changeFolderOf: () => folder,
+      appendOutcome: {
+        append: (request) => ({
+          ok: true,
+          appended: true,
+          sequence: 1,
+          eventKey: request.eventKey,
+        }),
+      },
+      spawnStep: (argv) => {
+        spawned.push([...argv]);
+        return { exitCode: 0 };
+      },
+      resourceRecorder: recorder,
+    };
+    const result = await runGateRun(
+      { changeRef: "GH-593", tier: "fast", headSha: HEAD_SHA },
+      ports,
+    );
+    expect(result.ok).toBe(true);
+    expect(spawned).toHaveLength(FAST_TIER_STEP_IDS.length);
+    expectBounded(spans, "gate-run", [...FAST_TIER_STEP_IDS]);
+    const gate = spans.find((span) => span.kind === "gate");
+    expect(gate).toMatchObject({
+      gateId: "gate-run",
+      changeRef: "GH-593",
+      headSha: HEAD_SHA,
+      tier: "fast",
+    });
+  }, 30_000);
+
+  test("quality-gates records one gate span plus a child per finished declared step", async () => {
+    const { spans, recorder } = recorderHarness();
+    const runtime = withGateOverrides({
+      resourceRecorder: recorder,
+      qualityGates: {
+        readAggregateCommand: () => ({
+          ok: true as const,
+          file: "bun",
+          args: ["run", "check"],
+          cwd: ".",
+          steps: ["lint", "typecheck"],
+        }),
+        runAggregate: async () => ({
+          stdout: "",
+          stderr: "",
+          status: 0,
+          timedOut: false,
+          finishedSteps: [
+            { step: "lint", verdict: "pass" as const },
+            { step: "typecheck", verdict: "pass" as const },
+          ],
+        }),
+        readLocalSuites: () => ["tests"],
+        readHeadSha: async () => HEAD_SHA,
+      },
+    });
+    const result = await runVerify(runtime, ["gates", "GH-438", "--quality-gates"]);
+    expect(result.exitCode).toBe(0);
+    expectBounded(spans, "quality-gates", ["lint", "typecheck"]);
+    const gate = spans.find((span) => span.kind === "gate");
+    expect(gate).toMatchObject({
+      gateId: "quality-gates",
+      changeRef: "GH-438",
+      headSha: HEAD_SHA,
+    });
+  }, 30_000);
+
+  test("throwing recorder and clock seams never change merge or quality-gate outcomes", async () => {
+    const baselineMerge = await runVerify(combinedRuntime(), ["gates", "GH-178"]);
+    const failingMergeRecorder = recorderHarness({ failing: true });
+    const failedMerge = await runVerify(
+      withGateOverrides({ resourceRecorder: failingMergeRecorder.recorder }),
+      ["gates", "GH-178"],
+    );
+    expect(failedMerge.exitCode).toBe(baselineMerge.exitCode);
+    expect(failedMerge.stdout).toBe(baselineMerge.stdout);
+    expect(failingMergeRecorder.spans).toEqual([]);
+
+    const qualityFor = (
+      recorder: ReturnType<typeof recorderHarness>["recorder"] | undefined,
+    ): VerifyCommandRuntime =>
+      withGateOverrides({
+        ...(recorder === undefined ? {} : { resourceRecorder: recorder }),
+        qualityGates: {
+          readAggregateCommand: () => ({
+            ok: true as const,
+            file: "bun",
+            args: ["run", "check"],
+            cwd: ".",
+            steps: ["lint"],
+          }),
+          runAggregate: async () => ({
+            stdout: "",
+            stderr: "",
+            status: 0,
+            timedOut: false,
+            finishedSteps: [{ step: "lint", verdict: "pass" as const }],
+          }),
+          readLocalSuites: () => ["tests"],
+          readHeadSha: async () => HEAD_SHA,
+        },
+      });
+    const baselineQuality = await runVerify(qualityFor(undefined), [
+      "gates",
+      "GH-438",
+      "--quality-gates",
+    ]);
+    const failingQuality = recorderHarness({ failing: true });
+    const failedQuality = await runVerify(qualityFor(failingQuality.recorder), [
+      "gates",
+      "GH-438",
+      "--quality-gates",
+    ]);
+    expect(failedQuality.exitCode).toBe(baselineQuality.exitCode);
+    expect(failedQuality.stdout).toBe(baselineQuality.stdout);
+    expect(failingQuality.spans).toEqual([]);
+  }, 30_000);
 });
