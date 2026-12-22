@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-604"
-revision: 5
-generatedBy: "contract revise@0.1.0"
+revision: 6
+generatedBy: "contract set@0.1.0"
 title: "Add implementation-parametrised store conformance suite and state test classification"
 kind: "feature"
 changeType: "test"
@@ -148,7 +148,7 @@ work:
   phases:
     - id: "PH-01"
       title: "Add store conformance suite and fixtures"
-      goal: "Create the implementation registry, store-observable harness, named port and composed semantics cases, guard fixture and tests/behaviour/store-conformance.test.ts for AC-01 through AC-07: fixtures seed only through the store port with an AST write guard and planted ledger-write negative control, observables project away paths/digests, named composed cases cover prefix order, keyed last-store-wins, empty-store probe, tolerant unreadable reporting, evidence atSeq/recordCount single versus composed and unknown-kind placement/refusal, and every case runs for every STORE_IMPLEMENTATIONS entry under a label naming implementation and case."
+      goal: "Create the implementation registry, store-observable harness, named port and composed semantics cases, guard fixture and tests/behaviour/store-conformance.test.ts for AC-01 through AC-07: fixtures seed only through the store port with an AST write guard and planted ledger-write negative control, observables project away paths/digests, named composed cases cover prefix order, keyed last-store-wins, empty-store probe, tolerant unreadable reporting, evidence atSeq/recordCount single versus composed and unknown-kind placement/refusal, and every case runs for every STORE_IMPLEMENTATIONS entry under a label naming implementation and case, and the compile-time type-test tests/types/store-conformance-observable.type-test.ts enforces StoreObservable's allowed field set."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06", "AC-07"]
       paths:
         - {path: "tests/fixtures/state/store-implementations.ts", edit: "add"}
@@ -156,17 +156,18 @@ work:
         - {path: "tests/fixtures/state/store-conformance-cases.ts", edit: "add"}
         - {path: "tests/fixtures/state/store-conformance-guard-fixture.ts", edit: "add"}
         - {path: "tests/behaviour/store-conformance.test.ts", edit: "add"}
+        - {path: "tests/types/store-conformance-observable.type-test.ts", edit: "add"}
       steps:
         - id: "PH-01-S01"
-          action: "Author tests/fixtures/state/store-implementations.ts (edit add) per DEC-05: export STORE_IMPLEMENTATIONS with stable unique name and factory opening a StateStorePort over the composed file store using createStateStore/identity/options; the delivered entry is file-store and jsonl/sqlite stay read strategies of that same ledger implementation, not separate entries; keep the module importable without side effects so the suite, CI wiring test and future engines share one registry; add no production code or hook and edit no existing file."
-          verify: [{gate: "ts-typecheck"}, {cite: "cmd-state-imports"}]
+          action: "Author tests/fixtures/state/store-implementations.ts (edit add) per DEC-05: export STORE_IMPLEMENTATIONS with stable unique name and factory opening a StateStorePort over the composed file store via createStateStore(identity, { driver: \"jsonl\", edge: createNodeStateEdge() }); the delivered entry is file-store with driver jsonl and jsonl/sqlite stay read strategies of that same ledger implementation, not separate entries; keep the module importable without side effects so the suite, CI wiring test and future engines share one registry; add no production code or hook and edit no existing file."
+          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-state-imports"}]
         - id: "PH-01-S02"
-          action: "Author tests/fixtures/state/store-conformance-harness.ts, store-conformance-cases.ts and store-conformance-guard-fixture.ts (edit add) per DEC-02, DEC-03 and DEC-04: define StoreObservable without path/root/digest/checksum and projection helpers that drop storePath, report paths, cleanedTemporaries, checksum and error location; implement temp-root generation/teardown with mkdtempSync/rmSync and port-only seeding via acquireFence/append/releaseFence or appendBatch; define named port and composed cases for prefix order (group, GH-10, GH-20 written GH-20 first), keyed last-store-wins, empty and populated probe, malformed GH-20 header edge fault unreadable reporting, evidence atSeq single versus composed and unknown.contract.kind group placement/refusal; export planted negative-control source constant; write no ledger/header/archive/index/fence path directly."
-          verify: [{gate: "ts-typecheck"}, {cite: "cmd-state-composition"}]
+          action: "Author tests/fixtures/state/store-conformance-harness.ts, store-conformance-cases.ts and store-conformance-guard-fixture.ts (edit add) per DEC-02, DEC-03 and DEC-04: define StoreObservable without path/root/digest/checksum and projection helpers that drop storePath, report paths, cleanedTemporaries, checksum and error location; implement temp-root generation/teardown with mkdtempSync/rmSync and port-only seeding via acquireFence/append/releaseFence or appendBatch; define named port and composed cases for prefix order (group, GH-10, GH-20 written GH-20 first), keyed last-store-wins, empty root probe and populated probe on jsonl (recordCount 3, atSeq {group:1, GH-10:1, GH-20:1}, verification []), malformed GH-20 header edge fault reporting, evidence atSeq single versus composed and unknown.contract.kind group placement from an empty group shard (atSeq.group 0->1) or refusal; export planted negative-control source constant; write no ledger/header/archive/index/fence path directly."
+          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-state-composition"}]
         - id: "PH-01-S03"
-          action: "Author tests/behaviour/store-conformance.test.ts (edit add) per DEC-02..DEC-05: loop every named case over STORE_IMPLEMENTATIONS with test label '<implementation name>: <case name>' and assert registry/label contract; add the observable key/absence assertion, the fixture AST guard with planted ledger-write negative control allowing only mkdtempSync/rmSync, and no direct file write; run the new suite inline and record its pass count and duration, then run the cited base-green commands and ts-typecheck; do not edit any existing test, production or doc file."
-          verify: [{cite: "cmd-state-conformance"}, {cite: "cmd-state-composition"}, {gate: "ts-typecheck"}]
-      verify: [{cite: "cmd-state-conformance"}, {cite: "cmd-state-composition"}, {cite: "cmd-state-imports"}, {gate: "ts-typecheck"}]
+          action: "Author tests/behaviour/store-conformance.test.ts and tests/types/store-conformance-observable.type-test.ts (edit add) per DEC-02..DEC-05: loop every named case over STORE_IMPLEMENTATIONS with test label '<implementation name>: <case name>' and assert registry/label contract; add the observable key/absence assertion, the fixture AST guard with planted ledger-write negative control allowing only mkdtempSync/rmSync, and no direct file write; add the type-test with a valid StoreObservable assignment, @ts-expect-error rejections for path, storePath, root, digest and checksum and exact-keyof assertion; run the new suite inline and record pass count and duration, then run cmd-state-conformance, cmd-state-composition, cmd-state-imports and cmd-typecheck so the type-test compiles; do not edit any existing test, production or doc file."
+          verify: [{cite: "cmd-state-conformance"}, {cite: "cmd-state-composition"}, {cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-state-conformance"}, {cite: "cmd-state-composition"}, {cite: "cmd-state-imports"}, {cite: "cmd-typecheck"}]
       dependsOn: []
       handover:
         required: false
@@ -181,11 +182,11 @@ work:
       steps:
         - id: "PH-02-S01"
           action: "Edit .github/workflows/ci.yml per DEC-05: in the ts-test job add before the final run: pnpm test step a named step 'Store conformance suite (implementations: file-store)' with run 'bun test --timeout 30000 tests/behaviour/store-conformance.test.ts'; keep the step name equal to the registry names in order so every implementation is named; keep --timeout before tests/ so the existing parity-gate-wiring assertion forbidding /bun test\\s+tests\\// stays green; add no job, trigger, permission, continue-on-error or bypass and never change pnpm test."
-          verify: [{cite: "cmd-ci-fast"}, {gate: "ts-typecheck"}]
+          verify: [{cite: "cmd-ci-fast"}, {cite: "cmd-typecheck"}]
         - id: "PH-02-S02"
           action: "Author tests/structure/store-conformance-ci.test.ts (edit add) per DEC-05: parse .github/workflows/ci.yml with yaml, read STORE_IMPLEMENTATIONS names, assert the ts-test job has a named step before pnpm test whose name contains every registered implementation name and whose run command invokes tests/behaviour/store-conformance.test.ts via bun test with --timeout; assert job count/triggers/permissions unchanged through existing base-green ci-wiring and topology pin commands; include a pure negative control where a mutated step name omits a registered name fails; run the new test inline and record pass count."
-          verify: [{cite: "cmd-ci-fast"}, {gate: "ts-typecheck"}]
-      verify: [{cite: "cmd-ci-fast"}, {gate: "ts-typecheck"}]
+          verify: [{cite: "cmd-ci-fast"}, {cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-ci-fast"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
@@ -200,11 +201,11 @@ work:
       steps:
         - id: "PH-03-S01"
           action: "Author tests/fixtures/state/store-test-classification.json (edit add) per DEC-06: list sorted entries {path, class: contract|file-only, reason?} under schemaVersion delivery.state.test-classification.v1 for every store-using tests/**/*.test.ts found by the content rule including the 422 base files plus the new tests/behaviour/store-conformance.test.ts and tests/structure/store-conformance-ci.test.ts as contract; classify tests/behaviour/state-conformance.test.ts and raw layout/helper tests as file-only with short reasons; change no existing test file body and keep the new classification test itself out when it is not store-using."
-          verify: [{cite: "cmd-state-conformance"}, {gate: "ts-typecheck"}]
+          verify: [{cite: "cmd-state-conformance"}, {cite: "cmd-typecheck"}]
         - id: "PH-03-S02"
           action: "Author tests/structure/store-test-classification.test.ts (edit add) per DEC-06: parse every tests/**/*.test.ts with the TypeScript AST and mark store-using by import resolution to packages/core/src/state/**, @delivery-os/core/state or tests/fixtures/state/**, raw layout helper identifiers or node:fs/edge calls with ledger/header/index/archive/split/fence layout literals; classify file-only when raw store bytes/layout/paths/digests/permissions/quarantine/salvage or raw helpers are used with file-only precedence, otherwise contract; fail on any unlisted store-using file or stale/non-store list entry and assert the completed-tree scan finds 424 store-using files (measured base 422 with 350 non-prefixed and 9 state-prefixed non-store excluded, plus the two new contract test files); add negative controls for synthetic non-state-prefixed store-using and state-prefixed non-store sources; run inline and record pass count."
-          verify: [{cite: "cmd-state-imports"}, {cite: "cmd-state-conformance"}, {gate: "ts-typecheck"}]
-      verify: [{cite: "cmd-state-imports"}, {cite: "cmd-state-conformance"}, {gate: "ts-typecheck"}]
+          verify: [{cite: "cmd-state-imports"}, {cite: "cmd-state-conformance"}, {cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-state-imports"}, {cite: "cmd-state-conformance"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-02"]
       handover:
         required: false
@@ -221,11 +222,11 @@ work:
       steps:
         - id: "PH-04-S01"
           action: "Reconcile the three docs per DEC-07: state tests/behaviour/store-conformance.test.ts runs named port and composed cases over STORE_IMPLEMENTATIONS with delivered file-store while jsonl/sqlite remain read/index strategies of the same ledger and state-conformance.test.ts remains driver-parity; describe named composed cases (prefix order group then canonical refs, keyed last-store-wins, empty-store probe, tolerant unreadable report, evidence atSeq/recordCount single versus composed, unknown-kind group placement/refusal), classification list tests/fixtures/state/store-test-classification.json and enforcing test, and the ts-test named store conformance step; preserve all frozen phrases (63 delivered/15 change/46 group, 64, GH594 probe/memo/atSeq, engine-first and identity tokens) and remove any implication state-conformance.test.ts is the implementation suite."
-          verify: [{cite: "cmd-doc"}, {gate: "ts-typecheck"}]
+          verify: [{cite: "cmd-doc"}, {cite: "cmd-typecheck"}]
         - id: "PH-04-S02"
           action: "Update tests/checks/doc-conformance.test.ts per DEC-07 for TC-10: add GH-604 assertions that the three pages name tests/behaviour/store-conformance.test.ts, STORE_IMPLEMENTATIONS, file-store beside jsonl/sqlite read strategies, the named composed semantics (prefix order, keyed last-store-wins, empty-store probe, unreadable report, atSeq/recordCount, unknown-kind placement/refusal), tests/fixtures/state/store-test-classification.json, tests/structure/store-test-classification.test.ts and the ts-test named step, while state-conformance.test.ts stays described as driver-parity; run cmd-doc including doc-conformance, state-shard current truth and engine-first inline and record pass count; do not assert the changeset yet."
-          verify: [{cite: "cmd-doc"}, {gate: "ts-typecheck"}]
-      verify: [{cite: "cmd-doc"}, {gate: "ts-typecheck"}]
+          verify: [{cite: "cmd-doc"}, {cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-doc"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-03"]
       handover:
         required: false
@@ -241,11 +242,11 @@ work:
       steps:
         - id: "PH-05-S01"
           action: "Add .changeset/gh-604-store-conformance-suite-minor.md (edit add) per DEC-07: front matter declares exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body summarising the store conformance suite, classification list/test and CI step; confirm tests/structure/changeset-additivity.test.ts and the changeset precheck are satisfied; measure the new suite duration and record any increase in the PR description if the battery budget is exceeded; confirm the change folder's existing state tests are untouched and no production/schema/stored-data/compat path changed."
-          verify: [{cite: "cmd-changeset"}, {gate: "ts-typecheck"}]
+          verify: [{cite: "cmd-changeset"}, {cite: "cmd-typecheck"}]
         - id: "PH-05-S02"
-          action: "Add the GH-604 changeset shape assertion to tests/checks/doc-conformance.test.ts per DEC-07 for TC-11: assert .changeset/gh-604-store-conformance-suite-minor.md exists with exactly the five fixed-group packages at minor, @delivery-os/testkit absent and non-empty body; run cmd-changeset, cmd-doc, cmd-scope, cmd-state-composition and ts-typecheck inline, confirm the cmd-scope path list stays inside declared change paths and shows no production, schema, stored-data or compatibility change, confirm the docs remain reconciled with the implemented suite and no doc drift via cmd-doc, confirm fixtures are generated temp-only, then run the aggregate ts-aggregate gate last and record its verdict."
-          verify: [{cite: "cmd-changeset"}, {cite: "cmd-doc"}, {cite: "cmd-scope"}, {cite: "cmd-state-composition"}, {gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
-      verify: [{cite: "cmd-changeset"}, {cite: "cmd-doc"}, {cite: "cmd-scope"}, {cite: "cmd-state-composition"}, {gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
+          action: "Add the GH-604 changeset shape assertion to tests/checks/doc-conformance.test.ts per DEC-07 for TC-11: assert .changeset/gh-604-store-conformance-suite-minor.md exists with exactly the five fixed-group packages at minor, @delivery-os/testkit absent and non-empty body; run cmd-changeset, cmd-doc, cmd-scope, cmd-state-composition and cmd-typecheck inline, confirm the cmd-scope path list stays inside declared change paths and shows no production, schema, stored-data or compatibility change, confirm the docs remain reconciled with the implemented suite and no doc drift via cmd-doc, confirm fixtures are generated temp-only, then run the aggregate ts-aggregate gate last and record its verdict."
+          verify: [{cite: "cmd-changeset"}, {cite: "cmd-doc"}, {cite: "cmd-scope"}, {cite: "cmd-state-composition"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
+      verify: [{cite: "cmd-changeset"}, {cite: "cmd-doc"}, {cite: "cmd-scope"}, {cite: "cmd-state-composition"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-04"]
       handover:
         required: false
@@ -258,6 +259,7 @@ work:
     - {name: "cmd-doc", spec: {argv: ["bun", "test", "--timeout", "30000", "tests/checks/doc-conformance.test.ts", "tests/checks/state-shard-spec-current-truth.test.ts", "tests/checks/engine-first-doc-reconciliation.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-changeset", spec: {argv: ["bun", "test", "--timeout", "30000", "tests/structure/changeset-additivity.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-scope", spec: {argv: ["git", "diff", "--name-only", "origin/main-tools...HEAD"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
   active: ["environment-bound", "irreversible"]
   removed: []
