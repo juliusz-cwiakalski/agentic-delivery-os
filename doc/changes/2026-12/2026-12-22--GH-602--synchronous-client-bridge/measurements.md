@@ -41,7 +41,7 @@ documentation reconciliation.
 - **Documentation reconciliation (PH-02):** this discovery changes no production
   behaviour; `doc/spec/features/feature-state-layer.md` and
   `doc/spec/features/feature-resident-daemon.md` need no edit. PH-02 (`doc-syncer`)
-  confirms that reconciliation.
+  confirms that reconciliation in section 8 below.
 
 ### Host and environment (H0)
 
@@ -369,3 +369,103 @@ Raw logs are git-ignored under `<worktree>/tmp/tmpdir/gh602-logs/`:
 All recorded commands exited 0 except the expected restricted-PATH `command -v`
 lookups (`bun` and `node` exit 127) and the expected failed runtime datagram
 attempt recorded inside the probe output.
+
+## 8. PH-02 documentation reconciliation and scope confirmation (AC-06, PROOF-06)
+
+**Executor:** `doc-syncer`, phase PH-02. This phase writes only this section of
+`measurements.md`; no production file, pm-notes or other artifact is edited.
+
+### 8.1 Current-truth document reconciliation
+
+Read in full against the GH-602 discovery findings:
+
+- `doc/spec/features/feature-state-layer.md` — describes the delivered resident
+  state service: the `state.protocol.v1` hello carrying the client identity
+  (pid, process start instant, build id), per-connection monotone request ids,
+  the `state.service.unavailable` refusal, the synchronous client transport's
+  full two-frame reply flush before child exit, the O(1) offline file path and
+  one fallback warning line, the single-instance lock and the `0600`-in-`0700`
+  socket.
+- `doc/spec/features/feature-resident-daemon.md` — describes the resident state
+  service as a separate process of the same binary, its systemd unit rendering
+  (`Type=simple`, `KillMode=process`, `Restart=on-failure`), the lock-liveness
+  rule, the daemon-owned lifecycle, the `state.service.unavailable` refusal and
+  the offline fallback.
+
+**Conclusion: no current-truth `doc/spec` page needs an edit for this change
+(`goal.docs: none`).** This is a throwaway-prototype discovery with no
+production code, protocol, store port, composition-root or configuration
+change; the two spec pages describe the current delivered system and the
+prototype measurements neither add nor alter a current-truth behaviour. The
+recommendation and its caveats (candidate 1 as recommended, status-read target
+met at p50 and missed at p95, light-command target missed at the compiled-binary
+entry floor, memory marginal against 60 MB, failure tests run in the Bun
+runtime) are discovery-report content in this change folder and are not
+specification. The notification-probe findings (runtime datagram socket fails
+`ERR_SOCKET_BAD_TYPE`, libc FFI delivers, `systemd-notify` is present) are
+exploratory evidence, not a delivered notification capability. Any follow-up
+documentation handoff (for example, recording a chosen startup-notification
+mechanism in the resident-daemon page if a future change delivers one) is
+proposed as a ticket only, never as a `doc/spec` edit in this change.
+
+### 8.2 Branch diff-scope confirmation
+
+Merge base against `origin/main-tools`: `ed770ebb55e406a1b2da2545330aaf5f40ec140b`
+(unchanged from intake). `git diff --name-only <merge-base>..HEAD` exited 0 and
+listed exactly nine paths, all inside
+`doc/changes/2026-12/2026-12-22--GH-602--synchronous-client-bridge/`:
+
+- declared change-folder artifacts: `bridge-prototypes.ts`,
+  `bridge-failure.test.ts`, `notify-probe.ts`, `measurements.md` (this PH-02
+  edit touches only `measurements.md`);
+- tool-written change files: `chg-GH-602-contract.yaml`,
+  `chg-GH-602-handovers.yaml`, `chg-GH-602-open-items.yaml`,
+  `chg-GH-602-pm-notes.yaml`, `events.jsonl`.
+
+No path outside the change folder changed. Confirmed: no production code,
+store port, `state.protocol.v1` protocol, production composition root, test,
+script, schema, prompt/definition, configuration, `.changeset/`, `dist/`
+artifact, compiled scratch artifact or read-only context file (`client.ts`,
+`transport.ts`, `state-service.ts`, `state.ts`, `state-shard.ts`,
+`error-table.ts`, `production.ts`, `entrypoint.ts`, `bin-launcher.ts`,
+`jaiship.ts`, `build-binary.ts`, or the three state-service behaviour tests)
+changed; compiled scratch binaries and logs remain uncommitted under the
+git-ignored `<worktree>/tmp/tmpdir/` scratch directories; no tracker ticket was
+created or updated.
+
+### 8.3 Scope and privacy statement confirmation
+
+Confirmed in this report:
+
+- **One lane, size S.**
+- **Local test daemon only; no credential or real record; no secret over the
+  wire.** All runs were local against a synthetic unix-stream test daemon with
+  a synthetic status body; no credential, real state record, secret or network
+  egress is used.
+- **Throwaway prototypes; compiled scratch artifacts uncommitted.**
+- **Every number names its method, run count and host** (host H0, with OS,
+  kernel, CPU, memory and Bun version stated; each table states method and run
+  count).
+- **Accessibility N/A. Compatibility and migration N/A** (nothing stored
+  changes). **Release and rollout N/A** (nothing is released).
+- **Privacy-safe placeholders** `<worktree>`, `<state-root>` and `<pid>`; no
+  absolute host path and no real record payload appears in the committed
+  artifacts or this report.
+- **Recommendation and caveats preserved:** candidate 1 recommended with the
+  0.30 s status-read and 0.15 s light-command target verdicts (p50 met / p95
+  not met; light-command not met at the entry floor; memory marginal) and the
+  honest fidelity caveats (failure tests under the Bun runtime, candidate 2
+  restricted-PATH condition, sampled versus reported RSS, throwaway framing).
+
+### 8.4 Verify slots recorded (this PH-02 batch, 2026-12-22, host H0)
+
+| Verify slot | Command | Result |
+|---|---|---|
+| `cmd-diff-scope` | `git diff --name-only ed770ebb55e406a1b2da2545330aaf5f40ec140b..HEAD` | exit 0; nine change-folder paths only (section 8.2) |
+| `cmd-doc-conformance` | `bun test tests/checks/doc-conformance.test.ts` | exit 0; 212 pass, 0 fail, 1183 expect() calls (bun test v1.4.4) |
+| `cmd-state-conformance` | `bun test tests/behaviour/state-conformance.test.ts` | exit 0; 5 pass, 0 fail, 31 expect() calls (bun test v1.4.4) |
+| `ts-typecheck` gate | `pnpm typecheck` | exit 0 (all six workspace packages and the two test tsconfigs) |
+
+`jaiship preflight GH-602` also reported `verdict=pass checks=8 misses=0` on
+this head. No current-truth document required a change; no residual
+documentation gap remains for this discovery.
