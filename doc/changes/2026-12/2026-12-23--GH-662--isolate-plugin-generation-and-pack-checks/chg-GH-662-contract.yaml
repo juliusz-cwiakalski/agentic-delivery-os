@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-662"
-revision: 7
-generatedBy: "contract revise@0.1.0"
+revision: 8
+generatedBy: "contract set@0.1.0"
 title: "Keep plugin generation and pack checks out of the live checkout during tests"
 kind: "fix"
 changeType: "fix"
@@ -199,7 +199,7 @@ work:
         nextInputs: []
       executor: "doc-syncer"
   commands:
-    - {name: "cmd-generator-current", spec: {argv: ["bun", "test", "tests/checks/contract-plugin-current.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-generator-current", spec: {argv: ["bun", "test", "tests/checks/contract-plugin-current.test.ts", "tests/checks/milestone-prompts.test.ts", "tests/checks/provider-policy-adoption-prompt-scan.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-exports-parity", spec: {argv: ["bun", "test", "tests/checks/exports-parity.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-live-readers", spec: {argv: ["bun", "test", "tests/checks/forbidden-literals.test.ts", "tests/checks/privacy-release.test.ts", "tests/checks/namespace-gate-binding.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-battery-wiring", spec: {argv: ["bun", "test", "tests/gate/battery-durations-run.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
