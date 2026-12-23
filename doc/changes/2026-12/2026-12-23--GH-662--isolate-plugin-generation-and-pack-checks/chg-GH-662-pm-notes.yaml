@@ -58,3 +58,9 @@ notes:
   - text: "Range lint gate at gates head 36c4392ba0f422505a137ab510be75e9b48e4a5e: VERDICT PASS — base main-tools merge-base 0f1d5eb117d6a19e317cb878535967d89beeeeb3, 77 commits in range, 0 offending commits, 0 distinct rules hit, mode none, commitlint binary node_modules/.bin/commitlint origin repository-local ref refs/remotes/origin/main-tools."
     type: info
     date: "2026-12-23"
+  - text: "Gates state attempt 1 at head f82a136e07f8bdb33b4436d7176e635632b35795: `jaiship verify gates GH-662 --quality-gates` exited 1 after 752.3s wall (gate elapsedMs=751404, bound 3600000 adaptive) with 0/8 gates fail: pre-steps pnpm lint, pnpm format:check, pnpm typecheck, changeset-precheck all passed; `pnpm test` failed (aggregate-check-failed, 2 failed of 17639 executed tests) and all 8 gates cascaded fail; additionally required obligation evidence retired stale (candidate/tree changed) for PROOF-01/02/04/05/06/07/08/09/11/13/14. Log tmp/run-logs-runner/2026-12-23/205454-gh662-quality-gates.log (summary-only, no failing test names). Diagnosis delegated to @fixer; obligation refresh needed at the fixed candidate head before re-running the battery."
+    type: info
+    date: "2026-12-23"
+  - text: "Retro: gates battery attempt 1 spent 752s and returned 0/8 without naming the 2 failing tests and with stale obligation evidence because the candidate head moved after the round-2 obligation runs; the summary-only gate log required a separate aggregate reproduction. Prevent recurrence: refresh required obligations at the final candidate head right before the gates battery and ensure the per-test failure identity is captured from the aggregate test output before/if the battery fails."
+    type: retro
+    date: "2026-12-23"
