@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-656"
-revision: 4
-generatedBy: "contract path-sync@0.1.0"
+revision: 5
+generatedBy: "contract revise@0.1.0"
 title: "Name the failing step and test on red quality-gates runs and keep partial diagnostics"
 kind: "feature"
 changeType: "feat"
@@ -181,7 +181,7 @@ work:
             - "tests/behaviour/verify-gates-lifecycle.test.ts"
           verify: [{cite: "cmd-gates-output"}, {cite: "cmd-gates-lifecycle"}]
         - id: "PH-02-S03"
-          action: "Extend tests/behaviour/verify-gates-persistence.test.ts with TC-02, TC-04 and TC-11 production-harness cases: multi-step timeout and throwing/terminated spawn runner leaving last completed checkpoint readable and never green with no pass gate.outcome; disk/output canary at the 2048-byte boundary using registeredSecrets; green-run success data.stderrTail redaction and multi-byte <=2048-byte cap using registeredSecrets; checkpoint write-failure/recordDiagnostics throw leaving verdict/exit/report unchanged; final passed/failed state; keep all existing GH-614/GH-517 persistence assertions green."
+          action: "Extend tests/behaviour/verify-gates-persistence.test.ts with TC-02, TC-04 and TC-11 production-harness cases: multi-step timeout and throwing/terminated spawn runner leaving last completed checkpoint readable and never green with no pass gate.outcome; disk/output canary at the 2048-byte boundary using registeredSecrets; green-run success data.stderrTail redaction and multi-byte <=2048-byte cap using registeredSecrets; checkpoint write-failure/recordDiagnostics throw leaving verdict/exit/report unchanged; final passed/failed state; keep all existing persistence assertions green."
           paths:
             - "tests/behaviour/verify-gates-persistence.test.ts"
             - "tests/fixtures/verify-gates/production-composition.ts"
@@ -196,10 +196,20 @@ work:
       goal: "Reconcile doc/spec/features/feature-verify-gates.md and doc/spec/features/feature-quality-gates-and-pr.md with the additive diagnostics contract, caps, redaction-before-write/emit, unsafe-path omission, evidence-only/unparseable behavior, atomic checkpoint schema, partial-never-green rule and JSON failure diagnostics carrying structured fields without tail fields while full redacted <=2048-byte tails live in the checkpoint and success data.stderrTail; add the GH-656 doc-conformance pin and reconcile both the GH-615 and GH-639 front-matter date pins while preserving all existing pins; add the five-package minor changeset; verify changeset, doc-conformance and aggregate release gate."
       criteria: ["AC-05", "AC-06"]
       paths:
+        - "doc/spec/features/feature-verify-gates.md"
+        - "doc/spec/features/feature-quality-gates-and-pr.md"
+        - "tests/checks/doc-conformance.test.ts"
+        - {path: ".changeset/gh-656-failing-step-diagnostics-minor.md", edit: "add"}
         - {path: "tests/structure/changeset-additivity.test.ts", access: "read"}
       steps:
         - id: "PH-03-S01"
-          action: "Add .changeset/gh-656-failing-step-diagnostics-minor.md with exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp, @delivery-os/opencode at minor, @delivery-os/testkit absent, non-empty body; update doc/spec/features/feature-verify-gates.md and doc/spec/features/feature-quality-gates-and-pr.md with GH-656 diagnostics, caps, redaction/unsafe-path, evidence-only/unparseable, checkpoint schema/atomic lifecycle, partial-never-green and structured-only JSON failure diagnostics (tails in checkpoint/success data) per DEC-07, plus GH-656 in related_changes and last_updated 2026-12-23; pin GH-656 in tests/checks/doc-conformance.test.ts for these and changeset shape, update the GH-639 front-matter/stale-date pin to 2026-12-23 on both pages, and the GH-615 GH615_FRONT_MATTER_PAGES row for feature-quality-gates-and-pr.md to 2026-12-23 keeping related_decisions TDR-0098, related_changes GH-615/GH-656, existing required phrases and TDR-0098 citations."
+          action: "Add .changeset/gh-656-failing-step-diagnostics-minor.md with exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp, @delivery-os/opencode at minor, @delivery-os/testkit absent, non-empty body; update doc/spec/features/feature-verify-gates.md and doc/spec/features/feature-quality-gates-and-pr.md with GH-656 diagnostics, caps, redaction/unsafe-path, evidence-only/unparseable, checkpoint schema/atomic lifecycle, partial-never-green and structured-only JSON failure diagnostics (tails in checkpoint/success data) per DEC-07, plus GH-656 in related_changes and last_updated 2026-12-23; pin GH-656 in tests/checks/doc-conformance.test.ts for these and changeset shape, update the existing front-matter/stale-date pin to 2026-12-23 on both pages, and the existing front-matter-pages row for feature-quality-gates-and-pr.md to 2026-12-23 keeping related_decisions TDR-0098, existing related_changes entries, existing required phrases and TDR-0098 citations."
+          paths:
+            - {path: ".changeset/gh-656-failing-step-diagnostics-minor.md", edit: "add"}
+            - "doc/spec/features/feature-verify-gates.md"
+            - "doc/spec/features/feature-quality-gates-and-pr.md"
+            - "tests/checks/doc-conformance.test.ts"
+            - {path: "tests/structure/changeset-additivity.test.ts", access: "read"}
           verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-changeset"}]
         - id: "PH-03-S02"
           action: "Run the final verification battery for the completed change: cmd-typecheck, all proof test commands, doc-conformance, changeset-additivity and the repository ts-aggregate gate via the gate slot; confirm changed paths stay within the declared set and no ledger/config/prompt/CI files changed."
