@@ -25,12 +25,13 @@ import type {
 import { createVerifyGatesBatteryGuard } from "../../packages/cli/src/production";
 import {
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
-  type CapsuleEvent,
   CAPSULE_PAYLOAD_FIELDS,
+  type CapsuleEvent,
   type CapsuleProducerPort,
   type CapsuleProducerRequest,
   QUALITY_GATES_GATE_SET,
   QUALITY_GATES_TIMEOUT_MS,
+  type QualityGatesDiagnostics,
   VERIFY_GATES_BATTERY_DIRECTORY,
   VERIFY_GATES_BATTERY_GUARD_SCHEMA,
   VERIFY_GATES_BATTERY_STALE_MS,
@@ -2347,6 +2348,254 @@ describe("GH-597 TC-01 real-filesystem marker lifecycle and fail-closed states",
       }
     } finally {
       temp.dispose();
+    }
+  });
+});
+
+describe("GH-656 quality-gates handler diagnostics", () => {
+  const freshObligation = (index: number): VerifyGatesQualityObligationEvidence => ({
+    proofId: `PROOF-${String(index + 1).padStart(2, "0")}`,
+    criterion: `AC-${String((index % 7) + 1).padStart(2, "0")}`,
+    requiredForMerge: true,
+    status: index === 0 ? "FAIL" : "PASS",
+    fresh: true,
+    staleReasons: [],
+    evidence: `ev-${String(index).padStart(16, "0")}`,
+    evidenceAvailable: true,
+  });
+
+  const runtimeFor = (input: {
+    readonly stdout: string;
+    readonly stderr?: string;
+    readonly status: number;
+    readonly timedOut?: boolean;
+    readonly finishedSteps?: readonly {
+      readonly step: string;
+      readonly verdict: "pass" | "fail";
+    }[];
+    readonly obligations?: readonly VerifyGatesQualityObligationEvidence[];
+    readonly recordDiagnostics?: (diagnostics: QualityGatesDiagnostics) => void;
+    readonly steps?: readonly string[];
+  }): {
+    readonly runtime: Parameters<typeof runVerify>[0];
+    readonly requests: CapsuleProducerRequest[];
+  } => {
+    const requests: CapsuleProducerRequest[] = [];
+    const capsule: CapsuleProducerPort = {
+      append: (request) => {
+        requests.push(request);
+        return {
+          ok: true,
+          appended: true,
+          sequence: requests.length,
+          eventKey: request.eventKey,
+        };
+      },
+    };
+    const base = combinedRuntime();
+    const gates = base.gates;
+    if (gates === undefined) throw new Error("combined runtime is missing the gates member");
+    return {
+      requests,
+      runtime: {
+        ...base,
+        gates: {
+          ...gates,
+          qualityGates: {
+            readAggregateCommand: () => ({
+              ok: true as const,
+              file: "bun",
+              args: ["run", "check"],
+              cwd: ".",
+              ...(input.steps === undefined ? {} : { steps: input.steps }),
+            }),
+            runAggregate: async () => ({
+              stdout: input.stdout,
+              stderr: input.stderr ?? "",
+              status: input.status,
+              timedOut: input.timedOut ?? false,
+              ...(input.finishedSteps === undefined ? {} : { finishedSteps: input.finishedSteps }),
+            }),
+            ...(input.obligations === undefined
+              ? {}
+              : { readExecutionEvidence: async () => input.obligations ?? [] }),
+            ...(input.recordDiagnostics === undefined
+              ? {}
+              : { recordDiagnostics: input.recordDiagnostics }),
+            readLocalSuites: () => ["tests"],
+            readHeadSha: async () => "0".repeat(40),
+            capsule,
+          },
+        },
+      },
+    };
+  };
+
+  const diagnosticsOf = (result: Run): Record<string, unknown> => {
+    const detail = result.envelope?.detail as
+      | { readonly report?: { readonly diagnostics?: Record<string, unknown> } }
+      | undefined;
+    return detail?.report?.diagnostics ?? {};
+  };
+
+  test("TC-05 evidence-only failure lists proof IDs and statuses capped at 20 with disclosed omissions and no fictional case", async () => {
+    const recorded: QualityGatesDiagnostics[] = [];
+    const obligations = Array.from({ length: 23 }, (_, index) => freshObligation(index));
+    const { runtime } = runtimeFor({
+      stdout: "0 pass\n0 fail\n\nRan 0 tests across 1 file.\n",
+      status: 0,
+      finishedSteps: [{ step: "scripts.check", verdict: "pass" }],
+      obligations,
+      recordDiagnostics: (diagnostics) => recorded.push(diagnostics),
+    });
+    const result = await runVerify(runtime, ["gates", "GH-438", "--quality-gates"]);
+    expect(result.exitCode).toBe(1);
+    expect(errorOf(result).code).toBe("verify.gates.failed");
+    const diagnostics = diagnosticsOf(result);
+    expect(diagnostics.parsing).toBe("evidence-only");
+    expect(diagnostics.limitation).toBeUndefined();
+    expect(diagnostics.failingCases).toEqual([]);
+    expect(diagnostics.failingStep).toBeUndefined();
+    const evidence = diagnostics.evidence as readonly Record<string, unknown>[];
+    expect(evidence).toHaveLength(20);
+    expect(diagnostics.omittedEvidence).toBe(3);
+    expect(evidence[0]).toEqual({ proofId: "PROOF-01", status: "FAIL" });
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]?.state).toBe("failed");
+    expect(recorded[0]?.evidence).toHaveLength(20);
+    expect(recorded[0]?.omittedEvidence).toBe(3);
+    expect(recorded[0]?.stdoutTail).toBeDefined();
+
+    const human = await runVerify(runtime, ["gates", "GH-438", "--quality-gates"], {
+      json: false,
+    });
+    const lines = human.stdout.trimEnd().split("\n");
+    expect(lines).toContain("evidence=PROOF-01=FAIL");
+    expect(lines).toContain("evidence=PROOF-20=PASS");
+    expect(lines).toContain("omittedEvidence=3");
+    expect(lines).toContain("parsing=evidence-only");
+    expect(lines).not.toContain("evidence=PROOF-21=PASS");
+    expect(lines.some((line) => line.startsWith("limitation="))).toBe(false);
+    expect(lines.some((line) => line.startsWith("failingCase="))).toBe(false);
+  });
+
+  test("TC-05 unparseable failing runner output names the known step and bounded limitation without inventing a case", async () => {
+    const { runtime } = runtimeFor({
+      stdout: "not bun output\n[unterminated",
+      stderr: "another malformed fragment",
+      status: 1,
+      finishedSteps: [{ step: "scripts.tests", verdict: "fail" }],
+      steps: ["scripts.check", "scripts.tests"],
+      obligations: [freshObligation(0), freshObligation(1)],
+    });
+    const result = await runVerify(runtime, ["gates", "GH-438", "--quality-gates"]);
+    expect(result.exitCode).toBe(1);
+    const diagnostics = diagnosticsOf(result);
+    expect(diagnostics.parsing).toBe("unparseable");
+    expect(diagnostics.failingStep).toBe("scripts.tests");
+    expect(diagnostics.failingCases).toEqual([]);
+    expect(diagnostics.evidence).toEqual([
+      { proofId: "PROOF-01", status: "FAIL" },
+      { proofId: "PROOF-02", status: "PASS" },
+    ]);
+    expect(typeof diagnostics.limitation).toBe("string");
+    expect([...String(diagnostics.limitation ?? "")].length).toBeLessThanOrEqual(120);
+
+    const human = await runVerify(runtime, ["gates", "GH-438", "--quality-gates"], {
+      json: false,
+    });
+    const lines = human.stdout.trimEnd().split("\n");
+    expect(lines).toContain("failingStep=scripts.tests");
+    expect(lines).toContain("parsing=unparseable");
+    expect(lines).toContain(`limitation=${String(diagnostics.limitation)}`);
+    expect(lines).toContain("evidence=PROOF-01=FAIL");
+    expect(lines).toContain("evidence=PROOF-02=PASS");
+    expect(lines.some((line) => line.startsWith("failingCase="))).toBe(false);
+  });
+
+  test("TC-06 failed and timed-out runs keep existing report fields, gate.outcome keys, reason tokens and no raw logs", async () => {
+    const rawStdout = "RAW-AGGREGATE-OUTPUT-MARKER";
+    const rawStderr = "RAW-AGGREGATE-STDERR-MARKER";
+    const failed = runtimeFor({
+      stdout: rawStdout,
+      stderr: rawStderr,
+      status: 1,
+      finishedSteps: [{ step: "scripts.check", verdict: "fail" }],
+    });
+    const failedResult = await runVerify(failed.runtime, ["gates", "GH-438", "--quality-gates"]);
+    expect(failedResult.exitCode).toBe(1);
+    expect(errorOf(failedResult).code).toBe("verify.gates.failed");
+    expect(String(errorOf(failedResult).summary)).toContain("exited 1");
+    const report = (failedResult.envelope?.detail as { readonly report?: Record<string, unknown> })
+      ?.report;
+    for (const key of [
+      "changeRef",
+      "gateSet",
+      "timedOut",
+      "boundMs",
+      "boundOrigin",
+      "elapsedMs",
+      "steps",
+      "gates",
+      "diagnostics",
+    ]) {
+      expect(Object.hasOwn(report ?? {}, key)).toBe(true);
+    }
+    const diagnostics = (report?.diagnostics ?? {}) as Record<string, unknown>;
+    expect(diagnostics.stdoutTail).toBeUndefined();
+    expect(diagnostics.stderrTail).toBeUndefined();
+    expect(JSON.stringify(diagnostics)).not.toContain(rawStdout);
+    expect(JSON.stringify(diagnostics)).not.toContain(rawStderr);
+    expect(failed.requests).toHaveLength(1);
+    const payload = failed.requests[0]?.payload as Record<string, unknown> | undefined;
+    expect(Object.keys(payload ?? {}).sort()).toEqual([
+      "elapsedMs",
+      "gateSet",
+      "gates",
+      "headSha",
+      "steps",
+      "waitSeconds",
+    ]);
+    expect(Object.hasOwn(payload ?? {}, "diagnostics")).toBe(false);
+    const serializedPayload = JSON.stringify(payload);
+    expect(serializedPayload).not.toContain(rawStdout);
+    expect(serializedPayload).not.toContain(rawStderr);
+    expect(payloadFieldViolations("gate.outcome", payload ?? {})).toEqual([]);
+    const payloadGates = (payload?.gates as readonly Record<string, unknown>[]) ?? [];
+    for (const gate of payloadGates) {
+      expect(gate.verdict).toBe("fail");
+      expect(gate.reason).toBe("aggregate-check-failed");
+    }
+
+    const timedOut = runtimeFor({
+      stdout: rawStdout,
+      stderr: rawStderr,
+      status: 143,
+      timedOut: true,
+      finishedSteps: [{ step: "scripts.check", verdict: "pass" }],
+      steps: ["scripts.check", "scripts.tests"],
+    });
+    const timedOutResult = await runVerify(timedOut.runtime, [
+      "gates",
+      "GH-438",
+      "--quality-gates",
+    ]);
+    expect(timedOutResult.exitCode).toBe(1);
+    expect(errorOf(timedOutResult).code).toBe("verify.gates.failed");
+    expect(String(errorOf(timedOutResult).summary)).toContain("timed out");
+    const timedPayload = timedOut.requests[0]?.payload as Record<string, unknown> | undefined;
+    expect(Object.keys(timedPayload ?? {}).sort()).toEqual([
+      "elapsedMs",
+      "gateSet",
+      "gates",
+      "headSha",
+      "steps",
+      "waitSeconds",
+    ]);
+    const timedGates = (timedPayload?.gates as readonly Record<string, unknown>[]) ?? [];
+    for (const gate of timedGates) {
+      expect(gate.verdict).toBe("fail");
+      expect(gate.reason).toBe("aggregate-check-timed-out");
     }
   });
 });

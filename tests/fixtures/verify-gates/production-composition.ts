@@ -89,6 +89,10 @@ export type VerifyGatesProductionHarnessOptions = {
   readonly spawnRunner?: HarnessSpawnRunner;
   /** Write a package.json into the checkout root before the seed commit. */
   readonly packageJson?: string | Readonly<Record<string, unknown>>;
+  /** Write a change contract into the change folder (execution-evidence proof facts). */
+  readonly contractYaml?: string;
+  /** Registered credential values the composed program and CLI redact with. */
+  readonly registeredSecrets?: readonly string[];
 };
 
 /**
@@ -323,6 +327,13 @@ const buildCheckout = (
   );
   mkdirSync(recordDirectory, { recursive: true });
   writeFileSync(join(recordDirectory, `chg-${VG_PROD_REF}-pm-notes.yaml`), pmNotesForRef(), "utf8");
+  if (options.contractYaml !== undefined) {
+    writeFileSync(
+      join(recordDirectory, `chg-${VG_PROD_REF}-contract.yaml`),
+      options.contractYaml,
+      "utf8",
+    );
+  }
   git(root, ["add", "doc/changes"]);
   git(root, ["commit", "-m", `docs(${VG_PROD_REF}): declare the change branch`]);
   const headSha = git(root, ["rev-parse", "HEAD"]).trim();
@@ -434,6 +445,9 @@ export const createVerifyGatesProductionHarness = (
         nowIso: () => composedClockIso(),
       },
       ...(options.stateStoreWrap === undefined ? {} : { stateStoreWrap: options.stateStoreWrap }),
+      ...(options.registeredSecrets === undefined
+        ? {}
+        : { registeredSecrets: options.registeredSecrets }),
     });
     return composer(brand);
   };
@@ -451,7 +465,7 @@ export const createVerifyGatesProductionHarness = (
       brand,
       clock: { now: () => Date.parse(envelopeClockIso()) },
       newRunId: () => `run-vgprod-${String(ordinal)}`,
-      secrets: [],
+      secrets: options.registeredSecrets ?? [],
       program: composeProgram(),
     });
     const stdout = out.join("");

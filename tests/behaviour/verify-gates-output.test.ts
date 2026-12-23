@@ -9,6 +9,7 @@ import type {
   VerifyGatesAggregateRun,
   VerifyGatesBoundRead,
 } from "../../packages/cli/src/commands/verify-gates";
+import type { VerifyGatesQualityObligationEvidence } from "../../packages/core/src/contracts/index";
 import {
   evaluateVerifyGates,
   renderVerifyGatesFailureSummary,
@@ -615,5 +616,225 @@ describe("GH-614 quality-gates human and machine output", () => {
     const detail = result.envelope?.detail as { readonly field?: string } | undefined;
     expect(detail?.field).toBe("verify.quality-gates-bound-ms");
     expect(ran).toBe(0);
+  });
+});
+
+describe("GH-656 quality-gates failure diagnostics output", () => {
+  const outputRuntime = (input: {
+    readonly stdout: string;
+    readonly stderr?: string;
+    readonly status: number;
+    readonly timedOut?: boolean;
+    readonly finishedSteps?: readonly {
+      readonly step: string;
+      readonly verdict: "pass" | "fail";
+    }[];
+    readonly obligations?: readonly VerifyGatesQualityObligationEvidence[];
+    readonly redactDiagnostics?: (text: string) => string;
+  }): VerifyCommandRuntime => {
+    const base = combinedRuntime();
+    const gates = gatesRuntime();
+    return {
+      ...base,
+      gates: {
+        ...gates,
+        qualityGates: {
+          readAggregateCommand: () => ({
+            ok: true as const,
+            file: "bun",
+            args: ["run", "check"],
+            cwd: ".",
+            steps: ["scripts.check"],
+          }),
+          runAggregate: async () => ({
+            stdout: input.stdout,
+            stderr: input.stderr ?? "",
+            status: input.status,
+            timedOut: input.timedOut ?? false,
+            ...(input.finishedSteps === undefined ? {} : { finishedSteps: input.finishedSteps }),
+          }),
+          ...(input.obligations === undefined
+            ? {}
+            : { readExecutionEvidence: async () => input.obligations ?? [] }),
+          ...(input.redactDiagnostics === undefined
+            ? {}
+            : { redactDiagnostics: input.redactDiagnostics }),
+          readLocalSuites: () => ["tests"],
+          readHeadSha: async () => "d".repeat(40),
+        },
+      },
+    };
+  };
+
+  const reportOf = (run: Awaited<ReturnType<typeof runVerify>>): Record<string, unknown> => {
+    const detail = run.envelope?.detail as
+      | { readonly report?: Record<string, unknown> }
+      | undefined;
+    return detail?.report ?? {};
+  };
+
+  const diagnosticsOf = (run: Awaited<ReturnType<typeof runVerify>>): Record<string, unknown> =>
+    (reportOf(run).diagnostics as Record<string, unknown> | undefined) ?? {};
+
+  test("names the failing step and two early failing case/file pairs in a long stream, omits the unsafe path and keeps the report additive", async () => {
+    const canary = "GH656-OUTPUT-CANARY-VALUE";
+    const filler = `${"x".repeat(3000)} ${canary}`;
+    const stdout = [
+      "tests/behaviour/alpha.test.ts:",
+      "(fail) Alpha suite > first observed early [1.20ms]",
+      "tests/behaviour/beta.test.ts:",
+      "(fail) Beta suite > second observed early [2.00ms]",
+      filler,
+      "/home/user/absolute/unsafe.test.ts:",
+      "(fail) Unsafe suite > path must be omitted [1ms]",
+    ].join("\n");
+    const runtime = outputRuntime({
+      stdout,
+      status: 1,
+      finishedSteps: [{ step: "scripts.check", verdict: "fail" }],
+      redactDiagnostics: (text) => text.split(canary).join("[redacted]"),
+    });
+    const machine = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"]);
+    expect(machine.exitCode).toBe(1);
+    expect(machine.envelope?.data).toBeUndefined();
+    const error = machine.envelope?.error as { code?: string; summary?: string } | undefined;
+    expect(error?.code).toBe("verify.gates.failed");
+    expect(error?.summary).toContain("exited 1");
+    const report = reportOf(machine);
+    expect(report.changeRef).toBe("GH-178");
+    expect(report.timedOut).toBe(false);
+    expect(typeof report.boundMs).toBe("number");
+    expect(typeof report.boundOrigin).toBe("string");
+    expect(typeof report.elapsedMs).toBe("number");
+    expect(report.steps).toEqual([{ step: "scripts.check", verdict: "fail" }]);
+    expect(Array.isArray(report.gates)).toBe(true);
+    expect(report.truncated).toBeUndefined();
+    const diagnostics = diagnosticsOf(machine);
+    expect(diagnostics.schemaId).toBe("delivery.quality-gates.diagnostics.v1");
+    expect(diagnostics.state).toBe("failed");
+    expect(diagnostics.failingStep).toBe("scripts.check");
+    expect(diagnostics.parsing).toBe("parsed");
+    expect(diagnostics.omittedCases).toBe(0);
+    expect(diagnostics.truncatedFields).toBe(0);
+    expect(diagnostics.stdoutTail).toBeUndefined();
+    expect(diagnostics.stderrTail).toBeUndefined();
+    const cases = diagnostics.failingCases as readonly Record<string, unknown>[];
+    expect(cases).toHaveLength(3);
+    expect(cases[0]).toEqual({
+      step: "scripts.check",
+      test: "Alpha suite > first observed early",
+      file: "tests/behaviour/alpha.test.ts",
+    });
+    expect(cases[1]).toEqual({
+      step: "scripts.check",
+      test: "Beta suite > second observed early",
+      file: "tests/behaviour/beta.test.ts",
+    });
+    expect(cases[2]?.file).toBeUndefined();
+    expect(JSON.stringify(machine.envelope)).not.toContain("/home/user/absolute");
+    expect(JSON.stringify(machine.envelope)).not.toContain(canary);
+    expect(JSON.stringify(machine.envelope)).not.toContain("stdoutTail");
+    expect(JSON.stringify(machine.envelope)).not.toContain("stderrTail");
+    const stringsInReport: string[] = [];
+    const collect = (value: unknown): void => {
+      if (typeof value === "string") stringsInReport.push(value);
+      else if (Array.isArray(value)) for (const entry of value) collect(entry);
+      else if (typeof value === "object" && value !== null) {
+        for (const entry of Object.values(value)) collect(entry);
+      }
+    };
+    collect(report);
+    for (const text of stringsInReport) {
+      expect([...text].length).toBeLessThanOrEqual(120);
+    }
+
+    const human = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"], {
+      json: false,
+    });
+    expect(human.exitCode).toBe(1);
+    const lines = human.stdout.trimEnd().split("\n");
+    expect(lines).toContain("failingStep=scripts.check");
+    expect(lines).toContain(
+      "failingCase=scripts.check | Alpha suite > first observed early | tests/behaviour/alpha.test.ts",
+    );
+    expect(lines).toContain(
+      "failingCase=scripts.check | Beta suite > second observed early | tests/behaviour/beta.test.ts",
+    );
+    expect(lines).toContain("parsing=parsed");
+    expect(human.stdout).not.toContain("/home/user/absolute");
+    expect(human.stdout).not.toContain(canary);
+    expect(human.stdout).not.toContain("xxxxx");
+    expect(lines.some((line) => line.startsWith("stdoutTail="))).toBe(false);
+    expect(lines.some((line) => line.startsWith("stderrTail="))).toBe(false);
+  });
+
+  test("caps failing cases at 20 and fields at 120 characters with disclosed omissions and truncation", async () => {
+    const longTest = `suite > ${"t".repeat(150)}`;
+    const cases = [longTest];
+    for (let index = 1; index < 25; index += 1) cases.push(`suite > case-${String(index)}`);
+    const stdout = [
+      "tests/behaviour/cap.test.ts:",
+      ...cases.map((test) => `(fail) ${test} [1ms]`),
+    ].join("\n");
+    const runtime = outputRuntime({
+      stdout,
+      status: 1,
+      finishedSteps: [{ step: "scripts.check", verdict: "fail" }],
+    });
+    const machine = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"]);
+    const diagnostics = diagnosticsOf(machine);
+    expect(diagnostics.failingCases as readonly unknown[]).toHaveLength(20);
+    expect(diagnostics.omittedCases).toBe(5);
+    expect(Number(diagnostics.truncatedFields)).toBeGreaterThan(0);
+    const first = (diagnostics.failingCases as readonly Record<string, unknown>[])[0];
+    expect([...String(first?.test ?? "")].length).toBeLessThanOrEqual(120);
+
+    const human = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"], {
+      json: false,
+    });
+    const lines = human.stdout.trimEnd().split("\n");
+    expect(lines).toContain("omittedCases=5");
+    expect(lines).toContain(`truncatedFields=${String(diagnostics.truncatedFields)}`);
+    expect(lines.filter((line) => line.startsWith("failingCase="))).toHaveLength(20);
+  });
+
+  test("malformed failing output reports unparseable with the known step and a bounded limitation, inventing no case", async () => {
+    const runtime = outputRuntime({
+      stdout: "not bun output\n[unterminated",
+      stderr: "another malformed fragment",
+      status: 1,
+      finishedSteps: [{ step: "scripts.check", verdict: "fail" }],
+      obligations: [
+        {
+          proofId: "PROOF-01",
+          criterion: "AC-01",
+          requiredForMerge: true,
+          status: "FAIL",
+          fresh: true,
+          staleReasons: [],
+          evidence: "ev-0123456789abcdef",
+          evidenceAvailable: true,
+        },
+      ],
+    });
+    const machine = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"]);
+    expect(machine.exitCode).toBe(1);
+    const diagnostics = diagnosticsOf(machine);
+    expect(diagnostics.parsing).toBe("unparseable");
+    expect(diagnostics.failingStep).toBe("scripts.check");
+    expect(diagnostics.failingCases).toEqual([]);
+    expect(diagnostics.omittedCases).toBe(0);
+    expect(diagnostics.evidence).toEqual([{ proofId: "PROOF-01", status: "FAIL" }]);
+    expect(typeof diagnostics.limitation).toBe("string");
+    expect([...String(diagnostics.limitation ?? "")].length).toBeLessThanOrEqual(120);
+    const human = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"], {
+      json: false,
+    });
+    const lines = human.stdout.trimEnd().split("\n");
+    expect(lines).toContain("failingStep=scripts.check");
+    expect(lines).toContain("parsing=unparseable");
+    expect(lines).toContain(`limitation=${String(diagnostics.limitation)}`);
+    expect(lines).toContain("evidence=PROOF-01=FAIL");
+    expect(lines.some((line) => line.startsWith("failingCase="))).toBe(false);
   });
 });

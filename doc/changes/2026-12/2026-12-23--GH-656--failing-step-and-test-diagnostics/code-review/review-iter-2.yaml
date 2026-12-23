@@ -1,0 +1,25 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-656
+branch: feat/GH-656/failing-step-and-test-diagnostics
+status: PASS
+summary: "RFIND-08 is verified closed. The handler now passes an explicit parsing state (parsing=evidence-only only for status-0 non-timed-out evidence failures, parsing=unparseable otherwise), and buildQualityGatesDiagnostics upgrades any unrecognized or evidence-only declaration to parsed when observed failing cases exist while never inferring evidence-only over malformed output; unparseable runs now keep evidence proof IDs/statuses and a bounded limitation. Tests cover the production-composition boundary with readExecutionEvidence supplying obligations through a fixture contract (persistence TC-05), plus pure builder, lifecycle and output cases with malformed output and obligations. Targeted suites (92 + 37 tests), PROOF-05 obligation run (48/48 PASS) and typecheck pass; no new material finding and no regressions found in the round-2 delta."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: false
+findings: []
+reviewed_at: "2026-12-23T21:13:24Z"
+next_step: PROCEED
