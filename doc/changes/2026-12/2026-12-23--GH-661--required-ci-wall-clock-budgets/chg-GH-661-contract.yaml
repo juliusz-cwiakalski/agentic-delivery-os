@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-661"
-revision: 2
-generatedBy: "contract classify@0.1.0"
+revision: 3
+generatedBy: "contract revise@0.1.0"
 title: "Move real wall-clock latency budgets to an owned required CI check"
 kind: "infra"
 changeType: "ci"
@@ -42,6 +42,7 @@ goal:
     - {id: "NG-03", statement: "Do not use a scheduled, manual-only or advisory workflow, do not add continue-on-error, do not skip or filter latency tests, and do not make any branch-protection administration change."}
     - {id: "NG-04", statement: "Do not change .jaiship/config.yaml, bunfig.toml, package.json scripts, product source, state/outcome schemas, or add a new configuration key; do not use a non-ubuntu-latest or self-hosted runner in this change."}
     - {id: "NG-05", statement: "Do not implement GH-665's fail-closed fan-in or rename/remove a baseline CI job; keep the new job name distinct and coordinate topology pins with GH-665."}
+    - {id: "NG-06", statement: "x"}
 criteria:
   - {id: "AC-01", type: "example", statement: "Given the two wall-clock latency suites and their helpers, when the before/after assertion inventory is read and pinned, then it enumerates every real latency assertion by case ID: TC-DAEMON-121 with cancellation maximum 250 ms and stop maximum 1 000 ms over five samples under the declared 60 000 ms harness timeout, and TC-PROJ-037 with p95 500 ms (text and json), 4 000 ms (200-entry list) and 10 ms (maintenance) over ten samples under the declared 120 000 ms timeout, their sample rules and failure messages naming measured value, budget and timeout; the delivered suite source keeps every budget, sample count, harness timeout and diagnostic unchanged, with no latency assertion weakened, skipped, removed or optimized."}
   - {id: "AC-02", type: "example", statement: "Given the delivered split, when the local battery and its inventory are inspected, then dispatch parity cases TC-PARITY-001..005 with their 60 000 ms guards, TC-WATCHDOG-060 in tests/behaviour/watchdog-checks-not-runner.test.ts with its 30 000 ms guards, and deterministic daemon cancellation and durable release semantics remain in the local battery; a planted behaviour regression in those parity or daemon semantics still fails the local battery naming the regressed case; the local parity inventory lists each kept case ID and guard."}
