@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-651"
 revision: 2
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Bump transitive es-toolkit to 1.54.0 and remove the time-boxed accepted-advisory entry"
 kind: "fix"
 changeType: "fix"
@@ -150,7 +150,7 @@ work:
         required: false
         nextInputs: []
 flags:
-  active: []
+  active: ["irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "A lockfile update could pull unrelated dependency upgrades or modify package.json, violating the limited-diff scope, and package.json must stay unchanged with no override.", mitigation: "Use a scoped lockfile-only es-toolkit update with no-save, confirm package.json has no diff and no override, and review that pnpm-lock.yaml changes only the es-toolkit package entry, snapshot, three @commitlint references and forced metadata; rollback reverts the change commits restoring es-toolkit 1.53.0 and the accepted entry with no schema or data effect."}
