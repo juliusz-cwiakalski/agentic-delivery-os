@@ -128,7 +128,7 @@ const literalValues = (node: ts.Node): string[] => {
       values.push(current.text);
     } else if (ts.isTemplateExpression(current)) {
       let text = current.head.text;
-      for (const span of current.templateSpans) text += "$" + "{}" + span.literal.text;
+      for (const span of current.templateSpans) text += `\${}${span.literal.text}`;
       values.push(text);
     }
     ts.forEachChild(current, visit);
@@ -308,10 +308,10 @@ describe("GH-604 AC-09 content-based state test classification", () => {
 
   test("completed-tree scan matches the measured store-using counts by directory", () => {
     expect(scanned.length).toBe(1992);
-    expect(storeUsingPaths.length).toBe(405);
+    expect(storeUsingPaths.length).toBe(406);
     expect(countByDirectory(storeUsingPaths)).toEqual({
       acceptance: 11,
-      behaviour: 341,
+      behaviour: 342,
       checks: 15,
       conformance: 9,
       golden: 6,
@@ -320,7 +320,7 @@ describe("GH-604 AC-09 content-based state test classification", () => {
     expect(statePrefixedAll.length).toBe(81);
     expect(statePrefixedUsing.length).toBe(71);
     expect(statePrefixedAll.length - statePrefixedUsing.length).toBe(10);
-    expect(nonPrefixed.length).toBe(334);
+    expect(nonPrefixed.length).toBe(335);
   });
 
   test("base scan without the two new contract test files matches the measured base counts", () => {
@@ -331,24 +331,24 @@ describe("GH-604 AC-09 content-based state test classification", () => {
       .filter((entry) => entry.scan.storeUsing)
       .map((entry) => entry.path);
     expect(baseScanned.length).toBe(1990);
-    expect(baseUsing.length).toBe(403);
+    expect(baseUsing.length).toBe(404);
     expect(countByDirectory(baseUsing)).toEqual({
       acceptance: 11,
-      behaviour: 340,
+      behaviour: 341,
       checks: 15,
       conformance: 9,
       golden: 6,
       structure: 22,
     });
     expect(baseUsing.filter(isStatePrefixed).length).toBe(71);
-    expect(baseUsing.filter((path) => !isStatePrefixed(path)).length).toBe(332);
+    expect(baseUsing.filter((path) => !isStatePrefixed(path)).length).toBe(333);
     expect(baseUsing.length + NEW_CONTRACT_TESTS.length).toBe(storeUsingPaths.length);
   });
 
   test("the checked-in list covers every store-using file in sorted order with valid classes and reasons", () => {
     expect(list.schemaVersion).toBe(SCHEMA_VERSION);
     expect(Array.isArray(list.entries)).toBe(true);
-    expect(list.entries.length).toBe(405);
+    expect(list.entries.length).toBe(406);
     expect(classificationViolations(scanned, list.entries)).toEqual([]);
     expect(new Set(list.entries.map((entry) => entry.path)).size).toBe(list.entries.length);
   });

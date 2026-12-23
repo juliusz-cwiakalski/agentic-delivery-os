@@ -13709,6 +13709,7 @@ const GH604_REQUIRED = [
   "tests/fixtures/state/store-test-classification.json",
   "tests/structure/store-test-classification.test.ts",
   "ts-test",
+  "pnpm build",
   "Store conformance suite (implementations: file-store)",
   "state-conformance.test.ts",
   "driver-parity",

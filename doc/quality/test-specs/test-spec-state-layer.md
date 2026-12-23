@@ -66,7 +66,7 @@ Every integration store lives under a per-test temporary root and is driven thro
 - `tests/checks/error-table-sync.test.ts`, `tests/structure/error-table.test.ts` — machine ↔ documented table parity in both directions, row shape, and non-vacuity mutations.
 - `tests/structure/state-contract.test.ts`, `tests/structure/audit-contract.test.ts` — data-only contract shape and the exact audit kind/schema/key/field declarations.
 - `tests/structure/store-test-classification.test.ts` over `tests/fixtures/state/store-test-classification.json` — content-based classification of store-using test files: exactly one `contract` or `file-only` entry per store-using file (file-only on raw store bytes, layout, paths, digests, permissions, quarantine/salvage or raw layout helpers, with precedence over contract), failing on unlisted store-using or stale non-store entries.
-- `tests/structure/store-conformance-ci.test.ts` — the `ts-test` job keeps a named `Store conformance suite (implementations: file-store)` step before `pnpm test` whose name enumerates every registered `STORE_IMPLEMENTATIONS` entry and whose command runs `tests/behaviour/store-conformance.test.ts`.
+- `tests/structure/store-conformance-ci.test.ts` — the `ts-test` job runs `pnpm build` immediately before the named `Store conformance suite (implementations: file-store)` step, which stays before `pnpm test`; its name enumerates every registered `STORE_IMPLEMENTATIONS` entry and its command runs `tests/behaviour/store-conformance.test.ts`.
 - `tests/structure/state-imports.test.ts`, `state-scope.test.ts`, `projects-state-scope-policy.test.ts`, `audit-imports.test.ts`, `audit-surface.test.ts` — import confinement, runtime-API placement, the documented consumer set, the absence of an audit command, the absence of an unbounded dump export, and the one host-root rule with its prior-identity selection over injected existence facts.
 - `tests/checks/packed-state.test.ts` — the packed `core/state` subpath imports and runs.
 
@@ -182,7 +182,7 @@ Negative coverage includes every torn class, undeclared kinds and schemas, missi
 - All cases are `bun:test` suites under `tests/**/*.test.ts` and run on the pinned Bun version.
 - The aggregate gate `pnpm check` runs lint, format, typecheck, the test battery, and the boundary check; the error-table sync check is binding and also runs as its own gate.
 - Narrow suites are run first during delivery (classification, salvage, exhaustion, index, contract, boundary), then the full behaviour tier, structure and boundary tiers, and the packed `core/state` probe.
-- CI runs the named `ts-test` store conformance step `Store conformance suite (implementations: file-store)` before `pnpm test`, executing `bun test --timeout 30000 tests/behaviour/store-conformance.test.ts` over every registered implementation.
+- CI runs `pnpm build` immediately before the named `ts-test` store conformance step `Store conformance suite (implementations: file-store)`, which stays before `pnpm test`, executing `bun test --timeout 30000 tests/behaviour/store-conformance.test.ts` over every registered implementation.
 - Mutation-style contract controls copy into a temporary root before editing, so repository files are never modified by a test.
 
 ## Test Environment

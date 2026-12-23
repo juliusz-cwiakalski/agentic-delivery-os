@@ -375,6 +375,10 @@
       "reason": "raw store operation changesDirectory"
     },
     {
+      "path": "tests/behaviour/closeout-branch.test.ts",
+      "class": "contract"
+    },
+    {
       "path": "tests/behaviour/closeout-composition-facts.test.ts",
       "class": "file-only",
       "reason": "raw store operation workspaceChangesDirectory"

@@ -44,6 +44,9 @@ export const storeConformanceStepIndexOf = (steps: readonly Step[]): number =>
 export const pnpmTestStepIndexOf = (steps: readonly Step[]): number =>
   steps.findIndex((step) => (step.run ?? "").trim() === "pnpm test");
 
+export const pnpmBuildStepIndexOf = (steps: readonly Step[]): number =>
+  steps.findIndex((step) => (step.run ?? "").trim() === "pnpm build");
+
 /** Registered implementation names the store conformance step name omits. */
 export const stepNameViolations = (
   stepName: string,
@@ -92,6 +95,19 @@ export const workflowViolations = (
   if (step["continue-on-error"] === true) {
     violations.push("ts-test: store conformance step must not be advisory");
   }
+  const preceding = conformanceIndex > 0 ? steps[conformanceIndex - 1] : undefined;
+  const precedingRun = (preceding?.run ?? "").trim();
+  if (
+    preceding === undefined ||
+    precedingRun !== "pnpm build" ||
+    preceding["continue-on-error"] === true ||
+    precedingRun.includes("|| true") ||
+    precedingRun.includes("--no-verify")
+  ) {
+    violations.push(
+      "ts-test: store conformance step must be immediately preceded by a non-advisory pnpm build step",
+    );
+  }
   return violations;
 };
 
@@ -117,6 +133,11 @@ describe("GH-604 AC-08 store conformance CI wiring", () => {
     }
     expect((step?.run ?? "").trim()).toBe(`bun test --timeout 30000 ${SUITE_PATH}`);
     expect(step?.["continue-on-error"]).toBeUndefined();
+    expect(pnpmBuildStepIndexOf(steps)).toBe(conformanceIndex - 1);
+    const buildStep = steps[conformanceIndex - 1];
+    expect(buildStep).toBeDefined();
+    expect((buildStep?.run ?? "").trim()).toBe("pnpm build");
+    expect(buildStep?.["continue-on-error"]).toBeUndefined();
     expect(workflowViolations(workflow, names)).toEqual([]);
   });
 
@@ -168,6 +189,40 @@ describe("GH-604 AC-08 store conformance CI wiring", () => {
     );
     expect(workflowViolations(workflow, [...names, "future-store"])).toContain(
       "store conformance step name omits implementation future-store",
+    );
+  });
+
+  test("negative control: a missing or moved preceding pnpm build step fails by name", () => {
+    const job = workflow.jobs?.["ts-test"];
+    const steps = job?.steps ?? [];
+    const conformanceIndex = storeConformanceStepIndexOf(steps);
+    const buildIndex = pnpmBuildStepIndexOf(steps);
+    expect(conformanceIndex).toBeGreaterThan(0);
+    expect(buildIndex).toBe(conformanceIndex - 1);
+    const missing = [...steps.slice(0, buildIndex), ...steps.slice(buildIndex + 1)];
+    const missingWorkflow: Workflow = {
+      ...workflow,
+      jobs: {
+        ...(workflow.jobs ?? {}),
+        "ts-test": { ...(job ?? {}), steps: missing },
+      },
+    };
+    expect(workflowViolations(missingWorkflow, names)).toContain(
+      "ts-test: store conformance step must be immediately preceded by a non-advisory pnpm build step",
+    );
+    const buildStep = steps[buildIndex] as Step;
+    const moved = [...missing.slice(0, -1), buildStep, ...missing.slice(-1)];
+    const movedWorkflow: Workflow = {
+      ...workflow,
+      jobs: {
+        ...(workflow.jobs ?? {}),
+        "ts-test": { ...(job ?? {}), steps: moved },
+      },
+    };
+    const movedIndex = storeConformanceStepIndexOf(moved);
+    expect(pnpmBuildStepIndexOf(moved)).toBeGreaterThan(movedIndex);
+    expect(workflowViolations(movedWorkflow, names)).toContain(
+      "ts-test: store conformance step must be immediately preceded by a non-advisory pnpm build step",
     );
   });
 });
