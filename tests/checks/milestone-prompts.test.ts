@@ -9,7 +9,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { runHelpGuideCoverage } from "../../scripts/checks/help-guide-coverage";
@@ -55,6 +55,23 @@ const generatedAgents = (): ReadonlyMap<string, string> => {
     results.set(name, readFileSync(join(directory, name), "utf8"));
   }
   return results;
+};
+
+/** Path-to-content snapshot of a generated plugin tree below a base directory. */
+const pluginTree = (base: string, relative: string): Record<string, string> => {
+  const result: Record<string, string> = {};
+  const walk = (current: string): void => {
+    const entries = readdirSync(join(base, current), { withFileTypes: true }).sort((left, right) =>
+      left.name < right.name ? -1 : 1,
+    );
+    for (const entry of entries) {
+      const next = `${current}/${entry.name}`;
+      if (entry.isDirectory()) walk(next);
+      else result[next] = readFileSync(join(base, next), "utf8");
+    }
+  };
+  walk(relative);
+  return result;
 };
 
 describe("TC-PROMPT-001 tracker instructions require milestone at creation", () => {
@@ -231,11 +248,27 @@ describe("TC-PLUGIN-001 generated plugin mirrors the sources and is fresh", () =
     expect(agents.get("bootstrapper.md") ?? "").toContain("Milestone Attachment");
   }, 30_000);
 
-  test("a second build is a no-op, so freshness holds on a clean tree", () => {
-    const before = generatedAgents();
-    execFileSync("scripts/build-claude-plugin.sh", [], { cwd: ROOT, stdio: "pipe" });
-    const after = generatedAgents();
-    expect(after).toEqual(before);
+  test("a scratch build matches the checked-in plugin and fresh generation is a no-op", () => {
+    mkdirSync(join(ROOT, "tmp", "tmpdir"), { recursive: true });
+    const scratchRoot = mkdtempSync(join(ROOT, "tmp", "tmpdir", "gh662-milestone-plugin-"));
+    const liveBefore = pluginTree(ROOT, ".ados-claude");
+    try {
+      const output = join(scratchRoot, ".ados-claude");
+      execFileSync("scripts/build-claude-plugin.sh", ["--output-dir", output], {
+        cwd: ROOT,
+        stdio: "pipe",
+      });
+      expect(pluginTree(scratchRoot, ".ados-claude")).toEqual(liveBefore);
+      // A second scratch build into the same destination changes no byte.
+      execFileSync("scripts/build-claude-plugin.sh", ["--output-dir", output], {
+        cwd: ROOT,
+        stdio: "pipe",
+      });
+      expect(pluginTree(scratchRoot, ".ados-claude")).toEqual(liveBefore);
+    } finally {
+      rmSync(scratchRoot, { recursive: true, force: true });
+    }
+    expect(pluginTree(ROOT, ".ados-claude")).toEqual(liveBefore);
   }, 30_000);
 
   test("prompt and help conformance stay green", () => {
