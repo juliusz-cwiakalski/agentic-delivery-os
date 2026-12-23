@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-604"
-revision: 17
-generatedBy: "contract revise@0.1.0"
+revision: 18
+generatedBy: "contract path-sync@0.1.0"
 title: "Add implementation-parametrised store conformance suite and state test classification"
 kind: "feature"
 changeType: "test"
@@ -247,6 +247,7 @@ work:
         - {path: ".changeset/gh-604-store-conformance-suite-minor.md", edit: "add"}
         - "scripts/checks/privacy-literals.registry.json"
         - "scripts/checks/vulnerability-accepted.json"
+        - "tests/fixtures/privacy-literals/registry.ts"
       steps:
         - id: "PH-05-S01"
           action: "Add .changeset/gh-604-store-conformance-suite-minor.md (edit add) per DEC-07: front matter declares exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body summarising the store conformance suite, classification list/test and CI step; confirm tests/structure/changeset-additivity.test.ts and the changeset precheck are satisfied; measure the new suite duration and record any increase in the PR description if the battery budget is exceeded; confirm the change folder's existing state tests are untouched and no production/schema/stored-data/compat path changed."
