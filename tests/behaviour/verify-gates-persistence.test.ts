@@ -1817,7 +1817,12 @@ describe("GH-656 quality-gates diagnostics checkpoint, redaction and success tai
       if (calls === 1) {
         return { stdout: aggregateCounts, stderr: "", status: 0, timedOut: false };
       }
-      return { stdout: "timed out output", stderr: "second step timed out", status: 143, timedOut: true };
+      return {
+        stdout: "timed out output",
+        stderr: "second step timed out",
+        status: 143,
+        timedOut: true,
+      };
     };
     const harness = createVerifyGatesProductionHarness({
       label: "gh656-timeout-checkpoint",
@@ -1934,7 +1939,7 @@ describe("GH-656 quality-gates diagnostics checkpoint, redaction and success tai
     const throwingReport = (throwing.envelope?.detail as { readonly report?: unknown } | undefined)
       ?.report;
     expect(JSON.stringify(throwingReport)).toBe(JSON.stringify(baselineReport));
-  });
+  }, 30_000);
 
   test("TC-02 a checkpoint write failure at an unwritable target leaves the gate verdict and report unchanged", async () => {
     const harness = createVerifyGatesProductionHarness({

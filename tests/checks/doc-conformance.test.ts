@@ -13767,9 +13767,7 @@ const GH656_FRONT_MATTER: readonly {
 
 const gh656DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
 
-export const gh656DocViolations = (
-  pageText: (page: string) => string | undefined,
-): string[] => {
+export const gh656DocViolations = (pageText: (page: string) => string | undefined): string[] => {
   const failures: string[] = [];
   for (const page of GH656_PAGES) {
     const text = pageText(page);
@@ -13911,9 +13909,7 @@ describe("GH-656 TC-09 both quality-gates specs state the bounded failure diagno
         ? original.replace("last_updated: 2026-12-23", "last_updated: 2026-12-22")
         : pageText(target);
     if (
-      !gh656FrontMatterViolations(staleDate)
-        .join("\n")
-        .includes("last_updated is not 2026-12-23")
+      !gh656FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-23")
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -13928,7 +13924,9 @@ describe("GH-656 TC-09 both quality-gates specs state the bounded failure diagno
     }
     const text = changeset() ?? "";
     if (
-      !gh656ChangesetViolations(text.replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'))
+      !gh656ChangesetViolations(
+        text.replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      )
         .join("\n")
         .includes("does not place @delivery-os/core at minor")
     ) {

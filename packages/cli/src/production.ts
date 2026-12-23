@@ -5118,9 +5118,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * failure is swallowed so the gate verdict, exit code and report never
      * change.
      */
-    const writeQualityGatesDiagnosticsCheckpoint = (
-      diagnostics: QualityGatesDiagnostics,
-    ): void => {
+    const writeQualityGatesDiagnosticsCheckpoint = (diagnostics: QualityGatesDiagnostics): void => {
       try {
         const serialized = serializeQualityGatesDiagnostics(diagnostics);
         mkdirSync(stateDirectory, { recursive: true, mode: 0o700 });

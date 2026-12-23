@@ -1276,9 +1276,7 @@ export const createVerifyGatesQualityHandler = (
         stdout: run.stdout,
         stderr: run.stderr,
         ...(verdict === "pass" ? { parsing: "none" as const } : { evidence: diagnosticEvidence }),
-        ...(quality.redactDiagnostics === undefined
-          ? {}
-          : { redact: quality.redactDiagnostics }),
+        ...(quality.redactDiagnostics === undefined ? {} : { redact: quality.redactDiagnostics }),
       });
       if (quality.recordDiagnostics !== undefined) {
         try {

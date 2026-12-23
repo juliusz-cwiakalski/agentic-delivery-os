@@ -624,7 +624,10 @@ describe("GH-656 quality-gates failure diagnostics output", () => {
     readonly stderr?: string;
     readonly status: number;
     readonly timedOut?: boolean;
-    readonly finishedSteps?: readonly { readonly step: string; readonly verdict: "pass" | "fail" }[];
+    readonly finishedSteps?: readonly {
+      readonly step: string;
+      readonly verdict: "pass" | "fail";
+    }[];
     readonly redactDiagnostics?: (text: string) => string;
   }): VerifyCommandRuntime => {
     const base = combinedRuntime();
@@ -677,7 +680,7 @@ describe("GH-656 quality-gates failure diagnostics output", () => {
       "tests/behaviour/beta.test.ts:",
       "(fail) Beta suite > second observed early [2.00ms]",
       filler,
-      "/home/host/absolute/unsafe.test.ts:",
+      "/home/user/absolute/unsafe.test.ts:",
       "(fail) Unsafe suite > path must be omitted [1ms]",
     ].join("\n");
     const runtime = outputRuntime({
@@ -723,7 +726,7 @@ describe("GH-656 quality-gates failure diagnostics output", () => {
       file: "tests/behaviour/beta.test.ts",
     });
     expect(cases[2]?.file).toBeUndefined();
-    expect(JSON.stringify(machine.envelope)).not.toContain("/home/host/absolute");
+    expect(JSON.stringify(machine.envelope)).not.toContain("/home/user/absolute");
     expect(JSON.stringify(machine.envelope)).not.toContain(canary);
     expect(JSON.stringify(machine.envelope)).not.toContain("stdoutTail");
     expect(JSON.stringify(machine.envelope)).not.toContain("stderrTail");
@@ -753,7 +756,7 @@ describe("GH-656 quality-gates failure diagnostics output", () => {
       "failingCase=scripts.check | Beta suite > second observed early | tests/behaviour/beta.test.ts",
     );
     expect(lines).toContain("parsing=parsed");
-    expect(human.stdout).not.toContain("/home/host/absolute");
+    expect(human.stdout).not.toContain("/home/user/absolute");
     expect(human.stdout).not.toContain(canary);
     expect(human.stdout).not.toContain("xxxxx");
     expect(lines.some((line) => line.startsWith("stdoutTail="))).toBe(false);
@@ -779,7 +782,7 @@ describe("GH-656 quality-gates failure diagnostics output", () => {
     expect(diagnostics.omittedCases).toBe(5);
     expect(Number(diagnostics.truncatedFields)).toBeGreaterThan(0);
     const first = (diagnostics.failingCases as readonly Record<string, unknown>[])[0];
-    expect([...(String(first?.test ?? ""))].length).toBeLessThanOrEqual(120);
+    expect([...String(first?.test ?? "")].length).toBeLessThanOrEqual(120);
 
     const human = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"], {
       json: false,
@@ -805,7 +808,7 @@ describe("GH-656 quality-gates failure diagnostics output", () => {
     expect(diagnostics.failingCases).toEqual([]);
     expect(diagnostics.omittedCases).toBe(0);
     expect(typeof diagnostics.limitation).toBe("string");
-    expect([...(String(diagnostics.limitation ?? ""))].length).toBeLessThanOrEqual(120);
+    expect([...String(diagnostics.limitation ?? "")].length).toBeLessThanOrEqual(120);
     const human = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"], {
       json: false,
     });

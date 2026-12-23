@@ -214,7 +214,8 @@ export const QUALITY_GATES_DIAGNOSTIC_TAIL_MAX_BYTES = 2048 as const;
 export const QUALITY_GATES_DIAGNOSTICS_FILE_NAME = "quality-gates-diagnostics.json" as const;
 
 /** The schema id of the host-local diagnostics checkpoint document. */
-export const QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID = "delivery.quality-gates.diagnostics.v1" as const;
+export const QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID =
+  "delivery.quality-gates.diagnostics.v1" as "delivery.quality-gates.diagnostics.v1";
 
 /** The lifecycle state recorded for one diagnostics document. */
 export type QualityGatesDiagnosticsState =

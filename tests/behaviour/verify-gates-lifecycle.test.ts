@@ -2353,9 +2353,7 @@ describe("GH-597 TC-01 real-filesystem marker lifecycle and fail-closed states",
 });
 
 describe("GH-656 quality-gates handler diagnostics", () => {
-  const freshObligation = (
-    index: number,
-  ): VerifyGatesQualityObligationEvidence => ({
+  const freshObligation = (index: number): VerifyGatesQualityObligationEvidence => ({
     proofId: `PROOF-${String(index + 1).padStart(2, "0")}`,
     criterion: `AC-${String((index % 7) + 1).padStart(2, "0")}`,
     requiredForMerge: true,
@@ -2371,7 +2369,10 @@ describe("GH-656 quality-gates handler diagnostics", () => {
     readonly stderr?: string;
     readonly status: number;
     readonly timedOut?: boolean;
-    readonly finishedSteps?: readonly { readonly step: string; readonly verdict: "pass" | "fail" }[];
+    readonly finishedSteps?: readonly {
+      readonly step: string;
+      readonly verdict: "pass" | "fail";
+    }[];
     readonly obligations?: readonly VerifyGatesQualityObligationEvidence[];
     readonly recordDiagnostics?: (diagnostics: QualityGatesDiagnostics) => void;
     readonly steps?: readonly string[];
@@ -2490,7 +2491,7 @@ describe("GH-656 quality-gates handler diagnostics", () => {
     expect(diagnostics.failingStep).toBe("scripts.tests");
     expect(diagnostics.failingCases).toEqual([]);
     expect(typeof diagnostics.limitation).toBe("string");
-    expect([...(String(diagnostics.limitation ?? ""))].length).toBeLessThanOrEqual(120);
+    expect([...String(diagnostics.limitation ?? "")].length).toBeLessThanOrEqual(120);
 
     const human = await runVerify(runtime, ["gates", "GH-438", "--quality-gates"], {
       json: false,

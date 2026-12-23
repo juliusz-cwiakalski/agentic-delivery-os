@@ -1749,7 +1749,7 @@ const DIAGNOSTIC_FAIL_LINE = /^\(fail\)\s+(.+)$/u;
 const DIAGNOSTIC_FAIL_DURATION = /\s+\[\d+(?:\.\d+)?m?s\]$/u;
 
 const UNPARSEABLE_DIAGNOSTIC_LIMITATION =
-  "the runner output carried no recognizable Bun failing-case line, so failing cases were not parsed";
+  "the runner output carried no recognizable failing-case line, so failing cases were not parsed";
 
 const stripDiagnosticAnsi = (text: string): string => text.replace(DIAGNOSTIC_ANSI_ESCAPE, "");
 
@@ -1846,7 +1846,7 @@ const redactedDiagnosticField = (
 ): string =>
   clampDiagnosticField(safeDiagnosticRedact(raw, redact).replace(/\s+/gu, " ").trim(), counter);
 
-const parseDiagnosticBunCases = (
+const parseObservedFailingCases = (
   text: string,
 ): { readonly test: string; readonly file?: string }[] => {
   const cases: { readonly test: string; readonly file?: string }[] = [];
@@ -1897,7 +1897,7 @@ const isFiniteNumber = (value: unknown): value is number =>
 /**
  * Build one bounded `delivery.quality-gates.diagnostics.v1` document.
  *
- * The complete stdout and stderr are scanned before tailing so an early Bun
+ * The complete stdout and stderr are scanned before tailing so an early
  * `(fail) ... > ...` line in a long stream is found; each failing case pairs
  * with the nearest preceding safe repository-relative `<path>:` header. The
  * injected redactor runs before every field truncation and byte tail. Unparseable
@@ -1928,7 +1928,10 @@ export const buildQualityGatesDiagnostics = (input: {
     .reverse()
     .find((entry) => entry.verdict === "fail" || entry.verdict === "timed-out");
   const lastStep = rawSteps.length > 0 ? rawSteps[rawSteps.length - 1] : undefined;
-  const observedCases = [...parseDiagnosticBunCases(stdout), ...parseDiagnosticBunCases(stderr)];
+  const observedCases = [
+    ...parseObservedFailingCases(stdout),
+    ...parseObservedFailingCases(stderr),
+  ];
   let parsing: QualityGatesDiagnosticsParsing;
   if (input.parsing !== undefined) {
     parsing = input.parsing;
