@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-661"
 revision: 2
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Move real wall-clock latency budgets to an owned required CI check"
 kind: "infra"
 changeType: "ci"
@@ -330,7 +330,7 @@ work:
     - {path: "tests/checks/milestone-workflow.test.ts", reason: "This checks suite imports validate from ci-topology and reads the check source; the change keeps validate and adds TS_JOBS only, so a new job passing topology pins does not edit this file."}
     - {path: "tests/checks/writer-reader-isolation.test.ts", reason: "This checks suite imports validate from ci-topology; the change preserves validate and additions-only topology, so this file is not modified."}
 flags:
-  active: []
+  active: ["environment-bound", "contract", "thin-coverage"]
   removed: []
   risks: []
 notes:
