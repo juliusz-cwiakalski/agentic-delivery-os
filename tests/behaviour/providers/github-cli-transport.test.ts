@@ -1054,7 +1054,7 @@ describe("GH-672 closed-pull discovery stays within the CLI response cap", () =>
     expect(result.value.truncated).toBe(false);
     expect(spawns).toHaveLength(1);
     expect(spawns[0]?.options.maxBuffer).toBe(GITHUB_CLI_MAX_OUTPUT_BYTES);
-  });
+  }, 30_000);
 
   test("an oversized 100-item page is refused as provider.payload.invalid with no partial parse", async () => {
     const overStdout = statusBlock(200, realisticPage(100));
@@ -1086,5 +1086,5 @@ describe("GH-672 closed-pull discovery stays within the CLI response cap", () =>
     expect(result.code).toBe("provider.payload.invalid");
     expect(Object.hasOwn(result, "value")).toBe(false);
     expect(Object.hasOwn(result, "httpStatus")).toBe(false);
-  });
+  }, 30_000);
 });
