@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-546"
-revision: 78
+revision: 79
 generatedBy: "contract path-sync@0.1.0"
 title: "Archive each landed change as an annotated git tag (archive/<date>/<ref>) composed from the message templates"
 kind: "feature"
@@ -751,6 +751,7 @@ work:
         - "tests/fixtures/privacy-literals/registry.ts"
         - "tests/fixtures/state/store-test-classification.json"
         - "tests/structure/store-test-classification.test.ts"
+        - "scripts/.tests/test-pm-liveness.sh"
       steps:
         - id: "PH-05-S01"
           action: "Reconcile current-truth specs and guides owned by this phase (all goal.docs entries except m6 message page and message CLI help rows from PH-02) with delivered behavior: archive tag naming/suffix/no-move/tagger/read-back/branch deletion, archive.tag.v1 layout and 120 caps, landing facts, archive.enabled/sign and disabling layer, credential owner blocker, capsule v5 archive.created, archive-tag adapter and operation counts, archive CLI retry/backfill/discovery, archive/** exclusion, new doc/spec/features/feature-archive.md, feature-commit-primitive nineteen operations and 32 trailers; update added pages, delivery-modes, tech-stack, M1 doctor page, feature-cli-entrypoint, glossary and doc/00-index to forty-four families with archive last after doctor; integrate cli-command-registry and forbidden-literals registry."
