@@ -567,26 +567,6 @@ export type CloseoutWorktreeFacts = {
   readonly preservable?: boolean;
 };
 
-/** Additive application disclosure of files kept from a removed worktree (GH-586). */
-export type CloseoutWorktreePreservationData = {
-  readonly keptFiles: readonly string[];
-  readonly destination?: string;
-};
-
-/** The injected preservation runtime port (GH-586 DEC-01). */
-export type CloseoutPreserveWorktreeFiles = (input: {
-  readonly workItemRef: string;
-  readonly worktreePath: string;
-}) => Promise<
-  | {
-      readonly ok: true;
-      readonly keptFiles: readonly string[];
-      readonly destination?: string;
-      readonly postPreservationClean?: boolean;
-    }
-  | { readonly ok: false; readonly code: string; readonly detail: string }
->;
-
 /** The union of canonical operation arguments (PIN-4). */
 export type CloseoutCanonicalArguments =
   | CloseoutTransitionArguments
