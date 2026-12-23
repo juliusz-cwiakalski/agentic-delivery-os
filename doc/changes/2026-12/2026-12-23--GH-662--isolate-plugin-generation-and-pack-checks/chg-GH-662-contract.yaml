@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-662"
 revision: 4
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Keep plugin generation and pack checks out of the live checkout during tests"
 kind: "fix"
 changeType: "fix"
@@ -209,7 +209,7 @@ work:
   impactAnswers:
     - {path: "tests/checks/config-default-positions.test.ts", reason: "Existing suite calls the unchanged pre-existing exports checkConfigArtifacts and generateConfigArtifacts from scripts/checks/exports-parity.ts; this change does not alter the config-artifact API or behavior and leaves this file unmodified."}
 flags:
-  active: []
+  active: ["irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "A test caller could still invoke the generator with no scratch override or cleanup could touch live files, leaving the live-tree race or deleting checked-in .ados-claude content.", mitigation: "DEC-01 makes scratch opt-in for tests while the default no-override command remains the intentional regeneration; all three generator-calling tests and the shell suite use per-test scratch, the held-boundary regression test proves live plugin bytes and package paths unchanged at the instant and after exit, and cleanup removes only owned scratch and never live files."}
