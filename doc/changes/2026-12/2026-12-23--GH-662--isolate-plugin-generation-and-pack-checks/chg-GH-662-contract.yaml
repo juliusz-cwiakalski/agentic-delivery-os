@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-662"
-revision: 2
-generatedBy: "contract revise@0.1.0"
+revision: 3
+generatedBy: "contract set@0.1.0"
 title: "Keep plugin generation and pack checks out of the live checkout during tests"
 kind: "fix"
 changeType: "fix"
@@ -75,7 +75,7 @@ decisions:
    why: "Ticket AC-01 requires the held-boundary regression and the old live-output control failure; AC-04 forbids moving readers to CI or changing worker count/suite breadth; serializing readers would mask the race.", consequences: ["The race is proven by an instrumented boundary interleaving, not by before/after status alone", "The old path is shown non-vacuous by the same assertion failing", "Reader suites stay live and still detect their planted mutations"], status: "accepted"}
   - {id: "DEC-04", question: "Which invariants and out-of-scope surfaces are preserved?", choice: "Keep DEFAULT_TEST_PARALLEL_WORKERS=2, PARALLEL_ISOLATED_SUITES exactly its three live readers, full suite breadth, reader negative controls, attw profile esm-only, package manifests/exports, published contents and .ados-claude bytes unchanged; no slow-suite optimization (GH-663), no CI/workflow/GH-615/GH-520 change and no reader filter, skip or retry; battery wiring tests pin the unchanged list and default.",
    why: "The ticket lists these under out of scope and not to do; the fix removes the writer race rather than hiding it.", consequences: ["Battery wiring tests stay green and add an exact-list/default assertion", "Generated and published bytes remain identical", "Only scratch behavior and test isolation change"], status: "accepted"}
-  - {id: "DEC-05", question: "What release boundary, docs, verification slots and rollback accompany the change?", choice: "Add .changeset/gh-662-isolate-plugin-and-pack-checks-minor.md before the aggregate gate declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body; PH-02 executor doc-syncer reconciles doc/spec/features/feature-claude-plugin-generation.md and doc/spec/features/feature-monorepo-scaffold-toolchain.md and adds a GH-662 doc-conformance pin; phase and step verify cite CI gate slots (ts-test, ts-aggregate, doc-distribution-guard, bash-tests) rather than live-writing inline commands, and proof obligations use allowlisted fast bun test paths with gate-slot proofs requiredForMerge false; rollback reverts the change commits with no schema, state, migration, published-content or .ados-claude-byte effect.",
+  - {id: "DEC-05", question: "What release boundary, docs, verification slots and rollback accompany the change?", choice: "Add .changeset/gh-662-isolate-plugin-and-pack-checks-minor.md before the aggregate gate declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body; PH-02 executor doc-syncer reconciles doc/spec/features/feature-claude-plugin-generation.md and doc/spec/features/feature-monorepo-scaffold-toolchain.md and adds a GH-662 doc-conformance pin; phase and step verify cite CI gate slots (ts-test, ts-aggregate, doc-distribution-guard, bash-tests) plus five allowlisted work.commands over existing base test paths (cmd-generator-current, cmd-exports-parity, cmd-live-readers, cmd-battery-wiring, cmd-doc-conformance) ordered so the live generator runs first paired only with scratch-copy exports-parity, while the new writer-reader-isolation test path (absent on base) is executed by the ts-test gate; proof obligations use allowlisted fast bun test paths with gate-slot proofs requiredForMerge false; rollback reverts the change commits with no schema, state, migration, published-content or .ados-claude-byte effect.",
    why: "Scripts and tests are release-affecting requiring the five-package minor changeset; M6 contract precedent requires a runnable proof per criterion and gate/manual proofs non-gating; preflight runs cited commands concurrently at default 2 on the base tree where old tests still write live .ados-claude, so inline preflight commands would reintroduce the race.", consequences: ["changeset-precheck and changeset mutations pass on the branch", "Both specs state the delivered scratch behavior and doc guards stay green", "Every requiredForMerge proof is a runnable bun test path; gate proofs stay non-gating", "The irreversible .changeset path requires owner sign-off before completion"], status: "accepted"}
   openQuestions:
   - {id: "OQ-01", question: "Should test scratch directories live under repository-ignored tmp/tmpdir or under the host temp directory?",
@@ -144,13 +144,13 @@ work:
             - "tests/checks/milestone-prompts.test.ts"
             - "tests/checks/provider-policy-adoption-prompt-scan.test.ts"
             - "tests/checks/contract-plugin-current.test.ts"
-          verify: [{gate: "ts-test"}]
+          verify: [{cite: "cmd-generator-current"}, {gate: "ts-test"}]
         - id: "PH-01-S04"
           action: "Reuse GH-546's landed scratch-copy packing in scripts/checks/exports-parity.ts and complete AC-03: keep `pnpm exec attw --pack . --profile esm-only` and the preserved label/exit/detail diagnostics, pack the actual publishable payload in a private per-call scratch directory, fail closed naming the package on a malformed package, remove only the call's own scratch directory in finally on success or failure without deleting sibling scratch or live files; extend tests/checks/exports-parity.test.ts with the malformed-package control, owned-cleanup assertion and live package paths unchanged assertion alongside existing cases."
           paths:
             - "scripts/checks/exports-parity.ts"
             - "tests/checks/exports-parity.test.ts"
-          verify: [{gate: "ts-test"}, {gate: "ts-aggregate"}]
+          verify: [{cite: "cmd-exports-parity"}, {gate: "ts-test"}, {gate: "ts-aggregate"}]
         - id: "PH-01-S05"
           action: "Add tests/checks/writer-reader-isolation.test.ts holding each writer (plugin generator and pack check) at its output boundary while a real live-tree reader inspects the checkout; with scratch enabled assert live plugin bytes and live package paths show no added/removed/modified path at that instant and after exit, cleanup removes only owned scratch, and the legacy live-output path control fails the same assertion; keep the test bounded within 120 seconds and keep the three live readers in place. Add the GH-662 battery wiring assertion in tests/gate/battery-durations-run.test.ts pinning DEFAULT_TEST_PARALLEL_WORKERS=2 and PARALLEL_ISOLATED_SUITES exactly the three live readers with no suite breadth change."
           paths:
@@ -159,13 +159,13 @@ work:
             - {path: "tests/checks/forbidden-literals.test.ts", access: "read"}
             - {path: "tests/checks/privacy-release.test.ts", access: "read"}
             - {path: "tests/checks/namespace-gate-binding.test.ts", access: "read"}
-          verify: [{gate: "ts-test"}]
+          verify: [{cite: "cmd-live-readers"}, {cite: "cmd-battery-wiring"}, {gate: "ts-test"}]
         - id: "PH-01-S06"
           action: "Add .changeset/gh-662-isolate-plugin-and-pack-checks-minor.md before any aggregate gate run: declare exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body summarizing the scratch isolation fix, preserved default regeneration/attw profile/published bytes and revert rollback with no schema, state or migration effect."
           paths:
             - {path: ".changeset/gh-662-isolate-plugin-and-pack-checks-minor.md", edit: "add"}
           verify: [{gate: "ts-aggregate"}]
-      verify: [{gate: "ts-test"}, {gate: "ts-aggregate"}, {gate: "bash-tests"}]
+      verify: [{cite: "cmd-generator-current"}, {cite: "cmd-exports-parity"}, {cite: "cmd-live-readers"}, {cite: "cmd-battery-wiring"}, {gate: "ts-test"}, {gate: "ts-aggregate"}, {gate: "bash-tests"}]
       dependsOn: []
       handover:
         required: false
@@ -193,13 +193,19 @@ work:
           action: "Extend tests/checks/doc-conformance.test.ts with a GH-662 case pinning both reconciled specs' scratch statements, preserved default regeneration and attw profile/diagnostics/cleanup, and their frontmatter metadata while keeping every existing pinned phrase green."
           paths:
             - "tests/checks/doc-conformance.test.ts"
-          verify: [{gate: "ts-test"}, {gate: "ts-aggregate"}]
-      verify: [{gate: "doc-distribution-guard"}, {gate: "ts-test"}, {gate: "ts-aggregate"}]
+          verify: [{cite: "cmd-doc-conformance"}, {gate: "ts-test"}, {gate: "ts-aggregate"}]
+      verify: [{cite: "cmd-doc-conformance"}, {gate: "doc-distribution-guard"}, {gate: "ts-test"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
         nextInputs: []
       executor: "doc-syncer"
+  commands:
+    - {name: "cmd-generator-current", spec: {argv: ["bun", "test", "tests/checks/contract-plugin-current.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-exports-parity", spec: {argv: ["bun", "test", "tests/checks/exports-parity.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-live-readers", spec: {argv: ["bun", "test", "tests/checks/forbidden-literals.test.ts", "tests/checks/privacy-release.test.ts", "tests/checks/namespace-gate-binding.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-battery-wiring", spec: {argv: ["bun", "test", "tests/gate/battery-durations-run.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
   impactAnswers:
     - {path: "tests/checks/config-default-positions.test.ts", reason: "Existing suite calls the unchanged pre-existing exports checkConfigArtifacts and generateConfigArtifacts from scripts/checks/exports-parity.ts; this change does not alter the config-artifact API or behavior and leaves this file unmodified."}
 flags:
@@ -213,5 +219,5 @@ flags:
     - {id: "RSK-05", statement: "Inline commands or heavy proof suites could exceed the 120-second command-policy bound or race under preflight concurrency on the base tree where old tests still write live .ados-claude.", mitigation: "Phase and step verify cite CI gate slots (checked, not executed by preflight); proof command slots are non-gating gates; every requiredForMerge proof is an allowlisted bun test path measured well under 120 seconds on base; the new regression test is bounded and no inline preflight command writes the live tree."}
 notes:
   - {name: "scratch-boundary-and-reuse", readBy: ["pm", "coder", "reviewer"], text: "GH-546 commit 160d90d6d already landed scratch-copy packing in scripts/checks/exports-parity.ts under root/tmp/tmpdir with esm-only attw and finally cleanup; reuse it and complete the remaining criteria (private per-call scratch ownership, malformed-package control, preserved diagnostics, live paths unchanged) rather than duplicating it. The generator gets an opt-in per-test scratch output destination while the default no-override command keeps rebuilding .ados-claude byte-identically for intentional regeneration and CI verify-claude-build. The new tests/checks/writer-reader-isolation.test.ts holds each writer at its output boundary while a real live reader inspects the checkout, asserts live plugin bytes and live package paths unchanged at the held instant and after exit with scratch enabled, and runs the legacy live-output control so the same assertion fails. Cleanup removes only owned scratch; never delete live-checkout files. Keep PARALLEL_ISOLATED_SUITES exactly the three live readers, DEFAULT_TEST_PARALLEL_WORKERS=2, full suite breadth, attw esm-only profile, manifests, published contents and .ados-claude bytes unchanged; no slow-suite work (GH-663)."}
-  - {name: "verification-slots", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "Phase and step verify cite CI gate slots (ts-test, ts-aggregate, bash-tests, doc-distribution-guard) which preflight checks against CI and does not execute; no inline verify command is declared because preflight runs cited commands concurrently at default 2 on the base tree where old tests still write the live .ados-claude tree. Every requiredForMerge proof is a method test on an allowlisted bun test path that exists on base or is created by this change (new tests/checks/writer-reader-isolation.test.ts, declared edit: add), all observed under 20 seconds on base well inside the 120-second bound. The three gate-slot proofs (bash-tests, doc-distribution-guard, ts-aggregate) are requiredForMerge false. scripts/.tests/test-build-claude-plugin.sh runs in CI bash-tests via scripts/run-bash-suites.sh and locally as recorded step evidence because bash is outside commandPolicy.allow. tests/gate/battery-durations-run.test.ts is edited to pin the exact three-suite list and worker default 2 without changing the constants or breadth."}
+  - {name: "verification-slots", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "Phase and step verify cite repository gate slots (ts-test, ts-aggregate, bash-tests, doc-distribution-guard) and five allowlisted work.commands over existing base test paths: cmd-generator-current, cmd-exports-parity, cmd-live-readers (three reader files), cmd-battery-wiring, cmd-doc-conformance. Preflight executes cited commands concurrently at default 2 on the base tree, so commands are ordered to pair the live-writing generator only with scratch-copy cmd-exports-parity and never with live-reader or doc commands; measured base runs are 2.4s, 15.5s, 14.2s, 0.8s and 13.6s, all within 120s. The new tests/checks/writer-reader-isolation.test.ts path is declared edit: add and absent on base, so it is executed by the ts-test/ts-aggregate gates and obligation runs rather than a cited base command. scripts/.tests/test-build-claude-plugin.sh runs in CI bash-tests and locally as recorded step evidence because bash is outside commandPolicy.allow. The three gate-slot proofs (bash-tests, doc-distribution-guard, ts-aggregate) are requiredForMerge false; every requiredForMerge proof is a method test on an existing or declared new bun test path."}
   - {name: "classification-and-owner-gate", readBy: ["pm", "readiness-reviewer"], text: "Actual change facts warrant active irreversible only: the release-affecting scripts/tests force a five-package minor changeset whose .changeset/** path matches the surface map irreversible pattern. The owner must confirm irreversible (owner-only flag) with the rollback plan in DEC-05/RSK-04 and answer the owner gate before completion; no owner answer is invented here. History-derived proposals first-of-a-kind (scripts/build-claude-plugin.sh), thin-coverage/contract/data/irreversible (scripts/checks/exports-parity.ts via GH-546), protected-path (tests/checks/contract-plugin-current.test.ts via GH-519), environment-bound/security (doc/spec/features/feature-monorepo-scaffold-toolchain.md via GH-520) are not path-matched by this change and should remain unconfirmed or be removed by PM with VFACTs for the PM-owned four; security/data/protected-path are not active so no acceptance-author phase is required. The change touches no CI workflow, protected path, package manifest, state or schema surface."}
