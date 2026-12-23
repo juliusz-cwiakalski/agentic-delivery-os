@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-661"
-revision: 10
+revision: 11
 generatedBy: "contract path-sync@0.1.0"
 title: "Move real wall-clock latency budgets to an owned required CI check"
 kind: "infra"
@@ -280,6 +280,16 @@ work:
         - {path: ".jaiship/config.yaml", access: "read"}
         - {path: "doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/wall-clock-ci-evidence.md", access: "read"}
         - "tests/structure/store-test-classification.test.ts"
+        - "doc/spec/features/feature-quality-gates-and-pr.md"
+        - "doc/spec/features/feature-verify-gates.md"
+        - "doc/spec/features/feature-peak-pausing.md"
+        - "doc/spec/nonfunctional.md"
+        - "doc/spec/features/feature-monorepo-scaffold-toolchain.md"
+        - ".ai/rules/testing-strategy.md"
+        - "doc/guides/change-lifecycle.md"
+        - "doc/planning/oss-tooling/cli-command-registry.md"
+        - "tests/checks/doc-conformance.test.ts"
+        - {path: ".changeset/gh-661-required-ci-wall-clock-budgets-minor.md", edit: "add"}
       steps:
         - id: "PH-04-S01"
           action: "Reconcile the eight goal.docs pages to state the delivered branch outcome (branch a: dedicated CI job, 26-job set 19 TS/7 bash, and ts-test/pnpm test excludes them via DEDICATED_CI_ONLY_SUITES in scripts/gate/battery-durations.ts so no local child runs them; branch b: 25-job set, base battery, gap), preserved budgets/samples/timeouts, kept local coverage, TDR-0098's unchanged role and why, and release/rollback (next main-tools build, no feature flag/migration/schema/state/published-content change; rollback reverts change commits restoring prior wiring while keeping local coverage); update front matter including GH-661 and GH-639 six-page wording."
