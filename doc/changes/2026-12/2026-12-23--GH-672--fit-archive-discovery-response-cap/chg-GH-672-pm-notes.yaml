@@ -67,3 +67,6 @@ notes:
   - text: "Quality gates PASS at head 104b9296380a615777704330e297ce18debae8fc: required candidate obligations refreshed fresh PASS (PROOF-01 ev 979649d86bc1 33/33, PROOF-02 1c29abf66298 47/47, PROOF-03 80962612623a 62/62, PROOF-05 e618a2412f6a 62/62, PROOF-06 e965363fe74f 243/243, PROOF-07 9e73f3f05018 243/243); `GITHUB_TOKEN=$(gh auth token) jaiship verify gates GH-672 --quality-gates` exited 0 after 697.3s wall: pass 8/8 gates (tests, lint, format, typecheck, boundaries, prompt-conformance, help-guide-coverage, exports-parity), all 21 underlying steps pass, tests selected/executed/passed 17654, skipped 0. Env TMPDIR=$PWD/tmp/tmpdir GIT_CONFIG_GLOBAL=/dev/null BUN_OPTIONS=--timeout=15000. Log tmp/run-logs-runner/2026-12-23/234141-verify-gates-quality.log. Committing events/pm-notes and running range lint at final gates head before advancing to dod."
     type: info
     date: "2026-12-23"
+  - text: "Range lint gate at final gates head 647573d5284154939efbe447d1a22bc6ce9eedc4: VERDICT PASS — base main-tools merge-base 2fbeb211fe27ff6bd37908b155b2006c0b993627, 77 commits in range, 0 offending commits, 0 distinct rules hit, mode none, commitlint binary node_modules/.bin/commitlint origin repository-local ref refs/remotes/origin/main-tools."
+    type: info
+    date: "2026-12-23"
