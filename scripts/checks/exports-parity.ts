@@ -111,21 +111,37 @@ export const checkPackage = (root: string, packageName: string): string[] => {
     // tarball afterwards; run it on a scratch copy so no transient `.tgz` ever
     // appears under a tracked package while live-tree scans are running.
     const copy = join(directory, "package");
-    cpSync(source, copy, {
-      recursive: true,
-      filter: (path) => basename(path) !== "node_modules",
-    });
-    const result = spawnSync("pnpm", ["exec", "attw", "--pack", ".", "--profile", PROFILE], {
-      cwd: copy,
-      encoding: "utf8",
-      timeout: 120_000,
-    });
-    if (result.status === 0) return [];
-    const detail = detailExcerpt(`${result.stdout ?? ""}\n${result.stderr ?? ""}`);
+    try {
+      cpSync(source, copy, {
+        recursive: true,
+        filter: (path) => basename(path) !== "node_modules",
+      });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      return [`${label}: malformed package could not be copied to scratch: ${detail}`];
+    }
+    let result: ReturnType<typeof spawnSync>;
+    try {
+      result = spawnSync("pnpm", ["exec", "attw", "--pack", ".", "--profile", PROFILE], {
+        cwd: copy,
+        encoding: "utf8",
+        timeout: 120_000,
+      });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      return [`${label}: attw --pack --profile ${PROFILE} failed (exit null): ${detail}`];
+    }
+    if (result.status === 0 && result.error === undefined) return [];
+    const errorLine = result.error === undefined ? "" : `\n${result.error.message}`;
+    const detail = detailExcerpt(
+      `${String(result.stdout ?? "")}\n${String(result.stderr ?? "")}${errorLine}`,
+    );
     return [
       `${label}: attw --pack --profile ${PROFILE} failed (exit ${String(result.status)}): ${detail}`,
     ];
   } finally {
+    // Remove only this call's private scratch directory; the shared scratch
+    // root and any sibling scratch directories stay untouched.
     rmSync(directory, { recursive: true, force: true });
   }
 };

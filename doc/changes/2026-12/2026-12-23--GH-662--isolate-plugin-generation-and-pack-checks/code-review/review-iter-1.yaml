@@ -1,0 +1,41 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-662
+branch: fix/GH-662/isolate-plugin-generation-and-pack-checks
+status: FAIL
+summary: "All 11 required merge proofs with test commands executed and passed on the candidate (PROOF-01/02/04/05/06/07/08/09/11/13/14), shell suite 21/21 and doc-distribution guard passed, and every plan phase/step landed. One material code finding stands: the new --output-dir validation compares unnormalized strings and guards only exact spellings, so '///', '<repo>//.ados-claude' and '<repo>/packages/core' are accepted and build_plugin runs rm -rf on them, contradicting the spec F-2 refusal guarantee and risking deletion of live plugin/repository sources. One useful process finding records an out-of-scope workflow guard defect that let workflow next complete review without a reviewer verdict."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: false
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: code
+    location: "scripts/build-claude-plugin.sh:130"
+    message: "RFIND-07 (material): --output-dir validation compares unnormalized path strings and guards only exact spellings (root '/', live .ados-claude, .opencode, .git), so '///', '<repo>//.ados-claude' and '<repo>/packages/core' pass validation and build_plugin then runs rm -rf on the target; reproduced with --dry-run accepting all three and in an isolated copy deleting packages/core/sentinel.txt. This contradicts spec F-2 and AC-02/API-1's validated scratch destination; shell rejection cases do not cover these forms."
+    suggestion: "Canonicalize the candidate before every comparison (collapse repeated slashes, resolve or reject symlinks, strip trailing slash) and reject filesystem root after normalization; reject every repository path under REPO_ROOT except an explicitly allowed scratch root (or require scratch outside REPO_ROOT), and extend test_invalid_output_dir_is_rejected with '///', '$REPO_ROOT//.ados-claude', '$REPO_ROOT//.opencode' and a repository source directory."
+    suppressed: false
+  - id: F-2
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/cli/src/production.ts:15170"
+    message: "RFIND-08 (useful, out of scope): latestReviewRound counts every review.verdict regardless of reader, so the pre-code-reader pass makes noFurtherRound true and workflow next completes the review phase with no reviewer verdict; observed when workflow next GH-662 landed commit c233324d1. A ticket must be filed for the workflow guard defect."
+    suggestion: "Filter latestReviewRound to the reviewer reader (or compute noFurtherRound/reviewVerdictStands from reviewer verdicts only) so an absent reviewer verdict leaves the review guard unknown; file a ticket for this out-of-scope defect."
+    suppressed: false
+reviewed_at: "2026-12-23T19:45:42Z"
+next_step: RETURN_TO_DELIVERY
