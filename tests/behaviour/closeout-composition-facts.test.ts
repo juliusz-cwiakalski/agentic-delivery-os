@@ -86,6 +86,7 @@ type CompositionFixture = {
 
 const makeFixture = (options: {
   readonly dirtyWorktree?: boolean;
+  readonly openChange?: boolean;
   readonly harness?: "opencode" | "claude-code" | "none";
   readonly sessions?: boolean;
   /** Whether the fixture seeds the work item's recorded dispatch attempts. */
@@ -184,6 +185,7 @@ const makeFixture = (options: {
       makeMergedRequest({
         sourceRef: "feat/GH-183/composition",
         headSha: squashSha,
+        ...(options.openChange === true ? { reviewState: "open" as const } : {}),
         ...(options.threads === undefined ? {} : { threads: options.threads }),
       }),
     ),
@@ -497,13 +499,18 @@ describe("closeout production composition facts", () => {
   }, 30_000);
 
   test("a dirty worktree refuses removal and retains it", async () => {
-    const fixture = makeFixture({ dirtyWorktree: true, harness: "claude-code" });
+    const fixture = makeFixture({
+      dirtyWorktree: true,
+      openChange: true,
+      harness: "claude-code",
+    });
     try {
       const applied = await fixture.run(true);
       expect(applied.exitCode).toBe(1);
       const error = applied.envelope.error as Record<string, unknown>;
       expect(error.code).toBe("closeout.branch.unsafe");
       expect(String(error.summary)).toContain("retained=1");
+      expect(String(error.summary)).toContain("dirty.txt");
       expect(fixture.repo.run(["worktree", "list", "--porcelain"])).toContain(fixture.worktreePath);
     } finally {
       fixture.cleanup();

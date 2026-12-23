@@ -3978,6 +3978,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "MERGE_COMPOSITION_GATE_FAMILY",
     "appendQualityGatesRunRecord",
     "composeProductionStateStore",
+    "createLaneFilePreservation",
     "createLaneLogSweep",
     "createProductionComposer",
     "enumerateDaemonLandingPass",
