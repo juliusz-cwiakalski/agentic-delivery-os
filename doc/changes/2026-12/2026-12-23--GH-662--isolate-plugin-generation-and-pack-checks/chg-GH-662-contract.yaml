@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-662"
-revision: 11
+revision: 12
 generatedBy: "contract revise@0.1.0"
 title: "Keep plugin generation and pack checks out of the live checkout during tests"
 kind: "fix"
@@ -153,7 +153,7 @@ work:
             - "tests/checks/exports-parity.test.ts"
           verify: [{cite: "cmd-exports-parity"}, {gate: "ts-test"}, {gate: "ts-aggregate"}]
         - id: "PH-01-S05"
-          action: "Add tests/checks/writer-reader-isolation.test.ts holding each writer (plugin generator and pack check) at its output boundary with a test-owned PATH shim or injected spawn seam that pauses the writer before it writes or removes output; while each writer is paused run the named real live-tree readers (scripts/checks/forbidden-literals.ts scan(ROOT), scripts/checks/ci-topology.ts validate(ROOT), scripts/checks/ci-bindingness.ts validate(ROOT)) and assert live plugin bytes and live package paths show no added/removed/modified path at that instant and after exit with scratch enabled, cleanup removes only owned scratch, and the legacy live-output path control runs against an isolated temp copy of the repository or package where the same live-path assertion fails without touching the live checkout; keep the test bounded within 120 seconds and keep the three live readers in place. Add the GH-662 battery wiring assertion in tests/gate/battery-durations-run.test.ts pinning DEFAULT_TEST_PARALLEL_WORKERS=2 and PARALLEL_ISOLATED_SUITES exactly the three live readers with no suite breadth change."
+          action: "Add tests/checks/writer-reader-isolation.test.ts holding the plugin generator and pack check at output boundaries via a test-owned PATH shim: while paused, run forbidden-literals scan(ROOT), ci-topology validate(ROOT) and ci-bindingness validate(ROOT), asserting live plugin bytes and package paths unchanged at that instant and after exit with scratch enabled, cleanup removes only owned scratch, and the legacy live-output control in an isolated temp copy fails the same assertion without touching live; keep within 120s. Add the GH-662 battery wiring assertion in tests/gate/battery-durations-run.test.ts pinning DEFAULT_TEST_PARALLEL_WORKERS=2 and PARALLEL_ISOLATED_SUITES exactly the three live readers, no suite breadth change."
           paths:
             - {path: "tests/checks/writer-reader-isolation.test.ts", edit: "add"}
             - "tests/gate/battery-durations-run.test.ts"
