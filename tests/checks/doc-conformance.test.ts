@@ -15469,9 +15469,7 @@ export const gh662FrontMatterViolations = (
       failures.push(`${row.page}: links.related_changes does not include GH-662`);
     }
     if (String(parsed.ados_distribution) !== row.distribution) {
-      failures.push(
-        `${row.page}: ados_distribution is not preserved as ${row.distribution}`,
-      );
+      failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
     }
   }
   return failures;
