@@ -1,0 +1,102 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-672
+branch: fix/GH-672/fit-archive-discovery-response-cap
+status: FAIL
+summary: "Round 1 of GH-672 (contract revision 6, candidate 2ef88ed41, reviewer seat deepseek/deepseek-flash profile paid). Bounded discovery (25/page, 40 pages), precise archive payload-invalid classification, reconciled docs and the five-package minor changeset are correct and every required candidate obligation (PROOF-01/02/03/05/06/07) PASS, with doc-conformance 243, t5 23 and acceptance 6 tests green. The round FAILS on one material code finding: the two new test cases in tests/behaviour/providers/github-cli-transport.test.ts:1020,1059 omit the GH-615 per-test timeout, so tests/gate/gate-wiring-invariants.test.ts exits 1 and the aggregate gate cascades the failure, violating AC-05. Six useful findings record proof-evidence/contract/tooling/plan gaps; active owner flags (contract, first-of-a-kind, thin-coverage, irreversible) are reported and not cleared here.\n"
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 6
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: false
+findings:
+  - id: F-1
+    rfinding: RFIND-05
+    severity: high
+    confidence: high
+    category: code
+    location: "tests/behaviour/providers/github-cli-transport.test.ts:1020"
+    message: "RFIND-05 (material): the two new GH-672 test cases at lines 1020 and 1059 declare no per-test timeout while the file reaches node:child_process through createGithubCliTransport. `bun test tests/gate/gate-wiring-invariants.test.ts` exits 1 with `[missing-timeout]` findings for both lines (GH-615 policy) and `pnpm check` fails that check plus the retired-surface mutation battery, violating AC-05's pnpm check exit 0; ts-aggregate was never recorded green. Add `, 30_000` (or `{ timeout: 30_000 }`) to both tests and re-run gate-wiring and the aggregate gate.\n"
+    suggestion: "Declare a 30_000 ms per-test timeout on both new test declarations in tests/behaviour/providers/github-cli-transport.test.ts and re-run `bun test tests/gate/gate-wiring-invariants.test.ts` and the aggregate gate.\n"
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfinding: RFIND-06
+    severity: low
+    confidence: high
+    category: process
+    location: "doc/changes/2026-12/2026-12-23--GH-672--fit-archive-discovery-response-cap/chg-GH-672-pm-notes.yaml:49"
+    message: "RFIND-06 (useful): requiredForMerge obligations PROOF-06 and PROOF-07 had no recorded candidate gate.run when delivery was declared complete; the reviewer reproduced both PASS on candidate 2ef88ed41 (243 tests each, evidence 3fcd2006 and 2f13a4f3) and recorded them.\n"
+    suggestion: "Record requiredForMerge obligation runs before declaring a phase complete.\n"
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfinding: RFIND-07
+    severity: low
+    confidence: high
+    category: coverage
+    location: "doc/changes/2026-12/2026-12-23--GH-672--fit-archive-discovery-response-cap/chg-GH-672-pm-notes.yaml:46"
+    message: "RFIND-07 (useful): PROOF-04 manual live `jaiship archive retry GH-546` evidence remains unrun though AC-02's live vector expects the command and outcome recorded as delivery evidence; contract OQ-01 marks it non-gating and offline PROOF-03 passes.\n"
+    suggestion: "Record the manual live retry outcome/refusal or an explicit owner deferral.\n"
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfinding: RFIND-08
+    severity: low
+    confidence: high
+    category: contract
+    location: "doc/changes/2026-12/2026-12-23--GH-672--fit-archive-discovery-response-cap/chg-GH-672-contract.yaml:112"
+    message: "RFIND-08 (useful contract): PROOF-06's predicate names `bun test tests/checks/doc-conformance.test.ts tests/checks/t5-current-truth.test.ts`, but its TC-05 binding runs only doc-conformance.test.ts (recorded candidate run 243 tests in that file only); t5-current-truth.test.ts passes separately (23 pass) and preflight cmd-doc-conformance runs both, so no ticket requirement is unproven.\n"
+    suggestion: "Align the PROOF-06 predicate with the bound TC-05 command or bind t5-current-truth.test.ts to the obligation/TC-05.\n"
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfinding: RFIND-09
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/core/src/domain/obligation-mutate.ts:222"
+    message: "RFIND-09 (useful process): out-of-scope tooling limits: every per-id base leg returned ERROR unresolved-import because materializeBase copies the merge-base tree to a temp worktree without workspace node_modules/links (obligation-runner.ts:160-200), so expectedOnBase red is not demonstrated; obligation mutate refuses every test proof (\"cites no command; a mutation needs one to run\") because resolveMutationObligation reads only proof.command; the acceptance base leg refuses \"no obligation matches leg base scope acceptance\". A ticket must be filed.\n"
+    suggestion: "File a tooling ticket for base-leg workspace resolution and test-method mutation command resolution if none is open.\n"
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfinding: RFIND-10
+    severity: low
+    confidence: high
+    category: process
+    location: "tests/checks/ci-baseline-parity.test.ts:58"
+    message: "RFIND-10 (useful process): out-of-scope environment/test defect: `bun test tests/checks/ci-baseline-parity.test.ts` exits 1 because `git clone --local` from the worktree (ext4) to /tmp (tmpfs) fails to hardlink (fatal: cannot create hardlink ... Invalid cross-device link), also failing the aggregate gate on this host; the change did not touch this test.\n"
+    suggestion: "File a ticket or clone without local hardlinks / use a same-filesystem temp root.\n"
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    rfinding: RFIND-11
+    severity: low
+    confidence: high
+    category: process
+    location: "doc/changes/2026-12/2026-12-23--GH-672--fit-archive-discovery-response-cap/chg-GH-672-pm-notes.yaml:49"
+    message: "RFIND-11 (useful process): PH-02 completion evidence lacks a derived phase commit; all doc/changeset/test content landed in intermediate commit 95c4c5f61 while the four step landing commits (4314dc9e9, 439898dac, f5c17ac94, 406fff2a4) carry only events.jsonl, and pm-notes:49 names no PH-02 phase commit (plan gap EVIDENCE_MISSING).\n"
+    suggestion: "Record the PH-02 phase commit evidence (95c4c5f61) or a typed open item.\n"
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-23T22:35:00Z"
+next_step: RETURN_TO_DELIVERY
