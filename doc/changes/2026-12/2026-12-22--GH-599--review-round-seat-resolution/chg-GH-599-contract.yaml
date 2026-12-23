@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-599"
-revision: 25
-generatedBy: "contract revise@0.1.0"
+revision: 26
+generatedBy: "contract set@0.1.0"
 title: "Resolve the reviewer seat at review round start, record the seat that ran and substitute from the preference chain when its provider is unavailable"
 kind: "feature"
 changeType: "feat"
@@ -531,6 +531,8 @@ work:
     - {path: "tests/fixtures/telemetry/index.ts", reason: "References delivered identifier createTelemetryIngestSink from packages/cli/src/edge.ts; PH-04 adds only the additive review-seat reader wiring (createProductionReviewSeatReader) and keeps every cited identifier and its contract unchanged, so this file needs no edit."}
     - {path: "tests/structure/dispatch-composition.test.ts", reason: "References delivered identifier DispatchComposition from packages/cli/src/edge.ts; PH-04 adds only the additive review-seat reader wiring (createProductionReviewSeatReader) and keeps every cited identifier and its contract unchanged, so this file needs no edit."}
     - {path: "tests/structure/dispatch-operator-composition.test.ts", reason: "References delivered identifier createDispatchOperatorRuntime from packages/cli/src/edge.ts; PH-04 adds only the additive review-seat reader wiring (createProductionReviewSeatReader) and keeps every cited identifier and its contract unchanged, so this file needs no edit."}
+    - {path: "doc/spec/features/feature-privacy-guard.md", reason: "References delivered identifier privacy.registry.v1 from scripts/checks/privacy-literals.registry.json; PH-06 adds only a bounded archival capsule-events allowlist entry and its matching fixture expectation and keeps the privacy guard contract unchanged, so this file needs no edit."}
+    - {path: "tests/behaviour/closeout-branch.test.ts", reason: "References delivered identifier createLaneFilePreservation from packages/cli/src/production.ts; the change is additive and keeps that identifier and its contract unchanged, so this file needs no edit."}
 flags:
   active: ["thin-coverage", "protected-path", "contract", "irreversible"]
   removed: []
