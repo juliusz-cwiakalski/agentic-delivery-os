@@ -856,6 +856,8 @@ export const createGitHubClient = (options: GithubClientOptions): GithubClient =
         `GitHub discovery since is not a valid timestamp: ${query.since}`,
       );
     }
+    // Clamp to the bounded discovery page size (25) so each closed-pull page
+    // stays below the GitHub CLI transport's 1 MiB response cap (GH-672).
     const perPage = Math.min(Math.max(1, Math.trunc(query.perPage)), ARCHIVE_BACKFILL_PAGE_SIZE);
     const page = Math.max(1, Math.trunc(query.page));
     const response = await get(

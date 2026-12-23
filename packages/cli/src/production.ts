@@ -7773,6 +7773,30 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /**
+     * Map an archive discovery or archive-tag failure precisely (GH-672).
+     *
+     * Over-cap transport output and malformed payloads arrive without an HTTP
+     * status and stay the adapter-local `provider.payload.invalid` identity
+     * instead of collapsing to `provider.outage`. Credential and auth refusal
+     * identities remain unchanged (including a payload 401/403), and an
+     * explicit provider response fault or declared outage keeps
+     * `provider.outage`.
+     */
+    const archiveReadCodeOf = (read: {
+      readonly code: string;
+      readonly httpStatus?: number;
+    }): string => {
+      if (read.code === "config.credential.missing") return "config.credential.missing";
+      if (read.code === "provider.auth.rejected") return "provider.auth.rejected";
+      if (read.code === "provider.outage") return "provider.outage";
+      if (read.code === "provider.payload.invalid") {
+        if (read.httpStatus === 401 || read.httpStatus === 403) return "provider.auth.rejected";
+        return read.httpStatus === undefined ? "provider.payload.invalid" : "provider.outage";
+      }
+      return "provider.outage";
+    };
+
+    /**
      * The non-secret credential facts a credential-condition refusal names
      * (AC-F3-2): the declared reference name and the environment variable of
      * this composition's own credential reference, plus the forwarded failure
@@ -8377,7 +8401,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           page,
           perPage: ARCHIVE_BACKFILL_PAGE_SIZE,
         });
-        if (!read.ok) return { ok: false, code: mergeReadCodeOf(read) };
+        if (!read.ok) return { ok: false, code: archiveReadCodeOf(read) };
         items = [...items, ...read.value.items];
         truncated = read.value.truncated;
         if (read.value.nextPage === undefined) break;
@@ -8874,7 +8898,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return {
           ok: false as const,
           kind: "provider",
-          code: mergeReadCodeOf(tagged),
+          code: archiveReadCodeOf(tagged),
           summary: "archive retry tag create or read-back failed",
         };
       }
@@ -8981,7 +9005,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             tagName: facts.tagName,
             targetSha: facts.landing.mergedHeadSha,
             outcome: "refused",
-            reason: `tag-failed:${mergeReadCodeOf(tagged)}`,
+            reason: `tag-failed:${archiveReadCodeOf(tagged)}`,
           });
           continue;
         }
