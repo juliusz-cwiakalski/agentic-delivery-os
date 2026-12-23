@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-599"
-revision: 24
-generatedBy: "contract set@0.1.0"
+revision: 25
+generatedBy: "contract revise@0.1.0"
 title: "Resolve the reviewer seat at review round start, record the seat that ran and substitute from the preference chain when its provider is unavailable"
 kind: "feature"
 changeType: "feat"
@@ -370,7 +370,7 @@ work:
             - "tests/checks/doc-conformance.test.ts"
           verify: [{cite: "cmd-docs"}, {gate: "ts-typecheck"}]
         - id: "PH-06-S02"
-          action: "Confirm compatibility and regression completeness: legacy review records without round-start receipt or review_seat block and review.verdict events without seat fields read unchanged with no rewrite, migration or new kind/writer/schema id/state record, the round-start receipt is an additive change-local file and not a capsule event, the additive optional contract fields on ProfileSelectionDecision and HarnessSeatBinding are type-only, the new exported helpers/classifier/reader are re-exported through the named barrels and listed in tests/structure/content-inventory.test.ts EXECUTABLE_ALLOWANCES so that suite and ts-aggregate stay green, lane containment, selection order, seat policy, second-seat rule, finding life cycle and earned-round rule are unchanged, all declared verify commands and the ts-typecheck and ts-aggregate gates run green, and rollback is a normal revert of the change commits with no data migration."
+          action: "Confirm compatibility and regression completeness: legacy review records without round-start receipt or review_seat block and review.verdict events without seat fields read unchanged, no rewrite/migration or new kind/writer/schema id/state record; round-start receipt is an additive change-local file, not a capsule event; optional additive ProfileSelectionDecision and HarnessSeatBinding fields are type-only; new exports re-export via named barrels and list in tests/structure/content-inventory.test.ts EXECUTABLE_ALLOWANCES; lane containment, selection order, seat policy, second-seat rule, finding life cycle and earned-round rule unchanged; all declared verify cites, ts-typecheck, ts-aggregate run green; rollback is a normal revert, no data migration."
           paths:
             - {path: "tests/checks/doc-conformance.test.ts", access: "read"}
             - {path: "tests/behaviour/review-finding-lifecycle.test.ts", access: "read"}
