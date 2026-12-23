@@ -25,13 +25,13 @@ import type {
 import { createVerifyGatesBatteryGuard } from "../../packages/cli/src/production";
 import {
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
-  type CapsuleEvent,
   CAPSULE_PAYLOAD_FIELDS,
+  type CapsuleEvent,
   type CapsuleProducerPort,
   type CapsuleProducerRequest,
-  type QualityGatesDiagnostics,
   QUALITY_GATES_GATE_SET,
   QUALITY_GATES_TIMEOUT_MS,
+  type QualityGatesDiagnostics,
   VERIFY_GATES_BATTERY_DIRECTORY,
   VERIFY_GATES_BATTERY_GUARD_SCHEMA,
   VERIFY_GATES_BATTERY_STALE_MS,
@@ -2453,6 +2453,7 @@ describe("GH-656 quality-gates handler diagnostics", () => {
     expect(errorOf(result).code).toBe("verify.gates.failed");
     const diagnostics = diagnosticsOf(result);
     expect(diagnostics.parsing).toBe("evidence-only");
+    expect(diagnostics.limitation).toBeUndefined();
     expect(diagnostics.failingCases).toEqual([]);
     expect(diagnostics.failingStep).toBeUndefined();
     const evidence = diagnostics.evidence as readonly Record<string, unknown>[];
@@ -2472,7 +2473,9 @@ describe("GH-656 quality-gates handler diagnostics", () => {
     expect(lines).toContain("evidence=PROOF-01=FAIL");
     expect(lines).toContain("evidence=PROOF-20=PASS");
     expect(lines).toContain("omittedEvidence=3");
+    expect(lines).toContain("parsing=evidence-only");
     expect(lines).not.toContain("evidence=PROOF-21=PASS");
+    expect(lines.some((line) => line.startsWith("limitation="))).toBe(false);
     expect(lines.some((line) => line.startsWith("failingCase="))).toBe(false);
   });
 
@@ -2483,6 +2486,7 @@ describe("GH-656 quality-gates handler diagnostics", () => {
       status: 1,
       finishedSteps: [{ step: "scripts.tests", verdict: "fail" }],
       steps: ["scripts.check", "scripts.tests"],
+      obligations: [freshObligation(0), freshObligation(1)],
     });
     const result = await runVerify(runtime, ["gates", "GH-438", "--quality-gates"]);
     expect(result.exitCode).toBe(1);
@@ -2490,6 +2494,10 @@ describe("GH-656 quality-gates handler diagnostics", () => {
     expect(diagnostics.parsing).toBe("unparseable");
     expect(diagnostics.failingStep).toBe("scripts.tests");
     expect(diagnostics.failingCases).toEqual([]);
+    expect(diagnostics.evidence).toEqual([
+      { proofId: "PROOF-01", status: "FAIL" },
+      { proofId: "PROOF-02", status: "PASS" },
+    ]);
     expect(typeof diagnostics.limitation).toBe("string");
     expect([...String(diagnostics.limitation ?? "")].length).toBeLessThanOrEqual(120);
 
@@ -2500,6 +2508,8 @@ describe("GH-656 quality-gates handler diagnostics", () => {
     expect(lines).toContain("failingStep=scripts.tests");
     expect(lines).toContain("parsing=unparseable");
     expect(lines).toContain(`limitation=${String(diagnostics.limitation)}`);
+    expect(lines).toContain("evidence=PROOF-01=FAIL");
+    expect(lines).toContain("evidence=PROOF-02=PASS");
     expect(lines.some((line) => line.startsWith("failingCase="))).toBe(false);
   });
 

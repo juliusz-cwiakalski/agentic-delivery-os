@@ -1786,6 +1786,56 @@ describe("GH-656 quality-gates diagnostics checkpoint, redaction and success tai
     ].join("\n");
   const diagnosticsPathOf = (harness: { readonly stateLocation: string }): string =>
     join(harness.stateLocation, QUALITY_GATES_DIAGNOSTICS_FILE_NAME);
+  const proofObligationContractYaml = [
+    'schemaVersion: "change.contract.v1"',
+    `changeRef: "${VG_PROD_REF}"`,
+    "revision: 1",
+    'generatedBy: "contract set@0.1.0"',
+    'title: "Fixture change with a required proof obligation"',
+    'kind: "feature"',
+    "milestone: none",
+    "goal:",
+    '  statement: "The fixture declares one required proof obligation."',
+    "  docs: none",
+    "  scope:",
+    "    in:",
+    '      - "One fixture path."',
+    "    interfaces: []",
+    "  nonGoals: []",
+    "criteria:",
+    '  - { id: "AC-01", type: "example", statement: "The fixture proof is satisfied." }',
+    "facts: []",
+    "decisions:",
+    "  taken: []",
+    "  openQuestions: []",
+    "proofs:",
+    "  obligations:",
+    '    - { id: "PROOF-01", criterion: "AC-01", establishes: "The fixture proof.", observable: "The fixture test.", predicate: "The fixture test passes.", method: "test", notProven: "Nothing.", test: "TC-01", expectedOnBase: "green", requiredForMerge: true }',
+    "  tests:",
+    '    - { id: "TC-01", path: "tests/behaviour/verify-gates-persistence.test.ts", case: "the fixture proof case" }',
+    "work:",
+    "  phases:",
+    '    - id: "PH-01"',
+    '      title: "Deliver the fixture"',
+    '      goal: "One phase delivers the fixture."',
+    '      criteria: ["AC-01"]',
+    "      paths:",
+    '        - "tests/behaviour/verify-gates-persistence.test.ts"',
+    "      steps:",
+    '        - id: "PH-01-S01"',
+    '          action: "Assert the fixture."',
+    '          verify: [{ gate: "bun test" }]',
+    '      verify: [{ gate: "bun test" }]',
+    "      dependsOn: []",
+    "      handover:",
+    "        required: false",
+    "        nextInputs: []",
+    "flags:",
+    "  active: []",
+    "  removed: []",
+    "  risks: []",
+    "",
+  ].join("\n");
   const readDiagnostics = (harness: { readonly stateLocation: string }) => {
     const file = diagnosticsPathOf(harness);
     expect(existsSync(file)).toBe(true);
@@ -2015,6 +2065,47 @@ describe("GH-656 quality-gates diagnostics checkpoint, redaction and success tai
       expect(Object.hasOwn(payload, "diagnostics")).toBe(false);
     } finally {
       failed.dispose();
+    }
+  }, 30_000);
+
+  test("TC-05 production malformed failing output with proof obligations reports unparseable with a bounded limitation", async () => {
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh656-malformed-with-obligations",
+      packageJson: { scripts: { check: "cmd-one && cmd-two" } },
+      configYaml: qualityConfigYaml(),
+      contractYaml: proofObligationContractYaml,
+      spawnRunner: async () => ({
+        stdout: "not bun output\n[unterminated",
+        stderr: "another malformed fragment",
+        status: 1,
+        timedOut: false,
+      }),
+    });
+    try {
+      const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(json.exitCode, json.stderr).toBe(1);
+      expect(errorOf(json).code).toBe("verify.gates.failed");
+      const report = failureReportOf(json);
+      const diagnostics = (report?.diagnostics ?? {}) as Record<string, unknown>;
+      expect(diagnostics.parsing).toBe("unparseable");
+      expect(diagnostics.failingStep).toBe("cmd-one");
+      expect(diagnostics.failingCases).toEqual([]);
+      expect(diagnostics.evidence).toEqual([{ proofId: "PROOF-01", status: "UNATTEMPTED" }]);
+      expect(typeof diagnostics.limitation).toBe("string");
+      expect([...String(diagnostics.limitation ?? "")].length).toBeLessThanOrEqual(120);
+      const { diagnostics: checkpoint } = readDiagnostics(harness);
+      expect(checkpoint?.parsing).toBe("unparseable");
+      expect(checkpoint?.failingCases).toEqual([]);
+      expect(typeof checkpoint?.limitation).toBe("string");
+
+      const human = await harness.run(["verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(human.exitCode, human.stderr).toBe(1);
+      expect(human.stdout).toContain("failingStep=cmd-one");
+      expect(human.stdout).toContain("parsing=unparseable");
+      expect(human.stdout).toContain(`limitation=${String(diagnostics.limitation)}`);
+      expect(human.stdout).toContain("evidence=PROOF-01=UNATTEMPTED");
+    } finally {
+      harness.dispose();
     }
   }, 30_000);
 

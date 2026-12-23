@@ -60,10 +60,10 @@ import {
   type PhaseTransitionRecord,
   type PlanMemberDeclaration,
   type PmNotesParseFailure,
-  type QualityGatesDiagnostics,
   QUALITY_GATES_BOUND_CONFIG_KEY,
   QUALITY_GATES_GATE_SET,
   QUALITY_GATES_TIMEOUT_MS,
+  type QualityGatesDiagnostics,
   type ReviewObservation,
   type StateFailure,
   VERIFY_GATES_CI_RUN_LIMIT,
@@ -1275,7 +1275,12 @@ export const createVerifyGatesQualityHandler = (
         ...(failingStepHint === undefined ? {} : { failingStep: failingStepHint }),
         stdout: run.stdout,
         stderr: run.stderr,
-        ...(verdict === "pass" ? { parsing: "none" as const } : { evidence: diagnosticEvidence }),
+        ...(verdict === "pass"
+          ? { parsing: "none" as const }
+          : {
+              parsing: evidenceOnlyFailure ? ("evidence-only" as const) : ("unparseable" as const),
+              evidence: diagnosticEvidence,
+            }),
         ...(quality.redactDiagnostics === undefined ? {} : { redact: quality.redactDiagnostics }),
       });
       if (quality.recordDiagnostics !== undefined) {

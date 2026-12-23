@@ -487,6 +487,23 @@ describe("GH-656 bounded quality-gates failure diagnostics model", () => {
     expect(diagnostics.steps[1]?.parsing).toBe("unparseable");
   });
 
+  test("malformed output with evidence obligations supplied still yields unparseable with a bounded limitation", () => {
+    const diagnostics = buildQualityGatesDiagnostics({
+      changeRef: "GH-656",
+      state: "failed",
+      steps: [{ step: "check-tests", verdict: "fail" }],
+      stdout: "\u001b[31mnot bun output\n[unterminated",
+      stderr: "another malformed fragment",
+      evidence: [{ proofId: "PROOF-01", status: "FAIL" }],
+    });
+    expect(diagnostics.parsing).toBe("unparseable");
+    expect(diagnostics.failingCases).toEqual([]);
+    expect(diagnostics.failingStep).toBe("check-tests");
+    expect(diagnostics.limitation).toBeDefined();
+    expect([...(diagnostics.limitation ?? "")].length).toBeLessThanOrEqual(120);
+    expect(diagnostics.evidence).toEqual([{ proofId: "PROOF-01", status: "FAIL" }]);
+  });
+
   test("evidence-only failures list proof IDs and statuses capped at 20 with no fictional case", () => {
     const evidence = Array.from({ length: 23 }, (_, index) => ({
       proofId: `PROOF-${String(index + 1).padStart(2, "0")}`,

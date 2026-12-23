@@ -1750,8 +1750,13 @@ const DIAGNOSTIC_FAIL_DURATION = /\s+\[\d+(?:\.\d+)?m?s\]$/u;
 
 const UNPARSEABLE_DIAGNOSTIC_LIMITATION =
   "the runner output carried no recognizable failing-case line, so failing cases were not parsed";
+const RECOGNIZABLE_RUNNER_SUMMARY =
+  /(?:\bRan\s+\d+\s+tests?\b|(?:^|\s)\d+\s+(?:pass|fail|skip(?:ped)?|todo)\b)/imu;
 
 const stripDiagnosticAnsi = (text: string): string => text.replace(DIAGNOSTIC_ANSI_ESCAPE, "");
+
+const hasRecognizableRunnerSummary = (stdout: string, stderr: string): boolean =>
+  RECOGNIZABLE_RUNNER_SUMMARY.test(stripDiagnosticAnsi(`${stdout}\n${stderr}`));
 
 /**
  * Whether a path token is a safe repository-relative diagnostics file path.
@@ -1932,15 +1937,23 @@ export const buildQualityGatesDiagnostics = (input: {
     ...parseObservedFailingCases(stdout),
     ...parseObservedFailingCases(stderr),
   ];
+  const outputPresent = stdout.trim().length > 0 || stderr.trim().length > 0;
   let parsing: QualityGatesDiagnosticsParsing;
   if (input.parsing !== undefined) {
-    parsing = input.parsing;
+    parsing =
+      observedCases.length > 0 &&
+      (input.parsing === "evidence-only" || input.parsing === "unparseable")
+        ? "parsed"
+        : input.parsing;
   } else if (observedCases.length > 0) {
     parsing = "parsed";
+  } else if (outputPresent) {
+    parsing =
+      rawEvidence.length > 0 && hasRecognizableRunnerSummary(stdout, stderr)
+        ? "evidence-only"
+        : "unparseable";
   } else if (rawEvidence.length > 0) {
     parsing = "evidence-only";
-  } else if (stdout.trim().length > 0 || stderr.trim().length > 0) {
-    parsing = "unparseable";
   } else {
     parsing = "none";
   }

@@ -9,6 +9,7 @@ import type {
   VerifyGatesAggregateRun,
   VerifyGatesBoundRead,
 } from "../../packages/cli/src/commands/verify-gates";
+import type { VerifyGatesQualityObligationEvidence } from "../../packages/core/src/contracts/index";
 import {
   evaluateVerifyGates,
   renderVerifyGatesFailureSummary,
@@ -628,6 +629,7 @@ describe("GH-656 quality-gates failure diagnostics output", () => {
       readonly step: string;
       readonly verdict: "pass" | "fail";
     }[];
+    readonly obligations?: readonly VerifyGatesQualityObligationEvidence[];
     readonly redactDiagnostics?: (text: string) => string;
   }): VerifyCommandRuntime => {
     const base = combinedRuntime();
@@ -651,6 +653,9 @@ describe("GH-656 quality-gates failure diagnostics output", () => {
             timedOut: input.timedOut ?? false,
             ...(input.finishedSteps === undefined ? {} : { finishedSteps: input.finishedSteps }),
           }),
+          ...(input.obligations === undefined
+            ? {}
+            : { readExecutionEvidence: async () => input.obligations ?? [] }),
           ...(input.redactDiagnostics === undefined
             ? {}
             : { redactDiagnostics: input.redactDiagnostics }),
@@ -799,6 +804,18 @@ describe("GH-656 quality-gates failure diagnostics output", () => {
       stderr: "another malformed fragment",
       status: 1,
       finishedSteps: [{ step: "scripts.check", verdict: "fail" }],
+      obligations: [
+        {
+          proofId: "PROOF-01",
+          criterion: "AC-01",
+          requiredForMerge: true,
+          status: "FAIL",
+          fresh: true,
+          staleReasons: [],
+          evidence: "ev-0123456789abcdef",
+          evidenceAvailable: true,
+        },
+      ],
     });
     const machine = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"]);
     expect(machine.exitCode).toBe(1);
@@ -807,6 +824,7 @@ describe("GH-656 quality-gates failure diagnostics output", () => {
     expect(diagnostics.failingStep).toBe("scripts.check");
     expect(diagnostics.failingCases).toEqual([]);
     expect(diagnostics.omittedCases).toBe(0);
+    expect(diagnostics.evidence).toEqual([{ proofId: "PROOF-01", status: "FAIL" }]);
     expect(typeof diagnostics.limitation).toBe("string");
     expect([...String(diagnostics.limitation ?? "")].length).toBeLessThanOrEqual(120);
     const human = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"], {
@@ -816,6 +834,7 @@ describe("GH-656 quality-gates failure diagnostics output", () => {
     expect(lines).toContain("failingStep=scripts.check");
     expect(lines).toContain("parsing=unparseable");
     expect(lines).toContain(`limitation=${String(diagnostics.limitation)}`);
+    expect(lines).toContain("evidence=PROOF-01=FAIL");
     expect(lines.some((line) => line.startsWith("failingCase="))).toBe(false);
   });
 });
