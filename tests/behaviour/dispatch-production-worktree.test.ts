@@ -1457,6 +1457,19 @@ describe("GH-404 review iteration 2 — merge and closeout END TO END through th
 
       const verify = await world.run(["--json", "verify", "gates", ref], lane.worktree);
       expect(verify.exitCode, verify.stdout + verify.stderr).toBe(0);
+
+      // An unmerged change's dirty worktree stays refused; worktree and .local intact.
+      const dirty = join(lane.worktree, "dirty-closeout.txt");
+      writeFileSync(dirty, "dirty\n");
+      const refused = await world.run(["closeout", ref, "--apply", "--json"], world.repo);
+      expect(refused.exitCode).toBe(1);
+      const refusedError = refused.envelope?.error as Record<string, unknown> | undefined;
+      expect(refusedError?.code).toBe("closeout.branch.unsafe");
+      expect(existsSync(dirty)).toBe(true);
+      expect(existsSync(lane.worktree)).toBe(true);
+      expect(existsSync(changeLocal)).toBe(true);
+      rmSync(dirty, { force: true });
+
       const merge = await world.run(["--json", "merge", ref], lane.worktree);
       expect(merge.exitCode, merge.stdout + merge.stderr).toBe(0);
 
@@ -1466,16 +1479,15 @@ describe("GH-404 review iteration 2 — merge and closeout END TO END through th
       expect(existsSync(changeLocal)).toBe(true);
       expect(readFileSync(perChangeLocal, "utf8")).toBe("per-change scratch\n");
 
-      // A refused closeout arm leaves the per-change .local directory intact.
-      const dirty = join(lane.worktree, "dirty-closeout.txt");
+      // A merged lane's dirty worktree is preserved, named and removed.
       writeFileSync(dirty, "dirty\n");
-      const refused = await world.run(["closeout", ref, "--apply", "--json"], world.repo);
-      expect(refused.exitCode).toBe(1);
-      expect(existsSync(changeLocal)).toBe(true);
-      rmSync(dirty, { force: true });
-
       const apply = await world.run(["closeout", ref, "--apply", "--json"], world.repo);
       expect(apply.exitCode, apply.stdout + apply.stderr).toBe(0);
+      const cleanup = stepsOf(apply).find((step) => step.stepId === "worktree-cleanup");
+      expect(cleanup?.outcome).toBe("applied");
+      expect(JSON.stringify(cleanup?.detail)).toContain("dirty-closeout.txt");
+      const kept = join(world.stateDirectory, "closeout-lane-files", ref, "dirty-closeout.txt");
+      expect(readFileSync(kept, "utf8")).toBe("dirty\n");
       expect(existsSync(lane.worktree)).toBe(false);
       expect(existsSync(changeLocal)).toBe(false);
       expect(existsSync(sentinel)).toBe(true);

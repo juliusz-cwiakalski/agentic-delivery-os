@@ -1354,7 +1354,9 @@ const worktreeStep = (facts: CloseoutPlanFacts): CloseoutStep => {
       evidence: evidence(field("worktree", "absent")),
     });
   }
-  if (!worktree.safe) {
+  const uncommitted = worktree.uncommittedPaths ?? [];
+  const listingError = worktree.uncommittedListingError;
+  if (listingError !== undefined) {
     return planStep("worktree-cleanup", "would-refuse", {
       reason: "closeout.branch.unsafe",
       evidence: evidence(
@@ -1362,11 +1364,61 @@ const worktreeStep = (facts: CloseoutPlanFacts): CloseoutStep => {
         ...(worktree.head === undefined ? [] : [field("head", worktree.head)]),
         field("retained", 1),
         ...(worktree.reason === undefined ? [] : [field("condition", worktree.reason)]),
+        field("uncommittedListingError", listingError),
       ),
       detail: {
         retained: 1,
         ...(worktree.path === undefined ? {} : { path: worktree.path }),
         ...(worktree.reason === undefined ? {} : { condition: worktree.reason }),
+        uncommittedListingError: listingError,
+      },
+    });
+  }
+  if (!worktree.safe) {
+    const preservable =
+      worktree.preservable === true && worktree.reason === "dirty" && uncommitted.length > 0;
+    if (preservable) {
+      const args: CloseoutWorktreeArguments = {
+        worktreePath: worktree.path ?? "",
+        ...(worktree.head === undefined ? {} : { expectedHead: worktree.head }),
+      };
+      const operation = operationFor(
+        facts,
+        "remove-worktree",
+        {
+          systemName: facts.provider.systemName,
+          entityId: facts.workItemRef,
+        },
+        args,
+      );
+      return planStep("worktree-cleanup", outcomeFor(facts.persisted, [operation], "satisfied"), {
+        operations: [operation],
+        evidence: evidence(
+          field("worktree", worktree.path ?? ""),
+          ...(worktree.head === undefined ? [] : [field("head", worktree.head)]),
+          field("uncommitted", uncommitted.join(", ")),
+        ),
+        detail: {
+          ...(worktree.path === undefined ? {} : { path: worktree.path }),
+          uncommitted: [...uncommitted],
+          preserve: [...uncommitted],
+        },
+      });
+    }
+    return planStep("worktree-cleanup", "would-refuse", {
+      reason: "closeout.branch.unsafe",
+      evidence: evidence(
+        field("worktree", worktree.path ?? "unknown"),
+        ...(worktree.head === undefined ? [] : [field("head", worktree.head)]),
+        field("retained", 1),
+        ...(worktree.reason === undefined ? [] : [field("condition", worktree.reason)]),
+        ...(uncommitted.length === 0 ? [] : [field("uncommitted", uncommitted.join(", "))]),
+      ),
+      detail: {
+        retained: 1,
+        ...(worktree.path === undefined ? {} : { path: worktree.path }),
+        ...(worktree.reason === undefined ? {} : { condition: worktree.reason }),
+        ...(uncommitted.length === 0 ? {} : { uncommitted: [...uncommitted] }),
       },
     });
   }
@@ -1628,7 +1680,7 @@ export const buildCloseoutPlan = (facts: CloseoutPlanFacts): CloseoutPlan => {
         ]
       : [];
   const retainedWorktree =
-    facts.worktree?.present && !facts.worktree.safe
+    facts.worktree?.present && !facts.worktree.safe && facts.worktree.preservable !== true
       ? [
           {
             item: `retained worktree ${facts.worktree.path ?? "unknown"}`,
@@ -1778,6 +1830,26 @@ export type CloseoutRunInput = {
     readonly handle?: StateFenceHandle;
   }) => CloseoutQueueRemovalData | undefined;
   /**
+   * The GH-586 worktree file preservation port: copies every uncommitted file
+   * byte-identically to the destination, verifies each copy, then restores the
+   * tracked/staged index entries to HEAD and removes the preserved untracked
+   * entries. Invoked strictly before the post-preservation cleanliness arm and
+   * remove-worktree; any failure refuses removal and leaves the worktree
+   * intact. Absent keeps the delivered behaviour.
+   */
+  readonly preserveLaneFiles?: (input: {
+    readonly workItemRef: string;
+    readonly worktreePath: string;
+  }) => Promise<
+    | {
+        readonly ok: true;
+        readonly keptFiles: readonly string[];
+        readonly destination?: string;
+        readonly postPreservationClean?: boolean;
+      }
+    | { readonly ok: false; readonly code: string; readonly detail: string }
+  >;
+  /**
    * The lane-log sweep port (GH-404 F-6, NFR-5; TC-CLOSEOUT-002): moves the
    * worktree's `tmp/tmpdir` gate evidence to its state-root destination
    * BEFORE the worktree is removed — zero log loss, swept logs retrievable at
@@ -1843,8 +1915,13 @@ export type CloseoutRunInput = {
 const gateWorktreeRemoval = async (
   input: CloseoutRunInput,
   operation: CloseoutOperation,
+  step: CloseoutStep,
 ): Promise<
-  | { readonly ok: true; readonly laneLogSweep?: CloseoutLaneLogSweepData }
+  | {
+      readonly ok: true;
+      readonly laneLogSweep?: CloseoutLaneLogSweepData;
+      readonly keptFiles?: readonly string[];
+    }
   | { readonly ok: false; readonly code: string; readonly detail: string }
 > => {
   const ordering = input.worktreeOrdering;
@@ -1904,20 +1981,45 @@ const gateWorktreeRemoval = async (
       };
     }
   }
+  // (b2) The GH-586 uncommitted-file preservation, strictly before the
+  // post-preservation cleanliness observation and remove-worktree. Any
+  // failure refuses the removal and leaves the worktree and every unpreserved
+  // file intact.
+  let keptFiles: readonly string[] | undefined;
+  let postPreservationClean: boolean | undefined;
+  const preserveRequested =
+    step.detail !== undefined &&
+    Array.isArray(step.detail.preserve) &&
+    step.detail.preserve.length > 0;
+  if (preserveRequested && input.preserveLaneFiles !== undefined && worktreePath !== undefined) {
+    const preserved = await input.preserveLaneFiles({
+      workItemRef: input.plan.workItemRef,
+      worktreePath,
+    });
+    if (!preserved.ok) {
+      return {
+        ok: false,
+        code: preserved.code,
+        detail: `the worktree file preservation failed before the removal (${preserved.detail}); the worktree stays intact`,
+      };
+    }
+    keptFiles = preserved.keptFiles;
+    postPreservationClean = preserved.postPreservationClean;
+  }
   // (c) The full ordering rules with the runtime sweep facts (review F-8):
-  // the cleanliness arm evaluates the POST-sweep worktree state the sweep
-  // port observed (the swept paths are gone by then) — the plan-time
-  // snapshot's cleanliness never gates a post-sweep removal. A composition
-  // that binds no sweep port keeps the delivered removal behaviour: the logs
-  // arm is neutralized (there is no sweeper to fail), so the merge + safety
-  // arms stay enforced exactly as delivered.
+  // the cleanliness arm evaluates the POST-sweep and POST-preservation
+  // worktree state the runtime ports observed — the plan-time snapshot's
+  // cleanliness never gates a post-sweep removal. A composition that binds no
+  // sweep port keeps the delivered removal behaviour: the logs arm is
+  // neutralized (there is no sweeper to fail), so the merge + safety arms stay
+  // enforced exactly as delivered.
   if (ordering !== undefined) {
     const verdict = planCloseoutWorktreeRemoval({
       mergeConfirmed: ordering.mergeConfirmed,
       logsSwept: logsSwept || input.sweepLaneLogs === undefined,
       safety: {
         ...ordering.safety,
-        clean: postSweepClean ?? ordering.safety.clean,
+        clean: postPreservationClean ?? postSweepClean ?? ordering.safety.clean,
       },
     });
     if (!verdict.remove) {
@@ -1928,7 +2030,11 @@ const gateWorktreeRemoval = async (
       };
     }
   }
-  return laneLogSweep === undefined ? { ok: true } : { ok: true, laneLogSweep };
+  return {
+    ok: true,
+    ...(laneLogSweep === undefined ? {} : { laneLogSweep }),
+    ...(keptFiles === undefined ? {} : { keptFiles }),
+  };
 };
 
 /** The apply-orchestrator result: bounded data or a classified identity. */
@@ -2318,14 +2424,20 @@ const executeCapsuleStep = (
   }
   let appended = 0;
   const append = (
-    kind: "capsule.opened" | "capsule.backfill-gap" | "review.verdict" | "capsule.promotion",
+    kind:
+      | "capsule.opened"
+      | "capsule.backfill-gap"
+      | "review.verdict"
+      | "capsule.promotion"
+      | "phase.transition",
     eventKey: string,
     payload: Readonly<Record<string, unknown>>,
+    writer: "closeout" | "phase" = "closeout",
   ): { readonly ok: boolean; readonly code?: string; readonly detail: string } => {
     const result = runtime.append({
       changeRef: workItemRef,
       workspaceChangesDirectory: "",
-      writer: "closeout",
+      writer,
       kind,
       eventKey,
       payload,
@@ -2356,6 +2468,32 @@ const executeCapsuleStep = (
         ok: false,
         code: backfill.code === "state.lock.busy" ? "state.lock.busy" : "closeout.capsule-invalid",
         detail: backfill.detail,
+      };
+    }
+  }
+  // GH-586 DEC-03 / API-02: before the terminal close, a parked lane's missing
+  // pr completion is backfilled exactly once with the phase writer, only while
+  // the capsule is open and closeout observed the change's delivery request.
+  const capsuleOpen = !read.events.some((event) => event.kind === "capsule.closed");
+  const hasPrCompletion = read.events.some(
+    (event) =>
+      event.kind === "phase.transition" &&
+      event.payload.phaseId === "pr" &&
+      event.payload.operation === "complete",
+  );
+  if (capsuleOpen && input.plan.deliveryRequest !== undefined && !hasPrCompletion) {
+    const prCompletion = append(
+      "phase.transition",
+      deriveCapsuleEventKey([workItemRef, "pr", "complete", "closeout-backfill"]),
+      { phaseId: "pr", operation: "complete", outcome: "landed" },
+      "phase",
+    );
+    if (!prCompletion.ok) {
+      return {
+        ok: false,
+        code:
+          prCompletion.code === "state.lock.busy" ? "state.lock.busy" : "closeout.capsule-invalid",
+        detail: prCompletion.detail,
       };
     }
   }
@@ -3067,6 +3205,7 @@ export const runCloseout = async (input: CloseoutRunInput): Promise<CloseoutRunR
       let applied = 0;
       let failed = 0;
       let laneLogSweep: CloseoutLaneLogSweepData | undefined;
+      let keptFiles: readonly string[] | undefined;
       for (const operation of step.operations) {
         if (stateFailure !== undefined) break;
         const existing = persisted[operation.operationId];
@@ -3087,7 +3226,7 @@ export const runCloseout = async (input: CloseoutRunInput): Promise<CloseoutRunR
         // sweep, remove before merge confirmation) meets a refusal here and
         // the suite turns red.
         if (step.stepId === "worktree-cleanup" && operation.name === "remove-worktree") {
-          const gate = await gateWorktreeRemoval(input, operation);
+          const gate = await gateWorktreeRemoval(input, operation, step);
           if (!gate.ok) {
             failed += 1;
             earlierFailure = true;
@@ -3101,6 +3240,7 @@ export const runCloseout = async (input: CloseoutRunInput): Promise<CloseoutRunR
             break;
           }
           if (gate.laneLogSweep !== undefined) laneLogSweep = gate.laneLogSweep;
+          if (gate.keptFiles !== undefined) keptFiles = gate.keptFiles;
         }
         const result = await executeOperation(operation, input.provider, input.git, mergedHeadSha);
         if (!result.ok) {
@@ -3160,6 +3300,13 @@ export const runCloseout = async (input: CloseoutRunInput): Promise<CloseoutRunR
         ...step,
         outcome,
         ...(laneLogSweep === undefined ? {} : { laneLogSweep }),
+        ...(keptFiles === undefined
+          ? {}
+          : {
+              keptFiles: [...keptFiles],
+              evidence: [...step.evidence, field("keptFiles", keptFiles.join(", "))],
+              detail: { ...(step.detail ?? {}), keptFiles: [...keptFiles] },
+            }),
       });
     }
     // GH-292 F-2: the landed-removal hook runs after the closeout writes and
@@ -3241,10 +3388,21 @@ export const runCloseout = async (input: CloseoutRunInput): Promise<CloseoutRunR
     const retained = refused.detail?.retained;
     const path = refused.detail?.path;
     const condition = refused.detail?.condition;
+    const uncommitted =
+      Array.isArray(refused.detail?.uncommitted) &&
+      refused.detail.uncommitted.every((entry): entry is string => typeof entry === "string")
+        ? refused.detail.uncommitted
+        : [];
+    const listingError =
+      typeof refused.detail?.uncommittedListingError === "string"
+        ? refused.detail.uncommittedListingError
+        : undefined;
     const evidence = [
       retained === undefined ? "" : `retained=${String(retained)}`,
       path === undefined ? "" : `path=${String(path)}`,
       condition === undefined ? "" : `condition=${String(condition)}`,
+      uncommitted.length === 0 ? "" : `uncommitted=${uncommitted.join(",")}`,
+      listingError === undefined ? "" : `uncommittedListingError=${listingError}`,
     ]
       .filter((part) => part.length > 0)
       .join(" ");
@@ -3290,6 +3448,24 @@ export const renderCloseoutHuman = (data: CloseoutData): string => {
         ? `, truncated (${String(step.laneLogSweep.omittedBytes)} bytes omitted by the cap)`
         : "";
       lines.push(`   - lane logs: ${step.laneLogSweep.swept ? "swept" : "absent"}${omitted}`);
+    }
+    const keptFiles =
+      step.keptFiles !== undefined
+        ? step.keptFiles
+        : Array.isArray(step.detail?.keptFiles)
+          ? step.detail.keptFiles.filter((entry): entry is string => typeof entry === "string")
+          : [];
+    if (keptFiles.length > 0) {
+      lines.push(`   - kept files: ${keptFiles.join(", ")}`);
+    }
+    const uncommitted = Array.isArray(step.detail?.uncommitted)
+      ? step.detail.uncommitted.filter((entry): entry is string => typeof entry === "string")
+      : [];
+    if (uncommitted.length > 0) {
+      lines.push(`   - uncommitted: ${uncommitted.join(", ")}`);
+    }
+    if (typeof step.detail?.uncommittedListingError === "string") {
+      lines.push(`   - uncommitted listing failed: ${step.detail.uncommittedListingError}`);
     }
   });
   if (data.residue !== undefined && data.residue.length > 0) {
