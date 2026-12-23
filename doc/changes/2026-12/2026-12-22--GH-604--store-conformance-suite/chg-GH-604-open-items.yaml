@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-604"
-revision: 11
+revision: 12
 generatedBy: "blockers sync@0.1.0"
 receipt:
-  key: "idem-e05cbafc3120b10f1d62eb46fe603751"
+  key: "idem-4e105e38573c7c0740da1b5317476e3d"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "owner gate: ci-workflow touch on .github/workflows/ci.yml affects PROOF-01, PROOF-02, PROOF-03, PROOF-04, PROOF-05, PROOF-06, PROOF-07, PROOF-08, PROOF-09, PROOF-10, PROOF-11, PROOF-12, PROOF-13, PROOF-14"
-    owner: "owner"
-    askedAt: "2026-12-23T05:23:27.607Z"
+questions: []
 decisions: []
