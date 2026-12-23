@@ -40,3 +40,6 @@ notes:
   - text: "Retro: delivery completion `workflow next` failed static check `format:check` (exit 1) on `tests/checks/doc-conformance.test.ts` added by PH-02-S03; Biome would reformat one failure assertion block. Prevent recurrence: before a step done or phase commit that adds/edits TS/MD, run the repository format check (or biome format --write on touched files) so formatting failures are caught before delivery static checks."
     type: retro
     date: "2026-12-23"
+  - text: "Delivery completion static checks passed after formatting fix commit 0aec6701c (biome format on tests/checks/doc-conformance.test.ts; 238 pass 0 fail): `workflow next GH-662` recorded delivery complete commit 401cfcda5, fold advanced delivery -> review. Review round 1 started via `review round-start GH-662 --round 1 --role reviewer` (resolved seat reviewer deepseek/deepseek-flash, receipt code-review/round-start-1.yaml commit e26128bc3); no second seat (no security flag). Reviewer round 1 delegated."
+    type: info
+    date: "2026-12-23"
