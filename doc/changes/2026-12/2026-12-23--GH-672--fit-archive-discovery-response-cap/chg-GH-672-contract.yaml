@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-672"
 revision: 1
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Fit archive retry/backfill PR discovery within the GitHub CLI 1 MiB response cap"
 kind: "fix"
 changeType: "fix"
@@ -259,7 +259,7 @@ work:
     - {path: "tests/types/merge-landing.type-test.ts", reason: "Existing suite references pre-existing packages/core/src/contracts/ports.ts identifier DeliveryRequestLandingStrategy that GH-672 leaves unchanged while it bounds archive discovery to 25 requests per page over at most 40 pages and classifies archive provider payload faults; this change does not modify this file."}
     - {path: "tests/types/port-carrier-types.type-test.ts", reason: "Existing suite references pre-existing packages/core/src/contracts/ports.ts identifier ArchiveTagOutcome that GH-672 leaves unchanged while it bounds archive discovery to 25 requests per page over at most 40 pages and classifies archive provider payload faults; this change does not modify this file."}
 flags:
-  active: []
+  active: ["contract", "first-of-a-kind", "thin-coverage"]
   removed: []
   risks: []
 notes:
