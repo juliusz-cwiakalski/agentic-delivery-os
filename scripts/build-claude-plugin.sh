@@ -27,10 +27,11 @@
 #   - Future: copilot, codex, cursor, windsurf
 #
 # USAGE:
-#   ./scripts/build-claude-plugin.sh [--dry-run] [--verbose]
+#   ./scripts/build-claude-plugin.sh [--output-dir <path>] [--dry-run] [--verbose]
 #
 # OUTPUT:
-#   .ados-claude/
+#   .ados-claude/ by default; a validated absolute --output-dir when supplied
+#   (tests generate into per-test scratch and compare against the checked-in tree)
 #   ├── .claude-plugin/
 #   │   └── plugin.json
 #   ├── agents/
@@ -105,7 +106,41 @@ if [[ ! "${TOOL}" =~ ^[A-Za-z0-9_-]+$ ]]; then
 fi
 
 readonly SOURCE_DIR="${REPO_ROOT}/.opencode"
-readonly OUTPUT_DIR="${REPO_ROOT}/.ados-${TOOL}"
+readonly DEFAULT_OUTPUT_DIR="${REPO_ROOT}/.ados-${TOOL}"
+OUTPUT_DIR="${DEFAULT_OUTPUT_DIR}"
+OUTPUT_DIR_OVERRIDDEN="false"
+
+# Validate an explicit --output-dir scratch destination. The override is opt-in
+# for tests: it must be an absolute, normalized path, never root, never the
+# live .ados-<tool> tree or any repository source directory.
+validate_output_dir_override() {
+    local -r candidate="$1"
+    if [[ -z "${candidate}" ]]; then
+        error "Invalid --output-dir value: empty path."
+    fi
+    if [[ "${candidate}" != /* ]]; then
+        error "Invalid --output-dir value '${candidate}': must be an absolute path."
+    fi
+    if [[ "${candidate}" == "/" ]]; then
+        error "Invalid --output-dir value '/': refusing to write or remove the filesystem root."
+    fi
+    if [[ "/${candidate}/" == *"/../"* || "/${candidate}/" == *"/./"* ]]; then
+        error "Invalid --output-dir value '${candidate}': path segments '.' and '..' are not allowed."
+    fi
+    local normalized="${candidate}"
+    while [[ "${normalized}" == */ && "${normalized}" != "/" ]]; do
+        normalized="${normalized%/}"
+    done
+    if [[ "${normalized}" == "${REPO_ROOT}" ||
+          "${normalized}" == "${DEFAULT_OUTPUT_DIR}" ||
+          "${normalized}" == "${DEFAULT_OUTPUT_DIR}/"* ||
+          "${normalized}" == "${REPO_ROOT}/.opencode" ||
+          "${normalized}" == "${REPO_ROOT}/.opencode/"* ||
+          "${normalized}" == "${REPO_ROOT}/.git" ||
+          "${normalized}" == "${REPO_ROOT}/.git/"* ]]; then
+        error "Invalid --output-dir value '${candidate}': the live plugin and repository source trees are not scratch destinations."
+    fi
+}
 
 # Generated-file header for generated Markdown frontmatter.
 # Note: Each file gets a clear generated warning, local source path,
@@ -377,7 +412,11 @@ build_plugin() {
     log "Source: ${source_dir}"
     log "Output: ${output_dir}"
 
-    # Clean existing output
+    # Clean existing output. Guard the rm against an empty, root or relative
+    # path: only the owned destination passed by the caller is removed.
+    if [[ -z "${output_dir}" || "${output_dir}" == "/" || "${output_dir}" != /* ]]; then
+        error "Refusing to remove unsafe output directory: '${output_dir}'"
+    fi
     if [[ -d "${output_dir}" ]]; then
         log "Removing existing output directory..."
         rm -rf "${output_dir}"
@@ -471,6 +510,19 @@ main() {
     # Parse arguments
     while [[ $# -gt 0 ]]; do
         case "$1" in
+            --output-dir)
+                if [[ $# -lt 2 ]]; then
+                    error "--output-dir requires a path argument."
+                fi
+                OUTPUT_DIR="$2"
+                OUTPUT_DIR_OVERRIDDEN="true"
+                shift 2
+                ;;
+            --output-dir=*)
+                OUTPUT_DIR="${1#*=}"
+                OUTPUT_DIR_OVERRIDDEN="true"
+                shift
+                ;;
             --dry-run)
                 DRY_RUN="true"
                 shift
@@ -486,9 +538,11 @@ Usage: ${SCRIPT_NAME} [OPTIONS]
 Generate Claude Code plugin from .opencode/ source definitions.
 
 Options:
-  --dry-run    Show what would be done without making changes
-  --verbose    Enable verbose output
-  --help       Show this help message
+  --output-dir <path>  Write the plugin into a validated absolute scratch
+                       destination instead of the default .ados-<tool> tree
+  --dry-run            Show what would be done without making changes
+  --verbose            Enable verbose output
+  --help               Show this help message
 
 Environment:
   TOOL           Tool name (default: claude)
@@ -497,6 +551,7 @@ Environment:
 Examples:
   ${SCRIPT_NAME}
   ${SCRIPT_NAME} --verbose
+  ${SCRIPT_NAME} --output-dir /tmp/ados-plugin-scratch
   TOOL=copilot ${SCRIPT_NAME}  # Future: build Copilot plugin
 EOF
                 exit 0
@@ -506,6 +561,12 @@ EOF
                 ;;
         esac
     done
+
+    if [[ "${OUTPUT_DIR_OVERRIDDEN}" == "true" ]]; then
+        validate_output_dir_override "${OUTPUT_DIR}"
+    else
+        OUTPUT_DIR="${DEFAULT_OUTPUT_DIR}"
+    fi
 
     # Validate source
     if [[ ! -d "${SOURCE_DIR}" ]]; then
