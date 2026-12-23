@@ -14532,7 +14532,7 @@ describe("GH-546 the archive landed change tag current truth, guide exclusion an
             "archive.tag.v1",
             "without moving an existing tag",
             "archive/**",
-            "ten pages of 100",
+            "40 pages of 25",
           ],
         },
       ]),
@@ -15557,5 +15557,382 @@ describe("GH-662 TC-08 the reconciled plugin and monorepo specs state scratch is
       }
     }
     expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * GH-672 TC-05/TC-06 — the four reconciled archive documents state the
+ * bounded 25-requests-per-page, at-most-40-page (1000-item) discovery shape
+ * with a truncation flag fitting GITHUB_CLI_MAX_OUTPUT_BYTES = 1,048,576
+ * (1 MiB), cite the measured closed-PR page sizes above the cap, describe
+ * archive retry/backfill and precise provider.payload.invalid classification,
+ * carry reconciled metadata and the preserved mixed ados_distribution markers,
+ * and contain no stale 100-per-page/10-page wording; the five-package minor
+ * changeset declares testkit absent and a rollback body.
+ */
+const GH672_ARCHIVE_SPEC = "doc/spec/features/feature-archive.md";
+const GH672_ADAPTER_PORTS_SPEC = "doc/spec/features/feature-adapter-ports.md";
+const GH672_PROVIDER_SEEDS_SPEC = "doc/spec/features/feature-provider-client-seeds.md";
+const GH672_M6_ARCHIVE_PAGE = "doc/planning/oss-tooling/milestones/m6/commands/archive.md";
+const GH672_PAGES = [
+  GH672_ARCHIVE_SPEC,
+  GH672_ADAPTER_PORTS_SPEC,
+  GH672_PROVIDER_SEEDS_SPEC,
+  GH672_M6_ARCHIVE_PAGE,
+] as const;
+
+type Gh672Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+  readonly existingPins: readonly string[];
+};
+
+const GH672_REQUIRED_COMMON = [
+  "25 requests per page",
+  "at most 40 pages (1000 items)",
+  "truncation flag",
+  "GITHUB_CLI_MAX_OUTPUT_BYTES",
+  "1,048,576",
+  "1 MiB",
+  "100 items per page",
+  "1,691,282",
+  "2,688,964",
+  "provider.payload.invalid",
+  "provider.outage",
+  "provider.auth.rejected",
+  "config.credential.missing",
+  "archive retry",
+  "backfill",
+  "measured",
+] as const;
+
+const GH672_STALE = [
+  "100 requests per page",
+  "at most 10 pages",
+  "per_page=100",
+  "ten pages of 100",
+] as const;
+
+const GH672_ROWS: readonly Gh672Row[] = [
+  {
+    page: GH672_ARCHIVE_SPEC,
+    required: [
+      ...GH672_REQUIRED_COMMON,
+      "per_page=25",
+      "`truncated=true`",
+      "`nextPage`",
+      "`merged_at >= since`",
+    ],
+    stale: [...GH672_STALE],
+    existingPins: [
+      "archive/<YYYY-MM-DD>/<changeRef>",
+      "archive.created",
+      "archive/**",
+      "LandedRequestDiscoveryPort",
+    ],
+  },
+  {
+    page: GH672_ADAPTER_PORTS_SPEC,
+    required: [...GH672_REQUIRED_COMMON, "`LandedRequestDiscoveryPort`", "672,241"],
+    stale: [...GH672_STALE],
+    existingPins: ["`ADAPTER_OPERATIONS` | eleven operations", "archive-tag", "archiveTag"],
+  },
+  {
+    page: GH672_PROVIDER_SEEDS_SPEC,
+    required: [
+      ...GH672_REQUIRED_COMMON,
+      "`listLandedRequestsSince`",
+      "per_page=25",
+      "`truncated=true`",
+      "`nextPage`",
+      "`merged_at >= since`",
+    ],
+    stale: [...GH672_STALE],
+    existingPins: ["All eleven closed operations:", "archiveTag", "listLandedRequestsSince"],
+  },
+  {
+    page: GH672_M6_ARCHIVE_PAGE,
+    required: [
+      ...GH672_REQUIRED_COMMON,
+      "`per_page=25`",
+      "`truncated=true`",
+      "`nextPage`",
+      "`merged_at >= since`",
+      "40 pages of 25",
+    ],
+    stale: [...GH672_STALE],
+    existingPins: [
+      "jaiship archive retry <ref> [--json]",
+      "jaiship archive backfill --since <date or ref> [--apply] [--json]",
+      "archive/**",
+      "tag-conflict",
+    ],
+  },
+];
+
+const GH672_FRONT_MATTER: readonly {
+  readonly page: string;
+  readonly distribution: string;
+  readonly metadata: boolean;
+}[] = [
+  { page: GH672_ARCHIVE_SPEC, distribution: "internal", metadata: true },
+  { page: GH672_ADAPTER_PORTS_SPEC, distribution: "internal", metadata: true },
+  { page: GH672_PROVIDER_SEEDS_SPEC, distribution: "internal", metadata: true },
+  { page: GH672_M6_ARCHIVE_PAGE, distribution: "redistributable", metadata: false },
+];
+
+const GH672_CHANGESET = ".changeset/gh-672-fit-archive-discovery-response-cap-minor.md";
+const GH672_CHANGESET_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+export const gh672Violations = (
+  rows: readonly Gh672Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH672_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-672 page set is not the declared four archived documents");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of row.existingPins) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: existing pinned phrase missing: ${phrase}`);
+      }
+    }
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh672FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH672_FRONT_MATTER) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh586FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.ados_distribution) !== row.distribution) {
+      failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
+    }
+    if (!row.metadata) continue;
+    if (String(parsed.last_updated) !== "2026-12-23") {
+      failures.push(`${row.page}: last_updated is not 2026-12-23`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-672")) {
+      failures.push(`${row.page}: links.related_changes does not include GH-672`);
+    }
+  }
+  return failures;
+};
+
+export const gh672ChangesetViolations = (text: string | undefined): string[] => {
+  if (text === undefined) return [`missing changeset: ${GH672_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
+  if (match === null) {
+    return [`${GH672_CHANGESET} has malformed front matter: no parseable --- block`];
+  }
+  const frontMatter = match[1] ?? "";
+  const body = match[2] ?? "";
+  const failures: string[] = [];
+  const parsed: Record<string, string> = {};
+  for (const line of frontMatter.split(/\r?\n/)) {
+    if (line.trim().length === 0) continue;
+    const entry = /^"([^"]+)":\s*(minor|patch|major)\s*$/.exec(line);
+    if (entry === null) {
+      failures.push(`${GH672_CHANGESET}: malformed front matter line: ${line}`);
+      continue;
+    }
+    parsed[entry[1] as string] = entry[2] as string;
+  }
+  const expected = new Set<string>(GH672_CHANGESET_PACKAGES);
+  for (const packageName of GH672_CHANGESET_PACKAGES) {
+    if (!Object.hasOwn(parsed, packageName)) {
+      failures.push(`${GH672_CHANGESET}: missing package ${packageName}`);
+    } else if (parsed[packageName] !== "minor") {
+      failures.push(
+        `${GH672_CHANGESET}: ${packageName} is ${parsed[packageName] ?? ""}, expected minor`,
+      );
+    }
+  }
+  for (const packageName of Object.keys(parsed).sort()) {
+    if (packageName === "@delivery-os/testkit") {
+      failures.push(`${GH672_CHANGESET}: declares @delivery-os/testkit, which must be absent`);
+    } else if (!expected.has(packageName)) {
+      failures.push(`${GH672_CHANGESET}: unexpected package ${packageName}`);
+    }
+  }
+  if (body.trim().length === 0) {
+    failures.push(`${GH672_CHANGESET}: body is empty`);
+  } else if (!/rollback/iu.test(body)) {
+    failures.push(`${GH672_CHANGESET}: body does not name rollback`);
+  }
+  return failures;
+};
+
+describe("GH-672 the bounded archive discovery docs, metadata and five-package minor changeset", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the four reconciled documents state the bounded discovery shape and preserve their pins", () => {
+    expect(GH672_PAGES.length).toBe(4);
+    expect(gh672Violations(GH672_ROWS, pageText)).toEqual([]);
+    expect(gh672FrontMatterViolations(pageText)).toEqual([]);
+  });
+
+  test("the page set, every required arm and every stale arm fail by name", () => {
+    expect(gh672Violations(GH672_ROWS.slice(0, 1), pageText).join("\n")).toContain(
+      "GH-672 page set is not the declared four archived documents",
+    );
+    const failures: string[] = [];
+    for (const row of GH672_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh672Violations(GH672_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh672Violations(GH672_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter pins fail by name on stale date, missing GH-672 and altered distribution", () => {
+    const failures: string[] = [];
+    for (const row of GH672_FRONT_MATTER) {
+      const original = pageText(row.page) ?? "";
+      const wrongDistribution = (target: string): string | undefined =>
+        target === row.page
+          ? original.replace(
+              `ados_distribution: ${row.distribution}`,
+              `ados_distribution: ${row.distribution === "internal" ? "redistributable" : "internal"}`,
+            )
+          : pageText(target);
+      if (
+        !gh672FrontMatterViolations(wrongDistribution)
+          .join("\n")
+          .includes(`${row.page}: ados_distribution is not preserved as ${row.distribution}`)
+      ) {
+        failures.push(`${row.page}: an altered ados_distribution was not detected`);
+      }
+      if (!row.metadata) continue;
+      const staleDate = (target: string): string | undefined =>
+        target === row.page
+          ? original.replace("last_updated: 2026-12-23", "last_updated: 2026-12-22")
+          : pageText(target);
+      if (
+        !gh672FrontMatterViolations(staleDate)
+          .join("\n")
+          .includes(`${row.page}: last_updated is not 2026-12-23`)
+      ) {
+        failures.push(`${row.page}: a stale last_updated was not detected`);
+      }
+      const missingChange = (target: string): string | undefined =>
+        target === row.page ? original.split("GH-672").join("GH-000") : pageText(target);
+      if (
+        !gh672FrontMatterViolations(missingChange)
+          .join("\n")
+          .includes(`${row.page}: links.related_changes does not include GH-672`)
+      ) {
+        failures.push(`${row.page}: a missing GH-672 related_changes entry was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the GH-672 changeset declares exactly five packages at minor with testkit absent and rollback", () => {
+    const text = existsSync(join(ROOT, GH672_CHANGESET)) ? read(GH672_CHANGESET) : undefined;
+    expect(gh672ChangesetViolations(text)).toEqual([]);
+    expect(text).toContain("25 requests per page");
+    expect(text).toContain("provider.payload.invalid");
+    expect(text).toContain("Rollback");
+  });
+
+  test("each changeset shape arm fails by name when mutated", () => {
+    const original = read(GH672_CHANGESET);
+    expect(gh672ChangesetViolations(undefined).join("\n")).toContain(
+      `missing changeset: ${GH672_CHANGESET}`,
+    );
+    expect(gh672ChangesetViolations("not a changeset").join("\n")).toContain(
+      "malformed front matter",
+    );
+    expect(
+      gh672ChangesetViolations(
+        original.replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("@delivery-os/mcp is patch, expected minor");
+    expect(
+      gh672ChangesetViolations(
+        original.replace(
+          '"@delivery-os/opencode": minor\n---',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor\n---',
+        ),
+      ).join("\n"),
+    ).toContain("declares @delivery-os/testkit, which must be absent");
+    expect(
+      gh672ChangesetViolations(original.replace(/\n---\n[\s\S]*$/, "\n---\n\n")).join("\n"),
+    ).toContain("body is empty");
+    expect(
+      gh672ChangesetViolations(original.replace(/rollback/giu, "reversal")).join("\n"),
+    ).toContain("body does not name rollback");
+    expect(
+      gh672ChangesetViolations(
+        original.replace(
+          '"@delivery-os/core": minor\n',
+          '"@delivery-os/core": minor\n"@delivery-os/extra": minor\n',
+        ),
+      ).join("\n"),
+    ).toContain("unexpected package @delivery-os/extra");
   });
 });
