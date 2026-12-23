@@ -1,5 +1,28 @@
+version: 1
 iteration: 1
+mode: local
+work_item_ref: GH-656
+branch: feat/GH-656/failing-step-and-test-diagnostics
 status: FAIL
+summary: >-
+  The change delivers the bounded diagnostics model, atomic checkpoint, redacted
+  tails, human/JSON failure lines, spec reconciliation and changeset, and the
+  proof suites (127 targeted tests, 282 doc/inventory/changeset tests, typecheck)
+  and recorded PROOF-05 obligation run all pass with no scope deviation. One
+  material code defect remains: in the production runtime (readExecutionEvidence
+  composed) every non-pass run supplies evidence obligations, and the builder
+  ranks evidence over unparseable, so a failing run with unrecognized runner
+  output is reported as parsing=evidence-only with no bounded limitation instead
+  of parsing=unparseable, violating AC-04/PROOF-05(b); the tests omit the
+  unparseable+evidence combination.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
 review_seat:
   seat: reviewer
   role: reviewer
@@ -7,3 +30,36 @@ review_seat:
   model: deepseek-flash
   profile: paid
   substituted: false
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: code
+    location: packages/core/src/domain/verify-gates.ts:1940
+    message: >-
+      RFIND-08: buildQualityGatesDiagnostics infers parsing=evidence-only whenever
+      rawEvidence is non-empty and no (fail) case was parsed, while
+      packages/cli/src/commands/verify-gates.ts:1278 passes the evidence
+      obligation list for every non-pass run. With production readExecutionEvidence
+      composed, a failing run whose runner output is unrecognized/malformed
+      therefore reports parsing=evidence-only (and omits the bounded limitation,
+      human limitation= and parsing=unparseable lines) instead of AC-04's
+      unparseable known-step + limitation, proven by direct buildQualityGatesDiagnostics
+      call with evidence and malformed stdout/stderr returning parsing=evidence-only,
+      limitation=undefined. TC-05/TC-06 fixtures leave obligations absent and TC-04
+      uses malformed output without obligations, so obligation run PROOF-05 stays
+      PASS over the gap.
+    suggestion: >-
+      Make the handler pass an explicit parsing state derived from whether the
+      failure is evidence-only (verdict fail, status 0, not timedOut) versus a
+      failing/timed-out run with unrecognized output, and/or reorder the builder
+      fallback so evidence-only is not inferred over unparseable output; add a
+      lifecycle/output fixture with obligations present and malformed failing
+      output asserting parsing=unparseable and a bounded limitation.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+reviewed_at: 2026-12-23T21:02:55Z
+next_step: RETURN_TO_DELIVERY
