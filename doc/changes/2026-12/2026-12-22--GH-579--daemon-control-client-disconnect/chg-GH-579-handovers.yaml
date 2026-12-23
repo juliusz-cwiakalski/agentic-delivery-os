@@ -1,0 +1,13 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-579"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-02"
+    done:
+      - "PH-02-S01: reconciled daemon spec Control protocol v1"
+    deviations: []
+    openRisks: []
+    nextInputs:
+      - "Reconciled doc/spec/features/feature-resident-daemon.md read back by PH-03"
+    evidence: []

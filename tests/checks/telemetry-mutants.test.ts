@@ -3,16 +3,16 @@
  *
  * Ten disabling mutants must each produce their prohibited observable on an
  * unchanged fixture, while the real module produces none. Mutant copies live in
- * temp files beside their module and are removed in teardown; nothing in the
- * live tree is modified.
+ * the ignored scratch temp root and are removed in teardown; nothing in the
+ * live tree is touched.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { SpendLedgerRead } from "../../packages/core/src/contracts/index";
 import { computeSpendReport } from "../../packages/core/src/domain/spend";
 import { decodeTelemetryStepFrame } from "../../packages/core/src/domain/telemetry-ingest";
+import { materializeMutantModule, removeMutantModule } from "../fixtures/harness/neutrality-scans";
 import { completeTokenFrame, omittedClassFrame } from "../fixtures/harness/scenarios/stream";
 import { frameContext, tokens } from "../fixtures/telemetry";
 
@@ -24,19 +24,17 @@ const withMutant = async (
   replacements: readonly (readonly [string, string])[],
   body: (module: Record<string, unknown>) => Promise<void> | void,
 ): Promise<void> => {
-  const absolute = join(ROOT, relative);
-  let source = readFileSync(absolute, "utf8");
+  let source = readFileSync(join(ROOT, relative), "utf8");
   for (const [from, to] of replacements) {
     if (!source.includes(from)) throw new Error(`${id}: mutant anchor missing: ${from}`);
     source = source.replace(from, to);
   }
-  const temp = join(dirname(absolute), `.mutant-telemetry-${id}.ts`);
-  writeFileSync(temp, source);
+  const mutant = materializeMutantModule(relative, id, source);
   try {
-    const module = (await import(`${pathToFileURL(temp).href}`)) as Record<string, unknown>;
+    const module = (await import(mutant.url)) as Record<string, unknown>;
     await body(module);
   } finally {
-    rmSync(temp, { force: true });
+    removeMutantModule(mutant);
   }
 };
 

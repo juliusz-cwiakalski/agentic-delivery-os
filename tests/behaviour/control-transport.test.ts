@@ -4,13 +4,16 @@
  */
 import { describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, statSync } from "node:fs";
+import { connect } from "node:net";
 import { createUnixTransport } from "../../packages/adapters/src/daemon/unix";
 import { createControlServer } from "../../packages/core/src/app/control-server";
 import { resolveDaemonSettings } from "../../packages/core/src/config/index";
 import {
   CONTROL_PROTOCOL_CURRENT,
   LOCAL_CALLER_PRINCIPAL,
+  type ControlConnection,
   type ControlFrame,
+  type ControlTransport,
   type DaemonClockPort,
 } from "../../packages/core/src/contracts/index";
 import { createTestEdge, makeTempRoot, removeRoot } from "../fixtures/state/harness";
@@ -113,4 +116,110 @@ describe("GH-238 unix transport", () => {
       if (!resolved.ok) expect(resolved.error.code).toBe("config.value.invalid");
     }
   });
+});
+
+const waitUntil = async (predicate: () => boolean, label: string): Promise<void> => {
+  for (let attempt = 0; attempt < 400; attempt += 1) {
+    if (predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error(`timed out waiting for ${label}`);
+};
+
+const statusRequestLine = (id: string): string =>
+  `${JSON.stringify({
+    v: CONTROL_PROTOCOL_CURRENT,
+    kind: "request",
+    type: "status",
+    id,
+    payload: {},
+    callerPrincipal: LOCAL_CALLER_PRINCIPAL,
+  })}\n`;
+
+const rawClient = async (socketPath: string) => {
+  const socket = connect(socketPath);
+  await new Promise<void>((resolve, reject) => {
+    socket.once("connect", () => resolve());
+    socket.once("error", reject);
+  });
+  const frames: ControlFrame[] = [];
+  let buffer = "";
+  socket.on("data", (chunk) => {
+    buffer += chunk.toString();
+    for (;;) {
+      const newline = buffer.indexOf("\n");
+      if (newline < 0) break;
+      const line = buffer.slice(0, newline).trim();
+      buffer = buffer.slice(newline + 1);
+      if (line.length > 0) frames.push(JSON.parse(line) as ControlFrame);
+    }
+  });
+  socket.on("error", () => undefined);
+  return { socket, frames };
+};
+
+describe("GH-579 control transport stream-error isolation", () => {
+  test("a destroyed client closes only its connection and a fresh connection is served", async () => {
+    const root = makeTempRoot("gh579-unix-isolation");
+    const sockets: ReturnType<typeof connect>[] = [];
+    try {
+      const edge = createTestEdge();
+      edge.ensureDirectory(root);
+      chmodSync(root, 0o700);
+      const socketPath = `${root}/daemon.sock`;
+      const transport = createUnixTransport({ stateDirectory: root, socketPath });
+      const accepted: ControlConnection[] = [];
+      const closedIds: string[] = [];
+      const wrapped: ControlTransport = {
+        listen: (onConnection) =>
+          transport.listen((connection) => {
+            accepted.push(connection);
+            connection.onClose(() => closedIds.push(connection.id));
+            onConnection(connection);
+          }),
+        connect: transport.connect,
+      };
+      const server = createControlServer({ transport: wrapped, clock: clock(), handlers });
+      await server.start();
+      try {
+        const first = await rawClient(socketPath);
+        sockets.push(first.socket);
+        await waitUntil(() => accepted.length >= 1, "the first accepted connection");
+        const firstConnection = accepted[0];
+        if (firstConnection === undefined) return;
+
+        first.socket.destroy();
+        firstConnection.write(statusRequestLine("stale"));
+        await waitUntil(
+          () => closedIds.filter((id) => id === firstConnection.id).length > 0,
+          "the first connection close",
+        );
+        expect(closedIds.filter((id) => id === firstConnection.id)).toHaveLength(1);
+
+        const second = await rawClient(socketPath);
+        sockets.push(second.socket);
+        second.socket.write(statusRequestLine("fresh"));
+        await waitUntil(() => second.frames.length > 0, "the fresh connection response");
+        expect(second.frames[0]).toMatchObject({ kind: "response", id: "fresh" });
+        second.socket.destroy();
+
+        const third = await rawClient(socketPath);
+        sockets.push(third.socket);
+        await waitUntil(() => accepted.length >= 2, "the second accepted connection");
+        const secondConnection = accepted[1];
+        if (secondConnection === undefined) return;
+        third.socket.destroy();
+        await waitUntil(
+          () => closedIds.filter((id) => id === secondConnection.id).length > 0,
+          "the clean close",
+        );
+        expect(closedIds.filter((id) => id === secondConnection.id)).toHaveLength(1);
+      } finally {
+        server.stop();
+      }
+    } finally {
+      for (const socket of sockets) socket.destroy();
+      removeRoot(root);
+    }
+  }, 30_000);
 });

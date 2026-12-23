@@ -13991,3 +13991,196 @@ describe("GH-593 TC-12 the ten reconciled pages state the opt-in resource-accoun
     expect(failures).toEqual([]);
   });
 });
+
+/**
+ * GH-579 TC-03 — the resident daemon specification states the closed-connection
+ * behavior and the one bounded closed-connection log line, the GH-579 minor
+ * changeset names exactly the five fixed-group packages with testkit absent and
+ * a non-empty rollback body, and the daemon command page keeps its control
+ * protocol description unchanged.
+ */
+const GH579_SPEC = "doc/spec/features/feature-resident-daemon.md";
+const GH579_COMMAND = "doc/planning/oss-tooling/milestones/m1/commands/daemon.md";
+const GH579_CHANGESET = ".changeset/gh-579-daemon-control-client-disconnect-minor.md";
+const GH579_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH579_SPEC_REQUIRED = [
+  "A control stream error or closed client connection closes only that connection",
+  "never ends the daemon",
+  "is recorded as one bounded closed-connection log line",
+  "naming only the connection id",
+  "with no error text, payload, secret or host path",
+] as const;
+
+const GH579_COMMAND_REQUIRED = [
+  "Control protocol v1 is NDJSON over a transport-selected stream",
+  "`unix` default, `stdio` for the conformance proof",
+  "poke, query, subscribe, and control interaction classes, connection per invocation, and filesystem same-user authorization",
+  "The command envelopes never carry the daemon lock token.",
+] as const;
+
+const GH579_COMMAND_STALE = ["closed-connection", "EPIPE"] as const;
+
+export const gh579SpecViolations = (specText: string | undefined): string[] => {
+  if (specText === undefined) return [`missing spec page: ${GH579_SPEC}`];
+  const normalized = flatDocText(specText).toLowerCase();
+  const failures: string[] = [];
+  for (const phrase of GH579_SPEC_REQUIRED) {
+    if (!normalized.includes(flatDocText(phrase).toLowerCase())) {
+      failures.push(`${GH579_SPEC}: missing required phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+export const gh579ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH579_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = (parseYaml(match[1] ?? "") ?? {}) as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const body = (match[2] ?? "").trim();
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH579_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH579_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if (body.length === 0) {
+    failures.push("the changeset body is empty");
+    return failures;
+  }
+  const normalized = flatDocText(body).toLowerCase();
+  for (const phrase of [
+    "closed client connection",
+    "never ends the daemon",
+    "closed-connection log line",
+    "connection id",
+    "specification",
+    "reconciled",
+    "rollback plan",
+    "normal revert",
+    "source",
+    "test",
+    "type-pin",
+    "doc",
+    "changeset",
+    "no feature flag",
+    "no migration",
+    "no stored-data change",
+  ]) {
+    if (!normalized.includes(phrase)) {
+      failures.push(`the changeset body does not summarize: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+export const gh579CommandViolations = (commandText: string | undefined): string[] => {
+  if (commandText === undefined) return [`missing command page: ${GH579_COMMAND}`];
+  const normalized = flatDocText(commandText).toLowerCase();
+  const failures: string[] = [];
+  for (const phrase of GH579_COMMAND_REQUIRED) {
+    if (!normalized.includes(flatDocText(phrase).toLowerCase())) {
+      failures.push(`${GH579_COMMAND}: missing unchanged protocol phrase: ${phrase}`);
+    }
+  }
+  for (const phrase of GH579_COMMAND_STALE) {
+    if (normalized.includes(phrase.toLowerCase())) {
+      failures.push(`${GH579_COMMAND}: unexpected protocol drift phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-579 TC-03 the resident daemon spec, release changeset and unchanged daemon command page are pinned", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the resident daemon spec states closed-connection behavior and one bounded log line", () => {
+    const spec = pageText(GH579_SPEC);
+    expect(gh579SpecViolations(spec)).toEqual([]);
+    expect(gh579SpecViolations(undefined).join("\n")).toContain("missing spec page");
+    for (const phrase of GH579_SPEC_REQUIRED) {
+      const mutated = spec === undefined ? undefined : withoutPhrase(spec, phrase);
+      expect(gh579SpecViolations(mutated).join("\n")).toContain(
+        `missing required phrase: ${phrase}`,
+      );
+    }
+  });
+
+  test("the changeset names exactly the five fixed packages at minor with testkit absent and a rollback plan", () => {
+    const changeset = existsSync(join(ROOT, GH579_CHANGESET)) ? read(GH579_CHANGESET) : undefined;
+    expect(gh579ChangesetViolations(changeset)).toEqual([]);
+    expect(gh579ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh579ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/core at minor");
+    expect(
+      gh579ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    expect(
+      gh579ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("the changeset names testkit");
+    expect(
+      gh579ChangesetViolations(`${changeset ?? ""}`.replace(/\n---\n[\s\S]*$/, "\n---\n")).join(
+        "\n",
+      ),
+    ).toContain("the changeset body is empty");
+    expect(
+      gh579ChangesetViolations((changeset ?? "").replace(/Rollback plan:/, "Revert:")).join("\n"),
+    ).toContain("does not summarize: rollback plan");
+  });
+
+  test("the daemon command page control protocol description is unchanged", () => {
+    const command = pageText(GH579_COMMAND);
+    expect(gh579CommandViolations(command)).toEqual([]);
+    expect(gh579CommandViolations(undefined).join("\n")).toContain("missing command page");
+    expect(
+      gh579CommandViolations(
+        withoutPhrase(
+          command ?? "",
+          "Control protocol v1 is NDJSON over a transport-selected stream",
+        ),
+      ).join("\n"),
+    ).toContain("missing unchanged protocol phrase");
+    expect(gh579CommandViolations(`${command ?? ""}\nclosed-connection\n`).join("\n")).toContain(
+      "unexpected protocol drift phrase: closed-connection",
+    );
+    expect(gh579CommandViolations(`${command ?? ""}\nEPIPE\n`).join("\n")).toContain(
+      "unexpected protocol drift phrase: EPIPE",
+    );
+  });
+});

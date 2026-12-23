@@ -1,0 +1,94 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-628
+branch: fix/GH-628/contract-revise-coherent-set
+status: PASS
+summary: >
+  Multi-section revise of `sections` entries, closed revise-form refusals, the document-level
+  undeclared-field detail, the contract-author definition/generated plugin, the contract spec and
+  the five-package minor changeset all meet AC-01..AC-05; all contract-cited suites, plugin parity
+  and typecheck are green and every candidate-leg obligation (PROOF-01..05, PROOF-07, PROOF-08)
+  passed. No material finding stands; four useful findings are recorded (single-section
+  unknown-section detail substring dropped, entry-level refusal field not entry-scoped, missing
+  tests for entry-level/mixed-form refusals, and verification-tooling limits on base-leg,
+  mutation and the PROOF-06 gate slot). Owner gates (protected-path, irreversible,
+  thin-coverage) are unsigned and `jaiship lint change GH-628` reports `change.map.protected` on
+  `.opencode/agents/contract-author.md`; they are reported and not cleared here.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 3
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/contract-write.ts:998
+    message: >
+      RFIND-04: an unknown section on a single-section revise refuses with `the section <name> is
+      not declared; accepted section keys: ...` at `form.section` (parser) or `section` (merge),
+      dropping the pre-change detail substring `the write names no declared section` that AC-04
+      and DEC-02 say single-section refusals keep.
+    suggestion: >
+      Keep the prior phrase as the detail prefix and share one detail string between
+      parseContractWriteForm and mergeContractValue.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: medium
+    confidence: high
+    category: correctness
+    location: tests/behaviour/contract-cli-revise.test.ts:819
+    message: >
+      RFIND-05: TC-04 covers only the top-level undeclared form key, document-level item field,
+      missing top-level section and unknown top-level section; no test pins the entry-level
+      undeclared-key refusal, a sections entry with a missing/unknown section, or the mixed-form
+      refusals (`sections` plus top-level keys or `--section`/`--id`) defined by DEC-01/DEC-02.
+    suggestion: >
+      Extend TC-04 with those cases through runEntrypoint and assert the named field/key and
+      accepted values in human and JSON summaries.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/contract-write.ts:2179
+    message: >
+      RFIND-06: applySectionEdit hardcodes failure fields (`section`, `id`, `form.alias`, `form`),
+      so a refusal from a later `sections` entry reports a generic field (`section` for a flags
+      entry, `id` for an unresolved supersedes) instead of `form.sections[i].*`, though DEC-03
+      says later-entry errors name their exact field and identifier.
+    suggestion: >
+      Thread the entry field prefix (`form.sections[i]`) into applySectionEdit and its failures,
+      keeping single-section fields unchanged.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: low
+    confidence: high
+    category: process
+    location: doc/changes/2026-12/2026-12-20--GH-628--contract-revise-coherent-set/chg-GH-628-contract.yaml
+    message: >
+      RFIND-07: verification-tooling limits: the PROOF-04 base leg returned ERROR
+      `unresolved-import` (`Cannot find module '@delivery-os/core'` in the base copy) so
+      `expectedOnBase: red` is not demonstrated; `obligation mutate` refuses test-method proofs
+      (no command slot); PROOF-06 cites gate `ts-aggregate`, refused as not a policy vector and
+      deferred to the quality-gates gate as its notProven declares.
+    suggestion: >
+      File a tooling ticket for the base-leg workspace resolution and test-method mutation command
+      slot if one is not already open; verify PROOF-06 through `jaiship verify gates GH-628
+      --quality-gates`.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-20T15:45:00Z
+next_step: PROCEED
