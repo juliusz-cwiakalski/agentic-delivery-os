@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-579"
-revision: 3
-generatedBy: "contract path-sync@0.1.0"
+revision: 4
+generatedBy: "contract set@0.1.0"
 title: "A control client that disconnects while the daemon is busy no longer ends the daemon"
 kind: "fix"
 changeType: "fix"
@@ -427,6 +427,7 @@ work:
     - {path: "tests/structure/state-scope.test.ts", reason: "Existing test references pre-existing production, daemon-compose or transport identifiers that GH-579 leaves unchanged while it handles control stream disconnects and logs closed connections; no export name, signature or behavior asserted by this test changes."}
     - {path: "tests/structure/supervision-nonregression.test.ts", reason: "Existing test references pre-existing production, daemon-compose or transport identifiers that GH-579 leaves unchanged while it handles control stream disconnects and logs closed connections; no export name, signature or behavior asserted by this test changes."}
     - {path: "tests/structure/supervision-no-signal.test.ts", reason: "Existing test references pre-existing production, daemon-compose or transport identifiers that GH-579 leaves unchanged while it handles control stream disconnects and logs closed connections; no export name, signature or behavior asserted by this test changes."}
+    - {path: "doc/spec/features/feature-privacy-guard.md", reason: "Existing reference to the privacy.registry.v1 schema identifier from an unchanged surface; GH-579 only adds one file-scoped allowlist entry for its capsule events.jsonl without changing the registry schema or rule vocabulary."}
 flags:
   active: ["first-of-a-kind", "thin-coverage", "irreversible"]
   removed: []
