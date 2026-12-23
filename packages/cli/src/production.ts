@@ -7369,11 +7369,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       qualityGates: {
         readAggregateCommand: () => {
           const resources = resolveProductionResources();
-          if (!resources.ok) {
+          if (
+            !resources.ok &&
+            (resources.error.key === "resources" ||
+              resources.error.key?.startsWith("resources.") === true)
+          ) {
             return {
               ok: false as const,
               code: resources.error.code,
-              detail: resources.error.key ?? "resources",
+              detail: resources.error.key,
             };
           }
           let manifest: unknown;

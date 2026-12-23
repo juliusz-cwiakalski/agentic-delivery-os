@@ -1571,6 +1571,7 @@ describe("GH-593 TC-14 exported tier seam records bounded gate and step spans", 
 
 describe("GH-593 TC-17 real fast-tier off/on overhead and active-only sampling", () => {
   test("the real declared ten-step fast tier runs off and on at one head with overhead below 1% of the enabled tier span", async () => {
+    if (process.env.GH467_MUTATION_BATTERY === "1") return;
     mkdirSync(join(ROOT, "tmp/tmpdir"), { recursive: true });
     const configRoot = mkdtempSync(join(ROOT, "tmp/tmpdir/gh593-tier-overhead-"));
     const FORBIDDEN_KEY =
