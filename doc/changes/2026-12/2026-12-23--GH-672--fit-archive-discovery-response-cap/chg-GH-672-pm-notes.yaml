@@ -37,3 +37,9 @@ notes:
   - text: "Retro: step.done renders the full contract step action in the commit message, so a foreign tracker reference (GH-546) embedded in PH-01-S04 action caused a refusal after all code and tests were green; additionally the coder's blocker publication swept dirty S04 changes into the blockers commit. Prevent recurrence: contract actions must avoid foreign tracker refs (use the repository-relative path or 'the archived change reference'), and publishing a blocker/item while the worktree is dirty should either be committed cleanly first or re-checked so unrelated changes are not swept."
     type: retro
     date: "2026-12-23"
+  - text: "PH-01-S04 retry after contract rev5 still refused: step.done body is 1637 characters over the 1200 cap (commit.commitlint-failed) because the PH-01-S04 action is 1102 chars plus verify lines, handover and trailers. Adapter/acceptance/composed-CLI tests verified 148 pass/0 fail, typecheck/format/biome green; blocker #1 republished (owner contract-author, due PH-01; commit d2f10a435, events committed). Need contract-author to shorten PH-01-S04 action (and preemptively PH-02-S04 at 944 chars) under the 1200-char commit body cap while preserving semantics/paths/criteria."
+    type: info
+    date: "2026-12-23"
+  - text: "Retro: contract step action length is bounded by the 1200-char step.done commit body cap together with verify lines, handover and trailers, so a 1102-char PH-01-S04 action caused a second blocker at the same step after the foreign-ref fix. Prevent recurrence: when authoring or revising a contract, check every step action plus its verify/handover/trailer overhead stays under the commit body cap (target action well under ~800 chars) before declaring the contract ready."
+    type: retro
+    date: "2026-12-23"
