@@ -71,13 +71,8 @@ const measuredClock = () => {
       nowMs: base.nowMs,
       nowIso: base.nowIso,
       sleep: (ms: number, signal?: { readonly cancelled: () => boolean }) =>
-        base.sleep(ms, signal).then(async () => {
+        base.sleep(ms, signal).then(() => {
           if (signal?.cancelled() === true && observedAt === undefined) {
-            // GH-661 temporary seeded-delay evidence injection (evidence-only,
-            // reverted immediately after the failing CI run is recorded): a
-            // scoped delay inside the measured operation pushes the observed
-            // cancellation past its declared budget without touching the budget.
-            await new Promise((resolve) => setTimeout(resolve, 400));
             observedAt = performance.now();
           }
         }),
