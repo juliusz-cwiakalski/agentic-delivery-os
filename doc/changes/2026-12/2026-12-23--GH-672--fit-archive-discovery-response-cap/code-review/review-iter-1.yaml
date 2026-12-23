@@ -4,10 +4,10 @@ mode: local
 work_item_ref: GH-672
 branch: fix/GH-672/fit-archive-discovery-response-cap
 status: FAIL
-summary: "Round 1 of GH-672 (contract revision 6, candidate 2ef88ed41, reviewer seat deepseek/deepseek-flash profile paid). Bounded discovery (25/page, 40 pages), precise archive payload-invalid classification, reconciled docs and the five-package minor changeset are correct and every required candidate obligation (PROOF-01/02/03/05/06/07) PASS, with doc-conformance 243, t5 23 and acceptance 6 tests green. The round FAILS on one material code finding: the two new test cases in tests/behaviour/providers/github-cli-transport.test.ts:1020,1059 omit the GH-615 per-test timeout, so tests/gate/gate-wiring-invariants.test.ts exits 1 and the aggregate gate cascades the failure, violating AC-05. Six useful findings record proof-evidence/contract/tooling/plan gaps; active owner flags (contract, first-of-a-kind, thin-coverage, irreversible) are reported and not cleared here.\n"
+summary: "Round 1 of GH-672 (contract revision 6, candidate 2ef88ed41, reviewer seat deepseek/deepseek-flash profile paid). Bounded discovery (25/page, 40 pages), precise archive payload-invalid classification, reconciled docs and the five-package minor changeset are correct and every required candidate obligation (PROOF-01/02/03/05/06/07) PASS, with doc-conformance 243, t5 23 and acceptance 6 tests green. The round FAILS on two material code findings: (1) RFIND-05 the two new test cases in tests/behaviour/providers/github-cli-transport.test.ts:1020,1059 omit the GH-615 per-test timeout, so tests/gate/gate-wiring-invariants.test.ts exits 1 and the aggregate gate cascades the failure; (2) RFIND-12 the paragraph added to doc/spec/features/feature-provider-client-seeds.md shifts the pinned seeds.conformance-row from line 306 to 308 while tests/checks/operation-count-pages.test.ts:88 still pins line 306, so TC-SYNC-010 fails. Both violate AC-05's pnpm check exit 0. Six useful findings record proof-evidence/contract/tooling/plan gaps; active owner flags (contract, first-of-a-kind, thin-coverage, irreversible) are reported and not cleared here.\n"
 severity_breakdown:
   critical: 0
-  high: 1
+  high: 2
   medium: 0
   low: 6
   info: 0
@@ -95,6 +95,17 @@ findings:
     location: "doc/changes/2026-12/2026-12-23--GH-672--fit-archive-discovery-response-cap/chg-GH-672-pm-notes.yaml:49"
     message: "RFIND-11 (useful process): PH-02 completion evidence lacks a derived phase commit; all doc/changeset/test content landed in intermediate commit 95c4c5f61 while the four step landing commits (4314dc9e9, 439898dac, f5c17ac94, 406fff2a4) carry only events.jsonl, and pm-notes:49 names no PH-02 phase commit (plan gap EVIDENCE_MISSING).\n"
     suggestion: "Record the PH-02 phase commit evidence (95c4c5f61) or a typed open item.\n"
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    rfinding: RFIND-12
+    severity: high
+    confidence: high
+    category: code
+    location: "tests/checks/operation-count-pages.test.ts:88"
+    message: "RFIND-12 (material): the GH-672 paragraph added to doc/spec/features/feature-provider-client-seeds.md shifts the pinned `seeds.conformance-row` statement from line 306 to line 308, but tests/checks/operation-count-pages.test.ts:88 still pins line 306. `bun test tests/checks/operation-count-pages.test.ts` fails 2 tests with `missing \"Three primitive flows over the eleven closed operations\"` at :306 and `pnpm check` fails TC-SYNC-010, violating AC-05.\n"
+    suggestion: "Update the pinned line in tests/checks/operation-count-pages.test.ts to 308 (and declare/extend the PH-02 path) or keep the table row at line 306; re-run the test.\n"
     suppressed: false
     published_url: null
     published_at: null
