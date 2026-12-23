@@ -5,15 +5,15 @@
  * DEC-9, DEC-11, RSK-1).
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { ACTION_AGING_STATES, ACTION_WIP_LIMIT } from "../../packages/core/src/contracts/index";
 import { createRetroActionRegistryPort } from "../../packages/core/src/state/action-registry";
 import { actionRecord, closureRecord, conformingDraft } from "../fixtures/action/builders";
 import { clockAtDaysOpen, FILING_MS, NOW_MS, TWO_LAPSES } from "../fixtures/action/clock";
 import { fileAction } from "../fixtures/action/seed";
 import { makeActionStore } from "../fixtures/action/store";
+import { materializeMutantModule, removeMutantModule } from "../fixtures/harness/neutrality-scans";
 
 const ROOT = process.cwd();
 
@@ -25,19 +25,17 @@ const withMutant = async (
   replacements: readonly Replacement[],
   body: (module: Record<string, unknown>) => Promise<void> | void,
 ): Promise<void> => {
-  const absolute = join(ROOT, relative);
-  let source = readFileSync(absolute, "utf8");
+  let source = readFileSync(join(ROOT, relative), "utf8");
   for (const [from, to] of replacements) {
     if (!source.includes(from)) throw new Error(`${id}: mutant anchor missing: ${from}`);
     source = source.replace(from, to);
   }
-  const temp = join(dirname(absolute), `.mutant-${id}.ts`);
-  writeFileSync(temp, source);
+  const mutant = materializeMutantModule(relative, id, source);
   try {
-    const module = (await import(`${pathToFileURL(temp).href}`)) as Record<string, unknown>;
+    const module = (await import(mutant.url)) as Record<string, unknown>;
     await body(module);
   } finally {
-    rmSync(temp, { force: true });
+    removeMutantModule(mutant);
   }
 };
 
