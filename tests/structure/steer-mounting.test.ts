@@ -48,57 +48,59 @@ describe("TC-STEER-060 steer is the twenty-third prompt-required family", () => 
     // assertion (exact set equality) is restored.
     expect(BASE_FAMILIES).toHaveLength(22);
     expect([...PROMPT_REQUIRED_COMMANDS]).toEqual([...MOUNTED_FAMILIES]);
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(43);
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(44);
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "steer")).toHaveLength(1);
     expect(PROMPT_REQUIRED_COMMANDS[21]).toBe("steer");
     expect(PROMPT_REQUIRED_COMMANDS[22]).toBe("metrics");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-20)).toBe("supervise");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-17)).toBe("install");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-16)).toBe("loop");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-15)).toBe("provider");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-14)).toBe("push");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-13)).toBe("state");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-11)).toBe("contract");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-10)).toBe("preflight");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-9)).toBe("sync");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("context");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-7)).toBe("step");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("review");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("obligation");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("message");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("evidence");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("doctor");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-21)).toBe("supervise");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-18)).toBe("install");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-17)).toBe("loop");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-16)).toBe("provider");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-15)).toBe("push");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-14)).toBe("state");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-12)).toBe("contract");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-11)).toBe("preflight");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-10)).toBe("sync");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-9)).toBe("context");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("step");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("review");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("obligation");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("message");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("evidence");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("doctor");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("archive");
   }, 30_000);
 
-  test("root --help lists steer at index 21, metrics at 22, the declared tail and doctor last among the 43 families", () => {
+  test("root --help lists steer at index 21, metrics at 22, the declared tail and archive last among the 44 families", () => {
     const help = renderRootHelp(SYNTHETIC_BRAND);
     const families = familyLines(help);
-    expect(families).toHaveLength(43);
+    expect(families).toHaveLength(44);
     expect(families[21]?.trimStart().startsWith("steer  ")).toBe(true);
     expect(families[22]?.trimStart().startsWith("metrics  ")).toBe(true);
-    expect(families.at(-21)?.trimStart().startsWith("metrics  ")).toBe(true);
-    expect(families.at(-20)?.trimStart().startsWith("supervise  ")).toBe(true);
-    expect(families.at(-17)?.trimStart().startsWith("install  ")).toBe(true);
-    expect(families.at(-16)?.trimStart().startsWith("loop  ")).toBe(true);
-    expect(families.at(-15)?.trimStart().startsWith("provider  ")).toBe(true);
-    expect(families.at(-14)?.trimStart().startsWith("push  ")).toBe(true);
-    expect(families.at(-13)?.trimStart().startsWith("state  ")).toBe(true);
-    expect(families.at(-11)?.trimStart().startsWith("contract  ")).toBe(true);
-    expect(families.at(-10)?.trimStart().startsWith("preflight  ")).toBe(true);
-    expect(families.at(-9)?.trimStart().startsWith("sync  ")).toBe(true);
-    expect(families.at(-8)?.trimStart().startsWith("context  ")).toBe(true);
-    expect(families.at(-7)?.trimStart().startsWith("step  ")).toBe(true);
-    expect(families.at(-5)?.trimStart().startsWith("review  ")).toBe(true);
-    expect(families.at(-4)?.trimStart().startsWith("obligation  ")).toBe(true);
-    expect(families.at(-3)?.trimStart().startsWith("message  ")).toBe(true);
-    expect(families.at(-2)?.trimStart().startsWith("evidence  ")).toBe(true);
-    expect(families.at(-1)?.trimStart().startsWith("doctor  ")).toBe(true);
+    expect(families.at(-22)?.trimStart().startsWith("metrics  ")).toBe(true);
+    expect(families.at(-21)?.trimStart().startsWith("supervise  ")).toBe(true);
+    expect(families.at(-18)?.trimStart().startsWith("install  ")).toBe(true);
+    expect(families.at(-17)?.trimStart().startsWith("loop  ")).toBe(true);
+    expect(families.at(-16)?.trimStart().startsWith("provider  ")).toBe(true);
+    expect(families.at(-15)?.trimStart().startsWith("push  ")).toBe(true);
+    expect(families.at(-14)?.trimStart().startsWith("state  ")).toBe(true);
+    expect(families.at(-12)?.trimStart().startsWith("contract  ")).toBe(true);
+    expect(families.at(-11)?.trimStart().startsWith("preflight  ")).toBe(true);
+    expect(families.at(-10)?.trimStart().startsWith("sync  ")).toBe(true);
+    expect(families.at(-9)?.trimStart().startsWith("context  ")).toBe(true);
+    expect(families.at(-8)?.trimStart().startsWith("step  ")).toBe(true);
+    expect(families.at(-6)?.trimStart().startsWith("review  ")).toBe(true);
+    expect(families.at(-5)?.trimStart().startsWith("obligation  ")).toBe(true);
+    expect(families.at(-4)?.trimStart().startsWith("message  ")).toBe(true);
+    expect(families.at(-3)?.trimStart().startsWith("evidence  ")).toBe(true);
+    expect(families.at(-2)?.trimStart().startsWith("doctor  ")).toBe(true);
+    expect(families.at(-1)?.trimStart().startsWith("archive  ")).toBe(true);
     for (const family of BASE_FAMILIES) {
       expect(families.some((line) => line.trimStart().startsWith(`${family}  `))).toBe(true);
     }
   }, 30_000);
 
-  test("every family-count pin reads 43 and no stale 22..42 remains outside the declared residual", () => {
+  test("every family-count pin reads 44 and no stale 22..43 remains outside the declared residual", () => {
     const failures: string[] = [];
     for (const file of PINNING_FILES) {
       const text = readFileSync(join(ROOT, file), "utf8");
@@ -114,14 +116,14 @@ describe("TC-STEER-060 steer is the twenty-third prompt-required family", () => 
         )
         .join("\n");
       for (const staleCount of [
-        23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42,
+        23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43,
       ]) {
         if (pins.includes(`toHaveLength(${String(staleCount)})`)) {
           failures.push(`${file}: stale family-count pin ${String(staleCount)}`);
         }
       }
-      if (!/toHaveLength\(43\)|.toBe\(\s*43\s*,?\s*\)/su.test(text)) {
-        failures.push(`${file}: no family-count pin 43`);
+      if (!/toHaveLength\(44\)|.toBe\(\s*44\s*,?\s*\)/su.test(text)) {
+        failures.push(`${file}: no family-count pin 44`);
       }
     }
     expect(failures).toEqual([]);
@@ -169,15 +171,16 @@ describe("TC-STEER-063 the mount changes no other family", () => {
       .map((entry) => entry.path[0])
       .filter((name) => name !== "phase");
     expect([...families].sort()).toEqual([...MOUNTED_FAMILIES].sort());
-    expect(PROMPT_REQUIRED_COMMANDS.at(-14)).toBe("push");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-9)).toBe("sync");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("context");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-7)).toBe("step");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("review");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("obligation");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("message");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("evidence");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("doctor");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-15)).toBe("push");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-10)).toBe("sync");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-9)).toBe("context");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("step");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("review");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("obligation");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("message");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("evidence");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("doctor");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("archive");
   }, 30_000);
 
   test("the delivered families' help text carries no steering line", () => {

@@ -21,6 +21,7 @@ import {
   type MessageValidationCode,
 } from "#contracts";
 import { messagePathExists } from "./context.js";
+import { messageChannelLimitCaps } from "./layers.js";
 import { foreignTrackerReferences } from "./references.js";
 import { MESSAGE_OPERATION_CHANNELS } from "./registry.js";
 import { MESSAGE_OPERATION_KINDS } from "./operation-kinds.js";
@@ -37,6 +38,20 @@ const HEADER =
   /^(feat|fix|docs|test|refactor|chore|build|ci|perf|style|revert)(\([a-z0-9-]+\))?!?: [a-z].*$/u;
 const INVENTORY =
   /^\* (?:feat|fix|docs|test|refactor|chore|build|ci|perf|style|revert)(?:\([^)]*\))?!?: /mu;
+const TAG_NAME = /^archive\/\d{4}-\d{2}-\d{2}\/[A-Za-z][A-Za-z0-9_]*-\d+(?:-\d+)?$/u;
+const TAG_FIELDS = [
+  "Change-Ref",
+  "Title",
+  "Branch",
+  "Branch-Head",
+  "Base",
+  "Squash",
+  "Request",
+  "Merged-At",
+  "Change-Folder",
+  "Steps",
+  "Commits",
+] as const;
 
 const isPathLike = (value: string): boolean => {
   const description = value.includes(": ") ? value.slice(value.indexOf(": ") + 2) : value;
@@ -70,48 +85,133 @@ export const validateRenderedMessage = (
   const fail = (code: MessageValidationCode, summary: string, field?: string): void => {
     failures.push({ code, summary, templateId: template.id, ...(field ? { field } : {}) });
   };
-  const subjectMax = Math.min(template.limits.subjectMax, MESSAGE_GLOBAL_LIMITS.subjectMax);
-  if (!HEADER.test(subject)) {
-    fail("message.header.invalid", "the subject is not a conventional lower-case header");
-  }
-  if (/\.$/u.test(subject)) fail("message.header.invalid", "the subject ends with a period");
-  if (subject.length > subjectMax) {
-    fail(
-      "message.subject.too-long",
-      `the subject is ${subject.length} characters; the cap is ${subjectMax}`,
-    );
-  }
-  const scope = subject.slice(subject.indexOf("(") + 1, subject.indexOf(")"));
-  if (!(MESSAGE_AREA_NAMES as readonly string[]).includes(scope)) {
-    fail("message.scope.unknown", `the scope ${scope} is outside the declared area enum`);
-  }
-  if (isPathLike(subject)) fail("message.subject.path", "the subject is a path or update <path>");
-  const refsLine = trailerLines.find((line) => line.startsWith("Refs: "));
-  if (refsLine === undefined) {
-    fail("message.refs.missing", "the message carries no Refs trailer");
-  } else if (refsLine.slice("Refs: ".length).trim() !== context.references.changeRef) {
-    fail("message.refs.missing", `Refs must equal the change ref ${context.references.changeRef}`);
-  }
-  for (const line of trailerLines) {
-    const separator = line.indexOf(":");
-    const key = separator === -1 ? line : line.slice(0, separator);
-    const value = separator === -1 ? "" : line.slice(separator + 1).trim();
-    if (!(MESSAGE_TRAILER_KEYS as readonly string[]).includes(key)) {
-      fail("message.template.trailer.unknown", `the trailer key ${key} is outside the vocabulary`);
-    }
-    if (value.length === 0) fail("message.trailer.empty", `the trailer ${key} has an empty value`);
-    if (line.length > MESSAGE_GLOBAL_LIMITS.trailerLineMax) {
-      fail("message.line.too-long", `the trailer line is ${line.length} characters`);
-    }
-  }
+  const isTag = template.channel === "tag";
+  const channelCaps = messageChannelLimitCaps(template.channel);
   const bodyLines = body.length === 0 ? [] : body.split("\n");
-  for (const line of bodyLines) {
-    if (line.length > template.limits.lineMax) {
+  if (isTag) {
+    const tagSubjectMax = Math.min(template.limits.subjectMax, channelCaps.subjectMax);
+    const tagLineMax = Math.min(template.limits.lineMax, channelCaps.lineMax);
+    if (!TAG_NAME.test(subject)) {
       fail(
-        "message.line.too-long",
-        `a body line is ${line.length} characters; the cap is ${template.limits.lineMax}`,
+        "message.header.invalid",
+        "the subject is not an archive/<YYYY-MM-DD>/<ref>(-N)? tag name",
       );
-      break;
+    }
+    if (subject.length > tagSubjectMax) {
+      fail(
+        "message.subject.too-long",
+        `the subject is ${subject.length} characters; the cap is ${tagSubjectMax}`,
+      );
+    }
+    const present = new Map<string, string>();
+    let previousField: string | undefined;
+    for (const line of trailerLines) {
+      if (line.startsWith("  ")) {
+        if (previousField === undefined) {
+          fail("message.header.invalid", "the tag message carries a continuation with no field");
+        }
+        if (line.length > tagLineMax) {
+          fail(
+            "message.line.too-long",
+            `a tag continuation line is ${line.length} characters; the cap is ${tagLineMax}`,
+          );
+        }
+        continue;
+      }
+      const separator = line.indexOf(":");
+      const key = separator === -1 ? line : line.slice(0, separator);
+      const value = separator === -1 ? "" : line.slice(separator + 1).trim();
+      if (!(TAG_FIELDS as readonly string[]).includes(key)) {
+        fail(
+          "message.template.trailer.unknown",
+          `the trailer key ${key} is outside the tag field vocabulary`,
+        );
+      }
+      if (value.length === 0)
+        fail("message.trailer.empty", `the trailer ${key} has an empty value`);
+      if (line.length > tagLineMax) {
+        fail(
+          "message.line.too-long",
+          `a tag field line is ${line.length} characters; the cap is ${tagLineMax}`,
+        );
+      }
+      present.set(key, value);
+      previousField = key;
+    }
+    const changeRef = present.get("Change-Ref");
+    if (changeRef === undefined) {
+      fail("message.refs.missing", "the tag message carries no Change-Ref field");
+    } else if (changeRef !== context.references.changeRef) {
+      fail(
+        "message.refs.missing",
+        `Change-Ref must equal the change ref ${context.references.changeRef}`,
+      );
+    }
+    for (const field of TAG_FIELDS) {
+      if (field === "Change-Ref") continue;
+      if (!present.has(field)) {
+        fail("message.refs.missing", `the tag message is missing the ${field} field`);
+      }
+    }
+    for (const line of bodyLines) {
+      if (line.length > tagLineMax) {
+        fail(
+          "message.line.too-long",
+          `a body line is ${line.length} characters; the cap is ${tagLineMax}`,
+        );
+        break;
+      }
+    }
+  } else {
+    const subjectMax = Math.min(template.limits.subjectMax, channelCaps.subjectMax);
+    if (!HEADER.test(subject)) {
+      fail("message.header.invalid", "the subject is not a conventional lower-case header");
+    }
+    if (/\.$/u.test(subject)) fail("message.header.invalid", "the subject ends with a period");
+    if (subject.length > subjectMax) {
+      fail(
+        "message.subject.too-long",
+        `the subject is ${subject.length} characters; the cap is ${subjectMax}`,
+      );
+    }
+    const scope = subject.slice(subject.indexOf("(") + 1, subject.indexOf(")"));
+    if (!(MESSAGE_AREA_NAMES as readonly string[]).includes(scope)) {
+      fail("message.scope.unknown", `the scope ${scope} is outside the declared area enum`);
+    }
+    if (isPathLike(subject)) fail("message.subject.path", "the subject is a path or update <path>");
+    const refsLine = trailerLines.find((line) => line.startsWith("Refs: "));
+    if (refsLine === undefined) {
+      fail("message.refs.missing", "the message carries no Refs trailer");
+    } else if (refsLine.slice("Refs: ".length).trim() !== context.references.changeRef) {
+      fail(
+        "message.refs.missing",
+        `Refs must equal the change ref ${context.references.changeRef}`,
+      );
+    }
+    for (const line of trailerLines) {
+      const separator = line.indexOf(":");
+      const key = separator === -1 ? line : line.slice(0, separator);
+      const value = separator === -1 ? "" : line.slice(separator + 1).trim();
+      if (!(MESSAGE_TRAILER_KEYS as readonly string[]).includes(key)) {
+        fail(
+          "message.template.trailer.unknown",
+          `the trailer key ${key} is outside the vocabulary`,
+        );
+      }
+      if (value.length === 0)
+        fail("message.trailer.empty", `the trailer ${key} has an empty value`);
+      if (line.length > MESSAGE_GLOBAL_LIMITS.trailerLineMax) {
+        fail("message.line.too-long", `the trailer line is ${line.length} characters`);
+      }
+    }
+    for (const line of bodyLines) {
+      if (line.length > template.limits.lineMax) {
+        fail(
+          "message.line.too-long",
+          `a body line is ${line.length} characters; the cap is ${template.limits.lineMax}`,
+        );
+        break;
+      }
     }
   }
   if (bodyLines.length > template.limits.bodyMaxLines) {
@@ -219,20 +319,28 @@ export const lintMessageTemplates = (
       const cleaned = path.replace(/\[\]/gu, "");
       checkPath(template.id, template.operation, cleaned);
     }
+    const channelCaps = messageChannelLimitCaps(template.channel);
     const caps =
-      template.channel === "squash"
+      template.channel === "tag"
         ? {
-            subjectMax: MESSAGE_GLOBAL_LIMITS.subjectMax,
-            lineMax: MESSAGE_GLOBAL_LIMITS.lineMax,
-            bodyMaxLines: MESSAGE_GLOBAL_LIMITS.squashBodyMaxLines,
-            bodyMaxChars: MESSAGE_GLOBAL_LIMITS.squashBodyMaxChars,
-          }
-        : {
-            subjectMax: MESSAGE_GLOBAL_LIMITS.subjectMax,
-            lineMax: MESSAGE_GLOBAL_LIMITS.lineMax,
+            subjectMax: channelCaps.subjectMax,
+            lineMax: channelCaps.lineMax,
             bodyMaxLines: MESSAGE_GLOBAL_LIMITS.bodyMaxLines,
             bodyMaxChars: MESSAGE_GLOBAL_LIMITS.bodyMaxChars,
-          };
+          }
+        : template.channel === "squash"
+          ? {
+              subjectMax: channelCaps.subjectMax,
+              lineMax: channelCaps.lineMax,
+              bodyMaxLines: MESSAGE_GLOBAL_LIMITS.squashBodyMaxLines,
+              bodyMaxChars: MESSAGE_GLOBAL_LIMITS.squashBodyMaxChars,
+            }
+          : {
+              subjectMax: channelCaps.subjectMax,
+              lineMax: channelCaps.lineMax,
+              bodyMaxLines: MESSAGE_GLOBAL_LIMITS.bodyMaxLines,
+              bodyMaxChars: MESSAGE_GLOBAL_LIMITS.bodyMaxChars,
+            };
     for (const key of ["subjectMax", "lineMax", "bodyMaxLines", "bodyMaxChars"] as const) {
       const value = template.limits[key];
       if (!Number.isInteger(value) || value <= 0 || value > caps[key]) {

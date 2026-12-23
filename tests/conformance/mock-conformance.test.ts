@@ -149,6 +149,7 @@ const ALL_OPERATIONS: readonly AdapterOperation[] = [
   "resolve-delivery-thread",
   "merge-delivery-request",
   "close-milestone",
+  "archive-tag",
 ];
 
 const gapsExcept = (supported: readonly AdapterOperation[]): CapabilityGap[] => {
@@ -861,12 +862,12 @@ const carrierStepFor = (
 };
 
 describe("TC-PARITY-001 registry equals the closed set and coverage is non-vacuous", () => {
-  test("the flow registry operation set equals the ten-operation closed set", () => {
+  test("the flow registry operation set equals the eleven-operation closed set", () => {
     const registry = new Set(
       CONFORMANCE_FLOWS.flatMap((flow) => flow.steps.map((s) => s.operation)),
     );
     expect([...registry].sort()).toEqual([...ADAPTER_OPERATIONS].sort());
-    expect(CONFORMANCE_FLOWS.flatMap((flow) => flow.steps)).toHaveLength(15);
+    expect(CONFORMANCE_FLOWS.flatMap((flow) => flow.steps)).toHaveLength(16);
   });
 
   test("every supported operation of every adapter executes and every declared gap is encountered", async () => {
@@ -895,7 +896,7 @@ describe("TC-PARITY-001 registry equals the closed set and coverage is non-vacuo
     }
   });
 
-  test("GitHub executes all ten supported operations", async () => {
+  test("GitHub executes all eleven supported operations", async () => {
     const report = await runSingle("github", loadMockTenant("github"), "github-parity-coverage");
     const executed = new Set(
       report.steps
@@ -905,7 +906,7 @@ describe("TC-PARITY-001 registry equals the closed set and coverage is non-vacuo
     expect([...executed].sort()).toEqual([...ADAPTER_OPERATIONS].sort());
   });
 
-  test("an eleventh operation in the registry fails structural coverage by name", () => {
+  test("a twelfth operation in the registry fails structural coverage by name", () => {
     const flows = CONFORMANCE_FLOWS.map((flow) => ({
       ...flow,
       steps:
@@ -1066,12 +1067,12 @@ const runSingle = async (
   });
 
 describe("TC-CONF-006 mock suite green for all three adapters", () => {
-  test("each adapter produces three flows and fifteen registry-ordered step results", async () => {
+  test("each adapter produces three flows and sixteen registry-ordered step results", async () => {
     const report = await runProduction("matrix-run");
     const expectedStepIds = CONFORMANCE_FLOWS.flatMap((flow) =>
       flow.steps.map((step) => step.stepId),
     );
-    expect(expectedStepIds).toHaveLength(15);
+    expect(expectedStepIds).toHaveLength(16);
     expect(report.status).toBe("passed");
     for (const provider of ["github", "gitlab", "jira"]) {
       const flows = report.flows.filter((flow) => flow.provider === provider);
@@ -1167,6 +1168,8 @@ describe("TC-CONF-007 GitHub operation matrix", () => {
       "change-lifecycle.comment",
       "change-lifecycle.resolve-delivery-thread",
       "change-lifecycle.merge-delivery-request",
+      "change-lifecycle.close-milestone",
+      "change-lifecycle.archive-tag",
       "comment-provenance.read-comments",
       "label-semantics.read-labels",
       "label-semantics.replace",
@@ -1223,6 +1226,7 @@ describe("TC-CONF-008 GitLab operation matrix", () => {
       "write-delivery-request",
       "resolve-delivery-thread",
       "merge-delivery-request",
+      "archive-tag",
     ]) {
       expect(
         report.steps
@@ -1637,7 +1641,7 @@ describe("GH-336 TC-08 Jira mock conformance execution and coverage mutations", 
       expect(childGuard.calls).toEqual([]);
       expect(runtimeCoverageViolations(report, CONFORMANCE_ADAPTERS, "mock")).toEqual([]);
       const jiraSteps = report.steps.filter((step) => step.provider === "jira");
-      expect(jiraSteps).toHaveLength(15);
+      expect(jiraSteps).toHaveLength(16);
       const executed = new Set(
         jiraSteps.filter((step) => step.status === "executed").map((step) => step.operation),
       );
@@ -1668,7 +1672,7 @@ describe("GH-336 TC-08 Jira mock conformance execution and coverage mutations", 
         ).toBe(true);
       }
       expect(CONFORMANCE_FLOWS).toHaveLength(3);
-      expect(CONFORMANCE_FLOWS.flatMap((flow) => flow.steps)).toHaveLength(15);
+      expect(CONFORMANCE_FLOWS.flatMap((flow) => flow.steps)).toHaveLength(16);
       expect([...TRACKER_TRAP_FAMILIES]).toEqual([
         "auth-shape",
         "transport-failure",

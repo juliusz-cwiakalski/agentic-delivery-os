@@ -1,6 +1,7 @@
 /**
- * The three-flow, fifteen-step conformance registry (GH-189 F-1, DEC-9;
- * GH-349 appends `change-lifecycle.close-milestone` as the fifteenth step).
+ * The three-flow, sixteen-step conformance registry (GH-189 F-1, DEC-9;
+ * GH-349 appends `change-lifecycle.close-milestone` as the fifteenth step;
+ * GH-546 appends `change-lifecycle.archive-tag` as the sixteenth step).
  *
  * Data only. Flow ids, step ids, operations, and assertion families are stable
  * across providers; capability gating is applied by the runner.
@@ -8,8 +9,9 @@
 import type { ConformanceFlow } from "./types.js";
 
 /**
- * The v1 registry: exactly three flows covering all ten closed operations,
- * including `merge-delivery-request` and the appended `close-milestone`.
+ * The v1 registry: exactly three flows covering all eleven closed operations,
+ * including `merge-delivery-request`, `close-milestone` and the appended
+ * `archive-tag`.
  */
 export const CONFORMANCE_FLOWS: readonly ConformanceFlow[] = [
   {
@@ -65,6 +67,11 @@ export const CONFORMANCE_FLOWS: readonly ConformanceFlow[] = [
         stepId: "change-lifecycle.close-milestone",
         operation: "close-milestone",
         assertionFamily: "milestone-state",
+      },
+      {
+        stepId: "change-lifecycle.archive-tag",
+        operation: "archive-tag",
+        assertionFamily: "archive-tag",
       },
     ],
   },

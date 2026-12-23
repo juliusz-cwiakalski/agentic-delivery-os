@@ -13,11 +13,17 @@
  * mistaken for a definitive absence by a write.
  */
 import {
+  ARCHIVE_BACKFILL_MAX_PAGES,
+  ARCHIVE_BACKFILL_PAGE_SIZE,
   CLOSEOUT_OPERATION_TIMEOUT_MS,
+  type ArchiveTagInput,
+  type ArchiveTagResult,
   type CredentialPort,
   type DeliveryRequest,
   type DeliveryThread,
   type ExternalSystemInstance,
+  type LandedRequestDiscoveryQuery,
+  type LandedRequestPage,
   type MergeDeliveryRequestInput,
   type MergeDeliveryRequestOutcome,
   type PipelineRun,
@@ -35,6 +41,7 @@ import {
   type GitLabNormalizationOptions,
   normalizeDiscussionThread,
   normalizeDiscussions,
+  normalizeGitLabLandedRequests,
   normalizeMergeRequest,
   normalizePipelines,
 } from "./normalize.js";
@@ -107,6 +114,12 @@ export type GitLabClient = {
   readonly resolveDeliveryThread: (
     input: GitLabResolveThreadInput,
   ) => Promise<ProviderWriteResult<DeliveryThread>>;
+  /** Create and read back one annotated archive tag (GH-546 DEC-04). */
+  readonly archiveTag: (input: ArchiveTagInput) => Promise<ProviderWriteResult<ArchiveTagResult>>;
+  /** Bounded provider discovery of landed merge requests for archive backfill (GH-546). */
+  readonly listLandedRequestsSince: (
+    query: LandedRequestDiscoveryQuery,
+  ) => Promise<ProviderReadResult<LandedRequestPage>>;
 };
 
 /** The one request header value that means "this read's body is trace text". */
@@ -304,6 +317,115 @@ export const createGitLabClient = (options: GitLabClientOptions): GitLabClient =
   };
 
   const writeViewOptions: GitLabNormalizationOptions = { includeTitle: true };
+
+  const verifyExistingGitLabTag = async (
+    input: ArchiveTagInput,
+    payload: unknown,
+  ): Promise<ProviderWriteResult<ArchiveTagResult>> => {
+    if (!isRecord(payload)) {
+      return providerPayloadFailure("GitLab repository tag payload is not an object");
+    }
+    const commit = isRecord(payload.commit) ? payload.commit : undefined;
+    const targetSha =
+      typeof payload.target === "string"
+        ? payload.target
+        : commit !== undefined && typeof commit.id === "string"
+          ? commit.id
+          : undefined;
+    if (targetSha === undefined) {
+      return providerPayloadFailure("GitLab repository tag carries no target sha");
+    }
+    const message = typeof payload.message === "string" ? payload.message : undefined;
+    const tagName = typeof payload.name === "string" ? payload.name : input.tagName;
+    if (targetSha !== input.targetSha) {
+      return {
+        ok: true,
+        value: {
+          outcome: "conflict",
+          tagName,
+          targetSha,
+          ...(message === undefined ? {} : { message }),
+        },
+      };
+    }
+    return {
+      ok: true,
+      value: {
+        outcome: "already-present",
+        tagName,
+        targetSha,
+        ...(message === undefined ? {} : { message }),
+      },
+    };
+  };
+
+  const archiveTag = async (
+    input: ArchiveTagInput,
+  ): Promise<ProviderWriteResult<ArchiveTagResult>> => {
+    const tagPath = `/api/v4/projects/${project}/repository/tags/${encodeURIComponent(input.tagName)}`;
+    const existing = await get(tagPath);
+    if (existing.ok) return verifyExistingGitLabTag(input, existing.value.body);
+    if (existing.code !== "provider.not-found") return existing;
+    const created = await send("POST", `/api/v4/projects/${project}/repository/tags`, {
+      tag_name: input.tagName,
+      ref: input.targetSha,
+      message: input.message,
+    });
+    if (!created.ok) {
+      const raced = await get(tagPath);
+      if (raced.ok) return verifyExistingGitLabTag(input, raced.value.body);
+      return created;
+    }
+    const readBack = await get(tagPath);
+    if (!readBack.ok) return readBack;
+    const verified = await verifyExistingGitLabTag(input, readBack.value.body);
+    if (!verified.ok) return verified;
+    if (verified.value.outcome !== "already-present") return verified;
+    return {
+      ok: true,
+      value: {
+        ...verified.value,
+        outcome: "created",
+        message: input.message,
+      },
+    };
+  };
+
+  const listLandedRequestsSince = async (
+    query: LandedRequestDiscoveryQuery,
+  ): Promise<ProviderReadResult<LandedRequestPage>> => {
+    const sinceMs = Date.parse(query.since);
+    if (Number.isNaN(sinceMs)) {
+      return providerPayloadFailure(
+        `GitLab discovery since is not a valid timestamp: ${query.since}`,
+      );
+    }
+    const perPage = Math.min(Math.max(1, Math.trunc(query.perPage)), ARCHIVE_BACKFILL_PAGE_SIZE);
+    const page = Math.max(1, Math.trunc(query.page));
+    const response = await get(
+      `/api/v4/projects/${project}/merge_requests?state=merged&order_by=updated_at&sort=desc&per_page=${encodeURIComponent(String(perPage))}&page=${encodeURIComponent(String(page))}&updated_after=${encodeURIComponent(query.since)}`,
+    );
+    if (!response.ok) return response;
+    const normalized = normalizeGitLabLandedRequests(response.value.body, context);
+    if (!normalized.ok) return normalized;
+    const items = normalized.value.filter((item) => {
+      const mergedMs = Date.parse(item.mergedAt);
+      return !Number.isNaN(mergedMs) && mergedMs >= sinceMs;
+    });
+    const rawLength = Array.isArray(response.value.body) ? response.value.body.length : 0;
+    const full = rawLength >= perPage;
+    const nextPage = full && page < ARCHIVE_BACKFILL_MAX_PAGES ? page + 1 : undefined;
+    const truncated = full && page >= ARCHIVE_BACKFILL_MAX_PAGES;
+    return {
+      ok: true,
+      value: {
+        items,
+        page,
+        ...(nextPage === undefined ? {} : { nextPage }),
+        truncated,
+      },
+    };
+  };
 
   return {
     readDeliveryRequest: async (mergeRequestIid) => {
@@ -609,5 +731,7 @@ export const createGitLabClient = (options: GitLabClientOptions): GitLabClient =
       }
       return { ok: true, value: thread };
     },
+    archiveTag,
+    listLandedRequestsSince,
   };
 };

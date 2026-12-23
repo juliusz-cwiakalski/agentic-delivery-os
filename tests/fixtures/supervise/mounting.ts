@@ -41,8 +41,8 @@ export const BASE_FAMILIES = [
  * `sync` as the thirty-sixth, GH-436's `context`, `step` and `workflow`
  * as the thirty-seventh, thirty-eighth and thirty-ninth, its `review` as the
  * thirty-ninth, GH-437's `obligation` as the fortieth, GH-521's `message` as the
- * forty-first, GH-438's `evidence` as the forty-second, and GH-542's `doctor`
- * as the forty-third and last.
+ * forty-first, GH-438's `evidence` as the forty-second, GH-542's `doctor`
+ * as the forty-third, and GH-546's `archive` as the forty-fourth and last.
  */
 export const MOUNTED_FAMILIES = [
   ...BASE_FAMILIES,
@@ -67,4 +67,5 @@ export const MOUNTED_FAMILIES = [
   "message",
   "evidence",
   "doctor",
+  "archive",
 ] as const;

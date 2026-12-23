@@ -13,6 +13,7 @@ import {
   MESSAGE_OPERATION_CHANNELS,
   MESSAGE_TEMPLATES,
   resolveMessageTemplates,
+  shippedTemplate,
 } from "../../packages/core/src/messages/index";
 
 const document = (templates: MessageTemplateDocument["templates"]): MessageTemplateDocument => ({
@@ -107,5 +108,44 @@ describe("TC-05 registry and layer resolution", () => {
     ]);
     expect(resolution.failures).toEqual([]);
     expect(effectiveTemplate(resolution, "step.done", "commit")?.layer).toBe("shipped");
+  });
+
+  test("GH-546 archive.tag resolves on the tag channel with product and repository-committed precedence and 120 limits", () => {
+    expect(shippedTemplate("archive.tag", "tag")?.id).toBe("archive.tag.v1");
+    expect(lintMessageTemplates(MESSAGE_TEMPLATES)).toEqual([]);
+    const resolution = resolve([
+      {
+        layer: "product",
+        document: document({ "archive.tag.v1": { limits: { bodyMaxChars: 3000 } } }),
+      },
+      {
+        layer: "repository-committed",
+        document: document({
+          "archive.tag.v1": { subject: { summary: [{ from: "landing.tagName" }] } },
+        }),
+      },
+    ]);
+    const effective = effectiveTemplate(resolution, "archive.tag", "tag");
+    expect(effective?.layer).toBe("repository-committed");
+    expect(effective?.template.limits.subjectMax).toBe(120);
+    expect(effective?.template.limits.lineMax).toBe(120);
+    expect(effective?.template.limits.bodyMaxChars).toBe(3000);
+    expect(effective?.template.subject.summary).toEqual([{ from: "landing.tagName" }]);
+    expect(declaringLayersOf(resolution, "archive.tag.v1")).toEqual([
+      "shipped",
+      "product",
+      "repository-committed",
+    ]);
+
+    const productOnly = resolve([
+      {
+        layer: "product",
+        document: document({ "archive.tag.v1": { limits: { lineMax: 110 } } }),
+      },
+    ]);
+    const productEffective = effectiveTemplate(productOnly, "archive.tag", "tag");
+    expect(productEffective?.layer).toBe("product");
+    expect(productEffective?.template.limits.lineMax).toBe(110);
+    expect(productEffective?.template.limits.subjectMax).toBe(120);
   });
 });

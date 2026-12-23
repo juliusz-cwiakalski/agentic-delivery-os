@@ -107,6 +107,7 @@ import {
   type OpencodeSessionIo,
 } from "@delivery-os/adapters/session";
 import { createIntlZonePort } from "@delivery-os/adapters/time-zone";
+import type { ArchiveLandingFacts } from "@delivery-os/core";
 import {
   type ActionArtifactVerdict,
   acceptancePhaseOrderInputOf,
@@ -574,6 +575,7 @@ import {
   seedRetroRegistry,
 } from "@delivery-os/core/state";
 import { resolveAppErrorCode } from "./classify.js";
+import { type ArchiveCommandRuntime, createArchiveCommandDefinition } from "./commands/archive.js";
 import {
   type BlockersCommandRuntime,
   type ChangeArmRuntime,
@@ -2109,10 +2111,13 @@ export type MergeCommandComposition = {
    */
   readonly git: GitMergeSeam;
   /** The one composed landing mechanism: the closed provider-side operation. */
-  readonly land: (
-    input: MergeDeliveryRequestInput,
-  ) => Promise<
-    | { readonly ok: true; readonly requestState: string; readonly mergeCommitSha?: string }
+  readonly land: (input: MergeDeliveryRequestInput) => Promise<
+    | {
+        readonly ok: true;
+        readonly requestState: string;
+        readonly mergeCommitSha?: string;
+        readonly landing?: ArchiveLandingFacts;
+      }
     | { readonly ok: false; readonly code: string }
   >;
   /**
@@ -2161,6 +2166,15 @@ export type MergeCommandComposition = {
   readonly readFixTicketListingGap?: MergeTransactionPorts["readFixTicketListingGap"];
   /** GH-568 AC-06: the one bounded fix-ticket listing comment writer. */
   readonly writeFixTicketListing?: MergeTransactionPorts["writeFixTicketListing"];
+  /** GH-546: the declaring layer of the resolved archive configuration. */
+  readonly archiveLayer?: () => string | undefined;
+  readonly appendArchiveEvent?: MergeTransactionPorts["appendArchiveEvent"];
+  readonly publishOwnerBlocker?: MergeTransactionPorts["publishOwnerBlocker"];
+  readonly scanBranchCommits?: MergeTransactionPorts["scanBranchCommits"];
+  readonly archiveTag?: MergeTransactionPorts["archiveTag"];
+  readonly readArchiveTagNames?: MergeTransactionPorts["readArchiveTagNames"];
+  readonly readArchiveTagger?: MergeTransactionPorts["readArchiveTagger"];
+  readonly signArchiveTag?: MergeTransactionPorts["signArchiveTag"];
   readonly ownerPrincipal?: string | undefined;
   readonly baseRef?: string;
   readonly branch?: string;
@@ -2259,6 +2273,22 @@ export const createMergeCommandRuntime = (
           detail: "merge.held-landing-budget must be a finite non-negative number of seconds",
         };
       }
+      const archiveValue = values.archive;
+      const archiveEnabled =
+        typeof archiveValue === "object" &&
+        archiveValue !== null &&
+        !Array.isArray(archiveValue) &&
+        typeof (archiveValue as Record<string, unknown>).enabled === "boolean"
+          ? ((archiveValue as Record<string, unknown>).enabled as boolean)
+          : true;
+      const archiveSign =
+        typeof archiveValue === "object" &&
+        archiveValue !== null &&
+        !Array.isArray(archiveValue) &&
+        typeof (archiveValue as Record<string, unknown>).sign === "boolean"
+          ? ((archiveValue as Record<string, unknown>).sign as boolean)
+          : false;
+      const archiveLayer = composition.archiveLayer?.();
       const landing = values.landing;
       const landingEngineOwned =
         typeof landing === "object" && landing !== null && !Array.isArray(landing)
@@ -2283,6 +2313,11 @@ export const createMergeCommandRuntime = (
             : { ownerPrincipal: composition.ownerPrincipal }),
           baseRef: composition.baseRef ?? "main-tools",
           ...(composition.branch === undefined ? {} : { branch: composition.branch }),
+          archive: {
+            enabled: archiveEnabled,
+            sign: archiveSign,
+            ...(archiveLayer === undefined ? {} : { layer: archiveLayer }),
+          },
         },
       };
     },
@@ -2341,6 +2376,25 @@ export const createMergeCommandRuntime = (
       ...(composition.writeFixTicketListing === undefined
         ? {}
         : { writeFixTicketListing: composition.writeFixTicketListing }),
+      ...(composition.appendArchiveEvent === undefined
+        ? {}
+        : { appendArchiveEvent: composition.appendArchiveEvent }),
+      ...(composition.publishOwnerBlocker === undefined
+        ? {}
+        : { publishOwnerBlocker: composition.publishOwnerBlocker }),
+      ...(composition.scanBranchCommits === undefined
+        ? {}
+        : { scanBranchCommits: composition.scanBranchCommits }),
+      ...(composition.archiveTag === undefined ? {} : { archiveTag: composition.archiveTag }),
+      ...(composition.readArchiveTagNames === undefined
+        ? {}
+        : { readArchiveTagNames: composition.readArchiveTagNames }),
+      ...(composition.readArchiveTagger === undefined
+        ? {}
+        : { readArchiveTagger: composition.readArchiveTagger }),
+      ...(composition.signArchiveTag === undefined
+        ? {}
+        : { signArchiveTag: composition.signArchiveTag }),
       land: (input) => composition.land(input),
       deleteBranch: async (input) => {
         if (input.branch === undefined) return "failed";
@@ -5662,6 +5716,7 @@ export type ConfigProgramOptions = {
   readonly queue?: QueueComposition;
   readonly lanes?: QueueComposition;
   readonly doctor?: DoctorComposition;
+  readonly archive?: ArchiveCommandRuntime;
   readonly db?: DbComposition;
   readonly closeout?: CloseoutComposition;
   readonly watchdog?: WatchdogComposition;
@@ -7193,6 +7248,9 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
       createDoctorCommandRuntime(options.doctor, resolveProviderConfig),
       brand.environmentPrefix,
     );
+  }
+  if (options.archive !== undefined) {
+    commands.archive = createArchiveCommandDefinition(options.archive);
   }
   if (options.db !== undefined) {
     commands.db = createDbCommandDefinition(createDbCommandRuntime(options.db));

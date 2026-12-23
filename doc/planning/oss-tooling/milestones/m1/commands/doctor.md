@@ -1,7 +1,7 @@
 # doctor(1)
 
 Status: Delivered M1-S3 (GH-224); mounted in production by GH-542. Implemented contract.
-The doctor command is mounted as the forty-third and last prompt-required
+The doctor command is mounted as the forty-third prompt-required
 family at the production entrypoint. `--help` renders this family's static
 help entry and `--version` prints the build identity without composing a
 runtime.

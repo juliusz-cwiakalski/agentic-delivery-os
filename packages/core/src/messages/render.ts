@@ -12,6 +12,7 @@
  */
 import {
   MESSAGE_DEFAULT_TRACKER_PREFIXES,
+  MESSAGE_GLOBAL_LIMITS,
   type MessageBodySection,
   type MessageContext,
   type MessageSummarySource,
@@ -156,11 +157,17 @@ const canonicalJson = (value: unknown): string => {
 export const messageContextHash = (context: MessageContext): string =>
   sha256Hex(canonicalJson(context));
 
+const effectiveLineMax = (template: MessageTemplate): number =>
+  template.channel === "tag"
+    ? Math.min(template.limits.lineMax, MESSAGE_GLOBAL_LIMITS.tagLineMax)
+    : template.limits.lineMax;
+
 const bodyOf = (
   context: MessageContext,
   template: MessageTemplate,
 ): { readonly ok: true; readonly body: string } | ComposeMessageFailure => {
   const blocks: string[] = [];
+  const lineMax = effectiveLineMax(template);
   for (const section of template.body) {
     if (section.when !== undefined && isEmpty(resolveMessagePath(context, section.when))) continue;
     if (section.kind === "evidence") {
@@ -172,7 +179,7 @@ const bodyOf = (
       const text = textOf(resolveMessagePath(context, section.from));
       if (text.trim().length > 0) {
         const prose = `${section.prefix ?? ""}${text}`;
-        blocks.push(wrapMessageText(prose, template.limits.lineMax).join("\n"));
+        blocks.push(wrapMessageText(prose, lineMax).join("\n"));
       }
       continue;
     }
@@ -180,7 +187,7 @@ const bodyOf = (
       const items = listItems(context, section);
       if (items.length > 0) {
         const lines: string[] = [];
-        const itemWidth = template.limits.lineMax - 2;
+        const itemWidth = lineMax - 2;
         for (const item of items) {
           const wrapped = wrapMessageText(oneLine(item), itemWidth);
           const first = wrapped[0] ?? "";
@@ -219,11 +226,13 @@ const templateFor = (input: ComposeMessageInput): MessageTemplate | undefined =>
   if (input.template !== undefined) return input.template;
   const channel =
     input.channel ??
-    (input.context.operation.domain === "pr"
-      ? "pr"
-      : input.context.operation.domain === "landing"
-        ? "squash"
-        : "commit");
+    (input.context.operation.kind === "archive.tag"
+      ? "tag"
+      : input.context.operation.domain === "pr"
+        ? "pr"
+        : input.context.operation.domain === "landing"
+          ? "squash"
+          : "commit");
   return (
     input.templates?.find(
       (entry) => entry.operation === input.context.operation.kind && entry.channel === channel,
@@ -264,19 +273,42 @@ export const composeMessage = (input: ComposeMessageInput): ComposeMessageOutcom
           ...(input.lines === undefined ? {} : { lines: input.lines }),
         }));
   const context: MessageContext = { ...input.context, areas };
-  const type = sourceText(context, template.subject.type);
-  const area = sourceText(context, template.subject.area);
-  const prefix = `${type}(${area}): `;
-  const available = Math.max(1, template.limits.subjectMax - prefix.length);
-  let summary = "";
-  for (const source of template.subject.summary) {
-    const candidate = summaryText(context, source, available);
-    if (candidate.trim().length > 0) {
-      summary = candidate;
-      break;
+  const isTag = template.channel === "tag";
+  let subject = "";
+  if (isTag) {
+    for (const source of template.subject.summary) {
+      let candidate = "";
+      if ("parts" in source) {
+        candidate = source.parts
+          .map((part) => sourceText(context, part))
+          .filter((part) => part.length > 0)
+          .join(source.separator ?? "");
+      } else if ("const" in source) {
+        candidate = source.const;
+      } else {
+        candidate = textOf(resolveMessagePath(context, source.from));
+      }
+      if (candidate.trim().length > 0) {
+        subject = candidate;
+        break;
+      }
     }
+  } else {
+    const type = sourceText(context, template.subject.type);
+    const area = sourceText(context, template.subject.area);
+    const prefix = `${type}(${area}): `;
+    const available = Math.max(1, template.limits.subjectMax - prefix.length);
+    let summary = "";
+    for (const source of template.subject.summary) {
+      const candidate = summaryText(context, source, available);
+      if (candidate.trim().length > 0) {
+        summary = candidate;
+        break;
+      }
+    }
+    subject = truncateAtWord(`${prefix}${summary}`, template.limits.subjectMax);
   }
-  if (summary.trim().length === 0) {
+  if (subject.trim().length === 0) {
     return {
       ok: false,
       code: "message.header.invalid",
@@ -284,22 +316,31 @@ export const composeMessage = (input: ComposeMessageInput): ComposeMessageOutcom
       templateId: template.id,
     };
   }
-  const subject = truncateAtWord(`${prefix}${summary}`, template.limits.subjectMax);
   const bodyResult = bodyOf(context, template);
   if (!bodyResult.ok) return bodyResult;
   const body = bodyResult.body;
   const trailers = renderMessageTrailerLines(
     context,
     template.trailers as readonly MessageTrailerMapping[],
+    isTag ? { wrapLineMax: effectiveLineMax(template) } : undefined,
   );
-  const trailerLines = trailers.some((line) => line.startsWith("Refs: "))
+  const trailerLines = isTag
     ? trailers
-    : [`Refs: ${context.references.changeRef}`, ...trailers];
-  const message = [
-    subject,
-    ...(body.length === 0 ? [] : [body]),
-    ...(trailerLines.length === 0 ? [] : [trailerLines.join("\n")]),
-  ].join("\n\n");
+    : trailers.some((line) => line.startsWith("Refs: "))
+      ? trailers
+      : [`Refs: ${context.references.changeRef}`, ...trailers];
+  const message = (
+    isTag
+      ? [
+          ...(body.length === 0 ? [] : [body]),
+          ...(trailerLines.length === 0 ? [] : [trailerLines.join("\n")]),
+        ]
+      : [
+          subject,
+          ...(body.length === 0 ? [] : [body]),
+          ...(trailerLines.length === 0 ? [] : [trailerLines.join("\n")]),
+        ]
+  ).join("\n\n");
   const failures = validateRenderedMessage({
     context,
     template,

@@ -418,6 +418,6 @@ describe("TC-GLB-PIPE-006 pipeline checks map to the reference result classes", 
     expect(classifyPipelineRuns(run(["succeeded", "failed"]))).toBe("failed");
     expect(classifyPipelineRuns(run(["running"]))).toBe("pending");
     expect(classifyPipelineRuns(run([]))).toBe("none");
-    expect([...ADAPTER_OPERATIONS]).toHaveLength(10);
+    expect([...ADAPTER_OPERATIONS]).toHaveLength(11);
   });
 });

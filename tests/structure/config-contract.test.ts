@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import {
+  catalogPaths,
   evidencePathViolations,
   FAST_TIER_STEP_IDS,
   GATE_CHAIN_STEP_IDS,
@@ -20,7 +21,6 @@ import {
   gateTierPlan,
   generateConfigSchema,
   PRODUCTION_CATALOG,
-  catalogPaths,
   resolveConfig,
   resolveVerifyEvidencePaths,
   resolveVerifyTiers,
@@ -54,6 +54,8 @@ describe("TC-CONFIG-023 pure root API and unchanged composition declaration", ()
       "daemon",
       "coordinator",
       "poll",
+      // GH-546: the archive tag config branch before compaction.
+      "archive",
       "compaction",
     ]);
     expect(PRODUCTION_CATALOG.provider.type).toBe("object");
@@ -147,6 +149,8 @@ describe("TC-BACKLOG-009 no configuration surface is added for the mapping or th
       "daemon",
       "coordinator",
       "poll",
+      // GH-546: the archive tag config branch before compaction.
+      "archive",
       "compaction",
     ]);
     expect(Object.keys(PRODUCTION_CATALOG).filter((key) => /adapter/iu.test(key))).toEqual([]);
@@ -326,6 +330,25 @@ describe("TC-02 the typed tiers and evidence-path declarations refuse every ille
   });
 });
 
+describe("GH-546 archive config branch contract", () => {
+  test("the archive branch declares boolean enabled and sign keys and sits before compaction", () => {
+    const keys = Object.keys(PRODUCTION_CATALOG);
+    expect(keys.indexOf("archive")).toBeGreaterThan(-1);
+    expect(keys.indexOf("archive")).toBeLessThan(keys.indexOf("compaction"));
+    expect(keys.at(-1)).toBe("compaction");
+    const branch = PRODUCTION_CATALOG.archive;
+    expect(branch.type).toBe("object");
+    if (branch.type !== "object") return;
+    expect(Object.keys(branch.fields)).toEqual(["enabled", "sign"]);
+    expect(branch.fields.enabled?.type).toBe("boolean");
+    expect(branch.fields.sign?.type).toBe("boolean");
+    const resolved = resolveConfig();
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.value.values.archive).toEqual({ enabled: true, sign: false });
+  });
+});
+
 describe("GH-568 PH-02-S00 characterization: delivered merge configuration branch", () => {
   test("the pre-change merge branch carries gate-freshness with its 1800s default and shipped gates and deploy-expectations nodes", () => {
     const merge = PRODUCTION_CATALOG.merge;
@@ -349,8 +372,8 @@ describe("GH-568 PH-02-S00 characterization: delivered merge configuration branc
 });
 
 describe("GH-565 PH-02 characterization: landing.engine-owned configuration baseline", () => {
-  test("landing.engine-owned is a typed boolean defaulting false, invalid values refuse config.value.invalid and the key count is 154", () => {
-    expect(catalogPaths(PRODUCTION_CATALOG).length).toBe(154);
+  test("landing.engine-owned is a typed boolean defaulting false, invalid values refuse config.value.invalid and the key count is 157", () => {
+    expect(catalogPaths(PRODUCTION_CATALOG).length).toBe(157);
     expect(Object.keys(PRODUCTION_CATALOG)).toContain("landing");
     const landing = PRODUCTION_CATALOG.landing;
     expect(landing.type).toBe("object");

@@ -44,8 +44,9 @@ describe("TC-SUP-046 the declared record and schema constant set is unchanged", 
     expect(Object.values(currentConstants())).not.toContain(SUPERVISION_SCHEMA_VERSION);
   });
 
-  test("the additive capsule v4 and evidence record schema constants stay declared", () => {
-    expect(currentConstants()["capsule.ts:CAPSULE_SCHEMA_ID"]).toBe("delivery.capsule.event.v4");
+  test("the additive capsule v5 and evidence record schema constants stay declared", () => {
+    expect(currentConstants()["capsule.ts:CAPSULE_SCHEMA_ID"]).toBe("delivery.capsule.event.v5");
+    expect(currentConstants()["capsule.ts:CAPSULE_V4_SCHEMA_ID"]).toBe("delivery.capsule.event.v4");
     expect(currentConstants()["evidence.ts:EVIDENCE_RECORD_SCHEMA_ID"]).toBe(
       "delivery.evidence.record.v1",
     );

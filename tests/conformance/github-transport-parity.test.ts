@@ -164,6 +164,8 @@ const invoke = async (
       return await client.mergeDeliveryRequest(
         argument as Parameters<GithubClient["mergeDeliveryRequest"]>[0],
       );
+    case "archiveTag":
+      return await client.archiveTag(argument as Parameters<GithubClient["archiveTag"]>[0]);
     default:
       throw new Error(`route names no known client member: ${member}`);
   }
@@ -211,6 +213,7 @@ describe("TC-CLI-005 both transports produce identical views and failures", () =
       "write-comment",
       "write-delivery-request-create",
       "write-delivery-request-update",
+      "archive-tag",
     ]);
   }, 30_000);
 });

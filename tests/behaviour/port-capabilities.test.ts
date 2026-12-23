@@ -101,6 +101,19 @@ describe("TC-PORT-003 capability flags and explicit gaps", () => {
       expect(resolveOperation(fullAdapter.capabilities, operation).supported).toBe(true);
     }
   });
+
+  test("GH-546 the eleventh archive-tag operation is resolved as an explicit gap when undeclared", () => {
+    expect(ADAPTER_OPERATIONS).toHaveLength(11);
+    expect(ADAPTER_OPERATIONS[10]).toBe("archive-tag");
+    const resolution = resolveOperation(partialWithoutGap, "archive-tag");
+    expect(resolution.supported).toBe(false);
+    if (!resolution.supported) {
+      expect(resolution.gap).toEqual({
+        operation: "archive-tag",
+        reason: "undeclared-operation",
+      });
+    }
+  });
 });
 
 describe("TC-PORT-004 declared-carrier typing (runtime)", () => {

@@ -7,8 +7,16 @@
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, join } from "node:path";
 import { serializeProductionSchema } from "@delivery-os/core";
 import ts from "typescript";
 import { PUBLISHABLE } from "./exports-discipline";
@@ -91,19 +99,35 @@ const detailExcerpt = (output: string): string => {
 
 export const checkPackage = (root: string, packageName: string): string[] => {
   const label = `packages/${packageName}`;
-  if (!existsSync(join(root, "packages", packageName, "dist"))) {
+  const source = join(root, "packages", packageName);
+  if (!existsSync(join(source, "dist"))) {
     return [`${label}: dist/ missing — run pnpm build before the attw parity check`];
   }
-  const result = spawnSync("pnpm", ["exec", "attw", "--pack", ".", "--profile", PROFILE], {
-    cwd: join(root, "packages", packageName),
-    encoding: "utf8",
-    timeout: 120_000,
-  });
-  if (result.status === 0) return [];
-  const detail = detailExcerpt(`${result.stdout ?? ""}\n${result.stderr ?? ""}`);
-  return [
-    `${label}: attw --pack --profile ${PROFILE} failed (exit ${String(result.status)}): ${detail}`,
-  ];
+  const scratchRoot = join(root, "tmp", "tmpdir");
+  mkdirSync(scratchRoot, { recursive: true });
+  const directory = mkdtempSync(join(scratchRoot, `exports-parity-${packageName}-`));
+  try {
+    // `attw --pack` runs `npm pack` in the package directory and deletes the
+    // tarball afterwards; run it on a scratch copy so no transient `.tgz` ever
+    // appears under a tracked package while live-tree scans are running.
+    const copy = join(directory, "package");
+    cpSync(source, copy, {
+      recursive: true,
+      filter: (path) => basename(path) !== "node_modules",
+    });
+    const result = spawnSync("pnpm", ["exec", "attw", "--pack", ".", "--profile", PROFILE], {
+      cwd: copy,
+      encoding: "utf8",
+      timeout: 120_000,
+    });
+    if (result.status === 0) return [];
+    const detail = detailExcerpt(`${result.stdout ?? ""}\n${result.stderr ?? ""}`);
+    return [
+      `${label}: attw --pack --profile ${PROFILE} failed (exit ${String(result.status)}): ${detail}`,
+    ];
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 };
 
 export const validate = (root: string): string[] => [

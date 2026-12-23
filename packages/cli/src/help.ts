@@ -1755,7 +1755,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     ["message"],
     "Render, inspect and lint the message templates, and print the pull request and landing text",
     [
-      "<binary> message render <operation> --context <file|-> [--channel <commit|pr|squash>]",
+      "<binary> message render <operation> --context <file|-> [--channel <commit|pr|squash|tag>]",
       "<binary> message show <operation> [--effective] [--layers]",
       "<binary> message lint",
       "<binary> message explain <sha>",
@@ -1767,7 +1767,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
         "--context <file|->",
         "The delivery.message.context.v1 JSON the renderer reads (render only)",
       ],
-      ["--channel <commit|pr|squash>", "The template channel to render; commit when absent"],
+      ["--channel <commit|pr|squash|tag>", "The template channel to render; commit when absent"],
       ["--effective", "Print the effective template (show only)"],
       ["--layers", "List every declaring layer and the diff it contributes (show only)"],
     ],
@@ -1809,7 +1809,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     ],
   ),
   // GH-542: the read-only doctor diagnosis family is mounted as the
-  // forty-third and last prompt-required family.
+  // forty-third prompt-required family, before archive.
   entry(
     ["doctor"],
     "Diagnose wiring problems across repo, tracker, provider, state and CI with fix hints",
@@ -1817,6 +1817,28 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     [],
     ["<binary> doctor", "<binary> doctor --json"],
     "doctor",
+  ),
+  // GH-546: the archive recovery family is appended after doctor as the
+  // forty-fourth and last prompt-required family.
+  m6PageEntry("archive")(
+    ["archive"],
+    "Retry or backfill annotated archive tags on landed pull requests",
+    [
+      "<binary> archive retry <ref> [--json]",
+      "<binary> archive backfill --since <date or ref> [--apply] [--json]",
+    ],
+    [
+      [
+        "--since <date or ref>",
+        "Include landed requests merged at or after this UTC date or commit ref",
+      ],
+      ["--apply", "Create the planned archive tags (absent runs dry-run and writes nothing)"],
+    ],
+    [
+      "<binary> archive retry GH-546",
+      "<binary> archive backfill --since 2026-11-01",
+      "<binary> archive backfill --since 2026-11-01 --apply",
+    ],
   ),
 ];
 

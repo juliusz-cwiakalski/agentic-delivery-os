@@ -121,6 +121,20 @@ describe("TC-HELP-001 dispatch is registered and documented", () => {
   });
 });
 
+describe("GH-546 the archive family is the last prompt-required help entry", () => {
+  test("archive follows doctor and advertises both recovery verbs", () => {
+    expect(PROMPT_REQUIRED_COMMANDS.slice(-2)).toEqual(["doctor", "archive"]);
+    const archive = helpEntryFor(["archive"]);
+    expect(archive).toBeDefined();
+    const usage = archive?.usage.join("\n") ?? "";
+    expect(usage).toContain("archive retry");
+    expect(usage).toContain("archive backfill");
+    expect(archive?.seeAlso).toContain(
+      "doc/planning/oss-tooling/milestones/m6/commands/archive.md",
+    );
+  });
+});
+
 describe("TC-SPAWN-004 the agent and the title are composition facts, not operator flags", () => {
   test("the dispatch help/grammar lists no --agent, --model, or --title option", () => {
     const entries = allHelpEntries().filter((entry) => entry.path[0] === "dispatch");

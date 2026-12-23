@@ -33,6 +33,7 @@ export const ADAPTER_OPERATIONS = [
   "resolve-delivery-thread",
   "merge-delivery-request",
   "close-milestone",
+  "archive-tag",
 ] as const;
 
 /** One adapter operation an adapter may or may not support. */

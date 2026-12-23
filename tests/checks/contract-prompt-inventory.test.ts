@@ -30,13 +30,14 @@ const APPENDED_FAMILIES = [
   "message",
   "evidence",
   "doctor",
+  "archive",
 ] as const;
 
 describe("TC-INV-004 contract, preflight, context, step and workflow join the prompt-required set", () => {
   test("the five families join in the declared order and phase retires", () => {
     // 1. The final 39-family state, in the declared order (DEC-29: the last
     //    member after PH-09 is `review`; the retired phase family is absent).
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(43);
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(44);
     expect(PROMPT_REQUIRED_COMMANDS).not.toContain("phase");
     expect(PROMPT_REQUIRED_COMMANDS[32]).toBe("contract");
     expect(PROMPT_REQUIRED_COMMANDS[33]).toBe("preflight");
@@ -49,11 +50,13 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
     expect(PROMPT_REQUIRED_COMMANDS[40]).toBe("message");
     expect(PROMPT_REQUIRED_COMMANDS[41]).toBe("evidence");
     expect(PROMPT_REQUIRED_COMMANDS[42]).toBe("doctor");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("review");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("obligation");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("message");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("evidence");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("doctor");
+    expect(PROMPT_REQUIRED_COMMANDS[43]).toBe("archive");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("review");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("obligation");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("message");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("evidence");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("doctor");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("archive");
 
     // 2. The pre-change set is the base less `phase` and the six appended
     //    families, and it still ends with `sync`.
@@ -78,15 +81,17 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
     expect(source).toContain('"message",');
     expect(source).toContain('"evidence",');
     expect(source).toContain('"doctor",');
+    expect(source).toContain('"archive",');
     const inventory = JSON.parse(read("tests/fixtures/help-guide/coverage.json")) as {
       readonly commands: readonly string[];
       readonly referencePages: readonly string[];
     };
-    expect(inventory.commands).toHaveLength(43);
-    expect(inventory.commands.at(-4)).toBe("obligation");
-    expect(inventory.commands.at(-3)).toBe("message");
-    expect(inventory.commands.at(-2)).toBe("evidence");
-    expect(inventory.commands.at(-1)).toBe("doctor");
+    expect(inventory.commands).toHaveLength(44);
+    expect(inventory.commands.at(-5)).toBe("obligation");
+    expect(inventory.commands.at(-4)).toBe("message");
+    expect(inventory.commands.at(-3)).toBe("evidence");
+    expect(inventory.commands.at(-2)).toBe("doctor");
+    expect(inventory.commands.at(-1)).toBe("archive");
     const baseline = JSON.parse(read("tests/fixtures/entrypoint/alias-baseline.json")) as {
       readonly captureProvenanceNote: string;
       readonly cells: { readonly help: { readonly stdout: string } };
@@ -100,6 +105,7 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
     expect(baseline.cells.help.stdout).toContain("  message  ");
     expect(baseline.cells.help.stdout).toContain("  evidence  ");
     expect(baseline.cells.help.stdout).toContain("  doctor  ");
+    expect(baseline.cells.help.stdout).toContain("  archive  ");
     expect(baseline.captureProvenanceNote).toContain("forty-two-family set");
     expect(baseline.captureProvenanceNote).toContain("`evidence` line");
     expect(baseline.captureProvenanceNote).toContain("forty-three-family set");
@@ -114,6 +120,8 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
     expect(baseline.captureProvenanceNote).toContain("message` line");
     expect(baseline.captureProvenanceNote).toContain("forty-two-family set");
     expect(baseline.captureProvenanceNote).toContain("doctor` line");
+    expect(baseline.captureProvenanceNote).toContain("forty-four-family set");
+    expect(baseline.captureProvenanceNote).toContain("archive` line");
     const ledger = read(
       "doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight/chg-GH-435-pm-notes.yaml",
     );
@@ -133,6 +141,7 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
       "obligation",
       "message",
       "evidence",
+      "archive",
     ]) {
       const page = read(`${M6_ROOT}/${name}.md`);
       expect(page).toContain("--help");
@@ -153,6 +162,8 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
     expect(registry).toContain(`${M6_ROOT}/evidence.md`);
     expect(inventory.referencePages).toContain(`${M6_ROOT}/message.md`);
     expect(inventory.referencePages).toContain(`${M6_ROOT}/evidence.md`);
+    expect(registry).toContain(`${M6_ROOT}/archive.md`);
+    expect(inventory.referencePages).toContain(`${M6_ROOT}/archive.md`);
     expect(inventory.referencePages).toContain(
       "doc/planning/oss-tooling/milestones/m1/commands/doctor.md",
     );
@@ -171,6 +182,7 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
     expect(paths).toContain("message");
     expect(paths).toContain("evidence");
     expect(paths).toContain("doctor");
+    expect(paths).toContain("archive");
     const preflightEntry = allHelpEntries().find((entry) => entry.path.join(" ") === "preflight");
     expect(preflightEntry?.seeAlso).toEqual([`${M6_ROOT}/preflight.md`]);
     const contextEntry = allHelpEntries().find((entry) => entry.path.join(" ") === "context");
@@ -191,6 +203,8 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
     expect(doctorEntry?.seeAlso).toEqual([
       "doc/planning/oss-tooling/milestones/m1/commands/doctor.md",
     ]);
+    const archiveEntry = allHelpEntries().find((entry) => entry.path.join(" ") === "archive");
+    expect(archiveEntry?.seeAlso).toEqual([`${M6_ROOT}/archive.md`]);
 
     // 7. The two conformance scans are green in the final state.
     expect(runHelpGuideCoverage(ROOT)).toEqual([]);

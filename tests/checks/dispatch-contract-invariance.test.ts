@@ -31,11 +31,11 @@ import {
   DISPATCH_SEAT_BINDING_RECORD_KIND,
   DISPATCH_STOP_CAUSES,
   DISPATCH_STOP_PARK_REASONS,
-  ECONOMICS_RESTART_REASONS,
   dispatchLanePushCauseEvidenceRef,
   dispatchLanePushEvidenceRef,
   dispatchLaneWorktreeRecordKey,
   dispatchPushEvidenceRef,
+  ECONOMICS_RESTART_REASONS,
   ERROR_TABLE,
 } from "../../packages/core/src/contracts/index";
 import {
@@ -169,12 +169,13 @@ describe("TC-CONTRACT-001 the closed dispatch surface is unchanged", () => {
     expect(DISPATCH_ATTEMPT_PAYLOAD_SCHEMA).toBe("delivery.dispatch.attempt.v1");
   });
 
-  test("the configuration branches are exactly the sixteen declared ones", () => {
+  test("the configuration branches are exactly the seventeen declared ones", () => {
     const resolved = resolveConfig({ sources: [] });
     expect(resolved.ok).toBe(true);
     if (!resolved.ok) return;
     const branches = Object.keys(resolved.value.values).sort();
     expect(branches).toEqual([
+      "archive",
       "commit",
       "compaction",
       "coordinator",

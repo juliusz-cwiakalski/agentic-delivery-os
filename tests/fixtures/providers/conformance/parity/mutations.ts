@@ -83,6 +83,10 @@ export const removeCell = (
   );
 };
 
+/** GH-546: remove the eleventh `archive-tag` cell from one provider column. */
+export const removeArchiveTagCell = (matrix: ParityMatrix, provider: string): ParityMatrix =>
+  removeCell(matrix, provider, "archive-tag");
+
 /** Add one cell entry. */
 export const addCell = (
   matrix: ParityMatrix,

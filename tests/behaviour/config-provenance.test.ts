@@ -6,6 +6,24 @@ import { originLabel, resolveConfig } from "../../packages/core/src/index";
 import { FIXTURE_CATALOG } from "../fixtures/config/catalog";
 import { fileFacts } from "../fixtures/config/facts";
 
+describe("GH-546 archive origin labels", () => {
+  test("a repository-committed archive.enabled false origin names the disabling layer, file and line", () => {
+    const resolved = resolveConfig({
+      sources: [fileFacts("repository-committed", { archive: { enabled: false } }, 12)],
+    });
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    const origin = resolved.value.origins["archive.enabled"] as ConfigOrigin;
+    expect(originLabel(origin)).toBe(
+      "layer=repository-committed file=fixtures/repository-committed.yaml line=12",
+    );
+    expect(resolved.value.origins["archive.sign"]).toMatchObject({
+      layer: "defaults",
+      file: "core/src/config/defaults.ts",
+    });
+  });
+});
+
 describe("TC-CONFIG-017 actual positions, replacement and labels", () => {
   test("fixture default source line is a real declaration, not an invented number", () => {
     const text = readFileSync(join(process.cwd(), "tests/fixtures/config/catalog.ts"), "utf8");

@@ -30,8 +30,8 @@ const RESERVED = /project/iu;
 
 const POPULATION: readonly string[] = [
   // The delivered command names pre-date the vocabulary rule; this change
-  // coins only `sync`.
-  ...PROMPT_REQUIRED_COMMANDS.filter((name) => name === "sync"),
+  // coins only `sync`. GH-546 adds the `archive` family name beside it.
+  ...PROMPT_REQUIRED_COMMANDS.filter((name) => name === "sync" || name === "archive"),
   DISPATCH_LANE_MAX_CONCURRENT_KEY,
   DISPATCH_LANE_MIN_PAID_BALANCE_KEY,
   DISPATCH_LANE_PAID_BALANCE_KEY,
@@ -61,6 +61,7 @@ describe("TC-VOCAB-001 no coined identifier carries the reserved word", () => {
     expect(POPULATION).toContain("lane.max-concurrent-lanes");
     expect(POPULATION).toContain("sync");
     expect(POPULATION).toContain("dispatch.lane-sync");
+    expect(POPULATION).toContain("archive");
   });
 
   test("no population member carries the reserved word", () => {

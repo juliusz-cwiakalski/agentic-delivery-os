@@ -11,7 +11,7 @@ import { runHelpGuideCoverage } from "../../scripts/checks/help-guide-coverage";
 const M1_PAGE_ROOT = "doc/planning/oss-tooling/milestones/m1/commands";
 const M6_PAGE_ROOT = "doc/planning/oss-tooling/milestones/m6/commands";
 
-/** The six declared target rows (GH-478), on five families. */
+/** The eight declared target rows (GH-478), on seven families (GH-546 adds archive). */
 const TARGETS = [
   { family: "brief", phrase: "brief change", requires: [] },
   { family: "step", phrase: "step handover", requires: ["--phase", "--handover"] },
@@ -20,6 +20,7 @@ const TARGETS = [
   { family: "spend", phrase: "spend change", requires: ["--by"] },
   { family: "state", phrase: "state migrate", requires: ["--dry-run", "--from-file"] },
   { family: "verify", phrase: "verify gate-run", requires: ["--tier", "--head"] },
+  { family: "archive", phrase: "archive backfill", requires: ["--since", "--apply"] },
 ];
 
 const familyEntry = (family: string): HelpEntry => {
@@ -41,7 +42,7 @@ const optionTokens = (entry: HelpEntry): readonly string[] =>
   entry.options.map(([flag]) => flag.trim().split(/\s+/)[0] ?? "");
 
 const familyPage = (family: string): string =>
-  family === "step" || family === "state"
+  family === "step" || family === "state" || family === "archive"
     ? `${M6_PAGE_ROOT}/${family}.md`
     : family === "verify"
       ? `${M1_PAGE_ROOT}/verify-change.md`
@@ -183,12 +184,12 @@ describe("GH-438 the evidence vault family's M6 page row", () => {
 });
 
 describe("GH-478 TC-HELP-003 the declared target inventory", () => {
-  test("the fixture declares exactly the seven targets on six families", () => {
+  test("the fixture declares exactly the eight targets on seven families", () => {
     const inventory = JSON.parse(
       readFileSync(join(process.cwd(), "tests/fixtures/help-guide/coverage.json"), "utf8"),
     ) as { targets: unknown };
     expect(inventory.targets).toEqual(TARGETS);
-    expect(new Set(TARGETS.map((target) => target.family)).size).toBe(6);
+    expect(new Set(TARGETS.map((target) => target.family)).size).toBe(7);
   });
 
   test("the default run over the delivered tree reports no failures", () => {

@@ -2088,9 +2088,9 @@ describe("TC-SYNC-001 the residual pin floor is exact and non-vacuous", () => {
     expect(human).toContain("13. capsule:");
   }, 30_000);
 
-  test("the closed operation set is ten and the reference behavior page names all ten", () => {
-    expect(ADAPTER_OPERATIONS).toHaveLength(10);
-    expect(ADAPTER_OPERATIONS.at(-1)).toBe("close-milestone");
+  test("the closed operation set is eleven and the reference behavior page names all eleven", () => {
+    expect(ADAPTER_OPERATIONS).toHaveLength(11);
+    expect(ADAPTER_OPERATIONS.at(-1)).toBe("archive-tag");
     const reference = sourceOf("doc/spec/features/feature-adapter-reference-behavior.md");
     for (const operation of ADAPTER_OPERATIONS) {
       expect(reference, operation).toContain(`| \`${operation}\` |`);

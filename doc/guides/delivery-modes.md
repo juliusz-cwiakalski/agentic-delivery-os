@@ -279,7 +279,7 @@ inspection (`status`, `queue list`, `queue plan`, `lanes`, and `queue watch`)
 remains available and reports the hold; `status` carries it in its digest as
 `providers.evidence.ownerHold`, while `queue list`, `queue plan`, `lanes`, and
 `queue watch` report it on their own production surfaces. `doctor` is mounted
-in production as the forty-third and last prompt-required family with the
+in production as the forty-third prompt-required family with the
 complete `DoctorComposition`: its provider check stays `ok` while appending one
 non-failing annotation reason and a bounded detail, and its state check reports
 the per-root resident state service running fact and shard facts from one

@@ -139,6 +139,7 @@ describe("TC-MERGE-026/027 append faults on convergence paths are declared, neve
       expect(dataOf(result)?.result).toBe("merged");
       expect(dataOf(result)?.replayed).toBe(true);
       expect(dataOf(result)?.postLanding).toEqual([
+        { id: "archive-tag", status: "not-attempted" },
         { id: "branch-deletion", status: "not-attempted" },
         { id: "closeout-ready", status: "failed" },
       ]);
@@ -248,6 +249,7 @@ describe("TC-MERGE-027 a recorded landing replays from provider truth", () => {
         status: string;
       }[];
       expect(postLanding).toEqual([
+        { id: "archive-tag", status: "ok" },
         { id: "branch-deletion", status: "ok" },
         { id: "closeout-ready", status: "ok" },
       ]);

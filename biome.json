@@ -52,6 +52,12 @@
       }
     },
     {
+      "includes": ["tests/fixtures/message/rendered/**"],
+      "formatter": {
+        "enabled": false
+      }
+    },
+    {
       "includes": ["tests/fixtures/**"],
       "linter": {
         "rules": {

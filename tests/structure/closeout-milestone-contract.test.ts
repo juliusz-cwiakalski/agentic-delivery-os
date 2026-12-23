@@ -97,9 +97,10 @@ describe("TC-F4-009 the close-milestone vocabulary cannot express an unsafe act"
 });
 
 describe("TC-F4-015 the bounded read adds no operation and no flag", () => {
-  test("the closed operation set gains exactly the one milestone close", () => {
-    expect([...ADAPTER_OPERATIONS]).toHaveLength(10);
+  test("the closed operation set appends archive-tag after the milestone close", () => {
+    expect([...ADAPTER_OPERATIONS]).toHaveLength(11);
     expect(ADAPTER_OPERATIONS[9]).toBe("close-milestone");
+    expect(ADAPTER_OPERATIONS[10]).toBe("archive-tag");
     expect(ADAPTER_OPERATIONS.filter((operation) => operation.includes("milestone"))).toEqual([
       "close-milestone",
     ]);

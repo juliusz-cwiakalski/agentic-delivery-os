@@ -789,7 +789,7 @@ No localization or accessibility surface is added. The human digest is determini
 | Golden | `tests/golden/closeout-{envelope,human,residue}.test.ts` | Recorded machine envelopes, human digests, and residue output for plan/apply outcomes. |
 | Checks | `tests/checks/closeout-mutants.test.ts`, `capsule-{bounds,determinism,latency,mutants,privacy,ci-parity,cli-parity}.test.ts`, `error-table-sync.test.ts`, `fixture-sanitization.test.ts` | Source-mutation non-vacuity controls, capsule bounds/determinism/latency/privacy, bidirectional table sync, family-slot validation, and fixture hygiene. |
 | Types | `tests/types/closeout-{headsha,attention}.type-test.ts`, `capsule.type-test.ts` | Optional `headSha`, the additive `attention` class, and capsule shapes through the root `typecheck`. |
-| Conformance | `tests/conformance/mock-conformance.test.ts`, `broken-adapter-control.test.ts`, `capsule-events.test.ts` | Production write execution in the mock tier, capability-gated skips, runtime coverage over the ten operations, and capsule event conformance. |
+| Conformance | `tests/conformance/mock-conformance.test.ts`, `broken-adapter-control.test.ts`, `capsule-events.test.ts` | Production write execution in the mock tier, capability-gated skips, runtime coverage over the eleven operations, and capsule event conformance. |
 | Aggregate | The whole workspace | `pnpm check`. |
 
 ### 6.2 Test Data & Scenarios

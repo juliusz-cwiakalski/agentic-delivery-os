@@ -24,6 +24,7 @@ export const GITHUB_ADAPTER_CONTRACT: AdapterContract = {
       "write-comment",
       "write-delivery-request",
       "close-milestone",
+      "archive-tag",
     ],
     declaredGaps: [],
     writableCarriers: [],
