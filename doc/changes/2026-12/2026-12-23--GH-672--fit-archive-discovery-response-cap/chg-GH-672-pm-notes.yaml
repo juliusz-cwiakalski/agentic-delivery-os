@@ -61,3 +61,6 @@ notes:
   - text: "Review round 2 (reader=reviewer, round=2, seat deepseek/deepseek-flash, round-start 1e71db293): PASS (report code-review/review-iter-2.yaml, verdict commit 288e940e8). RFIND-05 and RFIND-12 verified fixed and closed/settled; RFIND-06..11 remain accepted; no new findings. Verification: gate-wiring 34/34, operation-count-pages 6/6, doc-conformance+t5 266/266, collection+composition 95/95, privacy-ci-wiring 14/14, acceptance 6/6, changeset-precheck/doc-distribution/lint/format/typecheck exit 0. Candidate obligations fresh PASS on 1e71db293 (tree 4e5dc2aa0): PROOF-01 67f4cc07, PROOF-02 fa212a0a, PROOF-03 cfc90151, PROOF-05 507df1f8, PROOF-06 7cc2ca1e, PROOF-07 c46274ac. Review complete; fold advancing to gates for range lint + quality-gates battery."
     type: info
     date: "2026-12-23"
+  - text: "Range lint gate at gates head 1620bf366e1eae8d36beeabfd287c9d2bc95cad8: VERDICT PASS — base main-tools merge-base 2fbeb211fe27ff6bd37908b155b2006c0b993627, 75 commits in range, 0 offending commits, 0 distinct rules hit, mode none, commitlint binary node_modules/.bin/commitlint origin repository-local ref refs/remotes/origin/main-tools. Fold at gates; refreshing required candidate obligations and running quality-gates battery next."
+    type: info
+    date: "2026-12-23"
