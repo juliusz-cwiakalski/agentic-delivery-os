@@ -1,0 +1,15 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-672"
+revision: 1
+generatedBy: "blockers add@0.1.0"
+receipt:
+  key: "idem-eaac6d6923cf0b05072a67c902e145cd"
+  outcome: "applied"
+blockers:
+  - ref: 1
+    text: "PH-01-S04 step.done is refused by message.refs.foreign because the contract action text names a foreign tracker reference; coder cannot revise the contract. Reword the action or permit the reference."
+    owner: "contract-author"
+    due: "PH-01"
+    raisedAt: "2026-12-23T21:50:46.319Z"
+questions: []
+decisions: []

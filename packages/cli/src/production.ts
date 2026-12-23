@@ -7773,6 +7773,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /**
+     * The declared error kind for an archive failure code: a credential
+     * refusal carries the configuration kind so it classifies as
+     * `config.credential.missing`, while provider faults keep provider (GH-672).
+     */
+    const archiveFailureKindOf = (code: string): string =>
+      code === "config.credential.missing" ? "config" : "provider";
+
+    /**
      * Map an archive discovery or archive-tag failure precisely (GH-672).
      *
      * Over-cap transport output and malformed payloads arrive without an HTTP
@@ -8841,7 +8849,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       if (!discovered.ok) {
         return {
           ok: false as const,
-          kind: "provider",
+          kind: archiveFailureKindOf(discovered.code),
           code: discovered.code,
           summary: "archive retry discovery failed",
         };
@@ -8895,10 +8903,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         tagger: archiveTaggerAt(tagger, facts.landing.mergedAt),
       });
       if (!tagged.ok) {
+        const code = archiveReadCodeOf(tagged);
         return {
           ok: false as const,
-          kind: "provider",
-          code: archiveReadCodeOf(tagged),
+          kind: archiveFailureKindOf(code),
+          code,
           summary: "archive retry tag create or read-back failed",
         };
       }
@@ -8938,7 +8947,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       if (!discovered.ok) {
         return {
           ok: false as const,
-          kind: "provider",
+          kind: archiveFailureKindOf(discovered.code),
           code: discovered.code,
           summary: "archive backfill discovery failed",
         };

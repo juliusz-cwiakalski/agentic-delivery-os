@@ -1035,7 +1035,11 @@ describe("GH-672 closed-pull discovery stays within the CLI response cap", () =>
       instance: discoveryInstance,
       credentials: discoveryCredentials,
       repository: { owner: "o", name: "r" },
-      transport: createGithubCliTransport({ runner, environment: environment(), hostname: HOSTNAME }),
+      transport: createGithubCliTransport({
+        runner,
+        environment: environment(),
+        hostname: HOSTNAME,
+      }),
     });
     const result = await client.listLandedRequestsSince({
       since: "2026-12-23T00:00:00.000Z",
@@ -1065,7 +1069,11 @@ describe("GH-672 closed-pull discovery stays within the CLI response cap", () =>
       instance: discoveryInstance,
       credentials: discoveryCredentials,
       repository: { owner: "o", name: "r" },
-      transport: createGithubCliTransport({ runner, environment: environment(), hostname: HOSTNAME }),
+      transport: createGithubCliTransport({
+        runner,
+        environment: environment(),
+        hostname: HOSTNAME,
+      }),
     });
     const result = await client.listLandedRequestsSince({
       since: "2026-12-23T00:00:00.000Z",

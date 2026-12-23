@@ -738,9 +738,7 @@ describe("GH-672 bounded landed-request discovery", () => {
   test("requests closed pulls at 25 per page, clamps a larger perPage and returns nextPage on a full page", async () => {
     expect(ARCHIVE_BACKFILL_PAGE_SIZE).toBe(25);
     expect(ARCHIVE_BACKFILL_MAX_PAGES).toBe(40);
-    const transport = createFixtureTransport([
-      { url: closedPullsUrl(1), body: fullPage() },
-    ]);
+    const transport = createFixtureTransport([{ url: closedPullsUrl(1), body: fullPage() }]);
     const client = createGitHubClient({ instance, credentials, repository, transport });
     const page = requireValue(
       await client.listLandedRequestsSince({ since: SINCE, page: 1, perPage: 100 }),
