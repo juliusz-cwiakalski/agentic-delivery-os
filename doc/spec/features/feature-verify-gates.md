@@ -300,8 +300,9 @@ non-extension). An evidence-only failure lists the proof IDs and statuses up
 to 20 entries with disclosed omissions and emits no fictional failing case or
 file. Unparseable or malformed runner output never throws: it reports the
 known step, sets `parsing=unparseable` and a bounded parsing-limitation message
-without inventing a test or file; well-formed output without a failing case
-reports `parsing=parsed`, and no runner input reports `parsing=none`. The
+without inventing a test or file; recognized output with at least one failing
+case reports `parsing=parsed`, an evidence-only failure reports
+`parsing=evidence-only`, and no runner input reports `parsing=none`. The
 diagnostics document is an atomic checkpoint at
 `<projectStateRoot>/quality-gates-diagnostics.json` under schema
 `delivery.quality-gates.diagnostics.v1`, written to a temporary file in the
