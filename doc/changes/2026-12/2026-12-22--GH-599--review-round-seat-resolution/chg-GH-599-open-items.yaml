@@ -1,10 +1,16 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-599"
-revision: 10
-generatedBy: "blockers add@0.1.0"
+revision: 11
+generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-622587b658cd6a51c2ed5d3c6dc58aaa"
+  key: "idem-fe9ff7e625c785bb3ceee2873316c5ab"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "Review round 1 reviewer launch on resolved model zai-coding-plan/glm-5.4 refused by provider quota (weekly/monthly limit exhausted resets 2026-12-25 13:53:15); recording the park via  refused twice with state.lock.busy (bounds 8000 and 30000; provider park provider:zai-coding-plan could not be recorded; fence held true stale false token changing). Resume when fence contention clears: re-run launch-refused, then {\n  \"arm\": \"review-round-start\",\n  \"changeRef\": \"GH-599\",\n  \"round\": 1,\n  \"role\": \"reviewer\",\n  \"reviewSeat\": {\n    \"seat\": \"reviewer\",\n    \"role\": \"reviewer\",\n    \"provider\": \"zai-coding-plan\",\n    \"model\": \"glm-5.4\",\n    \"profile\": \"delivery\",\n    \"substituted\": false\n  },\n  \"resolvedModel\": \"zai-coding-plan/glm-5.4\",\n  \"receipt\": \"/home/juliusz/.jaiship-state/worktrees/agentic-delivery-os-gh-288-2c548742/GH-599/doc/changes/2026-12/2026-12-22--GH-599--review-round-seat-resolution/code-review/round-start-1.yaml\",\n  \"commitSha\": \"1308d0a9f034608be3318f1607224690c51a2b9b\",\n  \"nextCommand\": \"review verdict GH-599 --reader reviewer --round 1 --verdict pass\"\n} to substitute or report provider.profile.unavailable (lane waits; never launch another role as reviewer)."
+    owner: "pm"
+    askedAt: "2026-12-23T00:23:56.871Z"
+    expires: "2026-12-25"
+    default: "retry launch-refused and round-start when fence contention clears and provider quota resets"
 decisions: []
