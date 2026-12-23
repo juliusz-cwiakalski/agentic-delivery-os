@@ -28,3 +28,6 @@ notes:
   - text: "Contract revision remediation for round 1: revision 4 (commits 402101db2 revise rev3, 6ce659d6b set rev4; resolves commits cfc79d537, dd74308ef, bd4492d11, dd82a6e20) fixed RFIND-01 mixed ados_distribution markers (3 specs internal, M6 archive.md redistributable) and accurate DM-2 guard scope; RFIND-02 qualified 1 MiB fit to measured/realistic scale with over-cap refusal; RFIND-03 headroom ~367.5 KiB (376,335 bytes); RFIND-04 declared tests/fixtures/merge/production-composition.ts in PH-01/PH-01-S04 paths and planned real CLI transport selection. Rechecks: `jaiship lint change GH-672` pass 0 findings, `jaiship plan validate GH-672` valid tier=full readyForDevelopment=true, `jaiship preflight GH-672` pass 8 checks 0 misses. Fold in pre_code_read; round 2 allowed (earned by material finding); targeted round 2 re-review of changed sections and delta delegated."
     type: info
     date: "2026-12-23"
+  - text: "Pre-code read round 2 (reader=pre-code-reader, round=2): PASS/READY (verdict commit 20e929ba5; record readiness-review/readiness-iter-2.md commit 7856706f2). RFIND-01 material verified fixed and closed; RFIND-02..04 useful verified fixed and closed; no new findings; all 10 facets PASS. Fold advanced pre_code_read -> delivery (commit 1df866a90); PH-01 coder execution due."
+    type: info
+    date: "2026-12-23"
