@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-546"
-revision: 73
+revision: 74
 generatedBy: "contract path-sync@0.1.0"
 title: "Archive each landed change as an annotated git tag (archive/<date>/<ref>) composed from the message templates"
 kind: "feature"
@@ -609,6 +609,8 @@ work:
         - "tests/fixtures/closeout/cli.ts"
         - "tests/fixtures/closeout/diff.ts"
         - "tests/fixtures/closeout/m4-attached-set.ts"
+        - "tests/fixtures/pilot/harness.ts"
+        - "tests/structure/vocabulary-conformance.test.ts"
       steps:
         - id: "PH-04-S01"
           action: "Create packages/core/src/domain/archive.ts with pure tag-name derivation (archive/<UTC YYYY-MM-DD>/<changeRef>, -2/-3 suffix only when that exact tag name already exists for a same-change relanding or exact collision, distinct refs unsuffixed, never moving tags), landing context builder from landing facts including at least three step commits and commit count, template render invocation for the tag channel message layout, archive tag consumer helpers (ARCHIVE_TAG_PREFIX, ARCHIVE_TAG_EXCLUDE_GLOB='archive/**', isArchiveTag) and typed outcome mapping; export via domain/index.ts and core/index.ts; update tests/structure/inventory.json and content-inventory allowances and expected exports; extend commit-safety/secret-scan to scan branch commit patches using SECRET_CONTENT_PATTERNS and SECRET_FILENAME_PATTERNS."
