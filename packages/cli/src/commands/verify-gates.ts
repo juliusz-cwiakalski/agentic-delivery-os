@@ -9,6 +9,7 @@
 
 import type { MergeEffectiveGateSet } from "@delivery-os/core";
 import {
+  buildQualityGatesDiagnostics,
   capsuleDisclosureOf,
   capsuleGateEventKey,
   classifyVerifyDocument,
@@ -23,6 +24,7 @@ import {
   LANE_DEFAULTS,
   ownerAttentionLabels,
   parseObligationCounts,
+  qualityGatesDiagnosticTail,
   renderSuiteMapCauseLine,
   renderVerifyGatesFailureSummary,
   renderVerifyGatesNarrowedFailureSummary,
@@ -58,9 +60,9 @@ import {
   type PhaseTransitionRecord,
   type PlanMemberDeclaration,
   type PmNotesParseFailure,
+  type QualityGatesDiagnostics,
   QUALITY_GATES_BOUND_CONFIG_KEY,
   QUALITY_GATES_GATE_SET,
-  QUALITY_GATES_PAYLOAD_CAP_BYTES,
   QUALITY_GATES_TIMEOUT_MS,
   type ReviewObservation,
   type StateFailure,
@@ -193,7 +195,7 @@ export type VerifyGatesQualityRuntime = {
       readonly cwd: string;
       readonly steps?: readonly string[];
     },
-    options: { readonly timeoutMs: number },
+    options: { readonly timeoutMs: number; readonly changeRef?: string },
   ) => Promise<VerifyGatesAggregateRun>;
   /**
    * The resolved aggregate bound (GH-614 API-2). Absent keeps the delivered
@@ -205,6 +207,16 @@ export type VerifyGatesQualityRuntime = {
    * never changes the gate verdict.
    */
   readonly recordRun?: (record: VerifyGatesQualityRunRecord) => void;
+  /**
+   * The diagnostics redactor (GH-656 DEC-05). Runs before any field
+   * truncation, byte tailing, checkpoint write or emitted tail.
+   */
+  readonly redactDiagnostics?: (text: string) => string;
+  /**
+   * The non-gating host-local diagnostics checkpoint write point (GH-656
+   * DEC-02). A throw never changes the gate verdict, exit code or report.
+   */
+  readonly recordDiagnostics?: (diagnostics: QualityGatesDiagnostics) => void;
   readonly readLocalSuites: () => readonly string[];
   readonly readHeadSha: () => Promise<string | undefined>;
   /** The non-gating `gate.outcome` append point; absent appends no event. */
@@ -1019,12 +1031,6 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
   };
 };
 
-/** Cap one captured aggregate stream at the delivered payload bound. */
-const capped = (text: string): string =>
-  text.length <= QUALITY_GATES_PAYLOAD_CAP_BYTES
-    ? text
-    : text.slice(0, QUALITY_GATES_PAYLOAD_CAP_BYTES);
-
 /**
  * The lifecycle quality-gates recorder (`verify gates <ref> --quality-gates`,
  * GH-517 API-2, DEC-09).
@@ -1186,7 +1192,7 @@ export const createVerifyGatesQualityHandler = (
             cwd: command.cwd,
             ...(command.steps === undefined ? {} : { steps: command.steps }),
           },
-          { timeoutMs: boundMs },
+          { timeoutMs: boundMs, changeRef: ref },
         );
       } catch (error) {
         return unavailable("run", error);
@@ -1242,6 +1248,60 @@ export const createVerifyGatesQualityHandler = (
           // The host-local run record is non-gating (GH-614 DEC-02).
         }
       }
+      const evidenceOnlyFailure =
+        evidenceEvaluation !== undefined &&
+        evidenceEvaluation.verdict === "fail" &&
+        run.status === 0 &&
+        !run.timedOut;
+      const failingStepHint =
+        verdict === "pass" || evidenceOnlyFailure
+          ? undefined
+          : (finishedSteps.find((entry) => entry.verdict === "fail")?.step ??
+            (command.steps !== undefined && finishedSteps.length < command.steps.length
+              ? command.steps[finishedSteps.length]
+              : undefined) ??
+            finishedSteps[finishedSteps.length - 1]?.step);
+      const diagnosticEvidence =
+        evidenceEvaluation === undefined
+          ? []
+          : evidenceEvaluation.obligations.map((obligation) => ({
+              proofId: obligation.proofId,
+              status: obligation.status,
+            }));
+      const diagnostics = buildQualityGatesDiagnostics({
+        changeRef: ref,
+        state: verdict === "pass" ? "passed" : run.timedOut ? "timed-out" : "failed",
+        steps: finishedSteps,
+        ...(failingStepHint === undefined ? {} : { failingStep: failingStepHint }),
+        stdout: run.stdout,
+        stderr: run.stderr,
+        ...(verdict === "pass" ? { parsing: "none" as const } : { evidence: diagnosticEvidence }),
+        ...(quality.redactDiagnostics === undefined
+          ? {}
+          : { redact: quality.redactDiagnostics }),
+      });
+      if (quality.recordDiagnostics !== undefined) {
+        try {
+          quality.recordDiagnostics(diagnostics);
+        } catch {
+          // The host-local diagnostics checkpoint is non-gating (GH-656 DEC-02).
+        }
+      }
+      const reportDiagnostics = {
+        schemaId: diagnostics.schemaId,
+        changeRef: diagnostics.changeRef,
+        state: diagnostics.state,
+        steps: diagnostics.steps,
+        omittedSteps: diagnostics.omittedSteps,
+        ...(diagnostics.failingStep === undefined ? {} : { failingStep: diagnostics.failingStep }),
+        failingCases: diagnostics.failingCases,
+        omittedCases: diagnostics.omittedCases,
+        evidence: diagnostics.evidence,
+        omittedEvidence: diagnostics.omittedEvidence,
+        parsing: diagnostics.parsing,
+        ...(diagnostics.limitation === undefined ? {} : { limitation: diagnostics.limitation }),
+        truncatedFields: diagnostics.truncatedFields,
+      };
       const reason =
         evidenceEvaluation === undefined
           ? verdict === "pass"
@@ -1284,6 +1344,10 @@ export const createVerifyGatesQualityHandler = (
           detail: boundedError(error),
         };
       }
+      const stderrTail =
+        run.stderr.length === 0
+          ? undefined
+          : qualityGatesDiagnosticTail(run.stderr, quality.redactDiagnostics);
       const data: Record<string, unknown> = {
         schemaVersion: VERIFY_GATES_SCHEMA_VERSION,
         changeRef: ref,
@@ -1316,7 +1380,7 @@ export const createVerifyGatesQualityHandler = (
               },
             }),
         ...(capsule === undefined ? {} : { capsule }),
-        ...(run.stderr.length === 0 ? {} : { stderrTail: capped(run.stderr).slice(-2048) }),
+        ...(stderrTail === undefined ? {} : { stderrTail }),
       };
       if (verdict === "pass") return { ok: true, data };
       return {
@@ -1339,6 +1403,7 @@ export const createVerifyGatesQualityHandler = (
               elapsedMs,
               steps: finishedSteps,
               gates,
+              diagnostics: reportDiagnostics,
             },
           },
         },

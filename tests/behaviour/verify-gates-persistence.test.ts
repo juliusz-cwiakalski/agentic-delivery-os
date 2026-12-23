@@ -36,6 +36,8 @@ import {
   type HarnessSpawnRunner,
   MERGE_GATE_VERIFICATION_SCHEMA,
   QUALITY_GATES_BOUND_CONFIG_KEY,
+  QUALITY_GATES_DIAGNOSTICS_FILE_NAME,
+  QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID,
   QUALITY_GATES_RUNS_FILE_NAME,
   QUALITY_GATES_RUNS_SCHEMA_ID,
   type StateStorePort,
@@ -44,6 +46,7 @@ import {
 import { payloadFieldViolations } from "../../packages/core/src/domain/capsule";
 import { resolveMergeGateSet } from "../../packages/core/src/domain/merge-gate-set";
 import {
+  parseQualityGatesDiagnostics,
   parseQualityGatesRunDurations,
   serializeQualityGatesRunRecord,
 } from "../../packages/core/src/domain/verify-gates";
@@ -1758,6 +1761,371 @@ describe("GH-614 production quality-gates bound, run records and concurrency reh
       const afterTorn = readFileSync(file, "utf8");
       expect(afterTorn.endsWith(torn)).toBe(true);
       expect(parseQualityGatesRunDurations(afterTorn)).toEqual(expectedCorpus.slice(-5));
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+});
+
+describe("GH-656 quality-gates diagnostics checkpoint, redaction and success tail", () => {
+  const aggregateCounts = "2 pass\n0 fail\n\nRan 2 tests across 1 file.\n";
+  const qualityConfigYaml = (): string =>
+    [
+      "verify:",
+      "  suite-map:",
+      "    schemaVersion: delivery.verify.suite-map.v1",
+      "    jobs:",
+      "      - job: local",
+      "        suites:",
+      "          - tests",
+      "          - lint",
+      "    local:",
+      "      - tests",
+      "      - lint",
+      "",
+    ].join("\n");
+  const diagnosticsPathOf = (harness: { readonly stateLocation: string }): string =>
+    join(harness.stateLocation, QUALITY_GATES_DIAGNOSTICS_FILE_NAME);
+  const readDiagnostics = (harness: { readonly stateLocation: string }) => {
+    const file = diagnosticsPathOf(harness);
+    expect(existsSync(file)).toBe(true);
+    const text = readFileSync(file, "utf8");
+    const parsed = JSON.parse(text) as { readonly schemaId?: string; readonly state?: string };
+    expect(parsed.schemaId).toBe(QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID);
+    return { text, diagnostics: parseQualityGatesDiagnostics(text), parsed };
+  };
+  const gateOutcomePayloads = (harness: {
+    readonly checkout: string;
+  }): readonly Record<string, unknown>[] => {
+    const eventsFile = join(
+      harness.checkout,
+      `doc/changes/2026-11/2026-11-23--${VG_PROD_REF}--verify-gates-persistence/events.jsonl`,
+    );
+    if (!existsSync(eventsFile)) return [];
+    return readFileSync(eventsFile, "utf8")
+      .split("\n")
+      .filter((line) => line.length > 0)
+      .map((line) => JSON.parse(line) as { readonly kind?: string; readonly payload?: unknown })
+      .filter((event) => event.kind === "gate.outcome")
+      .map((event) => (event.payload as Record<string, unknown> | undefined) ?? {});
+  };
+
+  test("TC-02 a multi-step timeout leaves the last completed step checkpoint readable and never green", async () => {
+    let calls = 0;
+    const spawnRunner: HarnessSpawnRunner = async () => {
+      calls += 1;
+      if (calls === 1) {
+        return { stdout: aggregateCounts, stderr: "", status: 0, timedOut: false };
+      }
+      return { stdout: "timed out output", stderr: "second step timed out", status: 143, timedOut: true };
+    };
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh656-timeout-checkpoint",
+      packageJson: { scripts: { check: "cmd-one && cmd-two" } },
+      configYaml: qualityConfigYaml(),
+      spawnRunner,
+    });
+    try {
+      const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(json.exitCode, json.stderr).toBe(1);
+      expect(json.envelope?.data).toBeUndefined();
+      expect(errorOf(json).code).toBe("verify.gates.failed");
+      const file = diagnosticsPathOf(harness);
+      expect(statSync(file).mode & 0o777).toBe(0o600);
+      const { diagnostics, parsed } = readDiagnostics(harness);
+      expect(diagnostics).toBeDefined();
+      expect(parsed.state).not.toBe("passed");
+      expect(["timed-out", "incomplete"]).toContain(parsed.state);
+      expect(diagnostics?.state).not.toBe("passed");
+      expect(diagnostics?.steps[0]).toMatchObject({ step: "cmd-one", verdict: "pass" });
+      expect(diagnostics?.changeRef).toBe(VG_PROD_REF);
+      const payloads = gateOutcomePayloads(harness);
+      for (const payload of payloads) {
+        const gates = (payload.gates as readonly Record<string, unknown>[] | undefined) ?? [];
+        for (const gate of gates) expect(gate.verdict).not.toBe("pass");
+      }
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("TC-02 a throwing spawn runner after the first step leaves an incomplete checkpoint and appends no pass gate.outcome", async () => {
+    let calls = 0;
+    const spawnRunner: HarnessSpawnRunner = async () => {
+      calls += 1;
+      if (calls === 1) {
+        return { stdout: aggregateCounts, stderr: "", status: 0, timedOut: false };
+      }
+      throw new Error("synthetic runner interruption");
+    };
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh656-interrupted-checkpoint",
+      packageJson: { scripts: { check: "cmd-one && cmd-two" } },
+      configYaml: qualityConfigYaml(),
+      spawnRunner,
+    });
+    try {
+      const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(json.exitCode, json.stderr).toBe(2);
+      expect(errorOf(json).code).toBe("verify.gates.unavailable");
+      const { diagnostics, parsed } = readDiagnostics(harness);
+      expect(diagnostics).toBeDefined();
+      expect(parsed.state).toBe("incomplete");
+      expect(diagnostics?.changeRef).toBe(VG_PROD_REF);
+      expect(diagnostics?.steps[0]).toMatchObject({ step: "cmd-one", verdict: "pass" });
+      const payloads = gateOutcomePayloads(harness);
+      expect(
+        payloads.filter((payload) =>
+          ((payload.gates as readonly Record<string, unknown>[] | undefined) ?? []).some(
+            (gate) => gate.verdict === "pass",
+          ),
+        ),
+      ).toEqual([]);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("TC-02 a throwing recordDiagnostics leaves verdict, exit code and report unchanged", async () => {
+    const runtimeFor = (throwOnRecord: boolean): Parameters<typeof runVerify>[0] => {
+      const base = combinedRuntime();
+      const gates = base.gates;
+      if (gates === undefined) throw new Error("combined runtime is missing the gates member");
+      return {
+        ...base,
+        gates: {
+          ...gates,
+          qualityGates: {
+            readAggregateCommand: () => ({
+              ok: true as const,
+              file: "bun",
+              args: ["run", "check"],
+              cwd: ".",
+              steps: ["scripts.check"],
+            }),
+            runAggregate: async () => ({
+              stdout: "step failed output",
+              stderr: "step failed stderr",
+              status: 2,
+              timedOut: false,
+              finishedSteps: [{ step: "scripts.check", verdict: "fail" }],
+            }),
+            ...(throwOnRecord
+              ? {
+                  recordDiagnostics: () => {
+                    throw new Error("synthetic checkpoint write failure");
+                  },
+                }
+              : {}),
+            readLocalSuites: () => ["tests"],
+            readHeadSha: async () => "0".repeat(40),
+          },
+        },
+      };
+    };
+    const baseline = await runVerify(runtimeFor(false), ["gates", "GH-517", "--quality-gates"]);
+    const throwing = await runVerify(runtimeFor(true), ["gates", "GH-517", "--quality-gates"]);
+    expect(throwing.exitCode).toBe(baseline.exitCode);
+    expect(throwing.exitCode).toBe(1);
+    expect(errorOf(throwing).code).toBe("verify.gates.failed");
+    expect(errorOf(throwing).summary).toBe(errorOf(baseline).summary);
+    const baselineReport = (baseline.envelope?.detail as { readonly report?: unknown } | undefined)
+      ?.report;
+    const throwingReport = (throwing.envelope?.detail as { readonly report?: unknown } | undefined)
+      ?.report;
+    expect(JSON.stringify(throwingReport)).toBe(JSON.stringify(baselineReport));
+  });
+
+  test("TC-02 a checkpoint write failure at an unwritable target leaves the gate verdict and report unchanged", async () => {
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh656-checkpoint-write-failure",
+      packageJson: { scripts: { check: "bun test" } },
+      configYaml: qualityConfigYaml(),
+      spawnRunner: async () => ({
+        stdout: "not bun output",
+        stderr: "raw failure",
+        status: 2,
+        timedOut: false,
+      }),
+    });
+    try {
+      const target = diagnosticsPathOf(harness);
+      mkdirSync(target, { recursive: true });
+      const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(json.exitCode, json.stderr).toBe(1);
+      expect(errorOf(json).code).toBe("verify.gates.failed");
+      const report = failureReportOf(json);
+      expect(report?.changeRef).toBe(VG_PROD_REF);
+      expect(report?.timedOut).toBe(false);
+      expect(JSON.stringify(report?.diagnostics)).toContain("failed");
+      expect(statSync(target).isDirectory()).toBe(true);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("TC-02 completed green and failed runs finalize checkpoint state passed and failed", async () => {
+    const green = createVerifyGatesProductionHarness({
+      label: "gh656-final-green",
+      packageJson: { scripts: { check: "bun test" } },
+      configYaml: qualityConfigYaml(),
+      spawnRunner: async () => ({
+        stdout: aggregateCounts,
+        stderr: "",
+        status: 0,
+        timedOut: false,
+      }),
+    });
+    try {
+      const json = await green.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(json.exitCode, json.stderr).toBe(0);
+      const { parsed } = readDiagnostics(green);
+      expect(parsed.state).toBe("passed");
+    } finally {
+      green.dispose();
+    }
+    const failed = createVerifyGatesProductionHarness({
+      label: "gh656-final-failed",
+      packageJson: { scripts: { check: "bun test" } },
+      configYaml: qualityConfigYaml(),
+      spawnRunner: async () => ({
+        stdout: "not bun output",
+        stderr: "step failed",
+        status: 2,
+        timedOut: false,
+      }),
+    });
+    try {
+      const json = await failed.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(json.exitCode, json.stderr).toBe(1);
+      expect(errorOf(json).code).toBe("verify.gates.failed");
+      const { parsed } = readDiagnostics(failed);
+      expect(parsed.state).toBe("failed");
+      const payload = gateOutcomePayloads(failed)[0] ?? {};
+      const gates = (payload.gates as readonly Record<string, unknown>[] | undefined) ?? [];
+      for (const gate of gates) {
+        expect(gate.verdict).toBe("fail");
+        expect(String(gate.reason)).toContain("aggregate-check-failed");
+      }
+      expect(Object.hasOwn(payload, "diagnostics")).toBe(false);
+    } finally {
+      failed.dispose();
+    }
+  }, 30_000);
+
+  test("TC-04 registered secrets and host roots never reach the checkpoint, JSON report or human output, and tails stay bounded", async () => {
+    const canary = "gh656-secret-canary-9f8e7d";
+    const roots = { checkout: "", hostRoot: "", home: "" };
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh656-disk-output-canary",
+      packageJson: { scripts: { check: "bun test" } },
+      configYaml: qualityConfigYaml(),
+      registeredSecrets: [canary],
+      spawnRunner: async () => ({
+        stdout: [
+          "tests/behaviour/canary.test.ts:",
+          `(fail) Canary suite > leaks ${canary} [1ms]`,
+          `${roots.checkout}/src/file.ts ${canary}`,
+          `${roots.hostRoot}/state/marker ${canary}`,
+          `${roots.home}/.config/marker ${canary}`,
+          "é".repeat(1500),
+        ].join("\n"),
+        stderr: `stderr ${canary} ${roots.checkout}/src/a.ts ${"尾".repeat(1200)}`,
+        status: 1,
+        timedOut: false,
+      }),
+    });
+    roots.checkout = harness.checkout;
+    roots.hostRoot = harness.host.hostRoot;
+    roots.home = harness.host.home;
+    try {
+      const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(json.exitCode, json.stderr).toBe(1);
+      expect(errorOf(json).code).toBe("verify.gates.failed");
+      const file = diagnosticsPathOf(harness);
+      expect(statSync(file).mode & 0o777).toBe(0o600);
+      const text = readFileSync(file, "utf8");
+      const diagnostics = parseQualityGatesDiagnostics(text);
+      expect(diagnostics).toBeDefined();
+      expect(diagnostics?.schemaId).toBe(QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID);
+      for (const forbidden of [canary, roots.checkout, roots.hostRoot, roots.home]) {
+        expect(text).not.toContain(forbidden);
+        expect(json.stdout).not.toContain(forbidden);
+        expect(json.stderr).not.toContain(forbidden);
+      }
+      for (const tail of [diagnostics?.stdoutTail, diagnostics?.stderrTail]) {
+        expect(tail).toBeDefined();
+        expect(new TextEncoder().encode(tail ?? "").length).toBeLessThanOrEqual(2048);
+        for (const forbidden of [canary, roots.checkout, roots.hostRoot, roots.home]) {
+          expect(tail ?? "").not.toContain(forbidden);
+        }
+      }
+      const report = failureReportOf(json);
+      const reportDiagnostics = (report?.diagnostics ?? {}) as Record<string, unknown>;
+      expect(reportDiagnostics.stdoutTail).toBeUndefined();
+      expect(reportDiagnostics.stderrTail).toBeUndefined();
+      expect(JSON.stringify(reportDiagnostics)).not.toContain(canary);
+      expect(JSON.stringify(reportDiagnostics)).not.toContain(roots.checkout);
+      expect(json.stdout).not.toContain(canary);
+      expect(json.stdout).not.toContain(roots.checkout);
+
+      const human = await harness.run(["verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(human.exitCode, human.stderr).toBe(1);
+      for (const forbidden of [canary, roots.checkout, roots.hostRoot, roots.home]) {
+        expect(human.stdout).not.toContain(forbidden);
+      }
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("TC-11 a green run success data.stderrTail is redacted before tailing and capped at 2048 UTF-8 bytes without splitting a character", async () => {
+    const canary = "gh656-green-secret-canary-2c1b";
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh656-green-stderr-tail",
+      packageJson: { scripts: { check: "bun test" } },
+      configYaml: qualityConfigYaml(),
+      registeredSecrets: [canary],
+      spawnRunner: async () => ({
+        stdout: aggregateCounts,
+        stderr: `${canary}\n${"é".repeat(1100)}${canary}`,
+        status: 0,
+        timedOut: false,
+      }),
+    });
+    try {
+      const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(json.exitCode, json.stderr).toBe(0);
+      const data = (json.envelope?.data ?? {}) as Record<string, unknown>;
+      for (const key of [
+        "schemaVersion",
+        "changeRef",
+        "target",
+        "mode",
+        "gateSet",
+        "headSha",
+        "command",
+        "status",
+        "timedOut",
+        "boundMs",
+        "boundOrigin",
+        "elapsedMs",
+        "steps",
+        "summary",
+        "gates",
+      ]) {
+        expect(Object.hasOwn(data, key)).toBe(true);
+      }
+      expect(Object.hasOwn(data, "diagnostics")).toBe(false);
+      const tail = data.stderrTail;
+      expect(typeof tail).toBe("string");
+      const text = String(tail);
+      expect(text).not.toContain(canary);
+      expect([...text].length).toBeGreaterThan(120);
+      const bytes = new TextEncoder().encode(text);
+      expect(bytes.length).toBeLessThanOrEqual(2048);
+      expect(new TextDecoder("utf-8", { fatal: true }).decode(bytes)).toBe(text);
+      expect(text).not.toContain("\uFFFD");
     } finally {
       harness.dispose();
     }

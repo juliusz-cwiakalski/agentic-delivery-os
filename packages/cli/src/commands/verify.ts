@@ -290,6 +290,53 @@ const renderQualityGatesHuman = (
   brand: { readonly binaryName: string },
 ): string => renderQualityGatesReportHuman(data, brand.binaryName);
 
+const qualityGatesDiagnosticLines = (diagnostics: unknown): string[] => {
+  if (typeof diagnostics !== "object" || diagnostics === null || Array.isArray(diagnostics)) {
+    return [];
+  }
+  const fields = diagnostics as Record<string, unknown>;
+  const lines: string[] = [];
+  if (typeof fields.failingStep === "string" && fields.failingStep.length > 0) {
+    lines.push(`failingStep=${fields.failingStep}`);
+  }
+  if (Array.isArray(fields.failingCases)) {
+    for (const entry of fields.failingCases) {
+      if (typeof entry !== "object" || entry === null || Array.isArray(entry)) continue;
+      const item = entry as Record<string, unknown>;
+      if (typeof item.step !== "string" || typeof item.test !== "string") continue;
+      const file = typeof item.file === "string" && item.file.length > 0 ? ` | ${item.file}` : "";
+      lines.push(`failingCase=${item.step} | ${item.test}${file}`);
+    }
+  }
+  if (typeof fields.omittedCases === "number" && fields.omittedCases > 0) {
+    lines.push(`omittedCases=${String(fields.omittedCases)}`);
+  }
+  if (typeof fields.omittedSteps === "number" && fields.omittedSteps > 0) {
+    lines.push(`omittedSteps=${String(fields.omittedSteps)}`);
+  }
+  if (typeof fields.truncatedFields === "number" && fields.truncatedFields > 0) {
+    lines.push(`truncatedFields=${String(fields.truncatedFields)}`);
+  }
+  if (typeof fields.parsing === "string" && fields.parsing.length > 0) {
+    lines.push(`parsing=${fields.parsing}`);
+  }
+  if (typeof fields.limitation === "string" && fields.limitation.length > 0) {
+    lines.push(`limitation=${fields.limitation}`);
+  }
+  if (Array.isArray(fields.evidence)) {
+    for (const entry of fields.evidence) {
+      if (typeof entry !== "object" || entry === null || Array.isArray(entry)) continue;
+      const item = entry as Record<string, unknown>;
+      if (typeof item.proofId !== "string" || typeof item.status !== "string") continue;
+      lines.push(`evidence=${item.proofId}=${item.status}`);
+    }
+  }
+  if (typeof fields.omittedEvidence === "number" && fields.omittedEvidence > 0) {
+    lines.push(`omittedEvidence=${String(fields.omittedEvidence)}`);
+  }
+  return lines;
+};
+
 const renderQualityGatesFailureHuman = (
   error: unknown,
   brand: { readonly binaryName: string },
@@ -332,6 +379,7 @@ const renderQualityGatesFailureHuman = (
     : [];
   const timedOut = facts.timedOut === true;
   const changeRef = typeof facts.changeRef === "string" ? facts.changeRef : undefined;
+  const diagnosticLines = qualityGatesDiagnosticLines(facts.diagnostics);
   const lines =
     changeRef !== undefined && gates.length > 0
       ? [
@@ -343,6 +391,7 @@ const renderQualityGatesFailureHuman = (
           ...(timedOut ? ["timedOut=true"] : []),
           ...qualityGatesStepLines(steps),
           ...qualityGatesGateLines(gates),
+          ...diagnosticLines,
         ]
       : [
           "target=gates",
@@ -352,6 +401,7 @@ const renderQualityGatesFailureHuman = (
           `elapsedMs=${String(facts.elapsedMs)}`,
           ...(timedOut ? ["timedOut=true"] : []),
           ...qualityGatesStepLines(steps),
+          ...diagnosticLines,
         ];
   return `${lines.join("\n")}\n`;
 };

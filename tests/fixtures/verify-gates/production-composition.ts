@@ -89,6 +89,8 @@ export type VerifyGatesProductionHarnessOptions = {
   readonly spawnRunner?: HarnessSpawnRunner;
   /** Write a package.json into the checkout root before the seed commit. */
   readonly packageJson?: string | Readonly<Record<string, unknown>>;
+  /** Registered credential values the composed program and CLI redact with. */
+  readonly registeredSecrets?: readonly string[];
 };
 
 /**
@@ -434,6 +436,9 @@ export const createVerifyGatesProductionHarness = (
         nowIso: () => composedClockIso(),
       },
       ...(options.stateStoreWrap === undefined ? {} : { stateStoreWrap: options.stateStoreWrap }),
+      ...(options.registeredSecrets === undefined
+        ? {}
+        : { registeredSecrets: options.registeredSecrets }),
     });
     return composer(brand);
   };
@@ -451,7 +456,7 @@ export const createVerifyGatesProductionHarness = (
       brand,
       clock: { now: () => Date.parse(envelopeClockIso()) },
       newRunId: () => `run-vgprod-${String(ordinal)}`,
-      secrets: [],
+      secrets: options.registeredSecrets ?? [],
       program: composeProgram(),
     });
     const stdout = out.join("");
