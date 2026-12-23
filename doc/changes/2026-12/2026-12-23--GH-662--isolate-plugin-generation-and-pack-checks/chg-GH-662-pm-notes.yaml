@@ -28,3 +28,6 @@ notes:
   - text: "Contract revision remediation for round 1 (reopen commit 0870803a6 reason RFIND-02 after the first reopen ecab87d98 was re-completed by workflow next; contract revisions 5-9 commits e2c59154d RFIND-01 isolated-copy controls, e6f67b2e5 RFIND-02 named real live-tree readers + hold mechanism, db6fc4ea5 RFIND-03 PROOF-13/TC-09 and PROOF-14/TC-10 runnable caller proofs, 4ce20ba9e work command cmd-generator-current extended, 46bc9a312 full form notes; 73 ids preserved). Added reader suites stay strictly read-only. Rechecks: `jaiship lint change GH-662` pass, `jaiship plan validate GH-662` valid, `jaiship preflight GH-662` pass 8/0. events.jsonl gate outcomes committed 887fb0098. Fold back in pre_code_read; round 2 allowed (earned by material findings); targeted re-review of changed sections and exact delta delegated."
     type: info
     date: "2026-12-23"
+  - text: "Pre-code read round 2 (reader=pre-code-reader, round=2): PASS/READY (verdict commit 0dc524601; resolves commits 4e0fd83b1, 227c91ca3, 9c28337fd; record readiness-review/readiness-iter-2.md committed e40368e02). RFIND-01/02/03 resolved, RFIND-04/05/06 remain accepted, no new findings; all findings settled, DoD met. Fold advanced pre_code_read -> delivery; PH-01 coder execution due."
+    type: info
+    date: "2026-12-23"
