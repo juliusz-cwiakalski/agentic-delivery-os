@@ -16,8 +16,11 @@ import {
 } from "../../../packages/adapters/src/file/host-index-store";
 import { appendDispatchHandover } from "../../../packages/core/src/app/dispatch-ledger";
 import { maintainHostIndex } from "../../../packages/core/src/app/host-index";
-import { projectStateRoot } from "../../../packages/core/src/app/state-scope";
-import { HOST_INDEX_SCHEMA } from "../../../packages/core/src/contracts/projects";
+import { projectsContainerPath } from "../../../packages/core/src/app/state-scope";
+import {
+  HOST_INDEX_ENTRY_FIELDS,
+  HOST_INDEX_SCHEMA,
+} from "../../../packages/core/src/contracts/projects";
 import { makeHandover } from "../dispatch/ledger";
 import { hostIndexDocumentTextOf, hostIndexEntriesOf, hostIndexRevisionOf } from "./host-index";
 import {
@@ -45,6 +48,8 @@ export type ProjectsListMaintenanceObservation = {
   readonly listWritesDelta: number;
   readonly foldSourceHasRuntimeIo: boolean;
 };
+
+const [, IDENTIFIER_FIELD] = HOST_INDEX_ENTRY_FIELDS;
 
 const exitOf = (run: ProductionRun): number => run.exitCode;
 
@@ -101,13 +106,13 @@ export const runProjectsListMaintenanceSemantics =
 
       const seeded = Array.from({ length: 200 }, (_, index) => {
         const cloneKey = `seeded-${String(index).padStart(3, "0")}-00000000`;
-        const stateLocation = projectStateRoot(host200.hostRoot, cloneKey);
+        const stateLocation = `${projectsContainerPath(host200.hostRoot)}/${cloneKey}`;
         mkdirSync(stateLocation, { recursive: true, mode: 0o700 });
         const checkoutRoot = join(base200, `seeded-root-${String(index)}`);
         mkdirSync(checkoutRoot, { recursive: true });
         return {
           cloneKey,
-          projectIdentifier: `${String(index).padStart(8, "0")}${"0".repeat(24)}`,
+          [IDENTIFIER_FIELD]: `${String(index).padStart(8, "0")}${"0".repeat(24)}`,
           root: checkoutRoot,
           stateLocation,
           lastWrittenAt: "2026-11-11T08:00:00.000Z",
@@ -148,7 +153,7 @@ export const runProjectsListMaintenanceSemantics =
         corrupt: false,
         registration: {
           cloneKey: harness200.cloneKey,
-          projectIdentifier: `${"a".repeat(8)}${"0".repeat(24)}`,
+          [IDENTIFIER_FIELD]: `${"a".repeat(8)}${"0".repeat(24)}`,
           root: harness200.checkout,
           stateLocation: harness200.stateLocation,
           recordedAt: "2026-11-11T09:00:00.000Z",

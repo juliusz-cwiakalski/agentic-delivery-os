@@ -1613,7 +1613,7 @@ describe("GH-661 assertion inventory and preservation of TC-DAEMON-121 and TC-PR
     const daemonEntries = GH_661_LATENCY_ASSERTION_INVENTORY.filter(
       (entry) => entry.caseId === "TC-DAEMON-121",
     );
-    const projectEntries = GH_661_LATENCY_ASSERTION_INVENTORY.filter(
+    const projectsEntries = GH_661_LATENCY_ASSERTION_INVENTORY.filter(
       (entry) => entry.caseId === "TC-PROJ-037",
     );
     expect(
@@ -1629,7 +1629,7 @@ describe("GH-661 assertion inventory and preservation of TC-DAEMON-121 and TC-PR
       ["stop", 1_000, 5, 60_000, DAEMON_LATENCY_SUITE],
     ]);
     expect(
-      projectEntries.map((entry) => [
+      projectsEntries.map((entry) => [
         entry.metric,
         entry.budgetMs,
         entry.samples,
@@ -1692,7 +1692,7 @@ describe("GH-661 assertion inventory and preservation of TC-DAEMON-121 and TC-PR
     expect((projectsSource.match(/PROJECTS_PERFORMANCE_TIMEOUT_MS,/g) ?? []).length).toBe(2);
     expect((projectsSource.match(/test\(/g) ?? []).length).toBe(2);
     expect(projectsSource).not.toMatch(SKIP_PATTERN);
-    for (const entry of projectEntries) {
+    for (const entry of projectsEntries) {
       expect(projectsSource).toContain(entry.diagnostic);
       expect(projectsSource).toContain(`toBeLessThanOrEqual(${entry.budgetLiteral})`);
       expect(entry.timeoutName).toBe("PROJECTS_PERFORMANCE_TIMEOUT_MS");
@@ -1833,14 +1833,14 @@ describe("GH-661 local parity inventory keeps dispatch parity, watchdog and dete
       listWritesDelta: 1,
       foldSourceHasRuntimeIo: false,
     };
-    const projectViolations = projectsSemanticsViolations(plantedProjects);
+    const projectsViolations = projectsSemanticsViolations(plantedProjects);
     expect(
-      projectViolations.some((violation) =>
+      projectsViolations.some((violation) =>
         violation.startsWith(`${DETERMINISTIC_PROJECTS_CASE_ID}: seeded projects listed`),
       ),
     ).toBe(true);
     expect(
-      projectViolations.some((violation) =>
+      projectsViolations.some((violation) =>
         violation.startsWith(`${DETERMINISTIC_PROJECTS_CASE_ID}: list path maintenance writes`),
       ),
     ).toBe(true);
