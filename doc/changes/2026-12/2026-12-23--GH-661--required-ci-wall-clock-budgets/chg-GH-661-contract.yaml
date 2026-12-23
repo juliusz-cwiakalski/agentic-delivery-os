@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-661"
-revision: 7
-generatedBy: "contract revise@0.1.0"
+revision: 8
+generatedBy: "contract path-sync@0.1.0"
 title: "Move real wall-clock latency budgets to an owned required CI check"
 kind: "infra"
 changeType: "ci"
@@ -141,8 +141,6 @@ work:
       paths:
         - "tests/gate/gate-wiring-invariants.test.ts"
         - "tests/checks/ci-checks.test.ts"
-        - "tests/behaviour/daemon-foreground-stop-latency.test.ts"
-        - "tests/behaviour/projects-performance.test.ts"
         - "tests/behaviour/"
         - "tests/fixtures/daemon/"
         - "tests/fixtures/projects/"
@@ -157,8 +155,6 @@ work:
         - id: "PH-01-S02"
           action: "Extract any deterministic daemon cancellation/durable-release or projects functional assertions into local companion cases under tests/behaviour/ (with helpers under tests/fixtures/daemon/ or tests/fixtures/projects/) so local coverage survives a later latency transfer; add a planted behaviour-regression control proving the local parity or daemon semantics fails naming the regressed case; keep the two latency suites' assertions, helpers and diagnostics intact in tests/behaviour/daemon-foreground-stop-latency.test.ts and tests/behaviour/projects-performance.test.ts."
           paths:
-            - "tests/behaviour/daemon-foreground-stop-latency.test.ts"
-            - "tests/behaviour/projects-performance.test.ts"
             - "tests/behaviour/"
             - "tests/fixtures/daemon/"
             - "tests/fixtures/projects/"
@@ -232,13 +228,7 @@ work:
       criteria: ["AC-04", "AC-06"]
       paths:
         - "doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/wall-clock-ci-evidence.md"
-        - "scripts/gate/battery-durations.ts"
-        - "tests/gate/battery-durations-run.test.ts"
         - "tests/gate/gate-wiring-invariants.test.ts"
-        - "tests/gate/affected-select.test.ts"
-        - "tests/gate/affected-declaration.test.ts"
-        - "tests/gate/changeset-precheck-wiring.test.ts"
-        - "tests/checks/agent-role-conformance.test.ts"
         - ".github/workflows/ci.yml"
         - "scripts/checks/ci-topology.ts"
         - "tests/fixtures/pins/workflow-topology.json"
@@ -256,12 +246,7 @@ work:
         - id: "PH-03-S02"
           action: "If evidence holds (two passing reference runs, seeded-delay failure, five landing states), branch (a): in scripts/gate/battery-durations.ts move the two latency suites from WALL_CLOCK_BUDGET_SUITES into new DEDICATED_CI_ONLY_SUITES, keep dispatch-parity-battery, include it in wallClockIgnorePatterns()/batteryIgnorePatterns()/pathIgnoreArguments() so all local children ignore it, and filter it from runAffected executed/regularRemainder so only WALL_CLOCK_BUDGET_SUITES spawns; update pins. Else branch (b): revert job, topology/pin edits, counters and checkNames to 25 jobs, keep base three suites with no DEDICATED_CI_ONLY_SUITES entries, record runs/gap/reason."
           paths:
-            - "scripts/gate/battery-durations.ts"
             - "doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/wall-clock-ci-evidence.md"
-            - "tests/gate/affected-select.test.ts"
-            - "tests/gate/affected-declaration.test.ts"
-            - "tests/gate/changeset-precheck-wiring.test.ts"
-            - "tests/checks/agent-role-conformance.test.ts"
             - ".github/workflows/ci.yml"
             - "scripts/checks/ci-topology.ts"
             - "tests/fixtures/pins/workflow-topology.json"
@@ -270,12 +255,10 @@ work:
             - "tests/checks/id-prefix-register-binding.test.ts"
             - "tests/structure/ci-topology-pin.test.ts"
             - "tests/structure/store-conformance-ci.test.ts"
-            - "tests/gate/battery-durations-run.test.ts"
           verify: [{cite: "cmd-gate-run"}, {cite: "cmd-gate-select"}, {cite: "cmd-structure-pins"}]
         - id: "PH-03-S03"
           action: "Add the GH-661 transfer case to tests/gate/battery-durations-run.test.ts and pinned evidence checks to tests/gate/gate-wiring-invariants.test.ts: assert wall-clock-ci-evidence.md carries the evaluated SHA, linked runs, branch decision and gap/reason in branch (b); assert WALL_CLOCK_BUDGET_SUITES, DEDICATED_CI_ONLY_SUITES, ignore-pattern arguments, final-child spawn set, ci.yml job and job-set pins match the branch, with transferred suites excluded and never spawned locally; always assert dispatch parity, TC-WATCHDOG-060 and deterministic daemon semantics stay local; run cmd-gate-run, cmd-gate-wiring, cmd-gate-select, cmd-structure-pins and cmd-typecheck."
           paths:
-            - "tests/gate/battery-durations-run.test.ts"
             - "tests/gate/gate-wiring-invariants.test.ts"
           verify: [{cite: "cmd-gate-run"}, {cite: "cmd-gate-wiring"}, {cite: "cmd-gate-select"}, {cite: "cmd-structure-pins"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-gate-run"}, {cite: "cmd-gate-wiring"}, {cite: "cmd-gate-select"}, {cite: "cmd-structure-pins"}, {cite: "cmd-typecheck"}]
@@ -288,40 +271,17 @@ work:
       goal: "PH-04 reconciles the four ticket specs, the job-count pin page and pinned supporting docs to the delivered branch outcome (branch a: dedicated job, 26-job set, and ts-test/pnpm test excluding the transferred suites through DEDICATED_CI_ONLY_SUITES in scripts/gate/battery-durations.ts with no final-child spawn; branch b: 25-job set, base local three-suite battery and gap), records TDR-0098's unchanged role and why, preserves budgets/timeouts and local kept coverage, updates doc-conformance pins including GH-639 six-page phrases, adds the five-package minor changeset with its irreversible rollback plan and owner gate, passes doc-distribution-guard and ts-aggregate, and keeps the diff in scope with .jaiship/config.yaml and bunfig.toml unchanged."
       criteria: ["AC-07", "AC-08"]
       paths:
-        - "doc/spec/features/feature-quality-gates-and-pr.md"
-        - "doc/spec/features/feature-verify-gates.md"
-        - "doc/spec/features/feature-peak-pausing.md"
-        - "doc/spec/nonfunctional.md"
-        - "doc/spec/features/feature-monorepo-scaffold-toolchain.md"
-        - ".ai/rules/testing-strategy.md"
-        - "doc/guides/change-lifecycle.md"
-        - "doc/planning/oss-tooling/cli-command-registry.md"
-        - "tests/checks/doc-conformance.test.ts"
-        - {path: ".changeset/gh-661-required-ci-wall-clock-budgets-minor.md", edit: "add"}
         - {path: ".jaiship/config.yaml", access: "read"}
         - {path: "doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/wall-clock-ci-evidence.md", access: "read"}
       steps:
         - id: "PH-04-S01"
           action: "Reconcile the eight goal.docs pages to state the delivered branch outcome (branch a: dedicated CI job, 26-job set 19 TS/7 bash, and ts-test/pnpm test excludes them via DEDICATED_CI_ONLY_SUITES in scripts/gate/battery-durations.ts so no local child runs them; branch b: 25-job set, base battery, gap), preserved budgets/samples/timeouts, kept local coverage, TDR-0098's unchanged role and why, and release/rollback (next main-tools build, no feature flag/migration/schema/state/published-content change; rollback reverts change commits restoring prior wiring while keeping local coverage); update front matter including GH-661 and GH-639 six-page wording."
-          paths:
-            - "doc/spec/features/feature-quality-gates-and-pr.md"
-            - "doc/spec/features/feature-verify-gates.md"
-            - "doc/spec/features/feature-peak-pausing.md"
-            - "doc/spec/nonfunctional.md"
-            - "doc/spec/features/feature-monorepo-scaffold-toolchain.md"
-            - ".ai/rules/testing-strategy.md"
-            - "doc/guides/change-lifecycle.md"
-            - "doc/planning/oss-tooling/cli-command-registry.md"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-04-S02"
           action: "Update tests/checks/doc-conformance.test.ts: GH-467 job-set pins to the delivered set (26 jobs 19 ts-*/7 bash in branch a; unchanged 25 in branch b), GH-615 battery/suite pins branch-aware to WALL_CLOCK_BUDGET_SUITES and DEDICATED_CI_ONLY_SUITES, GH-639 six-page phrase pins to delivered wording (DEDICATED_CI_ONLY_SUITES exclusion wording in branch a or unchanged three-suite phrase in branch b), front matter pins, and add the GH-661 doc/changeset/TDR-0098-role pin case; run cmd-docs, cmd-ci-checks and cmd-typecheck; keep doc-conformance mutation controls green."
-          paths:
-            - "tests/checks/doc-conformance.test.ts"
           verify: [{cite: "cmd-docs"}, {cite: "cmd-ci-checks"}, {cite: "cmd-typecheck"}]
         - id: "PH-04-S03"
           action: "Add .changeset/gh-661-required-ci-wall-clock-budgets-minor.md naming exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body; confirm its irreversible surface flag is active and the rollback plan is recorded; verify via cmd-diff the diff stays inside declared paths with no product code, numeric budget, .jaiship/config.yaml or bunfig.toml change, branch-protection edit or secret/absolute host path; run cmd-docs, cmd-ci-checks, cmd-typecheck, doc-distribution-guard and ts-aggregate."
-          paths:
-            - ".changeset/gh-661-required-ci-wall-clock-budgets-minor.md"
           verify: [{cite: "cmd-docs"}, {cite: "cmd-ci-checks"}, {cite: "cmd-typecheck"}, {gate: "doc-distribution-guard"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-docs"}, {cite: "cmd-ci-checks"}, {cite: "cmd-typecheck"}, {gate: "doc-distribution-guard"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-01", "PH-02", "PH-03"]
