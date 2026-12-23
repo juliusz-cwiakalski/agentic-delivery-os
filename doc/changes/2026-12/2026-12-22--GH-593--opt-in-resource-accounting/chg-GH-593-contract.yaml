@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-593"
-revision: 23
+revision: 24
 generatedBy: "contract path-sync@0.1.0"
 title: "Opt-in resource accounting for worker and gate spans"
 kind: "feature"
@@ -194,7 +194,6 @@ work:
         - "tests/acceptance/compaction-boundary.acceptance.test.ts"
         - "tests/acceptance/engine-owned-landing.acceptance.test.ts"
         - "tests/fixtures/dispatch/operator/contract-baseline.ts"
-        - "tests/checks/operator-contract-invariance.test.ts"
         - "tests/behaviour/harness-opencode-stream.test.ts"
         - "tests/behaviour/verify-gates-output.test.ts"
         - "tests/gate/gate-wiring-invariants.test.ts"
@@ -237,7 +236,6 @@ work:
             - "tests/acceptance/compaction-boundary.acceptance.test.ts"
             - "tests/acceptance/engine-owned-landing.acceptance.test.ts"
             - "tests/fixtures/dispatch/operator/contract-baseline.ts"
-            - "tests/checks/operator-contract-invariance.test.ts"
           verify: [{cite: "cmd-resource-config"}, {cite: "cmd-resource-join"}, {cite: "cmd-resource-coverage"}, {cite: "cmd-config-pins"}]
       verify: [{cite: "cmd-characterization-baseline"}, {cite: "cmd-config-pins"}, {cite: "cmd-resource-config"}, {cite: "cmd-resource-join"}, {cite: "cmd-resource-coverage"}, {cite: "cmd-typecheck"}]
       dependsOn: []
@@ -361,6 +359,7 @@ work:
         - "tests/fixtures/ports/v1-contract-inventory.json"
         - "tests/structure/content-inventory.test.ts"
         - "tests/structure/inventory.json"
+        - "tests/fixtures/metrics/case.ts"
       steps:
         - id: "PH-04-S01"
           action: "Append `resources` after `truncated` in `METRICS_DATA_KEYS`; add bounded type/read seam, fold into domain/metrics and render digest block with spans/facts/coverage/omissions/absence never zero, capped 50 rows/65536 bytes."
