@@ -25,25 +25,35 @@ type SignalHostShape = {
   readonly removeListener: (event: "SIGINT" | "SIGTERM", listener: () => void) => void;
 };
 
-/** The three new inputs are optional, so their keys accept an absent value. */
+/** The new inputs are optional, so their keys accept an absent value. */
 type DaemonNewOptionalKeys = Expect<
   Equal<
-    Extract<OptionalKeys<DaemonComposition>, "pid" | "signalHost" | "reentryEnvironment">,
-    "pid" | "signalHost" | "reentryEnvironment"
+    Extract<
+      OptionalKeys<DaemonComposition>,
+      "pid" | "signalHost" | "reentryEnvironment" | "logLine"
+    >,
+    "pid" | "signalHost" | "reentryEnvironment" | "logLine"
   >
 >;
 
-/** A literal without the three members still satisfies the composition. */
-type DaemonWithoutNewInputs = Omit<DaemonComposition, "pid" | "signalHost" | "reentryEnvironment">;
+/** A literal without the new members still satisfies the composition. */
+type DaemonWithoutNewInputs = Omit<
+  DaemonComposition,
+  "pid" | "signalHost" | "reentryEnvironment" | "logLine"
+>;
 type DaemonWithoutNewInputsAccepted = Expect<
   DaemonWithoutNewInputs extends DaemonComposition ? true : false
 >;
 
-/** A literal with all three satisfies the composition with the declared shapes. */
-type DaemonWithNewInputs = Omit<DaemonComposition, "pid" | "signalHost" | "reentryEnvironment"> & {
+/** A literal with all new members satisfies the composition with the declared shapes. */
+type DaemonWithNewInputs = Omit<
+  DaemonComposition,
+  "pid" | "signalHost" | "reentryEnvironment" | "logLine"
+> & {
   readonly pid: number;
   readonly signalHost: SignalHostShape;
   readonly reentryEnvironment: Readonly<Record<string, string>>;
+  readonly logLine: (line: string) => void;
 };
 type DaemonWithNewInputsAccepted = Expect<
   DaemonWithNewInputs extends DaemonComposition ? true : false
@@ -54,6 +64,9 @@ type PidType = Expect<Equal<DaemonComposition["pid"], number | undefined>>;
 type SignalHostType = Expect<Equal<DaemonComposition["signalHost"], SignalHostShape | undefined>>;
 type ReentryEnvironmentType = Expect<
   Equal<DaemonComposition["reentryEnvironment"], Readonly<Record<string, string>> | undefined>
+>;
+type LogLineType = Expect<
+  Equal<DaemonComposition["logLine"], ((line: string) => void) | undefined>
 >;
 
 /* --------------------------- ProductionCompositionFacts ------------------- */
@@ -106,6 +119,7 @@ export type DaemonMountTypeAssertions = [
   PidType,
   SignalHostType,
   ReentryEnvironmentType,
+  LogLineType,
   FactsNewOptionalKeys,
   FactsWithoutNewInputsAccepted,
   FactsWithNewInputsAccepted,

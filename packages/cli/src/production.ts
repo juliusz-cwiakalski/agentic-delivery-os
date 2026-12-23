@@ -91,6 +91,7 @@ import {
   createGitPushSeam,
   createGitTreeReadPort,
   createInstallSourceRead,
+  type GitBranchSeam,
   type GitChildRunner,
   type GitPushChildRunner,
   processGitRunner,
@@ -3405,6 +3406,140 @@ export const createLaneLogSweep = (deps: {
   };
 };
 
+/**
+ * The GH-586 worktree file preservation runtime (DEC-01, API-01).
+ *
+ * Lists the uncommitted entries through the fixed-argv git seam, copies every
+ * file byte-identically to `<state root>/closeout-lane-files/<workItemRef>/` at
+ * its worktree-relative path, verifies each placed copy against the source, and
+ * only after every copy verifies restores tracked/staged index entries to HEAD
+ * and removes the preserved untracked entries. Any unsafe, absolute, escaping,
+ * deleted or unreadable entry, failed copy or failed clean-state observation is
+ * a fail-closed refusal that leaves the worktree and every unpreserved file
+ * intact.
+ */
+export const createLaneFilePreservation = (deps: {
+  readonly stateDirectory: string;
+  readonly git: Pick<
+    GitBranchSeam,
+    "readUncommittedWorktreeEntries" | "restorePreservedWorktree" | "isWorktreeClean"
+  >;
+}): ((input: { readonly workItemRef: string; readonly worktreePath: string }) => Promise<
+  | {
+      readonly ok: true;
+      readonly keptFiles: readonly string[];
+      readonly destination?: string;
+      readonly postPreservationClean?: boolean;
+    }
+  | { readonly ok: false; readonly code: string; readonly detail: string }
+>) => {
+  const failure = (detail: string) => ({
+    ok: false as const,
+    code: "closeout.branch.unsafe",
+    detail,
+  });
+  const safeRelative = (value: string): boolean =>
+    value.length > 0 &&
+    !value.startsWith("/") &&
+    !value.startsWith("-") &&
+    !value.includes("\\") &&
+    !value.includes("\0") &&
+    !value
+      .split("/")
+      .some((segment) => segment.length === 0 || segment === "." || segment === "..");
+  return async (input) => {
+    try {
+      const listing = await deps.git.readUncommittedWorktreeEntries({ path: input.worktreePath });
+      if (!listing.ok) {
+        return failure(`the uncommitted entries could not be listed: ${listing.detail}`);
+      }
+      const entries = listing.entries;
+      if (entries.length === 0) {
+        return failure("no uncommitted entries were found to preserve");
+      }
+      const destination = join(deps.stateDirectory, "closeout-lane-files", input.workItemRef);
+      const trackedPaths: string[] = [];
+      const untrackedPaths: string[] = [];
+      const keptFiles: string[] = [];
+      for (const entry of entries) {
+        if (entry.deleted || entry.status.includes("D")) {
+          return failure(
+            `the uncommitted entry ${entry.path} is deleted; refusing to preserve a missing file`,
+          );
+        }
+        if (!safeRelative(entry.path)) {
+          return failure(`the uncommitted entry ${entry.path} is not a safe relative path`);
+        }
+        if (entry.sourcePath !== undefined && !safeRelative(entry.sourcePath)) {
+          return failure(
+            `the uncommitted entry source ${entry.sourcePath} is not a safe relative path`,
+          );
+        }
+        const source = join(input.worktreePath, ...entry.path.split("/"));
+        const target = join(destination, ...entry.path.split("/"));
+        let sourceBytes: Buffer;
+        try {
+          const stat = lstatSync(source);
+          if (!stat.isFile()) {
+            return failure(`the uncommitted entry ${entry.path} is not a regular file`);
+          }
+          sourceBytes = readFileSync(source);
+        } catch (error) {
+          return failure(
+            `the uncommitted entry ${entry.path} is unreadable (${error instanceof Error ? error.message : String(error)})`,
+          );
+        }
+        try {
+          mkdirSync(join(target, ".."), { recursive: true });
+          writeFileSync(target, sourceBytes);
+          const placed = readFileSync(target);
+          if (!placed.equals(sourceBytes)) {
+            return failure(
+              `the placed copy of ${entry.path} is not byte-identical to the source; nothing was removed from the worktree`,
+            );
+          }
+        } catch (error) {
+          return failure(
+            `the uncommitted entry ${entry.path} could not be preserved at ${target} (${error instanceof Error ? error.message : String(error)}); the worktree stays intact`,
+          );
+        }
+        if (entry.untracked) untrackedPaths.push(entry.path);
+        else trackedPaths.push(entry.path);
+        if (entry.sourcePath !== undefined) trackedPaths.push(entry.sourcePath);
+        keptFiles.push(entry.path);
+      }
+      const restored = await deps.git.restorePreservedWorktree({
+        path: input.worktreePath,
+        trackedPaths,
+        untrackedPaths,
+      });
+      if (!restored.ok) {
+        return failure(
+          `the worktree could not be brought to a clean post-preservation state (${restored.detail}); the worktree stays intact`,
+        );
+      }
+      const postPreservationClean = await deps.git.isWorktreeClean({ path: input.worktreePath });
+      if (postPreservationClean !== true) {
+        return failure(
+          `the worktree at ${input.worktreePath} is not clean after preserving the uncommitted files; the worktree stays intact`,
+        );
+      }
+      return {
+        ok: true as const,
+        keptFiles: keptFiles.sort(),
+        destination,
+        postPreservationClean,
+      };
+    } catch (error) {
+      return failure(
+        error instanceof Error
+          ? `the worktree file preservation failed: ${error.message}`
+          : "the worktree file preservation failed",
+      );
+    }
+  };
+};
+
 /** The bounded local plan-member read the queue and dispatch compositions share. */
 export type PlanMemberRead = (ref: string) => readonly PlanMemberDeclaration[] | undefined;
 
@@ -4188,6 +4323,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     // fact instead. The operator runtime redacts with this set BEFORE bounding,
     // so a credential straddling the 512-character cut cannot survive.
     const registeredSecrets = invocation?.registeredSecrets ?? facts.registeredSecrets;
+    const waitLineSink = facts.waitLineSink;
     // The live registry (DM-7) is injected below at the credential port; the
     // declared fact order keeps the static set and the live registry distinct.
     // The configuration filesystem facts: production uses the node facts; a
@@ -4827,6 +4963,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         ...(facts.supervisor === undefined ? {} : { supervisor: facts.supervisor }),
         ...(facts.daemonEntry === undefined ? {} : { daemonEntry: facts.daemonEntry }),
         ...(Object.keys(reentryEnvironment).length === 0 ? {} : { reentryEnvironment }),
+        ...(waitLineSink === undefined
+          ? {}
+          : {
+              logLine: (line: string) =>
+                writeNoticeLine(waitLineSink, line, registeredSecrets ?? []),
+            }),
         transport,
         newFenceToken,
         newLockToken: () => globalThis.crypto.randomUUID(),
@@ -8200,6 +8342,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       sweepLaneLogs: createLaneLogSweep({
         stateDirectory,
         isWorktreeClean: (input) => gitBranches.isWorktreeClean(input),
+      }),
+      preserveLaneFiles: createLaneFilePreservation({
+        stateDirectory,
+        git: gitBranches,
       }),
       planFacts: async (workItemRef: string) => {
         const facts = await closeoutBase.planFacts(workItemRef);

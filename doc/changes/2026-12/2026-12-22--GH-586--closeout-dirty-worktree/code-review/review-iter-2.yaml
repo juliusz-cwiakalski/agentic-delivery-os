@@ -1,0 +1,33 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-586
+branch: fix/GH-586/closeout-dirty-worktree
+status: PASS
+summary: >
+  Round 2 re-review of commits 2ee110685 and 854b44e5a confirms RFIND-05 is
+  fixed: the git seam now reads git status --porcelain=v1 -z --untracked-files=all
+  with NUL-separated parsing (destination then source for rename/copy) plus a
+  legacy quoted/octal-escape and rename fallback; edge.ts carries an additive
+  uncommittedListingError and fails closed with closeout.branch.unsafe naming
+  the listing failure; rename/copy preservation copies the destination content
+  and restores both destination and source to HEAD; and TC-01b, TC-02b, TC-04
+  and TC-05 exercise spaced, non-ASCII, rename/copy and failed-listing paths.
+  Fresh candidate obligation runs PROOF-01 (15/15), PROOF-02 (15/15), PROOF-03
+  (15/15), PROOF-04 (24/24) and PROOF-06 (215/215) PASS, typecheck exits 0,
+  lint change and plan validate pass, and no new material issue was found.
+  RFIND-06..09 remain accepted by PM. The pass verdict is recorded, but
+  RFIND-05 remains raised because no fixer resolution event was recorded for
+  it; the definition of done stays open until the fixer records
+  `review finding resolve` and the next verdict closes it.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings: []
+reviewed_at: 2026-12-22T21:52:00Z
+next_step: PROCEED

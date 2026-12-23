@@ -15,13 +15,28 @@
  */
 import { describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { connect } from "node:net";
 import { dirname, join } from "node:path";
-import { createNodeProcessPort } from "../../packages/adapters/src/daemon/index";
+import {
+  createNodeProcessPort,
+  createUnixTransport,
+} from "../../packages/adapters/src/daemon/index";
 import { createDaemonCommandDefinition } from "../../packages/cli/src/commands/daemon";
 import { createDaemonCommandRuntime } from "../../packages/cli/src/daemon-compose";
 import { readDaemonHeartbeat, readDaemonInstance } from "../../packages/core/src/app/index";
-import type { DaemonInstanceRecord, DaemonLockPort } from "../../packages/core/src/contracts/index";
-import { STATE_SCHEMA_VERSION } from "../../packages/core/src/contracts/index";
+import type {
+  ControlConnection,
+  ControlFrame,
+  ControlTransport,
+  DaemonClockPort,
+  DaemonInstanceRecord,
+  DaemonLockPort,
+} from "../../packages/core/src/contracts/index";
+import {
+  CONTROL_PROTOCOL_CURRENT,
+  LOCAL_CALLER_PRINCIPAL,
+  STATE_SCHEMA_VERSION,
+} from "../../packages/core/src/contracts/index";
 import { createNodeStateEdge, createSingleStateStore } from "../../packages/core/src/state/index";
 import {
   createMountHarness,
@@ -541,4 +556,144 @@ describe("TC-DAEMON-030 post-crash takeover with one real killed child", () => {
       gate.release();
     }
   }, 60_000);
+});
+
+const waitUntil = async (predicate: () => boolean, label: string): Promise<void> => {
+  for (let attempt = 0; attempt < 400; attempt += 1) {
+    if (predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error(`timed out waiting for ${label}`);
+};
+
+const statusRequestLine = (id: string): string =>
+  `${JSON.stringify({
+    v: CONTROL_PROTOCOL_CURRENT,
+    kind: "request",
+    type: "status",
+    id,
+    payload: {},
+    callerPrincipal: LOCAL_CALLER_PRINCIPAL,
+  })}\n`;
+
+const rawClient = async (socketPath: string) => {
+  const socket = connect(socketPath);
+  await new Promise<void>((resolve, reject) => {
+    socket.once("connect", () => resolve());
+    socket.once("error", reject);
+  });
+  const frames: ControlFrame[] = [];
+  let buffer = "";
+  socket.on("data", (chunk) => {
+    buffer += chunk.toString();
+    for (;;) {
+      const newline = buffer.indexOf("\n");
+      if (newline < 0) break;
+      const line = buffer.slice(0, newline).trim();
+      buffer = buffer.slice(newline + 1);
+      if (line.length > 0) frames.push(JSON.parse(line) as ControlFrame);
+    }
+  });
+  socket.on("error", () => undefined);
+  return { socket, frames };
+};
+
+describe("GH-579 a control client disconnect never ends the composed daemon", () => {
+  test("a destroyed client and failed server write leave the daemon serving and log one bounded line", async () => {
+    const harness = createMountHarness({ label: "gh579-disconnect" });
+    const sockets: ReturnType<typeof connect>[] = [];
+    let runtime: ReturnType<typeof createDaemonCommandRuntime> | undefined;
+    try {
+      mkdirSync(harness.stateDirectory, { recursive: true, mode: 0o700 });
+      chmodSync(harness.stateDirectory, 0o700);
+      const socketPath = harness.settings.socketPath;
+      const realTransport = createUnixTransport({
+        stateDirectory: harness.stateDirectory,
+        socketPath,
+        lockOwned: () => harness.lock.read().state === "held",
+      });
+      let accepted: ControlConnection | undefined;
+      const transport: ControlTransport = {
+        connect: realTransport.connect,
+        listen: (onConnection) =>
+          realTransport.listen((connection) => {
+            accepted = connection;
+            onConnection(connection);
+          }),
+      };
+      const clock: DaemonClockPort = {
+        nowMs: () => harness.clock.nowMs(),
+        nowIso: () => harness.clock.nowIso(),
+        sleep: (ms) =>
+          new Promise<void>((resolve) => {
+            const timer = setTimeout(resolve, ms);
+            const unref = (timer as { readonly unref?: () => void }).unref;
+            if (typeof unref === "function") unref.call(timer);
+          }),
+      };
+      const logLines: string[] = [];
+      runtime = createDaemonCommandRuntime(
+        mountComposition(harness, {
+          pid: 555,
+          clock,
+          transport,
+          socketPath,
+          logLine: (line: string) => logLines.push(line),
+          ...freshTokens(),
+        }),
+      );
+      const started = await invoke(runtime, ["start", "--foreground"]);
+      expect(isSuccess(started)).toBe(true);
+      if (!isSuccess(started)) return;
+      const instance = readDaemonInstance(harness.store);
+      expect(instance.ok).toBe(true);
+      if (!instance.ok || instance.latest === undefined) return;
+      const expectedInstanceId = instance.latest.instanceId;
+
+      const first = await rawClient(socketPath);
+      sockets.push(first.socket);
+      await waitUntil(() => accepted !== undefined, "the accepted control connection");
+      const firstConnection = accepted;
+      if (firstConnection === undefined) return;
+      const closedId = firstConnection.id;
+
+      first.socket.destroy();
+      firstConnection.write(statusRequestLine("stale"));
+      await waitUntil(
+        () => logLines.some((line) => line.includes("control connection closed")),
+        "the closed-connection log line",
+      );
+      expect(logLines).toHaveLength(1);
+      const line = logLines[0] ?? "";
+      expect(line).toBe(`daemon: control connection closed id=${closedId}`);
+      expect(line).not.toContain("EPIPE");
+      expect(line.toLowerCase()).not.toContain("error");
+      expect(line).not.toContain(harness.stateDirectory);
+      expect(line).not.toContain(harness.root);
+
+      const second = await rawClient(socketPath);
+      sockets.push(second.socket);
+      second.socket.write(statusRequestLine("next"));
+      await waitUntil(() => second.frames.length > 0, "the next connection response");
+      expect(second.frames[0]).toMatchObject({ kind: "response", id: "next" });
+
+      const status = await invoke(runtime, ["status"]);
+      expect(isFailure(status)).toBe(false);
+      if (isFailure(status) || !isSuccess(status)) return;
+      const data = status.data as {
+        readonly instance: { readonly instanceId: string } | null;
+        readonly socket: { readonly reachable: boolean };
+      };
+      expect(data.instance).not.toBeNull();
+      expect(data.instance?.instanceId).toBe(expectedInstanceId);
+      expect(data.socket.reachable).toBe(true);
+      expect(logLines).toHaveLength(1);
+    } finally {
+      for (const socket of sockets) socket.destroy();
+      if (runtime !== undefined) {
+        await invoke(runtime, ["stop", "--mode", "immediate"]);
+      }
+      harness.dispose();
+    }
+  }, 30_000);
 });
