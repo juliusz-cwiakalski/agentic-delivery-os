@@ -1,10 +1,14 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-546"
-revision: 4
+revision: 5
 generatedBy: "blockers sync@0.1.0"
 receipt:
-  key: "idem-5d350f9f87f20546156259b409cc41d1"
+  key: "idem-2f185c16d733abded9edaac0543efd12"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "owner gate: test-config touch on biome.json affects PROOF-01, PROOF-02, PROOF-03, PROOF-04, PROOF-05, PROOF-06, PROOF-07, PROOF-08, PROOF-09, PROOF-10, PROOF-11, PROOF-12, PROOF-13, PROOF-14, PROOF-15, PROOF-16, PROOF-17, PROOF-18, PROOF-19, PROOF-20, PROOF-21, PROOF-22, PROOF-23, PROOF-24, PROOF-25, PROOF-26, PROOF-27, PROOF-28, PROOF-29, PROOF-30"
+    owner: "owner"
+    askedAt: "2026-12-23T05:08:47.329Z"
 decisions: []
