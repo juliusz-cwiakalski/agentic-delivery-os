@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-593"
-revision: 3
-generatedBy: "blockers add@0.1.0"
+revision: 4
+generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-58556edd56e629dacc92a6d717028165"
+  key: "idem-dfc3068af7430ce367a12cac5df0977e"
   outcome: "applied"
 blockers:
   - ref: 1
@@ -11,5 +11,11 @@ blockers:
     owner: "pm"
     due: "PH-06"
     raisedAt: "2026-12-23T05:52:52.038Z"
-questions: []
+questions:
+  - ref: 2
+    text: "GH-593 PH-06 no contract-only revision can keep AC-10/PROOF-14 real declared ten-step fast-tier off/on proof under the 120s command-policy bound used by both preflight and obligation-run (COMMAND_POLICY_RUN_TIMEOUT_MS=120000; packages/cli/src/production.ts passes no override): TC-17 alone takes ~199s (full gate-wiring file 241-353s, characterization baseline 362s; one fast tier already runs typecheck 25.5s + test-structure 81.9s ~100s), and obligation-run resolves requiredForMerge PROOF-14/TC-17 to bun test tests/gate/gate-wiring-invariants.test.ts under the same 120s bound. Options: (A, recommended) pause GH-593 pending a separate approved product tooling ticket adding a declared/configured command-policy timeout override for preflight and obligation-run, keeping AC-10/NFR and PROOF-14 unmodified; (B) explicit owner-accepted proof-scope decision/waiver allowing the real proof only under aggregate gate/CI with a bounded obligation-run check; (C) change AC-10/NFR scope (not recommended; contradicts ticket/CEO no-weaken ruling). Evidence: tmp/tmpdir/ph06-tc17-only.log, tmp/tmpdir/ph06-gatewiring-postmerge.log, tmp/tmpdir/ph06-fast-tier.log; jaiship preflight GH-593 change.command.not-allowed at work.commands.cmd-resource-tier."
+    owner: "owner"
+    askedAt: "2026-12-23T11:10:20.591Z"
+    expires: "2026-12-30"
+    default: "Option A: pause GH-593 pending a separate approved product tooling ticket adding a declared/configured command-policy timeout override for preflight and obligation-run; keep AC-10/NFR and PROOF-14 unmodified."
 decisions: []
