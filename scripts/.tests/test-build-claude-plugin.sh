@@ -16,6 +16,8 @@ _test_count=0
 _test_passed=0
 _test_failed=0
 _test_tmpdir=""
+_live_plugin_digest_before=""
+_live_packages_before=""
 
 # Colors (disabled if not a terminal)
 if [[ -t 1 ]]; then
@@ -113,6 +115,29 @@ assert_exit_code() {
     [[ -n "${msg}" ]] && printf '  Message: %s\n' "${msg}" >&2
     return 1
   fi
+}
+
+assert_trees_equal() {
+  local -r expected="$1" actual="$2" msg="${3:-}"
+  local diff_output
+  diff_output="$(diff -r "${expected}" "${actual}" 2>&1)" || true
+  if [[ -n "${diff_output}" ]]; then
+    printf '  Trees differ: %s vs %s\n%s\n' "${expected}" "${actual}" "${diff_output}" >&2
+    [[ -n "${msg}" ]] && printf '  Message: %s\n' "${msg}" >&2
+    return 1
+  fi
+}
+
+# Content digest of every file below a directory, sorted for stability.
+tree_digest() {
+  local -r root_dir="$1"
+  ( cd "${root_dir}" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum )
+}
+
+# Package paths and any transient tarball at package-root depth.
+package_paths() {
+  local -r repo_root="$1"
+  ( cd "${repo_root}" && find packages -mindepth 1 -maxdepth 2 -print | LC_ALL=C sort )
 }
 
 # Print test summary
@@ -453,23 +478,121 @@ test_committed_plugin_matches_fresh_build() {
   # Diff the temp output against the committed plugin
   # Note: plugin.json is deterministic (no timestamps), so we include it in the diff
   local committed_plugin="${repo_root}/.ados-claude"
-  local diff_output
-  diff_output="$(diff -r "${tmp_output}" "${committed_plugin}" 2>&1)" || true
+  assert_trees_equal "${committed_plugin}" "${tmp_output}" \
+    "Committed plugin should match fresh build byte-for-byte"
+}
 
-  # If there is ANY difference, fail
-  if [[ -n "${diff_output}" ]]; then
-    printf '  Committed plugin differs from fresh build:\n' >&2
-    printf '%s\n' "${diff_output}" >&2
+test_scratch_output_matches_committed_plugin() {
+  local -r repo_root="$(cd "${TEST_DIR}/../.." && pwd)"
+  local -r scratch_output="${_test_tmpdir}/scratch-plugin"
+
+  local live_before
+  live_before="$(tree_digest "${repo_root}/.ados-claude")"
+
+  bash "${BUILD_SCRIPT}" --output-dir "${scratch_output}" >/dev/null
+
+  # 24 agents, 18 skills and the manifest: the 43-file checked-in plugin.
+  local file_count
+  file_count="$(find "${scratch_output}" -type f | wc -l | tr -d ' ')"
+  assert_eq "43" "${file_count}" "Scratch plugin should contain 43 files"
+  assert_file_exists "${scratch_output}/.claude-plugin/plugin.json" "Manifest should be generated into scratch"
+  assert_trees_equal "${repo_root}/.ados-claude" "${scratch_output}" \
+    "Scratch output should equal the checked-in plugin byte-for-byte"
+
+  assert_eq "${live_before}" "$(tree_digest "${repo_root}/.ados-claude")" \
+    "Live .ados-claude should stay unchanged during scratch generation"
+  assert_eq "${_live_packages_before}" "$(package_paths "${repo_root}")" \
+    "Live packages/* should stay unchanged during scratch generation"
+}
+
+test_scratch_output_dry_run_reports_override() {
+  local -r scratch_target="${_test_tmpdir}/dry-run-scratch/plugin"
+  local output
+  output="$(bash "${BUILD_SCRIPT}" --dry-run --output-dir "${scratch_target}" 2>&1)"
+  assert_contains "${output}" "Output: ${scratch_target}" \
+    "Dry run should report the explicit scratch output destination"
+  if [[ -e "${scratch_target}" ]]; then
+    printf '  Dry run must not create scratch output: %s\n' "${scratch_target}" >&2
     return 1
   fi
+}
 
-  return 0
+test_invalid_output_dir_is_rejected() {
+  local -r repo_root="$(cd "${TEST_DIR}/../.." && pwd)"
+  local live_before
+  live_before="$(tree_digest "${repo_root}/.ados-claude")"
+
+  local -a invalid_targets=(
+    "relative/plugin"
+    "/"
+    "${repo_root}/.ados-claude"
+    "${repo_root}/.opencode/agents"
+    "${_test_tmpdir}/../escape"
+  )
+  local target exit_code
+  for target in "${invalid_targets[@]}"; do
+    exit_code=0
+    bash "${BUILD_SCRIPT}" --output-dir "${target}" >/dev/null 2>&1 || exit_code=$?
+    assert_exit_code 1 "${exit_code}" "Invalid --output-dir '${target}' should be refused"
+  done
+
+  exit_code=0
+  bash "${BUILD_SCRIPT}" --output-dir >/dev/null 2>&1 || exit_code=$?
+  assert_exit_code 1 "${exit_code}" "--output-dir without a path should be refused"
+
+  assert_eq "${live_before}" "$(tree_digest "${repo_root}/.ados-claude")" \
+    "Refused overrides should leave live .ados-claude unchanged"
+}
+
+test_default_regeneration_in_isolated_copy() {
+  local -r repo_root="$(cd "${TEST_DIR}/../.." && pwd)"
+  local -r isolated="${_test_tmpdir}/isolated-repo"
+  mkdir -p "${isolated}/scripts"
+  cp -R "${repo_root}/.opencode" "${isolated}/.opencode"
+  cp "${repo_root}/scripts/build-claude-plugin.sh" "${isolated}/scripts/build-claude-plugin.sh"
+
+  # Seed an existing generated tree so the run proves remove-then-regenerate.
+  mkdir -p "${isolated}/.ados-claude/agents"
+  printf 'stale\n' > "${isolated}/.ados-claude/agents/stale-agent.md"
+
+  local dry_run_output
+  dry_run_output="$(cd "${isolated}" && GIT_CEILING_DIRECTORIES="${_test_tmpdir}" \
+    bash scripts/build-claude-plugin.sh --dry-run 2>&1)"
+  assert_contains "${dry_run_output}" "Output: ${isolated}/.ados-claude" \
+    "Default no-override dry run should target .ados-claude under the repository root"
+
+  ( cd "${isolated}" && GIT_CEILING_DIRECTORIES="${_test_tmpdir}" \
+    bash scripts/build-claude-plugin.sh >/dev/null )
+
+  if [[ -f "${isolated}/.ados-claude/agents/stale-agent.md" ]]; then
+    printf '  Stale file should have been removed by default regeneration\n' >&2
+    return 1
+  fi
+  assert_trees_equal "${repo_root}/.ados-claude" "${isolated}/.ados-claude" \
+    "Isolated default regeneration should rebuild .ados-claude byte-identically"
+
+  assert_eq "${_live_plugin_digest_before}" "$(tree_digest "${repo_root}/.ados-claude")" \
+    "Isolated default regeneration should not touch live .ados-claude"
+  assert_eq "${_live_packages_before}" "$(package_paths "${repo_root}")" \
+    "Isolated default regeneration should not touch live packages/*"
+}
+
+test_live_checkout_unchanged_across_suite() {
+  local -r repo_root="$(cd "${TEST_DIR}/../.." && pwd)"
+  assert_eq "${_live_plugin_digest_before}" "$(tree_digest "${repo_root}/.ados-claude")" \
+    "Live .ados-claude should be unchanged across every test invocation"
+  assert_eq "${_live_packages_before}" "$(package_paths "${repo_root}")" \
+    "Live packages/* should be unchanged across every test invocation"
 }
 
 # ============================================================================
 # RUN TESTS
 # ============================================================================
 main() {
+  local -r repo_root="$(cd "${TEST_DIR}/../.." && pwd)"
+  _live_plugin_digest_before="$(tree_digest "${repo_root}/.ados-claude")"
+  _live_packages_before="$(package_paths "${repo_root}")"
+
   printf '%s Running tests...\n' "${TEST_TAG}"
   
   run_test "default model assignment" test_default_model_assignment
@@ -486,6 +609,11 @@ main() {
   run_test "idempotency - running twice produces same output" test_idempotency
   run_test "build removes existing output" test_build_removes_existing_output
   run_test "committed plugin matches fresh build" test_committed_plugin_matches_fresh_build
+  run_test "scratch output matches committed plugin" test_scratch_output_matches_committed_plugin
+  run_test "scratch output dry run reports override" test_scratch_output_dry_run_reports_override
+  run_test "invalid output dir is rejected" test_invalid_output_dir_is_rejected
+  run_test "default regeneration in isolated copy" test_default_regeneration_in_isolated_copy
+  run_test "live checkout unchanged across suite" test_live_checkout_unchanged_across_suite
   
   # Run behavior tests separately (not sourced)
   printf '%s Running behavior tests...\n' "${TEST_TAG}"
