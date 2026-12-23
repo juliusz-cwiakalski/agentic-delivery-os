@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-656"
-revision: 6
-generatedBy: "contract path-sync@0.1.0"
+revision: 7
+generatedBy: "contract revise@0.1.0"
 title: "Name the failing step and test on red quality-gates runs and keep partial diagnostics"
 kind: "feature"
 changeType: "feat"
@@ -196,6 +196,10 @@ work:
       goal: "Reconcile doc/spec/features/feature-verify-gates.md and doc/spec/features/feature-quality-gates-and-pr.md with the additive diagnostics contract, caps, redaction-before-write/emit, unsafe-path omission, evidence-only/unparseable behavior, atomic checkpoint schema, partial-never-green rule and JSON failure diagnostics carrying structured fields without tail fields while full redacted <=2048-byte tails live in the checkpoint and success data.stderrTail; add the GH-656 doc-conformance pin and reconcile both the GH-615 and GH-639 front-matter date pins while preserving all existing pins; add the five-package minor changeset; verify changeset, doc-conformance and aggregate release gate."
       criteria: ["AC-05", "AC-06"]
       paths:
+        - "doc/spec/features/feature-verify-gates.md"
+        - "doc/spec/features/feature-quality-gates-and-pr.md"
+        - "tests/checks/doc-conformance.test.ts"
+        - {path: ".changeset/gh-656-failing-step-diagnostics-minor.md", edit: "add"}
         - {path: "tests/structure/changeset-additivity.test.ts", access: "read"}
       steps:
         - id: "PH-03-S01"
