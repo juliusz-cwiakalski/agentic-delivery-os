@@ -13938,6 +13938,293 @@ describe("GH-604 TC-11 the five-package minor changeset shape", () => {
 });
 
 /**
+ * GH-586 TC-04 — the four reconciled closeout documents state the merged-lane
+ * uncommitted-file preservation destination and summary naming, the open or
+ * unmerged refusal naming uncommitted file paths with the outcome unchanged,
+ * the closeout pr completion phase.transition appended before capsule.closed
+ * idempotently and skipped when already closed, present or no delivery request
+ * was observed, and the closeout-lane-files state-root artifact row, while
+ * every existing pinned phrase remains present. Each page carries
+ * last_updated: 2026-12-22 and links.related_changes including GH-586.
+ */
+type Gh586Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+  readonly existingPins: readonly string[];
+};
+
+const GH586_PAGES = [
+  "doc/guides/engine-first-operations.md",
+  "doc/spec/features/feature-closeout.md",
+  "doc/spec/features/feature-capsule.md",
+  "doc/spec/features/feature-state-layer.md",
+] as const;
+
+const GH586_ROWS: readonly Gh586Row[] = [
+  {
+    page: "doc/guides/engine-first-operations.md",
+    required: [
+      "**Closeout of a merged dirty lane.**",
+      "`<state root>/closeout-lane-files/<ref>/`",
+      "tracked-modified, staged or untracked entries",
+      "byte-identically at its worktree-relative path",
+      "names every kept relative path in the applied worktree-cleanup step detail and the human closeout summary",
+      "refused `closeout.branch.unsafe` with its outcome unchanged",
+      "no file copied, and every uncommitted file named by worktree-relative path in the refusal",
+      "appends the missing pr completion `phase.transition` (writer `phase`, payload `phaseId: pr`, `operation: complete`, `outcome: landed`) ahead of `capsule.closed`",
+      "included in the close payload `eventCount` and `digest`",
+      "a re-run appends no second event",
+      "nothing is appended when the completion already exists, the capsule is already closed, or no delivery request was observed",
+      "other missing phase transitions are not backfilled",
+    ],
+    stale: ["other missing phase transitions are backfilled"],
+    existingPins: [
+      "Closeout preserves the lane's runner logs (`tmp/run-logs-runner/**`, newest-first under a declared byte cap with any truncation disclosed) at `<state root>/closeout-lane-logs/<ref>`",
+      "additive `resolved`/`resolvedTotal` fields present exactly when a resolution occurred",
+      "three scopes",
+      "`~/.jaiship-state/worktrees/**`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-closeout.md",
+    required: [
+      "**Uncommitted files preserved.**",
+      "`<state root>/closeout-lane-files/<workItemRef>/`",
+      "tracked-modified, staged and untracked entries",
+      "byte-identically",
+      "verifies each placed copy against the source",
+      "clean post-preservation state",
+      "additive `keptFiles` list of every kept relative path",
+      "human closeout summary renders every kept relative path",
+      "kept files are never deleted by closeout",
+      "Preservation fails closed, leaving the worktree and every unpreserved file intact",
+      "open or unmerged change's dirty worktree stays refused",
+      "`closeout.branch.unsafe` with the outcome unchanged, copies no file, retains the worktree and names every uncommitted file by worktree-relative path in the plan detail, apply evidence, human diagnostic and error summary",
+      "**Closeout pr completion backfill.**",
+      "appends exactly one such event with the `phase` writer",
+      "before the close payload's `eventCount` and `digest` are computed",
+      "Nothing is appended when a pr completion already exists, the capsule is already closed or no delivery request was observed",
+      "remain `capsule-event-gap` residue rather than being backfilled",
+    ],
+    stale: ["other missing expected capsule events are backfilled"],
+    existingPins: [
+      "closeout.write.failed",
+      "The harness context-compaction invocation is a declared capability gap",
+      "recorded lane worktree path remains authoritative",
+      "removes `<changeFolder>/.local` idempotently",
+      "The worktree is always preserved on a refusal.",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-capsule.md",
+    required: [
+      "Closeout also appends one pr completion `phase.transition` under the `phase` writer before the terminal `capsule.closed`",
+      "when the capsule is open, no pr completion is present and a delivery request was observed",
+      "a re-run appends nothing",
+      "**Closeout pr completion backfill.**",
+      "after the read-only pre-flight and before the terminal `capsule.closed` event",
+      'appends exactly one `phase.transition` event with writer `phase` and payload `{phaseId: "pr", operation: "complete", outcome: "landed"}`',
+      "The event key is deterministic with a closeout-backfill discriminator",
+      "the append precedes the `eventCount` and `digest` computation of `capsule.closed`",
+      "Nothing is appended when a pr completion is already present, the capsule is already closed or no delivery request was observed",
+      "other missing expected events remain `capsule-event-gap` residue rather than being backfilled",
+    ],
+    stale: ["other missing expected events are backfilled"],
+    existingPins: [
+      "`contract path-sync` is a `contract.written` producer beside `contract set`, `contract add` and `contract revise`",
+      "tolerates and preserves unknown additive payload keys on a known event kind under the accepted schema ids",
+      "The eight optional `gate.outcome` keys are the five provenance keys",
+      "one terminal `capsule.closed` event completes it",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    required: [
+      "**Closeout lane-file destination:**",
+      "`<state root>/closeout-lane-files/<workItemRef>/`",
+      "tracked-modified, staged and untracked entries",
+      "byte-identically",
+      "verified against the source",
+      "clean post-preservation state",
+      "Failures fail closed leaving the worktree and every unpreserved file intact",
+      "kept files are never deleted by closeout",
+      "applied worktree-cleanup step detail and human closeout summary name every kept relative path",
+      "open or unmerged change's dirty worktree stays refused `closeout.branch.unsafe` naming every uncommitted file by worktree-relative path, with no file copied and the outcome unchanged",
+      "| `closeout-lane-files/<REF>/` |",
+      "the destination of a merged lane worktree's preserved uncommitted files",
+      "copied byte-identically at its worktree-relative path",
+      "plain directory artifact outside the ledger, the derived-document set, and the store's salvage and repair path, never a record or evidence reference",
+    ],
+    stale: ["uncommitted files are deleted by closeout"],
+    existingPins: [
+      "compatibility surface for the installed binary",
+      "**Compaction telemetry is not a state record:**",
+      "| `closeout-lane-logs/<REF>/` |",
+      "The directory is an artifact, not a record kind",
+    ],
+  },
+];
+
+const gh586FrontMatterOf = (text: string): Record<string, unknown> | undefined => {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
+  if (match === null) return undefined;
+  try {
+    return parseYaml(match[1] ?? "") as Record<string, unknown>;
+  } catch {
+    return undefined;
+  }
+};
+
+export const gh586FrontMatterViolations = (page: string, text: string): string[] => {
+  const failures: string[] = [];
+  const frontMatter = gh586FrontMatterOf(text);
+  if (frontMatter === undefined) {
+    failures.push(`${page}: missing or unparseable YAML front matter`);
+    return failures;
+  }
+  if (frontMatter.last_updated !== "2026-12-22") {
+    failures.push(`${page}: last_updated is not 2026-12-22`);
+  }
+  const links = frontMatter.links as Record<string, unknown> | undefined;
+  const related = links?.related_changes;
+  const relatedList = Array.isArray(related) ? related.map((entry) => String(entry)) : [];
+  if (!relatedList.includes("GH-586")) {
+    failures.push(`${page}: links.related_changes does not include GH-586`);
+  }
+  return failures;
+};
+
+export const gh586Violations = (
+  rows: readonly Gh586Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH586_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-586 page set is not the declared four closeout documents");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    failures.push(...gh586FrontMatterViolations(row.page, text));
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.existingPins) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: existing pinned phrase missing: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-586 TC-04 the reconciled closeout docs state preservation, refusal naming, pre-close pr backfill and the artifact row", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the reconciled pages carry every GH-586 statement and keep the existing pinned phrases", () => {
+    expect(gh586Violations(GH586_ROWS, pageText)).toEqual([]);
+  });
+
+  test("required and existing pins fail by name when removed and stale wording is detected", () => {
+    const failures: string[] = [];
+    for (const row of GH586_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const mutated = flatDocText(original).split(flatDocText(phrase)).join("");
+        const mutatedPages = (page: string): string | undefined =>
+          page === row.page ? mutated : pageText(page);
+        if (
+          !gh586Violations(GH586_ROWS, mutatedPages)
+            .join("\n")
+            .includes(`missing required phrase: ${phrase}`)
+        ) {
+          failures.push(`${row.page}: removing a GH-586 pin was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of row.existingPins) {
+        const mutated = flatDocText(original).split(flatDocText(phrase)).join("");
+        const mutatedPages = (page: string): string | undefined =>
+          page === row.page ? mutated : pageText(page);
+        if (
+          !gh586Violations(GH586_ROWS, mutatedPages)
+            .join("\n")
+            .includes(`existing pinned phrase missing: ${phrase}`)
+        ) {
+          failures.push(`${row.page}: removing an existing pin was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of row.stale) {
+        const mutated = `${original}\n${phrase}\n`;
+        const mutatedPages = (page: string): string | undefined =>
+          page === row.page ? mutated : pageText(page);
+        if (
+          !gh586Violations(GH586_ROWS, mutatedPages)
+            .join("\n")
+            .includes(`stale phrase present: ${phrase}`)
+        ) {
+          failures.push(`${row.page}: stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter and page-set pins fail by name", () => {
+    const failures: string[] = [];
+    for (const row of GH586_ROWS) {
+      const original = pageText(row.page) ?? "";
+      const staleDate = (target: string): string | undefined =>
+        target === row.page
+          ? original.replace("last_updated: 2026-12-22", "last_updated: 2026-12-21")
+          : pageText(target);
+      if (
+        !gh586Violations(GH586_ROWS, staleDate)
+          .join("\n")
+          .includes("last_updated is not 2026-12-22")
+      ) {
+        failures.push(`${row.page}: a stale last_updated was not detected`);
+      }
+      const missingChange = (target: string): string | undefined =>
+        target === row.page ? original.split("GH-586").join("GH-000") : pageText(target);
+      if (
+        !gh586Violations(GH586_ROWS, missingChange)
+          .join("\n")
+          .includes("links.related_changes does not include GH-586")
+      ) {
+        failures.push(`${row.page}: a missing GH-586 related_changes entry was not detected`);
+      }
+    }
+    const shortSet = GH586_ROWS.slice(0, 3);
+    if (
+      !gh586Violations(shortSet, pageText).join("\n").includes("page set is not the declared four")
+    ) {
+      failures.push("a missing page from the GH-586 page set was not detected");
+    }
+    expect(failures).toEqual([]);
+  });
+});
+
+/**
  * GH-579 TC-03 — the resident daemon specification states the closed-connection
  * behavior and the one bounded closed-connection log line, the GH-579 minor
  * changeset names exactly the five fixed-group packages with testkit absent and

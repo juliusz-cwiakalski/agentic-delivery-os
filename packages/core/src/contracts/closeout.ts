@@ -559,6 +559,12 @@ export type CloseoutWorktreeFacts = {
   readonly path?: string;
   readonly head?: string;
   readonly branch?: string;
+  /** Additive uncommitted entry paths (GH-586); worktree-relative. */
+  readonly uncommittedPaths?: readonly string[];
+  /** Additive fact: the uncommitted listing failed; the refusal names the failure. */
+  readonly uncommittedListingError?: string;
+  /** Additive fact: a merged dirty worktree whose files may be preserved before removal. */
+  readonly preservable?: boolean;
 };
 
 /** The union of canonical operation arguments (PIN-4). */
@@ -633,6 +639,8 @@ export type CloseoutStep = {
   readonly detail?: Readonly<Record<string, unknown>>;
   /** Additive lane-log sweep disclosure (GH-404 F-21); applied worktree step only. */
   readonly laneLogSweep?: CloseoutLaneLogSweepData;
+  /** Additive kept-file disclosure (GH-586); applied worktree step only. */
+  readonly keptFiles?: readonly string[];
 };
 
 /** The per-run outcome summary (F-13). */
