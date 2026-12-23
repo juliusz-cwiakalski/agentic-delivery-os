@@ -519,15 +519,30 @@ test_scratch_output_dry_run_reports_override() {
 
 test_invalid_output_dir_is_rejected() {
   local -r repo_root="$(cd "${TEST_DIR}/../.." && pwd)"
-  local live_before
+  local live_before opencode_before
   live_before="$(tree_digest "${repo_root}/.ados-claude")"
+  opencode_before="$(tree_digest "${repo_root}/.opencode")"
+  local packages_before
+  packages_before="$(package_paths "${repo_root}")"
+
+  # A symlink outside the repository that resolves into it must be refused
+  # after canonicalization, not accepted on its literal spelling.
+  local symlink_repo="${_test_tmpdir}/repo-link"
+  ln -s "${repo_root}" "${symlink_repo}"
 
   local -a invalid_targets=(
     "relative/plugin"
     "/"
+    "///"
     "${repo_root}/.ados-claude"
+    "${repo_root}//.ados-claude"
     "${repo_root}/.opencode/agents"
+    "${repo_root}//.opencode"
+    "${repo_root}/packages/core"
+    "${repo_root}/tmp/tmpdir"
     "${_test_tmpdir}/../escape"
+    "${symlink_repo}/.ados-claude"
+    "${symlink_repo}/packages/core"
   )
   local target exit_code
   for target in "${invalid_targets[@]}"; do
@@ -542,6 +557,12 @@ test_invalid_output_dir_is_rejected() {
 
   assert_eq "${live_before}" "$(tree_digest "${repo_root}/.ados-claude")" \
     "Refused overrides should leave live .ados-claude unchanged"
+  assert_eq "${opencode_before}" "$(tree_digest "${repo_root}/.opencode")" \
+    "Refused overrides should leave live .opencode unchanged"
+  assert_eq "${packages_before}" "$(package_paths "${repo_root}")" \
+    "Refused overrides should leave live packages/* unchanged"
+  assert_file_exists "${repo_root}/packages/core/package.json" \
+    "Refused overrides must not delete repository source files"
 }
 
 test_default_regeneration_in_isolated_copy() {

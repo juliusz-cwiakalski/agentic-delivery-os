@@ -110,9 +110,43 @@ readonly DEFAULT_OUTPUT_DIR="${REPO_ROOT}/.ados-${TOOL}"
 OUTPUT_DIR="${DEFAULT_OUTPUT_DIR}"
 OUTPUT_DIR_OVERRIDDEN="false"
 
+# Canonicalize an absolute path for safety comparisons: collapse repeated
+# slashes, resolve symlinks in the existing prefix (and the target when it
+# exists), and leave missing components in place. Never touches the filesystem
+# beyond read-only path resolution.
+canonicalize_path() {
+    local -r raw="$1"
+    if command -v realpath >/dev/null 2>&1; then
+        local resolved=""
+        if resolved="$(realpath -m -- "${raw}" 2>/dev/null)" && [[ -n "${resolved}" ]]; then
+            printf '%s\n' "${resolved}"
+            return 0
+        fi
+    fi
+    local p="${raw}"
+    local suffix=""
+    while [[ ! -e "${p}" && "${p}" != "/" ]]; do
+        local base
+        base="$(basename "${p}")"
+        suffix="/${base}${suffix}"
+        p="$(dirname "${p}")"
+    done
+    local physical
+    if [[ -d "${p}" ]]; then
+        physical="$(cd -P -- "${p}" && pwd -P)"
+    elif [[ -e "${p}" ]]; then
+        physical="$(cd -P -- "$(dirname -- "${p}")" && pwd -P)/$(basename -- "${p}")"
+    else
+        physical="${p}"
+    fi
+    printf '%s%s\n' "${physical}" "${suffix}"
+}
+
 # Validate an explicit --output-dir scratch destination. The override is opt-in
-# for tests: it must be an absolute, normalized path, never root, never the
-# live .ados-<tool> tree or any repository source directory.
+# for tests: it must be an absolute path that canonicalizes (repeated slashes
+# collapsed, symlinks resolved, trailing slash stripped) away from the
+# filesystem root and outside the repository tree, except for the dedicated
+# repository-local scratch root ${REPO_ROOT}/tmp/tmpdir/<per-test>.
 validate_output_dir_override() {
     local -r candidate="$1"
     if [[ -z "${candidate}" ]]; then
@@ -121,25 +155,56 @@ validate_output_dir_override() {
     if [[ "${candidate}" != /* ]]; then
         error "Invalid --output-dir value '${candidate}': must be an absolute path."
     fi
-    if [[ "${candidate}" == "/" ]]; then
-        error "Invalid --output-dir value '/': refusing to write or remove the filesystem root."
-    fi
-    if [[ "/${candidate}/" == *"/../"* || "/${candidate}/" == *"/./"* ]]; then
+
+    # Collapse repeated slashes first so validation inspects the same path the
+    # filesystem will traverse.
+    local collapsed
+    collapsed="$(printf '%s' "${candidate}" | tr -s '/')"
+    if [[ "/${collapsed}/" == *"/../"* || "/${collapsed}/" == *"/./"* ]]; then
         error "Invalid --output-dir value '${candidate}': path segments '.' and '..' are not allowed."
     fi
-    local normalized="${candidate}"
-    while [[ "${normalized}" == */ && "${normalized}" != "/" ]]; do
-        normalized="${normalized%/}"
+    while [[ "${collapsed}" == */ && "${collapsed}" != "/" ]]; do
+        collapsed="${collapsed%/}"
     done
-    if [[ "${normalized}" == "${REPO_ROOT}" ||
-          "${normalized}" == "${DEFAULT_OUTPUT_DIR}" ||
-          "${normalized}" == "${DEFAULT_OUTPUT_DIR}/"* ||
-          "${normalized}" == "${REPO_ROOT}/.opencode" ||
-          "${normalized}" == "${REPO_ROOT}/.opencode/"* ||
-          "${normalized}" == "${REPO_ROOT}/.git" ||
-          "${normalized}" == "${REPO_ROOT}/.git/"* ]]; then
-        error "Invalid --output-dir value '${candidate}': the live plugin and repository source trees are not scratch destinations."
+    if [[ "${collapsed}" == "/" ]]; then
+        error "Invalid --output-dir value '${candidate}': refusing to write or remove the filesystem root."
     fi
+
+    local resolved
+    resolved="$(canonicalize_path "${collapsed}")"
+    while [[ "${resolved}" == */ && "${resolved}" != "/" ]]; do
+        resolved="${resolved%/}"
+    done
+    if [[ -z "${resolved}" || "${resolved}" != /* || "${resolved}" == "/" ]]; then
+        error "Invalid --output-dir value '${candidate}': refusing to write or remove the filesystem root."
+    fi
+
+    local repo_root_canon
+    repo_root_canon="$(canonicalize_path "${REPO_ROOT}")"
+    while [[ "${repo_root_canon}" == */ && "${repo_root_canon}" != "/" ]]; do
+        repo_root_canon="${repo_root_canon%/}"
+    done
+    local allowed_scratch_canon
+    allowed_scratch_canon="$(canonicalize_path "${REPO_ROOT}/tmp/tmpdir")"
+    while [[ "${allowed_scratch_canon}" == */ && "${allowed_scratch_canon}" != "/" ]]; do
+        allowed_scratch_canon="${allowed_scratch_canon%/}"
+    done
+
+    local check_path
+    for check_path in "${collapsed}" "${resolved}"; do
+        if [[ "${check_path}" == "/" ]]; then
+            error "Invalid --output-dir value '${candidate}': refusing to write or remove the filesystem root."
+        fi
+        if [[ "${check_path}" == "${repo_root_canon}" ||
+              "${check_path}" == "${repo_root_canon}/"* ]]; then
+            # Only a per-test directory strictly below the dedicated
+            # repository-local scratch root is tolerated inside the repo.
+            if [[ "${check_path}" == "${allowed_scratch_canon}/"* ]]; then
+                continue
+            fi
+            error "Invalid --output-dir value '${candidate}': repository paths are not scratch destinations (allowed repository scratch root: ${allowed_scratch_canon}/<per-test>)."
+        fi
+    done
 }
 
 # Generated-file header for generated Markdown frontmatter.
@@ -412,9 +477,18 @@ build_plugin() {
     log "Source: ${source_dir}"
     log "Output: ${output_dir}"
 
-    # Clean existing output. Guard the rm against an empty, root or relative
-    # path: only the owned destination passed by the caller is removed.
-    if [[ -z "${output_dir}" || "${output_dir}" == "/" || "${output_dir}" != /* ]]; then
+    # Clean existing output. Guard the rm against an empty, root (including
+    # repeated-slash or symlink spellings) or relative path: only the owned
+    # destination passed by the caller is removed.
+    if [[ -z "${output_dir}" || "${output_dir}" != /* ]]; then
+        error "Refusing to remove unsafe output directory: '${output_dir}'"
+    fi
+    local canonical_output_dir
+    canonical_output_dir="$(canonicalize_path "${output_dir}")"
+    while [[ "${canonical_output_dir}" == */ && "${canonical_output_dir}" != "/" ]]; do
+        canonical_output_dir="${canonical_output_dir%/}"
+    done
+    if [[ -z "${canonical_output_dir}" || "${canonical_output_dir}" == "/" ]]; then
         error "Refusing to remove unsafe output directory: '${output_dir}'"
     fi
     if [[ -d "${output_dir}" ]]; then
