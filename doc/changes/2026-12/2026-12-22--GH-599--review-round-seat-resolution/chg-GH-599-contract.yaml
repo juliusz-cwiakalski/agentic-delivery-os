@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-599"
-revision: 26
+revision: 27
 generatedBy: "contract set@0.1.0"
 title: "Resolve the reviewer seat at review round start, record the seat that ran and substitute from the preference chain when its provider is unavailable"
 kind: "feature"
@@ -363,6 +363,8 @@ work:
         - {path: "doc/spec/features/feature-status-digest.md", access: "read"}
         - {path: "doc/spec/features/feature-verify-change-and-exit-taxonomy.md", access: "read"}
         - {path: "doc/spec/features/feature-closeout.md", access: "read"}
+        - "scripts/checks/privacy-literals.registry.json"
+        - "tests/fixtures/privacy-literals/registry.ts"
       steps:
         - id: "PH-06-S01"
           action: "Extend tests/checks/doc-conformance.test.ts with TC-10 pinning the GH-599 statements in the seven named feature specs, the M6 review reference page doc/planning/oss-tooling/milestones/m6/commands/review.md and the review help family entry in packages/cli/src/help.ts (round-start and launch-refused verbs and --role, --provider, --failure-class and --wait-seconds flags), preserving every existing doc-conformance phrase, front-matter expectation and planted-mutation control green."
@@ -375,6 +377,8 @@ work:
             - {path: "tests/checks/doc-conformance.test.ts", access: "read"}
             - {path: "tests/behaviour/review-finding-lifecycle.test.ts", access: "read"}
             - {path: "tests/structure/content-inventory.test.ts", access: "read"}
+            - "scripts/checks/privacy-literals.registry.json"
+            - "tests/fixtures/privacy-literals/registry.ts"
           verify: [{cite: "cmd-profile-select"}, {cite: "cmd-review-lifecycle"}, {cite: "cmd-profile-spawn"}, {cite: "cmd-chain-resolution"}, {cite: "cmd-role-conformance"}, {cite: "cmd-role-seat"}, {cite: "cmd-verify-change"}, {cite: "cmd-status"}, {cite: "cmd-brief"}, {cite: "cmd-closeout"}, {cite: "cmd-docs"}, {gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-docs"}, {cite: "cmd-profile-select"}, {cite: "cmd-review-lifecycle"}, {cite: "cmd-profile-spawn"}, {cite: "cmd-chain-resolution"}, {cite: "cmd-role-conformance"}, {cite: "cmd-role-seat"}, {cite: "cmd-verify-change"}, {cite: "cmd-status"}, {cite: "cmd-brief"}, {cite: "cmd-closeout"}, {gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-05"]
