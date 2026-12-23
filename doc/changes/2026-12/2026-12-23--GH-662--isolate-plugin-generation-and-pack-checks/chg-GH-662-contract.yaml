@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-662"
-revision: 10
+revision: 11
 generatedBy: "contract revise@0.1.0"
 title: "Keep plugin generation and pack checks out of the live checkout during tests"
 kind: "fix"
@@ -147,7 +147,7 @@ work:
             - "tests/checks/contract-plugin-current.test.ts"
           verify: [{cite: "cmd-generator-current"}, {gate: "ts-test"}]
         - id: "PH-01-S04"
-          action: "Reuse GH-546's landed scratch-copy packing in scripts/checks/exports-parity.ts and complete AC-03: keep `pnpm exec attw --pack . --profile esm-only` and the preserved label/exit/detail diagnostics, pack the actual publishable payload in a private per-call scratch directory, fail closed naming the package on a malformed package, remove only the call's own scratch directory in finally on success or failure without deleting sibling scratch or live files; extend tests/checks/exports-parity.test.ts with the malformed-package control, owned-cleanup assertion and live package paths unchanged assertion alongside existing cases."
+          action: "Reuse the landed scratch-copy packing in scripts/checks/exports-parity.ts and complete AC-03: keep `pnpm exec attw --pack . --profile esm-only` and the preserved label/exit/detail diagnostics, pack the actual publishable payload in a private per-call scratch directory, fail closed naming the package on a malformed package, remove only the call's own scratch directory in finally on success or failure without deleting sibling scratch or live files; extend tests/checks/exports-parity.test.ts with the malformed-package control, owned-cleanup assertion and live package paths unchanged assertion alongside existing cases."
           paths:
             - "scripts/checks/exports-parity.ts"
             - "tests/checks/exports-parity.test.ts"
