@@ -27,17 +27,31 @@ export const createLineConnection = (
   const finish = (): void => {
     if (closed) return;
     closed = true;
+    try {
+      reader.close();
+    } catch {
+      // The interface can already be closed when its input stream errors.
+    }
     for (const handler of closeHandlers) handler();
     onCloseCallback?.();
   };
+  reader.on("error", finish);
   reader.on("close", finish);
   pair.readable.on("end", finish);
   pair.readable.on("error", finish);
+  pair.readable.on("close", finish);
+  pair.writable.on("error", finish);
   return {
     id,
     write: (line) => {
       if (closed) return;
-      pair.writable.write(line);
+      try {
+        pair.writable.write(line, (error?: Error | null) => {
+          if (error !== undefined && error !== null) finish();
+        });
+      } catch {
+        finish();
+      }
     },
     onLine: (handler) => {
       handlers.push(handler);
@@ -47,7 +61,6 @@ export const createLineConnection = (
       if (closed) handler();
     },
     close: () => {
-      reader.close();
       finish();
     },
   };
