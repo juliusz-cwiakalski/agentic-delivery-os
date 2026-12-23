@@ -1,0 +1,24 @@
+change_id: GH-656
+title: "Name the failing step and test on red quality-gates runs and keep partial diagnostics"
+branch: feat/GH-656/failing-step-and-test-diagnostics
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "Intake 2026-12-23. Ticket GH-656 is OPEN with labels change, priority:high and milestone `M6: Efficient change delivery` attached (number 7). State detection: no change folder, branch, pull request, or prior change artifacts existed; lane record GH-656 exists (`lanes show`: delivering, behind=false); worktree detached at main-tools tip 0f1d5eb117d6a19e317cb878535967d89beeeeb3, equal to origin/main-tools (`git ls-remote` confirms refs/heads/main-tools at same SHA; raw git fetch refused by seat shell policy); branch `feat/GH-656/failing-step-and-test-diagnostics` created from that tip; change folder `doc/changes/2026-12/2026-12-23--GH-656--failing-step-and-test-diagnostics/`. Scope from ticket: on a failed quality-gates run report the failing step, test and repository-relative file when observed; preserve bounded partial diagnostics when the run stops early; cap at 20 entries and 120 chars per field with disclosed omissions; timeout/interruption leaves the last completed diagnostic checkpoint readable and never counts as green; cap output tails at 2048 bytes, redact before write/emit, omit unsafe paths; evidence-only failure lists proof IDs and statuses rather than a fictional failing test; unparseable runner reports known step and parsing limitation. In scope paths: packages/cli/src/commands/verify-gates.ts, packages/cli/src/production.ts, packages/core/src/domain/verify-gates.ts, packages/core/src/contracts/verify-gates.ts, recorder tests under tests/behaviour/, doc/spec/features/feature-verify-gates.md, doc/spec/features/feature-quality-gates-and-pr.md. Out of scope: durable run identity/slot ownership (GH-658), pre-slot head/path/obligation refusal (GH-657), wall-clock CI ownership (GH-661), separate merge-gate failure summary grammar. Not to do: do not detach/background aggregate child, store raw logs in capsule/state ledger, raise caps/timeouts, change verdicts or reason tokens. Spec cross-check: doc/spec/features/feature-verify-gates.md current quality-gates recorder records finished `{step, verdict}` entries and bounded failure detail but names no nested failing cases; doc/spec/features/feature-quality-gates-and-pr.md mirrors that; ticket is additive over these and consistent, no wording contradiction found. Flags per ticket: contract, thin-coverage. No blocking requirement gap found; next: classify flags, delegate contract authoring to @contract-author."
+    type: info
+    date: "2026-12-23"
+  - text: "Contract complete at revision 1 (commit 625cc4687; flag classifies 3c8c4432b, 0e52b9efe): authored by @contract-author with criteria AC-01..06, facts VFACT-01..11, decisions DEC-01..07 plus 3 recorded decisions and OQ-01..03, proofs PROOF-01..11, test cases TC-01..10, phases PH-01..03 with steps, NG-01..04, API-1..4. Flags confirmed by PM: contract and thin-coverage (history-only proposals first-of-a-kind, data, irreversible, protected-path, environment-bound, security left unconfirmed). Gates: `jaiship lint change GH-656` pass (0 findings, reached measures); `jaiship plan validate GH-656` valid tier=full readyForDevelopment=true; `jaiship preflight GH-656` pass 8 checks 0 misses (38 commands exit 0, reused author runs). Fold progressed intake -> contract -> preflight -> pre_code_read (shape phased); pre-code reading round 1 due."
+    type: info
+    date: "2026-12-23"
