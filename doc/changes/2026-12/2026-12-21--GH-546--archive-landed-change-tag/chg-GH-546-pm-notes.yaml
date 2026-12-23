@@ -109,3 +109,6 @@ notes:
   - text: "PR #654 CI at e84ff3dd1 failed only Bash suite test-pm-liveness stale session (20min): seconds_since_last_message=1201 vs exact needle 1200 (adjacent threshold test already tolerates one scheduler second). @fixer hardened test_stale_session with same range tolerance (1200-1201), 5x runs 18/18 pass, commit 7cd0437e4. @contract-author rev79 commit cb7502bc6 path-synced scripts/.tests/test-pm-liveness.sh into PH-05, lint change exit 0. Will refresh candidate proofs at new head, re-run battery, push and re-read CI."
     type: retro
     date: "2026-12-23"
+  - text: "Quality gates verdict at c8b154a46 (merge-base f695147f0, after pm-liveness timing fix and contract rev79): PASS 8/8 (exit 0, 921s); all 21 substeps pass; pnpm test 17592 pass / 0 fail (+42/+14); privacy precheck exit 0; host run record pass; log /tmp/opencode/gh546-quality-gates-14.log, inner /tmp/opencode/gh546-inner-pnpm-test-11.log. Range lint at c8b154a46: PASS, 197 commits, 0 offending, mode none, binary node_modules/.bin/commitlint origin repository-local."
+    type: info
+    date: "2026-12-23"
