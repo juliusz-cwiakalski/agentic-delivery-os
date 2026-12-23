@@ -832,7 +832,7 @@ describe("GH-172 CI binding", () => {
     for (const check of NEW_CHECKS) expect(job).toContain(check);
   }, 30_000);
 
-  test("TS_JOBS lists eighteen jobs including ts-retired-checks", () => {
+  test("TS_JOBS lists nineteen jobs including ts-retired-checks and ts-wall-clock-budgets", () => {
     expect(TS_JOBS).toEqual([
       "ts-fresh-clone",
       "ts-invariants",
@@ -852,6 +852,7 @@ describe("GH-172 CI binding", () => {
       "ts-forbidden-literals",
       "ts-namespace-tree",
       "ts-retired-checks",
+      "ts-wall-clock-budgets",
     ]);
     const workflow = parseYaml(readFileSync(join(ROOT, CI_PATH), "utf8")) as {
       jobs?: Record<string, unknown>;
@@ -1179,10 +1180,11 @@ describe("CI job battery", () => {
         expect(runLines, `${entry.jobId}: ${command}`).toContain(command);
       }
     }
-    expect(TS_JOBS).toHaveLength(18);
+    expect(TS_JOBS).toHaveLength(19);
     expect(TS_JOBS).toContain(RETIRED_CHECK_JOB);
+    expect(TS_JOBS).toContain("ts-wall-clock-budgets");
     expect(BASH_JOBS).toHaveLength(7);
-    expect(ids).toHaveLength(25);
+    expect(ids).toHaveLength(26);
     expect([...ids].sort()).toEqual([...TS_JOBS, ...BASH_JOBS].sort());
     const retiredRun = (jobs[RETIRED_CHECK_JOB]?.steps ?? [])
       .map((step) => step.run ?? "")
@@ -1229,13 +1231,13 @@ describe("CI job battery", () => {
     expect(scanBindingness(text)).toEqual([]);
   }, 30_000);
 
-  test("the pin fixture, checkNames and preflight and verify-gates job names carry the twenty-five-job set", () => {
+  test("the pin fixture, checkNames and preflight and verify-gates job names carry the twenty-six-job set", () => {
     const pin = pinDocumentOf(ROOT);
     const ciPin = pin.workflows["ci.yml"];
     expect(ciPin).toBeDefined();
     if (ciPin === undefined) return;
     const liveJobs = workflowJobsOf(ROOT);
-    expect(liveJobs).toHaveLength(25);
+    expect(liveJobs).toHaveLength(26);
     expect([...ciPin.jobs].sort()).toEqual(liveJobs);
     expect(ciPin.jobs).toContain(RETIRED_CHECK_JOB);
     const pinnedCheckNames = pin.checkNames["tests/checks/ci-checks.test.ts"] ?? [];
@@ -1258,7 +1260,7 @@ describe("CI job battery", () => {
       },
     });
     expect(expectedJobs.outcome).toBe("read");
-    expect(expectedJobs.names).toHaveLength(25);
+    expect(expectedJobs.names).toHaveLength(26);
     expect(expectedJobs.names).toContain(RETIRED_CHECK_NAME);
     expect(expectedJobs.names).not.toContain(RETIRED_CHECK_JOB);
   }, 30_000);
@@ -1495,7 +1497,7 @@ describe("retired-surface mutation battery", () => {
           "required TypeScript job ts-retired-checks is missing",
         "tests/checks/id-prefix-register-binding.test.ts":
           "required TypeScript job ts-retired-checks is missing",
-        "tests/checks/ci-wiring.test.ts": "Expected length: 25",
+        "tests/checks/ci-wiring.test.ts": "Expected length: 26",
         "tests/gate/changeset-precheck-wiring.test.ts": "ts-retired-checks",
         "tests/checks/milestone-workflow.test.ts":
           "required TypeScript job ts-retired-checks is missing",

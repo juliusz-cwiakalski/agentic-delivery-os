@@ -20,12 +20,17 @@ import {
 import { dirname, join, posix } from "node:path";
 import ts from "typescript";
 import { parse as parseYaml } from "yaml";
+import { readCiWorkflowJobNames } from "../../packages/adapters/src/file/ci-workflow";
 import {
   FAST_TIER_STEP_IDS,
   GATE_CHAIN_STEP_IDS,
   GATE_STEP_TABLE,
 } from "../../packages/core/src/contracts/index";
-import { gateTierPlan, resolveVerifyTiers } from "../../packages/core/src/domain/index";
+import {
+  evaluateVerifyGates,
+  gateTierPlan,
+  resolveVerifyTiers,
+} from "../../packages/core/src/domain/index";
 import {
   ALTERNATE_AGGREGATES,
   NAMED_CHECKS,
@@ -55,6 +60,7 @@ import {
   type ProjectsListMaintenanceObservation,
   projectsSemanticsViolations,
 } from "../fixtures/projects/list-maintenance-semantics";
+import { baseFacts, clone, request, run } from "../fixtures/verify-gates/cases/facts";
 
 const ROOT = process.cwd();
 const TOOL_PATH = "scripts/gate/battery-durations.ts";
@@ -1838,5 +1844,144 @@ describe("GH-661 local parity inventory keeps dispatch parity, watchdog and dete
         violation.startsWith(`${DETERMINISTIC_PROJECTS_CASE_ID}: list path maintenance writes`),
       ),
     ).toBe(true);
+  }, 30_000);
+});
+
+const GH_661_WALL_CLOCK_JOB_ID = "ts-wall-clock-budgets";
+const GH_661_WALL_CLOCK_DISPLAY_NAME = "TS wall-clock latency budgets";
+const GH_661_EVIDENCE_PATH =
+  "doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/wall-clock-ci-evidence.md";
+const GH_661_PIN_PATH = "tests/fixtures/pins/workflow-topology.json";
+const GH_661_BRANCH_DECISION = /branch decision:\s*\(([ab])\)/i;
+
+const gh661BranchDecision = (): "a" | "b" | undefined => {
+  const match = GH_661_BRANCH_DECISION.exec(read(GH_661_EVIDENCE_PATH));
+  const token = match?.[1]?.toLowerCase();
+  return token === "a" || token === "b" ? token : undefined;
+};
+
+const gh661ExpectedJobNames = (): readonly string[] => {
+  const result = readCiWorkflowJobNames({
+    baseDirectory: ROOT,
+    fs: {
+      exists: (path) => existsSync(path),
+      readText: (path) => readFileSync(path, "utf8"),
+    },
+  });
+  expect(result.outcome).toBe("read");
+  return result.names;
+};
+
+const gh661Facts = (
+  runs: readonly ReturnType<typeof run>[],
+  expected: readonly string[],
+): ReturnType<typeof baseFacts> => {
+  const facts = clone(baseFacts());
+  facts.workflow = { outcome: "read", names: [...expected] };
+  facts.checkRuns = { ok: true, value: { items: [...runs], pageItemCount: runs.length } };
+  return facts;
+};
+
+const gh661CiGate = (facts: ReturnType<typeof baseFacts>) => evaluateVerifyGates(facts).gates[1];
+
+describe("GH-661 landing fixtures for the dedicated wall-clock CI job", () => {
+  const evidence = read(GH_661_EVIDENCE_PATH);
+  const decision = gh661BranchDecision();
+  const expected = gh661ExpectedJobNames();
+  const dedicatedPresent = expected.includes(GH_661_WALL_CLOCK_DISPLAY_NAME);
+
+  test("the evidence decision, job identity and ci.yml expected-name set agree", () => {
+    expect(decision).toBeDefined();
+    expect(evidence).toContain(GH_661_WALL_CLOCK_JOB_ID);
+    expect(evidence).toContain(GH_661_WALL_CLOCK_DISPLAY_NAME);
+    if (decision === "a") {
+      expect(dedicatedPresent).toBe(true);
+      expect(expected).toHaveLength(26);
+      expect(expected.filter((name) => name === GH_661_WALL_CLOCK_DISPLAY_NAME)).toHaveLength(1);
+    } else {
+      expect(decision).toBe("b");
+      expect(dedicatedPresent).toBe(false);
+      expect(expected).toHaveLength(25);
+    }
+  }, 30_000);
+
+  test("when the dedicated job is present, red, absent, skipped, cancelled and stale or unresolved head runs block landing", () => {
+    if (!dedicatedPresent) {
+      const pin = JSON.parse(read(GH_661_PIN_PATH)) as {
+        readonly workflows: Readonly<Record<string, { readonly jobs: readonly string[] }>>;
+      };
+      const ciDocument = parseYaml(read(CI)) as { jobs?: Record<string, unknown> };
+      const liveIds = Object.keys(ciDocument.jobs ?? {}).sort();
+      expect(liveIds).toHaveLength(25);
+      expect(pin.workflows["ci.yml"]?.jobs).toHaveLength(25);
+      expect([...(pin.workflows["ci.yml"]?.jobs ?? [])].sort()).toEqual(liveIds);
+      expect(expected).not.toContain(GH_661_WALL_CLOCK_DISPLAY_NAME);
+      const green = gh661CiGate(
+        gh661Facts(
+          expected.map((name) => run(name, "succeeded")),
+          expected,
+        ),
+      );
+      expect(green?.verdict).toBe("pass");
+      expect(green?.reason).toBe("ci-green");
+      return;
+    }
+
+    expect(decision).toBe("a");
+    const greenRuns = expected.map((name) => run(name, "succeeded"));
+
+    const green = gh661CiGate(gh661Facts(greenRuns, expected));
+    expect(green?.verdict).toBe("pass");
+    expect(green?.reason).toBe("ci-green");
+
+    const redRuns = expected.map((name) =>
+      run(name, name === GH_661_WALL_CLOCK_DISPLAY_NAME ? "failed" : "succeeded"),
+    );
+    const red = gh661CiGate(gh661Facts(redRuns, expected));
+    expect(red?.verdict).toBe("fail");
+    expect(red?.reason).toBe("ci-failed");
+    expect(red?.citation.names.find((entry) => entry.kind === "failed-jobs")?.values).toContain(
+      GH_661_WALL_CLOCK_DISPLAY_NAME,
+    );
+
+    const absentRuns = expected
+      .filter((name) => name !== GH_661_WALL_CLOCK_DISPLAY_NAME)
+      .map((name) => run(name, "succeeded"));
+    const absent = gh661CiGate(gh661Facts(absentRuns, expected));
+    expect(absent?.verdict).toBe("fail");
+    expect(absent?.reason).toBe("ci-missing-jobs");
+    expect(absent?.citation.names.find((entry) => entry.kind === "missing-jobs")?.values).toContain(
+      GH_661_WALL_CLOCK_DISPLAY_NAME,
+    );
+
+    const skippedRuns = expected.map((name) => run(name, "skipped"));
+    const skipped = gh661CiGate(gh661Facts(skippedRuns, expected));
+    expect(skipped?.verdict).toBe("fail");
+    expect(skipped?.reason).toBe("ci-all-skipped");
+
+    const cancelledRuns = expected.map((name) =>
+      run(name, name === GH_661_WALL_CLOCK_DISPLAY_NAME ? "canceled" : "succeeded"),
+    );
+    const cancelled = gh661CiGate(gh661Facts(cancelledRuns, expected));
+    expect(cancelled?.verdict).toBe("fail");
+    expect(cancelled?.reason).toBe("ci-canceled");
+
+    const mismatched = gh661Facts(greenRuns, expected);
+    mismatched.deliveryRequestDetail = {
+      ok: true,
+      value: { request: request({ sourceHeadSha: "2".repeat(40) }) },
+    };
+    const parityGate = evaluateVerifyGates(mismatched).gates[2];
+    expect(parityGate?.verdict).toBe("fail");
+    expect(parityGate?.reason).toBe("parity-mismatched");
+
+    const unresolved = gh661Facts(greenRuns, expected);
+    unresolved.deliveryRequestDetail = { ok: false, reason: "not-found" };
+    unresolved.checkRuns = { ok: false, reason: "not-attempted" };
+    const unresolvedGates = evaluateVerifyGates(unresolved).gates;
+    expect(unresolvedGates[1]?.verdict).toBe("fail");
+    expect(unresolvedGates[1]?.reason).toBe("head-unresolved");
+    expect(unresolvedGates[2]?.verdict).toBe("fail");
+    expect(unresolvedGates[2]?.reason).toBe("head-unresolved");
   }, 30_000);
 });
