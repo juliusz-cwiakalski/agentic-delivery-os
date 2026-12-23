@@ -1,15 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-672"
-revision: 3
+revision: 4
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-727688eea0c2ce3e1052e8ed553f952c"
+  key: "idem-27107b544748dac014a3c21875174758"
   outcome: "applied"
-blockers:
-  - ref: 1
-    text: "PH-01-S04 step.done is refused commit.commitlint-failed because the declared action (1102 chars) plus verify lines, handover and trailers exceeds the 1200-char commit body cap (minimum without handover is 1288). Contract-author must shorten the PH-01-S04 action text under the cap; coder cannot revise the contract."
-    owner: "contract-author"
-    due: "PH-01"
-    raisedAt: "2026-12-23T21:58:55.664Z"
+blockers: []
 questions: []
 decisions: []
