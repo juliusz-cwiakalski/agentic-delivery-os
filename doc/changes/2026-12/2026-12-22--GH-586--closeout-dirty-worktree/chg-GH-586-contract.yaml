@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-586"
-revision: 10
-generatedBy: "contract set@0.1.0"
+revision: 11
+generatedBy: "contract path-sync@0.1.0"
 title: "Remove a merged lane's worktree with uncommitted files preserved and record the pr transition before capsule close"
 kind: "fix"
 changeType: "fix"
@@ -151,6 +151,7 @@ work:
         - {path: ".changeset/gh-586-closeout-dirty-worktree-minor.md", edit: "add"}
         - "tests/structure/content-inventory.test.ts"
         - "scripts/checks/vulnerability-accepted.json"
+        - "tests/behaviour/dispatch-production-worktree.test.ts"
       steps:
         - id: "PH-02-S01"
           action: "Reconcile engine-first-operations.md, feature-closeout.md, feature-capsule.md and feature-state-layer.md per AC-05, DEC-05 and PROOF-06: state the merged-lane uncommitted-file preservation under <state root>/closeout-lane-files/<workItemRef>/ and naming in the human summary, the open-change refusal closeout.branch.unsafe naming uncommitted file paths with the outcome unchanged, the closeout pr completion phase.transition before capsule.closed (writer phase, idempotent, in eventCount/digest, skipped when already closed), and add the closeout-lane-files state-root artifact row; preserve every existing pinned phrase and do not claim other missing phase transitions are backfilled."
