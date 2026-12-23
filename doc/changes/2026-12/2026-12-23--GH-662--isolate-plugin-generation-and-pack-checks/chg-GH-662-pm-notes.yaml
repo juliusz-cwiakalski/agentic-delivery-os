@@ -55,3 +55,6 @@ notes:
   - text: "Review round 2 (reader=reviewer, round=2): PASS (verdict commit 6ed5272f5; resolve commit 3a6711686; report code-review/review-iter-2.yaml; report commit 6ed5272f5). RFIND-07 verified fixed and closed: all round 1 attacks and new edge cases refused exit 1 with live .ados-claude/.opencode/packages digests unchanged; legitimate ${REPO_ROOT}/tmp/tmpdir/<per-test>/ accepted, TS callers pass. Obligations re-run candidate PASS PROOF-01/02/04/05/06/07/08/09/11/13/14; shell suite 21/21 exit 0. No new findings; all RFIND-01..08 closed/accepted; DoD met. Review complete commit 4787de1f4 (reviewer again ran workflow next while diagnosing; the PASS verdict and no-open-material state make the completion consistent; retro reminder issued to reviewers). Fold at gates; quality-gates battery and range lint due."
     type: info
     date: "2026-12-23"
+  - text: "Range lint gate at gates head 36c4392ba0f422505a137ab510be75e9b48e4a5e: VERDICT PASS — base main-tools merge-base 0f1d5eb117d6a19e317cb878535967d89beeeeb3, 77 commits in range, 0 offending commits, 0 distinct rules hit, mode none, commitlint binary node_modules/.bin/commitlint origin repository-local ref refs/remotes/origin/main-tools."
+    type: info
+    date: "2026-12-23"
