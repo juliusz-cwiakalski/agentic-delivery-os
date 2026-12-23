@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-546"
-revision: 75
-generatedBy: "contract path-sync@0.1.0"
+revision: 76
+generatedBy: "contract set@0.1.0"
 title: "Archive each landed change as an annotated git tag (archive/<date>/<ref>) composed from the message templates"
 kind: "feature"
 changeType: "feat"
@@ -985,6 +985,8 @@ work:
     - {path: "tests/behaviour/daemon-lifecycle.test.ts", reason: "existing test or fixture references pre-existing exports of a declared source path that GH-546 leaves unchanged"}
     - {path: "tests/fixtures/verify-gates/production-composition.ts", reason: "existing test or fixture references pre-existing exports of a declared source path that GH-546 leaves unchanged"}
     - {path: "tests/acceptance/engine-owned-landing.acceptance.test.ts", reason: "existing test or fixture references pre-existing exports of a declared source path that GH-546 leaves unchanged"}
+    - {path: "tests/checks/exports-parity.test.ts", reason: "existing test references the pre-existing checkPackage export of scripts/checks/exports-parity.ts that GH-546 leaves unchanged while isolating the attw scratch copy"}
+    - {path: "doc/spec/features/feature-privacy-guard.md", reason: "existing current-truth page names the pre-existing privacy.registry.v1 schema id that GH-546 only appends an allowlist entry to"}
 flags:
   active: ["thin-coverage", "first-of-a-kind", "contract", "irreversible", "data"]
   removed: []
