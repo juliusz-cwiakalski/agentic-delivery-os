@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-604"
-revision: 19
-generatedBy: "contract revise@0.1.0"
+revision: 20
+generatedBy: "contract path-sync@0.1.0"
 title: "Add implementation-parametrised store conformance suite and state test classification"
 kind: "feature"
 changeType: "test"
@@ -248,7 +248,6 @@ work:
         - "tests/checks/doc-conformance.test.ts"
         - {path: ".changeset/gh-604-store-conformance-suite-minor.md", edit: "add"}
         - "scripts/checks/privacy-literals.registry.json"
-        - "scripts/checks/vulnerability-accepted.json"
         - "tests/fixtures/privacy-literals/registry.ts"
       steps:
         - id: "PH-05-S01"
