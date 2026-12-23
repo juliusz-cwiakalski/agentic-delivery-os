@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-662"
-revision: 12
-generatedBy: "contract revise@0.1.0"
+revision: 13
+generatedBy: "contract path-sync@0.1.0"
 title: "Keep plugin generation and pack checks out of the live checkout during tests"
 kind: "fix"
 changeType: "fix"
@@ -128,6 +128,7 @@ work:
         - {path: "tests/checks/writer-reader-isolation.test.ts", edit: "add"}
         - "tests/gate/battery-durations-run.test.ts"
         - {path: ".changeset/gh-662-isolate-plugin-and-pack-checks-minor.md", edit: "add"}
+        - "tests/structure/store-test-classification.test.ts"
       steps:
         - id: "PH-01-S01"
           action: "Add an opt-in validated scratch output destination to scripts/build-claude-plugin.sh (DEC-01/OQ-02) so test callers can pass a per-test scratch directory; keep the default no-override path writing ${REPO_ROOT}/.ados-${TOOL} with the same remove-then-regenerate behavior and byte-identical generated agents, skills and manifest, and ensure cleanup removes only the owned scratch destination, never the live .ados-claude tree; any test or control exercising the live-output or default path operates on an isolated temp copy, never the live checkout."
