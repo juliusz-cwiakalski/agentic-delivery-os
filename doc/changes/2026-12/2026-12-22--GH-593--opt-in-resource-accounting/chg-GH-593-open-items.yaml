@@ -1,10 +1,15 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-593"
-revision: 2
-generatedBy: "blockers publish@0.1.0"
+revision: 3
+generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-747e635c95f04d521e4c0c75bf9cd5ef"
+  key: "idem-58556edd56e629dacc92a6d717028165"
   outcome: "applied"
-blockers: []
+blockers:
+  - ref: 1
+    text: "PH-06-S02 blocked by contract proof/preflight command-bound mismatch: preflight confines each cited command to COMMAND_POLICY_RUN_TIMEOUT_MS=120000 ms (packages/adapters/src/host/command-policy-runner.ts:31; preflightRuntime.runCommand in packages/cli/src/production.ts passes no override), while cmd-resource-tier (bun test tests/gate/gate-wiring-invariants.test.ts) now includes GH-593 TC-17 which executes the real ten-step fast tier off and on through scripts/gate/tier.ts. Direct TC-17 run took 198.81s (1 pass; tmp/tmpdir/ph06-tc17-only.log) and the full file took 241.69s/353.07s (38 pass; tmp/tmpdir/ph06-gatewiring-postmerge.log, tmp/tmpdir/ph06-proofs/cmd-resource-tier.log); cmd-characterization-baseline also includes gate-wiring-invariants.test.ts and exceeds the same 120s bound. jaiship preflight GH-593 therefore records commands=miss at work.commands.cmd-resource-tier with exit 1 (RFIND-08) though the direct command exits 0. This needs @contract-author/PM contract revision to reconcile PROOF-14/TC-17/DEC-07 with the 120s preflight command bound (revise proof command/test scope, or a separate tooling timeout/waiver decision); coder may only path-sync paths. Current head 5990e65b4: lint pass (rev24), plan validate valid, post-merge cmd-docs 219 pass, cmd-reference-behavior 22 pass, typecheck pass, direct cmd-resource-tier 38 pass at bc57c2fee. PH-06-S02 cannot land step done until preflight passes."
+    owner: "pm"
+    due: "PH-06"
+    raisedAt: "2026-12-23T05:52:52.038Z"
 questions: []
 decisions: []
