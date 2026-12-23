@@ -1,10 +1,14 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-672"
-revision: 4
-generatedBy: "blockers add@0.1.0"
+revision: 5
+generatedBy: "blockers sync@0.1.0"
 receipt:
-  key: "idem-27107b544748dac014a3c21875174758"
+  key: "idem-82f7969f8254c0f12b705672aaf08529"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "owner gate: irreversible requires sign-off"
+    owner: "owner"
+    askedAt: "2026-12-23T22:54:14.237Z"
 decisions: []
