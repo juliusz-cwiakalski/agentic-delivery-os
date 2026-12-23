@@ -1338,6 +1338,16 @@ describe("GH-639 default parallel workers and serial isolation", () => {
     }
   }, 30_000);
 
+  test("GH-662 pins the exact three-suite isolation list and worker default with no suite breadth change", () => {
+    expect(DEFAULT_TEST_PARALLEL_WORKERS).toBe(2);
+    expect([...PARALLEL_ISOLATED_SUITES]).toEqual([
+      "tests/checks/forbidden-literals.test.ts",
+      "tests/checks/privacy-release.test.ts",
+      "tests/checks/namespace-gate-binding.test.ts",
+    ]);
+    expect(PARALLEL_ISOLATED_SUITES).toHaveLength(3);
+  }, 30_000);
+
   test("the main child carries exactly one default --parallel=2 and no serial child carries --parallel", async () => {
     const root = scratchRoot();
     try {

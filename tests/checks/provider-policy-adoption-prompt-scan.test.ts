@@ -14,7 +14,7 @@
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = process.cwd();
@@ -177,12 +177,33 @@ export const promptBody = (text: string): string => {
 
 const headerLines = (text: string): readonly string[] => text.split("\n").slice(0, 8);
 
-const digests = (directory: string): Record<string, string> => {
+const digestsAt = (base: string, directory: string): Record<string, string> => {
   const result: Record<string, string> = {};
-  for (const name of readdirSync(join(ROOT, directory)).sort()) {
-    const text = readFileSync(join(ROOT, directory, name));
+  for (const name of readdirSync(join(base, directory)).sort()) {
+    const text = readFileSync(join(base, directory, name));
     result[name] = createHash("sha256").update(text).digest("hex");
   }
+  return result;
+};
+
+const digests = (directory: string): Record<string, string> => digestsAt(ROOT, directory);
+
+const pluginTreeDigests = (base: string): Record<string, string> => {
+  const result: Record<string, string> = {};
+  const walk = (current: string): void => {
+    const entries = readdirSync(join(base, current), { withFileTypes: true }).sort((left, right) =>
+      left.name < right.name ? -1 : 1,
+    );
+    for (const entry of entries) {
+      const next = `${current}/${entry.name}`;
+      if (entry.isDirectory()) walk(next);
+      else
+        result[next] = createHash("sha256")
+          .update(readFileSync(join(base, next)))
+          .digest("hex");
+    }
+  };
+  walk(".ados-claude");
   return result;
 };
 
@@ -340,25 +361,42 @@ describe("GH-374 TC-POL-SCAN-006 the generated toolsmith pair is build output", 
     }
   }, 30_000);
 
-  test("a second generator run changes nothing and touches no other prompt", () => {
+  test("a scratch generator run equals the checked-in plugin and leaves the live tree untouched", () => {
     const before = digests(".ados-claude/agents");
-    execFileSync("scripts/build-claude-plugin.sh", [], { cwd: ROOT, stdio: "pipe" });
-    const after = digests(".ados-claude/agents");
-    expect(after).toEqual(before);
-    // `git status` scoped to the two generated/source trees must name no path
-    // outside this change's own prompt pair (empty on a committed tree).
-    const status = execFileSync(
+    const liveTreeBefore = pluginTreeDigests(ROOT);
+    const liveStatusBefore = execFileSync(
       "git",
       ["status", "--porcelain", "--", ".ados-claude", ".opencode"],
       { cwd: ROOT, encoding: "utf8" },
-    )
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0);
-    const allowed = new Set([`M ${TOOLSMITH_SOURCE}`, `M ${TOOLSMITH_GENERATED}`]);
-    for (const line of status) {
-      expect(allowed.has(line)).toBe(true);
+    );
+    mkdirSync(join(ROOT, RESERVED_TMP_ROOT), { recursive: true });
+    const scratchRoot = mkdtempSync(join(ROOT, RESERVED_TMP_ROOT, "gh662-prompt-scan-generator-"));
+    try {
+      const output = join(scratchRoot, ".ados-claude");
+      execFileSync("scripts/build-claude-plugin.sh", ["--output-dir", output], {
+        cwd: ROOT,
+        stdio: "pipe",
+      });
+      expect(pluginTreeDigests(scratchRoot)).toEqual(liveTreeBefore);
+      expect(digestsAt(scratchRoot, ".ados-claude/agents")).toEqual(before);
+      // A second scratch run into the same destination is a byte-identical no-op.
+      execFileSync("scripts/build-claude-plugin.sh", ["--output-dir", output], {
+        cwd: ROOT,
+        stdio: "pipe",
+      });
+      expect(pluginTreeDigests(scratchRoot)).toEqual(liveTreeBefore);
+    } finally {
+      rmSync(scratchRoot, { recursive: true, force: true });
     }
+    // Live generated and source trees stay byte-identical and git-untouched.
+    expect(digests(".ados-claude/agents")).toEqual(before);
+    expect(pluginTreeDigests(ROOT)).toEqual(liveTreeBefore);
+    expect(
+      execFileSync("git", ["status", "--porcelain", "--", ".ados-claude", ".opencode"], {
+        cwd: ROOT,
+        encoding: "utf8",
+      }),
+    ).toBe(liveStatusBefore);
   }, 30_000);
 });
 

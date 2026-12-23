@@ -1,0 +1,118 @@
+# GH-662 pre-code read round 1 — findings file (readiness-reviewer, 2026-12-23)
+# contract revision 4, bundle sha256:25f3e32eb18febcd3a52b65297b28697ac1d8f77d2995d6926ec3af602384e56
+# One entry per root cause; evidence for every clause is in readiness-iter-1.md.
+round: 1
+reader: pre-code-reader
+findings:
+  - category: contract
+    materiality: material
+    path: doc/changes/2026-12/2026-12-23--GH-662--isolate-plugin-generation-and-pack-checks/chg-GH-662-contract.yaml
+    cites: [AC-01, AC-02, PROOF-01, PROOF-02, DEC-01, DEC-03, PH-01-S02, PH-01-S03, NG-03]
+    summary: >-
+      AC-01/PROOF-01/DEC-03 (legacy live-output control) and AC-02/PROOF-02/PH-01-S03
+      (preserved default no-override regeneration) require exercising the live-output path but
+      nowhere require the control or default-regeneration assertion to run in an isolated copy:
+      scripts/build-claude-plugin.sh:108,383,534 writes and rm -rf's the live
+      .ados-claude tree and the legacy pack path leaves a transient .tgz under packages/*, while
+      tests/checks/contract-plugin-current.test.ts:102-107 currently invokes the live generator
+      (milestone-prompts.test.ts:236 and provider-policy-adoption-prompt-scan.test.ts:345 still
+      do). As written a coder can run the legacy control and default regeneration against the
+      live checkout, reintroducing the exact writer race the ticket removes (ticket Defect "no
+      test writer mutates the checkout") and contradicting the goal "Tests stop mutating the
+      live checkout". Fix: require the legacy control and default-regeneration assertions to run
+      against a temp copy of the repo/package (the existing contract-plugin-current one-line
+      control pattern) and state in PROOF-01/PROOF-02 that live .ados-claude and packages/* stay
+      unchanged across every test invocation including controls.
+  - category: contract
+    materiality: material
+    path: doc/changes/2026-12/2026-12-23--GH-662--isolate-plugin-generation-and-pack-checks/chg-GH-662-contract.yaml
+    cites: [AC-01, PROOF-01, TC-01, DEC-03, PH-01-S05]
+    summary: >-
+      AC-01/PROOF-01/TC-01 require holding each writer at its output boundary while "a real
+      live-tree reader" inspects the checkout, but the contract names neither which existing
+      reader is used nor how the writer is held, and PROOF-01's predicate observes only digest
+      and path snapshots. A test that snapshots before/after, or runs a stub "reader" that just
+      lists files, can pass while the ticket's held-instant real-reader requirement (ticket
+      AC-01 and Why: identical before/after status does not establish the tree was unchanged
+      during the run) stays unproven. Real live readers already exist as reusable code:
+      scripts/checks/forbidden-literals.ts scan(ROOT) (tests/checks/forbidden-literals.test.ts:53,79),
+      tests/checks/privacy-release-support.ts liveReleaseVerdict(ROOT, BASE) (used by
+      privacy-release.test.ts), and the ci-topology/ci-bindingness validators
+      (namespace-gate-binding.test.ts:49-60). Fix: name the real reader(s) the regression must
+      invoke at the held instant and the hold seam (for example a test-owned PATH shim for
+      mkdir/pnpm or an injected spawn seam) that pauses each writer at its output boundary, and
+      add "the named real reader ran while the writer was paused" to PROOF-01/TC-01.
+  - category: contract
+    materiality: material
+    path: tests/checks/milestone-prompts.test.ts
+    line: 236
+    cites: [AC-02, PROOF-02, TC-02, PH-01-S03, cmd-generator-current]
+    summary: >-
+      PH-01-S03 modifies tests/checks/milestone-prompts.test.ts and
+      tests/checks/provider-policy-adoption-prompt-scan.test.ts so their generator invocations
+      use scratch (both currently execFileSync("scripts/build-claude-plugin.sh", [], {cwd: ROOT})
+      at lines 236 and 345, the documented p3/p4 benchmark interference source), but
+      AC-02/PROOF-02/TC-02 name only tests/checks/contract-plugin-current.test.ts and the shell
+      test, and PH-01-S03's verify cites only cmd-generator-current (contract-plugin-current)
+      plus the non-gating ts-test gate. No requiredForMerge proof runs or statically checks
+      those two callers, so a coder who leaves either live writer in place can pass every
+      required proof while the race persists and the ticket requirement "tests stop mutating
+      the live checkout" stays unproven. Fix: extend AC-02/PROOF-02/TC-02 (or add a proof) to
+      assert deterministically that all three generator callers use scratch and leave live
+      .ados-claude unchanged, and add the allowlisted command
+      `bun test tests/checks/milestone-prompts.test.ts tests/checks/provider-policy-adoption-prompt-scan.test.ts`
+      to work.commands and PH-01-S03 verify (both paths exist on base; bun test is allowed at
+      .jaiship/config.yaml:218).
+  - category: contract
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-23--GH-662--isolate-plugin-generation-and-pack-checks/chg-GH-662-contract.yaml
+    cites: [AC-04, NG-01, PH-01, PH-01-S05]
+    nonMaterialReason: >-
+      Material if a coder or plan consumer treats edit: modify as authorization to change the
+      reader suites or their negative controls out of scope, or if lint/path diff flags the
+      reader files as modified.
+    summary: >-
+      work.PH-01.paths and work.PH-01-S05.paths list
+      tests/checks/forbidden-literals.test.ts, tests/checks/privacy-release.test.ts and
+      tests/checks/namespace-gate-binding.test.ts with access: read and edit: modify, which
+      contradicts PH-01-S05's action "keep the three live readers in place", AC-04's unchanged
+      reader list/controls, and the ticket scope (readers are read-only controls, not in-scope
+      edits). Fix: set edit: read (or remove them from the modified path lists) so no plan
+      consumer treats the readers as edited.
+  - category: contract
+    materiality: useful
+    path: doc/spec/features/feature-claude-plugin-generation.md
+    line: 42
+    cites: [AC-02, AC-05, PH-02-S01, PH-02-S02]
+    nonMaterialReason: >-
+      Pre-existing spec count errors do not change behaviour or gate outcomes; material if the
+      new GH-662 doc-conformance pin freezes a false count or a reviewer treats F-1 as
+      authoritative for AC-02's 43-file comparison.
+    summary: >-
+      Both current-truth specs PH-02 must reconcile contain pre-existing false counts that
+      PH-02-S01/S02 orders kept: feature-claude-plugin-generation.md:42,53 says "42 generated
+      files in total ... exactly the 24 agents, the 18 skills, and the manifest" while
+      AC-02 and the checked-in tree have 43 files (24 agents + 18 skills + plugin.json, verified
+      by find .ados-claude), and feature-monorepo-scaffold-toolchain.md:9,169 says the aggregate
+      check chains eighteen steps while package.json:23 chains twenty-one (the listed sequence
+      omits contract-schema-examples, surface-map and retired-phase-callers). Fix: during PH-02
+      correct 43 and 21 (or record a separate ticket) and ensure the new GH-662 doc-conformance
+      case does not pin the false counts.
+  - category: contract
+    materiality: useful
+    path: scripts/checks/exports-parity.ts
+    line: 106
+    cites: [DEC-02, OQ-01, API-2]
+    nonMaterialReason: >-
+      The repo-local root is git-ignored and the ticket Preferred order directs reusing GH-546's
+      landed scratch packing; material if the host-temp NFR is enforced literally or repo-local
+      tmp residue affects live-tree scans or cleanup.
+    summary: >-
+      The ticket NFR says "scratch uses host temp", but OQ-01's default lets the generator use
+      host temp or the repository-ignored tmp/tmpdir root and lets exports-parity stay under
+      root/tmp/tmpdir; the landed GH-546 checkPackage at scripts/checks/exports-parity.ts:106 and
+      exports-parity.test.ts:15-19 rely on a repo-local copy so pnpm resolves the workspace
+      binary. Fix: resolve OQ-01 explicitly — pin generator test scratch to host temp and record
+      the exports-parity tmp/tmpdir reuse as an accepted deviation (or move it to host temp while
+      resolving attw from the workspace) and assert cleanup removes only the call's own directory
+      and never the shared scratch root.

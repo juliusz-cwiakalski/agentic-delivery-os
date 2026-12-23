@@ -80,13 +80,15 @@ const git = (args: readonly string[]): string =>
   spawnSync("git", args, { cwd: ROOT, encoding: "utf8" }).stdout ?? "";
 
 /** Path, size and content digest of every file under one generated tree. */
-const treeDigest = (relative: string): readonly string[] => {
+const treeDigest = (relative: string, base: string = ROOT): readonly string[] => {
   const walk = (current: string): readonly string[] =>
-    readdirSync(join(ROOT, current), { withFileTypes: true })
+    readdirSync(join(base, current), { withFileTypes: true })
       .sort((left, right) => (left.name < right.name ? -1 : 1))
       .flatMap((entry) => {
         const next = `${current}/${entry.name}`;
-        return entry.isDirectory() ? walk(next) : [`${next}\u0000${read(next)}`];
+        return entry.isDirectory()
+          ? walk(next)
+          : [`${next}\u0000${readFileSync(join(base, next), "utf8")}`];
       });
   return walk(relative);
 };
@@ -99,15 +101,25 @@ const section = (text: string, start: string, end: string): string => {
 };
 
 describe("TC-INV-005 the generated Claude plugin is current", () => {
-  test("a regeneration changes no byte, adds no update and leaves the live index untouched", () => {
+  test("a scratch regeneration equals the checked-in plugin byte for byte and leaves the live tree untouched", () => {
     const before = treeDigest(PLUGIN);
     const statusBefore = git(["status", "--porcelain", "--", `${PLUGIN}/`]);
     const cachedBefore = git(["diff", "--cached", "--name-only", "--", PLUGIN]);
-    execFileSync(BUILD, [], { cwd: ROOT, stdio: "pipe" });
+    expect(before).toHaveLength(43);
+    const scratchRoot = mkdtempSync(join(tmpdir(), "gh662-plugin-scratch-"));
+    try {
+      const output = join(scratchRoot, PLUGIN);
+      execFileSync(BUILD, ["--output-dir", output], { cwd: ROOT, stdio: "pipe" });
+      const generated = treeDigest(PLUGIN, scratchRoot);
+      expect(generated).toEqual(before);
+      expect(generated).toHaveLength(43);
+      expect(generated.filter((entry) => entry.startsWith(`${PLUGIN}/agents/`)).length).toBe(24);
+      expect(generated.filter((entry) => entry.includes("/SKILL.md\u0000")).length).toBe(18);
+    } finally {
+      rmSync(scratchRoot, { recursive: true, force: true });
+    }
+    // The live tree was never regenerated, removed or staged by the scratch run.
     expect(treeDigest(PLUGIN)).toEqual(before);
-    // Regeneration adds no byte or status update: the generated tree already
-    // matches its sources (a pending working-tree update is carried to commit
-    // unchanged), and the build stages nothing.
     expect(git(["status", "--porcelain", "--", `${PLUGIN}/`])).toBe(statusBefore);
     expect(git(["diff", "--cached", "--name-only", "--", PLUGIN])).toBe(cachedBefore);
   }, 30_000);
@@ -243,10 +255,12 @@ describe("TC-INV-005 the generated Claude plugin is current", () => {
   }, 30_000);
 
   test("a one-line source change produces a plugin diff (non-vacuity control)", () => {
-    // The control runs on a copy, so the live sources and the live index are
-    // never touched: the restoration the control owes is the live tree's own
-    // status before and after, which must be identical.
+    // The control runs on an isolated copy of .opencode and the generator, so
+    // the live sources and the live index are never touched: the default
+    // no-override regeneration path is exercised only in the copy, and the
+    // live tree's own status must be identical before and after.
     const liveBefore = git(["status", "--porcelain", "--", ".opencode", PLUGIN]);
+    const liveDigestBefore = treeDigest(PLUGIN);
     const root = mkdtempSync(join(tmpdir(), "gh435-plugin-control-"));
     try {
       cpSync(join(ROOT, ".opencode"), join(root, ".opencode"), { recursive: true });
@@ -262,6 +276,9 @@ describe("TC-INV-005 the generated Claude plugin is current", () => {
         spawnSync("bash", [BUILD], { cwd: root, encoding: "utf8", env }).stdout ?? "";
       const generated = join(root, PLUGIN, "agents", "contract-author.md");
       build();
+      // Preserved default no-override regeneration: the isolated copy rebuilds
+      // .ados-claude byte-identically to the checked-in plugin.
+      expect(treeDigest(PLUGIN, root)).toEqual(liveDigestBefore);
       const before = readFileSync(generated, "utf8");
       expect(before).toContain("# Source of truth: .opencode/agents/contract-author.md");
       const planted = read(PLANTED_SOURCE).trimEnd();
@@ -275,6 +292,7 @@ describe("TC-INV-005 the generated Claude plugin is current", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+    expect(treeDigest(PLUGIN)).toEqual(liveDigestBefore);
     expect(git(["status", "--porcelain", "--", ".opencode", PLUGIN])).toBe(liveBefore);
   }, 30_000);
 });
