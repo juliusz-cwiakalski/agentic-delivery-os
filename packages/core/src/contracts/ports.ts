@@ -198,6 +198,14 @@ export type DeliveryRequest = {
    * crafted landing subject.
    */
   readonly title?: string;
+  /** The provider-asserted request URL, copied verbatim when supplied. */
+  readonly requestUrl?: string;
+  /** The provider-asserted merge instant, copied verbatim when supplied. */
+  readonly mergedAt?: string;
+  /** The provider-asserted base commit SHA, copied verbatim when supplied. */
+  readonly baseSha?: string;
+  /** The provider-asserted landing commit SHA, copied verbatim when supplied. */
+  readonly mergeCommitSha?: string;
 };
 
 /** A pipeline job state (DM-7). */
@@ -455,4 +463,83 @@ export type TreeReadResult =
 /** The injected tree read port: one bounded committed-tree read per request. */
 export type TreeReadPort = {
   readonly readTree: (request: TreeReadRequest) => Promise<TreeReadResult>;
+};
+
+/** One tagger identity for an annotated archive tag (GH-546 DEC-04). */
+export type ArchiveTagTagger = {
+  readonly name: string;
+  readonly email: string;
+  readonly date?: string;
+};
+
+/** The canonical input of the closed `archive-tag` adapter operation (GH-546). */
+export type ArchiveTagInput = {
+  readonly tagName: string;
+  readonly targetSha: string;
+  readonly message: string;
+  readonly tagger: ArchiveTagTagger;
+};
+
+/** The closed archive-tag read-back outcomes (GH-546 DEC-04). */
+export const ARCHIVE_TAG_OUTCOMES = ["created", "already-present", "conflict"] as const;
+export type ArchiveTagOutcome = (typeof ARCHIVE_TAG_OUTCOMES)[number];
+
+/** One verified archive-tag outcome. */
+export type ArchiveTagResult = {
+  readonly outcome: ArchiveTagOutcome;
+  readonly tagName: string;
+  readonly targetSha: string;
+  readonly tagObjectSha?: string;
+  readonly message?: string;
+};
+
+/** The bounded backfill discovery page size (GH-546 DEC-07). */
+export const ARCHIVE_BACKFILL_PAGE_SIZE = 100 as const;
+
+/** The bounded backfill discovery page cap: at most ten pages / 1000 items. */
+export const ARCHIVE_BACKFILL_MAX_PAGES = 10 as const;
+
+/** One provider-neutral landed request returned by backfill discovery. */
+export type LandedRequest = {
+  readonly changeRef?: string;
+  readonly requestId?: string;
+  readonly requestUrl?: string;
+  readonly mergedHeadSha?: string;
+  readonly mergedAt: string;
+  readonly baseRef?: string;
+  readonly baseSha?: string;
+  readonly sourceBranch?: string;
+  readonly title?: string;
+  readonly mergeCommitSha?: string;
+  readonly commitCount?: number;
+};
+
+/** One bounded page of landed requests. */
+export type LandedRequestPage = {
+  readonly items: readonly LandedRequest[];
+  readonly page: number;
+  readonly nextPage?: number;
+  readonly truncated: boolean;
+};
+
+/** One bounded discovery query. */
+export type LandedRequestDiscoveryQuery = {
+  readonly since: string;
+  readonly page: number;
+  readonly perPage: number;
+};
+
+/** The non-closed discovery result envelope. */
+export type LandedRequestDiscoveryResult =
+  | { readonly ok: true; readonly value: LandedRequestPage }
+  | { readonly ok: false; readonly code: string; readonly detail: string };
+
+/**
+ * The non-closed host discovery seam for `archive backfill` (GH-546 DEC-07).
+ * It is deliberately outside ADAPTER_OPERATIONS.
+ */
+export type LandedRequestDiscoveryPort = {
+  readonly listLandedRequestsSince: (
+    query: LandedRequestDiscoveryQuery,
+  ) => Promise<LandedRequestDiscoveryResult>;
 };

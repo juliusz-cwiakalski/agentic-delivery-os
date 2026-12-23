@@ -71,9 +71,12 @@ export const PROMPT_REQUIRED_COMMANDS = [
   // GH-438 appends the host-level evidence vault family as the forty-second,
   // after message.
   "evidence",
-  // GH-542 mounts the doctor wiring diagnosis family as the forty-third and
-  // last, after evidence (API-5).
+  // GH-542 mounts the doctor wiring diagnosis family as the forty-third,
+  // after evidence (API-5).
   "doctor",
+  // GH-546 appends the archive recovery family as the forty-fourth and last,
+  // after doctor.
+  "archive",
 ] as const;
 
 export type PromptRequiredCommand = (typeof PROMPT_REQUIRED_COMMANDS)[number];

@@ -46,6 +46,66 @@ export const MESSAGE_TRAILER_SOURCES: Readonly<Record<string, MessageTrailerSour
   "Decision-Records": { from: "references.decisionRecords", join: ", " },
   "Repaired-By": { from: "payload.repairedBy" },
   "Repaired-File": { from: "payload.file" },
+  "Change-Ref": { from: "references.changeRef" },
+  Title: { from: "change.title" },
+  Branch: { from: "landing.branch" },
+  "Branch-Head": { from: "landing.mergedHeadSha" },
+  Base: { from: "landing.baseSha" },
+  Squash: { from: "landing.squashSha" },
+  Request: { from: "references.pullRequest.url" },
+  "Merged-At": { from: "landing.mergedAt" },
+  "Change-Folder": { from: "landing.changeFolder" },
+  Steps: { from: "landing.steps" },
+  Commits: { from: "landing.commitCount" },
+};
+
+/** Wrap one tag-channel trailer line onto two-space-indented continuations. */
+export const wrapTagTrailerLine = (line: string, maxWidth: number): readonly string[] => {
+  const cap = Math.max(1, Math.trunc(maxWidth));
+  if (line.length <= cap) return [line];
+  const separator = line.indexOf(":");
+  const label = separator === -1 ? "" : line.slice(0, separator + 1);
+  const value = separator === -1 ? line.trim() : line.slice(separator + 1).trim();
+  const firstPrefix = separator === -1 ? "" : `${label} `;
+  const continuationPrefix = "  ";
+  const words = value.split(/\s+/u).filter((word) => word.length > 0);
+  if (words.length === 0) return [line];
+  const lines: string[] = [];
+  let current = firstPrefix;
+  let prefix = firstPrefix;
+  const flush = (): void => {
+    if (current.trim().length > 0 || lines.length === 0) lines.push(current.trimEnd());
+    current = continuationPrefix;
+    prefix = continuationPrefix;
+  };
+  for (const word of words) {
+    let rest = word;
+    const available = (): number => Math.max(1, cap - current.length);
+    if (current.length > prefix.length && current.length + 1 + rest.length <= cap) {
+      current = `${current} ${rest}`;
+      continue;
+    }
+    if (current.length > prefix.length) {
+      flush();
+    }
+    while (rest.length > 0) {
+      const room = available();
+      if (rest.length <= room) {
+        current = `${current}${rest}`;
+        rest = "";
+        break;
+      }
+      const slice = rest.slice(0, room);
+      current = `${current}${slice}`;
+      rest = rest.slice(room);
+      lines.push(current.trimEnd());
+      current = continuationPrefix;
+      prefix = continuationPrefix;
+    }
+  }
+  if (current.trim().length > 0) lines.push(current.trimEnd());
+  const compacted = lines.filter((entry) => entry.length > 0);
+  return compacted.length === 0 ? [line] : compacted;
 };
 
 /** Read one dotted path from a context; arrays and numbers are returned as-is. */
@@ -78,10 +138,24 @@ const asText = (value: unknown, join = ", "): string | undefined => {
   return undefined;
 };
 
+/** Whether a resolved value is the repeatable tag Steps list. */
+const isStepList = (
+  value: unknown,
+): value is readonly { readonly stepId: string; readonly sha: string }[] =>
+  Array.isArray(value) &&
+  value.every(
+    (entry) =>
+      entry !== null &&
+      typeof entry === "object" &&
+      typeof (entry as Record<string, unknown>)["stepId"] === "string" &&
+      typeof (entry as Record<string, unknown>)["sha"] === "string",
+  );
+
 /** The rendered trailer lines for one context and mapping set. */
 export const renderMessageTrailerLines = (
   context: MessageContext,
   mappings?: readonly MessageTrailerMapping[],
+  options?: { readonly wrapLineMax?: number },
 ): readonly string[] => {
   const declared =
     mappings ??
@@ -92,15 +166,32 @@ export const renderMessageTrailerLines = (
       ...(source.join === undefined ? {} : { join: source.join }),
     }));
   const lines: string[] = [];
+  const pushLine = (line: string): void => {
+    if (options?.wrapLineMax === undefined) {
+      lines.push(line);
+      return;
+    }
+    lines.push(...wrapTagTrailerLine(line, options.wrapLineMax));
+  };
   for (const mapping of declared) {
     if (mapping.key === "Closes") {
       const closes = resolveMessagePath(context, "payload.closes");
       if (closes !== true) continue;
     }
     if (mapping.when !== undefined && empty(resolveMessagePath(context, mapping.when))) continue;
-    const text = asText(resolveMessagePath(context, mapping.from), mapping.join);
+    const value = resolveMessagePath(context, mapping.from);
+    if (mapping.key === "Steps" && isStepList(value)) {
+      for (const step of value) {
+        const id = step.stepId.trim();
+        const sha = step.sha.trim();
+        if (id.length === 0 || sha.length === 0) continue;
+        pushLine(`${mapping.key}: ${id} ${sha}`);
+      }
+      continue;
+    }
+    const text = asText(value, mapping.join);
     if (text === undefined) continue;
-    lines.push(`${mapping.key}: ${text}`);
+    pushLine(`${mapping.key}: ${text}`);
   }
   return lines;
 };

@@ -402,6 +402,8 @@ describe("the client's member set is unchanged by the shape guards", () => {
     expect(
       Object.keys(clientOver({ send: async () => ({ status: 200, body: {} }) })).sort(),
     ).toEqual([
+      "archiveTag",
+      "listLandedRequestsSince",
       "mergeDeliveryRequest",
       "readDeliveryRequest",
       "readPipelineRun",

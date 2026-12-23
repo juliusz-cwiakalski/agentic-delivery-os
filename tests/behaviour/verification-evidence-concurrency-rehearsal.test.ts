@@ -268,7 +268,7 @@ describe("TC-16 verification evidence concurrency rehearsal over one change", ()
       expect(events.map((event) => event.kind)).toEqual(["capsule.opened", "gate.run", "gate.run"]);
       expect(events.map((event) => event.sequence)).toEqual([1, 2, 3]);
       expect(events.slice(1).map((event) => event.eventKey)).toEqual(["gate-run-a", "gate-run-b"]);
-      expect(events.every((event) => event.schemaId === "delivery.capsule.event.v4")).toBe(true);
+      expect(events.every((event) => event.schemaId === "delivery.capsule.event.v5")).toBe(true);
       expect(events[1]?.writer).toBe("verify");
       expect(events[2]?.writer).toBe("verify");
       expect(events[1]?.payload.evidence).toBe(EVIDENCE_A);

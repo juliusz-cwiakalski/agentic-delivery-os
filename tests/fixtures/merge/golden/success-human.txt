@@ -5,7 +5,8 @@ squash=b1b2c3d
 landing=sha-on-base:yes request-state=merged
 refresh=attempts=0 outcome=not-attempted
 waivers=-
-post-landing=branch-deletion:ok,closeout-ready:ok
+post-landing=archive-tag:ok,branch-deletion:ok,closeout-ready:ok
+archive=created tag=archive/2026-11-06/GH-301
 resolution=declared-at-head branch=feat/GH-301/merge request=#99 candidates=1 head=9f21c0e
 gates=2/2 passed
 gate ci-green pass reason=ci-green

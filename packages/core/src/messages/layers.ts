@@ -10,12 +10,28 @@
  * replace. The merge is per template and per channel.
  */
 import {
+  MESSAGE_GLOBAL_LIMITS,
+  type MessageChannel,
   type MessageTemplate,
   type MessageTemplateDocument,
   type MessageTemplateLayer,
   type MessageTemplateOverride,
   MESSAGE_TEMPLATE_LAYERS,
 } from "#contracts";
+
+/** The global subject and line caps for one template channel (GH-546). */
+export const messageChannelLimitCaps = (
+  channel: MessageChannel,
+): { readonly subjectMax: number; readonly lineMax: number } =>
+  channel === "tag"
+    ? {
+        subjectMax: MESSAGE_GLOBAL_LIMITS.tagSubjectMax,
+        lineMax: MESSAGE_GLOBAL_LIMITS.tagLineMax,
+      }
+    : {
+        subjectMax: MESSAGE_GLOBAL_LIMITS.subjectMax,
+        lineMax: MESSAGE_GLOBAL_LIMITS.lineMax,
+      };
 
 /** One effective template plus every declaring layer. */
 export type ResolvedMessageTemplate = {

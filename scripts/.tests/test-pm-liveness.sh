@@ -255,7 +255,13 @@ test_stale_session() {
   capture_main out rc main "ses_stale001"
 
   [[ "${rc}" -ne 0 ]] || { printf '  expected non-zero exit for stale session\n' >&2; return 1; }
-  assert_contains "${out}" "seconds_since_last_message=1200" "should report ~1200s"
+  # The probe samples the wall clock again after this fixture seeds its
+  # timestamps, so one scheduler second can elapse between seeding and the read.
+  # Accept the seeded 1200s plus that tight tolerance instead of one exact
+  # integer (a whole-minute or integer-drift regression still fails).
+  local reported
+  reported="$(printf '%s\n' "${out}" | sed -n 's/^seconds_since_last_message=//p')"
+  assert_in_range 1200 1201 "${reported}" "should report ~1200s"
 }
 
 # test_at_threshold_stalled: exactly 600s (10min, the default) -> stalled (>=).

@@ -112,3 +112,44 @@ export const createSecretScanner = (
     return { ok: true, findings };
   };
 };
+
+/** One branch commit's changed paths and added lines for the archive scan. */
+export type BranchCommitPatch = {
+  readonly sha: string;
+  readonly paths: readonly string[];
+  readonly addedLines: readonly { readonly path: string; readonly text: string }[];
+};
+
+/** Scan every branch commit's paths and added lines (GH-546 DEC-05, DEC-07). */
+export const scanBranchCommitPatches = (
+  commits: readonly BranchCommitPatch[],
+  options: {
+    readonly contentPatterns?: readonly RegExp[];
+    readonly filenamePatterns?: readonly RegExp[];
+  } = {},
+): CommitSafetyOutcome => {
+  const contentPatterns = options.contentPatterns ?? SECRET_CONTENT_PATTERNS;
+  const filenamePatterns = options.filenamePatterns ?? SECRET_FILENAME_PATTERNS;
+  const findings: CommitSafetyFinding[] = [];
+  const seen = new Set<string>();
+  const record = (findingClass: CommitSafetyFinding["class"], path: string): void => {
+    const key = `${findingClass}:${path}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    findings.push({ class: findingClass, path });
+  };
+  for (const commit of commits) {
+    for (const path of commit.paths) {
+      const filename = path.split("/").pop() ?? path;
+      if (filenamePatterns.some((pattern) => pattern.test(filename))) {
+        record("secret-filename", path);
+      }
+    }
+    for (const line of commit.addedLines) {
+      if (contentPatterns.some((pattern) => pattern.test(line.text))) {
+        record("secret-content", line.path);
+      }
+    }
+  }
+  return { ok: true, findings };
+};

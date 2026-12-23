@@ -6,7 +6,7 @@ created: 2026-11-06
 last_updated: 2026-12-20
 owners: ["engineering"]
 service: delivery-os
-summary: "The merge transaction and verify-deploy engine: the config-declared versioned gate registry shared by verify gates and merge, the fenced EVT-1 gate-verification record and the freshness envelope that accepts records from both producers — the verify-gates battery projection and the merge dry-run merge-applicable projection — under total equality of the full-declared-sequence gate-set identity, the post-verification tracker and CI probe extended to every not-green declared required job with its recorded-or-probe attribution, owner-gate classification as merge authority, recorded authorized waivers, the one composed provider-side squash landing whose title and message are derived from the change contract at the asserted head (squash, else deliveryRequest, else the compatibility path), with the divergent-title and unreadable-record refusals, an evaluated, normalized, or refused landing subject under the repository commitlint contract, and an exact-head guard, the total mergeability refusal taxonomy and its closed sync-required reason pair, the retained local landing and refresh capabilities with no composed caller, the post-landing branch-deletion deferral to closeout while a linked worktree holds the branch, the recorded landing identity's provider provenance and the truthful `shaOnBase` third state, the verify deploy trace verdict taxonomy, the recorded merge commit that anchors closeout's merged-diff sweep, the credential-condition refusal's name-shaped evidence (the declared reference, the resolved source identity, and the classified source/reason/remedy projection — never material), the merged-in base a synced lane carries with `merge.sync-required` as the run-time backstop for a base that moved after the fetch, the CI-only `verify gates <ref> --head <sha>` head read that appends no verification record so it never feeds the freshness envelope, the landed-ref release of a standing `peak-window` park after a `merged` outcome (leaving an `owner-hold` or `liveness-stall` park byte-unchanged), and the merge.* / verify.deploy.* error identities."
+summary: "The merge transaction and verify-deploy engine: the config-declared versioned gate registry shared by verify gates and merge, the fenced EVT-1 gate-verification record and the freshness envelope that accepts records from both producers — the verify-gates battery projection and the merge dry-run merge-applicable projection — under total equality of the full-declared-sequence gate-set identity, the post-verification tracker and CI probe extended to every not-green declared required job with its recorded-or-probe attribution, owner-gate classification as merge authority, recorded authorized waivers, the one composed provider-side squash landing whose title and message are derived from the change contract at the asserted head (squash, else deliveryRequest, else the compatibility path), with the divergent-title and unreadable-record refusals, an evaluated, normalized, or refused landing subject under the repository commitlint contract, and an exact-head guard, the total mergeability refusal taxonomy and its closed sync-required reason pair, the retained local landing and refresh capabilities with no composed caller, the post-landing branch-deletion deferral to closeout while a linked worktree holds the branch, the recorded landing identity's provider provenance and the truthful `shaOnBase` third state, the verify deploy trace verdict taxonomy, the recorded merge commit that anchors closeout's merged-diff sweep, the credential-condition refusal's name-shaped evidence (the declared reference, the resolved source identity, and the classified source/reason/remedy projection — never material), the merged-in base a synced lane carries with `merge.sync-required` as the run-time backstop for a base that moved after the fetch, the CI-only `verify gates <ref> --head <sha>` head read that appends no verification record so it never feeds the freshness envelope, the landed-ref release of a standing `peak-window` park after a `merged` outcome (leaving an `owner-hold` or `liveness-stall` park byte-unchanged), the post-landing archive tag step (archive/<YYYY-MM-DD>/<changeRef> naming with -2/-3 suffix only on an exact existing name, never moving a tag, landing-actor tagger, read-back verification), the archive.tag.v1 tag-channel message with tagSubjectMax/tagLineMax 120, archive.enabled/archive.sign configuration with disabled-layer reporting and fail-closed signing, branch-commit secret scanning with an owner blocker and the branch kept on refusal, the delivery.capsule.event.v5 archive.created event, the archive retry/backfill CLI recovery family, and the archive/** consumer exclusion, and the merge.* / verify.deploy.* error identities."
 links:
   related_changes: ["GH-225", "GH-237", "GH-240", "GH-242", "GH-300", "GH-293", "GH-338", "GH-349", "GH-366", "GH-388", "GH-394", "GH-404", "GH-412", "GH-445", "GH-436", "GH-495", "GH-496", "GH-493", "GH-520", "GH-541", "GH-568", "GH-565"]
   related_decisions: ["ADR-0003", "ADR-0004", "ADR-0014", "PDR-0003", "TDR-0031", "TDR-0033", "ADR-0012", "TDR-0094"]
@@ -653,14 +653,66 @@ and is reachable from no delivered command path. Its removal or re-purposing is 
 recorded revisit trigger tied to a coordinator-side sync action, never an
 undocumented delete.
 
+## Post-landing archive tag
+
+After the landing is verified and before the branch is deleted, the merge
+transaction archives the change as one annotated git tag. `MERGE_POST_LANDING_STEP_IDS`
+is the ordered `archive-tag`, `branch-deletion`, `closeout-ready`; the
+`branch-deletion` step records `ok` only after `archive-tag` succeeded or was
+disabled, records `not-attempted` when the archive step kept the branch, and
+never bisects the branch before the tag is created and read back.
+
+The tag name is `archive/<YYYY-MM-DD>/<changeRef>`, dated by the UTC landing
+instant. A `-2` or `-3` suffix is applied only when that exact tag name already
+exists; distinct refs landing on one date stay unsuffixed, and an existing tag
+is never moved or force-updated. The target is the merged pull-request head SHA,
+while the squash commit SHA is carried in the `Squash` trailer. The tagger is
+the landing actor's git identity at the landing instant date. The tag message is
+rendered through the shipped `archive.tag.v1` template on the `tag` channel:
+its subject is the raw tag ref name alone within `tagSubjectMax` 120, its body
+is `Archive of <changeRef>` followed by the eleven ordered trailers
+`Change-Ref`, `Title`, `Branch`, `Branch-Head`, `Base`, `Squash`, `Request`,
+`Merged-At`, `Change-Folder`, `Steps` and `Commits` with one
+`Steps: <stepId> <sha>` line per step and wrapped continuation lines within
+`tagLineMax` 120; the template lives on the same five layers as the other
+message templates and the typed landing facts are carried under `landing.*`
+paths ([Commit Primitive](feature-commit-primitive.md), [Archive Landed Changes](feature-archive.md)).
+
+`archive.enabled` (boolean, default `true`) gates the tag and `archive.sign`
+(boolean, default `false`) requests a signed annotated tag. When archiving is
+disabled the tag is skipped, the branch is still deleted, and the report names
+the config layer that disabled it; when signing is requested an absent injected
+signer fails closed without creating a tag. Before any tag is created, every
+branch commit is scanned with the delivered secret scanner
+(`SECRET_CONTENT_PATTERNS` and `SECRET_FILENAME_PATTERNS`) including paths not
+reachable from the default branch. A credential finding creates no tag, keeps
+the branch, reports the typed `refused` outcome carrying the finding class and
+path, and publishes one owner blocker on the change arm.
+
+Provider tag creation and read-back run through the `archive-tag` adapter
+operation. Same-target rerun is idempotent and returns `already-present` with
+no provider write; a different existing target refuses without moving the tag;
+a provider failure or failed read-back keeps the branch and reports `refused`.
+Missing archive ports fail closed before any tag or branch deletion. Each
+outcome appends one `archive.created` capsule event under the `archive` writer
+in the `delivery.capsule.event.v5` envelope ([Change Capsule](feature-capsule.md)),
+and `archive retry <ref>` / `archive backfill --since <date or ref> [--apply]`
+recover failed creates and historical landings without moving an existing tag
+([Archive Landed Changes](feature-archive.md)).
+
+Tag-triggered workflows, changelog tooling and version tooling exclude the
+archive namespace: every workflow declaring a tag-push trigger excludes
+`archive/**` (or declares no tag trigger), and the shared helper recognizes
+`archive/<YYYY-MM-DD>/<ref>(-N)?` tag names.
+
 ## Landing evidence and convergence
 
 With every enforced gate passing (by fresh verification plus probe, or a
 recorded authorized waiver) the request lands through the one composed landing
 call and the outcome is recorded (`delivery.merge.transaction.v1`, kind
 `merge.transaction`) with the landing evidence, the refresh evidence,
-waiver references, and post-landing step statuses (branch deletion,
-closeout-ready). The record's `squashSha` is the provider-asserted merge commit.
+waiver references, and post-landing step statuses (archive-tag,
+branch-deletion, closeout-ready). The record's `squashSha` is the provider-asserted merge commit. The record and the report carry the additive optional typed `archive` outcome (`created`, `already-present`, `skipped-disabled` or `refused`) with its tag name, target sha, disabling layer, finding class and path, reason and landed commit count; a record without `archive` stays valid.
 The record also carries the landing attempt's optional additive `deliveryRequest`
 provider entity id, written by every merged, landing-unverified and
 convergence-replay record; a record without it stays valid. When the post-landing `branch-deletion` step is satisfied by the worktree deferral, the step records `ok` and the branch is retained; closeout removes the lane's worktree and then deletes it.

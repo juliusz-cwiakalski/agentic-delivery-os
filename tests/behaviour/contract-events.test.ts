@@ -261,7 +261,9 @@ describe("TC-EVT-003 lint change and preflight record gate.outcome under the ver
     //    gate.run beside it under envelope v4.
     expect(CAPSULE_EVENT_KINDS).toContain("gate.outcome");
     expect(CAPSULE_EVENT_KINDS).toContain("gate.run");
-    expect(CAPSULE_EVENT_KINDS).toHaveLength(16);
+    expect(CAPSULE_EVENT_KINDS).toContain("archive.created");
+    expect(CAPSULE_EVENT_KINDS).toHaveLength(17);
+    expect(CAPSULE_WRITERS).toContain("archive");
 
     // 6. The preflight's own artifact write stays empty on a pass.
     const clean = createPreflightHarness();

@@ -7,6 +7,7 @@
  * supplies the verdict-to-exit projection.
  */
 import type {
+  MessageChannel,
   MessageContext,
   MessageLayerSource,
   MessageTemplate,
@@ -109,8 +110,8 @@ const renderHandler = (
     );
   }
   const channel = typeof flags["--channel"] === "string" ? flags["--channel"] : undefined;
-  if (channel !== undefined && !["commit", "pr", "squash"].includes(channel)) {
-    return usage("the channel must be commit, pr or squash");
+  if (channel !== undefined && !["commit", "pr", "squash", "tag"].includes(channel)) {
+    return usage("the channel must be commit, pr, squash or tag");
   }
   const resolution = resolveMessageTemplates(MESSAGE_TEMPLATES, layersOf(runtime));
   const templates: readonly MessageTemplate[] = resolution.templates.map((entry) => entry.template);
@@ -118,7 +119,7 @@ const renderHandler = (
   const rendered = composeMessage({
     context: parsed,
     templates,
-    ...(channel === undefined ? {} : { channel: channel as "commit" | "pr" | "squash" }),
+    ...(channel === undefined ? {} : { channel: channel as MessageChannel }),
     ...(prefixes === undefined ? {} : { trackerPrefixes: prefixes }),
   });
   if (!rendered.ok) return messageFailure(rendered.code, rendered.summary);

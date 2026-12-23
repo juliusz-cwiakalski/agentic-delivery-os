@@ -100,6 +100,7 @@ describe("TC-GITHUB-004 complete status/verify input set", () => {
           "sourceRef",
           "targetRef",
           "threads",
+          "title",
         ].sort(),
       );
       expect(Array.isArray(runs)).toBe(true);

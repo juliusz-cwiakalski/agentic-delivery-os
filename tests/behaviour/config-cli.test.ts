@@ -581,6 +581,48 @@ describe("TC-HDA-022 config get harness.environment --show-origin", () => {
   }, 30_000);
 });
 
+describe("GH-546 archive config inspection through the config CLI", () => {
+  test("config get archive.enabled names the disabling layer and defaults when absent", async () => {
+    const byDefault = await run(["get", "archive.enabled", "--show-origin", "--json"], {
+      contents: {},
+    });
+    expect(byDefault.exitCode).toBe(0);
+    const defaultData = JSON.parse(byDefault.stdout) as {
+      data: { key: string; value: boolean; origin: string };
+    };
+    expect(defaultData.data.key).toBe("archive.enabled");
+    expect(defaultData.data.value).toBe(true);
+    expect(defaultData.data.origin.startsWith("layer=defaults")).toBe(true);
+
+    const disabled = await run(
+      ["get", "archive.enabled", "--show-origin", "--project-root", REPO, "--json"],
+      {
+        contents: committed("archive:\n  enabled: false\n"),
+      },
+    );
+    expect(disabled.exitCode).toBe(0);
+    const disabledData = JSON.parse(disabled.stdout) as {
+      data: { key: string; value: boolean; origin: string };
+    };
+    expect(disabledData.data.value).toBe(false);
+    expect(disabledData.data.origin).toBe(
+      `layer=repository-committed file=${FILES.committed} line=2`,
+    );
+
+    const sign = await run(["get", "archive.sign", "--json"], { contents: {} });
+    expect(sign.exitCode).toBe(0);
+    expect((JSON.parse(sign.stdout) as { data: unknown }).data).toBe(false);
+  }, 30_000);
+
+  test("a wrong-typed archive value is refused config.value.invalid by the config CLI", async () => {
+    await expectConfigCode(
+      ["debug", "--project-root", REPO],
+      { contents: committed("archive:\n  enabled: yes\n") },
+      "config.value.invalid",
+    );
+  }, 30_000);
+});
+
 describe("GH-365 TC-ROOT-004 the project-local overlay is read normally and ci-disabled under CI", () => {
   test("the overlay reads at <repo>/<configDirectoryName>/config.local.yaml and is skipped under CI", async () => {
     const contents = {

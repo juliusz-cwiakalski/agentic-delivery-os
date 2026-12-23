@@ -9,6 +9,7 @@ import type {
   CarrierKind,
   CarrierSelectionInput,
 } from "../../packages/core/src/contracts/adapter-capabilities";
+import type { ArchiveTagOutcome } from "../../packages/core/src/contracts/index";
 
 const commentBlockOnly = ["invisible-comment-block"] as const;
 type CommentBlockOnly = typeof commentBlockOnly;
@@ -29,4 +30,14 @@ const everyCarrier: readonly CarrierKind[] = [
   "compact-marker",
 ];
 
-export type Probes = [typeof declared, typeof undeclared, typeof everyCarrier];
+const archiveOutcome: ArchiveTagOutcome = "already-present";
+
+// @ts-expect-error reason: skipped is a landing outcome, not a closed adapter archive-tag read-back outcome
+export const skippedArchiveOutcome: ArchiveTagOutcome = "skipped";
+
+export type Probes = [
+  typeof declared,
+  typeof undeclared,
+  typeof everyCarrier,
+  typeof archiveOutcome,
+];

@@ -7,7 +7,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
-import { CARRIER_KINDS } from "../../packages/core/src/contracts/index";
+import { ADAPTER_OPERATIONS, CARRIER_KINDS } from "../../packages/core/src/contracts/index";
 
 const ROOT = process.cwd();
 const CAPABILITIES_PATH = "packages/core/src/contracts/adapter-capabilities.ts";
@@ -73,6 +73,11 @@ describe("TC-PORT-004 declared-carrier typing (contract)", () => {
     expect(
       validateCarrierSelectionConstraint(widened).some((message) => message.includes("widens")),
     ).toBe(true);
+  });
+
+  test("GH-546 archive-tag is the eleventh closed adapter operation", () => {
+    expect([...ADAPTER_OPERATIONS]).toHaveLength(11);
+    expect(ADAPTER_OPERATIONS.at(-1)).toBe("archive-tag");
   });
 
   test("the type-test project is chained into the root typecheck script", () => {

@@ -214,11 +214,12 @@ describe("TC-CLOSE-001 closeout contract vocabulary", () => {
 });
 
 describe("TC-CLOSE-002 additive adapter extensions and conformance registry", () => {
-  test("the closed set appends the milestone close tenth and never reorders", () => {
-    expect([...ADAPTER_OPERATIONS]).toHaveLength(10);
+  test("the closed set appends the milestone close tenth and archive-tag eleventh and never reorders", () => {
+    expect([...ADAPTER_OPERATIONS]).toHaveLength(11);
     expect(ADAPTER_OPERATIONS[7]).toBe("resolve-delivery-thread");
     expect(ADAPTER_OPERATIONS[8]).toBe("merge-delivery-request");
     expect(ADAPTER_OPERATIONS[9]).toBe("close-milestone");
+    expect(ADAPTER_OPERATIONS[10]).toBe("archive-tag");
   });
 
   test("the flow registry covers the closed operation set exactly", () => {
@@ -238,8 +239,9 @@ describe("TC-CLOSE-002 additive adapter extensions and conformance registry", ()
       "change-lifecycle.resolve-delivery-thread",
       "change-lifecycle.merge-delivery-request",
       "change-lifecycle.close-milestone",
+      "change-lifecycle.archive-tag",
     ]);
-    expect(CONFORMANCE_FLOWS.flatMap((flow) => flow.steps)).toHaveLength(15);
+    expect(CONFORMANCE_FLOWS.flatMap((flow) => flow.steps)).toHaveLength(16);
     expect(CONFORMANCE_FLOWS.flatMap((flow) => flow.steps)[7]?.stepId).toBe(
       "change-lifecycle.resolve-delivery-thread",
     );
@@ -248,6 +250,9 @@ describe("TC-CLOSE-002 additive adapter extensions and conformance registry", ()
     );
     expect(CONFORMANCE_FLOWS.flatMap((flow) => flow.steps)[9]?.stepId).toBe(
       "change-lifecycle.close-milestone",
+    );
+    expect(CONFORMANCE_FLOWS.flatMap((flow) => flow.steps)[10]?.stepId).toBe(
+      "change-lifecycle.archive-tag",
     );
   });
 
@@ -266,8 +271,8 @@ describe("TC-CLOSE-002 additive adapter extensions and conformance registry", ()
   });
 
   test("the thread-discussion evidence leaves the closed set, capabilities, and projections unchanged", () => {
-    expect([...ADAPTER_OPERATIONS]).toHaveLength(10);
-    expect(GITHUB_ADAPTER_CONTRACT.capabilities.supportedOperations).toHaveLength(10);
+    expect([...ADAPTER_OPERATIONS]).toHaveLength(11);
+    expect(GITHUB_ADAPTER_CONTRACT.capabilities.supportedOperations).toHaveLength(11);
     expect(GITHUB_ADAPTER_CONTRACT.capabilities.declaredGaps).toEqual([]);
     const tenant = JSON.parse(
       readFileSync(join(ROOT, "tests/fixtures/providers/conformance/github/tenant.json"), "utf8"),

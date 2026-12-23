@@ -1431,6 +1431,19 @@ export {
 // GH-438 PH-05: waiver validation and audited gate.run payload helpers.
 // GH-438 PH-05: obligation watchlists, touched paths and owner gates (AC-05, DEC-06).
 export {
+  ARCHIVE_TAG_EXCLUDE_GLOB,
+  ARCHIVE_TAG_PREFIX,
+  type ArchiveLandingFacts,
+  type ArchiveTagRenderInput,
+  archiveOutcomeFromTagResult,
+  archiveOutcomeKindOf,
+  archiveTaggerAt,
+  archiveTagContextOf,
+  archiveTagDateOf,
+  deriveArchiveTagName,
+  isArchiveTag,
+  nextArchiveTagName,
+  renderArchiveTagMessage,
   type AcceptancePathGuardVerdict,
   acquireChangeLock,
   activeHeavyLease,

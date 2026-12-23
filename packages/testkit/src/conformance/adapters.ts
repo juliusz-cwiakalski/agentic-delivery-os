@@ -32,6 +32,14 @@ const requireGitlabAddressing = (tenant: MockTenant): GitlabMockAddressing => {
   return tenant.addressing;
 };
 
+const CONFORMANCE_ARCHIVE_TAG_NAME = "archive/2026-11-18/GH-188";
+const CONFORMANCE_ARCHIVE_TAG_MESSAGE = "Conformance archive tag";
+const CONFORMANCE_ARCHIVE_TAGGER = {
+  name: "Conformance Bot",
+  email: "conformance@example.com",
+  date: "2026-11-18T10:00:00Z",
+} as const;
+
 const requireJiraAddressing = (tenant: MockTenant): JiraMockAddressing => {
   if (tenant.addressing.provider !== "jira") {
     throw new Error(`tenant ${tenant.provider} does not carry jira addressing`);
@@ -109,6 +117,13 @@ export const CONFORMANCE_ADAPTERS: readonly ConformanceAdapterRegistration[] = [
           client.closeMilestone({
             milestone: String(addressing.milestoneNumber ?? 0),
           }),
+        archiveTag: () =>
+          client.archiveTag({
+            tagName: CONFORMANCE_ARCHIVE_TAG_NAME,
+            targetSha: addressing.commitSha,
+            message: CONFORMANCE_ARCHIVE_TAG_MESSAGE,
+            tagger: CONFORMANCE_ARCHIVE_TAGGER,
+          }),
       };
     },
   },
@@ -151,6 +166,13 @@ export const CONFORMANCE_ADAPTERS: readonly ConformanceAdapterRegistration[] = [
             strategy: "squash",
             commitTitle: "chore: conformance landing",
             commitMessage: "Conformance landing projection",
+          }),
+        archiveTag: () =>
+          client.archiveTag({
+            tagName: CONFORMANCE_ARCHIVE_TAG_NAME,
+            targetSha: addressing.commitSha,
+            message: CONFORMANCE_ARCHIVE_TAG_MESSAGE,
+            tagger: CONFORMANCE_ARCHIVE_TAGGER,
           }),
       };
     },

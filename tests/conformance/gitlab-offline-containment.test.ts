@@ -48,7 +48,7 @@ describe("TC-GLB-CONF-006 offline containment and determinism", () => {
 });
 
 describe("TC-GLB-CONF-010 every declared capability exercised offline", () => {
-  test("five supported operations execute and five gaps skip with their exact reasons", async () => {
+  test("six supported operations execute and five gaps skip with their exact reasons", async () => {
     const report = await runOnce("gitlab-capability-exercise");
     const supported = new Set(gitlab.contract.capabilities.supportedOperations);
     const gaps = new Set(gitlab.contract.capabilities.declaredGaps.map((gap) => gap.operation));
@@ -69,7 +69,7 @@ describe("TC-GLB-CONF-010 every declared capability exercised offline", () => {
       }
     }
     expect(report.steps.filter((step) => step.status === "failed")).toEqual([]);
-    expect(supported.size).toBe(5);
+    expect(supported.size).toBe(6);
     expect(gaps.size).toBe(5);
   });
 });

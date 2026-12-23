@@ -509,13 +509,17 @@ describe("TC-02 base and candidate legs record complete fields and go stale", ()
         expect(capsulePayloadViolations("gate.run", payload)).toEqual([]);
       }
 
-      // The capsule parses as whole v4 lines and the fold counts both gate.run
-      // events toward the gate-run input.
+      // The capsule parses as whole lines: the manually seeded opened event keeps
+      // its v4 line while every runtime-appended event is v5, and the fold counts
+      // all four gate.run events toward the gate-run input.
       const parsed = parseCapsuleEventsDomain(readFileSync(facts.eventsFile, "utf8"));
       expect(parsed.ok).toBe(true);
       if (parsed.ok) {
         expect(parsed.events.filter((event) => event.kind === "gate.run")).toHaveLength(4);
-        expect(parsed.events.every((event) => event.schemaId === "delivery.capsule.event.v4")).toBe(
+        const seeded = parsed.events.filter((event) => event.eventKey === "seed-opened");
+        expect(seeded.every((event) => event.schemaId === "delivery.capsule.event.v4")).toBe(true);
+        const appended = parsed.events.filter((event) => event.eventKey !== "seed-opened");
+        expect(appended.every((event) => event.schemaId === "delivery.capsule.event.v5")).toBe(
           true,
         );
       }

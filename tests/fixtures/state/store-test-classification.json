@@ -11,6 +11,10 @@
       "class": "contract"
     },
     {
+      "path": "tests/acceptance/gh-546-archive-landed-change-tag.acceptance.test.ts",
+      "class": "contract"
+    },
+    {
       "path": "tests/acceptance/gh-594-sharded-state-read-once.acceptance.test.ts",
       "class": "file-only",
       "reason": "raw store layout access via writeFileSync; uses raw layout helper archiveSegments; uses raw layout helper ledgerIn; uses raw layout helper shardDirectory; uses raw layout helper tamperChecksumAt"

@@ -5,9 +5,14 @@
  * that the lifecycle-completion change owns.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
+import {
+  ARCHIVE_TAG_EXCLUDE_GLOB,
+  ARCHIVE_TAG_PREFIX,
+  isArchiveTag,
+} from "../../packages/core/src/domain/archive";
 
 setDefaultTimeout(120_000);
 
@@ -370,7 +375,7 @@ const GH337_DOC_REQUIREMENTS: readonly {
 }[] = [
   {
     page: "doc/spec/features/feature-provider-client-seeds.md",
-    required: ["five supported / five gapped"],
+    required: ["six supported / five gapped"],
     stale: [
       "GitLab merged-head reads with writes still gapped",
       "GitLab keeps every write",
@@ -379,7 +384,7 @@ const GH337_DOC_REQUIREMENTS: readonly {
   },
   {
     page: "doc/spec/features/feature-adapter-reference-behavior.md",
-    required: ["five supported / five gapped"],
+    required: ["six supported / five gapped"],
     stale: ["| gitlab | 2 | 8 | adapter-not-implemented |", "keep their delivered postures"],
   },
   {
@@ -397,7 +402,7 @@ const GH337_DOC_REQUIREMENTS: readonly {
   },
   {
     page: "doc/spec/nonfunctional.md",
-    required: ["a declared matrix over the ten closed operations"],
+    required: ["a declared matrix over the eleven closed operations"],
     stale: ["GitLab write gaps and no work-item read"],
   },
   {
@@ -407,12 +412,12 @@ const GH337_DOC_REQUIREMENTS: readonly {
   },
   {
     page: "doc/overview/tech-stack.md",
-    required: ["five supported / five gapped"],
+    required: ["six supported / five gapped"],
     stale: ["supported GitHub/Jira closeout writes", "GitLab write gaps remain"],
   },
   {
     page: "doc/overview/architecture-overview.md",
-    required: ["all ten closed operations"],
+    required: ["all eleven closed operations"],
     stale: ["GitLab retains declared write gaps and no work-item read"],
   },
   {
@@ -668,8 +673,8 @@ const IDENTITY_ROWS: readonly IdentityRow[] = [
     required: [
       "two executables",
       "exactly the declared five-site product-surface inventory, plus the one declared build-side site under `scripts/` registered with its own scan root",
-      "forty-three families",
-      "`message` (forty-first), `evidence` (forty-second) and `doctor` (forty-third and last)",
+      "forty-four families",
+      "`message` (forty-first), `evidence` (forty-second), `doctor` (forty-third) and `archive` (forty-fourth and last)",
       "one shared launcher composition",
       "The invoking bin's declared default working name",
       "`--print-install-path`",
@@ -951,8 +956,8 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "thirty-nine families",
     ],
     required: [
-      "forty-three families",
-      "`message` (forty-first), `evidence` (forty-second) and `doctor` (forty-third and last)",
+      "forty-four families",
+      "`message` (forty-first), `evidence` (forty-second), `doctor` (forty-third) and `archive` (forty-fourth and last)",
       "exactly the declared five-site product-surface inventory, plus the one declared build-side site under `scripts/` registered with its own scan root",
       "install.identity.not-owning",
       "compile-time constant",
@@ -2026,8 +2031,8 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "thirty-nine families",
     ],
     required: [
-      "forty-three families",
-      "`doctor` as the forty-third and last after `message`",
+      "forty-four families",
+      "`archive` as the forty-fourth and last family after `doctor`",
       "The `loop` family is the twenty-ninth prompt-required family, appended after `install`",
       "The `provider` family is the twenty-ninth prompt-required family, appended after `loop`",
       "the twenty-eighth prompt-required family",
@@ -2092,8 +2097,8 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "the twenty-sixth prompt-required `install` family",
     ],
     required: [
-      "forty-three-family prompt-required set",
-      "plus `message`, `evidence` and `doctor` last",
+      "forty-four-family prompt-required set",
+      "plus `message`, `evidence`, `doctor` and `archive` last",
       "the twenty-eighth prompt-required `install` family",
     ],
   },
@@ -2114,9 +2119,9 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "`supervise`, `products`, `clones`, `install`, `loop`, `provider`, `push`, `state`, `decisions`, `contract`, `preflight`, `sync`, `context`, `step`, `workflow` and `review`",
     ],
     required: [
-      "forty-three families",
-      "`supervise`, `products`, `clones`, `install`, `loop`, `provider`, `push`, `state`, `decisions`, `contract`, `preflight`, `sync`, `context`, `step`, `workflow`, `review` and `obligation` — followed by `message` (forty-first), `evidence` (forty-second) and `doctor` (forty-third and last)",
-      "followed by `message` (forty-first), `evidence` (forty-second) and `doctor` (forty-third and last)",
+      "forty-four families",
+      "`supervise`, `products`, `clones`, `install`, `loop`, `provider`, `push`, `state`, `decisions`, `contract`, `preflight`, `sync`, `context`, `step`, `workflow`, `review` and `obligation` — followed by `message` (forty-first), `evidence` (forty-second), `doctor` (forty-third) and `archive` (forty-fourth and last)",
+      "followed by `message` (forty-first), `evidence` (forty-second), `doctor` (forty-third) and `archive` (forty-fourth and last)",
     ],
   },
   {
@@ -6436,7 +6441,7 @@ const GH568_ROWS: readonly Gh568Row[] = [
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
-    required: ["merge.held-landing-budget", "1800", "154", "config.value.invalid"],
+    required: ["merge.held-landing-budget", "1800", "157", "config.value.invalid"],
   },
   {
     page: "doc/spec/features/feature-coordinator-supervision.md",
@@ -11805,7 +11810,7 @@ const GH565_ROWS: readonly Gh565Row[] = [
       "boolean",
       "default false",
       "config.value.invalid",
-      "154",
+      "157",
       "landing branch",
     ],
   },
@@ -14110,6 +14115,479 @@ describe("GH-599 TC-10 the seven specs, the M6 review page and the review help e
       }
     }
     expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * GH-546 — the archive landed change tag: reconciled current-truth pages,
+ * the five added check pages, the m6 message and archive reference pages, the
+ * feature-archive spec, the five-package minor changeset, the archive tag
+ * helper, and the workflow guard that every tag-push trigger excludes
+ * `archive/**`.
+ */
+type Gh546PageRow = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale?: readonly string[];
+};
+
+const GH546_PAGE_ROWS: readonly Gh546PageRow[] = [
+  {
+    page: "doc/spec/features/feature-merge-verify-deploy.md",
+    required: [
+      "## Post-landing archive tag",
+      "archive/<YYYY-MM-DD>/<changeRef>",
+      "archive.tag.v1",
+      "tagSubjectMax` 120",
+      "tagLineMax` 120",
+      "archive.enabled",
+      "archive.sign",
+      "archive.created",
+      "archive retry",
+      "archive backfill",
+      "archive/**",
+      "MERGE_POST_LANDING_STEP_IDS",
+      "SECRET_CONTENT_PATTERNS",
+      "SECRET_FILENAME_PATTERNS",
+      "owner blocker",
+      "branch-deletion",
+      "closeout-ready",
+    ],
+    stale: [
+      "fifteen-field",
+      "the milestone close sit **inside** the `change-lifecycle` flow as its last two steps",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "## The archive configuration branch",
+      "archive.enabled",
+      "archive.sign",
+      "157 configuration keys",
+      "`archive`, and `compaction` branches",
+      "A wrong type or an unknown key under `archive` is refused `config.value.invalid`",
+    ],
+    stale: ["135 configuration keys", "143 configuration keys", "154 configuration keys"],
+  },
+  {
+    page: "doc/spec/features/feature-commit-primitive.md",
+    required: [
+      "Nineteen operation kinds",
+      "32 trailer keys",
+      "archive.tag.v1",
+      "tagSubjectMax",
+      "tagLineMax",
+      "the channel (`commit`, `pr`, `squash` or `tag`)",
+      "landing.*",
+    ],
+    stale: ["Eighteen operation kinds", "21 trailer keys", "18 operation kinds"],
+  },
+  {
+    page: "doc/spec/features/feature-adapter-ports.md",
+    required: [
+      "`ADAPTER_OPERATIONS` | eleven operations",
+      "`archive-tag`",
+      "archiveTag",
+      "LandedRequestDiscoveryPort",
+      "drawn from the closed `ADAPTER_OPERATIONS` set (`read-work-item`",
+    ],
+    stale: ["ten operations", "the ten-operation closed adapter set"],
+  },
+  {
+    page: "doc/spec/features/feature-adapter-conformance.md",
+    required: [
+      "sixteen ordered steps",
+      "eleven closed adapter operations",
+      "thirty-three cells",
+      "archive-tag",
+      "all eleven operations represented",
+      "eleven operations × registered adapters",
+    ],
+    stale: [
+      "fifteen ordered steps",
+      "thirty cells",
+      "all ten operations",
+      "exactly ten operations",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-adapter-reference-behavior.md",
+    required: [
+      "six supported / five gapped",
+      "four supported / seven gapped",
+      "`archive-tag`",
+      "| github | 11 | 0 | none |",
+      "| gitlab | 6 | 5 | plan-restriction |",
+      "| jira | 4 | 7 | provider-unsupported |",
+    ],
+    stale: [
+      "five supported / five gapped",
+      "| gitlab | 2 | 8 | adapter-not-implemented |",
+      "| jira | 3 | 8 | adapter-not-implemented; provider-unsupported |",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-provider-client-seeds.md",
+    required: [
+      "six supported / five gapped",
+      "All eleven closed operations:",
+      "`archive-tag`",
+      "listLandedRequestsSince",
+      "archiveTag",
+      "| GitHub | All eleven closed operations | None. |",
+    ],
+    stale: [
+      "five supported / five gapped",
+      "All ten closed operations:",
+      "All ten closed operations",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-result-contract.md",
+    required: ["BASELINE_ROWS"],
+    stale: ["archive.tag.created", "archive.tag.refused"],
+  },
+  {
+    page: "doc/spec/features/feature-capsule.md",
+    required: [
+      "delivery.capsule.event.v5",
+      "the v1, v2, v3 and v4 envelopes stay readable",
+      "seventeen closed event kinds",
+      "eight closed writer identities",
+      "| `archive.created` | `outcome` | `tagName`, `targetSha`, `layer`, `findingClass`, `path`, `reason`, `commitCount` |",
+      "the `archive` identity appends the `archive.created` archive outcome",
+    ],
+    stale: [
+      "Exactly `delivery.capsule.event.v4`",
+      "the v1, v2 and v3 envelopes stay readable",
+      "One of the sixteen closed event kinds",
+      "One of the seven closed writer identities",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-cli-entrypoint.md",
+    required: [
+      "forty-four families",
+      "`doctor` (forty-third) and `archive` (forty-fourth and last)",
+      "| `archive` | `retry`, `backfill` |",
+      "archive retry <ref>",
+      "archive backfill --since <date or ref> [--apply]",
+      "Prompt-required membership of `archive` as the forty-fourth and last family after `doctor`",
+    ],
+    stale: ["forty-three families", "forty-third and last"],
+  },
+  {
+    page: "doc/spec/features/feature-agents-and-commands.md",
+    required: [
+      "forty-four families",
+      "`obligation`, `message`, `evidence`, `doctor` and `archive`, with `archive` last after `doctor`",
+    ],
+    stale: ["forty-three families", "with `doctor` last"],
+  },
+  {
+    page: "doc/spec/features/feature-install-lifecycle.md",
+    required: [
+      "Prompt-required families: 44",
+      "`doctor` forty-third and `archive` forty-fourth and last",
+      "`message`, `evidence`, `doctor` and `archive`",
+    ],
+    stale: ["Prompt-required families: 43", "forty-three-family", "forty-third and last"],
+  },
+  {
+    page: "doc/spec/features/feature-doctor.md",
+    required: ["forty-third prompt-required family", "the forty-third prompt-required family"],
+    stale: ["forty-third and last"],
+  },
+  {
+    page: "doc/spec/features/feature-autonomous-delivery.md",
+    required: [
+      "mounted in production as the forty-third",
+      "prompt-required family with the complete `DoctorComposition`",
+    ],
+    stale: ["forty-third and last"],
+  },
+  {
+    page: "doc/spec/features/feature-closeout.md",
+    required: ["runtime coverage over the eleven operations"],
+    stale: ["runtime coverage over the ten operations"],
+  },
+  {
+    page: "doc/spec/nonfunctional.md",
+    required: ["a declared matrix over the eleven closed operations"],
+    stale: ["a declared matrix over the ten closed operations"],
+  },
+  {
+    page: "doc/overview/tech-stack.md",
+    required: ["six supported / five gapped", "tracker-role operations"],
+    stale: ["five supported / five gapped"],
+  },
+  {
+    page: "doc/overview/architecture-overview.md",
+    required: [
+      "all eleven closed operations",
+      "six supported operations",
+      "archive tag write",
+      "archive tag naming and landing outcome helpers",
+    ],
+    stale: ["all ten closed operations", "five supported operations"],
+  },
+  {
+    page: "doc/overview/glossary.md",
+    required: [
+      "forty-four families: the forty families through `obligation`",
+      "`archive` (forty-fourth and last)",
+      "| Archive tag |",
+    ],
+    stale: ["forty-three families", "forty-third and last"],
+  },
+  {
+    page: "doc/00-index.md",
+    required: [
+      "the forty-four-family prompt-required set",
+      "[`archive` command reference](planning/oss-tooling/milestones/m6/commands/archive.md)",
+      "[Archive Landed Changes](spec/features/feature-archive.md)",
+      "the `gate.run` verification record and the `archive.created` archive record under capsule schema v5",
+    ],
+    stale: ["the forty-three-family prompt-required set", "under capsule schema v4"],
+  },
+  {
+    page: "doc/planning/oss-tooling/cli-command-registry.md",
+    required: [
+      "| `ados archive` |",
+      "archive retry <ref>",
+      "archive backfill --since <date or ref> [--apply]",
+      "forty-fourth and last prompt-required family after `doctor`",
+      "| `archive` | `retry <ref>`, `backfill --since <date or ref> [--apply]` |",
+    ],
+    stale: ["ten operations"],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    required: [
+      "Tag-triggered workflows, changelog tooling and version tooling exclude the archive namespace (`archive/**`)",
+      "archive/**",
+      "every workflow with a tag-push trigger must exclude `archive/**` or declare no tag trigger",
+    ],
+  },
+  {
+    page: "doc/guides/unified-change-convention-tracker-agnostic-specification.md",
+    required: [
+      "tag-triggered workflows, changelog tooling and version tooling exclude the archive namespace (`archive/**`)",
+      "archive/**",
+      "archive/<YYYY-MM-DD>/<changeRef>",
+    ],
+  },
+  {
+    page: "doc/guides/delivery-modes.md",
+    required: ["forty-third prompt-required family"],
+    stale: ["forty-third and last"],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/doctor.md",
+    required: ["forty-third prompt-required", "family at the production entrypoint"],
+    stale: ["forty-third and last"],
+  },
+];
+
+/** The five added check pages: the omitted family/mode pages plus closeout and tech-stack. */
+const GH546_ADDED_CHECK_PAGES = [
+  "doc/spec/features/feature-agents-and-commands.md",
+  "doc/spec/features/feature-install-lifecycle.md",
+  "doc/spec/features/feature-doctor.md",
+  "doc/spec/features/feature-autonomous-delivery.md",
+  "doc/guides/delivery-modes.md",
+] as const;
+
+const GH546_M6_MESSAGE_PAGE = "doc/planning/oss-tooling/milestones/m6/commands/message.md";
+const GH546_M6_ARCHIVE_PAGE = "doc/planning/oss-tooling/milestones/m6/commands/archive.md";
+const GH546_ARCHIVE_SPEC = "doc/spec/features/feature-archive.md";
+const GH546_CHANGESET = ".changeset/gh-546-archive-landed-change-tag-minor.md";
+
+const gh546PageViolations = (rows: readonly Gh546PageRow[]): string[] => {
+  const failures: string[] = [];
+  for (const row of rows) {
+    if (!existsSync(join(ROOT, row.page))) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const text = read(row.page);
+    for (const phrase of row.required) {
+      if (!text.includes(phrase)) failures.push(`${row.page}: missing required phrase: ${phrase}`);
+    }
+    for (const phrase of row.stale ?? []) {
+      if (text.includes(phrase)) failures.push(`${row.page}: stale phrase present: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+const GH546_WORKFLOW_GLOB = /!archive\/\*\*/u;
+
+/** Tag-push triggers that do not exclude archive/**. */
+const gh546WorkflowTagTriggerViolations = (
+  files: Readonly<Record<string, string>>,
+): readonly string[] => {
+  const failures: string[] = [];
+  for (const [name, text] of Object.entries(files)) {
+    let doc: unknown;
+    try {
+      doc = parseYaml(text);
+    } catch {
+      continue;
+    }
+    if (doc === null || typeof doc !== "object" || Array.isArray(doc)) continue;
+    const record = doc as Record<string, unknown>;
+    const on = record.on ?? record.true;
+    if (on === null || typeof on !== "object" || Array.isArray(on)) continue;
+    const push = (on as Record<string, unknown>).push;
+    if (push === null || typeof push !== "object" || Array.isArray(push)) continue;
+    const tags = (push as Record<string, unknown>).tags;
+    if (tags === undefined) continue;
+    const entries = (Array.isArray(tags) ? tags : [tags]).map((entry) => String(entry));
+    if (!entries.some((entry) => GH546_WORKFLOW_GLOB.test(entry))) {
+      failures.push(`${name}: tag-push trigger does not exclude archive/**`);
+    }
+  }
+  return failures;
+};
+
+const gh546LiveWorkflows = (): Record<string, string> => {
+  const dir = join(ROOT, ".github/workflows");
+  const files: Record<string, string> = {};
+  if (!existsSync(dir)) return files;
+  for (const name of readdirSync(dir).sort()) {
+    if (!/(\.ya?ml)$/u.test(name)) continue;
+    files[name] = readFileSync(join(dir, name), "utf8");
+  }
+  return files;
+};
+
+describe("GH-546 the archive landed change tag current truth, guide exclusion and changeset", () => {
+  test("the reconciled specs, guides, glossary, index and registry state the archive truth without stale counts", () => {
+    expect(gh546PageViolations(GH546_PAGE_ROWS)).toEqual([]);
+  });
+
+  test("the five added check pages exist and carry their family-count truth", () => {
+    const failures: string[] = [];
+    for (const page of GH546_ADDED_CHECK_PAGES) {
+      if (!existsSync(join(ROOT, page))) failures.push(`${page}: missing added check page`);
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the m6 message page states nineteen operations, the tag channel, its refusal and the 120 caps", () => {
+    const text = read(GH546_M6_MESSAGE_PAGE);
+    expect(
+      gh546PageViolations([
+        {
+          page: GH546_M6_MESSAGE_PAGE,
+          required: [
+            "nineteen operation kinds",
+            "`decision.recorded` and `archive.tag`",
+            "`--channel commit|pr|squash|tag`",
+            "names `commit, pr, squash or tag`",
+            "`tagSubjectMax` 120 and `tagLineMax` 120",
+            "`archive.tag.v1`",
+            "Archive of <changeRef>",
+            "Steps: <stepId> <sha>",
+          ],
+          stale: ["Eighteen operation kinds", "eighteen operation kinds"],
+        },
+      ]),
+    ).toEqual([]);
+    expect(text).toContain("archive.tag");
+  });
+
+  test("feature-archive and the m6 archive reference page state the archive surface", () => {
+    expect(existsSync(join(ROOT, GH546_ARCHIVE_SPEC))).toBe(true);
+    expect(existsSync(join(ROOT, GH546_M6_ARCHIVE_PAGE))).toBe(true);
+    expect(
+      gh546PageViolations([
+        {
+          page: GH546_ARCHIVE_SPEC,
+          required: [
+            "## Tag naming",
+            "archive/<YYYY-MM-DD>/<changeRef>",
+            "archive.tag.v1",
+            "tagSubjectMax",
+            "tagLineMax",
+            "archive.enabled",
+            "archive.sign",
+            "archive-tag",
+            "archive.created",
+            "delivery.capsule.event.v5",
+            "archive retry",
+            "archive backfill",
+            "archive/**",
+          ],
+        },
+        {
+          page: GH546_M6_ARCHIVE_PAGE,
+          required: [
+            "jaiship archive retry <ref> [--json]",
+            "jaiship archive backfill --since <date or ref> [--apply] [--json]",
+            "`--apply`",
+            "dry-run",
+            "archive.tag.v1",
+            "without moving an existing tag",
+            "archive/**",
+            "ten pages of 100",
+          ],
+        },
+      ]),
+    ).toEqual([]);
+  });
+
+  test("the changeset declares exactly the five packages at minor with testkit absent and a non-empty body", () => {
+    expect(existsSync(join(ROOT, GH546_CHANGESET))).toBe(true);
+    const raw = read(GH546_CHANGESET);
+    const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/u.exec(raw);
+    expect(match).not.toBeNull();
+    const frontmatter = parseYaml(match?.[1] ?? "") as Record<string, string>;
+    const packages = Object.keys(frontmatter).sort();
+    expect(packages).toEqual([
+      "@delivery-os/adapters",
+      "@delivery-os/cli",
+      "@delivery-os/core",
+      "@delivery-os/mcp",
+      "@delivery-os/opencode",
+    ]);
+    for (const name of packages) expect(frontmatter[name]).toBe("minor");
+    expect(raw).not.toContain("@delivery-os/testkit");
+    expect((match?.[2] ?? "").trim().length).toBeGreaterThan(20);
+  });
+
+  test("the archive tag helper recognizes archive tags and exports the archive/** exclusion glob", () => {
+    expect(ARCHIVE_TAG_PREFIX).toBe("archive/");
+    expect(ARCHIVE_TAG_EXCLUDE_GLOB).toBe("archive/**");
+    expect(isArchiveTag("archive/2026-11-18/GH-293")).toBe(true);
+    expect(isArchiveTag("archive/2026-11-18/GH-293-2")).toBe(true);
+    expect(isArchiveTag("archive/2026-11-18/GH-293-3")).toBe(true);
+    expect(isArchiveTag("refs/tags/archive/2026-11-18/GH-293")).toBe(true);
+    expect(isArchiveTag("v1.2.3")).toBe(false);
+    expect(isArchiveTag("release/archive/2026-11-18/GH-293")).toBe(false);
+  });
+
+  test("the workflow guard rejects any tag-push trigger that does not exclude archive/**", () => {
+    const live = gh546LiveWorkflows();
+    expect(Object.keys(live).length).toBeGreaterThan(0);
+    expect(gh546WorkflowTagTriggerViolations(live)).toEqual([]);
+
+    const excluded = `name: X\non:\n  push:\n    tags:\n      - "v*"\n      - "!archive/**"\n`;
+    expect(gh546WorkflowTagTriggerViolations({ "x.yml": excluded })).toEqual([]);
+    const noTagTrigger = `name: Y\non:\n  push:\n    branches: [main]\n`;
+    expect(gh546WorkflowTagTriggerViolations({ "y.yml": noTagTrigger })).toEqual([]);
+    const missingExclusion = `name: Z\non:\n  push:\n    tags: ["v*"]\n`;
+    expect(gh546WorkflowTagTriggerViolations({ "z.yml": missingExclusion })).toEqual([
+      "z.yml: tag-push trigger does not exclude archive/**",
+    ]);
+    const onlyArchive = `name: W\non:\n  push:\n    tags:\n      - "archive/**"\n`;
+    expect(gh546WorkflowTagTriggerViolations({ "w.yml": onlyArchive })).toEqual([
+      "w.yml: tag-push trigger does not exclude archive/**",
+    ]);
+    const withLive = gh546WorkflowTagTriggerViolations({ ...live, "z.yml": missingExclusion });
+    expect(withLive).toContain("z.yml: tag-push trigger does not exclude archive/**");
   });
 });
 

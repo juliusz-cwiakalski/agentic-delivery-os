@@ -9,6 +9,7 @@
  * existing record kind, read, or schema version is touched.
  */
 import {
+  ARCHIVE_OUTCOME_KINDS,
   CI_FAILURE_CLASSES,
   CI_FAILURE_CLASSIFIER_BASES,
   LANDING_ACTIONS,
@@ -199,7 +200,18 @@ const TRANSACTION_KEYS = [
   "refresh",
   "waiverRefs",
   "postLanding",
+  "archive",
   "recordedAt",
+] as const;
+const ARCHIVE_OUTCOME_KEYS = [
+  "outcome",
+  "tagName",
+  "targetSha",
+  "layer",
+  "findingClass",
+  "path",
+  "reason",
+  "commitCount",
 ] as const;
 const LANDING_KEYS = ["shaOnBase", "requestState"] as const;
 const REFRESH_KEYS = ["attempts", "outcome"] as const;
@@ -354,6 +366,25 @@ const isPostLanding = (value: unknown): boolean =>
   (MERGE_POST_LANDING_STEP_IDS as readonly string[]).includes(value.id) &&
   isPostLandingStatus(value.status);
 
+const isArchiveOutcome = (value: unknown): boolean => {
+  if (!isRecord(value) || !hasOnlyKeys(value, ARCHIVE_OUTCOME_KEYS)) return false;
+  if (typeof value.outcome !== "string") return false;
+  if (!(ARCHIVE_OUTCOME_KINDS as readonly string[]).includes(value.outcome)) return false;
+  if (value.tagName !== undefined && typeof value.tagName !== "string") return false;
+  if (value.targetSha !== undefined && typeof value.targetSha !== "string") return false;
+  if (value.layer !== undefined && typeof value.layer !== "string") return false;
+  if (value.findingClass !== undefined && typeof value.findingClass !== "string") return false;
+  if (value.path !== undefined && typeof value.path !== "string") return false;
+  if (value.reason !== undefined && typeof value.reason !== "string") return false;
+  if (
+    value.commitCount !== undefined &&
+    (typeof value.commitCount !== "number" ||
+      !Number.isInteger(value.commitCount) ||
+      value.commitCount < 0)
+  )
+    return false;
+  return true;
+};
 const isLandingDecisionVerdict = (value: unknown): boolean => {
   if (!isRecord(value) || !hasOnlyKeys(value, LANDING_VERDICT_KEYS)) return false;
   if (!hasEveryKey(value, LANDING_VERDICT_KEYS)) return false;
@@ -451,6 +482,7 @@ const isTransaction = (value: unknown): value is MergeTransactionRecord => {
   if (!isRefresh(value.refresh)) return false;
   if (!stringList(value.waiverRefs)) return false;
   if (!Array.isArray(value.postLanding) || !value.postLanding.every(isPostLanding)) return false;
+  if (value.archive !== undefined && !isArchiveOutcome(value.archive)) return false;
   return isNonEmptyString(value.recordedAt);
 };
 

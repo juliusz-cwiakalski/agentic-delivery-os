@@ -1,4 +1,8 @@
-/** In-process CLI harness for the closeout command (test-plan §4.1 item 6). */
+/**
+ * In-process CLI harness for the closeout command (test-plan §4.1 item 6).
+ * GH-546 leaves this harness shape unchanged: the archive tag lands before
+ * closeout-ready and its outcome rides the merge report, not the closeout CLI.
+ */
 
 import { createCloseoutCommandDefinition } from "../../../packages/cli/src/commands/closeout";
 import {

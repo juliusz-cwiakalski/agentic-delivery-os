@@ -93,6 +93,8 @@ const pageFor = (command: string): string => {
   if (command === "message") return `${M6_PAGE_ROOT}/message.md`;
   // GH-438: the evidence vault family documents itself in the M6 root.
   if (command === "evidence") return `${M6_PAGE_ROOT}/evidence.md`;
+  // GH-546: the archive recovery family documents itself in the M6 root.
+  if (command === "archive") return `${M6_PAGE_ROOT}/archive.md`;
   return `${PAGE_ROOT}/${command}.md`;
 };
 

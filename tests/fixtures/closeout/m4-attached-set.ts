@@ -4,6 +4,8 @@
  * Synthetic and offline: M4 has the change's own ticket done and at least one
  * other attached ticket still open, so the verified outcome is attachment plus
  * a recorded exit-review verdict and never a closed record (AC-F4-7, DEC-8).
+ * GH-546 leaves this MilestoneRecord fixture unchanged; archive-tag adds no
+ * milestone field.
  */
 import type { MilestoneRecord } from "../../../packages/core/src/contracts/index";
 import {

@@ -7,12 +7,16 @@
  * merged truth.
  */
 import { describe, expect, test } from "bun:test";
-import type { ExternalSystemInstance } from "../../../packages/core/src/contracts/index";
+import {
+  ADAPTER_OPERATIONS,
+  type ExternalSystemInstance,
+} from "../../../packages/core/src/contracts/index";
 import { createEnvironmentCredentialPort } from "../../../packages/adapters/src/credentials/index";
 import {
   createGitLabClient,
   type GitLabClient,
 } from "../../../packages/adapters/src/gitlab/client";
+import { GITLAB_ADAPTER_CONTRACT } from "../../../packages/adapters/src/gitlab/capabilities";
 import { fixtureBrand } from "../../fixtures/credentials/cases";
 import {
   createFixtureTransport,
@@ -78,6 +82,17 @@ const clientWith = (
 
 const bodyOf = (value: unknown): Record<string, unknown> =>
   JSON.parse(String(value)) as Record<string, unknown>;
+
+describe("GH-546 the archive-tag operation is appended and GitLab supports it", () => {
+  test("archive-tag is the eleventh closed operation and GitLab declares it supported", () => {
+    expect([...ADAPTER_OPERATIONS]).toHaveLength(11);
+    expect(ADAPTER_OPERATIONS[10]).toBe("archive-tag");
+    expect(GITLAB_ADAPTER_CONTRACT.capabilities.supportedOperations).toContain("archive-tag");
+    expect(GITLAB_ADAPTER_CONTRACT.capabilities.declaredGaps).not.toContainEqual(
+      expect.objectContaining({ operation: "archive-tag" }),
+    );
+  });
+});
 
 describe("TC-GLB-LAND-001 the crafted title is the squash subject and the message its body", () => {
   test("one field carries title + separator + message, both unmodified", async () => {
