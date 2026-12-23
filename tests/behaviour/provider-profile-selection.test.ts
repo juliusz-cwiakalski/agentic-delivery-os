@@ -8,8 +8,10 @@ import { join } from "node:path";
 import { createResolvedProviderProbe } from "../../packages/cli/src/edge";
 import type {
   ProviderDescriptor,
+  ProviderProfileConfiguration,
   ProviderWatchTarget,
 } from "../../packages/core/src/contracts/index";
+import { resolveBinding } from "../../packages/core/src/domain/index";
 import {
   createProviderFactsProbe,
   familyDiversityAllowed,
@@ -803,6 +805,121 @@ describe("GH-377 TC-PROFILE-094 the seat gate is not widened", () => {
 });
 
 /* ------------------------------ GH-382 eligibility ------------------------------ */
+
+describe("GH-599 TC-02 round-start reviewer seat resolution through additive contract fields", () => {
+  const reviewerChain = (): ProviderProfileConfiguration => ({
+    tiers: { regular: { name: "regular" }, fallback: { name: "fallback" } },
+    profiles: {
+      primary: profile({
+        name: "primary",
+        tier: "regular",
+        providers: ["a"],
+        seats: { reviewer: seat("parked/parked-model", "judgment", "text-only") },
+      }),
+      secondary: profile({
+        name: "secondary",
+        tier: "fallback",
+        providers: ["b"],
+        seats: { reviewer: seat("b/secondary-model", "judgment", "text-only") },
+      }),
+    },
+    preferenceChain: { base: "primary", fallbacks: ["secondary"], order: ["primary", "secondary"] },
+  });
+
+  test("a recorded-unavailable reviewer seat substitutes from the first valid later profile", () => {
+    const profiles = reviewerChain();
+    const result = selectProfile(
+      {
+        profiles,
+        probe: parkedProbe("park"),
+        nowMs: NOW,
+        agent: "reviewer",
+      },
+      { reviewerSeat: { role: "reviewer" } },
+    );
+    if (!result.ok) throw new Error("selection failed");
+    expect(result.decision.profile).toBe("primary");
+    expect(result.decision.seatModels.reviewer).toBe("b/secondary-model");
+    expect(result.decision.reviewerSeatResolution).toEqual({
+      seat: "reviewer",
+      role: "reviewer",
+      provider: "b",
+      model: "secondary-model",
+      profile: "secondary",
+      substituted: true,
+      replacedSeat: {
+        profile: "primary",
+        seat: "reviewer",
+        provider: "parked",
+        model: "parked-model",
+      },
+    });
+    const primary = profiles.profiles.primary;
+    if (primary === undefined) throw new Error("primary profile missing");
+    const binding = resolveBinding(
+      { seats: primary.seats, agentOverrides: primary.agentOverrides },
+      result.decision,
+      "reviewer",
+    );
+    expect(binding.outcome).toBe("binding");
+    if (binding.outcome !== "binding") return;
+    expect(binding.binding.resolvedModel).toBe("b/secondary-model");
+    expect(binding.binding.reviewerSeatResolution).toEqual(result.decision.reviewerSeatResolution);
+  });
+
+  test("the no-unavailability control keeps the selected profile, substituted false and no replacedSeat", () => {
+    const profiles = reviewerChain();
+    const result = selectProfile(
+      {
+        profiles,
+        probe: parkedProbe("none"),
+        nowMs: NOW,
+        agent: "reviewer",
+      },
+      { reviewerSeat: { role: "reviewer" } },
+    );
+    if (!result.ok) throw new Error("selection failed");
+    expect(result.decision.profile).toBe("primary");
+    expect(result.decision.seatModels.reviewer).toBe("parked/parked-model");
+    const resolution = result.decision.reviewerSeatResolution;
+    expect(resolution).toEqual({
+      seat: "reviewer",
+      role: "reviewer",
+      provider: "parked",
+      model: "parked-model",
+      profile: "primary",
+      substituted: false,
+    });
+    expect(resolution?.replacedSeat).toBeUndefined();
+    const primary = profiles.profiles.primary;
+    if (primary === undefined) throw new Error("primary profile missing");
+    const binding = resolveBinding(
+      { seats: primary.seats, agentOverrides: primary.agentOverrides },
+      result.decision,
+      "reviewer",
+    );
+    expect(binding.outcome).toBe("binding");
+    if (binding.outcome !== "binding") return;
+    expect(binding.binding.reviewerSeatResolution?.substituted).toBe(false);
+    expect(binding.binding.reviewerSeatResolution?.replacedSeat).toBeUndefined();
+  });
+
+  test("selection order and seat policy stay unchanged without the reviewer option", () => {
+    const result = selectProfile({
+      profiles: reviewerChain(),
+      probe: createProviderFactsProbe({ a: available(), b: available() }),
+      nowMs: NOW,
+      agent: "reviewer",
+    });
+    if (!result.ok) throw new Error("selection failed");
+    expect(result.decision.profile).toBe("primary");
+    expect(result.decision.reviewerSeatResolution).toBeUndefined();
+    expect(result.decision.eligibility.map((entry) => entry.verdict)).toEqual([
+      "eligible",
+      "shadowed",
+    ]);
+  });
+});
 
 describe("GH-382 TC-WDAY-037 a peak park still gates eligibility; no day branch entered it", () => {
   test("a weekday peak park makes the two-provider profile ineligible and the narrow one selected", () => {

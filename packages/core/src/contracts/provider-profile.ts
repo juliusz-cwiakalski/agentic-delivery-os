@@ -351,6 +351,29 @@ export type ProfileProbePort = {
   readonly probe: (providerName: string) => ProfileProviderAvailability;
 };
 
+/** The selected base profile's reviewer seat identity a substitution replaced (GH-599). */
+export type ReviewReplacedSeat = {
+  readonly profile: string;
+  readonly seat: string;
+  readonly provider: string;
+  readonly model: string;
+};
+
+/**
+ * The additive optional reviewer seat-resolution record (GH-599): the seat that
+ * resolved at round start, the actual role the round runs as, the supplying
+ * profile and the selected-profile seat identity it replaced when substituted.
+ */
+export type ReviewerSeatResolution = {
+  readonly seat: string;
+  readonly role: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly profile: string;
+  readonly substituted: boolean;
+  readonly replacedSeat?: ReviewReplacedSeat;
+};
+
 /** The combined selection result (DM-8, Appendix C). */
 export type ProfileSelectionDecision = {
   readonly profile: string;
@@ -361,6 +384,8 @@ export type ProfileSelectionDecision = {
   readonly envRecord?: EnvRecord;
   readonly events: readonly ProfileEvent[];
   readonly seatModels: Readonly<Record<string, string>>;
+  /** Additive optional reviewer seat resolution carried when requested (GH-599). */
+  readonly reviewerSeatResolution?: ReviewerSeatResolution;
 };
 
 /** The selection outcome: selected, or a classified fail-closed refusal. */

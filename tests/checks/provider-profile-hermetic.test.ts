@@ -318,13 +318,13 @@ describe("GH-377 TC-PROFILE-087 one fold read and memoized probes over one hundr
     expect(probeCalls - before).toBe(100);
   });
 
-  test("the construction census finds one factory at exactly three call sites", () => {
+  test("the construction census finds one factory at exactly four call sites", () => {
     const edge = read("packages/cli/src/edge.ts");
     const production = read("packages/cli/src/production.ts");
     const calls = (text: string): number =>
       (text.match(/createResolvedProviderProbe\(/g) ?? []).length;
     // The definition is `createResolvedProviderProbe = (` and does not match.
-    expect(calls(edge) + calls(production)).toBe(3);
+    expect(calls(edge) + calls(production)).toBe(4);
   });
 });
 

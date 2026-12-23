@@ -27,9 +27,17 @@ jaiship review finding resolve <ref> <RFIND-nn> --by <role> (--step <PH-nn-Snn> 
 jaiship review finding accept <ref> <RFIND-nn> --by <pm|ceo> --reason <text> --expires <YYYY-MM-DD>
 jaiship review finding withdraw <ref> <RFIND-nn> --by <role>
 jaiship review finding list <ref>
+jaiship review round-start <ref> --round <n> [--role <role>]
+jaiship review launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]
 jaiship review rounds allowed <ref> --reader <pre-code-reader|reviewer> --round <n> [--allow --reason <text>] [--goal-changed]
 jaiship review verdict <ref> --reader <pre-code-reader|reviewer> --round <n> --verdict <pass|fail>
 ```
+
+The `round-start` and `launch-refused` flags are `--round <n>`, `--role <role>`
+(the role the round runs as; defaults to `reviewer`), `--provider <name>` (the
+provider whose role launch was refused), `--failure-class <quota|availability>`
+(the observed launch refusal class) and `--wait-seconds <n>` (how long to park
+the provider before the next resolution, a positive integer).
 
 The global `--json`, `--verbose` and `--pretty` flags are accepted. No verb reads
 stdin and none prompts.
@@ -96,6 +104,68 @@ third round also needs the goal or a decision to have changed (`--goal-changed`)
 ceiling raise for one change. A reader requests the answer before any round after
 the first, so no round starts on an assumption; the answer carries its refusal in
 its reason and the request that asks again.
+
+## Round start and reviewer seat resolution
+
+`jaiship review round-start <ref> --round <n> [--role <role>]` resolves the
+reviewer seat at round start through the delivered preference chain and the
+recorded-unavailability probe before the PM delegates `@reviewer`. `--role`
+defaults to `reviewer` and records the actual role the round runs as. The
+resolution is pure local policy: the first eligible profile wins, a
+recorded-unavailable reviewer seat is taken from the first valid later profile
+in chain order, and no live quota fetch, watch transport call, credential read
+or state write occurs.
+
+The answer carries the resolved seat record and the resolved model the PM
+passes to the reviewer subagent launch, writes and commits the change-local
+round-start receipt `code-review/round-start-<n>.yaml` carrying the
+`review_seat` mapping, and names the receipt path and next verdict command. The
+`review_seat` mapping has exact keys `seat`, `role`, `provider`, `model`,
+`profile`, `substituted` and optional `replacedSeat` (`{profile, seat,
+provider, model}`): `profile` is the supplying profile whose seat supplied the
+resolved model, `substituted` is true when a later profile supplied the seat or
+the role is not `reviewer`, and `replacedSeat` is present when substituted
+carrying the selected base profile's reviewer seat identity.
+
+When no later profile supplies a recorded-available seat, the command refuses
+`provider.profile.unavailable` at exit `2` naming the seat and the provider,
+writes no round-start receipt and invokes no launch or record port. The lane
+then waits and no other role or general-purpose agent is launched as reviewer.
+
+## Launch refusal recording
+
+`jaiship review launch-refused <ref> --round <n> --provider <name>
+--failure-class <quota|availability> [--wait-seconds <n>]` classifies a reported
+quota or availability role-launch refusal as one active provider park over the
+existing closed causes (`quota-exhausted` for `quota` and `provider-outage` for
+`availability`) and the bounded existing `PARK_EVIDENCE_FIELDS` (`providerName`,
+`conditionKinds`, `waitSeconds`, `failureClass`). `--wait-seconds` is a positive
+integer and defaults to the delivered provider-quota park default. The park is
+persisted through the state fence so the next `review round-start` reads
+recorded unavailability and substitutes from the first valid later profile. No
+new park cause, evidence field, state record kind or live quota, watch or
+credential call is added.
+
+## Round records and substituted reporting
+
+`jaiship review verdict <ref> --reader <pre-code-reader|reviewer> --round <n>
+--verdict <pass|fail>` reads the change-local round-start receipt when one
+exists, merges its additive optional `review_seat` mapping into the round
+artifact `code-review/review-iter-<n>.yaml` preserving existing keys, and
+commits the artifact with its `review.verdict` event. The verdict output adds a
+seat line naming role, seat, provider, model, profile, substituted and
+replacedSeat, and reports `reviewSeatClassification` with the substituted,
+independent and nonIndependent flags. Legacy review records without a receipt
+or block read and render unchanged; `review.verdict` payload keys, event
+identity, capsule schema and finding lifecycle stay unchanged. The round-start
+receipt is a plain change-local file, not a capsule event or a state record.
+
+A round whose recorded role or seat is not the reviewer seat is a
+non-independent substitution; a reviewer-seat substitution from a later profile
+is substituted and still independent. `verify change`, `closeout`, `status` and
+`brief change` report substituted and non-independent rounds additively, naming
+the role/seat that ran, the supplying profile and the `replacedSeat` identity,
+while legacy changes without seat records are unchanged.
 
 ## Mutation
 

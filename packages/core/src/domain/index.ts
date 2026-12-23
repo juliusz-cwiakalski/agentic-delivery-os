@@ -1815,6 +1815,7 @@ export {
   buildFindingTransition,
   buildReviewVerdict,
   buildVerdictClosures,
+  classifyReviewSeatRound,
   FINDING_OPEN_STATUSES,
   type FindingRaiseInput,
   type FindingTransitionInput,
@@ -1827,8 +1828,12 @@ export {
   isMechanicalRaiser,
   isReviewFindingId,
   nextFindingId,
+  parseReviewSeatRecord,
   type ReviewEventBuild,
   type ReviewEventRequest,
+  type ReviewSeatRecord,
+  type ReviewSeatReplacedIdentity,
+  type ReviewSeatRoundClassification,
 } from "./finding-lifecycle.js";
 export {
   draftHandover,

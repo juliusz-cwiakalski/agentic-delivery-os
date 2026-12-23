@@ -837,3 +837,155 @@ describe("GH-597 the gate-battery starter rule and phrase-based anchors", () => 
     }
   });
 });
+
+/** GH-599 PH-03 TC-04 — reviewer seat resolution rules and the review_seat schema. */
+describe("GH-599 PH-03 TC-04 reviewer seat resolution rules in the pm and reviewer definitions", () => {
+  const GENERATED_HEADER = "# GENERATED FILE — DO NOT EDIT DIRECTLY.";
+  const MODEL_PROVIDER_LITERAL = /\b(?:zai-coding-plan|deepseek|openai|anthropic|gemini)\//u;
+  const MODEL_ID_LITERAL =
+    /\b(?:claude-(?:opus|sonnet|haiku|[0-9])|gemini-[0-9]|gpt-[0-9]|glm-[0-9]|deepseek-[a-z0-9])/u;
+  const ROUND_START_RULE =
+    "Before delegating each review round, invoke `jaiship review round-start <ref> --round <n> --role reviewer` and pass the returned resolved model to the `@reviewer` subagent launch.";
+  const LAUNCH_REFUSED_RULE =
+    "When a launch is refused on a quota or availability error, invoke `jaiship review launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]`.";
+  const UNAVAILABLE_RULE =
+    "A `provider.profile.unavailable` refusal at exit 2 naming the seat and provider means the lane waits and never launches another role or general-purpose agent as reviewer.";
+  const SUBSTITUTION_RULE =
+    "Report a round run by any role other than the reviewer seat as a substitution that does not satisfy independent review.";
+  const VERDICT_PRODUCER_RULE =
+    "`jaiship review verdict` records or merges the optional `review_seat` block from the round-start receipt `code-review/round-start-<n>.yaml` rather than the reviewer inventing it.";
+  const RULES = [ROUND_START_RULE, LAUNCH_REFUSED_RULE, UNAVAILABLE_RULE, SUBSTITUTION_RULE];
+
+  const pmSource = read(".opencode/agents/pm.md");
+  const reviewerSource = read(".opencode/agents/reviewer.md");
+  const pmGenerated = read(".ados-claude/agents/pm.md");
+  const reviewerGenerated = read(".ados-claude/agents/reviewer.md");
+  const DEFINITIONS = [
+    { path: ".opencode/agents/pm.md", text: pmSource, role: "pm" as const },
+    { path: ".opencode/agents/reviewer.md", text: reviewerSource, role: "reviewer" as const },
+    { path: ".ados-claude/agents/pm.md", text: pmGenerated, role: "pm" as const },
+    { path: ".ados-claude/agents/reviewer.md", text: reviewerGenerated, role: "reviewer" as const },
+  ] as const;
+
+  const tagText = (text: string, tag: string): string => {
+    const match = text.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, "u"));
+    if (!match?.[1]) throw new Error(`missing <${tag}> section`);
+    return flat(match[1]);
+  };
+
+  const stepSevenText = (text: string): string => {
+    const match = text.match(/<step id="7">([\s\S]*?)<\/step>/u);
+    if (!match?.[1]) throw new Error("missing PM definition step 7");
+    return flat(match[1]);
+  };
+
+  const reviewSeatBlock = (text: string): string => {
+    const schema = text.match(/<review_yaml_schema>([\s\S]*?)<\/review_yaml_schema>/u)?.[1];
+    if (!schema) throw new Error("missing <review_yaml_schema> section");
+    const match = schema.match(/\n(review_seat:[^\n]*\n[\s\S]*?)\npublication:/u);
+    if (!match?.[1]) throw new Error("missing review_seat block");
+    return match[1];
+  };
+
+  test("TC-04 the definitions state the round-start, launch-refused, refusal, lane-wait and substitution rules", () => {
+    for (const { path, text, role } of DEFINITIONS) {
+      const body = role === "pm" ? stepSevenText(text) : tagText(text, "second_seat");
+      for (const rule of RULES) {
+        expect(body, `${path} ${rule}`).toContain(flat(rule));
+      }
+    }
+    for (const [path, text] of [
+      [".opencode/agents/reviewer.md", reviewerSource],
+      [".ados-claude/agents/reviewer.md", reviewerGenerated],
+    ] as const) {
+      expect(tagText(text, "second_seat"), path).toContain(flat(VERDICT_PRODUCER_RULE));
+    }
+  });
+
+  test("TC-04 generated counterparts carry the GENERATED FILE header and the source-of-truth line", () => {
+    for (const [path, text, source] of [
+      [".ados-claude/agents/pm.md", pmGenerated, ".opencode/agents/pm.md"],
+      [".ados-claude/agents/reviewer.md", reviewerGenerated, ".opencode/agents/reviewer.md"],
+    ] as const) {
+      expect(text, path).toContain(GENERATED_HEADER);
+      expect(text, path).toContain(`# Source of truth: ${source}`);
+    }
+  });
+
+  test("TC-04 the reviewer review_yaml_schema declares optional review_seat with exact keys and names verdict as producer", () => {
+    const expectedTop = [
+      "seat",
+      "role",
+      "provider",
+      "model",
+      "profile",
+      "substituted",
+      "replacedSeat",
+    ];
+    const expectedReplaced = ["profile", "seat", "provider", "model"];
+    for (const [path, text] of [
+      [".opencode/agents/reviewer.md", reviewerSource],
+      [".ados-claude/agents/reviewer.md", reviewerGenerated],
+    ] as const) {
+      const block = reviewSeatBlock(text);
+      const header = block.split("\n")[0] ?? "";
+      expect(header, path).toContain("optional");
+      expect(block, path).toContain(
+        "`jaiship review verdict` records/merges this block from the round-start receipt",
+      );
+      expect(block, path).toContain("rather than the reviewer inventing it");
+      const lines = block.split("\n").slice(1);
+      const topLevel = lines
+        .filter((line) => /^ {2}[A-Za-z]+:/u.test(line))
+        .map((line) => line.trim().split(":")[0]);
+      expect(topLevel, path).toEqual(expectedTop);
+      const replacedAt = lines.findIndex((line) => /^ {2}replacedSeat:/u.test(line));
+      expect(replacedAt, path).toBeGreaterThanOrEqual(0);
+      const nested = lines
+        .slice(replacedAt + 1)
+        .filter((line) => /^ {4}[A-Za-z]+:/u.test(line))
+        .map((line) => line.trim().split(":")[0]);
+      expect(nested, path).toEqual(expectedReplaced);
+      expect(block, path).toContain("seat: <seat-name>");
+      expect(block, path).toContain("role: reviewer");
+      expect(block, path).toContain("provider: <provider>");
+      expect(block, path).toContain("model: <model>");
+      expect(block, path).toContain("profile: <profile-name>");
+      expect(block, path).toContain("substituted: false");
+    }
+    expect(reviewSeatBlock(reviewerGenerated)).toBe(reviewSeatBlock(reviewerSource));
+  });
+
+  test("TC-04 no definition carries a model literal and the existing second-seat text is preserved", () => {
+    for (const { path, text } of DEFINITIONS) {
+      expect(text, path).not.toMatch(MODEL_PROVIDER_LITERAL);
+      expect(text, path).not.toMatch(MODEL_ID_LITERAL);
+    }
+    // Non-vacuity: a planted model literal is reported by both classes.
+    expect("zai-coding-plan/glm-9.9").toMatch(MODEL_PROVIDER_LITERAL);
+    expect("claude-opus-5").toMatch(MODEL_ID_LITERAL);
+    for (const [path, text] of [
+      [".opencode/agents/reviewer.md", reviewerSource],
+      [".ados-claude/agents/reviewer.md", reviewerGenerated],
+    ] as const) {
+      const secondSeat = tagText(text, "second_seat");
+      expect(secondSeat, path).toContain(
+        "A second seat joins round 1 only for a change whose flags include `security`; no other flag adds one, and no round after the first does.",
+      );
+      expect(secondSeat, path).toContain("resolved model value is equal");
+      expect(secondSeat, path).toContain(
+        "a second seat whose resolved model equals the first seat's is refused, naming the seat rows in the profile configuration.",
+      );
+    }
+    for (const [path, text] of [
+      [".opencode/agents/pm.md", pmSource],
+      [".ados-claude/agents/pm.md", pmGenerated],
+    ] as const) {
+      const stepSeven = stepSevenText(text);
+      expect(stepSeven, path).toContain(
+        "Dispatch the second reviewer seat only when the change carries `security`, only in round 1",
+      );
+      expect(stepSeven, path).toContain("naming the seat rows in the profile configuration");
+    }
+  });
+});

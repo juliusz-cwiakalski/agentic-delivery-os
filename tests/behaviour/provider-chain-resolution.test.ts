@@ -8,17 +8,36 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parse } from "yaml";
+import { parse, parseDocument } from "yaml";
+import {
+  createReviewCommandDefinition,
+  type ReviewCommandRuntime,
+  type ReviewSeatResolutionOutcome,
+  type ReviewSeatResolveInput,
+} from "../../packages/cli/src/commands/review";
+import { createResolvedProviderProbe } from "../../packages/cli/src/edge";
 import type { ConfigValue } from "../../packages/core/src/contracts/config";
-import { PARK_CAUSES, PROVIDER_SKIP_REASONS } from "../../packages/core/src/contracts/provider";
-import { resolveConfig } from "../../packages/core/src/index";
+import {
+  PARK_CAUSES,
+  PARK_EVIDENCE_FIELDS,
+  PROVIDER_SKIP_REASONS,
+} from "../../packages/core/src/contracts/provider";
+import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
+import { resolveBinding } from "../../packages/core/src/domain/index";
+import { classifyLaunchRefusal, resolveConfig } from "../../packages/core/src/index";
 import { createProviderFactsProbe, selectProfile } from "../../packages/core/src/provider/index";
+import { parkView } from "../../packages/core/src/provider/parks";
 import { evaluatePeakWindow, UTC_ZONE_FACTS } from "../../packages/core/src/provider/peak";
 import {
   parseAndValidateProviderConfiguration,
   parseProviderConfiguration,
 } from "../../packages/core/src/provider/validate";
-import { available, mixedChain } from "../fixtures/provider/profile/selection/fixtures";
+import {
+  available,
+  mixedChain,
+  profile,
+  seat,
+} from "../fixtures/provider/profile/selection/fixtures";
 
 const ROOT = process.cwd();
 const fixture = (name: string): unknown =>
@@ -139,11 +158,15 @@ describe("TC-PROV-003 shipped defaults", () => {
 
 import type {
   CombinedProviderCondition,
+  ContractDocument,
+  ContractYamlPort,
   CredentialPort,
   ProviderChain,
   ProviderClock,
   ProviderConditionKind,
   ProviderDescriptor,
+  ProviderParkRecord,
+  ProviderProfileConfiguration,
   ProviderSleep,
   QuotaTransport,
 } from "../../packages/core/src/contracts/index";
@@ -762,4 +785,275 @@ describe("TC-WDAY-016 a non-list provider days is refused at the schema layer", 
     expect(resolved.ok).toBe(false);
     if (!resolved.ok) expect(resolved.error.code).toBe("config.key.unknown");
   });
+});
+
+/* ------------------------------ GH-599 TC-05 launch refusal to next round-start ------------------------------ */
+
+const LAUNCH_CONTRACT = `schemaVersion: "change.contract.v1"
+changeRef: "GH-599"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "Fixture contract"
+kind: "feature"
+goal:
+  statement: "The fixture is a valid stored contract."
+  docs: none
+  scope: { in: ["One fixture."], interfaces: [] }
+  nonGoals: []
+criteria:
+  - { id: "AC-01", type: "property", statement: "The fixture parses." }
+facts: []
+decisions: { taken: [], openQuestions: [] }
+proofs: { obligations: [], tests: [] }
+work:
+  phases:
+    - id: "PH-01"
+      title: "Prove the fixture"
+      goal: "One phase."
+      criteria: ["AC-01"]
+      paths: ["tests/fixtures/contract/valid/minimal.yaml"]
+      steps:
+        - { id: "PH-01-S01", action: "First step.", verify: [{ gate: "pnpm check" }] }
+      verify: [{ gate: "pnpm check" }]
+      dependsOn: []
+      handover: { required: false, nextInputs: [] }
+flags: { active: [], removed: [], risks: [] }
+`;
+
+const launchYamlPort: ContractYamlPort = {
+  parse: (text) => {
+    const document = parseDocument(text, { schema: "core", uniqueKeys: true, prettyErrors: false });
+    if (document.errors.length > 0) return { ok: false, reason: "parse" };
+    return { ok: true, value: document.toJS() };
+  },
+};
+
+const launchDocument = (): ContractDocument => {
+  const parsed = parseContractDocument(LAUNCH_CONTRACT, launchYamlPort, {
+    milestone: { required: false },
+  });
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.failures));
+  return parsed.document;
+};
+
+const launchRefusalChain = (): ProviderProfileConfiguration => ({
+  tiers: { regular: { name: "regular" }, fallback: { name: "fallback" } },
+  profiles: {
+    primary: profile({
+      name: "primary",
+      tier: "regular",
+      providers: ["a"],
+      seats: { reviewer: seat("parked/parked-model", "judgment", "text-only") },
+    }),
+    secondary: profile({
+      name: "secondary",
+      tier: "fallback",
+      providers: ["b"],
+      seats: { reviewer: seat("b/secondary-model", "judgment", "text-only") },
+    }),
+  },
+  preferenceChain: { base: "primary", fallbacks: ["secondary"], order: ["primary", "secondary"] },
+});
+
+const launchEntries: Readonly<Record<string, ProviderDescriptor>> = {
+  a: { name: "a", class: "subscription", enabled: true },
+  b: { name: "b", class: "subscription", enabled: true },
+  parked: { name: "parked", class: "subscription", enabled: true },
+};
+
+type LaunchRefusalHarness = {
+  readonly runtime: ReviewCommandRuntime;
+  readonly recordedParks: ProviderParkRecord[];
+  readonly writes: { readonly path: string; readonly text: string }[];
+  readonly commits: readonly string[][];
+};
+
+const launchRefusalHarness = (profiles: ProviderProfileConfiguration): LaunchRefusalHarness => {
+  const recordedParks: ProviderParkRecord[] = [];
+  const writes: { readonly path: string; readonly text: string }[] = [];
+  const commits: string[][] = [];
+  const resolveReviewerSeat = (input: ReviewSeatResolveInput): ReviewSeatResolutionOutcome => {
+    const probe = createResolvedProviderProbe(launchEntries, NOW, undefined, {
+      parks: { ok: true, value: recordedParks.map((park) => parkView(park, NOW)) },
+    });
+    const selection = selectProfile(
+      { profiles, probe, nowMs: NOW, agent: "reviewer" },
+      { reviewerSeat: { role: input.role } },
+    );
+    if (!selection.ok) return { ok: false, code: selection.code, summary: selection.summary };
+    const resolution = selection.decision.reviewerSeatResolution;
+    if (resolution === undefined) {
+      return {
+        ok: false,
+        code: "provider.profile.unavailable",
+        summary: "no reviewer seat was resolved",
+      };
+    }
+    const selectedProfile = profiles.profiles[selection.decision.profile];
+    if (selectedProfile === undefined) {
+      return {
+        ok: false,
+        code: "provider.profile.invalid",
+        summary: `selected profile ${selection.decision.profile} is not declared`,
+      };
+    }
+    const binding = resolveBinding(
+      { seats: selectedProfile.seats, agentOverrides: selectedProfile.agentOverrides },
+      selection.decision,
+      "reviewer",
+    );
+    if (binding.outcome !== "binding") {
+      return {
+        ok: false,
+        code: "provider.profile.invalid",
+        summary: `the reviewer seat did not bind in profile ${selection.decision.profile}`,
+      };
+    }
+    return {
+      ok: true,
+      resolution: binding.binding.reviewerSeatResolution ?? resolution,
+      resolvedModel: binding.binding.resolvedModel,
+    };
+  };
+  const runtime: ReviewCommandRuntime = {
+    read: () => ({ ok: true, ref: "GH-599", document: launchDocument() }),
+    events: () => ({
+      ok: true,
+      events: [],
+      folder: "/changes/2026-12/gh-599",
+      file: "/changes/2026-12/gh-599/events.jsonl",
+    }),
+    append: (request) => ({ ok: true, appended: true, sequence: 1, eventKey: request.eventKey }),
+    commit: async (paths) => {
+      commits.push([...paths]);
+      return { ok: true, sha: `launch-sha-${String(commits.length)}` };
+    },
+    nowIso: () => new Date(NOW).toISOString(),
+    runId: "review-write",
+    recordProviderPark: (park) => {
+      recordedParks.push(park);
+      return { ok: true, recorded: true, park };
+    },
+    writeTextFile: (path, text) => {
+      writes.push({ path, text });
+      return true;
+    },
+    resolveReviewerSeat,
+  };
+  return { runtime, recordedParks, writes, commits };
+};
+
+const runLaunchReview = async (
+  h: LaunchRefusalHarness,
+  argv: readonly string[],
+  flags: Record<string, string> = {},
+): Promise<Record<string, unknown>> => {
+  const definition = createReviewCommandDefinition(h.runtime);
+  return (await definition.handler({
+    command: "review",
+    flags,
+    argv: [],
+    positionals: [...argv],
+    brand: { binaryName: "jaiship", workingName: "jaiship" } as never,
+  })) as Record<string, unknown>;
+};
+
+describe("GH-599 RFIND-13 launch-refused echoes the port recorded boolean", () => {
+  test("the answer reports recorded false when the park port reports nothing appended", async () => {
+    const h = launchRefusalHarness(launchRefusalChain());
+    Object.assign(h.runtime, {
+      recordProviderPark: (park: ProviderParkRecord) => ({ ok: true, recorded: false, park }),
+    });
+    const refused = await runLaunchReview(h, ["launch-refused", "GH-599"], {
+      "--round": "2",
+      "--provider": "parked",
+      "--failure-class": "quota",
+      "--wait-seconds": "120",
+    });
+    expect(refused.error).toBeUndefined();
+    const data = refused.data as Record<string, unknown>;
+    expect(data.arm).toBe("review-launch-refused");
+    expect(data.recorded).toBe(false);
+  });
+});
+
+describe("GH-599 TC-05 launch refusal classification records a park so the next round-start substitutes", () => {
+  for (const scenario of [
+    { failureClass: "quota", cause: "quota-exhausted", waitArg: "120", waitSeconds: 120 },
+    {
+      failureClass: "availability",
+      cause: "provider-outage",
+      waitArg: undefined,
+      waitSeconds: 300,
+    },
+  ] as const) {
+    test(`${scenario.failureClass} refusal records an active provider park and the next round-start substitutes`, async () => {
+      const h = launchRefusalHarness(launchRefusalChain());
+      const refused = await runLaunchReview(h, ["launch-refused", "GH-599"], {
+        "--round": "2",
+        "--provider": "parked",
+        "--failure-class": scenario.failureClass,
+        ...(scenario.waitArg === undefined ? {} : { "--wait-seconds": scenario.waitArg }),
+      });
+      expect(refused.error).toBeUndefined();
+      const data = refused.data as Record<string, unknown>;
+      expect(data.arm).toBe("review-launch-refused");
+      expect(data.cause).toBe(scenario.cause);
+      expect(data.recorded).toBe(true);
+      const park = data.park as ProviderParkRecord;
+      expect(park.subjectKind).toBe("provider");
+      expect(park.subjectName).toBe("parked");
+      expect(park.state).toBe("active");
+      expect(park.cause).toBe(scenario.cause);
+      expect(park.conditions).toEqual([scenario.cause]);
+      expect(park.createdAtMs).toBe(NOW);
+      expect(park.expiresAtMs).toBe(NOW + scenario.waitSeconds * 1000);
+      expect(park.evidence).toEqual({
+        providerName: "parked",
+        conditionKinds: [scenario.cause],
+        waitSeconds: scenario.waitSeconds,
+        failureClass: scenario.failureClass,
+      });
+      for (const key of Object.keys(park.evidence)) {
+        expect(PARK_EVIDENCE_FIELDS as readonly string[]).toContain(key);
+      }
+      expect(h.recordedParks).toEqual([park]);
+      expect(
+        classifyLaunchRefusal({
+          providerName: "parked",
+          failureClass: scenario.failureClass,
+          nowMs: NOW,
+          waitSeconds: scenario.waitSeconds,
+        }),
+      ).toEqual(park);
+
+      const started = await runLaunchReview(h, ["round-start", "GH-599"], {
+        "--round": "2",
+        "--role": "reviewer",
+      });
+      expect(started.error).toBeUndefined();
+      const startData = started.data as Record<string, unknown>;
+      expect(startData.arm).toBe("review-round-start");
+      expect(startData.resolvedModel).toBe("b/secondary-model");
+      expect(startData.reviewSeat).toEqual({
+        seat: "reviewer",
+        role: "reviewer",
+        provider: "b",
+        model: "secondary-model",
+        profile: "secondary",
+        substituted: true,
+        replacedSeat: {
+          profile: "primary",
+          seat: "reviewer",
+          provider: "parked",
+          model: "parked-model",
+        },
+      });
+      expect(h.recordedParks).toHaveLength(1);
+      expect(h.writes.map((write) => write.path)).toEqual([
+        "/changes/2026-12/gh-599/code-review/round-start-2.yaml",
+      ]);
+      expect(h.commits).toEqual([["/changes/2026-12/gh-599/code-review/round-start-2.yaml"]]);
+    });
+  }
 });

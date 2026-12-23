@@ -1794,6 +1794,35 @@ export const boundCloseoutData = (data: CloseoutData): CloseoutData => {
   return { ...data, steps, summary: summarizeCloseout(steps) };
 };
 
+/** One substituted review round reported additively by closeout (GH-599 DEC-04). */
+export type CloseoutReviewSubstitution = {
+  readonly round: number;
+  readonly role: string;
+  readonly seat: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly profile: string;
+  readonly substituted: boolean;
+  readonly independent: boolean;
+  readonly nonIndependent: boolean;
+  readonly independentReview: "satisfied" | "unsatisfied";
+  readonly replacedSeat?: {
+    readonly profile: string;
+    readonly seat: string;
+    readonly provider: string;
+    readonly model: string;
+  };
+};
+
+/** The shared review-seat read result closeout consumes (GH-599). */
+export type CloseoutReviewSeatsRead =
+  | { readonly ok: true; readonly rounds: readonly CloseoutReviewSubstitution[] }
+  | { readonly ok: false; readonly reason?: string };
+
+type CloseoutDataView = CloseoutData & {
+  readonly reviewSubstitutions?: readonly CloseoutReviewSubstitution[];
+};
+
 /** The apply-orchestrator input (Phase 3, F-3, D6). */
 export type CloseoutRunInput = {
   readonly plan: CloseoutPlan;
@@ -1807,6 +1836,8 @@ export type CloseoutRunInput = {
   readonly telemetry?: CloseoutTelemetryRuntime;
   /** The append-only capsule file runtime (GH-240 F-3). */
   readonly capsule?: CapsuleFileRuntime;
+  /** The shared review-seat reader; absent reports no substituted rounds (GH-599). */
+  readonly readReviewSeats?: (workItemRef: string) => CloseoutReviewSeatsRead;
   /** The expected capsule events derived from the durable state records (F-3). */
   readonly capsuleExpected?: readonly CloseoutExpectedCapsuleEvent[];
   /** The injected promotion runtime (GH-240 F-4). */
@@ -2783,6 +2814,11 @@ const memberRemovalDisclosures = (
   return disclosures;
 };
 
+const reviewSubstitutionsOf = (input: CloseoutRunInput): readonly CloseoutReviewSubstitution[] => {
+  const read = input.readReviewSeats?.(input.plan.workItemRef);
+  return read !== undefined && read.ok ? read.rounds : [];
+};
+
 export const runCloseout = async (input: CloseoutRunInput): Promise<CloseoutRunResult> => {
   const failure = targetFailure(input.plan, input.apply);
   if (failure !== undefined) return failure;
@@ -2801,6 +2837,7 @@ export const runCloseout = async (input: CloseoutRunInput): Promise<CloseoutRunR
       },
     };
   }
+  const reviewSubstitutions = reviewSubstitutionsOf(input);
   if (input.apply && input.capsule !== undefined) {
     const capsuleRead = input.capsule.read(input.plan.workItemRef);
     if (!capsuleRead.ok) {
@@ -2912,7 +2949,7 @@ export const runCloseout = async (input: CloseoutRunInput): Promise<CloseoutRunR
         );
       }
     }
-    const data: CloseoutData = {
+    const data: CloseoutDataView = {
       schemaId: CLOSEOUT_SCHEMA_ID,
       command: "closeout",
       workItemRef: input.plan.workItemRef,
@@ -2938,6 +2975,7 @@ export const runCloseout = async (input: CloseoutRunInput): Promise<CloseoutRunR
         });
         return queueRemoval === undefined ? {} : { queueRemoval };
       })(),
+      ...(reviewSubstitutions.length === 0 ? {} : { reviewSubstitutions }),
     };
     return { ok: true, data: boundCloseoutData(data) };
   }
@@ -3341,7 +3379,7 @@ export const runCloseout = async (input: CloseoutRunInput): Promise<CloseoutRunR
     };
   }
   const telemetryCapture = await captureTelemetry(input, steps);
-  const data: CloseoutData = {
+  const data: CloseoutDataView = {
     schemaId: CLOSEOUT_SCHEMA_ID,
     command: "closeout",
     workItemRef: input.plan.workItemRef,
@@ -3361,6 +3399,7 @@ export const runCloseout = async (input: CloseoutRunInput): Promise<CloseoutRunR
       : { members: projectCloseoutMembers(members, "applied", memberOutcomes) }),
     ...(queueRemoval === undefined ? {} : { queueRemoval }),
     ...(queueRemovals === undefined ? {} : { queueRemovals }),
+    ...(reviewSubstitutions.length === 0 ? {} : { reviewSubstitutions }),
   };
   if (steps.some((step) => step.outcome === "failed")) {
     if (credentialWriteFailure !== undefined) {
@@ -3468,6 +3507,20 @@ export const renderCloseoutHuman = (data: CloseoutData): string => {
       lines.push(`   - uncommitted listing failed: ${step.detail.uncommittedListingError}`);
     }
   });
+  const reviewSubstitutions = (data as CloseoutDataView).reviewSubstitutions;
+  if (reviewSubstitutions !== undefined && reviewSubstitutions.length > 0) {
+    lines.push("");
+    lines.push("REVIEW SUBSTITUTIONS");
+    for (const round of reviewSubstitutions) {
+      const replaced =
+        round.replacedSeat === undefined
+          ? ""
+          : ` replaced=${round.replacedSeat.profile}/${round.replacedSeat.seat} (${round.replacedSeat.provider}/${round.replacedSeat.model})`;
+      lines.push(
+        `- round ${String(round.round)} role=${round.role} seat=${round.seat} profile=${round.profile} provider=${round.provider} model=${round.model}${replaced} independent review=${round.independentReview}`,
+      );
+    }
+  }
   if (data.residue !== undefined && data.residue.length > 0) {
     lines.push("");
     lines.push("JUDGMENT RESIDUE");

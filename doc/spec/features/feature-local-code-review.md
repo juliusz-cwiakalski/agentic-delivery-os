@@ -6,12 +6,12 @@ ados_distribution: internal
 id: SPEC-LOCAL-CODE-REVIEW
 status: Current
 created: 2026-06-28
-last_updated: 2026-12-03
+last_updated: 2026-12-23
 owners: ["engineering"]
 service: delivery-os
 summary: "Local code review via /review and /review-deep: spec/plan compliance plus code-quality heuristics, with a remediation-phase append loop, handled by the unified @reviewer (distinct from the remote workflow)."
 links:
-  related_changes: ["GH-79", "GH-151", "GH-226", "GH-242", "GH-418"]
+  related_changes: ["GH-79", "GH-151", "GH-226", "GH-242", "GH-418", "GH-599"]
 ---
 
 # Feature: Local Code Review
@@ -60,6 +60,12 @@ Findings use the form `[severity: critical|high|medium|low|info] <file>[:line] �
 
 The reviewer persists each review iteration as a single **`review-iter-<N>.yaml`** under `<change_folder>/code-review/` — consolidating structured findings + summary + severity breakdown + spec/plan compliance + status + next-step into one YAML file (same schema as remote mode).
 
+### Review round start and seat record
+
+Each review round starts through `jaiship review round-start <ref> --round <n> [--role <role>]`, which the PM invokes before delegating `@reviewer` and whose returned resolved model the PM passes to the reviewer subagent launch. The command resolves the reviewer seat at round start through the delivered preference chain and recorded-unavailability probe (pure local policy: no live quota fetch, no watch transport call, no credential read, no state write), records `profile` as the supplying profile whose seat supplied the resolved model and `replacedSeat` as the selected base profile's reviewer seat `{profile, seat, provider, model}`, and writes and commits the change-local round-start receipt `code-review/round-start-<n>.yaml` carrying the `review_seat` mapping. When no later profile supplies a recorded-available seat it refuses `provider.profile.unavailable` at exit `2` naming the seat and the provider, writes no receipt and invokes no launch or record port; the lane waits and no other role or general-purpose agent is launched as reviewer. A quota or availability role-launch refusal reported to the PM is recorded through `jaiship review launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]` over the existing closed park causes and bounded park evidence so the next round-start substitutes.
+
+`jaiship review verdict <ref> --reader <pre-code-reader|reviewer> --round <n> --verdict <pass|fail>` reads the receipt when one exists and merges the additive optional `review_seat` block into `code-review/review-iter-<n>.yaml` preserving existing keys, then commits the artifact with the verdict. `review_seat` has exact keys `seat`, `role`, `provider`, `model`, `profile`, `substituted` and optional `replacedSeat` (`{profile, seat, provider, model}`), present when substituted; `profile` is the supplying profile and `substituted` is true when a later profile supplied the seat or the role is not `reviewer`. The record is parsed and classified through the pure `parseReviewSeatRecord` and `classifyReviewSeatRound` helpers. A round whose recorded role or seat is not the reviewer seat is a non-independent substitution that does not satisfy independent review, while a reviewer-seat substitution from a later profile is substituted and independent. Legacy records without a receipt or block read and render unchanged with no rewrite; the `review.verdict` payload keys, capsule schema and finding lifecycle stay unchanged, and the receipt is a plain change-local file, not a capsule event or state record.
+
 ### User Flows
 
 ```
@@ -92,7 +98,7 @@ The reviewer persists each review iteration as a single **`review-iter-<N>.yaml`
 
 ### Plan Mutation Contract
 
-The reviewer only modifies the **plan artifact** (`chg-<workItemRef>-plan.yaml`, or a legacy `chg-<workItemRef>-plan.md` during the transition) — never the spec or code. It is a **pure writer**: it writes the `review-iter-<N>.yaml` artifact and (on findings) appends the remediation phase to the plan, then returns with zero git operations. After the reviewer returns, the review-triggered commit path is the primitive-backed `commit` or the thin `@committer`; no raw-git commit instruction remains. It never uses `doc/changes/current` in paths.
+The reviewer only modifies the **plan artifact** (`chg-<workItemRef>-plan.yaml`, or a legacy `chg-<workItemRef>-plan.md` during the transition) — never the spec or code. It is a **pure writer**: it writes the `review-iter-<N>.yaml` artifact and (on findings) appends the remediation phase to the plan, then returns with zero git operations. After the reviewer returns, the review-triggered commit path is the primitive-backed `commit` or the thin `@committer`; no raw-git commit instruction remains. It never uses `doc/changes/current` in paths. The round-start receipt and the additive `review_seat` block on the iteration record are written by the review CLI producer: `review round-start` writes and commits `code-review/round-start-<n>.yaml`, and `review verdict` merges `review_seat` into `code-review/review-iter-<n>.yaml` and commits it with the verdict.
 
 ## Non-Functional Requirements
 

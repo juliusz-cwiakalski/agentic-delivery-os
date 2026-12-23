@@ -221,6 +221,7 @@ import {
   claimDispatchLease,
   classifyHarnessEvidence,
   classifyProjectStateLocation,
+  classifyReviewSeatRound,
   classifyVerifyDocument,
   compareSeatBinding,
   composeMessage,
@@ -387,6 +388,7 @@ import {
   parsePlanMembers,
   parseProjectIdentityMarker,
   parseQualityGatesRunDurations,
+  parseReviewSeatRecord,
   parseSurfaceMap,
   planCloseoutMeasurement,
   planLogAppend,
@@ -505,6 +507,8 @@ import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type {
   CapsuleProducerPort,
   CapsuleProducerRequest,
+  CapsuleReviewArtifact,
+  CapsuleReviewArtifactsReadResult,
   WorkflowGuardFactObservation,
   WorkflowGuardFactSource,
   WorkflowShape,
@@ -685,6 +689,7 @@ import {
   parseAndValidateProfileConfiguration,
   parseAndValidateProviderConfiguration,
   parseCredentialSourceKey,
+  persistProviderResolution,
   resolveSeatBindingSet,
   type SeatBindingRecordValues,
   selectProfile,
@@ -1830,6 +1835,97 @@ const productionOwnerProbe: DispatchOwnerProbe = (owner) => {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** One substituted review round projected by the shared production seat reader (GH-599). */
+export type ProductionReviewSeatReport = {
+  readonly round: number;
+  readonly role: string;
+  readonly seat: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly profile: string;
+  readonly substituted: boolean;
+  readonly independent: boolean;
+  readonly nonIndependent: boolean;
+  readonly independentReview: "satisfied" | "unsatisfied";
+  readonly replacedSeat?: {
+    readonly profile: string;
+    readonly seat: string;
+    readonly provider: string;
+    readonly model: string;
+  };
+};
+
+/** The shared review-seat read outcome: substituted rounds or an unreadable listing. */
+export type ProductionReviewSeatReadResult =
+  | { readonly ok: true; readonly rounds: readonly ProductionReviewSeatReport[] }
+  | { readonly ok: false; readonly reason: "unreadable" };
+
+/** The shared reader every reporting surface consumes (GH-599 DEC-04). */
+export type ProductionReviewSeatReader = (changeRef: string) => ProductionReviewSeatReadResult;
+
+const reviewArtifactRoundOf = (
+  value: Record<string, unknown>,
+  artifactName: string,
+): number | undefined => {
+  const raw = value.iteration;
+  if (typeof raw === "number" && Number.isInteger(raw) && raw >= 1) return raw;
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (/^[0-9]+$/u.test(trimmed) && Number(trimmed) >= 1) return Number(trimmed);
+  }
+  const match = /^review-iter-([0-9]+)\.yaml$/u.exec(artifactName);
+  if (match?.[1] === undefined) return undefined;
+  const fallback = Number(match[1]);
+  return Number.isInteger(fallback) && fallback >= 1 ? fallback : undefined;
+};
+
+/**
+ * Build the shared production review-seat reader over a change's review round
+ * artifacts (GH-599 DEC-04). Substituted rounds are projected from the additive
+ * `review_seat` block through the pure parse and classify helpers; legacy
+ * records without a block produce no report.
+ */
+export const createProductionReviewSeatReader = (options: {
+  readonly listReviewArtifacts: (changeRef: string) => CapsuleReviewArtifactsReadResult;
+  readonly parseYaml: (
+    text: string,
+  ) =>
+    | { readonly ok: true; readonly value: unknown }
+    | { readonly ok: false; readonly reason?: string };
+}): ProductionReviewSeatReader => {
+  return (changeRef) => {
+    const listed = options.listReviewArtifacts(changeRef);
+    if (!listed.ok) return { ok: false, reason: "unreadable" };
+    const rounds: ProductionReviewSeatReport[] = [];
+    for (const artifact of listed.artifacts) {
+      if (!artifact.readable) continue;
+      const parsed = options.parseYaml(artifact.text);
+      if (!parsed.ok || !isRecord(parsed.value)) continue;
+      const record = parseReviewSeatRecord(parsed.value.review_seat);
+      if (record === undefined) continue;
+      const classification = classifyReviewSeatRound(record);
+      if (!classification.substituted) continue;
+      const round = reviewArtifactRoundOf(parsed.value, artifact.name);
+      if (round === undefined) continue;
+      rounds.push({
+        round,
+        role: record.role,
+        seat: record.seat,
+        provider: record.provider,
+        model: record.model,
+        profile: record.profile,
+        substituted: classification.substituted,
+        independent: classification.independent,
+        nonIndependent: classification.nonIndependent,
+        independentReview: classification.independent ? "satisfied" : "unsatisfied",
+        ...(record.replacedSeat === undefined ? {} : { replacedSeat: record.replacedSeat }),
+      });
+    }
+    rounds.sort((left, right) => left.round - right.round);
+    return { ok: true, rounds };
+  };
+};
 
 const withWarning = (result: unknown, warning: string): unknown => {
   if (!isRecord(result) || (!Object.hasOwn(result, "data") && !Object.hasOwn(result, "error"))) {
@@ -5195,6 +5291,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       summary: "the project group scope is not composed",
     });
 
+    let reviewSeatReaderFor: ProductionReviewSeatReader = () => ({ ok: true, rounds: [] });
     const statusComposition = () => ({
       store,
       credentials,
@@ -5205,6 +5302,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       github: { instance },
       readOwnerHold,
       readProjectGroup: (productKey: string) => readProjectGroupWork(productKey),
+      readReviewSeats: (changeRef: string) => reviewSeatReaderFor(changeRef),
       ...(truthReadCredential === undefined ? {} : { credentialReference: truthReadCredential }),
     });
     const noChain = () => ({
@@ -5396,6 +5494,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         fs: notesFs,
         readShape: workflowShapeOf,
       }),
+      readReviewSeats: (changeRef: string) => reviewSeatReaderFor(changeRef),
       gateRun: {
         runGateRun: (request: GateRunRequest) => runGateRun(request, gateRunPorts),
       },
@@ -8936,6 +9035,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      */
     const closeout = {
       ...closeoutBase,
+      readReviewSeats: (changeRef: string) => reviewSeatReaderFor(changeRef),
       // The lane-log sweep (review F-2/F-8, Decision 3): the shared production
       // closure, bound to this state root and the git seam's POST-sweep
       // cleanliness observation.
@@ -13905,6 +14005,30 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         ? { ok: false, reason: "parse" }
         : { ok: false, reason: "duplicate-key", field: duplicate };
     };
+    const listReviewArtifactsForSeats = (changeRef: string): CapsuleReviewArtifactsReadResult => {
+      const located = changeStore.resolve(changeRef);
+      if (!located.ok) return { ok: false, code: located.code, detail: located.detail };
+      const directory = `${located.folder}/code-review`;
+      if (!existsSync(directory)) return { ok: true, artifacts: [] };
+      const artifacts: CapsuleReviewArtifact[] = [];
+      for (const name of readdirSync(directory).sort()) {
+        if (!/^review-iter-.*\.yaml$/u.test(name)) continue;
+        try {
+          artifacts.push({
+            name,
+            text: readFileSync(`${directory}/${name}`, "utf8"),
+            readable: true,
+          });
+        } catch {
+          artifacts.push({ name, text: "", readable: false });
+        }
+      }
+      return { ok: true, artifacts };
+    };
+    reviewSeatReaderFor = createProductionReviewSeatReader({
+      listReviewArtifacts: listReviewArtifactsForSeats,
+      parseYaml: (text) => contractYamlParse(text),
+    });
     const readContractEvents = (
       folder: string,
     ): readonly import("@delivery-os/core/contracts").CapsuleEvent[] => {
@@ -14937,6 +15061,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       state: (ref) => foldedStateOf(ref),
       ownerAddOns: (ref) => ownerAddOnReportOf(ref),
+      readReviewSeats: (changeRef: string) => reviewSeatReaderFor(changeRef),
       // GH-436 DEC-17, AC-32: the brief reports the fetch rate per role and
       // phase and the served-read amplification from the host-local store. Both
       // are reported signals against their targets, never a gate; a missing or
@@ -16039,6 +16164,161 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       parseYaml: (text) => {
         const parsed = contractYamlParse(text);
         return parsed.ok ? { ok: true as const, value: parsed.value } : { ok: false as const };
+      },
+      // GH-599: the reviewer-seat resolution seam for `review round-start`.
+      // Pure local resolution over the current provider configuration and the
+      // delivered recorded-unavailability probe: no live quota fetch, watch
+      // transport call, credential read or state write.
+      resolveReviewerSeat: (input) => {
+        const acquired = acquireProjectConfiguration(gitRootForConfig());
+        if (!acquired.ok) {
+          return {
+            ok: false as const,
+            code: "provider.profile.invalid",
+            summary: `provider configuration rejected (${acquired.error.code})`,
+          };
+        }
+        const resolved = resolveConfig({ sources: acquired.sources });
+        if (!resolved.ok) {
+          return {
+            ok: false as const,
+            code: "provider.profile.invalid",
+            summary: `provider configuration rejected (${resolved.error.code})`,
+          };
+        }
+        const providerParsed = parseAndValidateProviderConfiguration(resolved.value.values);
+        if (!providerParsed.ok) {
+          return {
+            ok: false as const,
+            code: "provider.profile.invalid",
+            summary: providerParsed.error.detail,
+          };
+        }
+        const profileParsed = parseAndValidateProfileConfiguration(
+          resolved.value.values,
+          providerParsed.config,
+        );
+        if (!profileParsed.ok) {
+          return {
+            ok: false as const,
+            code:
+              profileParsed.error.code === "provider.profile.absent"
+                ? "provider.profile.absent"
+                : "provider.profile.invalid",
+            summary: profileParsed.error.detail,
+          };
+        }
+        const zoneFactsFor = productionZoneFactsFor();
+        const currentMs = nowMs();
+        const knownZone = unknownProviderPeakZone(
+          providerParsed.config.entries,
+          Object.keys(providerParsed.config.entries),
+          zoneFactsFor,
+          profileParsed.config.profiles,
+        );
+        if (knownZone !== undefined) {
+          return {
+            ok: false as const,
+            code: "provider.profile.invalid",
+            summary: `peak zone ${knownZone} cannot be resolved by this composition`,
+          };
+        }
+        const probe = createResolvedProviderProbe(
+          providerParsed.config.entries,
+          currentMs,
+          zoneFactsFor,
+          {
+            store,
+            ...(profileParsed.config.watch === undefined
+              ? {}
+              : { watch: profileParsed.config.watch }),
+          },
+        );
+        const selection = selectProfile(
+          {
+            profiles: profileParsed.config,
+            probe,
+            nowMs: currentMs,
+            zoneFacts: zoneFactsFor,
+            agent: "reviewer",
+          },
+          { reviewerSeat: { role: input.role } },
+        );
+        if (!selection.ok) {
+          return { ok: false as const, code: selection.code, summary: selection.summary };
+        }
+        const resolution = selection.decision.reviewerSeatResolution;
+        if (resolution === undefined) {
+          return {
+            ok: false as const,
+            code: "provider.profile.unavailable",
+            summary: "no reviewer seat was resolved",
+          };
+        }
+        const selectedProfile = profileParsed.config.profiles[selection.decision.profile];
+        if (selectedProfile === undefined) {
+          return {
+            ok: false as const,
+            code: "provider.profile.invalid",
+            summary: `selected profile ${selection.decision.profile} is not declared`,
+          };
+        }
+        const binding = resolveBinding(
+          {
+            seats: selectedProfile.seats,
+            agentOverrides: selectedProfile.agentOverrides,
+          },
+          selection.decision,
+          "reviewer",
+        );
+        if (binding.outcome !== "binding") {
+          return {
+            ok: false as const,
+            code: "provider.profile.invalid",
+            summary: `the reviewer seat did not bind in profile ${selection.decision.profile}`,
+          };
+        }
+        return {
+          ok: true as const,
+          resolution: binding.binding.reviewerSeatResolution ?? resolution,
+          resolvedModel: binding.binding.resolvedModel,
+        };
+      },
+      writeTextFile: (path, text) => {
+        try {
+          mkdirSync(dirname(path), { recursive: true });
+          writeFileSync(path, text, "utf8");
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      removeTextFile: (path) => {
+        try {
+          rmSync(path, { force: true });
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      // GH-599: record one classified role-launch refusal as an active provider
+      // park through the delivered state fence and persistProviderResolution.
+      recordProviderPark: (park) => {
+        const persisted = persistProviderResolution({
+          store,
+          fenceToken: newFenceToken(),
+          nowMs: nowMs(),
+          parks: [park],
+          announcements: [],
+        });
+        if (!persisted.ok) {
+          return {
+            ok: false as const,
+            code: persisted.error.code,
+            detail: `the provider park ${park.name} could not be recorded (${persisted.error.code})`,
+          };
+        }
+        return { ok: true as const, recorded: persisted.value.appendedParks, park };
       },
       watchlist: async (_ref, document) => watchlistReportOf(document),
       nowIso,

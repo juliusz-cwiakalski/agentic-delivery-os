@@ -50,6 +50,8 @@ export type RunCloseoutCliOptions = {
   readonly state?: FakeState;
   /** The append-only capsule runtime (GH-240 F-3). */
   readonly capsule?: CapsuleFileRuntime;
+  /** The shared review-seat reader; absent reports no substituted rounds (GH-599). */
+  readonly readReviewSeats?: CloseoutComposition["readReviewSeats"];
   readonly capsuleExpected?: readonly CloseoutExpectedCapsuleEvent[];
   readonly promotion?: CloseoutPromotionRuntime;
   readonly diffRead?: CloseoutDiffRead;
@@ -78,6 +80,7 @@ export const runCloseoutCli = async (
     nowIso: () => CLOSEOUT_TIMESTAMP,
     newFenceToken: () => "fence-closeout",
     ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
+    ...(options.readReviewSeats === undefined ? {} : { readReviewSeats: options.readReviewSeats }),
     ...(options.capsuleExpected === undefined
       ? {}
       : { capsuleExpected: () => options.capsuleExpected ?? [] }),
@@ -113,7 +116,9 @@ export const runCloseoutCli = async (
   const exitCode = await runCli(argv, { stdout, stderr }, deps);
   const text = stdout.value.trim();
   const envelope: Record<string, unknown> =
-    text.length === 0 ? {} : (JSON.parse(text) as Record<string, unknown>);
+    !argv.includes("--json") || text.length === 0
+      ? {}
+      : (JSON.parse(text) as Record<string, unknown>);
   return { exitCode, stdout: stdout.value, stderr: stderr.value, envelope, provider, git, state };
 };
 

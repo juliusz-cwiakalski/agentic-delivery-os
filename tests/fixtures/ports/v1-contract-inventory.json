@@ -6971,7 +6971,9 @@
       "ProviderWatchMappingPort",
       "ProviderWatchNormalization",
       "ProviderWatchSnapshot",
-      "ProviderWatchTarget"
+      "ProviderWatchTarget",
+      "ReviewReplacedSeat",
+      "ReviewerSeatResolution"
     ],
     "provider.ts": [
       "ANNOUNCEMENT_CODES",

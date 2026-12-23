@@ -2618,6 +2618,8 @@ export type StatusComposition = {
   readonly readProjectGroup?: (
     productKey: string,
   ) => ProjectGroupWorkRead | Promise<ProjectGroupWorkRead>;
+  /** The shared review-seat reader for the active change (GH-599). */
+  readonly readReviewSeats?: StatusCommandRuntime["readReviewSeats"];
 };
 
 /**
@@ -2645,6 +2647,8 @@ export type CloseoutComposition = {
   }) => CloseoutQueueRemovalData | undefined;
   /** The append-only capsule runtime (GH-240 F-3); absent leaves the step a gap. */
   readonly capsule?: CapsuleFileRuntime;
+  /** The shared review-seat reader; absent reports no substituted rounds (GH-599). */
+  readonly readReviewSeats?: CloseoutRunInput["readReviewSeats"];
   /** The expected capsule events derived from durable state (GH-240 F-3). */
   readonly capsuleExpected?: (workItemRef: string) => readonly CloseoutExpectedCapsuleEvent[];
   /** The promotion runtime for one work item (GH-240 F-4). */
@@ -3842,6 +3846,9 @@ export const createCloseoutCommandRuntime = (
       fenceToken: composition.newFenceToken(),
       apply,
       ...(composition.capsule === undefined ? {} : { capsule: composition.capsule }),
+      ...(composition.readReviewSeats === undefined
+        ? {}
+        : { readReviewSeats: composition.readReviewSeats }),
       ...(composition.capsuleExpected === undefined
         ? {}
         : { capsuleExpected: composition.capsuleExpected(workItemRef) }),
@@ -4386,6 +4393,7 @@ export const createStatusCommandRuntime = (
     ...(options.readProjectGroup === undefined
       ? {}
       : { readProjectGroup: options.readProjectGroup }),
+    ...(options.readReviewSeats === undefined ? {} : { readReviewSeats: options.readReviewSeats }),
     nowIso: options.clock.nowIso,
     nowMs: options.clock.nowMs,
   };

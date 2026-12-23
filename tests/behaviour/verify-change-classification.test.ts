@@ -4,6 +4,18 @@
  * command-level halves land with the command in Phase 3.
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import {
+  createReviewCommandDefinition,
+  type ReviewCommandRuntime,
+} from "../../packages/cli/src/commands/review";
+import { createVerifyCommandDefinition } from "../../packages/cli/src/commands/verify";
+import { type CliDependencies, runCli } from "../../packages/cli/src/index";
+import {
+  createProductionReviewSeatReader,
+  type ProductionReviewSeatReader,
+} from "../../packages/cli/src/production";
+import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 import {
   CANONICAL_PHASE_IDS,
   ERROR_TABLE,
@@ -11,6 +23,7 @@ import {
   type PhaseTransitionRecord,
   type WorkflowShape,
 } from "../../packages/core/src/contracts/index";
+import type { ReviewSeatRecord } from "../../packages/core/src/index";
 import {
   classifyVerifyChange,
   classifyVerifyDocument,
@@ -463,7 +476,8 @@ describe("TC-VERIFY-005 overlay precedence and presence-tolerant evidence (pure)
   });
 });
 
-import { stringify } from "yaml";
+import { parse, stringify } from "yaml";
+import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import { readChangeTransitions } from "../../packages/core/src/state/index";
 import { assertEnvelopeContract } from "../../packages/testkit/src/result-conformance";
 import {
@@ -1201,5 +1215,247 @@ describe("TC-VGATES-013/015/062 structured EvaluateVerifyChange (DM-15)", () => 
       formatVerifySummary("partial", "full", partialEvaluation.missingPhases),
     );
     expect(Object.keys(partialVerdict).sort()).toEqual(["code", "kind", "ok", "summary"]);
+  });
+});
+
+/* ------------------------------ GH-599 review seat reporting ------------------------------ */
+
+const GH599_REPLACED_SEAT = {
+  profile: "primary",
+  seat: "reviewer",
+  provider: "parked",
+  model: "parked-model",
+} as const;
+
+const parseSeatYaml = (
+  text: string,
+): { readonly ok: true; readonly value: unknown } | { readonly ok: false } => {
+  try {
+    return { ok: true, value: parse(text) };
+  } catch {
+    return { ok: false };
+  }
+};
+
+const seatReaderForArtifacts = (
+  artifacts: readonly {
+    readonly name: string;
+    readonly text: string;
+    readonly readable: boolean;
+  }[],
+): ProductionReviewSeatReader =>
+  createProductionReviewSeatReader({
+    listReviewArtifacts: () => ({ ok: true, artifacts }),
+    parseYaml: parseSeatYaml,
+  });
+
+const produceSeatArtifact = async (input: {
+  readonly role: string;
+  readonly record: ReviewSeatRecord;
+  readonly round?: number;
+}): Promise<string> => {
+  const round = input.round ?? 1;
+  const folder = "/changes/2026-12/fixture";
+  const files = new Map<string, string>();
+  const contract = parseContractDocument(
+    readFileSync("tests/fixtures/contract/valid/minimal.yaml", "utf8"),
+    {
+      parse: (text) => {
+        try {
+          return { ok: true as const, value: parse(text) };
+        } catch {
+          return { ok: false as const, reason: "parse" as const };
+        }
+      },
+    },
+    { milestone: { required: false } },
+  );
+  if (!contract.ok) throw new Error("fixture contract did not parse");
+  let sequence = 0;
+  const runtime: ReviewCommandRuntime = {
+    read: () => ({ ok: true, ref: "GH-999", document: contract.document }),
+    events: () => ({
+      ok: true,
+      events: [],
+      folder,
+      file: `${folder}/events.jsonl`,
+    }),
+    append: () => {
+      sequence += 1;
+      return { ok: true, appended: true, sequence, eventKey: "seat-fixture-event" };
+    },
+    commit: async () => ({ ok: true, sha: "seat-fixture-sha" }),
+    nowIso: () => "2026-12-22T00:00:00.000Z",
+    runId: "review-seat-fixture",
+    readTextFile: (path) => files.get(path),
+    writeTextFile: (path, text) => {
+      files.set(path, text);
+      return true;
+    },
+    parseYaml: parseSeatYaml,
+    resolveReviewerSeat: () => ({
+      ok: true,
+      resolution: input.record,
+      resolvedModel: `${input.record.provider}/${input.record.model}`,
+    }),
+  };
+  const definition = createReviewCommandDefinition(runtime);
+  const invoke = async (positionals: readonly string[], flags: Readonly<Record<string, string>>) =>
+    (await definition.handler({
+      command: "review",
+      flags: { ...flags },
+      argv: [],
+      positionals: [...positionals],
+      brand: { binaryName: "jaiship", workingName: "jaiship" } as never,
+    })) as Record<string, unknown>;
+  const started = await invoke(["round-start", "GH-999"], {
+    "--round": String(round),
+    "--role": input.role,
+  });
+  if (started.error !== undefined) {
+    throw new Error(`round-start failed: ${JSON.stringify(started.error)}`);
+  }
+  const verdict = await invoke(["verdict", "GH-999"], {
+    "--reader": "reviewer",
+    "--round": String(round),
+    "--verdict": "pass",
+  });
+  if (verdict.error !== undefined) {
+    throw new Error(`verdict failed: ${JSON.stringify(verdict.error)}`);
+  }
+  const artifact = files.get(`${folder}/code-review/review-iter-${round}.yaml`);
+  if (artifact === undefined) throw new Error("the review artifact was not written");
+  return artifact;
+};
+
+const runVerifyWithSeats = async (
+  reader: ProductionReviewSeatReader,
+): Promise<{
+  readonly exitCode: number;
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly envelope: Record<string, unknown>;
+  readonly calls: readonly string[];
+}> => {
+  const base = createVerifyHarness({ targetText: stringify(fullBase()) });
+  try {
+    const definition = createVerifyCommandDefinition({
+      ...base.runtime,
+      readReviewSeats: reader,
+    });
+    const stdout = bufferSink();
+    const stderr = bufferSink();
+    const deps: CliDependencies = {
+      brand: SYNTHETIC_BRAND,
+      clock: { now: () => 100 },
+      newRunId: () => "run-verify-seat",
+      secrets: [],
+      program: { commands: { verify: definition } },
+    };
+    const exitCode = await runCli(["--json", "verify", "change", REF], { stdout, stderr }, deps);
+    const text = stdout.value.trim();
+    return {
+      exitCode,
+      stdout: stdout.value,
+      stderr: stderr.value,
+      envelope: text.length === 0 ? {} : (JSON.parse(text) as Record<string, unknown>),
+      calls: [...base.recorder.calls],
+    };
+  } finally {
+    base.cleanup();
+  }
+};
+
+describe("GH-599 TC-06 verify change reports substituted review rounds through the shared reader", () => {
+  test("a producer-written non-reviewer round is reported as a non-independent substitution", async () => {
+    const record: ReviewSeatRecord = {
+      seat: "coder",
+      role: "coder",
+      provider: "b",
+      model: "secondary-model",
+      profile: "secondary",
+      substituted: true,
+      replacedSeat: GH599_REPLACED_SEAT,
+    };
+    const artifact = await produceSeatArtifact({ role: "coder", record });
+    const run = await runVerifyWithSeats(
+      seatReaderForArtifacts([{ name: "review-iter-1.yaml", text: artifact, readable: true }]),
+    );
+    expect(run.exitCode).toBe(0);
+    expect(run.stderr).toBe("");
+    const data = run.envelope.data as Record<string, unknown>;
+    expect(data.result).toBe("finished");
+    expect(data.missingPhases).toEqual([]);
+    const substitutions = data.reviewSubstitutions as readonly Record<string, unknown>[];
+    expect(substitutions).toHaveLength(1);
+    expect(substitutions[0]).toMatchObject({
+      round: 1,
+      role: "coder",
+      seat: "coder",
+      profile: "secondary",
+      provider: "b",
+      model: "secondary-model",
+      substituted: true,
+      independent: false,
+      nonIndependent: true,
+      independentReview: "unsatisfied",
+      replacedSeat: GH599_REPLACED_SEAT,
+    });
+    expect(run.calls).toContain("readPmNotes");
+    expect(run.calls).toContain("readRegistry");
+    for (const forbidden of [
+      "append",
+      "replaceDocument",
+      "acquireFence",
+      "releaseFence",
+      "recoverFence",
+      "repairTornTail",
+      "salvage",
+    ]) {
+      expect(run.calls).not.toContain(forbidden);
+    }
+  });
+
+  test("a later-profile reviewer-seat substitution stays independent", async () => {
+    const record: ReviewSeatRecord = {
+      seat: "reviewer",
+      role: "reviewer",
+      provider: "b",
+      model: "secondary-model",
+      profile: "secondary",
+      substituted: true,
+      replacedSeat: GH599_REPLACED_SEAT,
+    };
+    const artifact = await produceSeatArtifact({ role: "reviewer", record });
+    const run = await runVerifyWithSeats(
+      seatReaderForArtifacts([{ name: "review-iter-1.yaml", text: artifact, readable: true }]),
+    );
+    expect(run.exitCode).toBe(0);
+    const data = run.envelope.data as Record<string, unknown>;
+    const substitutions = data.reviewSubstitutions as readonly Record<string, unknown>[];
+    expect(substitutions).toHaveLength(1);
+    expect(substitutions[0]).toMatchObject({
+      round: 1,
+      role: "reviewer",
+      seat: "reviewer",
+      profile: "secondary",
+      substituted: true,
+      independent: true,
+      nonIndependent: false,
+      independentReview: "satisfied",
+      replacedSeat: GH599_REPLACED_SEAT,
+    });
+  });
+
+  test("a legacy round without a seat block reports no substitution and keeps its verdict", async () => {
+    const legacy = "version: 1\niteration: 1\nstatus: PASS\n";
+    const run = await runVerifyWithSeats(
+      seatReaderForArtifacts([{ name: "review-iter-1.yaml", text: legacy, readable: true }]),
+    );
+    expect(run.exitCode).toBe(0);
+    const data = run.envelope.data as Record<string, unknown>;
+    expect(data.result).toBe("finished");
+    expect(data.missingPhases).toEqual([]);
+    expect(data).not.toHaveProperty("reviewSubstitutions");
   });
 });

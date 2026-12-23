@@ -207,6 +207,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "buildFindingTransition",
     "buildReviewVerdict",
     "buildVerdictClosures",
+    "classifyReviewSeatRound",
     "findFinding",
     "findingRouteOf",
     "foldFindings",
@@ -215,6 +216,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "isMechanicalRaiser",
     "isReviewFindingId",
     "nextFindingId",
+    "parseReviewSeatRecord",
   ],
   "core/src/domain/flag-proposal.ts": [
     "FLAG_PROPOSAL_SOURCES",
@@ -3974,6 +3976,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "cli/src/help/prompt-required-commands.ts": ["PROMPT_REQUIRED_COMMANDS"],
   "cli/src/production.ts": [
     "createVerifyGatesBatteryGuard",
+    "createProductionReviewSeatReader",
     "MERGE_COMPOSITION_EMITTABLE_CODES",
     "MERGE_COMPOSITION_GATE_FAMILY",
     "appendQualityGatesRunRecord",
@@ -4214,6 +4217,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "announcementEvidence",
     "announcementIdentity",
     "chainParkName",
+    "classifyLaunchRefusal",
     "clearParkRecord",
     "compareParks",
     "createAnnouncementRecord",
