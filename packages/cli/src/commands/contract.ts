@@ -260,6 +260,7 @@ const refusalOf = (
     code: outcome.code,
     summary: [
       outcome.detail,
+      ...(outcome.field === undefined ? [] : [`field ${outcome.field}`]),
       ...(outcome.finding === undefined ? [] : [`finding ${outcome.finding}`]),
       ...(outcome.observedRevision === undefined
         ? []
@@ -472,18 +473,37 @@ const reviseHandler = async (
   }
   const parsedForm = parseFormDocument(runtime, fromFile);
   if (!parsedForm.ok) return changeFailure("change.schema.invalid", parsedForm.detail);
-  const form = parseContractWriteForm(parsedForm.value);
+  const form = parseContractWriteForm(parsedForm.value, "revise");
   if (!form.ok) {
+    const failure = form.failures[0];
+    const detail = failure?.detail ?? "the form is invalid";
     return changeFailure(
-      form.failures[0]?.code ?? "change.schema.invalid",
-      form.failures[0]?.detail ?? "the form is invalid",
+      failure?.code ?? "change.schema.invalid",
+      failure?.field === undefined ? detail : `${detail}; field ${failure.field}`,
     );
   }
-  const section = stringFlag(flags, "--section") ?? form.form.section;
-  if (section === undefined) {
-    return changeFailure("change.schema.invalid", "the revise form names no section");
+  const sectionFlag = stringFlag(flags, "--section");
+  const idFlag = stringFlag(flags, "--id");
+  if (form.form.sections !== undefined) {
+    const combined = [
+      ...(sectionFlag === undefined ? [] : ["--section"]),
+      ...(idFlag === undefined ? [] : ["--id"]),
+    ];
+    if (combined.length > 0) {
+      return changeFailure(
+        "change.schema.invalid",
+        `the sections form cannot be combined with ${combined.join(", ")}; accepted shapes: sections entries {section, list, item, items, supersedes}, or the single-section form with --section/--id and section, list, item, items, supersedes; field form.sections`,
+      );
+    }
   }
-  const id = stringFlag(flags, "--id") ?? form.form.supersedes;
+  const section = sectionFlag ?? form.form.section;
+  if (form.form.sections === undefined && section === undefined) {
+    return changeFailure(
+      "change.schema.invalid",
+      `the revise form names no section; accepted section keys: ${CONTRACT_SECTIONS.join(", ")}; field section`,
+    );
+  }
+  const id = idFlag ?? form.form.supersedes;
   const finding = stringFlag(flags, "--finding");
   return applyAndReport(runtime, {
     changeRef: ref,
@@ -499,7 +519,7 @@ const reviseHandler = async (
       parsedForm.text,
     ]),
     generatedBy: generatedByFor(runtime, "revise"),
-    section,
+    ...(section === undefined ? {} : { section }),
     reason,
     ...(id === undefined ? {} : { itemId: id }),
     ...(finding === undefined ? {} : { finding }),

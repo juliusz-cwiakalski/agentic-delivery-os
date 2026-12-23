@@ -4107,6 +4107,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     // fact instead. The operator runtime redacts with this set BEFORE bounding,
     // so a credential straddling the 512-character cut cannot survive.
     const registeredSecrets = invocation?.registeredSecrets ?? facts.registeredSecrets;
+    const waitLineSink = facts.waitLineSink;
     // The live registry (DM-7) is injected below at the credential port; the
     // declared fact order keeps the static set and the live registry distinct.
     // The configuration filesystem facts: production uses the node facts; a
@@ -4761,6 +4762,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         ...(facts.supervisor === undefined ? {} : { supervisor: facts.supervisor }),
         ...(facts.daemonEntry === undefined ? {} : { daemonEntry: facts.daemonEntry }),
         ...(Object.keys(reentryEnvironment).length === 0 ? {} : { reentryEnvironment }),
+        ...(waitLineSink === undefined
+          ? {}
+          : {
+              logLine: (line: string) =>
+                writeNoticeLine(waitLineSink, line, registeredSecrets ?? []),
+            }),
         transport,
         newFenceToken,
         newLockToken: () => globalThis.crypto.randomUUID(),

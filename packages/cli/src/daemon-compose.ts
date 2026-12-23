@@ -43,6 +43,7 @@ import {
   type ConfigFailure,
   type ConfigNodeOrigins,
   type ConfigValue,
+  type ControlConnection,
   type ControlEnvelopeEventData,
   type ControlTopic,
   type ControlTransport,
@@ -158,6 +159,8 @@ export type DaemonComposition = {
   readonly clock?: DaemonClockPort;
   readonly processPort?: DaemonProcessPort;
   readonly transport?: ControlTransport;
+  /** The bounded accepted-connection close log sink; absent records nothing. */
+  readonly logLine?: (line: string) => void;
   readonly socketPath?: string;
   readonly daemonEntry?: string;
   /** The composing process id; a positive integer is forwarded to the runtime. */
@@ -552,6 +555,23 @@ export const createBlockerAnswerConsumer = (composition: {
 export const createDaemonCommandRuntime = (composition: DaemonComposition): CommandRuntime => {
   const clock = composition.clock ?? createNodeClock();
   const nowIso = composition.nowIso ?? clock.nowIso;
+  const transport = composition.transport;
+  const observedTransport: ControlTransport | undefined =
+    transport === undefined
+      ? undefined
+      : {
+          listen: (onConnection: (connection: ControlConnection) => void) =>
+            transport.listen((connection) => {
+              let logged = false;
+              connection.onClose(() => {
+                if (logged) return;
+                logged = true;
+                composition.logLine?.(`daemon: control connection closed id=${connection.id}`);
+              });
+              onConnection(connection);
+            }),
+          connect: transport.connect,
+        };
   const composingPid = positivePid(composition.pid);
   const processPort = composition.processPort ?? createNodeProcessPort();
   const platform =
@@ -1009,11 +1029,11 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
       ...(composition.buildId === undefined ? {} : { buildId: composition.buildId }),
       ...(stateServiceLifecycle === undefined ? {} : { stateService: stateServiceLifecycle }),
       openServer: async () => {
-        if (composition.transport === undefined) {
+        if (observedTransport === undefined) {
           throw new Error("transport-not-composed");
         }
         const server = createControlServer({
-          transport: composition.transport,
+          transport: observedTransport,
           clock,
           handlers: controlHandlers(composition, clock, runtimeHolder, watchState),
           subscriptionBuffer: composition.settings.subscriptionBuffer,

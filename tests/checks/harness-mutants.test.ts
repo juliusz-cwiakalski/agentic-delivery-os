@@ -13,7 +13,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, relative as relativePath } from "node:path";
+import { join, relative as relativePath } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   adapterNormalizationViolations,
@@ -63,14 +63,14 @@ const loadMutant = async (
   const prepared = prepareMirror();
   const path = mutantPath(source, name);
   const text = transform(readFileSync(join(ROOT, source), "utf8"));
-  const mirrored = join(prepared.relative, path);
-  writeFileSync(join(prepared.absolute, path), text);
-  temporary.push(mirrored);
+  const absolute = join(prepared.absolute, path);
+  writeFileSync(absolute, text);
+  temporary.push(absolute);
   return {
-    url: pathToFileURL(join(ROOT, mirrored)).href,
+    url: pathToFileURL(absolute).href,
     text,
-    path: mirrored,
-    root: prepared.relative,
+    path,
+    root: prepared.absolute,
   };
 };
 
@@ -79,7 +79,7 @@ const passed = (name: string): never => {
 };
 
 afterEach(() => {
-  for (const path of temporary.splice(0)) rmSync(join(ROOT, path), { force: true });
+  for (const path of temporary.splice(0)) rmSync(path, { force: true, recursive: true });
 });
 
 afterAll(() => {
@@ -189,10 +189,12 @@ describe("TC-HARN-029 named guard mutants", () => {
       "ambient-read",
       (text) => `${text}\nconst ambient = process.env.EXAMPLE;\n`,
     );
-    const files = listTypeScriptFiles(dirname(mutant.path)).filter((file) =>
-      file.includes("harness-spawn-env"),
+    const files = listTypeScriptFiles("packages/core/src/domain", mutant.root).filter((file) =>
+      file.startsWith("packages/core/src/domain/harness-spawn-env"),
     );
-    const violation = ambientReadViolations(files).find((entry) => entry.file === mutant.path);
+    const violation = ambientReadViolations(files, mutant.root).find(
+      (entry) => entry.file === mutant.path,
+    );
     if (violation === undefined || !violation.message.includes("process.env")) {
       passed("ambient-read");
     }
@@ -204,8 +206,8 @@ describe("TC-HARN-029 named guard mutants", () => {
       "adapter-classify",
       (text) => `${text}\nexport const divergentToken = "finished";\n`,
     );
-    const files = listTypeScriptFiles(dirname(mutant.path));
-    const violation = adapterNormalizationViolations(files).find(
+    const files = listTypeScriptFiles("packages/adapters/src/harness", mutant.root);
+    const violation = adapterNormalizationViolations(files, mutant.root).find(
       (entry) => entry.file === mutant.path && entry.message.includes("finished"),
     );
     if (violation === undefined) passed("adapter-classify");
@@ -561,7 +563,8 @@ describe("TC-HARN-029 named guard mutants", () => {
       (text) => `const seededHarness = "opencode";\n${text}`,
     );
     const violations = harnessLiteralViolations(
-      listTypeScriptFiles(join(mutant.root, "packages/core/src")),
+      listTypeScriptFiles("packages/core/src", mutant.root),
+      mutant.root,
     );
     const violation = violations.find(
       (entry) => entry.file === mutant.path && entry.message.includes("opencode"),

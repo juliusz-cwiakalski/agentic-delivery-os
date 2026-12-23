@@ -492,6 +492,18 @@ const prepareSetSections = (input: {
 export const contractSectionsOf = (request: ContractWriteRequest): readonly ContractSection[] => {
   if (request.verb === "classify") return ["flags"];
   if (request.verb === "path-sync") return ["work"];
+  if (request.verb === "revise" && request.form?.sections !== undefined) {
+    const written: ContractSection[] = [];
+    for (const entry of request.form.sections) {
+      if (
+        (CONTRACT_SECTIONS as readonly string[]).includes(entry.section) &&
+        !written.includes(entry.section as ContractSection)
+      ) {
+        written.push(entry.section as ContractSection);
+      }
+    }
+    return written;
+  }
   if (request.section !== undefined) {
     return (CONTRACT_SECTIONS as readonly string[]).includes(request.section)
       ? [request.section as ContractSection]
@@ -512,9 +524,25 @@ const PATH_SYNC_LINT_REASONS = ["change.paths.unmodified", "change.paths.out-of-
 /** The bounded walk of commits touching an added path (DEC-06). */
 const PATH_ATTRIBUTION_WALK_LIMIT = 20;
 
+/** The closed key set a revise form accepts (GH-628 API-01). */
+const REVISE_FORM_KEYS = ["section", "sections", "list", "item", "items", "supersedes"] as const;
+
+/** The closed key set one `sections` entry accepts (GH-628 API-01). */
+const SECTION_EDIT_KEYS = ["section", "list", "item", "items", "supersedes"] as const;
+
+/** The accepted section keys rendered once for refusal summaries (GH-628 API-02). */
+const ACCEPTED_SECTION_KEYS_TEXT = CONTRACT_SECTIONS.join(", ");
+
 /** One write form: the decoded `--from-file` value. */
 export type ContractWriteForm = {
   readonly section?: string;
+  readonly sections?: readonly {
+    readonly section: string;
+    readonly list?: string;
+    readonly item?: unknown;
+    readonly items?: readonly unknown[];
+    readonly supersedes?: string;
+  }[];
   readonly list?: string;
   readonly item?: unknown;
   readonly items?: readonly unknown[];
@@ -928,6 +956,7 @@ const failure = (code: string, field: string, detail: string): ContractFailure =
 /** The write form's own shape, refused before anything is merged. */
 export const parseContractWriteForm = (
   value: unknown,
+  verb?: ContractWriteVerb,
 ):
   | { readonly ok: true; readonly form: ContractWriteForm }
   | { readonly ok: false; readonly failures: readonly ContractFailure[] } => {
@@ -939,10 +968,35 @@ export const parseContractWriteForm = (
     };
   }
   const failures: ContractFailure[] = [];
+  if (verb === "revise") {
+    for (const key of Object.keys(value)) {
+      if (!(REVISE_FORM_KEYS as readonly string[]).includes(key)) {
+        failures.push(
+          failure(
+            "change.schema.invalid",
+            `form.${key}`,
+            `the revise form key ${key} is not declared; accepted revise form keys: ${REVISE_FORM_KEYS.join(", ")}`,
+          ),
+        );
+      }
+    }
+  }
   const section = value.section === undefined ? undefined : line(value.section);
   if (value.section !== undefined && section === undefined) {
     failures.push(
       failure("change.schema.invalid", "form.section", "expected a one-line section id"),
+    );
+  } else if (
+    verb === "revise" &&
+    section !== undefined &&
+    !(CONTRACT_SECTIONS as readonly string[]).includes(section)
+  ) {
+    failures.push(
+      failure(
+        "change.schema.invalid",
+        "form.section",
+        `the section ${section} is not declared; accepted section keys: ${ACCEPTED_SECTION_KEYS_TEXT}`,
+      ),
     );
   }
   const list = value.list === undefined ? undefined : line(value.list);
@@ -978,11 +1032,137 @@ export const parseContractWriteForm = (
   };
   const add = addList("add");
   const remove = addList("remove");
+  let sections:
+    | readonly {
+        readonly section: string;
+        readonly list?: string;
+        readonly item?: unknown;
+        readonly items?: readonly unknown[];
+        readonly supersedes?: string;
+      }[]
+    | undefined;
+  if (value.sections !== undefined) {
+    if (!Array.isArray(value.sections)) {
+      failures.push(failure("change.schema.invalid", "form.sections", "expected a list"));
+    } else if (value.sections.length === 0) {
+      failures.push(
+        failure(
+          "change.schema.invalid",
+          "form.sections",
+          "the sections list must carry at least one section edit",
+        ),
+      );
+    } else {
+      const parsedSections: {
+        readonly section: string;
+        readonly list?: string;
+        readonly item?: unknown;
+        readonly items?: readonly unknown[];
+        readonly supersedes?: string;
+      }[] = [];
+      for (const [index, raw] of value.sections.entries()) {
+        const field = `form.sections[${String(index)}]`;
+        if (!isRecord(raw)) {
+          failures.push(failure("change.schema.invalid", field, "expected a section edit mapping"));
+          continue;
+        }
+        if (verb === "revise") {
+          for (const key of Object.keys(raw)) {
+            if (!(SECTION_EDIT_KEYS as readonly string[]).includes(key)) {
+              failures.push(
+                failure(
+                  "change.schema.invalid",
+                  `${field}.${key}`,
+                  `the section edit key ${key} is not declared; accepted section edit keys: ${SECTION_EDIT_KEYS.join(", ")}`,
+                ),
+              );
+            }
+          }
+        }
+        const entrySection = raw.section === undefined ? undefined : line(raw.section);
+        if (raw.section === undefined) {
+          if (verb === "revise") {
+            failures.push(
+              failure(
+                "change.schema.invalid",
+                `${field}.section`,
+                `the section edit names no section; accepted section keys: ${ACCEPTED_SECTION_KEYS_TEXT}`,
+              ),
+            );
+          }
+        } else if (entrySection === undefined) {
+          failures.push(
+            failure("change.schema.invalid", `${field}.section`, "expected a one-line section id"),
+          );
+        } else if (
+          verb === "revise" &&
+          !(CONTRACT_SECTIONS as readonly string[]).includes(entrySection)
+        ) {
+          failures.push(
+            failure(
+              "change.schema.invalid",
+              `${field}.section`,
+              `the section ${entrySection} is not declared; accepted section keys: ${ACCEPTED_SECTION_KEYS_TEXT}`,
+            ),
+          );
+        }
+        const entryList = raw.list === undefined ? undefined : line(raw.list);
+        if (raw.list !== undefined && entryList === undefined) {
+          failures.push(
+            failure("change.schema.invalid", `${field}.list`, "expected a one-line list name"),
+          );
+        }
+        const entrySupersedes = raw.supersedes === undefined ? undefined : line(raw.supersedes);
+        if (raw.supersedes !== undefined && entrySupersedes === undefined) {
+          failures.push(
+            failure(
+              "change.schema.invalid",
+              `${field}.supersedes`,
+              "expected a one-line identifier",
+            ),
+          );
+        }
+        let entryItems: readonly unknown[] | undefined;
+        if (raw.items !== undefined) {
+          if (!Array.isArray(raw.items)) {
+            failures.push(failure("change.schema.invalid", `${field}.items`, "expected a list"));
+          } else {
+            entryItems = raw.items;
+          }
+        }
+        if (entrySection !== undefined) {
+          parsedSections.push({
+            section: entrySection,
+            ...(entryList === undefined ? {} : { list: entryList }),
+            ...(raw.item === undefined ? {} : { item: raw.item }),
+            ...(entryItems === undefined ? {} : { items: entryItems }),
+            ...(entrySupersedes === undefined ? {} : { supersedes: entrySupersedes }),
+          });
+        }
+      }
+      sections = parsedSections;
+    }
+  }
+  if (verb === "revise" && value.sections !== undefined) {
+    const mixed = (["section", "list", "item", "items", "supersedes"] as const).filter(
+      (key) => value[key] !== undefined,
+    );
+    if (mixed.length > 0) {
+      failures.push(
+        failure(
+          "change.schema.invalid",
+          "form.sections",
+          `the sections form cannot be combined with top-level ${mixed.join(", ")}; accepted revise shapes: sections entries {section, list, item, items, supersedes}, or the single-section form with section, list, item, items, supersedes`,
+        ),
+      );
+    }
+  }
   if (failures.length > 0) return { ok: false, failures };
   return {
     ok: true,
     form: {
       ...(section === undefined ? {} : { section }),
+      ...(sections === undefined ? {} : { sections }),
       ...(list === undefined ? {} : { list }),
       ...(supersedes === undefined ? {} : { supersedes }),
       ...(value.item === undefined ? {} : { item: value.item }),
@@ -1135,6 +1315,28 @@ const formPhaseIdentifierFailure = (request: ContractWriteRequest): ContractFail
     return undefined;
   }
   if (request.verb !== "add" && request.verb !== "revise") return undefined;
+  if (request.verb === "revise" && request.form?.sections !== undefined) {
+    for (const entry of request.form.sections) {
+      if (entry.section !== "work") continue;
+      const incoming = itemsOf(entry);
+      for (const [index, item] of incoming.entries()) {
+        if (!isRecord(item)) continue;
+        const id = line(item.id);
+        if (id === undefined) continue;
+        const violation = phaseIdentifierViolation(id);
+        if (violation !== undefined) {
+          return failure("change.schema.invalid", `work.phases[${String(index)}].id`, violation);
+        }
+      }
+      if (entry.supersedes !== undefined) {
+        const violation = phaseIdentifierViolation(entry.supersedes);
+        if (violation !== undefined) {
+          return failure("change.schema.invalid", "work.phases[0].id", violation);
+        }
+      }
+    }
+    return undefined;
+  }
   if (request.section !== "work") return undefined;
   const form = request.form ?? {};
   const incoming = itemsOf(form);
@@ -1915,6 +2117,268 @@ const mergeFromDiffPathSync = (input: {
   };
 };
 
+/** One section edit applied to the working document (GH-628 API-01). */
+type SectionEditForm = {
+  readonly section?: string;
+  readonly list?: string;
+  readonly item?: unknown;
+  readonly items?: readonly unknown[];
+  readonly supersedes?: string;
+};
+
+/**
+ * Apply one section edit to the working document value in place.
+ *
+ * The same allocation, supersede, step-minting and preservation rules serve the
+ * single-section add/revise path and each entry of a `sections` revise list;
+ * the caller folds the entries into one revision, one event and one commit.
+ */
+const applySectionEdit = (input: {
+  readonly value: Record<string, unknown>;
+  readonly section: string;
+  readonly form: SectionEditForm;
+  readonly updateId?: string;
+  readonly itemId?: string;
+  readonly existingIds: readonly string[];
+  readonly historic: readonly string[];
+  readonly grammar: ChangeRegisterGrammar;
+  readonly idempotencyKey: string;
+}):
+  | {
+      readonly ok: true;
+      readonly section: ContractSection;
+      readonly allocations: readonly { readonly prefix: string; readonly id: string }[];
+      readonly aliases: Readonly<Record<string, string>>;
+    }
+  | { readonly ok: false; readonly failures: readonly ContractFailure[] } => {
+  const { value, grammar, idempotencyKey, historic } = input;
+  const section = input.section;
+  if (!(CONTRACT_SECTIONS as readonly string[]).includes(section)) {
+    return {
+      ok: false,
+      failures: [
+        failure(
+          "change.schema.invalid",
+          "section",
+          `the section ${section} is not declared; accepted section keys: ${ACCEPTED_SECTION_KEYS_TEXT}`,
+        ),
+      ],
+    };
+  }
+  const sectionName = section as ContractSection;
+  const form = input.form;
+  const path = contractListPath(sectionName, form.list);
+  const prefix = contractSectionPrefix(sectionName, form.list);
+  if (path === undefined || prefix === undefined) {
+    return {
+      ok: false,
+      failures: [
+        failure(
+          "change.schema.invalid",
+          "section",
+          `${sectionName} holds no allocatable list; accepted section keys: ${ACCEPTED_SECTION_KEYS_TEXT}`,
+        ),
+      ],
+    };
+  }
+  const storedList = readPath(value, path);
+  const list = Array.isArray(storedList) ? [...storedList] : [];
+  const existingIds = input.existingIds;
+  const updateId = input.updateId ?? form.supersedes;
+  const incoming = itemsOf(form);
+  const creationRequestOf = (
+    item: unknown,
+  ): { readonly prefix: string; readonly alias?: string; readonly scope?: string } => {
+    const alias = aliasOf(item);
+    const scope = scopeOf(item);
+    return {
+      prefix,
+      ...(alias === undefined ? {} : { alias }),
+      ...(scope === undefined ? {} : { scope }),
+    };
+  };
+  for (const item of incoming) {
+    const alias = aliasOf(item);
+    if (alias !== undefined && !ALIAS_TOKEN.test(alias)) {
+      return {
+        ok: false,
+        failures: [failure("change.schema.invalid", "form.alias", "the alias is a token")],
+      };
+    }
+  }
+  const replacements = itemsOf(form);
+  const allocationHighWater = [...existingIds];
+  for (const id of historic) {
+    if (!allocationHighWater.includes(id)) allocationHighWater.push(id);
+  }
+  const mapping = allocateIdentifiers({
+    grammar,
+    existing: allocationHighWater,
+    creations:
+      updateId === undefined
+        ? incoming.filter((item) => knownId(item) === undefined).map(creationRequestOf)
+        : sectionName === "decisions" && form.supersedes !== undefined
+          ? replacements.slice(0, 1).map(creationRequestOf)
+          : [],
+    updates: [],
+    idempotencyKey,
+  });
+  if (!mapping.ok) return { ok: false, failures: mapping.failures };
+  const allocations = [...mapping.mapping.allocations];
+  const aliases = { ...mapping.mapping.aliases };
+  const touched = new Set<string>();
+
+  if (updateId !== undefined) {
+    if (!existingIds.includes(updateId)) {
+      return {
+        ok: false,
+        failures: [
+          failure(
+            "change.ref.unresolved",
+            "id",
+            `the identifier ${updateId} is unknown or stale; existing identifiers: ${existingIds.join(", ")}`,
+          ),
+        ],
+      };
+    }
+    const targetId = updateId;
+    const index = list.findIndex((item) => knownId(item) === targetId);
+    if (index < 0) {
+      return {
+        ok: false,
+        failures: [
+          failure("change.ref.unresolved", "id", `${targetId} is not stored in ${sectionName}`),
+        ],
+      };
+    }
+    touched.add(targetId);
+    if (form.supersedes !== undefined && sectionName === "decisions") {
+      list[index] = { ...(list[index] as Record<string, unknown>), status: "superseded" };
+      const successor = itemsOf(form);
+      const allocation = mapping.mapping.allocations[0];
+      const nextItems = successor.map((item) =>
+        withId(stripAllocationFields(item), allocation?.id ?? input.itemId ?? targetId),
+      );
+      for (const next of nextItems) {
+        const nextId = knownId(next);
+        if (nextId !== undefined) touched.add(nextId);
+      }
+      list.push(...nextItems);
+    } else {
+      const patch = itemsOf(form)[0];
+      if (patch === undefined) {
+        return {
+          ok: false,
+          failures: [failure("change.schema.invalid", "form", "the revise form carries no item")],
+        };
+      }
+      const kept = isRecord(patch)
+        ? { ...(stripAllocationFields(patch) as Record<string, unknown>), id: targetId }
+        : patch;
+      list[index] = kept;
+    }
+  } else {
+    // F-9: the allocator received only the id-less items, so the creation
+    // ordinal advances separately from the incoming list index.
+    let creationIndex = 0;
+    for (const item of incoming) {
+      const id = knownId(item);
+      if (id !== undefined) {
+        if (!existingIds.includes(id)) {
+          return {
+            ok: false,
+            failures: [
+              failure(
+                "change.ref.unresolved",
+                "id",
+                `the identifier ${id} is unknown or stale; existing identifiers: ${existingIds.join(", ")}`,
+              ),
+            ],
+          };
+        }
+        const target = list.findIndex((storedItem) => knownId(storedItem) === id);
+        if (target < 0) {
+          return {
+            ok: false,
+            failures: [
+              failure("change.ref.unresolved", "id", `${id} is not stored in ${sectionName}`),
+            ],
+          };
+        }
+        list[target] = stripAllocationFields(item);
+        touched.add(id);
+        continue;
+      }
+      const allocation = allocations[creationIndex];
+      creationIndex += 1;
+      if (allocation === undefined) {
+        return {
+          ok: false,
+          failures: [failure("change.schema.invalid", "form", "an item was not allocated")],
+        };
+      }
+      const created = withId(stripAllocationFields(item), allocation.id);
+      list.push(created);
+      touched.add(allocation.id);
+    }
+  }
+
+  // F-15: a step is allocated `PH-<nn>-S<nn>` by the tool, never by hand.
+  if (sectionName === "work") {
+    const pendingSteps: PendingStep[] = [];
+    const stepFailures: ContractFailure[] = [];
+    const groups = storedStepGroups(list);
+    mergeStepGroups(groups, historicStepGroups(historic));
+    const stepFacts: StepIdentifierFacts = {
+      stored: new Set(existingIds),
+      historic: new Set(historic),
+    };
+    const formStepIds: string[] = [];
+    for (const [index, phase] of list.entries()) {
+      if (!isRecord(phase)) continue;
+      const parent = knownId(phase);
+      if (parent === undefined || !touched.has(parent)) continue;
+      collectStepRequests(
+        phase,
+        parent,
+        groups,
+        `work.phases[${String(index)}]`,
+        stepFailures,
+        pendingSteps,
+        stepFacts,
+        formStepIds,
+      );
+    }
+    if (stepFailures.length > 0) return { ok: false, failures: stepFailures };
+    if (pendingSteps.length > 0) {
+      const steps = allocateIdentifiers({
+        grammar,
+        existing: [
+          ...new Set([
+            ...allocationHighWater,
+            ...existingIds,
+            ...allocations.map((allocation) => allocation.id),
+            // S-5: the form's own step identifiers are existing facts.
+            ...formStepIds,
+          ]),
+        ],
+        creations: [],
+        steps: pendingSteps.map(({ parent, group }) => ({ parent, group })),
+        idempotencyKey,
+      });
+      if (!steps.ok) return { ok: false, failures: steps.failures };
+      allocations.push(...steps.mapping.allocations);
+      pendingSteps.forEach((pending, index) => {
+        const step = steps.mapping.allocations[index];
+        if (step !== undefined) pending.step.id = step.id;
+      });
+    }
+  }
+
+  writePath(value, path, list);
+  return { ok: true, section: sectionName, allocations, aliases };
+};
+
 /**
  * Compose the next contract value from the stored document and the request.
  *
@@ -2330,220 +2794,104 @@ const mergeContractValue = (
   }
 
   // add / revise
-  const section = request.section;
-  if (section === undefined || !(CONTRACT_SECTIONS as readonly string[]).includes(section)) {
-    return {
-      ok: false,
-      failures: [
-        failure("change.schema.invalid", "section", "the write names no declared section"),
-      ],
-    };
-  }
   const form = request.form ?? {};
-  const path = contractListPath(section as ContractSection, form.list);
-  const prefix = contractSectionPrefix(section as ContractSection, form.list);
-  if (path === undefined || prefix === undefined) {
+  type EntryPlan = {
+    readonly section: string | undefined;
+    readonly form: SectionEditForm;
+    readonly updateId: string | undefined;
+    readonly itemId: string | undefined;
+    readonly field: string;
+  };
+  if (request.verb === "revise" && form.sections !== undefined && form.sections.length === 0) {
     return {
       ok: false,
       failures: [
-        failure("change.schema.invalid", "section", `${section} holds no allocatable list`),
+        failure(
+          "change.schema.invalid",
+          "form.sections",
+          "the sections list must carry at least one section edit",
+        ),
       ],
     };
   }
-  const storedList = readPath(value, path);
-  const list = Array.isArray(storedList) ? [...storedList] : [];
-  const existingIds = collectContractIdentifiers(current);
-
-  const updateId = request.itemId ?? form.supersedes;
-  const incoming = itemsOf(request.form ?? {});
-  const creationRequestOf = (
-    item: unknown,
-  ): { readonly prefix: string; readonly alias?: string; readonly scope?: string } => {
-    const alias = aliasOf(item);
-    const scope = scopeOf(item);
-    return {
-      prefix,
-      ...(alias === undefined ? {} : { alias }),
-      ...(scope === undefined ? {} : { scope }),
-    };
-  };
-  for (const item of incoming) {
-    const alias = aliasOf(item);
-    if (alias !== undefined && !ALIAS_TOKEN.test(alias)) {
-      return {
-        ok: false,
-        failures: [failure("change.schema.invalid", "form.alias", "the alias is a token")],
-      };
+  const edits: readonly EntryPlan[] =
+    request.verb === "revise" && form.sections !== undefined
+      ? form.sections.map((entry, index) => ({
+          section: entry.section,
+          form: {
+            ...(entry.list === undefined ? {} : { list: entry.list }),
+            ...(entry.item === undefined ? {} : { item: entry.item }),
+            ...(entry.items === undefined ? {} : { items: entry.items }),
+            ...(entry.supersedes === undefined ? {} : { supersedes: entry.supersedes }),
+          },
+          updateId: entry.supersedes,
+          itemId: undefined,
+          field: `form.sections[${String(index)}].section`,
+        }))
+      : [
+          {
+            section: request.section,
+            form: {
+              ...(form.list === undefined ? {} : { list: form.list }),
+              ...(form.item === undefined ? {} : { item: form.item }),
+              ...(form.items === undefined ? {} : { items: form.items }),
+              ...(form.supersedes === undefined ? {} : { supersedes: form.supersedes }),
+            },
+            updateId: request.itemId ?? form.supersedes,
+            itemId: request.itemId,
+            field: "section",
+          },
+        ];
+  const writtenSections: string[] = [];
+  const allocations: { readonly prefix: string; readonly id: string }[] = [];
+  const aliases: Record<string, string> = {};
+  let existingIds = collectContractIdentifiers(current);
+  for (const edit of edits) {
+    if (
+      edit.section === undefined ||
+      !(CONTRACT_SECTIONS as readonly string[]).includes(edit.section)
+    ) {
+      const detail =
+        edit.section === undefined
+          ? `${request.verb === "revise" ? "the revise form" : "the write"} names no declared section; accepted section keys: ${ACCEPTED_SECTION_KEYS_TEXT}`
+          : `the section ${edit.section} is not declared; accepted section keys: ${ACCEPTED_SECTION_KEYS_TEXT}`;
+      return { ok: false, failures: [failure("change.schema.invalid", edit.field, detail)] };
     }
-  }
-  const replacements = itemsOf(form);
-  const allocationHighWater = [...existingIds];
-  for (const id of historic) {
-    if (!allocationHighWater.includes(id)) allocationHighWater.push(id);
-  }
-  const mapping = allocateIdentifiers({
-    grammar,
-    existing: allocationHighWater,
-    creations:
-      updateId === undefined
-        ? incoming.filter((item) => knownId(item) === undefined).map(creationRequestOf)
-        : section === "decisions" && form.supersedes !== undefined
-          ? replacements.slice(0, 1).map(creationRequestOf)
-          : [],
-    updates: [],
-    idempotencyKey: request.idempotencyKey,
-  });
-  if (!mapping.ok) return { ok: false, failures: mapping.failures };
-  const allocations = [...mapping.mapping.allocations];
-  const aliases = { ...mapping.mapping.aliases };
-  const touched = new Set<string>();
-
-  if (updateId !== undefined) {
-    if (!existingIds.includes(updateId)) {
-      return {
-        ok: false,
-        failures: [
-          failure(
-            "change.ref.unresolved",
-            "id",
-            `the identifier ${updateId} is unknown or stale; existing identifiers: ${existingIds.join(", ")}`,
-          ),
-        ],
-      };
-    }
-    const targetId = updateId;
-    const index = list.findIndex((item) => knownId(item) === targetId);
-    if (index < 0) {
-      return {
-        ok: false,
-        failures: [
-          failure("change.ref.unresolved", "id", `${targetId} is not stored in ${section}`),
-        ],
-      };
-    }
-    touched.add(targetId);
-    if (form.supersedes !== undefined && section === "decisions") {
-      list[index] = { ...(list[index] as Record<string, unknown>), status: "superseded" };
-      const successor = itemsOf(form);
-      const allocation = mapping.mapping.allocations[0];
-      const nextItems = successor.map((item) =>
-        withId(stripAllocationFields(item), allocation?.id ?? request.itemId ?? targetId),
-      );
-      for (const next of nextItems) {
-        const nextId = knownId(next);
-        if (nextId !== undefined) touched.add(nextId);
-      }
-      list.push(...nextItems);
-    } else {
-      const patch = itemsOf(form)[0];
-      if (patch === undefined) {
+    const sectionName = edit.section as ContractSection;
+    if (!writtenSections.includes(sectionName)) writtenSections.push(sectionName);
+    const applied = applySectionEdit({
+      value,
+      section: sectionName,
+      form: edit.form,
+      ...(edit.updateId === undefined ? {} : { updateId: edit.updateId }),
+      ...(edit.itemId === undefined ? {} : { itemId: edit.itemId }),
+      existingIds,
+      historic,
+      grammar,
+      idempotencyKey: request.idempotencyKey,
+    });
+    if (!applied.ok) return applied;
+    for (const [alias, id] of Object.entries(applied.aliases)) {
+      if (Object.hasOwn(aliases, alias)) {
         return {
           ok: false,
-          failures: [failure("change.schema.invalid", "form", "the revise form carries no item")],
+          failures: [
+            failure(
+              "change.schema.invalid",
+              "form.alias",
+              `the alias ${alias} is declared twice in one write`,
+            ),
+          ],
         };
       }
-      const kept = isRecord(patch)
-        ? { ...(stripAllocationFields(patch) as Record<string, unknown>), id: targetId }
-        : patch;
-      list[index] = kept;
+      aliases[alias] = id;
     }
-  } else {
-    // F-9: the allocator received only the id-less items, so the creation
-    // ordinal advances separately from the incoming list index.
-    let creationIndex = 0;
-    for (const item of incoming) {
-      const id = knownId(item);
-      if (id !== undefined) {
-        if (!existingIds.includes(id)) {
-          return {
-            ok: false,
-            failures: [
-              failure(
-                "change.ref.unresolved",
-                "id",
-                `the identifier ${id} is unknown or stale; existing identifiers: ${existingIds.join(", ")}`,
-              ),
-            ],
-          };
-        }
-        const target = list.findIndex((storedItem) => knownId(storedItem) === id);
-        if (target < 0) {
-          return {
-            ok: false,
-            failures: [failure("change.ref.unresolved", "id", `${id} is not stored in ${section}`)],
-          };
-        }
-        list[target] = stripAllocationFields(item);
-        touched.add(id);
-        continue;
-      }
-      const allocation = allocations[creationIndex];
-      creationIndex += 1;
-      if (allocation === undefined) {
-        return {
-          ok: false,
-          failures: [failure("change.schema.invalid", "form", "an item was not allocated")],
-        };
-      }
-      const created = withId(stripAllocationFields(item), allocation.id);
-      list.push(created);
-      touched.add(allocation.id);
+    allocations.push(...applied.allocations);
+    for (const allocation of applied.allocations) {
+      if (!existingIds.includes(allocation.id)) existingIds = [...existingIds, allocation.id];
     }
   }
 
-  // F-15: a step is allocated `PH-<nn>-S<nn>` by the tool, never by hand.
-  if (section === "work") {
-    const pendingSteps: PendingStep[] = [];
-    const stepFailures: ContractFailure[] = [];
-    const groups = storedStepGroups(list);
-    mergeStepGroups(groups, historicStepGroups(historic));
-    const stepFacts: StepIdentifierFacts = {
-      stored: new Set(existingIds),
-      historic: new Set(historic),
-    };
-    const formStepIds: string[] = [];
-    for (const [index, phase] of list.entries()) {
-      if (!isRecord(phase)) continue;
-      const parent = knownId(phase);
-      if (parent === undefined || !touched.has(parent)) continue;
-      collectStepRequests(
-        phase,
-        parent,
-        groups,
-        `work.phases[${String(index)}]`,
-        stepFailures,
-        pendingSteps,
-        stepFacts,
-        formStepIds,
-      );
-    }
-    if (stepFailures.length > 0) return { ok: false, failures: stepFailures };
-    if (pendingSteps.length > 0) {
-      const steps = allocateIdentifiers({
-        grammar,
-        existing: [
-          ...new Set([
-            ...allocationHighWater,
-            ...existingIds,
-            ...allocations.map((allocation) => allocation.id),
-            // S-5: the form's own step identifiers are existing facts.
-            ...formStepIds,
-          ]),
-        ],
-        creations: [],
-        steps: pendingSteps.map(({ parent, group }) => ({ parent, group })),
-        idempotencyKey: request.idempotencyKey,
-      });
-      if (!steps.ok) return { ok: false, failures: steps.failures };
-      allocations.push(...steps.mapping.allocations);
-      pendingSteps.forEach((pending, index) => {
-        const step = steps.mapping.allocations[index];
-        if (step !== undefined) pending.step.id = step.id;
-      });
-    }
-  }
-
-  writePath(value, path, list);
   value.revision = current.revision + 1;
   const substituted = substituteAliases(value, aliases) as Record<string, unknown>;
   const parsed = parseContractValue(substituted, {
@@ -2557,12 +2905,12 @@ const mergeContractValue = (
     ok: true,
     document: parsed.document,
     mapping: { idempotencyKey: request.idempotencyKey, allocations, aliases },
-    sections: [section],
+    sections: writtenSections,
     event: {
       kind: "contract.written",
       payload: {
         revision: parsed.document.revision,
-        sections: [section],
+        sections: writtenSections,
         reason: request.finding === undefined ? reason : `${reason} (${request.finding})`,
         throughCommand: request.verb,
         ...(storedIds.length === 0 ? {} : { storedIds }),
