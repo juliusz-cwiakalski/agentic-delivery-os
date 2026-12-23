@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-672"
-revision: 6
+revision: 7
 generatedBy: "contract revise@0.1.0"
 title: "Fit archive retry/backfill PR discovery within the GitHub CLI 1 MiB response cap"
 kind: "fix"
@@ -176,6 +176,7 @@ work:
         - "doc/planning/oss-tooling/milestones/m6/commands/archive.md"
         - "tests/checks/doc-conformance.test.ts"
         - "tests/checks/t5-current-truth.test.ts"
+        - "tests/checks/operation-count-pages.test.ts"
         - {path: ".changeset/gh-672-fit-archive-discovery-response-cap-minor.md", edit: "add"}
       steps:
         - id: "PH-02-S01"
@@ -196,10 +197,11 @@ work:
             - {path: ".changeset/gh-672-fit-archive-discovery-response-cap-minor.md", edit: "add"}
           verify: [{gate: "ts-aggregate"}]
         - id: "PH-02-S04"
-          action: "Extend tests/checks/doc-conformance.test.ts with GH-672 pins over the four reconciled docs (25/page, 40 pages, 1000-item window/truncation flag, GITHUB_CLI_MAX_OUTPUT_BYTES=1048576 and measured 100-per-page sizes, retry/backfill and provider.payload.invalid classification, metadata, mixed ados_distribution markers, no stale 100-per-page/10-page wording); move the archive discovery-bound phrase in doc-conformance and tests/checks/t5-current-truth.test.ts from ten pages of 100 to 40 pages of 25 preserving other pins; assert the five-package minor changeset shape with testkit absent and rollback body; verify cmd-doc-conformance, doc-distribution-guard, ts-aggregate."
+          action: "Extend tests/checks/doc-conformance.test.ts with GH-672 pins over the four reconciled docs (25/page, 40 pages, 1000-item window/truncation flag, GITHUB_CLI_MAX_OUTPUT_BYTES=1048576 and measured 100-per-page sizes, retry/backfill and provider.payload.invalid classification, metadata, mixed ados_distribution markers, no stale 100-per-page/10-page wording); move the archive discovery-bound phrase in doc-conformance and tests/checks/t5-current-truth.test.ts from ten pages of 100 to 40 pages of 25 preserving other pins; update the seeds.conformance-row line pin in tests/checks/operation-count-pages.test.ts from 306 to 308; assert the five-package minor changeset shape with testkit absent and rollback body; verify cmd-doc-conformance, doc-distribution-guard, ts-aggregate."
           paths:
             - "tests/checks/doc-conformance.test.ts"
             - "tests/checks/t5-current-truth.test.ts"
+            - "tests/checks/operation-count-pages.test.ts"
           verify: [{cite: "cmd-doc-conformance"}, {gate: "doc-distribution-guard"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-doc-conformance"}, {gate: "doc-distribution-guard"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-01"]
