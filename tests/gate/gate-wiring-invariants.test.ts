@@ -45,6 +45,16 @@ import {
   WALL_CLOCK_BUDGET_SUITES,
   wallClockIgnorePatterns,
 } from "../../scripts/gate/battery-durations";
+import {
+  DETERMINISTIC_STOP_CASE_ID,
+  type DeterministicStopSummary,
+  deterministicStopViolations,
+} from "../fixtures/daemon/foreground-stop-semantics";
+import {
+  DETERMINISTIC_PROJECTS_CASE_ID,
+  type ProjectsListMaintenanceObservation,
+  projectsSemanticsViolations,
+} from "../fixtures/projects/list-maintenance-semantics";
 
 const ROOT = process.cwd();
 const TOOL_PATH = "scripts/gate/battery-durations.ts";
@@ -1409,5 +1419,424 @@ describe("GH-639 the wrapper declares the parallel default and serial isolation 
     );
     expect(affectedFinalBlock).toContain('"test", "--max-concurrency=1", ...budgetRemainder');
     expect(affectedFinalBlock).not.toContain("--parallel");
+  }, 30_000);
+});
+
+const DAEMON_LATENCY_SUITE = "tests/behaviour/daemon-foreground-stop-latency.test.ts";
+const PROJECTS_PERFORMANCE_SUITE = "tests/behaviour/projects-performance.test.ts";
+const PARITY_SUITE = "tests/conformance/dispatch/dispatch-parity-battery.test.ts";
+const WATCHDOG_SUITE = "tests/behaviour/watchdog-checks-not-runner.test.ts";
+const DAEMON_COMPANION_SUITE = "tests/behaviour/daemon-foreground-stop-semantics.test.ts";
+const PROJECTS_COMPANION_SUITE = "tests/behaviour/projects-list-maintenance-semantics.test.ts";
+
+/** Opens a diagnostic interpolation without embedding a literal template placeholder. */
+const TEMPLATE_OPEN = "$" + "{";
+
+export type Gh661LatencyAssertion = {
+  readonly caseId: "TC-DAEMON-121" | "TC-PROJ-037";
+  readonly suite: string;
+  readonly metric:
+    | "cancellation"
+    | "stop"
+    | "text-p95"
+    | "json-p95"
+    | "200-entry-list-p95"
+    | "maintenance-p95";
+  readonly budgetMs: number;
+  readonly budgetLiteral: string;
+  readonly samples: number;
+  readonly timeoutMs: number;
+  readonly timeoutName: string;
+  readonly sampleRule: string;
+  readonly diagnostic: string;
+};
+
+export const GH_661_LATENCY_ASSERTION_INVENTORY: readonly Gh661LatencyAssertion[] = [
+  {
+    caseId: "TC-DAEMON-121",
+    suite: DAEMON_LATENCY_SUITE,
+    metric: "cancellation",
+    budgetMs: 250,
+    budgetLiteral: "250",
+    samples: 5,
+    timeoutMs: 60_000,
+    timeoutName: "DAEMON_STOP_LATENCY_TIMEOUT_MS",
+    sampleRule: "maximum cancellation over five fresh-store samples on the delivered real clock",
+    diagnostic: `measured maximum cancellation ${TEMPLATE_OPEN}cancellationMax.toFixed(2)} ms exceeds budget 250 ms (declared timeout ${TEMPLATE_OPEN}DAEMON_STOP_LATENCY_TIMEOUT_MS} ms)`,
+  },
+  {
+    caseId: "TC-DAEMON-121",
+    suite: DAEMON_LATENCY_SUITE,
+    metric: "stop",
+    budgetMs: 1_000,
+    budgetLiteral: "1_000",
+    samples: 5,
+    timeoutMs: 60_000,
+    timeoutName: "DAEMON_STOP_LATENCY_TIMEOUT_MS",
+    sampleRule: "maximum stop over five fresh-store samples on the delivered real clock",
+    diagnostic: `measured maximum stop ${TEMPLATE_OPEN}stopMax.toFixed(2)} ms exceeds budget 1_000 ms (declared timeout ${TEMPLATE_OPEN}DAEMON_STOP_LATENCY_TIMEOUT_MS} ms)`,
+  },
+  {
+    caseId: "TC-PROJ-037",
+    suite: PROJECTS_PERFORMANCE_SUITE,
+    metric: "text-p95",
+    budgetMs: 500,
+    budgetLiteral: "500",
+    samples: 10,
+    timeoutMs: 120_000,
+    timeoutName: "PROJECTS_PERFORMANCE_TIMEOUT_MS",
+    sampleRule: "p95 over ten samples after one warm-up for the 25-project text listing",
+    diagnostic: `measured p95 text ${TEMPLATE_OPEN}textP95.toFixed(2)} ms exceeds budget 500 ms (declared timeout ${TEMPLATE_OPEN}PROJECTS_PERFORMANCE_TIMEOUT_MS} ms)`,
+  },
+  {
+    caseId: "TC-PROJ-037",
+    suite: PROJECTS_PERFORMANCE_SUITE,
+    metric: "json-p95",
+    budgetMs: 500,
+    budgetLiteral: "500",
+    samples: 10,
+    timeoutMs: 120_000,
+    timeoutName: "PROJECTS_PERFORMANCE_TIMEOUT_MS",
+    sampleRule: "p95 over ten samples after one warm-up for the 25-project json listing",
+    diagnostic: `measured p95 json ${TEMPLATE_OPEN}jsonP95.toFixed(2)} ms exceeds budget 500 ms (declared timeout ${TEMPLATE_OPEN}PROJECTS_PERFORMANCE_TIMEOUT_MS} ms)`,
+  },
+  {
+    caseId: "TC-PROJ-037",
+    suite: PROJECTS_PERFORMANCE_SUITE,
+    metric: "200-entry-list-p95",
+    budgetMs: 4_000,
+    budgetLiteral: "4_000",
+    samples: 10,
+    timeoutMs: 120_000,
+    timeoutName: "PROJECTS_PERFORMANCE_TIMEOUT_MS",
+    sampleRule: "p95 over ten samples for the seeded 200-entry json listing",
+    diagnostic: `measured p95 200-entry list ${TEMPLATE_OPEN}samplesP95.toFixed(2)} ms exceeds budget 4_000 ms (declared timeout ${TEMPLATE_OPEN}PROJECTS_PERFORMANCE_TIMEOUT_MS} ms)`,
+  },
+  {
+    caseId: "TC-PROJ-037",
+    suite: PROJECTS_PERFORMANCE_SUITE,
+    metric: "maintenance-p95",
+    budgetMs: 10,
+    budgetLiteral: "10",
+    samples: 10,
+    timeoutMs: 120_000,
+    timeoutName: "PROJECTS_PERFORMANCE_TIMEOUT_MS",
+    sampleRule: "p95 over ten samples for maintenance index read plus pure fold",
+    diagnostic: `measured p95 maintenance ${TEMPLATE_OPEN}maintenanceP95.toFixed(2)} ms exceeds budget 10 ms (declared timeout ${TEMPLATE_OPEN}PROJECTS_PERFORMANCE_TIMEOUT_MS} ms)`,
+  },
+];
+
+export type Gh661LocalParityInventoryEntry = {
+  readonly caseId: string;
+  readonly suite: string;
+  readonly scope:
+    | "dispatch-parity"
+    | "watchdog"
+    | "deterministic-daemon"
+    | "deterministic-projects";
+  readonly harnessTimeoutsMs: readonly number[];
+  readonly guardsMs: readonly number[];
+};
+
+export const GH_661_LOCAL_PARITY_INVENTORY: readonly Gh661LocalParityInventoryEntry[] = [
+  {
+    caseId: "TC-PARITY-001",
+    suite: PARITY_SUITE,
+    scope: "dispatch-parity",
+    harnessTimeoutsMs: [],
+    guardsMs: [30_000, 30_000],
+  },
+  {
+    caseId: "TC-PARITY-002",
+    suite: PARITY_SUITE,
+    scope: "dispatch-parity",
+    harnessTimeoutsMs: [],
+    guardsMs: [30_000, 30_000, 30_000],
+  },
+  {
+    caseId: "TC-PARITY-003",
+    suite: PARITY_SUITE,
+    scope: "dispatch-parity",
+    harnessTimeoutsMs: [60_000],
+    guardsMs: [],
+  },
+  {
+    caseId: "TC-PARITY-004",
+    suite: PARITY_SUITE,
+    scope: "dispatch-parity",
+    harnessTimeoutsMs: [],
+    guardsMs: [30_000, 30_000, 30_000],
+  },
+  {
+    caseId: "TC-PARITY-005",
+    suite: PARITY_SUITE,
+    scope: "dispatch-parity",
+    harnessTimeoutsMs: [60_000],
+    guardsMs: [30_000],
+  },
+  {
+    caseId: "TC-WATCHDOG-060",
+    suite: WATCHDOG_SUITE,
+    scope: "watchdog",
+    harnessTimeoutsMs: [],
+    guardsMs: [30_000, 30_000, 30_000, 30_000, 30_000],
+  },
+  {
+    caseId: DETERMINISTIC_STOP_CASE_ID,
+    suite: DAEMON_COMPANION_SUITE,
+    scope: "deterministic-daemon",
+    harnessTimeoutsMs: [],
+    guardsMs: [30_000, 30_000],
+  },
+  {
+    caseId: DETERMINISTIC_PROJECTS_CASE_ID,
+    suite: PROJECTS_COMPANION_SUITE,
+    scope: "deterministic-projects",
+    harnessTimeoutsMs: [],
+    guardsMs: [60_000, 30_000],
+  },
+];
+
+const guardDeclarations = (source: string): readonly number[] =>
+  [...source.matchAll(/\}, (\d+)_000\);/g)].map((match) => Number(match[1] ?? "0") * 1_000);
+
+const SKIP_PATTERN = /test\.(skip|todo|only)|skipIf\(|\.skip\(/;
+
+describe("GH-661 assertion inventory and preservation of TC-DAEMON-121 and TC-PROJ-037", () => {
+  test("TC-01 inventories every real latency assertion by case ID with unchanged budgets, sample rules, harness timeouts and diagnostics", () => {
+    const daemonEntries = GH_661_LATENCY_ASSERTION_INVENTORY.filter(
+      (entry) => entry.caseId === "TC-DAEMON-121",
+    );
+    const projectEntries = GH_661_LATENCY_ASSERTION_INVENTORY.filter(
+      (entry) => entry.caseId === "TC-PROJ-037",
+    );
+    expect(
+      daemonEntries.map((entry) => [
+        entry.metric,
+        entry.budgetMs,
+        entry.samples,
+        entry.timeoutMs,
+        entry.suite,
+      ]),
+    ).toEqual([
+      ["cancellation", 250, 5, 60_000, DAEMON_LATENCY_SUITE],
+      ["stop", 1_000, 5, 60_000, DAEMON_LATENCY_SUITE],
+    ]);
+    expect(
+      projectEntries.map((entry) => [
+        entry.metric,
+        entry.budgetMs,
+        entry.samples,
+        entry.timeoutMs,
+        entry.suite,
+      ]),
+    ).toEqual([
+      ["text-p95", 500, 10, 120_000, PROJECTS_PERFORMANCE_SUITE],
+      ["json-p95", 500, 10, 120_000, PROJECTS_PERFORMANCE_SUITE],
+      ["200-entry-list-p95", 4_000, 10, 120_000, PROJECTS_PERFORMANCE_SUITE],
+      ["maintenance-p95", 10, 10, 120_000, PROJECTS_PERFORMANCE_SUITE],
+    ]);
+    expect(GH_661_LATENCY_ASSERTION_INVENTORY).toHaveLength(6);
+
+    const daemonSource = read(DAEMON_LATENCY_SUITE);
+    expect(daemonSource).toContain("const DAEMON_STOP_LATENCY_TIMEOUT_MS = 60_000;");
+    expect(daemonSource).toContain("for (let iteration = 0; iteration < 5; iteration += 1)");
+    expect(daemonSource).toContain("createNodeClock()");
+    expect(daemonSource).toContain(
+      `createMountHarness({ label: \`stop-121-${TEMPLATE_OPEN}iteration}\` })`,
+    );
+    expect(daemonSource).toContain("samples: 5");
+    expect(daemonSource).toContain("expect(cancellations).toHaveLength(5)");
+    expect(daemonSource).toContain("expect(stops).toHaveLength(5)");
+    expect(daemonSource).toContain('expect(terminalRecords).toEqual(["released", "released"');
+    expect(daemonSource).toContain(
+      "cancellations.push((observed ?? Number.POSITIVE_INFINITY) - t0)",
+    );
+    expect(daemonSource).toContain("stops.push(performance.now() - t0)");
+    expect((daemonSource.match(/toBeLessThanOrEqual\(/g) ?? []).length).toBe(2);
+    expect((daemonSource.match(/DAEMON_STOP_LATENCY_TIMEOUT_MS,/g) ?? []).length).toBe(1);
+    expect((daemonSource.match(/test\(/g) ?? []).length).toBe(1);
+    expect(daemonSource).not.toMatch(SKIP_PATTERN);
+    for (const entry of daemonEntries) {
+      expect(daemonSource).toContain(entry.diagnostic);
+      expect(daemonSource).toContain(`toBeLessThanOrEqual(${entry.budgetLiteral})`);
+      expect(entry.timeoutName).toBe("DAEMON_STOP_LATENCY_TIMEOUT_MS");
+    }
+
+    const projectsSource = read(PROJECTS_PERFORMANCE_SUITE);
+    expect(projectsSource).toContain("const PROJECTS_PERFORMANCE_TIMEOUT_MS = 120_000;");
+    expect(projectsSource).toContain("Math.ceil(sorted.length * 0.95) - 1");
+    expect(
+      (projectsSource.match(/for \(let sample = 0; sample < 10; sample \+= 1\)/g) ?? []).length,
+    ).toBe(3);
+    expect(projectsSource).toContain("// Warm-up, then ten samples of each projection.");
+    expect(projectsSource).toContain("Array.from({ length: 200 }");
+    expect(projectsSource).toContain("expect(hostIndexEntriesOf(host.hostRoot)).toHaveLength(25)");
+    expect(projectsSource).toContain("expect(data.projects).toHaveLength(200)");
+    expect(projectsSource).toContain("expect(data.hostIndexRevision).toBe(5)");
+    expect(projectsSource).toContain("expect(hostIndexRevisionOf(host.hostRoot)).toBe(5)");
+    expect(projectsSource).toContain(
+      "expect(measured.value.next === undefined || measured.value.revision === 6).toBe(true)",
+    );
+    expect((projectsSource.match(/toBeLessThanOrEqual\(500\)/g) ?? []).length).toBe(2);
+    expect((projectsSource.match(/toBeLessThanOrEqual\(4_000\)/g) ?? []).length).toBe(1);
+    expect((projectsSource.match(/toBeLessThanOrEqual\(10\)/g) ?? []).length).toBe(1);
+    // Four latency budgets plus the one functional maintenance write bound.
+    expect((projectsSource.match(/toBeLessThanOrEqual\(/g) ?? []).length).toBe(5);
+    expect((projectsSource.match(/PROJECTS_PERFORMANCE_TIMEOUT_MS,/g) ?? []).length).toBe(2);
+    expect((projectsSource.match(/test\(/g) ?? []).length).toBe(2);
+    expect(projectsSource).not.toMatch(SKIP_PATTERN);
+    for (const entry of projectEntries) {
+      expect(projectsSource).toContain(entry.diagnostic);
+      expect(projectsSource).toContain(`toBeLessThanOrEqual(${entry.budgetLiteral})`);
+      expect(entry.timeoutName).toBe("PROJECTS_PERFORMANCE_TIMEOUT_MS");
+    }
+  }, 30_000);
+});
+
+describe("GH-661 local parity inventory keeps dispatch parity, watchdog and deterministic semantics local", () => {
+  test("TC-02 lists every kept case ID and guard and a planted behaviour regression names the regressed case", () => {
+    expect(
+      GH_661_LOCAL_PARITY_INVENTORY.map((entry) => [
+        entry.caseId,
+        entry.scope,
+        entry.guardsMs,
+        entry.harnessTimeoutsMs,
+      ]),
+    ).toEqual([
+      ["TC-PARITY-001", "dispatch-parity", [30_000, 30_000], []],
+      ["TC-PARITY-002", "dispatch-parity", [30_000, 30_000, 30_000], []],
+      ["TC-PARITY-003", "dispatch-parity", [], [60_000]],
+      ["TC-PARITY-004", "dispatch-parity", [30_000, 30_000, 30_000], []],
+      ["TC-PARITY-005", "dispatch-parity", [30_000], [60_000]],
+      ["TC-WATCHDOG-060", "watchdog", [30_000, 30_000, 30_000, 30_000, 30_000], []],
+      [DETERMINISTIC_STOP_CASE_ID, "deterministic-daemon", [30_000, 30_000], []],
+      [DETERMINISTIC_PROJECTS_CASE_ID, "deterministic-projects", [60_000, 30_000], []],
+    ]);
+    for (const entry of GH_661_LOCAL_PARITY_INVENTORY) {
+      expect(existsSync(join(ROOT, entry.suite)), entry.suite).toBe(true);
+      expect(read(entry.suite)).toContain(entry.caseId);
+      for (const guard of [...entry.guardsMs, ...entry.harnessTimeoutsMs]) {
+        expect(guard).toBeGreaterThanOrEqual(30_000);
+      }
+    }
+
+    const paritySource = read(PARITY_SUITE);
+    expect(
+      [...paritySource.matchAll(/describe\("(TC-PARITY-00[1-5]) /g)].map((match) => match[1] ?? ""),
+    ).toEqual([
+      "TC-PARITY-001",
+      "TC-PARITY-002",
+      "TC-PARITY-003",
+      "TC-PARITY-004",
+      "TC-PARITY-005",
+    ]);
+    const parityEntries = GH_661_LOCAL_PARITY_INVENTORY.filter(
+      (entry) => entry.scope === "dispatch-parity",
+    );
+    expect(parityEntries.flatMap((entry) => entry.guardsMs)).toEqual(
+      guardDeclarations(paritySource),
+    );
+    expect((paritySource.match(/timeout: 60_000/g) ?? []).length).toBe(2);
+    expect(parityEntries.flatMap((entry) => entry.harnessTimeoutsMs)).toEqual([60_000, 60_000]);
+    expect(paritySource).not.toMatch(SKIP_PATTERN);
+    expect(paritySource).toContain('test("the planted controls fail by name"');
+    expect(paritySource).toContain("proof boundary drift:");
+
+    const watchdogSource = read(WATCHDOG_SUITE);
+    expect(watchdogSource).toContain('describe("TC-WATCHDOG-060 ');
+    expect(guardDeclarations(watchdogSource)).toEqual([30_000, 30_000, 30_000, 30_000, 30_000]);
+    expect(watchdogSource).not.toMatch(SKIP_PATTERN);
+
+    const daemonCompanion = read(DAEMON_COMPANION_SUITE);
+    expect(daemonCompanion).toContain(
+      "TC-DAEMON-121 deterministic daemon cancellation/release semantics",
+    );
+    expect(daemonCompanion).toContain(
+      "a planted release regression fails naming the regressed case",
+    );
+    expect(daemonCompanion).not.toMatch(
+      /performance\.now|Date\.now|setTimeout|toBeLessThanOrEqual/,
+    );
+    expect(daemonCompanion).not.toMatch(SKIP_PATTERN);
+    expect(guardDeclarations(daemonCompanion)).toEqual([30_000, 30_000]);
+
+    const projectsCompanion = read(PROJECTS_COMPANION_SUITE);
+    expect(projectsCompanion).toContain(
+      "TC-PROJ-037 deterministic projects list and maintenance semantics",
+    );
+    expect(projectsCompanion).toContain(
+      "a planted projects regression fails naming the regressed case",
+    );
+    expect(projectsCompanion).not.toMatch(
+      /performance\.now|Date\.now|setTimeout|toBeLessThanOrEqual/,
+    );
+    expect(projectsCompanion).not.toMatch(SKIP_PATTERN);
+    expect(guardDeclarations(projectsCompanion)).toEqual([60_000, 30_000]);
+
+    // The kept local suites stay in the local battery: never on a dedicated-CI-only
+    // exclusion list when one exists, and the companion suites run in the main child.
+    expect([...WALL_CLOCK_BUDGET_SUITES]).toContain(PARITY_SUITE);
+    const toolSource = sourceOfTool();
+    const dedicatedMatch =
+      /export const DEDICATED_CI_ONLY_SUITES(?:\s*:\s*[^=]+)?\s*=\s*\[([\s\S]*?)\];/.exec(
+        toolSource,
+      );
+    const dedicatedSuites =
+      dedicatedMatch === null
+        ? []
+        : [...(dedicatedMatch[1] ?? "").matchAll(/"([^"]+)"/g)].map((match) => match[1] ?? "");
+    for (const entry of GH_661_LOCAL_PARITY_INVENTORY) {
+      expect(dedicatedSuites).not.toContain(entry.suite);
+    }
+    for (const companionSuite of [
+      WATCHDOG_SUITE,
+      DAEMON_COMPANION_SUITE,
+      PROJECTS_COMPANION_SUITE,
+    ]) {
+      expect([...WALL_CLOCK_BUDGET_SUITES]).not.toContain(companionSuite);
+      expect(dedicatedSuites).not.toContain(companionSuite);
+    }
+
+    const plantedStop: DeterministicStopSummary = {
+      samples: 5,
+      failed: false,
+      failureCode: undefined,
+      cancelledObserved: true,
+      terminalOperations: ["released", "released", "released", "released", "immediate-stop"],
+      releaseReasons: ["drain", "drain", "drain", "drain", "drain"],
+      detachedLanes: 5,
+      signalsRegisteredAfter: 0,
+    };
+    const stopViolations = deterministicStopViolations(plantedStop);
+    expect(stopViolations).toHaveLength(1);
+    expect(stopViolations[0]).toContain(DETERMINISTIC_STOP_CASE_ID);
+    expect(stopViolations[0]).toContain("durable release records were");
+
+    const plantedProjects: ProjectsListMaintenanceObservation = {
+      allExitCodesZero: true,
+      hostIndexEntries25: 25,
+      projectsListed25: 25,
+      seededProjectsListed: 199,
+      seededRevision: 5,
+      hostIndexRevision: 5,
+      maintenanceNextDefined: false,
+      maintenanceRevision: 6,
+      queueListReads: 1,
+      queueListWrites: 1,
+      listWritesDelta: 1,
+      foldSourceHasRuntimeIo: false,
+    };
+    const projectViolations = projectsSemanticsViolations(plantedProjects);
+    expect(
+      projectViolations.some((violation) =>
+        violation.startsWith(`${DETERMINISTIC_PROJECTS_CASE_ID}: seeded projects listed`),
+      ),
+    ).toBe(true);
+    expect(
+      projectViolations.some((violation) =>
+        violation.startsWith(`${DETERMINISTIC_PROJECTS_CASE_ID}: list path maintenance writes`),
+      ),
+    ).toBe(true);
   }, 30_000);
 });
