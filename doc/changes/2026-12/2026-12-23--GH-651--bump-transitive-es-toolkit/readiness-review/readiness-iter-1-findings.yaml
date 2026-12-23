@@ -1,0 +1,56 @@
+# GH-651 pre-code read round 1 — findings file (readiness-reviewer, 2026-12-23)
+# contract revision 2, bundle sha256:710c660eb9acd4c7b282fc0e7e553a5ff8458a32545c5ccfedbf306fb6e4d9c1
+# Recorded through `jaiship review finding add` one entry at a time: the installed
+# revision's `review` help lists `finding add` only (no add-batch verb).
+round: 1
+reader: pre-code-reader
+findings:
+  - category: contract
+    materiality: useful
+    nonMaterialReason: >-
+      Material only if classifying doc/spec/** as release-affecting changed the changeset
+      requirement or a gate outcome; pnpm-lock.yaml, scripts/checks/vulnerability-accepted.json
+      and tests/fixtures/events/additivity-baseline.json are release-affecting, so the
+      five-package minor changeset is still required and the outcome is unchanged.
+    path: scripts/checks/changeset/classification.ts
+    line: 41
+    cites: [VFACT-06, DEC-03]
+    summary: >-
+      VFACT-06 says DOCUMENTATION_CLASSES covers only doc prefix, README/AGENTS/CLAUDE,
+      .ai/memory, .changeset and packages/testkit, "so ... doc/spec/** are release-affecting",
+      but DOC-1 is {id:"DOC-1", kind:"prefix", base:"doc"}
+      (scripts/checks/changeset/classification.ts:41; the table confirms
+      docOnly("doc/spec/features/x.md","DOC-1") at line 125), so
+      doc/spec/features/feature-monorepo-scaffold-toolchain.md is documentation-only, not
+      release-affecting. The changeset requirement still holds through pnpm-lock.yaml
+      (requiresChangeset("pnpm-lock.yaml") at line 167), the accepted register and the
+      additivity baseline; remove doc/spec/** from the release-affecting list in VFACT-06.
+  - category: contract
+    materiality: useful
+    nonMaterialReason: >-
+      Material only if a declared gate could pass while its criterion stayed unverified: the
+      five-package minor shape is enforced by tests/structure/changeset-additivity.test.ts
+      inside pnpm test (ts-aggregate), the spec metadata reconciliation is an explicit
+      PH-01-S04 write checked in review, and the ts-vuln gate itself spawns
+      `pnpm audit --audit-level high --json` through runPnpmAudit; the floor is wording and
+      evidence precision, not an unproven ticket requirement.
+    path: .jaiship/config.yaml
+    line: 216
+    cites: [PROOF-01, PROOF-06, PROOF-07, PH-01-S05]
+    summary: >-
+      Three proof predicates/observables attribute more to their declared gate than it checks
+      or cite a command the merge-base commandPolicy does not admit: (1) PROOF-07 says
+      doc-distribution-guard exits 0 with related_changes containing GH-651 and last_updated
+      reconciled, but the job runs bash scripts/.tests/test-doc-distribution.sh
+      (.github/workflows/ci.yml:75-76), which checks ados_distribution markers and
+      install-set drift only, not frontmatter metadata; (2) PROOF-06 attributes the
+      five-package/minor/non-empty-body shape to changeset-precheck, but
+      scripts/checks/changeset-precheck.ts:103,125 only checks presence of an added
+      .changeset/*.md; the shape is asserted by tests/structure/changeset-additivity.test.ts
+      (TC-SYNC-011) in pnpm test; (3) PROOF-01's observable/predicate and PH-01-S05 require a
+      recorded `pnpm audit --audit-level high --json` summary, but commandPolicy.allow
+      (.jaiship/config.yaml:216-223) admits only bun test, bun run scripts/checks, pnpm
+      typecheck/test/check:boundaries and git diff, while
+      scripts/checks/vulnerability-gate.ts runPnpmAudit already runs that vector inside the
+      ts-vuln gate. Reword the predicates to what each gate observes (manual attestation for
+      spec metadata, changeset-additivity for shape, ts-vuln gate output for the audit).
