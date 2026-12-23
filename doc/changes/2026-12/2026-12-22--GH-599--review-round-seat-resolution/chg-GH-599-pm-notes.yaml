@@ -82,3 +82,6 @@ notes:
   - text: "Retro: reviewer seat launch provider zai-coding-plan exhausted its weekly/monthly quota, and recording the launch-refused park was blocked by repeated state.lock.busy from sibling-lane gate batteries (two waits up to 30 s). Preventive: keep a second valid profile supplying the reviewer seat for substitution; record launch-refused as soon as fence contention clears; schedule review rounds away from concurrent gate batteries."
     type: retro
     date: "2026-12-23"
+  - text: "Retro: shell backticks inside double-quoted `jaiship blockers publish` text were expanded by bash as command substitution, running an extra `jaiship review round-start` (commit 1308d0a9f, receipt unchanged) and embedding its JSON into question ref 1; fixed by publishing clean question ref 2 and answering ref 1 as superseded. Preventive: never put backticks in double-quoted shell arguments; use single-quoted text or drop backticks."
+    type: retro
+    date: "2026-12-23"
