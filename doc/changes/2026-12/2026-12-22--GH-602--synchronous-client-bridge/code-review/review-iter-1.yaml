@@ -1,0 +1,177 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-602
+branch: chore/GH-602/synchronous-client-bridge
+status: PASS
+round:
+  reader: reviewer
+  number: 1
+  verdict: pass
+  verdict_commit: 70e168b5f
+  findings_commits:
+    - 5f33ed92e
+    - 34e3698f5
+    - e3a385927
+  further_round_allowed: false
+  further_round_reason: "review rounds allowed GH-602 --reader reviewer --round 2 -> allowed=no material_findings=0 ceiling=1 escalation=no"
+  second_seat: none
+  second_seat_reason: no security flag
+summary: >-
+  Discovery-only change: the branch diff against merge base ed770ebb5 adds exactly nine paths, all
+  inside the GH-602 change folder (four declared artifacts measurements.md, bridge-prototypes.ts,
+  bridge-failure.test.ts, notify-probe.ts and five tool-written change files); no production,
+  store-port, protocol, composition-root, test, script, schema, prompt, configuration or changeset
+  path changed and no listed read-only context file was touched. All five ticket exit items and
+  AC-01..AC-06 / PROOF-01..PROOF-06 hold on reviewer read and local reproduction: the recorded raw
+  bench/entry/notify JSON logs recompute to every reported p50/p95/RSS value, the failure test
+  passes 4/4 with 53 expects, candidate 2's restricted-PATH condition and separate child entry
+  cost are stated and verified, the recommendation compares measured numbers honestly against the
+  0.30 s and 0.15 s targets (status read met at p50 and missed at p95, light command missed at the
+  entry floor, memory marginal at 60 MB), the notification probe reproduced READY=1 and WATCHDOG=1
+  delivery via FFI and systemd-notify with the runtime datagram socket error recorded, and the
+  doc/spec reconciliation needs no current-truth edit. Checks re-run green: plan validate valid,
+  preflight 8 checks / 0 misses, state-conformance 5 pass, failure test 4 pass, direct smoke runs
+  of the scratch c1 benchmark and notify-probe. Three non-material findings are recorded (two
+  useful reproducibility/verification-evidence gaps and one cosmetic comment mismatch); none fails
+  the round and no escalation flag is named.
+criteria:
+  AC-01: PASS
+  AC-02: PASS
+  AC-03: PASS
+  AC-04: PASS
+  AC-05: PASS
+  AC-06: PASS
+spec_compliance: PASS
+plan_compliance: PASS
+plan_audit:
+  open_phases: []
+  evidence_missing: []
+  scope_deviation: []
+  notes:
+    - "plan validate GH-602 verdict=valid artifact=yaml:chg-GH-602-contract.yaml tier=full readyForDevelopment=true."
+    - "step.done recorded for PH-01-S01..S05 and PH-02-S01..S02 in events.jsonl sequences 14-17, 20-21, 23-24; delivery completion recorded at sequence 25."
+    - "PH-01 phase commit 7b0688bef and PH-02 step commits 2fe2d6c12 / b2278807f are recorded in chg-GH-602-pm-notes.yaml with their test results; PM notes explain the refused separate PH-02 phase commit."
+    - "Branch diff ed770ebb5..HEAD equals the declared PH-01/PH-02 paths plus tool-written change-folder files; no SCOPE_DEVIATION."
+test_coverage_gaps: []
+test_coverage_note: >-
+  All six proofs are manual reviewer reads/local runs by contract (expectedOnBase red,
+  requiredForMerge false, proofs.tests empty), so no obligation leg is runnable; each proof was
+  established by reviewer read and local execution of the change-folder artifacts.
+obligations:
+  PROOF-01: established_by_reviewer
+  PROOF-02: established_by_reviewer
+  PROOF-03: established_by_reviewer
+  PROOF-04: established_by_reviewer
+  PROOF-05: established_by_reviewer
+  PROOF-06: established_by_reviewer
+mutation: not-applicable
+mutation_note: >-
+  No runnable obligation exists to mutate; the removal and fault-set checks have no target on
+  this documentation/prototype discovery change.
+evidence:
+  - command: git diff --name-only ed770ebb5..HEAD
+    result: exactly nine paths, all under doc/changes/2026-12/2026-12-22--GH-602--synchronous-client-bridge; filter outside the folder empty.
+  - command: bun test doc/changes/2026-12/2026-12-22--GH-602--synchronous-client-bridge/bridge-failure.test.ts
+    result: 4 pass, 0 fail, 53 expect() calls, exit 0; one test per AC-03 failure behaviour against the recommended candidate 1 Worker prototype.
+  - command: recomputation/read of tmp/tmpdir/gh602-logs/bench-c1.json, bench-c2.json, bench-c3.json, entry-c1.json, entry-c2.json, notify-probe.json
+    result: recorded wall p50/p95, reported and sampled tree RSS p50/p95, entry/exchange costs and notify costs match measurements.md to the reported precision; bench-c2 pathCheck pathEntryCount=1 bunOnPath=false nodeOnPath=false; 0 failures per candidate.
+  - command: tmp/tmpdir/gh602/notify-probe --samples 5 --warmup 1 (compiled scratch binary from committed notify-probe.ts)
+    result: exit 0; runtime datagram socket fails with exact ERR_SOCKET_BAD_TYPE error for both messages; FFI and systemd-notify deliver READY=1 and WATCHDOG=1; systemd-notify present, version systemd 259.
+  - command: bun doc/changes/.../bridge-prototypes.ts bench --candidate c1 --client tmp/tmpdir/gh602/c1bin --samples 3 --warmup 1 --steady 5 --steady-warmup 1
+    result: exit 0; smoke reproduction of the candidate 1 compiled-binary Worker second-entrypoint path (hello + exchange succeeded on all 4 invocations, workerReadyMs ~12.3 ms, reported RSS ~60.4 MiB).
+  - command: pnpm exec tsc -p <scratch tsconfig extending tsconfig.base.json, including the three change-folder TS artifacts>
+    result: exit 2 with 3 type errors: bridge-failure.test.ts:70 ReadableStreamDefaultReader readMany mismatch; bridge-prototypes.ts:1924 and :1931 globalThis.onmessage assignment; recorded pnpm typecheck does not include doc/changes (RFIND-02).
+  - command: jaiship plan validate GH-602; jaiship preflight GH-602; jaiship verify change GH-602
+    result: plan valid/full/readyForDevelopment=true; preflight verdict=pass checks=8 misses=0 on current head a44ce68f2; verify change answers verify.ledger.incomplete (partial, lite; missing clarify_scope, specification, delivery, quality_gates, dod_check, pr_creation) while events/workflow show intake, contract, preflight and delivery complete — same pre-existing ledger gap recorded in GH-603 RFIND-09, not raised again.
+  - command: grep privacy scan over the four artifacts
+    result: no absolute host path, no real record payload, no secret; privacy-safe placeholders <worktree>, <state-root>, <pid> only.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 2
+  info: 1
+materiality:
+  material: 0
+  useful: 2
+  cosmetic: 1
+escalation_flags_named: none
+escalation_note: >-
+  No material finding exists, so no category or materiality names a flag; the contract's active
+  flags stay empty (DEC-07).
+open_items:
+  - id: RFIND-01
+    materiality: useful
+    category: coverage
+    route: coder
+  - id: RFIND-02
+    materiality: useful
+    category: coverage
+    route: coder
+  - id: RFIND-03
+    materiality: cosmetic
+    category: code
+    route: coder
+  - id: OI-1
+    text: >-
+      jaiship verify change GH-602 returns verify.ledger.incomplete at the review state (pre-existing
+      tool ledger mismatch also recorded in GH-603 RFIND-09); the PM should confirm at dod_check.
+  - id: OI-2
+    text: >-
+      The failure-behaviour tests exercise the candidate 1 Worker prototype under the Bun runtime
+      rather than the compiled binary; measurements.md section 3 states this fidelity limitation
+      honestly and the compiled-binary Worker entrypoint is exercised by the benchmark batch.
+findings:
+  - id: F-1
+    rfind: RFIND-01
+    severity: low
+    materiality: useful
+    confidence: high
+    category: coverage
+    location: doc/changes/2026-12/2026-12-22--GH-602--synchronous-client-bridge/measurements.md:109
+    message: >-
+      Compiled-binary build commands depend on uncommitted scratch entry wrappers (entry-c1.ts,
+      worker-c1.ts, entry-c23.ts) and git-ignored raw logs, so the recorded benchmark cannot be
+      rebuilt from committed artifacts alone; the committed bridge-prototypes.ts does not expose
+      the --gh602-c1/-c2/-c3/--gh602-entry-only/--gh602-bridge-entry-only wrapper modes.
+    suggestion: >-
+      Commit the three small scratch entry wrappers in the change folder or fold their entry modes
+      into bridge-prototypes.ts so the recorded build commands are repeatable from the repository.
+    suppressed: false
+  - id: F-2
+    rfind: RFIND-02
+    severity: low
+    materiality: useful
+    confidence: high
+    category: coverage
+    location: doc/changes/2026-12/2026-12-22--GH-602--synchronous-client-bridge/measurements.md:467
+    message: >-
+      The recorded ts-typecheck gate (pnpm typecheck) covers only workspace packages and test
+      tsconfigs, so it does not check the change-folder TS artifacts; a direct strict tsc over the
+      three files reports 3 errors (bridge-failure.test.ts:70 ReadableStreamDefaultReader,
+      bridge-prototypes.ts:1924 and :1931 globalThis.onmessage), making the recorded typecheck
+      evidence vacuous for these prototypes.
+    suggestion: >-
+      Note the typecheck scope limit beside the recorded gate or record a targeted strict tsc run,
+      and adjust the three prototype/test type annotations so the direct check is clean.
+    suppressed: false
+  - id: F-3
+    rfind: RFIND-03
+    severity: info
+    materiality: cosmetic
+    confidence: high
+    category: code
+    location: doc/changes/2026-12/2026-12-22--GH-602--synchronous-client-bridge/bridge-prototypes.ts:15
+    message: >-
+      The header comment says candidate 3 is a Bun runtime child running this file in bridge-child
+      mode, but candidate 3 actually spawns `bun -e` with the inline CANDIDATE3_BRIDGE_SCRIPT
+      (measurements.md section 6 describes it correctly).
+    suggestion: >-
+      Update the header comment to describe the inline `bun -e` node:net bridge child.
+    suppressed: false
+reviewed_at: 2026-12-22T19:38:37Z
+next_step: PROCEED
+next_step_note: >-
+  No material finding stands and round 2 is not allowed; the three non-material findings stay
+  open for the PM/coder to settle without failing the round.
