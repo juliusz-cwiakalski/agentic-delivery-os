@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-672"
-revision: 5
+revision: 6
 generatedBy: "contract revise@0.1.0"
 title: "Fit archive retry/backfill PR discovery within the GitHub CLI 1 MiB response cap"
 kind: "fix"
@@ -142,7 +142,7 @@ work:
             - "packages/core/src/contracts/ports.ts"
           verify: [{cite: "cmd-typecheck"}, {cite: "cmd-provider-discovery"}]
         - id: "PH-01-S02"
-          action: "Ensure packages/adapters/src/github/client.ts listLandedRequestsSince requests GET /repos/{owner}/{name}/pulls?state=closed&sort=updated&direction=desc&per_page=25&page=<n> with perPage clamped to ARCHIVE_BACKFILL_PAGE_SIZE=25, nextPage while a full page is below ARCHIVE_BACKFILL_MAX_PAGES=40, truncated=true with no nextPage on a full 40th page, and unchanged merged_at >= since filtering; in packages/cli/src/production.ts replace the archive discovery and archive-tag failure mapping with the archive-precise mapping preserving config.credential.missing and provider.auth.rejected (including payload 401/403), preserving provider.payload.invalid for over-cap/malformed payloads and provider.outage for declared outage, keeping mergeReadCodeOf for other merge reads unchanged and adding no error-table row."
+          action: "Ensure packages/adapters/src/github/client.ts listLandedRequestsSince requests GET /repos/{owner}/{name}/pulls?state=closed&sort=updated&direction=desc&per_page=25&page=<n> with perPage clamped to ARCHIVE_BACKFILL_PAGE_SIZE=25, nextPage while below ARCHIVE_BACKFILL_MAX_PAGES=40, truncated=true with no nextPage on a full 40th page and unchanged merged_at >= since filtering; in packages/cli/src/production.ts map archive discovery and archive-tag failures precisely: preserve config.credential.missing and provider.auth.rejected (including 401/403), keep provider.payload.invalid for over-cap/malformed payloads and provider.outage for declared outage, leave mergeReadCodeOf for other merge reads unchanged and add no error-table row."
           paths:
             - "packages/adapters/src/github/client.ts"
             - "packages/cli/src/production.ts"
@@ -154,7 +154,7 @@ work:
             - "tests/behaviour/providers/github-cli-transport.test.ts"
           verify: [{cite: "cmd-provider-discovery"}]
         - id: "PH-01-S04"
-          action: "Extend tests/fixtures/merge/production-composition.ts so its composed CLI can run with githubTransportSelection selected gh and an injected githubCliRunner instead of always injecting githubTransport, then extend tests/behaviour/merge-production-composition.test.ts with GH-672 composed-CLI cases composed through that real CLI transport selection: archive retry of the archived landed change reference creates/read-backs its archive tag on the merged head with per_page=25 pages under 1 MiB; a different-target existing tag yields refused tag-conflict without moving it; archive backfill --since 2026-12-23 dry-run plans and --apply creates only resolved parsed in-range tags without provider.outage; negative cases assert over-cap and malformed payloads fail closed as provider.payload.invalid with zero tag writes while 401/403 stays provider.auth.rejected, missing credential stays config.credential.missing and declared provider.outage stays provider.outage. Update the archive acceptance test declared in this step's paths line 1122 from per_page=100 to the bounded per_page=25 discovery request."
+          action: "Extend tests/fixtures/merge/production-composition.ts to select the real gh CLI transport with injected githubCliRunner (not always githubTransport). Extend tests/behaviour/merge-production-composition.test.ts: archive retry creates/reads back merged-head tag at per_page=25 under 1 MiB; different-target tag refused tag-conflict, not moved; backfill --since 2026-12-23 dry-run/--apply, no provider.outage; over-cap/malformed -> provider.payload.invalid with no tag writes; 401/403 -> provider.auth.rejected; missing credential -> config.credential.missing; declared outage stays provider.outage. Update the paths/TC-03 acceptance test to per_page=25."
           paths:
             - "tests/behaviour/merge-production-composition.test.ts"
             - "tests/fixtures/merge/production-composition.ts"
@@ -179,7 +179,7 @@ work:
         - {path: ".changeset/gh-672-fit-archive-discovery-response-cap-minor.md", edit: "add"}
       steps:
         - id: "PH-02-S01"
-          action: "Reconcile doc/spec/features/feature-archive.md, doc/spec/features/feature-adapter-ports.md and doc/spec/features/feature-provider-client-seeds.md: replace the 100-per-page/10-page discovery bound with 25 requests per page and at most 40 pages (1000 items) with the truncation flag, cite GITHUB_CLI_MAX_OUTPUT_BYTES = 1,048,576 (1 MiB) and the measured closed-PR page sizes around 1.7-2.7 MB above the cap at 100 per page, state archive retry/backfill behaviour and precise provider.payload.invalid classification preserving auth/credential reasons, set last_updated 2026-12-23 and append GH-672 to related_changes, keep ados_distribution: internal on the three specs and existing pinned statements intact."
+          action: "Reconcile doc/spec/features/feature-archive.md, doc/spec/features/feature-adapter-ports.md and doc/spec/features/feature-provider-client-seeds.md: replace the 100-per-page/10-page bound with 25 requests per page and at most 40 pages (1000 items) with truncation flag, cite GITHUB_CLI_MAX_OUTPUT_BYTES = 1,048,576 (1 MiB) and the measured 1.7-2.7 MB closed-PR page sizes at 100 per page above the cap, state archive retry/backfill and precise provider.payload.invalid classification preserving auth/credential reasons, set last_updated 2026-12-23, append GH-672 to related_changes and keep ados_distribution: internal and existing pins intact."
           paths:
             - "doc/spec/features/feature-archive.md"
             - "doc/spec/features/feature-adapter-ports.md"
@@ -196,7 +196,7 @@ work:
             - {path: ".changeset/gh-672-fit-archive-discovery-response-cap-minor.md", edit: "add"}
           verify: [{gate: "ts-aggregate"}]
         - id: "PH-02-S04"
-          action: "Extend tests/checks/doc-conformance.test.ts with GH-672 pins asserting the four reconciled documents state 25 per page and at most 40 pages (1000 items, truncation flag) fitting GITHUB_CLI_MAX_OUTPUT_BYTES=1048576 with measured 100-per-page page sizes, archive retry/backfill and provider.payload.invalid classification, updated metadata, the existing mixed ados_distribution markers (internal on the three specs and redistributable on the M6 archive page) and no stale 100-per-page/10-page wording; move the existing archive discovery-bound required phrase in doc-conformance and tests/checks/t5-current-truth.test.ts from ten pages of 100 to the bounded 40-pages-of-25 shape while preserving every other existing archive pin, and assert the five-package minor changeset shape with testkit absent and non-empty rollback body and unchanged pre-existing changesets. Then verify cmd-doc-conformance, doc-distribution-guard and ts-aggregate green."
+          action: "Extend tests/checks/doc-conformance.test.ts with GH-672 pins over the four reconciled docs (25/page, 40 pages, 1000-item window/truncation flag, GITHUB_CLI_MAX_OUTPUT_BYTES=1048576 and measured 100-per-page sizes, retry/backfill and provider.payload.invalid classification, metadata, mixed ados_distribution markers, no stale 100-per-page/10-page wording); move the archive discovery-bound phrase in doc-conformance and tests/checks/t5-current-truth.test.ts from ten pages of 100 to 40 pages of 25 preserving other pins; assert the five-package minor changeset shape with testkit absent and rollback body; verify cmd-doc-conformance, doc-distribution-guard, ts-aggregate."
           paths:
             - "tests/checks/doc-conformance.test.ts"
             - "tests/checks/t5-current-truth.test.ts"
