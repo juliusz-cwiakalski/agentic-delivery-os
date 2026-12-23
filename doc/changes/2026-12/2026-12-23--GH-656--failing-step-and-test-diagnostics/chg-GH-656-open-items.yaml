@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-656"
-revision: 3
+revision: 4
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-45580dbddfa1aeb44926c62c6b061b7d"
+  key: "idem-c5bc19b76cfae07ee5fc60a5877aedc6"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "PH-02-S03 step done is refused with message.refs.foreign: the stored PH-02-S03 action text names GH-614 and GH-517, which the step.done commit message check treats as foreign tracker references. All PH-02 code/tests are committed in 62c00c0 and S01/S02 landed; revise the action to drop those tracker refs so PH-02-S03 can land."
-    owner: "contract-author"
-    askedAt: "2026-12-23T19:42:58.637Z"
-    expires: "2026-12-24T12:00:00Z"
-    default: "Revise PH-02-S03 action to remove GH-614/GH-517 references, then re-run step done PH-02-S03"
+questions: []
 decisions: []
