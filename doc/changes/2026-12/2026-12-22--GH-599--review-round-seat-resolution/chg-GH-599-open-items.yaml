@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-599"
-revision: 11
+revision: 12
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-fe9ff7e625c785bb3ceee2873316c5ab"
+  key: "idem-91e8220265aa77f9a52dd4341769205e"
   outcome: "applied"
 blockers: []
 questions:
@@ -11,6 +11,12 @@ questions:
     text: "Review round 1 reviewer launch on resolved model zai-coding-plan/glm-5.4 refused by provider quota (weekly/monthly limit exhausted resets 2026-12-25 13:53:15); recording the park via  refused twice with state.lock.busy (bounds 8000 and 30000; provider park provider:zai-coding-plan could not be recorded; fence held true stale false token changing). Resume when fence contention clears: re-run launch-refused, then {\n  \"arm\": \"review-round-start\",\n  \"changeRef\": \"GH-599\",\n  \"round\": 1,\n  \"role\": \"reviewer\",\n  \"reviewSeat\": {\n    \"seat\": \"reviewer\",\n    \"role\": \"reviewer\",\n    \"provider\": \"zai-coding-plan\",\n    \"model\": \"glm-5.4\",\n    \"profile\": \"delivery\",\n    \"substituted\": false\n  },\n  \"resolvedModel\": \"zai-coding-plan/glm-5.4\",\n  \"receipt\": \"/home/juliusz/.jaiship-state/worktrees/agentic-delivery-os-gh-288-2c548742/GH-599/doc/changes/2026-12/2026-12-22--GH-599--review-round-seat-resolution/code-review/round-start-1.yaml\",\n  \"commitSha\": \"1308d0a9f034608be3318f1607224690c51a2b9b\",\n  \"nextCommand\": \"review verdict GH-599 --reader reviewer --round 1 --verdict pass\"\n} to substitute or report provider.profile.unavailable (lane waits; never launch another role as reviewer)."
     owner: "pm"
     askedAt: "2026-12-23T00:23:56.871Z"
+    expires: "2026-12-25"
+    default: "retry launch-refused and round-start when fence contention clears and provider quota resets"
+  - ref: 2
+    text: "Review round 1 reviewer launch on resolved model zai-coding-plan/glm-5.4 refused by provider quota (weekly/monthly limit exhausted, resets 2026-12-25 13:53:15). Recording the park with jaiship review launch-refused GH-599 --round 1 --provider zai-coding-plan --failure-class quota --wait-seconds 216000 was refused twice with state.lock.busy (bounds 8000 and 30000; provider park provider:zai-coding-plan could not be recorded; fence held true stale false token changing). Resume when fence contention clears: re-run launch-refused, then jaiship review round-start GH-599 --round 1 --role reviewer to substitute or report provider.profile.unavailable (lane waits, never launch another role as reviewer)."
+    owner: "pm"
+    askedAt: "2026-12-23T00:24:57.484Z"
     expires: "2026-12-25"
     default: "retry launch-refused and round-start when fence contention clears and provider quota resets"
 decisions: []
