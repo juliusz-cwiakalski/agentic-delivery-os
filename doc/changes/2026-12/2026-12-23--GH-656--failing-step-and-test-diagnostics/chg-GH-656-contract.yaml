@@ -279,7 +279,7 @@ work:
     - {path: "tests/structure/verify-gates-exports.test.ts", reason: "Existing test or fixture references a declared source identifier from an unchanged surface; this change preserves that identifier and its existing behavior and does not modify this file."}
     - {path: "doc/spec/features/feature-monorepo-scaffold-toolchain.md", reason: "Existing test or fixture references a declared source identifier from an unchanged surface; this change preserves that identifier and its existing behavior and does not modify this file."}
 flags:
-  active: ["contract", "thin-coverage"]
+  active: ["contract", "thin-coverage", "irreversible"]
   removed: []
   risks: []
 notes:
