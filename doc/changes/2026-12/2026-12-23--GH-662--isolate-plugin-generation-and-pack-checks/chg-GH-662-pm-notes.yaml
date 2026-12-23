@@ -73,3 +73,6 @@ notes:
   - text: "Range lint gate at gates head 88869434c8f392eb1bcb16b6d3a3ea42bc901dc3: VERDICT PASS — base main-tools merge-base 0f1d5eb117d6a19e317cb878535967d89beeeeb3, 81 commits in range, 0 offending commits, 0 distinct rules hit, mode none, commitlint binary node_modules/.bin/commitlint origin repository-local ref refs/remotes/origin/main-tools."
     type: info
     date: "2026-12-23"
+  - text: "Definition-of-done preparation at state dod: gatesGreen true (battery pass 8/8 at head 88869434c, outcome committed); `jaiship blockers sync GH-662` materialized owner gate question ref 1 `owner gate: irreversible requires sign-off` (owner=owner; commit f865f403d), answered with `blockers answer GH-662 1 --flag irreversible` under user-delegated autonomous delivery authority citing rollback plan DEC-05/RSK-04 and merge authority retained by human owner (commit 14cc9e0de; open-items revision 2 empty, flag irreversible met). Findings RFIND-01..08 closed/accepted; docs reconciled via PH-02 doc-syncer steps; plan validate valid. Refreshing candidate and base obligations at the final dod head before workflow next completes dod."
+    type: info
+    date: "2026-12-23"
