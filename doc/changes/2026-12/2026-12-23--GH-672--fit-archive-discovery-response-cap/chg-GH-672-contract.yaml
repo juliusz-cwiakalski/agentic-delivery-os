@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-672"
 revision: 2
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Fit archive retry/backfill PR discovery within the GitHub CLI 1 MiB response cap"
 kind: "fix"
 changeType: "fix"
@@ -259,7 +259,7 @@ work:
     - {path: "tests/types/merge-landing.type-test.ts", reason: "Existing suite references pre-existing packages/core/src/contracts/ports.ts identifier DeliveryRequestLandingStrategy that GH-672 leaves unchanged while it bounds archive discovery to 25 requests per page over at most 40 pages and classifies archive provider payload faults; this change does not modify this file."}
     - {path: "tests/types/port-carrier-types.type-test.ts", reason: "Existing suite references pre-existing packages/core/src/contracts/ports.ts identifier ArchiveTagOutcome that GH-672 leaves unchanged while it bounds archive discovery to 25 requests per page over at most 40 pages and classifies archive provider payload faults; this change does not modify this file."}
 flags:
-  active: ["contract", "first-of-a-kind", "thin-coverage"]
+  active: ["contract", "first-of-a-kind", "thin-coverage", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "Even at 25 requests per page a future closed-pull page could carry unusually large pull-request objects and still exceed the GitHub CLI 1 MiB response cap.", mitigation: "The worst measured 100-item page (2,688,964 bytes) scales to about 672,241 bytes at 25 per page leaving about 376 KiB headroom, the CLI-transport behaviour test drives a realistic 25-item page under the real 1 MiB bound while proving an over-cap page is refused provider.payload.invalid, and the transport cap is never raised or bypassed."}
