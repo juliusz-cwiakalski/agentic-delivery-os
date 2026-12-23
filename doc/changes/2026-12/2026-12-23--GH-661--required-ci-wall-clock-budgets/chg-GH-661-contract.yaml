@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-661"
-revision: 11
+revision: 12
 generatedBy: "contract path-sync@0.1.0"
 title: "Move real wall-clock latency budgets to an owned required CI check"
 kind: "infra"
@@ -237,12 +237,6 @@ work:
         - "tests/checks/id-prefix-register-binding.test.ts"
         - "tests/structure/ci-topology-pin.test.ts"
         - "tests/structure/store-conformance-ci.test.ts"
-        - "scripts/gate/battery-durations.ts"
-        - "tests/gate/battery-durations-run.test.ts"
-        - "tests/gate/affected-select.test.ts"
-        - "tests/gate/affected-declaration.test.ts"
-        - "tests/gate/changeset-precheck-wiring.test.ts"
-        - "tests/checks/agent-role-conformance.test.ts"
       steps:
         - id: "PH-03-S01"
           action: "@pm triggers CI at the evaluated PH-02 SHA on feat/GH-661/required-ci-wall-clock-budgets: `jaiship push GH-661` fires the feat/** run; @pr-manager opens an early draft PR targeting main-tools for a second same-configuration run. For seeded-delay evidence @coder/@committer commits a temporary evidence-only commit injecting a scoped delay (no budget widening, skip or advisory change); @pm pushes it, records the failing run printing measured value/budget/timeout, then @coder/@committer commits the revert and @pm pushes the reverted head; @coder records run IDs/SHAs and outputs in wall-clock-ci-evidence.md and never pushes; no dry-run or YAML fixture is proof."
