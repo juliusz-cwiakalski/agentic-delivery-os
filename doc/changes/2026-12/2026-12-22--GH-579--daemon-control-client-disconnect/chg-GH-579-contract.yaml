@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-579"
-revision: 4
-generatedBy: "contract set@0.1.0"
+revision: 5
+generatedBy: "contract path-sync@0.1.0"
 title: "A control client that disconnects while the daemon is busy no longer ends the daemon"
 kind: "fix"
 changeType: "fix"
@@ -206,6 +206,7 @@ work:
       paths:
         - "scripts/checks/vulnerability-accepted.json"
         - "scripts/checks/privacy-literals.registry.json"
+        - "tests/fixtures/privacy-literals/registry.ts"
       steps:
         - id: "PH-04-S01"
           action: "Add the time-boxed es-toolkit accepted-advisory entry to the accepted register `scripts/checks/vulnerability-accepted.json` per the owner-gate answer: keep `schemaVersion` and the existing picomatch entry (`expiresOn` 2026-12-31) unchanged and append one entry with package `es-toolkit`, title `es-toolkit `compat` `template` compiles attacker-controlled options into executable source (three injection sites)`, reason naming pnpm advisory 1254465 and GHSA-mc5p-3gj7-h877 (dev-only transitive via @commitlint, lockfile and dependency set unchanged, pending the separate es-toolkit bump issue), and `expiresOn` 2027-01-21; do not modify `pnpm-lock.yaml`, dependencies or product code."
