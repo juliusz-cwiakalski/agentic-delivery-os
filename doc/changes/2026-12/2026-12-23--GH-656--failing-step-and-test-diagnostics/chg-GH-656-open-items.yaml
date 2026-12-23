@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-656"
-revision: 1
+revision: 2
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-8d42b324940ad6d713fc1e215d7b7c50"
+  key: "idem-62f229f1bfff95ac50f88863d2d08a87"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "PH-01-S02 step done refused commit.commitlint-failed: generated step.done commit body is 1226 chars vs 1200 cap (PH-01-S02 action 1033 chars plus 3 verify lines); contract-author must shorten the PH-01-S02 action, then rerun jaiship step done GH-656 PH-01-S02 --role coder."
-    owner: "pm"
-    askedAt: "2026-12-23T19:27:23.802Z"
-    expires: "2026-12-30T00:00:00Z"
-    default: "Shorten the PH-01-S02 action text so the step.done body fits the 1200-character cap, then rerun step done."
+questions: []
 decisions: []
