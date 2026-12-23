@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-661"
-revision: 13
-generatedBy: "contract path-sync@0.1.0"
+revision: 14
+generatedBy: "contract revise@0.1.0"
 title: "Move real wall-clock latency budgets to an owned required CI check"
 kind: "infra"
 changeType: "ci"
@@ -239,7 +239,7 @@ work:
         - "tests/structure/store-conformance-ci.test.ts"
       steps:
         - id: "PH-03-S01"
-          action: "@pm triggers CI at the evaluated PH-02 SHA on feat/GH-661/required-ci-wall-clock-budgets: `jaiship push GH-661` fires the feat/** run; @pr-manager opens an early draft PR targeting main-tools for a second same-configuration run. For seeded-delay evidence @coder/@committer commits a temporary evidence-only commit injecting a scoped delay (no budget widening, skip or advisory change); @pm pushes it, records the failing run printing measured value/budget/timeout, then @coder/@committer commits the revert and @pm pushes the reverted head; @coder records run IDs/SHAs and outputs in wall-clock-ci-evidence.md and never pushes; no dry-run or YAML fixture is proof."
+          action: "Trigger CI at the evaluated PH-02 SHA on feat/GH-661/required-ci-wall-clock-budgets when @pm runs `jaiship push GH-661` (push trigger feat/**) and @pr-manager opens an early draft PR targeting main-tools for a second same-configuration run; for seeded-delay evidence @coder/@committer commits a temporary evidence-only commit injecting a scoped delay (no budget widening, skip or advisory change), @pm pushes it and records the failing run printing measured value/budget/timeout, then @coder/@committer commits the revert and @pm pushes the reverted head; @coder records run IDs/SHAs and outputs in wall-clock-ci-evidence.md and never pushes; no dry-run or YAML fixture is proof."
           paths:
             - "doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/wall-clock-ci-evidence.md"
           verify: [{cite: "cmd-gate-wiring"}]
