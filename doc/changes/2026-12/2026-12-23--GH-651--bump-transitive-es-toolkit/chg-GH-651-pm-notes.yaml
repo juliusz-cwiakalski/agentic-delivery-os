@@ -43,3 +43,6 @@ notes:
   - text: "Quality gates PASS: `jaiship verify gates GH-651 --quality-gates` at head 861cc3605 exited 0 after 1688.0s wall (gate elapsedMs 896820, ~14m57s incl slot wait): 8/8 gates pass (tests, lint, format, typecheck, boundaries, prompt-conformance, help-guide-coverage, exports-parity), all 21 aggregate chain steps pass, aggregate tests 17498 executed/passed and 0 skipped, required obligations PROOF-01/02/03 fresh PASS with evidence e85a848f..., a202e551..., 77ad1810...; no missing/invalid obligation evidence. Log tmp/run-logs-runner/2026-12-23/060927-gh651-quality-gates-attempt2.log. Host accommodation: repo-local TMPDIR. Committing events/notes and running range lint at the final head before advancing gates -> dod."
     type: info
     date: "2026-12-23"
+  - text: "Range lint gate at final gates head fd1ff45f83772ce6e0580edf4f6d3a7a41993a3e: VERDICT PASS — base main-tools merge-base f07496658d6b6b7156e4375ce215c52d244a2361, 34 commits in range, 0 offending commits, 0 distinct rules hit, mode none, commitlint binary node_modules/.bin/commitlint origin repository-local ref refs/remotes/origin/main-tools."
+    type: info
+    date: "2026-12-23"
