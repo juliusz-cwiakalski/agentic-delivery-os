@@ -493,11 +493,19 @@ export type ArchiveTagResult = {
   readonly message?: string;
 };
 
-/** The bounded backfill discovery page size (GH-546 DEC-07). */
-export const ARCHIVE_BACKFILL_PAGE_SIZE = 100 as const;
+/**
+ * The bounded backfill discovery page size (GH-546 DEC-07, GH-672 DEC-01).
+ *
+ * 25 requests per page over at most 40 pages preserves the 1000-item
+ * discovery window (25 * 40) while keeping each closed pull-request page
+ * under the GitHub CLI transport response cap `GITHUB_CLI_MAX_OUTPUT_BYTES`
+ * (1 MiB, 1,048,576 bytes): the worst measured 100-item page (2,688,964
+ * bytes) scales to about 672,241 bytes at 25 per page.
+ */
+export const ARCHIVE_BACKFILL_PAGE_SIZE = 25 as const;
 
-/** The bounded backfill discovery page cap: at most ten pages / 1000 items. */
-export const ARCHIVE_BACKFILL_MAX_PAGES = 10 as const;
+/** The bounded backfill discovery page cap: at most forty pages / 1000 items. */
+export const ARCHIVE_BACKFILL_MAX_PAGES = 40 as const;
 
 /** One provider-neutral landed request returned by backfill discovery. */
 export type LandedRequest = {
