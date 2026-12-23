@@ -1,0 +1,82 @@
+# GH-604 readiness round 1 (pre-code-reader, 2026-12-22) — recorded through
+# `jaiship review finding add-batch GH-604 --round 1 --reader pre-code-reader --from-file <this file>`.
+# Contract revision 4, bundle sha256:9aed38e27347e39fae6c00224106e878f06ba2a02a9b57704a845bf8a828194c.
+# One entry per root cause. Evidence for every clause is in readiness-iter-1.md.
+round: 1
+reader: pre-code-reader
+findings:
+  - category: contract
+    materiality: material
+    path: doc/changes/2026-12/2026-12-22--GH-604--store-conformance-suite/chg-GH-604-contract.yaml
+    line: 125
+    cites: [AC-04, AC-06, PROOF-04, PROOF-06, TC-04, TC-06, VFACT-04, DEC-03, DEC-05, API-01, PH-01-S01]
+    summary: >-
+      AC-04/PROOF-04/TC-04 expect the empty-key probe on a populated sharded root to return
+      recordCount 4 and atSeq {group:1, GH-10:2, GH-20:1}, and AC-06/PROOF-06/TC-06 expect the
+      probe atSeq.group to increase by one after a group append, but the delivered JSONL file
+      store's probeShardMetadata computes count as last.to + (activeBytes > 0 ? 1 : 0)
+      (packages/core/src/state/shard/composition.ts:259-283), so every non-empty unsealed active
+      shard reports 1 (GH-10 with two records reports 1 and the populated root total is 3), as
+      documented in doc/spec/features/feature-state-layer.md:121; exact counts require the sqlite
+      read strategy with a fresh index, yet API-01/DEC-05/PH-01-S01 leave the file-store registry
+      factory's driver unspecified (and indexAvailability unstated). AC-06's delta likewise holds
+      only if the group shard starts empty (0->1 on jsonl; a second group record leaves 1). Fix:
+      pin the file-store entry's driver/fresh-index prerequisite (and index availability) in
+      API-01/DEC-05/PH-01-S01 and align the expected vectors, or change AC-04/PROOF-04/VFACT-04 to
+      the documented metadata-derived count (or use readRecords atSeq for exact counts and probe
+      only verifiedEmpty/atSeq presence/consistency), and state AC-06's initial group-shard state.
+  - category: contract
+    materiality: material
+    path: doc/changes/2026-12/2026-12-22--GH-604--store-conformance-suite/chg-GH-604-contract.yaml
+    line: 123
+    cites: [AC-02, PROOF-02, TC-02, PH-01, NG-01]
+    summary: >-
+      AC-02/PROOF-02/TC-02 claim the projected StoreObservable type enforces the field set and
+      PROOF-02 asserts compile-time rejection is proven by the explicit return type and typecheck
+      over package sources, but pnpm typecheck (package.json:13) compiles only packages/*/src
+      (packages/core/tsconfig.json:12 includes src/**), tests/types/**/*.type-test.ts
+      (tests/types/tsconfig.json:10) and tests/acceptance/verification-evidence.acceptance.test.ts;
+      the new StoreObservable type and projection live under tests/fixtures/state/ and
+      tests/behaviour/, which no typecheck covers, and NG-01 leaves packages/** untouched. Bun
+      transpiles tests without typechecking, so nothing verifies the type rejects path, storePath,
+      root, digest or checksum, leaving the ticket's "the types enforce it" check unproven. Fix:
+      add a tests/types/*.type-test.ts asserting the projection type rejects path/digest/checksum
+      (declared add in PH-01/PH-05 and allowed by PROOF-12) and run ts-typecheck, or include the
+      conformance harness in a checked tsconfig; update PROOF-02/TC-02 wording accordingly.
+  - category: contract
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-22--GH-604--store-conformance-suite/chg-GH-604-contract.yaml
+    line: 60
+    cites: [AC-08, PROOF-08, DEC-05, OQ-03]
+    nonMaterialReason: >-
+      Step-level naming may be accepted as the CI job naming its implementations; it becomes
+      material if a reviewer enforces a literal top-level job name or a dedicated conformance job.
+    summary: >-
+      Ticket AC-08 says "the CI job names the implementations it runs" and Scope names "the CI job
+      that runs the suite", but AC-08/PROOF-08/DEC-05/OQ-03 deliberately add only a named step in
+      the existing ts-test job ("Store conformance suite (implementations: file-store)") while the
+      job name stays "TS tests" and no job-level name or dedicated job carries the implementation
+      names. Fix: rename/describe the job or add a dedicated conformance job naming the
+      implementations (updating topology pins/TS_JOBS/docs) if job-level naming is required, or
+      explicitly record the step-name interpretation as satisfying the ticket check.
+  - category: contract
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-22--GH-604--store-conformance-suite/chg-GH-604-contract.yaml
+    line: 62
+    cites: [AC-10, PROOF-10, TC-10, DEC-07, PH-04]
+    nonMaterialReason: >-
+      Extra documentation edits do not change behaviour and the scaffold page mentions a state
+      test; it becomes material if the added assertions cause doc drift or break frozen
+      doc-conformance/engine-first pins.
+    summary: >-
+      The ticket's Context map lists only doc/spec/features/feature-state-layer.md and
+      doc/quality/test-specs/test-spec-state-layer.md as documents to reconcile (if they describe
+      the suite or state tests), but AC-10/PROOF-10/TC-10/DEC-07/PH-04 add
+      doc/spec/features/feature-monorepo-scaffold-toolchain.md and require all three pages to name
+      the named composed cases (prefix order, keyed last-store-wins, empty-store probe, unreadable
+      report, atSeq/recordCount, unknown-kind placement/refusal), the classification list/test and
+      the ts-test named step. That page only describes state-tier structure at line 120; forcing
+      the full case list there duplicates the state-layer spec and expands the ticket's declared
+      reconcile set. Fix: narrow the third-page requirement to the CI/registry mention or drop
+      feature-monorepo-scaffold-toolchain.md from AC-10/PROOF-10/PH-04 unless the doc scope is
+      widened.

@@ -1,0 +1,89 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-604
+branch: test/GH-604/store-conformance-suite
+status: FAIL
+summary: >-
+  The implementation itself satisfies AC-01..AC-11 on reproduction (store-conformance
+  16 pass, CI wiring 4 pass, classification 6 pass, doc/changeset/ci-fast/state-imports
+  suites green, tests/types tsc exit 0), but contract revision 13 added
+  scripts/checks/privacy-literals.registry.json to PH-05 without recording the
+  feature-privacy-guard.md impact or updating PROOF-12, so lint change fails
+  change.impact.undeclared and PROOF-12's scope predicate is false on the current
+  diff; all recorded obligations are STALE on the current tree with no base leg
+  and no ts-aggregate run. Two material findings stand; round 2 is earned.
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 1
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: contract
+    location: doc/changes/2026-12/2026-12-22--GH-604--store-conformance-suite/chg-GH-604-contract.yaml:244
+    message: >-
+      RFIND-07: revision 13 path-sync added scripts/checks/privacy-literals.registry.json
+      to PH-05 paths without the feature-privacy-guard.md impact answer/declared path
+      (lint change fails change.impact.undeclared) and PROOF-12 still lists declared
+      paths without the registry while forbidding scripts/** modification.
+    suggestion: >-
+      Revise the contract to record doc/spec/features/feature-privacy-guard.md as
+      an impact answer or declared path and update PROOF-12's path list and
+      forbidden-prefix clause to include scripts/checks/privacy-literals.registry.json;
+      then re-run lint change and the scope obligation.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: high
+    confidence: high
+    category: coverage
+    location: doc/changes/2026-12/2026-12-22--GH-604--store-conformance-suite/events.jsonl
+    message: >-
+      RFIND-08: all 14 recorded obligation runs are candidate-leg on pre-remediation
+      trees (none matches HEAD tree 30d477e2c), so PROOF-01..12 and PROOF-14 are
+      STALE; no base leg is recorded and PROOF-13 has no ts-aggregate run.
+    suggestion: >-
+      After the contract revision, re-run the affected obligations on the merge
+      candidate with fresh evidence and the acceptance base leg before gates/DoD.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: medium
+    confidence: high
+    category: code
+    location: tests/fixtures/state/store-conformance-cases.ts:57
+    message: >-
+      RFIND-09: the malformed-header case hard-codes the file-store shard header
+      path changes/GH-20/header.<workspaceId>.json in an implementation-parametrised
+      suite, so a future store layout receives no fault.
+    suggestion: >-
+      Inject the header fault through a layout-independent edge seam or record
+      the layout assumption as a contract limitation.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: low
+    confidence: high
+    category: process
+    location: .github/workflows/ci.yml
+    message: >-
+      RFIND-10: the ci.yml touch opens a watchlist owner gate
+      (ownerGateRequired ownerGatePaths [.github/workflows/ci.yml]) with no
+      recorded owner-gate signature event; the reviewer does not clear it.
+    suggestion: >-
+      Keep the owner gate open until the owner signs and the signature is
+      recorded as an event before merge.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-22T22:20:00Z
+next_step: RETURN_TO_DELIVERY
