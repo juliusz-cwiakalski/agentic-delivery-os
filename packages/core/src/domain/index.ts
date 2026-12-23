@@ -14,9 +14,9 @@ export {
   type ArchiveTagRenderInput,
   archiveOutcomeFromTagResult,
   archiveOutcomeKindOf,
-  archiveTaggerAt,
   archiveTagContextOf,
   archiveTagDateOf,
+  archiveTaggerAt,
   deriveArchiveTagName,
   isArchiveTag,
   nextArchiveTagName,
@@ -977,17 +977,6 @@ export {
   resolveMergeGateSetFromConfig,
 } from "./merge-gate-set.js";
 export {
-  evaluateLandingClass,
-  type LandingCiFact,
-  type LandingClassification,
-  type LandingEvaluationInput,
-  type LandingFindingFact,
-  type LandingFindingsFact,
-  type LandingOwnerGateFacts,
-  type LandingOwnerGateWaiverFact,
-  type LandingVerdictFact,
-} from "./merge-landing-decision.js";
-export {
   type CiFailureClassification,
   type CiFailureEvidenceBundle,
   classifyCiFailure,
@@ -1002,6 +991,17 @@ export {
   mergeEvidenceRequestPlan,
   resolveHeldLandingBudgetSeconds,
 } from "./merge-held-landing.js";
+export {
+  evaluateLandingClass,
+  type LandingCiFact,
+  type LandingClassification,
+  type LandingEvaluationInput,
+  type LandingFindingFact,
+  type LandingFindingsFact,
+  type LandingOwnerGateFacts,
+  type LandingOwnerGateWaiverFact,
+  type LandingVerdictFact,
+} from "./merge-landing-decision.js";
 export {
   classifyTrackerTransition,
   evaluateRequiredJobGate,
@@ -1409,19 +1409,24 @@ export {
   renderStepEvidence,
 } from "./verify-deploy.js";
 export {
+  buildQualityGatesDiagnostics,
   evaluateDeclaredBattery,
   evaluateHeadCi,
   evaluateQualityGateEvidence,
   evaluateVerifyGates,
   expectedSetValid,
   isFullHexSha,
+  isSafeQualityGatesDiagnosticPath,
+  parseQualityGatesDiagnostics,
   parseQualityGatesRunDurations,
   type QualityGatesBoundOrigin,
   type QualityGatesBoundResolution,
+  qualityGatesDiagnosticTail,
   renderVerifyGatesFailureSummary,
   renderVerifyGatesHuman,
   resolveOpenPr,
   resolveQualityGatesBoundMs,
+  serializeQualityGatesDiagnostics,
   serializeQualityGatesRunRecord,
   type VerifyGatesAbsence,
   type VerifyGatesCheckRunPage,
