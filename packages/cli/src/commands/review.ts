@@ -170,6 +170,8 @@ export type ReviewCommandRuntime = {
   ) => ReviewSeatResolutionOutcome | Promise<ReviewSeatResolutionOutcome>;
   /** GH-599: the change-local file write port for the receipt and review artifact. */
   readonly writeTextFile?: (path: string, text: string) => boolean;
+  /** GH-599: the change-local file removal port used when a write must be rolled back. */
+  readonly removeTextFile?: (path: string) => boolean;
   /** GH-599: the state park-record port `review launch-refused` persists through. */
   readonly recordProviderPark?: (
     park: ProviderParkRecord,
@@ -277,18 +279,32 @@ type Landing =
     }
   | { readonly ok: false; readonly code: string; readonly detail: string };
 
+const restoreWrittenFile = (
+  runtime: ReviewCommandRuntime,
+  path: string,
+  previous: string | undefined,
+): void => {
+  if (previous === undefined) {
+    runtime.removeTextFile?.(path);
+    return;
+  }
+  runtime.writeTextFile?.(path, previous);
+};
+
 const land = async (
   runtime: ReviewCommandRuntime,
   changeRef: string,
   requests: readonly ReviewAppendRequest[],
   message: MessageContext,
   extraFiles: readonly string[] = [],
+  onRollback?: () => void,
 ): Promise<Landing> => {
   const before = runtime.events(changeRef);
   if (!before.ok) return { ok: false, code: before.code, detail: before.detail };
   const snapshot = runtime.snapshot?.(before.folder);
   const rollback = (): void => {
     if (snapshot !== undefined) runtime.restore?.(snapshot);
+    onRollback?.();
   };
   for (const request of requests) {
     const landed = runtime.append(request);
@@ -1088,6 +1104,7 @@ const roundStartHandler = async (
     return invocationFailure("the review file write port is not composed");
   }
   const receiptPath = `${inputs.folder}/code-review/round-start-${round}.yaml`;
+  const previousReceipt = runtime.readTextFile?.(receiptPath);
   const written = runtime.writeTextFile(receiptPath, serializeReviewYaml({ review_seat: record }));
   if (written === false) {
     return refusalOf(
@@ -1100,7 +1117,10 @@ const roundStartHandler = async (
     `chore(review): record round-start receipt round ${round}`,
     `Refs: ${changeRef}`,
   );
-  if (!committed.ok) return refusalOf(committed.code, committed.detail);
+  if (!committed.ok) {
+    restoreWrittenFile(runtime, receiptPath, previousReceipt);
+    return refusalOf(committed.code, committed.detail);
+  }
   return {
     data: {
       arm: "review-round-start",
@@ -1171,7 +1191,7 @@ const launchRefusedHandler = async (
       cause: park.cause,
       waitSeconds: park.evidence.waitSeconds,
       park,
-      recorded: true,
+      recorded: recorded.recorded,
       nextCommand: `review round-start ${changeRef} --round ${String(round)} --role reviewer`,
     },
   };
@@ -1224,9 +1244,11 @@ const verdictHandler = async (
   const seatClassification =
     seatRecord === undefined ? undefined : classifyReviewSeatRound(seatRecord);
   let artifactPath: string | undefined;
+  let artifactRollback: (() => void) | undefined;
   if (seatRecord !== undefined) {
-    artifactPath = `${inputs.folder}/code-review/review-iter-${round}.yaml`;
-    const existingText = runtime.readTextFile?.(artifactPath);
+    const path = `${inputs.folder}/code-review/review-iter-${round}.yaml`;
+    artifactPath = path;
+    const existingText = runtime.readTextFile?.(path);
     let base: Record<string, unknown> = {
       iteration: round,
       status: verdict === "pass" ? "PASS" : "FAIL",
@@ -1238,10 +1260,7 @@ const verdictHandler = async (
         !parsedArtifact.ok ||
         !isRecordValue(parsedArtifact.value)
       ) {
-        return refusalOf(
-          "change.schema.invalid",
-          `the review artifact ${artifactPath} does not parse`,
-        );
+        return refusalOf("change.schema.invalid", `the review artifact ${path} does not parse`);
       }
       base = parsedArtifact.value;
     }
@@ -1249,13 +1268,11 @@ const verdictHandler = async (
       return invocationFailure("the review file write port is not composed");
     }
     const merged = { ...base, review_seat: seatRecord };
-    const written = runtime.writeTextFile(artifactPath, serializeReviewYaml(merged));
+    const written = runtime.writeTextFile(path, serializeReviewYaml(merged));
     if (written === false) {
-      return refusalOf(
-        "state.write.failed",
-        `the review artifact ${artifactPath} could not be written`,
-      );
+      return refusalOf("state.write.failed", `the review artifact ${path} could not be written`);
     }
+    artifactRollback = () => restoreWrittenFile(runtime, path, existingText);
   }
   const closures = buildVerdictClosures(changeRef, inputs.events);
   const roundFindings = findings.filter(
@@ -1295,8 +1312,12 @@ const verdictHandler = async (
       meta: metaOf(runtime),
     }),
     artifactPath === undefined ? [] : [artifactPath],
+    artifactRollback,
   );
-  if (!landing.ok) return refusalOf(landing.code, landing.detail);
+  if (!landing.ok) {
+    artifactRollback?.();
+    return refusalOf(landing.code, landing.detail);
+  }
   const compactionDirective = await evaluateCompactionBoundaryFor({
     seam: compactionSeam,
     policy: compactionResolved.policy,

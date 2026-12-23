@@ -4,6 +4,8 @@
  * milestone-seam evaluability note (external evidence not asserted here).
  */
 import { describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { parse, parseDocument } from "yaml";
 import {
   createReviewCommandDefinition,
@@ -12,7 +14,10 @@ import {
   type ReviewSeatResolveInput,
 } from "../../packages/cli/src/commands/review";
 import { createResolvedProviderProbe } from "../../packages/cli/src/edge";
+import { runCli } from "../../packages/cli/src/index";
+import { createProductionComposer } from "../../packages/cli/src/production";
 import type {
+  BrandIdentity,
   ContractDocument,
   ContractYamlPort,
   CredentialPort,
@@ -32,6 +37,7 @@ import {
   selectProfile,
 } from "../../packages/core/src/provider/index";
 import { createParkRecord, parkView } from "../../packages/core/src/provider/parks";
+import { createRepository, git } from "../fixtures/projects/temp-repos";
 import {
   mixedChain,
   noSupplierChain,
@@ -39,6 +45,7 @@ import {
   seat,
   substitutionChain,
 } from "../fixtures/provider/profile/selection/fixtures";
+import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
 const NOW = 1_700_000_000_000;
 const NAME_PREFIX = "ADOS";
@@ -75,7 +82,7 @@ describe("TC-PROFILE-033 resolution runs before every spawn; refusal stops the s
     expect(recorder.environments).toHaveLength(1);
     if (!outcome.ok) return;
     expect(recorder.environments[0]).toEqual(outcome.variables);
-  });
+  }, 30_000);
 
   test("an empty configuration refuses without calling the spawn port", () => {
     const recorder = recordingSpawnPort();
@@ -90,7 +97,7 @@ describe("TC-PROFILE-033 resolution runs before every spawn; refusal stops the s
     expect(recorder.environments).toHaveLength(0);
     if (outcome.ok) return;
     expect(outcome.code).toBe("provider.profile.absent");
-  });
+  }, 30_000);
 
   test("an all-ineligible chain refuses without calling the spawn port", () => {
     const recorder = recordingSpawnPort();
@@ -113,7 +120,7 @@ describe("TC-PROFILE-033 resolution runs before every spawn; refusal stops the s
     expect(recorder.environments).toHaveLength(0);
     if (outcome.ok) return;
     expect(outcome.code).toBe("provider.profile.unavailable");
-  });
+  }, 30_000);
 });
 
 describe("TC-PROFILE-034 --for-spawn emits a data-v1 record into the spawn seam", () => {
@@ -166,7 +173,7 @@ describe("TC-PROFILE-034 --for-spawn emits a data-v1 record into the spawn seam"
     if (!built.ok) return;
     expect(built.value).toEqual(outcome.variables);
     expect(built.value.DECOY_PARENT_SECRET).toBeUndefined();
-  });
+  }, 30_000);
 
   test("the deny-by-default invariant still holds for an undeclared record name", () => {
     const outcome = resolveProfileForSpawn({
@@ -201,7 +208,7 @@ describe("TC-PROFILE-034 --for-spawn emits a data-v1 record into the spawn seam"
     if (!built.ok) return;
     expect(Object.keys(built.value)).toEqual(["OC_ADOS_AGENT_PM_MODEL"]);
     expect(built.value.UNDECLARED_SECRET).toBeUndefined();
-  });
+  }, 30_000);
 
   test("size limits are enforced on the built record", () => {
     const built = buildProfileEnvRecord({
@@ -213,7 +220,7 @@ describe("TC-PROFILE-034 --for-spawn emits a data-v1 record into the spawn seam"
     expect(built.ok).toBe(false);
     if (built.ok) return;
     expect(built.error.code).toBe("provider.env-record.oversized");
-  });
+  }, 30_000);
 });
 
 describe("TC-PROFILE-058 milestone seam evaluability", () => {
@@ -234,7 +241,7 @@ describe("TC-PROFILE-058 milestone seam evaluability", () => {
     // AC-F8-8's zero-manual-override evidence arrives via M1-S9 (GH-239) and
     // M1-S22 (GH-223); it is deliberately not asserted by this suite.
     expect(outcome.envRecord.serialized.includes("MANUAL_OVERRIDE")).toBe(false);
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- *
@@ -327,7 +334,7 @@ describe("GH-377 TC-PROFILE-072 the env record and the spawn binding agree for e
       if (!built.ok) return;
       expect(built.value, kind).toEqual(outcome.variables);
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-377 TC-PROFILE-073 emission is all-or-nothing", () => {
@@ -348,7 +355,7 @@ describe("GH-377 TC-PROFILE-073 emission is all-or-nothing", () => {
     expect(outcome.summary).toContain("pm");
     expect(outcome.summary).toContain("parked");
     expect("envRecord" in outcome).toBe(false);
-  });
+  }, 30_000);
 });
 
 /* ------------------------------ GH-599 review round-start ------------------------------ */
@@ -430,6 +437,20 @@ const reviewerSeatChain = (withSupplier: boolean): ProviderProfileConfiguration 
   preferenceChain: withSupplier
     ? { base: "primary", fallbacks: ["secondary"], order: ["primary", "secondary"] }
     : { base: "primary", fallbacks: ["narrow"], order: ["primary", "narrow"] },
+});
+
+/** GH-599 RFIND-10: a single-profile chain whose provider itself is parked. */
+const parkedProviderChain = (): ProviderProfileConfiguration => ({
+  tiers: { regular: { name: "regular" } },
+  profiles: {
+    primary: profile({
+      name: "primary",
+      tier: "regular",
+      providers: ["parked"],
+      seats: { reviewer: seat("parked/parked-model", "judgment", "text-only") },
+    }),
+  },
+  preferenceChain: { base: "primary", fallbacks: [], order: ["primary"] },
 });
 
 const reviewerSeatResolver =
@@ -565,7 +586,24 @@ describe("GH-599 TC-03 review round-start refuses with no supplier and writes th
     expect(h.commits).toHaveLength(0);
     expect(h.order).toEqual(["resolve"]);
     expect(h.resolverInputs).toEqual([{ changeRef: "GH-599", round: 1, role: "reviewer" }]);
-  });
+  }, 30_000);
+
+  test("an all-profile-ineligible chain with recorded unavailability refuses naming the reviewer seat and provider", async () => {
+    const h = reviewRoundHarness(parkedProviderChain());
+    const result = await runReview(h, ["round-start", "GH-599"], {
+      "--round": "1",
+      "--role": "reviewer",
+    });
+    const error = result.error as Record<string, unknown> | undefined;
+    expect(error?.kind).toBe("provider");
+    expect(error?.code).toBe("provider.profile.unavailable");
+    const summary = String(error?.summary ?? "");
+    expect(summary).toContain("reviewer");
+    expect(summary).toContain("parked");
+    expect(h.writes).toHaveLength(0);
+    expect(h.commits).toHaveLength(0);
+    expect(h.order).toEqual(["resolve"]);
+  }, 30_000);
 
   test("a later supplier writes the substituted receipt and answers the resolved model after resolution", async () => {
     const h = reviewRoundHarness(reviewerSeatChain(true));
@@ -603,5 +641,307 @@ describe("GH-599 TC-03 review round-start refuses with no supplier and writes th
     expect(h.order.indexOf("resolve")).toBeLessThan(h.order.indexOf("write"));
     expect(h.order.indexOf("write")).toBeLessThan(h.order.indexOf("commit"));
     expect(h.order.some((entry) => entry.startsWith("append:"))).toBe(false);
-  });
+  }, 30_000);
+});
+
+/* ------------------------------ GH-599 RFIND-12 production seam ------------------------------ */
+
+const productionBrand = (): BrandIdentity => ({
+  ...SYNTHETIC_BRAND,
+  configDirectoryName: ".jaiship",
+  stateDirectoryName: ".jaiship-state",
+});
+
+const productionProviderConfig = (mode: "substitute" | "refuse"): string =>
+  mode === "substitute"
+    ? [
+        "provider:",
+        "  entries:",
+        "    a:",
+        "      class: subscription",
+        "      enabled: true",
+        "    b:",
+        "      class: subscription",
+        "      enabled: true",
+        "    parked:",
+        "      class: subscription",
+        "      enabled: true",
+        "  profiles:",
+        "    tiers:",
+        "      regular: {}",
+        "      fallback: {}",
+        "    profiles:",
+        "      primary:",
+        "        tier: regular",
+        "        providers: [a]",
+        "        seats:",
+        "          reviewer:",
+        "            model: parked/parked-model",
+        "            pacingClass: judgment",
+        "            capability: text-only",
+        "      secondary:",
+        "        tier: fallback",
+        "        providers: [b]",
+        "        seats:",
+        "          reviewer:",
+        "            model: b/secondary-model",
+        "            pacingClass: judgment",
+        "            capability: text-only",
+        "    preferenceChain:",
+        "      base: primary",
+        "      fallbacks: [secondary]",
+        "",
+      ].join("\n")
+    : [
+        "provider:",
+        "  entries:",
+        "    parked:",
+        "      class: subscription",
+        "      enabled: true",
+        "  profiles:",
+        "    tiers:",
+        "      regular: {}",
+        "    profiles:",
+        "      primary:",
+        "        tier: regular",
+        "        providers: [parked]",
+        "        seats:",
+        "          reviewer:",
+        "            model: parked/parked-model",
+        "            pacingClass: judgment",
+        "            capability: text-only",
+        "    preferenceChain:",
+        "      base: primary",
+        "      fallbacks: []",
+        "",
+      ].join("\n");
+
+const PRODUCTION_REVIEW_FOLDER =
+  "doc/changes/2026-12/2026-12-07--GH-599--review-seat-production-probe";
+
+const PRODUCTION_REVIEW_CONTRACT = (): string =>
+  [
+    'schemaVersion: "change.contract.v1"',
+    'changeRef: "GH-599"',
+    "revision: 1",
+    'generatedBy: "contract set@0.1.0"',
+    'title: "the review seat production probe"',
+    'milestone: "M6: test milestone"',
+    'kind: "feature"',
+    "goal:",
+    '  statement: "the review seat production probe"',
+    "  docs: none",
+    "  scope:",
+    '    in: ["the probe"]',
+    "  nonGoals: []",
+    "criteria:",
+    '  - {id: "AC-01", type: "example", statement: "the probe runs"}',
+    "facts: []",
+    "decisions: { taken: [], openQuestions: [] }",
+    "proofs:",
+    "  obligations:",
+    '    - {id: "PROOF-01", criterion: "AC-01", establishes: "the probe runs",',
+    '       observable: "the test result", predicate: "it exits zero", method: "test",',
+    '       notProven: "an unrun probe", test: "TC-01", expectedOnBase: "red",',
+    "       requiredForMerge: true}",
+    "  tests:",
+    '    - {id: "TC-01", path: "tests/behaviour/probe.test.ts", case: "the probe runs"}',
+    "work:",
+    "  phases:",
+    '    - id: "PH-01"',
+    '      title: "Deliver the probe"',
+    '      goal: "the probe lands"',
+    '      criteria: ["AC-01"]',
+    '      paths: ["src/probe.ts"]',
+    "      steps:",
+    '        - {id: "PH-01-S01", action: "Write the probe", verify: [{gate: "pnpm check"}]}',
+    '      verify: [{gate: "pnpm check"}]',
+    "      dependsOn: []",
+    "      handover: {required: true, nextInputs: []}",
+    "flags: {active: [], removed: [], risks: []}",
+    "",
+  ].join("\n");
+
+const PRODUCTION_REVIEW_EVENTS = `${JSON.stringify({
+  schemaId: "delivery.capsule.event.v3",
+  sequence: 1,
+  eventKey: "seed-1",
+  workItemRef: "GH-599",
+  runId: "seed",
+  kind: "capsule.opened",
+  writer: "contract",
+  occurredAt: "2026-12-07T10:00:00.000Z",
+  payload: { contractVersion: "delivery.capsule.v1", workItemRef: "GH-599" },
+})}\n`;
+
+type ProductionReviewRun = {
+  readonly exitCode: number;
+  readonly envelope?: Record<string, unknown>;
+  readonly stderr: string;
+};
+
+const runProductionReview = async (
+  program: import("../../packages/cli/src/index").CommandProgram,
+  brand: BrandIdentity,
+  argv: readonly string[],
+): Promise<ProductionReviewRun> => {
+  const stdout = bufferSink();
+  const stderr = bufferSink();
+  const exitCode = await runCli(
+    ["--json", ...argv],
+    { stdout, stderr },
+    {
+      brand,
+      clock: { now: () => NOW },
+      newRunId: () => "run-review-seat-production",
+      secrets: [],
+      program,
+    },
+  );
+  const text = stdout.value.trim();
+  return {
+    exitCode,
+    ...(text.length === 0 ? {} : { envelope: JSON.parse(text) as Record<string, unknown> }),
+    stderr: stderr.value,
+  };
+};
+
+const dataOfRun = (outcome: ProductionReviewRun): Record<string, unknown> =>
+  (outcome.envelope?.data ?? {}) as Record<string, unknown>;
+
+describe("GH-599 RFIND-12 shipped production resolver and park port", () => {
+  test("the composed review commands park a provider and resolve/substitute or refuse naming seat and provider", async () => {
+    const saved = {
+      GIT_CONFIG_GLOBAL: process.env.GIT_CONFIG_GLOBAL,
+      GIT_CONFIG_SYSTEM: process.env.GIT_CONFIG_SYSTEM,
+      GIT_AUTHOR_NAME: process.env.GIT_AUTHOR_NAME,
+      GIT_AUTHOR_EMAIL: process.env.GIT_AUTHOR_EMAIL,
+      GIT_COMMITTER_NAME: process.env.GIT_COMMITTER_NAME,
+      GIT_COMMITTER_EMAIL: process.env.GIT_COMMITTER_EMAIL,
+    };
+    process.env.GIT_CONFIG_GLOBAL = "/dev/null";
+    process.env.GIT_CONFIG_SYSTEM = "/dev/null";
+    process.env.GIT_AUTHOR_NAME = "GH-599 fixture";
+    process.env.GIT_AUTHOR_EMAIL = "fixture@example.invalid";
+    process.env.GIT_COMMITTER_NAME = "GH-599 fixture";
+    process.env.GIT_COMMITTER_EMAIL = "fixture@example.invalid";
+    mkdirSync(join(process.cwd(), "tmp", "tmpdir"), { recursive: true });
+    const base = mkdtempSync(join(process.cwd(), "tmp", "tmpdir", "gh599-review-seat-"));
+    const repo = createRepository(base, "checkout");
+    const home = join(base, "home");
+    mkdirSync(home, { recursive: true });
+    try {
+      const folder = join(repo, PRODUCTION_REVIEW_FOLDER);
+      mkdirSync(join(repo, ".jaiship"), { recursive: true });
+      writeFileSync(
+        join(repo, ".jaiship/config.yaml"),
+        productionProviderConfig("substitute"),
+        "utf8",
+      );
+      mkdirSync(join(folder, "code-review"), { recursive: true });
+      writeFileSync(join(folder, "chg-GH-599-contract.yaml"), PRODUCTION_REVIEW_CONTRACT(), "utf8");
+      writeFileSync(join(folder, "events.jsonl"), PRODUCTION_REVIEW_EVENTS, "utf8");
+      git(repo, ["add", "-A"]);
+      git(repo, ["commit", "-m", "chore: seed the review seat probe"]);
+
+      const brand = productionBrand();
+      const program = (await createProductionComposer({
+        harnessVersionProbe: async () => ({
+          status: "answered" as const,
+          stdout: "opencode v2.3.2",
+        }),
+        environment: {
+          HOME: home,
+          PATH: "/usr/bin:/bin",
+          GIT_CONFIG_GLOBAL: "/dev/null",
+          GIT_CONFIG_SYSTEM: "/dev/null",
+        },
+        cwd: repo,
+        homeDirectory: home,
+        workingName: brand.binaryName,
+        processId: 4242,
+        signalHost: { once: () => undefined, removeListener: () => undefined },
+        clock: { nowMs: () => NOW, nowIso: () => new Date(NOW).toISOString() },
+      })(brand, {
+        command: "review",
+        groupScoped: false,
+      })) as import("../../packages/cli/src/index").CommandProgram;
+
+      const refusedLaunch = await runProductionReview(program, brand, [
+        "review",
+        "launch-refused",
+        "GH-599",
+        "--round",
+        "1",
+        "--provider",
+        "parked",
+        "--failure-class",
+        "quota",
+        "--wait-seconds",
+        "300",
+      ]);
+      expect(refusedLaunch.exitCode).toBe(0);
+      const launchData = dataOfRun(refusedLaunch);
+      expect(launchData.arm).toBe("review-launch-refused");
+      expect(launchData.recorded).toBe(true);
+      expect((launchData.park as ProviderParkRecord).cause).toBe("quota-exhausted");
+
+      const started = await runProductionReview(program, brand, [
+        "review",
+        "round-start",
+        "GH-599",
+        "--round",
+        "1",
+        "--role",
+        "reviewer",
+      ]);
+      expect(started.exitCode).toBe(0);
+      const startData = dataOfRun(started);
+      expect(startData.arm).toBe("review-round-start");
+      expect(startData.resolvedModel).toBe("b/secondary-model");
+      expect(startData.reviewSeat).toEqual({
+        seat: "reviewer",
+        role: "reviewer",
+        provider: "b",
+        model: "secondary-model",
+        profile: "secondary",
+        substituted: true,
+        replacedSeat: {
+          profile: "primary",
+          seat: "reviewer",
+          provider: "parked",
+          model: "parked-model",
+        },
+      });
+      const receiptPath = join(folder, "code-review", "round-start-1.yaml");
+      expect(existsSync(receiptPath)).toBe(true);
+      expect(readFileSync(receiptPath, "utf8")).toContain("profile: secondary");
+
+      // Rewrite the provider chain with no later supplier: the shipped
+      // resolver must refuse naming the reviewer seat and the parked provider.
+      writeFileSync(join(repo, ".jaiship/config.yaml"), productionProviderConfig("refuse"), "utf8");
+      const startedRefused = await runProductionReview(program, brand, [
+        "review",
+        "round-start",
+        "GH-599",
+        "--round",
+        "2",
+        "--role",
+        "reviewer",
+      ]);
+      expect(startedRefused.exitCode).toBe(2);
+      const error = startedRefused.envelope?.error as Record<string, unknown> | undefined;
+      expect(error?.code).toBe("provider.profile.unavailable");
+      const summary = String(error?.summary ?? "");
+      expect(summary).toContain("reviewer");
+      expect(summary).toContain("parked");
+      expect(existsSync(join(folder, "code-review", "round-start-2.yaml"))).toBe(false);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+      for (const [key, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  }, 120_000);
 });

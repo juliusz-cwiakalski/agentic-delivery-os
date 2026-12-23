@@ -15438,6 +15438,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           return false;
         }
       },
+      removeTextFile: (path) => {
+        try {
+          rmSync(path, { force: true });
+          return true;
+        } catch {
+          return false;
+        }
+      },
       // GH-599: record one classified role-launch refusal as an active provider
       // park through the delivered state fence and persistProviderResolution.
       recordProviderPark: (park) => {

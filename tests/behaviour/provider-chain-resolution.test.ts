@@ -958,6 +958,25 @@ const runLaunchReview = async (
   })) as Record<string, unknown>;
 };
 
+describe("GH-599 RFIND-13 launch-refused echoes the port recorded boolean", () => {
+  test("the answer reports recorded false when the park port reports nothing appended", async () => {
+    const h = launchRefusalHarness(launchRefusalChain());
+    Object.assign(h.runtime, {
+      recordProviderPark: (park: ProviderParkRecord) => ({ ok: true, recorded: false, park }),
+    });
+    const refused = await runLaunchReview(h, ["launch-refused", "GH-599"], {
+      "--round": "2",
+      "--provider": "parked",
+      "--failure-class": "quota",
+      "--wait-seconds": "120",
+    });
+    expect(refused.error).toBeUndefined();
+    const data = refused.data as Record<string, unknown>;
+    expect(data.arm).toBe("review-launch-refused");
+    expect(data.recorded).toBe(false);
+  });
+});
+
 describe("GH-599 TC-05 launch refusal classification records a park so the next round-start substitutes", () => {
   for (const scenario of [
     { failureClass: "quota", cause: "quota-exhausted", waitArg: "120", waitSeconds: 120 },

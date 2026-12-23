@@ -16,6 +16,7 @@ import {
   type ReviewAppendRequest,
   type ReviewCommandRuntime,
 } from "../../packages/cli/src/commands/review";
+import { resolveCompactionSettings } from "../../packages/core/src/config/index";
 import {
   CAPSULE_EVENT_KINDS,
   CAPSULE_PAYLOAD_FIELDS,
@@ -25,15 +26,14 @@ import {
   type ContractYamlPort,
 } from "../../packages/core/src/contracts/index";
 import { REVIEW_FINDING_STATUSES } from "../../packages/core/src/contracts/review";
-import { resolveCompactionSettings } from "../../packages/core/src/config/index";
+import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
+import { buildReviewVerdict } from "../../packages/core/src/domain/finding-lifecycle";
+import type { ReviewSeatRecord } from "../../packages/core/src/index";
 import {
   classifyReviewSeatRound,
   parseReviewSeatRecord,
   reviewRoundsAllowed,
 } from "../../packages/core/src/index";
-import type { ReviewSeatRecord } from "../../packages/core/src/index";
-import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
-import { buildReviewVerdict } from "../../packages/core/src/domain/finding-lifecycle";
 
 const port: ContractYamlPort = {
   parse: (text) => {
@@ -530,6 +530,7 @@ const seatProducerHarness = (
       files.set(path, text);
       return true;
     },
+    removeTextFile: (path) => files.delete(path),
     parseYaml: (text) => {
       const parsed = port.parse(text);
       return parsed.ok ? { ok: true as const, value: parsed.value } : { ok: false as const };
@@ -644,6 +645,80 @@ describe("GH-599 TC-01 review round-start receipt and verdict review_seat produc
     expect(humanVerdictText(h, data)).toBe(
       "jaiship review verdict GH-999 round=1\nverdict pass  round_earned=yes\nclosed \nnext review finding list GH-999",
     );
+  });
+});
+
+describe("GH-599 RFIND-11 written receipts and artifacts roll back on refusal", () => {
+  test("round-start restores a pre-existing receipt when the commit port refuses", async () => {
+    const receiptPath = `${SEAT_FOLDER}/code-review/round-start-1.yaml`;
+    const original = "review_seat: {seat: previous}\n";
+    const h = seatProducerHarness({ files: { [receiptPath]: original } });
+    Object.assign(h.runtime, {
+      commit: async () => ({ ok: false, code: "commit.staging-blocked", detail: "refused" }),
+    });
+    const result = await run(h, ["round-start", "GH-999"], {
+      "--round": "1",
+      "--role": "reviewer",
+    });
+    expect((result.error as Record<string, unknown> | undefined)?.code).toBe(
+      "commit.staging-blocked",
+    );
+    expect(h.files.get(receiptPath)).toBe(original);
+  });
+
+  test("round-start removes a newly written receipt when the commit port refuses", async () => {
+    const receiptPath = `${SEAT_FOLDER}/code-review/round-start-1.yaml`;
+    const h = seatProducerHarness();
+    Object.assign(h.runtime, {
+      commit: async () => ({ ok: false, code: "commit.staging-blocked", detail: "refused" }),
+    });
+    const result = await run(h, ["round-start", "GH-999"], {
+      "--round": "1",
+      "--role": "reviewer",
+    });
+    expect(result.error).toBeDefined();
+    expect(h.files.has(receiptPath)).toBe(false);
+  });
+
+  test("verdict restores the review artifact when the gated append refuses", async () => {
+    const artifactPath = `${SEAT_FOLDER}/code-review/review-iter-1.yaml`;
+    const receiptPath = `${SEAT_FOLDER}/code-review/round-start-1.yaml`;
+    const original = "version: 1\niteration: 1\nstatus: FAIL\nsummary: an existing key\n";
+    const receipt =
+      "review_seat:\n  seat: reviewer\n  role: reviewer\n  provider: b\n  model: secondary-model\n  profile: secondary\n  substituted: true\n";
+    const h = seatProducerHarness({
+      files: { [artifactPath]: original, [receiptPath]: receipt },
+    });
+    Object.assign(h.runtime, {
+      append: () => ({ ok: false, code: "state.append.refused", detail: "refused" }),
+    });
+    const result = await run(h, ["verdict", "GH-999"], {
+      "--reader": "reviewer",
+      "--round": "1",
+      "--verdict": "pass",
+    });
+    expect((result.error as Record<string, unknown> | undefined)?.code).toBe(
+      "state.append.refused",
+    );
+    expect(h.files.get(artifactPath)).toBe(original);
+  });
+
+  test("verdict removes a newly written review artifact when the commit port refuses", async () => {
+    const artifactPath = `${SEAT_FOLDER}/code-review/review-iter-1.yaml`;
+    const receiptPath = `${SEAT_FOLDER}/code-review/round-start-1.yaml`;
+    const receipt =
+      "review_seat:\n  seat: reviewer\n  role: reviewer\n  provider: b\n  model: secondary-model\n  profile: secondary\n  substituted: true\n";
+    const h = seatProducerHarness({ files: { [receiptPath]: receipt } });
+    Object.assign(h.runtime, {
+      commit: async () => ({ ok: false, code: "commit.staging-blocked", detail: "refused" }),
+    });
+    const result = await run(h, ["verdict", "GH-999"], {
+      "--reader": "reviewer",
+      "--round": "1",
+      "--verdict": "pass",
+    });
+    expect(result.error).toBeDefined();
+    expect(h.files.has(artifactPath)).toBe(false);
   });
 });
 
