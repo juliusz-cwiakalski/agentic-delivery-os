@@ -2085,7 +2085,508 @@ describe("GH-665 operation coverage matrix and CI fan-in", () => {
     expect(unresolved.status).not.toBe(0);
     expect(unresolved.stderr).toContain("evaluated SHA");
   }, 30_000);
+
+  test("GH-665 TC-09 ci-fan-in-evidence.md names evaluated SHA, linked runs, per-operation comparison and branch-b gap", () => {
+    const evidence = readFileSync(
+      join(
+        ROOT,
+        "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/ci-fan-in-evidence.md",
+      ),
+      "utf8",
+    );
+    expect(tc09EvidenceViolations(evidence)).toEqual([]);
+  }, 30_000);
+
+  test("GH-665 TC-09 evidence negative controls fail when required fields are missing", () => {
+    const valid = validEvidenceRecord("a");
+    expect(tc09EvidenceViolations(valid)).toEqual([]);
+    expect(tc09EvidenceViolations(validEvidenceRecord("b"))).toEqual([]);
+
+    const missingBranch = valid.replace(/Branch decision: .*/, "Branch decision:");
+    expect(
+      tc09EvidenceViolations(missingBranch).some((message) => message.includes("branch decision")),
+    ).toBe(true);
+
+    const missingSha = valid.replace(/Evaluated SHA: [0-9a-f]{40}/, "Evaluated SHA: pending");
+    expect(
+      tc09EvidenceViolations(missingSha).some((message) => message.includes("evaluated SHA")),
+    ).toBe(true);
+
+    const missingPush = valid
+      .split("\n")
+      .filter((line) => !line.startsWith("Push run:"))
+      .join("\n");
+    expect(
+      tc09EvidenceViolations(missingPush).some((message) => message.includes("push run")),
+    ).toBe(true);
+
+    const missingPull = valid
+      .split("\n")
+      .filter((line) => !line.startsWith("Pull_request run:"))
+      .join("\n");
+    expect(
+      tc09EvidenceViolations(missingPull).some((message) => message.includes("pull_request")),
+    ).toBe(true);
+
+    const mismatchedHead = valid.replace(
+      /(Pull_request run: ID 51463026710[^\n]*head SHA )[0-9a-f]{40}/,
+      `$1${"9".repeat(40)}`,
+    );
+    expect(
+      tc09EvidenceViolations(mismatchedHead).some((message) =>
+        message.includes("does not match evaluated SHA"),
+      ),
+    ).toBe(true);
+
+    const missingOperation = valid
+      .split("\n")
+      .filter((line) => !line.startsWith("| publint |"))
+      .join("\n");
+    expect(
+      tc09EvidenceViolations(missingOperation).some((message) => message.includes("publint")),
+    ).toBe(true);
+
+    const mismatchedVerdict = valid.replace(
+      "| lint | succeeded | pass | succeeded | pass |",
+      "| lint | succeeded | pass | succeeded | fail |",
+    );
+    expect(
+      tc09EvidenceViolations(mismatchedVerdict).some((message) =>
+        message.includes("verdicts differ for lint"),
+      ),
+    ).toBe(true);
+
+    const missingEquivalence = valid.replace("Equivalence: demonstrated\n", "");
+    expect(
+      tc09EvidenceViolations(missingEquivalence).some((message) => message.includes("equivalence")),
+    ).toBe(true);
+
+    const missingBranchBFacts = validEvidenceRecord("b").replace(/Observed run outcomes: .*\n/, "");
+    expect(
+      tc09EvidenceViolations(missingBranchBFacts).some((message) =>
+        message.includes("observed run outcomes"),
+      ),
+    ).toBe(true);
+
+    const hostPath = valid.replace(
+      "## Timing evidence",
+      "## Timing evidence\nLocal log: /home/someone/logs/run.txt",
+    );
+    expect(tc09EvidenceViolations(hostPath).some((message) => message.includes("host path"))).toBe(
+      true,
+    );
+
+    const secret = valid.replace(
+      "## Timing evidence",
+      `## Timing evidence\ntoken ${"gh" + "p_"}${"a".repeat(36)}`,
+    );
+    expect(tc09EvidenceViolations(secret).some((message) => message.includes("secret"))).toBe(true);
+  }, 30_000);
+
+  test("GH-665 TC-10 ci-fan-in-evidence.md reports separate runner-minutes and elapsed critical path for paired runs", () => {
+    const evidence = readFileSync(
+      join(
+        ROOT,
+        "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/ci-fan-in-evidence.md",
+      ),
+      "utf8",
+    );
+    expect(tc10EvidenceViolations(evidence)).toEqual([]);
+  }, 30_000);
+
+  test("GH-665 TC-10 timing negative controls fail when required fields are missing", () => {
+    const valid = validEvidenceRecord("a");
+    expect(tc10EvidenceViolations(valid)).toEqual([]);
+    expect(tc10EvidenceViolations(validEvidenceRecord("b"))).toEqual([]);
+
+    const missingRunner = valid.replace(
+      /### Runner-minutes[\s\S]*?(?=### Elapsed critical path)/,
+      "",
+    );
+    expect(
+      tc10EvidenceViolations(missingRunner).some((message) => message.includes("runner-minutes")),
+    ).toBe(true);
+
+    const missingQueueDetail = valid.replace(
+      "queue 3.0 minutes; run 39.0 minutes",
+      "details unavailable",
+    );
+    expect(
+      tc10EvidenceViolations(missingQueueDetail).some((message) => message.includes("queue")),
+    ).toBe(true);
+
+    const missingElapsed = valid.replace(/### Elapsed critical path[\s\S]*$/, "");
+    expect(
+      tc10EvidenceViolations(missingElapsed).some((message) =>
+        message.includes("elapsed critical path"),
+      ),
+    ).toBe(true);
+
+    const missingQueueTimeInclusion = valid.replaceAll(
+      "workflow start to finish including queue time",
+      "workflow start to finish",
+    );
+    expect(
+      tc10EvidenceViolations(missingQueueTimeInclusion).some((message) =>
+        message.includes("including queue time"),
+      ),
+    ).toBe(true);
+
+    const missingPostRun = valid
+      .split("\n")
+      .filter((line) => !line.startsWith("Post-change run:"))
+      .join("\n");
+    expect(
+      tc10EvidenceViolations(missingPostRun).some((message) => message.includes("post-change run")),
+    ).toBe(true);
+
+    const sameMetrics = valid.replace("Baseline: 48.0 minutes", "Baseline: 42.0 minutes");
+    expect(
+      tc10EvidenceViolations(sameMetrics).some((message) => message.includes("distinct")),
+    ).toBe(true);
+
+    const missingBranchPosture = valid.replace(
+      /Post-change duplicate removals: .*/,
+      "Post-change duplicate removals: pending",
+    );
+    expect(
+      tc10EvidenceViolations(missingBranchPosture).some((message) =>
+        message.includes("Post-change duplicate removals"),
+      ),
+    ).toBe(true);
+  }, 30_000);
 });
+
+const TC09_RUN_PATTERN = (label: string): RegExp =>
+  new RegExp(
+    `^.*${label}\\s*:\\s*ID\\s+(\\d{6,})\\b.*?\\bURL\\s+(https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs/(\\d+))\\b.*?\\bhead SHA\\s+([0-9a-f]{40})\\b.*$`,
+    "im",
+  );
+
+const TC09_TABLE_HEADER =
+  /\|\s*Operation\s*\|\s*Shadow fan-in result\s*\|\s*Shadow fan-in verdict\s*\|\s*TS aggregate check result\s*\|\s*TS aggregate check verdict\s*\|/i;
+
+const EVIDENCE_PLACEHOLDER = /pending|todo|tbd|placeholder|dry-run|yaml-only/i;
+const EVIDENCE_HOST_PATH = /(^|[\s("'`])\/(?:home|Users|root|private|var|tmp|opt|usr|etc)\//m;
+const EVIDENCE_SECRET =
+  /\bgh[pousr]_[A-Za-z0-9]{20,}\b|\bgithub_pat_[A-Za-z0-9_]{20,}\b|\bAKIA[0-9A-Z]{16}\b|BEGIN [A-Z ]*PRIVATE KEY/;
+
+const parseEvidenceBranch = (text: string): "a" | "b" | undefined => {
+  const match = /branch decision:\s*\(([ab])\)/i.exec(text);
+  const token = match?.[1]?.toLowerCase();
+  return token === "a" || token === "b" ? token : undefined;
+};
+
+const evidenceSecurityViolations = (text: string): string[] => {
+  const failures: string[] = [];
+  if (EVIDENCE_HOST_PATH.test(text)) failures.push("evidence contains an absolute host path");
+  if (EVIDENCE_SECRET.test(text)) failures.push("evidence contains a secret");
+  return failures;
+};
+
+const parseComparisonRows = (text: string): Map<string, readonly string[]> => {
+  const rows = new Map<string, string[]>();
+  let inTable = false;
+  for (const raw of text.split("\n")) {
+    const trimmed = raw.trim();
+    if (!trimmed.startsWith("|")) continue;
+    const cells = trimmed
+      .split("|")
+      .slice(1, -1)
+      .map((cell) => cell.trim());
+    if (cells.length < 5) continue;
+    if (/^operation$/i.test(cells[0] ?? "")) {
+      inTable = true;
+      continue;
+    }
+    if (!inTable) continue;
+    if (/^[-: ]+$/.test(cells[0] ?? "")) continue;
+    rows.set(cells[0] as string, cells.slice(1, 5));
+  }
+  return rows;
+};
+
+const tc09EvidenceViolations = (text: string): string[] => {
+  const failures: string[] = [];
+  const branch = parseEvidenceBranch(text);
+  if (branch === undefined) {
+    failures.push("branch decision line must be branch decision: (a) or branch decision: (b)");
+  }
+  if (!text.includes("feat/GH-665/required-ci-fan-in")) {
+    failures.push("evaluated branch feat/GH-665/required-ci-fan-in is missing");
+  }
+  const shaMatch = /evaluated SHA:\s*([0-9a-f]{40})\b/i.exec(text);
+  const evaluatedSha = shaMatch?.[1];
+  if (evaluatedSha === undefined) failures.push("evaluated SHA (40-hex) is missing");
+  for (const [label, pattern] of [
+    ["push", TC09_RUN_PATTERN("Push run")],
+    ["pull_request", TC09_RUN_PATTERN("Pull[_ ]request run")],
+  ] as const) {
+    const match = pattern.exec(text);
+    if (match === null) {
+      failures.push(`${label} run ID/URL/head SHA link is missing`);
+      continue;
+    }
+    const id = match[1] ?? "";
+    const url = match[2] ?? "";
+    const urlId = match[3] ?? "";
+    const headSha = match[4] ?? "";
+    if (id !== urlId) failures.push(`${label} run ID ${id} does not match URL run ${urlId}`);
+    if (evaluatedSha !== undefined && headSha !== evaluatedSha) {
+      failures.push(
+        `${label} run head SHA ${headSha} does not match evaluated SHA ${evaluatedSha}`,
+      );
+    }
+    if (EVIDENCE_PLACEHOLDER.test(id) || EVIDENCE_PLACEHOLDER.test(url)) {
+      failures.push(`${label} run link is a placeholder`);
+    }
+  }
+  if (!TC09_TABLE_HEADER.test(text)) {
+    failures.push("per-operation comparison table header is missing");
+  }
+  const rows = parseComparisonRows(text);
+  if (rows.size === 0) failures.push("per-operation comparison table has no rows");
+  for (const operation of REQUIRED_OPERATIONS) {
+    const row = rows.get(operation);
+    if (row === undefined) {
+      failures.push(`per-operation comparison omits mapped operation ${operation}`);
+      continue;
+    }
+    for (const [index, cell] of row.entries()) {
+      if (cell.length === 0 || EVIDENCE_PLACEHOLDER.test(cell)) {
+        failures.push(
+          `per-operation comparison for ${operation} has a missing or placeholder column ${index + 1}`,
+        );
+      }
+      if (branch === "a" && /missing|not-covered|gap/i.test(cell)) {
+        failures.push(`branch (a) comparison reports a coverage gap for ${operation}`);
+      }
+    }
+    if (branch === "a") {
+      const shadowResult = (row[0] ?? "").toLowerCase();
+      const shadowVerdict = (row[1] ?? "").toLowerCase();
+      const aggregateResult = (row[2] ?? "").toLowerCase();
+      const aggregateVerdict = (row[3] ?? "").toLowerCase();
+      if (shadowResult !== aggregateResult) {
+        failures.push(`branch (a) comparison results differ for ${operation}`);
+      }
+      if (shadowVerdict !== aggregateVerdict) {
+        failures.push(`branch (a) comparison verdicts differ for ${operation}`);
+      }
+    }
+  }
+  if (branch === "a") {
+    if (!/equivalence:\s*demonstrated/i.test(text)) {
+      failures.push("branch (a) must record equivalence: demonstrated");
+    }
+    if (!/linked runs recorded before switch:\s*yes/i.test(text)) {
+      failures.push("branch (a) must record that both linked runs were recorded before switch");
+    }
+  }
+  if (branch === "b") {
+    if (!/observed run outcomes:\s*\S+/i.test(text)) {
+      failures.push("branch (b) must record observed run outcomes");
+    }
+    if (!/coverage gap:\s*\S+/i.test(text)) {
+      failures.push("branch (b) must record the coverage gap");
+    }
+    if (!/reason:\s*\S+/i.test(text)) {
+      failures.push("branch (b) must record the reason");
+    }
+  }
+  failures.push(...evidenceSecurityViolations(text));
+  return failures;
+};
+
+const sectionUnderHeading = (text: string, heading: RegExp): string | undefined => {
+  const lines = text.split("\n");
+  const start = lines.findIndex((line) => heading.test(line.trim()));
+  if (start < 0) return undefined;
+  const collected: string[] = [];
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const line = lines[index] as string;
+    if (/^#{1,6}\s/.test(line.trim())) break;
+    collected.push(line);
+  }
+  return collected.join("\n");
+};
+
+const TC10_RUN_PATTERN = (label: string): RegExp =>
+  new RegExp(
+    `^.*${label}\\s*:\\s*Run ID\\s+(\\d{6,})\\b.*?\\bURL\\s+(https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs/(\\d+))\\b.*?\\bHead SHA\\s+([0-9a-f]{40})\\b.*$`,
+    "im",
+  );
+
+const tc10EvidenceViolations = (text: string): string[] => {
+  const failures: string[] = [];
+  const branch = parseEvidenceBranch(text);
+  if (branch === undefined) failures.push("branch decision is missing for timing posture");
+
+  const runnerSection = sectionUnderHeading(text, /runner-minutes/i);
+  if (runnerSection === undefined) {
+    failures.push("runner-minutes timing section is missing");
+  } else {
+    const runnerPattern = (label: string): RegExp =>
+      new RegExp(
+        `^.*${label}\\s*:\\s*(\\d+(?:\\.\\d+)?)\\s*runner[- ]minutes?\\b.*?sum of job durations.*?queue\\s*(?:of\\s*)?(\\d+(?:\\.\\d+)?)\\s*min(?:ute)?s?.*?run(?: time)?\\s*(?:of\\s*)?(\\d+(?:\\.\\d+)?)\\s*min(?:ute)?s?`,
+        "im",
+      );
+    for (const label of ["Baseline", "Post-change"]) {
+      const match = runnerPattern(label).exec(runnerSection);
+      if (match === null) {
+        failures.push(
+          `${label.toLowerCase()} runner-minutes must be numeric with sum of job durations and queue versus run detail`,
+        );
+        continue;
+      }
+      if (EVIDENCE_PLACEHOLDER.test(match[0])) {
+        failures.push(`${label.toLowerCase()} runner-minutes is a placeholder`);
+      }
+    }
+  }
+
+  const elapsedSection = sectionUnderHeading(text, /elapsed critical path/i);
+  const elapsedNumbers: Record<string, number> = {};
+  if (elapsedSection === undefined) {
+    failures.push("elapsed critical path timing section is missing");
+  } else {
+    const elapsedPattern = (label: string): RegExp =>
+      new RegExp(
+        `^.*${label}\\s*:\\s*(\\d+(?:\\.\\d+)?)\\s*(minutes?|min|hours?|hour|h|seconds?|second|s)\\b.*?workflow start to finish.*?including queue time`,
+        "im",
+      );
+    for (const label of ["Baseline", "Post-change"]) {
+      const match = elapsedPattern(label).exec(elapsedSection);
+      if (match === null) {
+        failures.push(
+          `${label.toLowerCase()} elapsed critical path must be numeric with workflow start to finish including queue time`,
+        );
+        continue;
+      }
+      elapsedNumbers[label] = Number(match[1]);
+      if (EVIDENCE_PLACEHOLDER.test(match[0])) {
+        failures.push(`${label.toLowerCase()} elapsed critical path is a placeholder`);
+      }
+    }
+  }
+
+  const runnerNumbers: Record<string, number> = {};
+  if (runnerSection !== undefined) {
+    for (const label of ["Baseline", "Post-change"]) {
+      const match = new RegExp(
+        `^.*${label}\\s*:\\s*(\\d+(?:\\.\\d+)?)\\s*runner[- ]minutes?`,
+        "im",
+      ).exec(runnerSection);
+      if (match !== null) runnerNumbers[label] = Number(match[1]);
+    }
+  }
+  for (const label of ["Baseline", "Post-change"]) {
+    const runner = runnerNumbers[label];
+    const elapsed = elapsedNumbers[label];
+    if (runner !== undefined && elapsed !== undefined && runner === elapsed) {
+      failures.push(
+        `${label.toLowerCase()} runner-minutes and elapsed critical path must be distinct metrics`,
+      );
+    }
+  }
+
+  let baselineId = "";
+  let postId = "";
+  for (const [label, pattern, key] of [
+    ["Baseline run", TC10_RUN_PATTERN("Baseline run"), "baseline"],
+    ["Post-change run", TC10_RUN_PATTERN("Post-change run"), "post"],
+  ] as const) {
+    const match = pattern.exec(text);
+    if (match === null) {
+      failures.push(`${label.toLowerCase()} ID/URL/head SHA linkage is missing`);
+      continue;
+    }
+    const id = match[1] ?? "";
+    const urlId = match[3] ?? "";
+    if (id !== urlId) failures.push(`${label} ID ${id} does not match URL run ${urlId}`);
+    if (EVIDENCE_PLACEHOLDER.test(id)) failures.push(`${label} is a placeholder`);
+    if (key === "baseline") baselineId = id;
+    else postId = id;
+  }
+  if (baselineId.length > 0 && baselineId === postId) {
+    failures.push("paired baseline and post-change runs must be distinct run IDs");
+  }
+
+  const removalLine = /post-change duplicate removals:\s*(.*)/i.exec(text);
+  if (removalLine === null) {
+    failures.push("Post-change duplicate removals posture is missing");
+  } else if (branch === "a") {
+    const line = removalLine[1] ?? "";
+    if (!/within BRANCH_A_REPLACEMENTS/i.test(line)) {
+      failures.push(
+        "branch (a) Post-change duplicate removals must record removal within BRANCH_A_REPLACEMENTS",
+      );
+    }
+    for (const token of [
+      "pnpm check",
+      "workspace-entrypoints.ts",
+      "secret-read-boundary.ts",
+      "store-conformance.test.ts",
+    ]) {
+      if (!line.includes(token)) {
+        failures.push(`branch (a) Post-change duplicate removals omits ${token}`);
+      }
+    }
+  } else if (branch === "b") {
+    if (!/retained baseline/i.test(removalLine[1] ?? "")) {
+      failures.push(
+        "branch (b) Post-change duplicate removals must record the retained baseline posture",
+      );
+    }
+  }
+  failures.push(...evidenceSecurityViolations(text));
+  return failures;
+};
+
+const validEvidenceRecord = (branch: "a" | "b"): string => {
+  const sha = "b".repeat(40);
+  const rows = REQUIRED_OPERATIONS.map((operation) =>
+    branch === "a"
+      ? `| ${operation} | succeeded | pass | succeeded | pass |`
+      : `| ${operation} | failed | fail | failed | fail |`,
+  ).join("\n");
+  const branchSpecific =
+    branch === "a"
+      ? "Equivalence: demonstrated\nLinked runs recorded before switch: yes\nPost-change duplicate removals: removed within BRANCH_A_REPLACEMENTS — ts-aggregate pnpm check; ts-invariants workspace-entrypoints.ts; ts-invariants secret-read-boundary.ts; ts-test store-conformance.test.ts"
+      : "Observed run outcomes: push and pull_request runs red on ts-test pending evidence\nCoverage gap: shadow fan-in lacks demonstrated equivalence for one mapped member\nReason: keep TS aggregate check authority\nPost-change duplicate removals: none — retained baseline posture";
+  return `# GH-665 required CI fan-in evidence
+
+Branch decision: (${branch})
+Evaluated SHA: ${sha}
+Evaluated branch: feat/GH-665/required-ci-fan-in
+
+Push run: ID 51460143007 — URL https://github.com/juliusz-cwiakalski/agentic-delivery-os/actions/runs/51460143007 — head SHA ${sha}
+Pull_request run: ID 51463026710 — URL https://github.com/juliusz-cwiakalski/agentic-delivery-os/actions/runs/51463026710 — head SHA ${sha}
+
+## Per-operation comparison
+
+| Operation | Shadow fan-in result | Shadow fan-in verdict | TS aggregate check result | TS aggregate check verdict |
+| --- | --- | --- | --- | --- |
+${rows}
+
+${branchSpecific}
+
+## Timing evidence
+
+Baseline run: Run ID 51460143007 — URL https://github.com/juliusz-cwiakalski/agentic-delivery-os/actions/runs/51460143007 — Head SHA ${"1".repeat(40)}
+Post-change run: Run ID 51463026710 — URL https://github.com/juliusz-cwiakalski/agentic-delivery-os/actions/runs/51463026710 — Head SHA ${sha}
+
+### Runner-minutes
+
+- Baseline: 42.0 runner-minutes (sum of job durations; queue 3.0 minutes; run 39.0 minutes)
+- Post-change: 35.0 runner-minutes (sum of job durations; queue 2.5 minutes; run 32.5 minutes)
+
+### Elapsed critical path
+
+- Baseline: 48.0 minutes (workflow start to finish including queue time)
+- Post-change: 39.5 minutes (workflow start to finish including queue time)
+`;
+};
 
 describe("retired-surface mutation battery", () => {
   test.concurrent("the unmutated temporary copy stays green for every named check", async () => {
