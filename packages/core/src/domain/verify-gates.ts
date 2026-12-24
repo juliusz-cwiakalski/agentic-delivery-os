@@ -54,15 +54,15 @@ import {
   type VerifyGateRecord,
   type VerifyGateSource,
   type VerifyGateSourceName,
+  type VerifyGatesAdmissionEvaluation,
+  type VerifyGatesAdmissionFacts,
+  type VerifyGatesAdmissionFinding,
   type VerifyGatesQualityEvidenceEvaluation,
   type VerifyGatesQualityObligationEvidence,
   type VerifyGatesQualityObligationOutcome,
   type VerifyGatesReport,
   type VerifyGatesSummary,
   type VerifyGateVerdict,
-  type VerifyGatesAdmissionEvaluation,
-  type VerifyGatesAdmissionFacts,
-  type VerifyGatesAdmissionFinding,
   type WorkItem,
 } from "#contracts";
 import { evaluateRequiredJobGate, ownerAttentionLabels } from "./merge-probe.js";
@@ -1651,14 +1651,9 @@ const admissionPathRemediation = (code: string, ref: string): string => {
 };
 
 const admissionDriftRemediation = (ref: string): string =>
-  admissionVerifyRemediation(
-    ref,
-    "stabilize the checkout at one head with fresh proof evidence",
-  );
+  admissionVerifyRemediation(ref, "stabilize the checkout at one head with fresh proof evidence");
 
-const admissionFindingOf = (
-  finding: VerifyGatesAdmissionFinding,
-): VerifyGatesAdmissionFinding => ({
+const admissionFindingOf = (finding: VerifyGatesAdmissionFinding): VerifyGatesAdmissionFinding => ({
   kind: finding.kind,
   code: admissionClamp(finding.code),
   ...(finding.identifier === undefined ? {} : { identifier: admissionClamp(finding.identifier) }),
@@ -1855,9 +1850,7 @@ export const evaluateQualityGatesAdmission = (input: {
   }
 
   const drift =
-    input.previous === undefined
-      ? []
-      : admissionDriftFindings(facts, input.previous, ref);
+    input.previous === undefined ? [] : admissionDriftFindings(facts, input.previous, ref);
   const all = [...findings, ...drift];
   const kept = all.slice(0, ADMISSION_FINDING_LIMIT);
   const omittedFindings = Math.max(0, all.length - kept.length);
