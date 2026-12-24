@@ -37,10 +37,15 @@ import {
 } from "../../scripts/checks/ci-supply-chain";
 import {
   BASH_JOBS,
+  BRANCH_A_REPLACEMENTS,
+  CI_OPERATION_COVERAGE,
   CONCURRENCY_CANCEL_EXPRESSION,
   CONCURRENCY_GROUP,
+  LOCAL_CHECK_STEPS,
+  REQUIRED_OPERATIONS,
   collectWorkflowWiring,
   concurrencyFailures,
+  coverageViolations,
   removedLineViolations,
   TS_JOBS,
   validate as validateTopology,
@@ -1246,7 +1251,7 @@ describe("CI job battery", () => {
     expect([...ciPin.jobs].sort()).toEqual(liveJobs);
     expect(ciPin.jobs).toContain(RETIRED_CHECK_JOB);
     const pinnedCheckNames = pin.checkNames["tests/checks/ci-checks.test.ts"] ?? [];
-    expect(pinnedCheckNames).toHaveLength(13);
+    expect(pinnedCheckNames).toHaveLength(14);
     expect(pinCheckNamesOf(ROOT, "tests/checks/ci-checks.test.ts")).toEqual([...pinnedCheckNames]);
     const workflow = parseCiWorkflow(ROOT);
     const jobs = workflow.jobs ?? {};
@@ -1610,6 +1615,175 @@ const exerciseFault = async (fault: MutationFault): Promise<void> => {
 
 const RETIRED_PHASE_SUITE_ID = "tests/checks/retired-phase-callers.test.ts";
 const RETIRED_CONSUMER_SUITE_ID = "tests/checks/retired-consumer-inventory.test.ts";
+
+describe("GH-665 operation coverage matrix and CI fan-in", () => {
+  const liveWorkflow = (): string => readFileSync(join(ROOT, CI_PATH), "utf8");
+  const liveScripts = (): Record<string, string> =>
+    (
+      JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
+        scripts: Record<string, string>;
+      }
+    ).scripts;
+
+  test("live baseline matrix maps all 21 local steps and every unique CI operation to one owned execution", () => {
+    expect(validateTopology(ROOT)).toEqual([]);
+    expect(coverageViolations()).toEqual([]);
+    expect(LOCAL_CHECK_STEPS).toHaveLength(21);
+    expect(CI_OPERATION_COVERAGE).toHaveLength(REQUIRED_OPERATIONS.length);
+    for (const step of LOCAL_CHECK_STEPS) {
+      const entries = CI_OPERATION_COVERAGE.filter((entry) => entry.operation === step.operation);
+      expect(entries, step.operation).toHaveLength(1);
+      expect(entries[0]?.source, step.operation).toBe("local-check");
+    }
+    for (const entry of CI_OPERATION_COVERAGE) {
+      expect(entry.operation.length).toBeGreaterThan(0);
+      expect(entry.authoritativeOwner.jobId.length).toBeGreaterThan(0);
+      expect(entry.authoritativeOwner.step.length).toBeGreaterThan(0);
+      expect(entry.authoritativeOwner.command.length).toBeGreaterThan(0);
+      for (const duplicate of entry.duplicateOccurrences) {
+        expect(["retained-baseline-duplicate", "removed-in-branch-a"]).toContain(
+          duplicate.disposition,
+        );
+      }
+    }
+    const duplicateDispositions = CI_OPERATION_COVERAGE.flatMap((entry) =>
+      entry.duplicateOccurrences.map((duplicate) => duplicate.disposition),
+    );
+    expect(duplicateDispositions.length).toBeGreaterThan(0);
+    expect(duplicateDispositions.every((entry) => entry === "retained-baseline-duplicate")).toBe(
+      true,
+    );
+    for (const named of [
+      "store-conformance",
+      "build",
+      "publint",
+      "attw",
+      "exports-discipline",
+      "pin-equality",
+      "commitlint",
+      "license-audit",
+      "vulnerability-gate",
+      "fresh-clone-install",
+      "shellcheck",
+      "bash-suites",
+      "doc-distribution",
+      "inception-doc-set",
+      "result-tuple",
+      "mutation-sandbox",
+      "plugin-build",
+    ]) {
+      expect(
+        CI_OPERATION_COVERAGE.some((entry) => entry.operation === named),
+        named,
+      ).toBe(true);
+    }
+    expect(BRANCH_A_REPLACEMENTS).toHaveLength(4);
+    const declared = BRANCH_A_REPLACEMENTS.map(
+      (entry) => `${entry.jobId}:${entry.removedOperationOrLine}`,
+    );
+    expect(declared).toContain("ts-aggregate:pnpm check");
+    expect(declared).toContain("ts-invariants:bun run scripts/checks/workspace-entrypoints.ts");
+    expect(declared).toContain("ts-invariants:bun run scripts/checks/secret-read-boundary.ts");
+    expect(declared).toContain(
+      "ts-test:bun test --timeout 30000 tests/behaviour/store-conformance.test.ts",
+    );
+  }, 30_000);
+
+  test("planted missing-step, duplicate-mapping and unmapped-operation fixtures fail naming the operation", () => {
+    const missingEntry = coverageViolations({
+      coverage: CI_OPERATION_COVERAGE.filter((entry) => entry.operation !== "lint"),
+    });
+    expect(missingEntry.some((message) => message.includes("lint"))).toBe(true);
+    const scripts = liveScripts();
+    const missingLocal = coverageViolations({
+      scripts: { ...scripts, check: (scripts.check ?? "").replace("pnpm lint && ", "") },
+    });
+    expect(missingLocal.some((message) => message.includes("lint"))).toBe(true);
+
+    const lintEntry = CI_OPERATION_COVERAGE.find((entry) => entry.operation === "lint");
+    expect(lintEntry).toBeDefined();
+    if (lintEntry === undefined) return;
+    const duplicateMapping = coverageViolations({
+      coverage: [...CI_OPERATION_COVERAGE, lintEntry],
+    });
+    expect(
+      duplicateMapping.some(
+        (message) => message.includes("lint") && message.includes("duplicate mapping"),
+      ),
+    ).toBe(true);
+
+    const unmapped = coverageViolations({
+      coverage: CI_OPERATION_COVERAGE.filter((entry) => entry.operation !== "publint"),
+    });
+    expect(
+      unmapped.some((message) => message.includes("publint") && message.includes("unmapped")),
+    ).toBe(true);
+  }, 30_000);
+
+  test("undeclared-occurrence and shadow/branch-b duplicate-declaration fixtures fail naming the operation", () => {
+    const base = liveWorkflow();
+    const workflowWithExtra = base.replace(
+      "      - run: bun run scripts/checks/vulnerability-gate.ts",
+      "      - run: bun run scripts/checks/pin-equality.ts\n      - run: bun run scripts/checks/vulnerability-gate.ts",
+    );
+    expect(workflowWithExtra).not.toBe(base);
+    const undeclared = coverageViolations({ workflowText: workflowWithExtra });
+    expect(
+      undeclared.some(
+        (message) => message.includes("pin-equality") && message.includes("undeclared occurrence"),
+      ),
+    ).toBe(true);
+
+    const mutated = CI_OPERATION_COVERAGE.map((entry) =>
+      entry.operation === "lint"
+        ? {
+            ...entry,
+            duplicateOccurrences: entry.duplicateOccurrences.map((duplicate) => ({
+              ...duplicate,
+              disposition: "removed-in-branch-a" as const,
+            })),
+          }
+        : entry,
+    );
+    const shadowDuplicate = coverageViolations({ coverage: mutated });
+    expect(
+      shadowDuplicate.some(
+        (message) => message.includes("lint") && message.includes("retained-baseline-duplicate"),
+      ),
+    ).toBe(true);
+  }, 30_000);
+
+  test("branch-a replacement exceptions admit only declared lines and refuse unauthorized removals", () => {
+    const base = liveWorkflow();
+    let allowedHead = base.replace(
+      "      - run: bun test --timeout 30000 tests/behaviour/store-conformance.test.ts\n",
+      "",
+    );
+    allowedHead = allowedHead.replace("          pnpm check\n", "");
+    expect(allowedHead).not.toBe(base);
+    expect(removedLineViolations(base, unifiedDiff(base, allowedHead))).toEqual([]);
+
+    const unauthorizedHead = base.replace(
+      "      - run: bun run scripts/checks/license-audit.ts\n",
+      "",
+    );
+    expect(unauthorizedHead).not.toBe(base);
+    const unauthorized = removedLineViolations(base, unifiedDiff(base, unauthorizedHead));
+    expect(unauthorized.some((message) => message.includes("license-audit"))).toBe(true);
+
+    const withoutJob = base.replace(jobBlock(base, "ts-license-audit"), "");
+    const directory = makeWorkflowTreeFromText(withoutJob);
+    try {
+      expect(
+        validateTopology(directory).some((message) =>
+          message.includes("required TypeScript job ts-license-audit is missing"),
+        ),
+      ).toBe(true);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
 
 describe("retired-surface mutation battery", () => {
   test.concurrent("the unmutated temporary copy stays green for every named check", async () => {

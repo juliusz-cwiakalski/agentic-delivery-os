@@ -165,6 +165,1118 @@ export const concurrencyFailures = (concurrency: unknown): string[] => {
   return failures;
 };
 
+export type CoverageSource = "local-check" | "ci-job";
+export type CoverageOwner = {
+  readonly jobId: string;
+  readonly step: string;
+  readonly command: string;
+};
+export type DuplicateDisposition = "removed-in-branch-a" | "retained-baseline-duplicate";
+export type DuplicateOccurrence = {
+  readonly jobId: string;
+  readonly step: string;
+  readonly command: string;
+  readonly disposition: DuplicateDisposition;
+};
+export type CoverageEntry = {
+  readonly operation: string;
+  readonly source: CoverageSource;
+  readonly authoritativeOwner: CoverageOwner;
+  readonly duplicateOccurrences: readonly DuplicateOccurrence[];
+};
+export type BranchAReplacement = {
+  readonly jobId: string;
+  readonly removedOperationOrLine: string;
+  readonly survivingAuthoritativeOwner: string;
+};
+export type LocalCheckStep = {
+  readonly operation: string;
+  readonly token: string;
+};
+
+/** The byte-unchanged 21-step local `pnpm check` chain, in order. */
+export const LOCAL_CHECK_STEPS: readonly LocalCheckStep[] = [
+  { operation: "lint", token: "pnpm lint" },
+  { operation: "format:check", token: "pnpm format:check" },
+  { operation: "typecheck", token: "pnpm typecheck" },
+  { operation: "changeset-precheck", token: "bun run scripts/checks/changeset-precheck.ts" },
+  { operation: "test", token: "pnpm test" },
+  { operation: "check:boundaries", token: "pnpm check:boundaries" },
+  { operation: "allowlist-tripwire", token: "bun run scripts/checks/allowlist-tripwire.ts" },
+  { operation: "check:memory", token: "pnpm check:memory" },
+  { operation: "check:forbidden-literals", token: "pnpm check:forbidden-literals" },
+  { operation: "new-code-naming", token: "bun run scripts/checks/new-code-naming.ts" },
+  { operation: "check:vocabulary-prose", token: "pnpm check:vocabulary-prose" },
+  { operation: "check:namespace-tree", token: "pnpm check:namespace-tree" },
+  { operation: "id-prefix-register", token: "bun run scripts/checks/id-prefix-register.ts" },
+  { operation: "harness-seat-binding", token: "bun run scripts/checks/harness-seat-binding.ts" },
+  { operation: "prompt-conformance", token: "bun run scripts/checks/prompt-conformance.ts" },
+  { operation: "v1-frontmatter", token: "bun run scripts/checks/v1-frontmatter.ts" },
+  { operation: "help-guide-coverage", token: "bun run scripts/checks/help-guide-coverage.ts" },
+  {
+    operation: "contract-schema-examples",
+    token: "bun run scripts/checks/contract-schema-examples.ts",
+  },
+  { operation: "surface-map", token: "bun run scripts/checks/surface-map.ts" },
+  { operation: "retired-phase-callers", token: "bun run scripts/checks/retired-phase-callers.ts" },
+  { operation: "exports-parity", token: "bun run scripts/checks/exports-parity.ts" },
+];
+
+const AGGREGATE_STEP = "Run the single aggregate check and record duration";
+const STATIC_INVARIANTS_STEP = "Run static invariant checks";
+const PROMPT_HELP_STEP = "Run deterministic prompt and help/guide conformance scans";
+
+const retained = (jobId: string, step: string, command: string): DuplicateOccurrence => ({
+  jobId,
+  step,
+  command,
+  disposition: "retained-baseline-duplicate",
+});
+
+/**
+ * GH-665: every unique operation of the baseline 26-job workflow and the
+ * 21-step local chain maps to exactly one authoritative execution, with each
+ * baseline duplicate occurrence declared beside it.
+ */
+export const CI_OPERATION_COVERAGE: readonly CoverageEntry[] = [
+  {
+    operation: "lint",
+    source: "local-check",
+    authoritativeOwner: { jobId: "ts-lint", step: "pnpm lint", command: "pnpm lint" },
+    duplicateOccurrences: [retained("ts-aggregate", AGGREGATE_STEP, "pnpm lint")],
+  },
+  {
+    operation: "format:check",
+    source: "local-check",
+    authoritativeOwner: {
+      jobId: "ts-format",
+      step: "pnpm format:check",
+      command: "pnpm format:check",
+    },
+    duplicateOccurrences: [retained("ts-aggregate", AGGREGATE_STEP, "pnpm format:check")],
+  },
+  {
+    operation: "typecheck",
+    source: "local-check",
+    authoritativeOwner: {
+      jobId: "ts-typecheck",
+      step: "pnpm typecheck",
+      command: "pnpm typecheck",
+    },
+    duplicateOccurrences: [retained("ts-aggregate", AGGREGATE_STEP, "pnpm typecheck")],
+  },
+  {
+    operation: "changeset-precheck",
+    source: "local-check",
+    authoritativeOwner: {
+      jobId: "ts-aggregate",
+      step: AGGREGATE_STEP,
+      command: "bun run scripts/checks/changeset-precheck.ts",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "test",
+    source: "local-check",
+    authoritativeOwner: { jobId: "ts-test", step: "pnpm test", command: "pnpm test" },
+    duplicateOccurrences: [retained("ts-aggregate", AGGREGATE_STEP, "pnpm test")],
+  },
+  {
+    operation: "check:boundaries",
+    source: "local-check",
+    authoritativeOwner: {
+      jobId: "ts-boundaries",
+      step: "pnpm check:boundaries",
+      command: "pnpm check:boundaries",
+    },
+    duplicateOccurrences: [retained("ts-aggregate", AGGREGATE_STEP, "pnpm check:boundaries")],
+  },
+  {
+    operation: "allowlist-tripwire",
+    source: "local-check",
+    authoritativeOwner: {
+      jobId: "ts-aggregate",
+      step: AGGREGATE_STEP,
+      command: "bun run scripts/checks/allowlist-tripwire.ts",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "check:memory",
+    source: "local-check",
+    authoritativeOwner: {
+      jobId: "ts-invariants",
+      step: STATIC_INVARIANTS_STEP,
+      command: "bun run scripts/checks/memory-lint.ts",
+    },
+    duplicateOccurrences: [retained("ts-aggregate", AGGREGATE_STEP, "pnpm check:memory")],
+  },
+  {
+    operation: "check:forbidden-literals",
+    source: "local-check",
+    authoritativeOwner: {
+      jobId: "ts-forbidden-literals",
+      step: "Run the forbidden-literal scan",
+      command: "bun run scripts/checks/forbidden-literals.ts",
+    },
+    duplicateOccurrences: [
+      retained("ts-aggregate", AGGREGATE_STEP, "pnpm check:forbidden-literals"),
+    ],
+  },
+  {
+    operation: "new-code-naming",
+    source: "local-check",
+    authoritativeOwner: {
+      jobId: "ts-aggregate",
+      step: AGGREGATE_STEP,
+      command: "bun run scripts/checks/new-code-naming.ts",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "check:vocabulary-prose",
+    source: "local-check",
+    authoritativeOwner: {
+      jobId: "ts-aggregate",
+      step: AGGREGATE_STEP,
+      command: "pnpm check:vocabulary-prose",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "check:namespace-tree",
+    source: "local-check",
+    authoritativeOwner: {
+      jobId: "ts-namespace-tree",
+      step: "Run the namespace tree arm",
+      command: "bun run scripts/checks/namespace-tree.ts",
+    },
+    duplicateOccurrences: [retained("ts-aggregate", AGGREGATE_STEP, "pnpm check:namespace-tree")],
+  },
+  {
+    operation: "id-prefix-register",
+    source: "local-check",
+    authoritativeOwner: {
+      jobId: "ts-invariants",
+      step: STATIC_INVARIANTS_STEP,
+      command: "bun run scripts/checks/id-prefix-register.ts",
+    },
+    duplicateOccurrences: [
+      retained("ts-aggregate", AGGREGATE_STEP, "bun run scripts/checks/id-prefix-register.ts"),
+    ],
+  },
+  {
+    operation: "harness-seat-binding",
+    source: "local-check",
+    authoritativeOwner: {
+      jobId: "ts-invariants",
+      step: "Verify the committed seat-binding block",
+      command: "bun run scripts/checks/harness-seat-binding.ts",
+    },
+    duplicateOccurrences: [
+      retained("ts-aggregate", AGGREGATE_STEP, "bun run scripts/checks/harness-seat-binding.ts"),
+    ],
+  },
+  {
+    operation: "prompt-conformance",
+    source: "local-check",
+    authoritativeOwner: {
+      jobId: "ts-aggregate",
+      step: PROMPT_HELP_STEP,
+      command: "bun run scripts/checks/prompt-conformance.ts",
+    },
+    duplicateOccurrences: [
+      retained("ts-aggregate", AGGREGATE_STEP, "bun run scripts/checks/prompt-conformance.ts"),
+    ],
+  },
+  {
+    operation: "v1-frontmatter",
+    source: "local-check",
+    authoritativeOwner: {
+      jobId: "ts-invariants",
+      step: "Verify definition files are wholly V2",
+      command: "bun run scripts/checks/v1-frontmatter.ts",
+    },
+    duplicateOccurrences: [
+      retained("ts-aggregate", AGGREGATE_STEP, "bun run scripts/checks/v1-frontmatter.ts"),
+    ],
+  },
+  {
+    operation: "help-guide-coverage",
+    source: "local-check",
+    authoritativeOwner: {
+      jobId: "ts-aggregate",
+      step: PROMPT_HELP_STEP,
+      command: "bun run scripts/checks/help-guide-coverage.ts",
+    },
+    duplicateOccurrences: [
+      retained("ts-aggregate", AGGREGATE_STEP, "bun run scripts/checks/help-guide-coverage.ts"),
+    ],
+  },
+  {
+    operation: "contract-schema-examples",
+    source: "local-check",
+    authoritativeOwner: {
+      jobId: "ts-invariants",
+      step: STATIC_INVARIANTS_STEP,
+      command: "bun run scripts/checks/contract-schema-examples.ts",
+    },
+    duplicateOccurrences: [
+      retained(
+        "ts-aggregate",
+        AGGREGATE_STEP,
+        "bun run scripts/checks/contract-schema-examples.ts",
+      ),
+    ],
+  },
+  {
+    operation: "surface-map",
+    source: "local-check",
+    authoritativeOwner: {
+      jobId: "ts-aggregate",
+      step: AGGREGATE_STEP,
+      command: "bun run scripts/checks/surface-map.ts",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "retired-phase-callers",
+    source: "local-check",
+    authoritativeOwner: {
+      jobId: "ts-retired-checks",
+      step: "Run retired-surface checks",
+      command: "bun run scripts/checks/retired-phase-callers.ts",
+    },
+    duplicateOccurrences: [
+      retained("ts-aggregate", AGGREGATE_STEP, "bun run scripts/checks/retired-phase-callers.ts"),
+    ],
+  },
+  {
+    operation: "exports-parity",
+    source: "local-check",
+    authoritativeOwner: {
+      jobId: "ts-aggregate",
+      step: AGGREGATE_STEP,
+      command: "bun run scripts/checks/exports-parity.ts",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "workspace-entrypoints",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-boundaries",
+      step: "pnpm check:boundaries",
+      command: "bun run scripts/checks/workspace-entrypoints.ts",
+    },
+    duplicateOccurrences: [
+      retained(
+        "ts-invariants",
+        STATIC_INVARIANTS_STEP,
+        "bun run scripts/checks/workspace-entrypoints.ts",
+      ),
+    ],
+  },
+  {
+    operation: "secret-read-boundary",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-boundaries",
+      step: "pnpm check:boundaries",
+      command: "bun run scripts/checks/secret-read-boundary.ts",
+    },
+    duplicateOccurrences: [
+      retained(
+        "ts-invariants",
+        STATIC_INVARIANTS_STEP,
+        "bun run scripts/checks/secret-read-boundary.ts",
+      ),
+    ],
+  },
+  {
+    operation: "ambient-globals",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-boundaries",
+      step: "pnpm check:boundaries",
+      command: "bun run scripts/checks/ambient-globals.ts",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "dependency-boundaries",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-boundaries",
+      step: "pnpm check:boundaries",
+      command: "depcruise packages",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "store-conformance",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-test",
+      step: "Store conformance suite (implementations: file-store)",
+      command: "bun test --timeout 30000 tests/behaviour/store-conformance.test.ts",
+    },
+    duplicateOccurrences: [
+      retained("ts-test", "pnpm test", "pnpm test"),
+      retained("ts-aggregate", AGGREGATE_STEP, "pnpm test"),
+    ],
+  },
+  {
+    operation: "fresh-clone-install",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-fresh-clone",
+      step: "Install from the committed pins only",
+      command: 'pnpm install --frozen-lockfile\ntest -z "$(git status --porcelain)"',
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "plugin-build",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "verify-claude-build",
+      step: "Build Claude Code plugin",
+      command: "./scripts/build-claude-plugin.sh --verbose",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "plugin-diff-check",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "verify-claude-build",
+      step: "Check for changes",
+      command: "git diff --cached --exit-code .ados-claude/",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "doc-distribution",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "doc-distribution-guard",
+      step: "Run doc-distribution drift guard",
+      command: "bash scripts/.tests/test-doc-distribution.sh",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "doc-distribution-modes",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "doc-distribution-guard",
+      step: "Run doc-distribution negative-mode self-tests",
+      command: "bash scripts/.tests/test-doc-distribution-modes.sh",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "inception-doc-set",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "inception-doc-consistency",
+      step: "Run inception doc-set consistency guard",
+      command: "bash scripts/.tests/test-inception-doc-consistency.sh",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "result-tuple",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "result-tuple-guard",
+      step: "Run result-tuple guard",
+      command: "bash scripts/.tests/test-deliver-ticket-result-tuples.sh",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "result-tuple-modes",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "result-tuple-guard",
+      step: "Run result-tuple negative-mode self-tests",
+      command: "bash scripts/.tests/test-deliver-ticket-result-tuples-modes.sh",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "mutation-sandbox",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "mutation-sandbox",
+      step: "Run delivery mutation sandbox",
+      command: "bash scripts/.tests/test-delivery-mutation-sandbox.sh",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "bash-suites",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "bash-tests",
+      step: "Run all bash test suites",
+      command: "bash scripts/run-bash-suites.sh",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "shellcheck",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "shellcheck",
+      step: "Run shellcheck on scripts and tools",
+      command: "ludeeus/action-shellcheck@master",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "build",
+    source: "ci-job",
+    authoritativeOwner: { jobId: "ts-build", step: "pnpm build", command: "pnpm build" },
+    duplicateOccurrences: [
+      retained("doc-distribution-guard", "Build workspace packages", "pnpm build"),
+      retained("bash-tests", "Build workspace packages", "pnpm build"),
+      retained("ts-test", "Build workspace packages for the store conformance suite", "pnpm build"),
+      retained("ts-boundaries", "pnpm build", "pnpm build"),
+      retained("ts-exports", "pnpm build", "pnpm build"),
+      retained("ts-wall-clock-budgets", "pnpm build", "pnpm build"),
+    ],
+  },
+  {
+    operation: "exports-discipline",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-exports",
+      step: "bun run scripts/checks/exports-discipline.ts",
+      command: "bun run scripts/checks/exports-discipline.ts",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "structure-tests",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-exports",
+      step: "bun test tests/structure",
+      command: "bun test tests/structure",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "publint",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-exports",
+      step: "publint (five publishables)",
+      command: "pnpm exec publint",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "attw",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-exports",
+      step: "attw (recorded esm-only allowance profile)",
+      command: "pnpm exec attw --pack . --profile esm-only",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "pin-equality",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-pins",
+      step: "bun run scripts/checks/pin-equality.ts",
+      command: "bun run scripts/checks/pin-equality.ts",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "publish-guard",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-publish-guard",
+      step: "bun test tests/checks/publish-guard.test.ts",
+      command: "bun test tests/checks/publish-guard.test.ts",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "license-audit",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-license-audit",
+      step: "bun run scripts/checks/license-audit.ts",
+      command: "bun run scripts/checks/license-audit.ts",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "vulnerability-gate",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-vuln",
+      step: "bun run scripts/checks/vulnerability-gate.ts",
+      command: "bun run scripts/checks/vulnerability-gate.ts",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "commitlint-authority",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-commitlint",
+      step: "Assert one root commitlint config",
+      command: "bun run scripts/checks/commitlint-authority.ts",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "commitlint",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-commitlint",
+      step: "commitlint against the PR base",
+      command: "pnpm exec commitlint",
+    },
+    duplicateOccurrences: [
+      retained(
+        "ts-commitlint",
+        "commitlint against the delivery-branch base",
+        "pnpm exec commitlint",
+      ),
+      retained(
+        "ts-commitlint",
+        "commitlint against the merge-base range (push)",
+        "pnpm exec commitlint",
+      ),
+    ],
+  },
+  {
+    operation: "retired-consumer-inventory",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-retired-checks",
+      step: "Run retired-surface checks",
+      command: "bun run scripts/checks/retired-consumer-inventory.ts",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "wall-clock-suites",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-wall-clock-budgets",
+      step: "Run wall-clock latency suites",
+      command:
+        "bun test tests/behaviour/daemon-foreground-stop-latency.test.ts tests/behaviour/projects-performance.test.ts",
+    },
+    duplicateOccurrences: [],
+  },
+  ...[
+    "pnpm-foundation",
+    "ignore-rules",
+    "manifest-privacy",
+    "script-surface",
+    "tsconfig-strictness",
+    "changesets-group",
+    "testkit-exclusion",
+    "ci-topology",
+    "ci-bindingness",
+    "ci-supply-chain",
+    "error-table-sync",
+    "exit-code-literals",
+    "boundary-ci-parity",
+    "privacy-literals",
+    "retro-render-purity",
+    "retro-key-containment",
+  ].map(
+    (name): CoverageEntry => ({
+      operation: name,
+      source: "ci-job",
+      authoritativeOwner: {
+        jobId: "ts-invariants",
+        step: STATIC_INVARIANTS_STEP,
+        command: `bun run scripts/checks/${name}.ts`,
+      },
+      duplicateOccurrences: [],
+    }),
+  ),
+];
+
+/** Every declared operation that must have exactly one matrix entry. */
+export const REQUIRED_OPERATIONS: readonly string[] = [
+  ...LOCAL_CHECK_STEPS.map((step) => step.operation),
+  "workspace-entrypoints",
+  "secret-read-boundary",
+  "ambient-globals",
+  "dependency-boundaries",
+  "store-conformance",
+  "fresh-clone-install",
+  "plugin-build",
+  "plugin-diff-check",
+  "doc-distribution",
+  "doc-distribution-modes",
+  "inception-doc-set",
+  "result-tuple",
+  "result-tuple-modes",
+  "mutation-sandbox",
+  "bash-suites",
+  "shellcheck",
+  "build",
+  "exports-discipline",
+  "structure-tests",
+  "publint",
+  "attw",
+  "pin-equality",
+  "publish-guard",
+  "license-audit",
+  "vulnerability-gate",
+  "commitlint-authority",
+  "commitlint",
+  "retired-consumer-inventory",
+  "wall-clock-suites",
+  "pnpm-foundation",
+  "ignore-rules",
+  "manifest-privacy",
+  "script-surface",
+  "tsconfig-strictness",
+  "changesets-group",
+  "testkit-exclusion",
+  "ci-topology",
+  "ci-bindingness",
+  "ci-supply-chain",
+  "error-table-sync",
+  "exit-code-literals",
+  "boundary-ci-parity",
+  "privacy-literals",
+  "retro-render-purity",
+  "retro-key-containment",
+];
+
+/**
+ * GH-665 branch-(a) additions-only replacement set: only these exact
+ * duplicate lines may be removed once real-run parity is demonstrated.
+ */
+export const BRANCH_A_REPLACEMENTS: readonly BranchAReplacement[] = [
+  {
+    jobId: "ts-aggregate",
+    removedOperationOrLine: "pnpm check",
+    survivingAuthoritativeOwner:
+      "ts-lint, ts-format, ts-typecheck, ts-test, ts-boundaries, ts-invariants, ts-forbidden-literals, ts-namespace-tree, ts-retired-checks, ts-aggregate",
+  },
+  {
+    jobId: "ts-invariants",
+    removedOperationOrLine: "bun run scripts/checks/workspace-entrypoints.ts",
+    survivingAuthoritativeOwner: "ts-boundaries",
+  },
+  {
+    jobId: "ts-invariants",
+    removedOperationOrLine: "bun run scripts/checks/secret-read-boundary.ts",
+    survivingAuthoritativeOwner: "ts-boundaries",
+  },
+  {
+    jobId: "ts-test",
+    removedOperationOrLine: "bun test --timeout 30000 tests/behaviour/store-conformance.test.ts",
+    survivingAuthoritativeOwner: "ts-test",
+  },
+];
+
+export type CoveragePosture = "baseline" | "shadow" | "branch-a" | "branch-b";
+export type CoverageValidationOptions = {
+  readonly coverage?: readonly CoverageEntry[];
+  readonly replacements?: readonly BranchAReplacement[];
+  readonly workflowText?: string;
+  readonly scripts?: Readonly<Record<string, string>>;
+  readonly posture?: CoveragePosture;
+};
+
+type ParsedCoverageWorkflow = {
+  readonly jobs?: Record<string, unknown>;
+};
+
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const normalizeRun = (value: string): string =>
+  value
+    .split("\n")
+    .map((line) => line.trim())
+    .join("\n")
+    .trim();
+
+const stepLabel = (step: WorkflowStep): string => {
+  if (typeof step.name === "string" && step.name.length > 0) return step.name;
+  return (step.run ?? "").trim().split("\n")[0]?.trim() ?? "";
+};
+
+const runContainsCommand = (step: WorkflowStep, command: string): boolean => {
+  if (step.run === undefined) return step.uses === command;
+  const normalized = normalizeRun(step.run);
+  if (command.includes("\n")) return normalized.includes(normalizeRun(command));
+  const pattern = new RegExp(`(^|[\\s;&|(])${escapeRegExp(command)}(?![A-Za-z0-9_:-])`, "m");
+  return pattern.test(normalized);
+};
+
+const resolvePnpmScript = (
+  token: string,
+  scripts: Readonly<Record<string, string>>,
+): string | undefined => {
+  const match = /^pnpm (?:run )?([A-Za-z0-9:_-]+)$/.exec(token);
+  if (match === null) return undefined;
+  return scripts[match[1] as string];
+};
+
+const commandEquivalent = (
+  left: string,
+  right: string,
+  scripts: Readonly<Record<string, string>>,
+): boolean => {
+  if (left === right) return true;
+  const resolvedLeft = resolvePnpmScript(left, scripts);
+  const resolvedRight = resolvePnpmScript(right, scripts);
+  if (resolvedLeft !== undefined && (resolvedLeft === right || resolvedLeft === resolvedRight)) {
+    return true;
+  }
+  return resolvedRight !== undefined && resolvedRight === left;
+};
+
+const stepExpansionTokens = (
+  step: WorkflowStep,
+  scripts: Readonly<Record<string, string>>,
+): readonly string[] => {
+  if (step.run === undefined) return [];
+  const lines = normalizeRun(step.run)
+    .split("\n")
+    .map((line) => line.trim());
+  if (lines.includes("pnpm check")) {
+    const chain = scripts.check;
+    return chain === undefined ? [] : chain.split("&&").map((part) => part.trim());
+  }
+  if (lines.includes("pnpm check:boundaries")) {
+    const chain = scripts["check:boundaries"];
+    return chain === undefined ? [] : chain.split("&&").map((part) => part.trim());
+  }
+  return [];
+};
+
+const stepExecutesCommand = (
+  step: WorkflowStep,
+  command: string,
+  scripts: Readonly<Record<string, string>>,
+): boolean => {
+  if (step.uses === command) return true;
+  if (runContainsCommand(step, command)) return true;
+  return stepExpansionTokens(step, scripts).some((token) =>
+    commandEquivalent(token, command, scripts),
+  );
+};
+
+const workflowJobs = (workflowText: string): Record<string, unknown> =>
+  (parse(workflowText) as ParsedCoverageWorkflow).jobs ?? {};
+
+const jobOf = (jobs: Record<string, unknown>, jobId: string): WorkflowJob | undefined => {
+  const candidate = jobs[jobId];
+  if (typeof candidate !== "object" || candidate === null || Array.isArray(candidate)) {
+    return undefined;
+  }
+  return candidate as WorkflowJob;
+};
+
+const findStep = (job: WorkflowJob, label: string): WorkflowStep | undefined =>
+  (job.steps ?? []).find((step) => stepLabel(step) === label);
+
+const hasBaselineAggregate = (jobs: Record<string, unknown>): boolean => {
+  const aggregate = jobOf(jobs, "ts-aggregate");
+  if (aggregate === undefined) return false;
+  return (aggregate.steps ?? []).some((step) =>
+    normalizeRun(step.run ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .includes("pnpm check"),
+  );
+};
+
+const lineMatchesReplacement = (line: string, operation: string): boolean => {
+  const trimmed = line.trim();
+  const expected = operation.trim();
+  return trimmed === expected || trimmed === `run: ${expected}` || trimmed === `- run: ${expected}`;
+};
+
+const replacementCovers = (
+  replacement: BranchAReplacement,
+  duplicate: DuplicateOccurrence,
+  scripts: Readonly<Record<string, string>>,
+): boolean => {
+  if (replacement.jobId !== duplicate.jobId) return false;
+  const removed = replacement.removedOperationOrLine;
+  if (removed === duplicate.command) return true;
+  if (removed === "pnpm check") {
+    return (scripts.check ?? "")
+      .split("&&")
+      .map((part) => part.trim())
+      .some((token) => commandEquivalent(token, duplicate.command, scripts));
+  }
+  return false;
+};
+
+const coverageEntryFailures = (
+  entry: CoverageEntry,
+  jobs: Record<string, unknown>,
+  scripts: Readonly<Record<string, string>>,
+  replacements: readonly BranchAReplacement[],
+  branchADelivered: boolean,
+): string[] => {
+  const failures: string[] = [];
+  const operation = entry.operation;
+  const owner = entry.authoritativeOwner;
+  const ownerJob = jobOf(jobs, owner.jobId);
+  if (ownerJob === undefined) {
+    failures.push(
+      `coverage: operation ${operation} authoritative owner job ${owner.jobId} is missing`,
+    );
+  } else {
+    const ownerStep = findStep(ownerJob, owner.step);
+    if (ownerStep === undefined) {
+      failures.push(
+        `coverage: operation ${operation} authoritative owner step ${owner.step} is missing in ${owner.jobId}`,
+      );
+    } else if (!stepExecutesCommand(ownerStep, owner.command, scripts)) {
+      failures.push(
+        `coverage: operation ${operation} authoritative owner ${owner.jobId}/${owner.step} does not run ${owner.command}`,
+      );
+    }
+  }
+
+  const duplicateKeys = new Set<string>();
+  for (const duplicate of entry.duplicateOccurrences) {
+    const key = `${duplicate.jobId}|${duplicate.step}`;
+    if (duplicateKeys.has(key)) {
+      failures.push(
+        `coverage: operation ${operation} declares duplicate mapping ${duplicate.jobId}/${duplicate.step} more than once`,
+      );
+    }
+    duplicateKeys.add(key);
+    if (
+      duplicate.disposition !== "retained-baseline-duplicate" &&
+      duplicate.disposition !== "removed-in-branch-a"
+    ) {
+      failures.push(
+        `coverage: operation ${operation} has an unknown duplicate disposition at ${duplicate.jobId}/${duplicate.step}`,
+      );
+      continue;
+    }
+    if (!branchADelivered && duplicate.disposition === "removed-in-branch-a") {
+      failures.push(
+        `coverage: operation ${operation} must declare baseline/shadow duplicate ${duplicate.jobId}/${duplicate.step} as retained-baseline-duplicate`,
+      );
+      continue;
+    }
+    if (duplicate.disposition === "removed-in-branch-a") {
+      const covered = replacements.some((replacement) =>
+        replacementCovers(replacement, duplicate, scripts),
+      );
+      if (!covered) {
+        failures.push(
+          `coverage: operation ${operation} removal ${duplicate.jobId}/${duplicate.step} is not declared in BRANCH_A_REPLACEMENTS`,
+        );
+      }
+    }
+    const duplicateJob = jobOf(jobs, duplicate.jobId);
+    const duplicateStep =
+      duplicateJob === undefined ? undefined : findStep(duplicateJob, duplicate.step);
+    const live =
+      duplicateStep !== undefined && stepExecutesCommand(duplicateStep, duplicate.command, scripts);
+    if (duplicate.disposition === "retained-baseline-duplicate" && !live) {
+      failures.push(
+        `coverage: operation ${operation} retained duplicate ${duplicate.jobId}/${duplicate.step} does not execute ${duplicate.command}`,
+      );
+    }
+    if (duplicate.disposition === "removed-in-branch-a" && live) {
+      failures.push(
+        `coverage: operation ${operation} removed duplicate ${duplicate.jobId}/${duplicate.step} still executes ${duplicate.command}`,
+      );
+    }
+  }
+
+  const commands = new Set<string>();
+  commands.add(owner.command);
+  for (const duplicate of entry.duplicateOccurrences) commands.add(duplicate.command);
+  const declaredKeys = new Set<string>();
+  declaredKeys.add(`${owner.jobId}|${owner.step}`);
+  for (const duplicate of entry.duplicateOccurrences) {
+    declaredKeys.add(`${duplicate.jobId}|${duplicate.step}`);
+  }
+  for (const [jobId, rawJob] of Object.entries(jobs)) {
+    const job = jobOf(jobs, jobId);
+    if (job === undefined) continue;
+    for (const step of job.steps ?? []) {
+      const label = stepLabel(step);
+      const matches = [...commands].some((command) => stepExecutesCommand(step, command, scripts));
+      if (!matches) continue;
+      const key = `${jobId}|${label}`;
+      if (!declaredKeys.has(key)) {
+        failures.push(
+          `coverage: operation ${operation} has undeclared occurrence at ${jobId}/${label}`,
+        );
+      }
+    }
+  }
+  return failures;
+};
+
+/**
+ * Validate the committed coverage matrix and replacement declaration against
+ * the live workflow and package.json scripts. Pure seam so planted fixtures can
+ * inject a mutated matrix, workflow or package scripts.
+ */
+export const coverageViolations = (options: CoverageValidationOptions = {}): string[] => {
+  const root = process.cwd();
+  const coverage = options.coverage ?? CI_OPERATION_COVERAGE;
+  const replacements = options.replacements ?? BRANCH_A_REPLACEMENTS;
+  const scripts =
+    options.scripts ??
+    (
+      JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+        scripts?: Record<string, string>;
+      }
+    ).scripts ??
+    {};
+  const workflowText =
+    options.workflowText ?? readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
+  const jobs = workflowJobs(workflowText);
+  const failures: string[] = [];
+
+  const localChain = (scripts.check ?? "")
+    .split("&&")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+  const expectedTokens = LOCAL_CHECK_STEPS.map((step) => step.token);
+  if (localChain.length !== expectedTokens.length) {
+    failures.push(
+      `coverage: local pnpm check chain must have ${expectedTokens.length} steps, found ${localChain.length}`,
+    );
+  }
+  for (const [index, step] of LOCAL_CHECK_STEPS.entries()) {
+    if (!localChain.includes(step.token)) {
+      failures.push(`coverage: local check step ${step.operation} is missing (${step.token})`);
+    } else if (localChain[index] !== step.token) {
+      failures.push(
+        `coverage: local check step ${step.operation} is out of order at position ${index + 1}`,
+      );
+    }
+  }
+
+  const seen = new Set<string>();
+  for (const entry of coverage) {
+    if (seen.has(entry.operation)) {
+      failures.push(
+        `coverage: operation ${entry.operation} has duplicate mapping (more than one matrix entry)`,
+      );
+    }
+    seen.add(entry.operation);
+  }
+  for (const required of REQUIRED_OPERATIONS) {
+    if (!seen.has(required)) {
+      failures.push(`coverage: operation ${required} is unmapped (missing matrix entry)`);
+    }
+  }
+  for (const entry of coverage) {
+    if (!REQUIRED_OPERATIONS.includes(entry.operation)) {
+      failures.push(`coverage: operation ${entry.operation} is not a declared baseline operation`);
+    }
+    if (entry.source !== "local-check" && entry.source !== "ci-job") {
+      failures.push(`coverage: operation ${entry.operation} has an unknown source`);
+    }
+  }
+  for (const step of LOCAL_CHECK_STEPS) {
+    const entry = coverage.find((candidate) => candidate.operation === step.operation);
+    if (entry === undefined) {
+      failures.push(`coverage: local check step ${step.operation} has no matrix entry`);
+    } else if (entry.source !== "local-check") {
+      failures.push(`coverage: operation ${step.operation} must declare source local-check`);
+    }
+  }
+
+  const detectedBranchA = !hasBaselineAggregate(jobs);
+  const branchADelivered =
+    options.posture === "branch-a" || (options.posture === undefined && detectedBranchA);
+  if (
+    options.posture === "baseline" ||
+    options.posture === "shadow" ||
+    options.posture === "branch-b"
+  ) {
+    if (detectedBranchA) {
+      failures.push(
+        "coverage: baseline/shadow/branch-b posture requires ts-aggregate to keep the pnpm check line",
+      );
+    }
+  }
+
+  for (const entry of coverage) {
+    failures.push(...coverageEntryFailures(entry, jobs, scripts, replacements, branchADelivered));
+  }
+
+  const replacementKeys = new Set<string>();
+  const baseLines = workflowText.split("\n");
+  for (const replacement of replacements) {
+    const key = `${replacement.jobId}|${replacement.removedOperationOrLine}`;
+    if (replacementKeys.has(key)) {
+      failures.push(
+        `coverage: replacement for ${replacement.jobId} ${replacement.removedOperationOrLine} is declared more than once`,
+      );
+    }
+    replacementKeys.add(key);
+    const job = jobOf(jobs, replacement.jobId);
+    if (job === undefined) {
+      failures.push(
+        `coverage: replacement job ${replacement.jobId} is missing for removed line ${replacement.removedOperationOrLine}`,
+      );
+      continue;
+    }
+    if (replacement.removedOperationOrLine.trim().length === 0) {
+      failures.push(`coverage: replacement in ${replacement.jobId} has an empty removed line`);
+    }
+    const ownerTokens = replacement.survivingAuthoritativeOwner.match(/ts-[a-z0-9-]+/g) ?? [];
+    if (ownerTokens.length === 0) {
+      failures.push(
+        `coverage: replacement in ${replacement.jobId} names no surviving authoritative owner`,
+      );
+    }
+    for (const ownerToken of ownerTokens) {
+      if (!(ownerToken in jobs)) {
+        failures.push(
+          `coverage: replacement in ${replacement.jobId} names absent surviving owner ${ownerToken}`,
+        );
+      }
+    }
+    const range = jobBlockRange(baseLines, replacement.jobId);
+    const linePresent =
+      range !== undefined &&
+      baseLines
+        .slice(range.start, range.end)
+        .some((line) => lineMatchesReplacement(line, replacement.removedOperationOrLine));
+    if (!branchADelivered && !linePresent) {
+      failures.push(
+        `coverage: replacement line ${replacement.removedOperationOrLine} is absent from ${replacement.jobId} in baseline/shadow posture`,
+      );
+    }
+    if (branchADelivered && linePresent) {
+      failures.push(
+        `coverage: replacement line ${replacement.removedOperationOrLine} still present in ${replacement.jobId}`,
+      );
+    }
+  }
+  return failures;
+};
+
 export type RemovedLinePolicy = {
   /**
    * Test-only seam for the DEC-7 non-vacuity fixtures. Production callers use
@@ -172,6 +1284,12 @@ export type RemovedLinePolicy = {
    * that knows the classification rule.
    */
   readonly allowBashTestsExecutionBlockRemovals?: boolean;
+  /**
+   * GH-665: admit only the exact lines named in BRANCH_A_REPLACEMENTS inside
+   * their declared job block. Any other removal still fails.
+   */
+  readonly allowBranchAReplacements?: boolean;
+  readonly replacements?: readonly BranchAReplacement[];
 };
 
 type RemovedLine = {
@@ -265,6 +1383,21 @@ export const removedLineViolations = (
       for (const line of runBlockLineNumbers(baseLines, range)) allowed.add(line);
     }
   }
+  const allowReplacements = policy.allowBranchAReplacements ?? true;
+  if (allowReplacements) {
+    const baseLines = baseText.split("\n");
+    for (const replacement of policy.replacements ?? BRANCH_A_REPLACEMENTS) {
+      const range = jobBlockRange(baseLines, replacement.jobId);
+      if (range === undefined) continue;
+      for (let index = range.start; index < range.end; index += 1) {
+        if (
+          lineMatchesReplacement(baseLines[index] as string, replacement.removedOperationOrLine)
+        ) {
+          allowed.add(index + 1);
+        }
+      }
+    }
+  }
 
   const violations: string[] = [];
   for (const removed of parseRemovedLines(diffText)) {
@@ -344,6 +1477,7 @@ export const validate = (root: string): string[] => {
   failures.push(...scanJobFailures(root, workflow));
   failures.push(...treeJobFailures(root, workflow));
   failures.push(...concurrencyFailures(workflow.concurrency));
+  failures.push(...coverageViolations());
 
   const branches = workflow.on?.pull_request?.branches ?? [];
   if (!branches.includes("main-tools")) {

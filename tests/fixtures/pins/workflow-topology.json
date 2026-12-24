@@ -63,6 +63,7 @@
       "GH-441 identifier lint binding",
       "GH-422 seat-binding invariant binding",
       "CI job battery",
+      "GH-665 operation coverage matrix and CI fan-in",
       "retired-surface mutation battery"
     ],
     "tests/checks/conformance-workflow.test.ts": [
