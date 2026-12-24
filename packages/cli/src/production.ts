@@ -15151,40 +15151,36 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         if (status === "WAIVED") {
           evidenceReason = "a waiver event carries no test-execution evidence body";
         } else if (evidence !== undefined) {
-          let show: ReturnType<typeof obligationEvidenceVault.show> | undefined;
-          try {
-            show = obligationEvidenceVault.show({ context: readContext, ref: evidence });
-          } catch (error) {
-            evidenceReadFailure = `${error instanceof Error ? error.message : "a non-error value was thrown"}`;
-            evidenceStatus = "missing";
-            evidenceReason = `the evidence vault read failed: ${evidenceReadFailure}`;
-          }
-          if (show !== undefined) {
-            if (show.ok) {
-              if (show.availability === "available") {
-                if (
-                  show.record.commit !== currentCandidate ||
-                  show.record.tree !== currentTree ||
-                  show.record.environmentFingerprint !== currentEnvironment
-                ) {
-                  evidenceStatus = "stale";
-                  evidenceReason =
-                    "the evidence body is STALE: its recorded candidate, tree or environment changed";
-                } else {
-                  evidenceAvailable = true;
-                  evidenceStatus = "available";
-                }
+          // GH-657 PH-04 (RFIND-08): a thrown vault read propagates unchanged
+          // from the shared proof-fact reader. The admission seam catches it as
+          // an evidence unavailable fact, while post-run readExecutionEvidence
+          // and dod/brief keep their unavailable verify.gates.unavailable
+          // classification instead of reporting missing evidence.
+          const show = obligationEvidenceVault.show({ context: readContext, ref: evidence });
+          if (show.ok) {
+            if (show.availability === "available") {
+              if (
+                show.record.commit !== currentCandidate ||
+                show.record.tree !== currentTree ||
+                show.record.environmentFingerprint !== currentEnvironment
+              ) {
+                evidenceStatus = "stale";
+                evidenceReason =
+                  "the evidence body is STALE: its recorded candidate, tree or environment changed";
               } else {
-                evidenceStatus = show.availability as ObligationEvidenceBodyState;
-                evidenceReason = `the evidence body is ${show.availability}`;
+                evidenceAvailable = true;
+                evidenceStatus = "available";
               }
             } else {
-              if (show.code !== "change.ref.unresolved") {
-                evidenceReadFailure = `${show.code}: ${show.detail}`;
-              }
-              evidenceStatus = "missing";
-              evidenceReason = `the evidence body is missing or absent: ${show.detail}`;
+              evidenceStatus = show.availability as ObligationEvidenceBodyState;
+              evidenceReason = `the evidence body is ${show.availability}`;
             }
+          } else {
+            if (show.code !== "change.ref.unresolved") {
+              evidenceReadFailure = `${show.code}: ${show.detail}`;
+            }
+            evidenceStatus = "missing";
+            evidenceReason = `the evidence body is missing or absent: ${show.detail}`;
           }
         } else {
           evidenceReason = "no test-execution evidence reference is recorded";
@@ -15278,8 +15274,24 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       document: ContractDocument,
       events: readonly CapsuleEvent[],
     ) => {
-      void changeRef;
-      const proofFacts = await obligationProofFactsOf(changeRef, document, events);
+      let proofFacts: readonly ObligationProofFact[];
+      try {
+        proofFacts = await obligationProofFactsOf(changeRef, document, events);
+      } catch (error) {
+        // GH-657 PH-04 (RFIND-08): dod/brief preserve the unavailable read
+        // refusal classification for a thrown evidence-vault read instead of
+        // reporting missing evidence or verify.gates.failed.
+        const raw = error instanceof Error ? error.message : "a non-error value was thrown";
+        const redacted = diagnosticsRedact(raw).replace(/\bmissing\b/giu, "unavailable");
+        const bounded = redacted.length > 200 ? `${redacted.slice(0, 197)}...` : redacted;
+        const message = `the evidence vault read is unavailable: ${bounded}`;
+        const failure = Object.assign(new Error(message), {
+          kind: "verify",
+          code: "verify.gates.unavailable",
+          summary: message,
+        });
+        throw failure;
+      }
       const observation = workflowCriteriaProvedOf({
         document,
         nowMs: nowMs(),
