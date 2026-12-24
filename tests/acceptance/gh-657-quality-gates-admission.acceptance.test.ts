@@ -1016,6 +1016,8 @@ describe("GH-657 security acceptance carrier (AC-09..AC-13)", () => {
     const originalProduction = await import(productionPath);
     let throwOnCall: number | undefined;
     let throwAfterSpawn = false;
+    const DEFAULT_VAULT_THROW = "synthetic evidence vault read failure";
+    let throwMessage = DEFAULT_VAULT_THROW;
     const wrappedHost: HostModule = {
       ...actualHost,
       createNodeEvidenceVaultStore: (
@@ -1028,7 +1030,7 @@ describe("GH-657 security acceptance carrier (AC-09..AC-13)", () => {
           show: (request: EvidenceVaultShowRequest) => {
             calls += 1;
             if (throwAfterSpawn || (throwOnCall !== undefined && calls === throwOnCall)) {
-              throw new Error("synthetic evidence vault read failure");
+              throw new Error(throwMessage);
             }
             return real.show(request);
           },
@@ -1045,6 +1047,7 @@ describe("GH-657 security acceptance carrier (AC-09..AC-13)", () => {
       const newHarness = (
         label: string,
         onSpawn?: () => void,
+        registeredSecrets?: readonly string[],
       ): { readonly harness: ProdHarness; readonly spawns: () => number } => {
         let spawns = 0;
         const harness = freshHarness.createVerifyGatesProductionHarness({
@@ -1052,6 +1055,7 @@ describe("GH-657 security acceptance carrier (AC-09..AC-13)", () => {
           packageJson: { scripts: { check: "bun test" } },
           configYaml: QUALITY_CONFIG_YAML,
           contractYaml: REQUIRED_CONTRACT_YAML,
+          ...(registeredSecrets === undefined ? {} : { registeredSecrets }),
           spawnRunner: async () => {
             spawns += 1;
             onSpawn?.();
@@ -1088,26 +1092,66 @@ describe("GH-657 security acceptance carrier (AC-09..AC-13)", () => {
       }
 
       // Post-run readExecutionEvidence: the thrown vault read keeps the
-      // unavailable classification instead of a missing/failed proof finding.
+      // unavailable classification instead of a missing/failed proof finding,
+      // and a seeded absolute host path plus registered secret in the thrown
+      // text never leaks through error.summary or detail in JSON or human output.
       {
-        throwOnCall = undefined;
-        throwAfterSpawn = false;
-        const { harness, spawns } = newHarness("gh657-ac-ac11-post-run", () => {
-          throwAfterSpawn = true;
-        });
-        try {
-          seedCandidateGateRun(harness, "fresh");
-          const json = await harness.run(["--json", "verify", "gates", REF, "--quality-gates"]);
-          expect(json.exitCode, json.stderr).toBe(2);
-          expect(errorOf(json).code).toBe("verify.gates.unavailable");
-          expect(String(errorOf(json).summary).toLowerCase()).not.toContain("missing");
-          expect(outputOf(json)).not.toContain('"verify.gates.failed"');
-          expect(spawns()).toBe(1);
-          expect(slotFilesOf(harness)).toEqual([]);
-          expect(gateOutcomePayloadsOf(harness)).toEqual([]);
-        } finally {
-          harness.dispose();
-        }
+        const postRunValue = "GH657-POSTRUN-PRIVACY-CANARY-4a7d9e2b";
+        const assertClean = (text: string, seededPath: string): void => {
+          expect(text).not.toContain(seededPath);
+          expect(text).not.toContain(postRunValue);
+          expect(hasAbsoluteHostPath(text)).toBe(false);
+        };
+        const runPostRun = async (label: string, argv: readonly string[]): Promise<void> => {
+          throwOnCall = undefined;
+          throwAfterSpawn = false;
+          throwMessage = DEFAULT_VAULT_THROW;
+          const { harness, spawns } = newHarness(label, () => {
+            throwAfterSpawn = true;
+          }, [postRunValue]);
+          try {
+            seedCandidateGateRun(harness, "fresh");
+            const seededPath = `${harness.checkout}/doc/changes/events.jsonl`;
+            throwMessage = `vault read failed at ${seededPath} with ${postRunValue}`;
+            const result = await harness.run(argv);
+            expect(result.exitCode, result.stderr).toBe(2);
+            const text = outputOf(result);
+            expect(spawns()).toBe(1);
+            expect(slotFilesOf(harness)).toEqual([]);
+            expect(gateOutcomePayloadsOf(harness)).toEqual([]);
+            if (argv.includes("--json")) {
+              expect(errorOf(result).code).toBe("verify.gates.unavailable");
+              const summary = String(errorOf(result).summary);
+              expect(summary.toLowerCase()).not.toContain("missing");
+              assertClean(summary, seededPath);
+              const detail = JSON.stringify(errorOf(result).detail ?? {});
+              assertClean(detail, seededPath);
+              expect(text).not.toContain('"verify.gates.failed"');
+              assertClean(text, seededPath);
+            } else {
+              expect(text).toContain("unavailable");
+              expect(text).toContain(`verify gates ${REF} --quality-gates`);
+              assertClean(text, seededPath);
+            }
+          } finally {
+            throwMessage = DEFAULT_VAULT_THROW;
+            throwAfterSpawn = false;
+            harness.dispose();
+          }
+        };
+        await runPostRun("gh657-ac-ac11-post-run-json", [
+          "--json",
+          "verify",
+          "gates",
+          REF,
+          "--quality-gates",
+        ]);
+        await runPostRun("gh657-ac-ac11-post-run-human", [
+          "verify",
+          "gates",
+          REF,
+          "--quality-gates",
+        ]);
       }
 
       // Brief definition-of-done preserves the unavailable classification
