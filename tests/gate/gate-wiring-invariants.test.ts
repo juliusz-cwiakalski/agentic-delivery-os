@@ -40,6 +40,7 @@ import {
   BUNFIG_IGNORE_PATTERNS,
   batteryIgnorePatterns,
   DATA_FILE_RELATIVE,
+  DEDICATED_CI_ONLY_SUITES,
   DEFAULT_TEST_PARALLEL_WORKERS,
   declareAffected,
   PARALLEL_ISOLATED_SUITES,
@@ -1022,16 +1023,22 @@ const writePlantedFile = (root: string, relativePath: string, text: string): voi
 };
 
 describe("GH-615 the battery runner's declared wall-clock serial section", () => {
-  test("the declared list holds the three ticket suites and state-fence-wait stays outside", () => {
+  test("the declared list holds the dispatch parity suite and the two transferred latency suites are dedicated-CI-only", () => {
     expect([...WALL_CLOCK_BUDGET_SUITES]).toEqual([
-      "tests/behaviour/daemon-foreground-stop-latency.test.ts",
-      "tests/behaviour/projects-performance.test.ts",
       "tests/conformance/dispatch/dispatch-parity-battery.test.ts",
     ]);
+    expect([...DEDICATED_CI_ONLY_SUITES]).toEqual([
+      "tests/behaviour/daemon-foreground-stop-latency.test.ts",
+      "tests/behaviour/projects-performance.test.ts",
+    ]);
     expect(WALL_CLOCK_BUDGET_SUITES).not.toContain("tests/behaviour/state-fence-wait.test.ts");
-    expect(WALL_CLOCK_BUDGET_SUITES.length).toBe(3);
+    expect(WALL_CLOCK_BUDGET_SUITES.length).toBe(1);
     for (const suite of WALL_CLOCK_BUDGET_SUITES) {
       expect(suite.endsWith(".test.ts"), suite).toBe(true);
+    }
+    for (const suite of DEDICATED_CI_ONLY_SUITES) {
+      expect(suite.endsWith(".test.ts"), suite).toBe(true);
+      expect([...WALL_CLOCK_BUDGET_SUITES]).not.toContain(suite);
     }
   }, 30_000);
 
@@ -1041,6 +1048,7 @@ describe("GH-615 the battery runner's declared wall-clock serial section", () =>
     expect(wallClockIgnorePatterns()).toEqual([
       ...bunfigIgnorePatterns(),
       ...WALL_CLOCK_BUDGET_SUITES,
+      ...DEDICATED_CI_ONLY_SUITES,
     ]);
     expect(new Set(wallClockIgnorePatterns()).size).toBe(wallClockIgnorePatterns().length);
     const source = sourceOfTool();
@@ -1062,6 +1070,7 @@ describe("GH-615 the battery runner's declared wall-clock serial section", () =>
     expect(runSource).toContain(`...pathIgnoreArguments(isolatedSuites)`);
     expect(source).toContain("...BUNFIG_IGNORE_PATTERNS,");
     expect(source).toContain("...WALL_CLOCK_BUDGET_SUITES,");
+    expect(source).toContain("...DEDICATED_CI_ONLY_SUITES,");
     expect(source).toContain("export const wallClockIgnorePatterns =");
   }, 30_000);
 
@@ -1139,6 +1148,10 @@ describe("GH-615 the battery runner's declared wall-clock serial section", () =>
     expect(affectedSource).toContain(
       "!(WALL_CLOCK_BUDGET_SUITES as readonly string[]).includes(suite)",
     );
+    expect(affectedSource).toContain(
+      "!(DEDICATED_CI_ONLY_SUITES as readonly string[]).includes(suite)",
+    );
+    expect(affectedSource).not.toContain("...DEDICATED_CI_ONLY_SUITES");
     expect(source).toContain(
       'const finalArguments = ["test", "--max-concurrency=1", ...budgetRemainder]',
     );
@@ -1160,7 +1173,7 @@ describe("GH-615 the battery runner's declared wall-clock serial section", () =>
     const bunfig = read("bunfig.toml");
     expect(bunfig).toContain('pathIgnorePatterns = ["tmp/**", "node_modules/**", "**/dist/**"]');
     expect(bunfig).not.toContain("timeout");
-    for (const suite of WALL_CLOCK_BUDGET_SUITES) {
+    for (const suite of [...WALL_CLOCK_BUDGET_SUITES, ...DEDICATED_CI_ONLY_SUITES]) {
       expect(existsSync(join(ROOT, suite)), suite).toBe(true);
     }
     const daemon = read("tests/behaviour/daemon-foreground-stop-latency.test.ts");
@@ -1983,5 +1996,96 @@ describe("GH-661 landing fixtures for the dedicated wall-clock CI job", () => {
     expect(unresolvedGates[1]?.reason).toBe("head-unresolved");
     expect(unresolvedGates[2]?.verdict).toBe("fail");
     expect(unresolvedGates[2]?.reason).toBe("head-unresolved");
+  }, 30_000);
+});
+
+describe("GH-661 pinned evidence and branch transfer checks", () => {
+  test("wall-clock-ci-evidence.md carries the evaluated SHA, linked reference and seeded-delay runs and the branch decision", () => {
+    const evidence = read(GH_661_EVIDENCE_PATH);
+    expect(gh661BranchDecision()).toBe("a");
+    expect(evidence).toContain("d035771a2dbe29f811ed8f66d171766fe6225833");
+    expect(evidence).toContain("51460143007");
+    expect(evidence).toContain(
+      "https://github.com/juliusz-cwiakalski/agentic-delivery-os/actions/runs/51460143007",
+    );
+    expect(evidence).toContain("51463026710");
+    expect(evidence).toContain(
+      "https://github.com/juliusz-cwiakalski/agentic-delivery-os/actions/runs/51463026710",
+    );
+    expect(evidence).toContain("51465548763");
+    expect(evidence).toContain(
+      "https://github.com/juliusz-cwiakalski/agentic-delivery-os/actions/runs/51465548763",
+    );
+    expect(evidence).toContain(
+      "measured maximum cancellation 635.33 ms exceeds budget 250 ms (declared timeout 60000 ms)",
+    );
+    expect(evidence).toContain("Branch decision: (a) Transfer");
+    expect(evidence).toContain("Transfer decision: (a) transfer applied");
+  }, 30_000);
+
+  test("branch (a) runs, pins and local exclusion agree and the local kept guards stay local", () => {
+    expect(gh661BranchDecision()).toBe("a");
+    expect([...DEDICATED_CI_ONLY_SUITES]).toEqual([
+      DAEMON_LATENCY_SUITE,
+      PROJECTS_PERFORMANCE_SUITE,
+    ]);
+    expect([...WALL_CLOCK_BUDGET_SUITES]).toEqual([PARITY_SUITE]);
+    expect([...wallClockIgnorePatterns()]).toEqual([
+      ...BUNFIG_IGNORE_PATTERNS,
+      ...WALL_CLOCK_BUDGET_SUITES,
+      ...DEDICATED_CI_ONLY_SUITES,
+    ]);
+    expect([...batteryIgnorePatterns()]).toEqual([
+      ...BUNFIG_IGNORE_PATTERNS,
+      ...WALL_CLOCK_BUDGET_SUITES,
+      ...DEDICATED_CI_ONLY_SUITES,
+      ...PARALLEL_ISOLATED_SUITES,
+    ]);
+    const ignoreArguments = wallClockIgnorePatterns().map(
+      (pattern) => `${PATH_IGNORE_PATTERNS_FLAG}=${pattern}`,
+    );
+    for (const suite of DEDICATED_CI_ONLY_SUITES) {
+      expect(ignoreArguments).toContain(`${PATH_IGNORE_PATTERNS_FLAG}=${suite}`);
+    }
+    const runSource = runBatterySource();
+    const finalBlock = runSource.slice(
+      runSource.indexOf("const finalChildArguments ="),
+      runSource.indexOf("const finalChild = await childRunner"),
+    );
+    expect(finalBlock).toContain("...WALL_CLOCK_BUDGET_SUITES");
+    expect(finalBlock).not.toContain("DEDICATED_CI_ONLY_SUITES");
+    const affectedSource = runAffectedSource();
+    expect(affectedSource).toContain(
+      "!(DEDICATED_CI_ONLY_SUITES as readonly string[]).includes(suite)",
+    );
+    const affectedFinalStart = affectedSource.indexOf("const finalArguments =");
+    const affectedFinalBlock = affectedSource.slice(
+      affectedFinalStart,
+      affectedSource.indexOf("const finalChild = await childRunner", affectedFinalStart),
+    );
+    expect(affectedFinalBlock).toContain("...budgetRemainder");
+    expect(affectedFinalBlock).not.toContain("DEDICATED_CI_ONLY_SUITES");
+
+    const expected = gh661ExpectedJobNames();
+    expect(expected).toContain(GH_661_WALL_CLOCK_DISPLAY_NAME);
+    expect(expected).toHaveLength(26);
+    const ciDocument = parseYaml(read(CI)) as { jobs?: Record<string, unknown> };
+    expect(Object.keys(ciDocument.jobs ?? {})).toContain(GH_661_WALL_CLOCK_JOB_ID);
+    const pin = JSON.parse(read(GH_661_PIN_PATH)) as {
+      readonly workflows: Readonly<Record<string, { readonly jobs: readonly string[] }>>;
+    };
+    expect(pin.workflows["ci.yml"]?.jobs).toHaveLength(26);
+    expect(pin.workflows["ci.yml"]?.jobs).toContain(GH_661_WALL_CLOCK_JOB_ID);
+
+    expect([...WALL_CLOCK_BUDGET_SUITES]).toContain(PARITY_SUITE);
+    for (const kept of [
+      WATCHDOG_SUITE,
+      DAEMON_COMPANION_SUITE,
+      PROJECTS_COMPANION_SUITE,
+    ]) {
+      expect([...WALL_CLOCK_BUDGET_SUITES]).not.toContain(kept);
+      expect([...DEDICATED_CI_ONLY_SUITES]).not.toContain(kept);
+      expect([...batteryIgnorePatterns()]).not.toContain(kept);
+    }
   }, 30_000);
 });

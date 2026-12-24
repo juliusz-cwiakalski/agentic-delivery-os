@@ -136,11 +136,13 @@ describe("TC-SELECT-001 the declared remainder runs after --changed", () => {
       map: fixtureText(MAP("valid.yaml")),
       steps: [{ code: 0, suites: ["tests/structure"] }, { code: 0 }],
     });
-    expect(calls.length).toBe(3);
+    expect(calls.length).toBe(2);
     expect(calls[0]).toContain(`--changed=${BASE}`);
     expect(calls[0]).toContain(`${TIMING_FLAGS[0]}=${AFFECTED_TIMING_PATH_RELATIVE}`);
     expect(calls[0]).toContain(TIMING_FLAGS[1]);
     expect(calls[0]).toContain(`--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`);
+    expect(calls[0]).toContain(`${PATH_IGNORE_PATTERNS_FLAG}=${DAEMON_LATENCY_SUITE}`);
+    expect(calls[0]).toContain(`${PATH_IGNORE_PATTERNS_FLAG}=${PROJECTS_PERFORMANCE_SUITE}`);
     expect(calls[1]).toEqual([
       "test",
       `--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`,
@@ -148,13 +150,8 @@ describe("TC-SELECT-001 the declared remainder runs after --changed", () => {
       "tests/behaviour",
       "tests/boundaries",
     ]);
-    expect(calls[2]).toEqual([
-      "test",
-      "--max-concurrency=1",
-      DAEMON_LATENCY_SUITE,
-      PROJECTS_PERFORMANCE_SUITE,
-    ]);
-    expect(calls[2]).not.toContain("--parallel");
+    expect(calls.some((call) => call.includes(DAEMON_LATENCY_SUITE))).toBe(false);
+    expect(calls.some((call) => call.includes(PROJECTS_PERFORMANCE_SUITE))).toBe(false);
     expect(exitCode).toBe(0);
     expect(out).toContain("executed via --changed (1)");
     expect(out).toContain("declared remainder (2)");
@@ -195,7 +192,7 @@ describe("TC-SELECT-003 an unreadable step-1 report runs the whole declared set"
       map: fixtureText(MAP("valid.yaml")),
       steps: [{ code: 0, garbage: true }, { code: 0 }],
     });
-    expect(calls.length).toBe(3);
+    expect(calls.length).toBe(2);
     expect(calls[1]).toEqual([
       "test",
       `--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`,
@@ -204,12 +201,8 @@ describe("TC-SELECT-003 an unreadable step-1 report runs the whole declared set"
       "tests/boundaries",
       "tests/structure",
     ]);
-    expect(calls[2]).toEqual([
-      "test",
-      "--max-concurrency=1",
-      DAEMON_LATENCY_SUITE,
-      PROJECTS_PERFORMANCE_SUITE,
-    ]);
+    expect(calls.some((call) => call.includes(DAEMON_LATENCY_SUITE))).toBe(false);
+    expect(calls.some((call) => call.includes(PROJECTS_PERFORMANCE_SUITE))).toBe(false);
     expect(exitCode).toBe(0);
     expect(out).toContain("was unreadable; the whole declared set runs");
     expect(out).not.toContain("whole battery");
@@ -344,13 +337,13 @@ describe("TC-SELECT-006 the selective path aggregates codes across its children"
         map: fixtureText(MAP("valid.yaml")),
         steps: [{ code: combo.stepOne, suites: ["tests/structure"] }, { code: combo.stepTwo }],
       });
-      expect(calls.length, `${combo.stepOne}/${combo.stepTwo}`).toBe(3);
-      expect(calls[2], `${combo.stepOne}/${combo.stepTwo}`).toEqual([
-        "test",
-        "--max-concurrency=1",
-        DAEMON_LATENCY_SUITE,
-        PROJECTS_PERFORMANCE_SUITE,
-      ]);
+      expect(calls.length, `${combo.stepOne}/${combo.stepTwo}`).toBe(2);
+      expect(
+        calls.some(
+          (call) => call.includes(DAEMON_LATENCY_SUITE) || call.includes(PROJECTS_PERFORMANCE_SUITE),
+        ),
+        `${combo.stepOne}/${combo.stepTwo}`,
+      ).toBe(false);
       if (combo.stepOne === 0 && combo.stepTwo === 0) expect(exitCode).toBe(0);
       else expect(exitCode).not.toBe(0);
     }
@@ -362,7 +355,7 @@ describe("TC-SELECT-006 the selective path aggregates codes across its children"
       map: fixtureText(MAP("valid.yaml")),
       steps: [{ code: 1, suites: ["tests/structure"] }, { code: 0 }],
     });
-    expect(calls.length).toBe(3);
+    expect(calls.length).toBe(2);
     expect(calls[1]).toEqual([
       "test",
       `--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`,
@@ -370,12 +363,8 @@ describe("TC-SELECT-006 the selective path aggregates codes across its children"
       "tests/behaviour",
       "tests/boundaries",
     ]);
-    expect(calls[2]).toEqual([
-      "test",
-      "--max-concurrency=1",
-      DAEMON_LATENCY_SUITE,
-      PROJECTS_PERFORMANCE_SUITE,
-    ]);
+    expect(calls.some((call) => call.includes(DAEMON_LATENCY_SUITE))).toBe(false);
+    expect(calls.some((call) => call.includes(PROJECTS_PERFORMANCE_SUITE))).toBe(false);
     expect(exitCode).toBe(1);
     expect(out).toContain("executed via --changed (1)");
     expect(out).toContain("declared remainder (2)");
@@ -467,8 +456,7 @@ describe("GH-639 run-affected default parallel workers and isolated suites", () 
       });
       expect(parallelTokens(overridden.calls[0] ?? []), override).toEqual([override]);
       expect(parallelTokens(overridden.calls[1] ?? []), override).toEqual([override]);
-      expect(parallelTokens(overridden.calls[2] ?? []), override).toEqual([]);
-      expect(overridden.calls[2], override).not.toContain("--parallel");
+      expect(overridden.calls.length, override).toBe(2);
     }
   });
 
