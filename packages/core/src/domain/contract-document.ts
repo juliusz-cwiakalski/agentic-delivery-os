@@ -13,6 +13,7 @@ import {
   CONTEXT_BUNDLE_SECTION_ORDER,
   CONTRACT_ACCESS_VALUES,
   CONTRACT_COMMAND_ORIGINS,
+  CONTRACT_COMMAND_TIMEOUT_MS_MAX,
   CONTRACT_DEFAULT_ACCESS,
   CONTRACT_DEFAULT_EDIT,
   CONTRACT_DEFAULT_EXECUTOR,
@@ -337,7 +338,11 @@ const createValidator = (): ValidatorMethod => {
   };
 
   const commandSpec = (value: unknown, field: string): ContractCommandSpec | undefined => {
-    const record = object(value, field, ["argv", "cwd", "origin"], ["expect", "mirrors"]);
+    const record = object(value, field, ["argv", "cwd", "origin"], [
+      "expect",
+      "mirrors",
+      "timeoutMs",
+    ]);
     if (record === undefined) return undefined;
     if (!Array.isArray(record.argv) || record.argv.length === 0) {
       return fail(`${field}.argv`, "expected a non-empty argument vector");
@@ -367,12 +372,29 @@ const createValidator = (): ValidatorMethod => {
       mirrors = line(record.mirrors, `${field}.mirrors`);
       if (mirrors === undefined) return undefined;
     }
+    let timeoutMs: number | undefined;
+    if ("timeoutMs" in record) {
+      const declared = record.timeoutMs;
+      if (
+        typeof declared !== "number" ||
+        !Number.isInteger(declared) ||
+        declared < 1 ||
+        declared > CONTRACT_COMMAND_TIMEOUT_MS_MAX
+      ) {
+        return fail(
+          `${field}.timeoutMs`,
+          `expected a positive integer in 1..${String(CONTRACT_COMMAND_TIMEOUT_MS_MAX)}`,
+        );
+      }
+      timeoutMs = declared;
+    }
     return {
       argv,
       cwd,
       origin: origin as ContractCommandOrigin,
       ...(expect ? { expect } : {}),
       ...(mirrors === undefined ? {} : { mirrors }),
+      ...(timeoutMs === undefined ? {} : { timeoutMs }),
     };
   };
 
@@ -1402,6 +1424,7 @@ const flowCommandSpec = (spec: ContractCommandSpec): string => {
     `origin: ${quote(spec.origin)}`,
   ];
   if (spec.expect !== undefined) parts.push(`expect: {exit: ${String(spec.expect.exit)}}`);
+  if (spec.timeoutMs !== undefined) parts.push(`timeoutMs: ${String(spec.timeoutMs)}`);
   if (spec.mirrors !== undefined) parts.push(`mirrors: ${quote(spec.mirrors)}`);
   return `{${parts.join(", ")}}`;
 };

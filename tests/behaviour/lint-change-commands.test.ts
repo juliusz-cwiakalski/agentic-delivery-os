@@ -7,6 +7,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { stringify } from "yaml";
 import { decideCommandPolicy, lintChange } from "@delivery-os/core";
 import type { LintChangeOutcome } from "@delivery-os/core";
 import {
@@ -121,5 +122,65 @@ describe("TC-LINT-003 an off-policy command, an outside cwd and a missing origin
     lintChange(quiet.runtime, CHANGE_REF);
     expect(quiet.folderFiles()).toEqual([`chg-${CHANGE_REF}-contract.yaml`]);
     quiet.dispose();
+  });
+});
+
+describe("GH-669 invalid timeoutMs is refused change.schema.invalid before any command runs", () => {
+  const withTimeoutVerify = (timeoutMs: unknown): string => {
+    const value = baseValue();
+    const work = value.work as { phases: { steps: Record<string, unknown>[] }[] };
+    const phase = work.phases[0];
+    if (phase === undefined) throw new Error("the fixture declares no phase");
+    phase.steps = [
+      {
+        id: "PH-01-S01",
+        action: "Write the contract",
+        verify: [
+          {
+            argv: [...PROBE_VECTOR],
+            cwd: ".",
+            origin: "author",
+            timeoutMs,
+          },
+        ],
+      },
+    ];
+    return stringify(value);
+  };
+
+  test("zero, negative, fractional, string and above-600000 timeoutMs are refused by field", () => {
+    for (const invalid of [0, -1, 1.5, "100", 600_001]) {
+      const harness: LintHarness = createHarness({ contract: withTimeoutVerify(invalid) });
+      const outcome = lintChange(harness.runtime, CHANGE_REF);
+      const events = harness.events();
+      const files = harness.folderFiles();
+      const contractBytes = harness.contractBytes();
+      harness.dispose();
+      const report = reportOf(outcome);
+      const failure = report.findings.find(
+        (finding) =>
+          finding.code === "change.schema.invalid" &&
+          finding.field === "work.phases[0].steps[0].verify[0].timeoutMs",
+      );
+      expect(failure, JSON.stringify(invalid)).toBeDefined();
+      expect(failure?.detail).toContain("positive integer");
+      expect(failure?.detail).toContain("1..600000");
+      expect(events).toEqual([]);
+      expect(files).toEqual([`chg-${CHANGE_REF}-contract.yaml`]);
+      expect(contractBytes).toBe(withTimeoutVerify(invalid));
+    }
+    // Existing command-policy refusal reasons remain unchanged.
+    const offPolicy = decideCommandPolicy({
+      argv: ["rm", "-rf", "build"],
+      cwd: ".",
+      origin: "author",
+      allowlist: [["bun", "test"]],
+      worktreeRoot: ROOT,
+    });
+    expect(offPolicy.allowed).toBe(false);
+    if (!offPolicy.allowed) {
+      expect(offPolicy.code).toBe("change.command.not-allowed");
+      expect(offPolicy.reason).toBe("not-on-allowlist");
+    }
   });
 });

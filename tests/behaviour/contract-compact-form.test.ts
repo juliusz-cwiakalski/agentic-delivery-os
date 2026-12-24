@@ -379,3 +379,85 @@ describe("TC-CONTRACT-009 rule 4: a fact and a decision are two lines each", () 
     );
   });
 });
+
+describe("GH-669 compact-form identity includes timeoutMs while the base vector stays shared", () => {
+  const defineEverySlot = (
+    base: ReturnType<typeof document>,
+    timeoutMsBySlot: readonly (number | undefined)[],
+  ) => {
+    const timeoutMs = [...timeoutMsBySlot];
+    const next = (): number | undefined => timeoutMs.shift();
+    const tag = (spec: {
+      readonly argv: readonly string[];
+      readonly cwd: string;
+      readonly origin: "author";
+      readonly expect?: { readonly exit: number };
+    }) => {
+      const value = next();
+      return value === undefined ? spec : { ...spec, timeoutMs: value };
+    };
+    return {
+      ...base,
+      proofs: {
+        ...base.proofs,
+        obligations: base.proofs.obligations.map((obligation) =>
+          obligation.command?.kind === "spec"
+            ? { ...obligation, command: { ...obligation.command, spec: tag(obligation.command.spec) } }
+            : obligation,
+        ),
+      },
+      work: {
+        ...base.work,
+        phases: base.work.phases.map((phase, phaseIndex) =>
+          phaseIndex !== 0
+            ? phase
+            : {
+                ...phase,
+                verify: phase.verify.map((slot) =>
+                  slot.kind === "spec" ? { ...slot, spec: tag(slot.spec) } : slot,
+                ),
+                steps: phase.steps.map((step) => ({
+                  ...step,
+                  verify: step.verify.map((slot) =>
+                    slot.kind === "spec" ? { ...slot, spec: tag(slot.spec) } : slot,
+                  ),
+                })),
+              },
+        ),
+      },
+    };
+  };
+
+  test("identical base vectors with the same exit and timeoutMs dedupe to one definition", () => {
+    const base = document();
+    const withTimeout = defineEverySlot(base, [5000, 5000, 5000, 5000]);
+    const compacted = compactContract(withTimeout, { gateNames: ["pnpm check"] });
+    expect(compacted.ok).toBe(true);
+    if (!compacted.ok) return;
+    const definitions = compacted.document.work.commands ?? [];
+    expect(definitions).toHaveLength(1);
+    expect(definitions[0]?.spec.timeoutMs).toBe(5000);
+    const phase = compacted.document.work.phases[0];
+    expect(phase?.verify[1]).toEqual({ kind: "cite", name: "cmd-01" });
+    expect(phase?.steps[0]?.verify[0]).toEqual({ kind: "cite", name: "cmd-01" });
+    expect(compacted.document.proofs.obligations[0]?.command).toEqual({
+      kind: "cite",
+      name: "cmd-01",
+    });
+  });
+
+  test("a duplicate base vector with a differing timeoutMs is refused at work.commands naming the command and bounds", () => {
+    const base = document();
+    const withTimeout = defineEverySlot(base, [5000, undefined, undefined, undefined]);
+    const compacted = compactContract(withTimeout, { gateNames: ["pnpm check"] });
+    expect(compacted.ok).toBe(false);
+    if (compacted.ok) return;
+    const failure = compacted.failures[0];
+    expect(failure?.code).toBe("change.schema.invalid");
+    expect(failure?.field).toBe("work.commands");
+    expect(failure?.detail).toContain("bun test x.test.ts");
+    expect(failure?.detail).toContain("declared inline twice");
+    expect(failure?.detail).toContain("timeoutMs");
+    expect(failure?.detail).toContain("1..600000");
+  });
+});

@@ -193,6 +193,21 @@ describe("TC-CONTRACT-002 the schema is draft 2020-12, closed and contract-only"
     expect(spec({ ...baseSpec, mirrors: "TS aggregate check" })).toBe(true);
     expect(spec({ ...baseSpec, mirrors: "" })).toBe(false);
     expect(spec({ ...baseSpec, mirrors: "two\nlines" })).toBe(false);
+    const commandSpecDef = (
+      root.$defs.commandSpec as {
+        readonly properties?: Record<string, unknown>;
+      }
+    ).properties?.timeoutMs;
+    expect(commandSpecDef).toEqual({ type: "integer", minimum: 1, maximum: 600_000 });
+    expect(spec({ ...baseSpec, timeoutMs: 1 })).toBe(true);
+    expect(spec({ ...baseSpec, timeoutMs: 600_000 })).toBe(true);
+    for (const timeoutMs of [0, -1, 1.5, 600_001, "100"]) {
+      expect(spec({ ...baseSpec, timeoutMs }), String(timeoutMs)).toBe(false);
+      expect(
+        (spec.errors ?? []).some((error) => error.instancePath === "/timeoutMs"),
+        String(timeoutMs),
+      ).toBe(true);
+    }
 
     const obligation = compileDef("obligation");
     const baseObligation = {
