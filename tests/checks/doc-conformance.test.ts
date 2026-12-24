@@ -5212,9 +5212,9 @@ describe("GH-543 TC-09 the nine current-truth pages state the step done latency 
 });
 
 /**
- * GH-467 TC-05 — the three current-truth pages state the twenty-five-job set,
- * the full eighteen-job ts-* enumeration including ts-namespace-tree and
- * ts-retired-checks, and the new job's direct check invocation, with no stale
+ * GH-467 TC-05 — the three current-truth pages state the twenty-six-job set,
+ * the full nineteen-job ts-* enumeration including ts-namespace-tree,
+ * ts-retired-checks and ts-wall-clock-budgets, and the new job's direct check invocation, with no stale
  * job-set or Sixteen-list claim; the pin fixture matches the live workflow; and
  * the five-package minor changeset exists.
  */
@@ -5249,6 +5249,7 @@ const GH467_TS_JOBS = [
   "ts-commitlint",
   "ts-forbidden-literals",
   "ts-retired-checks",
+  "ts-wall-clock-budgets",
 ] as const;
 
 const GH467_CHANGESET = ".changeset/gh-467-ci-job-wiring-and-ci-topology-pin-surface-minor.md";
@@ -5271,19 +5272,23 @@ const GH467_ROWS: readonly Gh467Row[] = [
       "the seventeen TypeScript jobs, the seven bash jobs and their display names are unchanged",
     ],
     required: [
-      "Eighteen additive `ts-*` jobs run beside the seven bash jobs as binding gates, twenty-five CI jobs in total:",
+      "Nineteen additive `ts-*` jobs run beside the seven bash jobs as binding gates, twenty-six CI jobs in total:",
       "The `ts-retired-checks` job (display name `TS retired-surface invariants`) runs both retired-surface checks directly — `bun run scripts/checks/retired-phase-callers.ts` and `bun run scripts/checks/retired-consumer-inventory.ts`.",
-      "The job set is twenty-five jobs — eighteen TypeScript jobs and seven bash jobs — with the additions-only `ts-retired-checks` job (display name `TS retired-surface invariants`) added by #467",
-      "the eighteenth TypeScript job beside the seven bash jobs",
+      "The `ts-wall-clock-budgets` job (display name `TS wall-clock latency budgets`) is a dedicated non-advisory `ubuntu-latest` job with `contents: read` permissions that runs the real TC-DAEMON-121 and TC-PROJ-037 latency suites directly",
+      "The job set is twenty-six jobs — nineteen TypeScript jobs and seven bash jobs — with the additions-only `ts-retired-checks` job (display name `TS retired-surface invariants`) added by #467 and the dedicated `ts-wall-clock-budgets` job (display name `TS wall-clock latency budgets`) added by GH-661, and every other job kept.",
+      "carries the twenty-six-job set.",
+      "the additions-only `ts-retired-checks` job (display name `TS retired-surface invariants`) and the dedicated `ts-wall-clock-budgets` job (display name `TS wall-clock latency budgets`) are the last of the nineteen TypeScript jobs beside the seven bash jobs.",
     ],
   },
   {
     page: "doc/spec/features/feature-verify-gates.md",
     stale: ["declares 23 jobs", "declares 24 jobs"],
     required: [
-      "The repository declares twenty-five jobs across the bash and",
-      "eighteen TypeScript jobs including `ts-retired-checks`",
-      "with display name `TS retired-surface invariants`, and seven bash jobs.",
+      "The repository declares twenty-six jobs across the bash and",
+      "nineteen TypeScript jobs including `ts-retired-checks`",
+      "with display name `TS retired-surface invariants` and `ts-wall-clock-budgets`",
+      "with display name `TS wall-clock latency budgets`, and seven bash jobs.",
+      "dedicated non-advisory `ubuntu-latest` job `ts-wall-clock-budgets` runs the real",
     ],
   },
   {
@@ -5294,7 +5299,8 @@ const GH467_ROWS: readonly Gh467Row[] = [
     ],
     required: [
       "the additions-only `ts-retired-checks` job (display name `TS retired-surface invariants`) runs both retired-surface checks directly (`bun run scripts/checks/retired-phase-callers.ts` and `bun run scripts/checks/retired-consumer-inventory.ts`)",
-      "the repository's CI job set is twenty-five jobs (eighteen TypeScript jobs including `ts-retired-checks`, seven bash jobs)",
+      "the repository's CI job set is twenty-six jobs (nineteen TypeScript jobs including `ts-retired-checks` and `ts-wall-clock-budgets`, seven bash jobs)",
+      "the dedicated non-advisory `ubuntu-latest` job `ts-wall-clock-budgets` (display name `TS wall-clock latency budgets`) runs the real TC-DAEMON-121 and TC-PROJ-037 latency suites directly as their sole CI execution",
     ],
   },
 ];
@@ -5326,13 +5332,13 @@ export const gh467Violations = (
   }
   const monorepo = pageText("doc/spec/features/feature-monorepo-scaffold-toolchain.md");
   if (monorepo !== undefined) {
-    const start = monorepo.indexOf("Eighteen additive `ts-*` jobs");
+    const start = monorepo.indexOf("Nineteen additive `ts-*` jobs");
     const segment = start < 0 ? "" : monorepo.slice(start);
     const listLine = segment.split("\n").find((line) => line.startsWith("`ts-fresh-clone`")) ?? "";
     const listed = [...listLine.matchAll(/`(ts-[a-z-]+)`/g)].map((match) => match[1]);
     if (JSON.stringify(listed) !== JSON.stringify([...GH467_TS_JOBS])) {
       failures.push(
-        "feature-monorepo-scaffold-toolchain.md: the eighteen-job ts-* enumeration is incomplete or out of order",
+        "feature-monorepo-scaffold-toolchain.md: the nineteen-job ts-* enumeration is incomplete or out of order",
       );
     }
   }
@@ -5352,8 +5358,8 @@ export const gh467FixtureViolations = (fixtureText: string, workflowText: string
   const workflow = parseYaml(workflowText) as { readonly jobs: Record<string, unknown> };
   const workflowJobs = Object.keys(workflow.jobs).sort();
   const fixtureJobs = fixture.workflows["ci.yml"].jobs;
-  if (fixtureJobs.length !== 25 || workflowJobs.length !== 25) {
-    failures.push("the ci.yml job set is not twenty-five jobs");
+  if (fixtureJobs.length !== 26 || workflowJobs.length !== 26) {
+    failures.push("the ci.yml job set is not twenty-six jobs");
   }
   if (JSON.stringify([...fixtureJobs].sort()) !== JSON.stringify(workflowJobs)) {
     failures.push("the topology pin fixture does not match the live ci.yml job set");
@@ -5364,8 +5370,8 @@ export const gh467FixtureViolations = (fixtureText: string, workflowText: string
   if (!fixtureJobs.includes("ts-namespace-tree")) {
     failures.push("the topology pin fixture is missing ts-namespace-tree");
   }
-  if (fixtureJobs.filter((job) => job.startsWith("ts-")).length !== 18) {
-    failures.push("the topology pin fixture does not hold eighteen ts-* jobs");
+  if (fixtureJobs.filter((job) => job.startsWith("ts-")).length !== 19) {
+    failures.push("the topology pin fixture does not hold nineteen ts-* jobs");
   }
   if (fixtureJobs.filter((job) => !job.startsWith("ts-")).length !== 7) {
     failures.push("the topology pin fixture does not hold seven bash jobs");
@@ -5399,7 +5405,7 @@ export const gh467ChangesetViolations = (changesetText: string | undefined): str
   return failures;
 };
 
-describe("GH-467 TC-05 the current-truth pages state the twenty-five-job CI set", () => {
+describe("GH-467 TC-05 the current-truth pages state the twenty-six-job CI set", () => {
   const pageText = (page: string): string | undefined => {
     try {
       return read(page);
@@ -5458,14 +5464,14 @@ describe("GH-467 TC-05 the current-truth pages state the twenty-five-job CI set"
     expect(failures).toEqual([]);
   });
 
-  test("the eighteen-job enumeration, pin fixture and changeset arms fail by name on mutation", () => {
+  test("the nineteen-job enumeration, pin fixture and changeset arms fail by name on mutation", () => {
     const monorepo = pageText("doc/spec/features/feature-monorepo-scaffold-toolchain.md") ?? "";
     const withoutNamespaceTree = (page: string): string | undefined =>
       page === "doc/spec/features/feature-monorepo-scaffold-toolchain.md"
         ? monorepo.split("`ts-namespace-tree`, ").join("")
         : pageText(page);
     expect(gh467Violations(GH467_ROWS, withoutNamespaceTree).join("\n")).toContain(
-      "eighteen-job ts-* enumeration is incomplete",
+      "nineteen-job ts-* enumeration is incomplete",
     );
 
     const fixture = JSON.parse(read("tests/fixtures/pins/workflow-topology.json")) as {
@@ -7928,7 +7934,7 @@ const GH591_HEADER_PHRASES: readonly string[] = [
 ];
 
 const gh591ExpectedLastUpdated = (page: string): string =>
-  page === "doc/spec/nonfunctional.md" ? "2026-12-21" : "2026-12-19";
+  page === "doc/spec/nonfunctional.md" ? "2026-12-24" : "2026-12-19";
 
 const gh591FrontMatterViolations = (page: string, text: string): string[] => {
   const failures: string[] = [];
@@ -9129,6 +9135,29 @@ const GH615_DECLARED_SUITES = [
   "tests/conformance/dispatch/dispatch-parity-battery.test.ts",
 ] as const;
 
+const GH615_WALL_CLOCK_SUITES = [
+  "tests/conformance/dispatch/dispatch-parity-battery.test.ts",
+] as const;
+
+const GH615_DEDICATED_CI_ONLY_SUITES = [
+  "tests/behaviour/daemon-foreground-stop-latency.test.ts",
+  "tests/behaviour/projects-performance.test.ts",
+] as const;
+
+const GH615_BRANCH_EVIDENCE =
+  "doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/wall-clock-ci-evidence.md";
+
+const gh615BranchDecision = (): "a" | "b" | "unknown" => {
+  try {
+    const evidence = read(GH615_BRANCH_EVIDENCE);
+    if (evidence.includes("Branch decision: (a) Transfer")) return "a";
+    if (evidence.includes("Branch decision: (b)")) return "b";
+    return "unknown";
+  } catch {
+    return "unknown";
+  }
+};
+
 const GH615_BUNFIG_PATTERNS = ["tmp/**", "node_modules/**", "**/dist/**"] as const;
 
 const GH615_LATENCY_ROWS: readonly Gh615LatencyRow[] = [
@@ -9196,6 +9225,7 @@ const GH615_LATENCY_ROWS: readonly Gh615LatencyRow[] = [
 ];
 
 const GH615_DURATION_PHRASES: readonly string[] = [
+  "export const DEDICATED_CI_ONLY_SUITES",
   "export const wallClockIgnorePatterns",
   "wallClockIgnorePatterns().map((pattern) =>",
   "$" + "{PATH_IGNORE_PATTERNS_FLAG}=$" + "{pattern}",
@@ -9259,20 +9289,44 @@ export const gh615LatencyViolations = (sources: Gh615LatencySources): string[] =
       "tests/behaviour/daemon-foreground-stop-latency.test.ts: the 60_000 ms timeout declaration is not preserved",
     );
   }
+  const branch = gh615BranchDecision();
+  const expectedSuites =
+    branch === "a" ? GH615_WALL_CLOCK_SUITES : branch === "b" ? GH615_DECLARED_SUITES : undefined;
   const suites = gh615StringArrayLiteral(sources.durations, "WALL_CLOCK_BUDGET_SUITES");
+  const dedicated = gh615StringArrayLiteral(sources.durations, "DEDICATED_CI_ONLY_SUITES");
+  if (branch === "unknown") {
+    failures.push("wall-clock-ci-evidence.md: the branch decision is neither (a) nor (b)");
+  }
   if (suites === undefined) {
     failures.push("scripts/gate/battery-durations.ts: WALL_CLOCK_BUDGET_SUITES is not declared");
-  } else {
-    if (JSON.stringify(suites) !== JSON.stringify([...GH615_DECLARED_SUITES])) {
+  } else if (expectedSuites !== undefined) {
+    if (JSON.stringify([...suites]) !== JSON.stringify([...expectedSuites])) {
       failures.push(
-        "scripts/gate/battery-durations.ts: the declared wall-clock budget suites are not the three declared suites in declared order",
+        `scripts/gate/battery-durations.ts: the declared wall-clock budget suites do not match branch (${branch}) in declared order`,
       );
     }
-    if (suites.includes("tests/behaviour/state-fence-wait.test.ts")) {
+  }
+  if (branch === "a") {
+    if (dedicated === undefined) {
+      failures.push("scripts/gate/battery-durations.ts: DEDICATED_CI_ONLY_SUITES is not declared");
+    } else if (
+      JSON.stringify([...dedicated]) !== JSON.stringify([...GH615_DEDICATED_CI_ONLY_SUITES])
+    ) {
       failures.push(
-        "scripts/gate/battery-durations.ts: state-fence-wait is inside the declared wall-clock budget list",
+        "scripts/gate/battery-durations.ts: DEDICATED_CI_ONLY_SUITES is not the two transferred latency suites in declared order",
       );
     }
+  } else if (branch === "b" && dedicated !== undefined && dedicated.length > 0) {
+    failures.push(
+      "scripts/gate/battery-durations.ts: DEDICATED_CI_ONLY_SUITES is not empty in branch (b)",
+    );
+  }
+  if (
+    [...(suites ?? []), ...(dedicated ?? [])].includes("tests/behaviour/state-fence-wait.test.ts")
+  ) {
+    failures.push(
+      "scripts/gate/battery-durations.ts: state-fence-wait is inside the declared wall-clock budget list",
+    );
   }
   const patterns = gh615StringArrayLiteral(sources.durations, "BUNFIG_IGNORE_PATTERNS");
   if (patterns === undefined) {
@@ -9396,8 +9450,7 @@ describe("GH-615 TC-04 the declared wall-clock budget suites keep timeouts, obse
  * from the regular step-two child into the final serial child), the per-test
  * timeout policy (both forms, import reach, 30 000 ms floor, observability),
  * injected-clock park coverage and the TDR-0098 citation, with
- * its reconciled last_updated (2026-12-19, or 2026-12-20 where upstream
- * GH-596 later touched the page) and related_changes including GH-615.
+ * its reconciled last_updated (2026-12-24 after GH-661) and related_changes including GH-615.
  */
 const GH615_DOC_PAGES = [
   "doc/spec/features/feature-peak-pausing.md",
@@ -9415,7 +9468,9 @@ const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
       "paired provider resolve --json invocations are byte-identical at an inside-window instant (Friday 2026-11-20T07:00:00Z, parked with the injected decision timestamps) and at an outside-window instant (2026-11-20T12:00:00Z, selected)",
       "The peak-pause hermeticity scan covers tests/behaviour/provider-policy-adoption.test.ts",
       "Wall-clock budget suites and test timeouts.",
-      "the three declared suites are tests/behaviour/daemon-foreground-stop-latency.test.ts, tests/behaviour/projects-performance.test.ts and tests/conformance/dispatch/dispatch-parity-battery.test.ts",
+      "the declared WALL_CLOCK_BUDGET_SUITES holds only tests/conformance/dispatch/dispatch-parity-battery.test.ts",
+      "tests/behaviour/daemon-foreground-stop-latency.test.ts and tests/behaviour/projects-performance.test.ts are in DEDICATED_CI_ONLY_SUITES",
+      "the dedicated non-advisory ubuntu-latest CI job ts-wall-clock-budgets (display name TS wall-clock latency budgets) is their sole CI execution",
       "tests/behaviour/state-fence-wait.test.ts stays outside the declared list and in the main child as a documented residual",
       "restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences (one glob per occurrence)",
       "the runner's injectable existence check refuses a missing declared path by name before the final serial child spawns",
@@ -9452,7 +9507,9 @@ const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
       "one pre-check before any child",
       "restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences (the flag replaces bunfig's list and takes one glob per occurrence)",
       "Before spawning the final serial child, the runner verifies every declared suite path exists through an injectable existence seam and fails non-zero naming any missing declared path",
-      "The final child runs bun test --max-concurrency=1 over exactly the three declared suites (tests/behaviour/daemon-foreground-stop-latency.test.ts, tests/behaviour/projects-performance.test.ts and tests/conformance/dispatch/dispatch-parity-battery.test.ts)",
+      "The final child runs bun test --max-concurrency=1 over exactly the declared WALL_CLOCK_BUDGET_SUITES, which after GH-661 holds only tests/conformance/dispatch/dispatch-parity-battery.test.ts",
+      "tests/behaviour/daemon-foreground-stop-latency.test.ts and tests/behaviour/projects-performance.test.ts are declared in DEDICATED_CI_ONLY_SUITES",
+      "the dedicated non-advisory ubuntu-latest job ts-wall-clock-budgets (display name TS wall-clock latency budgets) is their sole CI execution",
       "both children's rows merge into one timing report with every test file once",
       "the first non-zero child exit code is the run's exit code",
       "The declared order is declaration, argument and printed-output order, not Bun's sorted execution order",
@@ -9485,7 +9542,9 @@ const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
     page: "doc/spec/nonfunctional.md",
     required: [
       "Gate battery wall-clock budget serial section and per-test timeout policy",
-      "the aggregate test step runs its three declared wall-clock budget suites in one final serial child (bun test --max-concurrency=1) after the main bun test child excludes them and restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences",
+      "the aggregate test step runs its declared WALL_CLOCK_BUDGET_SUITES (only tests/conformance/dispatch/dispatch-parity-battery.test.ts) in one final serial child (bun test --max-concurrency=1) after the main bun test child excludes it and restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences",
+      "the two transferred latency suites tests/behaviour/daemon-foreground-stop-latency.test.ts and tests/behaviour/projects-performance.test.ts are in DEDICATED_CI_ONLY_SUITES",
+      "the dedicated non-advisory ubuntu-latest CI job ts-wall-clock-budgets (display name TS wall-clock latency budgets) is their sole CI execution",
       "the runner verifies every declared path exists through an injectable existence seam and fails naming a missing declared path before spawning the final child",
       "runs the pre-check once before any child",
       "merges both children's rows into one timing report with every file once",
@@ -9521,7 +9580,9 @@ const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
       "It truncates tmp/tmpdir/gate-battery-timings.json once before the first child and runs a main bun test child",
       "the main child restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences (the flag replaces bunfig's list and takes one glob per occurrence)",
       "Before the final serial child spawns, the runner verifies every declared suite path exists through its injectable existence seam and fails naming any missing declared path",
-      "The final child runs bun test --max-concurrency=1 with the timing flags over exactly the three declared suites",
+      "The final child runs bun test --max-concurrency=1 with the timing flags over exactly the declared WALL_CLOCK_BUDGET_SUITES",
+      "tests/behaviour/daemon-foreground-stop-latency.test.ts and tests/behaviour/projects-performance.test.ts are declared in DEDICATED_CI_ONLY_SUITES",
+      "the dedicated non-advisory ubuntu-latest CI job ts-wall-clock-budgets (display name TS wall-clock latency budgets) is their sole CI execution",
       "The printed per-file duration table merges both children's rows once, names the ten slowest files in minutes, and exits with the first non-zero child code",
       "The declared order is declaration, argument and printed-output order, not Bun's sorted execution order",
       "sibling-lane host load and each budget's own margin remain residual",
@@ -9555,15 +9616,15 @@ const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
 const GH615_FRONT_MATTER_PAGES = [
   {
     page: "doc/spec/features/feature-peak-pausing.md",
-    lastUpdated: "2026-12-19",
+    lastUpdated: "2026-12-24",
     relatedDecisions: true,
   },
   {
     page: "doc/spec/features/feature-quality-gates-and-pr.md",
-    lastUpdated: "2026-12-21",
+    lastUpdated: "2026-12-24",
     relatedDecisions: true,
   },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-21", relatedDecisions: false },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-24", relatedDecisions: false },
 ] as const;
 
 const gh615DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
@@ -9684,10 +9745,10 @@ describe("GH-615 TC-05 the reconciled docs state the battery, timeout policy, in
     const original = pageText(page) ?? "";
     const staleDate = (target: string): string | undefined =>
       target === page
-        ? original.replace("last_updated: 2026-12-19", "last_updated: 2026-12-18")
+        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-18")
         : pageText(target);
     if (
-      !gh615FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-19")
+      !gh615FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-24")
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -13352,7 +13413,7 @@ const GH639_ROWS: readonly Gh350Row[] = [
       "excluded from the main child through repeated `--path-ignore-patterns` occurrences",
       "dedicated serial `bun test --max-concurrency=1` child with the timing flags and no `--parallel` after the main child and before the final wall-clock child",
       "explicit-target invocation runs only the requested targets and only declared isolated suites among them, injecting no unrelated isolated suites",
-      "final serial wall-clock child stays exactly `bun test --max-concurrency=1` over the three `WALL_CLOCK_BUDGET_SUITES` with the timing flags and no `--parallel`",
+      "final serial wall-clock child stays exactly `bun test --max-concurrency=1` over the `WALL_CLOCK_BUDGET_SUITES` (`tests/conformance/dispatch/dispatch-parity-battery.test.ts`) with the timing flags and no `--parallel`, while the two transferred latency suites in `DEDICATED_CI_ONLY_SUITES` are excluded from every local child through repeated `--path-ignore-patterns` occurrences",
       "refuses `--changed`, `--shard` (with `--shard=<n>`), `--filter`, `--passWithNoTests`, `--bail` and the wrapper-owned timing flags before spawning any child",
       "keeps full suite breadth, the timing report, `--update-timings`, truncation once before the first child, the budget target and affected selection unchanged",
       "Duplicate test registration under parallel workers is removed by moving shared helpers from `*.test` modules into non-test `*-support.ts` modules without dropping any test or assertion, never with `--no-isolate` or runtime filtering.",
@@ -13370,7 +13431,7 @@ const GH639_ROWS: readonly Gh350Row[] = [
     required: [
       "unchanged `package.json` `scripts.test` (`bun run scripts/gate/battery-durations.ts run`) and twenty-one-step `scripts.check` chain containing `pnpm test`",
       "default `--parallel=2` (`DEFAULT_TEST_PARALLEL_WORKERS = 2`; a caller `--parallel` or `--parallel=<n>` replaces the default once)",
-      "final serial wall-clock child stays `bun test --max-concurrency=1` over the three `WALL_CLOCK_BUDGET_SUITES` with the timing flags and no `--parallel`",
+      "final serial wall-clock child stays `bun test --max-concurrency=1` over the `WALL_CLOCK_BUDGET_SUITES` (`tests/conformance/dispatch/dispatch-parity-battery.test.ts`) with the timing flags and no `--parallel`, and the two transferred latency suites in `DEDICATED_CI_ONLY_SUITES` are excluded from every local child through repeated `--path-ignore-patterns` occurrences, running only in the dedicated `ts-wall-clock-budgets` CI job",
       "three contention-sensitive live-tree reader suites in `PARALLEL_ISOLATED_SUITES` (`tests/checks/forbidden-literals.test.ts`, `tests/checks/privacy-release.test.ts` and `tests/checks/namespace-gate-binding.test.ts`)",
       "excluded from the main and non-final children through repeated `--path-ignore-patterns`",
       "dedicated serial `bun test --max-concurrency=1` child with the timing flags and no `--parallel` after the main child and before the final wall-clock child, never removed, skipped or filtered",
@@ -13391,7 +13452,7 @@ const GH639_ROWS: readonly Gh350Row[] = [
     page: "doc/spec/nonfunctional.md",
     required: [
       "wrapper `scripts/gate/battery-durations.ts run` runs its main `bun test` child with default `--parallel=2` (`DEFAULT_TEST_PARALLEL_WORKERS = 2`, a caller `--parallel` or `--parallel=<n>` replacing the default once)",
-      "final serial wall-clock child stays exactly `bun test --max-concurrency=1` over the three `WALL_CLOCK_BUDGET_SUITES` with timing flags and no `--parallel`",
+      "final serial wall-clock child stays exactly `bun test --max-concurrency=1` over the `WALL_CLOCK_BUDGET_SUITES` (`tests/conformance/dispatch/dispatch-parity-battery.test.ts`) with timing flags and no `--parallel`, and the two transferred latency suites in `DEDICATED_CI_ONLY_SUITES` are excluded from every local child through repeated `--path-ignore-patterns` occurrences, filtered out of `run-affected` and run only in the dedicated `ts-wall-clock-budgets` CI job",
       "three contention-sensitive live-tree reader suites in `PARALLEL_ISOLATED_SUITES` (`tests/checks/forbidden-literals.test.ts`, `tests/checks/privacy-release.test.ts`, `tests/checks/namespace-gate-binding.test.ts`)",
       "excluded from the main child through repeated `--path-ignore-patterns`, existence-checked and run in a dedicated serial `bun test --max-concurrency=1` child with timing flags and no `--parallel` after the main child and before the final child",
       "explicit-target invocation runs only the requested targets and only declared isolated suites among them, injecting no unrelated isolated suites",
@@ -13411,7 +13472,7 @@ const GH639_ROWS: readonly Gh350Row[] = [
     page: "doc/guides/change-lifecycle.md",
     required: [
       "quality-gates `pnpm test` step reaches the battery wrapper default `--parallel=2` (`DEFAULT_TEST_PARALLEL_WORKERS = 2`) with no caller flags through the unchanged `package.json` `scripts.test` and twenty-one-step `scripts.check` chain",
-      "final serial wall-clock child stays `bun test --max-concurrency=1` over the three `WALL_CLOCK_BUDGET_SUITES` with timing flags and no `--parallel`",
+      "final serial wall-clock child stays `bun test --max-concurrency=1` over the `WALL_CLOCK_BUDGET_SUITES` (`tests/conformance/dispatch/dispatch-parity-battery.test.ts`) with timing flags and no `--parallel`, the two transferred latency suites in `DEDICATED_CI_ONLY_SUITES` are excluded from every local child through repeated `--path-ignore-patterns` occurrences, filtered out of `run-affected` and run only in the dedicated `ts-wall-clock-budgets` CI job, so `ts-test`/`pnpm test` does not run them",
       "three contention-sensitive live-tree reader suites in `PARALLEL_ISOLATED_SUITES` (`tests/checks/forbidden-literals.test.ts`, `tests/checks/privacy-release.test.ts`, `tests/checks/namespace-gate-binding.test.ts`)",
       "run in a dedicated serial `--max-concurrency=1` child after the main child and before the final child, excluded from the main child via repeated `--path-ignore-patterns` and existence-checked, never removed or skipped",
       "explicit-target invocation runs only requested targets and only declared isolated suites among them, with no unrelated isolated suites injected",
@@ -13435,7 +13496,7 @@ const GH639_ROWS: readonly Gh350Row[] = [
       "`PARALLEL_ISOLATED_SUITES` (`tests/checks/forbidden-literals.test.ts`, `tests/checks/privacy-release.test.ts` and `tests/checks/namespace-gate-binding.test.ts`)",
       "excluded from the main and non-final children through repeated `--path-ignore-patterns`, verified through the injectable existence check, and run in a dedicated serial `bun test --max-concurrency=1` child with the timing flags and no `--parallel` after the main child and before the final wall-clock child, never removed or skipped",
       "explicit-target invocation runs only the requested targets and only declared isolated suites among them, injecting no unrelated isolated suites",
-      "final serial wall-clock child stays exactly `bun test --max-concurrency=1` over the three `WALL_CLOCK_BUDGET_SUITES` with the timing flags and no `--parallel`",
+      "final serial wall-clock child stays exactly `bun test --max-concurrency=1` over the `WALL_CLOCK_BUDGET_SUITES` (`tests/conformance/dispatch/dispatch-parity-battery.test.ts`) with the timing flags and no `--parallel`, the two transferred latency suites in `DEDICATED_CI_ONLY_SUITES` are excluded from every local child through repeated `--path-ignore-patterns` occurrences, filtered out of `run-affected` and run only in the dedicated `ts-wall-clock-budgets` CI job",
       "refuses `--changed`, `--shard`, `--filter`, `--passWithNoTests`, `--bail` and the wrapper-owned timing flags before spawning any child",
       "full suite breadth, the timing report, `--update-timings`, truncation, the budget target and affected selection stay unchanged",
       "Duplicate test registration under parallel workers is removed by moving shared helpers from `*.test` modules into non-test `*-support.ts` modules without dropping any test or assertion, never with `--no-isolate` or runtime filtering.",
@@ -13452,7 +13513,7 @@ const GH639_ROWS: readonly Gh350Row[] = [
     page: "doc/planning/oss-tooling/cli-command-registry.md",
     required: [
       "aggregate test step through `pnpm test` reaches the battery wrapper default `--parallel=2` (`DEFAULT_TEST_PARALLEL_WORKERS = 2`, a caller `--parallel` or `--parallel=<n>` replacing the default once)",
-      "final serial wall-clock child stays `bun test --max-concurrency=1` over the three `WALL_CLOCK_BUDGET_SUITES` with timing flags and no `--parallel`",
+      "final serial wall-clock child stays `bun test --max-concurrency=1` over the `WALL_CLOCK_BUDGET_SUITES` (`tests/conformance/dispatch/dispatch-parity-battery.test.ts`) with timing flags and no `--parallel`, the two transferred latency suites in `DEDICATED_CI_ONLY_SUITES` are excluded from every local child via repeated `--path-ignore-patterns`, filtered out of `run-affected` and run only in the dedicated required non-advisory `ubuntu-latest` CI job `ts-wall-clock-budgets` (display name `TS wall-clock latency budgets`; repository CI job set is twenty-six jobs: nineteen TypeScript jobs and seven bash jobs), so `ts-test`/`pnpm test` does not run them",
       "three contention-sensitive live-tree reader suites in `PARALLEL_ISOLATED_SUITES` (`tests/checks/forbidden-literals.test.ts`, `tests/checks/privacy-release.test.ts`, `tests/checks/namespace-gate-binding.test.ts`)",
       "run in a dedicated serial `--max-concurrency=1` child after the main child, excluded from the main child via repeated `--path-ignore-patterns` and existence-checked, never removed or skipped",
       "explicit-target invocation runs only requested targets and only declared isolated suites among them, with no unrelated isolated suites injected",
@@ -13477,15 +13538,15 @@ const GH639_FRONT_MATTER: readonly {
 }[] = [
   {
     page: "doc/spec/features/feature-verify-gates.md",
-    lastUpdated: "2026-12-21",
+    lastUpdated: "2026-12-24",
     relatedDecisions: false,
   },
   {
     page: "doc/spec/features/feature-quality-gates-and-pr.md",
-    lastUpdated: "2026-12-21",
+    lastUpdated: "2026-12-24",
     relatedDecisions: true,
   },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-21", relatedDecisions: false },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-24", relatedDecisions: false },
   { page: "doc/guides/change-lifecycle.md", relatedDecisions: false },
 ];
 
@@ -13628,10 +13689,10 @@ describe("GH-639 TC-06 the six pages state the parallel battery default, serial 
     const failures: string[] = [];
     const staleDate = (target: string): string | undefined =>
       target === page
-        ? original.replace("last_updated: 2026-12-21", "last_updated: 2026-12-20")
+        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-20")
         : pageText(target);
     if (
-      !gh639FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-21")
+      !gh639FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-24")
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -13656,12 +13717,12 @@ describe("GH-639 TC-06 the six pages state the parallel battery default, serial 
     expect(failures).toEqual([]);
   });
 
-  test("TDR-0098 citations stay preserved and the read-only peak-pausing front matter is untouched", () => {
+  test("TDR-0098 citations stay preserved and the peak-pausing front matter carries the GH-661 reconciliation", () => {
     for (const page of GH639_TDR0098_PAGES) {
       expect(read(page), page).toContain(GH639_TDR0098);
     }
     const peak = gh615FrontMatterOf(read("doc/spec/features/feature-peak-pausing.md"));
-    expect(String(peak?.last_updated)).toBe("2026-12-19");
+    expect(String(peak?.last_updated)).toBe("2026-12-24");
   });
 
   test("no new typed verify config key is added and feature-config-layer.md is unchanged", () => {
@@ -15394,7 +15455,7 @@ const GH662_ROWS: readonly Gh662Row[] = [
       "It preserves the failure diagnostics (`packages/<pkg>: attw --pack --profile esm-only failed (exit <status>): <detail excerpt>`) and fails closed naming the package when `dist/` is missing or the package cannot be copied to scratch (a malformed package)",
       "Cleanup removes only the call's own scratch directory in a `finally` block on success or failure, leaving sibling scratch directories and live package paths untouched",
       "publint and `attw --pack` pass against a private per-call scratch copy of the built `dist`",
-      "Eighteen additive `ts-*` jobs run beside the seven bash jobs as binding gates, twenty-five CI jobs in total:",
+      "Nineteen additive `ts-*` jobs run beside the seven bash jobs as binding gates, twenty-six CI jobs in total:",
     ],
     stale: ["eighteen-step aggregate check", "chains eighteen steps", "one eighteen-step"],
   },
@@ -15403,9 +15464,10 @@ const GH662_ROWS: readonly Gh662Row[] = [
 const GH662_FRONT_MATTER: readonly {
   readonly page: string;
   readonly distribution: string;
+  readonly lastUpdated: string;
 }[] = [
-  { page: GH662_PLUGIN_SPEC, distribution: "internal" },
-  { page: GH662_MONOREPO_SPEC, distribution: "internal" },
+  { page: GH662_PLUGIN_SPEC, distribution: "internal", lastUpdated: "2026-12-23" },
+  { page: GH662_MONOREPO_SPEC, distribution: "internal", lastUpdated: "2026-12-24" },
 ];
 
 const gh662DocText = (text: string): string => flatDocText(text);
@@ -15458,8 +15520,8 @@ export const gh662FrontMatterViolations = (
       failures.push(`${row.page}: front matter is missing or does not parse`);
       continue;
     }
-    if (String(parsed.last_updated) !== "2026-12-23") {
-      failures.push(`${row.page}: last_updated is not 2026-12-23`);
+    if (String(parsed.last_updated) !== row.lastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${row.lastUpdated}`);
     }
     const links = (parsed.links ?? {}) as Record<string, unknown>;
     const relatedChanges = Array.isArray(links.related_changes)
@@ -15523,12 +15585,12 @@ describe("GH-662 TC-08 the reconciled plugin and monorepo specs state scratch is
       const original = pageText(row.page) ?? "";
       const staleDate = (target: string): string | undefined =>
         target === row.page
-          ? original.replace("last_updated: 2026-12-23", "last_updated: 2026-12-22")
+          ? original.replace(`last_updated: ${row.lastUpdated}`, "last_updated: 2026-12-22")
           : pageText(target);
       if (
         !gh662FrontMatterViolations(staleDate)
           .join("\n")
-          .includes(`${row.page}: last_updated is not 2026-12-23`)
+          .includes(`${row.page}: last_updated is not ${row.lastUpdated}`)
       ) {
         failures.push(`${row.page}: a stale last_updated was not detected`);
       }
@@ -15555,6 +15617,338 @@ describe("GH-662 TC-08 the reconciled plugin and monorepo specs state scratch is
       ) {
         failures.push(`${row.page}: an altered ados_distribution was not detected`);
       }
+    }
+    expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * GH-661 TC-08 — the eight goal.docs pages state the delivered branch (a)
+ * outcome (dedicated CI job `ts-wall-clock-budgets` with display name
+ * `TS wall-clock latency budgets`, twenty-six-job set with nineteen TypeScript
+ * and seven bash jobs, `DEDICATED_CI_ONLY_SUITES` exclusion from every local
+ * child and the final serial child spawning only `WALL_CLOCK_BUDGET_SUITES`),
+ * preserved budgets/samples/timeouts and kept local coverage, TDR-0098's
+ * unchanged role and why, and the release/rollback boundary; front matter is
+ * reconciled with GH-661; the evidence record records the TDR-0098 role and
+ * branch (a); and the five-package minor changeset exists with testkit absent,
+ * a non-empty body and the rollback plan.
+ */
+const GH661_DOC_PAGES = [
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-peak-pausing.md",
+  "doc/spec/nonfunctional.md",
+  "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
+  ".ai/rules/testing-strategy.md",
+  "doc/guides/change-lifecycle.md",
+  "doc/planning/oss-tooling/cli-command-registry.md",
+] as const;
+
+const GH661_TDR = "doc/decisions/TDR-0098-serial-wall-clock-budget-section-and-test-timeouts.md";
+const GH661_EVIDENCE =
+  "doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/wall-clock-ci-evidence.md";
+const GH661_CHANGESET = ".changeset/gh-661-required-ci-wall-clock-budgets-minor.md";
+
+const GH661_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH661_REQUIRED_PHRASES: readonly string[] = [
+  "GH-661",
+  "ts-wall-clock-budgets",
+  "TS wall-clock latency budgets",
+  "twenty-six jobs",
+  "nineteen TypeScript jobs",
+  "seven bash jobs",
+  "non-advisory",
+  "ubuntu-latest",
+  "DEDICATED_CI_ONLY_SUITES",
+  "WALL_CLOCK_BUDGET_SUITES",
+  "excluded from every local child",
+  "final serial child spawns only WALL_CLOCK_BUDGET_SUITES",
+  "ts-test/pnpm test",
+  "TC-DAEMON-121 cancellation 250 ms and stop 1 000 ms over five samples under a 60 000 ms timeout",
+  "TC-PROJ-037 p95 500 ms text/json, 4 000 ms 200-entry and 10 ms maintenance over ten samples under a 120 000 ms timeout",
+  "dispatch parity (TC-PARITY-001..005 with their two 60 000 ms timeouts and 30 000 ms guards), TC-WATCHDOG-060 (30 000 ms guards) and deterministic daemon cancellation and durable release semantics remain in the local battery",
+  "TDR-0098's role is unchanged (GH-661): its text stays as recorded, its timeout policy and two-phase serial-section mechanics remain authoritative for the kept local dispatch-parity suite and the per-test timeout policy, and the transferred membership of the two latency suites belongs to the dedicated ts-wall-clock-budgets CI job; amending or superseding TDR-0098 is a separate owner-accepted decision act outside this change",
+  "released on the next main-tools build with no feature flag, migration, schema, state or published-content change",
+  "rolling back reverts the change commits",
+  "restoring prior wiring while keeping local coverage",
+] as const;
+
+const GH661_STALE_PHRASES: readonly string[] = [
+  "twenty-five jobs",
+  "eighteen TypeScript jobs",
+  "eighteen additive `ts-*` jobs",
+  "the three declared suites are",
+  "over the three `WALL_CLOCK_BUDGET_SUITES`",
+] as const;
+
+type Gh661DocRow = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH661_DOC_ROWS: readonly Gh661DocRow[] = GH661_DOC_PAGES.map((page) => ({
+  page,
+  required: GH661_REQUIRED_PHRASES,
+}));
+
+const GH661_FRONT_MATTER: readonly {
+  readonly page: string;
+  readonly lastUpdated?: string;
+}[] = [
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    lastUpdated: "2026-12-24",
+  },
+  { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-24" },
+  { page: "doc/spec/features/feature-peak-pausing.md", lastUpdated: "2026-12-24" },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-24" },
+  {
+    page: "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
+    lastUpdated: "2026-12-24",
+  },
+  { page: "doc/guides/change-lifecycle.md" },
+];
+
+const gh661DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+export const gh661DocViolations = (
+  rows: readonly Gh661DocRow[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH661_DOC_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-661 page set is not the declared eight");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh661DocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(gh661DocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of GH661_STALE_PHRASES) {
+      if (normalized.includes(gh661DocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh661FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH661_FRONT_MATTER) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (row.lastUpdated !== undefined && String(parsed.last_updated) !== row.lastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${row.lastUpdated}`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-661")) {
+      failures.push(`${row.page}: related_changes does not include GH-661`);
+    }
+  }
+  return failures;
+};
+
+export const gh661ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH661_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/u.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseYaml(match[1] ?? "") as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH661_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH661_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  const body = gh661DocText(match[2] ?? "");
+  if (body.trim().length === 0) failures.push("the changeset body is empty");
+  for (const phrase of [
+    "next `main-tools` build with no feature flag, migration, schema, state or published-content change",
+    "Rollback reverts the change commits",
+    "restoring prior wiring while keeping local coverage",
+  ]) {
+    if (!body.includes(gh661DocText(phrase))) {
+      failures.push(`the changeset body is missing: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+export const gh661EvidenceViolations = (evidence: string): string[] => {
+  const failures: string[] = [];
+  const normalized = gh661DocText(evidence);
+  if (!evidence.includes("Branch decision: (a) Transfer")) {
+    failures.push("wall-clock-ci-evidence.md: branch decision is not (a) Transfer");
+  }
+  if (!evidence.includes("Transfer decision: (a) transfer applied")) {
+    failures.push("wall-clock-ci-evidence.md: transfer decision is not applied");
+  }
+  for (const phrase of [
+    "TDR-0098 remains unchanged",
+    "status Proposed, with the three declared suites for GH-615",
+    "its timeout policy and two-phase serial-section mechanics remain authoritative for the kept local dispatch-parity suite and the per-test timeout policy",
+    "amending or superseding TDR-0098 is a separate owner-accepted decision act outside this change",
+  ]) {
+    if (!normalized.includes(gh661DocText(phrase))) {
+      failures.push(`wall-clock-ci-evidence.md: missing TDR-0098 role phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-661 TC-08 the reconciled docs, pins and changeset state the delivered branch (a) transfer and release boundary", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("all eight pages state the delivered branch outcome, preserved coverage, TDR-0098 unchanged role and release/rollback", () => {
+    expect(GH661_DOC_PAGES.length).toBe(8);
+    expect(gh661DocViolations(GH661_DOC_ROWS, pageText)).toEqual([]);
+    expect(gh661FrontMatterViolations(pageText)).toEqual([]);
+  });
+
+  test("the page set, every required phrase and every stale phrase fail by name", () => {
+    expect(gh661DocViolations(GH661_DOC_ROWS.slice(0, 7), pageText).join("\n")).toContain(
+      "GH-661 page set is not the declared eight",
+    );
+    const failures: string[] = [];
+    for (const row of GH661_DOC_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const mutated = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original.replace(/`/gu, ""), phrase) : pageText(page);
+        const found = gh661DocViolations(GH661_DOC_ROWS, mutated).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of GH661_STALE_PHRASES) {
+        const mutated = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh661DocViolations(GH661_DOC_ROWS, mutated).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the five-package minor changeset, evidence record and TDR-0098 role hold", () => {
+    const changeset = existsSync(join(ROOT, GH661_CHANGESET)) ? read(GH661_CHANGESET) : undefined;
+    expect(gh661ChangesetViolations(changeset)).toEqual([]);
+    expect(gh661EvidenceViolations(read(GH661_EVIDENCE))).toEqual([]);
+    const tdr = read(GH661_TDR);
+    expect(tdr).toContain("status: Proposed");
+    expect(tdr).toContain(
+      "The declared list holds daemon-foreground-stop-latency, projects-performance and dispatch-parity-battery",
+    );
+  });
+
+  test("changeset and front matter mutation controls fail by name", () => {
+    const changeset = read(GH661_CHANGESET);
+    const failures: string[] = [];
+    const expectFailure = (text: string | undefined, needle: string, label: string): void => {
+      if (!gh661ChangesetViolations(text).join("\n").includes(needle)) failures.push(label);
+    };
+    expectFailure(undefined, `missing changeset: ${GH661_CHANGESET}`, "missing changeset");
+    expectFailure(
+      changeset.replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      "does not place @delivery-os/mcp at minor",
+      "a patch bump",
+    );
+    expectFailure(
+      changeset.replace(
+        '"@delivery-os/opencode": minor',
+        '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+      ),
+      "does not name exactly the five fixed-group packages",
+      "a testkit entry",
+    );
+    expectFailure(
+      changeset.replace(
+        '"@delivery-os/opencode": minor',
+        '"@delivery-os/opencode": minor\n"@delivery-os/extra": minor',
+      ),
+      "does not name exactly the five fixed-group packages",
+      "a sixth package",
+    );
+    const frontMatter = changeset.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/u);
+    expectFailure(
+      `---\n${frontMatter?.[1] ?? ""}\n---\n`,
+      "the changeset body is empty",
+      "empty body",
+    );
+    expectFailure(
+      changeset.replace("next `main-tools` build", "an unspecified build"),
+      "the changeset body is missing: next `main-tools` build",
+      "missing release wording",
+    );
+
+    const page = "doc/spec/features/feature-quality-gates-and-pr.md";
+    const original = pageText(page) ?? "";
+    const staleDate = (target: string): string | undefined =>
+      target === page
+        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
+        : pageText(target);
+    if (
+      !gh661FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-24")
+    ) {
+      failures.push("a stale last_updated was not detected");
+    }
+    const missingChange = (target: string): string | undefined =>
+      target === page ? original.split("GH-661").join("GH-000") : pageText(target);
+    if (
+      !gh661FrontMatterViolations(missingChange)
+        .join("\n")
+        .includes("related_changes does not include GH-661")
+    ) {
+      failures.push("a missing GH-661 related_changes entry was not detected");
     }
     expect(failures).toEqual([]);
   });
