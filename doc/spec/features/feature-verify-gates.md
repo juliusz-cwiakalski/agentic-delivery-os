@@ -402,6 +402,18 @@ Existing report, diagnostics, verdict and reason fields, `gate.outcome` keys,
 and an admission refusal appends no `gate.outcome`, diagnostics checkpoint or
 run record.
 
+Every quality-gates refusal summary — admission and post-run/execution-evidence,
+local-suite, slot store or wait, run and head-read — is scrubbed through the
+runtime diagnostics redactor (registered secrets, checkout and cwd, host root
+and home) and bounded before emission, so neither JSON nor human output carries
+an absolute host root, registered secret value or raw error path; when no
+redactor is supplied, raw thrown error text is omitted in favour of a bounded
+fact-kind phrase such as `the aggregate quality-gates execution evidence read
+failed: unavailable`. The existing `verify.gates.unavailable` code, verdicts,
+bounds and zero-counter behavior stay unchanged, and the AC-11 post-run fixture
+seeds a host path in its thrown vault error and asserts that path never appears
+in `error.summary` in JSON or human output.
+
 The workflow fold's `gatesGreen` fact accepts the lifecycle identity beside
 `delivery.merge.gates.v1`, so `workflow next` completes `gates` over this
 outcome. The two identities stay distinct: the merge transaction still requires

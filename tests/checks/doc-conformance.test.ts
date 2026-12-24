@@ -14022,6 +14022,11 @@ const GH657_REQUIRED = [
   "when no redactor is supplied, raw thrown error text is omitted in favour of a bounded fact-kind phrase",
   "tests/acceptance/gh-657-quality-gates-admission.acceptance.test.ts",
   "security acceptance carrier",
+  "Every quality-gates refusal summary — admission and post-run/execution-evidence, local-suite, slot store or wait, run and head-read",
+  "scrubbed through the runtime diagnostics redactor (registered secrets, checkout and cwd, host root and home)",
+  "the aggregate quality-gates execution evidence read failed: unavailable",
+  "AC-11 post-run fixture seeds a host path in its thrown vault error",
+  "asserts that path never appears in error.summary in JSON or human output",
 ] as const;
 
 const GH657_FRONT_MATTER: readonly {
