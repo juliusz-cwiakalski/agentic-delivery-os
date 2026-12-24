@@ -1,0 +1,55 @@
+# GH-661 readiness round 1 (pre-code-reader) — recorded through
+# `jaiship review finding add-batch GH-661 --round 1 --reader pre-code-reader --from-file <this file>`.
+# One entry per root cause. Evidence for every clause is in readiness-iter-1.md.
+findings:
+  - category: contract
+    materiality: material
+    path: doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/chg-GH-661-contract.yaml
+    line: 333
+    cites: [VFACT-14, DEC-06, PH-04-S03, AC-07, PROOF-07]
+    ticket: GH-661
+    summary: "decision_capture: PH-04-S03 adds .changeset/gh-661-required-ci-wall-clock-budgets-minor.md, and .jaiship/config.yaml:247-248 maps .changeset/** to irreversible, but flags.active (contract:333, event 8) is only environment-bound, contract, thin-coverage; irreversible is in CONTRACT_OWNER_FLAGS (packages/core/src/contracts/contract.ts:142), so the aggregate surface-map check (scripts/checks/surface-map.ts:188-226, step surface-map of pnpm check) reports change.map.protected for the changeset and exits 1 at PH-04-S03 ts-aggregate, and the owner gate is unmet; the ticket's risk-surfaces sentence 'No ... irreversible release file is touched' is false for the surface map. Fix: owner confirms irreversible via contract classify GH-661 --confirm irreversible --role owner (with the changeset path / --paths) so flags.active carries irreversible, and reconcile the contract flag-disposition note and ticket risk-surface wording."
+  - category: contract
+    materiality: material
+    path: tests/structure/ci-topology-pin.test.ts
+    line: 114
+    cites: [VFACT-09, AC-03, AC-07, PROOF-03, PH-02-S02, PH-04-S02]
+    ticket: GH-661
+    summary: "plan_code_area_coverage: two existing required suites hardcode the 25-job literal and are in no phase path, no impactAnswer and no cited command: tests/structure/ci-topology-pin.test.ts:114 asserts Object.keys(document.jobs).toHaveLength(25) and :118 parses the pinned checkNames (workflow-topology.json:51, length 13) exactly, and tests/structure/store-conformance-ci.test.ts:157 asserts Object.keys(workflow.jobs).toHaveLength(25); adding ts-wall-clock-budgets makes both red, PH-02/PH-03 cite only tests/checks and tests/gate commands so they stay green, and PH-04-S03 ts-aggregate (pnpm test) fails on both; AC-07 and PROOF-07 also forbid editing tests under tests/structure ('tests under tests/checks/ and tests/gate/'). Fix: add tests/structure/ci-topology-pin.test.ts and tests/structure/store-conformance-ci.test.ts (and the workflow-topology.json checkNames update if a new top-level describe/test is added to ci-checks.test.ts) to PH-02 paths, AC-07, PROOF-07 and the scope; widen the ticket scope note or record the exception."
+  - category: fact
+    materiality: material
+    path: doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/chg-GH-661-contract.yaml
+    line: 59
+    cites: [VFACT-03, VFACT-08, AC-03, DEC-05]
+    ticket: GH-661
+    summary: "fact: VFACT-03 states 'no CI job runs these latency predicates', but package.json scripts.test is 'bun run scripts/gate/battery-durations.ts run', runBattery always spawns the final child over WALL_CLOCK_BUDGET_SUITES (scripts/gate/battery-durations.ts:865-875, no CI env branch), and .github/workflows/ci.yml:367 ts-test runs pnpm test; so CI ts-test already executes TC-DAEMON-121 and TC-PROJ-037 inside the battery, and PH-03's WALL_CLOCK_BUDGET_SUITES edit also removes them from ts-test while the dedicated job duplicates them until transfer. The contract never records the current ts-test execution or the post-transfer change to ts-test. Fix: correct VFACT-03 and state the current and post-transfer ts-test behavior in AC-03/AC-06, DEC-05 and the evidence record."
+  - category: contract
+    materiality: material
+    path: doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/chg-GH-661-contract.yaml
+    line: 231
+    cites: [AC-04, PROOF-04, PH-03-S01, VFACT-02]
+    ticket: GH-661
+    summary: "plan_coverage: PH-03-S01 requires running ts-wall-clock-budgets on ubuntu-latest at the evaluated SHA at least twice and recording linked run IDs/SHAs during delivery, but the fixed branch is ci/GH-661/required-ci-wall-clock-budgets (pm-notes:3, VFACT-02) while ci.yml:10-14 triggers push only on [main, main-tools, feat/**, fix/**] and pull_request only, declares no workflow_dispatch, and tests/checks/ci-wiring.test.ts:137 pins those push branch lists; the default PH-03 executor is @coder, whose CLI families exclude push (and @pm owns jaiship push only at phase 11), and pr_creation opens the PR at phase 11 after PH-03/PH-04, so no declared step can produce the required CI runs before PH-04 and PROOF-04 (requiredForMerge true). Fix: declare a feasible CI-evidence mechanism in the plan (e.g. the PM pushes and opens an early draft PR at PH-03, or a deliberate trigger/temporary evidence-ref change with the pin and additions-only consequences recorded) and assign it to a role with push/PR permission."
+  - category: contract
+    materiality: material
+    path: doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/chg-GH-661-contract.yaml
+    line: 51
+    cites: [AC-03, AC-04, AC-06, PROOF-03, PROOF-04, PROOF-06, PH-03-S02, AC-05]
+    ticket: GH-661
+    summary: "cross_artifact_consistency: AC-06(b)/PH-03-S02 allow a no-transfer delivery when evidence is unavailable or fails, keeping WALL_CLOCK_BUDGET_SUITES unchanged, but PROOF-03/AC-03 (requiredForMerge true) require the new ts-wall-clock-budgets job in ci.yml with TS_JOBS/pin updates, PROOF-04/AC-04 (requiredForMerge true) require at least two passing reference CI runs plus one seeded-delay failing run, and AC-05 makes that new expected job's red state block landing; so in branch (b) the job stays required while its own evidence/proof is red or missing, the change cannot satisfy its required proofs or land green, and the no-transfer outcome is undefined for the job and pins. Fix: define branch (b)'s complete deliverables and job posture (e.g. transfer deferred only after passing reference runs while local coverage stays, or revert the job/pins and condition or drop PROOF-03/PROOF-04/AC-03 in that branch), and align AC-03/AC-04/AC-06/PROOF-03/PROOF-04/PROOF-06."
+  - category: contract
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/chg-GH-661-contract.yaml
+    line: 47
+    cites: [AC-02, VFACT-06, PROOF-02]
+    nonMaterialReason: "A wording inaccuracy only; PROOF-02, VFACT-06 and DEC-02 carry the accurate 60 000/30 000 split, and correcting it changes no proof or gate outcome."
+    ticket: GH-661
+    summary: "ac_quality: AC-02 and API-2/DEC-02 wording say dispatch parity cases TC-PARITY-001..005 'with their 60 000 ms guards', but tests/conformance/dispatch/dispatch-parity-battery.test.ts:88-285 declares 30 000 ms on most cases and two 60 000 ms timeouts only (TC-PARITY-003 at :146 and the canary case at :285), as VFACT-06 and PROOF-02 itself record. Fix: align AC-02 to '60 000 ms timeouts and 30 000 ms guards'."
+  - category: design
+    materiality: useful
+    path: tests/checks/doc-conformance.test.ts
+    line: 13355
+    cites: [VFACT-13, AC-08, PROOF-08, PH-04-S02, TDR-0098]
+    nonMaterialReason: "Material only if cmd-docs were filtered so stale pins could survive to ts-aggregate, or if a gate required a dated amendment/superseding record for TDR-0098; cmd-docs runs the whole file and its path is declared, and no gate pins TDR-0098 text."
+    ticket: GH-661
+    summary: "decision_capture: two doc-pin surfaces are not named for reconciliation. (1) tests/checks/doc-conformance.test.ts:13330-13470 (GH-639 TC-06) requires 'over the three WALL_CLOCK_BUDGET_SUITES' on six pages, and PH-04-S02 names only GH-467 and GH-615 pins, though cmd-docs will fail visibly if the transfer changes the count. (2) TDR-0098 (status Proposed, summary records the three declared suites) stays authoritative 'until the replacement proves equivalent timing coverage'; on transfer branch (a) no doc/decisions amendment/superseding record or goal.docs entry is planned, while AC-08/PROOF-08 require docs to state TDR-0098's authority. Fix: name the GH-639 pins in PH-04-S02 and decide whether branch (a) updates or supersedes TDR-0098 or records why it stays unchanged."

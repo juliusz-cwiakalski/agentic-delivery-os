@@ -423,14 +423,17 @@ describe("TC-DECL-008 self-selection covers changed test files and fixtures stay
         write: () => undefined,
         writeDiagnostic: () => undefined,
       });
-      expect(calls.length).toBe(3);
+      expect(calls.length).toBe(2);
       const stepTwo = calls[1] ?? [];
       expect(stepTwo).toContain("tests/behaviour/example-a.test.ts");
       expect(stepTwo).not.toContain("--changed");
-      const final = calls[2] ?? [];
-      expect(final).toContain("--max-concurrency=1");
-      expect(final).toContain("tests/behaviour/daemon-foreground-stop-latency.test.ts");
-      expect(final).toContain("tests/behaviour/projects-performance.test.ts");
+      expect(
+        calls.some(
+          (call) =>
+            call.includes("tests/behaviour/daemon-foreground-stop-latency.test.ts") ||
+            call.includes("tests/behaviour/projects-performance.test.ts"),
+        ),
+      ).toBe(false);
       expect(outcome.exitCode).toBe(0);
       expect(outcome.remainder).toContain("tests/behaviour/example-a.test.ts");
     } finally {
@@ -479,8 +482,10 @@ describe("TC-DECL-008 self-selection covers changed test files and fixtures stay
       expect(invocations[1]).toContain("tests/checks/namespace-gate-binding.test.ts");
       expect(invocations[2]).toContain("--max-concurrency=1");
       expect(invocations[2]).not.toContain("--parallel");
-      expect(invocations[2]).toContain("tests/behaviour/daemon-foreground-stop-latency.test.ts");
-      expect(invocations[2]).toContain("tests/behaviour/projects-performance.test.ts");
+      expect(invocations[2]).not.toContain(
+        "tests/behaviour/daemon-foreground-stop-latency.test.ts",
+      );
+      expect(invocations[2]).not.toContain("tests/behaviour/projects-performance.test.ts");
       expect(invocations[2]).toContain(
         "tests/conformance/dispatch/dispatch-parity-battery.test.ts",
       );
