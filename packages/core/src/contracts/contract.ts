@@ -216,6 +216,13 @@ export type ContractEdit = (typeof CONTRACT_EDIT_VALUES)[number];
 /** A command's declared origin (F-6). */
 export const CONTRACT_COMMAND_ORIGINS = ["tracker", "author", "tool"] as const;
 
+/**
+ * The upper bound of a contract command's optional timeoutMs (GH-669): the
+ * declaration is a positive integer in 1..600000 ms and absent leaves the
+ * command-policy default of 120000 ms.
+ */
+export const CONTRACT_COMMAND_TIMEOUT_MS_MAX = 600_000 as const;
+
 /** One declared command origin. */
 export type ContractCommandOrigin = (typeof CONTRACT_COMMAND_ORIGINS)[number];
 
@@ -264,6 +271,8 @@ export type ContractCommandSpec = {
   readonly origin: ContractCommandOrigin;
   /** The CI job the command mirrors, by its name in the CI configuration (GH-438 API-5). */
   readonly mirrors?: string;
+  /** Optional bounded command timeout in milliseconds (1..600000, GH-669). */
+  readonly timeoutMs?: number;
 };
 
 /** A command slot: a definition, a citation of a contract definition, or a repository gate. */
