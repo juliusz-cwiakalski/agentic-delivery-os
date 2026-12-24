@@ -1,0 +1,18 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-672"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-01"
+    done:
+      - "Discovery constants: 25 per page, 40 pages (1000 items)."
+      - "GitHub discovery keeps clamp, since filter, nextPage/truncated."
+      - "Archive faults keep payload.invalid; auth/credential/outage."
+      - "Adapter, CLI-transport, composed CLI and acceptance tests green."
+    deviations:
+      - "Credential-missing failures use kind config to classify."
+    openRisks:
+      - "Live archive retry remains manual non-gating evidence."
+    nextInputs:
+      - "PH-02: reconcile four docs, conformance pins and changeset."
+    evidence: []

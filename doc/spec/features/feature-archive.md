@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-ARCHIVE
 status: Current
 created: 2026-12-21
-last_updated: 2026-12-21
+last_updated: 2026-12-23
 owners: ["engineering"]
 service: delivery-os
-summary: "The landed-change archive tag: archive/<YYYY-MM-DD>/<ref> naming from the UTC landing date with -2/-3 suffixes only on an exact existing tag name, the archive.tag.v1 tag-channel template and tagSubjectMax/tagLineMax 120 caps, the archive.enabled and archive.sign configuration keys, the archive-tag adapter operation with read-back verification, the post-landing archive-tag step before branch deletion with branch-commit secret scanning and owner blockers, the delivery.capsule.event.v5 archive.created event, the archive retry and backfill CLI family, and the archive/** consumer exclusion."
+summary: "The landed-change archive tag: archive/<YYYY-MM-DD>/<ref> naming from the UTC landing date with -2/-3 suffixes only on an exact existing tag name, the archive.tag.v1 tag-channel template and tagSubjectMax/tagLineMax 120 caps, the archive.enabled and archive.sign configuration keys, the archive-tag adapter operation with read-back verification, the post-landing archive-tag step before branch deletion with branch-commit secret scanning and owner blockers, the delivery.capsule.event.v5 archive.created event, the archive retry and backfill CLI family, the bounded 25-requests-per-page, at-most-40-page (1000-item) backfill discovery shape with a truncation flag fitting the GitHub CLI 1 MiB response cap, precise provider.payload.invalid classification, and the archive/** consumer exclusion."
 links:
-  related_changes: ["GH-546"]
+  related_changes: ["GH-546", "GH-672"]
   related_decisions: ["DEC-01", "DEC-03", "DEC-05", "DEC-07", "DEC-08", "DEC-09"]
   contracts:
     - "packages/core/src/contracts/message.ts"
@@ -132,9 +132,18 @@ creation endpoints, and GitLab uses the repository tags API. Jira declares its
 seventh gap for `archive-tag` with reason `provider-unsupported`.
 
 Backfill discovery uses the non-closed `LandedRequestDiscoveryPort` (the
-GitHub and GitLab `listLandedRequestsSince` reads), bounded to 100 requests per
-page and at most 10 pages with a truncation flag. The port adds no closed
-adapter operation and never writes.
+GitHub and GitLab `listLandedRequestsSince` reads), bounded to 25 requests per
+page and at most 40 pages (1000 items) with a truncation flag. The bound fits
+the GitHub CLI transport response cap `GITHUB_CLI_MAX_OUTPUT_BYTES` = 1,048,576
+(1 MiB): the measured closed-pull page sizes at 100 items per page
+(2,331,069 bytes on page 1, 2,688,964 bytes on page 2 and 1,691,282 bytes on
+page 3, about 1.7-2.7 MB) exceed the cap, while the worst measured page scales
+to about 672,241 bytes at 25 per page. GitHub discovery requests
+`GET /repos/{owner}/{name}/pulls?state=closed&sort=updated&direction=desc&per_page=25&page=<n>`,
+clamps any requested page size to 25, filters `merged_at >= since`, returns
+`nextPage` while a full page is below page 40, and reports `truncated=true`
+with no `nextPage` on a full 40th page. The port adds no closed adapter
+operation and never writes.
 
 ## Capsule event
 
@@ -161,6 +170,13 @@ unknown keys are refused on append.
   heads, unparseable refs and entries before the bound. A conflicting target
   refuses without moving tags. Discovery failure fails closed with no tag
   writes.
+
+Archive retry and backfill classify provider discovery and archive-tag faults
+precisely: over-cap transport output or a malformed provider payload is
+`provider.payload.invalid` rather than generic `provider.outage` and writes no
+tag, an HTTP 401/403 stays `provider.auth.rejected`, a missing credential
+stays `config.credential.missing`, an explicit declared outage stays
+`provider.outage`, and no error-table row is added.
 
 ## Consumer exclusion and workflow guard
 

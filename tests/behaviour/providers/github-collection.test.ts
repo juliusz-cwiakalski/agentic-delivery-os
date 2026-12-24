@@ -7,7 +7,11 @@ import { describe, expect, test } from "bun:test";
 import { createEnvironmentCredentialPort } from "../../../packages/adapters/src/credentials/index";
 import { createGitHubClient } from "../../../packages/adapters/src/github/client";
 import { normalizeGithubIssue } from "../../../packages/adapters/src/github/normalize";
-import type { ExternalSystemInstance } from "../../../packages/core/src/contracts/index";
+import {
+  ARCHIVE_BACKFILL_MAX_PAGES,
+  ARCHIVE_BACKFILL_PAGE_SIZE,
+  type ExternalSystemInstance,
+} from "../../../packages/core/src/contracts/index";
 import { fixtureBrand } from "../../fixtures/credentials/cases";
 import {
   arrayField,
@@ -704,5 +708,100 @@ describe("TC-PREFLIGHT-009e the comment read follows the provider's pages to a d
     expect(observation.observation).toBe("observed");
     if (observation.observation !== "observed") return;
     expect(observation.value.comments).toBeUndefined();
+  });
+});
+
+describe("GH-672 bounded landed-request discovery", () => {
+  const SINCE = "2026-12-23T00:00:00.000Z";
+  const closedPullsUrl = (page: number): string =>
+    `${instance.baseUrl}${repoPath}/pulls?state=closed&sort=updated&direction=desc&per_page=25&page=${String(page)}`;
+  const closedPullEntry = (index: number, mergedAt: string): Record<string, unknown> => ({
+    number: 900 + index,
+    state: "closed",
+    merged_at: mergedAt,
+    merged: true,
+    title: `feat(GH-${String(600 + index)}): landed change ${String(index)}`,
+    html_url: `https://github.com/${repository.owner}/${repository.name}/pull/${String(900 + index)}`,
+    head: {
+      ref: `feat/GH-${String(600 + index)}/landed`,
+      label: `${repository.owner}:landed`,
+      sha: "a".repeat(40),
+    },
+    base: { ref: "main-tools", sha: "b".repeat(40) },
+    merge_commit_sha: "c".repeat(40),
+    commits: 1,
+    changed_files: 1,
+  });
+  const fullPage = (): readonly Record<string, unknown>[] =>
+    Array.from({ length: 25 }, (_, index) => closedPullEntry(index + 1, "2026-12-23T10:00:00Z"));
+
+  test("requests closed pulls at 25 per page, clamps a larger perPage and returns nextPage on a full page", async () => {
+    expect(ARCHIVE_BACKFILL_PAGE_SIZE).toBe(25);
+    expect(ARCHIVE_BACKFILL_MAX_PAGES).toBe(40);
+    const transport = createFixtureTransport([{ url: closedPullsUrl(1), body: fullPage() }]);
+    const client = createGitHubClient({ instance, credentials, repository, transport });
+    const page = requireValue(
+      await client.listLandedRequestsSince({ since: SINCE, page: 1, perPage: 100 }),
+      "closed pulls page",
+    );
+    expect(transport.requests).toHaveLength(1);
+    expect(transport.requests[0]?.url).toBe(closedPullsUrl(1));
+    expect(transport.requests[0]?.method).toBe("GET");
+    expect(page.page).toBe(1);
+    expect(page.items).toHaveLength(25);
+    expect(page.nextPage).toBe(2);
+    expect(page.truncated).toBe(false);
+  });
+
+  test("preserves nextPage toward page 40 and truncates a full 40th page", async () => {
+    const transport = createFixtureTransport([
+      { url: closedPullsUrl(39), body: fullPage() },
+      { url: closedPullsUrl(40), body: fullPage() },
+      { url: closedPullsUrl(1), body: fullPage().slice(0, 3) },
+    ]);
+    const client = createGitHubClient({ instance, credentials, repository, transport });
+    const page39 = requireValue(
+      await client.listLandedRequestsSince({ since: SINCE, page: 39, perPage: 25 }),
+      "page 39",
+    );
+    expect(page39.nextPage).toBe(40);
+    expect(page39.truncated).toBe(false);
+
+    const page40 = requireValue(
+      await client.listLandedRequestsSince({ since: SINCE, page: 40, perPage: 25 }),
+      "page 40",
+    );
+    expect(page40.page).toBe(40);
+    expect(page40.truncated).toBe(true);
+    expect(Object.hasOwn(page40, "nextPage")).toBe(false);
+
+    const short = requireValue(
+      await client.listLandedRequestsSince({ since: SINCE, page: 1, perPage: 25 }),
+      "short page",
+    );
+    expect(short.items).toHaveLength(3);
+    expect(short.truncated).toBe(false);
+    expect(Object.hasOwn(short, "nextPage")).toBe(false);
+  });
+
+  test("filters returned entries to merged_at >= since at the exact boundary", async () => {
+    const body = [
+      closedPullEntry(1, "2026-12-22T23:59:59.999Z"),
+      closedPullEntry(2, "2026-12-23T00:00:00.000Z"),
+      closedPullEntry(3, "2026-12-24T12:00:00.000Z"),
+      closedPullEntry(4, "not-a-date"),
+    ];
+    const transport = createFixtureTransport([{ url: closedPullsUrl(1), body }]);
+    const client = createGitHubClient({ instance, credentials, repository, transport });
+    const page = requireValue(
+      await client.listLandedRequestsSince({ since: SINCE, page: 1, perPage: 25 }),
+      "merged_at filter",
+    );
+    expect(page.items.map((item) => item.mergedAt)).toEqual([
+      "2026-12-23T00:00:00.000Z",
+      "2026-12-24T12:00:00.000Z",
+    ]);
+    expect(page.truncated).toBe(false);
+    expect(Object.hasOwn(page, "nextPage")).toBe(false);
   });
 });

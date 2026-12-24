@@ -8,11 +8,11 @@
 import {
   ARCHIVE_BACKFILL_MAX_PAGES,
   ARCHIVE_BACKFILL_PAGE_SIZE,
+  type ArchiveTagInput,
+  type ArchiveTagResult,
   CLOSEOUT_MAX_DEPENDENTS,
   CLOSEOUT_MILESTONE_PAGE_SIZE,
   CLOSEOUT_OPERATION_TIMEOUT_MS,
-  type ArchiveTagInput,
-  type ArchiveTagResult,
   type CloseoutReadObservation,
   type CloseoutReverseDependentObservation,
   type CredentialFailureProjection,
@@ -20,13 +20,13 @@ import {
   type DeliveryRequest,
   type DeliveryStateAlias,
   type ExternalSystemInstance,
+  type LandedRequestDiscoveryQuery,
+  type LandedRequestPage,
   MERGE_EVIDENCE_ATTEMPT_LIMIT,
   MERGE_EVIDENCE_ATTEMPTS_LIST_READS,
   MERGE_EVIDENCE_JOBS_READS,
   MERGE_EVIDENCE_WORKFLOW_REQUEST_BUDGET,
   MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT,
-  type LandedRequestDiscoveryQuery,
-  type LandedRequestPage,
   type MergeDeliveryRequestInput,
   type MergeDeliveryRequestOutcome,
   type MergeWorkflowRunAttempt,
@@ -856,6 +856,8 @@ export const createGitHubClient = (options: GithubClientOptions): GithubClient =
         `GitHub discovery since is not a valid timestamp: ${query.since}`,
       );
     }
+    // Clamp to the bounded discovery page size (25) so each closed-pull page
+    // stays below the GitHub CLI transport's 1 MiB response cap (GH-672).
     const perPage = Math.min(Math.max(1, Math.trunc(query.perPage)), ARCHIVE_BACKFILL_PAGE_SIZE);
     const page = Math.max(1, Math.trunc(query.page));
     const response = await get(

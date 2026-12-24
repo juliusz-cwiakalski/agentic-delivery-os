@@ -27,6 +27,7 @@ import {
   productTreeIdentity,
   toolchainIdentity,
 } from "@delivery-os/core";
+import { GITHUB_CLI_MAX_OUTPUT_BYTES } from "../../packages/adapters/src/github/cli-transport";
 import { MERGE_COMPOSITION_EMITTABLE_CODES } from "../../packages/cli/src/production";
 import { projectExitCode } from "../../packages/cli/src/projection";
 import {
@@ -44,10 +45,10 @@ import {
   MERGE_LANDING_DECISION_SCHEMA,
   MERGE_MAX_HUMAN_BYTES,
   MERGE_TRANSACTION_SCHEMA,
-  STATE_CHANGE_SHARD_KINDS,
-  STATE_ROUTED_KIND_COUNT,
   QUEUE_PARK_RECORD_KIND,
   type QueueParkRecord,
+  STATE_CHANGE_SHARD_KINDS,
+  STATE_ROUTED_KIND_COUNT,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
 import { createParkRecord, evaluateParkRecord } from "../../packages/core/src/domain/index";
@@ -64,6 +65,7 @@ import {
 import { verificationRecord } from "../fixtures/merge/harness";
 import {
   createMergeProductionHarness,
+  MERGE_PROD_BASE,
   MERGE_PROD_BRANCH,
   MERGE_PROD_OWNER,
   MERGE_PROD_REF,
@@ -3823,4 +3825,542 @@ describe("GH-546 TC-15 same-day archive tags suffix only a repeated tag name", (
       guard.restore();
     }
   }, 120_000);
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-672 bounded archive discovery over the real GitHub CLI transport       */
+/* ------------------------------------------------------------------------- */
+
+const GH672_SINCE = "2026-12-23T00:00:00.000Z";
+const GH672_MERGED_AT = "2026-12-23T09:30:00Z";
+const GH672_TAG = "archive/2026-12-23/GH-546";
+const GH672_PULL_BODY =
+  "Realistic landed pull request body content for the GitHub CLI response cap scenario. ".repeat(
+    300,
+  );
+
+const requestedPerPageOf = (url: string): number => {
+  const match = /[?&]per_page=(\d+)(?:&|$)/u.exec(url);
+  return match?.[1] === undefined ? 100 : Number(match[1]);
+};
+const requestedPageOf = (url: string): number => {
+  const match = /[?&]page=(\d+)(?:&|$)/u.exec(url);
+  return match?.[1] === undefined ? 1 : Number(match[1]);
+};
+
+const gh672ClosedPull = (input: {
+  readonly number: number;
+  readonly branch: string;
+  readonly title: string;
+  readonly mergedAt: string;
+  readonly headSha: string;
+  readonly baseSha: string;
+}): Record<string, unknown> => ({
+  number: input.number,
+  state: "closed",
+  merged_at: input.mergedAt,
+  merged: true,
+  title: input.title,
+  body: GH672_PULL_BODY,
+  html_url: `https://github.com/${MERGE_PROD_OWNER}/engine-first-merge/pull/${String(input.number)}`,
+  head: { ref: input.branch, label: `${MERGE_PROD_OWNER}:${input.branch}`, sha: input.headSha },
+  base: {
+    ref: MERGE_PROD_BASE,
+    label: `${MERGE_PROD_OWNER}:${MERGE_PROD_BASE}`,
+    sha: input.baseSha,
+  },
+  merge_commit_sha: "b1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+  commits: 2,
+  changed_files: 3,
+});
+
+const gh672RetryPage = (
+  harness: MergeProductionHarness,
+  baseSha: string,
+  page: number,
+  count: number,
+): readonly Record<string, unknown>[] => {
+  if (page !== 1) return [];
+  const items: Record<string, unknown>[] = [
+    gh672ClosedPull({
+      number: 546,
+      branch: "fix/GH-546/archive-discovery-response-cap",
+      title: "fix(GH-546): archive discovery response cap",
+      mergedAt: GH672_MERGED_AT,
+      headSha: harness.headSha,
+      baseSha,
+    }),
+  ];
+  for (let index = items.length; index < count; index += 1) {
+    items.push(
+      gh672ClosedPull({
+        number: 900 + index,
+        branch: `release/filler-${String(index)}`,
+        title: `chore: filler landing ${String(index)}`,
+        mergedAt: "2026-12-23T08:00:00Z",
+        headSha: harness.headSha,
+        baseSha,
+      }),
+    );
+  }
+  return items;
+};
+
+const gh672BackfillPage = (
+  harness: MergeProductionHarness,
+  baseSha: string,
+  page: number,
+  count: number,
+): readonly Record<string, unknown>[] => {
+  if (page !== 1) return [];
+  const items: Record<string, unknown>[] = [
+    gh672ClosedPull({
+      number: 793,
+      branch: "feat/GH-793/backfill-resolved",
+      title: "feat: resolved entry",
+      mergedAt: "2026-12-23T12:00:00Z",
+      headSha: harness.headSha,
+      baseSha,
+    }),
+    gh672ClosedPull({
+      number: 794,
+      branch: "feat/GH-794/unresolved-head",
+      title: "feat: unresolved head",
+      mergedAt: "2026-12-23T13:00:00Z",
+      headSha: "e".repeat(40),
+      baseSha,
+    }),
+    gh672ClosedPull({
+      number: 704,
+      branch: "release/no-ref",
+      title: "release without tracker ref",
+      mergedAt: "2026-12-23T14:00:00Z",
+      headSha: harness.headSha,
+      baseSha,
+    }),
+    gh672ClosedPull({
+      number: 799,
+      branch: "feat/GH-799/too-old",
+      title: "feat: before since",
+      mergedAt: "2026-12-22T23:59:59Z",
+      headSha: harness.headSha,
+      baseSha,
+    }),
+  ];
+  for (let index = items.length; index < count; index += 1) {
+    items.push(
+      gh672ClosedPull({
+        number: 800 + index,
+        branch: `release/filler-${String(index)}`,
+        title: `chore: filler landing ${String(index)}`,
+        mergedAt: "2026-12-23T15:00:00Z",
+        headSha: harness.headSha,
+        baseSha,
+      }),
+    );
+  }
+  return items;
+};
+
+const gh672OversizedClosedPulls = (): readonly Record<string, unknown>[] =>
+  Array.from({ length: 100 }, (_, index) =>
+    gh672ClosedPull({
+      number: 1000 + index,
+      branch: `release/filler-${String(index)}`,
+      title: `chore: filler landing ${String(index)}`,
+      mergedAt: "2026-12-23T10:00:00Z",
+      headSha: "d".repeat(40),
+      baseSha: "f".repeat(40),
+    }),
+  );
+
+describe("GH-672 bounded archive discovery over the real GitHub CLI transport", () => {
+  test("archive retry GH-546 discovers merged requests at per_page=25 and creates the annotated tag on the merged head", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createMergeProductionHarness({
+      label: "gh672-archive-retry",
+      transport: "gh-cli",
+    });
+    const provider = createFakeArchiveTagProvider();
+    try {
+      configureArchiveGitIdentity(harness.checkout);
+      const baseSha = openGit(harness.checkout, ["rev-parse", MERGE_PROD_BASE]);
+      const baseReply = harness.defaultReply;
+      harness.setReply((url, request) => {
+        if (url.includes("/pulls?") && url.includes("state=closed")) {
+          return {
+            status: 200,
+            body: gh672RetryPage(harness, baseSha, requestedPageOf(url), requestedPerPageOf(url)),
+          };
+        }
+        return provider.handle(url, request) ?? baseReply(url);
+      });
+
+      const run = await harness.run(["archive", "retry", "GH-546", "--json"]);
+      expect(run.exitCode, `${run.stdout}\n${run.stderr}`).toBe(0);
+      const data = envelopeOf(run).data ?? {};
+      expect(data.outcome).toBe("created");
+      expect(data.tagName).toBe(GH672_TAG);
+      expect(data.targetSha).toBe(harness.headSha);
+      const archive = (data.archive ?? {}) as Record<string, unknown>;
+      expect(archive.outcome).toBe("created");
+      expect(archive.tagName).toBe(GH672_TAG);
+      expect(archive.targetSha).toBe(harness.headSha);
+      expect(JSON.stringify(run.envelope ?? {})).not.toContain("provider.outage");
+
+      const discoveryRequests = harness.transportRequests.filter((request) =>
+        request.url.includes("state=closed"),
+      );
+      expect(discoveryRequests).toHaveLength(2);
+      for (const request of discoveryRequests) {
+        expect(request.url).toContain("state=closed");
+        expect(request.url).toContain("sort=updated");
+        expect(request.url).toContain("direction=desc");
+        expect(request.url).toMatch(/[?&]per_page=25(?:&|$)/u);
+      }
+      expect(discoveryRequests.map((request) => requestedPageOf(request.url))).toEqual([1, 2]);
+      const page25Bytes = Buffer.byteLength(
+        JSON.stringify(gh672RetryPage(harness, baseSha, 1, 25)),
+        "utf8",
+      );
+      expect(page25Bytes).toBeLessThan(GITHUB_CLI_MAX_OUTPUT_BYTES);
+
+      expect(provider.tags.get(GH672_TAG)?.targetSha).toBe(harness.headSha);
+      expect(provider.refPosts).toEqual([{ tagName: GH672_TAG, targetSha: harness.headSha }]);
+      expect(harness.cliSpawns.length).toBeGreaterThan(0);
+      for (const spawn of harness.cliSpawns) {
+        expect(spawn.file).toBe("gh");
+        expect(spawn.args[0]).toBe("api");
+        expect(spawn.args).toContain("--include");
+        expect(spawn.maxBuffer).toBe(GITHUB_CLI_MAX_OUTPUT_BYTES);
+      }
+      const discoverySpawn = harness.cliSpawns.find((spawn) =>
+        spawn.args.some((arg) => arg.includes("state=closed")),
+      );
+      expect(discoverySpawn).toBeDefined();
+      const hostIndex = discoverySpawn?.args.indexOf("--hostname") ?? -1;
+      expect(hostIndex).toBeGreaterThanOrEqual(0);
+      expect(discoverySpawn?.args[hostIndex + 1]).toBe("github.com");
+      expect(guard.calls).toEqual([]);
+    } finally {
+      harness.dispose();
+      guard.restore();
+    }
+  }, 30_000);
+
+  test("archive retry refuses a different-target existing tag as tag-conflict without moving it", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createMergeProductionHarness({
+      label: "gh672-archive-tag-conflict",
+      transport: "gh-cli",
+    });
+    const provider = createFakeArchiveTagProvider();
+    try {
+      configureArchiveGitIdentity(harness.checkout);
+      const baseSha = openGit(harness.checkout, ["rev-parse", MERGE_PROD_BASE]);
+      const existingTarget = "a".repeat(40);
+      const seeded = provider.seed(GH672_TAG, existingTarget, "Existing different-target tag");
+      const baseReply = harness.defaultReply;
+      harness.setReply((url, request) => {
+        if (url.includes("/pulls?") && url.includes("state=closed")) {
+          return {
+            status: 200,
+            body: gh672RetryPage(harness, baseSha, requestedPageOf(url), requestedPerPageOf(url)),
+          };
+        }
+        return provider.handle(url, request) ?? baseReply(url);
+      });
+
+      const run = await harness.run(["archive", "retry", "GH-546", "--json"]);
+      expect(run.exitCode, `${run.stdout}\n${run.stderr}`).toBe(0);
+      const data = envelopeOf(run).data ?? {};
+      expect(data.outcome).toBe("refused");
+      expect(data.reason).toBe("tag-conflict");
+      expect(data.tagName).toBe(GH672_TAG);
+      expect(provider.tags.get(GH672_TAG)?.tagObjectSha).toBe(seeded.tagObjectSha);
+      expect(provider.tags.get(GH672_TAG)?.targetSha).toBe(existingTarget);
+      expect(provider.refPosts).toEqual([]);
+      expect(provider.tagObjects.size).toBe(1);
+      expect(JSON.stringify(run.envelope ?? {})).not.toContain("provider.outage");
+      expect(
+        harness.transportRequests
+          .filter((request) => request.url.includes("state=closed"))
+          .every((request) => /[?&]per_page=25(?:&|$)/u.test(request.url)),
+      ).toBe(true);
+      expect(guard.calls).toEqual([]);
+    } finally {
+      harness.dispose();
+      guard.restore();
+    }
+  }, 30_000);
+
+  test("archive backfill --since 2026-12-23 plans dry-run and --apply creates only resolved parsed in-range tags", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createMergeProductionHarness({
+      label: "gh672-archive-backfill",
+      transport: "gh-cli",
+    });
+    const provider = createFakeArchiveTagProvider();
+    try {
+      configureArchiveGitIdentity(harness.checkout);
+      const baseSha = openGit(harness.checkout, ["rev-parse", MERGE_PROD_BASE]);
+      const baseReply = harness.defaultReply;
+      harness.setReply((url, request) => {
+        if (url.includes("/pulls?") && url.includes("state=closed")) {
+          return {
+            status: 200,
+            body: gh672BackfillPage(
+              harness,
+              baseSha,
+              requestedPageOf(url),
+              requestedPerPageOf(url),
+            ),
+          };
+        }
+        return provider.handle(url, request) ?? baseReply(url);
+      });
+
+      const dry = await harness.run(["archive", "backfill", "--since", "2026-12-23", "--json"]);
+      expect(dry.exitCode, `${dry.stdout}\n${dry.stderr}`).toBe(0);
+      const dryData = envelopeOf(dry).data ?? {};
+      expect(dryData.since).toBe(GH672_SINCE);
+      expect(dryData.apply).toBe(false);
+      expect(dryData.truncated).toBe(false);
+      const dryEntries = (Array.isArray(dryData.entries) ? dryData.entries : []) as Record<
+        string,
+        unknown
+      >[];
+      expect(dryEntries.find((entry) => entry.changeRef === "GH-793")).toMatchObject({
+        outcome: "planned",
+        tagName: "archive/2026-12-23/GH-793",
+        targetSha: harness.headSha,
+      });
+      expect(dryEntries.find((entry) => entry.changeRef === "GH-794")).toMatchObject({
+        outcome: "skipped",
+        reason: "unresolved-head",
+      });
+      expect(dryEntries.some((entry) => entry.changeRef === "GH-799")).toBe(false);
+      expect(dryEntries.some((entry) => entry.reason === "unparseable-ref")).toBe(true);
+      expect(JSON.stringify(dry.envelope ?? {})).not.toContain("provider.outage");
+      expect(provider.tagObjects.size).toBe(0);
+      expect(provider.refPosts).toHaveLength(0);
+      const dryDiscovery = harness.transportRequests.filter((request) =>
+        request.url.includes("state=closed"),
+      );
+      expect(dryDiscovery.length).toBeGreaterThanOrEqual(2);
+      for (const request of dryDiscovery) {
+        expect(request.url).toMatch(/[?&]per_page=25(?:&|$)/u);
+      }
+
+      const apply = await harness.run([
+        "archive",
+        "backfill",
+        "--since",
+        "2026-12-23",
+        "--apply",
+        "--json",
+      ]);
+      expect(apply.exitCode, `${apply.stdout}\n${apply.stderr}`).toBe(0);
+      const applyData = envelopeOf(apply).data ?? {};
+      expect(applyData.apply).toBe(true);
+      const applyEntries = (Array.isArray(applyData.entries) ? applyData.entries : []) as Record<
+        string,
+        unknown
+      >[];
+      expect(applyEntries.find((entry) => entry.changeRef === "GH-793")).toMatchObject({
+        outcome: "created",
+        tagName: "archive/2026-12-23/GH-793",
+        targetSha: harness.headSha,
+      });
+      expect(applyEntries.find((entry) => entry.changeRef === "GH-794")).toMatchObject({
+        outcome: "skipped",
+        reason: "unresolved-head",
+      });
+      expect(applyEntries.some((entry) => entry.changeRef === "GH-799")).toBe(false);
+      expect(JSON.stringify(apply.envelope ?? {})).not.toContain("provider.outage");
+      expect(provider.refPosts).toEqual([
+        { tagName: "archive/2026-12-23/GH-793", targetSha: harness.headSha },
+      ]);
+      expect(provider.tagObjects.size).toBe(1);
+      expect(provider.tags.get("archive/2026-12-23/GH-793")?.targetSha).toBe(harness.headSha);
+      expect(provider.tags.has("archive/2026-12-23/GH-794")).toBe(false);
+      expect(provider.tags.has("archive/2026-12-23/GH-799")).toBe(false);
+      for (const request of harness.transportRequests.filter((entry) =>
+        entry.url.includes("state=closed"),
+      )) {
+        expect(request.url).toMatch(/[?&]per_page=25(?:&|$)/u);
+      }
+      expect(guard.calls).toEqual([]);
+    } finally {
+      harness.dispose();
+      guard.restore();
+    }
+  }, 60_000);
+
+  test("over-cap transport output and malformed closed-pull payloads fail closed as provider.payload.invalid with zero tag writes", async () => {
+    const guard = createNoNetworkGuard();
+    const oversized = gh672OversizedClosedPulls();
+    expect(Buffer.byteLength(JSON.stringify(oversized), "utf8")).toBeGreaterThan(
+      GITHUB_CLI_MAX_OUTPUT_BYTES,
+    );
+    const arms: readonly {
+      readonly label: string;
+      readonly argv: readonly string[];
+      readonly reply: (url: string) => MergeProviderReply | undefined;
+    }[] = [
+      {
+        label: "gh672-over-cap-retry",
+        argv: ["archive", "retry", "GH-546", "--json"],
+        reply: (url) =>
+          url.includes("/pulls?") && url.includes("state=closed")
+            ? { status: 200, body: oversized }
+            : undefined,
+      },
+      {
+        label: "gh672-over-cap-backfill",
+        argv: ["archive", "backfill", "--since", "2026-12-23", "--json"],
+        reply: (url) =>
+          url.includes("/pulls?") && url.includes("state=closed")
+            ? { status: 200, body: oversized }
+            : undefined,
+      },
+      {
+        label: "gh672-malformed-non-array-retry",
+        argv: ["archive", "retry", "GH-546", "--json"],
+        reply: (url) =>
+          url.includes("/pulls?") && url.includes("state=closed")
+            ? { status: 200, body: { not: "an array" } }
+            : undefined,
+      },
+      {
+        label: "gh672-malformed-non-object-backfill",
+        argv: ["archive", "backfill", "--since", "2026-12-23", "--json"],
+        reply: (url) =>
+          url.includes("/pulls?") && url.includes("state=closed")
+            ? { status: 200, body: [42] }
+            : undefined,
+      },
+    ];
+    try {
+      for (const arm of arms) {
+        const harness = createMergeProductionHarness({
+          label: arm.label,
+          transport: "gh-cli",
+        });
+        const provider = createFakeArchiveTagProvider();
+        try {
+          configureArchiveGitIdentity(harness.checkout);
+          const baseReply = harness.defaultReply;
+          harness.setReply((url, request) => {
+            const handled = arm.reply(url);
+            if (handled !== undefined) return handled;
+            return provider.handle(url, request) ?? baseReply(url);
+          });
+          const run = await harness.run(arm.argv);
+          expect(run.exitCode, `${arm.label}: ${run.stdout}\n${run.stderr}`).toBe(2);
+          const error = envelopeOf(run).error ?? {};
+          expect(error.code, arm.label).toBe("provider.payload.invalid");
+          expect(error.code, arm.label).not.toBe("provider.outage");
+          expect(provider.tags.size, arm.label).toBe(0);
+          expect(provider.refPosts, arm.label).toEqual([]);
+          expect(provider.tagObjects.size, arm.label).toBe(0);
+          expect(
+            harness.transportRequests.filter((request) => request.url.includes("/git/")),
+            arm.label,
+          ).toEqual([]);
+        } finally {
+          harness.dispose();
+        }
+      }
+      expect(ERROR_TABLE.some((entry) => entry.code === "provider.payload.invalid")).toBe(false);
+      expect(guard.calls).toEqual([]);
+    } finally {
+      guard.restore();
+    }
+  }, 60_000);
+
+  test("auth, credential and declared outage classification stays unchanged with zero tag writes", async () => {
+    const guard = createNoNetworkGuard();
+    try {
+      for (const status of [401, 403] as const) {
+        const harness = createMergeProductionHarness({
+          label: `gh672-auth-${String(status)}`,
+          transport: "gh-cli",
+        });
+        const provider = createFakeArchiveTagProvider();
+        try {
+          configureArchiveGitIdentity(harness.checkout);
+          const baseReply = harness.defaultReply;
+          harness.setReply((url, request) => {
+            if (url.includes("/pulls?") && url.includes("state=closed")) {
+              return { status, body: { message: "Bad credentials" } };
+            }
+            return provider.handle(url, request) ?? baseReply(url);
+          });
+          const argv =
+            status === 401
+              ? ["archive", "retry", "GH-546", "--json"]
+              : ["archive", "backfill", "--since", "2026-12-23", "--json"];
+          const run = await harness.run(argv);
+          expect(run.exitCode).toBe(exitOf("provider.auth.rejected"));
+          expect(envelopeOf(run).error?.code).toBe("provider.auth.rejected");
+          expect(provider.tags.size).toBe(0);
+          expect(provider.refPosts).toEqual([]);
+          expect(provider.tagObjects.size).toBe(0);
+        } finally {
+          harness.dispose();
+        }
+      }
+
+      const missingHarness = createMergeProductionHarness({
+        label: "gh672-credential-missing",
+        transport: "gh-cli",
+        credential: "missing",
+      });
+      try {
+        for (const argv of [
+          ["archive", "retry", "GH-546", "--json"],
+          ["archive", "backfill", "--since", "2026-12-23", "--json"],
+        ]) {
+          const run = await missingHarness.run(argv);
+          expect(run.exitCode).toBe(exitOf("config.credential.missing"));
+          expect(envelopeOf(run).error?.code).toBe("config.credential.missing");
+        }
+      } finally {
+        missingHarness.dispose();
+      }
+
+      const outageHarness = createMergeProductionHarness({
+        label: "gh672-outage",
+        transport: "gh-cli",
+      });
+      const outageProvider = createFakeArchiveTagProvider();
+      try {
+        configureArchiveGitIdentity(outageHarness.checkout);
+        const baseReply = outageHarness.defaultReply;
+        outageHarness.setReply((url, request) => {
+          if (url.includes("/pulls?") && url.includes("state=closed")) {
+            return { status: 503, body: { message: "Service Unavailable" } };
+          }
+          return outageProvider.handle(url, request) ?? baseReply(url);
+        });
+        for (const argv of [
+          ["archive", "retry", "GH-546", "--json"],
+          ["archive", "backfill", "--since", "2026-12-23", "--json"],
+        ]) {
+          const run = await outageHarness.run(argv);
+          expect(run.exitCode).toBe(exitOf("provider.outage"));
+          expect(envelopeOf(run).error?.code).toBe("provider.outage");
+        }
+        expect(outageProvider.tags.size).toBe(0);
+        expect(outageProvider.refPosts).toEqual([]);
+        expect(outageProvider.tagObjects.size).toBe(0);
+      } finally {
+        outageHarness.dispose();
+      }
+      expect(guard.calls).toEqual([]);
+    } finally {
+      guard.restore();
+    }
+  }, 60_000);
 });
