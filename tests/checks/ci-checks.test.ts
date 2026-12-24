@@ -19,7 +19,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { readCiWorkflowJobNames } from "../../packages/adapters/src/file/ci-workflow";
@@ -1405,6 +1405,44 @@ const makeRetiredBatteryTree = (mutate: (root: string) => void): string => {
   }
 };
 
+// Every mutation test shares one child pool. Six tests each spawning their own
+// pool of four multiplied the child count to 24 and starved the GH-615 live
+// tree scan (30 s test budget) on the 2-vCPU CI runner. The shared pool leaves
+// one CPU for sibling suites, so a 2-vCPU runner runs a single child at a time.
+const MUTATION_CHECK_CONCURRENCY = Math.max(1, Math.min(12, availableParallelism() - 1));
+
+const createSlotLimiter = (limit: number): (<T>(run: () => Promise<T>) => Promise<T>) => {
+  let active = 0;
+  const waiting: Array<() => void> = [];
+  const acquire = (): Promise<void> => {
+    if (active < limit) {
+      active += 1;
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+      waiting.push(resolve);
+    });
+  };
+  const release = (): void => {
+    const next = waiting.shift();
+    if (next === undefined) {
+      active -= 1;
+      return;
+    }
+    next();
+  };
+  return async <T>(run: () => Promise<T>): Promise<T> => {
+    await acquire();
+    try {
+      return await run();
+    } finally {
+      release();
+    }
+  };
+};
+
+const withMutationSlot = createSlotLimiter(MUTATION_CHECK_CONCURRENCY);
+
 const runNamedMutationCheck = (
   root: string,
   check: NamedMutationCheck,
@@ -1413,57 +1451,38 @@ const runNamedMutationCheck = (
     check.kind === "script"
       ? ["run", check.id]
       : ["test", check.id, ...(check.filter === undefined ? [] : ["-t", check.filter])];
-  return new Promise((resolvePromise) => {
-    const child = spawn("bun", arguments_, {
-      cwd: root,
-      env: { ...process.env, [MUTATION_NESTED_GUARD]: "1" },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let stdout = "";
-    let stderr = "";
-    let errorMessage = "";
-    let settled = false;
-    const finish = (status: number | null): void => {
-      if (settled) return;
-      settled = true;
-      resolvePromise({ status, output: `${stdout}${stderr}${errorMessage}` });
-    };
-    child.stdout.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => {
-      stdout += chunk;
-    });
-    child.stderr.setEncoding("utf8");
-    child.stderr.on("data", (chunk: string) => {
-      stderr += chunk;
-    });
-    child.on("error", (error) => {
-      errorMessage = error instanceof Error ? error.message : String(error);
-      finish(null);
-    });
-    child.on("close", (status) => finish(status));
-  });
-};
-
-const MUTATION_CHECK_CONCURRENCY = 4;
-
-const mapWithConcurrency = async <T, R>(
-  items: readonly T[],
-  limit: number,
-  run: (item: T) => Promise<R>,
-): Promise<R[]> => {
-  const results = new Array<R>(items.length);
-  let next = 0;
-  const worker = async (): Promise<void> => {
-    while (true) {
-      const index = next;
-      next += 1;
-      if (index >= items.length) return;
-      results[index] = await run(items[index] as T);
-    }
-  };
-  const workers = Math.max(1, Math.min(limit, items.length));
-  await Promise.all(Array.from({ length: workers }, () => worker()));
-  return results;
+  return withMutationSlot(
+    () =>
+      new Promise((resolvePromise) => {
+        const child = spawn("bun", arguments_, {
+          cwd: root,
+          env: { ...process.env, [MUTATION_NESTED_GUARD]: "1" },
+          stdio: ["ignore", "pipe", "pipe"],
+        });
+        let stdout = "";
+        let stderr = "";
+        let errorMessage = "";
+        let settled = false;
+        const finish = (status: number | null): void => {
+          if (settled) return;
+          settled = true;
+          resolvePromise({ status, output: `${stdout}${stderr}${errorMessage}` });
+        };
+        child.stdout.setEncoding("utf8");
+        child.stdout.on("data", (chunk: string) => {
+          stdout += chunk;
+        });
+        child.stderr.setEncoding("utf8");
+        child.stderr.on("data", (chunk: string) => {
+          stderr += chunk;
+        });
+        child.on("error", (error) => {
+          errorMessage = error instanceof Error ? error.message : String(error);
+          finish(null);
+        });
+        child.on("close", (status) => finish(status));
+      }),
+  );
 };
 
 const assertMutationGreen = async (root: string, check: NamedMutationCheck): Promise<void> => {
@@ -1549,13 +1568,11 @@ const NAMED_MUTATION_CHECKS: readonly NamedMutationCheck[] = [
 const exerciseFault = async (fault: MutationFault): Promise<void> => {
   const root = makeRetiredBatteryTree(fault.mutate);
   try {
-    const outcomes = await mapWithConcurrency(
-      NAMED_MUTATION_CHECKS,
-      MUTATION_CHECK_CONCURRENCY,
-      async (check) => ({
+    const outcomes = await Promise.all(
+      NAMED_MUTATION_CHECKS.map(async (check) => ({
         check,
         ...(await runNamedMutationCheck(root, check)),
-      }),
+      })),
     );
     const expectedRedIds = Object.keys(fault.expectedRed).sort();
     const actualRedIds = outcomes
@@ -1599,9 +1616,7 @@ describe("retired-surface mutation battery", () => {
     if (nestedMutationBattery()) return;
     const root = makeRetiredBatteryTree(() => undefined);
     try {
-      await mapWithConcurrency(NAMED_MUTATION_CHECKS, MUTATION_CHECK_CONCURRENCY, (check) =>
-        assertMutationGreen(root, check),
-      );
+      await Promise.all(NAMED_MUTATION_CHECKS.map((check) => assertMutationGreen(root, check)));
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
