@@ -10,6 +10,11 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseDocument } from "yaml";
+import { createObligationPolicyRunner } from "../../packages/adapters/src/host/obligation-runner";
+import {
+  createObligationCommandDefinition,
+  type ObligationCommandRuntime,
+} from "../../packages/cli/src/commands/obligation";
 import type {
   CapsuleProducerRequest,
   ContractDocument,
@@ -19,13 +24,8 @@ import type {
   ObligationEvidencePort,
   ObligationEvidencePutRequest,
 } from "../../packages/core/src/contracts/index";
-import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import { decideCommandPolicy } from "../../packages/core/src/domain/command-policy";
-import { createObligationPolicyRunner } from "../../packages/adapters/src/host/obligation-runner";
-import {
-  createObligationCommandDefinition,
-  type ObligationCommandRuntime,
-} from "../../packages/cli/src/commands/obligation";
+import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 
 const TMP = join(process.cwd(), "tmp", "tmpdir");
 const REF = "GH-999";
@@ -329,11 +329,12 @@ const TWO_COMMAND_CONTRACT = CONTRACT.replace(
       spec: { argv: ["bun", "run", "scripts/probe.ts", "slow"], cwd: ".", origin: tool, timeoutMs: 500 }
     - name: plain
       spec: { argv: ["bun", "run", "scripts/probe.ts", "plain"], cwd: ".", origin: tool }`,
-).replace(
-  `      command: {cite: gate}
+)
+  .replace(
+    `      command: {cite: gate}
       expectedOnBase: red
       requiredForMerge: true`,
-  `      command: {cite: slow}
+    `      command: {cite: slow}
       expectedOnBase: red
       requiredForMerge: true
     - id: PROOF-02
@@ -346,7 +347,8 @@ const TWO_COMMAND_CONTRACT = CONTRACT.replace(
       command: {cite: plain}
       expectedOnBase: red
       requiredForMerge: true`,
-).replaceAll("{cite: gate}", "{cite: slow}");
+  )
+  .replaceAll("{cite: gate}", "{cite: slow}");
 
 describe("GH-669 obligation run and mutate pass the declared timeoutMs with the 120000 ms default", () => {
   test("the declared timeout reaches the spawn seam for that obligation only and policy facts stay unchanged", async () => {

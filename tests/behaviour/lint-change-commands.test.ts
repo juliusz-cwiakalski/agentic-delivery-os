@@ -7,16 +7,16 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { stringify } from "yaml";
-import { decideCommandPolicy, lintChange } from "@delivery-os/core";
 import type { LintChangeOutcome } from "@delivery-os/core";
+import { decideCommandPolicy, lintChange } from "@delivery-os/core";
+import { stringify } from "yaml";
 import {
   baseValue,
-  canonical,
   CHANGE_REF,
+  canonical,
   createHarness,
-  PROBE_VECTOR,
   type LintHarness,
+  PROBE_VECTOR,
 } from "../fixtures/contract/lint/harness";
 
 const ROOT = process.cwd();

@@ -10,8 +10,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { parse as parseYaml, parseDocument, stringify } from "yaml";
 import { COMMAND_POLICY_RUN_TIMEOUT_MS } from "@delivery-os/adapters/host";
+import { parseDocument, parse as parseYaml, stringify } from "yaml";
 import { renderContractShowText } from "../../packages/cli/src/output/contract-text";
 import {
   CONTRACT_COMMAND_TIMEOUT_MS_MAX,
@@ -20,8 +20,8 @@ import {
   CONTRACT_DELIVERY_TITLE_MAX,
   CONTRACT_MAX_BYTES,
   CONTRACT_OPEN_ITEMS_MAX_BYTES,
-  DELIVERY_STATIC_CHECK_IDS,
   type ContractYamlPort,
+  DELIVERY_STATIC_CHECK_IDS,
 } from "../../packages/core/src/contracts/index";
 import { refusedCitedCommand } from "../../packages/core/src/domain/command-policy";
 import { compactContract } from "../../packages/core/src/domain/contract-compact-form";
@@ -770,9 +770,12 @@ describe("GH-669 command spec optional bounded timeoutMs", () => {
       expect(reparsed.document.work.commands?.[0]?.spec.timeoutMs).toBe(timeoutMs);
       expect(emitContractDocument(reparsed.document)).toBe(emitted);
     }
-    const absent = parseContractValue(withCommandSpec(() => undefined), {
-      milestone: { required: false },
-    });
+    const absent = parseContractValue(
+      withCommandSpec(() => undefined),
+      {
+        milestone: { required: false },
+      },
+    );
     expect(absent.ok).toBe(true);
     if (!absent.ok) return;
     const spec = absent.document.work.commands?.[0]?.spec;
@@ -820,7 +823,9 @@ describe("GH-669 command spec optional bounded timeoutMs", () => {
       );
       expect(bad.ok, JSON.stringify(invalid)).toBe(false);
       if (bad.ok) continue;
-      const failure = bad.failures.find((entry) => entry.field === "work.commands[0].spec.timeoutMs");
+      const failure = bad.failures.find(
+        (entry) => entry.field === "work.commands[0].spec.timeoutMs",
+      );
       expect(failure, JSON.stringify(invalid)).toBeDefined();
       expect(failure?.code).toBe("change.schema.invalid");
       expect(failure?.detail).toContain("positive integer");

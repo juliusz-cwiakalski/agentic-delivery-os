@@ -22,18 +22,10 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { parseDocument } from "yaml";
-import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
-import { decideCommandPolicy } from "../../packages/core/src/domain/command-policy";
-import type {
-  ContractDocument,
-  ContractYamlPort,
-  ObligationPolicyPort,
-} from "../../packages/core/src/contracts/index";
-import { FALLBACK_INVOCATION_CODE } from "../../packages/core/src/contracts/index";
 import {
+  createMutationPolicyRunner,
   createNodeMutationStore,
   createNodeMutationTree,
-  createMutationPolicyRunner,
   readMutationFaultSet,
 } from "../../packages/adapters/src/host/mutation-runner";
 import { createObligationPolicyRunner } from "../../packages/adapters/src/host/obligation-runner";
@@ -41,6 +33,14 @@ import {
   createObligationCommandDefinition,
   type ObligationCommandRuntime,
 } from "../../packages/cli/src/commands/obligation";
+import type {
+  ContractDocument,
+  ContractYamlPort,
+  ObligationPolicyPort,
+} from "../../packages/core/src/contracts/index";
+import { FALLBACK_INVOCATION_CODE } from "../../packages/core/src/contracts/index";
+import { decideCommandPolicy } from "../../packages/core/src/domain/command-policy";
+import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import { parseMutationFaultSet } from "../../packages/core/src/domain/obligation-mutate";
 
 const ROOT = process.cwd();

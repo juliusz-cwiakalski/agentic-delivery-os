@@ -15,25 +15,25 @@ import {
   type ContractCommandSpec,
   type ContractDocument,
   type ContractProofObligation,
+  OBLIGATION_RUN_EVIDENCE_KIND,
+  OBLIGATION_RUN_SCHEMA_ID,
+  OBLIGATION_RUN_SCOPES,
   type ObligationAttemptRecord,
-  type ObligationCounts,
   type ObligationCapsulePort,
+  type ObligationCounts,
   type ObligationEnvironmentFacts,
   type ObligationEvidencePort,
   type ObligationGateRunPayload,
   type ObligationGitPort,
-  OBLIGATION_RUN_EVIDENCE_KIND,
-  OBLIGATION_RUN_SCHEMA_ID,
   type ObligationPolicyPort,
   type ObligationRedKind,
   type ObligationRunCurrentFacts,
   type ObligationRunLeg,
   type ObligationRunRecord,
-  type ObligationRunTreePort,
-  OBLIGATION_RUN_SCOPES,
   type ObligationRunScope,
   type ObligationRunStaleness,
   type ObligationRunStalenessRecord,
+  type ObligationRunTreePort,
   type ObligationStatus,
 } from "#contracts";
 import { deriveCapsuleEventKey } from "./capsule.js";
@@ -626,9 +626,7 @@ export const runObligationLeg = async (
           cwd: first.command.cwd,
           origin: first.command.origin,
           allowlist: input.allowlist,
-          ...(first.command.timeoutMs === undefined
-            ? {}
-            : { timeoutMs: first.command.timeoutMs }),
+          ...(first.command.timeoutMs === undefined ? {} : { timeoutMs: first.command.timeoutMs }),
           worktreeRoot: materialized.root,
         });
         if (run.denial !== undefined) {

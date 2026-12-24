@@ -338,11 +338,12 @@ const createValidator = (): ValidatorMethod => {
   };
 
   const commandSpec = (value: unknown, field: string): ContractCommandSpec | undefined => {
-    const record = object(value, field, ["argv", "cwd", "origin"], [
-      "expect",
-      "mirrors",
-      "timeoutMs",
-    ]);
+    const record = object(
+      value,
+      field,
+      ["argv", "cwd", "origin"],
+      ["expect", "mirrors", "timeoutMs"],
+    );
     if (record === undefined) return undefined;
     if (!Array.isArray(record.argv) || record.argv.length === 0) {
       return fail(`${field}.argv`, "expected a non-empty argument vector");

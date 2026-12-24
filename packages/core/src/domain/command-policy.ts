@@ -549,9 +549,7 @@ export const citedCommands = (document: ContractDocument): readonly CitedCommand
       argv: definition.spec.argv,
       cwd: definition.spec.cwd,
       origin: definition.spec.origin,
-      ...(definition.spec.timeoutMs === undefined
-        ? {}
-        : { timeoutMs: definition.spec.timeoutMs }),
+      ...(definition.spec.timeoutMs === undefined ? {} : { timeoutMs: definition.spec.timeoutMs }),
       field: `work.commands.${definition.name}`,
       identifier: definition.name,
     });

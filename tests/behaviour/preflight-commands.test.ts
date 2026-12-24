@@ -11,8 +11,8 @@ import { parseConfigYaml } from "@delivery-os/adapters/file";
 import { COMMAND_POLICY_RUN_TIMEOUT_MS } from "@delivery-os/adapters/host";
 import {
   citedCommands,
-  parseContractValue,
   type PreflightCommandRun,
+  parseContractValue,
   resolveConfig,
   runPreflight,
 } from "@delivery-os/core";

@@ -4791,10 +4791,8 @@ describe("GH-595 production command-envelope concurrency cap (TC-08)", () => {
 });
 
 describe("GH-669 production preflight bounds a cited command by its declared timeoutMs and re-runs on timeoutMs-only revision", () => {
-  const sleepConfig = (): string => `${CONFIG.trimEnd()}\n`.replace(
-    "    - [git, diff]\n",
-    "    - [git, diff]\n    - [sleep]\n",
-  );
+  const sleepConfig = (): string =>
+    `${CONFIG.trimEnd()}\n`.replace("    - [git, diff]\n", "    - [git, diff]\n    - [sleep]\n");
   const formWithTimeout = (slowTimeoutMs: number): string =>
     CONTRACT_FORM.replace(
       '       verify: [{argv: ["git", "diff", "--check"], cwd: ".", origin: "author"}],',
@@ -4837,7 +4835,10 @@ describe("GH-669 production preflight bounds a cited command by its declared tim
     const firstCommandsCheck = checksOf(first).find((check) => check.id === "commands");
     expect(firstCommandsCheck?.status).toBe("pass");
     expect(firstCommandsCheck?.disposition).toBe("re-run");
-    const firstCommandRecords = (reportOf(first).commands ?? []) as readonly Record<string, unknown>[];
+    const firstCommandRecords = (reportOf(first).commands ?? []) as readonly Record<
+      string,
+      unknown
+    >[];
     expect(firstCommandRecords.length).toBeGreaterThanOrEqual(2);
     expect(firstCommandRecords.every((record) => record.cwd === ".")).toBe(true);
     expect(firstCommandRecords.every((record) => record.origin === "author")).toBe(true);

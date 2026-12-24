@@ -402,7 +402,10 @@ describe("GH-669 compact-form identity includes timeoutMs while the base vector 
         ...base.proofs,
         obligations: base.proofs.obligations.map((obligation) =>
           obligation.command?.kind === "spec"
-            ? { ...obligation, command: { ...obligation.command, spec: tag(obligation.command.spec) } }
+            ? {
+                ...obligation,
+                command: { ...obligation.command, spec: tag(obligation.command.spec) },
+              }
             : obligation,
         ),
       },

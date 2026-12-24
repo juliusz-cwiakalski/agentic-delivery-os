@@ -311,7 +311,12 @@ const runtimeOf = (facts: Scratch): ObligationCommandRuntime => {
         const valueText = readFileSync(join(options.cwd, "src", "value.ts"), "utf8");
         const value = valueText.includes("() => 2") ? 2 : 1;
         const hasTest = existsSync(join(options.cwd, "tests", "acceptance", "probe.test.ts"));
-        facts.spawnCalls.push({ cwd: options.cwd, sawValue: value, hasTest, timeout: options.timeout });
+        facts.spawnCalls.push({
+          cwd: options.cwd,
+          sawValue: value,
+          hasTest,
+          timeout: options.timeout,
+        });
         return value === 2
           ? {
               stdout: " 1 pass\n 0 fail\nRan 1 test across 1 file.\n",
