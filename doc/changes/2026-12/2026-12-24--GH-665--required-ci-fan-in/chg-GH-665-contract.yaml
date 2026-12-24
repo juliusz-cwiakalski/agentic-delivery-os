@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-665"
-revision: 7
-generatedBy: "contract set@0.1.0"
+revision: 8
+generatedBy: "contract path-sync@0.1.0"
 title: "Remove duplicate CI execution through one required fail-closed fan-in"
 kind: "infra"
 changeType: "ci"
@@ -125,6 +125,7 @@ work:
         - "tests/fixtures/pins/workflow-topology.json"
         - {path: ".github/workflows/ci.yml", access: "read"}
         - {path: "package.json", access: "read"}
+        - "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/readiness-review/"
       steps:
         - id: "PH-01-S01"
           action: "Inventory the baseline 26-job workflow (19 ts-* including ts-wall-clock-budgets, 7 bash) and the 21-step package.json check chain, and declare CI_OPERATION_COVERAGE with entry shape {operation, source, authoritativeOwner: {jobId, step, command}, duplicateOccurrences: [{jobId, step, command, disposition: removed-in-branch-a|retained-baseline-duplicate}]} and the exact BRANCH_A_REPLACEMENTS entries {jobId, removedOperationOrLine, survivingAuthoritativeOwner} (ts-aggregate pnpm check line, ts-invariants workspace-entrypoints/secret-read-boundary lines, ts-test store-conformance bun test line, with surviving owners per API-2) plus validation in scripts/checks/ci-topology.ts without changing workflow behavior."
