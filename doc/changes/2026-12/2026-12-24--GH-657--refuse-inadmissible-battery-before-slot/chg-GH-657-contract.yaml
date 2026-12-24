@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-657"
-revision: 11
+revision: 12
 generatedBy: "contract revise@0.1.0"
 title: "Refuse an inadmissible quality-gates battery before it acquires a slot"
 kind: "feature"
@@ -326,7 +326,7 @@ work:
         - {path: "tests/acceptance/gh-657-quality-gates-admission.acceptance.test.ts", access: "read"}
       steps:
         - id: "PH-05-S01"
-          action: "Update doc/spec/features/feature-verify-gates.md, doc/spec/features/feature-quality-gates-and-pr.md and tests/checks/doc-conformance.test.ts pins to state local-only admission composition with zero network or credential reads, refusal output scrubbed of host roots, registered secrets and raw error paths, thrown vault read preserving unavailable-not-missing for post-run and dod/brief, thrown readAdmission failure reporting failing fact kind, and PH-01 acceptance-author carrier path; keep prior pins and TDR-0098."
+          action: "Reconcile the quality-gates specs and doc-conformance pins in doc/spec/features/feature-verify-gates.md, doc/spec/features/feature-quality-gates-and-pr.md and tests/checks/doc-conformance.test.ts to state local-only admission composition with zero network or credential reads, refusal output scrubbed of host roots, registered secrets and raw error paths, thrown vault read preserving unavailable-not-missing for post-run and dod/brief, thrown readAdmission failure reporting failing fact kind, and PH-01 acceptance-author carrier path; keep prior pins and TDR-0098."
           paths:
             - "doc/spec/features/feature-verify-gates.md"
             - "doc/spec/features/feature-quality-gates-and-pr.md"
