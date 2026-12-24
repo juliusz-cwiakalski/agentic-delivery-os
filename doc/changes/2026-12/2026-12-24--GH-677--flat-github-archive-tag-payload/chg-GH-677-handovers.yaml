@@ -1,0 +1,22 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-677"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-01"
+    done:
+      - "S01: flat GitHub tag POST body and create read-back check."
+      - "S02: fakes enforce flat body; retry/backfill/repeat tests."
+      - "S03: landing request-shape, 422/4xx, 401/403, read-back tests."
+      - "S04: parity archive-tag route and API/CLI flat POST asserts."
+    deviations: []
+    openRisks:
+      - "Live retry/backfill evidence (PROOF-06) is manual non-gating."
+    nextInputs:
+      - "PH-02: reconcile docs, doc-conformance pins and changeset."
+    evidence:
+      - kind: "run"
+        digest: "8b9138183adcda6137b2abf1c2fa6a6ee1dbd70d5dfec0159bf8ebe7a3ac0931"
+        bytes: 157
+        runId: "step-write"
+        summary: "3 step event(s) recorded in PH-01"
