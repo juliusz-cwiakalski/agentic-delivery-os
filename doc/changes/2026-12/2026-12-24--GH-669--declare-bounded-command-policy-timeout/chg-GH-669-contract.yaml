@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-669"
-revision: 3
+revision: 4
 generatedBy: "contract revise@0.1.0"
 title: "Declare a bounded command-policy timeout for preflight and obligation-run cited commands"
 kind: "feature"
@@ -220,7 +220,7 @@ work:
             - "doc/planning/oss-tooling/milestones/m6/commands/preflight.md"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-03-S02"
-          action: "Update the GH-595 doc-conformance phrase pins to the default-or-declared bound wording, add the GH-669 doc pin case for the seven pages and timeoutMs wording, add .changeset/gh-669-bounded-command-policy-timeout-minor.md naming exactly the five packages at minor with testkit absent and release/rollback text, and run doc-conformance, inventory, typecheck, doc-distribution-guard, ts-aggregate and a final diff audit."
+          action: "Update the doc-conformance phrase pins to the default-or-declared bound wording, add the GH-669 doc pin case for the seven pages and timeoutMs wording, add .changeset/gh-669-bounded-command-policy-timeout-minor.md naming exactly the five packages at minor with testkit absent and release/rollback text, and run doc-conformance, inventory, typecheck, doc-distribution-guard, ts-aggregate and a final diff audit."
           paths:
             - "tests/checks/doc-conformance.test.ts"
             - ".changeset/gh-669-bounded-command-policy-timeout-minor.md"
