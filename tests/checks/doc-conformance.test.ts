@@ -14008,6 +14008,20 @@ const GH657_REQUIRED = [
   "paths, proof IDs and refs",
   "appends no gate.outcome, diagnostics checkpoint or run record",
   "no second classifier",
+  "composes admission facts locally with zero provider transport calls and zero credential reads",
+  "no tracker observation",
+  "local-only lint runtime",
+  "shared obligationProofFactsOf reader lets a thrown vault read propagate",
+  "post-run readExecutionEvidence and dod/brief preserve unavailable verify.gates.unavailable classification",
+  "never reported as missing evidence or verify.gates.failed",
+  "production admission seam reports the evidence fact unavailable",
+  "classified by its failing fact kind",
+  "a contract read mapped to paths and an untagged failure falling back to evidence",
+  "diagnostics redactor (registered secrets, checkout and cwd, host root and home)",
+  "no absolute host root, registered secret value or raw error path",
+  "when no redactor is supplied, raw thrown error text is omitted in favour of a bounded fact-kind phrase",
+  "tests/acceptance/gh-657-quality-gates-admission.acceptance.test.ts",
+  "security acceptance carrier",
 ] as const;
 
 const GH657_FRONT_MATTER: readonly {
@@ -14163,6 +14177,57 @@ describe("GH-657 TC-11 both quality-gates specs state the admission precheck and
       }
     }
     expect(failures).toEqual([]);
+  });
+
+  test("PH-01 is the acceptance-author phase first in order and authors the declared carrier", () => {
+    const contractFile =
+      "doc/changes/2026-12/2026-12-24--GH-657--refuse-inadmissible-battery-before-slot/chg-GH-657-contract.yaml";
+    const parsed = parseYaml(read(contractFile)) as Record<string, unknown> | null;
+    expect(parsed, "the GH-657 contract parses").toBeTruthy();
+    const work = (parsed?.work ?? {}) as Record<string, unknown>;
+    const phases = Array.isArray(work.phases)
+      ? (work.phases as readonly Record<string, unknown>[])
+      : [];
+    expect(phases.length).toBeGreaterThan(0);
+    const phase = phases[0] ?? {};
+    expect(String(phase.id)).toBe("PH-01");
+    expect(String(phase.executor)).toBe("acceptance-author");
+    expect(Array.isArray(phase.dependsOn) ? phase.dependsOn : []).toEqual([]);
+    const entries = (value: unknown): readonly Record<string, unknown>[] =>
+      Array.isArray(value)
+        ? (value as readonly unknown[]).map((item) =>
+            typeof item === "string" ? { path: item } : (item as Record<string, unknown>),
+          )
+        : [];
+    const carrier = "tests/acceptance/gh-657-quality-gates-admission.acceptance.test.ts";
+    expect(
+      entries(phase.paths).some((entry) => entry.path === carrier && entry.edit === "add"),
+      "PH-01 declares the acceptance carrier path edit add",
+    ).toBe(true);
+    const steps = Array.isArray(phase.steps)
+      ? (phase.steps as readonly Record<string, unknown>[])
+      : [];
+    const acceptanceStep = steps.find((step) => String(step.id) === "PH-01-S04");
+    expect(acceptanceStep, "PH-01-S04 authors the carrier").toBeDefined();
+    expect(
+      entries(acceptanceStep?.paths).some(
+        (entry) => entry.path === carrier && entry.edit === "add",
+      ),
+      "PH-01-S04 declares the carrier path edit add",
+    ).toBe(true);
+    for (const later of phases.slice(1)) {
+      const laterIds = Array.isArray(later.paths) ? later.paths : [];
+      const declaresEdit = entries(laterIds).some((entry) => entry.path === carrier);
+      const hasOnlyRead =
+        declaresEdit &&
+        entries(laterIds)
+          .filter((entry) => entry.path === carrier)
+          .every((entry) => entry.access === "read" && entry.edit === undefined);
+      expect(
+        hasOnlyRead || !declaresEdit,
+        `phase ${String(later.id)} keeps the carrier read-only`,
+      ).toBe(true);
+    }
   });
 
   test("front matter fails by name on stale date or missing GH-657 and the changeset mutations fail by name", () => {

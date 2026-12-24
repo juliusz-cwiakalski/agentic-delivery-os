@@ -349,10 +349,26 @@ change stays admissible. The precheck never requires test counts, aggregate exit
 status or any result the invocation itself produces: fresh-PASS required proofs
 (or no required obligation) admit, and the admissible fixture runs the aggregate
 exactly once with its measured exit status, parsed counts and post-run evidence
-deciding the verdict. Production composes the read from the existing head and
-tree git reads, the existing lint change and surface-map classification rules
-with no second classifier, and the existing obligation proof facts and vault
-reads; an absent admission seam keeps the delivered handler behavior.
+deciding the verdict. Production composes admission facts locally with zero
+provider transport calls and zero credential reads: head and tree digests from
+the existing local git reads; path facts from a local-only lint runtime that
+reuses the existing lint change and surface-map classification rules over local
+merge-base changed paths, contract store and pm-notes milestone with no tracker
+observation and no second classifier; and proof facts from the existing
+obligation proof facts and evidence vault reads. An absent admission seam keeps
+the delivered handler behavior. The shared `obligationProofFactsOf` reader lets
+a thrown vault read propagate rather than swallowing it into missing evidence,
+so post-run `readExecutionEvidence` and dod/brief preserve unavailable
+`verify.gates.unavailable` classification and are never reported as missing
+evidence or `verify.gates.failed`, while the production admission seam reports
+the evidence fact unavailable. A throwing `readAdmission` failure is classified
+by its failing fact kind — `head`, `paths` or `evidence`, with a contract read
+mapped to `paths` and an untagged failure falling back to `evidence` — and
+refuses `verify.gates.unavailable` with status unavailable and zero slot
+acquisitions, waits, aggregate spawns or green records. The security acceptance
+carrier at `tests/acceptance/gh-657-quality-gates-admission.acceptance.test.ts`
+exercises these local-only composition, privacy, thrown-vault and fact-kind
+statements.
 
 After the slot wait and before the aggregate spawn, and again after the aggregate
 run and before any run record, diagnostics checkpoint, capsule event or green
@@ -371,7 +387,13 @@ real elapsed time measured with a real clock, not a fake-clock assertion.
 
 Refusal reuses the existing `verify.gates.failed` and `verify.gates.unavailable`
 error-table rows (no new error-table row) and names the applicable next command
-in `error.summary`; it adds the bounded `detail.report.admission` (`code`,
+in `error.summary`; every unavailable detail, bounded thrown error text and
+refusal `error.summary`, `detail.report.admission.reason`, finding detail and
+remediation pass through the diagnostics redactor (registered secrets, checkout
+and cwd, host root and home) so a refusal carries no absolute host root,
+registered secret value or raw error path; when no redactor is supplied, raw
+thrown error text is omitted in favour of a bounded fact-kind phrase; it adds
+the bounded `detail.report.admission` (`code`,
 `reason`, `findings`, `omittedFindings`) with at most 20 findings and every
 string at 120 characters, disclosing omissions, and carrying only paths, proof
 IDs and refs (never file contents, raw output, secrets or absolute host paths).
