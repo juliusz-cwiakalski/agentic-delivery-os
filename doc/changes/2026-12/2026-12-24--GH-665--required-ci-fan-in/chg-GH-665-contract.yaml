@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-665"
-revision: 8
-generatedBy: "contract path-sync@0.1.0"
+revision: 9
+generatedBy: "contract revise@0.1.0"
 title: "Remove duplicate CI execution through one required fail-closed fan-in"
 kind: "infra"
 changeType: "ci"
@@ -157,24 +157,24 @@ work:
       paths:
         - ".github/workflows/ci.yml"
         - "scripts/checks/ci-topology.ts"
-        - "scripts/checks/ci-bindingness.ts"
+        - {path: "scripts/checks/ci-bindingness.ts", access: "read"}
         - "tests/fixtures/pins/workflow-topology.json"
         - "tests/checks/ci-checks.test.ts"
         - "tests/checks/ci-wiring.test.ts"
-        - "tests/checks/license-ci-binding.test.ts"
-        - "tests/checks/privacy-ci-wiring.test.ts"
+        - {path: "tests/checks/license-ci-binding.test.ts", access: "read"}
+        - {path: "tests/checks/privacy-ci-wiring.test.ts", access: "read"}
         - "tests/checks/id-prefix-register-binding.test.ts"
-        - "tests/checks/namespace-gate-binding.test.ts"
-        - "tests/checks/harness-ci-parity.test.ts"
-        - "tests/checks/capsule-ci-parity.test.ts"
-        - "tests/checks/surface-map-ci-check.test.ts"
-        - "tests/gate/changeset-precheck-wiring.test.ts"
+        - {path: "tests/checks/namespace-gate-binding.test.ts", access: "read"}
+        - {path: "tests/checks/harness-ci-parity.test.ts", access: "read"}
+        - {path: "tests/checks/capsule-ci-parity.test.ts", access: "read"}
+        - {path: "tests/checks/surface-map-ci-check.test.ts", access: "read"}
+        - {path: "tests/gate/changeset-precheck-wiring.test.ts", access: "read"}
         - "tests/gate/gate-wiring-invariants.test.ts"
         - "tests/structure/ci-topology-pin.test.ts"
         - "tests/structure/store-conformance-ci.test.ts"
         - "tests/behaviour/verify-gates-ci.test.ts"
-        - "tests/behaviour/verify-gates-corpus.test.ts"
-        - "tests/fixtures/verify-gates/corpus/cases.json"
+        - {path: "tests/behaviour/verify-gates-corpus.test.ts", access: "read"}
+        - {path: "tests/fixtures/verify-gates/corpus/cases.json", access: "read"}
         - {path: "tests/checks/boundary-ci-parity.test.ts", access: "read"}
         - {path: "tests/checks/milestone-workflow.test.ts", access: "read"}
         - {path: "tests/checks/merge-suite-discovery.test.ts", access: "read"}
@@ -187,7 +187,6 @@ work:
         - id: "PH-02-S02"
           action: "Scope scripts/checks/ci-bindingness.ts in branch (a) to admit only the declared fail-closed fan-in completion condition paired with its needs evaluator; in branch (b) revert that allowance (not dormant) so every if: always() on ts-* jobs is refused, keeping continue-on-error, || true, set +e and exit 0 refused with negative controls."
           paths:
-            - "scripts/checks/ci-bindingness.ts"
             - "tests/checks/ci-checks.test.ts"
           verify: [{cite: "cmd-ci-checks"}]
         - id: "PH-02-S03"
@@ -197,11 +196,7 @@ work:
             - "tests/fixtures/pins/workflow-topology.json"
             - "tests/checks/ci-checks.test.ts"
             - "tests/checks/ci-wiring.test.ts"
-            - "tests/checks/license-ci-binding.test.ts"
-            - "tests/checks/privacy-ci-wiring.test.ts"
             - "tests/checks/id-prefix-register-binding.test.ts"
-            - "tests/checks/namespace-gate-binding.test.ts"
-            - "tests/gate/changeset-precheck-wiring.test.ts"
             - "tests/structure/ci-topology-pin.test.ts"
             - "tests/structure/store-conformance-ci.test.ts"
           verify: [{cite: "cmd-ci-checks"}, {cite: "cmd-ci-pins"}, {cite: "cmd-privacy-wiring"}, {cite: "cmd-structure-pins"}, {cite: "cmd-changeset-wiring"}]
@@ -210,8 +205,6 @@ work:
           paths:
             - "tests/checks/ci-checks.test.ts"
             - "tests/behaviour/verify-gates-ci.test.ts"
-            - "tests/behaviour/verify-gates-corpus.test.ts"
-            - "tests/fixtures/verify-gates/corpus/cases.json"
             - "tests/gate/gate-wiring-invariants.test.ts"
           verify: [{cite: "cmd-verify-gates"}, {cite: "cmd-ci-checks"}, {cite: "cmd-gate-wiring"}]
         - id: "PH-02-S05"
@@ -221,14 +214,7 @@ work:
             - "scripts/checks/ci-topology.ts"
             - "tests/checks/ci-checks.test.ts"
             - "tests/checks/ci-wiring.test.ts"
-            - "tests/checks/license-ci-binding.test.ts"
-            - "tests/checks/privacy-ci-wiring.test.ts"
             - "tests/checks/id-prefix-register-binding.test.ts"
-            - "tests/checks/namespace-gate-binding.test.ts"
-            - "tests/checks/harness-ci-parity.test.ts"
-            - "tests/checks/capsule-ci-parity.test.ts"
-            - "tests/checks/surface-map-ci-check.test.ts"
-            - "tests/gate/changeset-precheck-wiring.test.ts"
             - "tests/structure/ci-topology-pin.test.ts"
             - "tests/structure/store-conformance-ci.test.ts"
           verify: [{cite: "cmd-ci-pins"}, {cite: "cmd-privacy-wiring"}, {cite: "cmd-structure-pins"}, {cite: "cmd-gate-wiring"}, {cite: "cmd-changeset-wiring"}, {cite: "cmd-typecheck"}]
@@ -245,26 +231,26 @@ work:
         - {path: "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/ci-fan-in-evidence.md", edit: "add"}
         - ".github/workflows/ci.yml"
         - "scripts/checks/ci-topology.ts"
-        - ".jaiship/config.yaml"
+        - {path: ".jaiship/config.yaml", access: "read"}
         - "tests/fixtures/pins/workflow-topology.json"
         - "tests/checks/ci-checks.test.ts"
         - "tests/checks/ci-wiring.test.ts"
-        - "tests/checks/license-ci-binding.test.ts"
-        - "tests/checks/privacy-ci-wiring.test.ts"
+        - {path: "tests/checks/license-ci-binding.test.ts", access: "read"}
+        - {path: "tests/checks/privacy-ci-wiring.test.ts", access: "read"}
         - "tests/checks/id-prefix-register-binding.test.ts"
-        - "tests/checks/namespace-gate-binding.test.ts"
-        - "tests/checks/harness-ci-parity.test.ts"
-        - "tests/checks/capsule-ci-parity.test.ts"
-        - "tests/checks/surface-map-ci-check.test.ts"
-        - "tests/gate/changeset-precheck-wiring.test.ts"
+        - {path: "tests/checks/namespace-gate-binding.test.ts", access: "read"}
+        - {path: "tests/checks/harness-ci-parity.test.ts", access: "read"}
+        - {path: "tests/checks/capsule-ci-parity.test.ts", access: "read"}
+        - {path: "tests/checks/surface-map-ci-check.test.ts", access: "read"}
+        - {path: "tests/gate/changeset-precheck-wiring.test.ts", access: "read"}
         - "tests/gate/gate-wiring-invariants.test.ts"
         - "tests/structure/ci-topology-pin.test.ts"
         - "tests/structure/store-conformance-ci.test.ts"
-        - "tests/structure/verify-gates-suite-map-reference.test.ts"
-        - "tests/structure/provider-policy-adoption-reference.test.ts"
+        - {path: "tests/structure/verify-gates-suite-map-reference.test.ts", access: "read"}
+        - {path: "tests/structure/provider-policy-adoption-reference.test.ts", access: "read"}
         - "tests/behaviour/verify-gates-ci.test.ts"
         - "tests/checks/doc-conformance.test.ts"
-        - "scripts/checks/ci-bindingness.ts"
+        - {path: "scripts/checks/ci-bindingness.ts", access: "read"}
       steps:
         - id: "PH-03-S01"
           action: "Create the change-folder ci-fan-in-evidence.md and trigger same-revision real CI runs by having @pm run `jaiship push GH-665` and @pr-manager open an early draft PR targeting main-tools; add the required runnable tests/checks/ci-checks.test.ts cases TC-09 (evidence record names the evaluated SHA, linked push and pull_request run IDs/URLs/SHAs, per-operation shadow-versus-authoritative coverage and verdict comparison, and branch-b observed runs/gap/reason, failing when required fields are missing) and TC-10 (separate runner-minutes sum of job durations with queue versus run where available and elapsed critical path from workflow start to finish including queue time for paired baseline/post-change runs, failing when required fields are missing); @coder/@committer commit evidence and tests through the commit primitive and never push."
@@ -283,25 +269,14 @@ work:
           paths:
             - ".github/workflows/ci.yml"
             - "scripts/checks/ci-topology.ts"
-            - ".jaiship/config.yaml"
             - "tests/fixtures/pins/workflow-topology.json"
             - "tests/checks/ci-checks.test.ts"
             - "tests/checks/ci-wiring.test.ts"
-            - "tests/checks/license-ci-binding.test.ts"
-            - "tests/checks/privacy-ci-wiring.test.ts"
             - "tests/checks/id-prefix-register-binding.test.ts"
-            - "tests/checks/namespace-gate-binding.test.ts"
-            - "tests/checks/harness-ci-parity.test.ts"
-            - "tests/checks/capsule-ci-parity.test.ts"
-            - "tests/checks/surface-map-ci-check.test.ts"
-            - "tests/gate/changeset-precheck-wiring.test.ts"
             - "tests/gate/gate-wiring-invariants.test.ts"
             - "tests/structure/ci-topology-pin.test.ts"
             - "tests/structure/store-conformance-ci.test.ts"
-            - "tests/structure/verify-gates-suite-map-reference.test.ts"
-            - "tests/structure/provider-policy-adoption-reference.test.ts"
             - "tests/behaviour/verify-gates-ci.test.ts"
-            - "scripts/checks/ci-bindingness.ts"
           verify: [{cite: "cmd-ci-checks"}, {cite: "cmd-ci-pins"}, {cite: "cmd-privacy-wiring"}, {cite: "cmd-structure-pins"}, {cite: "cmd-gate-wiring"}, {cite: "cmd-changeset-wiring"}, {cite: "cmd-verify-gates"}]
         - id: "PH-03-S04"
           action: "Commit the switched head through the commit primitive, have @pm push it and @pr-manager update the draft PR, record the post-change run IDs/SHAs and confirmed absence of duplicate mapped executions with paired runner-minutes and elapsed critical-path timings, and revert to branch (b) old authority with gap recorded if equivalence or duplicate removal fails."
