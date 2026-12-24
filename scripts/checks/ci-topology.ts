@@ -7,6 +7,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 
+export const FAN_IN_JOB_ID = "ts-fan-in";
+export const FAN_IN_DISPLAY_NAME = "TS required CI fan-in";
+export const FAN_IN_EVALUATOR_STEP = "Evaluate mapped execution results";
+export const FAN_IN_COMPLETION_CONDITION = "always()";
+
 export const BASH_JOBS = [
   "verify-claude-build",
   "doc-distribution-guard",
@@ -37,7 +42,14 @@ export const TS_JOBS = [
   "ts-namespace-tree",
   "ts-retired-checks",
   "ts-wall-clock-budgets",
+  "ts-fan-in",
 ];
+
+/** Every baseline job that owns a mapped execution in the coverage matrix. */
+export const MAPPED_EXECUTION_JOBS: readonly string[] = [
+  ...TS_JOBS.filter((job) => job !== FAN_IN_JOB_ID),
+  ...BASH_JOBS,
+].sort();
 
 export const SCAN_JOB_ID = "ts-forbidden-literals";
 export const SCAN_COMMAND = "bun run scripts/checks/forbidden-literals.ts";
@@ -49,12 +61,119 @@ type WorkflowStep = {
   uses?: string;
   run?: string;
   with?: Record<string, unknown>;
+  env?: Record<string, unknown>;
+  if?: unknown;
+  "continue-on-error"?: unknown;
 };
 
 type WorkflowJob = {
+  name?: string;
+  needs?: string[] | string;
+  if?: unknown;
+  "runs-on"?: string;
   permissions?: Record<string, unknown>;
   steps?: WorkflowStep[];
   "continue-on-error"?: unknown;
+};
+
+/**
+ * GH-665: the shadow/landed fail-closed fan-in job shape. When absent
+ * (branch b) no failure is raised here; bindingness owns the reverted
+ * allowance in that branch.
+ */
+export const fanInJobFailures = (workflow: { jobs?: Record<string, unknown> }): string[] => {
+  const jobs = (workflow.jobs ?? {}) as Record<string, WorkflowJob>;
+  const job = jobs[FAN_IN_JOB_ID];
+  if (job === undefined) return [];
+  const failures: string[] = [];
+  const shaPinned = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[0-9a-f]{40}$/;
+  if (job.name !== FAN_IN_DISPLAY_NAME) {
+    failures.push(`ci.yml: ${FAN_IN_JOB_ID} display name must be ${FAN_IN_DISPLAY_NAME}`);
+  }
+  if (job["continue-on-error"] !== undefined) {
+    failures.push(`ci.yml: ${FAN_IN_JOB_ID} must not be advisory (continue-on-error)`);
+  }
+  if (job.if !== FAN_IN_COMPLETION_CONDITION) {
+    failures.push(
+      `ci.yml: ${FAN_IN_JOB_ID} must declare the explicit completion condition if: ${FAN_IN_COMPLETION_CONDITION}`,
+    );
+  }
+  if (job.permissions?.contents !== "read") {
+    failures.push(`ci.yml: ${FAN_IN_JOB_ID} must declare permissions.contents: read`);
+  }
+  const needsList = Array.isArray(job.needs)
+    ? job.needs
+    : typeof job.needs === "string"
+      ? [job.needs]
+      : [];
+  for (const mapped of MAPPED_EXECUTION_JOBS) {
+    if (!needsList.includes(mapped)) {
+      failures.push(`ci.yml: ${FAN_IN_JOB_ID} needs mapped execution job ${mapped}`);
+    }
+  }
+  for (const need of needsList) {
+    if (!MAPPED_EXECUTION_JOBS.includes(need)) {
+      failures.push(`ci.yml: ${FAN_IN_JOB_ID} needs unexpected member ${need}`);
+    }
+  }
+  const steps = job.steps ?? [];
+  for (const step of steps) {
+    if (step.uses !== undefined && !shaPinned.test(step.uses)) {
+      failures.push(`ci.yml: ${FAN_IN_JOB_ID} action ${step.uses} is not SHA-pinned`);
+    }
+    if (step.if !== undefined) {
+      failures.push(
+        `ci.yml: ${FAN_IN_JOB_ID} step ${step.name ?? "?"} must not declare a step condition`,
+      );
+    }
+    if (step["continue-on-error"] !== undefined) {
+      failures.push(`ci.yml: ${FAN_IN_JOB_ID} step ${step.name ?? "?"} must not be advisory`);
+    }
+  }
+  const evaluator = steps.find((step) => step.name === FAN_IN_EVALUATOR_STEP);
+  if (evaluator === undefined) {
+    failures.push(
+      `ci.yml: ${FAN_IN_JOB_ID} must declare the needs evaluator step ${FAN_IN_EVALUATOR_STEP}`,
+    );
+    return failures;
+  }
+  const needsJson = String(evaluator.env?.NEEDS_JSON ?? "");
+  if (!needsJson.includes("toJSON(needs)")) {
+    failures.push(`ci.yml: ${FAN_IN_JOB_ID} evaluator must serialize needs with toJSON(needs)`);
+  }
+  const evaluatedSha = String(evaluator.env?.EVALUATED_SHA ?? "");
+  if (
+    !evaluatedSha.includes("github.event.pull_request.head.sha") ||
+    !evaluatedSha.includes("github.sha")
+  ) {
+    failures.push(
+      `ci.yml: ${FAN_IN_JOB_ID} evaluator must resolve the evaluated SHA from pull_request head or push github.sha`,
+    );
+  }
+  const expectedMembers = String(evaluator.env?.EXPECTED_MEMBERS ?? "")
+    .split(/\s+/)
+    .filter((member) => member.length > 0);
+  for (const mapped of MAPPED_EXECUTION_JOBS) {
+    if (!expectedMembers.includes(mapped)) {
+      failures.push(`ci.yml: ${FAN_IN_JOB_ID} evaluator expected members omit ${mapped}`);
+    }
+  }
+  const evaluatorRun = evaluator.run ?? "";
+  if (!evaluatorRun.includes("process.exit(1)")) {
+    failures.push(
+      `ci.yml: ${FAN_IN_JOB_ID} evaluator must exit non-zero on any non-success member`,
+    );
+  }
+  if (!evaluatorRun.includes('result !== "success"')) {
+    failures.push(`ci.yml: ${FAN_IN_JOB_ID} evaluator must require result === success`);
+  }
+  if (!evaluatorRun.includes("evaluated SHA")) {
+    failures.push(`ci.yml: ${FAN_IN_JOB_ID} evaluator failure must name the evaluated SHA`);
+  }
+  if (!evaluatorRun.includes("failing members")) {
+    failures.push(`ci.yml: ${FAN_IN_JOB_ID} evaluator failure must name the failing members`);
+  }
+  return failures;
 };
 
 export const scanJobFailures = (
@@ -890,6 +1009,17 @@ export const BRANCH_A_REPLACEMENTS: readonly BranchAReplacement[] = [
   },
 ];
 
+const ALLOWED_BRANCH_A_REPLACEMENTS: readonly { readonly jobId: string; readonly line: string }[] =
+  [
+    { jobId: "ts-aggregate", line: "pnpm check" },
+    { jobId: "ts-invariants", line: "bun run scripts/checks/workspace-entrypoints.ts" },
+    { jobId: "ts-invariants", line: "bun run scripts/checks/secret-read-boundary.ts" },
+    {
+      jobId: "ts-test",
+      line: "bun test --timeout 30000 tests/behaviour/store-conformance.test.ts",
+    },
+  ];
+
 export type CoveragePosture = "baseline" | "shadow" | "branch-a" | "branch-b";
 export type CoverageValidationOptions = {
   readonly coverage?: readonly CoverageEntry[];
@@ -1226,7 +1356,28 @@ export const coverageViolations = (options: CoverageValidationOptions = {}): str
 
   const replacementKeys = new Set<string>();
   const baseLines = workflowText.split("\n");
+  for (const allowed of ALLOWED_BRANCH_A_REPLACEMENTS) {
+    const declared = replacements.some(
+      (replacement) =>
+        replacement.jobId === allowed.jobId && replacement.removedOperationOrLine === allowed.line,
+    );
+    if (!declared) {
+      failures.push(
+        `coverage: BRANCH_A_REPLACEMENTS omits the declared replacement ${allowed.jobId}:${allowed.line}`,
+      );
+    }
+  }
   for (const replacement of replacements) {
+    const allowed = ALLOWED_BRANCH_A_REPLACEMENTS.some(
+      (candidate) =>
+        candidate.jobId === replacement.jobId &&
+        candidate.line === replacement.removedOperationOrLine,
+    );
+    if (!allowed) {
+      failures.push(
+        `coverage: replacement ${replacement.jobId}:${replacement.removedOperationOrLine} is not in the declared branch-a replacement set`,
+      );
+    }
     const key = `${replacement.jobId}|${replacement.removedOperationOrLine}`;
     if (replacementKeys.has(key)) {
       failures.push(
@@ -1478,6 +1629,7 @@ export const validate = (root: string): string[] => {
   failures.push(...treeJobFailures(root, workflow));
   failures.push(...concurrencyFailures(workflow.concurrency));
   failures.push(...coverageViolations());
+  failures.push(...fanInJobFailures(workflow));
 
   const branches = workflow.on?.pull_request?.branches ?? [];
   if (!branches.includes("main-tools")) {

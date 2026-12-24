@@ -111,7 +111,7 @@ describe("TC-GATE-002 the workflow topology pin", () => {
       "cancel-in-progress":
         "${{ !(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/main-tools') }}",
     });
-    expect(Object.keys(document.jobs ?? {})).toHaveLength(26);
+    expect(Object.keys(document.jobs ?? {})).toHaveLength(27);
   });
 
   test("the two delivered workflow suites' check-name inventories equal the pins", () => {

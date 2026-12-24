@@ -1,6 +1,6 @@
 /** TC-VGATES-018..027, 061, 067, 068, 070 — CI gate rules and counts. */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readCiWorkflowJobNames } from "../../packages/adapters/src/file/ci-workflow";
 import type { VerifyCommandRuntime } from "../../packages/cli/src/commands/verify";
@@ -370,4 +370,88 @@ describe("GH-568 held-landing hook on the verify gates battery path", () => {
     const passed = await runVerify(throwingRuntime, ["gates", "GH-178"]);
     expect(passed.exitCode).toBe(0);
   });
+});
+
+describe("GH-665 fan-in expected-set landing evidence", () => {
+  const ciExpectedJobs = (): readonly string[] => {
+    const result = readCiWorkflowJobNames({
+      baseDirectory: process.cwd(),
+      fs: {
+        exists: (path) => existsSync(path),
+        readText: (path) => readFileSync(path, "utf8"),
+      },
+    });
+    expect(result.outcome).toBe("read");
+    return result.names;
+  };
+
+  const expected = ciExpectedJobs();
+  const greenFor = (names: readonly string[]): PipelineRun[] =>
+    names.map((name) => run(name, "succeeded"));
+  const factsForRuns = (runs: readonly PipelineRun[]) => {
+    const facts = clone(baseFacts());
+    facts.workflow = { outcome: "read", names: [...expected] };
+    facts.checkRuns = {
+      ok: true,
+      value: { items: [...runs], pageItemCount: runs.length },
+    };
+    return facts;
+  };
+
+  test("the ci.yml expected set includes TS required CI fan-in and the suite-map mirror job", () => {
+    expect(expected).toContain("TS required CI fan-in");
+    expect(expected).toContain("TS aggregate check");
+    expect(expected.filter((name) => name === "TS required CI fan-in")).toHaveLength(1);
+    expect(expected).toHaveLength(27);
+  }, 30_000);
+
+  test("failed unique command, absent, skipped, cancelled, mismatched and unresolved evidence block landing", () => {
+    const green = greenFor(expected);
+    const clean = ci(factsForRuns(green));
+    expect(clean?.verdict).toBe("pass");
+    expect(clean?.reason).toBe("ci-green");
+
+    const failedUnique = green.map((entry) =>
+      entry.pipelineName === "TS license audit" ? run(entry.pipelineName, "failed") : entry,
+    );
+    const red = ci(factsForRuns(failedUnique));
+    expect(red?.verdict).toBe("fail");
+    expect(red?.reason).toBe("ci-failed");
+    expect(namesOf(red, "failed-jobs")).toContain("TS license audit");
+
+    const absent = green.filter((entry) => entry.pipelineName !== "TS required CI fan-in");
+    const missing = ci(factsForRuns(absent));
+    expect(missing?.verdict).toBe("fail");
+    expect(missing?.reason).toBe("ci-missing-jobs");
+    expect(namesOf(missing, "missing-jobs")).toContain("TS required CI fan-in");
+
+    const allSkipped = ci(factsForRuns(expected.map((name) => run(name, "skipped"))));
+    expect(allSkipped?.verdict).toBe("fail");
+    expect(allSkipped?.reason).toBe("ci-all-skipped");
+
+    const cancelledMember = green.map((entry) =>
+      entry.pipelineName === "TS vulnerability gate" ? run(entry.pipelineName, "canceled") : entry,
+    );
+    const cancelled = ci(factsForRuns(cancelledMember));
+    expect(cancelled?.verdict).toBe("fail");
+    expect(cancelled?.reason).toBe("ci-canceled");
+
+    const mismatched = factsForRuns(green);
+    mismatched.deliveryRequestDetail = {
+      ok: true,
+      value: { request: request({ sourceHeadSha: "2".repeat(40) }) },
+    };
+    const parity = evaluateVerifyGates(mismatched).gates[2];
+    expect(parity?.verdict).toBe("fail");
+    expect(parity?.reason).toBe("parity-mismatched");
+
+    const unresolved = factsForRuns(green);
+    unresolved.deliveryRequestDetail = { ok: false, reason: "not-found" };
+    unresolved.checkRuns = { ok: false, reason: "not-attempted" };
+    const unresolvedGates = evaluateVerifyGates(unresolved).gates;
+    expect(unresolvedGates[1]?.verdict).toBe("fail");
+    expect(unresolvedGates[1]?.reason).toBe("head-unresolved");
+    expect(unresolvedGates[2]?.verdict).toBe("fail");
+    expect(unresolvedGates[2]?.reason).toBe("head-unresolved");
+  }, 30_000);
 });

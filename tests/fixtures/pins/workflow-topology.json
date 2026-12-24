@@ -14,6 +14,7 @@
         "ts-build",
         "ts-commitlint",
         "ts-exports",
+        "ts-fan-in",
         "ts-forbidden-literals",
         "ts-format",
         "ts-fresh-clone",

@@ -154,7 +154,7 @@ describe("GH-604 AC-08 store conformance CI wiring", () => {
   });
 
   test("job set, triggers and ts-test permissions keep their posture", () => {
-    expect(Object.keys(workflow.jobs ?? {})).toHaveLength(26);
+    expect(Object.keys(workflow.jobs ?? {})).toHaveLength(27);
     expect(Object.keys(workflow.on ?? {}).sort()).toEqual(["pull_request", "push"]);
     const job = workflow.jobs?.["ts-test"];
     expect(job?.permissions).toEqual({ contents: "read" });

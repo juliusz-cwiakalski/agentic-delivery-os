@@ -659,3 +659,80 @@ jobs:
       - run: pnpm build
       - name: Run wall-clock latency suites
         run: bun test tests/behaviour/daemon-foreground-stop-latency.test.ts tests/behaviour/projects-performance.test.ts
+
+  # GH-665 shadow fan-in: runs after every mapped baseline execution even when a
+  # dependency fails and rejects any non-success member naming it and the
+  # evaluated SHA. ts-aggregate still runs pnpm check until parity is demonstrated.
+  ts-fan-in:
+    name: TS required CI fan-in
+    needs:
+      - bash-tests
+      - doc-distribution-guard
+      - inception-doc-consistency
+      - mutation-sandbox
+      - result-tuple-guard
+      - shellcheck
+      - ts-aggregate
+      - ts-boundaries
+      - ts-build
+      - ts-commitlint
+      - ts-exports
+      - ts-forbidden-literals
+      - ts-format
+      - ts-fresh-clone
+      - ts-invariants
+      - ts-license-audit
+      - ts-lint
+      - ts-namespace-tree
+      - ts-pins
+      - ts-publish-guard
+      - ts-retired-checks
+      - ts-test
+      - ts-typecheck
+      - ts-vuln
+      - ts-wall-clock-budgets
+      - verify-claude-build
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+      - name: Evaluate mapped execution results
+        env:
+          EVALUATED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          NEEDS_JSON: ${{ toJSON(needs) }}
+          EXPECTED_MEMBERS: "bash-tests doc-distribution-guard inception-doc-consistency mutation-sandbox result-tuple-guard shellcheck ts-aggregate ts-boundaries ts-build ts-commitlint ts-exports ts-forbidden-literals ts-format ts-fresh-clone ts-invariants ts-license-audit ts-lint ts-namespace-tree ts-pins ts-publish-guard ts-retired-checks ts-test ts-typecheck ts-vuln ts-wall-clock-budgets verify-claude-build"
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const needs = JSON.parse(process.env.NEEDS_JSON ?? "{}");
+          const expected = (process.env.EXPECTED_MEMBERS ?? "").split(/\s+/).filter(Boolean);
+          const sha = process.env.EVALUATED_SHA ?? "";
+          if (!/^[0-9a-f]{40}$/.test(sha)) {
+            console.error(`ts-fan-in: evaluated SHA ${sha || "(missing)"} is not a full commit`);
+            process.exit(1);
+          }
+          const missing = [];
+          const failed = [];
+          for (const member of expected) {
+            if (!(member in needs)) {
+              missing.push(member);
+              continue;
+            }
+            const result = needs[member]?.result;
+            if (result !== "success") failed.push(`${member}(${result ?? "unknown"})`);
+          }
+          if (missing.length > 0 || failed.length > 0) {
+            const names = [
+              ...failed,
+              ...missing.map((member) => `${member}(missing)`),
+            ].join(", ");
+            console.error(`ts-fan-in: evaluated SHA ${sha} rejected; failing members: ${names}`);
+            process.exit(1);
+          }
+          console.log(`ts-fan-in: all ${expected.length} mapped members succeeded at ${sha}`);
+          NODE
