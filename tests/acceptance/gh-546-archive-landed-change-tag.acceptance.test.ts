@@ -151,6 +151,7 @@ type TagObjectPost = {
   readonly tag: string;
   readonly message: string;
   readonly targetSha: string;
+  readonly type: string;
   readonly tagger?: unknown;
 };
 
@@ -263,9 +264,19 @@ const createTagProvider = (): TagProvider => {
         const body = parseJsonBody(request.body);
         const tag = typeof body.tag === "string" ? body.tag : "";
         const message = typeof body.message === "string" ? body.message : "";
-        const objectInput = recordOf(body.object);
-        const targetSha = typeof objectInput.sha === "string" ? objectInput.sha : "";
-        const type = typeof objectInput.type === "string" ? objectInput.type : "commit";
+        const rawObject = body.object;
+        const rawType = body.type;
+        if (isRecord(rawObject) || typeof rawObject !== "string" || rawObject === "") {
+          return {
+            status: 422,
+            body: { message: "Invalid request. object must be a commit sha string." },
+          };
+        }
+        if (rawType !== "commit") {
+          return { status: 422, body: { message: "Invalid request. type must be commit." } };
+        }
+        const targetSha = rawObject;
+        const type = rawType;
         const tagger = body.tagger;
         const sha = sha1Of(
           `created-tag-object:${tag}:${targetSha}:${message}:${String(tagObjectPosts.length)}`,
@@ -283,6 +294,7 @@ const createTagProvider = (): TagProvider => {
           tag,
           message,
           targetSha,
+          type,
           ...(tagger === undefined ? {} : { tagger }),
         });
         return { status: 201, body: { ...stored } };
@@ -802,6 +814,10 @@ describe("GH-546 AC-17 command-level archive acceptance", () => {
 
       expect(tagProvider.tagObjectPosts).toHaveLength(1);
       expect(tagProvider.refPosts).toHaveLength(1);
+      const postedTagObject = tagProvider.tagObjectPosts[0];
+      expect(postedTagObject?.tag).toBe(TAG_NAME);
+      expect(postedTagObject?.targetSha).toBe(harness.headSha);
+      expect(postedTagObject?.type).toBe("commit");
       const storedTag = tagProvider.tags.get(TAG_NAME);
       expect(storedTag?.targetSha).toBe(harness.headSha);
       const tagObject =
@@ -809,6 +825,7 @@ describe("GH-546 AC-17 command-level archive acceptance", () => {
       expect(tagObject?.tag).toBe(TAG_NAME);
       expect(tagObject?.object).toEqual({ sha: harness.headSha, type: "commit" });
       const message = String(tagObject?.message ?? "");
+      expect(postedTagObject?.message).toBe(message);
       assertArchiveMessage(message);
       expect(message).toContain(`Change-Ref: ${REF}`);
       expect(message).toMatch(/^Title: Engine-first operations$/mu);
@@ -1148,5 +1165,56 @@ describe("GH-546 AC-17 command-level archive acceptance", () => {
     } finally {
       harness.dispose();
     }
+  }, 30_000);
+
+  test("the recording tag provider rejects a nested-object POST /git/tags body with HTTP 422 and stores the flat request", () => {
+    const tagProvider = createTagProvider();
+    const targetSha = "1".repeat(40);
+    const nested = tagProvider.handle({
+      method: "POST",
+      url: "https://api.github.invalid/repos/group-placeholder/project-placeholder/git/tags",
+      body: JSON.stringify({
+        tag: TAG_NAME,
+        message: "Archive message",
+        object: { sha: targetSha, type: "commit" },
+        tagger: { name: "Fixture", email: "fixture@example.invalid" },
+      }),
+    });
+    expect(nested?.status).toBe(422);
+    expect(tagProvider.tagObjects.size).toBe(0);
+    expect(tagProvider.tagObjectPosts).toHaveLength(0);
+    expect(tagProvider.refPosts).toHaveLength(0);
+
+    const missingType = tagProvider.handle({
+      method: "POST",
+      url: "https://api.github.invalid/repos/group-placeholder/project-placeholder/git/tags",
+      body: JSON.stringify({
+        tag: TAG_NAME,
+        message: "Archive message",
+        object: targetSha,
+        tagger: { name: "Fixture", email: "fixture@example.invalid" },
+      }),
+    });
+    expect(missingType?.status).toBe(422);
+    expect(tagProvider.tagObjects.size).toBe(0);
+
+    const flat = tagProvider.handle({
+      method: "POST",
+      url: "https://api.github.invalid/repos/group-placeholder/project-placeholder/git/tags",
+      body: JSON.stringify({
+        tag: TAG_NAME,
+        message: "Archive message",
+        object: targetSha,
+        type: "commit",
+        tagger: { name: "Fixture", email: "fixture@example.invalid" },
+      }),
+    });
+    expect(flat?.status).toBe(201);
+    expect(tagProvider.tagObjectPosts).toHaveLength(1);
+    expect(tagProvider.tagObjectPosts[0]?.tag).toBe(TAG_NAME);
+    expect(tagProvider.tagObjectPosts[0]?.targetSha).toBe(targetSha);
+    expect(tagProvider.tagObjectPosts[0]?.type).toBe("commit");
+    expect(tagProvider.tagObjectPosts[0]?.message).toBe("Archive message");
+    expect(tagProvider.tagObjects.size).toBe(1);
   }, 30_000);
 });

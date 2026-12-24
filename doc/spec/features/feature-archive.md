@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-ARCHIVE
 status: Current
 created: 2026-12-21
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 owners: ["engineering"]
 service: delivery-os
 summary: "The landed-change archive tag: archive/<YYYY-MM-DD>/<ref> naming from the UTC landing date with -2/-3 suffixes only on an exact existing tag name, the archive.tag.v1 tag-channel template and tagSubjectMax/tagLineMax 120 caps, the archive.enabled and archive.sign configuration keys, the archive-tag adapter operation with read-back verification, the post-landing archive-tag step before branch deletion with branch-commit secret scanning and owner blockers, the delivery.capsule.event.v5 archive.created event, the archive retry and backfill CLI family, the bounded 25-requests-per-page, at-most-40-page (1000-item) backfill discovery shape with a truncation flag fitting the GitHub CLI 1 MiB response cap, precise provider.payload.invalid classification, and the archive/** consumer exclusion."
 links:
-  related_changes: ["GH-546", "GH-672"]
+  related_changes: ["GH-546", "GH-672", "GH-677"]
   related_decisions: ["DEC-01", "DEC-03", "DEC-05", "DEC-07", "DEC-08", "DEC-09"]
   contracts:
     - "packages/core/src/contracts/message.ts"
@@ -127,9 +127,18 @@ store's `TRANSACTION_KEYS` validation).
 `close-milestone` without reordering the first ten. GitHub and GitLab support
 `archive-tag` through their `archiveTag` client method, which creates the
 annotated tag with the rendered message and verifies it by reading the tag back
-through the provider API; GitHub uses the Git Data API tag object and ref
-creation endpoints, and GitLab uses the repository tags API. Jira declares its
-seventh gap for `archive-tag` with reason `provider-unsupported`.
+through the provider API. GitHub posts the flat GitHub REST tag-create body to
+`POST /repos/{owner}/{name}/git/tags`: `object` is the target commit SHA string
+and a top-level `type` of `"commit"` sits beside `tag`, `message` and `tagger`,
+with the tag attached through ref creation. The read-back tag object response
+keeps the nested `object: { sha, type }` shape, and GitHub verifies the
+read-back target SHA and requires the create-path read-back message to equal
+the requested message before reporting `created`. A non-2xx response such as
+HTTP 422 stays `provider.payload.invalid` with its `httpStatus` and no false
+success, a same-target existing tag stays `already-present` with no provider
+write, and a different target refuses as a conflict without moving the tag.
+GitLab creates the annotated tag through the repository tags API. Jira declares
+its seventh gap for `archive-tag` with reason `provider-unsupported`.
 
 Backfill discovery uses the non-closed `LandedRequestDiscoveryPort` (the
 GitHub and GitLab `listLandedRequestsSince` reads), bounded to 25 requests per

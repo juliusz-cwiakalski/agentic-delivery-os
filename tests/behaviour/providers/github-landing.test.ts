@@ -13,6 +13,10 @@ import {
   createGitHubClient,
   type GithubClient,
 } from "../../../packages/adapters/src/github/client";
+import type {
+  ProviderRequest,
+  ProviderTransport,
+} from "../../../packages/adapters/src/io/provider-transport";
 import {
   ADAPTER_OPERATIONS,
   type ExternalSystemInstance,
@@ -279,5 +283,282 @@ describe("TC-LAND-008 the content write never lands", () => {
     expect(result.ok).toBe(true);
     expect(transport.requests.some((request) => request.url.endsWith("/merge"))).toBe(false);
     expect(transport.requests.some((request) => request.method === "PUT")).toBe(false);
+  });
+});
+
+const archiveTagTargetSha = "2222222222222222222222222222222222222222";
+const archiveTagOtherSha = "3333333333333333333333333333333333333333";
+const archiveTagObjectSha = "9999999999999999999999999999999999999999";
+const archiveTagName = "archive/2026-11-18/GH-293";
+const archiveTagMessage = "Archive of GH-293\n\nChange-Ref: GH-293\n";
+const archiveTagger = {
+  name: "Archive Tagger",
+  email: "tagger@example.invalid",
+  date: "2026-11-18T10:00:00Z",
+};
+
+type ArchiveTransportOptions = {
+  readonly existing?: {
+    readonly tagName: string;
+    readonly tagObjectSha: string;
+    readonly targetSha: string;
+    readonly message: string;
+  };
+  readonly createStatus?: number;
+  readonly readBackStatus?: number;
+  readonly readBackTargetSha?: string;
+  readonly readBackMessage?: string;
+};
+
+const createArchiveTagTransport = (
+  options: ArchiveTransportOptions = {},
+): { readonly transport: ProviderTransport; readonly requests: ProviderRequest[] } => {
+  const requests: ProviderRequest[] = [];
+  let createdTag:
+    | {
+        readonly sha: string;
+        readonly tag: string;
+        readonly message: string;
+        readonly targetSha: string;
+        readonly tagger: unknown;
+      }
+    | undefined;
+  let createdRef: { readonly tagName: string; readonly sha: string } | undefined;
+  const transport: ProviderTransport = {
+    send: async (request) => {
+      requests.push(request);
+      const method = request.method;
+      const path = request.url;
+      if (method === "GET" && path.includes("/git/ref/tags/")) {
+        if (createdRef !== undefined && path.endsWith(createdRef.tagName)) {
+          return {
+            status: 200,
+            body: {
+              ref: `refs/tags/${createdRef.tagName}`,
+              object: { sha: createdRef.sha, type: "tag" },
+            },
+          };
+        }
+        if (options.existing !== undefined && path.endsWith(options.existing.tagName)) {
+          return {
+            status: 200,
+            body: {
+              ref: `refs/tags/${options.existing.tagName}`,
+              object: { sha: options.existing.tagObjectSha, type: "tag" },
+            },
+          };
+        }
+        return { status: 404, body: { message: "Not Found" } };
+      }
+      if (method === "POST" && path.endsWith("/git/tags")) {
+        if (options.createStatus !== undefined) {
+          return {
+            status: options.createStatus,
+            body: { message: `Synthetic HTTP ${String(options.createStatus)}` },
+          };
+        }
+        const body = parsedBody(request.body);
+        const tag = typeof body.tag === "string" ? body.tag : "";
+        const message = typeof body.message === "string" ? body.message : "";
+        const targetSha = typeof body.object === "string" ? body.object : "";
+        createdTag = { sha: archiveTagObjectSha, tag, message, targetSha, tagger: body.tagger };
+        return {
+          status: 201,
+          body: {
+            sha: createdTag.sha,
+            tag,
+            message,
+            object: { sha: targetSha, type: "commit" },
+            ...(body.tagger === undefined ? {} : { tagger: body.tagger }),
+          },
+        };
+      }
+      if (method === "POST" && path.endsWith("/git/refs")) {
+        const body = parsedBody(request.body);
+        const ref = typeof body.ref === "string" ? body.ref : "";
+        const sha = typeof body.sha === "string" ? body.sha : "";
+        const tagName = ref.startsWith("refs/tags/") ? ref.slice("refs/tags/".length) : ref;
+        createdRef = { tagName, sha };
+        return { status: 201, body: { ref, object: { sha, type: "tag" } } };
+      }
+      if (method === "GET" && path.includes("/git/tags/")) {
+        const sha = path.slice(path.lastIndexOf("/") + 1);
+        if (options.readBackStatus !== undefined) {
+          return {
+            status: options.readBackStatus,
+            body: { message: `Synthetic HTTP ${String(options.readBackStatus)}` },
+          };
+        }
+        if (createdTag !== undefined && createdTag.sha === sha) {
+          return {
+            status: 200,
+            body: {
+              sha: createdTag.sha,
+              tag: createdTag.tag,
+              message: options.readBackMessage ?? createdTag.message,
+              object: {
+                sha: options.readBackTargetSha ?? createdTag.targetSha,
+                type: "commit",
+              },
+              ...(createdTag.tagger === undefined ? {} : { tagger: createdTag.tagger }),
+            },
+          };
+        }
+        if (options.existing !== undefined && sha === options.existing.tagObjectSha) {
+          return {
+            status: 200,
+            body: {
+              sha,
+              tag: options.existing.tagName,
+              message: options.existing.message,
+              object: { sha: options.existing.targetSha, type: "commit" },
+            },
+          };
+        }
+        return { status: 404, body: { message: "Not Found" } };
+      }
+      throw new Error(`unfixtured archive request ${method} ${path}`);
+    },
+  };
+  return { transport, requests };
+};
+
+const archiveClientFor = (options: ArchiveTransportOptions = {}) => {
+  const { transport, requests } = createArchiveTagTransport(options);
+  return {
+    client: createGitHubClient({
+      instance,
+      credentials,
+      repository: { owner: "group-placeholder", name: "project-placeholder" },
+      transport,
+    }),
+    requests,
+  };
+};
+
+const archiveTagInput = (targetSha = archiveTagTargetSha) => ({
+  tagName: archiveTagName,
+  targetSha,
+  message: archiveTagMessage,
+  tagger: archiveTagger,
+});
+
+describe("GH-677 archiveTag POST /git/tags sends the flat GitHub REST body and parses nested read-back", () => {
+  test("the create request carries string object target sha and top-level type commit beside tag, message and tagger", async () => {
+    const { client, requests } = archiveClientFor();
+    const result = await client.archiveTag(archiveTagInput());
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.outcome).toBe("created");
+    expect(result.value.tagName).toBe(archiveTagName);
+    expect(result.value.targetSha).toBe(archiveTagTargetSha);
+    expect(result.value.tagObjectSha).toBe(archiveTagObjectSha);
+    expect(result.value.message).toBe(archiveTagMessage);
+
+    const postTag = requests.find(
+      (request) => request.method === "POST" && request.url.endsWith("/git/tags"),
+    );
+    const body = parsedBody(postTag?.body);
+    expect(body.tag).toBe(archiveTagName);
+    expect(body.message).toBe(archiveTagMessage);
+    expect(typeof body.object).toBe("string");
+    expect(body.object).toBe(archiveTagTargetSha);
+    expect(isRecord(body.object)).toBe(false);
+    expect(body.type).toBe("commit");
+    expect(Object.hasOwn(body, "type")).toBe(true);
+    expect(body.tagger).toEqual(archiveTagger);
+
+    const tagRead = requests.find(
+      (request) => request.method === "GET" && request.url.includes("/git/tags/"),
+    );
+    expect(tagRead?.url.endsWith(`/git/tags/${archiveTagObjectSha}`)).toBe(true);
+    expect(requests.filter((request) => request.method === "POST")).toHaveLength(2);
+  });
+
+  test("a 422 or other 4xx tag-create response stays provider.payload.invalid with httpStatus and writes no ref", async () => {
+    for (const status of [400, 404, 422] as const) {
+      const { client, requests } = archiveClientFor({ createStatus: status });
+      const result = await client.archiveTag(archiveTagInput());
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.code).toBe("provider.payload.invalid");
+      expect(result.httpStatus).toBe(status);
+      expect(Object.hasOwn(result, "value")).toBe(false);
+      expect(
+        requests.some((request) => request.method === "POST" && request.url.endsWith("/git/refs")),
+      ).toBe(false);
+      expect(requests.filter((request) => request.method === "POST")).toHaveLength(1);
+    }
+  });
+
+  test("a 401 or 403 tag-create response preserves the status on the failure and writes no ref", async () => {
+    for (const status of [401, 403] as const) {
+      const { client, requests } = archiveClientFor({ createStatus: status });
+      const result = await client.archiveTag(archiveTagInput());
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.code).toBe("provider.payload.invalid");
+      expect(result.httpStatus).toBe(status);
+      expect(
+        requests.some((request) => request.method === "POST" && request.url.endsWith("/git/refs")),
+      ).toBe(false);
+    }
+  });
+
+  test("a wrong-target read-back returns conflict without moving the tag", async () => {
+    const { client, requests } = archiveClientFor({
+      existing: {
+        tagName: archiveTagName,
+        tagObjectSha: archiveTagObjectSha,
+        targetSha: archiveTagOtherSha,
+        message: "Existing tag on another commit",
+      },
+    });
+    const result = await client.archiveTag(archiveTagInput());
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.outcome).toBe("conflict");
+    expect(result.value.targetSha).toBe(archiveTagOtherSha);
+    expect(requests.some((request) => request.method === "POST")).toBe(false);
+  });
+
+  test("a failed read-back after create fails closed without claiming created", async () => {
+    const { client } = archiveClientFor({ readBackStatus: 500 });
+    const result = await client.archiveTag(archiveTagInput());
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe("provider.payload.invalid");
+    expect(result.httpStatus).toBe(500);
+    expect(Object.hasOwn(result, "value")).toBe(false);
+  });
+
+  test("a create-path read-back message differing from the requested message fails closed without claiming created", async () => {
+    const { client } = archiveClientFor({ readBackMessage: "A different archive message" });
+    const result = await client.archiveTag(archiveTagInput());
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe("provider.payload.invalid");
+    expect(Object.hasOwn(result, "value")).toBe(false);
+  });
+
+  test("a same-target existing tag stays already-present with zero writes and the read-back message", async () => {
+    const existingMessage = "Existing same-target archive message";
+    const { client, requests } = archiveClientFor({
+      existing: {
+        tagName: archiveTagName,
+        tagObjectSha: archiveTagObjectSha,
+        targetSha: archiveTagTargetSha,
+        message: existingMessage,
+      },
+    });
+    const result = await client.archiveTag(archiveTagInput());
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.outcome).toBe("already-present");
+    expect(result.value.message).toBe(existingMessage);
+    expect(result.value.tagObjectSha).toBe(archiveTagObjectSha);
+    expect(requests).toHaveLength(2);
+    expect(requests.every((request) => request.method === "GET")).toBe(true);
+    expect(requests.some((request) => request.method === "POST")).toBe(false);
   });
 });

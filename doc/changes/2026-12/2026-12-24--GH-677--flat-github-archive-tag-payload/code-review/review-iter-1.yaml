@@ -1,0 +1,49 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-677
+branch: fix/GH-677/flat-github-archive-tag-payload
+status: FAIL
+summary: "The flat GitHub archive-tag request fix in packages/adapters/src/github/client.ts, the updated acceptance/merge-composition/conformance/unit fixtures, the reconciled archive and adapter-ports docs, doc-conformance pins and the five-package minor changeset match contract revision 4 and the reproduced checks are green (github-landing 19 pass, merge-production-composition 65 pass, gh-546 acceptance 7 pass, transport-parity 15 pass, doc-conformance 250 pass, pnpm typecheck, doc-distribution guard, changeset-precheck; plan validate valid, lint change pass, preflight pass). The round fails on one material process finding: the requiredForMerge proof obligations are stale or unrecorded on the merge candidate and their base legs are unattempted, so `jaiship brief change GH-677` reports criteriaProved=false for nine required proofs and the gates/dod admission check stalls; the reviewer reproduced PROOF-09/PROOF-11 PASS but the evidence must be re-recorded fresh on the final merge candidate. Two useful process findings cover the review-state workflow next guard and the obligation-mutate refusal for test-method proofs; PROOF-06 remains manual non-gating unrun per OQ-01, and the PROOF-02 base leg is ERROR (unresolved-import 'yaml', non-red)."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 2
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: process
+    location: doc/changes/2026-12/2026-12-24--GH-677--flat-github-archive-tag-payload/events.jsonl
+    message: "RFIND-03 (material, process, route=pm): requiredForMerge proof obligations are not fresh or recorded on the merge candidate. PROOF-09 and PROOF-11 had no recorded candidate run; PROOF-01/02/03/04/05/07/08 runs at eae708537 (tree 7bf4a616) are STALE because the candidate and tree changed after PH-02; base legs are unattempted for every required proof except PROOF-02, whose base leg is ERROR (unresolved-import 'yaml', non-red). `jaiship brief change GH-677` reports criteriaProved=false and unproven PROOF-01..05,07..09,11, so the quality-gates evidence check and dod admission check will fail/stall. Reviewer reproduced PROOF-09/PROOF-11 PASS at candidate 1989e24fd (evidence ae61305d, e2569667) and all cited commands green, but the recorded obligations must be refreshed at the final merge candidate with base legs attempted."
+    suggestion: "Re-run the required candidate proof obligations on the final merge candidate after the last review commit, attempt the base legs for each required proof, and record fresh PASS evidence bodies before advancing to gates/dod."
+    suppressed: false
+  - id: F-2
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/core/src/domain/workflow-state.ts:489"
+    message: "RFIND-04 (useful, process, route=pm): `jaiship workflow next GH-677` at state review advanced the fold to gates and committed review complete (21658e5c4) before any reviewer round-1 verdict existed; the review guard only requires diffComplete and noFurtherRound, repeating the trap recorded in pm-notes retro for pre_code_read and GH-672. Reviewer reopened review citing RFIND-03."
+    suggestion: "File a ticket to require a standing reviewer verdict for the current round in the review guard; keep reading workflow status between states."
+    suppressed: false
+  - id: F-3
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/core/src/domain/obligation-mutate.ts:216"
+    message: "RFIND-05 (useful, process, route=pm): `jaiship obligation mutate GH-677 --id PROOF-01 --removal --role reviewer` (and PROOF-07) is refused with change.ref.unresolved because resolveMutationObligation requires obligation.command while obligation run resolves method=test through the TC test path; the removal/mutation check cannot run on any test-method proof."
+    suggestion: "File a ticket to resolve method=test obligations from their cited TC test path in the mutation resolver as the obligation runner does."
+    suppressed: false
+reviewed_at: "2026-12-24T14:42:00Z"
+next_step: "RETURN_TO_PM: refresh and record the required candidate proof obligations and base legs at the final merge candidate (RFIND-03), then resolve or accept RFIND-04/RFIND-05; further review round 2 is earned by material finding RFIND-03."
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: false

@@ -3554,106 +3554,172 @@ type FakeTagObject = {
   readonly object: { readonly sha: string; readonly type: "commit" };
 };
 
-const createFakeArchiveTagProvider = () => {
+type FakeTagObjectPost = {
+  readonly tag: string;
+  readonly message: string;
+  readonly targetSha: string;
+  readonly type: "commit";
+  readonly tagger?: unknown;
+};
+
+type FakeArchiveTagProvider = {
+  readonly tags: Map<string, FakeArchiveTag>;
+  readonly tagObjects: Map<string, FakeTagObject>;
+  readonly refPosts: Array<{ readonly tagName: string; readonly targetSha: string }>;
+  readonly tagObjectPosts: FakeTagObjectPost[];
+  failReadBack: boolean;
+  tagCreateStatus: number | undefined;
+  readBackMessageOverride: string | undefined;
+  readonly seed: (tagName: string, targetSha: string, message: string) => FakeArchiveTag;
+  readonly handle: (url: string, request?: MergeTransportRequest) => MergeProviderReply | undefined;
+};
+
+const createFakeArchiveTagProvider = (): FakeArchiveTagProvider => {
   const tags = new Map<string, FakeArchiveTag>();
   const tagObjects = new Map<string, FakeTagObject>();
   const refPosts: Array<{ readonly tagName: string; readonly targetSha: string }> = [];
-  const seed = (tagName: string, targetSha: string, message: string): FakeArchiveTag => {
-    const tagObjectSha = createHash("sha1")
-      .update(`tc15-tag-object:${tagName}:${targetSha}:${message}`)
-      .digest("hex");
-    tagObjects.set(tagObjectSha, {
-      sha: tagObjectSha,
-      tag: tagName,
-      message,
-      object: { sha: targetSha, type: "commit" },
-    });
-    const stored: FakeArchiveTag = { tagName, tagObjectSha, targetSha, message };
-    tags.set(tagName, stored);
-    return stored;
-  };
-  const jsonBody = (body: string | undefined): Record<string, unknown> => {
-    if (body === undefined) return {};
-    try {
-      const parsed: unknown = JSON.parse(body);
-      return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
-        ? (parsed as Record<string, unknown>)
-        : {};
-    } catch {
-      return {};
-    }
-  };
-  const handle = (url: string, request?: MergeTransportRequest): MergeProviderReply | undefined => {
-    if (request === undefined) return undefined;
-    const decoded = (() => {
-      try {
-        return decodeURIComponent(url);
-      } catch {
-        return url;
-      }
-    })();
-    const pathPart = decoded.split("?")[0] ?? decoded;
-    const method = request.method.toUpperCase();
-    const refMarker = "/git/ref/tags/";
-    const refIndex = pathPart.indexOf(refMarker);
-    if (method === "GET" && refIndex >= 0) {
-      const tagName = pathPart.slice(refIndex + refMarker.length);
-      const stored = tags.get(tagName);
-      if (stored === undefined) return { status: 404, body: { message: "Not Found" } };
-      return {
-        status: 200,
-        body: {
-          ref: `refs/tags/${tagName}`,
-          object: { sha: stored.tagObjectSha, type: "tag" },
-        },
-      };
-    }
-    if (method === "GET" && pathPart.includes("/git/tags/")) {
-      const sha = pathPart.slice(pathPart.lastIndexOf("/") + 1);
-      const stored = tagObjects.get(sha);
-      if (stored === undefined) return { status: 404, body: { message: "Not Found" } };
-      return { status: 200, body: { ...stored } };
-    }
-    if (method === "POST" && /\/git\/tags$/u.test(pathPart)) {
-      const body = jsonBody(request.body);
-      const tag = typeof body.tag === "string" ? body.tag : "";
-      const message = typeof body.message === "string" ? body.message : "";
-      const object = body.object as Record<string, unknown> | undefined;
-      const targetSha = typeof object?.sha === "string" ? object.sha : "";
+  const tagObjectPosts: FakeTagObjectPost[] = [];
+  const provider: FakeArchiveTagProvider = {
+    tags,
+    tagObjects,
+    refPosts,
+    tagObjectPosts,
+    failReadBack: false,
+    tagCreateStatus: undefined,
+    readBackMessageOverride: undefined,
+    seed: (tagName, targetSha, message) => {
       const tagObjectSha = createHash("sha1")
-        .update(`tc15-created:${tag}:${targetSha}:${String(tagObjects.size)}`)
+        .update(`tc15-tag-object:${tagName}:${targetSha}:${message}`)
         .digest("hex");
-      const stored: FakeTagObject = {
+      tagObjects.set(tagObjectSha, {
         sha: tagObjectSha,
-        tag,
+        tag: tagName,
         message,
         object: { sha: targetSha, type: "commit" },
-      };
-      tagObjects.set(tagObjectSha, stored);
-      return { status: 201, body: { ...stored } };
-    }
-    if (method === "POST" && /\/git\/refs\/?$/u.test(pathPart)) {
-      const body = jsonBody(request.body);
-      const ref = typeof body.ref === "string" ? body.ref : "";
-      const sha = typeof body.sha === "string" ? body.sha : "";
-      const tagName = ref.startsWith("refs/tags/") ? ref.slice("refs/tags/".length) : ref;
-      if (tags.has(tagName)) {
-        return { status: 422, body: { message: "Reference already exists" } };
-      }
-      const tagObject = tagObjects.get(sha);
-      const stored: FakeArchiveTag = {
-        tagName,
-        tagObjectSha: sha,
-        targetSha: tagObject?.object.sha ?? "",
-        message: tagObject?.message ?? "",
-      };
+      });
+      const stored: FakeArchiveTag = { tagName, tagObjectSha, targetSha, message };
       tags.set(tagName, stored);
-      refPosts.push({ tagName, targetSha: stored.targetSha });
-      return { status: 201, body: { ref, object: { sha, type: "tag" } } };
-    }
-    return undefined;
+      return stored;
+    },
+    handle: (url, request) => {
+      if (request === undefined) return undefined;
+      const decoded = (() => {
+        try {
+          return decodeURIComponent(url);
+        } catch {
+          return url;
+        }
+      })();
+      const pathPart = decoded.split("?")[0] ?? decoded;
+      const method = request.method.toUpperCase();
+      const readBackFailure = (): MergeProviderReply => ({
+        status: 500,
+        body: { message: "Synthetic read-back failure" },
+      });
+      const refMarker = "/git/ref/tags/";
+      const refIndex = pathPart.indexOf(refMarker);
+      if (method === "GET" && refIndex >= 0) {
+        if (provider.failReadBack) return readBackFailure();
+        const tagName = pathPart.slice(refIndex + refMarker.length);
+        const stored = tags.get(tagName);
+        if (stored === undefined) return { status: 404, body: { message: "Not Found" } };
+        return {
+          status: 200,
+          body: {
+            ref: `refs/tags/${tagName}`,
+            object: { sha: stored.tagObjectSha, type: "tag" },
+          },
+        };
+      }
+      if (method === "GET" && pathPart.includes("/git/tags/")) {
+        if (provider.failReadBack) return readBackFailure();
+        const sha = pathPart.slice(pathPart.lastIndexOf("/") + 1);
+        const stored = tagObjects.get(sha);
+        if (stored === undefined) return { status: 404, body: { message: "Not Found" } };
+        return {
+          status: 200,
+          body:
+            provider.readBackMessageOverride === undefined
+              ? { ...stored }
+              : { ...stored, message: provider.readBackMessageOverride },
+        };
+      }
+      if (method === "POST" && /\/git\/tags$/u.test(pathPart)) {
+        if (provider.tagCreateStatus !== undefined) {
+          return {
+            status: provider.tagCreateStatus,
+            body: { message: `Synthetic HTTP ${String(provider.tagCreateStatus)}` },
+          };
+        }
+        const body = jsonBody(request.body);
+        const tag = typeof body.tag === "string" ? body.tag : "";
+        const message = typeof body.message === "string" ? body.message : "";
+        const rawObject = body.object;
+        if (typeof rawObject !== "string" || rawObject === "" || body.type !== "commit") {
+          return {
+            status: 422,
+            body: {
+              message: "Invalid request. object must be a commit sha string and type commit.",
+            },
+          };
+        }
+        const targetSha = rawObject;
+        const type = "commit" as const;
+        const tagger = body.tagger;
+        const tagObjectSha = createHash("sha1")
+          .update(`tc15-created:${tag}:${targetSha}:${String(tagObjects.size)}`)
+          .digest("hex");
+        const stored: FakeTagObject = {
+          sha: tagObjectSha,
+          tag,
+          message,
+          object: { sha: targetSha, type },
+        };
+        tagObjects.set(tagObjectSha, stored);
+        tagObjectPosts.push({
+          tag,
+          message,
+          targetSha,
+          type,
+          ...(tagger === undefined ? {} : { tagger }),
+        });
+        return { status: 201, body: { ...stored } };
+      }
+      if (method === "POST" && /\/git\/refs\/?$/u.test(pathPart)) {
+        const body = jsonBody(request.body);
+        const ref = typeof body.ref === "string" ? body.ref : "";
+        const sha = typeof body.sha === "string" ? body.sha : "";
+        const tagName = ref.startsWith("refs/tags/") ? ref.slice("refs/tags/".length) : ref;
+        if (tags.has(tagName)) {
+          return { status: 422, body: { message: "Reference already exists" } };
+        }
+        const tagObject = tagObjects.get(sha);
+        const stored: FakeArchiveTag = {
+          tagName,
+          tagObjectSha: sha,
+          targetSha: tagObject?.object.sha ?? "",
+          message: tagObject?.message ?? "",
+        };
+        tags.set(tagName, stored);
+        refPosts.push({ tagName, targetSha: stored.targetSha });
+        return { status: 201, body: { ref, object: { sha, type: "tag" } } };
+      }
+      return undefined;
+    },
   };
-  return { tags, tagObjects, refPosts, seed, handle };
+  return provider;
+};
+
+const jsonBody = (body: string | undefined): Record<string, unknown> => {
+  if (body === undefined) return {};
+  try {
+    const parsed: unknown = JSON.parse(body);
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
 };
 
 const configureArchiveGitIdentity = (checkout: string): void => {
@@ -4027,6 +4093,13 @@ describe("GH-672 bounded archive discovery over the real GitHub CLI transport", 
 
       expect(provider.tags.get(GH672_TAG)?.targetSha).toBe(harness.headSha);
       expect(provider.refPosts).toEqual([{ tagName: GH672_TAG, targetSha: harness.headSha }]);
+      expect(provider.tagObjectPosts).toHaveLength(1);
+      expect(provider.tagObjectPosts[0]).toMatchObject({
+        tag: GH672_TAG,
+        targetSha: harness.headSha,
+        type: "commit",
+      });
+      expect(provider.tagObjectPosts[0]?.message).toBe(provider.tags.get(GH672_TAG)?.message);
       expect(harness.cliSpawns.length).toBeGreaterThan(0);
       for (const spawn of harness.cliSpawns) {
         expect(spawn.file).toBe("gh");
@@ -4182,6 +4255,12 @@ describe("GH-672 bounded archive discovery over the real GitHub CLI transport", 
         { tagName: "archive/2026-12-23/GH-793", targetSha: harness.headSha },
       ]);
       expect(provider.tagObjects.size).toBe(1);
+      expect(provider.tagObjectPosts).toHaveLength(1);
+      expect(provider.tagObjectPosts[0]).toMatchObject({
+        tag: "archive/2026-12-23/GH-793",
+        targetSha: harness.headSha,
+        type: "commit",
+      });
       expect(provider.tags.get("archive/2026-12-23/GH-793")?.targetSha).toBe(harness.headSha);
       expect(provider.tags.has("archive/2026-12-23/GH-794")).toBe(false);
       expect(provider.tags.has("archive/2026-12-23/GH-799")).toBe(false);
@@ -4357,6 +4436,231 @@ describe("GH-672 bounded archive discovery over the real GitHub CLI transport", 
         expect(outageProvider.tagObjects.size).toBe(0);
       } finally {
         outageHarness.dispose();
+      }
+      expect(guard.calls).toEqual([]);
+    } finally {
+      guard.restore();
+    }
+  }, 60_000);
+
+  test("archive retry repeat reports already-present with no second tag object or ref write", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createMergeProductionHarness({
+      label: "gh677-archive-repeat",
+      transport: "gh-cli",
+    });
+    const provider = createFakeArchiveTagProvider();
+    try {
+      configureArchiveGitIdentity(harness.checkout);
+      const baseSha = openGit(harness.checkout, ["rev-parse", MERGE_PROD_BASE]);
+      const baseReply = harness.defaultReply;
+      harness.setReply((url, request) => {
+        if (url.includes("/pulls?") && url.includes("state=closed")) {
+          return {
+            status: 200,
+            body: gh672RetryPage(harness, baseSha, requestedPageOf(url), requestedPerPageOf(url)),
+          };
+        }
+        return provider.handle(url, request) ?? baseReply(url);
+      });
+
+      const first = await harness.run(["archive", "retry", "GH-546", "--json"]);
+      expect(first.exitCode, `${first.stdout}\n${first.stderr}`).toBe(0);
+      expect(envelopeOf(first).data?.outcome).toBe("created");
+      expect(provider.refPosts).toHaveLength(1);
+      expect(provider.tagObjectPosts).toHaveLength(1);
+
+      const second = await harness.run(["archive", "retry", "GH-546", "--json"]);
+      expect(second.exitCode, `${second.stdout}\n${second.stderr}`).toBe(0);
+      const secondData = envelopeOf(second).data ?? {};
+      expect(secondData.outcome).toBe("already-present");
+      expect(secondData.tagName).toBe(GH672_TAG);
+      expect(secondData.targetSha).toBe(harness.headSha);
+      expect(provider.refPosts).toHaveLength(1);
+      expect(provider.tagObjectPosts).toHaveLength(1);
+      expect(provider.tagObjects.size).toBe(1);
+      expect(guard.calls).toEqual([]);
+    } finally {
+      harness.dispose();
+      guard.restore();
+    }
+  }, 30_000);
+
+  test("archive retry fails closed on tag-create 422/4xx, auth rejection, failed read-back and mismatched read-back message with no success claim", async () => {
+    const guard = createNoNetworkGuard();
+    try {
+      const arms: readonly {
+        readonly label: string;
+        readonly configure: (provider: FakeArchiveTagProvider) => void;
+        readonly expectedCode: string;
+        readonly writesTag: boolean;
+      }[] = [
+        {
+          label: "create-400",
+          configure: (provider) => {
+            provider.tagCreateStatus = 400;
+          },
+          expectedCode: "provider.outage",
+          writesTag: false,
+        },
+        {
+          label: "create-404",
+          configure: (provider) => {
+            provider.tagCreateStatus = 404;
+          },
+          expectedCode: "provider.outage",
+          writesTag: false,
+        },
+        {
+          label: "create-422",
+          configure: (provider) => {
+            provider.tagCreateStatus = 422;
+          },
+          expectedCode: "provider.outage",
+          writesTag: false,
+        },
+        {
+          label: "create-401",
+          configure: (provider) => {
+            provider.tagCreateStatus = 401;
+          },
+          expectedCode: "provider.auth.rejected",
+          writesTag: false,
+        },
+        {
+          label: "create-403",
+          configure: (provider) => {
+            provider.tagCreateStatus = 403;
+          },
+          expectedCode: "provider.auth.rejected",
+          writesTag: false,
+        },
+        {
+          label: "read-back-failure",
+          configure: (provider) => {
+            provider.failReadBack = true;
+          },
+          expectedCode: "provider.outage",
+          writesTag: false,
+        },
+        {
+          label: "message-mismatch",
+          configure: (provider) => {
+            provider.readBackMessageOverride = "A different archive message";
+          },
+          expectedCode: "provider.payload.invalid",
+          writesTag: true,
+        },
+      ];
+      for (const arm of arms) {
+        const harness = createMergeProductionHarness({
+          label: `gh677-${arm.label}`,
+          transport: "gh-cli",
+        });
+        const provider = createFakeArchiveTagProvider();
+        try {
+          configureArchiveGitIdentity(harness.checkout);
+          const baseSha = openGit(harness.checkout, ["rev-parse", MERGE_PROD_BASE]);
+          arm.configure(provider);
+          const baseReply = harness.defaultReply;
+          harness.setReply((url, request) => {
+            if (url.includes("/pulls?") && url.includes("state=closed")) {
+              return {
+                status: 200,
+                body: gh672RetryPage(
+                  harness,
+                  baseSha,
+                  requestedPageOf(url),
+                  requestedPerPageOf(url),
+                ),
+              };
+            }
+            return provider.handle(url, request) ?? baseReply(url);
+          });
+          const run = await harness.run(["archive", "retry", "GH-546", "--json"]);
+          const expectedExit =
+            arm.expectedCode === "provider.payload.invalid" ? 2 : exitOf(arm.expectedCode);
+          expect(run.exitCode, `${arm.label}: ${run.stdout}\n${run.stderr}`).toBe(expectedExit);
+          expect(envelopeOf(run).error?.code, arm.label).toBe(arm.expectedCode);
+          expect(envelopeOf(run).data?.outcome, arm.label).not.toBe("created");
+          if (!arm.writesTag) {
+            expect(provider.refPosts, arm.label).toEqual([]);
+            expect(provider.tagObjects.size, arm.label).toBe(0);
+            expect(provider.tagObjectPosts, arm.label).toHaveLength(0);
+          } else {
+            expect(provider.tagObjectPosts, arm.label).toHaveLength(1);
+            expect(provider.tagObjects.size, arm.label).toBe(1);
+          }
+        } finally {
+          harness.dispose();
+        }
+      }
+      expect(guard.calls).toEqual([]);
+    } finally {
+      guard.restore();
+    }
+  }, 90_000);
+
+  test("archive backfill --apply reports a refused entry with no ref write when tag-create fails", async () => {
+    const guard = createNoNetworkGuard();
+    try {
+      const arms: readonly {
+        readonly status: number;
+        readonly expectedReason: string;
+      }[] = [
+        { status: 422, expectedReason: "tag-failed:provider.outage" },
+        { status: 401, expectedReason: "tag-failed:provider.auth.rejected" },
+      ];
+      for (const arm of arms) {
+        const harness = createMergeProductionHarness({
+          label: `gh677-backfill-create-${String(arm.status)}`,
+          transport: "gh-cli",
+        });
+        const provider = createFakeArchiveTagProvider();
+        provider.tagCreateStatus = arm.status;
+        try {
+          configureArchiveGitIdentity(harness.checkout);
+          const baseSha = openGit(harness.checkout, ["rev-parse", MERGE_PROD_BASE]);
+          const baseReply = harness.defaultReply;
+          harness.setReply((url, request) => {
+            if (url.includes("/pulls?") && url.includes("state=closed")) {
+              return {
+                status: 200,
+                body: gh672BackfillPage(
+                  harness,
+                  baseSha,
+                  requestedPageOf(url),
+                  requestedPerPageOf(url),
+                ),
+              };
+            }
+            return provider.handle(url, request) ?? baseReply(url);
+          });
+          const apply = await harness.run([
+            "archive",
+            "backfill",
+            "--since",
+            "2026-12-23",
+            "--apply",
+            "--json",
+          ]);
+          expect(apply.exitCode, `${apply.stdout}\n${apply.stderr}`).toBe(0);
+          const applyData = envelopeOf(apply).data ?? {};
+          const entries = (Array.isArray(applyData.entries) ? applyData.entries : []) as Record<
+            string,
+            unknown
+          >[];
+          expect(entries.find((entry) => entry.changeRef === "GH-793")).toMatchObject({
+            outcome: "refused",
+            reason: arm.expectedReason,
+          });
+          expect(provider.refPosts).toEqual([]);
+          expect(provider.tagObjects.size).toBe(0);
+          expect(provider.tagObjectPosts).toHaveLength(0);
+          expect(entries.some((entry) => entry.outcome === "created")).toBe(false);
+        } finally {
+          harness.dispose();
+        }
       }
       expect(guard.calls).toEqual([]);
     } finally {
