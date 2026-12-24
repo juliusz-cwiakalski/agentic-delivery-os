@@ -133,11 +133,11 @@ describe("GH-520 CI run dedupe", () => {
     expect(cancels("refs/pull/520/merge")).toBe(true);
   });
 
-  test("the triggers and the twenty-five jobs keep their posture", () => {
+  test("the triggers and the twenty-six jobs keep their posture", () => {
     expect(workflow.on?.push?.branches).toEqual(["main", "main-tools", "feat/**", "fix/**"]);
     expect(workflow.on?.pull_request?.branches).toEqual(["main", "main-tools"]);
     const jobs = Object.entries(workflow.jobs ?? {});
-    expect(jobs).toHaveLength(25);
+    expect(jobs).toHaveLength(26);
     for (const [jobId, job] of jobs) {
       expect(typeof job.name, jobId).toBe("string");
       expect(job.name?.length ?? 0, jobId).toBeGreaterThan(0);

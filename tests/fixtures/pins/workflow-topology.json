@@ -27,6 +27,7 @@
         "ts-test",
         "ts-typecheck",
         "ts-vuln",
+        "ts-wall-clock-budgets",
         "verify-claude-build"
       ],
       "triggers": ["pull_request", "push"]

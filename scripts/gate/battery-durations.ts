@@ -32,9 +32,19 @@ export const TIMING_PATH_RELATIVE = "tmp/tmpdir/gate-battery-timings.json";
  * this list as a documented residual and runs in the main child.
  */
 export const WALL_CLOCK_BUDGET_SUITES = [
+  "tests/conformance/dispatch/dispatch-parity-battery.test.ts",
+] as const;
+
+/**
+ * The latency suites whose only execution is the dedicated required CI job
+ * `ts-wall-clock-budgets`. Every local child excludes this list through
+ * `--path-ignore-patterns`, the selective run filters it out of executed and
+ * regularRemainder, and the final serial child spawns only
+ * WALL_CLOCK_BUDGET_SUITES, so no local battery child discovers or spawns them.
+ */
+export const DEDICATED_CI_ONLY_SUITES = [
   "tests/behaviour/daemon-foreground-stop-latency.test.ts",
   "tests/behaviour/projects-performance.test.ts",
-  "tests/conformance/dispatch/dispatch-parity-battery.test.ts",
 ] as const;
 
 /**
@@ -536,15 +546,20 @@ const defaultSpawnChild: ChildRunner = (input) => {
   return { code: result.status ?? PRE_SPAWN_FAILURE_EXIT_CODE };
 };
 
-/** The main child's repeated path-ignore patterns: bunfig's list plus declared suites. */
+/**
+ * The main child's repeated path-ignore patterns: bunfig's list, the declared
+ * wall-clock budget suites and the dedicated-CI-only suites.
+ */
 export const wallClockIgnorePatterns = (): readonly string[] => [
   ...BUNFIG_IGNORE_PATTERNS,
   ...WALL_CLOCK_BUDGET_SUITES,
+  ...DEDICATED_CI_ONLY_SUITES,
 ];
 
 /**
  * The ignore patterns every non-final child restates: bunfig's list, the
- * declared wall-clock budget suites and the declared isolated suites.
+ * declared wall-clock budget suites, the dedicated-CI-only suites and the
+ * declared isolated suites.
  */
 export const batteryIgnorePatterns = (
   isolatedSuites: readonly string[] = PARALLEL_ISOLATED_SUITES,
@@ -1615,6 +1630,7 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
     ? executedReport.suites.filter(
         (suite) =>
           !(WALL_CLOCK_BUDGET_SUITES as readonly string[]).includes(suite) &&
+          !(DEDICATED_CI_ONLY_SUITES as readonly string[]).includes(suite) &&
           !isolatedSuites.includes(suite),
       )
     : [];
@@ -1659,6 +1675,7 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
   const regularRemainder = plan.remainder.filter(
     (suite) =>
       !(WALL_CLOCK_BUDGET_SUITES as readonly string[]).includes(suite) &&
+      !(DEDICATED_CI_ONLY_SUITES as readonly string[]).includes(suite) &&
       !isolatedSuites.includes(suite),
   );
 

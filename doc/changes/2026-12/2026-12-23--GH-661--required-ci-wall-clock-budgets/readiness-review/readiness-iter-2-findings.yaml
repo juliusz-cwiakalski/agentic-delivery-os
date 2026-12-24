@@ -1,0 +1,27 @@
+# GH-661 readiness round 2 (pre-code-reader) — targeted re-review of contract revision 5.
+# Recorded through `jaiship review finding add-batch GH-661 --round 2 --reader pre-code-reader --from-file <this file>`.
+# Evidence for every clause is in readiness-iter-2.md.
+findings:
+  - category: contract
+    materiality: material
+    path: doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/chg-GH-661-contract.yaml
+    line: 256
+    cites: [AC-03, AC-06, API-2, DEC-03, DEC-05, VFACT-03, PH-03-S02, PROOF-06]
+    ticket: GH-661
+    summary: "Transfer mechanism false: branch (a) only edits scripts/gate/battery-durations.ts by removing the two latency suites from WALL_CLOCK_BUDGET_SUITES, yet battery-durations.ts:539-544 builds the main child ignore list as wallClockIgnorePatterns = [...BUNFIG_IGNORE_PATTERNS, ...WALL_CLOCK_BUDGET_SUITES] and pathIgnoreArguments (:607-610) derives every --path-ignore-patterns entry from it, so removing the two suites from that list stops the main child excluding them and `bun test` in the main parallel child discovers and runs tests/behaviour/daemon-foreground-stop-latency.test.ts and tests/behaviour/projects-performance.test.ts; pnpm test -> CI ts-test and ts-aggregate therefore keep executing both suites (now in the contended parallel child), contradicting AC-03/AC-06/API-2/DEC-03/DEC-05/scope note/PH-03-S02 'ts-test's battery no longer runs them and the dedicated job is their sole CI execution' and current doc/spec/features/feature-quality-gates-and-pr.md:74; bunfig.toml is unchanged/forbidden (NG-04) and no step adds another exclusion mechanism, while PROOF-06 only asserts the list contents and job presence so it stays green on the false claim. Fix: declare a real branch (a) exclusion mechanism (e.g., a separate dedicated-CI suite list in scripts/gate/battery-durations.ts excluded from the main/isolated children and not spawned by the battery, with its pins and PH-03 paths/cmd-gate-run/cmd-gate-select updated, or revise NG-04 and bunfig pathIgnorePatterns), align AC-03/AC-06/API-2/DEC-03/DEC-05/VFACT-03/PH-03-S02/PROOF-06 and the evidence record, and keep dispatch parity/TC-WATCHDOG-060 local."
+  - category: contract
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/chg-GH-661-contract.yaml
+    line: 251
+    cites: [PH-03-S01, DEC-07, OQ-03]
+    ticket: GH-661
+    nonMaterialReason: "The push/PR mechanism and permitted roles are now feasible and declared (PM owns jaiship push, pr-manager opens the early PR, coder records); only the author of the temporary injection/revert commits is implicit, resolvable at delivery through existing PM delegation/commit conventions, and no gate depends on the wording."
+    summary: "Role clarity: PH-03-S01/PH-03-DEC-07/OQ-03 say a temporary evidence-only commit 'pushed by @pm ... injects a scoped delay ... then reverts it and pushes the reverted head', which reads as PM authoring/reverting the source or test change although @pm's role rule forbids implementing source (agent-role-conformance.test.ts:221). Fix: state that @coder/@committer authors and commits the scoped-delay injection and its revert through the commit primitive, and @pm only pushes both heads."
+  - category: fact
+    materiality: cosmetic
+    path: doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/chg-GH-661-contract.yaml
+    line: 83
+    cites: [VFACT-14, RFIND-01]
+    ticket: GH-661
+    nonMaterialReason: "The substantive owner-role confirmation exists in commit 09b310903's Role: owner trailer and flags.active carries irreversible; only the VFACT observed text names a field absent from the event payload, and no gate reads a role field from the event."
+    summary: "VFACT-14 observed text says the change.classified event at sequence 21 records 'role owner', but the event payload carries only flag/flags/revision/reason/changeRef; role owner appears only in commit 09b310903's trailer. Fix: cite the commit trailer as the role record and event 21 as the flag record."

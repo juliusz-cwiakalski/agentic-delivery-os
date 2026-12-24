@@ -300,7 +300,7 @@ describe("GH-574 PH-02 the lane post-fix affected selection", () => {
     expect(outcome.failOpen).toBeUndefined();
     expect(outcome.exitCode).toBe(0);
     expect(outcome.executed).toEqual(["tests/structure"]);
-    expect(calls.length).toBe(3);
+    expect(calls.length).toBe(2);
     expect(calls[0]).toEqual([
       "test",
       `--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`,
@@ -316,13 +316,13 @@ describe("GH-574 PH-02 the lane post-fix affected selection", () => {
       "tests/behaviour",
       "tests/boundaries",
     ]);
-    expect(calls[2]).toEqual([
-      "test",
-      "--max-concurrency=1",
-      DAEMON_LATENCY_SUITE,
-      PROJECTS_PERFORMANCE_SUITE,
-    ]);
-    expect(calls[2]).not.toContain("--parallel");
+    expect(calls[0]).toContain(`${PATH_IGNORE_PATTERNS_FLAG}=${DAEMON_LATENCY_SUITE}`);
+    expect(calls[0]).toContain(`${PATH_IGNORE_PATTERNS_FLAG}=${PROJECTS_PERFORMANCE_SUITE}`);
+    expect(
+      calls.some(
+        (call) => call.includes(DAEMON_LATENCY_SUITE) || call.includes(PROJECTS_PERFORMANCE_SUITE),
+      ),
+    ).toBe(false);
     const wholeBatteryArgs = `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`;
     for (const call of calls) {
       expect(call).not.toEqual(["test", wholeBatteryArgs, TIMING_FLAGS[1]]);
