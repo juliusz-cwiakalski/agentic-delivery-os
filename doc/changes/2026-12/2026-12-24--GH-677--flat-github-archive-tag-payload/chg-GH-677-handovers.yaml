@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-677"
-revision: 1
+revision: 2
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -20,3 +20,15 @@ handovers:
         bytes: 157
         runId: "step-write"
         summary: "3 step event(s) recorded in PH-01"
+  - phase: "PH-02"
+    done:
+      - "S01: archive and adapter-ports flat payload."
+      - "S02: five-package minor changeset with rollback."
+      - "S03: doc-conformance GH-677 pins and dates."
+    deviations:
+      - "Intermediate commit 01d692831 staged changeset and tests."
+    openRisks:
+      - "Live retry/backfill evidence is manual non-gating."
+    nextInputs:
+      - "Reconciled docs, pins and minor changeset."
+    evidence: []
