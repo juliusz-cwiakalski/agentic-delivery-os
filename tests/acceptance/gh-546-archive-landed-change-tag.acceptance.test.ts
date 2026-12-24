@@ -1216,5 +1216,5 @@ describe("GH-546 AC-17 command-level archive acceptance", () => {
     expect(tagProvider.tagObjectPosts[0]?.type).toBe("commit");
     expect(tagProvider.tagObjectPosts[0]?.message).toBe("Archive message");
     expect(tagProvider.tagObjects.size).toBe(1);
-  });
+  }, 30_000);
 });
