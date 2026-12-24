@@ -340,7 +340,8 @@ describe("TC-SELECT-006 the selective path aggregates codes across its children"
       expect(calls.length, `${combo.stepOne}/${combo.stepTwo}`).toBe(2);
       expect(
         calls.some(
-          (call) => call.includes(DAEMON_LATENCY_SUITE) || call.includes(PROJECTS_PERFORMANCE_SUITE),
+          (call) =>
+            call.includes(DAEMON_LATENCY_SUITE) || call.includes(PROJECTS_PERFORMANCE_SUITE),
         ),
         `${combo.stepOne}/${combo.stepTwo}`,
       ).toBe(false);

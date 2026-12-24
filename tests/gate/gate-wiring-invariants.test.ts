@@ -2078,11 +2078,7 @@ describe("GH-661 pinned evidence and branch transfer checks", () => {
     expect(pin.workflows["ci.yml"]?.jobs).toContain(GH_661_WALL_CLOCK_JOB_ID);
 
     expect([...WALL_CLOCK_BUDGET_SUITES]).toContain(PARITY_SUITE);
-    for (const kept of [
-      WATCHDOG_SUITE,
-      DAEMON_COMPANION_SUITE,
-      PROJECTS_COMPANION_SUITE,
-    ]) {
+    for (const kept of [WATCHDOG_SUITE, DAEMON_COMPANION_SUITE, PROJECTS_COMPANION_SUITE]) {
       expect([...WALL_CLOCK_BUDGET_SUITES]).not.toContain(kept);
       expect([...DEDICATED_CI_ONLY_SUITES]).not.toContain(kept);
       expect([...batteryIgnorePatterns()]).not.toContain(kept);
