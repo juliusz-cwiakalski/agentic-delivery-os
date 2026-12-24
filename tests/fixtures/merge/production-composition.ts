@@ -14,6 +14,11 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { FileSystemFacts } from "../../../packages/adapters/src/file/config";
 import { nodeFileSystemFacts } from "../../../packages/adapters/src/file/index";
+import type {
+  GithubChildRunner,
+  GithubTransportSelection,
+} from "../../../packages/adapters/src/github/cli-transport";
+import type { ProviderRequest } from "../../../packages/adapters/src/io/provider-transport";
 import { type CliStreams, runCli } from "../../../packages/cli/src/index";
 import { createProductionComposer } from "../../../packages/cli/src/production";
 import type {
@@ -32,9 +37,9 @@ import {
 import { streamStarterFromRunner } from "../harness/stream";
 import {
   brandOf,
+  cloneScopeFor,
   createHostFixture,
   type HostFixture,
-  cloneScopeFor,
   stateOverrideVariable,
 } from "../projects/state-scope";
 import { createRepository, git, removeDirectory } from "../projects/temp-repos";
@@ -59,6 +64,13 @@ export type MergeTransportRequest = {
   readonly body?: string;
 };
 
+/** One recorded GitHub CLI child invocation (the injected bounded runner seed). */
+export type MergeCliSpawn = {
+  readonly file: string;
+  readonly args: readonly string[];
+  readonly maxBuffer: number;
+};
+
 export type MergeProviderReply =
   | { readonly status: number; readonly body: unknown }
   | { readonly throw: true };
@@ -70,7 +82,7 @@ export type MergeProductionHarnessOptions = {
   /** A project-committed configuration document, or none. */
   readonly configYaml?: string;
   /** Per-URL provider reply; the default answers a healthy dry run. */
-  readonly reply?: (url: string) => MergeProviderReply;
+  readonly reply?: (url: string, request?: MergeTransportRequest) => MergeProviderReply;
   /** Wrap the main state store (targeted append faults). */
   readonly stateStoreWrap?: (store: StateStorePort) => StateStorePort;
   /** The clock the composed program reads; defaults to a fixed instant. */
@@ -80,6 +92,13 @@ export type MergeProductionHarnessOptions = {
    * the GitHub adapter's shipped declaration.
    */
   readonly githubCapabilities?: AdapterContract["capabilities"];
+  /**
+   * The composed GitHub transport mode (GH-672). `injected` (default) supplies
+   * the recording HTTP transport; `gh-cli` omits `githubTransport` and selects
+   * the real GitHub CLI transport (`githubTransportSelection` selected `gh`)
+   * over an injected bounded `githubCliRunner`.
+   */
+  readonly transport?: "injected" | "gh-cli";
 };
 
 export type MergeProductionHarness = {
@@ -99,9 +118,11 @@ export type MergeProductionHarness = {
   readonly transportCalls: readonly string[];
   /** Every outbound request, with its method and serialized body. */
   readonly transportRequests: readonly MergeTransportRequest[];
+  /** Every injected GitHub CLI child invocation in `gh-cli` transport mode. */
+  readonly cliSpawns: readonly MergeCliSpawn[];
   readonly credentialReads: () => number;
   /** Replace the provider reply between invocations (one fixture, two phases). */
-  setReply: (reply: (url: string) => MergeProviderReply) => void;
+  setReply: (reply: (url: string, request?: MergeTransportRequest) => MergeProviderReply) => void;
   /** The composed healthy reply the fixture started from (for fault composition). */
   readonly defaultReply: (url: string) => MergeProviderReply;
   /** Replace the credential port's outcome between invocations. */
@@ -142,7 +163,10 @@ const shaOf = (value: string): string => value.trim();
  * (`PUT .../merge`) the single-request read serves the OPEN request with its
  * mergeability facts (the landing decision's LF-1 read); AFTER the landing the
  * read-back serves the merged shape. The delivery request number is the open
- * list's first entry.
+ * list's first entry. GH-546: the default reply carries no archive tag routes,
+ * so a production merge without an archive reply records the typed archive
+ * refusal and leaves the branch in place; archive scenarios inject their own
+ * reply on top of `defaultReply`.
  */
 const healthyReply = (input: {
   readonly checkConclusion?: "success" | "failure";
@@ -206,6 +230,10 @@ const healthyReply = (input: {
             state: "closed",
             merged_at: "2026-11-18T09:30:00Z",
             merged: true,
+            title: "Engine-first operations",
+            html_url: `https://github.com/${MERGE_PROD_OWNER}/engine-first-merge/pull/301`,
+            commits: 1,
+            changed_files: 1,
             head: { ref: branch.branch, sha: branch.headSha },
             base: { ref: MERGE_PROD_BASE },
             merge_commit_sha: "b1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
@@ -294,7 +322,13 @@ const buildCheckout = (
       "utf8",
     );
     git(root, ["add", "doc/changes"]);
-    git(root, ["commit", "-m", `docs(${ref.split("/")[1]}): declare the change branch`]);
+    git(root, [
+      "commit",
+      "-m",
+      `docs(${ref.split("/")[1]}): declare the change branch`,
+      "-m",
+      "Step: PH-01-S01",
+    ]);
   };
   recordFor(
     MERGE_PROD_BRANCH,
@@ -361,6 +395,7 @@ export const createMergeProductionHarness = (
   const counter = { value: 0 };
   const transportCalls: string[] = [];
   const transportRequests: MergeTransportRequest[] = [];
+  const cliSpawns: MergeCliSpawn[] = [];
   const spawnRunner: HarnessSpawnRunner = async (): Promise<HarnessSpawnRunnerResult> => ({
     stdout: JSON.stringify({ session: { id: "ses-gh293" }, result: { completion: "complete" } }),
     stderr: "",
@@ -387,7 +422,8 @@ export const createMergeProductionHarness = (
   );
   const store = options.stateStoreWrap?.(opened) ?? opened;
   const defaultReply = healthyReply({ branches: checkout.branches });
-  let reply = options.reply ?? defaultReply;
+  let reply: (url: string, request?: MergeTransportRequest) => MergeProviderReply =
+    options.reply ?? defaultReply;
   let clockIso = options.clockIso ?? (() => "2026-11-18T10:00:00.000Z");
   let credentialMode: "resolved" | "missing" = options.credential ?? "resolved";
   // The configuration sandbox intercepts only the configuration document;
@@ -401,7 +437,62 @@ export const createMergeProductionHarness = (
       path.endsWith("config.yaml") ? (options.configYaml ?? "") : nodeFs.readText(path),
     ...(nodeFs.listDirectory === undefined ? {} : { listDirectory: nodeFs.listDirectory }),
   };
+  const recordAndReply = (
+    recorded: MergeTransportRequest,
+  ): Exclude<MergeProviderReply, { readonly throw: true }> => {
+    transportCalls.push(recorded.url);
+    transportRequests.push(recorded);
+    const result = reply(recorded.url, recorded);
+    if ("throw" in result) throw new Error("synthetic transport failure");
+    return result;
+  };
+  const includedOutput = (status: number, body: unknown): string => {
+    const serialized = body === undefined ? "" : (JSON.stringify(body) ?? "");
+    return `HTTP/2.0 ${status} OK\ncontent-type: application/json\n\n${serialized}\n`;
+  };
+  const cliRunner: GithubChildRunner = async (file, args, spawnOptions) => {
+    cliSpawns.push({ file, args: [...args], maxBuffer: spawnOptions.maxBuffer });
+    const apiIndex = args.indexOf("api");
+    const apiPath = apiIndex >= 0 ? (args[apiIndex + 1] ?? "") : "";
+    const methodIndex = args.indexOf("--method");
+    const method = methodIndex >= 0 ? (args[methodIndex + 1] ?? "GET") : "GET";
+    const url = `https://api.github.com${apiPath.startsWith("/") ? apiPath : `/${apiPath}`}`;
+    const recorded: MergeTransportRequest = {
+      method,
+      url,
+      ...(spawnOptions.input === undefined ? {} : { body: spawnOptions.input }),
+    };
+    const result = recordAndReply(recorded);
+    return {
+      stdout: includedOutput(result.status, result.body),
+      stderr: "",
+      status: 0,
+      timedOut: false,
+    };
+  };
   const composeProgram = () => {
+    const transportFacts =
+      options.transport === "gh-cli"
+        ? {
+            githubTransportSelection: {
+              policy: "prefer-cli",
+              selected: "gh",
+            } satisfies GithubTransportSelection,
+            githubCliRunner: cliRunner,
+          }
+        : {
+            githubTransport: {
+              send: async (request: ProviderRequest) => {
+                const recorded: MergeTransportRequest = {
+                  method: request.method,
+                  url: request.url,
+                  ...(request.body === undefined ? {} : { body: request.body }),
+                };
+                const result = recordAndReply(recorded);
+                return { status: result.status, body: result.body };
+              },
+            },
+          };
     const composer = createProductionComposer({
       harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
       environment: {
@@ -424,19 +515,7 @@ export const createMergeProductionHarness = (
         : { githubCapabilities: options.githubCapabilities }),
       credentials:
         credentialMode === "missing" ? refusingCredentials(counter) : resolvingCredentials(counter),
-      githubTransport: {
-        send: async (request) => {
-          transportCalls.push(request.url);
-          transportRequests.push({
-            method: request.method,
-            url: request.url,
-            ...(request.body === undefined ? {} : { body: request.body }),
-          });
-          const result = reply(request.url);
-          if ("throw" in result) throw new Error("synthetic transport failure");
-          return { status: result.status, body: result.body };
-        },
-      },
+      ...transportFacts,
       configurationFs,
       clock: { nowMs: () => Date.parse(clockIso()), nowIso: () => clockIso() },
       ...(options.stateStoreWrap === undefined ? {} : { stateStoreWrap: options.stateStoreWrap }),
@@ -489,6 +568,7 @@ export const createMergeProductionHarness = (
     store,
     transportCalls,
     transportRequests,
+    cliSpawns,
     credentialReads: () => counter.value,
     defaultReply,
     setReply: (next) => {

@@ -17,6 +17,7 @@ import type {
 } from "./economics.js";
 import type { HarnessTruncation } from "./harness-telemetry.js";
 import type { Result } from "./index.js";
+import type { ReviewerSeatResolution } from "./provider-profile.js";
 
 /** The closed harness-kind vocabulary (F-1, DM-4). */
 export const HARNESS_KINDS = ["opencode", "claude-code"] as const;
@@ -856,6 +857,8 @@ export type HarnessSeatBinding = {
   readonly seat: string;
   readonly resolvedModel: string;
   readonly envName?: string;
+  /** Additive optional reviewer seat resolution carried from selection (GH-599). */
+  readonly reviewerSeatResolution?: ReviewerSeatResolution;
 };
 
 /** The closed resolution-outcome vocabulary (TDR-0040 decision 2, A-1, A-2). */

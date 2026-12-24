@@ -130,3 +130,21 @@ describe("TC-POLICY-003 a policy refusal runs nothing and records the policy dec
     }
   }, 30_000);
 });
+
+describe("GH-669 a declared timeoutMs never changes a policy refusal", () => {
+  test("an off-allowlist vector with timeoutMs refuses with the same code and spawns nothing", async () => {
+    const { runner, calls } = policyRunner();
+    const refused = await runner.run({
+      argv: [...OFFENDING],
+      cwd: ".",
+      origin: "author",
+      allowlist: BASE_ALLOWLIST,
+      worktreeRoot: WORKTREE,
+      timeoutMs: 1,
+    });
+    expect(calls).toHaveLength(0);
+    expect(refused.denial?.code).toBe(COMMAND_POLICY_DENIAL_CODE);
+    expect(refused.denial?.reason).toBe("not-on-allowlist");
+    expect(refused.record.outcome).toBe("refused");
+  }, 30_000);
+});

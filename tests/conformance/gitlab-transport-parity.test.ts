@@ -204,6 +204,8 @@ const invoke = async (
       return await client.mergeDeliveryRequest(
         argument as Parameters<GitLabClient["mergeDeliveryRequest"]>[0],
       );
+    case "archiveTag":
+      return await client.archiveTag(argument as Parameters<GitLabClient["archiveTag"]>[0]);
     default:
       throw new Error(`route names no known client member: ${member}`);
   }
@@ -259,6 +261,7 @@ describe("TC-GLB-TRAN-008 both transports produce identical views", () => {
       "read-log-excerpt-text",
       "read-log-excerpt-json-parsable-text",
       "read-log-excerpt-cap-boundary",
+      "archive-tag",
     ]);
     // The three text routes replay the bounded excerpt reader, never a client member.
     const readerRoutes = doc().routes.filter((route) => route.reader.length > 0);

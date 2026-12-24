@@ -76,6 +76,44 @@ describe("TC-01 stored message contexts", () => {
       expect(text).not.toMatch(/-----BEGIN [A-Z ]+-----/u);
     }
   });
+
+  test("GH-546 the archive.tag operation kind and stored context fixture carry the optional typed landing facts and render through the registry with the tag channel", () => {
+    expect(MESSAGE_OPERATION_KINDS).toContain("archive.tag");
+    expect(MESSAGE_OPERATION_KINDS).toHaveLength(19);
+    const archive = fixtures().find((entry) => entry.kind === "archive.tag");
+    expect(archive).toBeDefined();
+    if (archive === undefined) return;
+    expect(archive.context.operation.kind).toBe("archive.tag");
+    expect(archive.context.payload).toHaveProperty("outcome", "created");
+    const landing = archive.context.landing;
+    expect(landing).toBeDefined();
+    if (landing === undefined) return;
+    expect(landing.tagName).toMatch(/^archive\/\d{4}-\d{2}-\d{2}\/[A-Za-z]+-\d+(?:-\d+)?$/u);
+    expect(landing.tagName.length).toBeLessThanOrEqual(120);
+    expect(landing.squashSha).toMatch(/^[0-9a-f]{40}$/u);
+    expect(landing.baseSha).toMatch(/^[0-9a-f]{40}$/u);
+    expect(landing.mergedHeadSha).toMatch(/^[0-9a-f]{40}$/u);
+    expect(landing.mergedAt.length).toBeGreaterThan(0);
+    expect(landing.branch.length).toBeGreaterThan(0);
+    expect(landing.changeFolder).toContain("doc/changes/");
+    expect(landing.steps.length).toBeGreaterThanOrEqual(3);
+    for (const step of landing.steps) {
+      expect(step.stepId).toMatch(/^PH-\d{2}-S\d{2}$/u);
+      expect(step.sha).toMatch(/^[0-9a-f]{40}$/u);
+    }
+    expect(typeof landing.commitCount).toBe("number");
+    expect(landing.commitCount).toBeGreaterThanOrEqual(landing.steps.length);
+
+    const rendered = composeMessage({ context: archive.context, channel: "tag" });
+    expect(rendered.ok).toBe(true);
+    if (rendered.ok) {
+      expect(rendered.templateId).toBe("archive.tag.v1");
+      expect(rendered.subject).toBe(landing.tagName);
+      expect(rendered.message.startsWith("Archive of GH-521\n\n")).toBe(true);
+    }
+    // Existing operation fixtures stay unchanged and every kind still has one.
+    expect(fixtures().map((entry) => entry.kind)).toEqual([...MESSAGE_OPERATION_KINDS].sort());
+  });
 });
 
 describe("TC-01 per-producer contexts (PH-05)", () => {

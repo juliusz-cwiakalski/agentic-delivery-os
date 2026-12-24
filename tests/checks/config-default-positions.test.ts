@@ -293,6 +293,24 @@ describe("GH-571 characterization baseline of the existing lane numeric keys", (
   });
 });
 
+describe("GH-546 archive defaults positions", () => {
+  test("the packed defaults manifest records archive before compaction with real declaration positions", () => {
+    const shipped = JSON.parse(
+      readFileSync(join(ROOT, "packages/core/dist/config/defaults-positions.json"), "utf8"),
+    ) as { positions: Record<string, number>; sourceHash: string };
+    expect(shipped.positions.archive).toBeGreaterThan(0);
+    expect(shipped.positions.archive).toBeLessThan(shipped.positions.compaction ?? -1);
+    expect(shipped.positions.compaction).toBeLessThan(shipped.positions.resources ?? -1);
+    expect(Object.keys(shipped.positions).at(-1)).toBe("resources");
+    const effective = resolveConfig({ defaultPositions: shipped });
+    expect(effective.ok).toBe(true);
+    if (effective.ok) {
+      expect(effective.value.values.archive).toEqual({ enabled: true, sign: false });
+      expect(effective.value.origins["archive.enabled"]?.layer).toBe("defaults");
+    }
+  });
+});
+
 describe("TC-BACKLOG-009 the shipped defaults carry no adapter or github node", () => {
   test("no adapter-named position exists; the github position is the declarable credential reference", () => {
     // GH-394 DM-5 supersedes the github half of this absence proof: the

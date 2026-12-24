@@ -662,6 +662,16 @@ export {
   type GateTierId,
   type VerifyTiersDeclaration,
 } from "./contracts/gate-tier.js";
+export type {
+  VerifyGatesAdmissionEvaluation,
+  VerifyGatesAdmissionEvidenceFact,
+  VerifyGatesAdmissionFacts,
+  VerifyGatesAdmissionFinding,
+  VerifyGatesAdmissionHeadFact,
+  VerifyGatesAdmissionPathFinding,
+  VerifyGatesAdmissionPathsFact,
+  VerifyGatesAdmissionWarningFact,
+} from "./contracts/index.js";
 export {
   CI_EVIDENCE_BASE_FAILURE_LIMIT,
   CI_EVIDENCE_PEER_PR_LIMIT,
@@ -712,8 +722,19 @@ export {
   QUALITY_GATES_BOUND_CONFIG_KEY,
   QUALITY_GATES_BOUND_MULTIPLIER,
   QUALITY_GATES_BOUND_SAMPLE_SIZE,
+  QUALITY_GATES_DIAGNOSTIC_ENTRY_LIMIT,
+  QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS,
+  QUALITY_GATES_DIAGNOSTIC_TAIL_MAX_BYTES,
+  QUALITY_GATES_DIAGNOSTICS_FILE_NAME,
+  QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID,
   QUALITY_GATES_RUNS_FILE_NAME,
   QUALITY_GATES_RUNS_SCHEMA_ID,
+  type QualityGatesDiagnostics,
+  type QualityGatesDiagnosticsParsing,
+  type QualityGatesDiagnosticsState,
+  type QualityGatesEvidenceStatus,
+  type QualityGatesFailingCase,
+  type QualityGatesStepDiagnostic,
   RETRO_MAX_HELD_EPISODES,
   RETRO_MAX_LANDING_SHADOWS,
 } from "./contracts/index.js";
@@ -903,6 +924,10 @@ export {
   type ToolchainIdentity,
   type ToolchainPins,
 } from "./contracts/product-tree.js";
+export type {
+  ReviewerSeatResolution,
+  ReviewReplacedSeat,
+} from "./contracts/provider-profile.js";
 // GH-298: the shared typed message record and the `steer` family's declared
 // contract data. The full vocabulary lives in `@delivery-os/core/contracts`;
 // this entry re-exports the record schema, the shared closed sets, the filing
@@ -1428,6 +1453,10 @@ export {
 // GH-438 PH-05: obligation watchlists, touched paths and owner gates (AC-05, DEC-06).
 export {
   type AcceptancePathGuardVerdict,
+  ARCHIVE_TAG_EXCLUDE_GLOB,
+  ARCHIVE_TAG_PREFIX,
+  type ArchiveLandingFacts,
+  type ArchiveTagRenderInput,
   acquireChangeLock,
   activeHeavyLease,
   addOnMet,
@@ -1438,6 +1467,11 @@ export {
   allocateIdentifiers,
   appendMeasurementRow,
   appendTrailerLines,
+  archiveOutcomeFromTagResult,
+  archiveOutcomeKindOf,
+  archiveTagContextOf,
+  archiveTagDateOf,
+  archiveTaggerAt,
   artifactAdvancedSince,
   artifactInstantOf,
   artifactMatches,
@@ -1484,6 +1518,7 @@ export {
   buildMeasurementCostBlock,
   buildMeasurementRow,
   buildObligationWaiverGateRunPayload,
+  buildQualityGatesDiagnostics,
   buildReviewVerdict,
   buildSpendChangeReport,
   buildStepDoneEvent,
@@ -1677,6 +1712,7 @@ export {
   classifyCommitSafety,
   classifyHarnessEvidence,
   classifyPruneCandidate,
+  classifyReviewSeatRound,
   classifyTrackerTransition,
   classifyVerifyChange,
   classifyVerifyDocument,
@@ -1756,6 +1792,7 @@ export {
   denialRecordOf,
   deployDecisiveEvidence,
   deployEvidenceOf,
+  deriveArchiveTagName,
   deriveCapsuleEventKey,
   deriveChangedLiterals,
   deriveChangedLiteralsReport,
@@ -1815,6 +1852,7 @@ export {
   evaluateParkRecord,
   evaluatePathSyncFromDiff,
   evaluateQualityGateEvidence,
+  evaluateQualityGatesAdmission,
   evaluateQueueReadiness,
   evaluateQueueReady,
   evaluateRequiredJobGate,
@@ -1905,6 +1943,7 @@ export {
   indeterminateHarnessVersion,
   ingestReviewArtifacts,
   initialPollState,
+  isArchiveTag,
   isBlockerAudience,
   isBlockerQuestionType,
   isCanonicalBytes,
@@ -1934,6 +1973,7 @@ export {
   isReservedEscalationQuestion,
   isReviewFindingId,
   isReviewReader,
+  isSafeQualityGatesDiagnosticPath,
   isSpendChangeBreakdown,
   isStaleAge,
   isStepId,
@@ -2053,6 +2093,7 @@ export {
   migrateMeasurementDocument,
   newestWaiverByGate,
   newRedJobs,
+  nextArchiveTagName,
   nextPollDelayMs,
   nextRestartOrdinal,
   nextRevision,
@@ -2141,7 +2182,9 @@ export {
   parseHandoverEntryValue,
   parseHandoverValue,
   parseOpenItemsValue,
+  parseQualityGatesDiagnostics,
   parseQualityGatesRunDurations,
+  parseReviewSeatRecord,
   parseStateApplyOperations,
   parseStaticCheckCitations,
   parseStepIdentifier,
@@ -2227,6 +2270,7 @@ export {
   type QueueWeightLoad,
   type QueueWeightResolution,
   type QueueWorkItemFact,
+  qualityGatesDiagnosticTail,
   queueGraphDocument,
   queuePresenceFacts,
   queueRefPresent,
@@ -2235,6 +2279,9 @@ export {
   type RecordedAdmissionDecision,
   type RecordedGateOutcome,
   type RequiredJobEvaluation,
+  type ReviewSeatRecord,
+  type ReviewSeatReplacedIdentity,
+  type ReviewSeatRoundClassification,
   rankBlockerQuestions,
   rankClassIndex,
   rankedOpenItems,
@@ -2255,6 +2302,7 @@ export {
   releasedParkRecord,
   removeCompatibilityReader,
   removeOpenItem,
+  renderArchiveTagMessage,
   renderBlockerAnswerHuman,
   renderBlockerPublishHuman,
   renderBlockersHuman,
@@ -2353,6 +2401,7 @@ export {
   selectProjectGroups,
   selectPruneCandidates,
   serializeCapsuleEvent,
+  serializeQualityGatesDiagnostics,
   serializeQualityGatesRunRecord,
   servedReadAmplification,
   sha256Hex,
@@ -2932,6 +2981,11 @@ export {
   workflowTransitionPayload,
   wrapMessageText,
 } from "./messages/index.js";
+export {
+  classifyLaunchRefusal,
+  type LaunchFailureClass,
+  type LaunchRefusalInput,
+} from "./provider/parks.js";
 export { envRecordNameForAgent } from "./provider/profile-env-record.js";
 // GH-565: the engine-owned landing decision ledger over the injected store.
 export {

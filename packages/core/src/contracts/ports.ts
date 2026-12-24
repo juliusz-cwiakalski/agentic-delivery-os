@@ -198,6 +198,14 @@ export type DeliveryRequest = {
    * crafted landing subject.
    */
   readonly title?: string;
+  /** The provider-asserted request URL, copied verbatim when supplied. */
+  readonly requestUrl?: string;
+  /** The provider-asserted merge instant, copied verbatim when supplied. */
+  readonly mergedAt?: string;
+  /** The provider-asserted base commit SHA, copied verbatim when supplied. */
+  readonly baseSha?: string;
+  /** The provider-asserted landing commit SHA, copied verbatim when supplied. */
+  readonly mergeCommitSha?: string;
 };
 
 /** A pipeline job state (DM-7). */
@@ -455,4 +463,91 @@ export type TreeReadResult =
 /** The injected tree read port: one bounded committed-tree read per request. */
 export type TreeReadPort = {
   readonly readTree: (request: TreeReadRequest) => Promise<TreeReadResult>;
+};
+
+/** One tagger identity for an annotated archive tag (GH-546 DEC-04). */
+export type ArchiveTagTagger = {
+  readonly name: string;
+  readonly email: string;
+  readonly date?: string;
+};
+
+/** The canonical input of the closed `archive-tag` adapter operation (GH-546). */
+export type ArchiveTagInput = {
+  readonly tagName: string;
+  readonly targetSha: string;
+  readonly message: string;
+  readonly tagger: ArchiveTagTagger;
+};
+
+/** The closed archive-tag read-back outcomes (GH-546 DEC-04). */
+export const ARCHIVE_TAG_OUTCOMES = ["created", "already-present", "conflict"] as const;
+export type ArchiveTagOutcome = (typeof ARCHIVE_TAG_OUTCOMES)[number];
+
+/** One verified archive-tag outcome. */
+export type ArchiveTagResult = {
+  readonly outcome: ArchiveTagOutcome;
+  readonly tagName: string;
+  readonly targetSha: string;
+  readonly tagObjectSha?: string;
+  readonly message?: string;
+};
+
+/**
+ * The bounded backfill discovery page size (GH-546 DEC-07, GH-672 DEC-01).
+ *
+ * 25 requests per page over at most 40 pages preserves the 1000-item
+ * discovery window (25 * 40) while keeping each closed pull-request page
+ * under the GitHub CLI transport response cap `GITHUB_CLI_MAX_OUTPUT_BYTES`
+ * (1 MiB, 1,048,576 bytes): the worst measured 100-item page (2,688,964
+ * bytes) scales to about 672,241 bytes at 25 per page.
+ */
+export const ARCHIVE_BACKFILL_PAGE_SIZE = 25 as const;
+
+/** The bounded backfill discovery page cap: at most forty pages / 1000 items. */
+export const ARCHIVE_BACKFILL_MAX_PAGES = 40 as const;
+
+/** One provider-neutral landed request returned by backfill discovery. */
+export type LandedRequest = {
+  readonly changeRef?: string;
+  readonly requestId?: string;
+  readonly requestUrl?: string;
+  readonly mergedHeadSha?: string;
+  readonly mergedAt: string;
+  readonly baseRef?: string;
+  readonly baseSha?: string;
+  readonly sourceBranch?: string;
+  readonly title?: string;
+  readonly mergeCommitSha?: string;
+  readonly commitCount?: number;
+};
+
+/** One bounded page of landed requests. */
+export type LandedRequestPage = {
+  readonly items: readonly LandedRequest[];
+  readonly page: number;
+  readonly nextPage?: number;
+  readonly truncated: boolean;
+};
+
+/** One bounded discovery query. */
+export type LandedRequestDiscoveryQuery = {
+  readonly since: string;
+  readonly page: number;
+  readonly perPage: number;
+};
+
+/** The non-closed discovery result envelope. */
+export type LandedRequestDiscoveryResult =
+  | { readonly ok: true; readonly value: LandedRequestPage }
+  | { readonly ok: false; readonly code: string; readonly detail: string };
+
+/**
+ * The non-closed host discovery seam for `archive backfill` (GH-546 DEC-07).
+ * It is deliberately outside ADAPTER_OPERATIONS.
+ */
+export type LandedRequestDiscoveryPort = {
+  readonly listLandedRequestsSince: (
+    query: LandedRequestDiscoveryQuery,
+  ) => Promise<LandedRequestDiscoveryResult>;
 };

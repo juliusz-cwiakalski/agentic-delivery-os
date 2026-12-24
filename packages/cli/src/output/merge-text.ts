@@ -33,6 +33,20 @@ const postLandingText = (report: MergeReport): string =>
     ? "-"
     : report.postLanding.map((step) => `${step.id}:${step.status}`).join(",");
 
+/** The bounded archive outcome line (GH-546 DEC-05): absent on legacy reports. */
+const archiveText = (report: MergeReport): string | undefined => {
+  const archive = report.archive;
+  if (archive === undefined) return undefined;
+  const parts = [`archive=${archive.outcome}`];
+  if (archive.tagName !== undefined) {
+    parts.push(`tag=${clamp(archive.tagName, MERGE_MAX_EVIDENCE_NAME_CHARS)}`);
+  }
+  if (archive.layer !== undefined) {
+    parts.push(`layer=${clamp(archive.layer, MERGE_MAX_EVIDENCE_NAME_CHARS)}`);
+  }
+  return parts.join(" ");
+};
+
 const gateLines = (gates: readonly MergeGateVerdictRecord[]): string[] =>
   gates.map(
     (gate) =>
@@ -86,6 +100,7 @@ export const renderMergeRefusal = (failure: MergeFailure, ref: string): string =
 /** Render one merged transaction summary. */
 export const renderMergeHuman = (report: MergeReport, brand: BrandIdentity): string => {
   const passed = report.gates.filter((gate) => gate.verdict === "pass").length;
+  const archive = archiveText(report);
   const lines = [
     `${brand.binaryName} merge ${report.changeRef}  merged`,
     "result=merged",
@@ -95,6 +110,7 @@ export const renderMergeHuman = (report: MergeReport, brand: BrandIdentity): str
     `refresh=attempts=${report.refresh.attempts} outcome=${report.refresh.outcome}`,
     `waivers=${list(report.waiverRefs)}`,
     `post-landing=${postLandingText(report)}`,
+    ...(archive === undefined ? [] : [archive]),
     ...(report.resolution === undefined ? [] : [resolutionLine(report.resolution)]),
     `gates=${passed}/${report.gates.length + report.gatesOmitted} passed`,
     ...(report.gatesOmitted > 0 ? [`gates-omitted=+${report.gatesOmitted}`] : []),

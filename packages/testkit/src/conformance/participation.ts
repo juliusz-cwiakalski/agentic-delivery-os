@@ -4,6 +4,10 @@
  *
  * Exactly five supplied items and a closed refusal vocabulary. Data plus two
  * pure validators; provider-free and runtime-neutral.
+ *
+ * GH-546 keeps the contract participation-only while the closed operation set
+ * grows to eleven (`archive-tag` appended); the parity column carries one cell
+ * per closed operation and adds no participation item.
  */
 import { ADAPTER_OPERATIONS } from "@delivery-os/core/contracts";
 
@@ -33,7 +37,7 @@ export const PARTICIPATION_CONTRACT: readonly ParticipationEntry[] = [
   },
   {
     item: "matrix-column",
-    description: "one parity-matrix column with one cell per closed operation",
+    description: "one parity-matrix column with one cell per closed operation (eleven)",
   },
   { item: "tenant-fixtures", description: "one mock-tenant fixture set" },
   { item: "trap-catalog", description: "one trap catalog covering the error families" },

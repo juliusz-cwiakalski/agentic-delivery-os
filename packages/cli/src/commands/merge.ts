@@ -5,7 +5,9 @@
  * The handler validates grammar before any read, resolves the declared gate set
  * and freshness bound from the injected configuration, then runs the pure
  * transaction over injected ports. It returns data or one classified failure
- * and never writes a stream or chooses an exit digit.
+ * and never writes a stream or chooses an exit digit. GH-546: a merged report
+ * also carries the additive optional typed `archive` outcome and its ordered
+ * `archive-tag` post-landing step; the human renderer prints the outcome.
  */
 import {
   type MergeFailure,

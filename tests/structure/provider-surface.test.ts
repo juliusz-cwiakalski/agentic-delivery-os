@@ -255,6 +255,7 @@ describe("TC-STATUS-022 unchanged operation set and collection-read surface", ()
       "write-comment",
       "write-delivery-request",
       "close-milestone",
+      "archive-tag",
     ]);
     expect(ADAPTER_OPERATIONS.filter((operation) => operation.startsWith("list-"))).toEqual([]);
     const credentials: CredentialPort = {
@@ -280,10 +281,12 @@ describe("TC-STATUS-022 unchanged operation set and collection-read surface", ()
       transport: { send: async () => ({ status: 200, body: [] }) },
     });
     expect(Object.keys(client).sort()).toEqual([
+      "archiveTag",
       "closeMilestone",
       "findMergedDeliveryRequest",
       "listBlockedByDependents",
       "listDeliveryRequests",
+      "listLandedRequestsSince",
       "listWorkItems",
       "mergeDeliveryRequest",
       "readDeliveryRequest",

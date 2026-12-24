@@ -71,17 +71,18 @@ describe("TC-SPAWN-004 the binding is the delivered per-spawn resolution", () =>
       // After the phase-7 repin the family is prompt-required AND composed (a
       // registered extra would be dropped, so this is the composed set).
       expect([...PROMPT_REQUIRED_COMMANDS]).toContain("loop");
-      expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(43);
-      expect(PROMPT_REQUIRED_COMMANDS.at(-14)).toBe("push");
-      expect(PROMPT_REQUIRED_COMMANDS.at(-10)).toBe("preflight");
-      expect(PROMPT_REQUIRED_COMMANDS.at(-9)).toBe("sync");
-      expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("context");
-      expect(PROMPT_REQUIRED_COMMANDS.at(-7)).toBe("step");
-      expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("review");
-      expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("obligation");
-      expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("message");
-      expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("evidence");
-      expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("doctor");
+      expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(44);
+      expect(PROMPT_REQUIRED_COMMANDS.at(-15)).toBe("push");
+      expect(PROMPT_REQUIRED_COMMANDS.at(-11)).toBe("preflight");
+      expect(PROMPT_REQUIRED_COMMANDS.at(-10)).toBe("sync");
+      expect(PROMPT_REQUIRED_COMMANDS.at(-9)).toBe("context");
+      expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("step");
+      expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("review");
+      expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("obligation");
+      expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("message");
+      expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("evidence");
+      expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("doctor");
+      expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("archive");
     } finally {
       removeRoot(root);
     }

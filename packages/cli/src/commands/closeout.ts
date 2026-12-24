@@ -10,9 +10,33 @@ import { renderCloseoutHuman } from "@delivery-os/core";
 import type { CloseoutData } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
 
+/** One substituted review round reported additively by the closeout answer (GH-599). */
+export type CloseoutReviewSubstitution = {
+  readonly round: number;
+  readonly role: string;
+  readonly seat: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly profile: string;
+  readonly substituted: boolean;
+  readonly independent: boolean;
+  readonly nonIndependent: boolean;
+  readonly independentReview: "satisfied" | "unsatisfied";
+  readonly replacedSeat?: {
+    readonly profile: string;
+    readonly seat: string;
+    readonly provider: string;
+    readonly model: string;
+  };
+};
+
+type CloseoutDataView = CloseoutData & {
+  readonly reviewSubstitutions?: readonly CloseoutReviewSubstitution[];
+};
+
 /** The outcome the command runtime returns (shape of `runCloseout`). */
 export type CloseoutCommandOutcome =
-  | { readonly ok: true; readonly data: CloseoutData }
+  | { readonly ok: true; readonly data: CloseoutDataView }
   | {
       readonly ok: false;
       readonly error: {
@@ -51,7 +75,7 @@ const reject = (detail: string): { readonly error: unknown } => ({
   error: { kind: "input", code: "input.value.rejected", summary: `closeout: ${detail}` },
 });
 
-const isCloseoutData = (value: unknown): value is CloseoutData =>
+const isCloseoutData = (value: unknown): value is CloseoutDataView =>
   typeof value === "object" &&
   value !== null &&
   "schemaId" in value &&

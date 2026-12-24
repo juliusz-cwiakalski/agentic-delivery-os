@@ -283,3 +283,106 @@ describe("TC-06 message command family", () => {
     expect(data.error).toMatchObject({ code: "input.value.rejected" });
   });
 });
+
+describe("GH-546 TC-01 archive.tag message command", () => {
+  const archiveContextPath = join(ROOT, "tests/fixtures/message/contexts/archive.tag.json");
+  const runtimeWithArchive = (
+    overrides: Partial<MessageCommandRuntime> = {},
+  ): MessageCommandRuntime =>
+    runtime({
+      readContextFile: (path) =>
+        path === archiveContextPath ? readFileSync(archiveContextPath, "utf8") : undefined,
+      ...overrides,
+    });
+
+  test("GH-546 message show archive.tag --effective --layers prints the shipped archive.tag.v1 template and each overriding layer's diff with product and repository-committed overrides taking declared precedence, and message render archive.tag --channel tag renders the tag message while an unknown channel is refused naming commit, pr, squash or tag", async () => {
+    const layers = {
+      readTemplates: () => ({
+        sources: [
+          {
+            layer: "product" as const,
+            document: {
+              version: 1,
+              templates: {
+                "archive.tag.v1": { limits: { bodyMaxChars: 3500 } },
+              },
+            },
+          },
+          {
+            layer: "repository-committed" as const,
+            document: {
+              version: 1,
+              templates: {
+                "archive.tag.v1": { subject: { summary: [{ from: "landing.tagName" }] } },
+              },
+            },
+          },
+        ],
+        trackerPrefixes: ["GH"],
+      }),
+    };
+    const definition = createMessageCommandDefinition(runtimeWithArchive(layers));
+    const shown = await run(definition, ["show", "archive.tag"], {
+      "--effective": true,
+      "--layers": true,
+    });
+    expect(shown.effective).toBe(true);
+    const templates = shown.templates as readonly {
+      id: string;
+      channel: string;
+      layer: string;
+      declaringLayers: readonly string[];
+    }[];
+    expect(templates[0]?.id).toBe("archive.tag.v1");
+    expect(templates[0]?.channel).toBe("tag");
+    expect(templates[0]?.layer).toBe("repository-committed");
+    expect(templates[0]?.declaringLayers).toEqual(["shipped", "product", "repository-committed"]);
+    const layerList = shown.layers as readonly {
+      layer: string;
+      templates: readonly string[];
+      diff: Record<string, unknown>;
+    }[];
+    expect(layerList.map((entry) => entry.layer)).toEqual([
+      "shipped",
+      "product",
+      "repository-committed",
+    ]);
+    expect(layerList[0]?.templates).toEqual(["archive.tag.v1"]);
+    expect(layerList[1]?.diff).toEqual({
+      "archive.tag.v1": { limits: { bodyMaxChars: 3500 } },
+    });
+    expect(layerList[2]?.diff).toEqual({
+      "archive.tag.v1": { subject: { summary: [{ from: "landing.tagName" }] } },
+    });
+
+    const human = await runCliMessage(
+      ["message", "show", "archive.tag", "--effective", "--layers"],
+      {
+        readTemplates: layers.readTemplates,
+      },
+    );
+    expect(human.exitCode).toBe(0);
+    expect(human.stdout).toContain("repository-committed");
+    expect(human.stdout).toContain("archive.tag.v1");
+
+    const rendered = await run(definition, ["render", "archive.tag"], {
+      "--context": archiveContextPath,
+      "--channel": "tag",
+    });
+    expect(rendered.templateId).toBe("archive.tag.v1");
+    expect(rendered.channel).toBe("tag");
+    expect(rendered.subject).toBe("archive/2026-12-14/GH-521");
+    expect(rendered.message as string).toContain("Archive of GH-521");
+    expect(rendered.message as string).not.toContain("archive/2026-12-14/GH-521\n");
+    expect(rendered.message as string).toContain("Steps: PH-01-S01");
+
+    const refused = await run(definition, ["render", "archive.tag"], {
+      "--context": archiveContextPath,
+      "--channel": "bogus",
+    });
+    expect(refused.error).toMatchObject({
+      code: "input.value.rejected",
+      summary: "the channel must be commit, pr, squash or tag",
+    });
+  });
+});

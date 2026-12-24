@@ -21,6 +21,7 @@ describe("TC-CLOSE-054 Jira posture", () => {
       { operation: "resolve-delivery-thread", reason: "provider-unsupported" },
       { operation: "merge-delivery-request", reason: "provider-unsupported" },
       { operation: "close-milestone", reason: "provider-unsupported" },
+      { operation: "archive-tag", reason: "provider-unsupported" },
     ]);
   });
 });
@@ -60,6 +61,7 @@ describe("TC-CLOSE-053/055 GitHub and GitLab postures", () => {
       "write-comment",
       "write-delivery-request",
       "close-milestone",
+      "archive-tag",
     ]);
     expect(GITHUB_ADAPTER_CONTRACT.capabilities.declaredGaps).toEqual([]);
   });
@@ -71,6 +73,7 @@ describe("TC-CLOSE-053/055 GitHub and GitLab postures", () => {
       "read-pipeline-run",
       "resolve-delivery-thread",
       "merge-delivery-request",
+      "archive-tag",
     ]);
     const gaps = new Map(
       GITLAB_ADAPTER_CONTRACT.capabilities.declaredGaps.map((gap) => [gap.operation, gap.reason]),

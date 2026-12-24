@@ -296,6 +296,101 @@ describe("GH-238 daemon and poll branches", () => {
   });
 });
 
+describe("GH-546 archive resolution layers", () => {
+  test("GH-546 archive.enabled and archive.sign resolve across the file, environment and cli layers with ConfigNodeOrigins naming the disabling layer and defaults when absent", () => {
+    const defaults = resolveConfig();
+    expect(defaults.ok).toBe(true);
+    if (defaults.ok) {
+      expect(defaults.value.values.archive).toEqual({ enabled: true, sign: false });
+      expect(defaults.value.origins["archive.enabled"]).toMatchObject({
+        layer: "defaults",
+        file: "core/src/config/defaults.ts",
+      });
+      expect(defaults.value.origins["archive.sign"]).toMatchObject({
+        layer: "defaults",
+        file: "core/src/config/defaults.ts",
+      });
+    }
+
+    const committedFalse = fileFacts("repository-committed", { archive: { enabled: false } }, 11);
+    const fileResolved = resolveConfig({ sources: [committedFalse] });
+    expect(fileResolved.ok).toBe(true);
+    if (fileResolved.ok) {
+      expect(fileResolved.value.values.archive).toEqual({ enabled: false, sign: false });
+      expect(fileResolved.value.origins["archive.enabled"]).toEqual({
+        layer: "repository-committed",
+        file: "fixtures/repository-committed.yaml",
+        line: 11,
+      });
+      expect(fileResolved.value.origins["archive.sign"]).toMatchObject({ layer: "defaults" });
+    }
+
+    const layered = resolveConfig({
+      sources: [
+        fileFacts("system", { archive: { enabled: false, sign: true } }, 4),
+        fileFacts("repository-local", { archive: { sign: false } }, 9),
+      ],
+    });
+    expect(layered.ok).toBe(true);
+    if (layered.ok) {
+      expect(layered.value.values.archive).toEqual({ enabled: false, sign: false });
+      expect(layered.value.origins["archive.enabled"]).toMatchObject({ layer: "system" });
+      expect(layered.value.origins["archive.sign"]).toMatchObject({
+        layer: "repository-local",
+        line: 9,
+      });
+    }
+
+    const fromEnvironment = resolveConfig({
+      environmentPrefix: "T_",
+      environment: { T_ARCHIVE__ENABLED: "false", T_ARCHIVE__SIGN: "true" },
+    });
+    expect(fromEnvironment.ok).toBe(true);
+    if (fromEnvironment.ok) {
+      expect(fromEnvironment.value.values.archive).toEqual({ enabled: false, sign: true });
+      expect(fromEnvironment.value.origins["archive.enabled"]).toEqual({
+        layer: "environment",
+        env: "T_ARCHIVE__ENABLED",
+      });
+      expect(fromEnvironment.value.origins["archive.sign"]).toEqual({
+        layer: "environment",
+        env: "T_ARCHIVE__SIGN",
+      });
+    }
+
+    const fromCli = resolveConfig({
+      flags: { "--archive-enabled": "false", "--archive-sign": "true" },
+    });
+    expect(fromCli.ok).toBe(true);
+    if (fromCli.ok) {
+      expect(fromCli.value.values.archive).toEqual({ enabled: false, sign: true });
+      expect(fromCli.value.origins["archive.enabled"]).toEqual({
+        layer: "cli",
+        flag: "--archive-enabled",
+      });
+      expect(fromCli.value.origins["archive.sign"]).toEqual({
+        layer: "cli",
+        flag: "--archive-sign",
+      });
+    }
+
+    const highest = resolveConfig({
+      sources: [committedFalse],
+      environmentPrefix: "T_",
+      environment: { T_ARCHIVE__ENABLED: "true" },
+      flags: { "--archive-enabled": "false" },
+    });
+    expect(highest.ok).toBe(true);
+    if (highest.ok) {
+      expect(highest.value.values.archive).toEqual({ enabled: false, sign: false });
+      expect(highest.value.origins["archive.enabled"]).toEqual({
+        layer: "cli",
+        flag: "--archive-enabled",
+      });
+    }
+  });
+});
+
 describe("GH-532 compaction scope resolver", () => {
   test("absent branch resolves shipped defaults for any scope", () => {
     const resolved = resolveCompactionSettings({}, {}, { role: "coder" });

@@ -24,6 +24,7 @@ import {
   batteryIgnorePatterns,
   type ChildRunner,
   DATA_FILE_RELATIVE,
+  DEDICATED_CI_ONLY_SUITES,
   DEFAULT_TEST_PARALLEL_WORKERS,
   EMPTY_TIMING_DOCUMENT,
   PARALLEL_ISOLATED_SUITES,
@@ -672,19 +673,23 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
     const root = scratchRoot();
     try {
       expect(WALL_CLOCK_BUDGET_SUITES).toEqual([
+        "tests/conformance/dispatch/dispatch-parity-battery.test.ts",
+      ]);
+      expect(DEDICATED_CI_ONLY_SUITES).toEqual([
         "tests/behaviour/daemon-foreground-stop-latency.test.ts",
         "tests/behaviour/projects-performance.test.ts",
-        "tests/conformance/dispatch/dispatch-parity-battery.test.ts",
       ]);
       expect(WALL_CLOCK_BUDGET_SUITES).not.toContain("tests/behaviour/state-fence-wait.test.ts");
       expect(BUNFIG_IGNORE_PATTERNS).toEqual(["tmp/**", "node_modules/**", "**/dist/**"]);
       expect(wallClockIgnorePatterns()).toEqual([
         ...BUNFIG_IGNORE_PATTERNS,
         ...WALL_CLOCK_BUDGET_SUITES,
+        ...DEDICATED_CI_ONLY_SUITES,
       ]);
       expect(batteryIgnorePatterns()).toEqual([
         ...BUNFIG_IGNORE_PATTERNS,
         ...WALL_CLOCK_BUDGET_SUITES,
+        ...DEDICATED_CI_ONLY_SUITES,
         ...PARALLEL_ISOLATED_SUITES,
       ]);
       expect(
@@ -692,7 +697,7 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
           BUNFIG_IGNORE_PATTERNS.length,
           -PARALLEL_ISOLATED_SUITES.length,
         ),
-      ).toEqual([...WALL_CLOCK_BUDGET_SUITES]);
+      ).toEqual([...WALL_CLOCK_BUDGET_SUITES, ...DEDICATED_CI_ONLY_SUITES]);
 
       const calls: string[][] = [];
       const events: string[] = [];
@@ -770,6 +775,7 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
       expect(ignoreTokens).toHaveLength(
         BUNFIG_IGNORE_PATTERNS.length +
           WALL_CLOCK_BUDGET_SUITES.length +
+          DEDICATED_CI_ONLY_SUITES.length +
           PARALLEL_ISOLATED_SUITES.length,
       );
       const ignoreValues = ignoreTokens.map((token) =>
@@ -778,6 +784,7 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
       expect(ignoreValues).toEqual([
         ...BUNFIG_IGNORE_PATTERNS,
         ...WALL_CLOCK_BUDGET_SUITES,
+        ...DEDICATED_CI_ONLY_SUITES,
         ...PARALLEL_ISOLATED_SUITES,
       ]);
       for (const value of ignoreValues) {
@@ -788,6 +795,9 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
         expect(ignoreTokens).toContain(`${PATH_IGNORE_PATTERNS_FLAG}=${pattern}`);
       }
       for (const suite of WALL_CLOCK_BUDGET_SUITES) {
+        expect(ignoreTokens).toContain(`${PATH_IGNORE_PATTERNS_FLAG}=${suite}`);
+      }
+      for (const suite of DEDICATED_CI_ONLY_SUITES) {
         expect(ignoreTokens).toContain(`${PATH_IGNORE_PATTERNS_FLAG}=${suite}`);
       }
       for (const suite of PARALLEL_ISOLATED_SUITES) {
@@ -866,7 +876,7 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
   }, 30_000);
 
   test("a missing declared path fails non-zero naming it before the final child spawns; all present spawns it", async () => {
-    const missingSuite = "tests/behaviour/projects-performance.test.ts";
+    const missingSuite = "tests/conformance/dispatch/dispatch-parity-battery.test.ts";
     const root = scratchRoot();
     try {
       const calls: string[][] = [];
@@ -908,8 +918,8 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
     }
   }, 30_000);
 
-  test("affected selection routes a declared wall-clock budget suite to the final serial child", async () => {
-    const suite = "tests/behaviour/daemon-foreground-stop-latency.test.ts";
+  test("affected selection routes the remaining declared wall-clock budget suite to the final serial child", async () => {
+    const suite = "tests/conformance/dispatch/dispatch-parity-battery.test.ts";
     const root = scratchRoot();
     try {
       const calls: string[][] = [];
@@ -977,7 +987,7 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
     }
   }, 30_000);
 
-  test("affected selection routes declared tests from a directory affected-tests map suite out of the regular step-two into the final serial child", async () => {
+  test("affected selection no longer routes the transferred dedicated-CI-only suites from a directory map suite and keeps the remainder regular", async () => {
     const daemon = "tests/behaviour/daemon-foreground-stop-latency.test.ts";
     const projects = "tests/behaviour/projects-performance.test.ts";
     const mapText =
@@ -1010,7 +1020,7 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
         writeDiagnostic: () => undefined,
       });
       expect(outcome.exitCode).toBe(0);
-      expect(calls.length).toBe(3);
+      expect(calls.length).toBe(2);
       const ignoreTokens = wallClockIgnorePatterns().map(
         (pattern) => `${PATH_IGNORE_PATTERNS_FLAG}=${pattern}`,
       );
@@ -1047,9 +1057,8 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
           .sort(),
       ).toEqual(directories);
 
-      const final = calls[2] ?? [];
-      expect(final).toEqual(["test", "--max-concurrency=1", daemon, projects]);
-      expect(existsCalls).toEqual([daemon, projects]);
+      expect(calls.some((call) => call.includes(daemon) || call.includes(projects))).toBe(false);
+      expect(existsCalls).toEqual([]);
       expect(outcome.remainder).toEqual(directories);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -1078,18 +1087,19 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
         write: () => undefined,
         writeDiagnostic: (line) => diagnostics.push(line),
       });
-      expect(outcome.exitCode).not.toBe(0);
-      expect(diagnostics.join("\n")).toContain(projects);
+      expect(outcome.exitCode).toBe(0);
+      expect(diagnostics.join("\n")).not.toContain(projects);
+      expect(calls.length).toBe(2);
       expect(calls.some((call) => call.includes("--max-concurrency=1"))).toBe(false);
     } finally {
       rmSync(missingRoot, { recursive: true, force: true });
     }
   }, 30_000);
 
-  test("affected selection planted controls route an exact map declared suite to the final child and leave non-declared suites regular", async () => {
-    const daemon = "tests/behaviour/daemon-foreground-stop-latency.test.ts";
+  test("affected selection planted controls route an exact map declared wall-clock suite to the final child and leave non-declared suites regular", async () => {
+    const wallClock = "tests/conformance/dispatch/dispatch-parity-battery.test.ts";
     const exactMap =
-      'version: 1\nbudgetMs: 300000\nentries:\n  - prefix: "packages/"\n    suites: ["tests/behaviour/daemon-foreground-stop-latency.test.ts"]\n';
+      'version: 1\nbudgetMs: 300000\nentries:\n  - prefix: "packages/"\n    suites: ["tests/conformance/dispatch/dispatch-parity-battery.test.ts"]\n';
     const exactRoot = scratchRoot();
     try {
       const calls: string[][] = [];
@@ -1118,8 +1128,8 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
       });
       expect(outcome.exitCode).toBe(0);
       expect(calls.length).toBe(2);
-      expect(calls[1]).toEqual(["test", "--max-concurrency=1", daemon]);
-      expect(existsCalls).toEqual([daemon]);
+      expect(calls[1]).toEqual(["test", "--max-concurrency=1", wallClock]);
+      expect(existsCalls).toEqual([wallClock]);
     } finally {
       rmSync(exactRoot, { recursive: true, force: true });
     }
@@ -1287,7 +1297,7 @@ describe("GH-615 the declared wall-clock budget suites run in one final serial c
   }, 30_000);
 
   test("the fail-open whole-battery arm refuses a missing declared path by name before the final child", async () => {
-    const missingSuite = "tests/behaviour/projects-performance.test.ts";
+    const missingSuite = "tests/conformance/dispatch/dispatch-parity-battery.test.ts";
     const root = scratchRoot();
     try {
       const calls: string[][] = [];
@@ -1336,6 +1346,16 @@ describe("GH-639 default parallel workers and serial isolation", () => {
       expect(suite.endsWith(".test.ts"), suite).toBe(true);
       expect(existsSync(join(ROOT, suite)), suite).toBe(true);
     }
+  }, 30_000);
+
+  test("GH-662 pins the exact three-suite isolation list and worker default with no suite breadth change", () => {
+    expect(DEFAULT_TEST_PARALLEL_WORKERS).toBe(2);
+    expect([...PARALLEL_ISOLATED_SUITES]).toEqual([
+      "tests/checks/forbidden-literals.test.ts",
+      "tests/checks/privacy-release.test.ts",
+      "tests/checks/namespace-gate-binding.test.ts",
+    ]);
+    expect(PARALLEL_ISOLATED_SUITES).toHaveLength(3);
   }, 30_000);
 
   test("the main child carries exactly one default --parallel=2 and no serial child carries --parallel", async () => {
@@ -1802,6 +1822,151 @@ describe("GH-639 default parallel workers and serial isolation", () => {
       expect(existsCalls).toEqual([...PARALLEL_ISOLATED_SUITES, ...WALL_CLOCK_BUDGET_SUITES]);
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
+
+const GH_661_EVIDENCE_PATH =
+  "doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/wall-clock-ci-evidence.md";
+const GH_661_TRANSFERRED_LATENCY_SUITES = [
+  "tests/behaviour/daemon-foreground-stop-latency.test.ts",
+  "tests/behaviour/projects-performance.test.ts",
+] as const;
+const GH_661_DISPATCH_PARITY_SUITE = "tests/conformance/dispatch/dispatch-parity-battery.test.ts";
+const GH_661_WATCHDOG_SUITE = "tests/behaviour/watchdog-checks-not-runner.test.ts";
+const GH_661_DAEMON_SEMANTICS_SUITE = "tests/behaviour/daemon-foreground-stop-semantics.test.ts";
+
+describe("GH-661 local wall-clock list and dedicated-CI-only exclusion match the evidence branch", () => {
+  test("TC-06 branch (a) transfer excludes the two latency suites from every local child and spawns only dispatch parity locally, keeping the local guards local", async () => {
+    const evidence = fixtureText(GH_661_EVIDENCE_PATH);
+    const decisionMatch = /branch decision:\s*\(([ab])\)/i.exec(evidence);
+    const decision = decisionMatch?.[1]?.toLowerCase();
+    expect(decision).toBeDefined();
+    if (decision === "b") {
+      expect([...WALL_CLOCK_BUDGET_SUITES]).toEqual([
+        ...GH_661_TRANSFERRED_LATENCY_SUITES,
+        GH_661_DISPATCH_PARITY_SUITE,
+      ]);
+      expect([...DEDICATED_CI_ONLY_SUITES]).toEqual([]);
+      expect(evidence).toMatch(/gap\s+and reason/i);
+      return;
+    }
+    expect(decision).toBe("a");
+    expect(evidence).toContain("d035771a2dbe29f811ed8f66d171766fe6225833");
+    expect(evidence).toContain("51460143007");
+    expect(evidence).toContain("51463026710");
+    expect(evidence).toContain("51465548763");
+    expect([...WALL_CLOCK_BUDGET_SUITES]).toEqual([GH_661_DISPATCH_PARITY_SUITE]);
+    expect([...DEDICATED_CI_ONLY_SUITES]).toEqual([...GH_661_TRANSFERRED_LATENCY_SUITES]);
+    expect([...wallClockIgnorePatterns()]).toEqual([
+      ...BUNFIG_IGNORE_PATTERNS,
+      ...WALL_CLOCK_BUDGET_SUITES,
+      ...DEDICATED_CI_ONLY_SUITES,
+    ]);
+    expect([...batteryIgnorePatterns()]).toEqual([
+      ...BUNFIG_IGNORE_PATTERNS,
+      ...WALL_CLOCK_BUDGET_SUITES,
+      ...DEDICATED_CI_ONLY_SUITES,
+      ...PARALLEL_ISOLATED_SUITES,
+    ]);
+    const ignoreArguments = batteryIgnorePatterns().map(
+      (pattern) => `${PATH_IGNORE_PATTERNS_FLAG}=${pattern}`,
+    );
+    for (const suite of GH_661_TRANSFERRED_LATENCY_SUITES) {
+      expect(ignoreArguments).toContain(`${PATH_IGNORE_PATTERNS_FLAG}=${suite}`);
+    }
+
+    const root = scratchRoot();
+    try {
+      const calls: string[][] = [];
+      const outcome = await runBattery({
+        root,
+        pathExists: () => true,
+        childRunner: recording(calls, () => ({ code: 0 })),
+        loadMap: loadMapOf(DECLARED_MAP),
+        write: () => undefined,
+        writeDiagnostic: () => undefined,
+      });
+      expect(outcome.exitCode).toBe(0);
+      expect(calls.length).toBe(3);
+      expect(calls[0]).toEqual([
+        "test",
+        `--parallel=${DEFAULT_TEST_PARALLEL_WORKERS}`,
+        `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
+        TIMING_FLAGS[1],
+        ...ignoreArguments,
+      ]);
+      for (const suite of GH_661_TRANSFERRED_LATENCY_SUITES) {
+        expect(calls[0]).toContain(`${PATH_IGNORE_PATTERNS_FLAG}=${suite}`);
+        expect(calls[1]).not.toContain(suite);
+        expect(calls[2]).not.toContain(suite);
+      }
+      expect(calls[1]).not.toContain("--parallel");
+      expect(calls[2]).toEqual([
+        "test",
+        "--max-concurrency=1",
+        `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
+        TIMING_FLAGS[1],
+        ...WALL_CLOCK_BUDGET_SUITES,
+      ]);
+      expect(calls[2]).not.toContain("--parallel");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+
+    const affectedRoot = scratchRoot();
+    try {
+      const calls: string[][] = [];
+      const outcome = await runAffected({
+        base: "refs/heads/example-base",
+        root: affectedRoot,
+        git: (arguments_) => ({
+          status: 0,
+          stdout: arguments_[2]?.endsWith("...HEAD")
+            ? `${GH_661_TRANSFERRED_LATENCY_SUITES.join("\n")}\n`
+            : "",
+        }),
+        loadMap: loadMapOf(DECLARED_MAP),
+        pathExists: () => true,
+        childRunner: (input) => {
+          calls.push([...input.arguments]);
+          if (calls.length === 1) {
+            writeFileSync(
+              resolve(input.root, input.timingPath),
+              JSON.stringify({
+                version: 1,
+                files: {
+                  "tests/behaviour/daemon-foreground-stop-latency.test.ts": 1000,
+                  "tests/behaviour/projects-performance.test.ts": 2000,
+                },
+              }),
+              "utf8",
+            );
+          }
+          return { code: 0 };
+        },
+        write: () => undefined,
+        writeDiagnostic: () => undefined,
+      });
+      expect(outcome.exitCode).toBe(0);
+      expect(outcome.executed).toEqual([]);
+      expect([...outcome.remainder].sort()).toEqual([...GH_661_TRANSFERRED_LATENCY_SUITES].sort());
+      expect(calls.length).toBe(1);
+      for (const suite of GH_661_TRANSFERRED_LATENCY_SUITES) {
+        expect(calls[0]).toContain(`${PATH_IGNORE_PATTERNS_FLAG}=${suite}`);
+        for (const call of calls) {
+          expect(call).not.toContain(suite);
+        }
+      }
+    } finally {
+      rmSync(affectedRoot, { recursive: true, force: true });
+    }
+
+    expect([...WALL_CLOCK_BUDGET_SUITES]).toContain(GH_661_DISPATCH_PARITY_SUITE);
+    for (const kept of [GH_661_WATCHDOG_SUITE, GH_661_DAEMON_SEMANTICS_SUITE]) {
+      expect([...WALL_CLOCK_BUDGET_SUITES]).not.toContain(kept);
+      expect([...DEDICATED_CI_ONLY_SUITES]).not.toContain(kept);
+      expect([...batteryIgnorePatterns()]).not.toContain(kept);
     }
   }, 30_000);
 });

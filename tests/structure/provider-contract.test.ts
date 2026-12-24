@@ -399,6 +399,15 @@ describe("GH-377 TC-PROFILE-080/083 the eight-cause table pins every cause and i
   });
 });
 
+describe("GH-546 archive-tag is an adapter operation, never a provider closed-set value", () => {
+  test("the provider export surface and every closed set stay free of archive-tag", () => {
+    expect(actualExportNames()).not.toContain("archive-tag");
+    for (const [name, values] of Object.entries(INVENTORY.closedSets)) {
+      expect([name, values.includes("archive-tag")]).toEqual([name, false]);
+    }
+  });
+});
+
 /** GH-382 TC-WDAY-034 — the day set is data, never a closed-set kind. */
 describe("GH-382 TC-WDAY-034 days is evidence data and no closed vocabulary", () => {
   test("days is in both evidence allowlists and in no closed set", () => {

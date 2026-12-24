@@ -8,15 +8,25 @@
  * `raisedAt` and the projection must not forward it.
  */
 import { describe, expect, test } from "bun:test";
-import { parseDocument } from "yaml";
+import { readFileSync } from "node:fs";
+import { parse, parseDocument } from "yaml";
 import type { ChangeBriefRuntime } from "../../packages/cli/src/commands/brief";
 import { createBriefCommandDefinition } from "../../packages/cli/src/commands/brief";
+import {
+  createReviewCommandDefinition,
+  type ReviewCommandRuntime,
+} from "../../packages/cli/src/commands/review";
 import { renderChangeBriefText } from "../../packages/cli/src/output/change-brief-text";
+import {
+  createProductionReviewSeatReader,
+  type ProductionReviewSeatReader,
+} from "../../packages/cli/src/production";
 import {
   CHANGE_OPEN_ITEMS_SCHEMA_ID,
   type ChangeOpenItemsDocument,
   type ContractDocument,
   type ContractYamlPort,
+  type ReviewSeatRecord,
   type WorkflowState,
 } from "../../packages/core/src/contracts/index";
 import { changeBriefProjection, ownerAddOnsOf } from "../../packages/core/src/domain/change-brief";
@@ -129,9 +139,12 @@ const runtimeOf = (state: WorkflowState): ChangeBriefRuntime => {
   };
 };
 
-const runChangeBrief = async (state: WorkflowState): Promise<Record<string, unknown>> => {
+const runChangeBrief = async (
+  state: WorkflowState,
+  runtime: ChangeBriefRuntime = runtimeOf(state),
+): Promise<Record<string, unknown>> => {
   // The portfolio arm is not exercised here; the status runtime is never called.
-  const definition = createBriefCommandDefinition({} as never, runtimeOf(state));
+  const definition = createBriefCommandDefinition({} as never, runtime);
   const result = (await definition.handler({
     command: "brief",
     flags: {},
@@ -236,3 +249,195 @@ describe("TC-07 the brief carries state and open items and no timing", () => {
     expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}T/u);
   });
 });
+
+describe("GH-599 TC-09 brief change reports substituted review rounds through the shared reader", () => {
+  const substitutedRecord: ReviewSeatRecord = {
+    seat: "coder",
+    role: "coder",
+    provider: "b",
+    model: "secondary-model",
+    profile: "secondary",
+    substituted: true,
+    replacedSeat: GH599_REPLACED_SEAT,
+  };
+
+  test("a producer-written substituted round is shown with role/seat, profile, provider/model and replacedSeat", async () => {
+    const artifact = await produceSeatArtifact({ role: "coder", record: substitutedRecord });
+    const reader = seatReaderForArtifacts([
+      { name: "review-iter-1.yaml", text: artifact, readable: true },
+    ]);
+    const runtime: ChangeBriefRuntime = {
+      ...runtimeOf("delivery"),
+      readReviewSeats: (changeRef) => reader(changeRef),
+    };
+    const result = await runChangeBrief("delivery", runtime);
+    expect(result.error).toBeUndefined();
+    const data = result.data as Record<string, unknown>;
+    expect(data.schemaVersion).toBe("delivery.change-brief.v1");
+    expect(data.changeRef).toBe("GH-999");
+    expect(data.openItems as readonly unknown[]).toHaveLength(2);
+    expect(data.handover).toEqual({
+      state: "present",
+      phase: "PH-01",
+      done: ["The fixture parses."],
+      deviations: ["None."],
+    });
+    const rounds = data.substitutedRounds as readonly Record<string, unknown>[];
+    expect(rounds).toHaveLength(1);
+    expect(rounds[0]).toMatchObject({
+      round: 1,
+      role: "coder",
+      seat: "coder",
+      profile: "secondary",
+      provider: "b",
+      model: "secondary-model",
+      substituted: true,
+      independent: false,
+      nonIndependent: true,
+      independentReview: "unsatisfied",
+      replacedSeat: GH599_REPLACED_SEAT,
+    });
+    const text = renderChangeBriefText(result.data, {
+      binaryName: "jaiship",
+    } as never);
+    expect(text).toBeDefined();
+    expect(text).toContain("substituted rounds:");
+    expect(text).toContain("role coder seat coder");
+    expect(text).toContain("profile secondary");
+    expect(text).toContain("provider b model secondary-model");
+    expect(text).toContain("replaced primary/reviewer (parked/parked-model)");
+    expect(text).toContain("independent review unsatisfied");
+    expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}T/u);
+  });
+
+  test("a change without a seat record adds no substituted-round output and keeps the no-timing rule", async () => {
+    const reader: ProductionReviewSeatReader = seatReaderForArtifacts([]);
+    const runtime: ChangeBriefRuntime = {
+      ...runtimeOf("delivery"),
+      readReviewSeats: (changeRef) => reader(changeRef),
+    };
+    const result = await runChangeBrief("delivery", runtime);
+    expect(result.error).toBeUndefined();
+    const data = result.data as Record<string, unknown>;
+    expect(data).not.toHaveProperty("substitutedRounds");
+    const text = renderChangeBriefText(result.data, {
+      binaryName: "jaiship",
+    } as never);
+    expect(text).toBeDefined();
+    expect(text).not.toContain("substituted rounds");
+    expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}T/u);
+    const legacy = await runChangeBrief("delivery");
+    expect(JSON.stringify(legacy.data)).toBe(JSON.stringify(result.data));
+  });
+});
+
+/* ------------------------------ GH-599 review seat producer helper ------------------------------ */
+
+const GH599_REPLACED_SEAT = {
+  profile: "primary",
+  seat: "reviewer",
+  provider: "parked",
+  model: "parked-model",
+} as const;
+
+const parseSeatYaml = (
+  text: string,
+): { readonly ok: true; readonly value: unknown } | { readonly ok: false } => {
+  try {
+    return { ok: true, value: parse(text) };
+  } catch {
+    return { ok: false };
+  }
+};
+
+const seatReaderForArtifacts = (
+  artifacts: readonly {
+    readonly name: string;
+    readonly text: string;
+    readonly readable: boolean;
+  }[],
+): ProductionReviewSeatReader =>
+  createProductionReviewSeatReader({
+    listReviewArtifacts: () => ({ ok: true, artifacts }),
+    parseYaml: parseSeatYaml,
+  });
+
+const produceSeatArtifact = async (input: {
+  readonly role: string;
+  readonly record: ReviewSeatRecord;
+  readonly round?: number;
+}): Promise<string> => {
+  const round = input.round ?? 1;
+  const folder = "/changes/2026-12/fixture";
+  const files = new Map<string, string>();
+  const parsedPort = {
+    parse: (text: string) => {
+      try {
+        return { ok: true as const, value: parse(text) };
+      } catch {
+        return { ok: false as const, reason: "parse" as const };
+      }
+    },
+  };
+  const contract = parseContractDocument(
+    readFileSync("tests/fixtures/contract/valid/minimal.yaml", "utf8"),
+    parsedPort,
+    { milestone: { required: false } },
+  );
+  if (!contract.ok) throw new Error("fixture contract did not parse");
+  let sequence = 0;
+  const runtime: ReviewCommandRuntime = {
+    read: () => ({ ok: true, ref: "GH-999", document: contract.document }),
+    events: () => ({
+      ok: true,
+      events: [],
+      folder,
+      file: `${folder}/events.jsonl`,
+    }),
+    append: () => {
+      sequence += 1;
+      return { ok: true, appended: true, sequence, eventKey: "seat-fixture-event" };
+    },
+    commit: async () => ({ ok: true, sha: "seat-fixture-sha" }),
+    nowIso: () => "2026-12-22T00:00:00.000Z",
+    runId: "review-seat-fixture",
+    readTextFile: (path) => files.get(path),
+    writeTextFile: (path, text) => {
+      files.set(path, text);
+      return true;
+    },
+    parseYaml: parseSeatYaml,
+    resolveReviewerSeat: () => ({
+      ok: true,
+      resolution: input.record,
+      resolvedModel: `${input.record.provider}/${input.record.model}`,
+    }),
+  };
+  const definition = createReviewCommandDefinition(runtime);
+  const invoke = async (positionals: readonly string[], flags: Readonly<Record<string, string>>) =>
+    (await definition.handler({
+      command: "review",
+      flags: { ...flags },
+      argv: [],
+      positionals: [...positionals],
+      brand: { binaryName: "jaiship", workingName: "jaiship" } as never,
+    })) as Record<string, unknown>;
+  const started = await invoke(["round-start", "GH-999"], {
+    "--round": String(round),
+    "--role": input.role,
+  });
+  if (started.error !== undefined) {
+    throw new Error(`round-start failed: ${JSON.stringify(started.error)}`);
+  }
+  const verdict = await invoke(["verdict", "GH-999"], {
+    "--reader": "reviewer",
+    "--round": String(round),
+    "--verdict": "pass",
+  });
+  if (verdict.error !== undefined) {
+    throw new Error(`verdict failed: ${JSON.stringify(verdict.error)}`);
+  }
+  const artifact = files.get(`${folder}/code-review/review-iter-${round}.yaml`);
+  if (artifact === undefined) throw new Error("the review artifact was not written");
+  return artifact;
+};

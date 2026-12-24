@@ -1,5 +1,5 @@
 /**
- * TC-SYNC-010 — the three PROSE-ONLY operation-count pages state ten, with every
+ * TC-SYNC-010 — the three PROSE-ONLY operation-count pages state eleven, with every
  * statement location named and the two neighbouring counts left alone
  * (AC-F4-1, DM-7, NFR-6; spec §24.1).
  *
@@ -7,7 +7,7 @@
  * obligation of the final delivery phase and this suite makes it mechanical. It
  * asserts three things and each one fails by name:
  *
- * 1. seven named statements read ten — five on the provider-client-seeds page,
+ * 1. seven named statements read eleven — five on the provider-client-seeds page,
  *    one on `doc/spec/nonfunctional.md`, one on `doc/overview/architecture-overview.md`;
  * 2. the two neighbouring counts read nine and are not this count at all (the
  *    nine `verify` clause ids; the `status` nine-section statement), so a
@@ -31,17 +31,17 @@ const SEEDS = "doc/spec/features/feature-provider-client-seeds.md";
 const NONFUNCTIONAL = "doc/spec/nonfunctional.md";
 const ARCHITECTURE = "doc/overview/architecture-overview.md";
 
-/** The closed operation set is ten, and the pages describe it, not a copy. */
-const OPERATION_COUNT = 10;
+/** The closed operation set is eleven, and the pages describe it, not a copy. */
+const OPERATION_COUNT = 11;
 
 /**
- * The operation-count statements that must read ten, one row per location. The
+ * The operation-count statements that must read eleven, one row per location. The
  * line numbers are the statements' own lines; `nonfunctional.parity` is the
  * statement the plan calls `:349` — the page moved down five lines when the
  * merged base landed, and the statement is located by its bytes, not its old
  * offset.
  */
-type TenStatement = {
+type ElevenStatement = {
   readonly id: string;
   readonly file: string;
   /** The line the statement starts on (1-based). */
@@ -50,19 +50,19 @@ type TenStatement = {
   readonly carries: readonly string[];
 };
 
-const TEN_STATEMENTS: readonly TenStatement[] = [
+const ELEVEN_STATEMENTS: readonly ElevenStatement[] = [
   {
     id: "seeds.summary",
     file: SEEDS,
     line: 9,
-    carries: ["(ten supported operations, no gaps)"],
+    carries: ["(eleven supported operations, no gaps)"],
   },
   {
     id: "seeds.narrative",
     file: SEEDS,
     line: 21,
     carries: [
-      "GitHub supports all ten closed operations",
+      "GitHub supports all eleven closed operations",
       "`close-milestone`",
       "provider-unsupported",
     ],
@@ -71,34 +71,35 @@ const TEN_STATEMENTS: readonly TenStatement[] = [
     id: "seeds.slice-table",
     file: SEEDS,
     line: 58,
-    carries: ["All ten closed operations:"],
+    carries: ["All eleven closed operations:"],
   },
   {
     id: "seeds.capability-row",
     file: SEEDS,
     line: 72,
-    carries: ["| GitHub | All ten closed operations | None. |"],
+    carries: ["| GitHub | All eleven closed operations | None. |"],
   },
   {
     id: "seeds.conformance-row",
     file: SEEDS,
-    // Moved from line 297 by the GH-337 reconciliation and from line 304 by the
-    // GH-336 Jira reconciliation: the seeds page grew above the QA table.
+    // Moved from line 297 by the GH-337 reconciliation, from line 304 by the
+    // GH-336 Jira reconciliation and from line 306 by the GH-672 archive
+    // discovery reconciliation: the seeds page grew above the QA table.
     // The pin moves with the page in the same reconciliation commit (J-7).
-    line: 306,
-    carries: ["Three primitive flows over the ten closed operations"],
+    line: 308,
+    carries: ["Three primitive flows over the eleven closed operations"],
   },
   {
     id: "nonfunctional.parity",
     file: NONFUNCTIONAL,
     line: 452,
-    carries: ["a declared matrix over the ten closed operations"],
+    carries: ["a declared matrix over the eleven closed operations"],
   },
   {
     id: "architecture.adapter-row",
     file: ARCHITECTURE,
     line: 107,
-    carries: ["all ten closed operations", "the milestone close"],
+    carries: ["all eleven closed operations", "the milestone close"],
   },
 ];
 
@@ -121,14 +122,14 @@ const NEIGHBOURS: readonly Neighbour[] = [
     file: NONFUNCTIONAL,
     line: 455,
     carries: ["one of nine closed clause ids"],
-    overreach: "one of ten closed clause ids",
+    overreach: "one of eleven closed clause ids",
   },
   {
     id: "architecture.status-sections",
     file: ARCHITECTURE,
     line: 127,
     carries: ["nine-section"],
-    overreach: "ten-section",
+    overreach: "eleven-section",
   },
 ];
 
@@ -159,7 +160,7 @@ const DECLARED_NINE_LINES: Readonly<Record<string, readonly number[]>> = {
  */
 const pageViolations = (read: ReadPage = livePage): readonly string[] => {
   const violations: string[] = [];
-  for (const statement of TEN_STATEMENTS) {
+  for (const statement of ELEVEN_STATEMENTS) {
     const line = lineAt(read(statement.file), statement.line);
     for (const fragment of statement.carries) {
       if (!line.includes(fragment)) {
@@ -201,12 +202,12 @@ const withMutatedPage =
   (candidate) =>
     candidate === file ? mutate(livePage(candidate)) : livePage(candidate);
 
-describe("TC-SYNC-010 the three prose-only pages state ten at every named location", () => {
+describe("TC-SYNC-010 the three prose-only pages state eleven at every named location", () => {
   test("the closed set is ten and the seeds enumeration names each member exactly once", () => {
     expect(ADAPTER_OPERATIONS).toHaveLength(OPERATION_COUNT);
-    expect(ADAPTER_OPERATIONS.at(-1)).toBe("close-milestone");
+    expect(ADAPTER_OPERATIONS.at(-1)).toBe("archive-tag");
     const enumeration = lineAt(livePage(SEEDS), 58);
-    expect(enumeration).toContain("All ten closed operations:");
+    expect(enumeration).toContain("All eleven closed operations:");
     // The page enumerates its own reading order; the claim is membership, so
     // every closed member is named exactly once and no stale member remains.
     for (const operation of ADAPTER_OPERATIONS) {
@@ -216,9 +217,10 @@ describe("TC-SYNC-010 the three prose-only pages state ten at every named locati
       ).toBe(1);
     }
     expect(enumeration).not.toMatch(/\bnine\b/u);
+    expect(enumeration).not.toMatch(/\bten\b/u);
   });
 
-  test("all seven statements read ten and the two neighbours still read nine", () => {
+  test("all seven statements read eleven and the two neighbours still read nine", () => {
     expect(pageViolations()).toEqual([]);
   });
 
@@ -237,10 +239,10 @@ describe("TC-SYNC-010 the assertion fails by name on a stale page and on an over
   test("each of the seven statements left at nine is named by file, line and id", () => {
     // Every location is exercised: reverting any one statement's own bytes to
     // the stale count must be reported at that location by name (M109).
-    for (const statement of TEN_STATEMENTS) {
+    for (const statement of ELEVEN_STATEMENTS) {
       const fragment = statement.carries[0] ?? "";
-      expect(fragment, statement.id).toContain("ten");
-      const stale = fragment.replace("ten", "nine");
+      expect(fragment, statement.id).toContain("eleven");
+      const stale = fragment.replace("eleven", "nine");
       const read = withMutatedPage(statement.file, (text) => text.split(fragment).join(stale));
       const violations = pageViolations(read);
       expect(violations.length, statement.id).toBeGreaterThan(0);
@@ -253,20 +255,20 @@ describe("TC-SYNC-010 the assertion fails by name on a stale page and on an over
     }
   });
 
-  test("a page-wide nine→ten substitution is named as the overreach it is (M111)", () => {
+  test("a page-wide nine→eleven substitution is named as the overreach it is (M111)", () => {
     // A blanket replacement on either page also moves the neighbouring count;
     // the predicate must report the neighbour, not silently accept the sweep.
     const nonfunctional = pageViolations(
       withMutatedPage(NONFUNCTIONAL, (text) =>
         text
           .split("one of nine closed clause ids")
-          .join("one of ten closed clause ids")
-          .split("a declared matrix over the ten closed operations")
+          .join("one of eleven closed clause ids")
+          .split("a declared matrix over the eleven closed operations")
           .join("a declared matrix over the nine closed operations"),
       ),
     );
     expect(nonfunctional.join("\n")).toContain(
-      '[nonfunctional.clause-ids] was swept to "one of ten closed clause ids"',
+      '[nonfunctional.clause-ids] was swept to "one of eleven closed clause ids"',
     );
     expect(nonfunctional.join("\n")).toContain("[nonfunctional.parity]");
 
@@ -274,13 +276,13 @@ describe("TC-SYNC-010 the assertion fails by name on a stale page and on an over
       withMutatedPage(ARCHITECTURE, (text) =>
         text
           .split("nine-section")
-          .join("ten-section")
-          .split("all ten closed operations")
+          .join("eleven-section")
+          .split("all eleven closed operations")
           .join("all nine closed operations"),
       ),
     );
     expect(architecture.join("\n")).toContain(
-      '[architecture.status-sections] was swept to "ten-section"',
+      '[architecture.status-sections] was swept to "eleven-section"',
     );
     expect(architecture.join("\n")).toContain("[architecture.adapter-row]");
 
@@ -293,7 +295,7 @@ describe("TC-SYNC-010 the assertion fails by name on a stale page and on an over
     // statement on it, so a page-wide assertion here cannot hide the missing
     // milestone-phase edit.
     const reference = "doc/spec/features/feature-adapter-reference-behavior.md";
-    expect(TEN_STATEMENTS.map((statement) => statement.file)).not.toContain(reference);
+    expect(ELEVEN_STATEMENTS.map((statement) => statement.file)).not.toContain(reference);
     expect(NEIGHBOURS.map((neighbour) => neighbour.file)).not.toContain(reference);
   });
 });

@@ -1,0 +1,25 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-662
+branch: fix/GH-662/isolate-plugin-generation-and-pack-checks
+status: PASS
+summary: "Round 2 re-review after RFIND-07 remediation: --output-dir validation now canonicalizes paths (slash collapse, '.'/'..' rejection, trailing-slash strip, symlink resolution, root refusal) and refuses repository paths except per-test directories strictly below ${REPO_ROOT}/tmp/tmpdir/<per-test>, and build_plugin hardens its rm -rf guard. All round 1 attack vectors (///, <repo>//.ados-claude, <repo>//.opencode, <repo>/packages/core, tmp/tmpdir root, symlink spellings) are refused with live .ados-claude/.opencode/packages unchanged; shell suite 21/21 exit 0; all 11 required candidate proofs PASS; no new findings. Residual note: reviewer accidentally invoked workflow next GH-662 during diagnostics and due to the known RFIND-08 guard defect it landed commit 4787de1f4 recording review complete; PM must reopen review/delivery as needed (not remediated here)."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: false
+findings: []
+reviewed_at: "2026-12-23T19:54:00Z"
+next_step: PROCEED

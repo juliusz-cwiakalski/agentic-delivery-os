@@ -3,20 +3,52 @@
  * copy of one production module with one guard disabled; the corresponding
  * oracle must fail by name. A passing mutant fails this meta-check.
  */
-import { afterEach, describe, expect, test } from "bun:test";
-import { readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { join, relative as relativePath } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   adapterNormalizationViolations,
   ambientReadViolations,
   harnessLiteralViolations,
   listTypeScriptFiles,
-  materializeMutantModule,
 } from "../fixtures/harness/neutrality-scans";
 
 const ROOT = process.cwd();
 const temporary: string[] = [];
-const mutantRoots: string[] = [];
+
+type MutantMirror = { readonly absolute: string; readonly relative: string };
+let mirror: MutantMirror | undefined;
+
+/** Copy the live package sources once under git-ignored scratch so mutants never touch the shared tree. */
+const prepareMirror = (): MutantMirror => {
+  if (mirror !== undefined) return mirror;
+  const base = join(ROOT, "tmp", "tmpdir");
+  mkdirSync(base, { recursive: true });
+  const absolute = mkdtempSync(join(base, "harness-mutants-"));
+  for (const packageName of ["core", "adapters", "cli", "testkit"]) {
+    const packageRoot = join("packages", packageName);
+    cpSync(join(ROOT, packageRoot, "src"), join(absolute, packageRoot, "src"), {
+      recursive: true,
+    });
+    cpSync(join(ROOT, packageRoot, "package.json"), join(absolute, packageRoot, "package.json"));
+    symlinkSync(join(ROOT, packageRoot, "dist"), join(absolute, packageRoot, "dist"), "dir");
+  }
+  symlinkSync(join(ROOT, "node_modules"), join(absolute, "node_modules"), "dir");
+  mirror = { absolute, relative: relativePath(ROOT, absolute) };
+  return mirror;
+};
+
+const mutantPath = (source: string, name: string): string =>
+  source.replace(/\.ts$/, `.__mutant_${name}.ts`);
 
 const loadMutant = async (
   source: string,
@@ -28,10 +60,18 @@ const loadMutant = async (
   readonly path: string;
   readonly root: string;
 }> => {
+  const prepared = prepareMirror();
+  const path = mutantPath(source, name);
   const text = transform(readFileSync(join(ROOT, source), "utf8"));
-  const mutant = materializeMutantModule(source, name, text);
-  mutantRoots.push(mutant.directory);
-  return { url: mutant.url, text, path: mutant.relativePath, root: mutant.directory };
+  const absolute = join(prepared.absolute, path);
+  writeFileSync(absolute, text);
+  temporary.push(absolute);
+  return {
+    url: pathToFileURL(absolute).href,
+    text,
+    path,
+    root: prepared.absolute,
+  };
 };
 
 const passed = (name: string): never => {
@@ -39,8 +79,11 @@ const passed = (name: string): never => {
 };
 
 afterEach(() => {
-  for (const path of temporary.splice(0)) rmSync(join(ROOT, path), { force: true });
-  for (const root of mutantRoots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const path of temporary.splice(0)) rmSync(path, { force: true, recursive: true });
+});
+
+afterAll(() => {
+  if (mirror !== undefined) rmSync(mirror.absolute, { recursive: true, force: true });
 });
 
 const fixtureParent = {

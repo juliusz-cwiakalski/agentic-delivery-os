@@ -486,7 +486,7 @@ const mappingClaimFailures = (text: string): string[] => {
 };
 
 describe("TC-REF-001 the surface documents every closed operation and evidence read", () => {
-  test("the document exists, is linked from the index, and covers ten operations", () => {
+  test("the document exists, is linked from the index, and covers eleven operations", () => {
     const text = documentText();
     expect(text.length).toBeGreaterThan(1000);
     expect(read(REFERENCE_BEHAVIOR_INDEX)).toContain(`](${REFERENCE_BEHAVIOR_INDEX_TARGET})`);
@@ -504,7 +504,7 @@ describe("TC-REF-001 the surface documents every closed operation and evidence r
     const text = documentText();
     const mutated = text.replace("| `write-comment` | `gh` | `api` |\n", "");
     expect(mutated).not.toBe(text);
-    expect(transportFailures(mutated).some((failure) => failure.includes("9 rows"))).toBe(true);
+    expect(transportFailures(mutated).some((failure) => failure.includes("10 rows"))).toBe(true);
   });
 });
 
@@ -729,8 +729,12 @@ describe("TC-FLOOR-007 the change respects the declared non-decisions", () => {
       "mergeableState",
       "commitCount",
       "changedFileCount",
-      // GH-349's one additive optional field.
       "title",
+      // GH-546 additive landing-fact fields.
+      "requestUrl",
+      "mergedAt",
+      "baseSha",
+      "mergeCommitSha",
     ]);
     const workItemStart = ports.indexOf("export type WorkItem = {");
     const workItemBlock = ports.slice(workItemStart, ports.indexOf("};", workItemStart));
@@ -797,7 +801,7 @@ const GH336_STATEMENTS: readonly Gh336Statement[] = [
     carries: [
       "Jira is an MCP-first backlog adapter",
       "four supported operations",
-      "six `provider-unsupported` gaps",
+      "seven `provider-unsupported` gaps",
       "`close-milestone` stays gapped",
       "`jira.workflows`",
       "config.value.invalid",
@@ -819,9 +823,9 @@ const GH336_STATEMENTS: readonly Gh336Statement[] = [
     id: "reference-behavior.capability-seed",
     file: GH336_REFERENCE,
     carries: [
-      "Jira is four supported / six gapped",
+      "Jira is four supported / seven gapped",
       "Jira capability seed",
-      "4 supported / 6 provider-unsupported",
+      "4 supported / 7 provider-unsupported",
       "`close-milestone` stays gapped",
     ],
   },
@@ -835,7 +839,7 @@ const GH336_STATEMENTS: readonly Gh336Statement[] = [
       "`packages/adapters/src/jira/mcp-transport.ts`",
       "`jira.workflows`",
       "config.value.invalid",
-      "159 configuration keys",
+      "162 configuration keys",
       "Offline-vs-EC-5 boundary",
       "WORKFLOW_TRACKER_COLUMNS",
       "PR/MR link",
@@ -862,9 +866,9 @@ const GH336_STATEMENTS: readonly Gh336Statement[] = [
     carries: [
       "Jira shares that case after GH-336",
       "`capability-absent` / `no-declared-carrier`",
-      "11 gaps",
-      "19 supported",
-      "10 reference and 9 intersections",
+      "12 gaps",
+      "21 supported",
+      "11 reference and 10 intersections",
       "Jira's tenant adds its carrier-free comment write",
       "Jira's MCP transport is proven offline over injected child runners and injected transports",
     ],
@@ -875,7 +879,7 @@ const GH336_STATEMENTS: readonly Gh336Statement[] = [
     carries: [
       "`jira` sits immediately after `github`",
       "`github`, `jira`, `verify`",
-      "159 configuration keys",
+      "162 configuration keys",
       "`jira.workflows`",
       "config.value.invalid",
     ],
@@ -935,7 +939,7 @@ const GH336_STATEMENTS: readonly Gh336Statement[] = [
     file: GH336_ARCHITECTURE,
     carries: [
       "Jira is an MCP-first backlog adapter (GH-336",
-      "four supported operations and six `provider-unsupported` gaps",
+      "four supported operations and seven `provider-unsupported` gaps",
       "per-issue-key-prefix `jira.workflows` mapping validated at startup",
       "carrier-free comment write",
       "child transport with a probe-gated native-`fetch` API fallback",
@@ -950,7 +954,7 @@ const GH336_STATEMENTS: readonly Gh336Statement[] = [
     file: GH336_TECH_STACK,
     carries: [
       "Jira is an MCP-first backlog adapter (GH-336",
-      "four supported operations and six `provider-unsupported` gaps",
+      "four supported operations and seven `provider-unsupported` gaps",
       "external MCP stdio child transport (`uvx mcp-atlassian`, fixed argv, no shell) preferred under `prefer-mcp`/`api-only`",
       "no production Jira composition yet",
       "live claim/phases/PR-link/done delivery are owed by M3-S6 and M3 EC-5",
@@ -1037,6 +1041,7 @@ const capabilityTableFailures = (referenceText: string): string[] => {
     "resolve-delivery-thread",
     "merge-delivery-request",
     "close-milestone",
+    "archive-tag",
   ];
   if (JSON.stringify([...supported].sort()) !== JSON.stringify([...expectedSupported].sort())) {
     failures.push(
@@ -1216,7 +1221,7 @@ describe("GH-336 TC-10 reconciled seven spec pages, three overview pages and TDR
     const staleRow = gh336Failures(
       withMutatedGh336File(GH336_REFERENCE, (text) =>
         text.replace(
-          "| jira | 4 | 6 | provider-unsupported |",
+          "| jira | 4 | 7 | provider-unsupported |",
           "| jira | 3 | 7 | adapter-not-implemented; provider-unsupported |",
         ),
       ),

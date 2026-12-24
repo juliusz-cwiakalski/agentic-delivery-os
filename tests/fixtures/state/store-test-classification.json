@@ -1,0 +1,1810 @@
+{
+  "schemaVersion": "delivery.state.test-classification.v1",
+  "entries": [
+    {
+      "path": "tests/acceptance/contract-delivery-metadata.acceptance.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via readFileSync; raw store layout access via writeFileSync"
+    },
+    {
+      "path": "tests/acceptance/engine-owned-landing.acceptance.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/acceptance/gh-546-archive-landed-change-tag.acceptance.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/acceptance/gh-594-sharded-state-read-once.acceptance.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via writeFileSync; uses raw layout helper archiveSegments; uses raw layout helper ledgerIn; uses raw layout helper shardDirectory; uses raw layout helper tamperChecksumAt"
+    },
+    {
+      "path": "tests/acceptance/gh-616-step-done-fence-wait-lift.acceptance.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/acceptance/merge-reland.acceptance.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/acceptance/message-telemetry.acceptance.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/acceptance/resident-state-service-lifecycle.acceptance.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation salvage; uses raw layout helper ledgerBytes; uses raw layout helper ledgerPath; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/acceptance/state-service-client-reply-flush.acceptance.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/acceptance/state-store-atomic-file-mode.acceptance.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/acceptance/step-done-latency-budget.acceptance.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath; uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/behaviour/action-production-identity.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/action-store-boundary.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation withinFence"
+    },
+    {
+      "path": "tests/behaviour/audit-chain-cross-process.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation keyArtifactPath; raw store operation readKeyArtifact; raw store operation readKeyArtifactValue"
+    },
+    {
+      "path": "tests/behaviour/audit-chain-mutations.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/audit-chain-reservation-orphan.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/audit-chain-reservation.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation readKeyArtifactValue"
+    },
+    {
+      "path": "tests/behaviour/audit-chain-salvage.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation afterSalvage; raw store operation quarantinedBytes; raw store operation salvageTail; raw store operation salvaged; uses raw layout helper ledgerPath; uses raw layout helper ledgerText; uses raw layout helper quarantineFiles"
+    },
+    {
+      "path": "tests/behaviour/audit-chain.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation readKeyArtifactValue; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/audit-identity.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/audit-key-artifact.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation keyArtifactMode; raw store operation keyArtifactPath; raw store operation readKeyArtifact; raw store operation readKeyArtifactValue"
+    },
+    {
+      "path": "tests/behaviour/audit-key-exclusion.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation keyArtifactPath; raw store operation readKeyArtifact; raw store operation readKeyArtifactValue; uses raw layout helper ledgerPath; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/audit-key-open-failures.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation chmodKeyArtifact; raw store operation corruptKeyArtifact; raw store operation keyArtifactPath; raw store operation removeKeyArtifact"
+    },
+    {
+      "path": "tests/behaviour/audit-ledger.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation readKeyArtifactValue; raw store operation salvage"
+    },
+    {
+      "path": "tests/behaviour/audit-malformed.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation quarantinedBytes; raw store operation salvageTail; raw store operation salvaged; uses raw layout helper ledgerPath; uses raw layout helper quarantineFiles"
+    },
+    {
+      "path": "tests/behaviour/audit-ordinal-gap.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/audit-outcomes.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/audit-read-command-filter.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/audit-read-refusal.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerDigest"
+    },
+    {
+      "path": "tests/behaviour/audit-read-time-window.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/audit-read.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation listStoreFiles; uses raw layout helper ledgerDigest; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/audit-rebuild-orphan.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerDigest"
+    },
+    {
+      "path": "tests/behaviour/audit-redaction.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/audit-reservation-failure.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/audit-reservation-orphan.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/audit-salvage-reservation.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation quarantinedBytes; raw store operation salvageTail; raw store operation salvaged; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/audit-scenario-m1-23.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/audit-timestamp.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/audit-write-failure.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerDigest; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/blockers-answer-channels.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes"
+    },
+    {
+      "path": "tests/behaviour/blockers-audience.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes"
+    },
+    {
+      "path": "tests/behaviour/blockers-credential-identifiers.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes"
+    },
+    {
+      "path": "tests/behaviour/blockers-credential-shape.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes"
+    },
+    {
+      "path": "tests/behaviour/blockers-credential.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/blockers-digest.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/blockers-edge-composition.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/blockers-errors.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/blockers-identity.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/blockers-lane-resume.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes"
+    },
+    {
+      "path": "tests/behaviour/blockers-options.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes"
+    },
+    {
+      "path": "tests/behaviour/blockers-privacy.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/blockers-publish.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/blockers-record-integrity.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/blockers-records.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/blockers-shared-ranking.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/blockers-types.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes"
+    },
+    {
+      "path": "tests/behaviour/board-asks.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/board-corpus.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/board-defaults-idempotency.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/board-defaults.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/board-lanes.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/board-never-silence.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/board-privacy.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/board-records.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation ledgerLines; uses raw layout helper ledgerPath; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/board-waiver-recording.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/brief-readonly.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/brief-spend-citation.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/ceremony-catch-up.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation changesDirectory"
+    },
+    {
+      "path": "tests/behaviour/ceremony-determinism.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/ceremony-flow-retro-levels.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/ceremony-flow-retro.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/ceremony-parity.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/ceremony-performance.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/ceremony-project-declarations.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/ceremony-resume.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation withinFence"
+    },
+    {
+      "path": "tests/behaviour/ceremony-run-triggers.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/ceremony-run.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/ceremony-runtime-composition.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation changesDirectory"
+    },
+    {
+      "path": "tests/behaviour/ceremony-slot-bounds.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation changesDirectory; raw store operation withinFence"
+    },
+    {
+      "path": "tests/behaviour/ceremony-state-boundary.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation withinFence"
+    },
+    {
+      "path": "tests/behaviour/ceremony-tier-composition.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation changesDirectory"
+    },
+    {
+      "path": "tests/behaviour/closeout-branch.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/closeout-composition-facts.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation workspaceChangesDirectory"
+    },
+    {
+      "path": "tests/behaviour/closeout-credential.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/closeout-idempotency.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation ledgerLines; uses raw layout helper ledgerPath; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/closeout-integration.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/closeout-milestone-sync.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/closeout-write-credential.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/commit-act.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation changesDirectory; uses raw layout helper ledgerBytes; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/commit-command.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation ledgerLines; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/commit-convergence.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/commit-telemetry.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/config-schema.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/context-read-telemetry.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via writeFileSync; uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/behaviour/contract-scope-bridge.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation changesDirectory"
+    },
+    {
+      "path": "tests/behaviour/control-transport.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-capability-gap.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-claim-race.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-decision-durability.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-decision-resume.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-decision-spawn.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-escalation-failed.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-escalation-idempotent.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-escalation-publish.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-escalation-reuse.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-expectation.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-kill-grace.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-ordinals.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-records.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-restart-admit.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-restart-durability.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-restart-namespace.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-scenario.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-state-fence-recovery.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-stuck-matrix.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-stuck-reason.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-stuck-torn.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/coordinator-stuck-verdict.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/cross-repository-readonly.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/daemon-crash-restart.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/daemon-degradation.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/daemon-effects.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/daemon-heartbeat.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/daemon-lane-supervision.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/daemon-lifecycle.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via writeFileSync; raw store operation salvage; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/daemon-lock-concurrency.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/daemon-lock.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/daemon-peak-window-park.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/daemon-preemption.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/daemon-reconciliation.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/daemon-state-mediation.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/daemon-state-scope.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via existsSync"
+    },
+    {
+      "path": "tests/behaviour/daemon-supervisor-install.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/daemon-watch-state-changes.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/defect-f4-phase-mirror.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/delivery-order-admission-agreement.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/dispatch-additive-stability.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes"
+    },
+    {
+      "path": "tests/behaviour/dispatch-attempts-refusals.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/dispatch-attempts-scope.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes"
+    },
+    {
+      "path": "tests/behaviour/dispatch-lane-budget.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/dispatch-lane-cap-atomicity.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/dispatch-lane-cap.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/dispatch-lane-overlap-admission.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/dispatch-lane-push-command.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/dispatch-lane-sync-admission.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/dispatch-lane-sync-fold.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/dispatch-lane-sync-per-ref-acceptance.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/dispatch-lane-sync-record.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/dispatch-peak-production.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/dispatch-peak-standing-park.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/dispatch-production-worktree.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/dispatch-resume-recovery.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/dispatch-resume.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/dispatch-worktree-lifecycle.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/doctor-state.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via writeFileSync"
+    },
+    {
+      "path": "tests/behaviour/economics-budget-config.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/economics-restart-durability.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/economics-view.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/envelope-mode.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/events-subscribe-phase.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/harness-closeout-capture.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/harness-closeout-idempotency.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/harness-closeout-nongating.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/harness-telemetry-version-compat.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/install-compatibility.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via writeFileSync"
+    },
+    {
+      "path": "tests/behaviour/install-migrate.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via readFileSync"
+    },
+    {
+      "path": "tests/behaviour/install-status-definitions.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/loop-stuck.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/mcp-injection.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation changesDirectory"
+    },
+    {
+      "path": "tests/behaviour/mcp-readonly.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation changesDirectory"
+    },
+    {
+      "path": "tests/behaviour/merge-freshness.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via writeFileSync; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/merge-landing.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/merge-ledger-append-concurrency.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/merge-privacy.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/merge-probe.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/merge-production-composition.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/merge-required-job-probe.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/merge-verification-record.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/metrics-dispatch.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/owner-hold-production-composition.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/peak-pause-composed-edge.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/phase-completion-convergence.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/phase-envelope.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via writeFileSync; raw store operation rawLedgerLines; raw store operation withinFence; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/phase-idempotency.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation rawLedgerLines"
+    },
+    {
+      "path": "tests/behaviour/phase-registry.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation ledgerLines; uses raw layout helper digestPaths; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/pm-notes-lint-determinism.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/pm-notes-lint.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/production-composition.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/projects-host-index.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via readFileSync"
+    },
+    {
+      "path": "tests/behaviour/projects-identity.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via existsSync; raw store layout access via readFileSync"
+    },
+    {
+      "path": "tests/behaviour/projects-migration.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via writeFileSync; uses raw layout helper quarantinePath"
+    },
+    {
+      "path": "tests/behaviour/projects-scope-isolation.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/projects-state-placement.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via existsSync; raw store layout access via readFileSync"
+    },
+    {
+      "path": "tests/behaviour/provider-budget-ref.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/provider-budgets.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation listStoreFiles"
+    },
+    {
+      "path": "tests/behaviour/provider-cli.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/provider-config-precedence.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/provider-migrate.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/provider-parks.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/provider-policy-adoption.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/provider-profile-edge-wiring.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/provider-profile-park-switch-revert.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/provider-simulate.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/queue-binding-invariant.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/queue-dep-cycle.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerDigest"
+    },
+    {
+      "path": "tests/behaviour/queue-dep-grammar.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerDigest"
+    },
+    {
+      "path": "tests/behaviour/queue-dep-history.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerDigest; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/queue-graph.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/queue-hold-claim.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/queue-hold-daemon-watch.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/queue-hold-park-resume.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/queue-lane-lease-read-cost.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/queue-lane-lease.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/queue-lease-concurrency.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/queue-lease.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/queue-lifecycle-convergence.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/queue-park-causes-s17.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/queue-park.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/queue-ready-live.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/queue-ready-readonly-determinism.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/queue-reconcile-payload.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerDigest; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/queue-reconcile-unreadable.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerDigest; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/queue-reconcile.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation listStoreFiles"
+    },
+    {
+      "path": "tests/behaviour/queue-remove-append-only.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation listStoreFiles; uses raw layout helper ledgerDigest; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/queue-remove-atomicity.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation removeQueueEntryWithinFence; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/queue-remove-refusals.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation listStoreFiles; uses raw layout helper ledgerDigest; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/queue-status-project-scope.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/retro-chain-cross-process.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/retro-collect.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/retro-export.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/retro-malformed.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation corruptKeyArtifact; raw store operation keyArtifactPath; raw store operation readKeyArtifact; raw store operation removeKeyArtifact"
+    },
+    {
+      "path": "tests/behaviour/retro-memory-audit.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/retro-output.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation changesDirectory"
+    },
+    {
+      "path": "tests/behaviour/retro-performance.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/retro-registry.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/retro-report.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/retro-sidecar-append.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/retro-truth-checks.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/scripted-trim.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/spend-performance.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/spend-read-contract.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/spend-readonly.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation salvage; uses raw layout helper ledgerBytes; uses raw layout helper ledgerDigest"
+    },
+    {
+      "path": "tests/behaviour/spend-store-damage.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation withinFence; uses raw layout helper ledgerPath; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/spend-v2-fold-basis.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/spend-zero-window.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/state-append-latency.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/state-append-tail.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/state-artifact-boundary.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes; uses raw layout helper ledgerPath; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/state-atomic-replace.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via existsSync; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/state-batch-fence.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via writeFileSync; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/state-boundary-validation.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes; uses raw layout helper ledgerPath; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/state-concurrency.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation ledgerLinesOf; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/state-conformance.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper digestPaths; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/state-error-classification.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via writeFileSync; raw store operation withinFence; uses raw layout helper ledgerPath; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/state-evidence.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation withinFence; uses raw layout helper ledgerPath; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/state-fence-acquire-recovery.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation ledgerLines; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/state-fence-cli.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/state-fence-concurrency-rehearsal.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation ledgerLinesOf; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/state-fence-wait.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via mkdtempSync; raw store layout access via writeFileSync; uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/behaviour/state-fence.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via mkdtempSync; raw store operation ledgerLines; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/state-index-post-salvage.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation STATE_SALVAGE_RECORD_KEY; raw store operation salvageTail; raw store operation salvaged; raw store operation withinFence; uses raw layout helper ledgerPath; uses raw layout helper ledgerText; uses raw layout helper quarantinePath"
+    },
+    {
+      "path": "tests/behaviour/state-index.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation withinFence; uses raw layout helper ledgerBytes; uses raw layout helper ledgerPath; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/state-keys.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation withinFence"
+    },
+    {
+      "path": "tests/behaviour/state-ledger.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation ledgerLines; raw store operation withinFence; uses raw layout helper ledgerPath; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/state-open-verify.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath; uses raw layout helper tamperChecksumAt"
+    },
+    {
+      "path": "tests/behaviour/state-permissions.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation withinFence; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/state-read-latency.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via writeFileSync; uses raw layout helper ledgerBytes; uses raw layout helper ledgerPath; uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/behaviour/state-salvage-invariants.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation salvage; raw store operation salvageTail; raw store operation salvaged; raw store operation withinFence; uses raw layout helper digestPaths; uses raw layout helper ledgerBytes; uses raw layout helper ledgerDigest; uses raw layout helper ledgerPath; uses raw layout helper ledgerText; uses raw layout helper quarantineDirectory; uses raw layout helper quarantineFiles; uses raw layout helper quarantinePath"
+    },
+    {
+      "path": "tests/behaviour/state-salvage.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation STATE_SALVAGE_PAYLOAD_SCHEMA; raw store operation STATE_SALVAGE_RECORD_KEY; raw store operation STATE_SALVAGE_RECORD_KIND; raw store operation quarantine; raw store operation quarantinedBytes; raw store operation salvageLine; raw store operation salvageLinesOf; raw store operation salvagePayload; raw store operation salvagePreview; raw store operation salvagePreviewAdmin; raw store operation salvageRecords; raw store operation salvageTail; raw store operation salvaged; raw store operation withinFence; uses raw layout helper archiveDirectory; uses raw layout helper groupLedgerPath; uses raw layout helper ledgerBytes; uses raw layout helper ledgerPath; uses raw layout helper ledgerText; uses raw layout helper quarantineDirectory; uses raw layout helper quarantineFiles; uses raw layout helper quarantinePath"
+    },
+    {
+      "path": "tests/behaviour/state-service-audit.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/state-service-concurrency.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/state-service-crash-idempotency.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/state-service-fallback.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via existsSync; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/state-service-folds.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/state-service-lane-independence.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/state-service-migration.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation salvage; uses raw layout helper ledgerPath; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/state-service-pre-shard-client.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/state-service-process.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/state-service-protocol.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/state-service-read-latency.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/state-service-restart.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via writeFileSync; raw store operation salvage; uses raw layout helper ledgerPath; uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/behaviour/state-service-routing.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via exists; raw store operation salvage; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/state-service-shard-commit.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/state-service-snapshot.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/state-service-socket.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/state-service-telemetry.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/state-service-write-ack.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/state-shard-canonical-key.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/behaviour/state-shard-closeout-reopen.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper archiveSegments; uses raw layout helper ledgerIn; uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/behaviour/state-shard-closeout-seal.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via existsSync; uses raw layout helper archiveSegments; uses raw layout helper ledgerIn; uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/behaviour/state-shard-composition.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via writeFileSync; uses raw layout helper ledgerIn; uses raw layout helper shardDirectory; uses raw layout helper tamperChecksumAt"
+    },
+    {
+      "path": "tests/behaviour/state-shard-frame.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerIn; uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/behaviour/state-shard-history-latency.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via writeFileSync; uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/behaviour/state-shard-independence.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper archiveSegments; uses raw layout helper ledgerIn; uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/behaviour/state-shard-restore.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper archiveSegments; uses raw layout helper ledgerIn; uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/behaviour/state-shard-seal-boundary.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via writeFileSync; uses raw layout helper archiveSegments; uses raw layout helper groupLedgerPath; uses raw layout helper ledgerIn; uses raw layout helper shardDirectory; uses raw layout helper tamperChecksumAt"
+    },
+    {
+      "path": "tests/behaviour/state-shard-service-guarantees.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper groupLedgerPath; uses raw layout helper ledgerIn; uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/behaviour/state-shard-verify-archive.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation salvage; raw store operation salvaged; uses raw layout helper archiveSegments; uses raw layout helper groupLedgerPath; uses raw layout helper ledgerIn; uses raw layout helper shardDirectory; uses raw layout helper tamperChecksumAt"
+    },
+    {
+      "path": "tests/behaviour/state-shard-verify-base.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerIn; uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/behaviour/state-shard-verify-selector.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/state-split-continuity.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via existsSync; uses raw layout helper groupLedgerPath; uses raw layout helper ledgerIn; uses raw layout helper shardDirectory; uses raw layout helper tamperChecksumAt"
+    },
+    {
+      "path": "tests/behaviour/state-split-document-attribution.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via existsSync; uses raw layout helper groupLedgerPath; uses raw layout helper ledgerIn; uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/behaviour/state-split-dual-run.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/state-split-idempotency.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via existsSync; uses raw layout helper groupLedgerPath; uses raw layout helper tamperChecksumAt"
+    },
+    {
+      "path": "tests/behaviour/state-storage-exhausted.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation documentsDirectory; raw store operation salvagePoints; raw store operation salvageRecords; raw store operation salvageTail; raw store operation salvaged; uses raw layout helper ledgerBytes; uses raw layout helper ledgerPath; uses raw layout helper ledgerText; uses raw layout helper quarantineFiles"
+    },
+    {
+      "path": "tests/behaviour/state-telemetry.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via existsSync; raw store layout access via writeFileSync; uses raw layout helper ledgerPath; uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/behaviour/state-torn.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via writeFileSync; raw store operation withinFence; uses raw layout helper groupLedgerPath; uses raw layout helper ledgerPath; uses raw layout helper ledgerText; uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/behaviour/state-unknown.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation withinFence; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/state-verify.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath; uses raw layout helper tamperChecksumAt"
+    },
+    {
+      "path": "tests/behaviour/status-command.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/status-live.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/status-negative-controls.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/status-peak-policy.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/status-performance.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/status-providers-parked.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/status-readonly-determinism.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/status-spend-degraded.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/status-spend-parity.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/steer-aging-rank.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/steer-complete.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes"
+    },
+    {
+      "path": "tests/behaviour/steer-credentials.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes"
+    },
+    {
+      "path": "tests/behaviour/steer-determinism.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/steer-errors.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes"
+    },
+    {
+      "path": "tests/behaviour/steer-read-boundary-closed.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes"
+    },
+    {
+      "path": "tests/behaviour/steer-read-idempotency.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes"
+    },
+    {
+      "path": "tests/behaviour/steer-records.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes"
+    },
+    {
+      "path": "tests/behaviour/steer-refusals.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes"
+    },
+    {
+      "path": "tests/behaviour/steer-send.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/steer-write-discipline.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/store-conformance.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/supervision-additivity.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerDigest"
+    },
+    {
+      "path": "tests/behaviour/supervision-composed-production.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/supervision-park-writers.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/supervision-restart.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/telemetry-attribution.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/telemetry-determinism.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/telemetry-foreign-ref-skip.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation salvage; uses raw layout helper ledgerDigest; uses raw layout helper ledgerPath; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/telemetry-ingest.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/telemetry-privacy.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/telemetry-storage-damage.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation withinFence; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/telemetry-storage-growth.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/behaviour/telemetry-storage-migration.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerDigest"
+    },
+    {
+      "path": "tests/behaviour/verify-change-classification.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/verify-change-state.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerPath; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/verify-envelope.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation changesDirectory"
+    },
+    {
+      "path": "tests/behaviour/verify-gates-head-mode.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation changesDirectory"
+    },
+    {
+      "path": "tests/behaviour/verify-gates-members.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/verify-gates-persistence.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/verify-gates-read-budget.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/verify-gates-suite-map-write-posture.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/workflow-fold.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/workflow-legacy-facts.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/workflow-merge-sources.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/checks/action-mutants.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/checks/capsule-latency.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/checks/daemon-bounds.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/checks/harness-mutants.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/checks/provider-budget-ref-cli.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/checks/provider-budgets-cli.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/checks/provider-legacy-reads.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/checks/provider-migrate-cli.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/checks/provider-migrate-secrets.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/checks/provider-policy-credential-canary.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/checks/provider-profile-hermetic.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/checks/provider-simulate-cli.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation listStoreFiles"
+    },
+    {
+      "path": "tests/checks/provider-watch-cli.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation listStoreFiles"
+    },
+    {
+      "path": "tests/checks/spend-mutants.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/checks/telemetry-mutants.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/conformance/dispatch/dispatch-operator-behind-posture.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/conformance/dispatch/dispatch-operator-grammar.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes"
+    },
+    {
+      "path": "tests/conformance/dispatch/dispatch-operator-posture.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes"
+    },
+    {
+      "path": "tests/conformance/dispatch/dispatch-operator-status.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerBytes"
+    },
+    {
+      "path": "tests/conformance/dispatch/dispatch-parity-stall-loop.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/conformance/pilot/j1-iteration.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/conformance/pilot/pilot-fixture.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/conformance/pilot/pilot-isolation.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/conformance/pilot/pilot-records.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/golden/provider-migrate-golden.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/golden/provider-parks-list.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/golden/provider-simulate-golden.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/golden/queue-reconcile.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper ledgerDigest; uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/golden/spend.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/golden/verify-gates.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/structure/contract-production-composition.test.ts",
+      "class": "file-only",
+      "reason": "raw store layout access via writeFileSync; uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/structure/coordinator-production-composition.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/structure/coordinator-production-session.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/structure/cross-repository-contract.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/structure/dispatch-composition.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/structure/event-projection-bounds.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/structure/lint-registry-read.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/structure/lint-surface.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/structure/loop-production-composition.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/structure/loop-production-session.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/structure/message-telemetry-additive.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/structure/owner-hold-composition.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/structure/provider-policy-adoption-reference.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/structure/queue-removal-contract.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/structure/queue-scheduling-contract.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/structure/state-contract.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation STATE_SALVAGE_PAYLOAD_SCHEMA; raw store operation STATE_SALVAGE_RECORD_KEY; raw store operation STATE_SALVAGE_RECORD_KIND; raw store operation withinFence; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/structure/state-scope.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation withinFence; uses raw layout helper ledgerPath"
+    },
+    {
+      "path": "tests/structure/state-shard-document-routing.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper groupLedgerPath; uses raw layout helper ledgerIn; uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/structure/state-shard-routing.test.ts",
+      "class": "file-only",
+      "reason": "uses raw layout helper groupLedgerPath; uses raw layout helper ledgerIn; uses raw layout helper shardDirectory"
+    },
+    {
+      "path": "tests/structure/state-shard-scope-boundaries.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/structure/steer-contract.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/structure/store-conformance-ci.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/structure/verify-gates-suite-map-reference.test.ts",
+      "class": "contract"
+    }
+  ]
+}

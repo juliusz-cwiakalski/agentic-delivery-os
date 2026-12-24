@@ -13,7 +13,13 @@
  * composed.
  */
 import {
+  type ArchiveOutcomeKind,
+  type ArchiveOutcomeReport,
+  type ArchiveTagInput,
+  type ArchiveTagResult,
+  type ArchiveTagTagger,
   type CapabilityGapReason,
+  type CommitSafetyFinding,
   type DeliveryRequest,
   ERROR_TABLE,
   ERROR_TABLE_FAMILIES,
@@ -69,6 +75,13 @@ import {
   type VerifyGateReason,
   type WorkItem,
 } from "#contracts";
+import {
+  type ArchiveLandingFacts,
+  archiveOutcomeFromTagResult,
+  archiveTaggerAt,
+  deriveArchiveTagName,
+  renderArchiveTagMessage,
+} from "./archive.js";
 import { branchConvention } from "./closeout.js";
 import {
   decideLandingMetadata,
@@ -227,6 +240,8 @@ export type MergeLandResult =
       readonly ok: true;
       readonly requestState: string;
       readonly mergeCommitSha?: string;
+      /** The landing facts the archive tag step renders from (GH-546). */
+      readonly landing?: ArchiveLandingFacts;
     }
   | {
       readonly ok: false;
@@ -351,6 +366,89 @@ export type MergeTransactionPorts = {
     readonly fixTicket: string;
     readonly body: string;
   }) => Promise<{ readonly ok: true } | { readonly ok: false; readonly code: string }>;
+  /**
+   * Append one `archive.created` capsule event for the merged change (GH-546
+   * DEC-05). Required for the archive step; absent fails closed before tag or
+   * branch mutation.
+   */
+  readonly appendArchiveEvent?: (input: {
+    readonly changeRef: string;
+    readonly outcome: ArchiveOutcomeKind;
+    readonly tagName?: string;
+    readonly targetSha?: string;
+    readonly layer?: string;
+    readonly findingClass?: string;
+    readonly path?: string;
+    readonly reason?: string;
+    readonly commitCount?: number;
+  }) =>
+    | Promise<{ readonly ok: true } | { readonly ok: false; readonly code: string }>
+    | { readonly ok: true }
+    | { readonly ok: false; readonly code: string };
+  /**
+   * Publish one owner blocker through the change open-items transaction
+   * (GH-546 DEC-05). Required for the archive step; absent fails closed.
+   */
+  readonly publishOwnerBlocker?: (input: {
+    readonly changeRef: string;
+    readonly text: string;
+    readonly findingClass?: string;
+    readonly path?: string;
+  }) =>
+    | Promise<
+        | { readonly ok: true; readonly itemRef?: string }
+        | { readonly ok: false; readonly code: string }
+      >
+    | { readonly ok: true; readonly itemRef?: string }
+    | { readonly ok: false; readonly code: string };
+  /** Scan every branch commit in the landing range for secret findings. */
+  readonly scanBranchCommits?: (input: {
+    readonly changeRef: string;
+    readonly branch: string;
+    readonly baseRef: string;
+    readonly headSha: string;
+  }) => Promise<
+    | { readonly ok: true; readonly findings: readonly CommitSafetyFinding[] }
+    | { readonly ok: false; readonly code: string; readonly detail?: string }
+  >;
+  /** Create and read back one annotated archive tag through the adapter. */
+  readonly archiveTag?: (
+    input: ArchiveTagInput,
+  ) => Promise<
+    | { readonly ok: true; readonly value: ArchiveTagResult }
+    | { readonly ok: false; readonly code: string }
+  >;
+  /**
+   * Existing archive tag names whose target differs from the landing target
+   * (GH-546 DEC-03). A same-target tag is excluded so an idempotent rerun
+   * reuses its exact name and the adapter reports `already-present`; every
+   * differing target contributes to the next free `-2`/`-3` suffix.
+   */
+  readonly readArchiveTagNames?: (input: {
+    readonly targetSha: string;
+  }) => Promise<readonly string[] | undefined> | readonly string[] | undefined;
+  /** The landing actor tagger identity resolved from the checkout. */
+  readonly readArchiveTagger?: (input: {
+    readonly mergedAt: string;
+  }) => Promise<ArchiveTagTagger | undefined> | ArchiveTagTagger | undefined;
+  /** The optional tag signer seam; required only when `archive.sign` is true. */
+  readonly signArchiveTag?: (input: {
+    readonly message: string;
+    readonly tagger: ArchiveTagTagger;
+  }) =>
+    | Promise<
+        | { readonly ok: true; readonly message: string }
+        | { readonly ok: false; readonly code: string }
+      >
+    | { readonly ok: true; readonly message: string }
+    | { readonly ok: false; readonly code: string };
+};
+
+/** The resolved archive configuration the merge transaction consumes. */
+export type MergeArchiveConfig = {
+  readonly enabled: boolean;
+  readonly sign: boolean;
+  readonly layer?: string;
 };
 
 /** The resolved configuration the transaction consumes. */
@@ -362,6 +460,7 @@ export type MergeTransactionConfig = {
   readonly ownerPrincipal?: string;
   readonly baseRef: string;
   readonly branch?: string;
+  readonly archive?: MergeArchiveConfig;
 };
 
 /** One read candidate's own cause and attempted tree path (F-1 step 7). */
@@ -1317,6 +1416,7 @@ export const runMergeTransaction = async (input: {
         report: reportFor(
           replay,
           [
+            { id: "archive-tag", status: "not-attempted" },
             { id: "branch-deletion", status: "not-attempted" },
             { id: "closeout-ready", status: "failed" },
           ],
@@ -1977,21 +2077,192 @@ export const runMergeTransaction = async (input: {
     commitMessage,
   });
 
+  const recordArchiveEvent = async (report: ArchiveOutcomeReport): Promise<void> => {
+    if (ports.appendArchiveEvent === undefined) return;
+    await ports.appendArchiveEvent({ changeRef, ...report });
+  };
+
+  const publishArchiveBlocker = async (
+    text: string,
+    report: ArchiveOutcomeReport,
+  ): Promise<void> => {
+    if (ports.publishOwnerBlocker === undefined) return;
+    await ports.publishOwnerBlocker({
+      changeRef,
+      text,
+      ...(report.findingClass === undefined ? {} : { findingClass: report.findingClass }),
+      ...(report.path === undefined ? {} : { path: report.path }),
+    });
+  };
+
+  const runArchiveStep = async (landed: {
+    readonly landing?: ArchiveLandingFacts;
+  }): Promise<{
+    readonly report: ArchiveOutcomeReport;
+    readonly status: MergePostLandingStatus;
+    readonly allowDelete: boolean;
+  }> => {
+    const archiveConfig = config.archive ?? { enabled: true, sign: false };
+    if (!archiveConfig.enabled) {
+      const report: ArchiveOutcomeReport = {
+        outcome: "skipped-disabled",
+        ...(archiveConfig.layer === undefined ? {} : { layer: archiveConfig.layer }),
+      };
+      await recordArchiveEvent(report);
+      return { report, status: "skipped", allowDelete: true };
+    }
+    if (ports.appendArchiveEvent === undefined || ports.publishOwnerBlocker === undefined) {
+      return {
+        report: { outcome: "refused", reason: "archive-ports-unavailable" },
+        status: "failed",
+        allowDelete: false,
+      };
+    }
+    const refuse = async (
+      report: ArchiveOutcomeReport,
+      blockerText?: string,
+    ): Promise<{
+      readonly report: ArchiveOutcomeReport;
+      readonly status: MergePostLandingStatus;
+      readonly allowDelete: boolean;
+    }> => {
+      await recordArchiveEvent(report);
+      if (blockerText !== undefined) await publishArchiveBlocker(blockerText, report);
+      return { report, status: "failed", allowDelete: false };
+    };
+    if (
+      ports.scanBranchCommits === undefined ||
+      ports.archiveTag === undefined ||
+      ports.readArchiveTagger === undefined
+    ) {
+      return refuse({ outcome: "refused", reason: "archive-ports-unavailable" });
+    }
+    const scan = await ports.scanBranchCommits({
+      changeRef,
+      branch: resolution.branch,
+      baseRef: config.baseRef,
+      headSha: head,
+    });
+    if (!scan.ok) {
+      return refuse({ outcome: "refused", reason: scan.code });
+    }
+    if (scan.findings.length > 0) {
+      const finding = scan.findings[0] as CommitSafetyFinding;
+      return refuse(
+        {
+          outcome: "refused",
+          findingClass: finding.class,
+          path: finding.path,
+          reason: "secret-suspected",
+        },
+        `archive refused for ${changeRef}: ${finding.class} finding at ${finding.path}; no tag created and branch kept; rotate the credential before retrying`,
+      );
+    }
+    const facts = landed.landing;
+    if (facts === undefined) {
+      return refuse({ outcome: "refused", reason: "landing-facts-unavailable" });
+    }
+    const existingTagNames =
+      (await ports.readArchiveTagNames?.({ targetSha: facts.mergedHeadSha })) ?? [];
+    const tagName = deriveArchiveTagName({
+      changeRef,
+      mergedAt: facts.mergedAt,
+      existingTagNames,
+    });
+    if (tagName === undefined) {
+      return refuse({ outcome: "refused", reason: "tag-name-invalid" });
+    }
+    const rendered = renderArchiveTagMessage({ tagName, landing: facts });
+    if (!rendered.ok) {
+      return refuse({
+        outcome: "refused",
+        tagName,
+        targetSha: facts.mergedHeadSha,
+        reason: `message-invalid:${rendered.code}`,
+      });
+    }
+    const taggerIdentity = await ports.readArchiveTagger({ mergedAt: facts.mergedAt });
+    if (taggerIdentity === undefined) {
+      return refuse({
+        outcome: "refused",
+        tagName,
+        targetSha: facts.mergedHeadSha,
+        reason: "tagger-unavailable",
+      });
+    }
+    const tagger = archiveTaggerAt(taggerIdentity, facts.mergedAt);
+    let message = rendered.message;
+    if (archiveConfig.sign) {
+      if (ports.signArchiveTag === undefined) {
+        return refuse({
+          outcome: "refused",
+          tagName,
+          targetSha: facts.mergedHeadSha,
+          reason: "signer-unavailable",
+        });
+      }
+      const signed = await ports.signArchiveTag({ message, tagger });
+      if (!signed.ok) {
+        return refuse({
+          outcome: "refused",
+          tagName,
+          targetSha: facts.mergedHeadSha,
+          reason: `signer-failed:${signed.code}`,
+        });
+      }
+      message = signed.message;
+    }
+    const tagged = await ports.archiveTag({
+      tagName,
+      targetSha: facts.mergedHeadSha,
+      message,
+      tagger,
+    });
+    if (!tagged.ok) {
+      const report: ArchiveOutcomeReport = {
+        outcome: "refused",
+        tagName,
+        targetSha: facts.mergedHeadSha,
+        reason: `tag-failed:${tagged.code}`,
+        commitCount: facts.commitCount,
+      };
+      await recordArchiveEvent(report);
+      return { report, status: "failed", allowDelete: false };
+    }
+    const report = archiveOutcomeFromTagResult(tagged.value, facts.commitCount);
+    await recordArchiveEvent(report);
+    if (report.outcome === "refused") {
+      return {
+        report: { ...report, reason: "tag-conflict" },
+        status: "failed",
+        allowDelete: false,
+      };
+    }
+    return { report, status: "ok", allowDelete: true };
+  };
+
   const mergedFrom = async (landed: {
     readonly requestState: string;
     readonly mergeCommitSha?: string;
+    readonly landing?: ArchiveLandingFacts;
   }): Promise<MergeTransactionOutcome> => {
     const shaOnBase =
       landed.mergeCommitSha === undefined
         ? "unknown"
         : await containmentAnswer(ports, landed.mergeCommitSha);
     const postLanding: MergePostLandingStep[] = [];
-    const deleted = await ports.deleteBranch({
-      // The deleted branch is the RESOLVED change branch (the request's
-      // provider-asserted source ref), never an ambient checkout branch.
-      branch: resolution.branch,
-    });
-    postLanding.push({ id: "branch-deletion", status: deleted === "ok" ? "ok" : "failed" });
+    const archive = await runArchiveStep(landed);
+    postLanding.push({ id: "archive-tag", status: archive.status });
+    if (archive.allowDelete) {
+      const deleted = await ports.deleteBranch({
+        // The deleted branch is the RESOLVED change branch (the request's
+        // provider-asserted source ref), never an ambient checkout branch.
+        branch: resolution.branch,
+      });
+      postLanding.push({ id: "branch-deletion", status: deleted === "ok" ? "ok" : "failed" });
+    } else {
+      postLanding.push({ id: "branch-deletion", status: "not-attempted" });
+    }
     postLanding.push({ id: "closeout-ready", status: "ok" });
     const transactionRecord: MergeTransactionRecord = {
       schema: MERGE_TRANSACTION_SCHEMA,
@@ -2004,6 +2275,7 @@ export const runMergeTransaction = async (input: {
       refresh,
       waiverRefs: [...byGate.keys()].slice(0, MERGE_MAX_WAIVER_REFS),
       postLanding,
+      archive: archive.report,
       recordedAt: nowIso,
     };
     const persisted = ports.appendTransaction(transactionRecord);
@@ -2271,6 +2543,7 @@ const reportFor = (
   refresh: record.refresh,
   waiverRefs: record.waiverRefs,
   postLanding,
+  ...(record.archive === undefined ? {} : { archive: record.archive }),
   gates: gates.slice(0, MERGE_MAX_REPORT_GATES),
   gatesOmitted: Math.max(0, gates.length - MERGE_MAX_REPORT_GATES),
   ...(requiredChecks === undefined ? {} : { requiredChecks }),

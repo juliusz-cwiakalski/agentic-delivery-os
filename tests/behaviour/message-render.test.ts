@@ -178,3 +178,70 @@ describe("TC-04 renderer determinism", () => {
     }
   });
 });
+
+describe("GH-546 TC-02 archive.tag.v1 tag channel rendering", () => {
+  test("GH-546 archive.tag.v1 on the tag channel renders the archive tag name alone as subject within tagSubjectMax 120 and the annotated tag message (heading 'Archive of <changeRef>' plus the eleven ordered fields, one Steps line per step for at least three steps, and wrapped continuation lines within the tagLineMax 120 line cap) from the typed landing facts (tagName, squash sha, base sha, merged head sha, merged-at, branch, change folder, step commits and commit count)", () => {
+    const archive = JSON.parse(
+      readFileSync(join(ROOT, CONTEXTS, "archive.tag.json"), "utf8"),
+    ) as MessageContext;
+    expect(archive.landing?.steps.length).toBeGreaterThanOrEqual(3);
+    const rendered = composeMessage({ context: archive });
+    expect(rendered.ok).toBe(true);
+    if (!rendered.ok) return;
+    expect(rendered.templateId).toBe("archive.tag.v1");
+    expect(rendered.subject).toBe(archive.landing?.tagName ?? "");
+    expect(rendered.subject.startsWith("archive/")).toBe(true);
+    expect(rendered.subject).not.toContain("feat(");
+    expect(rendered.subject.length).toBeLessThanOrEqual(120);
+    expect(rendered.message).toBe(
+      [rendered.body, rendered.trailerLines.join("\n")]
+        .filter((part) => part.length > 0)
+        .join("\n\n"),
+    );
+    expect(rendered.message.startsWith("Archive of GH-521\n\n")).toBe(true);
+    expect(rendered.message).not.toContain(`\n${rendered.subject}\n`);
+    const labels = [
+      "Change-Ref",
+      "Title",
+      "Branch",
+      "Branch-Head",
+      "Base",
+      "Squash",
+      "Request",
+      "Merged-At",
+      "Change-Folder",
+      "Steps",
+      "Commits",
+    ];
+    let cursor = -1;
+    for (const label of labels) {
+      const index = rendered.message
+        .split("\n")
+        .findIndex((line, position) => position > cursor && line.startsWith(`${label}:`));
+      expect(index, label).toBeGreaterThan(cursor);
+      cursor = index;
+    }
+    const steps = archive.landing?.steps ?? [];
+    expect(steps).toHaveLength(3);
+    for (const step of steps) {
+      expect(rendered.message).toContain(`Steps: ${step.stepId} ${step.sha}`);
+    }
+    expect(rendered.message.match(/^Steps:/gmu)).toHaveLength(3);
+    const lines = rendered.message.split("\n");
+    expect(lines.every((line) => line.length <= 120)).toBe(true);
+    expect(lines.some((line) => line.length > 100 && line.length <= 120)).toBe(true);
+    expect(lines.some((line) => line.startsWith("  "))).toBe(true);
+    for (const line of lines) {
+      expect(/^  /.test(line) ? line.trimStart() : line).not.toContain(
+        "Steps: PH-01-S01 PH-02-S01",
+      );
+    }
+    expect(rendered.message).toContain(`Squash: ${archive.landing?.squashSha}`);
+    expect(rendered.message).toContain(`Base: ${archive.landing?.baseSha}`);
+    expect(rendered.message).toContain(`Branch-Head: ${archive.landing?.mergedHeadSha}`);
+    expect(rendered.message).toContain(`Merged-At: ${archive.landing?.mergedAt}`);
+    expect(rendered.message).toContain(`Change-Folder: ${archive.landing?.changeFolder}`);
+    expect(rendered.message).toContain(`Commits: ${archive.landing?.commitCount}`);
+    expect(rendered.message).toBe(golden("archive.tag").trimEnd());
+  });
+});

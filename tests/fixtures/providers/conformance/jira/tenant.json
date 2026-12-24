@@ -1,5 +1,5 @@
 {
-  "provenance": "hand-authored-synthetic 2026-10-31",
+  "provenance": "hand-authored-synthetic 2026-10-31; GH-546 leaves archive-tag as a provider-unsupported declared gap with no route or expected projection",
   "provider": "jira",
   "adapterName": "jira",
   "instance": {

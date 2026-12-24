@@ -18,6 +18,7 @@ import {
   CAPSULE_SCHEMA_ID,
   CAPSULE_V2_SCHEMA_ID,
   CAPSULE_V3_SCHEMA_ID,
+  CAPSULE_V4_SCHEMA_ID,
   type CapsuleEvent,
 } from "../../packages/core/src/contracts/capsule";
 import {
@@ -380,19 +381,22 @@ describe("TC-17 additive-only rollback of GH-438", () => {
     );
   });
 
-  test("capsule envelope v4 keeps the prior envelopes and gate.outcome readable", () => {
-    expect(CAPSULE_SCHEMA_ID).toBe("delivery.capsule.event.v4");
+  test("capsule envelope v5 keeps the prior envelopes and gate.outcome readable", () => {
+    expect(CAPSULE_SCHEMA_ID).toBe("delivery.capsule.event.v5");
     expect(CAPSULE_LEGACY_SCHEMA_ID).toBe("delivery.capsule.event.v1");
     expect(CAPSULE_V2_SCHEMA_ID).toBe("delivery.capsule.event.v2");
     expect(CAPSULE_V3_SCHEMA_ID).toBe("delivery.capsule.event.v3");
+    expect(CAPSULE_V4_SCHEMA_ID).toBe("delivery.capsule.event.v4");
     expect([...CAPSULE_ACCEPTED_SCHEMA_IDS]).toEqual([
       CAPSULE_LEGACY_SCHEMA_ID,
       CAPSULE_V2_SCHEMA_ID,
       CAPSULE_V3_SCHEMA_ID,
+      CAPSULE_V4_SCHEMA_ID,
       CAPSULE_SCHEMA_ID,
     ]);
-    expect(CAPSULE_EVENT_KINDS).toHaveLength(16);
-    expect(CAPSULE_EVENT_KINDS.at(-1)).toBe("gate.run");
+    expect(CAPSULE_EVENT_KINDS).toHaveLength(17);
+    expect(CAPSULE_EVENT_KINDS.at(-1)).toBe("archive.created");
+    expect(CAPSULE_EVENT_KINDS).toContain("gate.run");
     expect(CAPSULE_EVENT_KINDS).toContain("gate.outcome");
     expect([...CAPSULE_EVENT_KINDS.slice(0, 15)]).toEqual([
       "capsule.opened",
@@ -428,8 +432,24 @@ describe("TC-17 additive-only rollback of GH-438", () => {
       "evidence",
     ]);
     expect(payloadFieldViolations("gate.run", GATE_RUN_PAYLOAD)).toEqual([]);
+    expect([...CAPSULE_PAYLOAD_FIELDS["archive.created"].required]).toEqual(["outcome"]);
+    expect([...CAPSULE_PAYLOAD_FIELDS["archive.created"].optional].sort()).toEqual([
+      "commitCount",
+      "findingClass",
+      "layer",
+      "path",
+      "reason",
+      "tagName",
+      "targetSha",
+    ]);
+    expect(payloadFieldViolations("archive.created", { outcome: "created" })).toEqual([]);
 
-    for (const schemaId of [CAPSULE_LEGACY_SCHEMA_ID, CAPSULE_V2_SCHEMA_ID, CAPSULE_V3_SCHEMA_ID]) {
+    for (const schemaId of [
+      CAPSULE_LEGACY_SCHEMA_ID,
+      CAPSULE_V2_SCHEMA_ID,
+      CAPSULE_V3_SCHEMA_ID,
+      CAPSULE_V4_SCHEMA_ID,
+    ]) {
       const text = `${capsuleEvent(1, schemaId, "capsule.opened", "contract", OPENED_PAYLOAD, `opened-${schemaId}`)}\n${capsuleEvent(2, schemaId, "gate.outcome", "verify", GATE_OUTCOME_PAYLOAD, `gate-outcome-${schemaId}`)}\n`;
       const events = parsedEvents(text);
       expect(events).toHaveLength(2);
@@ -449,18 +469,28 @@ describe("TC-17 additive-only rollback of GH-438", () => {
         "gate-outcome-v4",
       ),
       capsuleEvent(3, CAPSULE_SCHEMA_ID, "gate.run", "verify", GATE_RUN_PAYLOAD, "gate-run-v4"),
+      capsuleEvent(
+        4,
+        CAPSULE_SCHEMA_ID,
+        "archive.created",
+        "archive",
+        { outcome: "created", tagName: "archive/2026-11-18/GH-438" },
+        "archive-created-v5",
+      ),
     ].join("\n");
     const v4Events = parsedEvents(`${v4Text}\n`);
     expect(v4Events.map((event) => event.kind)).toEqual([
       "capsule.opened",
       "gate.outcome",
       "gate.run",
+      "archive.created",
     ]);
     expect(v4Events.every((event) => event.schemaId === CAPSULE_SCHEMA_ID)).toBe(true);
     expect(v4Events.find((event) => event.kind === "gate.outcome")?.payload).toEqual(
       GATE_OUTCOME_PAYLOAD,
     );
     expect(v4Events.find((event) => event.kind === "gate.run")?.payload).toEqual(GATE_RUN_PAYLOAD);
+    expect(v4Events.find((event) => event.kind === "archive.created")?.writer).toBe("archive");
   });
 
   test("the evidence vault is host-level outside state records", () => {

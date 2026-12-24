@@ -60,6 +60,9 @@ describe("TC-LIFE-001 the eleven names stay and the phase family is retired into
     // 2. The retired family is not prompt-required, and `workflow` supersedes it.
     expect((PROMPT_REQUIRED_COMMANDS as readonly string[]).includes("phase")).toBe(false);
     expect((PROMPT_REQUIRED_COMMANDS as readonly string[]).includes("workflow")).toBe(true);
+    // GH-546: the forty-fourth and last family is `archive`, after `doctor`.
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("doctor");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("archive");
 
     // 3. The composed root help advertises `workflow` and never `phase`.
     const root = renderRootHelp(SYNTHETIC_BRAND);

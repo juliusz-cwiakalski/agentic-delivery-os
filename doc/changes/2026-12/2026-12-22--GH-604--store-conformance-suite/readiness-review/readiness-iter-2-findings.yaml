@@ -1,0 +1,45 @@
+# GH-604 readiness round 2 (pre-code-reader, 2026-12-22) — recorded through
+# `jaiship review finding add-batch GH-604 --round 2 --reader pre-code-reader --from-file <this file>`.
+# Contract revision 7, bundle sha256:182870b0933fca247483c55e76df14c609bacbc4e96d5ea9cf596d8c561407bd.
+# Targeted re-review of RFIND-01/RFIND-02 delta only. One entry per root cause.
+round: 2
+reader: pre-code-reader
+findings:
+  - category: contract
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-22--GH-604--store-conformance-suite/chg-GH-604-contract.yaml
+    line: 164
+    cites: [API-01, DEC-05, PH-01-S01, AC-05, PROOF-05, TC-05, VFACT-08]
+    nonMaterialReason: >-
+      A coder can satisfy both by adding an optional edge parameter (defaulting to
+      createNodeStateEdge()); it becomes material if the literal factory signature is hardcoded
+      with createNodeStateEdge() and no seam exists to inject the malformed-header wrapper.
+    summary: >-
+      RFIND-01's driver pinning now specifies the registry factory as opening
+      createStateStore(identity, { driver: "jsonl", edge: createNodeStateEdge() })
+      (API-01, DEC-05, PH-01-S01), but AC-05/PROOF-05/TC-05 require every named case to inject an
+      edge wrapper whose readText returns malformed JSON for GH-20's header path and run for every
+      STORE_IMPLEMENTATIONS entry. The contract does not state that the factory accepts an edge
+      override (or an options edge parameter); PH-01-S01 reads as a fixed createNodeStateEdge()
+      call. Fix: state the factory signature accepts an optional StateRuntimeEdge (default
+      createNodeStateEdge()) or returns the edge, so the AC-05 fault wrapper can be injected for
+      every registered implementation.
+  - category: contract
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-22--GH-604--store-conformance-suite/chg-GH-604-contract.yaml
+    line: 127
+    cites: [AC-06, PROOF-06, TC-06, PH-01-S02]
+    nonMaterialReason: >-
+      AC-06's two vectors unambiguously each start from an empty group shard and the named cases
+      can use fresh fixtures per vector; it becomes material if a coder implements both appends
+      sequentially on one store and the second vector's expected counts fail.
+    summary: >-
+      PROOF-06 presents the two AC-06 appends in one predicate on "a store whose group shard
+      starts empty ...": the first append moves probe atSeq.group from 0 to 1 and recordCount from
+      2 to 3, then the second append (refused state.store.unknown) is said to leave probe atSeq
+      {group:0, GH-10:1, GH-20:1} and recordCount 2 unchanged. Read sequentially on the same store
+      this contradicts the first clause (group is already 1 and recordCount 3); AC-06's second
+      vector is a separate fresh-store input with an empty group shard. Fix: state in PROOF-06 (and
+      TC-06/PH-01-S02) that the refusal vector starts from its own fresh store with an empty group
+      shard, or rephrase the refusal expectations relative to the pre-append {0,1,1}/2 state on a
+      fresh fixture.

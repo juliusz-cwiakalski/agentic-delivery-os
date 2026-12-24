@@ -183,6 +183,7 @@ const AUTHORED_COLUMNS: readonly {
       { operation: "resolve-delivery-thread", cell: same() },
       { operation: "merge-delivery-request", cell: same() },
       { operation: "close-milestone", cell: gap("plan-restriction") },
+      { operation: "archive-tag", cell: same() },
     ],
   },
   {
@@ -198,6 +199,7 @@ const AUTHORED_COLUMNS: readonly {
       { operation: "resolve-delivery-thread", cell: gap("provider-unsupported") },
       { operation: "merge-delivery-request", cell: gap("provider-unsupported") },
       { operation: "close-milestone", cell: gap("provider-unsupported") },
+      { operation: "archive-tag", cell: gap("provider-unsupported") },
     ],
   },
 ];

@@ -686,6 +686,124 @@ export const buildVerdictClosures = (
       },
     }));
 
+/** The selected base profile's reviewer seat identity a round substitution replaced (GH-599). */
+export type ReviewSeatReplacedIdentity = {
+  readonly profile: string;
+  readonly seat: string;
+  readonly provider: string;
+  readonly model: string;
+};
+
+/** The additive optional `review_seat` block a review round carries (GH-599). */
+export type ReviewSeatRecord = {
+  readonly seat: string;
+  readonly role: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly profile: string;
+  readonly substituted: boolean;
+  readonly replacedSeat?: ReviewSeatReplacedIdentity;
+};
+
+/** How a recorded review seat classifies one round (GH-599, DEC-04). */
+export type ReviewSeatRoundClassification = {
+  readonly substituted: boolean;
+  readonly independent: boolean;
+  readonly nonIndependent: boolean;
+};
+
+const REVIEW_SEAT_KEYS: ReadonlySet<string> = new Set([
+  "seat",
+  "role",
+  "provider",
+  "model",
+  "profile",
+  "substituted",
+  "replacedSeat",
+]);
+const REVIEW_SEAT_REPLACED_KEYS: ReadonlySet<string> = new Set([
+  "profile",
+  "seat",
+  "provider",
+  "model",
+]);
+
+const nonEmptyText = (value: unknown): string | undefined => {
+  const parsed = text(value);
+  return parsed === undefined || parsed.trim().length === 0 ? undefined : parsed;
+};
+
+const replacedSeatOf = (value: unknown): ReviewSeatReplacedIdentity | undefined => {
+  if (!isRecord(value)) return undefined;
+  if (Object.keys(value).some((key) => !REVIEW_SEAT_REPLACED_KEYS.has(key))) return undefined;
+  const profile = nonEmptyText(value.profile);
+  const seat = nonEmptyText(value.seat);
+  const provider = nonEmptyText(value.provider);
+  const model = nonEmptyText(value.model);
+  if (
+    profile === undefined ||
+    seat === undefined ||
+    provider === undefined ||
+    model === undefined
+  ) {
+    return undefined;
+  }
+  return { profile, seat, provider, model };
+};
+
+/**
+ * Parse one recorded `review_seat` block (GH-599, AC-01).
+ *
+ * The block owns exact keys `seat`, `role`, `provider`, `model`, `profile`,
+ * `substituted` and the optional `replacedSeat` identity; a missing or malformed
+ * block parses to `undefined`, so legacy records read unchanged.
+ */
+export const parseReviewSeatRecord = (value: unknown): ReviewSeatRecord | undefined => {
+  if (!isRecord(value)) return undefined;
+  if (Object.keys(value).some((key) => !REVIEW_SEAT_KEYS.has(key))) return undefined;
+  const seat = nonEmptyText(value.seat);
+  const role = nonEmptyText(value.role);
+  const provider = nonEmptyText(value.provider);
+  const model = nonEmptyText(value.model);
+  const profile = nonEmptyText(value.profile);
+  if (
+    seat === undefined ||
+    role === undefined ||
+    provider === undefined ||
+    model === undefined ||
+    profile === undefined ||
+    typeof value.substituted !== "boolean"
+  ) {
+    return undefined;
+  }
+  if (value.replacedSeat !== undefined) {
+    if (!value.substituted) return undefined;
+    const replacedSeat = replacedSeatOf(value.replacedSeat);
+    if (replacedSeat === undefined) return undefined;
+    return { seat, role, provider, model, profile, substituted: true, replacedSeat };
+  }
+  if (value.substituted) return undefined;
+  return { seat, role, provider, model, profile, substituted: false };
+};
+
+/**
+ * Classify a recorded review seat round (GH-599, DEC-04).
+ *
+ * A round whose recorded role or seat is not the reviewer seat is a
+ * non-independent substitution; a reviewer-seat substitution from a later
+ * profile stays substituted and independent.
+ */
+export const classifyReviewSeatRound = (
+  record: ReviewSeatRecord,
+): ReviewSeatRoundClassification => {
+  const independent = record.role === "reviewer" && record.seat === "reviewer";
+  return {
+    substituted: record.substituted || !independent,
+    independent,
+    nonIndependent: !independent,
+  };
+};
+
 /**
  * The `review verdict` append: the delivered `review.verdict` kind (DEC-12).
  *

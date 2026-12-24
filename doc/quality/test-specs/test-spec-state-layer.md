@@ -3,11 +3,11 @@ ados_distribution: internal
 id: TEST-SPEC-STATE-LAYER
 status: Current
 created: 2026-11-05
-last_updated: 2026-12-15
+last_updated: 2026-12-22
 owners: ["engineering"]
 service: delivery-os
 links:
-  related_changes: ["GH-174", "GH-222", "GH-227", "GH-223", "GH-232", "GH-241", "GH-291", "GH-320", "GH-296", "GH-287", "GH-346", "GH-404", "GH-422", "GH-528"]
+  related_changes: ["GH-174", "GH-222", "GH-227", "GH-223", "GH-232", "GH-241", "GH-291", "GH-320", "GH-296", "GH-287", "GH-346", "GH-404", "GH-422", "GH-528", "GH-604"]
   feature_spec: doc/spec/features/feature-state-layer.md
 ---
 
@@ -15,7 +15,7 @@ links:
 
 ## Overview
 
-The state-layer suite protects one property: a store either yields verified truth or a classified failure, never a silent zero, an empty record set standing in for corruption, a stale projection, or a partial write presented as landed. The suites drive the public store port over a temporary store and an injected runtime edge, with one parameterized conformance suite over both declared driver kinds, exercising corruption classification, boundary validation, guided salvage, index rebuild, fail-closed writes, fences, permissions, and the delivery registry consumer. The fault-injection harness is itself a contract: fault points are named, a raised point is asserted, and storage exhaustion is a distinct, opt-in fault form.
+The state-layer suite protects one property: a store either yields verified truth or a classified failure, never a silent zero, an empty record set standing in for corruption, a stale projection, or a partial write presented as landed. The suites drive the public store port over a temporary store and an injected runtime edge, with the implementation-parametrised store conformance suite `tests/behaviour/store-conformance.test.ts` over `STORE_IMPLEMENTATIONS` (delivered entry `file-store`, beside `jsonl` and `sqlite` remaining read/index strategies of the same ledger) and the driver-parity read-strategy suite `state-conformance.test.ts`, exercising corruption classification, boundary validation, guided salvage, index rebuild, fail-closed writes, fences, permissions, and the delivery registry consumer. The fault-injection harness is itself a contract: fault points are named, a raised point is asserted, and storage exhaustion is a distinct, opt-in fault form.
 
 ## Test Scope
 
@@ -38,7 +38,8 @@ Pure suites drive byte strings and record values with no filesystem:
 
 Every integration store lives under a per-test temporary root and is driven through `tests/fixtures/state/harness.ts`. The suites are housed under `tests/behaviour/` because the repository layout is by layer, not by unit/integration directory:
 
-- `state-conformance.test.ts` — one parameterized conformance contract over both driver kinds (verified reads, evidence parity, no caller-visible discriminant).
+- `store-conformance.test.ts` — the implementation-parametrised conformance suite over `STORE_IMPLEMENTATIONS`, whose delivered entry `file-store` opens the composed file store while `jsonl` and `sqlite` remain read/index strategies of the same ledger; every named port and composed semantics case executes once per registered implementation under the label `<implementation>: <case>` with path-free `StoreObservable` assertions and a fixture guard that scans the live sources plus a planted ledger-write negative control.
+- `state-conformance.test.ts` — the driver-parity read-strategy contract over both declared driver kinds (`jsonl` and `sqlite`), covering verified reads, evidence parity, and no caller-visible discriminant; it remains driver-parity rather than the implementation-parametrised suite.
 - `state-torn.test.ts`, `state-unknown.test.ts`, `state-evidence.test.ts`, `state-keys.test.ts` — the corruption and unknown matrix, verified-empty distinctness, and exact (never defaulted) key values including falsy ones.
 - `state-boundary-validation.test.ts`, `state-artifact-boundary.test.ts` — the four boundary verdicts, write refusal, declaration reuse, and artifact kinds standing in for future registries.
 - `state-salvage.test.ts`, `state-salvage-invariants.test.ts` — truncation, salvage record, quarantine, evidence, byte-preservation of the valid prefix, no automatic repair, and mid-record refusal.
@@ -64,6 +65,8 @@ Every integration store lives under a per-test temporary root and is driven thro
 
 - `tests/checks/error-table-sync.test.ts`, `tests/structure/error-table.test.ts` — machine ↔ documented table parity in both directions, row shape, and non-vacuity mutations.
 - `tests/structure/state-contract.test.ts`, `tests/structure/audit-contract.test.ts` — data-only contract shape and the exact audit kind/schema/key/field declarations.
+- `tests/structure/store-test-classification.test.ts` over `tests/fixtures/state/store-test-classification.json` — content-based classification of store-using test files: exactly one `contract` or `file-only` entry per store-using file (file-only on raw store bytes, layout, paths, digests, permissions, quarantine/salvage or raw layout helpers, with precedence over contract), failing on unlisted store-using or stale non-store entries.
+- `tests/structure/store-conformance-ci.test.ts` — the `ts-test` job runs `pnpm build` immediately before the named `Store conformance suite (implementations: file-store)` step, which stays before `pnpm test`; its name enumerates every registered `STORE_IMPLEMENTATIONS` entry and its command runs `tests/behaviour/store-conformance.test.ts`.
 - `tests/structure/state-imports.test.ts`, `state-scope.test.ts`, `projects-state-scope-policy.test.ts`, `audit-imports.test.ts`, `audit-surface.test.ts` — import confinement, runtime-API placement, the documented consumer set, the absence of an audit command, the absence of an unbounded dump export, and the one host-root rule with its prior-identity selection over injected existence facts.
 - `tests/checks/packed-state.test.ts` — the packed `core/state` subpath imports and runs.
 
@@ -74,11 +77,17 @@ None apply: the state tier is a local library surface with no command, and all a
 ## Test Data
 
 - Stores are generated per test by a seed function with deterministic sequences and checksums; no live store is committed. Roots come from `mkdtempSync` with an identifiable label, and teardown removes them.
+- The store conformance fixtures live under `tests/fixtures/state/`: `store-implementations.ts` (`STORE_IMPLEMENTATIONS`), `store-conformance-harness.ts` (`StoreObservable` and port-seeded helpers), `store-conformance-cases.ts` (named cases), `store-conformance-guard-fixture.ts` (planted ledger-write negative control), and `store-test-classification.json` (the checked-in classification list); fixtures seed only through the store port and fault only through the runtime edge.
 - The harness supplies `createTestEdge` (armed/raised fault points and a mutable clock), `makeIdentity`, `openStore`, `withinFence`, `ledgerText`, `ledgerPath`, an independent FNV-1a oracle, `digestPaths`, `ledgerDigest`, `tailBytesAfter`, `salvageTail`, `quarantineDirectory`, `quarantineFiles`, and `quarantinePath`. Helpers stay in the fixture file so Bun does not discover them as suites.
 - Faults are armed by named `StateEdgeFaultPoint` value only. Tests assert both the classified outcome and that the point was actually raised, so a mistyped point fails loudly rather than passing vacuously.
 - Indexed cases use the `indexAvailable()` guard and record an explicit skip when no built-in binding exists; a skip never counts as a pass.
 
 ## Test Scenarios
+
+### Scenario: Implementation-parametrised store conformance
+
+- **Given** the `STORE_IMPLEMENTATIONS` registry with its delivered `file-store` entry, **when** `tests/behaviour/store-conformance.test.ts` runs, **then** every named port and composed semantics case executes once per registered implementation under the label `<implementation>: <case>`, and no observable carries a path, store root, digest or checksum.
+- **And** the named composed cases pin `composed prefix order` (group record first, then change shards in canonical ref order), `composed keyed last-store-wins`, `composed empty-store probe` (verified-empty, no `atSeq`), `composed populated shard probe`, `composed malformed GH-20 header tolerant read` carrying a classified unreadable code, `composed evidence atSeq single versus composed` (`atSeq`/`recordCount`), `composed unknown-kind group placement` and `composed unknown-kind change-ref refusal` (`state.store.unknown`).
 
 ### Scenario: Classification matrix
 
@@ -173,6 +182,7 @@ Negative coverage includes every torn class, undeclared kinds and schemas, missi
 - All cases are `bun:test` suites under `tests/**/*.test.ts` and run on the pinned Bun version.
 - The aggregate gate `pnpm check` runs lint, format, typecheck, the test battery, and the boundary check; the error-table sync check is binding and also runs as its own gate.
 - Narrow suites are run first during delivery (classification, salvage, exhaustion, index, contract, boundary), then the full behaviour tier, structure and boundary tiers, and the packed `core/state` probe.
+- CI runs `pnpm build` immediately before the named `ts-test` store conformance step `Store conformance suite (implementations: file-store)`, which stays before `pnpm test`, executing `bun test --timeout 30000 tests/behaviour/store-conformance.test.ts` over every registered implementation.
 - Mutation-style contract controls copy into a temporary root before editing, so repository files are never modified by a test.
 
 ## Test Environment
@@ -191,6 +201,7 @@ No numeric coverage threshold is asserted. Coverage is risk-based: every corrupt
 - New fault points are named in `StateEdgeFaultPoint` and asserted as raised; a typo must fail loudly.
 - Golden fixtures that enumerate state codes are regenerated deliberately, never by blanket rewrite.
 - When the store format or a driver changes, the conformance suite is the parity gate; a skip is recorded, never converted into a pass.
+- A new store implementation is registered in `STORE_IMPLEMENTATIONS` in `tests/fixtures/state/store-implementations.ts` (with its name reflected in the `ts-test` step name), and a new store-using test file is added to `tests/fixtures/state/store-test-classification.json` as `contract` or `file-only`.
 
 ## References
 

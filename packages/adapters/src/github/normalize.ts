@@ -14,6 +14,7 @@ import type {
   DeliveryRequest,
   DeliveryRequestMergeableState,
   DeliveryThread,
+  LandedRequest,
   PipelineJobState,
   PipelineRun,
   WorkflowMap,
@@ -200,6 +201,10 @@ export const normalizePullRequest = (
   // that read surfaces the signal; absence stays absent and is never an empty
   // string substitute.
   const title = options.includeTitle === true ? stringField(payload, "title") : undefined;
+  const baseSha = base === undefined ? undefined : stringField(base, "sha");
+  const requestUrl = stringField(payload, "html_url");
+  const mergedAt = stringField(payload, "merged_at");
+  const mergeCommitSha = stringField(payload, "merge_commit_sha");
   const gateFacts =
     options.includeGateFacts === false
       ? {}
@@ -224,6 +229,10 @@ export const normalizePullRequest = (
       ...(headSha === undefined ? {} : { headSha }),
       ...(sourceHeadSha === undefined ? {} : { sourceHeadSha }),
       ...(title === undefined ? {} : { title }),
+      ...(requestUrl === undefined ? {} : { requestUrl }),
+      ...(mergedAt === undefined ? {} : { mergedAt }),
+      ...(baseSha === undefined ? {} : { baseSha }),
+      ...(mergeCommitSha === undefined ? {} : { mergeCommitSha }),
       ...gateFacts,
     },
   };
@@ -713,4 +722,68 @@ export const normalizeWorkItemObservation = (
         signals: observationSignals(payload),
       }
     : { observation: "observed", value: normalized.value };
+};
+
+const TRACKER_REF = /^[A-Z][A-Z0-9]*-\d+$/u;
+
+const changeRefFromLanded = (
+  sourceBranch: string | undefined,
+  title: string | undefined,
+): string | undefined => {
+  if (sourceBranch !== undefined) {
+    const segments = sourceBranch.split("/");
+    if (segments.length >= 3) {
+      const candidate = segments[1];
+      if (candidate !== undefined && TRACKER_REF.test(candidate)) return candidate;
+    }
+  }
+  if (title !== undefined) {
+    const match = /\b([A-Z][A-Z0-9]*-\d+)\b/u.exec(title);
+    if (match?.[1] !== undefined) return match[1];
+  }
+  return undefined;
+};
+
+/** Normalize one closed GitHub pull-list page into landed requests (GH-546). */
+export const normalizeGithubLandedRequests = (
+  payload: unknown,
+  _context: GithubNormalizationContext,
+): ProviderReadResult<readonly LandedRequest[]> => {
+  if (!Array.isArray(payload)) {
+    return providerPayloadFailure("GitHub closed pull list payload is not an array");
+  }
+  const items: LandedRequest[] = [];
+  for (const entry of payload) {
+    if (!isRecord(entry)) {
+      return providerPayloadFailure("GitHub closed pull entry is not an object");
+    }
+    const mergedAt = stringField(entry, "merged_at");
+    if (mergedAt === undefined) continue;
+    const number = identityField(entry, "number");
+    const head = recordField(entry, "head");
+    const base = recordField(entry, "base");
+    const sourceBranch = head === undefined ? undefined : stringField(head, "ref");
+    const mergedHeadSha = head === undefined ? undefined : stringField(head, "sha");
+    const baseRef = base === undefined ? undefined : stringField(base, "ref");
+    const requestUrl = stringField(entry, "html_url");
+    const title = stringField(entry, "title");
+    const baseSha = base === undefined ? undefined : stringField(base, "sha");
+    const mergeCommitSha = stringField(entry, "merge_commit_sha");
+    const commitCount = countField(entry, "commits");
+    const changeRef = changeRefFromLanded(sourceBranch, title);
+    items.push({
+      ...(changeRef === undefined ? {} : { changeRef }),
+      ...(number === undefined ? {} : { requestId: number }),
+      ...(requestUrl === undefined ? {} : { requestUrl }),
+      ...(mergedHeadSha === undefined ? {} : { mergedHeadSha }),
+      mergedAt,
+      ...(baseRef === undefined ? {} : { baseRef }),
+      ...(baseSha === undefined ? {} : { baseSha }),
+      ...(sourceBranch === undefined ? {} : { sourceBranch }),
+      ...(title === undefined ? {} : { title }),
+      ...(mergeCommitSha === undefined ? {} : { mergeCommitSha }),
+      ...(commitCount === undefined ? {} : { commitCount }),
+    });
+  }
+  return { ok: true, value: items };
 };

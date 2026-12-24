@@ -3,11 +3,11 @@ ados_distribution: redistributable
 id: GUIDE-ENGINE-FIRST-OPERATIONS
 status: Current
 created: 2026-11-18
-last_updated: 2026-12-21
+last_updated: 2026-12-22
 owners: ["engineering"]
 summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the managed worktree hierarchy, the three local-state scopes and `jaiship context scopes <ref>`, the lane containment carve-outs and default-root limits, and the declared residuals."
 links:
-related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585", "GH-611", "GH-565", "GH-573"]
+  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585", "GH-611", "GH-565", "GH-573", "GH-586"]
   related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089", "ADR-0015"]
 ---
 
@@ -105,6 +105,25 @@ token is absent. A `dispatch --resume-prompt` that prescribes a shell `source` o
 and the PM seat denies `source *`, `. *` and `git fetch*` with refused-prefix help
 while letting lifecycle command arguments carrying `source ` or `resource `
 through.
+
+**Closeout of a merged dirty lane.** When a merged lane's worktree holds
+uncommitted files — tracked-modified, staged or untracked entries — closeout
+preserves every file byte-identically at its worktree-relative path under
+`<state root>/closeout-lane-files/<ref>/`, verifies each copy, restores tracked
+and staged entries to HEAD and removes the preserved untracked entries so the
+worktree is clean, names every kept relative path in the applied
+worktree-cleanup step detail and the human closeout summary, and then removes
+the worktree. An unmerged change whose worktree holds uncommitted work stays
+refused `closeout.branch.unsafe` with its outcome unchanged, the worktree
+retained, no file copied, and every uncommitted file named by worktree-relative
+path in the refusal. Before closing a capsule, closeout appends the missing pr
+completion `phase.transition` (writer `phase`, payload `phaseId: pr`,
+`operation: complete`, `outcome: landed`) ahead of `capsule.closed` when a
+delivery request was observed and the capsule is open without that event; the
+event is included in the close payload `eventCount` and `digest`, a re-run
+appends no second event, and nothing is appended when the completion already
+exists, the capsule is already closed, or no delivery request was observed;
+other missing phase transitions are not backfilled.
 
 **Where a lane's state lives.** The change folder under `doc/changes/**` carries
 the typed stores (`chg-<workItemRef>-pm-notes.yaml`,

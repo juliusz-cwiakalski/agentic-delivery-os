@@ -225,7 +225,12 @@
           "properties": { "exit": { "type": "integer", "minimum": 0 } }
         },
         "origin": { "$ref": "#/$defs/origin" },
-        "mirrors": { "$ref": "#/$defs/line" }
+        "mirrors": { "$ref": "#/$defs/line" },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600000
+        }
       }
     },
     "commandSlot": {

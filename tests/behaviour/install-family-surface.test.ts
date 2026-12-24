@@ -154,21 +154,22 @@ describe("TC-INST-002 root help and each entry's own help come from the static i
       .split("\n")
       .filter((line) => /^ {2}[a-z][a-z0-9-]* {2}/u.test(line))
       .map((line) => line.trimStart().split("  ")[0]);
-    expect(families).toHaveLength(43);
-    expect(families.at(-16)).toBe("loop");
-    expect(families.at(-15)).toBe("provider");
-    expect(families.at(-14)).toBe("push");
-    expect(families.at(-13)).toBe("state");
-    expect(families.at(-10)).toBe("preflight");
-    expect(families.at(-9)).toBe("sync");
-    expect(families.at(-8)).toBe("context");
-    expect(families.at(-7)).toBe("step");
-    expect(families.at(-6)).toBe("workflow");
-    expect(families.at(-5)).toBe("review");
-    expect(families.at(-4)).toBe("obligation");
-    expect(families.at(-3)).toBe("message");
-    expect(families.at(-2)).toBe("evidence");
-    expect(families.at(-1)).toBe("doctor");
+    expect(families).toHaveLength(44);
+    expect(families.at(-17)).toBe("loop");
+    expect(families.at(-16)).toBe("provider");
+    expect(families.at(-15)).toBe("push");
+    expect(families.at(-14)).toBe("state");
+    expect(families.at(-11)).toBe("preflight");
+    expect(families.at(-10)).toBe("sync");
+    expect(families.at(-9)).toBe("context");
+    expect(families.at(-8)).toBe("step");
+    expect(families.at(-7)).toBe("workflow");
+    expect(families.at(-6)).toBe("review");
+    expect(families.at(-5)).toBe("obligation");
+    expect(families.at(-4)).toBe("message");
+    expect(families.at(-3)).toBe("evidence");
+    expect(families.at(-2)).toBe("doctor");
+    expect(families.at(-1)).toBe("archive");
     for (const path of [
       ["install"],
       ["install", "status"],

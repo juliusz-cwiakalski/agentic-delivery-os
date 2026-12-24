@@ -201,20 +201,21 @@ const invokeLoop = async (input: {
 };
 
 describe("the inventory repin makes loop prompt-required", () => {
-  test("the prompt-required set is 43 with loop 29th, provider 30th, push 31st, preflight 35th, doctor last, and install immediately before loop", () => {
-    expect([...PROMPT_REQUIRED_COMMANDS]).toHaveLength(43);
-    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("review");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("obligation");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("message");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("evidence");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("doctor");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-7)).toBe("step");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("context");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-9)).toBe("sync");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-10)).toBe("preflight");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-14)).toBe("push");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-15)).toBe("provider");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-16)).toBe("loop");
+  test("the prompt-required set is 44 with loop 29th, provider 30th, push 31st, preflight 35th, archive last, and install immediately before loop", () => {
+    expect([...PROMPT_REQUIRED_COMMANDS]).toHaveLength(44);
+    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("review");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("obligation");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("message");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("evidence");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("doctor");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("archive");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("step");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-9)).toBe("context");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-10)).toBe("sync");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-11)).toBe("preflight");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-15)).toBe("push");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-16)).toBe("provider");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-17)).toBe("loop");
   });
 });
 

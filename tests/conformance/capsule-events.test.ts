@@ -48,6 +48,14 @@ describe("TC-CAP-002 capsule conformance registry", () => {
   });
 
   test("the schema id is the event contract identity", () => {
-    expect(CAPSULE_SCHEMA_ID).toBe("delivery.capsule.event.v4");
+    expect(CAPSULE_SCHEMA_ID).toBe("delivery.capsule.event.v5");
+    expect(CAPSULE_CONFORMANCE_REGISTRY.some((entry) => entry.kind === "archive.created")).toBe(
+      true,
+    );
+    expect(CAPSULE_CONFORMANCE_REGISTRY.find((entry) => entry.kind === "archive.created")).toEqual({
+      kind: "archive.created",
+      writer: "archive",
+      producer: "archive merge step",
+    });
   });
 });

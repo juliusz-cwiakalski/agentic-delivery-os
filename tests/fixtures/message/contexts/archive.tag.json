@@ -1,0 +1,60 @@
+{
+  "schema": "delivery.message.context.v1",
+  "change": {
+    "ref": "GH-521",
+    "title": "Compose commit, pull request and squash messages from one typed context and archive each landed change as an annotated tag on the merged head",
+    "changeType": "feat",
+    "revision": 28,
+    "shape": "phased"
+  },
+  "meta": {
+    "tool": {
+      "name": "jaiship",
+      "version": "0.0.0"
+    },
+    "templateVersion": "1",
+    "generatedBy": "jaiship/0.0.0+templates/1"
+  },
+  "references": {
+    "changeRef": "GH-521",
+    "pullRequest": {
+      "number": 77,
+      "url": "https://example/77"
+    }
+  },
+  "operation": {
+    "kind": "archive.tag",
+    "actor": "archive",
+    "domain": "landing",
+    "at": "2026-12-14T00:00:00Z"
+  },
+  "payload": {
+    "outcome": "created",
+    "tagName": "archive/2026-12-14/GH-521",
+    "targetSha": "1111111111111111111111111111111111111111"
+  },
+  "landing": {
+    "tagName": "archive/2026-12-14/GH-521",
+    "squashSha": "1111111111111111111111111111111111111111",
+    "baseSha": "2222222222222222222222222222222222222222",
+    "mergedHeadSha": "3333333333333333333333333333333333333333",
+    "mergedAt": "2026-12-14T00:00:00Z",
+    "branch": "feat/GH-521/message-composition-service",
+    "changeFolder": "doc/changes/2026-12/2026-12-13--GH-521--message-composition-service",
+    "steps": [
+      {
+        "stepId": "PH-01-S01",
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "stepId": "PH-02-S01",
+        "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      {
+        "stepId": "PH-03-S01",
+        "sha": "cccccccccccccccccccccccccccccccccccccccc"
+      }
+    ],
+    "commitCount": 4
+  }
+}

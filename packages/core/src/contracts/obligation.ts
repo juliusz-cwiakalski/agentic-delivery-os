@@ -122,6 +122,8 @@ export type ObligationPolicyInvocation = {
   readonly cwd: string;
   readonly origin: ContractCommandOrigin;
   readonly allowlist: readonly (readonly string[])[];
+  /** The optional timeoutMs the resolved obligation command declares (GH-669). */
+  readonly timeoutMs?: number;
   /** The copy root the cwd resolves inside; the source root is never handed. */
   readonly worktreeRoot: string;
 };

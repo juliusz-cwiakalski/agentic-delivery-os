@@ -15,6 +15,10 @@ import {
 import { type CliDependencies, runCli } from "../../../packages/cli/src/index";
 import type { MergeDeliveryRequestInput } from "../../../packages/core/src/contracts/index";
 import {
+  type ArchiveOutcomeKind,
+  type ArchiveTagInput,
+  type ArchiveTagResult,
+  type CommitSafetyFinding,
   type DeliveryRequest,
   MERGE_GATE_VERIFICATION_SCHEMA,
   MERGE_TRANSACTION_SCHEMA,
@@ -32,6 +36,11 @@ import type { MergeContractMetadataRead } from "../../../packages/core/src/domai
 import type { MergeEffectiveGateSet } from "../../../packages/core/src/domain/merge-gate-set";
 import { resolveMergeGateSet } from "../../../packages/core/src/domain/merge-gate-set";
 import type {
+  ArchiveLandingFacts,
+  ArchiveTagTagger,
+} from "../../../packages/core/src/domain/archive";
+import type {
+  MergeArchiveConfig,
   MergeLandResult,
   MergeTransactionPorts,
 } from "../../../packages/core/src/domain/merge-transaction";
@@ -234,6 +243,18 @@ export type MergeHarnessOptions = {
   readonly readFixTicketListingGap?: MergeTransactionPorts["readFixTicketListingGap"];
   /** GH-568 AC-06: the one bounded fix-ticket listing comment writer. */
   readonly writeFixTicketListing?: MergeTransactionPorts["writeFixTicketListing"];
+  /** GH-546: the resolved archive configuration; default enabled, unsigned. */
+  readonly archive?: MergeArchiveConfig;
+  /** GH-546: branch-commit secret findings the scanner returns; default none. */
+  readonly archiveFindings?: readonly CommitSafetyFinding[];
+  /** GH-546: overrides for the archive ports (defaults model a created tag). */
+  readonly scanBranchCommits?: MergeTransactionPorts["scanBranchCommits"];
+  readonly archiveTag?: MergeTransactionPorts["archiveTag"];
+  readonly readArchiveTagNames?: MergeTransactionPorts["readArchiveTagNames"];
+  readonly readArchiveTagger?: MergeTransactionPorts["readArchiveTagger"];
+  readonly signArchiveTag?: MergeTransactionPorts["signArchiveTag"];
+  readonly appendArchiveEvent?: MergeTransactionPorts["appendArchiveEvent"];
+  readonly publishOwnerBlocker?: MergeTransactionPorts["publishOwnerBlocker"];
 };
 
 /** One harness handle. */
@@ -264,6 +285,31 @@ export type MergeHarness = {
   readonly events: string[];
   /** Every composed landing call, in canonical-argument order. */
   readonly landings: MergeDeliveryRequestInput[];
+  /** GH-546: recorded archive seam calls. */
+  readonly archiveScans: Array<{
+    readonly changeRef: string;
+    readonly branch: string;
+    readonly baseRef: string;
+    readonly headSha: string;
+  }>;
+  readonly archiveTags: ArchiveTagInput[];
+  readonly archiveEvents: Array<{
+    readonly changeRef: string;
+    readonly outcome: ArchiveOutcomeKind;
+    readonly tagName?: string;
+    readonly targetSha?: string;
+    readonly layer?: string;
+    readonly findingClass?: string;
+    readonly path?: string;
+    readonly reason?: string;
+    readonly commitCount?: number;
+  }>;
+  readonly ownerBlockers: Array<{
+    readonly changeRef: string;
+    readonly text: string;
+    readonly findingClass?: string;
+    readonly path?: string;
+  }>;
   readonly auditRecords: Array<Record<string, unknown>>;
   setWorkItem(value: WorkItem | { readonly fault: string }): void;
   setCheckRuns(value: CheckRunPage | { readonly fault: string }): void;
@@ -342,7 +388,29 @@ export const createMergeHarness = (options: MergeHarnessOptions = {}): MergeHarn
   };
   const events: string[] = [];
   const landings: MergeDeliveryRequestInput[] = [];
+  const archiveScans: MergeHarness["archiveScans"] = [];
+  const archiveTags: ArchiveTagInput[] = [];
+  const archiveEvents: MergeHarness["archiveEvents"] = [];
+  const ownerBlockers: MergeHarness["ownerBlockers"] = [];
   const auditRecords: Array<Record<string, unknown>> = [];
+  const defaultArchiveLandingFacts = (): ArchiveLandingFacts => ({
+    changeRef: ref,
+    title: "Fixture work item",
+    branch,
+    mergedHeadSha: MERGE_HEAD,
+    baseSha: "0".repeat(40),
+    squashSha: MERGE_LANDING_SHA,
+    requestUrl: "https://github.com/owner/example/pull/99",
+    requestNumber: 99,
+    mergedAt: MERGE_CLOCK_ISO,
+    changeFolder: `doc/changes/2026-11/2026-11-06--${ref}--fixture`,
+    steps: [
+      { stepId: "PH-01-S01", sha: "a".repeat(40) },
+      { stepId: "PH-01-S02", sha: "b".repeat(40) },
+      { stepId: "PH-01-S03", sha: "c".repeat(40) },
+    ],
+    commitCount: 3,
+  });
   const recordingGit: MergeGitFacts = {
     head: () => {
       events.push("git-read-head");
@@ -448,6 +516,7 @@ export const createMergeHarness = (options: MergeHarnessOptions = {}): MergeHarn
         ...(options.ownerPrincipal === undefined ? {} : { ownerPrincipal: options.ownerPrincipal }),
         baseRef: options.baseRef ?? MERGE_BASE,
         branch,
+        archive: options.archive ?? { enabled: true, sign: false },
       },
     };
   };
@@ -616,20 +685,78 @@ export const createMergeHarness = (options: MergeHarnessOptions = {}): MergeHarn
       landings.push(input);
       events.push("provider-land");
       const outcome = options.landing;
-      if (typeof outcome === "function") return outcome(input);
-      return (
-        outcome ?? {
-          ok: true,
-          requestState: "merged",
-          mergeCommitSha: MERGE_LANDING_SHA,
-        }
-      );
+      const resolved =
+        typeof outcome === "function"
+          ? await outcome(input)
+          : (outcome ?? {
+              ok: true,
+              requestState: "merged",
+              mergeCommitSha: MERGE_LANDING_SHA,
+            });
+      if (resolved.ok && resolved.landing === undefined) {
+        return { ...resolved, landing: defaultArchiveLandingFacts() };
+      }
+      return resolved;
     },
     deleteBranch: (input) =>
       input.branch === undefined
         ? Promise.resolve("failed")
         : recordingGit.deleteBranch({ branch: input.branch }),
     restoreCheckout: (baseRef) => recordingGit.restoreCheckout(baseRef),
+    appendArchiveEvent: (input) => {
+      if (options.appendArchiveEvent !== undefined) {
+        return options.appendArchiveEvent(input);
+      }
+      archiveEvents.push(input);
+      events.push(`archive-event:${input.outcome}`);
+      return { ok: true };
+    },
+    publishOwnerBlocker: (input) => {
+      if (options.publishOwnerBlocker !== undefined) {
+        return options.publishOwnerBlocker(input);
+      }
+      ownerBlockers.push(input);
+      events.push("archive-owner-blocker");
+      return { ok: true };
+    },
+    scanBranchCommits: (input) => {
+      if (options.scanBranchCommits !== undefined) {
+        return options.scanBranchCommits(input);
+      }
+      archiveScans.push(input);
+      events.push("archive-scan");
+      return Promise.resolve({ ok: true as const, findings: options.archiveFindings ?? [] });
+    },
+    archiveTag: (input) => {
+      if (options.archiveTag !== undefined) {
+        return options.archiveTag(input);
+      }
+      archiveTags.push(input);
+      events.push(`archive-tag:${input.tagName}`);
+      const result: ArchiveTagResult = {
+        outcome: "created",
+        tagName: input.tagName,
+        targetSha: input.targetSha,
+        tagObjectSha: "7".repeat(40),
+        message: input.message,
+      };
+      return Promise.resolve({ ok: true as const, value: result });
+    },
+    ...(options.readArchiveTagNames === undefined
+      ? {}
+      : { readArchiveTagNames: options.readArchiveTagNames }),
+    readArchiveTagger: (input) => {
+      if (options.readArchiveTagger !== undefined) {
+        return options.readArchiveTagger(input);
+      }
+      const tagger: ArchiveTagTagger = {
+        name: "Fixture Tagger",
+        email: "fixture@example.invalid",
+        date: input.mergedAt,
+      };
+      return tagger;
+    },
+    ...(options.signArchiveTag === undefined ? {} : { signArchiveTag: options.signArchiveTag }),
   });
 
   let invocationQueue: Promise<void> = Promise.resolve();
@@ -726,6 +853,10 @@ export const createMergeHarness = (options: MergeHarnessOptions = {}): MergeHarn
     runtime,
     events,
     landings,
+    archiveScans,
+    archiveTags,
+    archiveEvents,
+    ownerBlockers,
     auditRecords,
     setWorkItem: (value) => {
       workItemFact = value;
@@ -920,9 +1051,16 @@ export const transactionRecord = (
   refresh: { attempts: 0, outcome: "not-attempted" },
   waiverRefs: [],
   postLanding: [
+    { id: "archive-tag", status: "ok" },
     { id: "branch-deletion", status: "ok" },
     { id: "closeout-ready", status: "ok" },
   ],
+  archive: {
+    outcome: "created",
+    tagName: "archive/2026-11-06/GH-301",
+    targetSha: MERGE_HEAD,
+    commitCount: 3,
+  },
   recordedAt: MERGE_CLOCK_ISO,
   ...overrides,
 });

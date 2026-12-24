@@ -81,6 +81,7 @@ import {
   replaceDispatchIdentityMarkerText,
   replaceHostIndexFile,
   runtimePlatform,
+  scanBranchCommitPatches,
   scanDeclaredWorkspaceMembers,
   writeMetricsBaselineLog,
 } from "@delivery-os/adapters/file";
@@ -91,6 +92,7 @@ import {
   createGitPushSeam,
   createGitTreeReadPort,
   createInstallSourceRead,
+  type GitBranchSeam,
   type GitChildRunner,
   type GitPushChildRunner,
   processGitRunner,
@@ -116,13 +118,6 @@ import {
   probeGitlabCli,
   resolveGitlabTransportSelection,
 } from "@delivery-os/adapters/gitlab";
-import {
-  type JiraChildRunner,
-  type JiraTransportPolicy,
-  type JiraTransportSelection,
-  probeJiraMcp,
-  resolveJiraTransportSelection,
-} from "@delivery-os/adapters/jira";
 import {
   CLAUDE_CAPABILITIES,
   createBunSqliteStoreOpener,
@@ -167,6 +162,13 @@ import {
   type ResourceAccountingStore,
   type ResourceConfigSettings,
 } from "@delivery-os/adapters/host";
+import {
+  type JiraChildRunner,
+  type JiraTransportPolicy,
+  type JiraTransportSelection,
+  probeJiraMcp,
+  resolveJiraTransportSelection,
+} from "@delivery-os/adapters/jira";
 import { createProviderQuotaTransport } from "@delivery-os/adapters/provider-quota";
 import {
   findGitRoot,
@@ -196,37 +198,28 @@ import type {
 } from "@delivery-os/core";
 import {
   type AuthorityEvidence,
+  addOpenItem,
   aggregateProjectMemberOutcomes,
-  LANDING_WAKE_BRIEF_MAX_CHARS,
-  LANDING_WAKE_QUESTION_OPTIONS,
-  LANDING_WAKE_VERIFICATION_MAX_CHARS,
-  landingWakeQuestionId,
-  type LandingActionOutcome,
-  type LandingAppendResult,
-  type LandingCiFact,
-  type LandingClassification,
-  type LandingDecisionRecordsRead,
-  type LandingFindingsFact,
-  type LandingHeadRead,
-  type LandingOwnerGateFacts,
-  type LandingOwnerGateWaiverFact,
-  type LandingVerdictFact,
   appendDispatchLanePush,
   appendDispatchLaneSync,
   appendEffectsOnly,
+  archiveTaggerAt,
   artifactAdvancedSince,
   assembleHarnessLiveness,
+  authorizeMergeWaiver,
   type BundleReadReport,
   bindingEnvironmentRecords,
   bindingInvocationArgs,
+  blockersPublishedPayload,
   branchConvention,
-  authorizeMergeWaiver,
   buildFindingRaise,
   buildHarnessSpawnEnvironment,
   buildLifecyclePrompt,
   buildMeasurementCostBlock,
   buildMeasurementRow,
+  buildMessageContext,
   buildPrepWavePrompt,
+  buildQualityGatesDiagnostics,
   bundleReadReport,
   CHANGE_SECRET_PATTERNS,
   type ChangeRegisterGrammarValue,
@@ -237,14 +230,13 @@ import {
   claimDispatchLease,
   classifyHarnessEvidence,
   classifyProjectStateLocation,
+  classifyReviewSeatRound,
   classifyVerifyDocument,
   compareSeatBinding,
   composeMessage,
   computeDeliveryOrder,
   computeSpendReport,
   contractConflictFlagsOf,
-  evaluateHeadCi,
-  evaluateMergeLanding,
   corroborateDelivery,
   createDispatchLogSink,
   createOutboxConsumer,
@@ -271,7 +263,10 @@ import {
   declaredBindingEntries,
   declaredPathsOfScope,
   decodeStateServiceFrame,
+  deriveArchiveTagName,
+  deriveCapsuleEventKey,
   deriveChangedLiteralsReport,
+  deriveChangeIdempotencyKey,
   deriveCiFailureEvidence,
   deriveLaneWorktreeEnvironment,
   deriveMessageAreas,
@@ -284,7 +279,9 @@ import {
   encodeStateServiceFrame,
   evaluateCoordinatorRestartAdmission,
   evaluateHarnessModeAvailability,
+  evaluateHeadCi,
   evaluateHeldLanding,
+  evaluateMergeLanding,
   evaluateModelExpressibility,
   evaluateObligationRunStaleness,
   evaluatePathSyncFromDiff,
@@ -310,6 +307,7 @@ import {
   handoverEntryOf,
   harnessAgentIdentityViolation,
   heldLandingAgeMs,
+  highestRef,
   isAsyncEffectIntent,
   isGreenCheckRunPage,
   isHeldBudgetDue,
@@ -319,6 +317,9 @@ import {
   isRunInFlight,
   joinFigures,
   joinSpendByRunId,
+  LANDING_WAKE_BRIEF_MAX_CHARS,
+  LANDING_WAKE_QUESTION_OPTIONS,
+  LANDING_WAKE_VERIFICATION_MAX_CHARS,
   LANE_DEFAULTS,
   LANE_LOG_SWEEP_BYTE_CAP,
   LANE_PROVISIONING_STDERR_TAIL_CHARS,
@@ -326,16 +327,30 @@ import {
   LANE_RUNNER_LOG_DIRECTORY,
   LANE_SCRATCH_DIRECTORY,
   LANE_WORKTREE_INSTALL_COMMAND,
+  type LandingActionOutcome,
+  type LandingAppendResult,
+  type LandingCiFact,
+  type LandingClassification,
+  type LandingDecisionRecordsRead,
+  type LandingFindingsFact,
+  type LandingHeadRead,
+  type LandingOwnerGateFacts,
+  type LandingOwnerGateWaiverFact,
+  type LandingVerdictFact,
   type LaneProvisioningStep,
   type LaneSettings,
   type LaneWorktreeEnvironment,
   LINT_CHANGE_GATE_SET,
+  type LintChangeOutcome,
+  type LintChangeRuntime,
   type LoopDelay,
   type LoopLogSink,
   type LoopSessionFacts,
+  landingWakeQuestionId,
   latestDispatchLaneFor,
   latestDispatchLaneWorktreeFor,
   legacyStoreWarning,
+  lintChange,
   logByteLength,
   MAX_CHANGED_LITERALS,
   MAX_PATH_LITERALS,
@@ -385,6 +400,7 @@ import {
   parsePlanMembers,
   parseProjectIdentityMarker,
   parseQualityGatesRunDurations,
+  parseReviewSeatRecord,
   parseSurfaceMap,
   planCloseoutMeasurement,
   planLogAppend,
@@ -422,10 +438,11 @@ import {
   recoverQueueParks,
   releaseLandedPeakParks,
   releaseQueueLease,
+  renderArchiveTagMessage,
   renderedCommitBody,
   renderLogLine,
-  replaceRegisteredCredentials,
   renewDispatchLease,
+  replaceRegisteredCredentials,
   reposHandoverGateOf,
   reposListDataOf,
   resolveBinding,
@@ -456,8 +473,8 @@ import {
   runDispatchTrackerLadder,
   runGateRun,
   runLaneSync,
-  runObservationOf,
   runMergeTransaction,
+  runObservationOf,
   runOpenSync,
   runStateApply,
   type SeatBindingCoverage,
@@ -473,6 +490,7 @@ import {
   selectProjectGroups,
   serializeHostIndexDocument,
   serializeIdentityMarker,
+  serializeQualityGatesDiagnostics,
   serializeQualityGatesRunRecord,
   spawnTitleFor,
   spendChangeOutboxGap,
@@ -503,12 +521,16 @@ import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type {
   CapsuleProducerPort,
   CapsuleProducerRequest,
+  CapsuleReviewArtifact,
+  CapsuleReviewArtifactsReadResult,
   WorkflowGuardFactObservation,
   WorkflowGuardFactSource,
   WorkflowShape,
 } from "@delivery-os/core/contracts";
 import {
   type AdapterContract,
+  ARCHIVE_BACKFILL_MAX_PAGES,
+  ARCHIVE_BACKFILL_PAGE_SIZE,
   BLOCKER_MAX_QUESTION_CHARS,
   BLOCKER_QUESTION_PAYLOAD_SCHEMA,
   type BlockerQuestionRecord,
@@ -591,6 +613,7 @@ import {
   type InstallArtifactIdentity,
   type InstallDaemonPort,
   type InstallRuntime,
+  type LandedRequest,
   LOCAL_CALLER_PRINCIPAL,
   MERGE_CHANGE_RECORD_MAX_BYTES,
   MERGE_CONTRACT_RECORD_MAX_BYTES,
@@ -601,6 +624,7 @@ import {
   MERGE_MERGED_READ_FALLBACK_LIMIT,
   type MergeDeliveryRequestInput,
   type MessageContext,
+  type MessageLandingStep,
   type MilestoneReadObservation,
   mergeLandingStatusClass,
   type ObligationCounts,
@@ -624,12 +648,14 @@ import {
   type ProviderWorkItemRefResolution,
   type ProviderZoneFacts,
   QUALITY_GATES_BOUND_CONFIG_KEY,
+  QUALITY_GATES_DIAGNOSTICS_FILE_NAME,
   QUALITY_GATES_GATE_SET,
   QUALITY_GATES_RUNS_FILE_NAME,
   QUALITY_GATES_SCRIPT_NAME,
   QUEUE_DEFAULT_NEXT_ACTIONS,
   QUEUE_PARK_RECORD_KIND,
   QUEUE_REF_PATTERN,
+  type QualityGatesDiagnostics,
   type QueueDegradationReason,
   type QueueEntryProjection,
   type QueueParkRecord,
@@ -669,6 +695,9 @@ import {
   VERIFY_GATES_BATTERY_STALE_MS,
   VERIFY_GATES_CI_RUN_LIMIT,
   VERIFY_GATES_INTEGRATION_BASE,
+  type VerifyGatesAdmissionEvidenceFact,
+  type VerifyGatesAdmissionFacts,
+  type VerifyGatesAdmissionPathsFact,
   type VerifyGatesBatteryInFlight,
   type WorkflowFactSource,
   type WorkflowFactSourceMap,
@@ -683,6 +712,7 @@ import {
   parseAndValidateProfileConfiguration,
   parseAndValidateProviderConfiguration,
   parseCredentialSourceKey,
+  persistProviderResolution,
   resolveSeatBindingSet,
   type SeatBindingRecordValues,
   selectProfile,
@@ -721,6 +751,7 @@ import {
   workflowTransitionsFromRegistry,
 } from "@delivery-os/core/state";
 import { buildTokenOf, injectedBuildIdentity } from "./build-identity.js";
+import type { ArchiveCommandRuntime } from "./commands/archive.js";
 import type { ClonesRuntimeRead } from "./commands/clones.js";
 import { createCloseoutCommandDefinition } from "./commands/closeout.js";
 import type { CoordinatorSessionFacts } from "./commands/coordinator-loop.js";
@@ -1828,6 +1859,97 @@ const productionOwnerProbe: DispatchOwnerProbe = (owner) => {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** One substituted review round projected by the shared production seat reader (GH-599). */
+export type ProductionReviewSeatReport = {
+  readonly round: number;
+  readonly role: string;
+  readonly seat: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly profile: string;
+  readonly substituted: boolean;
+  readonly independent: boolean;
+  readonly nonIndependent: boolean;
+  readonly independentReview: "satisfied" | "unsatisfied";
+  readonly replacedSeat?: {
+    readonly profile: string;
+    readonly seat: string;
+    readonly provider: string;
+    readonly model: string;
+  };
+};
+
+/** The shared review-seat read outcome: substituted rounds or an unreadable listing. */
+export type ProductionReviewSeatReadResult =
+  | { readonly ok: true; readonly rounds: readonly ProductionReviewSeatReport[] }
+  | { readonly ok: false; readonly reason: "unreadable" };
+
+/** The shared reader every reporting surface consumes (GH-599 DEC-04). */
+export type ProductionReviewSeatReader = (changeRef: string) => ProductionReviewSeatReadResult;
+
+const reviewArtifactRoundOf = (
+  value: Record<string, unknown>,
+  artifactName: string,
+): number | undefined => {
+  const raw = value.iteration;
+  if (typeof raw === "number" && Number.isInteger(raw) && raw >= 1) return raw;
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (/^[0-9]+$/u.test(trimmed) && Number(trimmed) >= 1) return Number(trimmed);
+  }
+  const match = /^review-iter-([0-9]+)\.yaml$/u.exec(artifactName);
+  if (match?.[1] === undefined) return undefined;
+  const fallback = Number(match[1]);
+  return Number.isInteger(fallback) && fallback >= 1 ? fallback : undefined;
+};
+
+/**
+ * Build the shared production review-seat reader over a change's review round
+ * artifacts (GH-599 DEC-04). Substituted rounds are projected from the additive
+ * `review_seat` block through the pure parse and classify helpers; legacy
+ * records without a block produce no report.
+ */
+export const createProductionReviewSeatReader = (options: {
+  readonly listReviewArtifacts: (changeRef: string) => CapsuleReviewArtifactsReadResult;
+  readonly parseYaml: (
+    text: string,
+  ) =>
+    | { readonly ok: true; readonly value: unknown }
+    | { readonly ok: false; readonly reason?: string };
+}): ProductionReviewSeatReader => {
+  return (changeRef) => {
+    const listed = options.listReviewArtifacts(changeRef);
+    if (!listed.ok) return { ok: false, reason: "unreadable" };
+    const rounds: ProductionReviewSeatReport[] = [];
+    for (const artifact of listed.artifacts) {
+      if (!artifact.readable) continue;
+      const parsed = options.parseYaml(artifact.text);
+      if (!parsed.ok || !isRecord(parsed.value)) continue;
+      const record = parseReviewSeatRecord(parsed.value.review_seat);
+      if (record === undefined) continue;
+      const classification = classifyReviewSeatRound(record);
+      if (!classification.substituted) continue;
+      const round = reviewArtifactRoundOf(parsed.value, artifact.name);
+      if (round === undefined) continue;
+      rounds.push({
+        round,
+        role: record.role,
+        seat: record.seat,
+        provider: record.provider,
+        model: record.model,
+        profile: record.profile,
+        substituted: classification.substituted,
+        independent: classification.independent,
+        nonIndependent: classification.nonIndependent,
+        independentReview: classification.independent ? "satisfied" : "unsatisfied",
+        ...(record.replacedSeat === undefined ? {} : { replacedSeat: record.replacedSeat }),
+      });
+    }
+    rounds.sort((left, right) => left.round - right.round);
+    return { ok: true, rounds };
+  };
+};
 
 const withWarning = (result: unknown, warning: string): unknown => {
   if (!isRecord(result) || (!Object.hasOwn(result, "data") && !Object.hasOwn(result, "error"))) {
@@ -3323,6 +3445,140 @@ export const createLaneLogSweep = (deps: {
   };
 };
 
+/**
+ * The GH-586 worktree file preservation runtime (DEC-01, API-01).
+ *
+ * Lists the uncommitted entries through the fixed-argv git seam, copies every
+ * file byte-identically to `<state root>/closeout-lane-files/<workItemRef>/` at
+ * its worktree-relative path, verifies each placed copy against the source, and
+ * only after every copy verifies restores tracked/staged index entries to HEAD
+ * and removes the preserved untracked entries. Any unsafe, absolute, escaping,
+ * deleted or unreadable entry, failed copy or failed clean-state observation is
+ * a fail-closed refusal that leaves the worktree and every unpreserved file
+ * intact.
+ */
+export const createLaneFilePreservation = (deps: {
+  readonly stateDirectory: string;
+  readonly git: Pick<
+    GitBranchSeam,
+    "readUncommittedWorktreeEntries" | "restorePreservedWorktree" | "isWorktreeClean"
+  >;
+}): ((input: { readonly workItemRef: string; readonly worktreePath: string }) => Promise<
+  | {
+      readonly ok: true;
+      readonly keptFiles: readonly string[];
+      readonly destination?: string;
+      readonly postPreservationClean?: boolean;
+    }
+  | { readonly ok: false; readonly code: string; readonly detail: string }
+>) => {
+  const failure = (detail: string) => ({
+    ok: false as const,
+    code: "closeout.branch.unsafe",
+    detail,
+  });
+  const safeRelative = (value: string): boolean =>
+    value.length > 0 &&
+    !value.startsWith("/") &&
+    !value.startsWith("-") &&
+    !value.includes("\\") &&
+    !value.includes("\0") &&
+    !value
+      .split("/")
+      .some((segment) => segment.length === 0 || segment === "." || segment === "..");
+  return async (input) => {
+    try {
+      const listing = await deps.git.readUncommittedWorktreeEntries({ path: input.worktreePath });
+      if (!listing.ok) {
+        return failure(`the uncommitted entries could not be listed: ${listing.detail}`);
+      }
+      const entries = listing.entries;
+      if (entries.length === 0) {
+        return failure("no uncommitted entries were found to preserve");
+      }
+      const destination = join(deps.stateDirectory, "closeout-lane-files", input.workItemRef);
+      const trackedPaths: string[] = [];
+      const untrackedPaths: string[] = [];
+      const keptFiles: string[] = [];
+      for (const entry of entries) {
+        if (entry.deleted || entry.status.includes("D")) {
+          return failure(
+            `the uncommitted entry ${entry.path} is deleted; refusing to preserve a missing file`,
+          );
+        }
+        if (!safeRelative(entry.path)) {
+          return failure(`the uncommitted entry ${entry.path} is not a safe relative path`);
+        }
+        if (entry.sourcePath !== undefined && !safeRelative(entry.sourcePath)) {
+          return failure(
+            `the uncommitted entry source ${entry.sourcePath} is not a safe relative path`,
+          );
+        }
+        const source = join(input.worktreePath, ...entry.path.split("/"));
+        const target = join(destination, ...entry.path.split("/"));
+        let sourceBytes: Buffer;
+        try {
+          const stat = lstatSync(source);
+          if (!stat.isFile()) {
+            return failure(`the uncommitted entry ${entry.path} is not a regular file`);
+          }
+          sourceBytes = readFileSync(source);
+        } catch (error) {
+          return failure(
+            `the uncommitted entry ${entry.path} is unreadable (${error instanceof Error ? error.message : String(error)})`,
+          );
+        }
+        try {
+          mkdirSync(join(target, ".."), { recursive: true });
+          writeFileSync(target, sourceBytes);
+          const placed = readFileSync(target);
+          if (!placed.equals(sourceBytes)) {
+            return failure(
+              `the placed copy of ${entry.path} is not byte-identical to the source; nothing was removed from the worktree`,
+            );
+          }
+        } catch (error) {
+          return failure(
+            `the uncommitted entry ${entry.path} could not be preserved at ${target} (${error instanceof Error ? error.message : String(error)}); the worktree stays intact`,
+          );
+        }
+        if (entry.untracked) untrackedPaths.push(entry.path);
+        else trackedPaths.push(entry.path);
+        if (entry.sourcePath !== undefined) trackedPaths.push(entry.sourcePath);
+        keptFiles.push(entry.path);
+      }
+      const restored = await deps.git.restorePreservedWorktree({
+        path: input.worktreePath,
+        trackedPaths,
+        untrackedPaths,
+      });
+      if (!restored.ok) {
+        return failure(
+          `the worktree could not be brought to a clean post-preservation state (${restored.detail}); the worktree stays intact`,
+        );
+      }
+      const postPreservationClean = await deps.git.isWorktreeClean({ path: input.worktreePath });
+      if (postPreservationClean !== true) {
+        return failure(
+          `the worktree at ${input.worktreePath} is not clean after preserving the uncommitted files; the worktree stays intact`,
+        );
+      }
+      return {
+        ok: true as const,
+        keptFiles: keptFiles.sort(),
+        destination,
+        postPreservationClean,
+      };
+    } catch (error) {
+      return failure(
+        error instanceof Error
+          ? `the worktree file preservation failed: ${error.message}`
+          : "the worktree file preservation failed",
+      );
+    }
+  };
+};
+
 /** The bounded local plan-member read the queue and dispatch compositions share. */
 export type PlanMemberRead = (ref: string) => readonly PlanMemberDeclaration[] | undefined;
 
@@ -4231,6 +4487,21 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const checkoutRoot =
       scope.value.scope.kind === "project" ? scope.value.scope.checkoutRoot : cwd;
     const changesDirectory = `${cwd}/doc/changes`;
+    // The repository's primary checkout root (the parent of the shared git
+    // directory). For a linked worktree this differs from the invocation's
+    // `cwd`; post-landing archive events must not dirty the disposable lane
+    // worktree closeout is about to remove (GH-546).
+    const primaryCheckoutRoot = (() => {
+      if (checkoutIdentity.kind !== "resolved") return checkoutRoot;
+      try {
+        return dirname(realpathSync(checkoutIdentity.commonDir));
+      } catch {
+        return checkoutRoot;
+      }
+    })();
+    const isLinkedWorktree =
+      checkoutIdentity.kind === "resolved" &&
+      checkoutIdentity.gitDir !== checkoutIdentity.commonDir;
     // One per-pass owner-hold resolution over the injected environment and the
     // host root (GH-280 F-1, D12; GH-288 F-7 keeps the hold host-wide). Never
     // cached.
@@ -4949,6 +5220,59 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       invocation?.secrets ?? facts.secrets ?? createSecretRegistry();
 
     /**
+     * GH-656: the redactor the quality-gates diagnostics seam runs before any
+     * field truncation, byte tailing, checkpoint serialization or report
+     * construction. Registered credentials are replaced first, then the
+     * checkout, state root and home paths are scrubbed.
+     */
+    const replaceDiagnosticPath = (text: string, path: string, token: string): string =>
+      path.length === 0 ? text : text.split(path).join(token);
+    const diagnosticsRedact = (text: string): string => {
+      const credentialRedacted = replaceRegisteredCredentials(text, [
+        ...secretRegistry.values(),
+        ...(registeredSecrets ?? []),
+      ]);
+      let redacted = replaceDiagnosticPath(credentialRedacted, checkoutRoot, "<repo>");
+      redacted = replaceDiagnosticPath(redacted, cwd, "<repo>");
+      redacted = replaceDiagnosticPath(redacted, hostRoot, "<state>");
+      redacted = replaceDiagnosticPath(redacted, homeDirectory, "~");
+      return redacted;
+    };
+    /**
+     * GH-656: write one atomic mode-0600 diagnostics checkpoint in the
+     * project state directory. Any redaction, serialization or filesystem
+     * failure is swallowed so the gate verdict, exit code and report never
+     * change.
+     */
+    const writeQualityGatesDiagnosticsCheckpoint = (diagnostics: QualityGatesDiagnostics): void => {
+      try {
+        const serialized = serializeQualityGatesDiagnostics(diagnostics);
+        mkdirSync(stateDirectory, { recursive: true, mode: 0o700 });
+        const destination = join(stateDirectory, QUALITY_GATES_DIAGNOSTICS_FILE_NAME);
+        const temporary = join(
+          stateDirectory,
+          `.${QUALITY_GATES_DIAGNOSTICS_FILE_NAME}.${globalThis.crypto.randomUUID()}.tmp`,
+        );
+        try {
+          writeFileSync(temporary, diagnosticsRedact(serialized), {
+            encoding: "utf8",
+            mode: 0o600,
+          });
+          renameSync(temporary, destination);
+        } catch (error) {
+          try {
+            unlinkSync(temporary);
+          } catch {
+            // Best-effort cleanup of the failed staging file.
+          }
+          throw error;
+        }
+      } catch {
+        // The checkpoint is non-gating host-local diagnostics.
+      }
+    };
+
+    /**
      * The credential port (C-2): the strategy resolver over the four injected
      * construction-input seams. The active harness identity and the store
      * facts resolve lazily on the first resolve — the composition never reads
@@ -5150,6 +5474,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       summary: "the project group scope is not composed",
     });
 
+    let reviewSeatReaderFor: ProductionReviewSeatReader = () => ({ ok: true, rounds: [] });
     const statusComposition = () => ({
       store,
       credentials,
@@ -5160,6 +5485,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       github: { instance },
       readOwnerHold,
       readProjectGroup: (productKey: string) => readProjectGroupWork(productKey),
+      readReviewSeats: (changeRef: string) => reviewSeatReaderFor(changeRef),
       ...(truthReadCredential === undefined ? {} : { credentialReference: truthReadCredential }),
     });
     const noChain = () => ({
@@ -5357,6 +5683,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         fs: notesFs,
         readShape: workflowShapeOf,
       }),
+      readReviewSeats: (changeRef: string) => reviewSeatReaderFor(changeRef),
       gateRun: {
         runGateRun: (request: GateRunRequest) => {
           const resources = resolveProductionResources();
@@ -5452,6 +5779,96 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     });
 
     const impactFacts = createProductionImpactFacts({ cwd });
+    // GH-657 PH-04: one shared lint-change runtime builder. `lint change` and
+    // the admission path both reuse the delivered lint rules and surface-map
+    // reads; the admission path injects a local-only milestone resolver so it
+    // never calls the tracker or any provider transport.
+    const lintChangeRuntimeFor = async (
+      changeRef: string,
+      readMilestone: () => Promise<ContractMilestoneExpectation | undefined>,
+    ): Promise<LintChangeRuntime> => {
+      const mergeBase = await mergeBaseOf();
+      const diff =
+        mergeBase === undefined
+          ? undefined
+          : await gitBranches.changedPathsSince({ ref: mergeBase });
+      // GH-437 AC-04, AC-05: step 4's two map rules compare the merge base's
+      // committed map with the change's committed tip, and read the owner's
+      // sign-off from the delivered `change.classified` signature. Both reads
+      // are committed reads, so a working-tree edit changes no verdict.
+      const surfaceMap = await readLintSurfaceMap(mergeBase);
+      const signedFlags = signedFlagsOf(changeRef);
+      const deliveryMetadataDeclared = deliveryMetadataDeclaredOf(changeRef);
+      // N-2: the provenance trailer is the contract file's own writing commit,
+      // resolved from the stored file's repository-relative path.
+      const locatedContract = contractStore.resolve(changeRef);
+      const writingCommit = await writingCommitTrailer(
+        locatedContract.ok ? relativePath(cwd, locatedContract.file) : undefined,
+      );
+      const milestone = await readMilestone();
+      return {
+        read: (ref: string) => {
+          const located = contractStore.resolve(ref);
+          if (!located.ok) return { ok: false as const, reason: "missing" as const };
+          const folder = changeFolderLabel(located.folder);
+          const text = contractStore.read(located.file);
+          if (text === undefined) {
+            return isLegacyChangeFolder(contractStore.listFolder(located.folder), ref)
+              ? { ok: false as const, reason: "legacy" as const, folder }
+              : { ok: false as const, reason: "missing" as const };
+          }
+          return { ok: true as const, folder, file: located.file, bytes: text };
+        },
+        yaml: { parse: (text: string) => contractYamlParse(text) },
+        grammar: registerGrammarValue(cwd),
+        allowlist: await readCommandAllowlist(),
+        worktreeRoot: cwd,
+        pathExists: pathOrGlobExists,
+        diff,
+        surfaceMap,
+        signedFlags,
+        deliveryMetadataDeclared,
+        secretScan: (value: string) =>
+          CHANGE_SECRET_PATTERNS.some((pattern) => pattern.test(value)),
+        shippedGeneratedBy: [
+          "contract set",
+          "contract add",
+          "contract revise",
+          "contract path-sync",
+          "contract classify",
+          "state migrate",
+        ],
+        ...(writingCommit === undefined ? {} : { writingCommit }),
+        mirrors: ciMirrors(),
+        gateNames: ciGateNames(),
+        // N-14: an undefined expectation is the unknown source, not "no
+        // milestone"; the lint applies no rule and discloses it.
+        ...(milestone === undefined ? { milestoneUnreadable: true } : { milestone }),
+        impact: impactFacts,
+      };
+    };
+    /**
+     * The local-only milestone expectation the admission read composes: the
+     * pm-notes milestone when present, else unknown (`undefined`, so no rule
+     * applies). It never observes the tracker, so admission performs no tracker
+     * read and no credential resolve.
+     */
+    const resolveLocalMilestoneExpectation = (
+      changeRef: string,
+    ): ContractMilestoneExpectation | undefined => {
+      const notes = readPmNotesText({ changeRef, changesDirectory, fs: notesFs });
+      const milestone = notes.ok
+        ? (notes.value as { readonly milestone?: unknown }).milestone
+        : undefined;
+      if (
+        typeof milestone === "string" &&
+        milestone.length > 0 &&
+        milestone !== CONTRACT_MILESTONE_NONE
+      ) {
+        return { required: true, expected: milestone };
+      }
+      return undefined;
+    };
     const lintRuntime = {
       readPmNotes: (changeRef: string) =>
         readPmNotesText({ changeRef, changesDirectory, fs: notesFs }),
@@ -5475,67 +5892,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // changed-path diff, the CI mirror table, the gate names, the writing
       // commit's trailer and the tracker/pm-notes milestone expectation. The
       // provider resolves the per-change facts before the run.
-      change: async (changeRef: string) => {
-        const mergeBase = await mergeBaseOf();
-        const diff =
-          mergeBase === undefined
-            ? undefined
-            : await gitBranches.changedPathsSince({ ref: mergeBase });
-        // GH-437 AC-04, AC-05: step 4's two map rules compare the merge base's
-        // committed map with the change's committed tip, and read the owner's
-        // sign-off from the delivered `change.classified` signature. Both reads
-        // are committed reads, so a working-tree edit changes no verdict.
-        const surfaceMap = await readLintSurfaceMap(mergeBase);
-        const signedFlags = signedFlagsOf(changeRef);
-        const deliveryMetadataDeclared = deliveryMetadataDeclaredOf(changeRef);
-        // N-2: the provenance trailer is the contract file's own writing commit,
-        // resolved from the stored file's repository-relative path.
-        const locatedContract = contractStore.resolve(changeRef);
-        const writingCommit = await writingCommitTrailer(
-          locatedContract.ok ? relativePath(cwd, locatedContract.file) : undefined,
-        );
-        const milestone = await resolveMilestoneExpectation(changeRef);
-        return {
-          read: (ref: string) => {
-            const located = contractStore.resolve(ref);
-            if (!located.ok) return { ok: false as const, reason: "missing" as const };
-            const folder = changeFolderLabel(located.folder);
-            const text = contractStore.read(located.file);
-            if (text === undefined) {
-              return isLegacyChangeFolder(contractStore.listFolder(located.folder), ref)
-                ? { ok: false as const, reason: "legacy" as const, folder }
-                : { ok: false as const, reason: "missing" as const };
-            }
-            return { ok: true as const, folder, file: located.file, bytes: text };
-          },
-          yaml: { parse: (text: string) => contractYamlParse(text) },
-          grammar: registerGrammarValue(cwd),
-          allowlist: await readCommandAllowlist(),
-          worktreeRoot: cwd,
-          pathExists: pathOrGlobExists,
-          diff,
-          surfaceMap,
-          signedFlags,
-          deliveryMetadataDeclared,
-          secretScan: (value: string) =>
-            CHANGE_SECRET_PATTERNS.some((pattern) => pattern.test(value)),
-          shippedGeneratedBy: [
-            "contract set",
-            "contract add",
-            "contract revise",
-            "contract path-sync",
-            "contract classify",
-            "state migrate",
-          ],
-          ...(writingCommit === undefined ? {} : { writingCommit }),
-          mirrors: ciMirrors(),
-          gateNames: ciGateNames(),
-          // N-14: an undefined expectation is the unknown source, not "no
-          // milestone"; the lint applies no rule and discloses it.
-          ...(milestone === undefined ? { milestoneUnreadable: true } : { milestone }),
-          impact: impactFacts,
-        };
-      },
+      change: (changeRef: string) =>
+        lintChangeRuntimeFor(changeRef, () => resolveMilestoneExpectation(changeRef)),
       readHeadSha: () => commitRuntime.currentHead(),
       capsule: { append: (request: CapsuleProducerRequest) => changeCapsule.append(request) },
     };
@@ -6219,6 +6577,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           decide: decideCommandPolicy,
           spawn: harnessSpawnRunner,
           environment: facts.environment,
+          ...(cited.timeoutMs === undefined ? {} : { timeoutMs: cited.timeoutMs }),
         });
         const gateNames = ciGateNames();
         const result = await runner.run({
@@ -7457,6 +7816,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             // The host-local run record is non-gating (GH-614 DEC-02).
           }
         },
+        redactDiagnostics: diagnosticsRedact,
+        recordDiagnostics: (diagnostics) => {
+          writeQualityGatesDiagnosticsCheckpoint(diagnostics);
+        },
         runAggregate: async (command, options) => {
           const environment: Record<string, string> = {};
           for (const [key, value] of Object.entries(facts.environment)) {
@@ -7482,6 +7845,29 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             if (tokens === undefined || file === undefined) return runSingle();
             parsedSteps.push({ step, file, args: tokens.slice(1) });
           }
+          const changeRefForDiagnostics = options.changeRef ?? "";
+          const writeStepCheckpoint = (
+            steps: readonly {
+              readonly step: string;
+              readonly verdict: "pass" | "fail" | "timed-out";
+            }[],
+            stdout: string,
+            stderr: string,
+          ): void => {
+            try {
+              const diagnostics = buildQualityGatesDiagnostics({
+                changeRef: changeRefForDiagnostics,
+                state: "incomplete",
+                steps: [...steps],
+                stdout,
+                stderr,
+                redact: diagnosticsRedact,
+              });
+              writeQualityGatesDiagnosticsCheckpoint(diagnostics);
+            } catch {
+              // A checkpoint failure never changes the run outcome.
+            }
+          };
           const startedAt = nowMs();
           const stdoutParts: string[] = [];
           const stderrParts: string[] = [];
@@ -7497,26 +7883,40 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             if (remainingMs <= 0) {
               timedOut = true;
               status = 1;
+              writeStepCheckpoint(finishedSteps, stdoutParts.join(""), stderrParts.join(""));
               break;
             }
-            const result = await harnessSpawnRunner(step.file, [...step.args], {
-              cwd: command.cwd,
-              env: environment,
-              timeout: remainingMs,
-            });
+            let result: Awaited<ReturnType<HarnessSpawnRunner>>;
+            try {
+              result = await harnessSpawnRunner(step.file, [...step.args], {
+                cwd: command.cwd,
+                env: environment,
+                timeout: remainingMs,
+              });
+            } catch (error) {
+              writeStepCheckpoint(finishedSteps, stdoutParts.join(""), stderrParts.join(""));
+              throw error;
+            }
             stdoutParts.push(result.stdout);
             stderrParts.push(result.stderr);
             if (result.timedOut) {
               timedOut = true;
               status = result.status;
+              writeStepCheckpoint(
+                [...finishedSteps, { step: step.step, verdict: "timed-out" }],
+                stdoutParts.join(""),
+                stderrParts.join(""),
+              );
               break;
             }
             if (result.status !== 0) {
               status = result.status;
               finishedSteps.push({ step: step.step, verdict: "fail" });
+              writeStepCheckpoint(finishedSteps, stdoutParts.join(""), stderrParts.join(""));
               break;
             }
             finishedSteps.push({ step: step.step, verdict: "pass" });
+            writeStepCheckpoint(finishedSteps, stdoutParts.join(""), stderrParts.join(""));
           }
           return {
             stdout: stdoutParts.join(""),
@@ -7576,6 +7976,197 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ...(fact.evidenceReason === undefined ? {} : { evidenceReason: fact.evidenceReason }),
           }));
         },
+        // GH-657 DEC-02: compose the pre-slot admission facts from the existing
+        // head/tree git reads, the delivered lint change rules and surface map
+        // over local reads only, and the existing obligation proof facts and
+        // evidence vault reads. Every unavailable detail and bounded thrown
+        // error text passes through the diagnostics redactor before entering a
+        // fact; a thrown fact failure carries its failing fact kind.
+        readAdmission: async (changeRef): Promise<VerifyGatesAdmissionFacts> => {
+          const boundedErrorText = (error: unknown): string => {
+            const raw = error instanceof Error ? error.message : "a non-error value was thrown";
+            const redacted = diagnosticsRedact(raw);
+            return redacted.length > 200 ? `${redacted.slice(0, 197)}...` : redacted;
+          };
+          const redactedDetail = (text: string): string => {
+            const redacted = diagnosticsRedact(text);
+            return redacted.length > 240 ? `${redacted.slice(0, 237)}...` : redacted;
+          };
+          const tagFactFailure = (
+            error: unknown,
+            factKind: "head" | "paths" | "evidence",
+          ): Error => {
+            const message =
+              error instanceof Error ? error.message : "an admission fact read failed";
+            const base = error instanceof Error ? error : new Error(message);
+            try {
+              Object.assign(base, { factKind, admissionFact: factKind });
+              return base;
+            } catch {
+              const replacement = new Error(message) as Error & {
+                factKind?: string;
+                admissionFact?: string;
+              };
+              replacement.factKind = factKind;
+              replacement.admissionFact = factKind;
+              return replacement;
+            }
+          };
+          let factStage: "head" | "paths" | "evidence" = "head";
+          try {
+            let headSha: string | undefined;
+            try {
+              headSha = await commitRuntime.currentHead();
+            } catch {
+              headSha = undefined;
+            }
+            const treeDigest = candidateTreeDigestOf();
+            const head: VerifyGatesAdmissionFacts["head"] =
+              headSha === undefined || treeDigest === undefined
+                ? { status: "unresolved" }
+                : { status: "resolved", headSha, treeDigest };
+
+            factStage = "paths";
+            const stored = contractRead(changeRef);
+            const paths = await (async (): Promise<VerifyGatesAdmissionPathsFact> => {
+              if (!stored.ok) {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail(`the contract read is unavailable (${stored.code})`),
+                };
+              }
+              let lintRuntimeForChange: LintChangeRuntime;
+              try {
+                lintRuntimeForChange = await lintChangeRuntimeFor(changeRef, async () =>
+                  resolveLocalMilestoneExpectation(changeRef),
+                );
+              } catch (error) {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail(`the lint change read failed: ${boundedErrorText(error)}`),
+                };
+              }
+              let outcome: LintChangeOutcome;
+              try {
+                outcome = lintChange(lintRuntimeForChange, changeRef);
+              } catch (error) {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail(`the lint change run failed: ${boundedErrorText(error)}`),
+                };
+              }
+              if (outcome.report === undefined) {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail(
+                    `the contract, diff or surface map read refused (${outcome.ok ? "no-report" : outcome.code})`,
+                  ),
+                };
+              }
+              const report = outcome.report;
+              if (report.diff.status !== "read") {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail("the change diff is unavailable"),
+                };
+              }
+              if (report.map.status !== "read") {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail(report.map.detail ?? "the surface map is unavailable"),
+                };
+              }
+              return {
+                status: "read",
+                blocking: report.findings.map((finding) => ({
+                  code: finding.code,
+                  path: redactedDetail(finding.identifier ?? finding.field),
+                  detail: redactedDetail(finding.detail),
+                })),
+                warnings: report.warnings.map((warning) => ({
+                  kind: warning.kind,
+                  path: redactedDetail(warning.field),
+                  detail: redactedDetail(warning.detail),
+                })),
+              };
+            })();
+
+            factStage = "evidence";
+            const evidence = await (async (): Promise<VerifyGatesAdmissionEvidenceFact> => {
+              if (!stored.ok) {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail(`the contract read is unavailable (${stored.code})`),
+                };
+              }
+              let eventsResult: ReturnType<typeof readChangeEvents>;
+              try {
+                eventsResult = readChangeEvents(changeRef);
+              } catch (error) {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail(
+                    `the change events read failed: ${boundedErrorText(error)}`,
+                  ),
+                };
+              }
+              if (!eventsResult.ok) {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail(
+                    `the change events read is unavailable (${eventsResult.code})`,
+                  ),
+                };
+              }
+              let proofFacts: readonly ObligationProofFact[];
+              try {
+                proofFacts = await obligationProofFactsOf(
+                  changeRef,
+                  stored.document,
+                  eventsResult.events,
+                );
+              } catch (error) {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail(
+                    `the obligation proof facts read failed: ${boundedErrorText(error)}`,
+                  ),
+                };
+              }
+              const vaultFailure = proofFacts.find(
+                (fact) => fact.evidenceReadFailure !== undefined,
+              );
+              if (vaultFailure !== undefined) {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail(
+                    `the evidence vault read is unavailable (${vaultFailure.evidenceReadFailure ?? "read failed"})`,
+                  ),
+                };
+              }
+              return {
+                status: "read",
+                obligations: proofFacts.map((fact) => ({
+                  proofId: fact.id,
+                  criterion: fact.criterion,
+                  requiredForMerge: fact.requiredForMerge,
+                  status: fact.status,
+                  fresh: fact.fresh,
+                  staleReasons: fact.staleReasons.map(redactedDetail),
+                  ...(fact.evidence === undefined ? {} : { evidence: fact.evidence }),
+                  evidenceAvailable: fact.evidenceAvailable,
+                  ...(fact.evidenceReason === undefined
+                    ? {}
+                    : { evidenceReason: redactedDetail(fact.evidenceReason) }),
+                })),
+              };
+            })();
+
+            return { head, paths, evidence };
+          } catch (error) {
+            throw tagFactFailure(error, factStage);
+          }
+        },
       },
     });
 
@@ -7615,7 +8206,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * configuration taxonomy by type.
      */
     type MergeConfigurationRead =
-      | { readonly ok: true; readonly values: Readonly<Record<string, ConfigValue>> }
+      | {
+          readonly ok: true;
+          readonly values: Readonly<Record<string, ConfigValue>>;
+          readonly origins: ConfigNodeOrigins;
+        }
       | { readonly ok: false; readonly code: ConfigErrorCode; readonly detail?: string };
     let mergeConfigurationCache: MergeConfigurationRead | undefined;
     const mergeConfiguration = (): MergeConfigurationRead => {
@@ -7630,7 +8225,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         mergeConfigurationCache = { ok: false, code: resolved.error.code };
         return mergeConfigurationCache;
       }
-      mergeConfigurationCache = { ok: true, values: resolved.value.values };
+      mergeConfigurationCache = {
+        ok: true,
+        values: resolved.value.values,
+        origins: resolved.value.origins,
+      };
       return mergeConfigurationCache;
     };
 
@@ -7653,6 +8252,38 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return read.httpStatus === 401 || read.httpStatus === 403
           ? "provider.auth.rejected"
           : "provider.outage";
+      }
+      return "provider.outage";
+    };
+
+    /**
+     * The declared error kind for an archive failure code: a credential
+     * refusal carries the configuration kind so it classifies as
+     * `config.credential.missing`, while provider faults keep provider (GH-672).
+     */
+    const archiveFailureKindOf = (code: string): string =>
+      code === "config.credential.missing" ? "config" : "provider";
+
+    /**
+     * Map an archive discovery or archive-tag failure precisely (GH-672).
+     *
+     * Over-cap transport output and malformed payloads arrive without an HTTP
+     * status and stay the adapter-local `provider.payload.invalid` identity
+     * instead of collapsing to `provider.outage`. Credential and auth refusal
+     * identities remain unchanged (including a payload 401/403), and an
+     * explicit provider response fault or declared outage keeps
+     * `provider.outage`.
+     */
+    const archiveReadCodeOf = (read: {
+      readonly code: string;
+      readonly httpStatus?: number;
+    }): string => {
+      if (read.code === "config.credential.missing") return "config.credential.missing";
+      if (read.code === "provider.auth.rejected") return "provider.auth.rejected";
+      if (read.code === "provider.outage") return "provider.outage";
+      if (read.code === "provider.payload.invalid") {
+        if (read.httpStatus === 401 || read.httpStatus === 403) return "provider.auth.rejected";
+        return read.httpStatus === undefined ? "provider.payload.invalid" : "provider.outage";
       }
       return "provider.outage";
     };
@@ -7923,6 +8554,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       };
     };
 
+    // The last successful single-request detail read per entity id. The merge
+    // decision's pre-landing read is reused for the archive branch log so a
+    // branch without Step trailers never pays a second detail read (GH-546).
+    const requestDetailCache = new Map<string, DeliveryRequest>();
     const mergeRequestDetail = async (
       changeRef: string,
       entityId?: string,
@@ -7938,7 +8573,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // declared provider-outage default, never a request reason or the abort.
       if (entityId !== undefined && /^\d+$/u.test(entityId)) {
         const read = await client.readDeliveryRequest(Number(entityId));
-        if (read.ok) return { ok: true, request: read.value };
+        if (read.ok) {
+          requestDetailCache.set(entityId, read.value);
+          return { ok: true, request: read.value };
+        }
         const credential = mergeCredentialFacts(read);
         return {
           ok: false,
@@ -7976,6 +8614,373 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return { outcome: read.outcome, names: read.names };
     };
 
+    /* ------------------------- GH-546 archive seams ------------------------ */
+    const archiveGitConfig = (key: string): string | undefined => {
+      const result = processGitRunner("git", ["config", key], { cwd });
+      const value = result.stdout.trim();
+      return result.status === 0 && value.length > 0 ? value : undefined;
+    };
+    const readArchiveTaggerFromGit = (input: {
+      readonly mergedAt: string;
+    }): { readonly name: string; readonly email: string; readonly date: string } | undefined => {
+      const name = archiveGitConfig("user.name");
+      const email = archiveGitConfig("user.email");
+      if (name === undefined || email === undefined) return undefined;
+      return { name, email, date: input.mergedAt };
+    };
+    /**
+     * Scan `refs/tags/archive/` for names whose target differs from the landing
+     * target. A same-target tag is excluded so a rerun reuses its exact name
+     * (the adapter reports `already-present`); every differing target forces
+     * the next free `-2`/`-3` suffix (GH-546 DEC-03).
+     */
+    const readArchiveTagNamesFromGit = (input: {
+      readonly targetSha: string;
+    }): readonly string[] => {
+      const result = processGitRunner(
+        "git",
+        [
+          "for-each-ref",
+          "--format=%(refname)%00%(objectname)%00%(*objectname)",
+          "refs/tags/archive/",
+        ],
+        { cwd },
+      );
+      if (result.status !== 0) return [];
+      const names: string[] = [];
+      for (const line of result.stdout.split(/\r?\n/u)) {
+        if (line.length === 0) continue;
+        const [ref, objectSha = "", peeledSha = ""] = line.split("\0");
+        if (ref === undefined || !ref.startsWith("refs/tags/archive/")) continue;
+        const targetSha = peeledSha.length > 0 ? peeledSha : objectSha;
+        if (targetSha === input.targetSha) continue;
+        names.push(ref.slice("refs/tags/".length));
+      }
+      return names;
+    };
+    const resolveGitCommitSha = (ref: string): string | undefined => {
+      const result = processGitRunner("git", ["rev-parse", "--verify", `${ref}^{commit}`], { cwd });
+      const sha = result.stdout.trim();
+      return result.status === 0 && /^[0-9a-f]{40}$/u.test(sha) ? sha : undefined;
+    };
+    const resolveBaseShaFor = (
+      baseRef: string | undefined,
+      baseSha: string | undefined,
+      headSha: string,
+    ): string | undefined => {
+      if (baseSha !== undefined && resolveGitCommitSha(baseSha) !== undefined) return baseSha;
+      if (baseRef === undefined) return undefined;
+      const direct = resolveGitCommitSha(`refs/heads/${baseRef}`) ?? resolveGitCommitSha(baseRef);
+      if (direct !== undefined) return direct;
+      const mergedBase = processGitRunner("git", ["merge-base", baseRef, headSha], { cwd });
+      const sha = mergedBase.stdout.trim();
+      return mergedBase.status === 0 && /^[0-9a-f]{40}$/u.test(sha) ? sha : undefined;
+    };
+    const readArchiveBranchLog = (
+      baseSha: string | undefined,
+      headSha: string | undefined,
+    ):
+      | { readonly steps: readonly MessageLandingStep[]; readonly commitCount: number }
+      | undefined => {
+      if (baseSha === undefined || headSha === undefined) return undefined;
+      const result = processGitRunner(
+        "git",
+        ["log", "--reverse", "--format=%H%x1f%B%x1e", `${baseSha}..${headSha}`],
+        { cwd },
+      );
+      if (result.status !== 0) return undefined;
+      const records = result.stdout
+        .split("\x1e")
+        .map((record) => record.trim())
+        .filter((record) => record.length > 0);
+      const steps: MessageLandingStep[] = [];
+      for (const record of records) {
+        const separator = record.indexOf("\x1f");
+        if (separator < 0) continue;
+        const sha = record.slice(0, separator).trim();
+        if (!/^[0-9a-f]{40}$/u.test(sha)) continue;
+        const body = record.slice(separator + 1);
+        for (const match of body.matchAll(/^Step:\s*([A-Za-z0-9_.-]+)\s*$/gmu)) {
+          const stepId = match[1];
+          if (stepId !== undefined) steps.push({ stepId, sha });
+        }
+      }
+      return { steps, commitCount: records.length };
+    };
+    const scanBranchCommitsFromGit = async (input: {
+      readonly changeRef: string;
+      readonly branch: string;
+      readonly baseRef: string;
+      readonly headSha: string;
+    }): Promise<
+      | {
+          readonly ok: true;
+          readonly findings: readonly import("@delivery-os/core/contracts").CommitSafetyFinding[];
+        }
+      | { readonly ok: false; readonly code: string; readonly detail?: string }
+    > => {
+      const baseSha = resolveBaseShaFor(input.baseRef, undefined, input.headSha);
+      if (baseSha === undefined) return { ok: false, code: "commit.safety.scan-unavailable" };
+      const list = processGitRunner(
+        "git",
+        ["rev-list", "--reverse", `${baseSha}..${input.headSha}`],
+        { cwd },
+      );
+      if (list.status !== 0) return { ok: false, code: "commit.safety.scan-unavailable" };
+      const commits = list.stdout
+        .split(/\r?\n/u)
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0);
+      const patches: Array<{
+        readonly sha: string;
+        readonly paths: readonly string[];
+        readonly addedLines: readonly { readonly path: string; readonly text: string }[];
+      }> = [];
+      for (const sha of commits) {
+        const pathRead = processGitRunner(
+          "git",
+          ["diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha],
+          { cwd },
+        );
+        if (pathRead.status !== 0) {
+          return { ok: false, code: "commit.safety.scan-unavailable" };
+        }
+        const paths = pathRead.stdout
+          .split(/\r?\n/u)
+          .map((line) => line.trim())
+          .filter((line) => line.length > 0);
+        const show = processGitRunner(
+          "git",
+          ["show", "--format=", "--unified=0", "--no-color", sha],
+          { cwd },
+        );
+        if (show.status !== 0) {
+          return { ok: false, code: "commit.safety.scan-unavailable" };
+        }
+        const addedLines: Array<{ readonly path: string; readonly text: string }> = [];
+        let currentPath: string | undefined;
+        for (const line of show.stdout.split(/\r?\n/u)) {
+          if (line.startsWith("+++ b/")) {
+            currentPath = line.slice("+++ b/".length);
+            continue;
+          }
+          if (line.startsWith("+++ ")) {
+            currentPath = undefined;
+            continue;
+          }
+          if (line.startsWith("diff --git ")) {
+            currentPath = undefined;
+            continue;
+          }
+          if (line.startsWith("+") && !line.startsWith("+++") && currentPath !== undefined) {
+            addedLines.push({ path: currentPath, text: line.slice(1) });
+          }
+        }
+        patches.push({ sha, paths, addedLines });
+      }
+      const outcome = scanBranchCommitPatches(patches);
+      return outcome.ok
+        ? { ok: true, findings: outcome.findings }
+        : { ok: false, code: "commit.safety.scan-unavailable" };
+    };
+    const appendArchiveEventFor = (
+      changeRef: string,
+      input: {
+        readonly outcome: string;
+        readonly tagName?: string;
+        readonly targetSha?: string;
+        readonly layer?: string;
+        readonly findingClass?: string;
+        readonly path?: string;
+        readonly reason?: string;
+        readonly commitCount?: number;
+      },
+    ): { readonly ok: true } | { readonly ok: false; readonly code: string } => {
+      const payload: Record<string, unknown> = { outcome: input.outcome };
+      if (input.tagName !== undefined) payload.tagName = input.tagName;
+      if (input.targetSha !== undefined) payload.targetSha = input.targetSha;
+      if (input.layer !== undefined) payload.layer = input.layer;
+      if (input.findingClass !== undefined) payload.findingClass = input.findingClass;
+      if (input.path !== undefined) payload.path = input.path;
+      if (input.reason !== undefined) payload.reason = input.reason;
+      if (input.commitCount !== undefined) payload.commitCount = input.commitCount;
+      const appended = archiveCapsule.append({
+        changeRef,
+        writer: "archive",
+        kind: "archive.created",
+        eventKey: deriveCapsuleEventKey([
+          "archive.created",
+          changeRef,
+          input.outcome,
+          input.tagName,
+          input.targetSha,
+          input.reason,
+          input.findingClass,
+          input.path,
+          input.layer,
+        ]),
+        payload,
+        runId: `archive-${changeRef}`,
+      });
+      return appended.ok ? { ok: true } : { ok: false, code: appended.code };
+    };
+    const publishArchiveOwnerBlocker = async (input: {
+      readonly changeRef: string;
+      readonly text: string;
+      readonly findingClass?: string;
+      readonly path?: string;
+    }): Promise<
+      | { readonly ok: true; readonly itemRef?: string }
+      | { readonly ok: false; readonly code: string }
+    > => {
+      const read = changeArm.read(input.changeRef);
+      if (!read.ok) return { ok: false, code: read.code };
+      const itemRef = highestRef(read.document) + 1;
+      const idempotencyKey = deriveChangeIdempotencyKey([
+        "archive",
+        input.changeRef,
+        input.findingClass ?? "",
+        input.path ?? "",
+        input.text,
+      ]);
+      const message = buildMessageContext({
+        change: { ref: input.changeRef, title: input.changeRef, changeType: "feat" },
+        operation: {
+          kind: "blockers.published",
+          actor: "pm",
+          domain: "change",
+          command: `archive merge ${input.changeRef}`,
+          at: nowIso(),
+        },
+        payload: blockersPublishedPayload({
+          items: [{ ref: String(itemRef), question: input.text }],
+        }),
+        references: { changeRef: input.changeRef },
+        meta: messageMeta(),
+      });
+      const outcome = await changeArm.apply({
+        changeRef: input.changeRef,
+        role: "pm",
+        idempotencyKey,
+        generatedBy: "archive merge@0.1.0",
+        mutate: (current) => ({
+          ...addOpenItem({ ...current, generatedBy: "archive merge@0.1.0" }, "questions", {
+            ref: itemRef,
+            text: input.text,
+            owner: "owner",
+            askedAt: nowIso(),
+          }),
+          receipt: { key: idempotencyKey, outcome: "applied" as const },
+        }),
+        message,
+      });
+      return outcome.ok
+        ? { ok: true, itemRef: String(itemRef) }
+        : { ok: false, code: outcome.code };
+    };
+    const archiveDiscoveryAll = async (
+      since: string,
+    ): Promise<
+      | { readonly ok: true; readonly items: readonly LandedRequest[]; readonly truncated: boolean }
+      | { readonly ok: false; readonly code: string }
+    > => {
+      let items: LandedRequest[] = [];
+      let page = 1;
+      let truncated = false;
+      for (let index = 0; index < ARCHIVE_BACKFILL_MAX_PAGES; index += 1) {
+        const read = await client.listLandedRequestsSince({
+          since,
+          page,
+          perPage: ARCHIVE_BACKFILL_PAGE_SIZE,
+        });
+        if (!read.ok) return { ok: false, code: archiveReadCodeOf(read) };
+        items = [...items, ...read.value.items];
+        truncated = read.value.truncated;
+        if (read.value.nextPage === undefined) break;
+        page = read.value.nextPage;
+      }
+      return { ok: true, items, truncated };
+    };
+    const resolveArchiveSince = (raw: string): string | undefined => {
+      if (/^\d{4}-\d{2}-\d{2}$/u.test(raw)) {
+        const parsed = Date.parse(`${raw}T00:00:00.000Z`);
+        return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString();
+      }
+      const resolved = processGitRunner("git", ["show", "-s", "--format=%cI", raw], { cwd });
+      if (resolved.status !== 0) return undefined;
+      const parsed = Date.parse(resolved.stdout.trim());
+      return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString();
+    };
+    const archiveLandingFactsOfLanded = (
+      changeRef: string,
+      item: LandedRequest,
+    ):
+      | {
+          readonly ok: true;
+          readonly tagName: string;
+          readonly landing: import("@delivery-os/core").ArchiveLandingFacts;
+        }
+      | { readonly ok: false; readonly reason: string } => {
+      const headSha = item.mergedHeadSha;
+      if (headSha === undefined || resolveGitCommitSha(headSha) === undefined) {
+        return { ok: false, reason: "unresolved-head" };
+      }
+      const mergedAt = item.mergedAt;
+      if (Number.isNaN(Date.parse(mergedAt))) return { ok: false, reason: "invalid-merged-at" };
+      const tagName = deriveArchiveTagName({
+        changeRef,
+        mergedAt,
+        existingTagNames: readArchiveTagNamesFromGit({ targetSha: headSha }),
+      });
+      if (tagName === undefined) return { ok: false, reason: "invalid-change-ref" };
+      const baseSha = resolveBaseShaFor(item.baseRef, item.baseSha, headSha);
+      if (baseSha === undefined) return { ok: false, reason: "unresolved-base" };
+      const log = readArchiveBranchLog(baseSha, headSha);
+      if (log === undefined) return { ok: false, reason: "unresolved-branch-log" };
+      const steps =
+        log.steps.length > 0 ? log.steps : ([{ stepId: "archive", sha: headSha }] as const);
+      const changeFolder = readChangeFolder(changeRef) ?? `doc/changes/unknown/${changeRef}`;
+      return {
+        ok: true,
+        tagName,
+        landing: {
+          changeRef,
+          title: item.title ?? changeRef,
+          branch: item.sourceBranch ?? "unknown",
+          mergedHeadSha: headSha,
+          baseSha,
+          squashSha: item.mergeCommitSha ?? headSha,
+          requestUrl: item.requestUrl ?? "unknown",
+          mergedAt,
+          changeFolder,
+          steps,
+          commitCount: item.commitCount ?? log.commitCount,
+          ...(item.requestId !== undefined && /^\d+$/u.test(item.requestId)
+            ? { requestNumber: Number(item.requestId) }
+            : {}),
+        },
+      };
+    };
+    const archiveOutcomeRecordOf = (input: {
+      readonly outcome: string;
+      readonly tagName?: string;
+      readonly targetSha?: string;
+      readonly reason?: string;
+      readonly layer?: string;
+    }): {
+      readonly outcome: string;
+      readonly tagName?: string;
+      readonly targetSha?: string;
+      readonly reason?: string;
+      readonly layer?: string;
+    } => ({
+      outcome: input.outcome,
+      ...(input.tagName === undefined ? {} : { tagName: input.tagName }),
+      ...(input.targetSha === undefined ? {} : { targetSha: input.targetSha }),
+      ...(input.reason === undefined ? {} : { reason: input.reason }),
+      ...(input.layer === undefined ? {} : { layer: input.layer }),
+    });
+
     /**
      * The one composed landing mechanism (GH-349 AC-F1-1, API-1).
      *
@@ -7988,9 +8993,84 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * unverified landing (the write may have fired) rather than as a clean
      * pre-mutation abort, and never as merged.
      */
-    const mergeLanding = async (input: MergeDeliveryRequestInput) => {
+    const mergeLandingFor = async (
+      changeRef: string | undefined,
+      input: MergeDeliveryRequestInput,
+    ) => {
       const landed = await client.mergeDeliveryRequest(input);
       if (landed.ok) {
+        let landing: import("@delivery-os/core").ArchiveLandingFacts | undefined;
+        if (changeRef !== undefined) {
+          const entityKey = String(input.deliveryRequest.entityId);
+          const cachedDetail = requestDetailCache.get(entityKey);
+          // The merge decision's pre-landing detail already carries the branch
+          // and base, so the branch log can be computed before any post-landing
+          // read. A branch with no Step trailers builds no landing fact set and
+          // therefore pays no second detail read; one with steps re-reads the
+          // merged request for its mergedAt (GH-546).
+          let observedDetail = cachedDetail;
+          if (observedDetail === undefined) {
+            const detailRead = await client.readDeliveryRequest(
+              Number(input.deliveryRequest.entityId),
+            );
+            observedDetail = detailRead.ok ? detailRead.value : undefined;
+          }
+          const preHeadSha = observedDetail?.headSha ?? observedDetail?.sourceHeadSha;
+          const preBranch = observedDetail?.sourceRef;
+          if (preHeadSha !== undefined && preBranch !== undefined) {
+            const preBaseSha = resolveBaseShaFor(
+              observedDetail?.targetRef,
+              observedDetail?.baseSha,
+              preHeadSha,
+            );
+            const preLog = readArchiveBranchLog(preBaseSha, preHeadSha);
+            if (preLog !== undefined && preLog.steps.length > 0) {
+              let detail = observedDetail;
+              if (cachedDetail !== undefined) {
+                const detailRead = await client.readDeliveryRequest(
+                  Number(input.deliveryRequest.entityId),
+                );
+                if (detailRead.ok) detail = detailRead.value;
+              }
+              const mergedAt = detail?.mergedAt ?? nowIso();
+              const headSha = detail?.headSha ?? detail?.sourceHeadSha ?? preHeadSha;
+              const branch = detail?.sourceRef ?? preBranch;
+              const title = detail?.title;
+              const requestUrl = detail?.requestUrl;
+              const squashSha = detail?.mergeCommitSha ?? landed.value.mergeCommitSha;
+              if (
+                headSha !== undefined &&
+                branch !== undefined &&
+                title !== undefined &&
+                requestUrl !== undefined &&
+                squashSha !== undefined &&
+                !Number.isNaN(Date.parse(mergedAt))
+              ) {
+                const baseSha = resolveBaseShaFor(detail?.targetRef, detail?.baseSha, headSha);
+                const log = readArchiveBranchLog(baseSha, headSha);
+                if (baseSha !== undefined && log !== undefined && log.steps.length > 0) {
+                  const changeFolder =
+                    readChangeFolder(changeRef) ?? `doc/changes/unknown/${changeRef}`;
+                  const entityId = detail?.identity.entityId ?? input.deliveryRequest.entityId;
+                  landing = {
+                    changeRef,
+                    title,
+                    branch,
+                    mergedHeadSha: headSha,
+                    baseSha,
+                    squashSha,
+                    requestUrl,
+                    mergedAt,
+                    changeFolder,
+                    steps: log.steps,
+                    commitCount: log.commitCount,
+                    ...(/^\d+$/u.test(entityId) ? { requestNumber: Number(entityId) } : {}),
+                  };
+                }
+              }
+            }
+          }
+        }
         return {
           ok: true as const,
           // The adapter's own read-back observed the request merged.
@@ -7998,6 +9078,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           ...(landed.value.mergeCommitSha === undefined
             ? {}
             : { mergeCommitSha: landed.value.mergeCommitSha }),
+          ...(landing === undefined ? {} : { landing }),
         };
       }
       const credential = mergeCredentialFacts(landed);
@@ -8026,7 +9107,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           return {
             ok: false as const,
             code: "provider.outage",
-            httpStatus: status,
+            ...(status === undefined ? {} : { httpStatus: status }),
             ...(credential === undefined ? {} : { credential }),
           };
         }
@@ -8041,6 +9122,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         ...(credential === undefined ? {} : { credential }),
       };
     };
+
+    const mergeLanding = (input: MergeDeliveryRequestInput) => mergeLandingFor(undefined, input);
 
     // The merge git seam is built once so the resolution's bounded record read
     // and the transaction's mutation seam share the one injected child runner.
@@ -8087,6 +9170,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return mergeOwnerPrincipalOf();
       },
       baseRef: mergeBaseRef,
+      archiveLayer: () => {
+        const configuration = mergeConfiguration();
+        if (!configuration.ok) return undefined;
+        return configuration.origins["archive.enabled"]?.layer;
+      },
+      appendArchiveEvent: (input) => appendArchiveEventFor(input.changeRef, input),
+      publishOwnerBlocker: (input) => publishArchiveOwnerBlocker(input),
+      scanBranchCommits: (input) => scanBranchCommitsFromGit(input),
+      archiveTag: (input) => client.archiveTag(input),
+      readArchiveTagNames: (input) => readArchiveTagNamesFromGit(input),
+      readArchiveTagger: (input) => readArchiveTaggerFromGit(input),
       nowIso,
       nowMs,
       newFenceToken,
@@ -8123,6 +9217,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       createPorts: (changeRef: string) => ({
         ...mergeRuntimeBase.createPorts(changeRef),
+        land: (input: MergeDeliveryRequestInput) => mergeLandingFor(changeRef, input),
         readOpenRequests: mergeOpenRequests,
         readMergedRequest: mergeMergedRequest,
         readChangeRecordAtHead: (headSha: string) => mergeRecordAtHead(headSha, changeRef),
@@ -8232,6 +9327,205 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       spendRowEffect: true,
     });
 
+    /* ------------------------- GH-546 archive family ---------------------- */
+    const archiveRetryImpl = async (changeRef: string) => {
+      const discovered = await archiveDiscoveryAll("1970-01-01T00:00:00.000Z");
+      if (!discovered.ok) {
+        return {
+          ok: false as const,
+          kind: archiveFailureKindOf(discovered.code),
+          code: discovered.code,
+          summary: "archive retry discovery failed",
+        };
+      }
+      const item = discovered.items.find(
+        (candidate) =>
+          candidate.changeRef === changeRef || candidate.sourceBranch?.split("/")[1] === changeRef,
+      );
+      if (item === undefined) {
+        return {
+          ok: false as const,
+          kind: "input",
+          code: "input.value.rejected",
+          summary: `archive retry found no landed request for ${changeRef}`,
+        };
+      }
+      const facts = archiveLandingFactsOfLanded(changeRef, item);
+      if (!facts.ok) {
+        return {
+          ok: false as const,
+          kind: "input",
+          code: "input.value.rejected",
+          summary: `archive retry cannot resolve landing facts (${facts.reason})`,
+        };
+      }
+      const tagger = readArchiveTaggerFromGit({ mergedAt: facts.landing.mergedAt });
+      if (tagger === undefined) {
+        return {
+          ok: false as const,
+          kind: "input",
+          code: "input.value.rejected",
+          summary: "archive retry found no git tagger identity",
+        };
+      }
+      const rendered = renderArchiveTagMessage({
+        tagName: facts.tagName,
+        landing: facts.landing,
+      });
+      if (!rendered.ok) {
+        return {
+          ok: false as const,
+          kind: "archive",
+          code: rendered.code,
+          summary: rendered.summary,
+        };
+      }
+      const tagged = await client.archiveTag({
+        tagName: facts.tagName,
+        targetSha: facts.landing.mergedHeadSha,
+        message: rendered.message,
+        tagger: archiveTaggerAt(tagger, facts.landing.mergedAt),
+      });
+      if (!tagged.ok) {
+        const code = archiveReadCodeOf(tagged);
+        return {
+          ok: false as const,
+          kind: archiveFailureKindOf(code),
+          code,
+          summary: "archive retry tag create or read-back failed",
+        };
+      }
+      const outcome = tagged.value.outcome === "conflict" ? "refused" : tagged.value.outcome;
+      const archive = archiveOutcomeRecordOf({
+        outcome,
+        tagName: tagged.value.tagName ?? facts.tagName,
+        targetSha: tagged.value.targetSha ?? facts.landing.mergedHeadSha,
+        ...(outcome === "refused" ? { reason: "tag-conflict" } : {}),
+      });
+      return {
+        ok: true as const,
+        data: {
+          changeRef,
+          outcome,
+          ...(archive.tagName === undefined ? {} : { tagName: archive.tagName }),
+          ...(archive.targetSha === undefined ? {} : { targetSha: archive.targetSha }),
+          ...(archive.reason === undefined ? {} : { reason: archive.reason }),
+          archive,
+        },
+      };
+    };
+    const archiveBackfillImpl = async (input: {
+      readonly since: string;
+      readonly apply: boolean;
+    }) => {
+      const since = resolveArchiveSince(input.since);
+      if (since === undefined) {
+        return {
+          ok: false as const,
+          kind: "input",
+          code: "input.value.rejected",
+          summary: "archive backfill --since must be a UTC date or a commit ref",
+        };
+      }
+      const discovered = await archiveDiscoveryAll(since);
+      if (!discovered.ok) {
+        return {
+          ok: false as const,
+          kind: archiveFailureKindOf(discovered.code),
+          code: discovered.code,
+          summary: "archive backfill discovery failed",
+        };
+      }
+      const entries: Array<import("./commands/archive.js").ArchiveRecoveryEntry> = [];
+      for (const item of discovered.items) {
+        const changeRef = item.changeRef;
+        if (changeRef === undefined) {
+          entries.push({ outcome: "skipped", reason: "unparseable-ref" });
+          continue;
+        }
+        if (Date.parse(item.mergedAt) < Date.parse(since)) {
+          entries.push({ changeRef, outcome: "skipped", reason: "before-since" });
+          continue;
+        }
+        const facts = archiveLandingFactsOfLanded(changeRef, item);
+        if (!facts.ok) {
+          entries.push({ changeRef, outcome: "skipped", reason: facts.reason });
+          continue;
+        }
+        const tagger = readArchiveTaggerFromGit({ mergedAt: facts.landing.mergedAt });
+        if (tagger === undefined) {
+          entries.push({
+            changeRef,
+            tagName: facts.tagName,
+            targetSha: facts.landing.mergedHeadSha,
+            outcome: "skipped",
+            reason: "tagger-unavailable",
+          });
+          continue;
+        }
+        const rendered = renderArchiveTagMessage({
+          tagName: facts.tagName,
+          landing: facts.landing,
+        });
+        if (!rendered.ok) {
+          entries.push({
+            changeRef,
+            tagName: facts.tagName,
+            targetSha: facts.landing.mergedHeadSha,
+            outcome: "skipped",
+            reason: `message-invalid:${rendered.code}`,
+          });
+          continue;
+        }
+        if (!input.apply) {
+          entries.push({
+            changeRef,
+            tagName: facts.tagName,
+            targetSha: facts.landing.mergedHeadSha,
+            outcome: "planned",
+          });
+          continue;
+        }
+        const tagged = await client.archiveTag({
+          tagName: facts.tagName,
+          targetSha: facts.landing.mergedHeadSha,
+          message: rendered.message,
+          tagger: archiveTaggerAt(tagger, facts.landing.mergedAt),
+        });
+        if (!tagged.ok) {
+          entries.push({
+            changeRef,
+            tagName: facts.tagName,
+            targetSha: facts.landing.mergedHeadSha,
+            outcome: "refused",
+            reason: `tag-failed:${archiveReadCodeOf(tagged)}`,
+          });
+          continue;
+        }
+        const outcome = tagged.value.outcome === "conflict" ? "refused" : tagged.value.outcome;
+        entries.push({
+          changeRef,
+          tagName: tagged.value.tagName ?? facts.tagName,
+          targetSha: tagged.value.targetSha ?? facts.landing.mergedHeadSha,
+          outcome,
+          ...(outcome === "refused" ? { reason: "tag-conflict" } : {}),
+        });
+      }
+      return {
+        ok: true as const,
+        data: {
+          since,
+          apply: input.apply,
+          truncated: discovered.truncated,
+          entries,
+        },
+      };
+    };
+    const archiveRuntime: ArchiveCommandRuntime = {
+      retry: archiveRetryImpl,
+      backfill: archiveBackfillImpl,
+    };
+
     /**
      * The declared milestone (GH-349 F-4): the change's pm-notes `milestone`,
      * read once per invocation from the same committed document the lint and
@@ -8258,12 +9552,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      */
     const closeout = {
       ...closeoutBase,
+      readReviewSeats: (changeRef: string) => reviewSeatReaderFor(changeRef),
       // The lane-log sweep (review F-2/F-8, Decision 3): the shared production
       // closure, bound to this state root and the git seam's POST-sweep
       // cleanliness observation.
       sweepLaneLogs: createLaneLogSweep({
         stateDirectory,
         isWorktreeClean: (input) => gitBranches.isWorktreeClean(input),
+      }),
+      preserveLaneFiles: createLaneFilePreservation({
+        stateDirectory,
+        git: gitBranches,
       }),
       planFacts: async (workItemRef: string) => {
         const facts = await closeoutBase.planFacts(workItemRef);
@@ -12890,6 +14189,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return parsed.ok ? parsed.facts.values : undefined;
     };
     const changeCapsule = createCapsuleProducerPort({ changesDirectory, nowIso });
+    // Point the post-landing archive event at the primary checkout's change
+    // folder when the merge ran inside a linked worktree: the lane worktree is
+    // discarded by closeout and must stay clean for its removal.
+    const archiveCapsule = isLinkedWorktree
+      ? createCapsuleProducerPort({
+          changesDirectory: `${primaryCheckoutRoot}/doc/changes`,
+          nowIso,
+        })
+      : changeCapsule;
     // F-2: the capsule rollback point. A refused commit restores these exact
     // bytes, so no event survives that a retry would replay.
     const snapshotCapsule = (
@@ -13310,6 +14618,30 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         ? { ok: false, reason: "parse" }
         : { ok: false, reason: "duplicate-key", field: duplicate };
     };
+    const listReviewArtifactsForSeats = (changeRef: string): CapsuleReviewArtifactsReadResult => {
+      const located = changeStore.resolve(changeRef);
+      if (!located.ok) return { ok: false, code: located.code, detail: located.detail };
+      const directory = `${located.folder}/code-review`;
+      if (!existsSync(directory)) return { ok: true, artifacts: [] };
+      const artifacts: CapsuleReviewArtifact[] = [];
+      for (const name of readdirSync(directory).sort()) {
+        if (!/^review-iter-.*\.yaml$/u.test(name)) continue;
+        try {
+          artifacts.push({
+            name,
+            text: readFileSync(`${directory}/${name}`, "utf8"),
+            readable: true,
+          });
+        } catch {
+          artifacts.push({ name, text: "", readable: false });
+        }
+      }
+      return { ok: true, artifacts };
+    };
+    reviewSeatReaderFor = createProductionReviewSeatReader({
+      listReviewArtifacts: listReviewArtifactsForSeats,
+      parseYaml: (text) => contractYamlParse(text),
+    });
     const readContractEvents = (
       folder: string,
     ): readonly import("@delivery-os/core/contracts").CapsuleEvent[] => {
@@ -13940,6 +15272,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       readonly evidenceAvailable: boolean;
       readonly evidenceStatus: ObligationEvidenceBodyState;
       readonly evidenceReason?: string;
+      readonly evidenceReadFailure?: string;
       readonly fresh: boolean;
       readonly staleReasons: readonly string[];
       readonly waiver?: ObligationWaiverFact;
@@ -14069,9 +15402,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         let evidenceAvailable = false;
         let evidenceStatus: ObligationEvidenceBodyState = "unrecorded";
         let evidenceReason: string | undefined;
+        let evidenceReadFailure: string | undefined;
         if (status === "WAIVED") {
           evidenceReason = "a waiver event carries no test-execution evidence body";
         } else if (evidence !== undefined) {
+          // GH-657 PH-04 (RFIND-08): a thrown vault read propagates unchanged
+          // from the shared proof-fact reader. The admission seam catches it as
+          // an evidence unavailable fact, while post-run readExecutionEvidence
+          // and dod/brief keep their unavailable verify.gates.unavailable
+          // classification instead of reporting missing evidence.
           const show = obligationEvidenceVault.show({ context: readContext, ref: evidence });
           if (show.ok) {
             if (show.availability === "available") {
@@ -14092,6 +15431,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               evidenceReason = `the evidence body is ${show.availability}`;
             }
           } else {
+            if (show.code !== "change.ref.unresolved") {
+              evidenceReadFailure = `${show.code}: ${show.detail}`;
+            }
             evidenceStatus = "missing";
             evidenceReason = `the evidence body is missing or absent: ${show.detail}`;
           }
@@ -14173,6 +15515,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           evidenceAvailable,
           evidenceStatus,
           ...(evidenceReason === undefined ? {} : { evidenceReason }),
+          ...(evidenceReadFailure === undefined ? {} : { evidenceReadFailure }),
           fresh: status === "WAIVED" ? true : payload !== undefined && staleReasons.length === 0,
           staleReasons,
           ...(waiver === undefined ? {} : { waiver }),
@@ -14186,8 +15529,24 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       document: ContractDocument,
       events: readonly CapsuleEvent[],
     ) => {
-      void changeRef;
-      const proofFacts = await obligationProofFactsOf(changeRef, document, events);
+      let proofFacts: readonly ObligationProofFact[];
+      try {
+        proofFacts = await obligationProofFactsOf(changeRef, document, events);
+      } catch (error) {
+        // GH-657 PH-04 (RFIND-08): dod/brief preserve the unavailable read
+        // refusal classification for a thrown evidence-vault read instead of
+        // reporting missing evidence or verify.gates.failed.
+        const raw = error instanceof Error ? error.message : "a non-error value was thrown";
+        const redacted = diagnosticsRedact(raw).replace(/\bmissing\b/giu, "unavailable");
+        const bounded = redacted.length > 200 ? `${redacted.slice(0, 197)}...` : redacted;
+        const message = `the evidence vault read is unavailable: ${bounded}`;
+        const failure = Object.assign(new Error(message), {
+          kind: "verify",
+          code: "verify.gates.unavailable",
+          summary: message,
+        });
+        throw failure;
+      }
       const observation = workflowCriteriaProvedOf({
         document,
         nowMs: nowMs(),
@@ -14342,6 +15701,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       state: (ref) => foldedStateOf(ref),
       ownerAddOns: (ref) => ownerAddOnReportOf(ref),
+      readReviewSeats: (changeRef: string) => reviewSeatReaderFor(changeRef),
       // GH-436 DEC-17, AC-32: the brief reports the fetch rate per role and
       // phase and the served-read amplification from the host-local store. Both
       // are reported signals against their targets, never a gate; a missing or
@@ -15445,6 +16805,161 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const parsed = contractYamlParse(text);
         return parsed.ok ? { ok: true as const, value: parsed.value } : { ok: false as const };
       },
+      // GH-599: the reviewer-seat resolution seam for `review round-start`.
+      // Pure local resolution over the current provider configuration and the
+      // delivered recorded-unavailability probe: no live quota fetch, watch
+      // transport call, credential read or state write.
+      resolveReviewerSeat: (input) => {
+        const acquired = acquireProjectConfiguration(gitRootForConfig());
+        if (!acquired.ok) {
+          return {
+            ok: false as const,
+            code: "provider.profile.invalid",
+            summary: `provider configuration rejected (${acquired.error.code})`,
+          };
+        }
+        const resolved = resolveConfig({ sources: acquired.sources });
+        if (!resolved.ok) {
+          return {
+            ok: false as const,
+            code: "provider.profile.invalid",
+            summary: `provider configuration rejected (${resolved.error.code})`,
+          };
+        }
+        const providerParsed = parseAndValidateProviderConfiguration(resolved.value.values);
+        if (!providerParsed.ok) {
+          return {
+            ok: false as const,
+            code: "provider.profile.invalid",
+            summary: providerParsed.error.detail,
+          };
+        }
+        const profileParsed = parseAndValidateProfileConfiguration(
+          resolved.value.values,
+          providerParsed.config,
+        );
+        if (!profileParsed.ok) {
+          return {
+            ok: false as const,
+            code:
+              profileParsed.error.code === "provider.profile.absent"
+                ? "provider.profile.absent"
+                : "provider.profile.invalid",
+            summary: profileParsed.error.detail,
+          };
+        }
+        const zoneFactsFor = productionZoneFactsFor();
+        const currentMs = nowMs();
+        const knownZone = unknownProviderPeakZone(
+          providerParsed.config.entries,
+          Object.keys(providerParsed.config.entries),
+          zoneFactsFor,
+          profileParsed.config.profiles,
+        );
+        if (knownZone !== undefined) {
+          return {
+            ok: false as const,
+            code: "provider.profile.invalid",
+            summary: `peak zone ${knownZone} cannot be resolved by this composition`,
+          };
+        }
+        const probe = createResolvedProviderProbe(
+          providerParsed.config.entries,
+          currentMs,
+          zoneFactsFor,
+          {
+            store,
+            ...(profileParsed.config.watch === undefined
+              ? {}
+              : { watch: profileParsed.config.watch }),
+          },
+        );
+        const selection = selectProfile(
+          {
+            profiles: profileParsed.config,
+            probe,
+            nowMs: currentMs,
+            zoneFacts: zoneFactsFor,
+            agent: "reviewer",
+          },
+          { reviewerSeat: { role: input.role } },
+        );
+        if (!selection.ok) {
+          return { ok: false as const, code: selection.code, summary: selection.summary };
+        }
+        const resolution = selection.decision.reviewerSeatResolution;
+        if (resolution === undefined) {
+          return {
+            ok: false as const,
+            code: "provider.profile.unavailable",
+            summary: "no reviewer seat was resolved",
+          };
+        }
+        const selectedProfile = profileParsed.config.profiles[selection.decision.profile];
+        if (selectedProfile === undefined) {
+          return {
+            ok: false as const,
+            code: "provider.profile.invalid",
+            summary: `selected profile ${selection.decision.profile} is not declared`,
+          };
+        }
+        const binding = resolveBinding(
+          {
+            seats: selectedProfile.seats,
+            agentOverrides: selectedProfile.agentOverrides,
+          },
+          selection.decision,
+          "reviewer",
+        );
+        if (binding.outcome !== "binding") {
+          return {
+            ok: false as const,
+            code: "provider.profile.invalid",
+            summary: `the reviewer seat did not bind in profile ${selection.decision.profile}`,
+          };
+        }
+        return {
+          ok: true as const,
+          resolution: binding.binding.reviewerSeatResolution ?? resolution,
+          resolvedModel: binding.binding.resolvedModel,
+        };
+      },
+      writeTextFile: (path, text) => {
+        try {
+          mkdirSync(dirname(path), { recursive: true });
+          writeFileSync(path, text, "utf8");
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      removeTextFile: (path) => {
+        try {
+          rmSync(path, { force: true });
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      // GH-599: record one classified role-launch refusal as an active provider
+      // park through the delivered state fence and persistProviderResolution.
+      recordProviderPark: (park) => {
+        const persisted = persistProviderResolution({
+          store,
+          fenceToken: newFenceToken(),
+          nowMs: nowMs(),
+          parks: [park],
+          announcements: [],
+        });
+        if (!persisted.ok) {
+          return {
+            ok: false as const,
+            code: persisted.error.code,
+            detail: `the provider park ${park.name} could not be recorded (${persisted.error.code})`,
+          };
+        }
+        return { ok: true as const, recorded: persisted.value.appendedParks, park };
+      },
       watchlist: async (_ref, document) => watchlistReportOf(document),
       nowIso,
       runId: "review-write",
@@ -15798,6 +17313,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // GH-542 API-4: the doctor family is composed unconditionally over the
       // delivered adapters so the production binary registers `doctor` and its
       // state check reports the shared service and shard verdict read-only.
+      archive: archiveRuntime,
       doctor: {
         store,
         credentials,

@@ -9,6 +9,7 @@ import {
   PARK_EVIDENCE_FIELDS,
   type ParkCause,
   PROVIDER_PARK_SCHEMA_ID,
+  PROVIDER_QUOTA_DEFAULTS,
   type ProviderAnnouncementEvidence,
   type ProviderAnnouncementRecord,
   type ProviderConditionKind,
@@ -105,6 +106,50 @@ export const createParkRecord = (input: ParkInput): ProviderParkRecord => ({
     conditionKinds: uniqueKinds(input.conditions),
   }),
 });
+
+/** The closed role-launch refusal classes (GH-599 AC-05, DEC-03). */
+export type LaunchFailureClass = "quota" | "availability";
+
+/** One reported role-launch refusal to classify (GH-599 AC-05, DEC-03). */
+export type LaunchRefusalInput = {
+  readonly providerName: string;
+  readonly failureClass: LaunchFailureClass;
+  readonly waitSeconds?: number;
+  readonly nowMs: number;
+};
+
+/**
+ * Classify a reported role-launch refusal into one active provider park over
+ * the existing closed cause set and the bounded PARK_EVIDENCE_FIELDS evidence
+ * (GH-599 AC-05, DEC-03). Pure: no clock, I/O, or live provider call.
+ */
+export const classifyLaunchRefusal = (input: LaunchRefusalInput): ProviderParkRecord => {
+  const condition: ProviderConditionKind =
+    input.failureClass === "quota" ? "quota-exhausted" : "provider-outage";
+  const cause: ParkCause = condition;
+  const defaultWaitSeconds =
+    input.failureClass === "quota"
+      ? PROVIDER_QUOTA_DEFAULTS.capParkTtlSeconds
+      : PROVIDER_QUOTA_DEFAULTS.outageParkTtlSeconds;
+  const waitSeconds =
+    input.waitSeconds !== undefined && Number.isFinite(input.waitSeconds) && input.waitSeconds > 0
+      ? Math.floor(input.waitSeconds)
+      : defaultWaitSeconds;
+  return createParkRecord({
+    subjectKind: "provider",
+    subjectName: input.providerName,
+    cause,
+    conditions: [condition],
+    createdAtMs: input.nowMs,
+    expiresAtMs: input.nowMs + waitSeconds * 1000,
+    evidence: {
+      providerName: input.providerName,
+      conditionKinds: [condition],
+      waitSeconds,
+      failureClass: input.failureClass,
+    },
+  });
+};
 
 /** Construct one `cleared` park record from an active record. */
 export const clearParkRecord = (

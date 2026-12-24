@@ -7,8 +7,8 @@
  * pins is declared here exactly once and consumed everywhere else.
  */
 
-/** The machine schema identifier of one capsule event line (EVT-1, DM-1). */
-export const CAPSULE_SCHEMA_ID = "delivery.capsule.event.v4" as const;
+/** The machine schema identifier of one capsule event line (EVT-1, DM-1; GH-546 advances to v5). */
+export const CAPSULE_SCHEMA_ID = "delivery.capsule.event.v5" as const;
 
 /**
  * The first delivered v1 envelope identifier, still readable by the v3 reader
@@ -23,16 +23,23 @@ export const CAPSULE_LEGACY_SCHEMA_ID = "delivery.capsule.event.v1" as const;
 export const CAPSULE_V2_SCHEMA_ID = "delivery.capsule.event.v2" as const;
 
 /**
- * The delivered v3 envelope identifier, still readable by the v4 reader
+ * The delivered v3 envelope identifier, still readable by the v5 reader
  * (EVT-CAPSULE-V4: a v3 capsule is never rewritten and no content is dropped).
  */
 export const CAPSULE_V3_SCHEMA_ID = "delivery.capsule.event.v3" as const;
 
-/** The envelope identifiers the v4 reader accepts (EVT-CAPSULE-V4). */
+/**
+ * The delivered v4 envelope identifier, still readable by the v5 reader
+ * (GH-546: a v4 capsule is never rewritten and no content is dropped).
+ */
+export const CAPSULE_V4_SCHEMA_ID = "delivery.capsule.event.v4" as const;
+
+/** The envelope identifiers the v5 reader accepts (EVT-CAPSULE-V4; GH-546). */
 export const CAPSULE_ACCEPTED_SCHEMA_IDS = [
   CAPSULE_LEGACY_SCHEMA_ID,
   CAPSULE_V2_SCHEMA_ID,
   CAPSULE_V3_SCHEMA_ID,
+  CAPSULE_V4_SCHEMA_ID,
   CAPSULE_SCHEMA_ID,
 ] as const;
 
@@ -58,7 +65,7 @@ export const CAPSULE_ENVELOPE_KEYS = [
   "payload",
 ] as const;
 
-/** The closed sixteen-kind event vocabulary (Appendix C, DEC-11, DEC-12, GH-438). */
+/** The closed seventeen-kind event vocabulary (Appendix C, DEC-11, DEC-12, GH-438, GH-546). */
 export const CAPSULE_EVENT_KINDS = [
   "capsule.opened",
   "phase.transition",
@@ -79,9 +86,11 @@ export const CAPSULE_EVENT_KINDS = [
   "review.finding",
   // GH-438 appends the one v4 kind in its declared position (AC-02, DEC-03).
   "gate.run",
+  // GH-546 appends the one v5 kind in its declared position (DEC-02/05).
+  "archive.created",
 ] as const;
 
-/** The closed seven-writer vocabulary (Appendix C; GH-434 adds `contract`; GH-436 adds `step` and `review`). */
+/** The closed eight-writer vocabulary (Appendix C; GH-434 adds `contract`; GH-436 adds `step` and `review`; GH-546 adds `archive`). */
 export const CAPSULE_WRITERS = [
   "phase",
   "commit",
@@ -90,6 +99,7 @@ export const CAPSULE_WRITERS = [
   "contract",
   "step",
   "review",
+  "archive",
 ] as const;
 
 /** The declared per-kind payload field sets; unknown keys are invalid (TC-CAP-002). */
@@ -225,6 +235,12 @@ export const CAPSULE_PAYLOAD_FIELDS = {
       "faultSet",
       "removal",
     ],
+  },
+  // GH-546 appends the v5 archive.created shape (DEC-02/05): the archive merge
+  // step records one typed outcome with its tag, layer and refusal details.
+  "archive.created": {
+    required: ["outcome"],
+    optional: ["tagName", "targetSha", "layer", "findingClass", "path", "reason", "commitCount"],
   },
 } as const;
 
@@ -589,6 +605,18 @@ export type CapsuleStepDonePayload = {
   readonly session?: string;
   readonly evidence?: readonly Readonly<Record<string, unknown>>[];
   readonly handover?: string;
+};
+
+/** The `archive.created` event payload (GH-546 DEC-05). */
+export type CapsuleArchiveCreatedPayload = {
+  readonly outcome: string;
+  readonly tagName?: string;
+  readonly targetSha?: string;
+  readonly layer?: string;
+  readonly findingClass?: string;
+  readonly path?: string;
+  readonly reason?: string;
+  readonly commitCount?: number;
 };
 
 /** The `review.finding` event payload (DEC-12, 03-schemas). */

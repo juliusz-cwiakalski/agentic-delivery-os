@@ -10,6 +10,7 @@
 import type {
   DeliveryRequest,
   DeliveryThread,
+  LandedRequest,
   PipelineJob,
   PipelineJobState,
   PipelineRun,
@@ -293,6 +294,13 @@ export const normalizeMergeRequest = (
   }
 
   const headSha = stringField(payload, "sha");
+  const requestUrl = stringField(payload, "web_url");
+  const mergedAt = stringField(payload, "merged_at");
+  const mergeCommitSha =
+    stringField(payload, "merge_commit_sha") ?? stringField(payload, "squash_commit_sha");
+  const rawDiffRefs = payload.diff_refs;
+  const diffRefs = isRecord(rawDiffRefs) ? rawDiffRefs : undefined;
+  const baseSha = diffRefs === undefined ? undefined : stringField(diffRefs, "base_sha");
   const threads = options.threads ?? [];
   const rawTitle = stringField(payload, "title");
   // The STATE decides, not the text: a marker is stripped only when the
@@ -315,6 +323,10 @@ export const normalizeMergeRequest = (
       threads,
       ...(title === undefined ? {} : { title }),
       ...(headSha === undefined ? {} : { headSha }),
+      ...(requestUrl === undefined ? {} : { requestUrl }),
+      ...(mergedAt === undefined ? {} : { mergedAt }),
+      ...(baseSha === undefined ? {} : { baseSha }),
+      ...(mergeCommitSha === undefined ? {} : { mergeCommitSha }),
     },
   };
 };
@@ -373,4 +385,65 @@ export const normalizePipelines = (
     });
   }
   return { ok: true, value: runs };
+};
+
+const TRACKER_REF = /^[A-Z][A-Z0-9]*-\d+$/u;
+
+const changeRefFromLanded = (
+  sourceBranch: string | undefined,
+  title: string | undefined,
+): string | undefined => {
+  if (sourceBranch !== undefined) {
+    const segments = sourceBranch.split("/");
+    if (segments.length >= 3) {
+      const candidate = segments[1];
+      if (candidate !== undefined && TRACKER_REF.test(candidate)) return candidate;
+    }
+  }
+  if (title !== undefined) {
+    const match = /\b([A-Z][A-Z0-9]*-\d+)\b/u.exec(title);
+    if (match?.[1] !== undefined) return match[1];
+  }
+  return undefined;
+};
+
+/** Normalize one merged GitLab MR list page into landed requests (GH-546). */
+export const normalizeGitLabLandedRequests = (
+  payload: unknown,
+  _context: GitLabNormalizationContext,
+): ProviderReadResult<readonly LandedRequest[]> => {
+  if (!Array.isArray(payload)) {
+    return providerPayloadFailure("GitLab merged MR list payload is not an array");
+  }
+  const items: LandedRequest[] = [];
+  for (const entry of payload) {
+    if (!isRecord(entry)) {
+      return providerPayloadFailure("GitLab merged MR entry is not an object");
+    }
+    const mergedAt = stringField(entry, "merged_at");
+    if (mergedAt === undefined) continue;
+    const requestId = identityField(entry, "iid") ?? identityField(entry, "id");
+    const requestUrl = stringField(entry, "web_url");
+    const mergedHeadSha = stringField(entry, "sha");
+    const sourceBranch = stringField(entry, "source_branch");
+    const baseRef = stringField(entry, "target_branch");
+    const title = stringField(entry, "title");
+    const mergeCommitSha =
+      stringField(entry, "merge_commit_sha") ?? stringField(entry, "squash_commit_sha");
+    const commitCount = numberField(entry, "commits_count");
+    const changeRef = changeRefFromLanded(sourceBranch, title);
+    items.push({
+      ...(changeRef === undefined ? {} : { changeRef }),
+      ...(requestId === undefined ? {} : { requestId }),
+      ...(requestUrl === undefined ? {} : { requestUrl }),
+      ...(mergedHeadSha === undefined ? {} : { mergedHeadSha }),
+      mergedAt,
+      ...(baseRef === undefined ? {} : { baseRef }),
+      ...(sourceBranch === undefined ? {} : { sourceBranch }),
+      ...(title === undefined ? {} : { title }),
+      ...(mergeCommitSha === undefined ? {} : { mergeCommitSha }),
+      ...(commitCount === undefined ? {} : { commitCount }),
+    });
+  }
+  return { ok: true, value: items };
 };

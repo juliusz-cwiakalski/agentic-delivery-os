@@ -830,7 +830,7 @@ const createLandingCommandProbe = (
 // ---------------------------------------------------------------------------
 
 describe("AC-02 landing.engine-owned configuration policy", () => {
-  test("absent resolves false, true/false are accepted, a non-boolean refuses config.value.invalid and the key count is 159", async () => {
+  test("absent resolves false, true/false are accepted, a non-boolean refuses config.value.invalid and the key count is 162", async () => {
     const catalogRoot = asRecord(PRODUCTION_CATALOG as unknown as JsonRecord);
     const landingBranch = asRecord(catalogRoot.landing);
     expect(landingBranch.type).toBe("object");
@@ -876,7 +876,7 @@ describe("AC-02 landing.engine-owned configuration policy", () => {
         expect(refused.error).not.toHaveProperty("key");
       }
     }
-    expect(CONTRACT_BASELINE.configurationKeyCount).toBe(159);
+    expect(CONTRACT_BASELINE.configurationKeyCount).toBe(162);
 
     // The delivered merge command runtime resolves the same typed branch.
     const read = createMergeCommandRuntime({

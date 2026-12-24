@@ -2775,3 +2775,99 @@ describe("RFIND-15 GH-584 git adapter readPathCommitMessages and deletedPathsSin
     }
   }, 30_000);
 });
+
+describe("GH-657 admission path classification over the existing lint and surface-map rules", () => {
+  test("a diff path outside every declared path yields the blocking change.paths.out-of-scope finding", () => {
+    const outsidePath = "packages/core/src/domain/elsewhere.ts";
+    const lint = createHarness({
+      diff: [outsidePath],
+      pathExists: (path) => path === DECLARED_PATH,
+    });
+    const outcome = lintChange(lint.runtime, CHANGE_REF);
+    lint.dispose();
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) return;
+    expect(outcome.code).toBe("change.paths.out-of-scope");
+    expect(LINT_CHANGE_FAILURE_CODES).toContain("change.paths.out-of-scope");
+    const report = refused(outcome);
+    expect(report.findings).toEqual([
+      expect.objectContaining({
+        code: "change.paths.out-of-scope",
+        field: outsidePath,
+      }),
+    ]);
+    expect(report.warnings.some((warning) => warning.kind === "change.paths.undeclared")).toBe(
+      false,
+    );
+  }, 30_000);
+
+  test("a protected surface touch without signed protected-path yields the blocking change.map.protected finding", () => {
+    const protectedPath = "packages/core/src/contracts/probe.ts";
+    const map: SurfaceMap = {
+      schemaVersion: "delivery.surface-map.v1",
+      flags: {},
+      protected: ["packages/core/src/contracts/**"],
+      thinCoverageBelow: 0.6,
+    };
+    const mapRead = {
+      status: "read" as const,
+      base: { ref: "base-sha", map },
+      head: { ref: "head-sha", map },
+    };
+    const value = baseValue();
+    const phase = (value.work as { phases: Record<string, unknown>[] }).phases[0];
+    if (phase === undefined) throw new Error("the fixture declares no phase");
+    phase.paths = [protectedPath];
+    value.flags = { active: ["protected-path"], removed: [], risks: [] };
+    const lint = createHarness({
+      contract: canonical(value),
+      diff: [protectedPath],
+      pathExists: (path) => path === protectedPath,
+    });
+    const unsigned = lintChange(
+      { ...lint.runtime, surfaceMap: mapRead, signedFlags: [] },
+      CHANGE_REF,
+    );
+    const signed = lintChange(
+      { ...lint.runtime, surfaceMap: mapRead, signedFlags: ["protected-path"] },
+      CHANGE_REF,
+    );
+    lint.dispose();
+    expect(unsigned.ok).toBe(false);
+    if (!unsigned.ok) {
+      expect(unsigned.code).toBe("change.map.protected");
+      expect(refused(unsigned).findings[0]).toMatchObject({
+        code: "change.map.protected",
+        field: protectedPath,
+      });
+    }
+    expect(signed.ok).toBe(true);
+  }, 30_000);
+
+  test("a path inside a declared covered directory is a change.paths.undeclared warning only and keeps the lint passing", () => {
+    const coveredDirectory = "packages/core/src/domain/";
+    const changedPath = "packages/core/src/domain/probe.ts";
+    const value = baseValue();
+    const phase = (value.work as { phases: Record<string, unknown>[] }).phases[0];
+    if (phase === undefined) throw new Error("the fixture declares no phase");
+    phase.paths = [coveredDirectory];
+    const lint = createHarness({
+      contract: canonical(value),
+      diff: [changedPath],
+      pathExists: () => true,
+    });
+    const outcome = lintChange(lint.runtime, CHANGE_REF);
+    lint.dispose();
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.report.findings).toEqual([]);
+    expect(LINT_CHANGE_WARNING_KINDS).toContain("change.paths.undeclared");
+    expect(outcome.report.warnings).toContainEqual(
+      expect.objectContaining({
+        kind: "change.paths.undeclared",
+        field: changedPath,
+      }),
+    );
+    expect(outcome.report.verdict).toBe("pass");
+  }, 30_000);
+});

@@ -132,7 +132,7 @@ describe("TC-F1-001 one guarded landing at the verified head and no second mecha
 });
 
 describe("TC-F1-002 the provider's merge commit is the recorded landing identity", () => {
-  test("result=merged with the provider sha, the record's key set unchanged", async () => {
+  test("result=merged with the provider sha, the record's key set adds the optional archive outcome", async () => {
     const providerSha = "c0ffee00a1b2c3d4e5f60718293a4b5c6d7e8f90";
     const harness = createMergeHarness({
       landing: { ok: true, requestState: "merged", mergeCommitSha: providerSha },
@@ -149,6 +149,7 @@ describe("TC-F1-002 the provider's merge commit is the recorded landing identity
       expect(record?.squashSha).toBe(providerSha);
       expect(record?.landing.requestState).toBe("merged");
       expect(Object.keys(record ?? {}).sort()).toEqual([
+        "archive",
         "changeRef",
         "deliveryRequest",
         "landing",

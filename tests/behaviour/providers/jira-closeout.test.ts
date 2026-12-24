@@ -833,7 +833,7 @@ describe("GH-336 TC-05 Jira writeComment", () => {
       "writeWorkItem",
     ]);
     for (const key of Object.keys(client)) expect(key.toLowerCase()).not.toContain("link");
-    expect(ADAPTER_OPERATIONS).toHaveLength(10);
+    expect(ADAPTER_OPERATIONS).toHaveLength(11);
   });
 
   test("link normalization and absence semantics remain unchanged on read", async () => {

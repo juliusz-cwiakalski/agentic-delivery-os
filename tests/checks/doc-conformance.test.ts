@@ -5,9 +5,14 @@
  * that the lifecycle-completion change owns.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
+import {
+  ARCHIVE_TAG_EXCLUDE_GLOB,
+  ARCHIVE_TAG_PREFIX,
+  isArchiveTag,
+} from "../../packages/core/src/domain/archive";
 
 setDefaultTimeout(120_000);
 
@@ -370,7 +375,7 @@ const GH337_DOC_REQUIREMENTS: readonly {
 }[] = [
   {
     page: "doc/spec/features/feature-provider-client-seeds.md",
-    required: ["five supported / five gapped"],
+    required: ["six supported / five gapped"],
     stale: [
       "GitLab merged-head reads with writes still gapped",
       "GitLab keeps every write",
@@ -379,7 +384,7 @@ const GH337_DOC_REQUIREMENTS: readonly {
   },
   {
     page: "doc/spec/features/feature-adapter-reference-behavior.md",
-    required: ["five supported / five gapped"],
+    required: ["six supported / five gapped"],
     stale: ["| gitlab | 2 | 8 | adapter-not-implemented |", "keep their delivered postures"],
   },
   {
@@ -397,7 +402,7 @@ const GH337_DOC_REQUIREMENTS: readonly {
   },
   {
     page: "doc/spec/nonfunctional.md",
-    required: ["a declared matrix over the ten closed operations"],
+    required: ["a declared matrix over the eleven closed operations"],
     stale: ["GitLab write gaps and no work-item read"],
   },
   {
@@ -407,12 +412,12 @@ const GH337_DOC_REQUIREMENTS: readonly {
   },
   {
     page: "doc/overview/tech-stack.md",
-    required: ["five supported / five gapped"],
+    required: ["six supported / five gapped"],
     stale: ["supported GitHub/Jira closeout writes", "GitLab write gaps remain"],
   },
   {
     page: "doc/overview/architecture-overview.md",
-    required: ["all ten closed operations"],
+    required: ["all eleven closed operations"],
     stale: ["GitLab retains declared write gaps and no work-item read"],
   },
   {
@@ -668,8 +673,8 @@ const IDENTITY_ROWS: readonly IdentityRow[] = [
     required: [
       "two executables",
       "exactly the declared five-site product-surface inventory, plus the one declared build-side site under `scripts/` registered with its own scan root",
-      "forty-three families",
-      "`message` (forty-first), `evidence` (forty-second) and `doctor` (forty-third and last)",
+      "forty-four families",
+      "`message` (forty-first), `evidence` (forty-second), `doctor` (forty-third) and `archive` (forty-fourth and last)",
       "one shared launcher composition",
       "The invoking bin's declared default working name",
       "`--print-install-path`",
@@ -951,8 +956,8 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "thirty-nine families",
     ],
     required: [
-      "forty-three families",
-      "`message` (forty-first), `evidence` (forty-second) and `doctor` (forty-third and last)",
+      "forty-four families",
+      "`message` (forty-first), `evidence` (forty-second), `doctor` (forty-third) and `archive` (forty-fourth and last)",
       "exactly the declared five-site product-surface inventory, plus the one declared build-side site under `scripts/` registered with its own scan root",
       "install.identity.not-owning",
       "compile-time constant",
@@ -2026,8 +2031,8 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "thirty-nine families",
     ],
     required: [
-      "forty-three families",
-      "`doctor` as the forty-third and last after `message`",
+      "forty-four families",
+      "`archive` as the forty-fourth and last family after `doctor`",
       "The `loop` family is the twenty-ninth prompt-required family, appended after `install`",
       "The `provider` family is the twenty-ninth prompt-required family, appended after `loop`",
       "the twenty-eighth prompt-required family",
@@ -2092,8 +2097,8 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "the twenty-sixth prompt-required `install` family",
     ],
     required: [
-      "forty-three-family prompt-required set",
-      "plus `message`, `evidence` and `doctor` last",
+      "forty-four-family prompt-required set",
+      "plus `message`, `evidence`, `doctor` and `archive` last",
       "the twenty-eighth prompt-required `install` family",
     ],
   },
@@ -2114,9 +2119,9 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "`supervise`, `products`, `clones`, `install`, `loop`, `provider`, `push`, `state`, `decisions`, `contract`, `preflight`, `sync`, `context`, `step`, `workflow` and `review`",
     ],
     required: [
-      "forty-three families",
-      "`supervise`, `products`, `clones`, `install`, `loop`, `provider`, `push`, `state`, `decisions`, `contract`, `preflight`, `sync`, `context`, `step`, `workflow`, `review` and `obligation` — followed by `message` (forty-first), `evidence` (forty-second) and `doctor` (forty-third and last)",
-      "followed by `message` (forty-first), `evidence` (forty-second) and `doctor` (forty-third and last)",
+      "forty-four families",
+      "`supervise`, `products`, `clones`, `install`, `loop`, `provider`, `push`, `state`, `decisions`, `contract`, `preflight`, `sync`, `context`, `step`, `workflow`, `review` and `obligation` — followed by `message` (forty-first), `evidence` (forty-second), `doctor` (forty-third) and `archive` (forty-fourth and last)",
+      "followed by `message` (forty-first), `evidence` (forty-second), `doctor` (forty-third) and `archive` (forty-fourth and last)",
     ],
   },
   {
@@ -5207,9 +5212,9 @@ describe("GH-543 TC-09 the nine current-truth pages state the step done latency 
 });
 
 /**
- * GH-467 TC-05 — the three current-truth pages state the twenty-five-job set,
- * the full eighteen-job ts-* enumeration including ts-namespace-tree and
- * ts-retired-checks, and the new job's direct check invocation, with no stale
+ * GH-467 TC-05 — the three current-truth pages state the twenty-six-job set,
+ * the full nineteen-job ts-* enumeration including ts-namespace-tree,
+ * ts-retired-checks and ts-wall-clock-budgets, and the new job's direct check invocation, with no stale
  * job-set or Sixteen-list claim; the pin fixture matches the live workflow; and
  * the five-package minor changeset exists.
  */
@@ -5244,6 +5249,7 @@ const GH467_TS_JOBS = [
   "ts-commitlint",
   "ts-forbidden-literals",
   "ts-retired-checks",
+  "ts-wall-clock-budgets",
 ] as const;
 
 const GH467_CHANGESET = ".changeset/gh-467-ci-job-wiring-and-ci-topology-pin-surface-minor.md";
@@ -5266,19 +5272,23 @@ const GH467_ROWS: readonly Gh467Row[] = [
       "the seventeen TypeScript jobs, the seven bash jobs and their display names are unchanged",
     ],
     required: [
-      "Eighteen additive `ts-*` jobs run beside the seven bash jobs as binding gates, twenty-five CI jobs in total:",
+      "Nineteen additive `ts-*` jobs run beside the seven bash jobs as binding gates, twenty-six CI jobs in total:",
       "The `ts-retired-checks` job (display name `TS retired-surface invariants`) runs both retired-surface checks directly — `bun run scripts/checks/retired-phase-callers.ts` and `bun run scripts/checks/retired-consumer-inventory.ts`.",
-      "The job set is twenty-five jobs — eighteen TypeScript jobs and seven bash jobs — with the additions-only `ts-retired-checks` job (display name `TS retired-surface invariants`) added by #467",
-      "the eighteenth TypeScript job beside the seven bash jobs",
+      "The `ts-wall-clock-budgets` job (display name `TS wall-clock latency budgets`) is a dedicated non-advisory `ubuntu-latest` job with `contents: read` permissions that runs the real TC-DAEMON-121 and TC-PROJ-037 latency suites directly",
+      "The job set is twenty-six jobs — nineteen TypeScript jobs and seven bash jobs — with the additions-only `ts-retired-checks` job (display name `TS retired-surface invariants`) added by #467 and the dedicated `ts-wall-clock-budgets` job (display name `TS wall-clock latency budgets`) added by GH-661, and every other job kept.",
+      "carries the twenty-six-job set.",
+      "the additions-only `ts-retired-checks` job (display name `TS retired-surface invariants`) and the dedicated `ts-wall-clock-budgets` job (display name `TS wall-clock latency budgets`) are the last of the nineteen TypeScript jobs beside the seven bash jobs.",
     ],
   },
   {
     page: "doc/spec/features/feature-verify-gates.md",
     stale: ["declares 23 jobs", "declares 24 jobs"],
     required: [
-      "The repository declares twenty-five jobs across the bash and",
-      "eighteen TypeScript jobs including `ts-retired-checks`",
-      "with display name `TS retired-surface invariants`, and seven bash jobs.",
+      "The repository declares twenty-six jobs across the bash and",
+      "nineteen TypeScript jobs including `ts-retired-checks`",
+      "with display name `TS retired-surface invariants` and `ts-wall-clock-budgets`",
+      "with display name `TS wall-clock latency budgets`, and seven bash jobs.",
+      "dedicated non-advisory `ubuntu-latest` job `ts-wall-clock-budgets` runs the real",
     ],
   },
   {
@@ -5289,7 +5299,8 @@ const GH467_ROWS: readonly Gh467Row[] = [
     ],
     required: [
       "the additions-only `ts-retired-checks` job (display name `TS retired-surface invariants`) runs both retired-surface checks directly (`bun run scripts/checks/retired-phase-callers.ts` and `bun run scripts/checks/retired-consumer-inventory.ts`)",
-      "the repository's CI job set is twenty-five jobs (eighteen TypeScript jobs including `ts-retired-checks`, seven bash jobs)",
+      "the repository's CI job set is twenty-six jobs (nineteen TypeScript jobs including `ts-retired-checks` and `ts-wall-clock-budgets`, seven bash jobs)",
+      "the dedicated non-advisory `ubuntu-latest` job `ts-wall-clock-budgets` (display name `TS wall-clock latency budgets`) runs the real TC-DAEMON-121 and TC-PROJ-037 latency suites directly as their sole CI execution",
     ],
   },
 ];
@@ -5321,13 +5332,13 @@ export const gh467Violations = (
   }
   const monorepo = pageText("doc/spec/features/feature-monorepo-scaffold-toolchain.md");
   if (monorepo !== undefined) {
-    const start = monorepo.indexOf("Eighteen additive `ts-*` jobs");
+    const start = monorepo.indexOf("Nineteen additive `ts-*` jobs");
     const segment = start < 0 ? "" : monorepo.slice(start);
     const listLine = segment.split("\n").find((line) => line.startsWith("`ts-fresh-clone`")) ?? "";
     const listed = [...listLine.matchAll(/`(ts-[a-z-]+)`/g)].map((match) => match[1]);
     if (JSON.stringify(listed) !== JSON.stringify([...GH467_TS_JOBS])) {
       failures.push(
-        "feature-monorepo-scaffold-toolchain.md: the eighteen-job ts-* enumeration is incomplete or out of order",
+        "feature-monorepo-scaffold-toolchain.md: the nineteen-job ts-* enumeration is incomplete or out of order",
       );
     }
   }
@@ -5347,8 +5358,8 @@ export const gh467FixtureViolations = (fixtureText: string, workflowText: string
   const workflow = parseYaml(workflowText) as { readonly jobs: Record<string, unknown> };
   const workflowJobs = Object.keys(workflow.jobs).sort();
   const fixtureJobs = fixture.workflows["ci.yml"].jobs;
-  if (fixtureJobs.length !== 25 || workflowJobs.length !== 25) {
-    failures.push("the ci.yml job set is not twenty-five jobs");
+  if (fixtureJobs.length !== 26 || workflowJobs.length !== 26) {
+    failures.push("the ci.yml job set is not twenty-six jobs");
   }
   if (JSON.stringify([...fixtureJobs].sort()) !== JSON.stringify(workflowJobs)) {
     failures.push("the topology pin fixture does not match the live ci.yml job set");
@@ -5359,8 +5370,8 @@ export const gh467FixtureViolations = (fixtureText: string, workflowText: string
   if (!fixtureJobs.includes("ts-namespace-tree")) {
     failures.push("the topology pin fixture is missing ts-namespace-tree");
   }
-  if (fixtureJobs.filter((job) => job.startsWith("ts-")).length !== 18) {
-    failures.push("the topology pin fixture does not hold eighteen ts-* jobs");
+  if (fixtureJobs.filter((job) => job.startsWith("ts-")).length !== 19) {
+    failures.push("the topology pin fixture does not hold nineteen ts-* jobs");
   }
   if (fixtureJobs.filter((job) => !job.startsWith("ts-")).length !== 7) {
     failures.push("the topology pin fixture does not hold seven bash jobs");
@@ -5394,7 +5405,7 @@ export const gh467ChangesetViolations = (changesetText: string | undefined): str
   return failures;
 };
 
-describe("GH-467 TC-05 the current-truth pages state the twenty-five-job CI set", () => {
+describe("GH-467 TC-05 the current-truth pages state the twenty-six-job CI set", () => {
   const pageText = (page: string): string | undefined => {
     try {
       return read(page);
@@ -5453,14 +5464,14 @@ describe("GH-467 TC-05 the current-truth pages state the twenty-five-job CI set"
     expect(failures).toEqual([]);
   });
 
-  test("the eighteen-job enumeration, pin fixture and changeset arms fail by name on mutation", () => {
+  test("the nineteen-job enumeration, pin fixture and changeset arms fail by name on mutation", () => {
     const monorepo = pageText("doc/spec/features/feature-monorepo-scaffold-toolchain.md") ?? "";
     const withoutNamespaceTree = (page: string): string | undefined =>
       page === "doc/spec/features/feature-monorepo-scaffold-toolchain.md"
         ? monorepo.split("`ts-namespace-tree`, ").join("")
         : pageText(page);
     expect(gh467Violations(GH467_ROWS, withoutNamespaceTree).join("\n")).toContain(
-      "eighteen-job ts-* enumeration is incomplete",
+      "nineteen-job ts-* enumeration is incomplete",
     );
 
     const fixture = JSON.parse(read("tests/fixtures/pins/workflow-topology.json")) as {
@@ -6436,7 +6447,7 @@ const GH568_ROWS: readonly Gh568Row[] = [
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
-    required: ["merge.held-landing-budget", "1800", "159", "config.value.invalid"],
+    required: ["merge.held-landing-budget", "1800", "162", "config.value.invalid"],
   },
   {
     page: "doc/spec/features/feature-coordinator-supervision.md",
@@ -7621,7 +7632,7 @@ const GH595_ROWS: readonly Gh595Row[] = [
       "p95 duration on the reference tree for a 30-phase contract on a cold cache, with `<changeFolder>/.local/preflight-check-cache.json` cleared before each sample (cold-cache cleared-before-each-sample), excluding the cited commands' own runtime: **≤ 60 s**",
       "A warm run is measured and reported separately and is not part of that cold-cache KPI.",
       "every cited command runs exactly once under the command policy on a cold or re-run `commands` check and meets its declared expected exit, while a reused `commands` check executes none of its cited commands and reports `durationMs` 0 on the check and on every command record",
-      "cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2), preserving citation order in the report and keeping each command's 120-second bound",
+      "cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2), preserving citation order in the report and keeping each command's declared `timeoutMs` bound or the 120000 ms default",
       "every check report carries an additive non-negative integer `durationMs` and a `disposition` of `re-run` or `reused`",
       "A pass writes no change artifact byte, with one bounded disposable cache exception.",
       "the only file the run may write is the bounded disposable git-ignored check cache at `<changeFolder>/.local/preflight-check-cache.json` (at most 8 entries and 65,536 serialized bytes), and a cache read or write failure is non-gating",
@@ -7630,7 +7641,7 @@ const GH595_ROWS: readonly Gh595Row[] = [
       "carves the change folder's tool-written lifecycle files — `events.jsonl` (including `contract.written` and `gate.outcome` appends), the `chg-<ref>-` pm-notes, open-items and handovers stores, `candidates/**`, `readiness-review/**`, `code-review/**`, `.local/**` and any other tool-written report — out of the commands check hash",
       "any cited command vector naming a change-folder path is never reused",
       "only without an injected clock and without a cache do identical inputs and injected facts produce byte-identical output",
-      "bounding concurrent command cost to the cap while each child keeps its 120-second per-command bound",
+      "bounding concurrent command cost to the cap while each child keeps its declared `timeoutMs` bound or the 120000 ms default bound",
       "The bounded disposable check cache adds a second staleness surface: reuse is keyed by the check id, that check's document projection and the production input fingerprint over HEAD tree content plus uncommitted working-tree changes outside the change folder",
       "only passing non-tracker results are reused, and tracker-derived `typed-block` and every miss, error or skipped result are never reused",
       "The typed `verify.preflight-max-concurrent-commands` key caps cited commands in flight.",
@@ -7654,11 +7665,11 @@ const GH595_ROWS: readonly Gh595Row[] = [
     required: [
       "It writes no change artifact byte on a pass: no contract, open-items or finding file is written.",
       "The bounded disposable git-ignored check cache at `<changeFolder>/.local/preflight-check-cache.json` (at most 8 entries and 65,536 serialized bytes) is the only file exception, and cache failures are non-gating.",
-      "Every cited command runs once under the command policy on a cold or re-run `commands` check and meets its declared exit, concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (default 2, preserving citation order, each command keeping its 120-second bound); a reused check executes none and reports `durationMs` 0",
+      "Every cited command runs once under the command policy on a cold or re-run `commands` check and meets its declared exit, concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (default 2, preserving citation order, each command keeping its declared `timeoutMs` bound or the 120000 ms default); a reused check executes none and reports `durationMs` 0",
       "The run reads the stored contract and the `.local` cache scratch directory and no other change artifact",
       "A cited command is executed exactly once on a cold or re-run `commands` check, through the confined runner",
       "A reused `commands` check executes none of its cited commands and reports `durationMs` 0 on the check and every command record.",
-      "Cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key before any check runs), preserving citation order in `report.commands` and the `commands` check while each child keeps the 120-second per-command bound.",
+      "Cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key before any check runs), preserving citation order in `report.commands` and the `commands` check while each child keeps its declared `timeoutMs` bound or the 120000 ms default bound.",
       "Every check report carries additive non-negative integer `durationMs` (0 when no clock is injected or the check is reused) and a `disposition` of `re-run` or `reused`; every reviewer command record carries additive `durationMs` (0 on a reused `commands` check), rendered in the human report.",
       "Every check reports additive `durationMs` (0 without an injected clock or on a reused check) and `disposition` (`re-run` or `reused`), and a warm report equals the fresh report modulo `disposition` and `durationMs`.",
       "A warm run equals the fresh run modulo `disposition` and `durationMs` across the whole report.",
@@ -7668,7 +7679,7 @@ const GH595_ROWS: readonly Gh595Row[] = [
       "No new capsule kind, envelope version or alias is introduced.",
       "The human report is at most 200 lines and 32 768 UTF-8 bytes",
       "the 200-line/32,768-byte bounds are unchanged",
-      "Cited commands run concurrently under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key otherwise), each child keeping the 120-second per-command default bound.",
+      "Cited commands run concurrently under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key otherwise), each child keeping its declared `timeoutMs` bound or the 120000 ms default bound.",
       "The check cache stays within 8 entries and 65,536 serialized bytes.",
       "Only without an injected clock and without a cache does identical input produce byte-identical output.",
       "The literal search excludes the resolved live change folder and `.local/**` scratch/cache per DEC-08, so lifecycle, report and cache files never contribute occurrences or `filesRead`.",
@@ -7689,11 +7700,11 @@ const GH595_ROWS: readonly Gh595Row[] = [
     page: "doc/spec/features/feature-command-policy.md",
     required: [
       "an additive optional `durationMs` — a non-negative integer measured around the command, absent on a caller-supplied record, rendered in the preflight human report and preserved with `durationMs` 0 on a record replayed from a reused preflight `commands` check",
-      "The policy facts, allowlist and refusal identities are unchanged; the preflight consumer may run cited commands concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2), preserving citation order in the bundle while each command keeps its 120-second per-command bound.",
+      "The policy facts, allowlist and refusal identities are unchanged; the preflight consumer may run cited commands concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2), preserving citation order in the bundle while each command keeps its declared `timeoutMs` bound or the 120000 ms default bound.",
       "Runs each cited command once through the injected runner on a cold or re-run `commands` check, concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` while preserving citation order, reports the bundle with per-command `durationMs`, and executes none on a reused `commands` check.",
       "it carries an additive optional `durationMs` measured in milliseconds, absent on a caller-supplied record and set to 0 on a record replayed from a reused preflight `commands` check",
-      "The preflight commands check bounds concurrent children by `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key otherwise) while keeping the 120-second per-command bound and citation order; a reused commands check executes none.",
-      "At preflight, cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, default 2), so at most that many children are in flight while each child keeps its 120-second per-command bound; a reused commands check starts none.",
+      "The preflight commands check bounds concurrent children by `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key otherwise) while keeping each command's declared `timeoutMs` bound or the 120000 ms default bound and citation order; a reused commands check executes none.",
+      "At preflight, cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, default 2), so at most that many children are in flight while each child keeps its declared `timeoutMs` bound or the 120000 ms default bound; a reused commands check starts none.",
       "A rejected `runCommand` stops workers pulling further citations and propagates the rejection unchanged, so later citations stay uninvoked.",
       "An invalid declared preflight concurrency cap `verify.preflight-max-concurrent-commands` is refused `config.value.invalid` at the preflight command envelope with its registered config kind, runs no check, and records a non-admitting `gate.outcome` whose eight gates each carry verdict `error` and reason `config.value.invalid`",
       "`recordedAdmissionDecision` and the workflow `preflightPassed` guard do not read it as passing",
@@ -7712,7 +7723,7 @@ const GH595_ROWS: readonly Gh595Row[] = [
       "| `verify.preflight-max-concurrent-commands` | integer >= 1 (catalog type `number`) | `2` |",
       "The shipped default is 2 and applies under an absent `verify` branch or a partial `verify` declaration; a declared integer >= 1 is honored.",
       "A declared value that is not an integer >= 1 (zero, negative or fractional) is refused `config.value.invalid` at `verify.preflight-max-concurrent-commands` before any check runs, and a non-number is refused at the configuration schema layer as `config.value.invalid`.",
-      "Each child keeps its 120-second per-command default bound, and `.jaiship/config.yaml` is unchanged.",
+      "Each child keeps its declared `timeoutMs` bound or the 120000 ms default bound per cited command (the cited command's optional `timeoutMs` positive integer in 1..600000 ms, on a contract command definition or inline spec; absent keeps the 120000 ms default), and `.jaiship/config.yaml` is unchanged.",
       "`verify.preflight-max-concurrent-commands` is validated by the preflight run's own integer >= 1 domain check, which refuses `config.value.invalid` at that key before any check runs, while the catalog shape already refuses a non-number.",
       "At the preflight command envelope an invalid declared cap is refused `config.value.invalid` with its registered config kind (never `fallback.internal`), runs zero checks, and records a non-admitting `gate.outcome`",
       "so step-done admission and the workflow `preflightPassed` guard do not read it as passing",
@@ -7923,7 +7934,7 @@ const GH591_HEADER_PHRASES: readonly string[] = [
 ];
 
 const gh591ExpectedLastUpdated = (page: string): string =>
-  page === "doc/spec/nonfunctional.md" ? "2026-12-21" : "2026-12-19";
+  page === "doc/spec/nonfunctional.md" ? "2026-12-24" : "2026-12-19";
 
 const gh591FrontMatterViolations = (page: string, text: string): string[] => {
   const failures: string[] = [];
@@ -9124,6 +9135,29 @@ const GH615_DECLARED_SUITES = [
   "tests/conformance/dispatch/dispatch-parity-battery.test.ts",
 ] as const;
 
+const GH615_WALL_CLOCK_SUITES = [
+  "tests/conformance/dispatch/dispatch-parity-battery.test.ts",
+] as const;
+
+const GH615_DEDICATED_CI_ONLY_SUITES = [
+  "tests/behaviour/daemon-foreground-stop-latency.test.ts",
+  "tests/behaviour/projects-performance.test.ts",
+] as const;
+
+const GH615_BRANCH_EVIDENCE =
+  "doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/wall-clock-ci-evidence.md";
+
+const gh615BranchDecision = (): "a" | "b" | "unknown" => {
+  try {
+    const evidence = read(GH615_BRANCH_EVIDENCE);
+    if (evidence.includes("Branch decision: (a) Transfer")) return "a";
+    if (evidence.includes("Branch decision: (b)")) return "b";
+    return "unknown";
+  } catch {
+    return "unknown";
+  }
+};
+
 const GH615_BUNFIG_PATTERNS = ["tmp/**", "node_modules/**", "**/dist/**"] as const;
 
 const GH615_LATENCY_ROWS: readonly Gh615LatencyRow[] = [
@@ -9191,6 +9225,7 @@ const GH615_LATENCY_ROWS: readonly Gh615LatencyRow[] = [
 ];
 
 const GH615_DURATION_PHRASES: readonly string[] = [
+  "export const DEDICATED_CI_ONLY_SUITES",
   "export const wallClockIgnorePatterns",
   "wallClockIgnorePatterns().map((pattern) =>",
   "$" + "{PATH_IGNORE_PATTERNS_FLAG}=$" + "{pattern}",
@@ -9254,20 +9289,44 @@ export const gh615LatencyViolations = (sources: Gh615LatencySources): string[] =
       "tests/behaviour/daemon-foreground-stop-latency.test.ts: the 60_000 ms timeout declaration is not preserved",
     );
   }
+  const branch = gh615BranchDecision();
+  const expectedSuites =
+    branch === "a" ? GH615_WALL_CLOCK_SUITES : branch === "b" ? GH615_DECLARED_SUITES : undefined;
   const suites = gh615StringArrayLiteral(sources.durations, "WALL_CLOCK_BUDGET_SUITES");
+  const dedicated = gh615StringArrayLiteral(sources.durations, "DEDICATED_CI_ONLY_SUITES");
+  if (branch === "unknown") {
+    failures.push("wall-clock-ci-evidence.md: the branch decision is neither (a) nor (b)");
+  }
   if (suites === undefined) {
     failures.push("scripts/gate/battery-durations.ts: WALL_CLOCK_BUDGET_SUITES is not declared");
-  } else {
-    if (JSON.stringify(suites) !== JSON.stringify([...GH615_DECLARED_SUITES])) {
+  } else if (expectedSuites !== undefined) {
+    if (JSON.stringify([...suites]) !== JSON.stringify([...expectedSuites])) {
       failures.push(
-        "scripts/gate/battery-durations.ts: the declared wall-clock budget suites are not the three declared suites in declared order",
+        `scripts/gate/battery-durations.ts: the declared wall-clock budget suites do not match branch (${branch}) in declared order`,
       );
     }
-    if (suites.includes("tests/behaviour/state-fence-wait.test.ts")) {
+  }
+  if (branch === "a") {
+    if (dedicated === undefined) {
+      failures.push("scripts/gate/battery-durations.ts: DEDICATED_CI_ONLY_SUITES is not declared");
+    } else if (
+      JSON.stringify([...dedicated]) !== JSON.stringify([...GH615_DEDICATED_CI_ONLY_SUITES])
+    ) {
       failures.push(
-        "scripts/gate/battery-durations.ts: state-fence-wait is inside the declared wall-clock budget list",
+        "scripts/gate/battery-durations.ts: DEDICATED_CI_ONLY_SUITES is not the two transferred latency suites in declared order",
       );
     }
+  } else if (branch === "b" && dedicated !== undefined && dedicated.length > 0) {
+    failures.push(
+      "scripts/gate/battery-durations.ts: DEDICATED_CI_ONLY_SUITES is not empty in branch (b)",
+    );
+  }
+  if (
+    [...(suites ?? []), ...(dedicated ?? [])].includes("tests/behaviour/state-fence-wait.test.ts")
+  ) {
+    failures.push(
+      "scripts/gate/battery-durations.ts: state-fence-wait is inside the declared wall-clock budget list",
+    );
   }
   const patterns = gh615StringArrayLiteral(sources.durations, "BUNFIG_IGNORE_PATTERNS");
   if (patterns === undefined) {
@@ -9391,8 +9450,7 @@ describe("GH-615 TC-04 the declared wall-clock budget suites keep timeouts, obse
  * from the regular step-two child into the final serial child), the per-test
  * timeout policy (both forms, import reach, 30 000 ms floor, observability),
  * injected-clock park coverage and the TDR-0098 citation, with
- * its reconciled last_updated (2026-12-19, or 2026-12-20 where upstream
- * GH-596 later touched the page) and related_changes including GH-615.
+ * its reconciled last_updated (2026-12-24 after GH-661) and related_changes including GH-615.
  */
 const GH615_DOC_PAGES = [
   "doc/spec/features/feature-peak-pausing.md",
@@ -9410,7 +9468,9 @@ const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
       "paired provider resolve --json invocations are byte-identical at an inside-window instant (Friday 2026-11-20T07:00:00Z, parked with the injected decision timestamps) and at an outside-window instant (2026-11-20T12:00:00Z, selected)",
       "The peak-pause hermeticity scan covers tests/behaviour/provider-policy-adoption.test.ts",
       "Wall-clock budget suites and test timeouts.",
-      "the three declared suites are tests/behaviour/daemon-foreground-stop-latency.test.ts, tests/behaviour/projects-performance.test.ts and tests/conformance/dispatch/dispatch-parity-battery.test.ts",
+      "the declared WALL_CLOCK_BUDGET_SUITES holds only tests/conformance/dispatch/dispatch-parity-battery.test.ts",
+      "tests/behaviour/daemon-foreground-stop-latency.test.ts and tests/behaviour/projects-performance.test.ts are in DEDICATED_CI_ONLY_SUITES",
+      "the dedicated non-advisory ubuntu-latest CI job ts-wall-clock-budgets (display name TS wall-clock latency budgets) is their sole CI execution",
       "tests/behaviour/state-fence-wait.test.ts stays outside the declared list and in the main child as a documented residual",
       "restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences (one glob per occurrence)",
       "the runner's injectable existence check refuses a missing declared path by name before the final serial child spawns",
@@ -9447,7 +9507,9 @@ const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
       "one pre-check before any child",
       "restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences (the flag replaces bunfig's list and takes one glob per occurrence)",
       "Before spawning the final serial child, the runner verifies every declared suite path exists through an injectable existence seam and fails non-zero naming any missing declared path",
-      "The final child runs bun test --max-concurrency=1 over exactly the three declared suites (tests/behaviour/daemon-foreground-stop-latency.test.ts, tests/behaviour/projects-performance.test.ts and tests/conformance/dispatch/dispatch-parity-battery.test.ts)",
+      "The final child runs bun test --max-concurrency=1 over exactly the declared WALL_CLOCK_BUDGET_SUITES, which after GH-661 holds only tests/conformance/dispatch/dispatch-parity-battery.test.ts",
+      "tests/behaviour/daemon-foreground-stop-latency.test.ts and tests/behaviour/projects-performance.test.ts are declared in DEDICATED_CI_ONLY_SUITES",
+      "the dedicated non-advisory ubuntu-latest job ts-wall-clock-budgets (display name TS wall-clock latency budgets) is their sole CI execution",
       "both children's rows merge into one timing report with every test file once",
       "the first non-zero child exit code is the run's exit code",
       "The declared order is declaration, argument and printed-output order, not Bun's sorted execution order",
@@ -9480,7 +9542,9 @@ const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
     page: "doc/spec/nonfunctional.md",
     required: [
       "Gate battery wall-clock budget serial section and per-test timeout policy",
-      "the aggregate test step runs its three declared wall-clock budget suites in one final serial child (bun test --max-concurrency=1) after the main bun test child excludes them and restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences",
+      "the aggregate test step runs its declared WALL_CLOCK_BUDGET_SUITES (only tests/conformance/dispatch/dispatch-parity-battery.test.ts) in one final serial child (bun test --max-concurrency=1) after the main bun test child excludes it and restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences",
+      "the two transferred latency suites tests/behaviour/daemon-foreground-stop-latency.test.ts and tests/behaviour/projects-performance.test.ts are in DEDICATED_CI_ONLY_SUITES",
+      "the dedicated non-advisory ubuntu-latest CI job ts-wall-clock-budgets (display name TS wall-clock latency budgets) is their sole CI execution",
       "the runner verifies every declared path exists through an injectable existence seam and fails naming a missing declared path before spawning the final child",
       "runs the pre-check once before any child",
       "merges both children's rows into one timing report with every file once",
@@ -9516,7 +9580,9 @@ const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
       "It truncates tmp/tmpdir/gate-battery-timings.json once before the first child and runs a main bun test child",
       "the main child restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences (the flag replaces bunfig's list and takes one glob per occurrence)",
       "Before the final serial child spawns, the runner verifies every declared suite path exists through its injectable existence seam and fails naming any missing declared path",
-      "The final child runs bun test --max-concurrency=1 with the timing flags over exactly the three declared suites",
+      "The final child runs bun test --max-concurrency=1 with the timing flags over exactly the declared WALL_CLOCK_BUDGET_SUITES",
+      "tests/behaviour/daemon-foreground-stop-latency.test.ts and tests/behaviour/projects-performance.test.ts are declared in DEDICATED_CI_ONLY_SUITES",
+      "the dedicated non-advisory ubuntu-latest CI job ts-wall-clock-budgets (display name TS wall-clock latency budgets) is their sole CI execution",
       "The printed per-file duration table merges both children's rows once, names the ten slowest files in minutes, and exits with the first non-zero child code",
       "The declared order is declaration, argument and printed-output order, not Bun's sorted execution order",
       "sibling-lane host load and each budget's own margin remain residual",
@@ -9550,15 +9616,15 @@ const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
 const GH615_FRONT_MATTER_PAGES = [
   {
     page: "doc/spec/features/feature-peak-pausing.md",
-    lastUpdated: "2026-12-19",
+    lastUpdated: "2026-12-24",
     relatedDecisions: true,
   },
   {
     page: "doc/spec/features/feature-quality-gates-and-pr.md",
-    lastUpdated: "2026-12-23",
+    lastUpdated: "2026-12-24",
     relatedDecisions: true,
   },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-21", relatedDecisions: false },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-24", relatedDecisions: false },
 ] as const;
 
 const gh615DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
@@ -9679,10 +9745,10 @@ describe("GH-615 TC-05 the reconciled docs state the battery, timeout policy, in
     const original = pageText(page) ?? "";
     const staleDate = (target: string): string | undefined =>
       target === page
-        ? original.replace("last_updated: 2026-12-19", "last_updated: 2026-12-18")
+        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-18")
         : pageText(target);
     if (
-      !gh615FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-19")
+      !gh615FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-24")
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -11805,7 +11871,7 @@ const GH565_ROWS: readonly Gh565Row[] = [
       "boolean",
       "default false",
       "config.value.invalid",
-      "159",
+      "162",
       "landing branch",
     ],
   },
@@ -13347,7 +13413,7 @@ const GH639_ROWS: readonly Gh350Row[] = [
       "excluded from the main child through repeated `--path-ignore-patterns` occurrences",
       "dedicated serial `bun test --max-concurrency=1` child with the timing flags and no `--parallel` after the main child and before the final wall-clock child",
       "explicit-target invocation runs only the requested targets and only declared isolated suites among them, injecting no unrelated isolated suites",
-      "final serial wall-clock child stays exactly `bun test --max-concurrency=1` over the three `WALL_CLOCK_BUDGET_SUITES` with the timing flags and no `--parallel`",
+      "final serial wall-clock child stays exactly `bun test --max-concurrency=1` over the `WALL_CLOCK_BUDGET_SUITES` (`tests/conformance/dispatch/dispatch-parity-battery.test.ts`) with the timing flags and no `--parallel`, while the two transferred latency suites in `DEDICATED_CI_ONLY_SUITES` are excluded from every local child through repeated `--path-ignore-patterns` occurrences",
       "refuses `--changed`, `--shard` (with `--shard=<n>`), `--filter`, `--passWithNoTests`, `--bail` and the wrapper-owned timing flags before spawning any child",
       "keeps full suite breadth, the timing report, `--update-timings`, truncation once before the first child, the budget target and affected selection unchanged",
       "Duplicate test registration under parallel workers is removed by moving shared helpers from `*.test` modules into non-test `*-support.ts` modules without dropping any test or assertion, never with `--no-isolate` or runtime filtering.",
@@ -13365,7 +13431,7 @@ const GH639_ROWS: readonly Gh350Row[] = [
     required: [
       "unchanged `package.json` `scripts.test` (`bun run scripts/gate/battery-durations.ts run`) and twenty-one-step `scripts.check` chain containing `pnpm test`",
       "default `--parallel=2` (`DEFAULT_TEST_PARALLEL_WORKERS = 2`; a caller `--parallel` or `--parallel=<n>` replaces the default once)",
-      "final serial wall-clock child stays `bun test --max-concurrency=1` over the three `WALL_CLOCK_BUDGET_SUITES` with the timing flags and no `--parallel`",
+      "final serial wall-clock child stays `bun test --max-concurrency=1` over the `WALL_CLOCK_BUDGET_SUITES` (`tests/conformance/dispatch/dispatch-parity-battery.test.ts`) with the timing flags and no `--parallel`, and the two transferred latency suites in `DEDICATED_CI_ONLY_SUITES` are excluded from every local child through repeated `--path-ignore-patterns` occurrences, running only in the dedicated `ts-wall-clock-budgets` CI job",
       "three contention-sensitive live-tree reader suites in `PARALLEL_ISOLATED_SUITES` (`tests/checks/forbidden-literals.test.ts`, `tests/checks/privacy-release.test.ts` and `tests/checks/namespace-gate-binding.test.ts`)",
       "excluded from the main and non-final children through repeated `--path-ignore-patterns`",
       "dedicated serial `bun test --max-concurrency=1` child with the timing flags and no `--parallel` after the main child and before the final wall-clock child, never removed, skipped or filtered",
@@ -13386,7 +13452,7 @@ const GH639_ROWS: readonly Gh350Row[] = [
     page: "doc/spec/nonfunctional.md",
     required: [
       "wrapper `scripts/gate/battery-durations.ts run` runs its main `bun test` child with default `--parallel=2` (`DEFAULT_TEST_PARALLEL_WORKERS = 2`, a caller `--parallel` or `--parallel=<n>` replacing the default once)",
-      "final serial wall-clock child stays exactly `bun test --max-concurrency=1` over the three `WALL_CLOCK_BUDGET_SUITES` with timing flags and no `--parallel`",
+      "final serial wall-clock child stays exactly `bun test --max-concurrency=1` over the `WALL_CLOCK_BUDGET_SUITES` (`tests/conformance/dispatch/dispatch-parity-battery.test.ts`) with timing flags and no `--parallel`, and the two transferred latency suites in `DEDICATED_CI_ONLY_SUITES` are excluded from every local child through repeated `--path-ignore-patterns` occurrences, filtered out of `run-affected` and run only in the dedicated `ts-wall-clock-budgets` CI job",
       "three contention-sensitive live-tree reader suites in `PARALLEL_ISOLATED_SUITES` (`tests/checks/forbidden-literals.test.ts`, `tests/checks/privacy-release.test.ts`, `tests/checks/namespace-gate-binding.test.ts`)",
       "excluded from the main child through repeated `--path-ignore-patterns`, existence-checked and run in a dedicated serial `bun test --max-concurrency=1` child with timing flags and no `--parallel` after the main child and before the final child",
       "explicit-target invocation runs only the requested targets and only declared isolated suites among them, injecting no unrelated isolated suites",
@@ -13406,7 +13472,7 @@ const GH639_ROWS: readonly Gh350Row[] = [
     page: "doc/guides/change-lifecycle.md",
     required: [
       "quality-gates `pnpm test` step reaches the battery wrapper default `--parallel=2` (`DEFAULT_TEST_PARALLEL_WORKERS = 2`) with no caller flags through the unchanged `package.json` `scripts.test` and twenty-one-step `scripts.check` chain",
-      "final serial wall-clock child stays `bun test --max-concurrency=1` over the three `WALL_CLOCK_BUDGET_SUITES` with timing flags and no `--parallel`",
+      "final serial wall-clock child stays `bun test --max-concurrency=1` over the `WALL_CLOCK_BUDGET_SUITES` (`tests/conformance/dispatch/dispatch-parity-battery.test.ts`) with timing flags and no `--parallel`, the two transferred latency suites in `DEDICATED_CI_ONLY_SUITES` are excluded from every local child through repeated `--path-ignore-patterns` occurrences, filtered out of `run-affected` and run only in the dedicated `ts-wall-clock-budgets` CI job, so `ts-test`/`pnpm test` does not run them",
       "three contention-sensitive live-tree reader suites in `PARALLEL_ISOLATED_SUITES` (`tests/checks/forbidden-literals.test.ts`, `tests/checks/privacy-release.test.ts`, `tests/checks/namespace-gate-binding.test.ts`)",
       "run in a dedicated serial `--max-concurrency=1` child after the main child and before the final child, excluded from the main child via repeated `--path-ignore-patterns` and existence-checked, never removed or skipped",
       "explicit-target invocation runs only requested targets and only declared isolated suites among them, with no unrelated isolated suites injected",
@@ -13430,7 +13496,7 @@ const GH639_ROWS: readonly Gh350Row[] = [
       "`PARALLEL_ISOLATED_SUITES` (`tests/checks/forbidden-literals.test.ts`, `tests/checks/privacy-release.test.ts` and `tests/checks/namespace-gate-binding.test.ts`)",
       "excluded from the main and non-final children through repeated `--path-ignore-patterns`, verified through the injectable existence check, and run in a dedicated serial `bun test --max-concurrency=1` child with the timing flags and no `--parallel` after the main child and before the final wall-clock child, never removed or skipped",
       "explicit-target invocation runs only the requested targets and only declared isolated suites among them, injecting no unrelated isolated suites",
-      "final serial wall-clock child stays exactly `bun test --max-concurrency=1` over the three `WALL_CLOCK_BUDGET_SUITES` with the timing flags and no `--parallel`",
+      "final serial wall-clock child stays exactly `bun test --max-concurrency=1` over the `WALL_CLOCK_BUDGET_SUITES` (`tests/conformance/dispatch/dispatch-parity-battery.test.ts`) with the timing flags and no `--parallel`, the two transferred latency suites in `DEDICATED_CI_ONLY_SUITES` are excluded from every local child through repeated `--path-ignore-patterns` occurrences, filtered out of `run-affected` and run only in the dedicated `ts-wall-clock-budgets` CI job",
       "refuses `--changed`, `--shard`, `--filter`, `--passWithNoTests`, `--bail` and the wrapper-owned timing flags before spawning any child",
       "full suite breadth, the timing report, `--update-timings`, truncation, the budget target and affected selection stay unchanged",
       "Duplicate test registration under parallel workers is removed by moving shared helpers from `*.test` modules into non-test `*-support.ts` modules without dropping any test or assertion, never with `--no-isolate` or runtime filtering.",
@@ -13447,7 +13513,7 @@ const GH639_ROWS: readonly Gh350Row[] = [
     page: "doc/planning/oss-tooling/cli-command-registry.md",
     required: [
       "aggregate test step through `pnpm test` reaches the battery wrapper default `--parallel=2` (`DEFAULT_TEST_PARALLEL_WORKERS = 2`, a caller `--parallel` or `--parallel=<n>` replacing the default once)",
-      "final serial wall-clock child stays `bun test --max-concurrency=1` over the three `WALL_CLOCK_BUDGET_SUITES` with timing flags and no `--parallel`",
+      "final serial wall-clock child stays `bun test --max-concurrency=1` over the `WALL_CLOCK_BUDGET_SUITES` (`tests/conformance/dispatch/dispatch-parity-battery.test.ts`) with timing flags and no `--parallel`, the two transferred latency suites in `DEDICATED_CI_ONLY_SUITES` are excluded from every local child via repeated `--path-ignore-patterns`, filtered out of `run-affected` and run only in the dedicated required non-advisory `ubuntu-latest` CI job `ts-wall-clock-budgets` (display name `TS wall-clock latency budgets`; repository CI job set is twenty-six jobs: nineteen TypeScript jobs and seven bash jobs), so `ts-test`/`pnpm test` does not run them",
       "three contention-sensitive live-tree reader suites in `PARALLEL_ISOLATED_SUITES` (`tests/checks/forbidden-literals.test.ts`, `tests/checks/privacy-release.test.ts`, `tests/checks/namespace-gate-binding.test.ts`)",
       "run in a dedicated serial `--max-concurrency=1` child after the main child, excluded from the main child via repeated `--path-ignore-patterns` and existence-checked, never removed or skipped",
       "explicit-target invocation runs only requested targets and only declared isolated suites among them, with no unrelated isolated suites injected",
@@ -13472,15 +13538,15 @@ const GH639_FRONT_MATTER: readonly {
 }[] = [
   {
     page: "doc/spec/features/feature-verify-gates.md",
-    lastUpdated: "2026-12-23",
+    lastUpdated: "2026-12-24",
     relatedDecisions: false,
   },
   {
     page: "doc/spec/features/feature-quality-gates-and-pr.md",
-    lastUpdated: "2026-12-23",
+    lastUpdated: "2026-12-24",
     relatedDecisions: true,
   },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-21", relatedDecisions: false },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-24", relatedDecisions: false },
   { page: "doc/guides/change-lifecycle.md", relatedDecisions: false },
 ];
 
@@ -13623,10 +13689,10 @@ describe("GH-639 TC-06 the six pages state the parallel battery default, serial 
     const failures: string[] = [];
     const staleDate = (target: string): string | undefined =>
       target === page
-        ? original.replace("last_updated: 2026-12-23", "last_updated: 2026-12-20")
+        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
         : pageText(target);
     if (
-      !gh639FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-23")
+      !gh639FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-24")
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -13651,12 +13717,12 @@ describe("GH-639 TC-06 the six pages state the parallel battery default, serial 
     expect(failures).toEqual([]);
   });
 
-  test("TDR-0098 citations stay preserved and the read-only peak-pausing front matter is untouched", () => {
+  test("TDR-0098 citations stay preserved and the peak-pausing front matter carries the GH-661 reconciliation", () => {
     for (const page of GH639_TDR0098_PAGES) {
       expect(read(page), page).toContain(GH639_TDR0098);
     }
     const peak = gh615FrontMatterOf(read("doc/spec/features/feature-peak-pausing.md"));
-    expect(String(peak?.last_updated)).toBe("2026-12-19");
+    expect(String(peak?.last_updated)).toBe("2026-12-24");
   });
 
   test("no new typed verify config key is added and feature-config-layer.md is unchanged", () => {
@@ -13681,225 +13747,1594 @@ describe("GH-639 TC-06 the six pages state the parallel battery default, serial 
 });
 
 /**
- * GH-593 TC-12 — the ten reconciled current-truth pages state the opt-in
- * resource-accounting contract: the additive `resources` config branch with
- * the shipped defaults and 159 config keys, the host-local bounded span/sample
- * JSONL sink and its retention/privacy, worker/gate/step spans with existing
- * refs and no raw payload, the unchanged liveness/supervise no-CPU field, the
- * additive tenth metrics `resources` section, and the real fast-tier overhead
- * proof. Stale 154-key and nine-key claims and missing statements fail by name.
+ * GH-656 TC-09 — both quality-gates current-truth pages state the additive
+ * bounded failure diagnostics (failing declared step and Bun failing test
+ * cases with repository-relative files, 20-entry and 120-character caps with
+ * disclosed omissions and truncations, redaction before write/emit,
+ * unsafe-path omission, evidence-only proof IDs and statuses, unparseable
+ * parsing limitation, atomic `<projectStateRoot>/quality-gates-diagnostics.json`
+ * checkpoint under schema delivery.quality-gates.diagnostics.v1, the
+ * partial-never-green rule and structured-only JSON failure diagnostics with
+ * full redacted <=2048-byte tails in the checkpoint and success
+ * data.stderrTail), with reconciled 2026-12-24 front matter including GH-656
+ * while preserving GH-639/GH-615 entries and TDR-0098, and the five-package
+ * minor changeset is valid.
  */
-type Gh593Row = {
-  readonly page: string;
-  readonly required: readonly string[];
-};
-
-const GH593_PAGES = [
-  "doc/spec/features/feature-state-layer.md",
-  "doc/spec/features/feature-telemetry-v2.md",
-  "doc/spec/features/feature-quality-gates-and-pr.md",
+const GH656_PAGES = [
   "doc/spec/features/feature-verify-gates.md",
-  "doc/spec/features/feature-harness-adapters.md",
-  "doc/spec/features/feature-session-lifecycle-economics.md",
-  "doc/spec/features/feature-supervise.md",
-  "doc/spec/features/feature-metrics.md",
-  "doc/spec/features/feature-config-layer.md",
-  "doc/spec/features/feature-adapter-reference-behavior.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
 ] as const;
 
-const GH593_GLOBAL_STALE = [
-  "154 configuration keys",
-  "154-key ordinary catalog",
-  "154 `catalogPaths`",
-  "exactly nine keys",
-  "nine-key",
-  "the nine data keys",
-  "nine keys",
+const GH656_CHANGESET = ".changeset/gh-656-failing-step-diagnostics-minor.md";
+
+const GH656_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
 ] as const;
 
-const GH593_ROWS: readonly Gh593Row[] = [
+const GH656_REQUIRED = [
+  "Bounded quality-gates failure diagnostics (GH-656)",
+  "failing declared step",
+  "observed Bun failing test cases with repository-relative files",
+  "Entries are capped at 20 per list",
+  "fields at 120 characters",
+  "each redacted output tail at 2048 UTF-8 bytes",
+  "disclosed omissions and truncations",
+  "before any write or emission",
+  "unsafe paths are omitted",
+  "evidence-only failure lists the proof IDs and statuses up to 20 entries with disclosed omissions and emits no fictional failing case or file",
+  "Unparseable or malformed runner output never throws",
+  "parsing=unparseable",
+  "bounded parsing-limitation message",
+  "<projectStateRoot>/quality-gates-diagnostics.json",
+  "delivery.quality-gates.diagnostics.v1",
+  "atomic checkpoint",
+  "temporary file in the same state directory with mode 0600 and renamed into place",
+  "after each completed declared step and on timeout or stop",
+  "partial, timed-out or interrupted result never counts as green",
+  "no pass gate.outcome",
+  "checkpoint write or redaction failure is swallowed non-gatingly and never changes the verdict, exit code or report",
+  "detail.report.diagnostics",
+  "without stdoutTail or stderrTail",
+  "full redacted <=2048-UTF-8-byte tails live in the checkpoint and in the success data.stderrTail",
+  "same redacted UTF-8-byte tail helper",
+  "survives the 512-character detail.report projection unchanged",
+  "human failure output appends deterministic lines naming the failing step, failing case/file pairs, omissions, parsing state, limitation and evidence statuses without printing raw tails",
+  "green human output is unchanged",
+  "Existing verdicts, reason tokens and gate.outcome payload keys stay unchanged",
+  "no raw log enters capsule events, events.jsonl or state records",
+  "quality-gates-runs.jsonl format is unchanged",
+] as const;
+
+const GH656_FRONT_MATTER: readonly {
+  readonly page: string;
+  readonly keepsRelatedChanges: readonly string[];
+  readonly needsTdr0098: boolean;
+}[] = [
   {
-    page: "doc/spec/features/feature-state-layer.md",
-    required: [
-      "Resource accounting is not a state record",
-      "`<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`",
-      "`0700`",
-      "`0600`",
-      "4096",
-      "`resources.retentionDays`",
-      "`resources.maxBytes`",
-      "`resource.sink-missing`",
-      "`resource.sink-damaged`",
-      "`delivery.resource.span.v1`",
-      "`delivery.resource.sample.v1`",
-      "outside the state ledger",
-      "no raw argv, pid, environment, prompt, transcript, diff or credential",
-      "non-gating",
-    ],
-  },
-  {
-    page: "doc/spec/features/feature-telemetry-v2.md",
-    required: [
-      "## 4c. Resource accounting telemetry",
-      "delivery.resource.span.v1",
-      "delivery.resource.sample.v1",
-      "4096",
-      "0700",
-      "0600",
-      "retentionDays",
-      "maxBytes",
-      "resource.sink-missing",
-      "resource.sink-damaged",
-      "aggregate-only",
-      "no raw argv, pid, environment, prompt, transcript, diff or credential",
-      "resources.enabled",
-      "sampleIntervalMs",
-      "complete",
-      "partial",
-      "shared",
-      "worker",
-      "gate-step",
-      "tenth",
-      "never guessed or split",
-    ],
+    page: "doc/spec/features/feature-verify-gates.md",
+    keepsRelatedChanges: ["GH-639"],
+    needsTdr0098: false,
   },
   {
     page: "doc/spec/features/feature-quality-gates-and-pr.md",
-    required: [
-      "Opt-in resource accounting spans and fast-tier overhead proof (GH-593)",
-      "gate-step",
-      "no raw argv",
-      "resources.enabled",
-      "below 1%",
-      "real declared ten-step fast-tier run",
-      "PROOF-14",
-      "byte-identical",
-      "tenth `resources` key",
-    ],
+    keepsRelatedChanges: ["GH-615", "GH-639"],
+    needsTdr0098: true,
   },
+];
+
+const gh656DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+export const gh656DocViolations = (pageText: (page: string) => string | undefined): string[] => {
+  const failures: string[] = [];
+  for (const page of GH656_PAGES) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh656DocText(text);
+    for (const phrase of GH656_REQUIRED) {
+      if (!normalized.includes(phrase)) {
+        failures.push(`${page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh656FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH656_FRONT_MATTER) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.last_updated) !== "2026-12-24") {
+      failures.push(`${row.page}: last_updated is not 2026-12-24`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-656")) {
+      failures.push(`${row.page}: related_changes does not include GH-656`);
+    }
+    for (const kept of row.keepsRelatedChanges) {
+      if (!relatedChanges.includes(kept)) {
+        failures.push(`${row.page}: related_changes does not include ${kept}`);
+      }
+    }
+    if (row.needsTdr0098) {
+      const relatedDecisions = Array.isArray(links.related_decisions)
+        ? links.related_decisions.map(String)
+        : [];
+      if (!relatedDecisions.includes("TDR-0098")) {
+        failures.push(`${row.page}: related_decisions does not include TDR-0098`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh656ChangesetViolations = (changeset: string | undefined): string[] => {
+  if (changeset === undefined) return [`${GH656_CHANGESET}: missing changeset`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changeset);
+  if (match === null) return [`${GH656_CHANGESET}: malformed front matter`];
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(match[1] ?? "");
+  } catch {
+    return [`${GH656_CHANGESET}: malformed front matter`];
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return [`${GH656_CHANGESET}: malformed front matter`];
+  }
+  const packages = parsed as Record<string, unknown>;
+  const failures: string[] = [];
+  for (const pkg of GH656_PACKAGES) {
+    if (!Object.hasOwn(packages, pkg)) {
+      failures.push(`${GH656_CHANGESET}: missing package ${pkg}`);
+    } else if (packages[pkg] !== "minor") {
+      failures.push(`${GH656_CHANGESET}: does not place ${pkg} at minor`);
+    }
+  }
+  for (const pkg of Object.keys(packages)) {
+    if (pkg === "@delivery-os/testkit") {
+      failures.push(`${GH656_CHANGESET}: the changeset names testkit`);
+    } else if (!(GH656_PACKAGES as readonly string[]).includes(pkg)) {
+      failures.push(`${GH656_CHANGESET}: unexpected package ${pkg}`);
+    }
+  }
+  if ((match[2] ?? "").trim().length === 0) {
+    failures.push(`${GH656_CHANGESET}: the changeset body is empty`);
+  }
+  return failures;
+};
+
+describe("GH-656 TC-09 both quality-gates specs state the bounded failure diagnostics and the changeset is valid", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+  const changeset = (): string | undefined => {
+    try {
+      return read(GH656_CHANGESET);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("both pages state the diagnostics contract and reconciled front matter with the five-package minor changeset", () => {
+    expect(gh656DocViolations(pageText)).toEqual([]);
+    expect(gh656FrontMatterViolations(pageText)).toEqual([]);
+    expect(gh656ChangesetViolations(changeset())).toEqual([]);
+  });
+
+  test("every required diagnostics phrase fails by name when removed on either page", () => {
+    const failures: string[] = [];
+    for (const page of GH656_PAGES) {
+      const original = pageText(page) ?? "";
+      for (const phrase of GH656_REQUIRED) {
+        const mutated = (target: string): string | undefined =>
+          target === page ? withoutPhrase(original.replace(/`/gu, ""), phrase) : pageText(target);
+        const found = gh656DocViolations(mutated).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${page}: removed phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter fails by name on stale date or missing GH-656 and the changeset mutations fail by name", () => {
+    const page = "doc/spec/features/feature-quality-gates-and-pr.md";
+    const original = pageText(page) ?? "";
+    const failures: string[] = [];
+    const staleDate = (target: string): string | undefined =>
+      target === page
+        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
+        : pageText(target);
+    if (
+      !gh656FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-24")
+    ) {
+      failures.push("a stale last_updated was not detected");
+    }
+    const missingChange = (target: string): string | undefined =>
+      target === page ? original.split("GH-656").join("GH-000") : pageText(target);
+    if (
+      !gh656FrontMatterViolations(missingChange)
+        .join("\n")
+        .includes("related_changes does not include GH-656")
+    ) {
+      failures.push("a missing GH-656 related_changes entry was not detected");
+    }
+    const text = changeset() ?? "";
+    if (
+      !gh656ChangesetViolations(
+        text.replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      )
+        .join("\n")
+        .includes("does not place @delivery-os/core at minor")
+    ) {
+      failures.push("a non-minor bump was not detected");
+    }
+    if (
+      !gh656ChangesetViolations(
+        text.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      )
+        .join("\n")
+        .includes("the changeset names testkit")
+    ) {
+      failures.push("a named testkit package was not detected");
+    }
+    const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
+    if (
+      !gh656ChangesetViolations(front === null ? undefined : `---\n${front[1]}\n---\n`)
+        .join("\n")
+        .includes("the changeset body is empty")
+    ) {
+      failures.push("an empty changeset body was not detected");
+    }
+    expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * GH-657 TC-11 — both quality-gates current-truth pages state the pre-slot
+ * admission precheck and post-wait/pre-green revalidation: missing, stale,
+ * non-PASS or evidence-unavailable required proofs report proof ID, actual
+ * status and remediation; failed required reads report unavailable never
+ * missing; an unresolvable head or blocking lint/protected finding refuses
+ * while change.paths.undeclared inside a declared covered directory stays a
+ * warning; the precheck never requires counts, exit status or a result the
+ * invocation itself produces; post-wait and pre-green head/tree/proof drift
+ * releases the held slot, names the changed fact and records no green outcome
+ * or run record for either unverified head; refusal reuses existing codes,
+ * bounded detail.report.admission (20 findings, 120-character strings,
+ * omittedFindings) and next command; the seeded real-clock refusal returns in
+ * under 60 000 ms; front matter is 2026-12-24 with GH-657 preserving prior
+ * entries and TDR-0098; and the five-package minor changeset is valid.
+ */
+const GH657_PAGES = [
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+] as const;
+
+const GH657_CHANGESET = ".changeset/gh-657-refuse-inadmissible-battery-before-slot-minor.md";
+
+const GH657_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH657_REQUIRED = [
+  "Pre-slot admission precheck and revalidation (GH-657)",
+  "the per-lane marker or a gate-battery slot is acquired",
+  "naming the proof ID, its actual status and an applicable remediation",
+  "reports the fact as unavailable, never as missing",
+  "absent or unusable evidence body",
+  "change.paths.undeclared",
+  "remains a warning only",
+  "never requires test counts, aggregate exit status or any result the invocation itself produces",
+  "the slot wait and before the aggregate spawn",
+  "before any run record, diagnostics checkpoint, capsule event or green gate.outcome",
+  "releases any held slot",
+  "names the changed fact",
+  "no green gate.outcome or run record for either unverified head",
+  "seeded missing-prerequisite refusal returns in under 60 000 ms",
+  "existing verify.gates.failed and verify.gates.unavailable error-table rows",
+  "detail.report.admission",
+  "at most 20 findings and every string at 120 characters",
+  "paths, proof IDs and refs",
+  "appends no gate.outcome, diagnostics checkpoint or run record",
+  "no second classifier",
+  "composes admission facts locally with zero provider transport calls and zero credential reads",
+  "no tracker observation",
+  "local-only lint runtime",
+  "shared obligationProofFactsOf reader lets a thrown vault read propagate",
+  "post-run readExecutionEvidence and dod/brief preserve unavailable verify.gates.unavailable classification",
+  "never reported as missing evidence or verify.gates.failed",
+  "production admission seam reports the evidence fact unavailable",
+  "classified by its failing fact kind",
+  "a contract read mapped to paths and an untagged failure falling back to evidence",
+  "diagnostics redactor (registered secrets, checkout and cwd, host root and home)",
+  "no absolute host root, registered secret value or raw error path",
+  "when no redactor is supplied, raw thrown error text is omitted in favour of a bounded fact-kind phrase",
+  "tests/acceptance/gh-657-quality-gates-admission.acceptance.test.ts",
+  "security acceptance carrier",
+  "Every quality-gates refusal summary — admission and post-run/execution-evidence, local-suite, slot store or wait, run and head-read",
+  "scrubbed through the runtime diagnostics redactor (registered secrets, checkout and cwd, host root and home)",
+  "the aggregate quality-gates execution evidence read failed: unavailable",
+  "AC-11 post-run fixture seeds a host path in its thrown vault error",
+  "asserts that path never appears in error.summary in JSON or human output",
+] as const;
+
+const GH657_FRONT_MATTER: readonly {
+  readonly page: string;
+  readonly keepsRelatedChanges: readonly string[];
+  readonly needsTdr0098: boolean;
+}[] = [
   {
     page: "doc/spec/features/feature-verify-gates.md",
+    keepsRelatedChanges: ["GH-639", "GH-656"],
+    needsTdr0098: false,
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    keepsRelatedChanges: ["GH-615", "GH-639", "GH-656"],
+    needsTdr0098: true,
+  },
+];
+
+const gh657DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+export const gh657DocViolations = (pageText: (page: string) => string | undefined): string[] => {
+  const failures: string[] = [];
+  for (const page of GH657_PAGES) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh657DocText(text);
+    for (const phrase of GH657_REQUIRED) {
+      if (!normalized.includes(phrase)) {
+        failures.push(`${page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh657FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH657_FRONT_MATTER) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.last_updated) !== "2026-12-24") {
+      failures.push(`${row.page}: last_updated is not 2026-12-24`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-657")) {
+      failures.push(`${row.page}: related_changes does not include GH-657`);
+    }
+    for (const kept of row.keepsRelatedChanges) {
+      if (!relatedChanges.includes(kept)) {
+        failures.push(`${row.page}: related_changes does not include ${kept}`);
+      }
+    }
+    if (row.needsTdr0098) {
+      const relatedDecisions = Array.isArray(links.related_decisions)
+        ? links.related_decisions.map(String)
+        : [];
+      if (!relatedDecisions.includes("TDR-0098")) {
+        failures.push(`${row.page}: related_decisions does not include TDR-0098`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh657ChangesetViolations = (changeset: string | undefined): string[] => {
+  if (changeset === undefined) return [`${GH657_CHANGESET}: missing changeset`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changeset);
+  if (match === null) return [`${GH657_CHANGESET}: malformed front matter`];
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(match[1] ?? "");
+  } catch {
+    return [`${GH657_CHANGESET}: malformed front matter`];
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return [`${GH657_CHANGESET}: malformed front matter`];
+  }
+  const packages = parsed as Record<string, unknown>;
+  const failures: string[] = [];
+  for (const pkg of GH657_PACKAGES) {
+    if (!Object.hasOwn(packages, pkg)) {
+      failures.push(`${GH657_CHANGESET}: missing package ${pkg}`);
+    } else if (packages[pkg] !== "minor") {
+      failures.push(`${GH657_CHANGESET}: does not place ${pkg} at minor`);
+    }
+  }
+  for (const pkg of Object.keys(packages)) {
+    if (pkg === "@delivery-os/testkit") {
+      failures.push(`${GH657_CHANGESET}: the changeset names testkit`);
+    } else if (!(GH657_PACKAGES as readonly string[]).includes(pkg)) {
+      failures.push(`${GH657_CHANGESET}: unexpected package ${pkg}`);
+    }
+  }
+  const body = match[2] ?? "";
+  if (body.trim().length === 0) {
+    failures.push(`${GH657_CHANGESET}: the changeset body is empty`);
+  } else if (!/\brollback\b/iu.test(body) || !/\brevert\b/iu.test(body)) {
+    failures.push(`${GH657_CHANGESET}: the changeset body does not name normal-revert rollback`);
+  }
+  return failures;
+};
+
+describe("GH-657 TC-11 both quality-gates specs state the admission precheck and revalidation and the changeset is valid", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+  const changeset = (): string | undefined => {
+    try {
+      return read(GH657_CHANGESET);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("both pages state the admission and revalidation contract and reconciled front matter with the five-package minor changeset", () => {
+    expect(gh657DocViolations(pageText)).toEqual([]);
+    expect(gh657FrontMatterViolations(pageText)).toEqual([]);
+    expect(gh657ChangesetViolations(changeset())).toEqual([]);
+  });
+
+  test("every required admission phrase fails by name when removed on either page", () => {
+    const failures: string[] = [];
+    for (const page of GH657_PAGES) {
+      const original = pageText(page) ?? "";
+      for (const phrase of GH657_REQUIRED) {
+        const mutated = (target: string): string | undefined =>
+          target === page ? withoutPhrase(original.replace(/`/gu, ""), phrase) : pageText(target);
+        const found = gh657DocViolations(mutated).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${page}: removed phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("PH-01 is the acceptance-author phase first in order and authors the declared carrier", () => {
+    const contractFile =
+      "doc/changes/2026-12/2026-12-24--GH-657--refuse-inadmissible-battery-before-slot/chg-GH-657-contract.yaml";
+    const parsed = parseYaml(read(contractFile)) as Record<string, unknown> | null;
+    expect(parsed, "the GH-657 contract parses").toBeTruthy();
+    const work = (parsed?.work ?? {}) as Record<string, unknown>;
+    const phases = Array.isArray(work.phases)
+      ? (work.phases as readonly Record<string, unknown>[])
+      : [];
+    expect(phases.length).toBeGreaterThan(0);
+    const phase = phases[0] ?? {};
+    expect(String(phase.id)).toBe("PH-01");
+    expect(String(phase.executor)).toBe("acceptance-author");
+    expect(Array.isArray(phase.dependsOn) ? phase.dependsOn : []).toEqual([]);
+    const entries = (value: unknown): readonly Record<string, unknown>[] =>
+      Array.isArray(value)
+        ? (value as readonly unknown[]).map((item) =>
+            typeof item === "string" ? { path: item } : (item as Record<string, unknown>),
+          )
+        : [];
+    const carrier = "tests/acceptance/gh-657-quality-gates-admission.acceptance.test.ts";
+    expect(
+      entries(phase.paths).some((entry) => entry.path === carrier && entry.edit === "add"),
+      "PH-01 declares the acceptance carrier path edit add",
+    ).toBe(true);
+    const steps = Array.isArray(phase.steps)
+      ? (phase.steps as readonly Record<string, unknown>[])
+      : [];
+    const acceptanceStep = steps.find((step) => String(step.id) === "PH-01-S04");
+    expect(acceptanceStep, "PH-01-S04 authors the carrier").toBeDefined();
+    expect(
+      entries(acceptanceStep?.paths).some(
+        (entry) => entry.path === carrier && entry.edit === "add",
+      ),
+      "PH-01-S04 declares the carrier path edit add",
+    ).toBe(true);
+    for (const later of phases.slice(1)) {
+      const laterIds = Array.isArray(later.paths) ? later.paths : [];
+      const declaresEdit = entries(laterIds).some((entry) => entry.path === carrier);
+      const hasOnlyRead =
+        declaresEdit &&
+        entries(laterIds)
+          .filter((entry) => entry.path === carrier)
+          .every((entry) => entry.access === "read" && entry.edit === undefined);
+      expect(
+        hasOnlyRead || !declaresEdit,
+        `phase ${String(later.id)} keeps the carrier read-only`,
+      ).toBe(true);
+    }
+  });
+
+  test("front matter fails by name on stale date or missing GH-657 and the changeset mutations fail by name", () => {
+    const page = "doc/spec/features/feature-quality-gates-and-pr.md";
+    const original = pageText(page) ?? "";
+    const failures: string[] = [];
+    const staleDate = (target: string): string | undefined =>
+      target === page
+        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
+        : pageText(target);
+    if (
+      !gh657FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-24")
+    ) {
+      failures.push("a stale last_updated was not detected");
+    }
+    const missingChange = (target: string): string | undefined =>
+      target === page ? original.split("GH-657").join("GH-000") : pageText(target);
+    if (
+      !gh657FrontMatterViolations(missingChange)
+        .join("\n")
+        .includes("related_changes does not include GH-657")
+    ) {
+      failures.push("a missing GH-657 related_changes entry was not detected");
+    }
+    const text = changeset() ?? "";
+    if (
+      !gh657ChangesetViolations(
+        text.replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      )
+        .join("\n")
+        .includes("does not place @delivery-os/core at minor")
+    ) {
+      failures.push("a non-minor bump was not detected");
+    }
+    if (
+      !gh657ChangesetViolations(
+        text.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      )
+        .join("\n")
+        .includes("the changeset names testkit")
+    ) {
+      failures.push("a named testkit package was not detected");
+    }
+    const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
+    if (
+      !gh657ChangesetViolations(front === null ? undefined : `---\n${front[1]}\n---\n`)
+        .join("\n")
+        .includes("the changeset body is empty")
+    ) {
+      failures.push("an empty changeset body was not detected");
+    }
+    expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * GH-599 TC-10 — the seven reconciled feature specs, the M6 review command
+ * reference page and the review help family entry pin the delivered review
+ * `round-start` and `launch-refused` seams and their `--role`, `--provider`,
+ * `--failure-class` and `--wait-seconds` flags, the round-start receipt and
+ * verdict `review_seat` producer with supplying-profile and `replacedSeat`
+ * semantics, the `provider.profile.unavailable` refusal, launch-refusal park
+ * recording, substituted/non-independent reporting and legacy compatibility,
+ * while preserving front-matter distribution and existing doc-conformance pins.
+ */
+const GH599_PAGES = [
+  "doc/spec/features/feature-provider-profiles.md",
+  "doc/spec/features/feature-capsule.md",
+  "doc/spec/features/feature-local-code-review.md",
+  "doc/spec/features/feature-brief.md",
+  "doc/spec/features/feature-status-digest.md",
+  "doc/spec/features/feature-verify-change-and-exit-taxonomy.md",
+  "doc/spec/features/feature-closeout.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/review.md",
+] as const;
+
+const GH599_HELP = "packages/cli/src/help.ts";
+
+const GH599_ROWS: readonly Gh350Row[] = [
+  {
+    page: "doc/spec/features/feature-provider-profiles.md",
     required: [
-      "Opt-in resource span recording (GH-593)",
-      "gate-step",
-      "parentSpanId",
-      "headSha",
-      "no raw argv",
-      "below 1%",
-      "resources.enabled",
-      "byte-identical",
-      "non-gating",
-      "config-override mode",
+      "Review round-start seat resolution",
+      "A review round starts through `jaiship review round-start <ref> --round <n> [--role <role>]`, which the PM invokes before delegating `@reviewer`.",
+      "The command resolves the reviewer seat at round start through the pure selection engine and the recorded-unavailability probe",
+      "the resolution performs no live quota fetch, no watch transport call, no credential read and no state write.",
+      "`--role` defaults to `reviewer` and records the actual role the round runs as.",
+      "The additive optional `reviewerSeatResolution` metadata is carried on `ProfileSelectionDecision` in `packages/core/src/contracts/provider-profile.ts` and on `HarnessSeatBinding` in `packages/core/src/contracts/harness.ts` as type-only optional fields under the active contract flag; they add no schema identifier, payload key or state record kind.",
+      "`profile` is the supplying profile whose seat supplied the resolved model (the selected base profile when not substituted)",
+      "`substituted` is true when a later profile supplied the seat or the role is not `reviewer`",
+      "`replacedSeat` is the selected base profile's reviewer seat identity `{profile, seat, provider, model}` present when substituted.",
+      "A later-profile reviewer-seat substitution is substituted and still independent; any other role or seat is a non-independent substitution.",
+      "When no later profile supplies a recorded-available seat, `review round-start` refuses the delivered typed `provider.profile.unavailable` identity at exit `2` naming the seat and the provider, writes no round-start receipt, and invokes no launch or record port; the lane waits and no other role or general-purpose agent is launched as reviewer.",
+      "`jaiship review launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]` classifies an observed quota or availability role-launch refusal through the exported pure `classifyLaunchRefusal` in `packages/core/src/provider/parks.ts`",
+      "(`quota-exhausted` for `quota` and `provider-outage` for `availability`)",
+      "the bounded existing `PARK_EVIDENCE_FIELDS` (`providerName`, `conditionKinds`, `waitSeconds`, `failureClass`)",
+      "`--wait-seconds` is a positive integer and defaults to the delivered provider-quota park default; the park is persisted through the delivered state fence so the next `review round-start` reads recorded unavailability and substitutes from the first valid later profile.",
+      "No new park cause, evidence field, state record kind or live quota, watch or credential call is added, and `packages/core/src/provider/engine.ts` stays unchanged.",
+    ],
+    stale: [
+      "the round-start resolution performs a live quota fetch",
+      "review round-start is not a CLI seam",
     ],
   },
   {
-    page: "doc/spec/features/feature-harness-adapters.md",
+    page: "doc/spec/features/feature-capsule.md",
     required: [
-      "## 6a. Opt-in resource accounting worker spans",
-      "delivery.resource.span.v1",
-      "worker span",
-      "unclosed",
-      "no fabricated `endedAtMs`",
-      "never a pid, raw argv, environment, prompt, transcript, diff or credential",
-      "resources.enabled",
-      "byte-identical",
-      "attemptId",
-      "harnessKind",
+      "Review round artifacts and `review_seat`",
+      "A change's review round artifacts stay plain files under the change folder's `code-review/` directory until closeout and are not capsule events or state records.",
+      "`jaiship review round-start` writes and commits the additive change-local receipt `code-review/round-start-<n>.yaml` carrying the resolved `review_seat` mapping.",
+      "`jaiship review verdict` reads that receipt when one exists and merges the additive optional `review_seat` mapping into `code-review/review-iter-<n>.yaml`, preserving existing keys and committing the artifact together with its `review.verdict` event.",
+      "`review_seat` has exact keys `seat`, `role`, `provider`, `model`, `profile`, `substituted` and the optional `replacedSeat` mapping `{profile, seat, provider, model}`",
+      "`replacedSeat` is present when substituted",
+      "The block is parsed and classified through the pure `parseReviewSeatRecord` and `classifyReviewSeatRound` helpers.",
+      "Legacy review records without a receipt or `review_seat` block read and render unchanged with no rewrite or migration",
+      "`review_seat` is never carried on a capsule event; no new capsule event kind, writer or schema identifier is added.",
+    ],
+    stale: [
+      "the round-start receipt is a capsule event",
+      "legacy review records are rewritten on read",
     ],
   },
   {
-    page: "doc/spec/features/feature-session-lifecycle-economics.md",
+    page: "doc/spec/features/feature-local-code-review.md",
     required: [
-      "There is no CPU field in the shape, no CPU-derived value in the evaluation, and no CPU signal source.",
-      "No CPU field exists in the signal shape, no adapter maps a CPU fact, and a CPU-only reading cannot classify a verdict.",
-      "Resource accounting is not liveness",
-      "delivery.resource.span.v1",
-      "delivery.resource.sample.v1",
-      "resource-accounting/<changeRef>/resource-accounting.jsonl",
-      "never a liveness signal",
+      "Review round start and seat record",
+      "Each review round starts through `jaiship review round-start <ref> --round <n> [--role <role>]`, which the PM invokes before delegating `@reviewer` and whose returned resolved model the PM passes to the reviewer subagent launch.",
+      "records `profile` as the supplying profile whose seat supplied the resolved model and `replacedSeat` as the selected base profile's reviewer seat `{profile, seat, provider, model}`",
+      "writes and commits the change-local round-start receipt `code-review/round-start-<n>.yaml` carrying the `review_seat` mapping.",
+      "When no later profile supplies a recorded-available seat it refuses `provider.profile.unavailable` at exit `2` naming the seat and the provider, writes no receipt and invokes no launch or record port; the lane waits and no other role or general-purpose agent is launched as reviewer.",
+      "A quota or availability role-launch refusal reported to the PM is recorded through `jaiship review launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]` over the existing closed park causes and bounded park evidence so the next round-start substitutes.",
+      "`review_seat` has exact keys `seat`, `role`, `provider`, `model`, `profile`, `substituted` and optional `replacedSeat` (`{profile, seat, provider, model}`), present when substituted",
+      "The record is parsed and classified through the pure `parseReviewSeatRecord` and `classifyReviewSeatRound` helpers.",
+      "A round whose recorded role or seat is not the reviewer seat is a non-independent substitution that does not satisfy independent review, while a reviewer-seat substitution from a later profile is substituted and independent.",
+      "Legacy records without a receipt or block read and render unchanged with no rewrite; the `review.verdict` payload keys, capsule schema and finding lifecycle stay unchanged, and the receipt is a plain change-local file, not a capsule event or state record.",
+    ],
+    stale: [
+      "the round-start receipt is recorded as a capsule event",
+      "a round run by another role satisfies independent review",
     ],
   },
   {
-    page: "doc/spec/features/feature-supervise.md",
+    page: "doc/spec/features/feature-brief.md",
     required: [
-      "No pid, process start time, CPU, session identifier, or process-port value exists in the shape",
-      "Resource accounting is not a supervision input",
-      "resource-accounting/<changeRef>/resource-accounting.jsonl",
-      "never classification input",
-      "no CPU field",
+      "additive optional `substitutedRounds` list",
+      "a change with no substituted round adds nothing",
+      "Each entry names the round, the `role` and `seat` that ran, the supplying `profile`, `provider`, `model`, the `substituted`, `independent` and `nonIndependent` flags, `independentReview` (`satisfied` | `unsatisfied`) and the optional `replacedSeat` identity `{profile, seat, provider, model}`.",
+      'A round run by a role or seat other than the reviewer seat is marked `independentReview: "unsatisfied"` as a non-independent substitution, while a reviewer-seat substitution from a later profile keeps `independentReview: "satisfied"`.',
+      "The human brief renders a `substituted rounds:` block from the same entries.",
+      "The field is additive, carries no timestamp, leaves existing brief fields and the no-timing rule unchanged, and legacy changes without seat records add nothing.",
+    ],
+    stale: [
+      "the brief adds a timestamp for each substituted round",
+      "the brief rewrites legacy changes without seat records",
     ],
   },
   {
-    page: "doc/spec/features/feature-metrics.md",
+    page: "doc/spec/features/feature-status-digest.md",
     required: [
-      "exactly ten keys",
-      "additive tenth `resources`",
-      "appended after `truncated`",
-      "RESOURCE_REPORT_MAX_SPANS",
-      "resource.sink-missing",
-      "resource.sink-damaged",
-      "ref-mismatch",
-      "outside-window",
-      "span-cap",
-      "malformed-line",
-      "never zero",
-      "`shared`",
-      "`partial`",
-      "`zero`",
-      "`measured`",
-      "`unknown`",
-      "Resources: absent",
-      "host-local resource-accounting sink",
+      "additive optional top-level `reviewSubstitutions` list",
+      "present only when the active change's review artifacts record at least one substituted round",
+      "`independentReview` (`satisfied` | `unsatisfied`)",
+      "Human mode renders one deterministic `review round <n> role <role> seat <seat> profile <profile> provider <provider> model <model> independent review <independentReview>` line per entry before the attention rollup",
+      "with ` replaced <replacedSeat.profile>/<replacedSeat.seat> (<replacedSeat.provider>/<replacedSeat.model>)` inserted when `replacedSeat` is present",
+      "The list is additive on the CLI answer: the `delivery.status.v1` schema version, the nine-section digest and the `packages/core/src/contracts/status.ts` types stay unchanged",
+      "a change with no substituted round shows none (legacy changes are unchanged).",
+    ],
+    stale: [
+      "status adds a fourteenth digest section for substituted rounds",
+      "`delivery.status.v2`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-verify-change-and-exit-taxonomy.md",
+    required: [
+      "reads the change's review artifacts through the shared read-only review-seat reader to report substituted and non-independent review rounds additively",
+      "The success `data` also carries an additive optional `reviewSubstitutions` list when the change's review artifacts record at least one substituted review round, read through the shared production review-seat reader over `parseReviewSeatRecord` and `classifyReviewSeatRound`.",
+      "Each entry names the round, the `role` and `seat` that ran, the supplying `profile`, `provider`, `model`, the `substituted`, `independent` and `nonIndependent` flags, `independentReview` (`satisfied` | `unsatisfied`) and the optional `replacedSeat` identity `{profile, seat, provider, model}`.",
+      'A round whose recorded role or seat is not the reviewer seat is a non-independent substitution marked `independentReview: "unsatisfied"`, while a reviewer-seat substitution from a later profile keeps `independentReview: "satisfied"`.',
+      "The report is read-only: it adds no write, fence or network call, leaves the ledger evaluation, result token, summary and exit taxonomy unchanged, and a legacy change without seat records carries no `reviewSubstitutions` field.",
+    ],
+    stale: [
+      "verify change writes the substitution report to state",
+      "legacy changes without seat records carry an empty `reviewSubstitutions` list",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-closeout.md",
+    required: [
+      "The plan and applied answers also carry an additive optional `reviewSubstitutions` list when the change's review artifacts record at least one substituted round, read through the shared production review-seat reader over `parseReviewSeatRecord` and `classifyReviewSeatRound`.",
+      "Each entry names the round, the `role` and `seat` that ran, the supplying `profile`, `provider`, `model`, the `substituted`, `independent` and `nonIndependent` flags, `independentReview` (`satisfied` | `unsatisfied`) and the optional `replacedSeat` identity `{profile, seat, provider, model}`",
+      'a round whose recorded role or seat is not the reviewer seat is marked `independentReview: "unsatisfied"` as a non-independent substitution, while a reviewer-seat substitution from a later profile keeps `independentReview: "satisfied"`.',
+      "Human mode renders a `REVIEW SUBSTITUTIONS` section from the same entries.",
+      "The list adds no step, changes no step outcome or summary, adds no residue kind and changes no exit projection or edit to the closed residue-kind vocabulary, and a legacy change without seat records reports none.",
+    ],
+    stale: [
+      "substituted review rounds add a closeout step",
+      "legacy changes without seat records report a substitution",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/review.md",
+    required: [
+      "jaiship review round-start <ref> --round <n> [--role <role>]",
+      "jaiship review launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]",
+      "The `round-start` and `launch-refused` flags are `--round <n>`, `--role <role>` (the role the round runs as; defaults to `reviewer`), `--provider <name>` (the provider whose role launch was refused), `--failure-class <quota|availability>` (the observed launch refusal class) and `--wait-seconds <n>` (how long to park the provider before the next resolution, a positive integer).",
+      "Round start and reviewer seat resolution",
+      "Launch refusal recording",
+      "Round records and substituted reporting",
+      "`--role` defaults to `reviewer` and records the actual role the round runs as.",
+      "The `review_seat` mapping has exact keys `seat`, `role`, `provider`, `model`, `profile`, `substituted` and optional `replacedSeat` (`{profile, seat, provider, model}`)",
+      "`replacedSeat` is present when substituted carrying the selected base profile's reviewer seat identity.",
+      "When no later profile supplies a recorded-available seat, the command refuses `provider.profile.unavailable` at exit `2` naming the seat and the provider, writes no round-start receipt and invokes no launch or record port.",
+      "The lane then waits and no other role or general-purpose agent is launched as reviewer.",
+      "classifies a reported quota or availability role-launch refusal as one active provider park over the existing closed causes (`quota-exhausted` for `quota` and `provider-outage` for `availability`) and the bounded existing `PARK_EVIDENCE_FIELDS` (`providerName`, `conditionKinds`, `waitSeconds`, `failureClass`).",
+      "The park is persisted through the state fence so the next `review round-start` reads recorded unavailability and substitutes from the first valid later profile.",
+      "No new park cause, evidence field, state record kind or live quota, watch or credential call is added.",
+      "Legacy review records without a receipt or block read and render unchanged",
+      "The round-start receipt is a plain change-local file, not a capsule event or a state record.",
+      "A round whose recorded role or seat is not the reviewer seat is a non-independent substitution; a reviewer-seat substitution from a later profile is substituted and still independent.",
+      "`verify change`, `closeout`, `status` and `brief change` report substituted and non-independent rounds additively",
+    ],
+    stale: ["the round-start receipt is a capsule event", "launch-refused adds a new park cause"],
+  },
+];
+
+const GH599_FRONT_MATTER: readonly {
+  readonly page: string;
+  readonly distribution: string;
+  readonly lastUpdated?: string;
+  readonly tracesChange: boolean;
+}[] = [
+  {
+    page: "doc/spec/features/feature-provider-profiles.md",
+    distribution: "internal",
+    lastUpdated: "2026-12-23",
+    tracesChange: true,
+  },
+  {
+    page: "doc/spec/features/feature-capsule.md",
+    distribution: "internal",
+    lastUpdated: "2026-12-23",
+    tracesChange: true,
+  },
+  {
+    page: "doc/spec/features/feature-local-code-review.md",
+    distribution: "internal",
+    lastUpdated: "2026-12-23",
+    tracesChange: true,
+  },
+  {
+    page: "doc/spec/features/feature-brief.md",
+    distribution: "internal",
+    lastUpdated: "2026-12-23",
+    tracesChange: true,
+  },
+  {
+    page: "doc/spec/features/feature-status-digest.md",
+    distribution: "internal",
+    lastUpdated: "2026-12-23",
+    tracesChange: true,
+  },
+  {
+    page: "doc/spec/features/feature-verify-change-and-exit-taxonomy.md",
+    distribution: "internal",
+    lastUpdated: "2026-12-23",
+    tracesChange: true,
+  },
+  {
+    page: "doc/spec/features/feature-closeout.md",
+    distribution: "internal",
+    lastUpdated: "2026-12-23",
+    tracesChange: true,
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/review.md",
+    distribution: "redistributable",
+    tracesChange: false,
+  },
+];
+
+const GH599_HELP_REQUIRED = [
+  "<binary> review round-start <ref> --round <n> [--role <role>]",
+  "<binary> review launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]",
+  '["--role <role>", "The role the round runs as; defaults to reviewer"]',
+  '["--provider <name>", "The provider whose role launch was refused"]',
+  '["--failure-class <quota|availability>", "The observed launch refusal class"]',
+  '["--wait-seconds <n>", "How long to park the provider before the next resolution"]',
+  "<binary> review round-start GH-436 --round 1 --role reviewer",
+  "<binary> review launch-refused GH-436 --round 1 --provider zai-coding-plan --failure-class quota --wait-seconds 300",
+] as const;
+
+export const gh599Violations = (
+  rows: readonly Gh350Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH599_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-599 page set is not the declared eight");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh599FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH599_FRONT_MATTER) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.ados_distribution) !== row.distribution) {
+      failures.push(`${row.page}: ados_distribution is not ${row.distribution}`);
+    }
+    if (row.lastUpdated !== undefined && String(parsed.last_updated) !== row.lastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${row.lastUpdated}`);
+    }
+    if (row.tracesChange) {
+      const links = (parsed.links ?? {}) as Record<string, unknown>;
+      const relatedChanges = Array.isArray(links.related_changes)
+        ? links.related_changes.map(String)
+        : [];
+      if (!relatedChanges.includes("GH-599")) {
+        failures.push(`${row.page}: related_changes does not include GH-599`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh599HelpViolations = (helpText: string | undefined): string[] => {
+  if (helpText === undefined) return [`missing help surface: ${GH599_HELP}`];
+  const failures: string[] = [];
+  for (const phrase of GH599_HELP_REQUIRED) {
+    if (!helpText.includes(phrase)) {
+      failures.push(`${GH599_HELP}: missing review help phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-599 TC-10 the seven specs, the M6 review page and the review help entry state the review seat truth", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the eight declared pages carry every required phrase and no stale phrase, and front matter is preserved", () => {
+    expect(GH599_PAGES.length).toBe(8);
+    expect(gh599Violations(GH599_ROWS, pageText)).toEqual([]);
+    expect(gh599FrontMatterViolations(pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name when removed", () => {
+    expect(gh599Violations(GH599_ROWS.slice(0, 7), pageText).join("\n")).toContain(
+      "GH-599 page set is not the declared eight",
+    );
+    const failures: string[] = [];
+    for (const row of GH599_ROWS) {
+      const original = pageText(row.page) ?? "";
+      const flatOriginal = flatDocText(original);
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(flatOriginal, flatDocText(phrase)) : pageText(page);
+        const found = gh599Violations(GH599_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every stale arm fails by name when injected", () => {
+    const failures: string[] = [];
+    for (const row of GH599_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh599Violations(GH599_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter pins fail by name on altered distribution, stale date and missing GH-599", () => {
+    const page = "doc/spec/features/feature-provider-profiles.md";
+    const original = pageText(page) ?? "";
+    const failures: string[] = [];
+    const alteredDistribution = (target: string): string | undefined =>
+      target === page
+        ? original.replace("ados_distribution: internal", "ados_distribution: other")
+        : pageText(target);
+    if (
+      !gh599FrontMatterViolations(alteredDistribution)
+        .join("\n")
+        .includes("ados_distribution is not internal")
+    ) {
+      failures.push("an altered ados_distribution was not detected");
+    }
+    const staleDate = (target: string): string | undefined =>
+      target === page
+        ? original.replace("last_updated: 2026-12-23", "last_updated: 2026-12-22")
+        : pageText(target);
+    if (
+      !gh599FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-23")
+    ) {
+      failures.push("a stale last_updated was not detected");
+    }
+    const missingChange = (target: string): string | undefined =>
+      target === page ? original.split("GH-599").join("GH-000") : pageText(target);
+    if (
+      !gh599FrontMatterViolations(missingChange)
+        .join("\n")
+        .includes("related_changes does not include GH-599")
+    ) {
+      failures.push("a missing GH-599 related_changes entry was not detected");
+    }
+    const referencePage = "doc/planning/oss-tooling/milestones/m6/commands/review.md";
+    const referenceOriginal = pageText(referencePage) ?? "";
+    const relaxedReference = (target: string): string | undefined =>
+      target === referencePage
+        ? referenceOriginal.replace(
+            "ados_distribution: redistributable",
+            "ados_distribution: internal",
+          )
+        : pageText(target);
+    if (
+      !gh599FrontMatterViolations(relaxedReference)
+        .join("\n")
+        .includes("ados_distribution is not redistributable")
+    ) {
+      failures.push("an altered M6 review page ados_distribution was not detected");
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the review help family entry lists both verbs, all four flags and both examples", () => {
+    const help = read(GH599_HELP);
+    expect(gh599HelpViolations(help)).toEqual([]);
+    expect(gh599HelpViolations(undefined).join("\n")).toContain("missing help surface");
+    const failures: string[] = [];
+    for (const phrase of GH599_HELP_REQUIRED) {
+      const found = gh599HelpViolations(help.split(phrase).join("")).join("\n");
+      if (!found.includes(`missing review help phrase: ${phrase}`)) {
+        failures.push(`removed help phrase was not detected: ${phrase}`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * GH-546 — the archive landed change tag: reconciled current-truth pages,
+ * the five added check pages, the m6 message and archive reference pages, the
+ * feature-archive spec, the five-package minor changeset, the archive tag
+ * helper, and the workflow guard that every tag-push trigger excludes
+ * `archive/**`.
+ */
+type Gh546PageRow = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale?: readonly string[];
+};
+
+const GH546_PAGE_ROWS: readonly Gh546PageRow[] = [
+  {
+    page: "doc/spec/features/feature-merge-verify-deploy.md",
+    required: [
+      "## Post-landing archive tag",
+      "archive/<YYYY-MM-DD>/<changeRef>",
+      "archive.tag.v1",
+      "tagSubjectMax` 120",
+      "tagLineMax` 120",
+      "archive.enabled",
+      "archive.sign",
+      "archive.created",
+      "archive retry",
+      "archive backfill",
+      "archive/**",
+      "MERGE_POST_LANDING_STEP_IDS",
+      "SECRET_CONTENT_PATTERNS",
+      "SECRET_FILENAME_PATTERNS",
+      "owner blocker",
+      "branch-deletion",
+      "closeout-ready",
+    ],
+    stale: [
+      "fifteen-field",
+      "the milestone close sit **inside** the `change-lifecycle` flow as its last two steps",
     ],
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
     required: [
-      "## The resources configuration branch",
-      "`resources.enabled`",
-      "`resources.sampleIntervalMs`",
-      "`resources.retentionDays`",
-      "`resources.maxBytes`",
-      "`false`",
-      "`1000`",
-      "`7`",
-      "`16777216`",
-      "`config.value.invalid`",
-      "`resources.<field>`",
-      "159 configuration keys",
-      "159 `catalogPaths`",
-      "`resources` after `compaction`",
+      "## The archive configuration branch",
+      "archive.enabled",
+      "archive.sign",
+      "162 configuration keys",
+      "`archive`, and `compaction` branches",
+      "A wrong type or an unknown key under `archive` is refused `config.value.invalid`",
+    ],
+    stale: ["135 configuration keys", "143 configuration keys", "154 configuration keys"],
+  },
+  {
+    page: "doc/spec/features/feature-commit-primitive.md",
+    required: [
+      "Nineteen operation kinds",
+      "32 trailer keys",
+      "archive.tag.v1",
+      "tagSubjectMax",
+      "tagLineMax",
+      "the channel (`commit`, `pr`, `squash` or `tag`)",
+      "landing.*",
+    ],
+    stale: ["Eighteen operation kinds", "21 trailer keys", "18 operation kinds"],
+  },
+  {
+    page: "doc/spec/features/feature-adapter-ports.md",
+    required: [
+      "`ADAPTER_OPERATIONS` | eleven operations",
+      "`archive-tag`",
+      "archiveTag",
+      "LandedRequestDiscoveryPort",
+      "drawn from the closed `ADAPTER_OPERATIONS` set (`read-work-item`",
+    ],
+    stale: ["ten operations", "the ten-operation closed adapter set"],
+  },
+  {
+    page: "doc/spec/features/feature-adapter-conformance.md",
+    required: [
+      "sixteen ordered steps",
+      "eleven closed adapter operations",
+      "thirty-three cells",
+      "archive-tag",
+      "all eleven operations represented",
+      "eleven operations × registered adapters",
+    ],
+    stale: [
+      "fifteen ordered steps",
+      "thirty cells",
+      "all ten operations",
+      "exactly ten operations",
     ],
   },
   {
     page: "doc/spec/features/feature-adapter-reference-behavior.md",
     required: [
-      "159 configuration keys",
-      "additive `resources` branch after `compaction`",
-      "tenth `resources` metrics key",
+      "six supported / five gapped",
+      "four supported / seven gapped",
+      "`archive-tag`",
+      "| github | 11 | 0 | none |",
+      "| gitlab | 6 | 5 | plan-restriction |",
+      "| jira | 4 | 7 | provider-unsupported |",
     ],
+    stale: [
+      "five supported / five gapped",
+      "| gitlab | 2 | 8 | adapter-not-implemented |",
+      "| jira | 3 | 8 | adapter-not-implemented; provider-unsupported |",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-provider-client-seeds.md",
+    required: [
+      "six supported / five gapped",
+      "All eleven closed operations:",
+      "`archive-tag`",
+      "listLandedRequestsSince",
+      "archiveTag",
+      "| GitHub | All eleven closed operations | None. |",
+    ],
+    stale: [
+      "five supported / five gapped",
+      "All ten closed operations:",
+      "All ten closed operations",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-result-contract.md",
+    required: ["BASELINE_ROWS"],
+    stale: ["archive.tag.created", "archive.tag.refused"],
+  },
+  {
+    page: "doc/spec/features/feature-capsule.md",
+    required: [
+      "delivery.capsule.event.v5",
+      "the v1, v2, v3 and v4 envelopes stay readable",
+      "seventeen closed event kinds",
+      "eight closed writer identities",
+      "| `archive.created` | `outcome` | `tagName`, `targetSha`, `layer`, `findingClass`, `path`, `reason`, `commitCount` |",
+      "the `archive` identity appends the `archive.created` archive outcome",
+    ],
+    stale: [
+      "Exactly `delivery.capsule.event.v4`",
+      "the v1, v2 and v3 envelopes stay readable",
+      "One of the sixteen closed event kinds",
+      "One of the seven closed writer identities",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-cli-entrypoint.md",
+    required: [
+      "forty-four families",
+      "`doctor` (forty-third) and `archive` (forty-fourth and last)",
+      "| `archive` | `retry`, `backfill` |",
+      "archive retry <ref>",
+      "archive backfill --since <date or ref> [--apply]",
+      "Prompt-required membership of `archive` as the forty-fourth and last family after `doctor`",
+    ],
+    stale: ["forty-three families", "forty-third and last"],
+  },
+  {
+    page: "doc/spec/features/feature-agents-and-commands.md",
+    required: [
+      "forty-four families",
+      "`obligation`, `message`, `evidence`, `doctor` and `archive`, with `archive` last after `doctor`",
+    ],
+    stale: ["forty-three families", "with `doctor` last"],
+  },
+  {
+    page: "doc/spec/features/feature-install-lifecycle.md",
+    required: [
+      "Prompt-required families: 44",
+      "`doctor` forty-third and `archive` forty-fourth and last",
+      "`message`, `evidence`, `doctor` and `archive`",
+    ],
+    stale: ["Prompt-required families: 43", "forty-three-family", "forty-third and last"],
+  },
+  {
+    page: "doc/spec/features/feature-doctor.md",
+    required: ["forty-third prompt-required family", "the forty-third prompt-required family"],
+    stale: ["forty-third and last"],
+  },
+  {
+    page: "doc/spec/features/feature-autonomous-delivery.md",
+    required: [
+      "mounted in production as the forty-third",
+      "prompt-required family with the complete `DoctorComposition`",
+    ],
+    stale: ["forty-third and last"],
+  },
+  {
+    page: "doc/spec/features/feature-closeout.md",
+    required: ["runtime coverage over the eleven operations"],
+    stale: ["runtime coverage over the ten operations"],
+  },
+  {
+    page: "doc/spec/nonfunctional.md",
+    required: ["a declared matrix over the eleven closed operations"],
+    stale: ["a declared matrix over the ten closed operations"],
+  },
+  {
+    page: "doc/overview/tech-stack.md",
+    required: ["six supported / five gapped", "tracker-role operations"],
+    stale: ["five supported / five gapped"],
+  },
+  {
+    page: "doc/overview/architecture-overview.md",
+    required: [
+      "all eleven closed operations",
+      "six supported operations",
+      "archive tag write",
+      "archive tag naming and landing outcome helpers",
+    ],
+    stale: ["all ten closed operations", "five supported operations"],
+  },
+  {
+    page: "doc/overview/glossary.md",
+    required: [
+      "forty-four families: the forty families through `obligation`",
+      "`archive` (forty-fourth and last)",
+      "| Archive tag |",
+    ],
+    stale: ["forty-three families", "forty-third and last"],
+  },
+  {
+    page: "doc/00-index.md",
+    required: [
+      "the forty-four-family prompt-required set",
+      "[`archive` command reference](planning/oss-tooling/milestones/m6/commands/archive.md)",
+      "[Archive Landed Changes](spec/features/feature-archive.md)",
+      "the `gate.run` verification record and the `archive.created` archive record under capsule schema v5",
+    ],
+    stale: ["the forty-three-family prompt-required set", "under capsule schema v4"],
+  },
+  {
+    page: "doc/planning/oss-tooling/cli-command-registry.md",
+    required: [
+      "| `ados archive` |",
+      "archive retry <ref>",
+      "archive backfill --since <date or ref> [--apply]",
+      "forty-fourth and last prompt-required family after `doctor`",
+      "| `archive` | `retry <ref>`, `backfill --since <date or ref> [--apply]` |",
+    ],
+    stale: ["ten operations"],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    required: [
+      "Tag-triggered workflows, changelog tooling and version tooling exclude the archive namespace (`archive/**`)",
+      "archive/**",
+      "every workflow with a tag-push trigger must exclude `archive/**` or declare no tag trigger",
+    ],
+  },
+  {
+    page: "doc/guides/unified-change-convention-tracker-agnostic-specification.md",
+    required: [
+      "tag-triggered workflows, changelog tooling and version tooling exclude the archive namespace (`archive/**`)",
+      "archive/**",
+      "archive/<YYYY-MM-DD>/<changeRef>",
+    ],
+  },
+  {
+    page: "doc/guides/delivery-modes.md",
+    required: ["forty-third prompt-required family"],
+    stale: ["forty-third and last"],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/doctor.md",
+    required: ["forty-third prompt-required", "family at the production entrypoint"],
+    stale: ["forty-third and last"],
   },
 ];
 
-export const gh593Violations = (
-  rows: readonly Gh593Row[],
+/** The five added check pages: the omitted family/mode pages plus closeout and tech-stack. */
+const GH546_ADDED_CHECK_PAGES = [
+  "doc/spec/features/feature-agents-and-commands.md",
+  "doc/spec/features/feature-install-lifecycle.md",
+  "doc/spec/features/feature-doctor.md",
+  "doc/spec/features/feature-autonomous-delivery.md",
+  "doc/guides/delivery-modes.md",
+] as const;
+
+const GH546_M6_MESSAGE_PAGE = "doc/planning/oss-tooling/milestones/m6/commands/message.md";
+const GH546_M6_ARCHIVE_PAGE = "doc/planning/oss-tooling/milestones/m6/commands/archive.md";
+const GH546_ARCHIVE_SPEC = "doc/spec/features/feature-archive.md";
+const GH546_CHANGESET = ".changeset/gh-546-archive-landed-change-tag-minor.md";
+
+const gh546PageViolations = (rows: readonly Gh546PageRow[]): string[] => {
+  const failures: string[] = [];
+  for (const row of rows) {
+    if (!existsSync(join(ROOT, row.page))) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const text = read(row.page);
+    for (const phrase of row.required) {
+      if (!text.includes(phrase)) failures.push(`${row.page}: missing required phrase: ${phrase}`);
+    }
+    for (const phrase of row.stale ?? []) {
+      if (text.includes(phrase)) failures.push(`${row.page}: stale phrase present: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+const GH546_WORKFLOW_GLOB = /!archive\/\*\*/u;
+
+/** Tag-push triggers that do not exclude archive/**. */
+const gh546WorkflowTagTriggerViolations = (
+  files: Readonly<Record<string, string>>,
+): readonly string[] => {
+  const failures: string[] = [];
+  for (const [name, text] of Object.entries(files)) {
+    let doc: unknown;
+    try {
+      doc = parseYaml(text);
+    } catch {
+      continue;
+    }
+    if (doc === null || typeof doc !== "object" || Array.isArray(doc)) continue;
+    const record = doc as Record<string, unknown>;
+    const on = record.on ?? record.true;
+    if (on === null || typeof on !== "object" || Array.isArray(on)) continue;
+    const push = (on as Record<string, unknown>).push;
+    if (push === null || typeof push !== "object" || Array.isArray(push)) continue;
+    const tags = (push as Record<string, unknown>).tags;
+    if (tags === undefined) continue;
+    const entries = (Array.isArray(tags) ? tags : [tags]).map((entry) => String(entry));
+    if (!entries.some((entry) => GH546_WORKFLOW_GLOB.test(entry))) {
+      failures.push(`${name}: tag-push trigger does not exclude archive/**`);
+    }
+  }
+  return failures;
+};
+
+const gh546LiveWorkflows = (): Record<string, string> => {
+  const dir = join(ROOT, ".github/workflows");
+  const files: Record<string, string> = {};
+  if (!existsSync(dir)) return files;
+  for (const name of readdirSync(dir).sort()) {
+    if (!/(\.ya?ml)$/u.test(name)) continue;
+    files[name] = readFileSync(join(dir, name), "utf8");
+  }
+  return files;
+};
+
+describe("GH-546 the archive landed change tag current truth, guide exclusion and changeset", () => {
+  test("the reconciled specs, guides, glossary, index and registry state the archive truth without stale counts", () => {
+    expect(gh546PageViolations(GH546_PAGE_ROWS)).toEqual([]);
+  });
+
+  test("the five added check pages exist and carry their family-count truth", () => {
+    const failures: string[] = [];
+    for (const page of GH546_ADDED_CHECK_PAGES) {
+      if (!existsSync(join(ROOT, page))) failures.push(`${page}: missing added check page`);
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the m6 message page states nineteen operations, the tag channel, its refusal and the 120 caps", () => {
+    const text = read(GH546_M6_MESSAGE_PAGE);
+    expect(
+      gh546PageViolations([
+        {
+          page: GH546_M6_MESSAGE_PAGE,
+          required: [
+            "nineteen operation kinds",
+            "`decision.recorded` and `archive.tag`",
+            "`--channel commit|pr|squash|tag`",
+            "names `commit, pr, squash or tag`",
+            "`tagSubjectMax` 120 and `tagLineMax` 120",
+            "`archive.tag.v1`",
+            "Archive of <changeRef>",
+            "Steps: <stepId> <sha>",
+          ],
+          stale: ["Eighteen operation kinds", "eighteen operation kinds"],
+        },
+      ]),
+    ).toEqual([]);
+    expect(text).toContain("archive.tag");
+  });
+
+  test("feature-archive and the m6 archive reference page state the archive surface", () => {
+    expect(existsSync(join(ROOT, GH546_ARCHIVE_SPEC))).toBe(true);
+    expect(existsSync(join(ROOT, GH546_M6_ARCHIVE_PAGE))).toBe(true);
+    expect(
+      gh546PageViolations([
+        {
+          page: GH546_ARCHIVE_SPEC,
+          required: [
+            "## Tag naming",
+            "archive/<YYYY-MM-DD>/<changeRef>",
+            "archive.tag.v1",
+            "tagSubjectMax",
+            "tagLineMax",
+            "archive.enabled",
+            "archive.sign",
+            "archive-tag",
+            "archive.created",
+            "delivery.capsule.event.v5",
+            "archive retry",
+            "archive backfill",
+            "archive/**",
+          ],
+        },
+        {
+          page: GH546_M6_ARCHIVE_PAGE,
+          required: [
+            "jaiship archive retry <ref> [--json]",
+            "jaiship archive backfill --since <date or ref> [--apply] [--json]",
+            "`--apply`",
+            "dry-run",
+            "archive.tag.v1",
+            "without moving an existing tag",
+            "archive/**",
+            "40 pages of 25",
+          ],
+        },
+      ]),
+    ).toEqual([]);
+  });
+
+  test("the changeset declares exactly the five packages at minor with testkit absent and a non-empty body", () => {
+    expect(existsSync(join(ROOT, GH546_CHANGESET))).toBe(true);
+    const raw = read(GH546_CHANGESET);
+    const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/u.exec(raw);
+    expect(match).not.toBeNull();
+    const frontmatter = parseYaml(match?.[1] ?? "") as Record<string, string>;
+    const packages = Object.keys(frontmatter).sort();
+    expect(packages).toEqual([
+      "@delivery-os/adapters",
+      "@delivery-os/cli",
+      "@delivery-os/core",
+      "@delivery-os/mcp",
+      "@delivery-os/opencode",
+    ]);
+    for (const name of packages) expect(frontmatter[name]).toBe("minor");
+    expect(raw).not.toContain("@delivery-os/testkit");
+    expect((match?.[2] ?? "").trim().length).toBeGreaterThan(20);
+  });
+
+  test("the archive tag helper recognizes archive tags and exports the archive/** exclusion glob", () => {
+    expect(ARCHIVE_TAG_PREFIX).toBe("archive/");
+    expect(ARCHIVE_TAG_EXCLUDE_GLOB).toBe("archive/**");
+    expect(isArchiveTag("archive/2026-11-18/GH-293")).toBe(true);
+    expect(isArchiveTag("archive/2026-11-18/GH-293-2")).toBe(true);
+    expect(isArchiveTag("archive/2026-11-18/GH-293-3")).toBe(true);
+    expect(isArchiveTag("refs/tags/archive/2026-11-18/GH-293")).toBe(true);
+    expect(isArchiveTag("v1.2.3")).toBe(false);
+    expect(isArchiveTag("release/archive/2026-11-18/GH-293")).toBe(false);
+  });
+
+  test("the workflow guard rejects any tag-push trigger that does not exclude archive/**", () => {
+    const live = gh546LiveWorkflows();
+    expect(Object.keys(live).length).toBeGreaterThan(0);
+    expect(gh546WorkflowTagTriggerViolations(live)).toEqual([]);
+
+    const excluded = `name: X\non:\n  push:\n    tags:\n      - "v*"\n      - "!archive/**"\n`;
+    expect(gh546WorkflowTagTriggerViolations({ "x.yml": excluded })).toEqual([]);
+    const noTagTrigger = `name: Y\non:\n  push:\n    branches: [main]\n`;
+    expect(gh546WorkflowTagTriggerViolations({ "y.yml": noTagTrigger })).toEqual([]);
+    const missingExclusion = `name: Z\non:\n  push:\n    tags: ["v*"]\n`;
+    expect(gh546WorkflowTagTriggerViolations({ "z.yml": missingExclusion })).toEqual([
+      "z.yml: tag-push trigger does not exclude archive/**",
+    ]);
+    const onlyArchive = `name: W\non:\n  push:\n    tags:\n      - "archive/**"\n`;
+    expect(gh546WorkflowTagTriggerViolations({ "w.yml": onlyArchive })).toEqual([
+      "w.yml: tag-push trigger does not exclude archive/**",
+    ]);
+    const withLive = gh546WorkflowTagTriggerViolations({ ...live, "z.yml": missingExclusion });
+    expect(withLive).toContain("z.yml: tag-push trigger does not exclude archive/**");
+  });
+});
+
+/**
+ * GH-604 TC-10 — the three reconciled pages state the implementation-
+ * parametrised store conformance suite over STORE_IMPLEMENTATIONS/file-store
+ * beside the jsonl/sqlite read strategies, the named composed semantics cases,
+ * the content-based classification list and its enforcing test, and the
+ * named ts-test store conformance step, while state-conformance.test.ts stays
+ * described as driver-parity.
+ */
+type Gh604Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH604_PAGES = [
+  "doc/spec/features/feature-state-layer.md",
+  "doc/quality/test-specs/test-spec-state-layer.md",
+  "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
+] as const;
+
+const GH604_REQUIRED = [
+  "tests/behaviour/store-conformance.test.ts",
+  "STORE_IMPLEMENTATIONS",
+  "file-store",
+  "jsonl",
+  "sqlite",
+  "tests/fixtures/state/store-test-classification.json",
+  "tests/structure/store-test-classification.test.ts",
+  "ts-test",
+  "pnpm build",
+  "Store conformance suite (implementations: file-store)",
+  "state-conformance.test.ts",
+  "driver-parity",
+  "composed prefix order",
+  "composed keyed last-store-wins",
+  "composed empty-store probe",
+  "composed populated shard probe",
+  "composed malformed GH-20 header tolerant read",
+  "composed evidence atSeq single versus composed",
+  "composed unknown-kind group placement",
+  "composed unknown-kind change-ref refusal",
+  "unreadable",
+  "atSeq",
+  "recordCount",
+] as const;
+
+const GH604_STALE = [
+  "one parameterized conformance suite over both declared driver kinds",
+  "state-conformance.test.ts is the implementation-parametrised suite",
+] as const;
+
+const GH604_ROWS: readonly Gh604Row[] = GH604_PAGES.map((page) => ({
+  page,
+  required: [...GH604_REQUIRED],
+  stale: [...GH604_STALE],
+}));
+
+export const gh604Violations = (
+  rows: readonly Gh604Row[],
   pageText: (page: string) => string | undefined,
 ): string[] => {
   const failures: string[] = [];
   const declared = rows.map((row) => row.page).sort();
-  const expected = [...GH593_PAGES].sort();
+  const expected = [...GH604_PAGES].sort();
   if (JSON.stringify(declared) !== JSON.stringify(expected)) {
-    failures.push("GH-593 page set is not the declared ten resource-accounting pages");
+    failures.push("GH-604 page set is not the declared three current-truth pages");
   }
   for (const row of rows) {
     if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
     const text = pageText(row.page);
     if (text === undefined) {
       failures.push(`${row.page}: page does not exist`);
       continue;
     }
     const flat = flatDocText(text);
-    for (const phrase of GH593_GLOBAL_STALE) {
+    for (const phrase of row.stale) {
       if (flat.includes(flatDocText(phrase))) {
         failures.push(`${row.page}: stale phrase present: ${phrase}`);
       }
@@ -13909,21 +15344,11 @@ export const gh593Violations = (
         failures.push(`${row.page}: missing required phrase: ${phrase}`);
       }
     }
-    const parsed = gh615FrontMatterOf(text);
-    if (parsed === undefined) {
-      failures.push(`${row.page}: front matter is missing or does not parse`);
-      continue;
-    }
-    const links = (parsed.links ?? {}) as Record<string, unknown>;
-    const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
-    if (!related.includes("GH-593")) {
-      failures.push(`${row.page}: links.related_changes does not include GH-593`);
-    }
   }
   return failures;
 };
 
-describe("GH-593 TC-12 the ten reconciled pages state the opt-in resource-accounting contract", () => {
+describe("GH-604 TC-10 the current truth states the store conformance suite, classification and CI step", () => {
   const pageText = (page: string): string | undefined => {
     try {
       return read(page);
@@ -13932,61 +15357,457 @@ describe("GH-593 TC-12 the ten reconciled pages state the opt-in resource-accoun
     }
   };
 
-  test("the ten declared pages carry every resource statement and no stale count", () => {
-    expect(GH593_PAGES.length).toBe(10);
-    expect(gh593Violations(GH593_ROWS, pageText)).toEqual([]);
+  test("all three declared pages carry the conformance, classification and ts-test step phrases", () => {
+    expect(GH604_PAGES.length).toBe(3);
+    expect(gh604Violations(GH604_ROWS, pageText)).toEqual([]);
   });
 
-  test("the page set is exact and a missing page fails by name", () => {
-    expect(gh593Violations(GH593_ROWS.slice(0, 9), pageText).join("\n")).toContain(
-      "GH-593 page set is not the declared ten resource-accounting pages",
+  test("the page set is exact and every required arm fails by name when removed", () => {
+    expect(gh604Violations(GH604_ROWS.slice(0, 2), pageText).join("\n")).toContain(
+      "GH-604 page set is not the declared three current-truth pages",
     );
-    const extra = [
-      ...GH593_ROWS,
-      { page: "doc/spec/features/feature-invented.md", required: ["x"] },
-    ];
-    expect(gh593Violations(extra, pageText).join("\n")).toContain(
-      "GH-593 page set is not the declared ten resource-accounting pages",
-    );
-  });
-
-  test("every required arm fails by name when removed", () => {
     const failures: string[] = [];
-    for (const row of GH593_ROWS) {
+    for (const row of GH604_ROWS) {
       const original = pageText(row.page) ?? "";
       for (const phrase of row.required) {
         const injected = (page: string): string | undefined =>
           page === row.page ? withoutPhrase(original, phrase) : pageText(page);
-        const found = gh593Violations(GH593_ROWS, injected).join("\n");
+        const found = gh604Violations(GH604_ROWS, injected).join("\n");
         if (!found.includes(`missing required phrase: ${phrase}`)) {
           failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
         }
       }
     }
     expect(failures).toEqual([]);
-  });
+  }, 30000);
 
-  test("every stale count fails by name and a missing GH-593 trace fails by name", () => {
+  test("planted stale wording describing state-conformance.test.ts as the implementation suite fails by name", () => {
     const failures: string[] = [];
-    for (const row of GH593_ROWS) {
+    for (const row of GH604_ROWS) {
       const original = pageText(row.page) ?? "";
-      for (const phrase of GH593_GLOBAL_STALE) {
+      for (const phrase of row.stale) {
         const injected = (page: string): string | undefined =>
           page === row.page ? `${original}\n${phrase}\n` : pageText(page);
-        const found = gh593Violations(GH593_ROWS, injected).join("\n");
+        const found = gh604Violations(GH604_ROWS, injected).join("\n");
         if (!found.includes(`stale phrase present: ${phrase}`)) {
           failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
         }
       }
-      const withoutTrace = (page: string): string | undefined =>
-        page === row.page ? original.split('"GH-593"').join('"GH-000"') : pageText(page);
-      if (
-        !gh593Violations(GH593_ROWS, withoutTrace)
-          .join("\n")
-          .includes("links.related_changes does not include GH-593")
-      ) {
-        failures.push(`${row.page}: missing GH-593 trace was not detected`);
+    }
+    expect(failures).toEqual([]);
+    expect(
+      gh604Violations(
+        GH604_ROWS.slice(0, 1).map((row) => ({
+          ...row,
+          required: [],
+          stale: [...GH604_STALE],
+        })),
+        pageText,
+      ).join("\n"),
+    ).toContain("no required phrase declared");
+    expect(
+      gh604Violations(
+        GH604_ROWS.map((row) => ({ ...row, stale: [] })),
+        pageText,
+      ).join("\n"),
+    ).toContain("no stale phrase declared");
+  });
+});
+
+/**
+ * GH-604 TC-11 — the five-package minor changeset
+ * .changeset/gh-604-store-conformance-suite-minor.md exists with exactly the
+ * five fixed-group packages at minor, @delivery-os/testkit absent and a
+ * non-empty body summarizing the store conformance suite, classification
+ * list/test and CI step.
+ */
+const GH604_CHANGESET = ".changeset/gh-604-store-conformance-suite-minor.md" as const;
+const GH604_CHANGESET_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+export const gh604ChangesetViolations = (text: string | undefined): string[] => {
+  if (text === undefined) return [`missing changeset: ${GH604_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
+  if (match === null) {
+    return [`${GH604_CHANGESET} has malformed front matter: no parseable --- block`];
+  }
+  const frontMatter = match[1] ?? "";
+  const body = match[2] ?? "";
+  const failures: string[] = [];
+  const parsed: Record<string, string> = {};
+  for (const line of frontMatter.split(/\r?\n/)) {
+    if (line.trim().length === 0) continue;
+    const entry = /^"([^"]+)":\s*(minor|patch|major)\s*$/.exec(line);
+    if (entry === null) {
+      failures.push(`${GH604_CHANGESET}: malformed front matter line: ${line}`);
+      continue;
+    }
+    parsed[entry[1] as string] = entry[2] as string;
+  }
+  const expected = new Set<string>(GH604_CHANGESET_PACKAGES);
+  for (const packageName of GH604_CHANGESET_PACKAGES) {
+    if (!Object.hasOwn(parsed, packageName)) {
+      failures.push(`${GH604_CHANGESET}: missing package ${packageName}`);
+    } else if (parsed[packageName] !== "minor") {
+      failures.push(
+        `${GH604_CHANGESET}: ${packageName} is ${parsed[packageName] ?? ""}, expected minor`,
+      );
+    }
+  }
+  for (const packageName of Object.keys(parsed).sort()) {
+    if (packageName === "@delivery-os/testkit") {
+      failures.push(`${GH604_CHANGESET}: declares @delivery-os/testkit, which must be absent`);
+    } else if (!expected.has(packageName)) {
+      failures.push(`${GH604_CHANGESET}: unexpected package ${packageName}`);
+    }
+  }
+  if (body.trim().length === 0) {
+    failures.push(`${GH604_CHANGESET}: body is empty`);
+  }
+  return failures;
+};
+
+describe("GH-604 TC-11 the five-package minor changeset shape", () => {
+  test("the GH-604 changeset exists with the exact five-package minor shape and non-empty body", () => {
+    const text = existsSync(join(ROOT, GH604_CHANGESET)) ? read(GH604_CHANGESET) : undefined;
+    expect(gh604ChangesetViolations(text)).toEqual([]);
+    expect(text).toContain("store conformance");
+    expect(text).toContain("classification");
+    expect(text).toContain("ts-test");
+  });
+
+  test("each changeset shape arm fails by name when mutated", () => {
+    const original = read(GH604_CHANGESET);
+    expect(gh604ChangesetViolations(undefined).join("\n")).toContain(
+      `missing changeset: ${GH604_CHANGESET}`,
+    );
+    expect(gh604ChangesetViolations("not a changeset").join("\n")).toContain(
+      "malformed front matter",
+    );
+    expect(
+      gh604ChangesetViolations(
+        original.replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("@delivery-os/mcp is patch, expected minor");
+    expect(
+      gh604ChangesetViolations(
+        original.replace(
+          '"@delivery-os/opencode": minor\n---',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor\n---',
+        ),
+      ).join("\n"),
+    ).toContain("declares @delivery-os/testkit, which must be absent");
+    expect(
+      gh604ChangesetViolations(original.replace(/\n---\n[\s\S]*$/, "\n---\n\n")).join("\n"),
+    ).toContain("body is empty");
+    expect(
+      gh604ChangesetViolations(
+        original.replace(
+          '"@delivery-os/core": minor\n',
+          '"@delivery-os/core": minor\n"@delivery-os/extra": minor\n',
+        ),
+      ).join("\n"),
+    ).toContain("unexpected package @delivery-os/extra");
+  });
+});
+
+/**
+ * GH-586 TC-04 — the four reconciled closeout documents state the merged-lane
+ * uncommitted-file preservation destination and summary naming, the open or
+ * unmerged refusal naming uncommitted file paths with the outcome unchanged,
+ * the closeout pr completion phase.transition appended before capsule.closed
+ * idempotently and skipped when already closed, present or no delivery request
+ * was observed, and the closeout-lane-files state-root artifact row, while
+ * every existing pinned phrase remains present. Each page carries
+ * last_updated on or after 2026-12-22 (the two pages also reconciled by GH-599
+ * carry the later 2026-12-23) and links.related_changes including GH-586.
+ */
+type Gh586Row = {
+  readonly page: string;
+  readonly lastUpdated: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+  readonly existingPins: readonly string[];
+};
+
+const GH586_PAGES = [
+  "doc/guides/engine-first-operations.md",
+  "doc/spec/features/feature-closeout.md",
+  "doc/spec/features/feature-capsule.md",
+  "doc/spec/features/feature-state-layer.md",
+] as const;
+
+const GH586_ROWS: readonly Gh586Row[] = [
+  {
+    page: "doc/guides/engine-first-operations.md",
+    lastUpdated: "2026-12-22",
+    required: [
+      "**Closeout of a merged dirty lane.**",
+      "`<state root>/closeout-lane-files/<ref>/`",
+      "tracked-modified, staged or untracked entries",
+      "byte-identically at its worktree-relative path",
+      "names every kept relative path in the applied worktree-cleanup step detail and the human closeout summary",
+      "refused `closeout.branch.unsafe` with its outcome unchanged",
+      "no file copied, and every uncommitted file named by worktree-relative path in the refusal",
+      "appends the missing pr completion `phase.transition` (writer `phase`, payload `phaseId: pr`, `operation: complete`, `outcome: landed`) ahead of `capsule.closed`",
+      "included in the close payload `eventCount` and `digest`",
+      "a re-run appends no second event",
+      "nothing is appended when the completion already exists, the capsule is already closed, or no delivery request was observed",
+      "other missing phase transitions are not backfilled",
+    ],
+    stale: ["other missing phase transitions are backfilled"],
+    existingPins: [
+      "Closeout preserves the lane's runner logs (`tmp/run-logs-runner/**`, newest-first under a declared byte cap with any truncation disclosed) at `<state root>/closeout-lane-logs/<ref>`",
+      "additive `resolved`/`resolvedTotal` fields present exactly when a resolution occurred",
+      "three scopes",
+      "`~/.jaiship-state/worktrees/**`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-closeout.md",
+    lastUpdated: "2026-12-23",
+    required: [
+      "**Uncommitted files preserved.**",
+      "`<state root>/closeout-lane-files/<workItemRef>/`",
+      "tracked-modified, staged and untracked entries",
+      "byte-identically",
+      "verifies each placed copy against the source",
+      "clean post-preservation state",
+      "additive `keptFiles` list of every kept relative path",
+      "human closeout summary renders every kept relative path",
+      "kept files are never deleted by closeout",
+      "Preservation fails closed, leaving the worktree and every unpreserved file intact",
+      "open or unmerged change's dirty worktree stays refused",
+      "`closeout.branch.unsafe` with the outcome unchanged, copies no file, retains the worktree and names every uncommitted file by worktree-relative path in the plan detail, apply evidence, human diagnostic and error summary",
+      "**Closeout pr completion backfill.**",
+      "appends exactly one such event with the `phase` writer",
+      "before the close payload's `eventCount` and `digest` are computed",
+      "Nothing is appended when a pr completion already exists, the capsule is already closed or no delivery request was observed",
+      "remain `capsule-event-gap` residue rather than being backfilled",
+    ],
+    stale: ["other missing expected capsule events are backfilled"],
+    existingPins: [
+      "closeout.write.failed",
+      "The harness context-compaction invocation is a declared capability gap",
+      "recorded lane worktree path remains authoritative",
+      "removes `<changeFolder>/.local` idempotently",
+      "The worktree is always preserved on a refusal.",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-capsule.md",
+    lastUpdated: "2026-12-23",
+    required: [
+      "Closeout also appends one pr completion `phase.transition` under the `phase` writer before the terminal `capsule.closed`",
+      "when the capsule is open, no pr completion is present and a delivery request was observed",
+      "a re-run appends nothing",
+      "**Closeout pr completion backfill.**",
+      "after the read-only pre-flight and before the terminal `capsule.closed` event",
+      'appends exactly one `phase.transition` event with writer `phase` and payload `{phaseId: "pr", operation: "complete", outcome: "landed"}`',
+      "The event key is deterministic with a closeout-backfill discriminator",
+      "the append precedes the `eventCount` and `digest` computation of `capsule.closed`",
+      "Nothing is appended when a pr completion is already present, the capsule is already closed or no delivery request was observed",
+      "other missing expected events remain `capsule-event-gap` residue rather than being backfilled",
+    ],
+    stale: ["other missing expected events are backfilled"],
+    existingPins: [
+      "`contract path-sync` is a `contract.written` producer beside `contract set`, `contract add` and `contract revise`",
+      "tolerates and preserves unknown additive payload keys on a known event kind under the accepted schema ids",
+      "The eight optional `gate.outcome` keys are the five provenance keys",
+      "one terminal `capsule.closed` event completes it",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    lastUpdated: "2026-12-22",
+    required: [
+      "**Closeout lane-file destination:**",
+      "`<state root>/closeout-lane-files/<workItemRef>/`",
+      "tracked-modified, staged and untracked entries",
+      "byte-identically",
+      "verified against the source",
+      "clean post-preservation state",
+      "Failures fail closed leaving the worktree and every unpreserved file intact",
+      "kept files are never deleted by closeout",
+      "applied worktree-cleanup step detail and human closeout summary name every kept relative path",
+      "open or unmerged change's dirty worktree stays refused `closeout.branch.unsafe` naming every uncommitted file by worktree-relative path, with no file copied and the outcome unchanged",
+      "| `closeout-lane-files/<REF>/` |",
+      "the destination of a merged lane worktree's preserved uncommitted files",
+      "copied byte-identically at its worktree-relative path",
+      "plain directory artifact outside the ledger, the derived-document set, and the store's salvage and repair path, never a record or evidence reference",
+    ],
+    stale: ["uncommitted files are deleted by closeout"],
+    existingPins: [
+      "compatibility surface for the installed binary",
+      "**Compaction telemetry is not a state record:**",
+      "| `closeout-lane-logs/<REF>/` |",
+      "The directory is an artifact, not a record kind",
+    ],
+  },
+];
+
+const gh586FrontMatterOf = (text: string): Record<string, unknown> | undefined => {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
+  if (match === null) return undefined;
+  try {
+    return parseYaml(match[1] ?? "") as Record<string, unknown>;
+  } catch {
+    return undefined;
+  }
+};
+
+export const gh586FrontMatterViolations = (
+  page: string,
+  text: string,
+  expectedLastUpdated: string,
+): string[] => {
+  const failures: string[] = [];
+  const frontMatter = gh586FrontMatterOf(text);
+  if (frontMatter === undefined) {
+    failures.push(`${page}: missing or unparseable YAML front matter`);
+    return failures;
+  }
+  if (frontMatter.last_updated !== expectedLastUpdated) {
+    failures.push(`${page}: last_updated is not ${expectedLastUpdated}`);
+  }
+  const links = frontMatter.links as Record<string, unknown> | undefined;
+  const related = links?.related_changes;
+  const relatedList = Array.isArray(related) ? related.map((entry) => String(entry)) : [];
+  if (!relatedList.includes("GH-586")) {
+    failures.push(`${page}: links.related_changes does not include GH-586`);
+  }
+  return failures;
+};
+
+export const gh586Violations = (
+  rows: readonly Gh586Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH586_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-586 page set is not the declared four closeout documents");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    failures.push(...gh586FrontMatterViolations(row.page, text, row.lastUpdated));
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
       }
+    }
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.existingPins) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: existing pinned phrase missing: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-586 TC-04 the reconciled closeout docs state preservation, refusal naming, pre-close pr backfill and the artifact row", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the reconciled pages carry every GH-586 statement and keep the existing pinned phrases", () => {
+    expect(gh586Violations(GH586_ROWS, pageText)).toEqual([]);
+  });
+
+  test("required and existing pins fail by name when removed and stale wording is detected", () => {
+    const failures: string[] = [];
+    for (const row of GH586_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const mutated = flatDocText(original).split(flatDocText(phrase)).join("");
+        const mutatedPages = (page: string): string | undefined =>
+          page === row.page ? mutated : pageText(page);
+        if (
+          !gh586Violations(GH586_ROWS, mutatedPages)
+            .join("\n")
+            .includes(`missing required phrase: ${phrase}`)
+        ) {
+          failures.push(`${row.page}: removing a GH-586 pin was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of row.existingPins) {
+        const mutated = flatDocText(original).split(flatDocText(phrase)).join("");
+        const mutatedPages = (page: string): string | undefined =>
+          page === row.page ? mutated : pageText(page);
+        if (
+          !gh586Violations(GH586_ROWS, mutatedPages)
+            .join("\n")
+            .includes(`existing pinned phrase missing: ${phrase}`)
+        ) {
+          failures.push(`${row.page}: removing an existing pin was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of row.stale) {
+        const mutated = `${original}\n${phrase}\n`;
+        const mutatedPages = (page: string): string | undefined =>
+          page === row.page ? mutated : pageText(page);
+        if (
+          !gh586Violations(GH586_ROWS, mutatedPages)
+            .join("\n")
+            .includes(`stale phrase present: ${phrase}`)
+        ) {
+          failures.push(`${row.page}: stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter and page-set pins fail by name", () => {
+    const failures: string[] = [];
+    for (const row of GH586_ROWS) {
+      const original = pageText(row.page) ?? "";
+      const staleDate = (target: string): string | undefined =>
+        target === row.page
+          ? original.replace(`last_updated: ${row.lastUpdated}`, "last_updated: 2026-12-21")
+          : pageText(target);
+      if (
+        !gh586Violations(GH586_ROWS, staleDate)
+          .join("\n")
+          .includes(`last_updated is not ${row.lastUpdated}`)
+      ) {
+        failures.push(`${row.page}: a stale last_updated was not detected`);
+      }
+      const missingChange = (target: string): string | undefined =>
+        target === row.page ? original.split("GH-586").join("GH-000") : pageText(target);
+      if (
+        !gh586Violations(GH586_ROWS, missingChange)
+          .join("\n")
+          .includes("links.related_changes does not include GH-586")
+      ) {
+        failures.push(`${row.page}: a missing GH-586 related_changes entry was not detected`);
+      }
+    }
+    const shortSet = GH586_ROWS.slice(0, 3);
+    if (
+      !gh586Violations(shortSet, pageText).join("\n").includes("page set is not the declared four")
+    ) {
+      failures.push("a missing page from the GH-586 page set was not detected");
     }
     expect(failures).toEqual([]);
   });
@@ -14182,5 +16003,1903 @@ describe("GH-579 TC-03 the resident daemon spec, release changeset and unchanged
     expect(gh579CommandViolations(`${command ?? ""}\nEPIPE\n`).join("\n")).toContain(
       "unexpected protocol drift phrase: EPIPE",
     );
+  });
+});
+
+/**
+ * GH-662 TC-08 — the two reconciled current-truth specs state the scratch
+ * plugin generation with preserved default regeneration and byte comparison,
+ * the private per-call scratch packing with `attw --pack . --profile esm-only`,
+ * preserved diagnostics, missing-dist fail-closed behavior and owned cleanup,
+ * the corrected 43-file plugin count and twenty-one-step aggregate chain, and
+ * GH-662 front matter metadata, while the false pre-existing counts stay
+ * absent and existing pinned statements stay preserved.
+ */
+const GH662_PLUGIN_SPEC = "doc/spec/features/feature-claude-plugin-generation.md";
+const GH662_MONOREPO_SPEC = "doc/spec/features/feature-monorepo-scaffold-toolchain.md";
+
+const GH662_PAGES = [GH662_PLUGIN_SPEC, GH662_MONOREPO_SPEC] as const;
+
+type Gh662Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH662_ROWS: readonly Gh662Row[] = [
+  {
+    page: GH662_PLUGIN_SPEC,
+    required: [
+      "43 generated files in total",
+      "The 43 generated files are exactly the 24 agents, the 18 skills, and the manifest",
+      "With no override, the default intentional regeneration command removes and rebuilds `${REPO_ROOT}/.ados-${TOOL}` (`.ados-claude`) byte-identically",
+      "An opt-in validated `--output-dir <absolute-path>` writes a per-test scratch destination instead and refuses the filesystem root, `.`/`..` path segments, the live `.ados-<tool>` tree, and repository source paths; tests generate into per-test scratch output and never mutate the live tree",
+      "`scripts/.tests/test-build-claude-plugin.sh` generates into per-test scratch output and compares the generated bytes to the checked-in `.ados-claude` tree without mutating the live tree",
+      "The default intentional regeneration command is exercised only in an isolated temporary copy and still rebuilds `.ados-claude` byte-identically",
+      "Every generator-calling test passes its own scratch destination, compares generated bytes to the checked-in plugin, and leaves the live `.ados-claude` tree unchanged",
+      "an invalid override fails before any write or removal, leaving the live tree untouched",
+      "Idempotent rebuild (F-2)",
+      "CI freshness gate (F-5)",
+      "The 1:1 Invariant",
+      "Empty diff on no-op rebuild",
+      "1:1 edit set per commit",
+    ],
+    stale: [
+      "42 generated files",
+      "The 42 generated files",
+      "rebuilds and asserts the generated tree matches a fresh build",
+    ],
+  },
+  {
+    page: GH662_MONOREPO_SPEC,
+    required: [
+      "one twenty-one-step aggregate check",
+      "Exactly one aggregate `check` chains twenty-one steps in this order",
+      "bun run scripts/checks/contract-schema-examples.ts → bun run scripts/checks/surface-map.ts → bun run scripts/checks/retired-phase-callers.ts → bun run scripts/checks/exports-parity.ts",
+      "`exports-parity` then packs each publishable from the same `dist/` into a private per-call scratch copy",
+      "`scripts/checks/exports-parity.ts` copies each publishable package into a private per-call scratch directory under the repository-ignored `tmp/tmpdir` scratch root and runs `attw --pack . --profile esm-only` there against its built `dist/`, so no transient `.tgz` tarball appears under the live `packages/*` paths",
+      "It preserves the failure diagnostics (`packages/<pkg>: attw --pack --profile esm-only failed (exit <status>): <detail excerpt>`) and fails closed naming the package when `dist/` is missing or the package cannot be copied to scratch (a malformed package)",
+      "Cleanup removes only the call's own scratch directory in a `finally` block on success or failure, leaving sibling scratch directories and live package paths untouched",
+      "publint and `attw --pack` pass against a private per-call scratch copy of the built `dist`",
+      "Nineteen additive `ts-*` jobs run beside the seven bash jobs as binding gates, twenty-six CI jobs in total:",
+    ],
+    stale: ["eighteen-step aggregate check", "chains eighteen steps", "one eighteen-step"],
+  },
+];
+
+const GH662_FRONT_MATTER: readonly {
+  readonly page: string;
+  readonly distribution: string;
+  readonly lastUpdated: string;
+}[] = [
+  { page: GH662_PLUGIN_SPEC, distribution: "internal", lastUpdated: "2026-12-23" },
+  { page: GH662_MONOREPO_SPEC, distribution: "internal", lastUpdated: "2026-12-24" },
+];
+
+const gh662DocText = (text: string): string => flatDocText(text);
+
+export const gh662Violations = (
+  rows: readonly Gh662Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH662_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-662 page set is not the declared two specs");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh662DocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(gh662DocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of row.stale) {
+      if (normalized.includes(gh662DocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh662FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH662_FRONT_MATTER) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh586FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.last_updated) !== row.lastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${row.lastUpdated}`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-662")) {
+      failures.push(`${row.page}: links.related_changes does not include GH-662`);
+    }
+    if (String(parsed.ados_distribution) !== row.distribution) {
+      failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-662 TC-08 the reconciled plugin and monorepo specs state scratch isolation and corrected counts", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("both specs carry the scratch statements, corrected counts and GH-662 metadata", () => {
+    expect(GH662_PAGES.length).toBe(2);
+    expect(gh662Violations(GH662_ROWS, pageText)).toEqual([]);
+    expect(gh662FrontMatterViolations(pageText)).toEqual([]);
+  });
+
+  test("the page set, every required arm and every stale arm fail by name", () => {
+    expect(gh662Violations(GH662_ROWS.slice(0, 1), pageText).join("\n")).toContain(
+      "GH-662 page set is not the declared two specs",
+    );
+    const failures: string[] = [];
+    for (const row of GH662_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh662Violations(GH662_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh662Violations(GH662_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter pins fail by name on stale date, missing GH-662 and altered distribution", () => {
+    const failures: string[] = [];
+    for (const row of GH662_FRONT_MATTER) {
+      const original = pageText(row.page) ?? "";
+      const staleDate = (target: string): string | undefined =>
+        target === row.page
+          ? original.replace(`last_updated: ${row.lastUpdated}`, "last_updated: 2026-12-22")
+          : pageText(target);
+      if (
+        !gh662FrontMatterViolations(staleDate)
+          .join("\n")
+          .includes(`${row.page}: last_updated is not ${row.lastUpdated}`)
+      ) {
+        failures.push(`${row.page}: a stale last_updated was not detected`);
+      }
+      const missingChange = (target: string): string | undefined =>
+        target === row.page ? original.split("GH-662").join("GH-000") : pageText(target);
+      if (
+        !gh662FrontMatterViolations(missingChange)
+          .join("\n")
+          .includes(`${row.page}: links.related_changes does not include GH-662`)
+      ) {
+        failures.push(`${row.page}: a missing GH-662 related_changes entry was not detected`);
+      }
+      const wrongDistribution = (target: string): string | undefined =>
+        target === row.page
+          ? original.replace(
+              `ados_distribution: ${row.distribution}`,
+              "ados_distribution: redistributable",
+            )
+          : pageText(target);
+      if (
+        !gh662FrontMatterViolations(wrongDistribution)
+          .join("\n")
+          .includes(`${row.page}: ados_distribution is not preserved as ${row.distribution}`)
+      ) {
+        failures.push(`${row.page}: an altered ados_distribution was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * GH-661 TC-08 — the eight goal.docs pages state the delivered branch (a)
+ * outcome (dedicated CI job `ts-wall-clock-budgets` with display name
+ * `TS wall-clock latency budgets`, twenty-six-job set with nineteen TypeScript
+ * and seven bash jobs, `DEDICATED_CI_ONLY_SUITES` exclusion from every local
+ * child and the final serial child spawning only `WALL_CLOCK_BUDGET_SUITES`),
+ * preserved budgets/samples/timeouts and kept local coverage, TDR-0098's
+ * unchanged role and why, and the release/rollback boundary; front matter is
+ * reconciled with GH-661; the evidence record records the TDR-0098 role and
+ * branch (a); and the five-package minor changeset exists with testkit absent,
+ * a non-empty body and the rollback plan.
+ */
+const GH661_DOC_PAGES = [
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-peak-pausing.md",
+  "doc/spec/nonfunctional.md",
+  "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
+  ".ai/rules/testing-strategy.md",
+  "doc/guides/change-lifecycle.md",
+  "doc/planning/oss-tooling/cli-command-registry.md",
+] as const;
+
+const GH661_TDR = "doc/decisions/TDR-0098-serial-wall-clock-budget-section-and-test-timeouts.md";
+const GH661_EVIDENCE =
+  "doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/wall-clock-ci-evidence.md";
+const GH661_CHANGESET = ".changeset/gh-661-required-ci-wall-clock-budgets-minor.md";
+
+const GH661_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH661_REQUIRED_PHRASES: readonly string[] = [
+  "GH-661",
+  "ts-wall-clock-budgets",
+  "TS wall-clock latency budgets",
+  "twenty-six jobs",
+  "nineteen TypeScript jobs",
+  "seven bash jobs",
+  "non-advisory",
+  "ubuntu-latest",
+  "DEDICATED_CI_ONLY_SUITES",
+  "WALL_CLOCK_BUDGET_SUITES",
+  "excluded from every local child",
+  "final serial child spawns only WALL_CLOCK_BUDGET_SUITES",
+  "ts-test/pnpm test",
+  "TC-DAEMON-121 cancellation 250 ms and stop 1 000 ms over five samples under a 60 000 ms timeout",
+  "TC-PROJ-037 p95 500 ms text/json, 4 000 ms 200-entry and 10 ms maintenance over ten samples under a 120 000 ms timeout",
+  "dispatch parity (TC-PARITY-001..005 with their two 60 000 ms timeouts and 30 000 ms guards), TC-WATCHDOG-060 (30 000 ms guards) and deterministic daemon cancellation and durable release semantics remain in the local battery",
+  "TDR-0098's role is unchanged (GH-661): its text stays as recorded, its timeout policy and two-phase serial-section mechanics remain authoritative for the kept local dispatch-parity suite and the per-test timeout policy, and the transferred membership of the two latency suites belongs to the dedicated ts-wall-clock-budgets CI job; amending or superseding TDR-0098 is a separate owner-accepted decision act outside this change",
+  "released on the next main-tools build with no feature flag, migration, schema, state or published-content change",
+  "rolling back reverts the change commits",
+  "restoring prior wiring while keeping local coverage",
+] as const;
+
+const GH661_STALE_PHRASES: readonly string[] = [
+  "twenty-five jobs",
+  "eighteen TypeScript jobs",
+  "eighteen additive `ts-*` jobs",
+  "the three declared suites are",
+  "over the three `WALL_CLOCK_BUDGET_SUITES`",
+] as const;
+
+type Gh661DocRow = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH661_DOC_ROWS: readonly Gh661DocRow[] = GH661_DOC_PAGES.map((page) => ({
+  page,
+  required: GH661_REQUIRED_PHRASES,
+}));
+
+const GH661_FRONT_MATTER: readonly {
+  readonly page: string;
+  readonly lastUpdated?: string;
+}[] = [
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    lastUpdated: "2026-12-24",
+  },
+  { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-24" },
+  { page: "doc/spec/features/feature-peak-pausing.md", lastUpdated: "2026-12-24" },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-24" },
+  {
+    page: "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
+    lastUpdated: "2026-12-24",
+  },
+  { page: "doc/guides/change-lifecycle.md" },
+];
+
+const gh661DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+export const gh661DocViolations = (
+  rows: readonly Gh661DocRow[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH661_DOC_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-661 page set is not the declared eight");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh661DocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(gh661DocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of GH661_STALE_PHRASES) {
+      if (normalized.includes(gh661DocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh661FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH661_FRONT_MATTER) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (row.lastUpdated !== undefined && String(parsed.last_updated) !== row.lastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${row.lastUpdated}`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-661")) {
+      failures.push(`${row.page}: related_changes does not include GH-661`);
+    }
+  }
+  return failures;
+};
+
+export const gh661ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH661_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/u.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseYaml(match[1] ?? "") as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH661_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH661_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  const body = gh661DocText(match[2] ?? "");
+  if (body.trim().length === 0) failures.push("the changeset body is empty");
+  for (const phrase of [
+    "next `main-tools` build with no feature flag, migration, schema, state or published-content change",
+    "Rollback reverts the change commits",
+    "restoring prior wiring while keeping local coverage",
+  ]) {
+    if (!body.includes(gh661DocText(phrase))) {
+      failures.push(`the changeset body is missing: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+export const gh661EvidenceViolations = (evidence: string): string[] => {
+  const failures: string[] = [];
+  const normalized = gh661DocText(evidence);
+  if (!evidence.includes("Branch decision: (a) Transfer")) {
+    failures.push("wall-clock-ci-evidence.md: branch decision is not (a) Transfer");
+  }
+  if (!evidence.includes("Transfer decision: (a) transfer applied")) {
+    failures.push("wall-clock-ci-evidence.md: transfer decision is not applied");
+  }
+  for (const phrase of [
+    "TDR-0098 remains unchanged",
+    "status Proposed, with the three declared suites for GH-615",
+    "its timeout policy and two-phase serial-section mechanics remain authoritative for the kept local dispatch-parity suite and the per-test timeout policy",
+    "amending or superseding TDR-0098 is a separate owner-accepted decision act outside this change",
+  ]) {
+    if (!normalized.includes(gh661DocText(phrase))) {
+      failures.push(`wall-clock-ci-evidence.md: missing TDR-0098 role phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-661 TC-08 the reconciled docs, pins and changeset state the delivered branch (a) transfer and release boundary", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("all eight pages state the delivered branch outcome, preserved coverage, TDR-0098 unchanged role and release/rollback", () => {
+    expect(GH661_DOC_PAGES.length).toBe(8);
+    expect(gh661DocViolations(GH661_DOC_ROWS, pageText)).toEqual([]);
+    expect(gh661FrontMatterViolations(pageText)).toEqual([]);
+  });
+
+  test("the page set, every required phrase and every stale phrase fail by name", () => {
+    expect(gh661DocViolations(GH661_DOC_ROWS.slice(0, 7), pageText).join("\n")).toContain(
+      "GH-661 page set is not the declared eight",
+    );
+    const failures: string[] = [];
+    for (const row of GH661_DOC_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const mutated = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original.replace(/`/gu, ""), phrase) : pageText(page);
+        const found = gh661DocViolations(GH661_DOC_ROWS, mutated).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of GH661_STALE_PHRASES) {
+        const mutated = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh661DocViolations(GH661_DOC_ROWS, mutated).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the five-package minor changeset, evidence record and TDR-0098 role hold", () => {
+    const changeset = existsSync(join(ROOT, GH661_CHANGESET)) ? read(GH661_CHANGESET) : undefined;
+    expect(gh661ChangesetViolations(changeset)).toEqual([]);
+    expect(gh661EvidenceViolations(read(GH661_EVIDENCE))).toEqual([]);
+    const tdr = read(GH661_TDR);
+    expect(tdr).toContain("status: Proposed");
+    expect(tdr).toContain(
+      "The declared list holds daemon-foreground-stop-latency, projects-performance and dispatch-parity-battery",
+    );
+  });
+
+  test("changeset and front matter mutation controls fail by name", () => {
+    const changeset = read(GH661_CHANGESET);
+    const failures: string[] = [];
+    const expectFailure = (text: string | undefined, needle: string, label: string): void => {
+      if (!gh661ChangesetViolations(text).join("\n").includes(needle)) failures.push(label);
+    };
+    expectFailure(undefined, `missing changeset: ${GH661_CHANGESET}`, "missing changeset");
+    expectFailure(
+      changeset.replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      "does not place @delivery-os/mcp at minor",
+      "a patch bump",
+    );
+    expectFailure(
+      changeset.replace(
+        '"@delivery-os/opencode": minor',
+        '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+      ),
+      "does not name exactly the five fixed-group packages",
+      "a testkit entry",
+    );
+    expectFailure(
+      changeset.replace(
+        '"@delivery-os/opencode": minor',
+        '"@delivery-os/opencode": minor\n"@delivery-os/extra": minor',
+      ),
+      "does not name exactly the five fixed-group packages",
+      "a sixth package",
+    );
+    const frontMatter = changeset.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/u);
+    expectFailure(
+      `---\n${frontMatter?.[1] ?? ""}\n---\n`,
+      "the changeset body is empty",
+      "empty body",
+    );
+    expectFailure(
+      changeset.replace("next `main-tools` build", "an unspecified build"),
+      "the changeset body is missing: next `main-tools` build",
+      "missing release wording",
+    );
+
+    const page = "doc/spec/features/feature-quality-gates-and-pr.md";
+    const original = pageText(page) ?? "";
+    const staleDate = (target: string): string | undefined =>
+      target === page
+        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
+        : pageText(target);
+    if (
+      !gh661FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-24")
+    ) {
+      failures.push("a stale last_updated was not detected");
+    }
+    const missingChange = (target: string): string | undefined =>
+      target === page ? original.split("GH-661").join("GH-000") : pageText(target);
+    if (
+      !gh661FrontMatterViolations(missingChange)
+        .join("\n")
+        .includes("related_changes does not include GH-661")
+    ) {
+      failures.push("a missing GH-661 related_changes entry was not detected");
+    }
+    expect(failures).toEqual([]);
+  });
+});
+/**
+ * GH-672 TC-05/TC-06 — the four reconciled archive documents state the
+ * bounded 25-requests-per-page, at-most-40-page (1000-item) discovery shape
+ * with a truncation flag fitting GITHUB_CLI_MAX_OUTPUT_BYTES = 1,048,576
+ * (1 MiB), cite the measured closed-PR page sizes above the cap, describe
+ * archive retry/backfill and precise provider.payload.invalid classification,
+ * carry reconciled metadata and the preserved mixed ados_distribution markers,
+ * and contain no stale 100-per-page/10-page wording; the five-package minor
+ * changeset declares testkit absent and a rollback body.
+ */
+const GH672_ARCHIVE_SPEC = "doc/spec/features/feature-archive.md";
+const GH672_ADAPTER_PORTS_SPEC = "doc/spec/features/feature-adapter-ports.md";
+const GH672_PROVIDER_SEEDS_SPEC = "doc/spec/features/feature-provider-client-seeds.md";
+const GH672_M6_ARCHIVE_PAGE = "doc/planning/oss-tooling/milestones/m6/commands/archive.md";
+const GH672_PAGES = [
+  GH672_ARCHIVE_SPEC,
+  GH672_ADAPTER_PORTS_SPEC,
+  GH672_PROVIDER_SEEDS_SPEC,
+  GH672_M6_ARCHIVE_PAGE,
+] as const;
+
+type Gh672Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+  readonly existingPins: readonly string[];
+};
+
+const GH672_REQUIRED_COMMON = [
+  "25 requests per page",
+  "at most 40 pages (1000 items)",
+  "truncation flag",
+  "GITHUB_CLI_MAX_OUTPUT_BYTES",
+  "1,048,576",
+  "1 MiB",
+  "100 items per page",
+  "1,691,282",
+  "2,688,964",
+  "provider.payload.invalid",
+  "provider.outage",
+  "provider.auth.rejected",
+  "config.credential.missing",
+  "archive retry",
+  "backfill",
+  "measured",
+] as const;
+
+const GH672_STALE = [
+  "100 requests per page",
+  "at most 10 pages",
+  "per_page=100",
+  "ten pages of 100",
+] as const;
+
+const GH672_ROWS: readonly Gh672Row[] = [
+  {
+    page: GH672_ARCHIVE_SPEC,
+    required: [
+      ...GH672_REQUIRED_COMMON,
+      "per_page=25",
+      "`truncated=true`",
+      "`nextPage`",
+      "`merged_at >= since`",
+    ],
+    stale: [...GH672_STALE],
+    existingPins: [
+      "archive/<YYYY-MM-DD>/<changeRef>",
+      "archive.created",
+      "archive/**",
+      "LandedRequestDiscoveryPort",
+    ],
+  },
+  {
+    page: GH672_ADAPTER_PORTS_SPEC,
+    required: [...GH672_REQUIRED_COMMON, "`LandedRequestDiscoveryPort`", "672,241"],
+    stale: [...GH672_STALE],
+    existingPins: ["`ADAPTER_OPERATIONS` | eleven operations", "archive-tag", "archiveTag"],
+  },
+  {
+    page: GH672_PROVIDER_SEEDS_SPEC,
+    required: [
+      ...GH672_REQUIRED_COMMON,
+      "`listLandedRequestsSince`",
+      "per_page=25",
+      "`truncated=true`",
+      "`nextPage`",
+      "`merged_at >= since`",
+    ],
+    stale: [...GH672_STALE],
+    existingPins: ["All eleven closed operations:", "archiveTag", "listLandedRequestsSince"],
+  },
+  {
+    page: GH672_M6_ARCHIVE_PAGE,
+    required: [
+      ...GH672_REQUIRED_COMMON,
+      "`per_page=25`",
+      "`truncated=true`",
+      "`nextPage`",
+      "`merged_at >= since`",
+      "40 pages of 25",
+    ],
+    stale: [...GH672_STALE],
+    existingPins: [
+      "jaiship archive retry <ref> [--json]",
+      "jaiship archive backfill --since <date or ref> [--apply] [--json]",
+      "archive/**",
+      "tag-conflict",
+    ],
+  },
+];
+
+const GH672_FRONT_MATTER: readonly {
+  readonly page: string;
+  readonly distribution: string;
+  readonly metadata: boolean;
+  readonly lastUpdated?: string;
+}[] = [
+  {
+    page: GH672_ARCHIVE_SPEC,
+    distribution: "internal",
+    metadata: true,
+    lastUpdated: "2026-12-24",
+  },
+  {
+    page: GH672_ADAPTER_PORTS_SPEC,
+    distribution: "internal",
+    metadata: true,
+    lastUpdated: "2026-12-24",
+  },
+  {
+    page: GH672_PROVIDER_SEEDS_SPEC,
+    distribution: "internal",
+    metadata: true,
+    lastUpdated: "2026-12-23",
+  },
+  { page: GH672_M6_ARCHIVE_PAGE, distribution: "redistributable", metadata: false },
+];
+
+const GH672_CHANGESET = ".changeset/gh-672-fit-archive-discovery-response-cap-minor.md";
+const GH672_CHANGESET_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+export const gh672Violations = (
+  rows: readonly Gh672Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH672_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-672 page set is not the declared four archived documents");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of row.existingPins) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: existing pinned phrase missing: ${phrase}`);
+      }
+    }
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh672FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH672_FRONT_MATTER) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh586FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.ados_distribution) !== row.distribution) {
+      failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
+    }
+    if (!row.metadata) continue;
+    const expectedDate = row.lastUpdated;
+    if (expectedDate === undefined) {
+      failures.push(`${row.page}: no expected last_updated declared`);
+      continue;
+    }
+    if (String(parsed.last_updated) !== expectedDate) {
+      failures.push(`${row.page}: last_updated is not ${expectedDate}`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-672")) {
+      failures.push(`${row.page}: links.related_changes does not include GH-672`);
+    }
+  }
+  return failures;
+};
+
+export const gh672ChangesetViolations = (text: string | undefined): string[] => {
+  if (text === undefined) return [`missing changeset: ${GH672_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
+  if (match === null) {
+    return [`${GH672_CHANGESET} has malformed front matter: no parseable --- block`];
+  }
+  const frontMatter = match[1] ?? "";
+  const body = match[2] ?? "";
+  const failures: string[] = [];
+  const parsed: Record<string, string> = {};
+  for (const line of frontMatter.split(/\r?\n/)) {
+    if (line.trim().length === 0) continue;
+    const entry = /^"([^"]+)":\s*(minor|patch|major)\s*$/.exec(line);
+    if (entry === null) {
+      failures.push(`${GH672_CHANGESET}: malformed front matter line: ${line}`);
+      continue;
+    }
+    parsed[entry[1] as string] = entry[2] as string;
+  }
+  const expected = new Set<string>(GH672_CHANGESET_PACKAGES);
+  for (const packageName of GH672_CHANGESET_PACKAGES) {
+    if (!Object.hasOwn(parsed, packageName)) {
+      failures.push(`${GH672_CHANGESET}: missing package ${packageName}`);
+    } else if (parsed[packageName] !== "minor") {
+      failures.push(
+        `${GH672_CHANGESET}: ${packageName} is ${parsed[packageName] ?? ""}, expected minor`,
+      );
+    }
+  }
+  for (const packageName of Object.keys(parsed).sort()) {
+    if (packageName === "@delivery-os/testkit") {
+      failures.push(`${GH672_CHANGESET}: declares @delivery-os/testkit, which must be absent`);
+    } else if (!expected.has(packageName)) {
+      failures.push(`${GH672_CHANGESET}: unexpected package ${packageName}`);
+    }
+  }
+  if (body.trim().length === 0) {
+    failures.push(`${GH672_CHANGESET}: body is empty`);
+  } else if (!/rollback/iu.test(body)) {
+    failures.push(`${GH672_CHANGESET}: body does not name rollback`);
+  }
+  return failures;
+};
+
+describe("GH-672 the bounded archive discovery docs, metadata and five-package minor changeset", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the four reconciled documents state the bounded discovery shape and preserve their pins", () => {
+    expect(GH672_PAGES.length).toBe(4);
+    expect(gh672Violations(GH672_ROWS, pageText)).toEqual([]);
+    expect(gh672FrontMatterViolations(pageText)).toEqual([]);
+  });
+
+  test("the page set, every required arm and every stale arm fail by name", () => {
+    expect(gh672Violations(GH672_ROWS.slice(0, 1), pageText).join("\n")).toContain(
+      "GH-672 page set is not the declared four archived documents",
+    );
+    const failures: string[] = [];
+    for (const row of GH672_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh672Violations(GH672_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh672Violations(GH672_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter pins fail by name on stale date, missing GH-672 and altered distribution", () => {
+    const failures: string[] = [];
+    for (const row of GH672_FRONT_MATTER) {
+      const original = pageText(row.page) ?? "";
+      const wrongDistribution = (target: string): string | undefined =>
+        target === row.page
+          ? original.replace(
+              `ados_distribution: ${row.distribution}`,
+              `ados_distribution: ${row.distribution === "internal" ? "redistributable" : "internal"}`,
+            )
+          : pageText(target);
+      if (
+        !gh672FrontMatterViolations(wrongDistribution)
+          .join("\n")
+          .includes(`${row.page}: ados_distribution is not preserved as ${row.distribution}`)
+      ) {
+        failures.push(`${row.page}: an altered ados_distribution was not detected`);
+      }
+      if (!row.metadata) continue;
+      const expectedDate = row.lastUpdated ?? "2026-12-23";
+      const staleDate = (target: string): string | undefined =>
+        target === row.page
+          ? original.replace(`last_updated: ${expectedDate}`, "last_updated: 2026-12-22")
+          : pageText(target);
+      if (
+        !gh672FrontMatterViolations(staleDate)
+          .join("\n")
+          .includes(`${row.page}: last_updated is not ${expectedDate}`)
+      ) {
+        failures.push(`${row.page}: a stale last_updated was not detected`);
+      }
+      const missingChange = (target: string): string | undefined =>
+        target === row.page ? original.split("GH-672").join("GH-000") : pageText(target);
+      if (
+        !gh672FrontMatterViolations(missingChange)
+          .join("\n")
+          .includes(`${row.page}: links.related_changes does not include GH-672`)
+      ) {
+        failures.push(`${row.page}: a missing GH-672 related_changes entry was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the GH-672 changeset declares exactly five packages at minor with testkit absent and rollback", () => {
+    const text = existsSync(join(ROOT, GH672_CHANGESET)) ? read(GH672_CHANGESET) : undefined;
+    expect(gh672ChangesetViolations(text)).toEqual([]);
+    expect(text).toContain("25 requests per page");
+    expect(text).toContain("provider.payload.invalid");
+    expect(text).toContain("Rollback");
+  });
+
+  test("each changeset shape arm fails by name when mutated", () => {
+    const original = read(GH672_CHANGESET);
+    expect(gh672ChangesetViolations(undefined).join("\n")).toContain(
+      `missing changeset: ${GH672_CHANGESET}`,
+    );
+    expect(gh672ChangesetViolations("not a changeset").join("\n")).toContain(
+      "malformed front matter",
+    );
+    expect(
+      gh672ChangesetViolations(
+        original.replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("@delivery-os/mcp is patch, expected minor");
+    expect(
+      gh672ChangesetViolations(
+        original.replace(
+          '"@delivery-os/opencode": minor\n---',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor\n---',
+        ),
+      ).join("\n"),
+    ).toContain("declares @delivery-os/testkit, which must be absent");
+    expect(
+      gh672ChangesetViolations(original.replace(/\n---\n[\s\S]*$/, "\n---\n\n")).join("\n"),
+    ).toContain("body is empty");
+    expect(
+      gh672ChangesetViolations(original.replace(/rollback/giu, "reversal")).join("\n"),
+    ).toContain("body does not name rollback");
+    expect(
+      gh672ChangesetViolations(
+        original.replace(
+          '"@delivery-os/core": minor\n',
+          '"@delivery-os/core": minor\n"@delivery-os/extra": minor\n',
+        ),
+      ).join("\n"),
+    ).toContain("unexpected package @delivery-os/extra");
+  });
+});
+
+/**
+ * GH-677 — the flat GitHub archive tag-create payload: feature-archive.md and
+ * feature-adapter-ports.md state the flat GitHub REST tag-create body (object
+ * as the target commit SHA string, top-level type commit beside tag, message
+ * and tagger), the nested read-back tag object response shape and create-path
+ * read-back verification, carry last_updated 2026-12-24, preserve existing
+ * related_changes entries per document and ados_distribution, and the
+ * five-package minor changeset declares testkit absent with a rollback body.
+ */
+const GH677_ARCHIVE_SPEC = "doc/spec/features/feature-archive.md";
+const GH677_ADAPTER_PORTS_SPEC = "doc/spec/features/feature-adapter-ports.md";
+const GH677_PAGES = [GH677_ARCHIVE_SPEC, GH677_ADAPTER_PORTS_SPEC] as const;
+const GH677_CHANGESET = ".changeset/gh-677-flat-github-archive-tag-payload-minor.md";
+const GH677_CHANGESET_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+type Gh677Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly distribution: string;
+  readonly lastUpdated: string;
+  readonly relatedChanges: readonly string[];
+};
+
+const GH677_REQUIRED_COMMON = [
+  "flat GitHub REST tag-create body",
+  "POST /repos/{owner}/{name}/git/tags",
+  "target commit SHA string",
+  'top-level `type` of `"commit"`',
+  "beside `tag`, `message` and `tagger`",
+  "nested `object: { sha, type }` shape",
+  "create-path read-back message",
+  "before reporting `created`",
+] as const;
+
+const GH677_ROWS: readonly Gh677Row[] = [
+  {
+    page: GH677_ARCHIVE_SPEC,
+    required: [
+      ...GH677_REQUIRED_COMMON,
+      "`object` is the target commit SHA string",
+      "GitHub verifies the read-back target SHA",
+      "HTTP 422 stays `provider.payload.invalid`",
+      "same-target existing tag stays `already-present`",
+      "different target refuses as a conflict",
+    ],
+    distribution: "internal",
+    lastUpdated: "2026-12-24",
+    relatedChanges: ["GH-546", "GH-672", "GH-677"],
+  },
+  {
+    page: GH677_ADAPTER_PORTS_SPEC,
+    required: [
+      ...GH677_REQUIRED_COMMON,
+      "`object` equal to the target commit SHA string",
+      "verification checks the target SHA and the create-path read-back message",
+    ],
+    distribution: "internal",
+    lastUpdated: "2026-12-24",
+    relatedChanges: ["GH-496", "GH-336", "GH-672", "GH-677"],
+  },
+];
+
+export const gh677Violations = (
+  rows: readonly Gh677Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH677_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-677 page set is not the declared two reconciled documents");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh677FrontMatterViolations = (
+  rows: readonly Gh677Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh586FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.ados_distribution) !== row.distribution) {
+      failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
+    }
+    if (String(parsed.last_updated) !== row.lastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${row.lastUpdated}`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
+    for (const kept of row.relatedChanges) {
+      if (!related.includes(kept)) {
+        failures.push(`${row.page}: links.related_changes does not include ${kept}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh677ChangesetViolations = (text: string | undefined): string[] => {
+  if (text === undefined) return [`missing changeset: ${GH677_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
+  if (match === null) {
+    return [`${GH677_CHANGESET} has malformed front matter: no parseable --- block`];
+  }
+  const frontMatter = match[1] ?? "";
+  const body = match[2] ?? "";
+  const failures: string[] = [];
+  const parsed: Record<string, string> = {};
+  for (const line of frontMatter.split(/\r?\n/)) {
+    if (line.trim().length === 0) continue;
+    const entry = /^"([^"]+)":\s*(minor|patch|major)\s*$/.exec(line);
+    if (entry === null) {
+      failures.push(`${GH677_CHANGESET}: malformed front matter line: ${line}`);
+      continue;
+    }
+    parsed[entry[1] as string] = entry[2] as string;
+  }
+  const expected = new Set<string>(GH677_CHANGESET_PACKAGES);
+  for (const packageName of GH677_CHANGESET_PACKAGES) {
+    if (!Object.hasOwn(parsed, packageName)) {
+      failures.push(`${GH677_CHANGESET}: missing package ${packageName}`);
+    } else if (parsed[packageName] !== "minor") {
+      failures.push(
+        `${GH677_CHANGESET}: ${packageName} is ${parsed[packageName] ?? ""}, expected minor`,
+      );
+    }
+  }
+  for (const packageName of Object.keys(parsed).sort()) {
+    if (packageName === "@delivery-os/testkit") {
+      failures.push(`${GH677_CHANGESET}: declares @delivery-os/testkit, which must be absent`);
+    } else if (!expected.has(packageName)) {
+      failures.push(`${GH677_CHANGESET}: unexpected package ${packageName}`);
+    }
+  }
+  if (body.trim().length === 0) {
+    failures.push(`${GH677_CHANGESET}: body is empty`);
+  } else if (!/rollback/iu.test(body)) {
+    failures.push(`${GH677_CHANGESET}: body does not name rollback`);
+  }
+  return failures;
+};
+
+describe("GH-677 the flat GitHub archive tag-create payload docs, metadata and five-package minor changeset", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the two reconciled documents state the flat payload and read-back verification and preserve their pins", () => {
+    expect(GH677_PAGES.length).toBe(2);
+    expect(gh677Violations(GH677_ROWS, pageText)).toEqual([]);
+    expect(gh677FrontMatterViolations(GH677_ROWS, pageText)).toEqual([]);
+  });
+
+  test("each required phrase and metadata pin fails by name when mutated", () => {
+    const failures: string[] = [];
+    expect(gh677Violations(GH677_ROWS.slice(0, 1), pageText).join("\n")).toContain(
+      "GH-677 page set is not the declared two reconciled documents",
+    );
+    for (const row of GH677_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh677Violations(GH677_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      const wrongDistributionText = (target: string): string | undefined =>
+        target === row.page
+          ? original.replace(
+              `ados_distribution: ${row.distribution}`,
+              `ados_distribution: ${row.distribution === "internal" ? "redistributable" : "internal"}`,
+            )
+          : pageText(target);
+      if (
+        !gh677FrontMatterViolations(GH677_ROWS, wrongDistributionText)
+          .join("\n")
+          .includes(`${row.page}: ados_distribution is not preserved as ${row.distribution}`)
+      ) {
+        failures.push(`${row.page}: an altered ados_distribution was not detected`);
+      }
+      const staleDate = (target: string): string | undefined =>
+        target === row.page
+          ? original.replace(`last_updated: ${row.lastUpdated}`, "last_updated: 2026-12-23")
+          : pageText(target);
+      if (
+        !gh677FrontMatterViolations(GH677_ROWS, staleDate)
+          .join("\n")
+          .includes(`${row.page}: last_updated is not ${row.lastUpdated}`)
+      ) {
+        failures.push(`${row.page}: a stale last_updated was not detected`);
+      }
+      for (const kept of row.relatedChanges) {
+        const missingChange = (target: string): string | undefined =>
+          target === row.page ? original.split(`"${kept}"`).join('"GH-000"') : pageText(target);
+        if (
+          !gh677FrontMatterViolations(GH677_ROWS, missingChange)
+            .join("\n")
+            .includes(`${row.page}: links.related_changes does not include ${kept}`)
+        ) {
+          failures.push(`${row.page}: a missing ${kept} related_changes entry was not detected`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the GH-677 changeset declares exactly five packages at minor with testkit absent and rollback", () => {
+    const text = existsSync(join(ROOT, GH677_CHANGESET)) ? read(GH677_CHANGESET) : undefined;
+    expect(gh677ChangesetViolations(text)).toEqual([]);
+    expect(text).toContain("POST /repos/{owner}/{name}/git/tags");
+    expect(text).toContain("Rollback");
+  });
+
+  test("each GH-677 changeset shape arm fails by name when mutated", () => {
+    const original = read(GH677_CHANGESET);
+    expect(gh677ChangesetViolations(undefined).join("\n")).toContain(
+      `missing changeset: ${GH677_CHANGESET}`,
+    );
+    expect(gh677ChangesetViolations("not a changeset").join("\n")).toContain(
+      "malformed front matter",
+    );
+    expect(
+      gh677ChangesetViolations(
+        original.replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("@delivery-os/mcp is patch, expected minor");
+    expect(
+      gh677ChangesetViolations(
+        original.replace(
+          '"@delivery-os/opencode": minor\n---',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor\n---',
+        ),
+      ).join("\n"),
+    ).toContain("declares @delivery-os/testkit, which must be absent");
+    expect(
+      gh677ChangesetViolations(original.replace(/\n---\n[\s\S]*$/, "\n---\n\n")).join("\n"),
+    ).toContain("body is empty");
+    expect(
+      gh677ChangesetViolations(original.replace(/rollback/giu, "reversal")).join("\n"),
+    ).toContain("body does not name rollback");
+    expect(
+      gh677ChangesetViolations(
+        original.replace(
+          '"@delivery-os/core": minor\n',
+          '"@delivery-os/core": minor\n"@delivery-os/extra": minor\n',
+        ),
+      ).join("\n"),
+    ).toContain("unexpected package @delivery-os/extra");
+  });
+});
+
+/**
+ * GH-669 — the bounded command-policy timeout: the seven goal.docs pages state
+ * the optional `timeoutMs` positive integer 1..600000 ms on contract command
+ * specs (definitions and inline specs), the 120000 ms default and its
+ * per-cited-command application in preflight, obligation run and obligation
+ * mutation, carry reconciled front matter preserving ados_distribution, the
+ * GH-595 phrase pins carry the default-or-declared wording, and the
+ * five-package minor changeset declares testkit absent with release and
+ * rollback text.
+ */
+const GH669_COMMAND_POLICY_SPEC = "doc/spec/features/feature-command-policy.md";
+const GH669_CONTRACT_SPEC = "doc/spec/features/feature-contract.md";
+const GH669_PREFLIGHT_SPEC = "doc/spec/features/feature-preflight.md";
+const GH669_CONFIG_LAYER_SPEC = "doc/spec/features/feature-config-layer.md";
+const GH669_VERIFY_GATES_SPEC = "doc/spec/features/feature-verify-gates.md";
+const GH669_DELIVERY_LIFECYCLE_SPEC = "doc/spec/features/feature-delivery-lifecycle.md";
+const GH669_M6_PREFLIGHT_PAGE = "doc/planning/oss-tooling/milestones/m6/commands/preflight.md";
+const GH669_PAGES = [
+  GH669_COMMAND_POLICY_SPEC,
+  GH669_CONTRACT_SPEC,
+  GH669_PREFLIGHT_SPEC,
+  GH669_CONFIG_LAYER_SPEC,
+  GH669_VERIFY_GATES_SPEC,
+  GH669_DELIVERY_LIFECYCLE_SPEC,
+  GH669_M6_PREFLIGHT_PAGE,
+] as const;
+const GH669_CHANGESET = ".changeset/gh-669-bounded-command-policy-timeout-minor.md";
+const GH669_CHANGESET_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+type Gh669Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly distribution: string;
+  readonly metadata: boolean;
+};
+
+const GH669_REQUIRED_COMMON = [
+  "optional `timeoutMs`",
+  "1..600000 ms",
+  "120000 ms default",
+  "per cited command",
+] as const;
+
+const GH669_STALE = [
+  "120-second per-command bound",
+  "120-second per-command default bound",
+  "120-second bound",
+  "bounded at 120 seconds",
+] as const;
+
+const GH669_ROWS: readonly Gh669Row[] = [
+  {
+    page: GH669_COMMAND_POLICY_SPEC,
+    required: [
+      ...GH669_REQUIRED_COMMON,
+      "A contract command spec — a `work.commands` definition, an inline phase or step verify spec, or an inline obligation command spec — may declare an optional `timeoutMs` positive integer in 1..600000 ms, and an absent declaration keeps the 120000 ms default.",
+      "preflight passes a citation's `timeoutMs` into the delivered command-policy runner for that citation only and includes it in the cached commands projection so a timeoutMs-only contract revision re-runs the commands check",
+      "`obligation run` and `obligation mutate` pass the resolved obligation command's `timeoutMs` through the shared obligation policy runner for that obligation only",
+      "zero, negative, fractional, non-integer or above-600000 values are refused `change.schema.invalid` at the exact `.timeoutMs` field naming the positive integer and 1..600000 bound before any command runs",
+      "`COMMAND_POLICY_RUN_TIMEOUT_MS` stays 120000",
+    ],
+    distribution: "internal",
+    metadata: true,
+  },
+  {
+    page: GH669_CONTRACT_SPEC,
+    required: [
+      ...GH669_REQUIRED_COMMON,
+      "A command spec carries an optional `mirrors` path naming the source it mirrors and an optional `timeoutMs` positive integer in 1..600000 ms, covering a `work.commands` definition, an inline phase or step verify spec and an inline obligation command spec",
+      "Compact-form `specKey` includes `timeoutMs` while `vectorKey` stays the base vector argv, cwd and origin",
+      "a duplicate base vector whose `expect.exit` or `timeoutMs` differs is refused `change.schema.invalid` at `work.commands` naming the command and bounds, while an identical base vector dedupes to one definition",
+      "The declared bound applies per cited command in preflight, obligation run and obligation mutation",
+      "A `timeoutMs` that is zero, negative, fractional, non-integer or above 600000 is refused `change.schema.invalid` at its exact `.timeoutMs` field naming the positive integer and 1..600000 bound before any command runs",
+    ],
+    distribution: "internal",
+    metadata: true,
+  },
+  {
+    page: GH669_PREFLIGHT_SPEC,
+    required: [
+      ...GH669_REQUIRED_COMMON,
+      "A contract command spec (a `work.commands` definition or inline phase/step verify or obligation command spec) may declare an optional `timeoutMs` positive integer in 1..600000 ms",
+      "The `commands` check passes a citation's declared `timeoutMs` into the delivered command-policy runner for that citation only and includes it in the cached commands projection so a stored contract revision that changes only `timeoutMs` re-runs the commands check under the new declared bound",
+      "A contract command spec declaring zero, negative, fractional, non-integer or above-600000 `timeoutMs` is refused `change.schema.invalid` at the exact `.timeoutMs` field naming the positive integer and 1..600000 bound before any check runs, with no command executed",
+      "The commands projection includes each cited command's `timeoutMs`, so a stored contract revision that changes only a declared `timeoutMs` re-runs the `commands` check under the new bound for that citation only while other citations keep the 120000 ms default.",
+    ],
+    distribution: "internal",
+    metadata: true,
+  },
+  {
+    page: GH669_CONFIG_LAYER_SPEC,
+    required: [
+      ...GH669_REQUIRED_COMMON,
+      "Each child keeps its declared `timeoutMs` bound or the 120000 ms default bound per cited command (the cited command's optional `timeoutMs` positive integer in 1..600000 ms, on a contract command definition or inline spec; absent keeps the 120000 ms default), and `.jaiship/config.yaml` is unchanged.",
+    ],
+    distribution: "internal",
+    metadata: true,
+  },
+  {
+    page: GH669_VERIFY_GATES_SPEC,
+    required: [
+      ...GH669_REQUIRED_COMMON,
+      "a resolved command spec's optional `timeoutMs` positive integer in 1..600000 ms is passed through `ObligationPolicyInvocation` and the delivered obligation policy runner into the command-policy runner for that obligation only",
+      "The resolved obligation command's optional `timeoutMs` positive integer in 1..600000 ms is honored for that mutation only through the shared obligation policy invocation and runner, with absent keeping the 120000 ms default and the bound applying per cited command without policy widening.",
+    ],
+    distribution: "internal",
+    metadata: true,
+  },
+  {
+    page: GH669_DELIVERY_LIFECYCLE_SPEC,
+    required: [
+      ...GH669_REQUIRED_COMMON,
+      "optional `command.mirrors` and an optional `timeoutMs` positive integer in 1..600000 ms (an absent declaration keeps the 120000 ms default; a declared bound applies per cited command in preflight, obligation run and obligation mutation)",
+      "Each obligation is recorded by `obligation run --leg base|candidate` under the command policy with the resolved command's declared `timeoutMs` applied to that obligation only",
+    ],
+    distribution: "internal",
+    metadata: true,
+  },
+  {
+    page: GH669_M6_PREFLIGHT_PAGE,
+    required: [
+      ...GH669_REQUIRED_COMMON,
+      "A cited command's contract command spec (a `work.commands` definition or inline phase/step verify or obligation spec) may declare an optional `timeoutMs` positive integer in 1..600000 ms; an absent declaration keeps the 120000 ms default, and a declared bound applies per cited command to that citation only through the delivered command-policy runner in preflight, obligation run and obligation mutation, with no allowlist, `cwd`, environment or egress widening.",
+      "The commands cache projection includes each citation's `timeoutMs`, so a contract revision that changes only `timeoutMs` re-runs the `commands` check under the new declared bound.",
+      "each command keeping its declared `timeoutMs` bound or the 120000 ms default",
+    ],
+    distribution: "redistributable",
+    metadata: false,
+  },
+];
+
+export const gh669Violations = (
+  rows: readonly Gh669Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH669_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-669 page set is not the declared seven goal documents");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of GH669_STALE) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh669FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH669_ROWS) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh586FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.ados_distribution) !== row.distribution) {
+      failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
+    }
+    if (!row.metadata) continue;
+    if (String(parsed.last_updated) !== "2026-12-24") {
+      failures.push(`${row.page}: last_updated is not 2026-12-24`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
+    if (!related.includes("GH-669")) {
+      failures.push(`${row.page}: links.related_changes does not include GH-669`);
+    }
+  }
+  return failures;
+};
+
+export const gh669ChangesetViolations = (text: string | undefined): string[] => {
+  if (text === undefined) return [`missing changeset: ${GH669_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
+  if (match === null) {
+    return [`${GH669_CHANGESET} has malformed front matter: no parseable --- block`];
+  }
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseYaml(match[1] ?? "") as Record<string, unknown>;
+  } catch {
+    return [`${GH669_CHANGESET} has malformed front matter: unparseable YAML`];
+  }
+  const body = (match[2] ?? "").trim();
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH669_CHANGESET_PACKAGES].sort())) {
+    failures.push(`${GH669_CHANGESET}: does not name exactly the five fixed-group packages`);
+  }
+  for (const packageName of GH669_CHANGESET_PACKAGES) {
+    if (parsed[packageName] !== "minor") {
+      failures.push(`${GH669_CHANGESET}: ${packageName} is not minor`);
+    }
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push(`${GH669_CHANGESET}: declares @delivery-os/testkit, which must be absent`);
+  }
+  if (body.length === 0) failures.push(`${GH669_CHANGESET}: body is empty`);
+  if (!/release/iu.test(body)) failures.push(`${GH669_CHANGESET}: body does not name release`);
+  if (!/rollback/iu.test(body)) failures.push(`${GH669_CHANGESET}: body does not name rollback`);
+  return failures;
+};
+
+describe("GH-669 the seven goal docs, GH-595 pin wording and five-package minor changeset", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the seven goal docs state optional timeoutMs, the 1..600000 ms bound, 120000 ms default and per-cited-command scope with reconciled front matter", () => {
+    expect(GH669_PAGES.length).toBe(7);
+    expect(gh669Violations(GH669_ROWS, pageText)).toEqual([]);
+    expect(gh669FrontMatterViolations(pageText)).toEqual([]);
+  });
+
+  test("the GH-595 phrase pins carry the default-or-declared bound wording", () => {
+    const pinned = JSON.stringify(GH595_ROWS);
+    expect(pinned).not.toContain("120-second per-command bound");
+    expect(pinned).not.toContain("120-second per-command default bound");
+    expect(pinned).not.toContain("120-second bound");
+    expect(pinned).toContain("declared `timeoutMs` bound or the 120000 ms default bound");
+  });
+
+  test("the page set is exact and every required, stale and front-matter arm fails by name", () => {
+    expect(gh669Violations(GH669_ROWS.slice(0, 6), pageText).join("\n")).toContain(
+      "GH-669 page set is not the declared seven goal documents",
+    );
+    const failures: string[] = [];
+    for (const row of GH669_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh669Violations(GH669_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of GH669_STALE) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh669Violations(GH669_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: stale phrase was not detected: ${phrase}`);
+        }
+      }
+      const wrongDistribution = (page: string): string | undefined =>
+        page === row.page
+          ? original.replace(
+              `ados_distribution: ${row.distribution}`,
+              `ados_distribution: ${row.distribution === "internal" ? "redistributable" : "internal"}`,
+            )
+          : pageText(page);
+      if (
+        !gh669FrontMatterViolations(wrongDistribution)
+          .join("\n")
+          .includes(`${row.page}: ados_distribution is not preserved as ${row.distribution}`)
+      ) {
+        failures.push(`${row.page}: an altered ados_distribution was not detected`);
+      }
+      if (!row.metadata) continue;
+      const staleDate = (page: string): string | undefined =>
+        page === row.page
+          ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
+          : pageText(page);
+      if (
+        !gh669FrontMatterViolations(staleDate)
+          .join("\n")
+          .includes(`${row.page}: last_updated is not 2026-12-24`)
+      ) {
+        failures.push(`${row.page}: a stale last_updated was not detected`);
+      }
+      const missingChange = (page: string): string | undefined =>
+        page === row.page ? original.split("GH-669").join("GH-000") : pageText(page);
+      if (
+        !gh669FrontMatterViolations(missingChange)
+          .join("\n")
+          .includes(`${row.page}: links.related_changes does not include GH-669`)
+      ) {
+        failures.push(`${row.page}: a missing GH-669 related_changes entry was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the GH-669 changeset declares exactly five packages at minor with testkit absent and release and rollback text", () => {
+    const text = existsSync(join(ROOT, GH669_CHANGESET)) ? read(GH669_CHANGESET) : undefined;
+    expect(gh669ChangesetViolations(text)).toEqual([]);
+    expect(gh669ChangesetViolations(undefined).join("\n")).toContain(
+      `missing changeset: ${GH669_CHANGESET}`,
+    );
+    const original = text ?? "";
+    expect(
+      gh669ChangesetViolations(
+        original.replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("@delivery-os/mcp is not minor");
+    expect(
+      gh669ChangesetViolations(
+        original.replace(
+          '"@delivery-os/opencode": minor\n---',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor\n---',
+        ),
+      ).join("\n"),
+    ).toContain("declares @delivery-os/testkit, which must be absent");
+    expect(
+      gh669ChangesetViolations(original.replace(/\n---\n[\s\S]*$/, "\n---\n\n")).join("\n"),
+    ).toContain("body is empty");
+    expect(
+      gh669ChangesetViolations(original.replace(/rollback/giu, "reversal")).join("\n"),
+    ).toContain("body does not name rollback");
+    expect(
+      gh669ChangesetViolations(original.replace(/release/giu, "shipment")).join("\n"),
+    ).toContain("body does not name release");
+  });
+});
+/**
+ * GH-593 TC-12 — the ten reconciled current-truth pages state the opt-in
+ * resource-accounting contract: the additive `resources` config branch with
+ * the shipped defaults and 162 config keys, the host-local bounded span/sample
+ * JSONL sink and its retention/privacy, worker/gate/step spans with existing
+ * refs and no raw payload, the unchanged liveness/supervise no-CPU field, the
+ * additive tenth metrics `resources` section, and the real fast-tier overhead
+ * proof. Stale 154-key and nine-key claims and missing statements fail by name.
+ */
+type Gh593Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH593_PAGES = [
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-telemetry-v2.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/spec/features/feature-session-lifecycle-economics.md",
+  "doc/spec/features/feature-supervise.md",
+  "doc/spec/features/feature-metrics.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-adapter-reference-behavior.md",
+] as const;
+
+const GH593_GLOBAL_STALE = [
+  "154 configuration keys",
+  "154-key ordinary catalog",
+  "154 `catalogPaths`",
+  "exactly nine keys",
+  "nine-key",
+  "the nine data keys",
+  "nine keys",
+] as const;
+
+const GH593_ROWS: readonly Gh593Row[] = [
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    required: [
+      "Resource accounting is not a state record",
+      "`<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`",
+      "`0700`",
+      "`0600`",
+      "4096",
+      "`resources.retentionDays`",
+      "`resources.maxBytes`",
+      "`resource.sink-missing`",
+      "`resource.sink-damaged`",
+      "`delivery.resource.span.v1`",
+      "`delivery.resource.sample.v1`",
+      "outside the state ledger",
+      "no raw argv, pid, environment, prompt, transcript, diff or credential",
+      "non-gating",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-telemetry-v2.md",
+    required: [
+      "## 4c. Resource accounting telemetry",
+      "delivery.resource.span.v1",
+      "delivery.resource.sample.v1",
+      "4096",
+      "0700",
+      "0600",
+      "retentionDays",
+      "maxBytes",
+      "resource.sink-missing",
+      "resource.sink-damaged",
+      "aggregate-only",
+      "no raw argv, pid, environment, prompt, transcript, diff or credential",
+      "resources.enabled",
+      "sampleIntervalMs",
+      "complete",
+      "partial",
+      "shared",
+      "worker",
+      "gate-step",
+      "tenth",
+      "never guessed or split",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    required: [
+      "Opt-in resource accounting spans and fast-tier overhead proof (GH-593)",
+      "gate-step",
+      "no raw argv",
+      "resources.enabled",
+      "below 1%",
+      "real declared ten-step fast-tier run",
+      "PROOF-14",
+      "byte-identical",
+      "tenth `resources` key",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    required: [
+      "Opt-in resource span recording (GH-593)",
+      "gate-step",
+      "parentSpanId",
+      "headSha",
+      "no raw argv",
+      "below 1%",
+      "resources.enabled",
+      "byte-identical",
+      "non-gating",
+      "config-override mode",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-harness-adapters.md",
+    required: [
+      "## 6a. Opt-in resource accounting worker spans",
+      "delivery.resource.span.v1",
+      "worker span",
+      "unclosed",
+      "no fabricated `endedAtMs`",
+      "never a pid, raw argv, environment, prompt, transcript, diff or credential",
+      "resources.enabled",
+      "byte-identical",
+      "attemptId",
+      "harnessKind",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-session-lifecycle-economics.md",
+    required: [
+      "There is no CPU field in the shape, no CPU-derived value in the evaluation, and no CPU signal source.",
+      "No CPU field exists in the signal shape, no adapter maps a CPU fact, and a CPU-only reading cannot classify a verdict.",
+      "Resource accounting is not liveness",
+      "delivery.resource.span.v1",
+      "delivery.resource.sample.v1",
+      "resource-accounting/<changeRef>/resource-accounting.jsonl",
+      "never a liveness signal",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-supervise.md",
+    required: [
+      "No pid, process start time, CPU, session identifier, or process-port value exists in the shape",
+      "Resource accounting is not a supervision input",
+      "resource-accounting/<changeRef>/resource-accounting.jsonl",
+      "never classification input",
+      "no CPU field",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-metrics.md",
+    required: [
+      "exactly ten keys",
+      "additive tenth `resources`",
+      "appended after `truncated`",
+      "RESOURCE_REPORT_MAX_SPANS",
+      "resource.sink-missing",
+      "resource.sink-damaged",
+      "ref-mismatch",
+      "outside-window",
+      "span-cap",
+      "malformed-line",
+      "never zero",
+      "`shared`",
+      "`partial`",
+      "`zero`",
+      "`measured`",
+      "`unknown`",
+      "Resources: absent",
+      "host-local resource-accounting sink",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "## The resources configuration branch",
+      "`resources.enabled`",
+      "`resources.sampleIntervalMs`",
+      "`resources.retentionDays`",
+      "`resources.maxBytes`",
+      "`false`",
+      "`1000`",
+      "`7`",
+      "`16777216`",
+      "`config.value.invalid`",
+      "`resources.<field>`",
+      "162 configuration keys",
+      "162 `catalogPaths`",
+      "`resources` after `compaction`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-adapter-reference-behavior.md",
+    required: [
+      "162 configuration keys",
+      "additive `resources` branch after `compaction`",
+      "tenth `resources` metrics key",
+    ],
+  },
+];
+
+export const gh593Violations = (
+  rows: readonly Gh593Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH593_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-593 page set is not the declared ten resource-accounting pages");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const flat = flatDocText(text);
+    for (const phrase of GH593_GLOBAL_STALE) {
+      if (flat.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!flat.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
+    if (!related.includes("GH-593")) {
+      failures.push(`${row.page}: links.related_changes does not include GH-593`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-593 TC-12 the ten reconciled pages state the opt-in resource-accounting contract", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the ten declared pages carry every resource statement and no stale count", () => {
+    expect(GH593_PAGES.length).toBe(10);
+    expect(gh593Violations(GH593_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and a missing page fails by name", () => {
+    expect(gh593Violations(GH593_ROWS.slice(0, 9), pageText).join("\n")).toContain(
+      "GH-593 page set is not the declared ten resource-accounting pages",
+    );
+    const extra = [
+      ...GH593_ROWS,
+      { page: "doc/spec/features/feature-invented.md", required: ["x"] },
+    ];
+    expect(gh593Violations(extra, pageText).join("\n")).toContain(
+      "GH-593 page set is not the declared ten resource-accounting pages",
+    );
+  });
+
+  test("every required arm fails by name when removed", () => {
+    const failures: string[] = [];
+    for (const row of GH593_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh593Violations(GH593_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every stale count fails by name and a missing GH-593 trace fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH593_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of GH593_GLOBAL_STALE) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh593Violations(GH593_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+      const withoutTrace = (page: string): string | undefined =>
+        page === row.page ? original.split('"GH-593"').join('"GH-000"') : pageText(page);
+      if (
+        !gh593Violations(GH593_ROWS, withoutTrace)
+          .join("\n")
+          .includes("links.related_changes does not include GH-593")
+      ) {
+        failures.push(`${row.page}: missing GH-593 trace was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
   });
 });

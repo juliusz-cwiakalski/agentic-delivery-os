@@ -64,8 +64,9 @@ export const LOOP_MOUNTED_FAMILIES = [...INSTALL_MOUNTED_FAMILIES, "loop"] as co
  * leaves review at 39, and its obligation mutation family is appended as the
  * fortieth. GH-521 appends the message composition family as the forty-first
  * after obligation, GH-438 appends the host-level evidence vault family as the
- * forty-second after message, and GH-542 mounts the doctor wiring diagnosis
- * family as the forty-third and last.
+ * forty-second after message, GH-542 mounts the doctor wiring diagnosis
+ * family as the forty-third, and GH-546 appends the archive recovery family as
+ * the forty-fourth and last.
  */
 export const MOUNTED_FAMILIES = [
   ...LOOP_MOUNTED_FAMILIES,
@@ -84,11 +85,13 @@ export const MOUNTED_FAMILIES = [
   "message",
   // GH-438 appends the host-level evidence vault family after message.
   "evidence",
-  // GH-542 mounts the doctor wiring diagnosis family as the forty-third and last.
+  // GH-542 mounts the doctor wiring diagnosis family as the forty-third.
   "doctor",
+  // GH-546 appends the archive recovery family as the forty-fourth and last.
+  "archive",
 ] as const;
 
-/** The suites that pin the family count and must all read 43. */
+/** The suites that pin the family count and must all read 44. */
 export const PINNING_FILES = [
   "tests/structure/entrypoint-bin.test.ts",
   "tests/structure/steer-mounting.test.ts",

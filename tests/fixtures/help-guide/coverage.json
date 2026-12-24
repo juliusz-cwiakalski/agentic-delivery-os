@@ -50,7 +50,8 @@
     "doc/planning/oss-tooling/milestones/m6/commands/obligation.md",
     "doc/planning/oss-tooling/milestones/m6/commands/message.md",
     "doc/planning/oss-tooling/milestones/m6/commands/evidence.md",
-    "doc/planning/oss-tooling/milestones/m1/commands/doctor.md"
+    "doc/planning/oss-tooling/milestones/m1/commands/doctor.md",
+    "doc/planning/oss-tooling/milestones/m6/commands/archive.md"
   ],
   "commands": [
     "status",
@@ -95,7 +96,8 @@
     "obligation",
     "message",
     "evidence",
-    "doctor"
+    "doctor",
+    "archive"
   ],
   "targets": [
     {
@@ -132,6 +134,11 @@
       "family": "verify",
       "phrase": "verify gate-run",
       "requires": ["--tier", "--head"]
+    },
+    {
+      "family": "archive",
+      "phrase": "archive backfill",
+      "requires": ["--since", "--apply"]
     }
   ]
 }

@@ -6,6 +6,7 @@
  * Not named `*.test.ts`; `tests/types/tsconfig.json` compiles it.
  */
 import type {
+  ArchiveTagOutcome,
   CloseoutMilestoneArguments,
   DeliveryRequestLandingStrategy,
   MergeDeliveryRequestInput,
@@ -58,6 +59,12 @@ type Equal<Left, Right> =
     ? true
     : false;
 
+// @ts-expect-error refused is a report outcome, not a closed adapter archive-tag read-back outcome
+export const refusedArchiveOutcome: ArchiveTagOutcome = "refused";
+
+export type ArchiveTagOutcomeSet = Expect<
+  Equal<ArchiveTagOutcome, "created" | "already-present" | "conflict">
+>;
 export type QueueMutationUnion = Expect<Equal<QueueMutationResult, "added" | "updated" | "noop">>;
 export type QueueMutationSet = Expect<
   Equal<(typeof QUEUE_MUTATION_RESULTS)[number], QueueMutationResult>

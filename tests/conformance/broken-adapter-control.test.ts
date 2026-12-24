@@ -64,6 +64,7 @@ const corruptRegistration = (
           ? { createDeliveryRequest: client.createDeliveryRequest }
           : {}),
         ...(client.closeMilestone !== undefined ? { closeMilestone: client.closeMilestone } : {}),
+        ...(client.archiveTag !== undefined ? { archiveTag: client.archiveTag } : {}),
       };
     },
   };
@@ -212,6 +213,7 @@ describe("TC-CONF-017 failure diagnostics and redaction", () => {
             { operation: "resolve-delivery-thread", reason: "adapter-not-implemented" },
             { operation: "merge-delivery-request", reason: "adapter-not-implemented" },
             { operation: "close-milestone", reason: "adapter-not-implemented" },
+            { operation: "archive-tag", reason: "adapter-not-implemented" },
           ],
         },
       },

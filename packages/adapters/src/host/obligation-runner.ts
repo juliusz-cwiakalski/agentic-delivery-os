@@ -20,8 +20,8 @@ import {
   statSync,
 } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
-import type { HarnessSpawnRunner } from "@delivery-os/core/contracts";
 import type {
+  HarnessSpawnRunner,
   ObligationGitPort,
   ObligationMaterializedTree,
   ObligationPolicyDenial,
@@ -260,6 +260,7 @@ export const createObligationPolicyRunner = (
       cwd: invocation.cwd,
       origin: invocation.origin,
       allowlist: invocation.allowlist,
+      ...(invocation.timeoutMs === undefined ? {} : { timeoutMs: invocation.timeoutMs }),
       worktreeRoot,
     });
     const record: ObligationPolicyRecord = {

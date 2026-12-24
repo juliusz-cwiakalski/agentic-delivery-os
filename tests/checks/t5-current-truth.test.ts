@@ -152,8 +152,12 @@ const PAGES: readonly Page[] = [
   {
     path: "doc/spec/features/feature-capsule.md",
     phrases: [
-      "delivery.capsule.event.v4",
-      "the v1, v2 and v3 envelopes stay readable",
+      "delivery.capsule.event.v5",
+      "the v1, v2, v3 and v4 envelopes stay readable",
+      "seventeen closed event kinds",
+      "eight closed writer identities",
+      "| `archive.created` | `outcome` |",
+      "archive.created",
       "| `gate.run` | `subject`, `leg`, `tree`, `command`, `status`, `counts`, `durationMs`, `environment`, `evidence` |",
       "A `gate.run` event is the audit fact of one obligation run, mutation leg or waiver",
       "The eight optional `gate.outcome` keys are the five provenance keys",
@@ -166,21 +170,25 @@ const PAGES: readonly Page[] = [
   {
     path: "doc/spec/features/feature-cli-entrypoint.md",
     phrases: [
-      "`PROMPT_REQUIRED_COMMANDS` is the exact set the entrypoint composes — forty-three families",
-      "`message` (forty-first), `evidence` (forty-second) and `doctor` (forty-third and last)",
-      "`review` is the thirty-ninth, `obligation` the fortieth, `message` the forty-first, `evidence` the forty-second and `doctor` the forty-third and last",
+      "`PROMPT_REQUIRED_COMMANDS` is the exact set the entrypoint composes — forty-four families",
+      "`message` (forty-first), `evidence` (forty-second), `doctor` (forty-third) and `archive` (forty-fourth and last)",
+      "`review` is the thirty-ninth, `obligation` the fortieth, `message` the forty-first, `evidence` the forty-second, `doctor` the forty-third and `archive` the forty-fourth and last",
       "| `obligation` | `run`, `mutate` |",
       "| `evidence` | `put`, `show`, `get`, `list`, `keep` |",
-      "Prompt-required membership of `obligation` as the fortieth family, of `evidence` as the forty-second and of `doctor` as the forty-third and last after `message`",
+      "| `archive` | `retry`, `backfill` |",
+      "Prompt-required membership of `obligation` as the fortieth family, of `evidence` as the forty-second and of `doctor` as the forty-third after `message`",
+      "Prompt-required membership of `archive` as the forty-fourth and last family after `doctor`",
     ],
   },
   {
     path: "doc/00-index.md",
     phrases: [
-      "the forty-three-family prompt-required set — the forty-family prompt-required set through `obligation` plus `message`, `evidence` and `doctor` last",
+      "the forty-four-family prompt-required set — the forty-family prompt-required set through `obligation` plus `message`, `evidence`, `doctor` and `archive` last",
       "[`obligation` command reference](planning/oss-tooling/milestones/m6/commands/obligation.md)",
       "[`evidence` command reference](planning/oss-tooling/milestones/m6/commands/evidence.md)",
-      "the `gate.run` verification record under capsule schema v4",
+      "[`archive` command reference](planning/oss-tooling/milestones/m6/commands/archive.md)",
+      "[Archive Landed Changes](spec/features/feature-archive.md)",
+      "the `gate.run` verification record and the `archive.created` archive record under capsule schema v5",
     ],
   },
   {
@@ -197,18 +205,22 @@ const PAGES: readonly Page[] = [
       "| Obligation waiver |",
       "| Definition of done (obligation rule) |",
       "| Mutation | `obligation mutate`",
-      "forty-three families: the forty families through `obligation`",
-      "followed by `message` (forty-first), `evidence` (forty-second) and `doctor` (forty-third and last).",
+      "forty-four families: the forty families through `obligation`",
+      "followed by `message` (forty-first), `evidence` (forty-second), `doctor` (forty-third) and `archive` (forty-fourth and last).",
+      "| Archive tag |",
     ],
   },
   {
     path: "doc/planning/oss-tooling/cli-command-registry.md",
     phrases: [
       "GH-438 adds `obligation run`, `obligation mutate --removal` and the `evidence` family",
+      "GH-546 adds the `archive` family (`retry` and `backfill`) as the forty-fourth and last prompt-required family after `doctor`",
       "| `ados obligation` | The obligation run and mutation family",
       "| `ados evidence` | The host-level evidence vault family",
+      "| `ados archive` | The archive tag recovery family",
       "`obligation` | `run <ref>`, `mutate` | `mutate` delivered by GH-437; `run` and `mutate --removal` delivered by GH-438",
       "`evidence` | `put`, `show`, `get`, `list`, `keep` | delivered by GH-438",
+      "`archive` | `retry <ref>`, `backfill --since <date or ref> [--apply]` | delivered by GH-546",
     ],
   },
 ];
@@ -297,20 +309,23 @@ describe("TC-14 current truth describes the shipped verification-evidence surfac
     });
   }
 
-  test("the prompt-required set is forty-three families with obligation, message, evidence and doctor last", () => {
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(43);
+  test("the prompt-required set is forty-four families with obligation, message, evidence, doctor and archive last", () => {
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(44);
     expect(PROMPT_REQUIRED_COMMANDS[39]).toBe("obligation");
     expect(PROMPT_REQUIRED_COMMANDS[40]).toBe("message");
     expect(PROMPT_REQUIRED_COMMANDS[41]).toBe("evidence");
     expect(PROMPT_REQUIRED_COMMANDS[42]).toBe("doctor");
+    expect(PROMPT_REQUIRED_COMMANDS[43]).toBe("archive");
     expect(PROMPT_REQUIRED_COMMANDS.indexOf("obligation")).toBe(39);
     expect(PROMPT_REQUIRED_COMMANDS.indexOf("message")).toBe(40);
     expect(PROMPT_REQUIRED_COMMANDS.indexOf("evidence")).toBe(41);
     expect(PROMPT_REQUIRED_COMMANDS.indexOf("doctor")).toBe(42);
+    expect(PROMPT_REQUIRED_COMMANDS.indexOf("archive")).toBe(43);
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "evidence")).toHaveLength(1);
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "message")).toHaveLength(1);
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "obligation")).toHaveLength(1);
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "doctor")).toHaveLength(1);
+    expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "archive")).toHaveLength(1);
   });
 
   test("help entries, reference pages and the coverage inventory match the shipped surfaces", () => {
@@ -337,18 +352,22 @@ describe("TC-14 current truth describes the shipped verification-evidence surfac
       readonly commands: readonly string[];
       readonly referencePages: readonly string[];
     };
-    expect(inventory.commands).toHaveLength(43);
-    expect(inventory.commands.at(-4)).toBe("obligation");
-    expect(inventory.commands.at(-3)).toBe("message");
-    expect(inventory.commands.at(-2)).toBe("evidence");
-    expect(inventory.commands.at(-1)).toBe("doctor");
+    expect(inventory.commands).toHaveLength(44);
+    expect(inventory.commands.at(-5)).toBe("obligation");
+    expect(inventory.commands.at(-4)).toBe("message");
+    expect(inventory.commands.at(-3)).toBe("evidence");
+    expect(inventory.commands.at(-2)).toBe("doctor");
+    expect(inventory.commands.at(-1)).toBe("archive");
     expect(inventory.referencePages).toContain(`${M6_ROOT}/obligation.md`);
     expect(inventory.referencePages).toContain(`${M6_ROOT}/evidence.md`);
+    expect(inventory.referencePages).toContain(`${M6_ROOT}/archive.md`);
 
     const obligationPage = `${M6_ROOT}/obligation.md`;
     const evidencePage = `${M6_ROOT}/evidence.md`;
+    const archivePage = `${M6_ROOT}/archive.md`;
     expect(existsSync(join(ROOT, obligationPage))).toBe(true);
     expect(existsSync(join(ROOT, evidencePage))).toBe(true);
+    expect(existsSync(join(ROOT, archivePage))).toBe(true);
     expect(
       missingPhrases(read(obligationPage), [
         "`obligation run`",
@@ -372,6 +391,16 @@ describe("TC-14 current truth describes the shipped verification-evidence surfac
         "A body is kept for 90 days after",
         "never inside a worktree",
         "audit facts stay in the change's capsule `gate.run` events",
+      ]),
+    ).toEqual([]);
+    expect(
+      missingPhrases(read(archivePage), [
+        "jaiship archive retry <ref> [--json]",
+        "jaiship archive backfill --since <date or ref> [--apply] [--json]",
+        "`--apply`",
+        "archive/**",
+        "without moving an existing tag",
+        "40 pages of 25",
       ]),
     ).toEqual([]);
   });

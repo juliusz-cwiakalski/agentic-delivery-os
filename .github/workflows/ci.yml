@@ -360,6 +360,10 @@ jobs:
         run: git fetch --no-tags origin main-tools
       - name: Record the Node version used by the MCP smoke
         run: node --version
+      - name: Build workspace packages for the store conformance suite
+        run: pnpm build
+      - name: "Store conformance suite (implementations: file-store)"
+        run: bun test --timeout 30000 tests/behaviour/store-conformance.test.ts
       - run: pnpm test
 
   ts-boundaries:
@@ -637,3 +641,21 @@ jobs:
         run: |
           bun run scripts/checks/retired-phase-callers.ts
           bun run scripts/checks/retired-consumer-inventory.ts
+
+  ts-wall-clock-budgets:
+    name: TS wall-clock latency budgets
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Run wall-clock latency suites
+        run: bun test tests/behaviour/daemon-foreground-stop-latency.test.ts tests/behaviour/projects-performance.test.ts

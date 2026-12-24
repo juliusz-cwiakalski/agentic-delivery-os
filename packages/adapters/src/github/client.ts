@@ -6,6 +6,10 @@
  * the injected `CredentialPort` on every request.
  */
 import {
+  ARCHIVE_BACKFILL_MAX_PAGES,
+  ARCHIVE_BACKFILL_PAGE_SIZE,
+  type ArchiveTagInput,
+  type ArchiveTagResult,
   CLOSEOUT_MAX_DEPENDENTS,
   CLOSEOUT_MILESTONE_PAGE_SIZE,
   CLOSEOUT_OPERATION_TIMEOUT_MS,
@@ -16,6 +20,8 @@ import {
   type DeliveryRequest,
   type DeliveryStateAlias,
   type ExternalSystemInstance,
+  type LandedRequestDiscoveryQuery,
+  type LandedRequestPage,
   MERGE_EVIDENCE_ATTEMPT_LIMIT,
   MERGE_EVIDENCE_ATTEMPTS_LIST_READS,
   MERGE_EVIDENCE_JOBS_READS,
@@ -46,6 +52,7 @@ import {
   normalizeCheckRuns,
   normalizeGithubIssue,
   normalizeGithubIssueList,
+  normalizeGithubLandedRequests,
   normalizeGithubPullList,
   normalizeIssueDependencies,
   normalizeMergedDeliveryRequestList,
@@ -204,6 +211,12 @@ export type GithubClient = {
     readonly deliveryRequest: { readonly systemName: string; readonly entityId: string };
     readonly threadId: string;
   }) => Promise<ProviderWriteResult>;
+  /** Create and read back one annotated archive tag (GH-546 DEC-04). */
+  readonly archiveTag: (input: ArchiveTagInput) => Promise<ProviderWriteResult<ArchiveTagResult>>;
+  /** Bounded provider discovery of landed requests for archive backfill (GH-546). */
+  readonly listLandedRequestsSince: (
+    query: LandedRequestDiscoveryQuery,
+  ) => Promise<ProviderReadResult<LandedRequestPage>>;
   /**
    * The ONE bounded adapter-local milestone read (GH-349 API-4, DM-9).
    *
@@ -736,6 +749,146 @@ export const createGitHubClient = (options: GithubClientOptions): GithubClient =
   const writer = (result: ProviderReadResult<unknown>): ProviderWriteResult =>
     result.ok ? { ok: true, value: undefined } : result;
 
+  const verifyExistingArchiveTag = async (
+    input: ArchiveTagInput,
+    refBody: unknown,
+  ): Promise<ProviderWriteResult<ArchiveTagResult>> => {
+    if (!isRecord(refBody)) {
+      return providerPayloadFailure("GitHub tag ref payload is not an object");
+    }
+    const refObject = refBody.object;
+    const tagObjectSha =
+      isRecord(refObject) && typeof refObject.sha === "string" ? refObject.sha : undefined;
+    if (tagObjectSha === undefined) {
+      return providerPayloadFailure("GitHub tag ref carries no tag object sha");
+    }
+    const tagObject = await get(`${repositoryPath}/git/tags/${encodeURIComponent(tagObjectSha)}`);
+    if (!tagObject.ok) return tagObject;
+    if (!isRecord(tagObject.value.body)) {
+      return providerPayloadFailure("GitHub tag object payload is not an object");
+    }
+    const targetObject = tagObject.value.body.object;
+    const targetSha =
+      isRecord(targetObject) && typeof targetObject.sha === "string" ? targetObject.sha : undefined;
+    if (targetSha === undefined) {
+      return providerPayloadFailure("GitHub tag object carries no target sha");
+    }
+    const message =
+      typeof tagObject.value.body.message === "string" ? tagObject.value.body.message : undefined;
+    if (targetSha !== input.targetSha) {
+      return {
+        ok: true,
+        value: {
+          outcome: "conflict",
+          tagName: input.tagName,
+          targetSha,
+          tagObjectSha,
+          ...(message === undefined ? {} : { message }),
+        },
+      };
+    }
+    return {
+      ok: true,
+      value: {
+        outcome: "already-present",
+        tagName: input.tagName,
+        targetSha,
+        tagObjectSha,
+        ...(message === undefined ? {} : { message }),
+      },
+    };
+  };
+
+  const archiveTag = async (
+    input: ArchiveTagInput,
+  ): Promise<ProviderWriteResult<ArchiveTagResult>> => {
+    const refPath = `${repositoryPath}/git/ref/tags/${input.tagName}`;
+    const existingRef = await get(refPath);
+    if (existingRef.ok) return verifyExistingArchiveTag(input, existingRef.value.body);
+    if (existingRef.code !== "provider.not-found") return existingRef;
+    const createdTag = await send("POST", `${repositoryPath}/git/tags`, {
+      tag: input.tagName,
+      message: input.message,
+      object: input.targetSha,
+      type: "commit",
+      tagger: {
+        name: input.tagger.name,
+        email: input.tagger.email,
+        ...(input.tagger.date === undefined ? {} : { date: input.tagger.date }),
+      },
+    });
+    if (!createdTag.ok) return createdTag;
+    if (!isRecord(createdTag.value) || typeof createdTag.value.sha !== "string") {
+      return providerPayloadFailure("GitHub tag object creation returned no sha");
+    }
+    const tagObjectSha = createdTag.value.sha;
+    const createdRef = await send("POST", `${repositoryPath}/git/refs`, {
+      ref: `refs/tags/${input.tagName}`,
+      sha: tagObjectSha,
+    });
+    if (!createdRef.ok) {
+      const raced = await get(refPath);
+      if (raced.ok) return verifyExistingArchiveTag(input, raced.value.body);
+      return createdRef;
+    }
+    const readBack = await get(refPath);
+    if (!readBack.ok) return readBack;
+    const verified = await verifyExistingArchiveTag(input, readBack.value.body);
+    if (!verified.ok) return verified;
+    if (verified.value.outcome !== "already-present") return verified;
+    if (verified.value.message !== input.message) {
+      return providerPayloadFailure("GitHub tag object create read-back message did not match");
+    }
+    return {
+      ok: true,
+      value: {
+        ...verified.value,
+        outcome: "created",
+        tagObjectSha,
+        message: verified.value.message,
+      },
+    };
+  };
+
+  const listLandedRequestsSince = async (
+    query: LandedRequestDiscoveryQuery,
+  ): Promise<ProviderReadResult<LandedRequestPage>> => {
+    if (mapFailure !== undefined) return mapFailure;
+    const sinceMs = Date.parse(query.since);
+    if (Number.isNaN(sinceMs)) {
+      return providerPayloadFailure(
+        `GitHub discovery since is not a valid timestamp: ${query.since}`,
+      );
+    }
+    // Clamp to the bounded discovery page size (25) so each closed-pull page
+    // stays below the GitHub CLI transport's 1 MiB response cap (GH-672).
+    const perPage = Math.min(Math.max(1, Math.trunc(query.perPage)), ARCHIVE_BACKFILL_PAGE_SIZE);
+    const page = Math.max(1, Math.trunc(query.page));
+    const response = await get(
+      `${repositoryPath}/pulls?state=closed&sort=updated&direction=desc&per_page=${encodeURIComponent(String(perPage))}&page=${encodeURIComponent(String(page))}`,
+    );
+    if (!response.ok) return response;
+    const normalized = normalizeGithubLandedRequests(response.value.body, context);
+    if (!normalized.ok) return normalized;
+    const items = normalized.value.filter((item) => {
+      const mergedMs = Date.parse(item.mergedAt);
+      return !Number.isNaN(mergedMs) && mergedMs >= sinceMs;
+    });
+    const rawLength = Array.isArray(response.value.body) ? response.value.body.length : 0;
+    const full = rawLength >= perPage;
+    const nextPage = full && page < ARCHIVE_BACKFILL_MAX_PAGES ? page + 1 : undefined;
+    const truncated = full && page >= ARCHIVE_BACKFILL_MAX_PAGES;
+    return {
+      ok: true,
+      value: {
+        items,
+        page,
+        ...(nextPage === undefined ? {} : { nextPage }),
+        truncated,
+      },
+    };
+  };
+
   return {
     readWorkItem: async (issueNumber) => {
       if (mapFailure !== undefined) return mapFailure;
@@ -751,7 +904,7 @@ export const createGitHubClient = (options: GithubClientOptions): GithubClient =
         `${repositoryPath}/pulls/${encodeURIComponent(String(pullNumber))}`,
       );
       if (!response.ok) return response;
-      return normalizePullRequest(response.value.body, context);
+      return normalizePullRequest(response.value.body, context, { includeTitle: true });
     },
     readPipelineRun: async (commitSha, limit = STATUS_SOURCE_PIPELINE_LIMIT) => {
       if (mapFailure !== undefined) return mapFailure;
@@ -1217,5 +1370,7 @@ export const createGitHubClient = (options: GithubClientOptions): GithubClient =
       const normalized = normalizeThreadResolution(response.value);
       return normalized.ok ? { ok: true, value: undefined } : normalized;
     },
+    archiveTag,
+    listLandedRequestsSince,
   };
 };

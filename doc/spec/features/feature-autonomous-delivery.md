@@ -175,7 +175,7 @@ Autonomous Delivery is the unattended neighborhood of the delivery lifecycle: it
   carries the additive evidence-level `providers.evidence.ownerHold` member in
   its digest, and `queue list`, `queue plan`, `lanes`, and `queue watch` report
   the hold on their own production surfaces.
-  `doctor` is mounted in production as the forty-third and last
+  `doctor` is mounted in production as the forty-third
   prompt-required family with the complete `DoctorComposition`, including the
   owner-hold reader and the shared state-service verdict reader, so its provider
   check stays `ok` with the `owner-hold` annotation reason and an appended

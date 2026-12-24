@@ -456,3 +456,10 @@ describe("TC-F2-006 unknown mergeability is recovered by exactly one exact-head 
     expect(() => expect(planted.requestDetail).toBe(2)).toThrow();
   });
 });
+
+describe("GH-546 DEC-09 archive refusals stay typed report data, never error-table rows", () => {
+  test("no archive error identity exists and the merge row count stays fifteen", () => {
+    expect(ERROR_TABLE.filter((row) => /archive/iu.test(row.code))).toEqual([]);
+    expect(ERROR_TABLE.filter((row) => row.code.startsWith("merge."))).toHaveLength(15);
+  });
+});

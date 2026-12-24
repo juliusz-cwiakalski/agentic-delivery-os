@@ -112,8 +112,8 @@ const selectionLines = async (
   };
 };
 
-describe("TC-GLB-TRAN-001 the declared matrix covers all ten operations", () => {
-  test("ten rows, each glab-preferred with the api fallback", () => {
+describe("TC-GLB-TRAN-001 the declared matrix covers all eleven operations", () => {
+  test("eleven rows, each glab-preferred with the api fallback", () => {
     expect(Object.keys(GITLAB_TRANSPORT_MATRIX).sort()).toEqual([...ADAPTER_OPERATIONS].sort());
     for (const operation of ADAPTER_OPERATIONS) {
       expect(GITLAB_TRANSPORT_MATRIX[operation]).toEqual({ preferred: "glab", fallback: "api" });

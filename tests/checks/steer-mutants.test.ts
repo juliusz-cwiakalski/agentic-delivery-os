@@ -297,6 +297,19 @@ describe("TC-STEER-060/062/063/096 mounting arms", () => {
     ).toBe(true);
   }, 30_000);
 
+  test("the coverage inventory ends with the archive family after doctor", () => {
+    const inventory = JSON.parse(
+      readFileSync(join(ROOT, "tests/fixtures/help-guide/coverage.json"), "utf8"),
+    ) as { readonly commands: readonly string[] };
+    expect(inventory.commands.slice(-5)).toEqual([
+      "obligation",
+      "message",
+      "evidence",
+      "doctor",
+      "archive",
+    ]);
+  }, 30_000);
+
   test("the mounted help carries the exit-code section and the four verbs", async () => {
     const { renderHelp, helpEntryFor } = await import("../../packages/cli/src/help");
     const { SYNTHETIC_BRAND } = await import("../golden/helpers");

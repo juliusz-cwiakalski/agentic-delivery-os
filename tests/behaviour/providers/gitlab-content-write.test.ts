@@ -497,7 +497,7 @@ describe("TC-GLB-WRITE-005 every write non-2xx is a payload failure carrying its
 
 describe("TC-GLB-WRITE-006 the write adds no closed operation and no core contract type", () => {
   test("the closed set is unchanged and the contract inventory is byte-identical", () => {
-    expect([...ADAPTER_OPERATIONS]).toHaveLength(10);
+    expect([...ADAPTER_OPERATIONS]).toHaveLength(11);
     expect(ADAPTER_OPERATIONS).toContain("write-delivery-request");
     const inventory = readFileSync("tests/fixtures/ports/v1-contract-inventory.json", "utf8");
     expect(inventory).toContain('"DeliveryRequest"');

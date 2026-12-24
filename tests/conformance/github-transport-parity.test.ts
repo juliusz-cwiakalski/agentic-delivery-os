@@ -77,59 +77,83 @@ const instance = {
 
 const credentials = createEnvironmentCredentialPort({ environment: {}, brand: fixtureBrand });
 
-/** The API transport: exact method+path matching, one recorded request list. */
+/** The API transport: exact method+path matching in fixture order, one recorded request list. */
 const apiTransportFor = (
   route: Route,
 ): ProviderTransport & {
   readonly requests: readonly ProviderRequest[];
 } => {
   const requests: ProviderRequest[] = [];
+  const used = new Set<number>();
   return {
     requests,
     send: async (request) => {
       requests.push(request);
-      const match = route.requests.find(
-        (candidate) =>
-          candidate.method === request.method && request.url === `${BASE_URL}${candidate.path}`,
+      const index = route.requests.findIndex(
+        (candidate, candidateIndex) =>
+          !used.has(candidateIndex) &&
+          candidate.method === request.method &&
+          request.url === `${BASE_URL}${candidate.path}`,
       );
+      const match = index < 0 ? undefined : route.requests[index];
       if (match === undefined) {
         throw new Error(`unfixtured API request ${request.method} ${request.url}`);
       }
+      used.add(index);
       return { status: match.status, body: match.body };
     },
   };
 };
 
-const statusBlockFor = (request: ProviderRequest, route: Route): string => {
-  const path = request.url.startsWith(BASE_URL) ? request.url.slice(BASE_URL.length) : request.url;
-  const match = route.requests.find(
-    (candidate) => candidate.method === request.method && candidate.path === path,
-  );
-  if (match === undefined) {
-    throw new Error(`unfixtured CLI request ${request.method} ${path}`);
-  }
-  return `HTTP/2.0 ${match.status} OK\ncontent-type: application/json\n\n${JSON.stringify(match.body)}\n`;
+type CliRecordedRequest = {
+  readonly method: ProviderRequest["method"];
+  readonly path: string;
+  readonly body?: string;
 };
 
 const cliRunnerFor = (
   route: Route,
-): { readonly runner: GithubChildRunner; readonly calls: readonly string[] } => {
+): {
+  readonly runner: GithubChildRunner;
+  readonly calls: readonly string[];
+  readonly requests: readonly CliRecordedRequest[];
+} => {
   const calls: string[] = [];
-  const runner: GithubChildRunner = async (_file, args) => {
+  const requests: CliRecordedRequest[] = [];
+  const used = new Set<number>();
+  const runner: GithubChildRunner = async (_file, args, options) => {
     calls.push(args.join(" "));
-    const request: ProviderRequest = {
-      url: `${BASE_URL}${args[1] ?? ""}`,
-      method: (args[3] ?? "GET") as ProviderRequest["method"],
-      headers: {},
-    };
+    const path = args[1] ?? "";
+    const method = (args[3] ?? "GET") as ProviderRequest["method"];
+    requests.push({
+      method,
+      path,
+      ...(options.input === undefined ? {} : { body: options.input }),
+    });
+    const index = route.requests.findIndex(
+      (candidate, candidateIndex) =>
+        !used.has(candidateIndex) && candidate.method === method && candidate.path === path,
+    );
+    const match = index < 0 ? undefined : route.requests[index];
+    if (match === undefined) {
+      throw new Error(`unfixtured CLI request ${method} ${path}`);
+    }
+    used.add(index);
     return {
-      stdout: statusBlockFor(request, route),
+      stdout: `HTTP/2.0 ${match.status} OK\ncontent-type: application/json\n\n${JSON.stringify(match.body)}\n`,
       stderr: "",
       status: 0,
       timedOut: false,
     };
   };
-  return { runner, calls };
+  return { runner, calls, requests };
+};
+
+const parsedRequestObject = (body: string | undefined): Record<string, unknown> => {
+  if (body === undefined) throw new Error("expected a serialized tag-create request body");
+  const parsed: unknown = JSON.parse(body);
+  if (!isRecord(parsed)) throw new Error("expected a JSON object tag-create request body");
+  return parsed;
 };
 
 const invoke = async (
@@ -164,6 +188,8 @@ const invoke = async (
       return await client.mergeDeliveryRequest(
         argument as Parameters<GithubClient["mergeDeliveryRequest"]>[0],
       );
+    case "archiveTag":
+      return await client.archiveTag(argument as Parameters<GithubClient["archiveTag"]>[0]);
     default:
       throw new Error(`route names no known client member: ${member}`);
   }
@@ -198,6 +224,76 @@ describe("TC-CLI-005 both transports produce identical views and failures", () =
     }, 30_000);
   }
 
+  test("the archive-tag route creates through the flat POST /git/tags body on both transports", async () => {
+    const route = routes().find((candidate) => candidate.name === "archive-tag");
+    expect(route).toBeDefined();
+    if (route === undefined) return;
+    expect(route.requests.map((request) => `${request.method} ${String(request.status)}`)).toEqual([
+      "GET 404",
+      "POST 201",
+      "POST 201",
+      "GET 200",
+      "GET 200",
+    ]);
+    const apiTransport = apiTransportFor(route);
+    const apiClient = createGitHubClient({
+      instance,
+      credentials,
+      repository: { owner: "group-placeholder", name: "project-placeholder" },
+      transport: apiTransport,
+    });
+    const cli = cliRunnerFor(route);
+    const cliClient = createGitHubClient({
+      instance,
+      credentials,
+      repository: { owner: "group-placeholder", name: "project-placeholder" },
+      transport: createGithubCliTransport({
+        runner: cli.runner,
+        environment: { PATH: "/opt/example/bin", TMPDIR: "/tmp/example-tmp" },
+        hostname: new URL(BASE_URL).host,
+      }),
+    });
+    const viaApi = await invoke(apiClient, route.member, route.argument);
+    const viaCli = await invoke(cliClient, route.member, route.argument);
+    expect(viaCli).toEqual(viaApi);
+    const result = viaApi as {
+      readonly ok?: boolean;
+      readonly value?: {
+        readonly outcome?: string;
+        readonly tagObjectSha?: string;
+        readonly targetSha?: string;
+      };
+    };
+    expect(result.ok).toBe(true);
+    expect(result.value?.outcome).toBe("created");
+    expect(result.value?.tagObjectSha).toBe("4444444444444444444444444444444444444444");
+    expect(result.value?.targetSha).toBe("1111111111111111111111111111111111111111");
+
+    const apiPost = apiTransport.requests.find(
+      (request) => request.method === "POST" && request.url.endsWith("/git/tags"),
+    );
+    const cliPost = cli.requests.find(
+      (request) => request.method === "POST" && request.path.endsWith("/git/tags"),
+    );
+    const apiBody = parsedRequestObject(apiPost?.body);
+    const cliBody = parsedRequestObject(cliPost?.body);
+    expect(cliBody).toEqual(apiBody);
+    for (const body of [apiBody, cliBody]) {
+      expect(body.tag).toBe("archive/2026-11-18/GH-188");
+      expect(body.message).toBe("Transport parity archive tag");
+      expect(typeof body.object).toBe("string");
+      expect(body.object).toBe("1111111111111111111111111111111111111111");
+      expect(isRecord(body.object)).toBe(false);
+      expect(body.type).toBe("commit");
+      expect(Object.hasOwn(body, "type")).toBe(true);
+      expect(body.tagger).toMatchObject({
+        name: "Conformance Bot",
+        email: "tagger-placeholder",
+        date: "2026-11-18T10:00:00Z",
+      });
+    }
+  }, 30_000);
+
   test("the route table covers the operations whose members exist after the backlog phase", async () => {
     const members = routes().map((route) => route.name);
     expect(members).toEqual([
@@ -211,6 +307,7 @@ describe("TC-CLI-005 both transports produce identical views and failures", () =
       "write-comment",
       "write-delivery-request-create",
       "write-delivery-request-update",
+      "archive-tag",
     ]);
   }, 30_000);
 });

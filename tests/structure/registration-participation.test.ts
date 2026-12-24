@@ -312,6 +312,7 @@ describe("TC-REG-005 an out-of-set operation, a lifecycle hook and a runner bran
       "resolve-delivery-thread",
       "merge-delivery-request",
       "close-milestone",
+      "archive-tag",
     ]);
     expect(isClosedOperation("read-attachment")).toBe(false);
     expect(isClosedOperation("read-work-item")).toBe(true);

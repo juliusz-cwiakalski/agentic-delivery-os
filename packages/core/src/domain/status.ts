@@ -2010,6 +2010,38 @@ const spendHumanLine = (section: StatusSection): string => {
   return `spend      observed  input ${String(totals.input)} | output ${String(totals.output)} | reasoning ${String(totals.reasoning)} | cacheRead ${String(totals.cacheRead)} | cacheWrite ${String(totals.cacheWrite)} | restarts ${String(projection.restarts)} | amplification ${ratio}${disclosure}`;
 };
 
+/** Additive read-only substitution report attached by the status command (GH-599). */
+type StatusReviewSubstitutionView = {
+  readonly round: number;
+  readonly role: string;
+  readonly seat: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly profile: string;
+  readonly substituted: boolean;
+  readonly independent: boolean;
+  readonly nonIndependent: boolean;
+  readonly independentReview: "satisfied" | "unsatisfied";
+  readonly replacedSeat?: {
+    readonly profile: string;
+    readonly seat: string;
+    readonly provider: string;
+    readonly model: string;
+  };
+};
+
+type StatusDigestWithReviewSubstitutions = StatusDigest & {
+  readonly reviewSubstitutions?: readonly StatusReviewSubstitutionView[];
+};
+
+const reviewSubstitutionLine = (entry: StatusReviewSubstitutionView): string => {
+  const replaced =
+    entry.replacedSeat === undefined
+      ? ""
+      : `  replaced ${entry.replacedSeat.profile}/${entry.replacedSeat.seat} (${entry.replacedSeat.provider}/${entry.replacedSeat.model})`;
+  return `review     round ${String(entry.round)}  role ${entry.role} seat ${entry.seat}  profile ${entry.profile}  provider ${entry.provider} model ${entry.model}${replaced}  independent review ${entry.independentReview}`;
+};
+
 /** Render the deterministic human digest from the digest and injected brand. */
 export const renderStatusHuman = (digest: StatusDigest, brand: BrandIdentity): string => {
   const lines: string[] = [];
@@ -2143,6 +2175,11 @@ export const renderStatusHuman = (digest: StatusDigest, brand: BrandIdentity): s
     lines.push(
       `questions  ${typed.state}  ${count} open${reason}${truncationSuffix(typed)}${prerequisiteSuffix(typed)}`,
     );
+  }
+
+  const reviewSubstitutions = (digest as StatusDigestWithReviewSubstitutions).reviewSubstitutions;
+  if (reviewSubstitutions !== undefined) {
+    for (const entry of reviewSubstitutions) lines.push(reviewSubstitutionLine(entry));
   }
 
   lines.push(attentionLine(digest));

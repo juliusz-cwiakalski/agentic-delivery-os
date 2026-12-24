@@ -201,6 +201,10 @@ Examples:
 - `fix/GH-456/inventory-bugfix`
 - `refactor/PDEV-789/user-service-cleanup`
 
+### Landed-change archive tags
+
+A landed change may be archived as one annotated git tag `archive/<YYYY-MM-DD>/<changeRef>`, dated by the UTC landing instant and suffixed `-2`/`-3` only when that exact tag name already exists; existing tags are never moved, distinct refs stay unsuffixed, and the tag targets the merged pull-request head. The archive tag is a delivery record, not a release: tag-triggered workflows, changelog tooling and version tooling exclude the archive namespace (`archive/**`), and any workflow declaring a tag-push trigger excludes `archive/**` or declares no tag trigger. See [Archive Landed Changes](../spec/features/feature-archive.md).
+
 ### Allowed branch types
 Use conventional commit types (recommended set):
 - `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`, `build`, `ci`, `style`

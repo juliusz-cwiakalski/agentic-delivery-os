@@ -154,6 +154,11 @@ The route follows the category: code, coverage, security, data and environment r
 - A second seat joins round 1 only for a change whose flags include `security`; no other flag adds one, and no round after the first does.
 - The second seat runs in a model class different from the first seat's: two seats whose resolved model value is equal are the same class, and a second seat whose resolved model equals the first seat's is refused, naming the seat rows in the profile configuration.
 - Both seats record into the same round: one `--round <n>`, one `review verdict` for the round.
+- Before delegating each review round, invoke `jaiship review round-start <ref> --round <n> --role reviewer` and pass the returned resolved model to the `@reviewer` subagent launch.
+- When a launch is refused on a quota or availability error, invoke `jaiship review launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]`.
+- A `provider.profile.unavailable` refusal at exit 2 naming the seat and provider means the lane waits and never launches another role or general-purpose agent as reviewer.
+- Report a round run by any role other than the reviewer seat as a substitution that does not satisfy independent review.
+- `jaiship review verdict` records or merges the optional `review_seat` block from the round-start receipt `code-review/round-start-<n>.yaml` rather than the reviewer inventing it.
 </second_seat>
 
 <escalation>
@@ -469,6 +474,18 @@ severity_breakdown:         # counts per severity across findings[]
   info: 0
 spec_compliance: NA         # PASS | FAIL | NA (NA when no spec found)
 plan_compliance: NA         # PASS | FAIL | NA (NA when no plan found)
+review_seat:                # optional; `jaiship review verdict` records/merges this block from the round-start receipt rather than the reviewer inventing it
+  seat: <seat-name>         # resolved seat name
+  role: reviewer            # actual role supplied at round start
+  provider: <provider>      # resolved model provider segment
+  model: <model>            # resolved model segment
+  profile: <profile-name>   # supplying profile whose seat supplied the resolved model
+  substituted: false        # true when a later profile supplied the seat or the role differs from reviewer
+  replacedSeat:             # optional; present when substituted
+    profile: <profile-name>
+    seat: <seat-name>
+    provider: <provider>
+    model: <model>
 publication:                # remote mode only; local mode should omit
   state: draft              # draft | published
   published_at: null        # ISO8601 when published

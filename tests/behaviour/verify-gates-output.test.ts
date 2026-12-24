@@ -13,6 +13,12 @@ import type {
   VerifyGatesAggregateRun,
   VerifyGatesBoundRead,
 } from "../../packages/cli/src/commands/verify-gates";
+import type {
+  CapsuleProducerPort,
+  CapsuleProducerRequest,
+  VerifyGatesAdmissionFacts,
+  VerifyGatesQualityObligationEvidence,
+} from "../../packages/core/src/contracts/index";
 import {
   evaluateVerifyGates,
   renderVerifyGatesFailureSummary,
@@ -620,6 +626,768 @@ describe("GH-614 quality-gates human and machine output", () => {
     expect(detail?.field).toBe("verify.quality-gates-bound-ms");
     expect(ran).toBe(0);
   });
+});
+
+describe("GH-656 quality-gates failure diagnostics output", () => {
+  const outputRuntime = (input: {
+    readonly stdout: string;
+    readonly stderr?: string;
+    readonly status: number;
+    readonly timedOut?: boolean;
+    readonly finishedSteps?: readonly {
+      readonly step: string;
+      readonly verdict: "pass" | "fail";
+    }[];
+    readonly obligations?: readonly VerifyGatesQualityObligationEvidence[];
+    readonly redactDiagnostics?: (text: string) => string;
+  }): VerifyCommandRuntime => {
+    const base = combinedRuntime();
+    const gates = gatesRuntime();
+    return {
+      ...base,
+      gates: {
+        ...gates,
+        qualityGates: {
+          readAggregateCommand: () => ({
+            ok: true as const,
+            file: "bun",
+            args: ["run", "check"],
+            cwd: ".",
+            steps: ["scripts.check"],
+          }),
+          runAggregate: async () => ({
+            stdout: input.stdout,
+            stderr: input.stderr ?? "",
+            status: input.status,
+            timedOut: input.timedOut ?? false,
+            ...(input.finishedSteps === undefined ? {} : { finishedSteps: input.finishedSteps }),
+          }),
+          ...(input.obligations === undefined
+            ? {}
+            : { readExecutionEvidence: async () => input.obligations ?? [] }),
+          ...(input.redactDiagnostics === undefined
+            ? {}
+            : { redactDiagnostics: input.redactDiagnostics }),
+          readLocalSuites: () => ["tests"],
+          readHeadSha: async () => "d".repeat(40),
+        },
+      },
+    };
+  };
+
+  const reportOf = (run: Awaited<ReturnType<typeof runVerify>>): Record<string, unknown> => {
+    const detail = run.envelope?.detail as
+      | { readonly report?: Record<string, unknown> }
+      | undefined;
+    return detail?.report ?? {};
+  };
+
+  const diagnosticsOf = (run: Awaited<ReturnType<typeof runVerify>>): Record<string, unknown> =>
+    (reportOf(run).diagnostics as Record<string, unknown> | undefined) ?? {};
+
+  test("names the failing step and two early failing case/file pairs in a long stream, omits the unsafe path and keeps the report additive", async () => {
+    const canary = "GH656-OUTPUT-CANARY-VALUE";
+    const filler = `${"x".repeat(3000)} ${canary}`;
+    const stdout = [
+      "tests/behaviour/alpha.test.ts:",
+      "(fail) Alpha suite > first observed early [1.20ms]",
+      "tests/behaviour/beta.test.ts:",
+      "(fail) Beta suite > second observed early [2.00ms]",
+      filler,
+      "/home/user/absolute/unsafe.test.ts:",
+      "(fail) Unsafe suite > path must be omitted [1ms]",
+    ].join("\n");
+    const runtime = outputRuntime({
+      stdout,
+      status: 1,
+      finishedSteps: [{ step: "scripts.check", verdict: "fail" }],
+      redactDiagnostics: (text) => text.split(canary).join("[redacted]"),
+    });
+    const machine = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"]);
+    expect(machine.exitCode).toBe(1);
+    expect(machine.envelope?.data).toBeUndefined();
+    const error = machine.envelope?.error as { code?: string; summary?: string } | undefined;
+    expect(error?.code).toBe("verify.gates.failed");
+    expect(error?.summary).toContain("exited 1");
+    const report = reportOf(machine);
+    expect(report.changeRef).toBe("GH-178");
+    expect(report.timedOut).toBe(false);
+    expect(typeof report.boundMs).toBe("number");
+    expect(typeof report.boundOrigin).toBe("string");
+    expect(typeof report.elapsedMs).toBe("number");
+    expect(report.steps).toEqual([{ step: "scripts.check", verdict: "fail" }]);
+    expect(Array.isArray(report.gates)).toBe(true);
+    expect(report.truncated).toBeUndefined();
+    const diagnostics = diagnosticsOf(machine);
+    expect(diagnostics.schemaId).toBe("delivery.quality-gates.diagnostics.v1");
+    expect(diagnostics.state).toBe("failed");
+    expect(diagnostics.failingStep).toBe("scripts.check");
+    expect(diagnostics.parsing).toBe("parsed");
+    expect(diagnostics.omittedCases).toBe(0);
+    expect(diagnostics.truncatedFields).toBe(0);
+    expect(diagnostics.stdoutTail).toBeUndefined();
+    expect(diagnostics.stderrTail).toBeUndefined();
+    const cases = diagnostics.failingCases as readonly Record<string, unknown>[];
+    expect(cases).toHaveLength(3);
+    expect(cases[0]).toEqual({
+      step: "scripts.check",
+      test: "Alpha suite > first observed early",
+      file: "tests/behaviour/alpha.test.ts",
+    });
+    expect(cases[1]).toEqual({
+      step: "scripts.check",
+      test: "Beta suite > second observed early",
+      file: "tests/behaviour/beta.test.ts",
+    });
+    expect(cases[2]?.file).toBeUndefined();
+    expect(JSON.stringify(machine.envelope)).not.toContain("/home/user/absolute");
+    expect(JSON.stringify(machine.envelope)).not.toContain(canary);
+    expect(JSON.stringify(machine.envelope)).not.toContain("stdoutTail");
+    expect(JSON.stringify(machine.envelope)).not.toContain("stderrTail");
+    const stringsInReport: string[] = [];
+    const collect = (value: unknown): void => {
+      if (typeof value === "string") stringsInReport.push(value);
+      else if (Array.isArray(value)) for (const entry of value) collect(entry);
+      else if (typeof value === "object" && value !== null) {
+        for (const entry of Object.values(value)) collect(entry);
+      }
+    };
+    collect(report);
+    for (const text of stringsInReport) {
+      expect([...text].length).toBeLessThanOrEqual(120);
+    }
+
+    const human = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"], {
+      json: false,
+    });
+    expect(human.exitCode).toBe(1);
+    const lines = human.stdout.trimEnd().split("\n");
+    expect(lines).toContain("failingStep=scripts.check");
+    expect(lines).toContain(
+      "failingCase=scripts.check | Alpha suite > first observed early | tests/behaviour/alpha.test.ts",
+    );
+    expect(lines).toContain(
+      "failingCase=scripts.check | Beta suite > second observed early | tests/behaviour/beta.test.ts",
+    );
+    expect(lines).toContain("parsing=parsed");
+    expect(human.stdout).not.toContain("/home/user/absolute");
+    expect(human.stdout).not.toContain(canary);
+    expect(human.stdout).not.toContain("xxxxx");
+    expect(lines.some((line) => line.startsWith("stdoutTail="))).toBe(false);
+    expect(lines.some((line) => line.startsWith("stderrTail="))).toBe(false);
+  });
+
+  test("caps failing cases at 20 and fields at 120 characters with disclosed omissions and truncation", async () => {
+    const longTest = `suite > ${"t".repeat(150)}`;
+    const cases = [longTest];
+    for (let index = 1; index < 25; index += 1) cases.push(`suite > case-${String(index)}`);
+    const stdout = [
+      "tests/behaviour/cap.test.ts:",
+      ...cases.map((test) => `(fail) ${test} [1ms]`),
+    ].join("\n");
+    const runtime = outputRuntime({
+      stdout,
+      status: 1,
+      finishedSteps: [{ step: "scripts.check", verdict: "fail" }],
+    });
+    const machine = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"]);
+    const diagnostics = diagnosticsOf(machine);
+    expect(diagnostics.failingCases as readonly unknown[]).toHaveLength(20);
+    expect(diagnostics.omittedCases).toBe(5);
+    expect(Number(diagnostics.truncatedFields)).toBeGreaterThan(0);
+    const first = (diagnostics.failingCases as readonly Record<string, unknown>[])[0];
+    expect([...String(first?.test ?? "")].length).toBeLessThanOrEqual(120);
+
+    const human = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"], {
+      json: false,
+    });
+    const lines = human.stdout.trimEnd().split("\n");
+    expect(lines).toContain("omittedCases=5");
+    expect(lines).toContain(`truncatedFields=${String(diagnostics.truncatedFields)}`);
+    expect(lines.filter((line) => line.startsWith("failingCase="))).toHaveLength(20);
+  });
+
+  test("malformed failing output reports unparseable with the known step and a bounded limitation, inventing no case", async () => {
+    const runtime = outputRuntime({
+      stdout: "not bun output\n[unterminated",
+      stderr: "another malformed fragment",
+      status: 1,
+      finishedSteps: [{ step: "scripts.check", verdict: "fail" }],
+      obligations: [
+        {
+          proofId: "PROOF-01",
+          criterion: "AC-01",
+          requiredForMerge: true,
+          status: "FAIL",
+          fresh: true,
+          staleReasons: [],
+          evidence: "ev-0123456789abcdef",
+          evidenceAvailable: true,
+        },
+      ],
+    });
+    const machine = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"]);
+    expect(machine.exitCode).toBe(1);
+    const diagnostics = diagnosticsOf(machine);
+    expect(diagnostics.parsing).toBe("unparseable");
+    expect(diagnostics.failingStep).toBe("scripts.check");
+    expect(diagnostics.failingCases).toEqual([]);
+    expect(diagnostics.omittedCases).toBe(0);
+    expect(diagnostics.evidence).toEqual([{ proofId: "PROOF-01", status: "FAIL" }]);
+    expect(typeof diagnostics.limitation).toBe("string");
+    expect([...String(diagnostics.limitation ?? "")].length).toBeLessThanOrEqual(120);
+    const human = await runVerify(runtime, ["gates", "GH-178", "--quality-gates"], {
+      json: false,
+    });
+    const lines = human.stdout.trimEnd().split("\n");
+    expect(lines).toContain("failingStep=scripts.check");
+    expect(lines).toContain("parsing=unparseable");
+    expect(lines).toContain(`limitation=${String(diagnostics.limitation)}`);
+    expect(lines).toContain("evidence=PROOF-01=FAIL");
+    expect(lines.some((line) => line.startsWith("failingCase="))).toBe(false);
+  });
+});
+
+describe("GH-657 admission refusal JSON and human output", () => {
+  const gh657FreshProof = (
+    overrides: Partial<VerifyGatesQualityObligationEvidence> = {},
+  ): VerifyGatesQualityObligationEvidence => ({
+    proofId: "PROOF-01",
+    criterion: "AC-01",
+    requiredForMerge: true,
+    status: "PASS",
+    fresh: true,
+    staleReasons: [],
+    evidence: "ev-0123456789abcdef",
+    evidenceAvailable: true,
+    ...overrides,
+  });
+
+  const gh657Facts = (
+    input: {
+      readonly head?: VerifyGatesAdmissionFacts["head"];
+      readonly blocking?: readonly {
+        readonly code: string;
+        readonly path: string;
+        readonly detail?: string;
+      }[];
+      readonly obligations?: readonly VerifyGatesQualityObligationEvidence[];
+      readonly evidenceUnavailable?: string;
+    } = {},
+  ): VerifyGatesAdmissionFacts => ({
+    head: input.head ?? { status: "resolved", headSha: "a".repeat(40), treeDigest: "1".repeat(40) },
+    paths: {
+      status: "read",
+      blocking: input.blocking ?? [],
+      warnings: [],
+    },
+    evidence:
+      input.evidenceUnavailable === undefined
+        ? { status: "read", obligations: input.obligations ?? [gh657FreshProof()] }
+        : { status: "unavailable", detail: input.evidenceUnavailable },
+  });
+
+  const gh657OutputRuntime = (input: {
+    readonly facts: readonly VerifyGatesAdmissionFacts[];
+    readonly stdout?: string;
+    readonly stderr?: string;
+    readonly admissionRead?: (
+      changeRef: string,
+    ) => Promise<VerifyGatesAdmissionFacts> | VerifyGatesAdmissionFacts;
+    readonly redactDiagnostics?: (text: string) => string;
+    readonly readExecutionEvidence?: (
+      changeRef: string,
+    ) =>
+      | Promise<readonly VerifyGatesQualityObligationEvidence[]>
+      | readonly VerifyGatesQualityObligationEvidence[];
+  }): {
+    readonly runtime: VerifyCommandRuntime;
+    readonly requests: readonly CapsuleProducerRequest[];
+    readonly counts: {
+      readonly runAggregate: number;
+      readonly recordRun: number;
+      readonly recordDiagnostics: number;
+    };
+  } => {
+    let admissionIndex = 0;
+    let runAggregate = 0;
+    let recordRun = 0;
+    let recordDiagnostics = 0;
+    const requests: CapsuleProducerRequest[] = [];
+    const capsule: CapsuleProducerPort = {
+      append: (request) => {
+        requests.push(request);
+        return {
+          ok: true,
+          appended: true,
+          sequence: requests.length,
+          eventKey: request.eventKey,
+        };
+      },
+    };
+    const base = combinedRuntime();
+    const gates = gatesRuntime();
+    return {
+      requests,
+      counts: {
+        get runAggregate() {
+          return runAggregate;
+        },
+        get recordRun() {
+          return recordRun;
+        },
+        get recordDiagnostics() {
+          return recordDiagnostics;
+        },
+      },
+      runtime: {
+        ...base,
+        gates: {
+          ...gates,
+          qualityGates: {
+            readAggregateCommand: () => ({
+              ok: true as const,
+              file: "bun",
+              args: ["run", "check"],
+              cwd: ".",
+            }),
+            runAggregate: async () => {
+              runAggregate += 1;
+              return {
+                stdout: input.stdout ?? "",
+                stderr: input.stderr ?? "",
+                status: 0,
+                timedOut: false,
+              };
+            },
+            readLocalSuites: () => ["tests"],
+            readHeadSha: async () => "a".repeat(40),
+            readAdmission: async (changeRef: string) => {
+              if (input.admissionRead !== undefined) return await input.admissionRead(changeRef);
+              const facts = input.facts[Math.min(admissionIndex, input.facts.length - 1)];
+              admissionIndex += 1;
+              if (facts === undefined) throw new Error("the fixture declares no admission facts");
+              return facts;
+            },
+            ...(input.redactDiagnostics === undefined
+              ? {}
+              : { redactDiagnostics: input.redactDiagnostics }),
+            ...(input.readExecutionEvidence === undefined
+              ? {}
+              : { readExecutionEvidence: input.readExecutionEvidence }),
+            capsule,
+            recordRun: () => {
+              recordRun += 1;
+            },
+            recordDiagnostics: () => {
+              recordDiagnostics += 1;
+            },
+          },
+        },
+      },
+    };
+  };
+
+  const gh657ReportOf = (run: Awaited<ReturnType<typeof runVerify>>): Record<string, unknown> => {
+    const detail = run.envelope?.detail as
+      | { readonly report?: Record<string, unknown> }
+      | undefined;
+    return detail?.report ?? {};
+  };
+
+  const gh657AdmissionOf = (
+    run: Awaited<ReturnType<typeof runVerify>>,
+  ): Record<string, unknown> => {
+    const report = gh657ReportOf(run);
+    const admission = report.admission;
+    if (typeof admission !== "object" || admission === null || Array.isArray(admission)) {
+      throw new Error("the refusal carries no detail.report.admission");
+    }
+    return admission as Record<string, unknown>;
+  };
+
+  const gh657Strings = (value: unknown, out: string[] = []): string[] => {
+    if (typeof value === "string") out.push(value);
+    else if (Array.isArray(value)) for (const entry of value) gh657Strings(entry, out);
+    else if (typeof value === "object" && value !== null) {
+      for (const entry of Object.values(value)) gh657Strings(entry, out);
+    }
+    return out;
+  };
+
+  test("blocking path and required proof refusals keep existing codes, bounded private JSON and a named next command in human output", async () => {
+    const canary = "GH657-OUTPUT-CANARY-7c1f";
+    const cases: readonly {
+      readonly label: string;
+      readonly facts: VerifyGatesAdmissionFacts;
+      readonly expectedIdentifier: string;
+      readonly expectedStatus: string | undefined;
+      readonly expectedNext: string;
+    }[] = [
+      {
+        label: "blocking-path",
+        facts: gh657Facts({
+          blocking: [
+            {
+              code: "change.paths.out-of-scope",
+              path: "packages/core/src/domain/outside.ts",
+              detail:
+                "the diff touches packages/core/src/domain/outside.ts outside every declared path",
+            },
+          ],
+        }),
+        expectedIdentifier: "packages/core/src/domain/outside.ts",
+        expectedStatus: "blocking",
+        expectedNext: "re-run jaiship verify gates GH-178 --quality-gates",
+      },
+      {
+        label: "missing-proof",
+        facts: gh657Facts({
+          obligations: [gh657FreshProof({ status: "UNATTEMPTED", fresh: false })],
+        }),
+        expectedIdentifier: "PROOF-01",
+        expectedStatus: "UNATTEMPTED",
+        expectedNext: "jaiship obligation run GH-178 --leg candidate --id PROOF-01",
+      },
+    ];
+    for (const entry of cases) {
+      const harness = gh657OutputRuntime({
+        facts: [entry.facts],
+        stdout: `RAW-AGGREGATE-OUTPUT ${canary}`,
+        stderr: `RAW-AGGREGATE-STDERR ${canary}`,
+      });
+      const machine = await runVerify(harness.runtime, ["gates", "GH-178", "--quality-gates"], {
+        secrets: [canary],
+      });
+      expect(machine.exitCode, entry.label).toBe(1);
+      expect(machine.envelope?.data).toBeUndefined();
+      const error = machine.envelope?.error as Record<string, unknown> | undefined;
+      expect(error?.code).toBe("verify.gates.failed");
+      expect(String(error?.summary)).toContain(entry.expectedIdentifier);
+      expect(String(error?.summary)).toContain(entry.expectedNext);
+      expect(Object.hasOwn(error ?? {}, "diagnostics")).toBe(false);
+      const report = gh657ReportOf(machine);
+      expect(report.changeRef).toBe("GH-178");
+      expect(Object.hasOwn(report, "diagnostics")).toBe(false);
+      const admission = gh657AdmissionOf(machine);
+      expect(admission.code).toBe("verify.gates.failed");
+      const findings = admission.findings as readonly Record<string, unknown>[];
+      expect(findings).toHaveLength(1);
+      expect(findings[0]).toMatchObject({
+        code: entry.label === "blocking-path" ? "change.paths.out-of-scope" : "verify.gates.failed",
+        identifier: entry.expectedIdentifier,
+        status: entry.expectedStatus,
+      });
+      expect(String(findings[0]?.remediation)).toContain(entry.expectedNext);
+      expect(admission.omittedFindings).toBe(0);
+      for (const text of gh657Strings(report)) {
+        expect([...text].length).toBeLessThanOrEqual(120);
+        expect(text).not.toContain(canary);
+        expect(text).not.toContain("/home/");
+        expect(text).not.toContain(ROOT);
+      }
+      expect(machine.stdout).not.toContain(canary);
+      expect(machine.stderr).not.toContain(canary);
+      expect(machine.stdout).not.toContain("RAW-AGGREGATE-OUTPUT");
+      expect(harness.counts.runAggregate).toBe(0);
+      expect(harness.counts.recordRun).toBe(0);
+      expect(harness.counts.recordDiagnostics).toBe(0);
+      expect(harness.requests).toEqual([]);
+
+      const human = await runVerify(harness.runtime, ["gates", "GH-178", "--quality-gates"], {
+        json: false,
+        secrets: [canary],
+      });
+      expect(human.exitCode, entry.label).toBe(1);
+      const humanText = `${human.stdout}\n${human.stderr}`;
+      expect(humanText).toContain(entry.expectedIdentifier);
+      if (entry.label === "missing-proof") {
+        expect(humanText).toContain("UNATTEMPTED");
+      }
+      expect(humanText).toContain(entry.expectedNext);
+      expect(humanText).not.toContain(canary);
+      expect(humanText).not.toContain(ROOT);
+      expect(humanText).not.toContain("RAW-AGGREGATE-OUTPUT");
+      expect(harness.counts.runAggregate).toBe(0);
+      expect(harness.counts.recordRun).toBe(0);
+      expect(harness.counts.recordDiagnostics).toBe(0);
+      expect(harness.requests).toEqual([]);
+    }
+  }, 30_000);
+
+  test("a failed required read refuses exit 2 verify.gates.unavailable with unavailable status and no diagnostics", async () => {
+    const canary = "GH657-UNAVAILABLE-CANARY-9a2e";
+    const harness = gh657OutputRuntime({
+      facts: [
+        gh657Facts({
+          evidenceUnavailable: "the evidence vault read is unavailable",
+        }),
+      ],
+      stdout: `RAW-AGGREGATE-OUTPUT ${canary}`,
+    });
+    const machine = await runVerify(harness.runtime, ["gates", "GH-178", "--quality-gates"], {
+      secrets: [canary],
+    });
+    expect(machine.exitCode).toBe(2);
+    const error = machine.envelope?.error as Record<string, unknown> | undefined;
+    expect(error?.code).toBe("verify.gates.unavailable");
+    expect(String(error?.summary)).toContain("unavailable");
+    expect(String(error?.summary)).toContain("re-run jaiship verify gates GH-178 --quality-gates");
+    const report = gh657ReportOf(machine);
+    expect(Object.hasOwn(report, "diagnostics")).toBe(false);
+    const admission = gh657AdmissionOf(machine);
+    expect(admission.code).toBe("verify.gates.unavailable");
+    expect(JSON.stringify(admission).toLowerCase()).not.toContain("missing");
+    const findings = admission.findings as readonly Record<string, unknown>[];
+    expect(findings[0]).toMatchObject({
+      kind: "evidence",
+      code: "verify.gates.unavailable",
+      status: "unavailable",
+    });
+    for (const text of gh657Strings(report)) {
+      expect([...text].length).toBeLessThanOrEqual(120);
+      expect(text).not.toContain(canary);
+    }
+    expect(machine.stdout).not.toContain(canary);
+    expect(harness.counts.runAggregate).toBe(0);
+    expect(harness.counts.recordRun).toBe(0);
+    expect(harness.counts.recordDiagnostics).toBe(0);
+    expect(harness.requests).toEqual([]);
+
+    const human = await runVerify(harness.runtime, ["gates", "GH-178", "--quality-gates"], {
+      json: false,
+      secrets: [canary],
+    });
+    expect(human.exitCode).toBe(2);
+    const humanText = `${human.stdout}\n${human.stderr}`;
+    expect(humanText).toContain("unavailable");
+    expect(humanText).toContain("re-run jaiship verify gates GH-178 --quality-gates");
+    expect(humanText).not.toContain(canary);
+    expect(harness.requests).toEqual([]);
+  }, 30_000);
+
+  test("caps admission refusal findings at 20 and report strings at 120 characters with disclosed omissions", async () => {
+    const blocking = Array.from({ length: 25 }, (_, index) => {
+      const path = `packages/core/src/domain/file-${String(index + 1)}-${"p".repeat(160)}.ts`;
+      return {
+        code: "change.paths.out-of-scope",
+        path,
+        detail: `the diff touches ${path} ${"d".repeat(200)}`,
+      };
+    });
+    const harness = gh657OutputRuntime({ facts: [gh657Facts({ blocking })] });
+    const result = await runVerify(harness.runtime, ["gates", "GH-178", "--quality-gates"]);
+    expect(result.exitCode).toBe(1);
+    expect((result.envelope?.error as { code?: string } | undefined)?.code).toBe(
+      "verify.gates.failed",
+    );
+    const report = gh657ReportOf(result);
+    const admission = gh657AdmissionOf(result);
+    expect(admission.code).toBe("verify.gates.failed");
+    expect(admission.omittedFindings).toBe(5);
+    const findings = admission.findings as readonly Record<string, unknown>[];
+    expect(findings).toHaveLength(20);
+    expect(String(findings[0]?.identifier)).toStartWith("packages/core/src/domain/file-1-");
+    expect([...String(findings[0]?.identifier ?? "")].length).toBe(120);
+    for (const text of gh657Strings(report)) {
+      expect([...text].length).toBeLessThanOrEqual(120);
+    }
+    for (const finding of findings) {
+      expect(String(finding.identifier ?? "").length).toBeLessThanOrEqual(120);
+      expect(String(finding.detail ?? "").length).toBeLessThanOrEqual(120);
+      expect(String(finding.remediation ?? "").length).toBeLessThanOrEqual(120);
+    }
+    expect(harness.counts.runAggregate).toBe(0);
+    expect(harness.counts.recordRun).toBe(0);
+    expect(harness.counts.recordDiagnostics).toBe(0);
+    expect(harness.requests).toEqual([]);
+  }, 30_000);
+
+  test("a throwing raw-error admission read scrubs host roots, registered secrets and raw error paths from JSON and human output", async () => {
+    const hostRoot = "/home/synthetic-gh657-output-host";
+    const checkoutRoot = `${hostRoot}/checkout`;
+    const homeDirectory = "/home/synthetic-gh657-output-home";
+    const canary = "GH657-OUTPUT-SECRET-CANARY-5b7d";
+    const rawMessage = `vault read failed at ${checkoutRoot}/doc/changes/events.jsonl under ${homeDirectory} with ${canary}`;
+    const redact = (text: string): string => {
+      let out = text.split(canary).join("[redacted]");
+      out = out.split(checkoutRoot).join("<repo>");
+      out = out.split(hostRoot).join("<state>");
+      out = out.split(homeDirectory).join("~");
+      return out;
+    };
+    const leaks = (text: string): boolean =>
+      text.includes(hostRoot) ||
+      text.includes(checkoutRoot) ||
+      text.includes(homeDirectory) ||
+      text.includes(canary);
+    const harness = gh657OutputRuntime({
+      facts: [gh657Facts()],
+      admissionRead: async () => {
+        throw new Error(rawMessage);
+      },
+      redactDiagnostics: redact,
+    });
+    const machine = await runVerify(harness.runtime, ["gates", "GH-178", "--quality-gates"], {
+      secrets: [canary],
+    });
+    expect(machine.exitCode).toBe(2);
+    const error = machine.envelope?.error as Record<string, unknown> | undefined;
+    expect(error?.code).toBe("verify.gates.unavailable");
+    const summary = String(error?.summary);
+    expect(summary).toContain("unavailable");
+    expect(summary).toContain("verify gates GH-178 --quality-gates");
+    expect(leaks(summary)).toBe(false);
+    const admission = gh657AdmissionOf(machine);
+    expect(admission.code).toBe("verify.gates.unavailable");
+    expect(admission.omittedFindings).toBe(0);
+    const findings = admission.findings as readonly Record<string, unknown>[];
+    expect(findings.length).toBeLessThanOrEqual(20);
+    expect(leaks(JSON.stringify(admission))).toBe(false);
+    expect(leaks(machine.stdout)).toBe(false);
+    expect(leaks(machine.stderr)).toBe(false);
+    for (const text of gh657Strings(admission)) {
+      expect([...text].length).toBeLessThanOrEqual(120);
+      expect(text).not.toContain("/home/");
+    }
+    for (const finding of findings) {
+      expect(String(finding.detail ?? "")).not.toContain(checkoutRoot);
+      expect(String(finding.detail ?? "")).not.toContain("/home/");
+      expect(String(finding.remediation ?? "")).toContain(
+        "jaiship verify gates GH-178 --quality-gates",
+      );
+    }
+    expect(harness.counts.runAggregate).toBe(0);
+    expect(harness.counts.recordRun).toBe(0);
+    expect(harness.counts.recordDiagnostics).toBe(0);
+    expect(harness.requests).toEqual([]);
+
+    const human = await runVerify(harness.runtime, ["gates", "GH-178", "--quality-gates"], {
+      json: false,
+      secrets: [canary],
+    });
+    expect(human.exitCode).toBe(2);
+    const humanText = `${human.stdout}\n${human.stderr}`;
+    expect(humanText).toContain("unavailable");
+    expect(humanText).toContain("verify gates GH-178 --quality-gates");
+    expect(leaks(humanText)).toBe(false);
+    expect(harness.counts.runAggregate).toBe(0);
+    expect(harness.counts.recordRun).toBe(0);
+    expect(harness.counts.recordDiagnostics).toBe(0);
+    expect(harness.requests).toEqual([]);
+  }, 30_000);
+
+  test("a throwing post-run execution-evidence read scrubs host roots, registered secrets and raw error paths from the refusal summary", async () => {
+    const hostRoot = "/home/synthetic-gh657-postrun-host";
+    const checkoutRoot = `${hostRoot}/checkout`;
+    const homeDirectory = "/home/synthetic-gh657-postrun-home";
+    const canary = "GH657-POSTRUN-OUTPUT-CANARY-2f8c";
+    const rawMessage = `vault read failed at ${checkoutRoot}/doc/changes/events.jsonl under ${homeDirectory} with ${canary}`;
+    const hasAbsoluteHostPath = (text: string): boolean =>
+      /(?:^|[\s'"(`])\/[A-Za-z0-9._-]+\/[^\s'"]*/u.test(text);
+    const redact = (text: string): string => {
+      let out = text.split(canary).join("[redacted]");
+      out = out.split(checkoutRoot).join("<repo>");
+      out = out.split(hostRoot).join("<state>");
+      out = out.split(homeDirectory).join("~");
+      return out;
+    };
+    const leaks = (text: string): boolean =>
+      text.includes(hostRoot) ||
+      text.includes(checkoutRoot) ||
+      text.includes(homeDirectory) ||
+      text.includes(canary);
+    const rawLeaks = (text: string): boolean => leaks(text) || text.includes("vault read failed");
+
+    const redactedHarness = gh657OutputRuntime({
+      facts: [gh657Facts()],
+      readExecutionEvidence: async () => {
+        throw new Error(rawMessage);
+      },
+      redactDiagnostics: redact,
+    });
+    const machine = await runVerify(
+      redactedHarness.runtime,
+      ["gates", "GH-178", "--quality-gates"],
+      { secrets: [canary] },
+    );
+    expect(machine.exitCode).toBe(2);
+    const error = machine.envelope?.error as Record<string, unknown> | undefined;
+    expect(error?.code).toBe("verify.gates.unavailable");
+    const summary = String(error?.summary);
+    expect(summary).toContain("execution evidence read failed");
+    expect(summary).toContain("verify gates GH-178 --quality-gates");
+    expect([...summary].length).toBeLessThanOrEqual(512);
+    expect(summary).not.toContain(hostRoot);
+    expect(summary).not.toContain(checkoutRoot);
+    expect(summary).not.toContain(homeDirectory);
+    expect(summary).not.toContain(canary);
+    expect(hasAbsoluteHostPath(summary)).toBe(false);
+    expect(leaks(summary)).toBe(false);
+    expect(redactedHarness.counts.runAggregate).toBe(1);
+    expect(redactedHarness.counts.recordRun).toBe(0);
+    expect(redactedHarness.counts.recordDiagnostics).toBe(0);
+    expect(redactedHarness.requests).toEqual([]);
+
+    const human = await runVerify(redactedHarness.runtime, ["gates", "GH-178", "--quality-gates"], {
+      json: false,
+      secrets: [canary],
+    });
+    expect(human.exitCode).toBe(2);
+    const humanText = `${human.stdout}\n${human.stderr}`;
+    expect(humanText).toContain("unavailable");
+    expect(humanText).toContain("verify gates GH-178 --quality-gates");
+    expect(humanText).not.toContain(hostRoot);
+    expect(humanText).not.toContain(checkoutRoot);
+    expect(humanText).not.toContain(homeDirectory);
+    expect(humanText).not.toContain(canary);
+    expect(hasAbsoluteHostPath(humanText)).toBe(false);
+    expect(redactedHarness.counts.runAggregate).toBe(2);
+    expect(redactedHarness.counts.recordRun).toBe(0);
+    expect(redactedHarness.counts.recordDiagnostics).toBe(0);
+    expect(redactedHarness.requests).toEqual([]);
+
+    const plainHarness = gh657OutputRuntime({
+      facts: [gh657Facts()],
+      readExecutionEvidence: async () => {
+        throw new Error(rawMessage);
+      },
+    });
+    const plainMachine = await runVerify(
+      plainHarness.runtime,
+      ["gates", "GH-178", "--quality-gates"],
+      { secrets: [canary] },
+    );
+    expect(plainMachine.exitCode).toBe(2);
+    const plainError = plainMachine.envelope?.error as Record<string, unknown> | undefined;
+    expect(plainError?.code).toBe("verify.gates.unavailable");
+    const plainSummary = String(plainError?.summary);
+    expect(plainSummary).toContain("unavailable");
+    expect(plainSummary).toContain("verify gates GH-178 --quality-gates");
+    expect([...plainSummary].length).toBeLessThanOrEqual(512);
+    expect(rawLeaks(plainSummary)).toBe(false);
+    expect(plainSummary).not.toContain("events.jsonl");
+    expect(hasAbsoluteHostPath(plainSummary)).toBe(false);
+    expect(plainHarness.counts.runAggregate).toBe(1);
+    expect(plainHarness.counts.recordRun).toBe(0);
+    expect(plainHarness.counts.recordDiagnostics).toBe(0);
+    expect(plainHarness.requests).toEqual([]);
+
+    const plainHuman = await runVerify(
+      plainHarness.runtime,
+      ["gates", "GH-178", "--quality-gates"],
+      { json: false, secrets: [canary] },
+    );
+    expect(plainHuman.exitCode).toBe(2);
+    const plainHumanText = `${plainHuman.stdout}\n${plainHuman.stderr}`;
+    expect(plainHumanText).toContain("unavailable");
+    expect(plainHumanText).toContain("verify gates GH-178 --quality-gates");
+    expect(rawLeaks(plainHumanText)).toBe(false);
+    expect(hasAbsoluteHostPath(plainHumanText)).toBe(false);
+    expect(plainHarness.counts.recordRun).toBe(0);
+    expect(plainHarness.counts.recordDiagnostics).toBe(0);
+    expect(plainHarness.requests).toEqual([]);
+  }, 30_000);
 });
 
 describe("TC-16 characterization baseline: resources unset leaves the gate path inert", () => {

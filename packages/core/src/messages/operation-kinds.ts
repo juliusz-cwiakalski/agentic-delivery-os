@@ -21,4 +21,5 @@ export const MESSAGE_OPERATION_KINDS: readonly MessageOperationKind[] = [
   "blockers.answered",
   "state.repair",
   "decision.recorded",
+  "archive.tag",
 ];

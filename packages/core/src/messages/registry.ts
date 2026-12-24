@@ -29,6 +29,13 @@ const SQUASH_LIMITS = {
   bodyMaxChars: 6000,
 } as const;
 
+const TAG_LIMITS = {
+  subjectMax: 120,
+  lineMax: 120,
+  bodyMaxLines: 40,
+  bodyMaxChars: 4000,
+} as const;
+
 const REFS: MessageTrailerMapping = { key: "Refs", from: "references.changeRef" };
 const AREAS: MessageTrailerMapping = {
   key: "Areas",
@@ -94,6 +101,7 @@ export const MESSAGE_OPERATION_CHANNELS: Readonly<
   "blockers.answered": ["commit"],
   "state.repair": ["commit"],
   "decision.recorded": ["commit"],
+  "archive.tag": ["tag"],
 };
 
 /** The shipped registry. */
@@ -363,6 +371,27 @@ export const MESSAGE_TEMPLATES: readonly MessageTemplate[] = [
     summary: [{ parts: [{ const: "record decision" }, { from: "payload.id" }], separator: " " }],
     body: [{ kind: "paragraph", from: "payload.decision" }],
     trailers: [REFS, AREAS, GENERATED],
+  }),
+  template({
+    id: "archive.tag.v1",
+    operation: "archive.tag",
+    channel: "tag",
+    summary: [{ from: "landing.tagName" }],
+    body: [{ kind: "paragraph", from: "references.changeRef", prefix: "Archive of " }],
+    trailers: [
+      { key: "Change-Ref", from: "references.changeRef" },
+      { key: "Title", from: "change.title" },
+      { key: "Branch", from: "landing.branch" },
+      { key: "Branch-Head", from: "landing.mergedHeadSha" },
+      { key: "Base", from: "landing.baseSha" },
+      { key: "Squash", from: "landing.squashSha" },
+      { key: "Request", from: "references.pullRequest.url" },
+      { key: "Merged-At", from: "landing.mergedAt" },
+      { key: "Change-Folder", from: "landing.changeFolder" },
+      { key: "Steps", from: "landing.steps" },
+      { key: "Commits", from: "landing.commitCount" },
+    ],
+    limits: TAG_LIMITS,
   }),
 ];
 

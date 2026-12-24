@@ -6,7 +6,32 @@
 /** Placeholder marker for the pure domain tier. */
 export type DomainPlaceholder = { readonly __tier: "domain" };
 
-export type { CloseoutTelemetryRuntime } from "#contracts";
+export type {
+  CloseoutTelemetryRuntime,
+  VerifyGatesAdmissionEvaluation,
+  VerifyGatesAdmissionEvidenceFact,
+  VerifyGatesAdmissionFacts,
+  VerifyGatesAdmissionFinding,
+  VerifyGatesAdmissionHeadFact,
+  VerifyGatesAdmissionPathFinding,
+  VerifyGatesAdmissionPathsFact,
+  VerifyGatesAdmissionWarningFact,
+} from "#contracts";
+export {
+  ARCHIVE_TAG_EXCLUDE_GLOB,
+  ARCHIVE_TAG_PREFIX,
+  type ArchiveLandingFacts,
+  type ArchiveTagRenderInput,
+  archiveOutcomeFromTagResult,
+  archiveOutcomeKindOf,
+  archiveTagContextOf,
+  archiveTagDateOf,
+  archiveTaggerAt,
+  deriveArchiveTagName,
+  isArchiveTag,
+  nextArchiveTagName,
+  renderArchiveTagMessage,
+} from "./archive.js";
 export {
   type BlockerDelegationDecision,
   type BlockerGuardRequest,
@@ -1394,19 +1419,25 @@ export {
   renderStepEvidence,
 } from "./verify-deploy.js";
 export {
+  buildQualityGatesDiagnostics,
   evaluateDeclaredBattery,
   evaluateHeadCi,
   evaluateQualityGateEvidence,
+  evaluateQualityGatesAdmission,
   evaluateVerifyGates,
   expectedSetValid,
   isFullHexSha,
+  isSafeQualityGatesDiagnosticPath,
+  parseQualityGatesDiagnostics,
   parseQualityGatesRunDurations,
   type QualityGatesBoundOrigin,
   type QualityGatesBoundResolution,
+  qualityGatesDiagnosticTail,
   renderVerifyGatesFailureSummary,
   renderVerifyGatesHuman,
   resolveOpenPr,
   resolveQualityGatesBoundMs,
+  serializeQualityGatesDiagnostics,
   serializeQualityGatesRunRecord,
   type VerifyGatesAbsence,
   type VerifyGatesCheckRunPage,
@@ -1800,6 +1831,7 @@ export {
   buildFindingTransition,
   buildReviewVerdict,
   buildVerdictClosures,
+  classifyReviewSeatRound,
   FINDING_OPEN_STATUSES,
   type FindingRaiseInput,
   type FindingTransitionInput,
@@ -1812,8 +1844,12 @@ export {
   isMechanicalRaiser,
   isReviewFindingId,
   nextFindingId,
+  parseReviewSeatRecord,
   type ReviewEventBuild,
   type ReviewEventRequest,
+  type ReviewSeatRecord,
+  type ReviewSeatReplacedIdentity,
+  type ReviewSeatRoundClassification,
 } from "./finding-lifecycle.js";
 export {
   draftHandover,

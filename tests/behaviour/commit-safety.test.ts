@@ -6,7 +6,10 @@
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createSecretScanner } from "../../packages/adapters/src/file/secret-scan";
+import {
+  createSecretScanner,
+  scanBranchCommitPatches,
+} from "../../packages/adapters/src/file/secret-scan";
 import { withCommitHarness } from "../fixtures/commit/harness";
 import {
   COMMIT_REF,
@@ -240,5 +243,42 @@ describe("the real deterministic scanner names classes and never material", () =
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  }, 30_000);
+});
+
+describe("GH-546 branch commit patches scan with the committed secret corpus", () => {
+  test("a secret filename or content in any branch commit is named without its material", () => {
+    const fakeToken = ["ghp", "abcdefghijklmnopqrstuvwxyz"].join("_");
+    const outcome = scanBranchCommitPatches([
+      {
+        sha: "a".repeat(40),
+        paths: ["src/was-deleted.ts"],
+        addedLines: [{ path: "src/was-deleted.ts", text: "export const removed = 1;" }],
+      },
+      {
+        sha: "b".repeat(40),
+        paths: ["config/.env", "src/config.ts"],
+        addedLines: [{ path: "src/config.ts", text: `const token = "${fakeToken}";` }],
+      },
+    ]);
+    expect(outcome.ok).toBe(true);
+    if (outcome.ok) {
+      expect(outcome.findings).toEqual([
+        { class: "secret-filename", path: "config/.env" },
+        { class: "secret-content", path: "src/config.ts" },
+      ]);
+      expect(JSON.stringify(outcome.findings)).not.toContain(fakeToken);
+    }
+  }, 30_000);
+
+  test("a clean branch commit set reports no findings", () => {
+    const outcome = scanBranchCommitPatches([
+      {
+        sha: "c".repeat(40),
+        paths: ["src/clean.ts"],
+        addedLines: [{ path: "src/clean.ts", text: "export const ok = true;" }],
+      },
+    ]);
+    expect(outcome).toEqual({ ok: true, findings: [] });
   }, 30_000);
 });

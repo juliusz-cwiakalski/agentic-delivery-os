@@ -73,6 +73,21 @@ const AREA_PATHS = [
   "areas.commitType",
 ] as const;
 
+const LANDING_PATHS = [
+  "landing",
+  "landing.tagName",
+  "landing.squashSha",
+  "landing.baseSha",
+  "landing.mergedHeadSha",
+  "landing.mergedAt",
+  "landing.branch",
+  "landing.changeFolder",
+  "landing.steps",
+  "landing.steps.stepId",
+  "landing.steps.sha",
+  "landing.commitCount",
+] as const;
+
 /** The payload members each operation carries, as context paths. */
 const PAYLOAD_PATHS: Readonly<Record<MessageOperationKind, readonly string[]>> = {
   "change.intake": ["payload.ticket", "payload.shape", "payload.base"],
@@ -169,6 +184,7 @@ const PAYLOAD_PATHS: Readonly<Record<MessageOperationKind, readonly string[]>> =
   "blockers.answered": ["payload.itemRef", "payload.answer", "payload.frame"],
   "state.repair": ["payload.file", "payload.repairedBy", "payload.summary"],
   "decision.recorded": ["payload.id", "payload.decision", "payload.record"],
+  "archive.tag": ["payload.outcome", "payload.tagName", "payload.targetSha", "payload.reason"],
 };
 
 /** The declared context path catalog for one operation kind. */
@@ -179,6 +195,7 @@ export const messagePathCatalog = (operation: MessageOperationKind): readonly st
   ...EVIDENCE_PATHS,
   ...META_PATHS,
   ...AREA_PATHS,
+  ...LANDING_PATHS,
   ...(PAYLOAD_PATHS[operation] ?? []),
 ];
 

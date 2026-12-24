@@ -92,6 +92,7 @@ export const GITHUB_TRANSPORT_MATRIX: Readonly<
   "resolve-delivery-thread": { preferred: "gh", fallback: "api" },
   "merge-delivery-request": { preferred: "gh", fallback: "api" },
   "close-milestone": { preferred: "gh", fallback: "api" },
+  "archive-tag": { preferred: "gh", fallback: "api" },
 };
 
 /** The closed composition policy (Table C). */

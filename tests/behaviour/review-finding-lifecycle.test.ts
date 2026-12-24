@@ -8,21 +8,32 @@
  * rules for a reader and a mechanical finding are enforced at the raise.
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { parseDocument } from "yaml";
 import {
   createReviewCommandDefinition,
   type ReviewAppendRequest,
   type ReviewCommandRuntime,
 } from "../../packages/cli/src/commands/review";
-import type {
-  CapsuleEvent,
-  ContractDocument,
-  ContractYamlPort,
+import { resolveCompactionSettings } from "../../packages/core/src/config/index";
+import {
+  CAPSULE_EVENT_KINDS,
+  CAPSULE_PAYLOAD_FIELDS,
+  CAPSULE_WRITERS,
+  type CapsuleEvent,
+  type ContractDocument,
+  type ContractYamlPort,
 } from "../../packages/core/src/contracts/index";
 import { REVIEW_FINDING_STATUSES } from "../../packages/core/src/contracts/review";
-import { resolveCompactionSettings } from "../../packages/core/src/config/index";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import { buildReviewVerdict } from "../../packages/core/src/domain/finding-lifecycle";
+import type { ReviewSeatRecord } from "../../packages/core/src/index";
+import {
+  classifyReviewSeatRound,
+  parseReviewSeatRecord,
+  reviewRoundsAllowed,
+} from "../../packages/core/src/index";
 
 const port: ContractYamlPort = {
   parse: (text) => {
@@ -460,5 +471,358 @@ describe("GH-532 compaction boundary seam on review verdict", () => {
       expect(result.error).toBeUndefined();
       expect((result.data as Record<string, unknown>).compaction).toBeUndefined();
     }
+  });
+});
+
+/* ------------------------------ GH-599 review round seat ------------------------------ */
+
+const SEAT_FOLDER = "/changes/2026-12/fixture";
+const SEAT_RECORD: ReviewSeatRecord = {
+  seat: "reviewer",
+  role: "reviewer",
+  provider: "b",
+  model: "secondary-model",
+  profile: "secondary",
+  substituted: true,
+  replacedSeat: {
+    profile: "primary",
+    seat: "reviewer",
+    provider: "parked",
+    model: "parked-model",
+  },
+};
+
+type SeatProducerHarness = Harness & {
+  readonly files: Map<string, string>;
+  readonly commits: { files: readonly string[]; message: unknown; body?: string }[];
+};
+
+const seatProducerHarness = (
+  input: {
+    readonly files?: Record<string, string>;
+    readonly resolution?: ReviewSeatRecord;
+    readonly resolvedModel?: string;
+  } = {},
+): SeatProducerHarness => {
+  const base = harness();
+  const files = new Map<string, string>(Object.entries(input.files ?? {}));
+  const commits: { files: readonly string[]; message: unknown; body?: string }[] = [];
+  const resolution = input.resolution ?? SEAT_RECORD;
+  const resolvedModel = input.resolvedModel ?? "b/secondary-model";
+  const runtime: ReviewCommandRuntime = {
+    ...base.runtime,
+    events: () => ({
+      ok: true,
+      events: [...base.events],
+      folder: SEAT_FOLDER,
+      file: `${SEAT_FOLDER}/events.jsonl`,
+    }),
+    commit: async (paths, message, body) => {
+      commits.push({
+        files: paths,
+        message,
+        ...(body === undefined ? {} : { body: body as string }),
+      });
+      return { ok: true, sha: `seat-sha-${String(commits.length)}` };
+    },
+    readTextFile: (path) => files.get(path),
+    writeTextFile: (path, text) => {
+      files.set(path, text);
+      return true;
+    },
+    removeTextFile: (path) => files.delete(path),
+    parseYaml: (text) => {
+      const parsed = port.parse(text);
+      return parsed.ok ? { ok: true as const, value: parsed.value } : { ok: false as const };
+    },
+    resolveReviewerSeat: () => ({
+      ok: true as const,
+      resolution,
+      resolvedModel,
+    }),
+  };
+  return { runtime, events: base.events, files, commits };
+};
+
+const humanVerdictText = (h: SeatProducerHarness, data: Record<string, unknown>): string => {
+  const definition = createReviewCommandDefinition(h.runtime);
+  return (
+    definition.humanText?.(data, { binaryName: "jaiship", workingName: "jaiship" } as never) ?? ""
+  );
+};
+
+describe("GH-599 TC-01 review round-start receipt and verdict review_seat producer", () => {
+  test("round-start writes the receipt and verdict merges review_seat and renders the seat line", async () => {
+    const artifactPath = `${SEAT_FOLDER}/code-review/review-iter-1.yaml`;
+    const receiptPath = `${SEAT_FOLDER}/code-review/round-start-1.yaml`;
+    const h = seatProducerHarness({
+      files: {
+        [artifactPath]: "version: 1\niteration: 1\nstatus: FAIL\nsummary: an existing key\n",
+      },
+    });
+    const started = await run(h, ["round-start", "GH-999"], {
+      "--round": "1",
+      "--role": "reviewer",
+    });
+    expect(started.error).toBeUndefined();
+    const startData = started.data as Record<string, unknown>;
+    expect(startData.arm).toBe("review-round-start");
+    expect(startData.resolvedModel).toBe("b/secondary-model");
+    expect(startData.reviewSeat).toEqual(SEAT_RECORD);
+    const receiptText = h.files.get(receiptPath);
+    expect(receiptText).toBeDefined();
+    const parsedReceipt = receiptText === undefined ? undefined : port.parse(receiptText);
+    expect(parsedReceipt?.ok).toBe(true);
+    if (parsedReceipt === undefined || !parsedReceipt.ok) return;
+    const receiptValue = parsedReceipt.value as Record<string, unknown>;
+    expect(receiptValue.review_seat).toEqual(SEAT_RECORD);
+    expect(Object.keys(receiptValue.review_seat as Record<string, unknown>).sort()).toEqual([
+      "model",
+      "profile",
+      "provider",
+      "replacedSeat",
+      "role",
+      "seat",
+      "substituted",
+    ]);
+    const parsedSeat = parseReviewSeatRecord(receiptValue.review_seat);
+    expect(parsedSeat).toEqual(SEAT_RECORD);
+    if (parsedSeat === undefined) return;
+    expect(classifyReviewSeatRound(parsedSeat)).toEqual({
+      substituted: true,
+      independent: true,
+      nonIndependent: false,
+    });
+    expect(h.commits[0]?.files).toEqual([receiptPath]);
+    expect(h.events).toHaveLength(0);
+
+    const verdictResult = await run(h, ["verdict", "GH-999"], {
+      "--reader": "reviewer",
+      "--round": "1",
+      "--verdict": "pass",
+    });
+    expect(verdictResult.error).toBeUndefined();
+    const verdictData = verdictResult.data as Record<string, unknown>;
+    expect(verdictData.reviewSeat).toEqual(SEAT_RECORD);
+    const mergedText = h.files.get(artifactPath);
+    expect(mergedText).toBeDefined();
+    const parsedMerged = mergedText === undefined ? undefined : port.parse(mergedText);
+    expect(parsedMerged?.ok).toBe(true);
+    if (parsedMerged === undefined || !parsedMerged.ok) return;
+    expect(parsedMerged.value).toEqual({
+      version: 1,
+      iteration: 1,
+      status: "FAIL",
+      summary: "an existing key",
+      review_seat: SEAT_RECORD,
+    });
+    expect(h.commits).toHaveLength(2);
+    expect(h.commits[1]?.files).toEqual([`${SEAT_FOLDER}/events.jsonl`, artifactPath]);
+    const text = humanVerdictText(h, verdictData);
+    expect(text).toContain("role=reviewer");
+    expect(text).toContain("seat=reviewer");
+    expect(text).toContain("provider=b");
+    expect(text).toContain("model=secondary-model");
+    expect(text).toContain("profile=secondary");
+    expect(text).toContain("substituted=yes");
+    expect(text).toContain("replacedSeat=primary/reviewer/parked/parked-model");
+  });
+
+  test("a record without a receipt or review_seat block reads and renders unchanged without rewrite", async () => {
+    const artifactPath = `${SEAT_FOLDER}/code-review/review-iter-1.yaml`;
+    const original = "version: 1\niteration: 1\nstatus: PASS\n";
+    const h = seatProducerHarness({ files: { [artifactPath]: original } });
+    const verdictResult = await run(h, ["verdict", "GH-999"], {
+      "--reader": "reviewer",
+      "--round": "1",
+      "--verdict": "pass",
+    });
+    expect(verdictResult.error).toBeUndefined();
+    const data = verdictResult.data as Record<string, unknown>;
+    expect(data.reviewSeat).toBeUndefined();
+    expect(h.files.get(artifactPath)).toBe(original);
+    expect(h.commits.at(-1)?.files).toEqual([`${SEAT_FOLDER}/events.jsonl`]);
+    expect(humanVerdictText(h, data)).toBe(
+      "jaiship review verdict GH-999 round=1\nverdict pass  round_earned=yes\nclosed \nnext review finding list GH-999",
+    );
+  });
+});
+
+describe("GH-599 RFIND-11 written receipts and artifacts roll back on refusal", () => {
+  test("round-start restores a pre-existing receipt when the commit port refuses", async () => {
+    const receiptPath = `${SEAT_FOLDER}/code-review/round-start-1.yaml`;
+    const original = "review_seat: {seat: previous}\n";
+    const h = seatProducerHarness({ files: { [receiptPath]: original } });
+    Object.assign(h.runtime, {
+      commit: async () => ({ ok: false, code: "commit.staging-blocked", detail: "refused" }),
+    });
+    const result = await run(h, ["round-start", "GH-999"], {
+      "--round": "1",
+      "--role": "reviewer",
+    });
+    expect((result.error as Record<string, unknown> | undefined)?.code).toBe(
+      "commit.staging-blocked",
+    );
+    expect(h.files.get(receiptPath)).toBe(original);
+  });
+
+  test("round-start removes a newly written receipt when the commit port refuses", async () => {
+    const receiptPath = `${SEAT_FOLDER}/code-review/round-start-1.yaml`;
+    const h = seatProducerHarness();
+    Object.assign(h.runtime, {
+      commit: async () => ({ ok: false, code: "commit.staging-blocked", detail: "refused" }),
+    });
+    const result = await run(h, ["round-start", "GH-999"], {
+      "--round": "1",
+      "--role": "reviewer",
+    });
+    expect(result.error).toBeDefined();
+    expect(h.files.has(receiptPath)).toBe(false);
+  });
+
+  test("verdict restores the review artifact when the gated append refuses", async () => {
+    const artifactPath = `${SEAT_FOLDER}/code-review/review-iter-1.yaml`;
+    const receiptPath = `${SEAT_FOLDER}/code-review/round-start-1.yaml`;
+    const original = "version: 1\niteration: 1\nstatus: FAIL\nsummary: an existing key\n";
+    const receipt =
+      "review_seat:\n  seat: reviewer\n  role: reviewer\n  provider: b\n  model: secondary-model\n  profile: secondary\n  substituted: true\n";
+    const h = seatProducerHarness({
+      files: { [artifactPath]: original, [receiptPath]: receipt },
+    });
+    Object.assign(h.runtime, {
+      append: () => ({ ok: false, code: "state.append.refused", detail: "refused" }),
+    });
+    const result = await run(h, ["verdict", "GH-999"], {
+      "--reader": "reviewer",
+      "--round": "1",
+      "--verdict": "pass",
+    });
+    expect((result.error as Record<string, unknown> | undefined)?.code).toBe(
+      "state.append.refused",
+    );
+    expect(h.files.get(artifactPath)).toBe(original);
+  });
+
+  test("verdict removes a newly written review artifact when the commit port refuses", async () => {
+    const artifactPath = `${SEAT_FOLDER}/code-review/review-iter-1.yaml`;
+    const receiptPath = `${SEAT_FOLDER}/code-review/round-start-1.yaml`;
+    const receipt =
+      "review_seat:\n  seat: reviewer\n  role: reviewer\n  provider: b\n  model: secondary-model\n  profile: secondary\n  substituted: true\n";
+    const h = seatProducerHarness({ files: { [receiptPath]: receipt } });
+    Object.assign(h.runtime, {
+      commit: async () => ({ ok: false, code: "commit.staging-blocked", detail: "refused" }),
+    });
+    const result = await run(h, ["verdict", "GH-999"], {
+      "--reader": "reviewer",
+      "--round": "1",
+      "--verdict": "pass",
+    });
+    expect(result.error).toBeDefined();
+    expect(h.files.has(artifactPath)).toBe(false);
+  });
+});
+
+describe("GH-599 TC-11 legacy review records and closed vocabularies stay unchanged", () => {
+  test("a legacy review record without receipt or block parses and renders unchanged", async () => {
+    const artifactPath = `${SEAT_FOLDER}/code-review/review-iter-1.yaml`;
+    const original = "version: 1\niteration: 1\nstatus: FAIL\nsummary: legacy\n";
+    const h = seatProducerHarness({ files: { [artifactPath]: original } });
+    const result = await run(h, ["verdict", "GH-999"], {
+      "--reader": "reviewer",
+      "--round": "1",
+      "--verdict": "fail",
+    });
+    expect(result.error).toBeUndefined();
+    const data = result.data as Record<string, unknown>;
+    expect(data.reviewSeat).toBeUndefined();
+    expect(h.files.get(artifactPath)).toBe(original);
+    expect(humanVerdictText(h, data)).toBe(
+      "jaiship review verdict GH-999 round=1\nverdict fail  round_earned=yes\nclosed \nnext review finding list GH-999",
+    );
+  });
+
+  test("a review.verdict event without seat fields keeps its declared payload keys and identity", () => {
+    const built = buildReviewVerdict({
+      changeRef: "GH-999",
+      reader: "reviewer",
+      round: 1,
+      verdict: "fail",
+    });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(Object.keys(built.request.payload).sort()).toEqual(["iteration", "verdict"]);
+    expect(built.request.payload).not.toHaveProperty("review_seat");
+    const replay = buildReviewVerdict({
+      changeRef: "GH-999",
+      reader: "reviewer",
+      round: 1,
+      verdict: "fail",
+    });
+    expect(replay.ok && replay.request.eventKey).toBe(built.request.eventKey);
+  });
+
+  test("no capsule kind, writer or payload key is added and the receipt is not a capsule event", () => {
+    expect([...CAPSULE_EVENT_KINDS]).toEqual([
+      "capsule.opened",
+      "phase.transition",
+      "commit.landed",
+      "gate.outcome",
+      "review.verdict",
+      "closeout.step",
+      "capsule.promotion",
+      "capsule.retro-coverage",
+      "capsule.compaction-checkpoint",
+      "capsule.backfill-gap",
+      "capsule.closed",
+      "change.classified",
+      "contract.written",
+      "step.done",
+      "review.finding",
+      "gate.run",
+      "archive.created",
+    ]);
+    expect([...CAPSULE_WRITERS]).toEqual([
+      "phase",
+      "commit",
+      "verify",
+      "closeout",
+      "contract",
+      "step",
+      "review",
+      "archive",
+    ]);
+    expect(CAPSULE_PAYLOAD_FIELDS["review.verdict"]).toEqual({
+      required: ["iteration", "verdict"],
+      optional: ["artifact"],
+    });
+    expect(CAPSULE_EVENT_KINDS as readonly string[]).not.toContain("review.round-start");
+    expect(CAPSULE_EVENT_KINDS as readonly string[]).not.toContain("review.seat");
+  });
+
+  test("the earned-round rule and the second-seat rule keep their delivered behavior", () => {
+    const first = reviewRoundsAllowed({
+      reader: "reviewer",
+      round: 1,
+      findings: [],
+      largeChange: false,
+      changeRef: "GH-999",
+    });
+    expect(first.allowed).toBe(true);
+    const second = reviewRoundsAllowed({
+      reader: "reviewer",
+      round: 2,
+      findings: [],
+      largeChange: false,
+      changeRef: "GH-999",
+    });
+    expect(second.allowed).toBe(false);
+    const reviewer = readFileSync(join(process.cwd(), ".opencode/agents/reviewer.md"), "utf8");
+    expect(reviewer).toContain(
+      "A second seat joins round 1 only for a change whose flags include `security`",
+    );
+    const pm = readFileSync(join(process.cwd(), ".opencode/agents/pm.md"), "utf8");
+    expect(pm).toContain(
+      "Dispatch the second reviewer seat only when the change carries `security`, only in round 1",
+    );
   });
 });

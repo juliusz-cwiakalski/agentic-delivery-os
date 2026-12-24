@@ -64,6 +64,31 @@ export type VerifyRegistryRead =
     }
   | { readonly ok: false; readonly error: StateFailure };
 
+/** One substituted review round reported by verify change (GH-599 DEC-04). */
+export type VerifyReviewSubstitutionRead = {
+  readonly round: number;
+  readonly role: string;
+  readonly seat: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly profile: string;
+  readonly substituted: boolean;
+  readonly independent: boolean;
+  readonly nonIndependent: boolean;
+  readonly independentReview: "satisfied" | "unsatisfied";
+  readonly replacedSeat?: {
+    readonly profile: string;
+    readonly seat: string;
+    readonly provider: string;
+    readonly model: string;
+  };
+};
+
+/** The shared review-seat read result verify change consumes (GH-599). */
+export type VerifyReviewSeatsRead =
+  | { readonly ok: true; readonly rounds: readonly VerifyReviewSubstitutionRead[] }
+  | { readonly ok: false; readonly reason?: string };
+
 /** Everything the verify surface reads; all I/O and state access is injected. */
 export type VerifyCommandRuntime = {
   readonly readPmNotes: (changeRef: string) => VerifyPmNotesRead;
@@ -74,6 +99,8 @@ export type VerifyCommandRuntime = {
    * variant; absent keeps the delivered `full` fallback.
    */
   readonly readShape?: (changeRef: string) => WorkflowShape | undefined;
+  /** The shared review-seat reader; absent or unreadable reports no substitution. */
+  readonly readReviewSeats?: (changeRef: string) => VerifyReviewSeatsRead;
   /** The gates reads; absent means the `gates` subcommand is not composed. */
   readonly gates?: VerifyGatesCommandRuntime;
   /** The deploy reads; absent means the `deploy` subcommand is not composed. */
@@ -133,7 +160,15 @@ const changeHandler =
     if (!document.ok) return failure(document.kind, document.code, document.summary);
 
     const registry = runtime.readRegistry(changeRef);
-    const verdict = classifyVerifyChange({ changeRef, document, registry });
+    const reviewSeats = runtime.readReviewSeats?.(changeRef);
+    const reviewSubstitutions =
+      reviewSeats !== undefined && reviewSeats.ok ? reviewSeats.rounds : [];
+    const verdict = classifyVerifyChange({
+      changeRef,
+      document,
+      registry,
+      ...(reviewSubstitutions.length === 0 ? {} : { reviewSubstitutions }),
+    });
     if (!verdict.ok) return failure(verdict.kind, verdict.code, verdict.summary);
     return { ok: true, data: verdict.data };
   };
@@ -255,6 +290,53 @@ const renderQualityGatesHuman = (
   brand: { readonly binaryName: string },
 ): string => renderQualityGatesReportHuman(data, brand.binaryName);
 
+const qualityGatesDiagnosticLines = (diagnostics: unknown): string[] => {
+  if (typeof diagnostics !== "object" || diagnostics === null || Array.isArray(diagnostics)) {
+    return [];
+  }
+  const fields = diagnostics as Record<string, unknown>;
+  const lines: string[] = [];
+  if (typeof fields.failingStep === "string" && fields.failingStep.length > 0) {
+    lines.push(`failingStep=${fields.failingStep}`);
+  }
+  if (Array.isArray(fields.failingCases)) {
+    for (const entry of fields.failingCases) {
+      if (typeof entry !== "object" || entry === null || Array.isArray(entry)) continue;
+      const item = entry as Record<string, unknown>;
+      if (typeof item.step !== "string" || typeof item.test !== "string") continue;
+      const file = typeof item.file === "string" && item.file.length > 0 ? ` | ${item.file}` : "";
+      lines.push(`failingCase=${item.step} | ${item.test}${file}`);
+    }
+  }
+  if (typeof fields.omittedCases === "number" && fields.omittedCases > 0) {
+    lines.push(`omittedCases=${String(fields.omittedCases)}`);
+  }
+  if (typeof fields.omittedSteps === "number" && fields.omittedSteps > 0) {
+    lines.push(`omittedSteps=${String(fields.omittedSteps)}`);
+  }
+  if (typeof fields.truncatedFields === "number" && fields.truncatedFields > 0) {
+    lines.push(`truncatedFields=${String(fields.truncatedFields)}`);
+  }
+  if (typeof fields.parsing === "string" && fields.parsing.length > 0) {
+    lines.push(`parsing=${fields.parsing}`);
+  }
+  if (typeof fields.limitation === "string" && fields.limitation.length > 0) {
+    lines.push(`limitation=${fields.limitation}`);
+  }
+  if (Array.isArray(fields.evidence)) {
+    for (const entry of fields.evidence) {
+      if (typeof entry !== "object" || entry === null || Array.isArray(entry)) continue;
+      const item = entry as Record<string, unknown>;
+      if (typeof item.proofId !== "string" || typeof item.status !== "string") continue;
+      lines.push(`evidence=${item.proofId}=${item.status}`);
+    }
+  }
+  if (typeof fields.omittedEvidence === "number" && fields.omittedEvidence > 0) {
+    lines.push(`omittedEvidence=${String(fields.omittedEvidence)}`);
+  }
+  return lines;
+};
+
 const renderQualityGatesFailureHuman = (
   error: unknown,
   brand: { readonly binaryName: string },
@@ -297,6 +379,7 @@ const renderQualityGatesFailureHuman = (
     : [];
   const timedOut = facts.timedOut === true;
   const changeRef = typeof facts.changeRef === "string" ? facts.changeRef : undefined;
+  const diagnosticLines = qualityGatesDiagnosticLines(facts.diagnostics);
   const lines =
     changeRef !== undefined && gates.length > 0
       ? [
@@ -308,6 +391,7 @@ const renderQualityGatesFailureHuman = (
           ...(timedOut ? ["timedOut=true"] : []),
           ...qualityGatesStepLines(steps),
           ...qualityGatesGateLines(gates),
+          ...diagnosticLines,
         ]
       : [
           "target=gates",
@@ -317,6 +401,7 @@ const renderQualityGatesFailureHuman = (
           `elapsedMs=${String(facts.elapsedMs)}`,
           ...(timedOut ? ["timedOut=true"] : []),
           ...qualityGatesStepLines(steps),
+          ...diagnosticLines,
         ];
   return `${lines.join("\n")}\n`;
 };

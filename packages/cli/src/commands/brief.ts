@@ -52,6 +52,31 @@ export type BriefChangeHandoverSummary = {
   readonly deviations: readonly string[];
 };
 
+/** One substituted review round reported by brief change (GH-599 DEC-04). */
+export type BriefSubstitutedRound = {
+  readonly round: number;
+  readonly role: string;
+  readonly seat: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly profile: string;
+  readonly substituted: boolean;
+  readonly independent: boolean;
+  readonly nonIndependent: boolean;
+  readonly independentReview: "satisfied" | "unsatisfied";
+  readonly replacedSeat?: {
+    readonly profile: string;
+    readonly seat: string;
+    readonly provider: string;
+    readonly model: string;
+  };
+};
+
+/** The shared review-seat read result brief change consumes (GH-599). */
+export type BriefReviewSeatsRead =
+  | { readonly ok: true; readonly rounds: readonly BriefSubstitutedRound[] }
+  | { readonly ok: false; readonly reason?: string };
+
 /** Everything the `brief change` handler reads; all I/O is injected. */
 export type ChangeBriefRuntime = {
   readonly read: (changeRef: string) => BriefChangeContractRead;
@@ -71,6 +96,8 @@ export type ChangeBriefRuntime = {
   readonly readDefinitionOfDone?: (
     changeRef: string,
   ) => Promise<ChangeBriefDefinitionOfDone | undefined> | ChangeBriefDefinitionOfDone | undefined;
+  /** The shared review-seat reader; absent reports no substituted rounds (GH-599). */
+  readonly readReviewSeats?: (changeRef: string) => BriefReviewSeatsRead;
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -108,6 +135,8 @@ const changeHandler = async (
   const readTelemetry = runtime.readTelemetry?.(ref);
   const ownerAddOns = await runtime.ownerAddOns?.(ref);
   const definitionOfDone = await runtime.readDefinitionOfDone?.(ref);
+  const reviewSeats = runtime.readReviewSeats?.(ref);
+  const substitutedRounds = reviewSeats !== undefined && reviewSeats.ok ? reviewSeats.rounds : [];
   return {
     data: changeBriefProjection({
       document: read.document,
@@ -117,6 +146,7 @@ const changeHandler = async (
       ...(readTelemetry === undefined ? {} : { readTelemetry }),
       ...(ownerAddOns === undefined ? {} : { ownerAddOns }),
       ...(definitionOfDone === undefined ? {} : { definitionOfDone }),
+      ...(substitutedRounds.length === 0 ? {} : { substitutedRounds }),
     }),
   };
 };

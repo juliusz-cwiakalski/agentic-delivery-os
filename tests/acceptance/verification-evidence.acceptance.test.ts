@@ -193,7 +193,7 @@ const defaultPhases = (acceptanceFirst: boolean): readonly PhaseSpec[] => {
       title: "Deliver the probe",
       goal: "the probe lands",
       criteria: ["AC-01"],
-      paths: ["src/value.ts"],
+      paths: ["src/value.ts", PROBE_TEST_PATH],
       steps: [
         {
           id: "PH-01-S01",

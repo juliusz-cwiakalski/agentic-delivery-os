@@ -21,6 +21,7 @@ import {
   CAPSULE_MAX_INDEX_LINES,
   CAPSULE_PAYLOAD_FIELDS,
   CAPSULE_SCHEMA_ID,
+  CAPSULE_V4_SCHEMA_ID,
   CAPSULE_WRITERS,
 } from "../../packages/core/src/contracts/index";
 import { parseCapsuleEvents } from "../../packages/core/src/domain/capsule";
@@ -159,11 +160,14 @@ describe("TC-CAP-001 capsule location resolution", () => {
 
 describe("TC-CAP-002 capsule contract", () => {
   test("the schema id and the closed vocabularies are exactly declared", () => {
-    expect(CAPSULE_SCHEMA_ID).toBe("delivery.capsule.event.v4");
-    expect(CAPSULE_EVENT_KINDS.length).toBe(16);
-    expect(new Set(CAPSULE_EVENT_KINDS).size).toBe(16);
+    expect(CAPSULE_SCHEMA_ID).toBe("delivery.capsule.event.v5");
+    expect(CAPSULE_V4_SCHEMA_ID).toBe("delivery.capsule.event.v4");
+    expect(CAPSULE_EVENT_KINDS.length).toBe(17);
+    expect(new Set(CAPSULE_EVENT_KINDS).size).toBe(17);
     expect(CAPSULE_EVENT_KINDS).toContain("gate.run");
+    expect(CAPSULE_EVENT_KINDS).toContain("archive.created");
     expect([...CAPSULE_WRITERS].sort()).toEqual([
+      "archive",
       "closeout",
       "commit",
       "contract",
@@ -384,7 +388,7 @@ describe("GH-438 AC-02 gate.run capsule event (delivery.capsule.event.v4)", () =
     if (appended.ok) expect(appended.sequence).toBe(2);
     const file = `/changes/2026-11/${CAPSULE_FOLDER}/events.jsonl`;
     const text = memory.files.get(file) ?? "";
-    expect(text).toContain('"schemaId":"delivery.capsule.event.v4"');
+    expect(text).toContain('"schemaId":"delivery.capsule.event.v5"');
     const parsed = parseCapsuleEvents(text);
     expect(parsed.ok).toBe(true);
   });
@@ -433,6 +437,57 @@ describe("GH-438 AC-02 gate.run capsule event (delivery.capsule.event.v4)", () =
     const text = v3Events.map((event) => JSON.stringify(event)).join("\n") + "\n";
     const parsed = parseCapsuleEvents(text);
     expect(parsed.ok).toBe(true);
+  });
+
+  test("GH-546 archive.created appends under the archive writer with outcome required, optional details and prior envelopes readable", () => {
+    expect(CAPSULE_PAYLOAD_FIELDS["archive.created"].required).toEqual(["outcome"]);
+    expect([...CAPSULE_PAYLOAD_FIELDS["archive.created"].optional].sort()).toEqual([
+      "commitCount",
+      "findingClass",
+      "layer",
+      "path",
+      "reason",
+      "tagName",
+      "targetSha",
+    ]);
+    const memory = makeMemoryFs({
+      directories: ["/changes", "/changes/2026-11", `/changes/2026-11/${CAPSULE_FOLDER}`],
+    });
+    const runtime = makeMemoryRuntime(memory, "/changes");
+    const appended = runtime.append({
+      changeRef: CAPSULE_REF,
+      workspaceChangesDirectory: "/changes",
+      writer: "archive",
+      kind: "archive.created",
+      eventKey: "archive-created-1",
+      payload: {
+        outcome: "created",
+        tagName: "archive/2026-11-18/GH-293",
+        targetSha: "a".repeat(40),
+      },
+      runId: "run-0001",
+    });
+    expect(appended.ok).toBe(true);
+    if (appended.ok) expect(appended.sequence).toBe(2);
+    const text = memory.files.get(`/changes/2026-11/${CAPSULE_FOLDER}/events.jsonl`) ?? "";
+    const parsed = parseCapsuleEvents(text);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.events[1]?.schemaId).toBe(CAPSULE_SCHEMA_ID);
+      expect(parsed.events[1]?.writer).toBe("archive");
+      expect(parsed.events[1]?.kind).toBe("archive.created");
+    }
+    const refused = runtime.append({
+      changeRef: CAPSULE_REF,
+      workspaceChangesDirectory: "/changes",
+      writer: "archive",
+      kind: "archive.created",
+      eventKey: "archive-created-bad",
+      payload: { outcome: "created", unexpected: "undeclared" },
+      runId: "run-0001",
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.code).toBe("capsule.invalid-vocabulary");
   });
 });
 

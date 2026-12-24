@@ -1,9 +1,10 @@
 /**
  * The GitLab adapter's `AdapterContract` (GH-337 DM-1, DM-10).
  *
- * Five supported operations — the two delivered reads plus the three code-host
+ * Six supported operations — the two delivered reads plus the three code-host
  * writes this change completes (`write-delivery-request`,
- * `resolve-delivery-thread`, `merge-delivery-request`) — and five declared gaps.
+ * `resolve-delivery-thread`, `merge-delivery-request`) and the GH-546 archive
+ * tag write (`archive-tag`) — and five declared gaps.
  * No envelope carriers, no implied parity: an operation is supported only when
  * the client carries its member.
  *
@@ -47,6 +48,7 @@ export const GITLAB_ADAPTER_CONTRACT: AdapterContract = {
       "read-pipeline-run",
       "resolve-delivery-thread",
       "merge-delivery-request",
+      "archive-tag",
     ],
     declaredGaps: [
       { operation: "read-work-item", reason: "plan-restriction" },

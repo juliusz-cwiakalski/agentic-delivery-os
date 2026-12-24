@@ -36,6 +36,7 @@ export const TS_JOBS = [
   "ts-forbidden-literals",
   "ts-namespace-tree",
   "ts-retired-checks",
+  "ts-wall-clock-budgets",
 ];
 
 export const SCAN_JOB_ID = "ts-forbidden-literals";

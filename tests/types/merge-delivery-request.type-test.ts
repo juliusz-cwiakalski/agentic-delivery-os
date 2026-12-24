@@ -73,6 +73,8 @@ export const operationLabel = (operation: AdapterOperation): string => {
       return "merge-delivery-request";
     case "close-milestone":
       return "close-milestone";
+    case "archive-tag":
+      return "archive-tag";
     default: {
       const unhandled: never = operation;
       return unhandled;

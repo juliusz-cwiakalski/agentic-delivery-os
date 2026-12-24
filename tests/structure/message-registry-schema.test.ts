@@ -53,10 +53,18 @@ describe("TC-05 registry schema", () => {
     expect(lintMessageTemplates(MESSAGE_TEMPLATES)).toEqual([]);
   });
 
-  test("every limit is positive and inside the global caps", () => {
+  test("every limit is positive and inside the per-channel global caps", () => {
     for (const template of MESSAGE_TEMPLATES) {
-      expect(template.limits.subjectMax).toBeLessThanOrEqual(MESSAGE_GLOBAL_LIMITS.subjectMax);
-      expect(template.limits.lineMax).toBeLessThanOrEqual(MESSAGE_GLOBAL_LIMITS.lineMax);
+      const subjectCap =
+        template.channel === "tag"
+          ? MESSAGE_GLOBAL_LIMITS.tagSubjectMax
+          : MESSAGE_GLOBAL_LIMITS.subjectMax;
+      const lineCapMax =
+        template.channel === "tag"
+          ? MESSAGE_GLOBAL_LIMITS.tagLineMax
+          : MESSAGE_GLOBAL_LIMITS.lineMax;
+      expect(template.limits.subjectMax).toBeLessThanOrEqual(subjectCap);
+      expect(template.limits.lineMax).toBeLessThanOrEqual(lineCapMax);
       const lineCap =
         template.channel === "squash"
           ? MESSAGE_GLOBAL_LIMITS.squashBodyMaxLines
@@ -68,5 +76,41 @@ describe("TC-05 registry schema", () => {
       expect(template.limits.bodyMaxLines).toBeLessThanOrEqual(lineCap);
       expect(template.limits.bodyMaxChars).toBeLessThanOrEqual(charCap);
     }
+  });
+
+  test("GH-546 the tag channel declares tagSubjectMax and tagLineMax 120 and archive.tag.v1 uses them while commit/pr/squash stay at 72", () => {
+    expect(MESSAGE_GLOBAL_LIMITS.subjectMax).toBe(72);
+    expect(MESSAGE_GLOBAL_LIMITS.lineMax).toBe(72);
+    expect(MESSAGE_GLOBAL_LIMITS.tagSubjectMax).toBe(120);
+    expect(MESSAGE_GLOBAL_LIMITS.tagLineMax).toBe(120);
+    expect(MESSAGE_TRAILER_KEYS).toHaveLength(32);
+    for (const key of [
+      "Change-Ref",
+      "Title",
+      "Branch",
+      "Branch-Head",
+      "Base",
+      "Squash",
+      "Request",
+      "Merged-At",
+      "Change-Folder",
+      "Steps",
+      "Commits",
+    ]) {
+      expect(MESSAGE_TRAILER_KEYS).toContain(key as never);
+    }
+    const tagTemplate = MESSAGE_TEMPLATES.find((template) => template.id === "archive.tag.v1");
+    expect(tagTemplate?.operation).toBe("archive.tag");
+    expect(tagTemplate?.channel).toBe("tag");
+    expect(tagTemplate?.limits.subjectMax).toBe(120);
+    expect(tagTemplate?.limits.lineMax).toBe(120);
+    for (const template of MESSAGE_TEMPLATES) {
+      if (template.channel === "tag") continue;
+      expect(template.limits.subjectMax, template.id).toBeLessThanOrEqual(72);
+      expect(template.limits.lineMax, template.id).toBeLessThanOrEqual(72);
+    }
+    expect(MESSAGE_OPERATION_KINDS).toContain("archive.tag");
+    expect(MESSAGE_OPERATION_CHANNELS["archive.tag"]).toEqual(["tag"]);
+    expect(lintMessageTemplates(MESSAGE_TEMPLATES)).toEqual([]);
   });
 });

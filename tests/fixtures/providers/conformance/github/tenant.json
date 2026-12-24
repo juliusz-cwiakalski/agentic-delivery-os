@@ -244,6 +244,32 @@
         "title": "Jaiship-native delivery",
         "state": "closed"
       }
+    },
+    {
+      "method": "GET",
+      "url": "https://github.example.com/repos/owner-placeholder/project-placeholder/git/ref/tags/archive/2026-11-18/GH-188",
+      "status": 200,
+      "body": {
+        "ref": "refs/tags/archive/2026-11-18/GH-188",
+        "object": {
+          "sha": "4444444444444444444444444444444444444444",
+          "type": "tag"
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://github.example.com/repos/owner-placeholder/project-placeholder/git/tags/4444444444444444444444444444444444444444",
+      "status": 200,
+      "body": {
+        "sha": "4444444444444444444444444444444444444444",
+        "tag": "archive/2026-11-18/GH-188",
+        "message": "Conformance archive tag",
+        "object": {
+          "sha": "1111111111111111111111111111111111111111",
+          "type": "commit"
+        }
+      }
     }
   ],
   "expected": {
@@ -292,7 +318,8 @@
       ],
       "headSha": "1111111111111111111111111111111111111111",
       "sourceHeadSha": "1111111111111111111111111111111111111111",
-      "mergeableState": "unknown"
+      "mergeableState": "unknown",
+      "title": "Approved pull request"
     },
     "change-lifecycle.read-pipeline-run": [
       {
@@ -423,6 +450,13 @@
     },
     "change-lifecycle.close-milestone": {
       "closed": true
+    },
+    "change-lifecycle.archive-tag": {
+      "outcome": "already-present",
+      "tagName": "archive/2026-11-18/GH-188",
+      "targetSha": "1111111111111111111111111111111111111111",
+      "tagObjectSha": "4444444444444444444444444444444444444444",
+      "message": "Conformance archive tag"
     },
     "change-lifecycle.comment": {
       "commentId": "9001"

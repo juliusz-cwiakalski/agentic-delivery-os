@@ -54,6 +54,8 @@ export const CAPSULE_CONFORMANCE_REGISTRY: readonly CapsuleConformanceEntry[] = 
   // GH-438 appends the v4 obligation run and mutation audit kind under the
   // verify writer; `gate.outcome` remains readable beside it (DEC-03).
   { kind: "gate.run", writer: "verify", producer: "obligation run and mutate commands" },
+  // GH-546 appends the v5 archive.created kind under the archive writer.
+  { kind: "archive.created", writer: "archive", producer: "archive merge step" },
 ];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

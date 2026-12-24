@@ -15,6 +15,31 @@ const run = (options: Parameters<typeof resolveConfig>[0] = {}) =>
     ...options,
   });
 
+describe("GH-546 archive restrictions", () => {
+  test("archive.enabled and archive.sign accept booleans only and reject wrong types fail closed", () => {
+    for (const values of [
+      { archive: { enabled: "false" } },
+      { archive: { sign: "true" } },
+      { archive: { enabled: 0 } },
+      { archive: { sign: [false] } },
+    ]) {
+      const result = resolveConfig({
+        sources: [fileFacts("repository-local", values as Record<string, never>, 5)],
+      });
+      expect(result.ok, JSON.stringify(values)).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("config.value.invalid");
+        expect(result.error.layer).toBe("repository-local");
+      }
+    }
+    const accepted = resolveConfig({
+      sources: [fileFacts("repository-local", { archive: { enabled: false, sign: true } }, 6)],
+    });
+    expect(accepted.ok).toBe(true);
+    if (accepted.ok) expect(accepted.value.values.archive).toEqual({ enabled: false, sign: true });
+  });
+});
+
 describe("TC-CONFIG-012/013/016 typed conversion, restrictions and warnings", () => {
   test("unmapped prefixed keys fail; exact exclusions do not blanket-ignore names", () => {
     const env = { ...base, FIXTURE_UNKNOWN: "secret", FIXTURE_CONFIG: "selector" };

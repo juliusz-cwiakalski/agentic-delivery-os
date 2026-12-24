@@ -14,6 +14,10 @@
   "waiverRefs": [],
   "postLanding": [
     {
+      "id": "archive-tag",
+      "status": "ok"
+    },
+    {
       "id": "branch-deletion",
       "status": "ok"
     },
@@ -22,6 +26,12 @@
       "status": "ok"
     }
   ],
+  "archive": {
+    "outcome": "created",
+    "tagName": "archive/2026-11-06/GH-301",
+    "targetSha": "9f21c0e1a2b3c4d5e6f708192a3b4c5d6e7f8091",
+    "commitCount": 3
+  },
   "gates": [
     {
       "id": "ci-green",

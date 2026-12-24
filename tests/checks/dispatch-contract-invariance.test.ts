@@ -31,11 +31,11 @@ import {
   DISPATCH_SEAT_BINDING_RECORD_KIND,
   DISPATCH_STOP_CAUSES,
   DISPATCH_STOP_PARK_REASONS,
-  ECONOMICS_RESTART_REASONS,
   dispatchLanePushCauseEvidenceRef,
   dispatchLanePushEvidenceRef,
   dispatchLaneWorktreeRecordKey,
   dispatchPushEvidenceRef,
+  ECONOMICS_RESTART_REASONS,
   ERROR_TABLE,
 } from "../../packages/core/src/contracts/index";
 import {
@@ -175,6 +175,7 @@ describe("TC-CONTRACT-001 the closed dispatch surface is unchanged", () => {
     if (!resolved.ok) return;
     const branches = Object.keys(resolved.value.values).sort();
     expect(branches).toEqual([
+      "archive",
       "commit",
       "compaction",
       "coordinator",

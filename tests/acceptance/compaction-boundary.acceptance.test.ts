@@ -601,6 +601,33 @@ describe("AC-05/AC-01 compaction configuration branch defaults", () => {
     expect(Object.keys(asRecord(asRecord(settings.value).models))).toHaveLength(0);
   });
 
+  test("GH-546 archive resolves before compaction and resources stays last", () => {
+    const keys = Object.keys(PRODUCTION_CATALOG);
+    expect(keys).toContain("archive");
+    expect(keys.indexOf("archive")).toBeLessThan(keys.indexOf("compaction"));
+    expect(keys.indexOf("compaction")).toBeLessThan(keys.indexOf("resources"));
+    expect(keys.at(-1)).toBe("resources");
+
+    const resolved = resolveConfig();
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.value.values.archive).toEqual({ enabled: true, sign: false });
+    expect(resolved.value.origins["archive.enabled"]?.layer).toBe("defaults");
+    expect(resolved.value.origins["archive.sign"]?.layer).toBe("defaults");
+
+    const disabled = resolveConfig({
+      sources: [fileFacts("repository-committed", { archive: { enabled: false } }, 4)],
+    });
+    expect(disabled.ok).toBe(true);
+    if (disabled.ok) {
+      expect(disabled.value.values.archive).toEqual({ enabled: false, sign: false });
+      expect(disabled.value.origins["archive.enabled"]).toMatchObject({
+        layer: "repository-committed",
+        line: 4,
+      });
+    }
+  });
+
   test("resolveConfig refuses wrong types by code with no key name and accepts numeric limits", () => {
     const wrongTypes: readonly Record<string, ConfigValue>[] = [
       { compaction: { enabled: "yes" } },

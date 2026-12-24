@@ -5,8 +5,11 @@
  * errors unchanged.
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { MessageContext, MessageTemplate } from "../../packages/core/src/contracts/index";
 import {
+  composeMessage,
   lintMessageTemplates,
   MESSAGE_TEMPLATES,
   shippedTemplate,
@@ -157,5 +160,127 @@ describe("TC-07 registry lint rules", () => {
     expect(codes(failures)).toContain("message.template.trailer.unknown");
     expect(codes(failures)).toContain("message.template.limit.exceeded");
     expect(failures.some((failure) => failure.templateId === "step.done.v1")).toBe(true);
+  });
+});
+
+describe("GH-546 TC-03 tag channel lint and validation", () => {
+  const archiveContext = JSON.parse(
+    readFileSync(join(process.cwd(), "tests/fixtures/message/contexts/archive.tag.json"), "utf8"),
+  ) as MessageContext;
+  const tagTemplate = shippedTemplate("archive.tag", "tag") as MessageTemplate;
+  const rendered = composeMessage({ context: archiveContext, channel: "tag" });
+  const renderedSuccess = rendered.ok ? rendered : undefined;
+
+  const validateTag = (overrides: {
+    readonly subject?: string;
+    readonly body?: string;
+    readonly trailerLines?: readonly string[];
+    readonly message?: string;
+  }) => {
+    const subject = overrides.subject ?? renderedSuccess?.subject ?? "archive/2026-12-14/GH-521";
+    const body = overrides.body ?? renderedSuccess?.body ?? "Archive of GH-521";
+    const trailerLines = overrides.trailerLines ?? renderedSuccess?.trailerLines ?? [];
+    const message =
+      overrides.message ?? renderedSuccess?.message ?? `${body}\n\n${trailerLines.join("\n")}`;
+    return validateRenderedMessage({
+      context: archiveContext,
+      template: tagTemplate,
+      subject,
+      body,
+      trailerLines,
+      message,
+    });
+  };
+
+  test("GH-546 the tag channel lint and validator accept archive.tag.v1 under tagSubjectMax/tagLineMax 120 and the archive/<YYYY-MM-DD>/<ref>(-N)? subject with all declared Change-Ref, Title, Branch, Branch-Head, Base, Squash, Request, Merged-At, Change-Folder, Steps and Commits fields including at least three Steps lines, a 101-120 character tag line and wrapped continuation lines within 120, while refusing malformed tag names, a missing Change-Ref, unknown or empty trailer fields, a tag subject over 120 or a tag line over 120 and keeping commit/pr/squash limits capped at 72", () => {
+    expect(renderedSuccess).toBeDefined();
+    if (renderedSuccess === undefined) return;
+    expect(lintMessageTemplates(MESSAGE_TEMPLATES)).toEqual([]);
+    expect(tagTemplate.id).toBe("archive.tag.v1");
+    expect(tagTemplate.limits.subjectMax).toBe(120);
+    expect(tagTemplate.limits.lineMax).toBe(120);
+
+    // commit/pr/squash stay capped at 72 while archive.tag.v1 lints clean.
+    for (const id of ["step.done.v1", "pr.create.v1", "landing.squash.v1"]) {
+      const over = MESSAGE_TEMPLATES.map((entry) =>
+        entry.id === id
+          ? { ...entry, limits: { ...entry.limits, subjectMax: 73, lineMax: 73 } }
+          : entry,
+      );
+      const failures = lintMessageTemplates(over);
+      expect(codes(failures), id).toContain("message.template.limit.exceeded");
+      expect(failures.some((failure) => failure.templateId === id)).toBe(true);
+    }
+
+    // The rendered fixture message is valid on the tag channel.
+    expect(validateTag({})).toEqual([]);
+    expect(renderedSuccess.trailerLines.filter((line) => line.startsWith("Steps: "))).toHaveLength(
+      3,
+    );
+    const longLine = renderedSuccess.trailerLines.find(
+      (line) => line.length > 100 && line.length <= 120,
+    );
+    expect(longLine).toBeDefined();
+    expect(renderedSuccess.trailerLines.some((line) => line.startsWith("  "))).toBe(true);
+
+    // A 101-120 character tag line is accepted on the tag channel while the
+    // commit channel still refuses it at trailerLineMax 100.
+    expect(validateTag({})).toEqual([]);
+    const commitFailures = validateRenderedMessage({
+      context,
+      template,
+      subject: "feat(cli): add the trailer vocabulary",
+      body: "Add the trailer vocabulary",
+      trailerLines: ["Refs: GH-521", `Generated-by: ${"x".repeat(100)}`],
+      message: "feat(cli): add the trailer vocabulary\n\nAdd the trailer vocabulary",
+    });
+    expect(codes(commitFailures)).toContain("message.line.too-long");
+
+    // Malformed tag names are refused by the tag header grammar.
+    for (const malformed of [
+      "GH-521",
+      "archive/not-a-date/GH-521",
+      "archive/2026-12-14/GH-521/extra",
+      "archive/2026-12-14",
+    ]) {
+      const failures = validateTag({ subject: malformed });
+      expect(codes(failures), malformed).toContain("message.header.invalid");
+      expect(failures.every((failure) => failure.templateId === "archive.tag.v1")).toBe(true);
+    }
+
+    // Missing Change-Ref, unknown field, empty field and over-cap lines refuse.
+    const withoutChangeRef = renderedSuccess.trailerLines.filter(
+      (line) => !line.startsWith("Change-Ref:"),
+    );
+    expect(codes(validateTag({ trailerLines: withoutChangeRef }))).toContain(
+      "message.refs.missing",
+    );
+    expect(
+      codes(validateTag({ trailerLines: [...renderedSuccess.trailerLines, "Extra: value"] })),
+    ).toContain("message.template.trailer.unknown");
+    expect(
+      codes(
+        validateTag({
+          trailerLines: renderedSuccess.trailerLines.map((line) =>
+            line.startsWith("Title:") ? "Title:" : line,
+          ),
+        }),
+      ),
+    ).toContain("message.trailer.empty");
+
+    const overSubject = `archive/2026-12-14/GH-${"1".repeat(110)}`;
+    expect(overSubject.length).toBeGreaterThan(120);
+    expect(codes(validateTag({ subject: overSubject }))).toContain("message.subject.too-long");
+
+    const overField = validateTag({
+      trailerLines: [...renderedSuccess.trailerLines, `Title: ${"word ".repeat(30)}`.trimEnd()],
+    });
+    expect(codes(overField)).toContain("message.line.too-long");
+    const overBody = validateTag({ body: "x".repeat(121) });
+    expect(codes(overBody)).toContain("message.line.too-long");
+    const overContinuation = validateTag({
+      trailerLines: [...renderedSuccess.trailerLines, `  ${"y".repeat(119)}`],
+    });
+    expect(codes(overContinuation)).toContain("message.line.too-long");
   });
 });

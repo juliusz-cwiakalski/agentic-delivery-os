@@ -27,6 +27,7 @@ export const JIRA_ADAPTER_CONTRACT: AdapterContract = {
       { operation: "resolve-delivery-thread", reason: "provider-unsupported" },
       { operation: "merge-delivery-request", reason: "provider-unsupported" },
       { operation: "close-milestone", reason: "provider-unsupported" },
+      { operation: "archive-tag", reason: "provider-unsupported" },
     ],
     writableCarriers: [],
     readableCarriers: [],

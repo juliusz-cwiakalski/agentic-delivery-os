@@ -240,7 +240,9 @@ export {
   readProviderSimulateFixture,
 } from "./provider-simulate-fixture.js";
 export {
+  type BranchCommitPatch,
   createSecretScanner,
+  scanBranchCommitPatches,
   SECRET_CONTENT_PATTERNS,
   SECRET_FILENAME_PATTERNS,
   type SecretScannerOptions,

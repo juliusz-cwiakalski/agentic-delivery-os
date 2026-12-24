@@ -105,6 +105,13 @@ describe("TC-EVT-064 mount negative controls", () => {
     expect(PROMPT_REQUIRED_COMMANDS).toContain("evidence");
   });
 
+  test("the coverage inventory names the archive family after doctor", () => {
+    expect(coverageCommands.at(-2)).toBe("doctor");
+    expect(coverageCommands.at(-1)).toBe("archive");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("archive");
+    expect(allHelpEntries().some((entry) => entry.path.join(" ") === "archive")).toBe(true);
+  });
+
   test("the delivered inline list fails the coverage equality naming events", () => {
     const missing = coverageCommands.filter(
       (command) => !(DELIVERED_INLINE_NAMES as readonly string[]).includes(command),

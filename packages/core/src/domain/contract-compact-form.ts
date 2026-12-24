@@ -7,6 +7,7 @@
  * clean control in the paired suite.
  */
 import {
+  CONTRACT_COMMAND_TIMEOUT_MS_MAX,
   CONTRACT_DEFAULT_ACCESS,
   CONTRACT_DEFAULT_EDIT,
   type ContractCommandDefinition,
@@ -131,7 +132,13 @@ export const gateNameOf = (
 const commandName = (sequence: number): string => `cmd-${String(sequence).padStart(2, "0")}`;
 
 const specKey = (spec: ContractCommandSpec): string =>
-  JSON.stringify([spec.argv, spec.cwd, spec.expect?.exit ?? null, spec.origin]);
+  JSON.stringify([
+    spec.argv,
+    spec.cwd,
+    spec.expect?.exit ?? null,
+    spec.origin,
+    spec.timeoutMs ?? null,
+  ]);
 
 /** The vector identity without the expectation, so a disagreeing duplicate is visible. */
 const vectorKey = (spec: ContractCommandSpec): string =>
@@ -139,12 +146,17 @@ const vectorKey = (spec: ContractCommandSpec): string =>
 
 const exitOf = (spec: ContractCommandSpec): number | null => spec.expect?.exit ?? null;
 
+const timeoutOf = (spec: ContractCommandSpec): number | null => spec.timeoutMs ?? null;
+
 /** Rule 3's definition registry: existing definitions plus the names already in use. */
 const createCommandRegistry = (existing: readonly ContractCommandDefinition[] = []) => {
   const definitions: ContractCommandDefinition[] = [];
   const byKey = new Map<string, string>();
   const byName = new Map<string, string>();
-  const byVector = new Map<string, { readonly exit: number | null; readonly name: string }>();
+  const byVector = new Map<
+    string,
+    { readonly exit: number | null; readonly timeoutMs: number | null; readonly name: string }
+  >();
   const failures: ContractFailure[] = [];
   let sequence = 1;
   for (const definition of existing) {
@@ -153,6 +165,7 @@ const createCommandRegistry = (existing: readonly ContractCommandDefinition[] = 
     byName.set(definition.name, specKey(definition.spec));
     byVector.set(vectorKey(definition.spec), {
       exit: exitOf(definition.spec),
+      timeoutMs: timeoutOf(definition.spec),
       name: definition.name,
     });
   }
@@ -166,11 +179,22 @@ const createCommandRegistry = (existing: readonly ContractCommandDefinition[] = 
     const vector = vectorKey(spec);
     const known = byVector.get(vector);
     if (known !== undefined) {
-      if (known.exit !== exitOf(spec)) {
+      const exitChanged = known.exit !== exitOf(spec);
+      const timeoutChanged = known.timeoutMs !== timeoutOf(spec);
+      if (exitChanged || timeoutChanged) {
+        const parts: string[] = [];
+        if (exitChanged) {
+          parts.push(`exits ${String(known.exit)} and ${String(exitOf(spec))}`);
+        }
+        if (timeoutChanged) {
+          parts.push(
+            `timeoutMs ${String(known.timeoutMs ?? "default")} and ${String(timeoutOf(spec) ?? "default")}`,
+          );
+        }
         failures.push(
           invalid(
             "work.commands",
-            `the command ${spec.argv.join(" ")} is declared inline twice with exits ${String(known.exit)} and ${String(exitOf(spec))}`,
+            `the command ${spec.argv.join(" ")} is declared inline twice with ${parts.join(" and ")}; timeoutMs must be a single positive integer in 1..${String(CONTRACT_COMMAND_TIMEOUT_MS_MAX)}`,
           ),
         );
       }
@@ -188,7 +212,7 @@ const createCommandRegistry = (existing: readonly ContractCommandDefinition[] = 
     definitions.push({ name, spec });
     byKey.set(key, name);
     byName.set(name, key);
-    byVector.set(vector, { exit: exitOf(spec), name });
+    byVector.set(vector, { exit: exitOf(spec), timeoutMs: timeoutOf(spec), name });
     return name;
   };
 

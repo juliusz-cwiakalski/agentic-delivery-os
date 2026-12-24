@@ -110,8 +110,8 @@ const statusBlock = (status: number, body: unknown): string =>
   `HTTP/2.0 ${status} OK\ncontent-type: application/json\n\n${JSON.stringify(body)}\n`;
 
 describe("TC-CLI-001 the transport matrix covers every closed operation", () => {
-  test("ten of ten operations declare gh preferred and api fallback, with no extras", () => {
-    expect(Object.keys(GITHUB_TRANSPORT_MATRIX)).toHaveLength(10);
+  test("eleven of eleven operations declare gh preferred and api fallback, with no extras", () => {
+    expect(Object.keys(GITHUB_TRANSPORT_MATRIX)).toHaveLength(11);
     expect(Object.keys(GITHUB_TRANSPORT_MATRIX).sort()).toEqual([...ADAPTER_OPERATIONS].sort());
     for (const operation of ADAPTER_OPERATIONS) {
       expect(GITHUB_TRANSPORT_MATRIX[operation]).toEqual({ preferred: "gh", fallback: "api" });
@@ -978,5 +978,113 @@ describe("TC-CLI-015 the constructed child environment is absolute and leaves th
     } finally {
       scratch.dispose();
     }
+  }, 30_000);
+});
+
+describe("GH-672 closed-pull discovery stays within the CLI response cap", () => {
+  const closedPullBody =
+    "Realistic landed pull request body content for the GitHub CLI response cap scenario. ".repeat(
+      300,
+    );
+  const realisticClosedPull = (number: number): Record<string, unknown> => ({
+    number,
+    state: "closed",
+    merged_at: "2026-12-23T10:00:00.000Z",
+    merged: true,
+    title: `feat(GH-${String(500 + number)}): realistic closed pull request ${String(number)}`,
+    body: closedPullBody,
+    html_url: `https://github.com/o/r/pull/${String(number)}`,
+    head: {
+      ref: `feat/GH-${String(500 + number)}/landed-change`,
+      label: "o:landed-change",
+      sha: "1".repeat(40),
+    },
+    base: { ref: "main-tools", label: "o:main-tools", sha: "2".repeat(40) },
+    merge_commit_sha: "3".repeat(40),
+    commits: 2,
+    changed_files: 3,
+  });
+  const realisticPage = (count: number): readonly Record<string, unknown>[] =>
+    Array.from({ length: count }, (_, index) => realisticClosedPull(index + 1));
+  const discoveryInstance = {
+    instanceName: "github",
+    systemKind: "vcs" as const,
+    baseUrl: "https://api.github.example.com",
+    authMethod: { mechanism: "anonymous" as const },
+  };
+  const discoveryCredentials = createEnvironmentCredentialPort({
+    environment: {},
+    brand: fixtureBrand,
+  });
+
+  test("a realistic 25-item page fits under 1 MiB and normalizes 25 items while a 100-item page exceeds it", async () => {
+    expect(GITHUB_CLI_MAX_OUTPUT_BYTES).toBe(1024 * 1024);
+    expect(GITHUB_CLI_MAX_OUTPUT_BYTES).toBe(1_048_576);
+    const fitsStdout = statusBlock(200, realisticPage(25));
+    const overStdout = statusBlock(200, realisticPage(100));
+    expect(Buffer.byteLength(fitsStdout, "utf8")).toBeLessThan(GITHUB_CLI_MAX_OUTPUT_BYTES);
+    expect(Buffer.byteLength(overStdout, "utf8")).toBeGreaterThan(GITHUB_CLI_MAX_OUTPUT_BYTES);
+
+    const { runner, spawns } = recordingRunner((call) => {
+      const apiIndex = call.args.indexOf("api");
+      const apiPath = apiIndex >= 0 ? (call.args[apiIndex + 1] ?? "") : "";
+      expect(apiPath).toContain("per_page=25&page=1");
+      return { stdout: fitsStdout, stderr: "", status: 0, timedOut: false };
+    });
+    const client = createGitHubClient({
+      instance: discoveryInstance,
+      credentials: discoveryCredentials,
+      repository: { owner: "o", name: "r" },
+      transport: createGithubCliTransport({
+        runner,
+        environment: environment(),
+        hostname: HOSTNAME,
+      }),
+    });
+    const result = await client.listLandedRequestsSince({
+      since: "2026-12-23T00:00:00.000Z",
+      page: 1,
+      perPage: 100,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.items).toHaveLength(25);
+    expect(result.value.page).toBe(1);
+    expect(result.value.nextPage).toBe(2);
+    expect(result.value.truncated).toBe(false);
+    expect(spawns).toHaveLength(1);
+    expect(spawns[0]?.options.maxBuffer).toBe(GITHUB_CLI_MAX_OUTPUT_BYTES);
+  }, 30_000);
+
+  test("an oversized 100-item page is refused as provider.payload.invalid with no partial parse", async () => {
+    const overStdout = statusBlock(200, realisticPage(100));
+    expect(Buffer.byteLength(overStdout, "utf8")).toBeGreaterThan(GITHUB_CLI_MAX_OUTPUT_BYTES);
+    const { runner, spawns } = recordingRunner(() => ({
+      stdout: overStdout,
+      stderr: "",
+      status: 0,
+      timedOut: false,
+    }));
+    const client = createGitHubClient({
+      instance: discoveryInstance,
+      credentials: discoveryCredentials,
+      repository: { owner: "o", name: "r" },
+      transport: createGithubCliTransport({
+        runner,
+        environment: environment(),
+        hostname: HOSTNAME,
+      }),
+    });
+    const result = await client.listLandedRequestsSince({
+      since: "2026-12-23T00:00:00.000Z",
+      page: 1,
+      perPage: 100,
+    });
+    expect(spawns).toHaveLength(1);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe("provider.payload.invalid");
+    expect(Object.hasOwn(result, "value")).toBe(false);
+    expect(Object.hasOwn(result, "httpStatus")).toBe(false);
   }, 30_000);
 });

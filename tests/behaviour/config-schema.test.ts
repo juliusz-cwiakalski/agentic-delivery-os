@@ -15,6 +15,7 @@ import {
   generateConfigSchema,
   LANE_BRANCH,
   PRODUCTION_CATALOG,
+  PRODUCTION_DEFAULTS,
   PRODUCTION_SCHEMA,
   resolveCompactionSettings,
   resolveConfig,
@@ -55,6 +56,8 @@ describe("TC-CONFIG-008/009/011 canonical schema, partial and final", () => {
       "daemon",
       "coordinator",
       "poll",
+      // GH-546: archive tag behavior before the compaction boundary branch.
+      "archive",
       "compaction",
       "resources",
     ]);
@@ -584,6 +587,59 @@ describe("TC-MERGE-003 merge config branch origin and classified validation", ()
       });
       expect(resolved.ok).toBe(false);
       if (!resolved.ok) expect(resolved.error.code).toBe("config.value.invalid");
+    }
+  });
+});
+
+describe("GH-546 archive branch schema", () => {
+  test("GH-546 the archive catalog branch declares archive.enabled and archive.sign as booleans with defaults true and false, and wrong types or unknown archive keys are refused with config.value.invalid", () => {
+    const branch = PRODUCTION_CATALOG.archive;
+    expect(branch.type).toBe("object");
+    if (branch.type !== "object") return;
+    expect(branch.fields.enabled?.type).toBe("boolean");
+    expect(branch.fields.sign?.type).toBe("boolean");
+    expect(PRODUCTION_DEFAULTS.archive).toEqual({ enabled: true, sign: false });
+    expect(Object.keys(PRODUCTION_CATALOG).indexOf("archive")).toBeLessThan(
+      Object.keys(PRODUCTION_CATALOG).indexOf("compaction"),
+    );
+
+    const resolved = resolveConfig();
+    expect(resolved.ok).toBe(true);
+    if (resolved.ok) {
+      expect(resolved.value.values.archive).toEqual({ enabled: true, sign: false });
+      expect(resolved.value.origins["archive.enabled"]).toMatchObject({
+        layer: "defaults",
+        file: "core/src/config/defaults.ts",
+      });
+      expect(resolved.value.origins["archive.sign"]).toMatchObject({
+        layer: "defaults",
+        file: "core/src/config/defaults.ts",
+      });
+    }
+
+    for (const values of [
+      { archive: { enabled: "yes" } },
+      { archive: { sign: 1 } },
+      { archive: { enabled: [true] } },
+      { archive: "enabled" },
+    ]) {
+      const wrong = resolveConfig({
+        sources: [fileFacts("system", values as Record<string, never>, 3)],
+      });
+      expect(wrong.ok, JSON.stringify(values)).toBe(false);
+      if (!wrong.ok) {
+        expect(wrong.error.code).toBe("config.value.invalid");
+        expect(wrong.error.layer).toBe("system");
+      }
+    }
+    // Unknown keys keep the existing resolver classification: refused as today.
+    const unknown = resolveConfig({
+      sources: [fileFacts("system", { archive: { speculative: true } }, 4)],
+    });
+    expect(unknown.ok).toBe(false);
+    if (!unknown.ok) {
+      expect(["config.value.invalid", "config.key.unknown"]).toContain(unknown.error.code);
+      expect(unknown.error.layer).toBe("system");
     }
   });
 });

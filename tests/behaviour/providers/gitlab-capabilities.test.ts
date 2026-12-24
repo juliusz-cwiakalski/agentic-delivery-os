@@ -39,6 +39,7 @@ const SUPPORTED = [
   "read-pipeline-run",
   "resolve-delivery-thread",
   "merge-delivery-request",
+  "archive-tag",
 ] as const;
 
 const GAPPED = [
@@ -112,11 +113,11 @@ const partitionViolations = (declaration: AdapterContract["capabilities"]): stri
   return violations;
 };
 
-describe("TC-GLB-CAP-001 the declaration partitions the closed ten", () => {
-  test("five supported, five gapped, disjoint and complete, carriers empty", () => {
+describe("TC-GLB-CAP-001 the declaration partitions the closed eleven", () => {
+  test("six supported, five gapped, disjoint and complete, carriers empty", () => {
     const capabilities = GITLAB_ADAPTER_CONTRACT.capabilities;
     expect([...capabilities.supportedOperations].sort()).toEqual([...SUPPORTED].sort());
-    expect(new Set(capabilities.supportedOperations).size).toBe(5);
+    expect(new Set(capabilities.supportedOperations).size).toBe(6);
     expect(capabilities.declaredGaps.map((gap) => gap.operation).sort()).toEqual(
       [...GAPPED].sort(),
     );
@@ -249,6 +250,7 @@ describe("TC-GLB-CAP-003 declarations and implementations agree", () => {
     "resolve-delivery-thread": "resolveDeliveryThread",
     "merge-delivery-request": "mergeDeliveryRequest",
     "close-milestone": undefined,
+    "archive-tag": "archiveTag",
   };
 
   test("every supported operation has its member and every gap has none", () => {

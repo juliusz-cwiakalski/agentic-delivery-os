@@ -72,7 +72,8 @@ export type ConformanceAssertionFamily =
   | "comment-provenance"
   | "label-semantics"
   | "delivery-thread"
-  | "milestone-state";
+  | "milestone-state"
+  | "archive-tag";
 
 /** One ordered flow step (DM-2). */
 export type ConformanceFlowStep = {
@@ -230,6 +231,8 @@ export type ConformanceAdapterClient = {
   readonly readMilestone?: () => Promise<ConformanceAdapterRead<MilestoneRecord>>;
   /** The single milestone close; its normalized outcome is projection-compared. */
   readonly closeMilestone?: () => Promise<ConformanceAdapterWrite>;
+  /** The annotated archive tag create/read-back (GH-546); projection-compared. */
+  readonly archiveTag?: () => Promise<ConformanceAdapterWrite>;
 };
 
 /** Input passed to a test-only control write handler. */

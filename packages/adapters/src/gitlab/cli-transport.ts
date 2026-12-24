@@ -101,6 +101,7 @@ export const GITLAB_TRANSPORT_MATRIX: Readonly<
   "resolve-delivery-thread": { preferred: "glab", fallback: "api" },
   "merge-delivery-request": { preferred: "glab", fallback: "api" },
   "close-milestone": { preferred: "glab", fallback: "api" },
+  "archive-tag": { preferred: "glab", fallback: "api" },
 };
 
 /** The closed composition policy set (DM-3). */

@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-VERIFY-GATES
 status: Current
 created: 2026-10-31
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 owners: ["engineering"]
 service: delivery-os
 summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the per-lane in-flight gate-battery guard over `<roots.projectRoot>/gate-batteries/<changeRef>.json` (exclusive acquire `wx` mode `0600`, `4,200,000` ms staleness above the `3,600,000` ms aggregate timeout, fail-closed I/O and corrupt refusal, `overStale` liveness-confirmed operator-removal recovery, refusal summary plus wait/removal `remediationHint`, zero persisted record and telemetry) guarding the battery-starting `verify gates` modes while `--head`, `verify gate-run`, `/check` and `/check-fix` stay exempt or unguarded, the additive non-head `--quality-gates` lifecycle recorder that resolves the `verify.quality-gates-bound-ms` or adaptive host-duration bound and runs the ordered declared `package.json` `scripts.check` steps under it with a single-spawn fallback, prints the bound and elapsed time, records `elapsedMs` and finished `{step, verdict}` entries in data, failure detail and the additive `gate.outcome` payload, reads parsed test-execution counts and recorded obligation statuses for the execution-evidence gate when composed, and appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite while writing no merge record and reading no ledger or CI, its green post-record exit `0` with a bounded deterministic `--quality-gates` human summary and the `post-success-render-failed` warning identity on a post-record presentation failure, the two-leg obligation runner and its closed statuses and red kinds, audited obligation waivers, the obligation watchlist and its owner gates, the reviewer's fault-set and removal mutation check, and the host-level evidence vault with provenance, trust levels, retention, caps and availability, the declared fast and full gate tiers with their gate-set identities, the product tree, merge-base and toolchain identities with their exclusion rule, the identity-scoped reuse of a green full-tier outcome, and the `verify gate-run` verb, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits, and the opt-in non-gating resource span recording for gate commands, the tier runner and battery entries (one gate span plus a child per declared step with identity/ref/head/tier/step id/start/end and no raw argv)."
 links:
-  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-597", "GH-614", "GH-617", "GH-582", "GH-596", "GH-565", "GH-639", "GH-593"]
+  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-597", "GH-614", "GH-617", "GH-582", "GH-596", "GH-565", "GH-639", "GH-593", "GH-656", "GH-661", "GH-657", "GH-669"]
   related_decisions: ["ADR-0003", "ADR-0006", "TDR-0005", "TDR-0032", "TDR-0094", "TDR-0097"]
   contracts:
     - "packages/core/src/contracts/verify-gates.ts"
@@ -170,8 +170,24 @@ after the main child and before the final wall-clock child, never removed or
 skipped; an explicit-target invocation runs only the requested targets and only
 declared isolated suites among them, injecting no unrelated isolated suites.
 The final serial wall-clock child stays exactly `bun test --max-concurrency=1`
-over the three `WALL_CLOCK_BUDGET_SUITES` with the timing flags and no
-`--parallel`. The wrapper refuses `--changed`, `--shard` (with `--shard=<n>`),
+over the `WALL_CLOCK_BUDGET_SUITES` (`tests/conformance/dispatch/dispatch-parity-battery.test.ts`)
+with the timing flags and no `--parallel`, while the two transferred latency
+suites in `DEDICATED_CI_ONLY_SUITES` are excluded from every local child through
+repeated `--path-ignore-patterns` occurrences, filtered out of `run-affected`,
+and run only in the dedicated non-advisory `ubuntu-latest` CI job
+`ts-wall-clock-budgets` (display name `TS wall-clock latency budgets`), their
+sole CI execution, so `ts-test`/`pnpm test` runs neither suite. TDR-0098's role
+is unchanged (GH-661): its text stays as recorded, its timeout policy and
+two-phase serial-section mechanics remain authoritative for the kept local
+dispatch-parity suite and the per-test timeout policy, and the transferred
+membership of the two latency suites belongs to the dedicated
+`ts-wall-clock-budgets` CI job; amending or superseding TDR-0098 is a separate
+owner-accepted decision act outside this change. Release and rollback (GH-661):
+released on the next `main-tools` build with no feature flag, migration, schema,
+state or published-content change; rolling back reverts the change commits (the
+`ci.yml` dedicated job, topology and pin edits,
+`WALL_CLOCK_BUDGET_SUITES`/`DEDICATED_CI_ONLY_SUITES` wiring and pins, docs and
+the changeset) restoring prior wiring while keeping local coverage. GH-661 preserved coverage: every numeric latency budget, sample rule and harness timeout is unchanged (TC-DAEMON-121 cancellation 250 ms and stop 1 000 ms over five samples under a 60 000 ms timeout; TC-PROJ-037 p95 500 ms text/json, 4 000 ms 200-entry and 10 ms maintenance over ten samples under a 120 000 ms timeout), and dispatch parity (TC-PARITY-001..005 with their two 60 000 ms timeouts and 30 000 ms guards), TC-WATCHDOG-060 (30 000 ms guards) and deterministic daemon cancellation and durable release semantics remain in the local battery. The wrapper refuses `--changed`, `--shard` (with `--shard=<n>`),
 `--filter`, `--passWithNoTests`, `--bail` and the wrapper-owned timing flags
 before spawning any child, keeps full suite breadth, the timing report,
 `--update-timings`, truncation once before the first child, the budget target
@@ -283,6 +299,136 @@ rather than `fallback.internal` at exit `2`. The JSON payload and `gate.outcome`
 record shape stay unchanged. A `runCli`-derived `fallback.internal` failure
 envelope carries its bounded identifier-only `detail.underlying` identity under
 [Result Contract](feature-result-contract.md).
+
+**Bounded quality-gates failure diagnostics (GH-656).** A failed quality-gates
+run additionally reports bounded diagnostics that name the failing declared
+step and the observed Bun failing test cases with repository-relative files.
+The full aggregate output is ANSI-stripped and scanned before tailing, so an
+early Bun `(fail) <describe> > <case> [ms]` line is found even in a long
+stream and paired with the nearest preceding safe repository-relative
+`<path>:` header. Entries are capped at 20 per list, fields at 120 characters
+and each redacted output tail at 2048 UTF-8 bytes, with disclosed omissions
+and truncations (`omittedSteps`, `omittedCases`, `omittedEvidence`,
+`truncatedFields`). Registered-credential redaction and host-root scrubbing run
+before any write or emission, and unsafe paths are omitted rather than
+rewritten (absolute, home `~`, parent-relative, URL, redacted marker or
+non-extension). An evidence-only failure lists the proof IDs and statuses up
+to 20 entries with disclosed omissions and emits no fictional failing case or
+file. Unparseable or malformed runner output never throws: it reports the
+known step, sets `parsing=unparseable` and a bounded parsing-limitation message
+without inventing a test or file; recognized output with at least one failing
+case reports `parsing=parsed`, an evidence-only failure reports
+`parsing=evidence-only`, and no runner input reports `parsing=none`. The
+diagnostics document is an atomic checkpoint at
+`<projectStateRoot>/quality-gates-diagnostics.json` under schema
+`delivery.quality-gates.diagnostics.v1`, written to a temporary file in the
+same state directory with mode 0600 and renamed into place after each
+completed declared step and on timeout or stop, with state `incomplete` until
+the handler records `passed`, `failed` or `timed-out`. A partial, timed-out or
+interrupted result never counts as green, no pass `gate.outcome` is appended
+for an unavailable or interrupted run, and a checkpoint write or redaction
+failure is swallowed non-gatingly and never changes the verdict, exit code or
+report. The JSON failure `error.detail.report.diagnostics` carries the
+structured diagnostics without `stdoutTail` or `stderrTail`, so every emitted
+diagnostics string is at most 120 characters and survives the 512-character
+`detail.report` projection unchanged, while the full redacted
+<=2048-UTF-8-byte tails live in the checkpoint and in the success
+`data.stderrTail` produced by the same redacted UTF-8-byte tail helper. The
+human failure output appends deterministic lines naming the failing step,
+failing case/file pairs, omissions, parsing state, limitation and evidence
+statuses without printing raw tails, while green human output is unchanged.
+Existing verdicts, reason tokens and `gate.outcome` payload keys stay
+unchanged, no raw log enters capsule events, `events.jsonl` or state records,
+and the `quality-gates-runs.jsonl` format is unchanged.
+
+**Pre-slot admission precheck and revalidation (GH-657).** Before the per-lane
+marker or a gate-battery slot is acquired and before any aggregate spawn, the
+lifecycle quality-gates recorder evaluates a pure admission precheck over
+prerequisite head, path and proof facts (`evaluateQualityGatesAdmission` in
+`packages/core/src/domain/verify-gates.ts`, typed by the additive
+`VerifyGatesAdmission*` contracts in `packages/core/src/contracts/verify-gates.ts`).
+A required proof obligation (`requiredForMerge`) that is missing, stale,
+non-PASS or lacks an available evidence body refuses `verify.gates.failed` at
+exit `1`, naming the proof ID, its actual status and an applicable remediation
+(`jaiship obligation run <ref> --leg candidate --id <PROOF-id>`). A failed
+required read — the contract, capsule events, evidence vault read failure, head,
+paths or surface map — refuses `verify.gates.unavailable` at exit `2` and
+reports the fact as unavailable, never as missing; an absent or unusable
+evidence body (a vault `change.ref.unresolved` refusal or availability
+`missing`, `expired` or `integrity-failure`) stays a proof finding under
+`verify.gates.failed` with the proof ID, status and remediation. An
+unresolvable head or a blocking lint finding (`change.paths.out-of-scope`,
+`change.map.protected`, `change.map.narrowed` and other blocking lint findings)
+refuses before any slot acquisition, while a `change.paths.undeclared` warning
+for a path inside a declared covered directory remains a warning only and the
+change stays admissible. The precheck never requires test counts, aggregate exit
+status or any result the invocation itself produces: fresh-PASS required proofs
+(or no required obligation) admit, and the admissible fixture runs the aggregate
+exactly once with its measured exit status, parsed counts and post-run evidence
+deciding the verdict. Production composes admission facts locally with zero
+provider transport calls and zero credential reads: head and tree digests from
+the existing local git reads; path facts from a local-only lint runtime that
+reuses the existing lint change and surface-map classification rules over local
+merge-base changed paths, contract store and pm-notes milestone with no tracker
+observation and no second classifier; and proof facts from the existing
+obligation proof facts and evidence vault reads. An absent admission seam keeps
+the delivered handler behavior. The shared `obligationProofFactsOf` reader lets
+a thrown vault read propagate rather than swallowing it into missing evidence,
+so post-run `readExecutionEvidence` and dod/brief preserve unavailable
+`verify.gates.unavailable` classification and are never reported as missing
+evidence or `verify.gates.failed`, while the production admission seam reports
+the evidence fact unavailable. A throwing `readAdmission` failure is classified
+by its failing fact kind — `head`, `paths` or `evidence`, with a contract read
+mapped to `paths` and an untagged failure falling back to `evidence` — and
+refuses `verify.gates.unavailable` with status unavailable and zero slot
+acquisitions, waits, aggregate spawns or green records. The security acceptance
+carrier at `tests/acceptance/gh-657-quality-gates-admission.acceptance.test.ts`
+exercises these local-only composition, privacy, thrown-vault and fact-kind
+statements.
+
+After the slot wait and before the aggregate spawn, and again after the aggregate
+run and before any run record, diagnostics checkpoint, capsule event or green
+`gate.outcome` is recorded, the recorder re-reads and revalidates head, tree and
+required-proof freshness against the admission baseline. Drift — a changed head,
+a changed tree digest or a changed required-proof status or freshness — releases
+any held slot, names the changed fact (old and new values), and returns
+`verify.gates.failed` with no green `gate.outcome` or run record for either
+unverified head; an unchanged admissible fixture records green normally. The
+slot lease is held until the final settle and released in a `finally` on every
+path. Every known blocking defect or unresolvable read refuses before any slot
+acquisition, wait, aggregate spawn, diagnostics checkpoint, run record or green
+record (zero acquisitions, zero waits, zero spawns, zero green records). A
+seeded missing-prerequisite refusal returns in under 60 000 ms (one minute) of
+real elapsed time measured with a real clock, not a fake-clock assertion.
+
+Refusal reuses the existing `verify.gates.failed` and `verify.gates.unavailable`
+error-table rows (no new error-table row) and names the applicable next command
+in `error.summary`; every unavailable detail, bounded thrown error text and
+refusal `error.summary`, `detail.report.admission.reason`, finding detail and
+remediation pass through the diagnostics redactor (registered secrets, checkout
+and cwd, host root and home) so a refusal carries no absolute host root,
+registered secret value or raw error path; when no redactor is supplied, raw
+thrown error text is omitted in favour of a bounded fact-kind phrase; it adds
+the bounded `detail.report.admission` (`code`,
+`reason`, `findings`, `omittedFindings`) with at most 20 findings and every
+string at 120 characters, disclosing omissions, and carrying only paths, proof
+IDs and refs (never file contents, raw output, secrets or absolute host paths).
+Existing report, diagnostics, verdict and reason fields, `gate.outcome` keys,
+`quality-gates-runs.jsonl` and the diagnostics checkpoint format stay unchanged,
+and an admission refusal appends no `gate.outcome`, diagnostics checkpoint or
+run record.
+
+Every quality-gates refusal summary — admission and post-run/execution-evidence,
+local-suite, slot store or wait, run and head-read — is scrubbed through the
+runtime diagnostics redactor (registered secrets, checkout and cwd, host root
+and home) and bounded before emission, so neither JSON nor human output carries
+an absolute host root, registered secret value or raw error path; when no
+redactor is supplied, raw thrown error text is omitted in favour of a bounded
+fact-kind phrase such as `the aggregate quality-gates execution evidence read
+failed: unavailable`. The existing `verify.gates.unavailable` code, verdicts,
+bounds and zero-counter behavior stay unchanged, and the AC-11 post-run fixture
+seeds a host path in its thrown vault error and asserts that path never appears
+in `error.summary` in JSON or human output.
 
 The workflow fold's `gatesGreen` fact accepts the lifecycle identity beside
 `delivery.merge.gates.v1`, so `workflow next` completes `gates` over this
@@ -492,9 +638,16 @@ never assumed: only `mergeableState: "mergeable"` passes; `conflicting`,
 The expected job set is read from `.github/workflows/ci.yml` at the edge,
 using each job's display `name` and falling back to the job id; an absent,
 unreadable, empty, duplicate, or over-cap set is `ci-expected-jobs-invalid`,
-never green. The repository declares twenty-five jobs across the bash and
-TypeScript pipelines — eighteen TypeScript jobs including `ts-retired-checks`
-with display name `TS retired-surface invariants`, and seven bash jobs. The same single workflow read also corroborates the declared mirror
+never green. The repository declares twenty-six jobs across the bash and
+TypeScript pipelines — nineteen TypeScript jobs including `ts-retired-checks`
+with display name `TS retired-surface invariants` and `ts-wall-clock-budgets`
+with display name `TS wall-clock latency budgets`, and seven bash jobs. The
+dedicated non-advisory `ubuntu-latest` job `ts-wall-clock-budgets` runs the real
+TC-DAEMON-121 and TC-PROJ-037 latency suites directly as their sole CI
+execution while every numeric budget, sample rule and harness timeout is
+preserved; the two transferred suites are excluded from every local battery
+child through `DEDICATED_CI_ONLY_SUITES` in `scripts/gate/battery-durations.ts`
+and the final serial child spawns only `WALL_CLOCK_BUDGET_SUITES`. The same single workflow read also corroborates the declared mirror
 job's presence for the suite-breadth citation: a resolved mirror that the read
 job-name set does not contain, by exact string match, is a `config.value.invalid`
 refusal. The declared suite map adds no expected job and no CI-gate condition,
@@ -594,6 +747,11 @@ and the run appends neither the verification record nor the capsule event.
 | `QUALITY_GATES_RUNS_FILE_NAME` | `quality-gates-runs.jsonl` | The host-local run-duration store file name under the project state root, created with mode `0600`. |
 | `QUALITY_GATES_RUNS_SCHEMA_ID` | `delivery.quality-gates.run.v1` | The run record schema identifier, carrying the additive computed `verdict`. |
 | `QUALITY_GATES_PAYLOAD_CAP_BYTES` | 1 048 576 | The declared stdout/stderr cap for the aggregate run. |
+| `QUALITY_GATES_DIAGNOSTIC_ENTRY_LIMIT` | 20 | Maximum entries per diagnostics list (`steps`, `failingCases`, `evidence`) with disclosed omissions. |
+| `QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS` | 120 | Maximum characters per diagnostics field with disclosed truncations. |
+| `QUALITY_GATES_DIAGNOSTIC_TAIL_MAX_BYTES` | 2048 | Maximum UTF-8 bytes per redacted output tail (`stdoutTail`, `stderrTail`). |
+| `QUALITY_GATES_DIAGNOSTICS_FILE_NAME` | `quality-gates-diagnostics.json` | The host-local diagnostics checkpoint file name under the project state root, written atomically with mode `0600`. |
+| `QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID` | `delivery.quality-gates.diagnostics.v1` | The diagnostics checkpoint schema identifier. |
 | `VERIFY_GATES_BATTERY_GUARD_SCHEMA` | `delivery.gate-battery.v1` | The per-lane in-flight gate-battery marker schema. |
 | `VERIFY_GATES_BATTERY_STALE_MS` | 4 200 000 | The marker staleness window, ten minutes above the 3 600 000 ms aggregate timeout. |
 | `VERIFY_GATES_BATTERY_DIRECTORY` | `gate-batteries` | The marker directory under `roots.projectRoot`. |
@@ -905,7 +1063,7 @@ determinism, read-only posture, and hermeticity are covered by
 
 `obligation run <ref> --leg base|candidate [--id PROOF-<nn>] [--scope acceptance|all] [--attempts <1..10>|--retry <0..9>]` runs the named obligation or selected set under the delivered command policy and records one `gate.run` capsule event per obligation under the `verify` writer. `--id` selects one obligation; `--scope acceptance` selects the acceptance obligations; a candidate leg without a scope selects every `requiredForMerge` obligation; a base leg without a scope selects the acceptance obligations. `--attempts` defaults to `1`, and `--retry` adds one to its count; a retry keeps every earlier attempt in the record, so a failed attempt followed by a passing retry classifies `FLAKY` rather than a silent `PASS`.
 
-The base leg resolves the merge base against the base ref (default `main-tools`), materializes the merge-base tree by digest, and copies the change's test files into it once per change for acceptance obligations; the candidate leg runs on the merge candidate. Every vector is decided under the merge-base allowlist and executed through the confined runner with the leg root as worktree root; an off-allowlist vector is refused `change.command.not-allowed` with nothing run, and a `gate` command slot is refused `change.ref.unresolved`. Each run records status, selected/executed/passed/failed/skipped counts, candidate, merge base, tree, command, origin, bounded result, policy decision id, duration, tree and environment fingerprint, obligation and watchlist digests, and an evidence reference into the host vault.
+The base leg resolves the merge base against the base ref (default `main-tools`), materializes the merge-base tree by digest, and copies the change's test files into it once per change for acceptance obligations; the candidate leg runs on the merge candidate. Every vector is decided under the merge-base allowlist and executed through the confined runner with the leg root as worktree root; a resolved command spec's optional `timeoutMs` positive integer in 1..600000 ms is passed through `ObligationPolicyInvocation` and the delivered obligation policy runner into the command-policy runner for that obligation only, an absent declaration keeps the 120000 ms default, and the bound applies per cited command without changing policy decisions, the allowlist, `cwd`, environment or egress; an off-allowlist vector is refused `change.command.not-allowed` with nothing run, and a `gate` command slot is refused `change.ref.unresolved`. Each run records status, selected/executed/passed/failed/skipped counts, candidate, merge base, tree, command, origin, bounded result, policy decision id, duration, tree and environment fingerprint, obligation and watchlist digests, and an evidence reference into the host vault.
 
 The closed status vocabulary is `PASS`, `FAIL`, `ERROR`, `FLAKY`, `SKIPPED`, `NOT_APPLICABLE`, `STALE` and `WAIVED`. The closed red kinds are `assertion-failure`, `missing-symbol`, `unresolved-import`, `harness-error` and `environment`; only `assertion-failure` is red. The deterministic classifier maps a run as follows: selected and executed both zero is `SKIPPED` with the zero-execution reason; selected greater than executed is `ERROR` with redKind `harness-error` and the unexecuted count disclosed; an error attempt carries its red kind (default `harness-error`); a failed assertion is `FAIL` with redKind `assertion-failure`; all selected executed and passing is `PASS`; any other outcome is `ERROR` with redKind `harness-error`. Output detection records `missing-symbol` for module export failures, `unresolved-import` for module resolution failures, `environment` for missing/permission/command-not-found or timeout failures, and `harness-error` for setup-hook or harness failures; these kinds are recorded and are never red.
 
@@ -921,7 +1079,7 @@ The obligation watchlist is computed from the test file, its transitive relative
 
 ### Mutation and removal check (`obligation mutate`)
 
-`obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] [--removal] --role reviewer` is reviewer-only and runs inside a copy under the delivered command policy. Without `--removal`, it reads the declared fault set from `.jaiship/mutation/<name>.{yaml,yml,json}` (default `default`), applies it in the copy and runs the obligation's vector; with `--removal`, it reverts the change's changed source files in the copy to the merge base and runs the obligation to check that the test catches the removal. The two modes are exclusive. The tool records leg `mutant`, command, result, policy decision id, an evidence reference and a `gate.run` event, stores the host-local JSONL result under `<state root>/obligation-mutations/<REF>/mutation-results.jsonl`, and leaves the source tree, contract and capsule unchanged apart from the audit event. A survived mutation is reported as a material coverage finding (`review.finding` category `coverage`); a killed mutation records its evidence and no finding. Statuses are `killed`, `survived`, `error` and `refused`.
+`obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] [--removal] --role reviewer` is reviewer-only and runs inside a copy under the delivered command policy. Without `--removal`, it reads the declared fault set from `.jaiship/mutation/<name>.{yaml,yml,json}` (default `default`), applies it in the copy and runs the obligation's vector; with `--removal`, it reverts the change's changed source files in the copy to the merge base and runs the obligation to check that the test catches the removal. The resolved obligation command's optional `timeoutMs` positive integer in 1..600000 ms is honored for that mutation only through the shared obligation policy invocation and runner, with absent keeping the 120000 ms default and the bound applying per cited command without policy widening. The two modes are exclusive. The tool records leg `mutant`, command, result, policy decision id, an evidence reference and a `gate.run` event, stores the host-local JSONL result under `<state root>/obligation-mutations/<REF>/mutation-results.jsonl`, and leaves the source tree, contract and capsule unchanged apart from the audit event. A survived mutation is reported as a material coverage finding (`review.finding` category `coverage`); a killed mutation records its evidence and no finding. Statuses are `killed`, `survived`, `error` and `refused`.
 
 ### Host-level evidence vault (`evidence put|show|get|list|keep`)
 

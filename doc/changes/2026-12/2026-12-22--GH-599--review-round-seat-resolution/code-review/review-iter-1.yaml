@@ -1,0 +1,65 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-599
+branch: feat/GH-599/review-round-seat-resolution
+status: FAIL
+summary: "Round 1 review of GH-599 audits the delivered reviewer-seat resolution, round-start/launch-refused CLI seams, review_seat producer, substituted-round reporting, protected definitions, specs and changeset against contract revision 25. The selected suites and docs coverage were not re-executed under the shell policy; static audit confirms PH-01..PH-06 are implemented and reconciled, but one material requirement gap stands in the round-start refusal path (AC-03) plus three useful code/coverage findings."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 3
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: code
+    location: "packages/cli/src/production.ts:15392"
+    message: "review round-start refusal does not name the reviewer seat and provider when no profile is eligible: selectProfile fails at packages/core/src/provider/profile.ts:451-476 with the generic summary and production.ts:15392 returns it unchanged, so a single-provider profile whose provider is parked (or both chain providers parked) refuses provider.profile.unavailable without naming seat or provider, violating AC-03 and the goal; TC-03 only covers the seat-model refusal path."
+    suggestion: "When options.reviewerSeat is requested and profile selection fails on recorded unavailability, wrap or enrich the refusal summary with the reviewer seat and parked provider(s), and pin that path in TC-03."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: medium
+    confidence: high
+    category: code
+    location: "packages/cli/src/commands/review.ts:1252"
+    message: "review verdict writes the merged review-iter artifact at line 1252 and review round-start writes the receipt at line 1091 before land()/commit runs, but on a later append or commit refusal neither written file is restored because production snapshot/restore covers only events.jsonl."
+    suggestion: "Defer the file write until after the gated append/commit or restore the written path on rollback."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: medium
+    confidence: high
+    category: coverage
+    location: "packages/cli/src/production.ts:15317"
+    message: "The shipped production resolveReviewerSeat (15317) and recordProviderPark (15443) closures are not executed by any proof: TC-03 and TC-05 reimplement the resolver in the test harness and inject an in-memory park port."
+    suggestion: "Add a test through the production seam or share one resolver factory used by both production and tests."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: medium
+    confidence: high
+    category: code
+    location: "packages/cli/src/commands/review.ts:1174"
+    message: "review launch-refused answers recorded: true unconditionally even when recordProviderPark reports recorded false, so the answer can claim a park was recorded when persistProviderResolution returned appendedParks false."
+    suggestion: "Echo the port's recorded boolean in the answer."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-23T11:18:26Z"
+next_step: RETURN_TO_DELIVERY
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: false

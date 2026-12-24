@@ -196,7 +196,7 @@ describe("TC-CAP-003 append-only reader guards", () => {
       for (const name of names) {
         expect(/truncate|repair|rewrite|compact|reorder/i.test(name)).toBe(false);
       }
-      expect(CAPSULE_EVENT_KINDS.length).toBe(16);
+      expect(CAPSULE_EVENT_KINDS.length).toBe(17);
     } finally {
       tree.cleanup();
     }
@@ -271,12 +271,13 @@ describe("GH-527 additive payload keys on read", () => {
     expect(capsuleDigest(parsed)).toBe(expectedDigest);
   });
 
-  test("v1, v2, v3 and v4 schema ids all accept additive payload keys", () => {
+  test("v1, v2, v3, v4 and v5 schema ids all accept additive payload keys", () => {
     for (const schemaId of [
       "delivery.capsule.event.v1",
       "delivery.capsule.event.v2",
       "delivery.capsule.event.v3",
       "delivery.capsule.event.v4",
+      "delivery.capsule.event.v5",
     ] as const) {
       const parsed = requireOk(
         parseCapsuleEvents(

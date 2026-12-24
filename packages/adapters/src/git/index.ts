@@ -12,6 +12,8 @@
  * a spawn surface.
  */
 import { execFile, execFileSync } from "node:child_process";
+import { rmSync } from "node:fs";
+import { resolve, sep } from "node:path";
 import {
   CAPSULE_MAX_DIFF_BYTES as CLOSEOUT_DIFF_MAX_BYTES,
   CLOSEOUT_OPERATION_TIMEOUT_MS,
@@ -112,6 +114,21 @@ export type GitWorktreeFact = {
   readonly locked: boolean;
 };
 
+/** One uncommitted worktree entry read from `status --porcelain` (GH-586). */
+export type GitWorktreeUncommittedEntry = {
+  readonly path: string;
+  /** The original path of a rename/copy entry; absent for other entries. */
+  readonly sourcePath?: string;
+  readonly status: string;
+  readonly untracked: boolean;
+  readonly deleted: boolean;
+};
+
+/** The uncommitted-entry listing outcome (GH-586). */
+export type GitWorktreeUncommittedListing =
+  | { readonly ok: true; readonly entries: readonly GitWorktreeUncommittedEntry[] }
+  | { readonly ok: false; readonly code: string; readonly detail: string };
+
 export type GitBranchSeam = {
   readonly readCheckout: (input: {
     readonly deliveryBranch: string;
@@ -158,6 +175,25 @@ export type GitBranchSeam = {
     readonly path: string;
     readonly exclude?: readonly string[];
   }) => Promise<boolean>;
+  /**
+   * List one worktree's uncommitted entries (GH-586): fixed argv, no shell,
+   * `git -C <path> status --porcelain=v1 -z --untracked-files=all`. NUL
+   * separation preserves quoted, spaced, non-ASCII and rename/copy paths. An
+   * unsafe, absolute, escaping or unreadable listing is a typed refusal.
+   */
+  readonly readUncommittedWorktreeEntries: (input: {
+    readonly path: string;
+  }) => Promise<GitWorktreeUncommittedListing>;
+  /**
+   * Restore tracked and staged index entries to HEAD without a force flag and
+   * remove the preserved untracked entries (GH-586): fixed argv, no shell,
+   * local only.
+   */
+  readonly restorePreservedWorktree: (input: {
+    readonly path: string;
+    readonly trackedPaths: readonly string[];
+    readonly untrackedPaths: readonly string[];
+  }) => Promise<GitMutationResult>;
   /**
    * One bounded added-line read of a recorded squash landing: fixed argv,
    * no shell, local only. Absent refs are a classified absence, never a throw.
@@ -256,6 +292,223 @@ const FORBIDDEN_REF = /(\.\.|~|\^|:|\?|\*|\[|\\|\s)/;
 const GIT_REFUSAL_STDERR_TAIL_CHARS = 400;
 const isSafeRef = (value: string): boolean =>
   REF_PATTERN.test(value) && !FORBIDDEN_REF.test(value) && !value.startsWith("-");
+
+const isSafeRelativeWorktreePath = (value: string): boolean =>
+  value.length > 0 &&
+  !value.startsWith("/") &&
+  !value.startsWith("-") &&
+  !value.includes("\\") &&
+  !value.includes("\0") &&
+  !value.split("/").some((segment) => segment.length === 0 || segment === "." || segment === "..");
+
+const resolveWithinWorktree = (worktreePath: string, relativePath: string): string | undefined => {
+  if (!isSafeRelativeWorktreePath(relativePath)) return undefined;
+  const root = resolve(worktreePath);
+  const target = resolve(root, relativePath);
+  if (target !== root && !target.startsWith(`${root}${sep}`)) return undefined;
+  return target;
+};
+
+const unquoteGitPath = (value: string): string | undefined => {
+  if (!value.startsWith('"')) return value;
+  if (value.length < 2 || !value.endsWith('"')) return undefined;
+  const bytes: number[] = [];
+  const encoder = new TextEncoder();
+  const end = value.length - 1;
+  let index = 1;
+  while (index < end) {
+    const character = value[index];
+    if (character === undefined) return undefined;
+    if (character !== "\\") {
+      const codePoint = value.codePointAt(index);
+      if (codePoint === undefined) return undefined;
+      const literal = String.fromCodePoint(codePoint);
+      for (const byte of encoder.encode(literal)) bytes.push(byte);
+      index += literal.length;
+      continue;
+    }
+    index += 1;
+    if (index >= end) return undefined;
+    const escaped = value[index];
+    if (escaped === undefined) return undefined;
+    index += 1;
+    switch (escaped) {
+      case "a":
+        bytes.push(0x07);
+        break;
+      case "b":
+        bytes.push(0x08);
+        break;
+      case "t":
+        bytes.push(0x09);
+        break;
+      case "n":
+        bytes.push(0x0a);
+        break;
+      case "v":
+        bytes.push(0x0b);
+        break;
+      case "f":
+        bytes.push(0x0c);
+        break;
+      case "r":
+        bytes.push(0x0d);
+        break;
+      case '"':
+        bytes.push(0x22);
+        break;
+      case "\\":
+        bytes.push(0x5c);
+        break;
+      default: {
+        if (!/^[0-7]$/u.test(escaped)) return undefined;
+        let digits = escaped;
+        while (digits.length < 3) {
+          const next = value[index];
+          if (next === undefined || !/^[0-7]$/u.test(next)) break;
+          digits += next;
+          index += 1;
+        }
+        bytes.push(Number.parseInt(digits, 8) & 0xff);
+      }
+    }
+  }
+  return Buffer.from(bytes).toString("utf8");
+};
+
+const legacyRenamePaths = (
+  spec: string,
+): { readonly path: string; readonly sourcePath: string } | undefined => {
+  let inQuotes = false;
+  let escaped = false;
+  for (let index = 0; index < spec.length; index += 1) {
+    const character = spec[index];
+    if (character === undefined) continue;
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (inQuotes && character === "\\") {
+      escaped = true;
+      continue;
+    }
+    if (character === '"') {
+      inQuotes = !inQuotes;
+      continue;
+    }
+    if (!inQuotes && spec.startsWith(" -> ", index)) {
+      const source = unquoteGitPath(spec.slice(0, index));
+      const destination = unquoteGitPath(spec.slice(index + 4));
+      return source === undefined || destination === undefined
+        ? undefined
+        : { path: destination, sourcePath: source };
+    }
+  }
+  return undefined;
+};
+
+const uncommittedEntryOf = (
+  status: string,
+  path: string,
+  sourcePath: string | undefined,
+): GitWorktreeUncommittedEntry | GitWorktreeUncommittedListing => {
+  if (!isSafeRelativeWorktreePath(path)) {
+    return {
+      ok: false,
+      code: "closeout.branch.unsafe",
+      detail: `unsafe uncommitted entry path ${path}`,
+    };
+  }
+  if (sourcePath !== undefined && !isSafeRelativeWorktreePath(sourcePath)) {
+    return {
+      ok: false,
+      code: "closeout.branch.unsafe",
+      detail: `unsafe uncommitted entry source path ${sourcePath}`,
+    };
+  }
+  return {
+    path,
+    status,
+    untracked: status === "??",
+    deleted: status.includes("D"),
+    ...(sourcePath === undefined ? {} : { sourcePath }),
+  };
+};
+
+const parseNullSeparatedUncommittedListing = (stdout: string): GitWorktreeUncommittedListing => {
+  const entries: GitWorktreeUncommittedEntry[] = [];
+  const records = stdout.split("\0");
+  for (let index = 0; index < records.length; index += 1) {
+    const raw = records[index];
+    if (raw === undefined || raw.length === 0) continue;
+    if (raw.length < 4 || raw[2] !== " ") {
+      return { ok: false, code: "closeout.branch.unsafe", detail: "malformed worktree status" };
+    }
+    const status = raw.slice(0, 2);
+    const path = raw.slice(3);
+    let sourcePath: string | undefined;
+    if (status.includes("R") || status.includes("C")) {
+      const source = records[index + 1];
+      if (source === undefined || source.length === 0) {
+        return {
+          ok: false,
+          code: "closeout.branch.unsafe",
+          detail: `malformed worktree status entry ${path}`,
+        };
+      }
+      sourcePath = source;
+      index += 1;
+    }
+    const entry = uncommittedEntryOf(status, path, sourcePath);
+    if ("ok" in entry) return entry;
+    entries.push(entry);
+  }
+  return { ok: true, entries: entries.sort((left, right) => left.path.localeCompare(right.path)) };
+};
+
+const parseLegacyUncommittedListing = (stdout: string): GitWorktreeUncommittedListing => {
+  const entries: GitWorktreeUncommittedEntry[] = [];
+  for (const raw of stdout.split(/\r?\n/u)) {
+    if (raw.length === 0) continue;
+    if (raw.length < 4 || raw[2] !== " ") {
+      return { ok: false, code: "closeout.branch.unsafe", detail: "malformed worktree status" };
+    }
+    const status = raw.slice(0, 2);
+    const spec = raw.slice(3);
+    let path: string | undefined;
+    let sourcePath: string | undefined;
+    if (status.includes("R") || status.includes("C")) {
+      const rename = legacyRenamePaths(spec);
+      if (rename === undefined) {
+        return {
+          ok: false,
+          code: "closeout.branch.unsafe",
+          detail: `malformed worktree status entry ${spec}`,
+        };
+      }
+      path = rename.path;
+      sourcePath = rename.sourcePath;
+    } else {
+      path = unquoteGitPath(spec);
+    }
+    if (path === undefined) {
+      return {
+        ok: false,
+        code: "closeout.branch.unsafe",
+        detail: `malformed worktree status entry ${spec}`,
+      };
+    }
+    const entry = uncommittedEntryOf(status, path, sourcePath);
+    if ("ok" in entry) return entry;
+    entries.push(entry);
+  }
+  return { ok: true, entries: entries.sort((left, right) => left.path.localeCompare(right.path)) };
+};
+
+const parseUncommittedListing = (stdout: string): GitWorktreeUncommittedListing =>
+  stdout.includes("\0")
+    ? parseNullSeparatedUncommittedListing(stdout)
+    : parseLegacyUncommittedListing(stdout);
 
 const execFileRunner: GitChildRunner = (file, args, options) =>
   new Promise((resolve) => {
@@ -557,6 +810,78 @@ export const createGitBranchSeam = (options: GitBranchSeamOptions = {}): GitBran
         ...(excludes.length === 0 ? [] : ["--", ".", ...excludes]),
       ]);
       return result.status === 0 && result.stdout.trim().length === 0;
+    },
+    readUncommittedWorktreeEntries: async (input) => {
+      if (!input.path.startsWith("/") || input.path.includes("\0")) {
+        return { ok: false, code: "closeout.branch.unsafe", detail: "unsafe worktree path" };
+      }
+      const result = await git([
+        "-C",
+        input.path,
+        "status",
+        "--porcelain=v1",
+        "-z",
+        "--untracked-files=all",
+      ]);
+      if (result.status !== 0) {
+        return {
+          ok: false,
+          code: "closeout.branch.unsafe",
+          detail: `worktree status failed (${result.timedOut ? "timeout" : String(result.status)})`,
+        };
+      }
+      return parseUncommittedListing(result.stdout);
+    },
+    restorePreservedWorktree: async (input) => {
+      if (!input.path.startsWith("/") || input.path.includes("\0")) {
+        return { ok: false, code: "closeout.branch.unsafe", detail: "unsafe worktree path" };
+      }
+      const tracked = [...new Set(input.trackedPaths)];
+      const untracked = [...new Set(input.untrackedPaths)];
+      for (const entry of [...tracked, ...untracked]) {
+        if (resolveWithinWorktree(input.path, entry) === undefined) {
+          return {
+            ok: false,
+            code: "closeout.branch.unsafe",
+            detail: `unsafe uncommitted entry path ${entry}`,
+          };
+        }
+      }
+      if (tracked.length > 0) {
+        const restored = await git([
+          "-C",
+          input.path,
+          "restore",
+          "--source=HEAD",
+          "--staged",
+          "--worktree",
+          "--",
+          ...tracked,
+        ]);
+        if (restored.status !== 0) {
+          return {
+            ok: false,
+            code: "closeout.branch.unsafe",
+            detail: `the tracked and staged entries could not be restored to HEAD (${restored.timedOut ? "timeout" : String(restored.status)})`,
+          };
+        }
+      }
+      for (const entry of untracked) {
+        const target = resolveWithinWorktree(input.path, entry);
+        if (target === undefined) {
+          return { ok: false, code: "closeout.branch.unsafe", detail: `unsafe path ${entry}` };
+        }
+        try {
+          rmSync(target, { force: false, recursive: false });
+        } catch (error) {
+          return {
+            ok: false,
+            code: "closeout.branch.unsafe",
+            detail: `the preserved untracked entry ${entry} could not be removed (${error instanceof Error ? error.message : String(error)})`,
+          };
+        }
+      }
+      return { ok: true };
     },
     readMergedDiff: async (input) => {
       if (!/^[0-9a-f]{40}$/.test(input.squashSha)) return undefined;

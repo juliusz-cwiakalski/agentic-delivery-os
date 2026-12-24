@@ -75,6 +75,57 @@ describe("TC-03 reference trailers", () => {
   });
 });
 
+describe("GH-546 tag trailer vocabulary", () => {
+  test("tag trailer fields render in order and repeatable Steps emits one line per step", () => {
+    const archive = context({
+      operation: {
+        kind: "archive.tag",
+        actor: "archive",
+        domain: "landing",
+        at: "2026-12-14T00:00:00Z",
+      },
+      payload: { outcome: "created" },
+      references: {
+        changeRef: "GH-521",
+        pullRequest: { number: 77, url: "https://example/77" },
+      },
+      landing: {
+        tagName: "archive/2026-12-14/GH-521",
+        squashSha: "1".repeat(40),
+        baseSha: "2".repeat(40),
+        mergedHeadSha: "3".repeat(40),
+        mergedAt: "2026-12-14T00:00:00Z",
+        branch: "feat/GH-521/message-composition-service",
+        changeFolder: "doc/changes/2026-12/2026-12-13--GH-521--message-composition-service",
+        steps: [
+          { stepId: "PH-01-S01", sha: "a".repeat(40) },
+          { stepId: "PH-02-S01", sha: "b".repeat(40) },
+          { stepId: "PH-03-S01", sha: "c".repeat(40) },
+        ],
+        commitCount: 4,
+      },
+    });
+    const lines = renderMessageTrailerLines(archive, undefined, undefined);
+    expect(lines).toContain("Change-Ref: GH-521");
+    expect(lines).toContain("Title: Compose messages");
+    expect(lines).toContain(`Branch: feat/GH-521/message-composition-service`);
+    expect(lines).toContain(`Branch-Head: ${"3".repeat(40)}`);
+    expect(lines).toContain(`Base: ${"2".repeat(40)}`);
+    expect(lines).toContain(`Squash: ${"1".repeat(40)}`);
+    expect(lines).toContain("Request: https://example/77");
+    expect(lines).toContain("Merged-At: 2026-12-14T00:00:00Z");
+    expect(lines).toContain(
+      "Change-Folder: doc/changes/2026-12/2026-12-13--GH-521--message-composition-service",
+    );
+    expect(lines.filter((line) => line.startsWith("Steps: "))).toEqual([
+      `Steps: PH-01-S01 ${"a".repeat(40)}`,
+      `Steps: PH-02-S01 ${"b".repeat(40)}`,
+      `Steps: PH-03-S01 ${"c".repeat(40)}`,
+    ]);
+    expect(lines).toContain("Commits: 4");
+  });
+});
+
 describe("TC-03 tracker grammar", () => {
   test("step, finding, criterion and decision identifiers are not tracker refs", () => {
     for (const text of [

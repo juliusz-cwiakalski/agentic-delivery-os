@@ -170,6 +170,10 @@ export const PRODUCTION_DEFAULTS = {
     gitlab: { "base-interval": 5000, "max-interval": 60000, "min-spacing": 1000 },
     jira: { "base-interval": 5000, "max-interval": 60000, "min-spacing": 1000 },
   },
+  archive: {
+    enabled: true,
+    sign: false,
+  },
   compaction: {
     enabled: true,
     "soft-limit-tokens": 120000,

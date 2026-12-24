@@ -1683,6 +1683,8 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> review finding accept <ref> <RFIND-nn> --by <pm|ceo> --reason <text> --expires <YYYY-MM-DD>",
       "<binary> review finding withdraw <ref> <RFIND-nn> --by <role>",
       "<binary> review finding list <ref>",
+      "<binary> review round-start <ref> --round <n> [--role <role>]",
+      "<binary> review launch-refused <ref> --round <n> --provider <name> --failure-class <quota|availability> [--wait-seconds <n>]",
       "<binary> review rounds allowed <ref> --reader <pre-code-reader|reviewer> --round <n> [--allow --reason <text>]",
       "<binary> review verdict <ref> --reader <pre-code-reader|reviewer> --round <n> --verdict <pass|fail>",
     ],
@@ -1695,6 +1697,10 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       ["--raised-by <role>", "pre-code-reader, reviewer, coder, lint or preflight"],
       ["--summary <text>", "The one-line finding"],
       ["--round <n>", "The round the reader raised it in"],
+      ["--role <role>", "The role the round runs as; defaults to reviewer"],
+      ["--provider <name>", "The provider whose role launch was refused"],
+      ["--failure-class <quota|availability>", "The observed launch refusal class"],
+      ["--wait-seconds <n>", "How long to park the provider before the next resolution"],
       [
         "--non-material-reason <text>",
         "What would make a design, contract, security or data finding material",
@@ -1719,6 +1725,8 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> review finding resolve GH-436 RFIND-01 --by coder --step PH-02-S02",
       '<binary> review finding accept GH-436 RFIND-02 --by pm --reason "the wording is cosmetic" --expires 2026-12-31',
       "<binary> review finding list GH-436",
+      "<binary> review round-start GH-436 --round 1 --role reviewer",
+      "<binary> review launch-refused GH-436 --round 1 --provider zai-coding-plan --failure-class quota --wait-seconds 300",
       "<binary> review rounds allowed GH-436 --reader reviewer --round 2",
       "<binary> review verdict GH-436 --reader reviewer --round 1 --verdict pass",
     ],
@@ -1755,7 +1763,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     ["message"],
     "Render, inspect and lint the message templates, and print the pull request and landing text",
     [
-      "<binary> message render <operation> --context <file|-> [--channel <commit|pr|squash>]",
+      "<binary> message render <operation> --context <file|-> [--channel <commit|pr|squash|tag>]",
       "<binary> message show <operation> [--effective] [--layers]",
       "<binary> message lint",
       "<binary> message explain <sha>",
@@ -1767,7 +1775,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
         "--context <file|->",
         "The delivery.message.context.v1 JSON the renderer reads (render only)",
       ],
-      ["--channel <commit|pr|squash>", "The template channel to render; commit when absent"],
+      ["--channel <commit|pr|squash|tag>", "The template channel to render; commit when absent"],
       ["--effective", "Print the effective template (show only)"],
       ["--layers", "List every declaring layer and the diff it contributes (show only)"],
     ],
@@ -1809,7 +1817,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     ],
   ),
   // GH-542: the read-only doctor diagnosis family is mounted as the
-  // forty-third and last prompt-required family.
+  // forty-third prompt-required family, before archive.
   entry(
     ["doctor"],
     "Diagnose wiring problems across repo, tracker, provider, state and CI with fix hints",
@@ -1817,6 +1825,28 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     [],
     ["<binary> doctor", "<binary> doctor --json"],
     "doctor",
+  ),
+  // GH-546: the archive recovery family is appended after doctor as the
+  // forty-fourth and last prompt-required family.
+  m6PageEntry("archive")(
+    ["archive"],
+    "Retry or backfill annotated archive tags on landed pull requests",
+    [
+      "<binary> archive retry <ref> [--json]",
+      "<binary> archive backfill --since <date or ref> [--apply] [--json]",
+    ],
+    [
+      [
+        "--since <date or ref>",
+        "Include landed requests merged at or after this UTC date or commit ref",
+      ],
+      ["--apply", "Create the planned archive tags (absent runs dry-run and writes nothing)"],
+    ],
+    [
+      "<binary> archive retry GH-546",
+      "<binary> archive backfill --since 2026-11-01",
+      "<binary> archive backfill --since 2026-11-01 --apply",
+    ],
   ),
 ];
 

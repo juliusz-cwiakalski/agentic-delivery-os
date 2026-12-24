@@ -16,6 +16,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseContractYaml } from "@delivery-os/adapters/file";
 import { parseContractDocument } from "@delivery-os/core";
+import { MESSAGE_GLOBAL_LIMITS } from "../../packages/core/src/contracts/index";
 import { type CommandProgram, runCli } from "../../packages/cli/src/index";
 import { createProductionComposer } from "../../packages/cli/src/production";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
@@ -210,6 +211,20 @@ describe("TC-LAND-004 dogfood: this change's own landing is authored, not an inv
         rendered.body,
       ),
     ).toBe(false);
+  });
+});
+
+describe("GH-546 tag channel leaves the landing squash caps unchanged", () => {
+  test("GH-546 landing text keeps commit/pr/squash caps at 72 while the tag channel declares tagSubjectMax and tagLineMax 120, and the rendered body still carries Refs without a tag-only heading", () => {
+    expect(MESSAGE_GLOBAL_LIMITS.subjectMax).toBe(72);
+    expect(MESSAGE_GLOBAL_LIMITS.lineMax).toBe(72);
+    expect(MESSAGE_GLOBAL_LIMITS.tagSubjectMax).toBe(120);
+    expect(MESSAGE_GLOBAL_LIMITS.tagLineMax).toBe(120);
+    const body = bodyOf(facts());
+    expect(body).toContain("The authored description.");
+    expect(body).toContain("Refs: GH-521");
+    expect(body).not.toContain("Archive of GH-521");
+    expect(body.split("\n").every((line) => line.length <= 100)).toBe(true);
   });
 });
 

@@ -178,6 +178,7 @@ const ALL_OPERATIONS: readonly AdapterOperation[] = [
   "resolve-delivery-thread",
   "merge-delivery-request",
   "close-milestone",
+  "archive-tag",
 ];
 
 const gapsExcept = (supported: readonly AdapterOperation[]): CapabilityGap[] => {
@@ -497,6 +498,7 @@ describe("TC-CONF-023 live read-only and no-mutation proof", () => {
       "write-delivery-request",
       "resolve-delivery-thread",
       "merge-delivery-request",
+      "archive-tag",
     ]) {
       const step = result.artifact.steps.find(
         (candidate) => candidate.provider === "gitlab" && candidate.operation === operation,

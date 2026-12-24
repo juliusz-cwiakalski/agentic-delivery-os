@@ -20,8 +20,18 @@ import {
   QUALITY_GATES_BOUND_CONFIG_KEY,
   QUALITY_GATES_BOUND_MULTIPLIER,
   QUALITY_GATES_BOUND_SAMPLE_SIZE,
+  QUALITY_GATES_DIAGNOSTIC_ENTRY_LIMIT,
+  QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS,
+  QUALITY_GATES_DIAGNOSTIC_TAIL_MAX_BYTES,
+  QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID,
   QUALITY_GATES_RUNS_SCHEMA_ID,
   QUALITY_GATES_TIMEOUT_MS,
+  type QualityGatesDiagnostics,
+  type QualityGatesDiagnosticsParsing,
+  type QualityGatesDiagnosticsState,
+  type QualityGatesEvidenceStatus,
+  type QualityGatesFailingCase,
+  type QualityGatesStepDiagnostic,
   STATUS_OWNER_ATTENTION_LABELS,
   VERIFY_GATES_CI_RUN_LIMIT,
   VERIFY_GATES_GATE_ORDER,
@@ -44,6 +54,9 @@ import {
   type VerifyGateRecord,
   type VerifyGateSource,
   type VerifyGateSourceName,
+  type VerifyGatesAdmissionEvaluation,
+  type VerifyGatesAdmissionFacts,
+  type VerifyGatesAdmissionFinding,
   type VerifyGatesQualityEvidenceEvaluation,
   type VerifyGatesQualityObligationEvidence,
   type VerifyGatesQualityObligationOutcome,
@@ -1608,6 +1621,278 @@ export const evaluateQualityGateEvidence = (input: {
   };
 };
 
+const ADMISSION_FIELD_MAX = QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS;
+const ADMISSION_FINDING_LIMIT = QUALITY_GATES_DIAGNOSTIC_ENTRY_LIMIT;
+
+const admissionClamp = (value: string): string => clamp(value, ADMISSION_FIELD_MAX);
+
+const admissionUnavailableText = (value: string): string =>
+  value.replace(/\bmissing\b/giu, "unavailable");
+
+const admissionRefOf = (changeRef: string | undefined): string => {
+  const trimmed = changeRef?.trim();
+  return trimmed === undefined || trimmed.length === 0 ? "<ref>" : trimmed;
+};
+
+const admissionProofRemediation = (ref: string, proofId: string): string =>
+  `jaiship obligation run ${ref} --leg candidate --id ${proofId}`;
+
+const admissionVerifyRemediation = (ref: string, action: string): string =>
+  `${action} then re-run jaiship verify gates ${ref} --quality-gates`;
+
+const admissionPathRemediation = (code: string, ref: string): string => {
+  if (code === "change.paths.out-of-scope") {
+    return admissionVerifyRemediation(ref, "declare or revert the path");
+  }
+  if (code === "change.map.protected") {
+    return admissionVerifyRemediation(ref, "record owner sign-off");
+  }
+  return admissionVerifyRemediation(ref, "resolve the blocking path finding");
+};
+
+const admissionDriftRemediation = (ref: string): string =>
+  admissionVerifyRemediation(ref, "stabilize the checkout at one head with fresh proof evidence");
+
+const admissionFindingOf = (finding: VerifyGatesAdmissionFinding): VerifyGatesAdmissionFinding => ({
+  kind: finding.kind,
+  code: admissionClamp(finding.code),
+  ...(finding.identifier === undefined ? {} : { identifier: admissionClamp(finding.identifier) }),
+  ...(finding.status === undefined ? {} : { status: admissionClamp(finding.status) }),
+  detail: admissionClamp(finding.detail),
+  remediation: admissionClamp(finding.remediation),
+});
+
+const admissionProofIssue = (
+  obligation: VerifyGatesQualityObligationEvidence,
+): string | undefined => {
+  if (obligation.status !== "PASS") {
+    return `required proof ${obligation.proofId} status is ${obligation.status}`;
+  }
+  if (!obligation.fresh || (obligation.staleReasons?.length ?? 0) > 0) {
+    const reasons = (obligation.staleReasons ?? []).join("; ");
+    return `required proof ${obligation.proofId} is stale${reasons.length === 0 ? "" : `: ${reasons}`}`;
+  }
+  if (obligation.evidenceAvailable !== true) {
+    const reason = obligation.evidenceReason?.trim() ?? "";
+    return `required proof ${obligation.proofId} evidence body is missing or unavailable${reason.length === 0 ? "" : `: ${reason}`}`;
+  }
+  return undefined;
+};
+
+const admissionProofIsFreshPass = (obligation: VerifyGatesQualityObligationEvidence): boolean =>
+  obligation.status === "PASS" &&
+  obligation.fresh &&
+  (obligation.staleReasons?.length ?? 0) === 0 &&
+  obligation.evidenceAvailable === true;
+
+const admissionDriftFindings = (
+  facts: VerifyGatesAdmissionFacts,
+  previous: VerifyGatesAdmissionFacts,
+  ref: string,
+): VerifyGatesAdmissionFinding[] => {
+  const drift: VerifyGatesAdmissionFinding[] = [];
+  const driftRemediation = admissionDriftRemediation(ref);
+  if (previous.head.status === "resolved" && facts.head.status === "resolved") {
+    if (previous.head.headSha !== facts.head.headSha) {
+      drift.push(
+        admissionFindingOf({
+          kind: "drift",
+          code: "verify.gates.failed",
+          identifier: "head",
+          status: "changed",
+          detail: `head changed from ${previous.head.headSha} to ${facts.head.headSha}`,
+          remediation: driftRemediation,
+        }),
+      );
+    }
+    if (previous.head.treeDigest !== facts.head.treeDigest) {
+      drift.push(
+        admissionFindingOf({
+          kind: "drift",
+          code: "verify.gates.failed",
+          identifier: "tree",
+          status: "changed",
+          detail: `tree digest changed from ${previous.head.treeDigest} to ${facts.head.treeDigest}`,
+          remediation: driftRemediation,
+        }),
+      );
+    }
+  }
+  if (previous.evidence.status === "read" && facts.evidence.status === "read") {
+    const currentByProof = new Map<string, VerifyGatesQualityObligationEvidence>();
+    for (const obligation of facts.evidence.obligations) {
+      if (!currentByProof.has(obligation.proofId)) {
+        currentByProof.set(obligation.proofId, obligation);
+      }
+    }
+    for (const prior of previous.evidence.obligations) {
+      if (!prior.requiredForMerge || !admissionProofIsFreshPass(prior)) continue;
+      const current = currentByProof.get(prior.proofId);
+      if (current !== undefined && admissionProofIsFreshPass(current)) continue;
+      const newState =
+        current === undefined
+          ? "no current obligation fact"
+          : `status ${current.status}, ${current.fresh ? "fresh" : "stale"}${(current.staleReasons?.length ?? 0) > 0 ? " with stale reasons" : ""}, evidence ${current.evidenceAvailable === true ? "available" : "unavailable"}`;
+      drift.push(
+        admissionFindingOf({
+          kind: "drift",
+          code: "verify.gates.failed",
+          identifier: prior.proofId,
+          status: current?.status ?? "absent",
+          detail: `required proof ${prior.proofId} changed from PASS fresh with available evidence to ${newState}`,
+          remediation: admissionProofRemediation(ref, prior.proofId),
+        }),
+      );
+    }
+  }
+  return drift;
+};
+
+/**
+ * Evaluate quality-gates admission preconditions from pure prerequisite facts
+ * (GH-657 DEC-01).
+ *
+ * Refuses failed or unresolvable required reads as verify.gates.unavailable
+ * (never reporting them missing), refuses known blocking path findings and
+ * required proofs that are not fresh PASS with available evidence as
+ * verify.gates.failed, ignores non-blocking warnings, and compares an optional
+ * previous baseline to refuse on head, tree or proof-freshness drift. It never
+ * reads aggregate counts, exit status, output or any result the invocation
+ * itself produces. Findings are capped at the existing diagnostic entry/field
+ * bounds with omissions disclosed.
+ */
+export const evaluateQualityGatesAdmission = (input: {
+  readonly facts: VerifyGatesAdmissionFacts;
+  readonly previous?: VerifyGatesAdmissionFacts;
+  readonly changeRef?: string;
+}): VerifyGatesAdmissionEvaluation => {
+  const facts = input.facts;
+  const ref = admissionRefOf(input.changeRef);
+  const findings: VerifyGatesAdmissionFinding[] = [];
+  let unavailable = false;
+  const verifyRemediation = (action: string): string => admissionVerifyRemediation(ref, action);
+
+  if (facts.head.status !== "resolved") {
+    unavailable = true;
+    const rawDetail =
+      facts.head.status === "unresolved"
+        ? "head is unresolved; the head fact is unavailable"
+        : `head fact is unavailable${facts.head.detail === undefined ? "" : `: ${facts.head.detail}`}`;
+    findings.push(
+      admissionFindingOf({
+        kind: "head",
+        code: "verify.gates.unavailable",
+        status: "unavailable",
+        detail: admissionUnavailableText(rawDetail),
+        remediation: verifyRemediation("resolve HEAD"),
+      }),
+    );
+  }
+
+  if (facts.paths.status === "unavailable") {
+    unavailable = true;
+    const rawDetail = `paths fact is unavailable${facts.paths.detail === undefined ? "" : `: ${facts.paths.detail}`}`;
+    findings.push(
+      admissionFindingOf({
+        kind: "paths",
+        code: "verify.gates.unavailable",
+        status: "unavailable",
+        detail: admissionUnavailableText(rawDetail),
+        remediation: verifyRemediation("make the contract, diff and surface map readable"),
+      }),
+    );
+  } else {
+    for (const entry of facts.paths.blocking) {
+      findings.push(
+        admissionFindingOf({
+          kind: "paths",
+          code: entry.code,
+          identifier: entry.path,
+          status: "blocking",
+          detail:
+            entry.detail === undefined
+              ? `blocking path finding ${entry.code} at ${entry.path}`
+              : entry.detail,
+          remediation: admissionPathRemediation(entry.code, ref),
+        }),
+      );
+    }
+  }
+
+  if (facts.evidence.status === "unavailable") {
+    unavailable = true;
+    const rawDetail = `evidence fact is unavailable${facts.evidence.detail === undefined ? "" : `: ${facts.evidence.detail}`}`;
+    findings.push(
+      admissionFindingOf({
+        kind: "evidence",
+        code: "verify.gates.unavailable",
+        status: "unavailable",
+        detail: admissionUnavailableText(rawDetail),
+        remediation: verifyRemediation("restore the prerequisite evidence read"),
+      }),
+    );
+  } else {
+    for (const obligation of facts.evidence.obligations) {
+      if (!obligation.requiredForMerge) continue;
+      const issue = admissionProofIssue(obligation);
+      if (issue === undefined) continue;
+      findings.push(
+        admissionFindingOf({
+          kind: "evidence",
+          code: "verify.gates.failed",
+          identifier: obligation.proofId,
+          status: obligation.status,
+          detail: issue,
+          remediation: admissionProofRemediation(ref, obligation.proofId),
+        }),
+      );
+    }
+  }
+
+  const drift =
+    input.previous === undefined ? [] : admissionDriftFindings(facts, input.previous, ref);
+  const all = [...findings, ...drift];
+  const kept = all.slice(0, ADMISSION_FINDING_LIMIT);
+  const omittedFindings = Math.max(0, all.length - kept.length);
+
+  if (all.length === 0) {
+    if (facts.head.status !== "resolved") {
+      return {
+        verdict: "refuse",
+        code: "verify.gates.unavailable",
+        reason: "admission refused: head is unavailable",
+        findings: [],
+        omittedFindings: 0,
+      };
+    }
+    return {
+      verdict: "admit",
+      headSha: admissionClamp(facts.head.headSha),
+      treeDigest: admissionClamp(facts.head.treeDigest),
+    };
+  }
+
+  const code: "verify.gates.failed" | "verify.gates.unavailable" =
+    unavailable || kept.some((finding) => finding.code === "verify.gates.unavailable")
+      ? "verify.gates.unavailable"
+      : "verify.gates.failed";
+  const basis =
+    code === "verify.gates.unavailable"
+      ? kept.filter((finding) => finding.code === "verify.gates.unavailable")
+      : kept.filter((finding) => finding.code !== "verify.gates.unavailable");
+  const reasonBasis = basis.length === 0 ? kept : basis;
+  const reason = admissionClamp(
+    `admission refused: ${reasonBasis.map((finding) => finding.detail).join("; ")}`,
+  );
+  return {
+    verdict: "refuse",
+    code,
+    reason,
+    findings: kept,
+    omittedFindings,
+  };
+};
+
 /** Where the resolved quality-gates bound came from. */
 export type QualityGatesBoundOrigin = "configured" | "adaptive" | "default";
 
@@ -1724,3 +2009,396 @@ export const serializeQualityGatesRunRecord = (record: {
     timedOut: record.timedOut,
     verdict: record.verdict,
   })}\n`;
+
+/* ------------------------------------------------------------------------- */
+/* GH-656 — bounded quality-gates failure diagnostics helpers.                */
+/* Pure: redaction arrives as a callback, every list/field/tail is bounded,   */
+/* unsafe paths are omitted and malformed output never throws.                */
+/* ------------------------------------------------------------------------- */
+
+const DIAGNOSTIC_ANSI_ESCAPE = new RegExp(`${String.fromCharCode(0x1b)}\\[[0-9;]*m`, "gu");
+const DIAGNOSTIC_FILE_EXTENSION = /\.[A-Za-z0-9]+$/u;
+const DIAGNOSTIC_SAFE_PATH = /^[A-Za-z0-9._@+-]+(?:\/[A-Za-z0-9._@+-]+)*$/u;
+const DIAGNOSTIC_HEADER = /^(\S+):$/u;
+const DIAGNOSTIC_FAIL_LINE = /^\(fail\)\s+(.+)$/u;
+const DIAGNOSTIC_FAIL_DURATION = /\s+\[\d+(?:\.\d+)?m?s\]$/u;
+
+const UNPARSEABLE_DIAGNOSTIC_LIMITATION =
+  "the runner output carried no recognizable failing-case line, so failing cases were not parsed";
+const RECOGNIZABLE_RUNNER_SUMMARY =
+  /(?:\bRan\s+\d+\s+tests?\b|(?:^|\s)\d+\s+(?:pass|fail|skip(?:ped)?|todo)\b)/imu;
+
+const stripDiagnosticAnsi = (text: string): string => text.replace(DIAGNOSTIC_ANSI_ESCAPE, "");
+
+const hasRecognizableRunnerSummary = (stdout: string, stderr: string): boolean =>
+  RECOGNIZABLE_RUNNER_SUMMARY.test(stripDiagnosticAnsi(`${stdout}\n${stderr}`));
+
+/**
+ * Whether a path token is a safe repository-relative diagnostics file path.
+ * Absolute, home (~), drive-letter, URL, parent or dot segment, redacted
+ * marker and extension-less paths are unsafe.
+ */
+export const isSafeQualityGatesDiagnosticPath = (value: string): boolean => {
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return false;
+  if (
+    trimmed.includes("://") ||
+    trimmed.includes("<") ||
+    trimmed.includes(">") ||
+    trimmed.includes("[") ||
+    trimmed.includes("]") ||
+    trimmed.includes("\\")
+  ) {
+    return false;
+  }
+  if (trimmed.startsWith("/") || trimmed.startsWith("~") || trimmed.startsWith("-")) return false;
+  if (/^[A-Za-z]:[\\/]/u.test(trimmed)) return false;
+  if (!DIAGNOSTIC_FILE_EXTENSION.test(trimmed)) return false;
+  if (!DIAGNOSTIC_SAFE_PATH.test(trimmed)) return false;
+  if (trimmed.split("/").some((segment) => segment === "." || segment === "..")) return false;
+  return true;
+};
+
+const looksLikeDiagnosticPathHeader = (value: string): boolean =>
+  value.includes("/") ||
+  value.includes("\\") ||
+  value.includes("://") ||
+  value.includes("..") ||
+  value.includes("<") ||
+  value.includes(">") ||
+  value.includes("[") ||
+  value.includes("]") ||
+  value.startsWith("~") ||
+  DIAGNOSTIC_FILE_EXTENSION.test(value);
+
+const safeDiagnosticRedact = (text: string, redact?: (text: string) => string): string => {
+  if (redact === undefined) return text;
+  try {
+    const redacted = redact(text);
+    return typeof redacted === "string" ? redacted : "[redacted]";
+  } catch {
+    return "[redacted]";
+  }
+};
+
+const utf8ByteLength = (text: string): number => new TextEncoder().encode(text).length;
+
+/**
+ * Compute the last at most `maxBytes` UTF-8 bytes of a string, redacted first
+ * through the injected callback and never splitting a multi-byte character.
+ */
+export const qualityGatesDiagnosticTail = (
+  text: string,
+  redact?: (text: string) => string,
+  maxBytes: number = QUALITY_GATES_DIAGNOSTIC_TAIL_MAX_BYTES,
+): string => {
+  const redacted = safeDiagnosticRedact(text, redact);
+  const limit =
+    Number.isFinite(maxBytes) && maxBytes > 0
+      ? Math.trunc(maxBytes)
+      : QUALITY_GATES_DIAGNOSTIC_TAIL_MAX_BYTES;
+  if (utf8ByteLength(redacted) <= limit) return redacted;
+  const characters = [...redacted];
+  const kept: string[] = [];
+  let bytes = 0;
+  for (let index = characters.length - 1; index >= 0; index -= 1) {
+    const character = characters[index] ?? "";
+    const size = utf8ByteLength(character);
+    if (bytes + size > limit) break;
+    bytes += size;
+    kept.push(character);
+  }
+  kept.reverse();
+  return kept.join("");
+};
+
+const clampDiagnosticField = (redacted: string, counter: { value: number }): string => {
+  const characters = [...redacted];
+  if (characters.length <= QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS) return redacted;
+  counter.value += 1;
+  return characters.slice(0, QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS).join("");
+};
+
+const redactedDiagnosticField = (
+  raw: string,
+  redact: ((text: string) => string) | undefined,
+  counter: { value: number },
+): string =>
+  clampDiagnosticField(safeDiagnosticRedact(raw, redact).replace(/\s+/gu, " ").trim(), counter);
+
+const parseObservedFailingCases = (
+  text: string,
+): { readonly test: string; readonly file?: string }[] => {
+  const cases: { readonly test: string; readonly file?: string }[] = [];
+  let currentFile: string | undefined;
+  for (const rawLine of stripDiagnosticAnsi(text).split(/\r?\n/u)) {
+    const line = rawLine.trim();
+    if (line.length === 0) continue;
+    const header = DIAGNOSTIC_HEADER.exec(line);
+    if (header?.[1] !== undefined) {
+      const candidate = header[1];
+      if (looksLikeDiagnosticPathHeader(candidate)) {
+        currentFile = isSafeQualityGatesDiagnosticPath(candidate) ? candidate : undefined;
+      }
+      continue;
+    }
+    const fail = DIAGNOSTIC_FAIL_LINE.exec(line);
+    if (fail?.[1] !== undefined) {
+      const label = fail[1].replace(DIAGNOSTIC_FAIL_DURATION, "").trim();
+      if (label.length === 0) continue;
+      cases.push({
+        test: label,
+        ...(currentFile === undefined ? {} : { file: currentFile }),
+      });
+    }
+  }
+  return cases;
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isDiagnosticsState = (value: unknown): value is QualityGatesDiagnosticsState =>
+  value === "incomplete" ||
+  value === "passed" ||
+  value === "failed" ||
+  value === "timed-out" ||
+  value === "interrupted";
+
+const isDiagnosticsParsing = (value: unknown): value is QualityGatesDiagnosticsParsing =>
+  value === "parsed" || value === "unparseable" || value === "evidence-only" || value === "none";
+
+const isStepVerdict = (value: unknown): value is QualityGatesStepDiagnostic["verdict"] =>
+  value === "pass" || value === "fail" || value === "timed-out" || value === "incomplete";
+
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
+/**
+ * Build one bounded `delivery.quality-gates.diagnostics.v1` document.
+ *
+ * The complete stdout and stderr are scanned before tailing so an early
+ * `(fail) ... > ...` line in a long stream is found; each failing case pairs
+ * with the nearest preceding safe repository-relative `<path>:` header. The
+ * injected redactor runs before every field truncation and byte tail. Unparseable
+ * and evidence-only failures never invent a failing case or file.
+ */
+export const buildQualityGatesDiagnostics = (input: {
+  readonly changeRef: string;
+  readonly state: QualityGatesDiagnosticsState;
+  readonly steps?: readonly {
+    readonly step: string;
+    readonly verdict: QualityGatesStepDiagnostic["verdict"];
+  }[];
+  readonly failingStep?: string;
+  readonly stdout?: string;
+  readonly stderr?: string;
+  readonly evidence?: readonly QualityGatesEvidenceStatus[];
+  readonly parsing?: QualityGatesDiagnosticsParsing;
+  readonly limitation?: string;
+  readonly redact?: (text: string) => string;
+}): QualityGatesDiagnostics => {
+  const redact = input.redact;
+  const counter = { value: 0 };
+  const stdout = input.stdout ?? "";
+  const stderr = input.stderr ?? "";
+  const rawSteps = input.steps ?? [];
+  const rawEvidence = input.evidence ?? [];
+  const declaredFailure = [...rawSteps]
+    .reverse()
+    .find((entry) => entry.verdict === "fail" || entry.verdict === "timed-out");
+  const lastStep = rawSteps.length > 0 ? rawSteps[rawSteps.length - 1] : undefined;
+  const observedCases = [
+    ...parseObservedFailingCases(stdout),
+    ...parseObservedFailingCases(stderr),
+  ];
+  const outputPresent = stdout.trim().length > 0 || stderr.trim().length > 0;
+  let parsing: QualityGatesDiagnosticsParsing;
+  if (input.parsing !== undefined) {
+    parsing =
+      observedCases.length > 0 &&
+      (input.parsing === "evidence-only" || input.parsing === "unparseable")
+        ? "parsed"
+        : input.parsing;
+  } else if (observedCases.length > 0) {
+    parsing = "parsed";
+  } else if (outputPresent) {
+    parsing =
+      rawEvidence.length > 0 && hasRecognizableRunnerSummary(stdout, stderr)
+        ? "evidence-only"
+        : "unparseable";
+  } else if (rawEvidence.length > 0) {
+    parsing = "evidence-only";
+  } else {
+    parsing = "none";
+  }
+  const parsedCases = parsing === "parsed" ? observedCases : [];
+  const rawFailingStep =
+    input.failingStep !== undefined
+      ? input.failingStep
+      : parsing === "evidence-only" || parsing === "none"
+        ? undefined
+        : (declaredFailure?.step ?? lastStep?.step);
+  const caseStepRaw = rawFailingStep ?? lastStep?.step ?? "";
+
+  const keptSteps = rawSteps.slice(0, QUALITY_GATES_DIAGNOSTIC_ENTRY_LIMIT);
+  const steps: QualityGatesStepDiagnostic[] = keptSteps.map((entry) => {
+    const step = redactedDiagnosticField(entry.step, redact, counter);
+    let stepParsing: QualityGatesDiagnosticsParsing = "none";
+    if (
+      parsing === "parsed" &&
+      parsedCases.length > 0 &&
+      (rawFailingStep !== undefined ? entry.step === rawFailingStep : entry === lastStep)
+    ) {
+      stepParsing = "parsed";
+    } else if (
+      parsing !== "parsed" &&
+      parsing !== "none" &&
+      rawFailingStep !== undefined &&
+      entry.step === rawFailingStep
+    ) {
+      stepParsing = parsing;
+    }
+    return { step, verdict: entry.verdict, parsing: stepParsing };
+  });
+
+  const keptCases = parsedCases.slice(0, QUALITY_GATES_DIAGNOSTIC_ENTRY_LIMIT);
+  const stepField = redactedDiagnosticField(caseStepRaw, redact, counter);
+  const failingCases: QualityGatesFailingCase[] = keptCases.map((observed) => {
+    const test = redactedDiagnosticField(observed.test, redact, counter);
+    let file: string | undefined;
+    if (observed.file !== undefined) {
+      const redactedFile = safeDiagnosticRedact(observed.file, redact).trim();
+      if (isSafeQualityGatesDiagnosticPath(redactedFile)) {
+        file = clampDiagnosticField(redactedFile, counter);
+      }
+    }
+    return {
+      step: stepField,
+      test,
+      ...(file === undefined ? {} : { file }),
+    };
+  });
+
+  const keptEvidence = rawEvidence.slice(0, QUALITY_GATES_DIAGNOSTIC_ENTRY_LIMIT);
+  const evidence: QualityGatesEvidenceStatus[] = keptEvidence.map((entry) => ({
+    proofId: redactedDiagnosticField(entry.proofId, redact, counter),
+    status: redactedDiagnosticField(entry.status, redact, counter),
+  }));
+
+  const rawLimitation =
+    input.limitation ?? (parsing === "unparseable" ? UNPARSEABLE_DIAGNOSTIC_LIMITATION : undefined);
+  const limitation =
+    rawLimitation === undefined
+      ? undefined
+      : redactedDiagnosticField(rawLimitation, redact, counter);
+  const failingStep =
+    rawFailingStep === undefined
+      ? undefined
+      : redactedDiagnosticField(rawFailingStep, redact, counter);
+  const stdoutTail = stdout.length === 0 ? undefined : qualityGatesDiagnosticTail(stdout, redact);
+  const stderrTail = stderr.length === 0 ? undefined : qualityGatesDiagnosticTail(stderr, redact);
+
+  return {
+    schemaId: QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID,
+    changeRef: redactedDiagnosticField(input.changeRef, redact, counter),
+    state: input.state,
+    steps,
+    omittedSteps: Math.max(0, rawSteps.length - keptSteps.length),
+    ...(failingStep === undefined || failingStep.length === 0 ? {} : { failingStep }),
+    failingCases,
+    omittedCases: Math.max(0, parsedCases.length - failingCases.length),
+    evidence,
+    omittedEvidence: Math.max(0, rawEvidence.length - evidence.length),
+    parsing,
+    ...(limitation === undefined || limitation.length === 0 ? {} : { limitation }),
+    truncatedFields: counter.value,
+    ...(stdoutTail === undefined ? {} : { stdoutTail }),
+    ...(stderrTail === undefined ? {} : { stderrTail }),
+  };
+};
+
+/** Serialize one diagnostics checkpoint document as complete JSON text. */
+export const serializeQualityGatesDiagnostics = (diagnostics: QualityGatesDiagnostics): string =>
+  `${JSON.stringify(diagnostics)}\n`;
+
+/**
+ * Parse one diagnostics checkpoint JSON document. Malformed text or a missing
+ * or mismatched schema returns undefined and never throws.
+ */
+export const parseQualityGatesDiagnostics = (text: string): QualityGatesDiagnostics | undefined => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (!isRecord(parsed)) return undefined;
+  if (parsed.schemaId !== QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID) return undefined;
+  if (typeof parsed.changeRef !== "string") return undefined;
+  if (!isDiagnosticsState(parsed.state)) return undefined;
+  if (!isDiagnosticsParsing(parsed.parsing)) return undefined;
+  if (
+    !isFiniteNumber(parsed.omittedSteps) ||
+    !isFiniteNumber(parsed.omittedCases) ||
+    !isFiniteNumber(parsed.omittedEvidence) ||
+    !isFiniteNumber(parsed.truncatedFields)
+  ) {
+    return undefined;
+  }
+  if (!Array.isArray(parsed.steps)) return undefined;
+  const steps: QualityGatesStepDiagnostic[] = [];
+  for (const entry of parsed.steps) {
+    if (
+      !isRecord(entry) ||
+      typeof entry.step !== "string" ||
+      !isStepVerdict(entry.verdict) ||
+      !isDiagnosticsParsing(entry.parsing)
+    ) {
+      return undefined;
+    }
+    steps.push({ step: entry.step, verdict: entry.verdict, parsing: entry.parsing });
+  }
+  if (!Array.isArray(parsed.failingCases)) return undefined;
+  const failingCases: QualityGatesFailingCase[] = [];
+  for (const entry of parsed.failingCases) {
+    if (!isRecord(entry) || typeof entry.step !== "string" || typeof entry.test !== "string") {
+      return undefined;
+    }
+    if (entry.file !== undefined && typeof entry.file !== "string") return undefined;
+    failingCases.push({
+      step: entry.step,
+      test: entry.test,
+      ...(typeof entry.file === "string" ? { file: entry.file } : {}),
+    });
+  }
+  if (!Array.isArray(parsed.evidence)) return undefined;
+  const evidence: QualityGatesEvidenceStatus[] = [];
+  for (const entry of parsed.evidence) {
+    if (!isRecord(entry) || typeof entry.proofId !== "string" || typeof entry.status !== "string") {
+      return undefined;
+    }
+    evidence.push({ proofId: entry.proofId, status: entry.status });
+  }
+  if (parsed.failingStep !== undefined && typeof parsed.failingStep !== "string") return undefined;
+  if (parsed.limitation !== undefined && typeof parsed.limitation !== "string") return undefined;
+  if (parsed.stdoutTail !== undefined && typeof parsed.stdoutTail !== "string") return undefined;
+  if (parsed.stderrTail !== undefined && typeof parsed.stderrTail !== "string") return undefined;
+  return {
+    schemaId: QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID,
+    changeRef: parsed.changeRef,
+    state: parsed.state,
+    steps,
+    omittedSteps: Math.trunc(parsed.omittedSteps),
+    ...(typeof parsed.failingStep === "string" ? { failingStep: parsed.failingStep } : {}),
+    failingCases,
+    omittedCases: Math.trunc(parsed.omittedCases),
+    evidence,
+    omittedEvidence: Math.trunc(parsed.omittedEvidence),
+    parsing: parsed.parsing,
+    ...(typeof parsed.limitation === "string" ? { limitation: parsed.limitation } : {}),
+    truncatedFields: Math.trunc(parsed.truncatedFields),
+    ...(typeof parsed.stdoutTail === "string" ? { stdoutTail: parsed.stdoutTail } : {}),
+    ...(typeof parsed.stderrTail === "string" ? { stderrTail: parsed.stderrTail } : {}),
+  };
+};

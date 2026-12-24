@@ -269,9 +269,51 @@ export const EXPECTED_ALLOWLIST: readonly ExpectedAllowlist[] = [
     rules: ["private.absolute-user-path"],
   },
   {
+    id: "gh-546-capsule-obligation-run-paths",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-21--GH-546--archive-landed-change-tag/events.jsonl",
+    rules: ["private.absolute-user-path"],
+  },
+  {
     id: "gh-579-capsule-obligation-run-paths",
     kind: "file",
     path: "doc/changes/2026-12/2026-12-22--GH-579--daemon-control-client-disconnect/events.jsonl",
+    rules: ["private.absolute-user-path"],
+  },
+  {
+    id: "gh-604-capsule-obligation-run-paths",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-22--GH-604--store-conformance-suite/events.jsonl",
+    rules: ["private.absolute-user-path"],
+  },
+  {
+    id: "gh-599-capsule-obligation-run-paths",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-22--GH-599--review-round-seat-resolution/events.jsonl",
+    rules: ["private.absolute-user-path"],
+  },
+  {
+    id: "gh-661-capsule-obligation-run-paths",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/events.jsonl",
+    rules: ["private.absolute-user-path"],
+  },
+  {
+    id: "gh-657-capsule-events",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-24--GH-657--refuse-inadmissible-battery-before-slot/events.jsonl",
+    rules: ["private.absolute-user-path"],
+  },
+  {
+    id: "gh-657-code-review-iter-1",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-24--GH-657--refuse-inadmissible-battery-before-slot/code-review/review-iter-1.yaml",
+    rules: ["private.absolute-user-path"],
+  },
+  {
+    id: "gh-657-code-review-iter-2",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-24--GH-657--refuse-inadmissible-battery-before-slot/code-review/review-iter-2.yaml",
     rules: ["private.absolute-user-path"],
   },
 ];

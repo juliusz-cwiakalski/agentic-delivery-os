@@ -128,6 +128,18 @@ describe("TC-STATUS-022 collection reads add no adapter operation", () => {
   test("no list-* operation enters the closed adapter set", () => {
     expect(ADAPTER_OPERATIONS.filter((operation) => operation.startsWith("list-"))).toEqual([]);
   });
+
+  test("GH-546 archive-tag is the eleventh closed operation and discovery stays a non-closed port", () => {
+    expect([...ADAPTER_OPERATIONS]).toHaveLength(11);
+    expect(ADAPTER_OPERATIONS[10]).toBe("archive-tag");
+    const ports = collectInventory(ROOT)["ports.ts"] ?? [];
+    expect(ports).toContain("LandedRequestDiscoveryPort");
+    expect(ports).toContain("LandedRequest");
+    expect(ports).toContain("LandedRequestPage");
+    expect(ports).toContain("ARCHIVE_BACKFILL_PAGE_SIZE");
+    expect(ports).toContain("ARCHIVE_BACKFILL_MAX_PAGES");
+    expect([...ADAPTER_OPERATIONS]).not.toContain("list-landed-requests-since");
+  });
 });
 
 describe("TC-PORT-001 v1 contract surface inventory", () => {
@@ -411,8 +423,12 @@ const DELIVERY_REQUEST_SHAPE: FieldShapeFixture = {
     },
     { name: "commitCount", optional: true, readonly: true, typeText: "number" },
     { name: "changedFileCount", optional: true, readonly: true, typeText: "number" },
-    // The one additive field this change declares.
     { name: "title", optional: true, readonly: true, typeText: "string" },
+    // GH-546 additive landing-fact fields.
+    { name: "requestUrl", optional: true, readonly: true, typeText: "string" },
+    { name: "mergedAt", optional: true, readonly: true, typeText: "string" },
+    { name: "baseSha", optional: true, readonly: true, typeText: "string" },
+    { name: "mergeCommitSha", optional: true, readonly: true, typeText: "string" },
   ],
 };
 
@@ -433,8 +449,11 @@ describe("TC-SYNC-004 the normalized request gains one additive optional title",
       "commitCount",
       "changedFileCount",
       "title",
+      "requestUrl",
+      "mergedAt",
+      "baseSha",
+      "mergeCommitSha",
     ]);
-    // Exactly one field moved: the additive optional title, and nothing else.
     expect(shape.filter((field) => field.optional).map((field) => field.name)).toEqual([
       "headSha",
       "sourceHeadSha",
@@ -442,6 +461,10 @@ describe("TC-SYNC-004 the normalized request gains one additive optional title",
       "commitCount",
       "changedFileCount",
       "title",
+      "requestUrl",
+      "mergedAt",
+      "baseSha",
+      "mergeCommitSha",
     ]);
     expect(shape.find((field) => field.name === "title")).toMatchObject({
       optional: true,

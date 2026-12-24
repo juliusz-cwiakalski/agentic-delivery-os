@@ -1,0 +1,48 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-651
+branch: fix/GH-651/bump-transitive-es-toolkit
+status: PASS
+summary: >-
+  The change bumps locked transitive es-toolkit 1.53.0 -> 1.54.0 in pnpm-lock.yaml only
+  (package.json byte-identical to base), removes the time-boxed es-toolkit accepted-advisory
+  entry keeping picomatch, updates the additivity-baseline lockfile digest to the exact
+  sha256 of the bumped lockfile, adds the five-package minor changeset and reconciles the
+  monorepo toolchain spec metadata. All criteria reproduce locally: vulnerability gate OK
+  with zero high/critical advisories, pnpm audit --audit-level high --json clean, ci-checks
+  64/64 pass, event-additivity 6/6 pass, changeset-additivity 12/12 pass, changeset-precheck
+  satisfied, doc-distribution guard OK, and the registry integrity matches npm es-toolkit
+  1.54.0. One useful non-material process finding records the pre-existing ci-checks suite
+  duration exceeding the 120s command-policy timeout on the PROOF-02 candidate obligation
+  run (ERROR/environment, not red); direct reproduction proves AC-02.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 1
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: low
+    confidence: high
+    category: process
+    location: tests/checks/ci-checks.test.ts:1
+    message: >-
+      PROOF-02 candidate obligation run recorded ERROR (environment timeout) because
+      bun test tests/checks/ci-checks.test.ts takes ~170-193s (the retired-surface mutation
+      battery in the same file runs 18 named checks), exceeding COMMAND_POLICY_RUN_TIMEOUT_MS
+      = 120_000 at packages/adapters/src/host/command-policy-runner.ts:31. The suite is
+      unchanged by this change and passes 64/64 when run directly (targeted TC-01 in 0.7s),
+      so AC-02 is proven by direct reproduction. Recorded once as useful process finding
+      RFIND-03; a ticket must be filed.
+    suggestion: >-
+      File a follow-up ticket to shorten/split tests/checks/ci-checks.test.ts or raise the
+      obligation-runner timeout so a proof citing this suite records PASS instead of ERROR.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-23T05:45:00Z
+next_step: PROCEED

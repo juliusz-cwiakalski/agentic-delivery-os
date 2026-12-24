@@ -196,6 +196,164 @@ export const QUALITY_GATES_RUNS_SCHEMA_ID = "delivery.quality-gates.run.v1" as c
 export const QUALITY_GATES_PAYLOAD_CAP_BYTES = 1_048_576 as const;
 
 /* ------------------------------------------------------------------------- */
+/* GH-656 — bounded quality-gates failure diagnostics.                       */
+/* Additive model: one host-local checkpoint file, bounded structured lists   */
+/* and redacted tails; it never changes a verdict, reason token or cap.       */
+/* ------------------------------------------------------------------------- */
+
+/** The maximum number of entries in each diagnostics list. */
+export const QUALITY_GATES_DIAGNOSTIC_ENTRY_LIMIT = 20 as const;
+
+/** The maximum number of characters in each diagnostics field. */
+export const QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS = 120 as const;
+
+/** The maximum UTF-8 byte length of each redacted output tail. */
+export const QUALITY_GATES_DIAGNOSTIC_TAIL_MAX_BYTES = 2048 as const;
+
+/** The host-local JSON diagnostics checkpoint file name. */
+export const QUALITY_GATES_DIAGNOSTICS_FILE_NAME = "quality-gates-diagnostics.json" as const;
+
+/** The schema id of the host-local diagnostics checkpoint document. */
+export const QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID =
+  "delivery.quality-gates.diagnostics.v1" as "delivery.quality-gates.diagnostics.v1";
+
+/** The lifecycle state recorded for one diagnostics document. */
+export type QualityGatesDiagnosticsState =
+  | "incomplete"
+  | "passed"
+  | "failed"
+  | "timed-out"
+  | "interrupted";
+
+/** How a diagnostics document's runner output was parsed. */
+export type QualityGatesDiagnosticsParsing = "parsed" | "unparseable" | "evidence-only" | "none";
+
+/** One observed Bun failing test case bound to its declared step. */
+export type QualityGatesFailingCase = {
+  readonly step: string;
+  readonly test: string;
+  readonly file?: string;
+};
+
+/** One declared step's bounded diagnostic summary. */
+export type QualityGatesStepDiagnostic = {
+  readonly step: string;
+  readonly verdict: "pass" | "fail" | "timed-out" | "incomplete";
+  readonly parsing: QualityGatesDiagnosticsParsing;
+};
+
+/** One proof obligation's status listed for an evidence-only failure. */
+export type QualityGatesEvidenceStatus = {
+  readonly proofId: string;
+  readonly status: string;
+};
+
+/**
+ * The bounded quality-gates diagnostics document (`delivery.quality-gates.diagnostics.v1`).
+ *
+ * Lists are capped at 20 entries and fields at 120 characters with disclosed
+ * omissions/truncations; output tails are redacted and capped at 2048 UTF-8
+ * bytes and live in the checkpoint and success data only, never in the
+ * JSON failure report or human output.
+ */
+export type QualityGatesDiagnostics = {
+  readonly schemaId: typeof QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID;
+  readonly changeRef: string;
+  readonly state: QualityGatesDiagnosticsState;
+  readonly steps: readonly QualityGatesStepDiagnostic[];
+  readonly omittedSteps: number;
+  readonly failingStep?: string;
+  readonly failingCases: readonly QualityGatesFailingCase[];
+  readonly omittedCases: number;
+  readonly evidence: readonly QualityGatesEvidenceStatus[];
+  readonly omittedEvidence: number;
+  readonly parsing: QualityGatesDiagnosticsParsing;
+  readonly limitation?: string;
+  readonly truncatedFields: number;
+  readonly stdoutTail?: string;
+  readonly stderrTail?: string;
+};
+
+/* ------------------------------------------------------------------------- */
+/* GH-657 — quality-gates admission precondition facts and evaluation.       */
+/* Additive model: prerequisite head, path and proof facts evaluated before  */
+/* a slot is acquired; it adds no error-table row, count or aggregate input. */
+/* ------------------------------------------------------------------------- */
+
+/** The resolved head and tree fact, or an unresolved/unavailable read. */
+export type VerifyGatesAdmissionHeadFact =
+  | {
+      readonly status: "resolved";
+      readonly headSha: string;
+      readonly treeDigest: string;
+    }
+  | { readonly status: "unresolved" }
+  | { readonly status: "unavailable"; readonly detail?: string };
+
+/** One blocking path finding supplied by the existing lint/surface rules. */
+export type VerifyGatesAdmissionPathFinding = {
+  readonly code: string;
+  readonly path: string;
+  readonly detail?: string;
+};
+
+/** One non-blocking path warning that never refuses admission. */
+export type VerifyGatesAdmissionWarningFact = {
+  readonly kind: string;
+  readonly path: string;
+  readonly detail?: string;
+};
+
+/** The readable path findings and warnings, or an unavailable path read. */
+export type VerifyGatesAdmissionPathsFact =
+  | {
+      readonly status: "read";
+      readonly blocking: readonly VerifyGatesAdmissionPathFinding[];
+      readonly warnings: readonly VerifyGatesAdmissionWarningFact[];
+    }
+  | { readonly status: "unavailable"; readonly detail?: string };
+
+/** The readable prerequisite proof obligations, or an unavailable read. */
+export type VerifyGatesAdmissionEvidenceFact =
+  | {
+      readonly status: "read";
+      readonly obligations: readonly VerifyGatesQualityObligationEvidence[];
+    }
+  | { readonly status: "unavailable"; readonly detail?: string };
+
+/** The pure admission facts read before slot acquisition and on revalidation. */
+export type VerifyGatesAdmissionFacts = {
+  readonly head: VerifyGatesAdmissionHeadFact;
+  readonly paths: VerifyGatesAdmissionPathsFact;
+  readonly evidence: VerifyGatesAdmissionEvidenceFact;
+};
+
+/** One bounded admission refusal or drift finding. */
+export type VerifyGatesAdmissionFinding = {
+  readonly kind: "head" | "paths" | "evidence" | "drift";
+  readonly code: string;
+  readonly identifier?: string;
+  readonly status?: string;
+  readonly detail: string;
+  readonly remediation: string;
+};
+
+/** The deterministic admission evaluation: admit or refuse with findings. */
+export type VerifyGatesAdmissionEvaluation =
+  | {
+      readonly verdict: "admit";
+      readonly headSha: string;
+      readonly treeDigest: string;
+    }
+  | {
+      readonly verdict: "refuse";
+      readonly code: "verify.gates.failed" | "verify.gates.unavailable";
+      readonly reason: string;
+      readonly findings: readonly VerifyGatesAdmissionFinding[];
+      readonly omittedFindings: number;
+    };
+
+/* ------------------------------------------------------------------------- */
 /* GH-582 — lifecycle gate-battery recorder coordination.                    */
 /* Shared constants and port types for numbered slot admission under the     */
 /* resolved host root.                                                       */

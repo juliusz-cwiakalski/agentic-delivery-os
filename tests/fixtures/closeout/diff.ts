@@ -1,4 +1,8 @@
-/** Merged-diff fixtures for the owed-flip sweep (GH-240 F-5). */
+/**
+ * Merged-diff fixtures for the owed-flip sweep (GH-240 F-5).
+ * GH-546 leaves this read shape unchanged: the archive tag target is the
+ * merged request head, never a closeout owed-flip diff field.
+ */
 import type { CloseoutDiffRead } from "../../../packages/core/src/contracts/index";
 
 export const SQUASH_SHA = "a".repeat(40);

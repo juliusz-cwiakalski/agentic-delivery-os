@@ -20,7 +20,7 @@ jaiship --version
 ## Grammar
 
 ```text
-jaiship message render <operation> --context <file|-> [--channel commit|pr|squash] [--json]
+jaiship message render <operation> --context <file|-> [--channel commit|pr|squash|tag] [--json]
 jaiship message show <operation> [--effective] [--layers] [--json]
 jaiship message lint [--json]
 jaiship message explain <sha> [--json]
@@ -40,18 +40,20 @@ the sha, operation, template, context hash and trailer lines, and `pr` and
 
 ## Inputs
 
-- `<operation>` — one operation kind the registry declares: `change.intake`,
-  `contract.written`, `contract.classified`, `preflight.run`,
+- `<operation>` — one of the nineteen operation kinds the registry declares:
+  `change.intake`, `contract.written`, `contract.classified`, `preflight.run`,
   `review.findings.raised`, `review.findings.transitioned`, `review.verdict`,
   `review.round.allowed`, `step.done`, `workflow.transition`,
   `commit.standalone`, `commit.phase`, `landing.squash`, `pr.create`,
-  `blockers.published`, `blockers.answered`, `state.repair` and
-  `decision.recorded`.
+  `blockers.published`, `blockers.answered`, `state.repair`,
+  `decision.recorded` and `archive.tag`.
 - `--context <file|->` — required by `render`: a JSON file holding one
   `delivery.message.context.v1`, or `-` for stdin. The context's own
   `operation.kind` must equal the `<operation>` argument.
-- `--channel commit|pr|squash` — optional for `render`; absent reads the channel
-  the operation kind declares, and any other value is refused.
+- `--channel commit|pr|squash|tag` — optional for `render`; absent reads the
+  channel the operation kind declares (`commit` for branch operations, `pr`
+  for pull requests, `squash` for landings and `tag` for `archive.tag`). Any
+  other value is refused.
 - `--effective` — names the default resolution of `show` explicitly: the
   effective template and the layer that won.
 - `--layers` — adds every declaring layer, the templates it contributes and
@@ -70,6 +72,16 @@ the sha, operation, template, context hash and trailer lines, and `pr` and
 | `pr` | `{ref, surface: "pr", title, body}`: the title is the contract's delivery request title, and the body is the description, then `## Evidence` when evidence is supplied, then `## Risk and rollback` with at most three declared risk pairs, then `Closes #<n>` when the contract declares `deliveryRequest.closes` and a pull request number is resolved, `Refs #<n>` when a number is resolved otherwise, or the `Refs: <ref>` trailer when none is. |
 | `landing` | `{ref, surface: "landing", title, body}`: the declared squash title and the authored squash body with its bounded `Evidence:` block when evidence is supplied, its `Refs`, optional `Areas`, `Generated-by`, optional `Co-authored-by` trailers and `Closes: #<n>` only under the same declaration. |
 
+The tag channel carries `tagSubjectMax` 120 and `tagLineMax` 120 for
+`archive.tag.v1` while `commit`, `pr` and `squash` keep the `subjectMax` 72
+and `lineMax` 72 caps and the 100-character commit trailer limit. The tag
+subject is the archive tag ref name alone (`archive/<YYYY-MM-DD>/<ref>` with
+an optional `-2`/`-3` suffix), the body starts with `Archive of <changeRef>`,
+and the trailers carry the eleven fields in ticket order: `Change-Ref`,
+`Title`, `Branch`, `Branch-Head`, `Base`, `Squash`, `Request`, `Merged-At`,
+`Change-Folder`, one `Steps: <stepId> <sha>` line per step, and `Commits`;
+long values wrap onto two-space-indented continuation lines within 120.
+
 The renderer is pure: the same context and template produce the same bytes on
 every run and under every locale, because it reads no clock, filesystem, locale or
 model. `render` reads the registry through the same five layers `show` and `lint`
@@ -86,7 +98,7 @@ without a warning.
 | `message.authored.over-bound` | `pr` reads a description over the declared bound, or `landing` reads an authored squash body over the 60-line or 6,000-character bound; nothing is truncated. |
 | `message.layer.invalid` | `lint` reads a layer document that does not parse. |
 | `message.template.from.missing`, `message.template.trailer.unknown`, `message.template.limit.exceeded`, `message.template.channel.missing`, `message.registry.duplicate`, `message.registry.invalid` | `lint` reports a template source, trailer key, limit, channel/operation, duplicate id or channel coverage failure; each is a declared `message` kind identity with the user-validation projection. |
-| `input.value.rejected` | A verb is called without its required argument or flag, or `render` is given a channel other than `commit`, `pr` or `squash`. |
+| `input.value.rejected` | A verb is called without its required argument or flag, or `render` is given a channel other than `commit`, `pr`, `squash` or `tag`; the refusal names `commit, pr, squash or tag`. |
 
 A rendered message that breaks a validator rule returns its declared `message.*`
 code (`message.header.invalid`, `message.scope.unknown`,

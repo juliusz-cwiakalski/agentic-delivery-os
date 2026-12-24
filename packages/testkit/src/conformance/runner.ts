@@ -573,6 +573,7 @@ const writeMemberFor = (
   if (operation === "write-comment") return client.writeComment;
   if (operation === "write-delivery-request") return client.createDeliveryRequest;
   if (operation === "close-milestone") return client.closeMilestone;
+  if (operation === "archive-tag") return client.archiveTag;
   return undefined;
 };
 

@@ -616,7 +616,7 @@ describe("PH-06 the current truth pins the GH-542 daemon-owned lifecycle, verdic
   test("the production-mounted doctor reports state facts and fix hints within one bounded read-only read", () => {
     const doctor = read(DOCTOR);
     expectTokens(DOCTOR, doctor, [
-      "It is the forty-third and last prompt-required family, composed unconditionally by the production composer with the complete `DoctorComposition`",
+      "It is the forty-third prompt-required family, composed unconditionally by the production composer with the complete `DoctorComposition`",
       "the shared state-service verdict reader",
       "when service and shard facts are present the service is `running` for this project root and the shard is `migrated`",
       "under a live holder serving another project root the service fact for this root is not running",
@@ -709,21 +709,22 @@ describe("PH-06 the current truth pins the GH-542 daemon-owned lifecycle, verdic
     ]);
   });
 
-  test("the 43-family doctor help surface is mounted and documented", () => {
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(43);
-    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("doctor");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("evidence");
+  test("the 44-family doctor help surface is mounted and documented", () => {
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(44);
+    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("archive");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("doctor");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("evidence");
     const doctorEntry = allHelpEntries().find((entry) => entry.path.join(" ") === "doctor");
     expect(doctorEntry).toBeDefined();
     expect(doctorEntry?.seeAlso).toEqual([DOCTOR_PAGE]);
     expect(read(DOCTOR_PAGE)).toContain("--help");
     expect(read(DOCTOR_PAGE)).toContain("--version");
     expectTokens(INSTALL_LIFECYCLE, read(INSTALL_LIFECYCLE), [
-      "Prompt-required families: 43, identical in content and order in both bins — the first forty families through `obligation`, plus `message` forty-first, `evidence` forty-second and `doctor` forty-third and last.",
+      "Prompt-required families: 44, identical in content and order in both bins — the first forty families through `obligation`, plus `message` forty-first, `evidence` forty-second, `doctor` forty-third and `archive` forty-fourth and last.",
     ]);
     expectTokens(DOCTOR, read(DOCTOR), [
-      "It is the forty-third and last prompt-required family",
-      "mounted as the forty-third and last family",
+      "It is the forty-third prompt-required family",
+      "mounted as the forty-third prompt-required family",
     ]);
   });
 
@@ -848,7 +849,7 @@ describe("PH-11 the pins match the review-round-one revised truth", () => {
       "doc/spec/features/feature-cli-entrypoint.md",
       read("doc/spec/features/feature-cli-entrypoint.md"),
       [
-        "mounted as the forty-third and last family",
+        "mounted as the forty-third family",
         "its state check reports the per-root resident state service running fact and shard migrated fact and names the start or migrate fix from one shared read-only full-depth verdict read",
       ],
     );

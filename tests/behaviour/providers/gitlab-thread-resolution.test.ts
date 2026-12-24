@@ -305,6 +305,10 @@ describe("TC-GLB-THREAD-004 the resolution write stays carrier-free", () => {
     ]);
   });
 
+  test("GH-546 the contract supports archive-tag as the eleventh closed operation", () => {
+    expect(GITLAB_ADAPTER_CONTRACT.capabilities.supportedOperations).toContain("archive-tag");
+  });
+
   test("a mutated declaration that declares a carrier is detectable", () => {
     const carriers = [...GITLAB_ADAPTER_CONTRACT.capabilities.writableCarriers];
     const mutated = {

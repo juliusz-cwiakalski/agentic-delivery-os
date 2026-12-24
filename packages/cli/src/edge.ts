@@ -107,6 +107,7 @@ import {
   type OpencodeSessionIo,
 } from "@delivery-os/adapters/session";
 import { createIntlZonePort } from "@delivery-os/adapters/time-zone";
+import type { ArchiveLandingFacts } from "@delivery-os/core";
 import {
   type ActionArtifactVerdict,
   acceptancePhaseOrderInputOf,
@@ -574,6 +575,7 @@ import {
   seedRetroRegistry,
 } from "@delivery-os/core/state";
 import { resolveAppErrorCode } from "./classify.js";
+import { type ArchiveCommandRuntime, createArchiveCommandDefinition } from "./commands/archive.js";
 import {
   type BlockersCommandRuntime,
   type ChangeArmRuntime,
@@ -2114,10 +2116,13 @@ export type MergeCommandComposition = {
    */
   readonly git: GitMergeSeam;
   /** The one composed landing mechanism: the closed provider-side operation. */
-  readonly land: (
-    input: MergeDeliveryRequestInput,
-  ) => Promise<
-    | { readonly ok: true; readonly requestState: string; readonly mergeCommitSha?: string }
+  readonly land: (input: MergeDeliveryRequestInput) => Promise<
+    | {
+        readonly ok: true;
+        readonly requestState: string;
+        readonly mergeCommitSha?: string;
+        readonly landing?: ArchiveLandingFacts;
+      }
     | { readonly ok: false; readonly code: string }
   >;
   /**
@@ -2166,6 +2171,15 @@ export type MergeCommandComposition = {
   readonly readFixTicketListingGap?: MergeTransactionPorts["readFixTicketListingGap"];
   /** GH-568 AC-06: the one bounded fix-ticket listing comment writer. */
   readonly writeFixTicketListing?: MergeTransactionPorts["writeFixTicketListing"];
+  /** GH-546: the declaring layer of the resolved archive configuration. */
+  readonly archiveLayer?: () => string | undefined;
+  readonly appendArchiveEvent?: MergeTransactionPorts["appendArchiveEvent"];
+  readonly publishOwnerBlocker?: MergeTransactionPorts["publishOwnerBlocker"];
+  readonly scanBranchCommits?: MergeTransactionPorts["scanBranchCommits"];
+  readonly archiveTag?: MergeTransactionPorts["archiveTag"];
+  readonly readArchiveTagNames?: MergeTransactionPorts["readArchiveTagNames"];
+  readonly readArchiveTagger?: MergeTransactionPorts["readArchiveTagger"];
+  readonly signArchiveTag?: MergeTransactionPorts["signArchiveTag"];
   readonly ownerPrincipal?: string | undefined;
   readonly baseRef?: string;
   readonly branch?: string;
@@ -2264,6 +2278,22 @@ export const createMergeCommandRuntime = (
           detail: "merge.held-landing-budget must be a finite non-negative number of seconds",
         };
       }
+      const archiveValue = values.archive;
+      const archiveEnabled =
+        typeof archiveValue === "object" &&
+        archiveValue !== null &&
+        !Array.isArray(archiveValue) &&
+        typeof (archiveValue as Record<string, unknown>).enabled === "boolean"
+          ? ((archiveValue as Record<string, unknown>).enabled as boolean)
+          : true;
+      const archiveSign =
+        typeof archiveValue === "object" &&
+        archiveValue !== null &&
+        !Array.isArray(archiveValue) &&
+        typeof (archiveValue as Record<string, unknown>).sign === "boolean"
+          ? ((archiveValue as Record<string, unknown>).sign as boolean)
+          : false;
+      const archiveLayer = composition.archiveLayer?.();
       const landing = values.landing;
       const landingEngineOwned =
         typeof landing === "object" && landing !== null && !Array.isArray(landing)
@@ -2288,6 +2318,11 @@ export const createMergeCommandRuntime = (
             : { ownerPrincipal: composition.ownerPrincipal }),
           baseRef: composition.baseRef ?? "main-tools",
           ...(composition.branch === undefined ? {} : { branch: composition.branch }),
+          archive: {
+            enabled: archiveEnabled,
+            sign: archiveSign,
+            ...(archiveLayer === undefined ? {} : { layer: archiveLayer }),
+          },
         },
       };
     },
@@ -2346,6 +2381,25 @@ export const createMergeCommandRuntime = (
       ...(composition.writeFixTicketListing === undefined
         ? {}
         : { writeFixTicketListing: composition.writeFixTicketListing }),
+      ...(composition.appendArchiveEvent === undefined
+        ? {}
+        : { appendArchiveEvent: composition.appendArchiveEvent }),
+      ...(composition.publishOwnerBlocker === undefined
+        ? {}
+        : { publishOwnerBlocker: composition.publishOwnerBlocker }),
+      ...(composition.scanBranchCommits === undefined
+        ? {}
+        : { scanBranchCommits: composition.scanBranchCommits }),
+      ...(composition.archiveTag === undefined ? {} : { archiveTag: composition.archiveTag }),
+      ...(composition.readArchiveTagNames === undefined
+        ? {}
+        : { readArchiveTagNames: composition.readArchiveTagNames }),
+      ...(composition.readArchiveTagger === undefined
+        ? {}
+        : { readArchiveTagger: composition.readArchiveTagger }),
+      ...(composition.signArchiveTag === undefined
+        ? {}
+        : { signArchiveTag: composition.signArchiveTag }),
       land: (input) => composition.land(input),
       deleteBranch: async (input) => {
         if (input.branch === undefined) return "failed";
@@ -2569,6 +2623,8 @@ export type StatusComposition = {
   readonly readProjectGroup?: (
     productKey: string,
   ) => ProjectGroupWorkRead | Promise<ProjectGroupWorkRead>;
+  /** The shared review-seat reader for the active change (GH-599). */
+  readonly readReviewSeats?: StatusCommandRuntime["readReviewSeats"];
 };
 
 /**
@@ -2596,6 +2652,8 @@ export type CloseoutComposition = {
   }) => CloseoutQueueRemovalData | undefined;
   /** The append-only capsule runtime (GH-240 F-3); absent leaves the step a gap. */
   readonly capsule?: CapsuleFileRuntime;
+  /** The shared review-seat reader; absent reports no substituted rounds (GH-599). */
+  readonly readReviewSeats?: CloseoutRunInput["readReviewSeats"];
   /** The expected capsule events derived from durable state (GH-240 F-3). */
   readonly capsuleExpected?: (workItemRef: string) => readonly CloseoutExpectedCapsuleEvent[];
   /** The promotion runtime for one work item (GH-240 F-4). */
@@ -2623,6 +2681,8 @@ export type CloseoutComposition = {
    * delivered).
    */
   readonly sweepLaneLogs?: CloseoutRunInput["sweepLaneLogs"];
+  /** The GH-586 uncommitted-file preservation port. */
+  readonly preserveLaneFiles?: CloseoutRunInput["preserveLaneFiles"];
   /** The non-gating harness telemetry capture capability (GH-240 F-10). */
   readonly telemetry?: CloseoutTelemetryRuntime;
   /**
@@ -2710,6 +2770,8 @@ export type CloseoutCompositionOptions = {
    * delivered).
    */
   readonly sweepLaneLogs?: CloseoutRunInput["sweepLaneLogs"];
+  /** The GH-586 uncommitted-file preservation port. */
+  readonly preserveLaneFiles?: CloseoutRunInput["preserveLaneFiles"];
   /** The non-gating harness telemetry capture capability (GH-240 F-10). */
   readonly telemetry?: CloseoutTelemetryRuntime;
   /** The resolved harness configuration used to construct the capture capability. */
@@ -3238,6 +3300,14 @@ const mergedSquashSha = (store: StateStorePort, workItemRef: string): string | u
  */
 const LANE_SWEPT_PATHSPECS = ["tmp/run-logs-runner", "tmp/tmpdir", "tmp/*.log"] as const;
 
+const isLaneSweptPath = (path: string): boolean =>
+  LANE_SWEPT_PATHSPECS.some((spec) => {
+    if (spec === "tmp/*.log") {
+      return path.startsWith("tmp/") && path.endsWith(".log") && path.split("/").length === 2;
+    }
+    return path === spec || path.startsWith(`${spec}/`);
+  });
+
 export const createCloseoutComposition = (
   options: CloseoutCompositionOptions,
 ): CloseoutComposition => {
@@ -3404,6 +3474,25 @@ export const createCloseoutComposition = (
               path: deliveryWorktree.path,
               exclude: LANE_SWEPT_PATHSPECS,
             });
+      const uncommittedListing =
+        git.readUncommittedWorktreeEntries === undefined
+          ? undefined
+          : await git.readUncommittedWorktreeEntries({ path: deliveryWorktree.path });
+      const uncommittedListingError =
+        uncommittedListing !== undefined && !uncommittedListing.ok
+          ? uncommittedListing.detail
+          : undefined;
+      const uncommittedEntries =
+        uncommittedListing?.ok === true
+          ? uncommittedListing.entries.filter((entry) => !isLaneSweptPath(entry.path))
+          : [];
+      const uncommittedPaths = [
+        ...new Set(
+          uncommittedEntries.flatMap((entry) =>
+            entry.sourcePath === undefined ? [entry.path] : [entry.path, entry.sourcePath],
+          ),
+        ),
+      ].sort((left, right) => left.localeCompare(right));
       const mergedObserved =
         mergedRequest.observation === "observed" && mergedRequest.value.reviewState === "merged";
       const safety: WorktreeSafetyInput = {
@@ -3433,6 +3522,14 @@ export const createCloseoutComposition = (
         safety,
       };
       const verdict = evaluateWorktreeSafety(safety);
+      const preservable =
+        uncommittedListingError === undefined &&
+        !verdict.safe &&
+        verdict.reason === "dirty" &&
+        uncommittedListing?.ok === true &&
+        uncommittedEntries.length > 0 &&
+        uncommittedEntries.every((entry) => !entry.deleted) &&
+        evaluateWorktreeSafety({ ...safety, clean: true }).safe;
       worktree = {
         present: true,
         safe: verdict.safe,
@@ -3440,13 +3537,20 @@ export const createCloseoutComposition = (
         path: deliveryWorktree.path,
         ...(deliveryWorktree.head === undefined ? {} : { head: deliveryWorktree.head }),
         ...(deliveryWorktree.branch === undefined ? {} : { branch: deliveryWorktree.branch }),
+        ...(uncommittedPaths.length === 0 ? {} : { uncommittedPaths }),
+        ...(uncommittedListingError === undefined ? {} : { uncommittedListingError }),
+        ...(preservable ? { preservable: true } : {}),
       };
     }
 
-    // A safe delivery worktree is removed before branch cleanup, so it no
-    // longer holds the branch when the branch predicate is evaluated.
+    // A safe or preservable delivery worktree is removed before branch
+    // cleanup, so it no longer holds the branch when the branch predicate is
+    // evaluated. A failed uncommitted listing fails closed and keeps it.
+    const worktreeWillRemove =
+      worktree.uncommittedListingError === undefined &&
+      (worktree.safe || worktree.preservable === true);
     const effectiveCheckedOutElsewhere = checkedOutElsewhere.filter(
-      (name) => !(worktree.safe && name === deliveryBranch),
+      (name) => !(worktreeWillRemove && name === deliveryBranch),
     );
 
     const squashSha = mergedSquashSha(options.store, workItemRef);
@@ -3718,6 +3822,9 @@ export const createCloseoutComposition = (
     diffReadFor: (workItemRef) => diffReads.get(workItemRef),
     ...(telemetry === undefined ? {} : { telemetry }),
     ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
+    ...(options.preserveLaneFiles === undefined
+      ? {}
+      : { preserveLaneFiles: options.preserveLaneFiles }),
     ...(cleanupChangeLocal === undefined ? {} : { cleanupChangeLocal }),
     capsuleExpected: (workItemRef) => capsuleExpectedEvents(options.store, workItemRef),
   };
@@ -3744,6 +3851,9 @@ export const createCloseoutCommandRuntime = (
       fenceToken: composition.newFenceToken(),
       apply,
       ...(composition.capsule === undefined ? {} : { capsule: composition.capsule }),
+      ...(composition.readReviewSeats === undefined
+        ? {}
+        : { readReviewSeats: composition.readReviewSeats }),
       ...(composition.capsuleExpected === undefined
         ? {}
         : { capsuleExpected: composition.capsuleExpected(workItemRef) }),
@@ -3772,6 +3882,9 @@ export const createCloseoutCommandRuntime = (
       ...(composition.sweepLaneLogs === undefined
         ? {}
         : { sweepLaneLogs: composition.sweepLaneLogs }),
+      ...(composition.preserveLaneFiles === undefined
+        ? {}
+        : { preserveLaneFiles: composition.preserveLaneFiles }),
       ...(composition.cleanupChangeLocal === undefined
         ? {}
         : { cleanupChangeLocal: composition.cleanupChangeLocal }),
@@ -4285,6 +4398,7 @@ export const createStatusCommandRuntime = (
     ...(options.readProjectGroup === undefined
       ? {}
       : { readProjectGroup: options.readProjectGroup }),
+    ...(options.readReviewSeats === undefined ? {} : { readReviewSeats: options.readReviewSeats }),
     nowIso: options.clock.nowIso,
     nowMs: options.clock.nowMs,
   };
@@ -5615,6 +5729,7 @@ export type ConfigProgramOptions = {
   readonly queue?: QueueComposition;
   readonly lanes?: QueueComposition;
   readonly doctor?: DoctorComposition;
+  readonly archive?: ArchiveCommandRuntime;
   readonly db?: DbComposition;
   readonly closeout?: CloseoutComposition;
   readonly watchdog?: WatchdogComposition;
@@ -7146,6 +7261,9 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
       createDoctorCommandRuntime(options.doctor, resolveProviderConfig),
       brand.environmentPrefix,
     );
+  }
+  if (options.archive !== undefined) {
+    commands.archive = createArchiveCommandDefinition(options.archive);
   }
   if (options.db !== undefined) {
     commands.db = createDbCommandDefinition(createDbCommandRuntime(options.db));
