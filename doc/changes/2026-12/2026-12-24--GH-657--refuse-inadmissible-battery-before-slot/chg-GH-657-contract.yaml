@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-657"
 revision: 7
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Refuse an inadmissible quality-gates battery before it acquires a slot"
 kind: "feature"
 changeType: "feat"
@@ -302,7 +302,7 @@ work:
     - {path: "tests/types/cross-repository-report.type-test.ts", reason: "Existing file references pre-existing source identifiers that GH-657 keeps backward-compatible while adding the quality-gates admission precondition model, recorder pre-slot admission and revalidation, production composition, specs, pins and changeset; this change does not modify this file."}
     - {path: "tests/types/verify-gates-suite-map.type-test.ts", reason: "Existing file references pre-existing source identifiers that GH-657 keeps backward-compatible while adding the quality-gates admission precondition model, recorder pre-slot admission and revalidation, production composition, specs, pins and changeset; this change does not modify this file."}
 flags:
-  active: ["contract", "thin-coverage", "irreversible"]
+  active: ["contract", "thin-coverage", "irreversible", "security"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "Composing production admission from existing lint change rules depends on the production harness fixtures carrying a valid canonical contract with a Role trailer, the custom required-UNATTEMPTED proof case now refusing pre-slot instead of running the aggregate, and the replacement admissible fresh-PASS malformed-output case keeping GH-656 diagnostics coverage.", mitigation: "Write a canonical default proposal-free contract with a Role trailer and no required-for-merge obligation in tests/fixtures/verify-gates/production-composition.ts, update the custom proof case to expect pre-slot refusal, add the replacement admissible fresh-PASS malformed-output case, and run the persistence suite."}
