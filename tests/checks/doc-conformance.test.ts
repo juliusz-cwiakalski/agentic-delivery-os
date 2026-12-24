@@ -9560,7 +9560,7 @@ const GH615_FRONT_MATTER_PAGES = [
   },
   {
     page: "doc/spec/features/feature-quality-gates-and-pr.md",
-    lastUpdated: "2026-12-23",
+    lastUpdated: "2026-12-24",
     relatedDecisions: true,
   },
   { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-21", relatedDecisions: false },
@@ -13477,12 +13477,12 @@ const GH639_FRONT_MATTER: readonly {
 }[] = [
   {
     page: "doc/spec/features/feature-verify-gates.md",
-    lastUpdated: "2026-12-23",
+    lastUpdated: "2026-12-24",
     relatedDecisions: false,
   },
   {
     page: "doc/spec/features/feature-quality-gates-and-pr.md",
-    lastUpdated: "2026-12-23",
+    lastUpdated: "2026-12-24",
     relatedDecisions: true,
   },
   { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-21", relatedDecisions: false },
@@ -13628,10 +13628,10 @@ describe("GH-639 TC-06 the six pages state the parallel battery default, serial 
     const failures: string[] = [];
     const staleDate = (target: string): string | undefined =>
       target === page
-        ? original.replace("last_updated: 2026-12-23", "last_updated: 2026-12-22")
+        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
         : pageText(target);
     if (
-      !gh639FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-23")
+      !gh639FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-24")
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -13695,7 +13695,7 @@ describe("GH-639 TC-06 the six pages state the parallel battery default, serial 
  * checkpoint under schema delivery.quality-gates.diagnostics.v1, the
  * partial-never-green rule and structured-only JSON failure diagnostics with
  * full redacted <=2048-byte tails in the checkpoint and success
- * data.stderrTail), with reconciled 2026-12-23 front matter including GH-656
+ * data.stderrTail), with reconciled 2026-12-24 front matter including GH-656
  * while preserving GH-639/GH-615 entries and TDR-0098, and the five-package
  * minor changeset is valid.
  */
@@ -13800,8 +13800,8 @@ export const gh656FrontMatterViolations = (
       failures.push(`${row.page}: front matter is missing or does not parse`);
       continue;
     }
-    if (String(parsed.last_updated) !== "2026-12-23") {
-      failures.push(`${row.page}: last_updated is not 2026-12-23`);
+    if (String(parsed.last_updated) !== "2026-12-24") {
+      failures.push(`${row.page}: last_updated is not 2026-12-24`);
     }
     const links = (parsed.links ?? {}) as Record<string, unknown>;
     const relatedChanges = Array.isArray(links.related_changes)
@@ -13906,10 +13906,10 @@ describe("GH-656 TC-09 both quality-gates specs state the bounded failure diagno
     const failures: string[] = [];
     const staleDate = (target: string): string | undefined =>
       target === page
-        ? original.replace("last_updated: 2026-12-23", "last_updated: 2026-12-22")
+        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
         : pageText(target);
     if (
-      !gh656FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-23")
+      !gh656FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-24")
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -13947,6 +13947,271 @@ describe("GH-656 TC-09 both quality-gates specs state the bounded failure diagno
     const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
     if (
       !gh656ChangesetViolations(front === null ? undefined : `---\n${front[1]}\n---\n`)
+        .join("\n")
+        .includes("the changeset body is empty")
+    ) {
+      failures.push("an empty changeset body was not detected");
+    }
+    expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * GH-657 TC-11 — both quality-gates current-truth pages state the pre-slot
+ * admission precheck and post-wait/pre-green revalidation: missing, stale,
+ * non-PASS or evidence-unavailable required proofs report proof ID, actual
+ * status and remediation; failed required reads report unavailable never
+ * missing; an unresolvable head or blocking lint/protected finding refuses
+ * while change.paths.undeclared inside a declared covered directory stays a
+ * warning; the precheck never requires counts, exit status or a result the
+ * invocation itself produces; post-wait and pre-green head/tree/proof drift
+ * releases the held slot, names the changed fact and records no green outcome
+ * or run record for either unverified head; refusal reuses existing codes,
+ * bounded detail.report.admission (20 findings, 120-character strings,
+ * omittedFindings) and next command; the seeded real-clock refusal returns in
+ * under 60 000 ms; front matter is 2026-12-24 with GH-657 preserving prior
+ * entries and TDR-0098; and the five-package minor changeset is valid.
+ */
+const GH657_PAGES = [
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+] as const;
+
+const GH657_CHANGESET = ".changeset/gh-657-refuse-inadmissible-battery-before-slot-minor.md";
+
+const GH657_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH657_REQUIRED = [
+  "Pre-slot admission precheck and revalidation (GH-657)",
+  "the per-lane marker or a gate-battery slot is acquired",
+  "naming the proof ID, its actual status and an applicable remediation",
+  "reports the fact as unavailable, never as missing",
+  "absent or unusable evidence body",
+  "change.paths.undeclared",
+  "remains a warning only",
+  "never requires test counts, aggregate exit status or any result the invocation itself produces",
+  "the slot wait and before the aggregate spawn",
+  "before any run record, diagnostics checkpoint, capsule event or green gate.outcome",
+  "releases any held slot",
+  "names the changed fact",
+  "no green gate.outcome or run record for either unverified head",
+  "seeded missing-prerequisite refusal returns in under 60 000 ms",
+  "existing verify.gates.failed and verify.gates.unavailable error-table rows",
+  "detail.report.admission",
+  "at most 20 findings and every string at 120 characters",
+  "paths, proof IDs and refs",
+  "appends no gate.outcome, diagnostics checkpoint or run record",
+  "no second classifier",
+] as const;
+
+const GH657_FRONT_MATTER: readonly {
+  readonly page: string;
+  readonly keepsRelatedChanges: readonly string[];
+  readonly needsTdr0098: boolean;
+}[] = [
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    keepsRelatedChanges: ["GH-639", "GH-656"],
+    needsTdr0098: false,
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    keepsRelatedChanges: ["GH-615", "GH-639", "GH-656"],
+    needsTdr0098: true,
+  },
+];
+
+const gh657DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+export const gh657DocViolations = (pageText: (page: string) => string | undefined): string[] => {
+  const failures: string[] = [];
+  for (const page of GH657_PAGES) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh657DocText(text);
+    for (const phrase of GH657_REQUIRED) {
+      if (!normalized.includes(phrase)) {
+        failures.push(`${page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh657FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH657_FRONT_MATTER) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.last_updated) !== "2026-12-24") {
+      failures.push(`${row.page}: last_updated is not 2026-12-24`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-657")) {
+      failures.push(`${row.page}: related_changes does not include GH-657`);
+    }
+    for (const kept of row.keepsRelatedChanges) {
+      if (!relatedChanges.includes(kept)) {
+        failures.push(`${row.page}: related_changes does not include ${kept}`);
+      }
+    }
+    if (row.needsTdr0098) {
+      const relatedDecisions = Array.isArray(links.related_decisions)
+        ? links.related_decisions.map(String)
+        : [];
+      if (!relatedDecisions.includes("TDR-0098")) {
+        failures.push(`${row.page}: related_decisions does not include TDR-0098`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh657ChangesetViolations = (changeset: string | undefined): string[] => {
+  if (changeset === undefined) return [`${GH657_CHANGESET}: missing changeset`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changeset);
+  if (match === null) return [`${GH657_CHANGESET}: malformed front matter`];
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(match[1] ?? "");
+  } catch {
+    return [`${GH657_CHANGESET}: malformed front matter`];
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return [`${GH657_CHANGESET}: malformed front matter`];
+  }
+  const packages = parsed as Record<string, unknown>;
+  const failures: string[] = [];
+  for (const pkg of GH657_PACKAGES) {
+    if (!Object.hasOwn(packages, pkg)) {
+      failures.push(`${GH657_CHANGESET}: missing package ${pkg}`);
+    } else if (packages[pkg] !== "minor") {
+      failures.push(`${GH657_CHANGESET}: does not place ${pkg} at minor`);
+    }
+  }
+  for (const pkg of Object.keys(packages)) {
+    if (pkg === "@delivery-os/testkit") {
+      failures.push(`${GH657_CHANGESET}: the changeset names testkit`);
+    } else if (!(GH657_PACKAGES as readonly string[]).includes(pkg)) {
+      failures.push(`${GH657_CHANGESET}: unexpected package ${pkg}`);
+    }
+  }
+  const body = match[2] ?? "";
+  if (body.trim().length === 0) {
+    failures.push(`${GH657_CHANGESET}: the changeset body is empty`);
+  } else if (!/\brollback\b/iu.test(body) || !/\brevert\b/iu.test(body)) {
+    failures.push(`${GH657_CHANGESET}: the changeset body does not name normal-revert rollback`);
+  }
+  return failures;
+};
+
+describe("GH-657 TC-11 both quality-gates specs state the admission precheck and revalidation and the changeset is valid", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+  const changeset = (): string | undefined => {
+    try {
+      return read(GH657_CHANGESET);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("both pages state the admission and revalidation contract and reconciled front matter with the five-package minor changeset", () => {
+    expect(gh657DocViolations(pageText)).toEqual([]);
+    expect(gh657FrontMatterViolations(pageText)).toEqual([]);
+    expect(gh657ChangesetViolations(changeset())).toEqual([]);
+  });
+
+  test("every required admission phrase fails by name when removed on either page", () => {
+    const failures: string[] = [];
+    for (const page of GH657_PAGES) {
+      const original = pageText(page) ?? "";
+      for (const phrase of GH657_REQUIRED) {
+        const mutated = (target: string): string | undefined =>
+          target === page ? withoutPhrase(original.replace(/`/gu, ""), phrase) : pageText(target);
+        const found = gh657DocViolations(mutated).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${page}: removed phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter fails by name on stale date or missing GH-657 and the changeset mutations fail by name", () => {
+    const page = "doc/spec/features/feature-quality-gates-and-pr.md";
+    const original = pageText(page) ?? "";
+    const failures: string[] = [];
+    const staleDate = (target: string): string | undefined =>
+      target === page
+        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
+        : pageText(target);
+    if (
+      !gh657FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-24")
+    ) {
+      failures.push("a stale last_updated was not detected");
+    }
+    const missingChange = (target: string): string | undefined =>
+      target === page ? original.split("GH-657").join("GH-000") : pageText(target);
+    if (
+      !gh657FrontMatterViolations(missingChange)
+        .join("\n")
+        .includes("related_changes does not include GH-657")
+    ) {
+      failures.push("a missing GH-657 related_changes entry was not detected");
+    }
+    const text = changeset() ?? "";
+    if (
+      !gh657ChangesetViolations(
+        text.replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      )
+        .join("\n")
+        .includes("does not place @delivery-os/core at minor")
+    ) {
+      failures.push("a non-minor bump was not detected");
+    }
+    if (
+      !gh657ChangesetViolations(
+        text.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      )
+        .join("\n")
+        .includes("the changeset names testkit")
+    ) {
+      failures.push("a named testkit package was not detected");
+    }
+    const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
+    if (
+      !gh657ChangesetViolations(front === null ? undefined : `---\n${front[1]}\n---\n`)
         .join("\n")
         .includes("the changeset body is empty")
     ) {

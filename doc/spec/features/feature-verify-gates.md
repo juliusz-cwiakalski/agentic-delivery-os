@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-VERIFY-GATES
 status: Current
 created: 2026-10-31
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 owners: ["engineering"]
 service: delivery-os
 summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the per-lane in-flight gate-battery guard over `<roots.projectRoot>/gate-batteries/<changeRef>.json` (exclusive acquire `wx` mode `0600`, `4,200,000` ms staleness above the `3,600,000` ms aggregate timeout, fail-closed I/O and corrupt refusal, `overStale` liveness-confirmed operator-removal recovery, refusal summary plus wait/removal `remediationHint`, zero persisted record and telemetry) guarding the battery-starting `verify gates` modes while `--head`, `verify gate-run`, `/check` and `/check-fix` stay exempt or unguarded, the additive non-head `--quality-gates` lifecycle recorder that resolves the `verify.quality-gates-bound-ms` or adaptive host-duration bound and runs the ordered declared `package.json` `scripts.check` steps under it with a single-spawn fallback, prints the bound and elapsed time, records `elapsedMs` and finished `{step, verdict}` entries in data, failure detail and the additive `gate.outcome` payload, reads parsed test-execution counts and recorded obligation statuses for the execution-evidence gate when composed, and appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite while writing no merge record and reading no ledger or CI, its green post-record exit `0` with a bounded deterministic `--quality-gates` human summary and the `post-success-render-failed` warning identity on a post-record presentation failure, the two-leg obligation runner and its closed statuses and red kinds, audited obligation waivers, the obligation watchlist and its owner gates, the reviewer's fault-set and removal mutation check, and the host-level evidence vault with provenance, trust levels, retention, caps and availability, the declared fast and full gate tiers with their gate-set identities, the product tree, merge-base and toolchain identities with their exclusion rule, the identity-scoped reuse of a green full-tier outcome, and the `verify gate-run` verb, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits."
 links:
-  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-597", "GH-614", "GH-617", "GH-582", "GH-596", "GH-565", "GH-639", "GH-656"]
+  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-597", "GH-614", "GH-617", "GH-582", "GH-596", "GH-565", "GH-639", "GH-656", "GH-657"]
   related_decisions: ["ADR-0003", "ADR-0006", "TDR-0005", "TDR-0032", "TDR-0094", "TDR-0097"]
   contracts:
     - "packages/core/src/contracts/verify-gates.ts"
@@ -324,6 +324,61 @@ statuses without printing raw tails, while green human output is unchanged.
 Existing verdicts, reason tokens and `gate.outcome` payload keys stay
 unchanged, no raw log enters capsule events, `events.jsonl` or state records,
 and the `quality-gates-runs.jsonl` format is unchanged.
+
+**Pre-slot admission precheck and revalidation (GH-657).** Before the per-lane
+marker or a gate-battery slot is acquired and before any aggregate spawn, the
+lifecycle quality-gates recorder evaluates a pure admission precheck over
+prerequisite head, path and proof facts (`evaluateQualityGatesAdmission` in
+`packages/core/src/domain/verify-gates.ts`, typed by the additive
+`VerifyGatesAdmission*` contracts in `packages/core/src/contracts/verify-gates.ts`).
+A required proof obligation (`requiredForMerge`) that is missing, stale,
+non-PASS or lacks an available evidence body refuses `verify.gates.failed` at
+exit `1`, naming the proof ID, its actual status and an applicable remediation
+(`jaiship obligation run <ref> --leg candidate --id <PROOF-id>`). A failed
+required read — the contract, capsule events, evidence vault read failure, head,
+paths or surface map — refuses `verify.gates.unavailable` at exit `2` and
+reports the fact as unavailable, never as missing; an absent or unusable
+evidence body (a vault `change.ref.unresolved` refusal or availability
+`missing`, `expired` or `integrity-failure`) stays a proof finding under
+`verify.gates.failed` with the proof ID, status and remediation. An
+unresolvable head or a blocking lint finding (`change.paths.out-of-scope`,
+`change.map.protected`, `change.map.narrowed` and other blocking lint findings)
+refuses before any slot acquisition, while a `change.paths.undeclared` warning
+for a path inside a declared covered directory remains a warning only and the
+change stays admissible. The precheck never requires test counts, aggregate exit
+status or any result the invocation itself produces: fresh-PASS required proofs
+(or no required obligation) admit, and the admissible fixture runs the aggregate
+exactly once with its measured exit status, parsed counts and post-run evidence
+deciding the verdict. Production composes the read from the existing head and
+tree git reads, the existing lint change and surface-map classification rules
+with no second classifier, and the existing obligation proof facts and vault
+reads; an absent admission seam keeps the delivered handler behavior.
+
+After the slot wait and before the aggregate spawn, and again after the aggregate
+run and before any run record, diagnostics checkpoint, capsule event or green
+`gate.outcome` is recorded, the recorder re-reads and revalidates head, tree and
+required-proof freshness against the admission baseline. Drift — a changed head,
+a changed tree digest or a changed required-proof status or freshness — releases
+any held slot, names the changed fact (old and new values), and returns
+`verify.gates.failed` with no green `gate.outcome` or run record for either
+unverified head; an unchanged admissible fixture records green normally. The
+slot lease is held until the final settle and released in a `finally` on every
+path. Every known blocking defect or unresolvable read refuses before any slot
+acquisition, wait, aggregate spawn, diagnostics checkpoint, run record or green
+record (zero acquisitions, zero waits, zero spawns, zero green records). A
+seeded missing-prerequisite refusal returns in under 60 000 ms (one minute) of
+real elapsed time measured with a real clock, not a fake-clock assertion.
+
+Refusal reuses the existing `verify.gates.failed` and `verify.gates.unavailable`
+error-table rows (no new error-table row) and names the applicable next command
+in `error.summary`; it adds the bounded `detail.report.admission` (`code`,
+`reason`, `findings`, `omittedFindings`) with at most 20 findings and every
+string at 120 characters, disclosing omissions, and carrying only paths, proof
+IDs and refs (never file contents, raw output, secrets or absolute host paths).
+Existing report, diagnostics, verdict and reason fields, `gate.outcome` keys,
+`quality-gates-runs.jsonl` and the diagnostics checkpoint format stay unchanged,
+and an admission refusal appends no `gate.outcome`, diagnostics checkpoint or
+run record.
 
 The workflow fold's `gatesGreen` fact accepts the lifecycle identity beside
 `delivery.merge.gates.v1`, so `workflow next` completes `gates` over this
