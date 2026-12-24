@@ -1,15 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-657"
-revision: 1
+revision: 2
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-0111adab5532161d331d321ddd53c7ac"
+  key: "idem-a1c7a765796f75a05f828da0bb3232f4"
   outcome: "applied"
-blockers:
-  - ref: 1
-    text: "Reword PH-05-S01 step action to a non-path-like leading verb; step done refused message.subject.path"
-    owner: "contract-author"
-    due: "PH-05"
-    raisedAt: "2026-12-24T15:43:35.754Z"
+blockers: []
 questions: []
 decisions: []
