@@ -40,3 +40,6 @@ notes:
   - text: "Retro: workflow next at review state recorded review complete (21658e5c4) before any round-1 verdict; same guard weakness as GH-672/PRE-CODE retro and recorded as RFIND-04. Prevent recurrence beyond PM discipline: a change to the review guard requiring a standing reviewer verdict for the current round is proposed as follow-up tooling work (PM does not create tickets autonomously). PM continues reading state with workflow status only between states."
     type: retro
     date: "2026-12-24"
+  - text: "RFIND-03 remediation: @runner refreshed required candidate obligations on head 88688fc3d (tree 6ed0b65da): PROOF-01 418452f0, PROOF-02 4c588959, PROOF-03 d6e1e744, PROOF-04 bf9dc007, PROOF-05 a14e8bd4, PROOF-07 0ebf6a49, PROOF-08 73b852af, PROOF-09 b6c0cd06, PROOF-11 9bcfdce0 all fresh PASS; base legs all attempted and ERROR unresolved-import (non-red, mergeBase ad990684); brief criteriaProved=true. Review round 2 (reader=reviewer, round=2, seat deepseek/deepseek-flash, round-start 88688fc3d): PASS (verdict + report code-review/review-iter-2.yaml commit 8fd35d458). RFIND-03 verified fixed and closed; RFIND-04/05 remain accepted; no new findings; round 3 not earned. Review complete; fold advanced to gates for range lint + quality-gates battery."
+    type: info
+    date: "2026-12-24"
