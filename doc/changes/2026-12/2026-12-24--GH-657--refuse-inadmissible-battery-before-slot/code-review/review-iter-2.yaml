@@ -1,0 +1,36 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-657
+branch: feat/GH-657/refuse-inadmissible-battery-before-slot
+status: FAIL
+summary: "Round 2 verified the PH-04/PH-05 remediation: RFIND-06 is fixed (admission path facts use a local-only lint runtime and production refusal/admissible fixtures leave transportCalls/transportRequests empty with credentialReads 0), RFIND-07 is fixed for admission refusals (production diagnosticsRedact and handler redactDiagnostics scrub host roots, registered secrets and raw paths; raw thrown text is omitted without a redactor), RFIND-08 is fixed (shared obligationProofFactsOf propagates thrown vault reads; post-run and dod/brief keep verify.gates.unavailable), and RFIND-09 is fixed (admissionReadFailureRefusal derives head/paths/evidence with contract->paths, untagged->evidence). All cited suites pass (acceptance 9, behaviour 190, checks/structure 294, typecheck) and 20/20 candidate obligations were freshly recorded PASS at HEAD 686c02823. One new material security finding stands: a post-run thrown vault read now reaches unavailable('execution evidence read', error), which embeds raw thrown error text in error.summary without the diagnostics redactor, leaking an absolute host path in JSON and human output."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-10
+    severity: high
+    confidence: high
+    category: security
+    location: "packages/cli/src/commands/verify-gates.ts:1411"
+    message: "The PH-04-S02 removal of the shared vault-read catch makes a thrown evidence-vault read reach readExecutionEvidence and then unavailable('execution evidence read', error), whose summary embeds boundedError(error) at verify-gates.ts:1219-1225 without the diagnostics redactor. Reproduced from the AC-11 post-run fixture with a vault throw containing '/home/gh657-leak-host/checkout/DOC': error.summary carried that absolute host path in both JSON and human output, violating the refusal privacy bound under the active security flag (serializer redacts registered secret values only, not host roots). Escalation repeats flag security: jaiship contract classify GH-657 --confirm security --role owner."
+    suggestion: "Pass quality.redactDiagnostics into unavailable() (or redact the thrown error text there) so every quality-gates refusal summary scrubs host roots and registered secrets, and extend the AC-11 post-run fixture to assert the host path does not appear in error.summary."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-24T15:59:00Z"
+next_step: "RETURN_TO_DELIVERY (RFIND-10 material security open; RFIND-06..09 resolved claims confirmed by round-2 verification). Verification: acceptance carrier 9 pass, behaviour suites 190 pass, doc-conformance/inventories/changeset 294 pass, pnpm typecheck pass; candidate obligation runs 20 PASS at HEAD 686c02823; PROOF-21 base acceptance leg is the expected pre-remediation FAIL; removal mutation refused for PROOF-19 because test-method proof cites no command; plan diff refused (repository diff unavailable) so scope audited via lint change and declared phase paths."

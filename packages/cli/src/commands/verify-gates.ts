@@ -18,6 +18,7 @@ import {
   evaluateDeclaredBattery,
   evaluateHeadCi,
   evaluateQualityGateEvidence,
+  evaluateQualityGatesAdmission,
   formatGateBatteryWaitLine,
   gateBatteryWaitSeconds,
   isFullHexSha,
@@ -61,6 +62,7 @@ import {
   type PlanMemberDeclaration,
   type PmNotesParseFailure,
   QUALITY_GATES_BOUND_CONFIG_KEY,
+  QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS,
   QUALITY_GATES_GATE_SET,
   QUALITY_GATES_TIMEOUT_MS,
   type QualityGatesDiagnostics,
@@ -71,6 +73,9 @@ import {
   VERIFY_GATES_MAX_NAME_CHARS,
   VERIFY_GATES_OPEN_PR_LIMIT,
   VERIFY_GATES_SCHEMA_VERSION,
+  type VerifyGatesAdmissionEvaluation,
+  type VerifyGatesAdmissionFacts,
+  type VerifyGatesAdmissionFinding,
   type VerifyGatesQualityEvidenceEvaluation,
   type VerifyGatesQualityObligationEvidence,
   type VerifySuiteMap,
@@ -232,6 +237,15 @@ export type VerifyGatesQualityRuntime = {
   ) =>
     | Promise<readonly VerifyGatesQualityObligationEvidence[]>
     | readonly VerifyGatesQualityObligationEvidence[];
+  /**
+   * The prerequisite admission facts reader (GH-657 DEC-02/DEC-03). Absent
+   * keeps the delivered recorder order; present evaluates admission before the
+   * per-lane marker and slot and revalidates after the slot wait and before
+   * recording green.
+   */
+  readonly readAdmission?: (
+    changeRef: string,
+  ) => Promise<VerifyGatesAdmissionFacts> | VerifyGatesAdmissionFacts;
   /** The resolved lifecycle recorder limit; absent keeps the default limit. */
   readonly maxConcurrentGateBatteries?: number;
   /** The numbered slot port; absent keeps the uncoordinated recorder path. */
@@ -548,6 +562,136 @@ const failure = (
 const markerLine = (text: string, max: number): string => {
   const line = text.replace(/\s+/gu, " ").trim();
   return line.length <= max ? line : `${line.slice(0, max - 3)}...`;
+};
+
+type AdmissionFactKind = "head" | "paths" | "evidence";
+
+/**
+ * Derive the failing admission fact kind from a thrown readAdmission failure
+ * (GH-657 PH-04 RFIND-09): head, paths or evidence; a contract read maps to
+ * paths, and an untagged failure falls back to evidence.
+ */
+const admissionFailureFactKindOf = (error: unknown): AdmissionFactKind => {
+  if (typeof error === "object" && error !== null) {
+    const record = error as Record<string, unknown>;
+    for (const key of [
+      "factKind",
+      "admissionFact",
+      "admissionKind",
+      "failingFact",
+      "fact",
+      "kind",
+      "code",
+    ]) {
+      const raw = record[key];
+      if (typeof raw !== "string") continue;
+      const normalized = raw.trim().toLowerCase();
+      if (normalized === "head") return "head";
+      if (normalized === "paths" || normalized === "path" || normalized === "contract") {
+        return "paths";
+      }
+      if (normalized === "evidence" || normalized === "proof" || normalized === "proofs") {
+        return "evidence";
+      }
+    }
+  }
+  return "evidence";
+};
+
+/** Build the bounded refusal for a known blocking or unavailable admission fact. */
+const admissionRefusal = (
+  changeRef: string,
+  evaluation: Extract<VerifyGatesAdmissionEvaluation, { readonly verdict: "refuse" }>,
+  redact?: (text: string) => string,
+): VerifyGatesFailure => {
+  const redactText = (text: string): string => (redact === undefined ? text : redact(text));
+  const bounded = (text: string, max: number): string => markerLine(redactText(text), max);
+  const findings: readonly VerifyGatesAdmissionFinding[] = evaluation.findings.map((finding) => ({
+    kind: finding.kind,
+    code: bounded(finding.code, QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS),
+    ...(finding.identifier === undefined
+      ? {}
+      : { identifier: bounded(finding.identifier, QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS) }),
+    ...(finding.status === undefined
+      ? {}
+      : { status: bounded(finding.status, QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS) }),
+    detail: bounded(finding.detail, QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS),
+    remediation: bounded(finding.remediation, QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS),
+  }));
+  const reason = bounded(evaluation.reason, QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS);
+  const next = findings.find((finding) => finding.remediation.length > 0)?.remediation;
+  const summary = markerLine(
+    redactText(
+      `admission refused (${evaluation.code}): ${reason}${next === undefined ? "" : `; next: ${next}`}`,
+    ),
+    512,
+  );
+  return {
+    ok: false,
+    error: {
+      kind: "verify",
+      code: evaluation.code,
+      summary,
+      detail: {
+        report: {
+          changeRef,
+          admission: {
+            code: evaluation.code,
+            reason,
+            findings,
+            omittedFindings: evaluation.omittedFindings,
+          },
+        },
+      },
+    },
+  };
+};
+
+/**
+ * Build the bounded refusal when the admission facts read itself throws.
+ * Raw thrown text is included only after the runtime diagnostics redactor
+ * scrubs it; without a redactor the finding carries a bounded fact-kind phrase
+ * and never the raw thrown text.
+ */
+const admissionReadFailureRefusal = (
+  changeRef: string,
+  error: unknown,
+  redact?: (text: string) => string,
+): VerifyGatesFailure => {
+  const failingFact = admissionFailureFactKindOf(error);
+  const rawDetail = error instanceof Error ? error.message : "a non-error value was thrown";
+  const detailText =
+    redact === undefined
+      ? `the ${failingFact} admission fact read is unavailable`
+      : `admission facts read is unavailable: ${redact(rawDetail)}`;
+  const safeDetail = detailText.replace(/\bmissing\b/giu, "unavailable");
+  const boundedDetail = markerLine(safeDetail, QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS);
+  const boundedReason = markerLine(
+    `admission refused: ${boundedDetail}`,
+    QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS,
+  );
+  const boundedRemediation = markerLine(
+    `restore the prerequisite read then re-run jaiship verify gates ${changeRef} --quality-gates`,
+    QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS,
+  );
+  const finding: VerifyGatesAdmissionFinding = {
+    kind: failingFact,
+    code: "verify.gates.unavailable",
+    status: "unavailable",
+    detail: boundedDetail,
+    remediation: boundedRemediation,
+  };
+  return admissionRefusal(
+    changeRef,
+    {
+      verdict: "refuse",
+      code: "verify.gates.unavailable",
+      reason: boundedReason,
+      findings: [finding],
+      omittedFindings: 0,
+    },
+    redact,
+  );
 };
 
 /** Build the fail-closed `verify.gates.unavailable` refusal for a marker (GH-597). */
@@ -1072,11 +1216,26 @@ export const createVerifyGatesQualityHandler = (
       const text = error instanceof Error ? error.message : "a non-error value was thrown";
       return text.length > 200 ? `${text.slice(0, 197)}...` : text;
     };
+    /**
+     * GH-657 PH-06 (DEC-10): every quality-gates unavailable summary scrubs
+     * thrown error text through the runtime diagnostics redactor before
+     * bounding. Without a redactor the raw thrown text is omitted in favour of
+     * a bounded fact-kind phrase, so no path or secret can leak.
+     */
+    const unavailableErrorText = (error: unknown): string => {
+      if (quality.redactDiagnostics === undefined) return "unavailable";
+      const raw = error instanceof Error ? error.message : "a non-error value was thrown";
+      const safe = quality.redactDiagnostics(raw).replace(/\bmissing\b/giu, "unavailable");
+      return safe.length > 200 ? `${safe.slice(0, 197)}...` : safe;
+    };
     const unavailable = (stage: string, error: unknown): VerifyGatesFailure =>
       failure(
         "verify",
         "verify.gates.unavailable",
-        `the aggregate quality-gates ${stage} failed: ${boundedError(error)}`,
+        markerLine(
+          `the aggregate quality-gates ${stage} failed: ${unavailableErrorText(error)}; re-run jaiship verify gates ${ref} --quality-gates`,
+          512,
+        ),
       );
     let command: VerifyGatesAggregateCommand;
     try {
@@ -1102,10 +1261,57 @@ export const createVerifyGatesQualityHandler = (
         detail: { cause: "the declared local suite set is empty, so no gate can be recorded" },
       });
     }
+    const readAdmission = quality.readAdmission;
+    const admissionAt = async (
+      previous?: VerifyGatesAdmissionFacts,
+    ): Promise<
+      | { readonly ok: true; readonly facts: VerifyGatesAdmissionFacts }
+      | { readonly ok: false; readonly failure: VerifyGatesFailure }
+    > => {
+      if (readAdmission === undefined) {
+        return {
+          ok: false,
+          failure: failure(
+            "verify",
+            "verify.gates.unavailable",
+            "admission facts read is unavailable",
+          ),
+        };
+      }
+      let facts: VerifyGatesAdmissionFacts;
+      try {
+        facts = await readAdmission(ref);
+      } catch (error) {
+        return {
+          ok: false,
+          failure: admissionReadFailureRefusal(ref, error, quality.redactDiagnostics),
+        };
+      }
+      const evaluation = evaluateQualityGatesAdmission({
+        facts,
+        changeRef: ref,
+        ...(previous === undefined ? {} : { previous }),
+      });
+      if (evaluation.verdict === "refuse") {
+        return {
+          ok: false,
+          failure: admissionRefusal(ref, evaluation, quality.redactDiagnostics),
+        };
+      }
+      return { ok: true, facts };
+    };
+    // GH-657 DEC-03: evaluate admission before the per-lane marker and slot.
+    let baselineFacts: VerifyGatesAdmissionFacts | undefined;
+    if (readAdmission !== undefined) {
+      const initial = await admissionAt();
+      if (!initial.ok) return initial.failure;
+      baselineFacts = initial.facts;
+    }
     // GH-597: acquire the per-lane marker after aggregate-command/local-suite
     // validation and before the aggregate battery spawns.
     const admission = admitBattery(runtime, ref, "quality-gates");
     if (!admission.ok) return admission;
+    let gateLease: GateBatterySlotLease | undefined;
     try {
       let boundMs: number = QUALITY_GATES_TIMEOUT_MS;
       let boundOrigin: "configured" | "adaptive" | "default" = "default";
@@ -1147,7 +1353,6 @@ export const createVerifyGatesQualityHandler = (
       const sleep =
         quality.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
       let waitedMs = 0;
-      let gateLease: GateBatterySlotLease | undefined;
       let runStartedAt: number;
       let run: VerifyGatesAggregateRun | undefined;
       try {
@@ -1184,6 +1389,12 @@ export const createVerifyGatesQualityHandler = (
             }
           }
         }
+        // GH-657 DEC-03: revalidate head, tree and proof facts after the slot
+        // acquisition (after any wait) and before spawning the aggregate.
+        if (baselineFacts !== undefined) {
+          const revalidated = await admissionAt(baselineFacts);
+          if (!revalidated.ok) return revalidated.failure;
+        }
         runStartedAt = runtime.nowMs();
         run = await quality.runAggregate(
           {
@@ -1196,14 +1407,6 @@ export const createVerifyGatesQualityHandler = (
         );
       } catch (error) {
         return unavailable("run", error);
-      } finally {
-        if (gateLease !== undefined) {
-          try {
-            gateBatterySlots?.release(gateLease);
-          } catch {
-            // Release is best-effort; a stale live file is reaped after exit.
-          }
-        }
       }
       if (run === undefined) {
         return unavailable("run", new Error("the aggregate returned no result"));
@@ -1236,6 +1439,12 @@ export const createVerifyGatesQualityHandler = (
             ? "pass"
             : "fail"
           : evidenceEvaluation.verdict;
+      // GH-657 DEC-03: revalidate head, tree and proof freshness after the run
+      // and before recording the run, checkpoint, capsule or green outcome.
+      if (baselineFacts !== undefined) {
+        const revalidated = await admissionAt(baselineFacts);
+        if (!revalidated.ok) return revalidated.failure;
+      }
       if (quality.recordRun !== undefined) {
         try {
           quality.recordRun({
@@ -1412,6 +1621,13 @@ export const createVerifyGatesQualityHandler = (
         },
       };
     } finally {
+      if (gateLease !== undefined) {
+        try {
+          quality.gateBatterySlots?.release(gateLease);
+        } catch {
+          // Release is best-effort; a stale live file is reaped after exit.
+        }
+      }
       releaseBattery(admission.release);
     }
   };

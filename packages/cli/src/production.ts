@@ -333,6 +333,9 @@ import {
   type LaneSettings,
   type LaneWorktreeEnvironment,
   LINT_CHANGE_GATE_SET,
+  type LintChangeOutcome,
+  type LintChangeRuntime,
+  lintChange,
   type LoopDelay,
   type LoopLogSink,
   type LoopSessionFacts,
@@ -679,6 +682,9 @@ import {
   VERIFY_GATES_BATTERY_STALE_MS,
   VERIFY_GATES_CI_RUN_LIMIT,
   VERIFY_GATES_INTEGRATION_BASE,
+  type VerifyGatesAdmissionEvidenceFact,
+  type VerifyGatesAdmissionFacts,
+  type VerifyGatesAdmissionPathsFact,
   type VerifyGatesBatteryInFlight,
   type WorkflowFactSource,
   type WorkflowFactSourceMap,
@@ -5637,6 +5643,96 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     });
 
     const impactFacts = createProductionImpactFacts({ cwd });
+    // GH-657 PH-04: one shared lint-change runtime builder. `lint change` and
+    // the admission path both reuse the delivered lint rules and surface-map
+    // reads; the admission path injects a local-only milestone resolver so it
+    // never calls the tracker or any provider transport.
+    const lintChangeRuntimeFor = async (
+      changeRef: string,
+      readMilestone: () => Promise<ContractMilestoneExpectation | undefined>,
+    ): Promise<LintChangeRuntime> => {
+      const mergeBase = await mergeBaseOf();
+      const diff =
+        mergeBase === undefined
+          ? undefined
+          : await gitBranches.changedPathsSince({ ref: mergeBase });
+      // GH-437 AC-04, AC-05: step 4's two map rules compare the merge base's
+      // committed map with the change's committed tip, and read the owner's
+      // sign-off from the delivered `change.classified` signature. Both reads
+      // are committed reads, so a working-tree edit changes no verdict.
+      const surfaceMap = await readLintSurfaceMap(mergeBase);
+      const signedFlags = signedFlagsOf(changeRef);
+      const deliveryMetadataDeclared = deliveryMetadataDeclaredOf(changeRef);
+      // N-2: the provenance trailer is the contract file's own writing commit,
+      // resolved from the stored file's repository-relative path.
+      const locatedContract = contractStore.resolve(changeRef);
+      const writingCommit = await writingCommitTrailer(
+        locatedContract.ok ? relativePath(cwd, locatedContract.file) : undefined,
+      );
+      const milestone = await readMilestone();
+      return {
+        read: (ref: string) => {
+          const located = contractStore.resolve(ref);
+          if (!located.ok) return { ok: false as const, reason: "missing" as const };
+          const folder = changeFolderLabel(located.folder);
+          const text = contractStore.read(located.file);
+          if (text === undefined) {
+            return isLegacyChangeFolder(contractStore.listFolder(located.folder), ref)
+              ? { ok: false as const, reason: "legacy" as const, folder }
+              : { ok: false as const, reason: "missing" as const };
+          }
+          return { ok: true as const, folder, file: located.file, bytes: text };
+        },
+        yaml: { parse: (text: string) => contractYamlParse(text) },
+        grammar: registerGrammarValue(cwd),
+        allowlist: await readCommandAllowlist(),
+        worktreeRoot: cwd,
+        pathExists: pathOrGlobExists,
+        diff,
+        surfaceMap,
+        signedFlags,
+        deliveryMetadataDeclared,
+        secretScan: (value: string) =>
+          CHANGE_SECRET_PATTERNS.some((pattern) => pattern.test(value)),
+        shippedGeneratedBy: [
+          "contract set",
+          "contract add",
+          "contract revise",
+          "contract path-sync",
+          "contract classify",
+          "state migrate",
+        ],
+        ...(writingCommit === undefined ? {} : { writingCommit }),
+        mirrors: ciMirrors(),
+        gateNames: ciGateNames(),
+        // N-14: an undefined expectation is the unknown source, not "no
+        // milestone"; the lint applies no rule and discloses it.
+        ...(milestone === undefined ? { milestoneUnreadable: true } : { milestone }),
+        impact: impactFacts,
+      };
+    };
+    /**
+     * The local-only milestone expectation the admission read composes: the
+     * pm-notes milestone when present, else unknown (`undefined`, so no rule
+     * applies). It never observes the tracker, so admission performs no tracker
+     * read and no credential resolve.
+     */
+    const resolveLocalMilestoneExpectation = (
+      changeRef: string,
+    ): ContractMilestoneExpectation | undefined => {
+      const notes = readPmNotesText({ changeRef, changesDirectory, fs: notesFs });
+      const milestone = notes.ok
+        ? (notes.value as { readonly milestone?: unknown }).milestone
+        : undefined;
+      if (
+        typeof milestone === "string" &&
+        milestone.length > 0 &&
+        milestone !== CONTRACT_MILESTONE_NONE
+      ) {
+        return { required: true, expected: milestone };
+      }
+      return undefined;
+    };
     const lintRuntime = {
       readPmNotes: (changeRef: string) =>
         readPmNotesText({ changeRef, changesDirectory, fs: notesFs }),
@@ -5660,67 +5756,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // changed-path diff, the CI mirror table, the gate names, the writing
       // commit's trailer and the tracker/pm-notes milestone expectation. The
       // provider resolves the per-change facts before the run.
-      change: async (changeRef: string) => {
-        const mergeBase = await mergeBaseOf();
-        const diff =
-          mergeBase === undefined
-            ? undefined
-            : await gitBranches.changedPathsSince({ ref: mergeBase });
-        // GH-437 AC-04, AC-05: step 4's two map rules compare the merge base's
-        // committed map with the change's committed tip, and read the owner's
-        // sign-off from the delivered `change.classified` signature. Both reads
-        // are committed reads, so a working-tree edit changes no verdict.
-        const surfaceMap = await readLintSurfaceMap(mergeBase);
-        const signedFlags = signedFlagsOf(changeRef);
-        const deliveryMetadataDeclared = deliveryMetadataDeclaredOf(changeRef);
-        // N-2: the provenance trailer is the contract file's own writing commit,
-        // resolved from the stored file's repository-relative path.
-        const locatedContract = contractStore.resolve(changeRef);
-        const writingCommit = await writingCommitTrailer(
-          locatedContract.ok ? relativePath(cwd, locatedContract.file) : undefined,
-        );
-        const milestone = await resolveMilestoneExpectation(changeRef);
-        return {
-          read: (ref: string) => {
-            const located = contractStore.resolve(ref);
-            if (!located.ok) return { ok: false as const, reason: "missing" as const };
-            const folder = changeFolderLabel(located.folder);
-            const text = contractStore.read(located.file);
-            if (text === undefined) {
-              return isLegacyChangeFolder(contractStore.listFolder(located.folder), ref)
-                ? { ok: false as const, reason: "legacy" as const, folder }
-                : { ok: false as const, reason: "missing" as const };
-            }
-            return { ok: true as const, folder, file: located.file, bytes: text };
-          },
-          yaml: { parse: (text: string) => contractYamlParse(text) },
-          grammar: registerGrammarValue(cwd),
-          allowlist: await readCommandAllowlist(),
-          worktreeRoot: cwd,
-          pathExists: pathOrGlobExists,
-          diff,
-          surfaceMap,
-          signedFlags,
-          deliveryMetadataDeclared,
-          secretScan: (value: string) =>
-            CHANGE_SECRET_PATTERNS.some((pattern) => pattern.test(value)),
-          shippedGeneratedBy: [
-            "contract set",
-            "contract add",
-            "contract revise",
-            "contract path-sync",
-            "contract classify",
-            "state migrate",
-          ],
-          ...(writingCommit === undefined ? {} : { writingCommit }),
-          mirrors: ciMirrors(),
-          gateNames: ciGateNames(),
-          // N-14: an undefined expectation is the unknown source, not "no
-          // milestone"; the lint applies no rule and discloses it.
-          ...(milestone === undefined ? { milestoneUnreadable: true } : { milestone }),
-          impact: impactFacts,
-        };
-      },
+      change: (changeRef: string) =>
+        lintChangeRuntimeFor(changeRef, () => resolveMilestoneExpectation(changeRef)),
       readHeadSha: () => commitRuntime.currentHead(),
       capsule: { append: (request: CapsuleProducerRequest) => changeCapsule.append(request) },
     };
@@ -7780,6 +7817,197 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             evidenceAvailable: fact.evidenceAvailable,
             ...(fact.evidenceReason === undefined ? {} : { evidenceReason: fact.evidenceReason }),
           }));
+        },
+        // GH-657 DEC-02: compose the pre-slot admission facts from the existing
+        // head/tree git reads, the delivered lint change rules and surface map
+        // over local reads only, and the existing obligation proof facts and
+        // evidence vault reads. Every unavailable detail and bounded thrown
+        // error text passes through the diagnostics redactor before entering a
+        // fact; a thrown fact failure carries its failing fact kind.
+        readAdmission: async (changeRef): Promise<VerifyGatesAdmissionFacts> => {
+          const boundedErrorText = (error: unknown): string => {
+            const raw = error instanceof Error ? error.message : "a non-error value was thrown";
+            const redacted = diagnosticsRedact(raw);
+            return redacted.length > 200 ? `${redacted.slice(0, 197)}...` : redacted;
+          };
+          const redactedDetail = (text: string): string => {
+            const redacted = diagnosticsRedact(text);
+            return redacted.length > 240 ? `${redacted.slice(0, 237)}...` : redacted;
+          };
+          const tagFactFailure = (
+            error: unknown,
+            factKind: "head" | "paths" | "evidence",
+          ): Error => {
+            const message =
+              error instanceof Error ? error.message : "an admission fact read failed";
+            const base = error instanceof Error ? error : new Error(message);
+            try {
+              Object.assign(base, { factKind, admissionFact: factKind });
+              return base;
+            } catch {
+              const replacement = new Error(message) as Error & {
+                factKind?: string;
+                admissionFact?: string;
+              };
+              replacement.factKind = factKind;
+              replacement.admissionFact = factKind;
+              return replacement;
+            }
+          };
+          let factStage: "head" | "paths" | "evidence" = "head";
+          try {
+            let headSha: string | undefined;
+            try {
+              headSha = await commitRuntime.currentHead();
+            } catch {
+              headSha = undefined;
+            }
+            const treeDigest = candidateTreeDigestOf();
+            const head: VerifyGatesAdmissionFacts["head"] =
+              headSha === undefined || treeDigest === undefined
+                ? { status: "unresolved" }
+                : { status: "resolved", headSha, treeDigest };
+
+            factStage = "paths";
+            const stored = contractRead(changeRef);
+            const paths = await (async (): Promise<VerifyGatesAdmissionPathsFact> => {
+              if (!stored.ok) {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail(`the contract read is unavailable (${stored.code})`),
+                };
+              }
+              let lintRuntimeForChange: LintChangeRuntime;
+              try {
+                lintRuntimeForChange = await lintChangeRuntimeFor(changeRef, async () =>
+                  resolveLocalMilestoneExpectation(changeRef),
+                );
+              } catch (error) {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail(`the lint change read failed: ${boundedErrorText(error)}`),
+                };
+              }
+              let outcome: LintChangeOutcome;
+              try {
+                outcome = lintChange(lintRuntimeForChange, changeRef);
+              } catch (error) {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail(`the lint change run failed: ${boundedErrorText(error)}`),
+                };
+              }
+              if (outcome.report === undefined) {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail(
+                    `the contract, diff or surface map read refused (${outcome.ok ? "no-report" : outcome.code})`,
+                  ),
+                };
+              }
+              const report = outcome.report;
+              if (report.diff.status !== "read") {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail("the change diff is unavailable"),
+                };
+              }
+              if (report.map.status !== "read") {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail(report.map.detail ?? "the surface map is unavailable"),
+                };
+              }
+              return {
+                status: "read",
+                blocking: report.findings.map((finding) => ({
+                  code: finding.code,
+                  path: redactedDetail(finding.identifier ?? finding.field),
+                  detail: redactedDetail(finding.detail),
+                })),
+                warnings: report.warnings.map((warning) => ({
+                  kind: warning.kind,
+                  path: redactedDetail(warning.field),
+                  detail: redactedDetail(warning.detail),
+                })),
+              };
+            })();
+
+            factStage = "evidence";
+            const evidence = await (async (): Promise<VerifyGatesAdmissionEvidenceFact> => {
+              if (!stored.ok) {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail(`the contract read is unavailable (${stored.code})`),
+                };
+              }
+              let eventsResult: ReturnType<typeof readChangeEvents>;
+              try {
+                eventsResult = readChangeEvents(changeRef);
+              } catch (error) {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail(
+                    `the change events read failed: ${boundedErrorText(error)}`,
+                  ),
+                };
+              }
+              if (!eventsResult.ok) {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail(
+                    `the change events read is unavailable (${eventsResult.code})`,
+                  ),
+                };
+              }
+              let proofFacts: readonly ObligationProofFact[];
+              try {
+                proofFacts = await obligationProofFactsOf(
+                  changeRef,
+                  stored.document,
+                  eventsResult.events,
+                );
+              } catch (error) {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail(
+                    `the obligation proof facts read failed: ${boundedErrorText(error)}`,
+                  ),
+                };
+              }
+              const vaultFailure = proofFacts.find(
+                (fact) => fact.evidenceReadFailure !== undefined,
+              );
+              if (vaultFailure !== undefined) {
+                return {
+                  status: "unavailable",
+                  detail: redactedDetail(
+                    `the evidence vault read is unavailable (${vaultFailure.evidenceReadFailure ?? "read failed"})`,
+                  ),
+                };
+              }
+              return {
+                status: "read",
+                obligations: proofFacts.map((fact) => ({
+                  proofId: fact.id,
+                  criterion: fact.criterion,
+                  requiredForMerge: fact.requiredForMerge,
+                  status: fact.status,
+                  fresh: fact.fresh,
+                  staleReasons: fact.staleReasons.map(redactedDetail),
+                  ...(fact.evidence === undefined ? {} : { evidence: fact.evidence }),
+                  evidenceAvailable: fact.evidenceAvailable,
+                  ...(fact.evidenceReason === undefined
+                    ? {}
+                    : { evidenceReason: redactedDetail(fact.evidenceReason) }),
+                })),
+              };
+            })();
+
+            return { head, paths, evidence };
+          } catch (error) {
+            throw tagFactFailure(error, factStage);
+          }
         },
       },
     });
@@ -14790,6 +15018,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       readonly evidenceAvailable: boolean;
       readonly evidenceStatus: ObligationEvidenceBodyState;
       readonly evidenceReason?: string;
+      readonly evidenceReadFailure?: string;
       readonly fresh: boolean;
       readonly staleReasons: readonly string[];
       readonly waiver?: ObligationWaiverFact;
@@ -14919,9 +15148,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         let evidenceAvailable = false;
         let evidenceStatus: ObligationEvidenceBodyState = "unrecorded";
         let evidenceReason: string | undefined;
+        let evidenceReadFailure: string | undefined;
         if (status === "WAIVED") {
           evidenceReason = "a waiver event carries no test-execution evidence body";
         } else if (evidence !== undefined) {
+          // GH-657 PH-04 (RFIND-08): a thrown vault read propagates unchanged
+          // from the shared proof-fact reader. The admission seam catches it as
+          // an evidence unavailable fact, while post-run readExecutionEvidence
+          // and dod/brief keep their unavailable verify.gates.unavailable
+          // classification instead of reporting missing evidence.
           const show = obligationEvidenceVault.show({ context: readContext, ref: evidence });
           if (show.ok) {
             if (show.availability === "available") {
@@ -14942,6 +15177,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               evidenceReason = `the evidence body is ${show.availability}`;
             }
           } else {
+            if (show.code !== "change.ref.unresolved") {
+              evidenceReadFailure = `${show.code}: ${show.detail}`;
+            }
             evidenceStatus = "missing";
             evidenceReason = `the evidence body is missing or absent: ${show.detail}`;
           }
@@ -15023,6 +15261,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           evidenceAvailable,
           evidenceStatus,
           ...(evidenceReason === undefined ? {} : { evidenceReason }),
+          ...(evidenceReadFailure === undefined ? {} : { evidenceReadFailure }),
           fresh: status === "WAIVED" ? true : payload !== undefined && staleReasons.length === 0,
           staleReasons,
           ...(waiver === undefined ? {} : { waiver }),
@@ -15036,8 +15275,24 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       document: ContractDocument,
       events: readonly CapsuleEvent[],
     ) => {
-      void changeRef;
-      const proofFacts = await obligationProofFactsOf(changeRef, document, events);
+      let proofFacts: readonly ObligationProofFact[];
+      try {
+        proofFacts = await obligationProofFactsOf(changeRef, document, events);
+      } catch (error) {
+        // GH-657 PH-04 (RFIND-08): dod/brief preserve the unavailable read
+        // refusal classification for a thrown evidence-vault read instead of
+        // reporting missing evidence or verify.gates.failed.
+        const raw = error instanceof Error ? error.message : "a non-error value was thrown";
+        const redacted = diagnosticsRedact(raw).replace(/\bmissing\b/giu, "unavailable");
+        const bounded = redacted.length > 200 ? `${redacted.slice(0, 197)}...` : redacted;
+        const message = `the evidence vault read is unavailable: ${bounded}`;
+        const failure = Object.assign(new Error(message), {
+          kind: "verify",
+          code: "verify.gates.unavailable",
+          summary: message,
+        });
+        throw failure;
+      }
       const observation = workflowCriteriaProvedOf({
         document,
         nowMs: nowMs(),

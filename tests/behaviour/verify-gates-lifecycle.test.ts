@@ -35,6 +35,7 @@ import {
   VERIFY_GATES_BATTERY_DIRECTORY,
   VERIFY_GATES_BATTERY_GUARD_SCHEMA,
   VERIFY_GATES_BATTERY_STALE_MS,
+  type VerifyGatesAdmissionFacts,
   type VerifyGatesQualityObligationEvidence,
 } from "../../packages/core/src/contracts/index";
 import * as dispatchResumeModule from "../../packages/core/src/domain/dispatch-resume";
@@ -2598,4 +2599,781 @@ describe("GH-656 quality-gates handler diagnostics", () => {
       expect(gate.reason).toBe("aggregate-check-timed-out");
     }
   });
+});
+
+describe("GH-657 recorder admission precondition and revalidation guards", () => {
+  const gh657HeadA = "a".repeat(40);
+  const gh657HeadB = "b".repeat(40);
+  const gh657TreeA = "1".repeat(40);
+  const gh657TreeB = "2".repeat(40);
+
+  type Gh657Counters = {
+    readAdmission: number;
+    slotAcquire: number;
+    slotRelease: number;
+    sleep: number;
+    waitLines: number;
+    runAggregate: number;
+    capsule: number;
+    recordRun: number;
+    recordDiagnostics: number;
+  };
+
+  const gh657Counters = (): Gh657Counters => ({
+    readAdmission: 0,
+    slotAcquire: 0,
+    slotRelease: 0,
+    sleep: 0,
+    waitLines: 0,
+    runAggregate: 0,
+    capsule: 0,
+    recordRun: 0,
+    recordDiagnostics: 0,
+  });
+
+  const gh657FreshProof = (
+    overrides: Partial<VerifyGatesQualityObligationEvidence> = {},
+  ): VerifyGatesQualityObligationEvidence => ({
+    proofId: "PROOF-01",
+    criterion: "AC-01",
+    requiredForMerge: true,
+    status: "PASS",
+    fresh: true,
+    staleReasons: [],
+    evidence: "ev-0123456789abcdef",
+    evidenceAvailable: true,
+    ...overrides,
+  });
+
+  const gh657Facts = (
+    input: {
+      readonly head?: VerifyGatesAdmissionFacts["head"];
+      readonly blocking?: readonly {
+        readonly code: string;
+        readonly path: string;
+        readonly detail?: string;
+      }[];
+      readonly warnings?: readonly {
+        readonly kind: string;
+        readonly path: string;
+        readonly detail?: string;
+      }[];
+      readonly obligations?: readonly VerifyGatesQualityObligationEvidence[];
+      readonly pathsUnavailable?: string;
+      readonly evidenceUnavailable?: string;
+    } = {},
+  ): VerifyGatesAdmissionFacts => ({
+    head: input.head ?? { status: "resolved", headSha: gh657HeadA, treeDigest: gh657TreeA },
+    paths:
+      input.pathsUnavailable === undefined
+        ? {
+            status: "read",
+            blocking: input.blocking ?? [],
+            warnings: input.warnings ?? [],
+          }
+        : { status: "unavailable", detail: input.pathsUnavailable },
+    evidence:
+      input.evidenceUnavailable === undefined
+        ? { status: "read", obligations: input.obligations ?? [gh657FreshProof()] }
+        : { status: "unavailable", detail: input.evidenceUnavailable },
+  });
+
+  const gh657Temp = (
+    label: string,
+  ): {
+    readonly hostRoot: string;
+    readonly projectRoot: string;
+    readonly dispose: () => void;
+  } => {
+    const root = mkdtempSync(join(process.cwd(), "tmp", "tmpdir", `gh-657-${label}-`));
+    return {
+      hostRoot: join(root, "host"),
+      projectRoot: join(root, "project"),
+      dispose: () => rmSync(root, { recursive: true, force: true }),
+    };
+  };
+
+  const gh657Guard = (projectRoot: string): VerifyGatesBatteryGuard =>
+    createVerifyGatesBatteryGuard({
+      projectRoot,
+      nowMs: () => Date.parse("2026-12-24T10:00:00Z"),
+    });
+
+  const gh657Runtime = (input: {
+    readonly hostRoot: string;
+    readonly guard?: VerifyGatesBatteryGuard;
+    readonly facts: readonly VerifyGatesAdmissionFacts[];
+    readonly run?: () => Promise<VerifyGatesAggregateRun>;
+    readonly obligations?: readonly VerifyGatesQualityObligationEvidence[];
+    readonly clock?: Gh582FakeClock;
+    readonly sleep?: (ms: number) => Promise<void>;
+    readonly limit?: number;
+    readonly waitLines?: string[];
+    readonly headSha?: string;
+    readonly pid?: number;
+    readonly admissionRead?: (
+      changeRef: string,
+    ) => Promise<VerifyGatesAdmissionFacts> | VerifyGatesAdmissionFacts;
+    readonly redactDiagnostics?: (text: string) => string;
+  }): {
+    readonly runtime: VerifyCommandRuntime;
+    readonly counters: Gh657Counters;
+    readonly requests: CapsuleProducerRequest[];
+  } => {
+    const counters = gh657Counters();
+    const requests: CapsuleProducerRequest[] = [];
+    const store = createGateBatterySlotStore({
+      hostRoot: input.hostRoot,
+      pid: input.pid ?? 6579,
+      isAlive: () => true,
+    });
+    let admissionIndex = 0;
+    const base = combinedRuntime();
+    const gates = base.gates;
+    if (gates === undefined) throw new Error("combined runtime is missing the gates member");
+    const sleep =
+      input.clock !== undefined
+        ? (ms: number): Promise<void> => {
+            counters.sleep += 1;
+            return input.clock?.sleep(ms) ?? Promise.resolve();
+          }
+        : (ms: number): Promise<void> => {
+            counters.sleep += 1;
+            return input.sleep?.(ms) ?? Promise.resolve();
+          };
+    return {
+      counters,
+      requests,
+      runtime: {
+        ...base,
+        gates: {
+          ...gates,
+          ...(input.guard === undefined ? {} : { batteryGuard: input.guard }),
+          qualityGates: {
+            readAggregateCommand: () => ({
+              ok: true as const,
+              file: "bun",
+              args: ["run", "check"],
+              cwd: ".",
+            }),
+            runAggregate: async () => {
+              counters.runAggregate += 1;
+              return input.run === undefined ? gh582PassingRun() : await input.run();
+            },
+            readLocalSuites: () => ["tests"],
+            readHeadSha: async () => input.headSha ?? gh657HeadA,
+            readAdmission: async (changeRef: string) => {
+              counters.readAdmission += 1;
+              if (input.admissionRead !== undefined) return await input.admissionRead(changeRef);
+              const facts = input.facts[Math.min(admissionIndex, input.facts.length - 1)];
+              admissionIndex += 1;
+              if (facts === undefined) throw new Error("the fixture declares no admission facts");
+              return facts;
+            },
+            ...(input.redactDiagnostics === undefined
+              ? {}
+              : { redactDiagnostics: input.redactDiagnostics }),
+            ...(input.obligations === undefined
+              ? {}
+              : { readExecutionEvidence: async () => input.obligations ?? [] }),
+            capsule: {
+              append: (request) => {
+                counters.capsule += 1;
+                requests.push(request);
+                return {
+                  ok: true,
+                  appended: true,
+                  sequence: counters.capsule,
+                  eventKey: request.eventKey,
+                };
+              },
+            },
+            recordRun: () => {
+              counters.recordRun += 1;
+            },
+            recordDiagnostics: () => {
+              counters.recordDiagnostics += 1;
+            },
+            maxConcurrentGateBatteries: input.limit ?? 2,
+            gateBatterySlots: {
+              acquire: (request) => {
+                counters.slotAcquire += 1;
+                return store.acquire(request);
+              },
+              release: (lease) => {
+                counters.slotRelease += 1;
+                store.release(lease);
+              },
+            },
+            writeWaitLine: (line) => {
+              counters.waitLines += 1;
+              input.waitLines?.push(line);
+            },
+            ...(input.clock === undefined ? {} : { nowMs: input.clock.nowMs }),
+            sleep,
+          },
+        },
+      },
+    };
+  };
+
+  const gh657AdmissionOf = (result: Run): Record<string, unknown> => {
+    const detail = result.envelope?.detail as
+      | { readonly report?: { readonly admission?: Record<string, unknown> } }
+      | undefined;
+    const admission = detail?.report?.admission;
+    if (admission === undefined) throw new Error("the refusal carries no detail.report.admission");
+    return admission;
+  };
+
+  const gh657ExpectZero = (
+    env: {
+      readonly counters: Gh657Counters;
+      readonly requests: readonly CapsuleProducerRequest[];
+    },
+    hostRoot: string,
+    markerPath: string,
+  ): void => {
+    expect(env.counters.slotAcquire).toBe(0);
+    expect(env.counters.slotRelease).toBe(0);
+    expect(env.counters.sleep).toBe(0);
+    expect(env.counters.waitLines).toBe(0);
+    expect(env.counters.runAggregate).toBe(0);
+    expect(env.counters.capsule).toBe(0);
+    expect(env.counters.recordRun).toBe(0);
+    expect(env.counters.recordDiagnostics).toBe(0);
+    expect(env.requests).toEqual([]);
+    expect(gh582SlotFiles(hostRoot)).toEqual([]);
+    expect(existsSync(markerPath)).toBe(false);
+  };
+
+  test("missing, stale, non-PASS or evidence-unavailable required proofs refuse pre-slot naming the proof and remediation", async () => {
+    const cases: readonly {
+      readonly label: string;
+      readonly obligation: VerifyGatesQualityObligationEvidence;
+      readonly status: string;
+    }[] = [
+      {
+        label: "missing",
+        obligation: gh657FreshProof({ status: "UNATTEMPTED", fresh: false }),
+        status: "UNATTEMPTED",
+      },
+      {
+        label: "stale",
+        obligation: gh657FreshProof({
+          status: "PASS",
+          fresh: false,
+          staleReasons: ["the tree changed"],
+        }),
+        status: "PASS",
+      },
+      {
+        label: "non-pass",
+        obligation: gh657FreshProof({ status: "FAIL" }),
+        status: "FAIL",
+      },
+      {
+        label: "evidence-unavailable",
+        obligation: gh657FreshProof({
+          evidenceAvailable: false,
+          evidenceReason: "the evidence body is missing",
+        }),
+        status: "PASS",
+      },
+    ];
+    for (const entry of cases) {
+      const temp = gh657Temp(`proof-${entry.label}`);
+      try {
+        const guard = gh657Guard(temp.projectRoot);
+        const env = gh657Runtime({
+          hostRoot: temp.hostRoot,
+          guard,
+          facts: [gh657Facts({ obligations: [entry.obligation] })],
+        });
+        const result = await runVerify(env.runtime, ["gates", "GH-657", "--quality-gates"]);
+        expect(result.exitCode, entry.label).toBe(1);
+        const error = errorOf(result);
+        expect(error.code).toBe("verify.gates.failed");
+        expect(String(error.summary)).toContain("PROOF-01");
+        expect(String(error.summary)).toContain(
+          "jaiship obligation run GH-657 --leg candidate --id PROOF-01",
+        );
+        const admission = gh657AdmissionOf(result);
+        expect(admission.code).toBe("verify.gates.failed");
+        const findings = admission.findings as readonly Record<string, unknown>[];
+        expect(findings[0]).toMatchObject({
+          kind: "evidence",
+          code: "verify.gates.failed",
+          identifier: "PROOF-01",
+          status: entry.status,
+        });
+        expect(String(findings[0]?.detail)).toContain("PROOF-01");
+        expect(String(findings[0]?.remediation)).toBe(
+          "jaiship obligation run GH-657 --leg candidate --id PROOF-01",
+        );
+        gh657ExpectZero(env, temp.hostRoot, markerPathOf(temp.projectRoot, "GH-657"));
+      } finally {
+        temp.dispose();
+      }
+    }
+  }, 30_000);
+
+  test("a failed required admission read reports unavailable and never missing with zero counters", async () => {
+    const cases: readonly {
+      readonly label: string;
+      readonly facts: VerifyGatesAdmissionFacts;
+      readonly kind: string;
+    }[] = [
+      {
+        label: "head",
+        facts: gh657Facts({
+          head: { status: "unavailable", detail: "the git head read failed" },
+        }),
+        kind: "head",
+      },
+      {
+        label: "paths",
+        facts: gh657Facts({ pathsUnavailable: "the contract or surface map read failed" }),
+        kind: "paths",
+      },
+      {
+        label: "evidence",
+        facts: gh657Facts({ evidenceUnavailable: "the evidence vault read failed" }),
+        kind: "evidence",
+      },
+    ];
+    for (const entry of cases) {
+      const temp = gh657Temp(`read-${entry.label}`);
+      try {
+        const guard = gh657Guard(temp.projectRoot);
+        const env = gh657Runtime({ hostRoot: temp.hostRoot, guard, facts: [entry.facts] });
+        const result = await runVerify(env.runtime, ["gates", "GH-657", "--quality-gates"]);
+        expect(result.exitCode, entry.label).toBe(2);
+        const error = errorOf(result);
+        expect(error.code).toBe("verify.gates.unavailable");
+        expect(String(error.summary)).toContain("unavailable");
+        const admission = gh657AdmissionOf(result);
+        expect(admission.code).toBe("verify.gates.unavailable");
+        expect(JSON.stringify(admission).toLowerCase()).not.toContain("missing");
+        const findings = admission.findings as readonly Record<string, unknown>[];
+        expect(findings[0]).toMatchObject({
+          kind: entry.kind,
+          code: "verify.gates.unavailable",
+          status: "unavailable",
+        });
+        expect(String(findings[0]?.detail)).toContain("unavailable");
+        gh657ExpectZero(env, temp.hostRoot, markerPathOf(temp.projectRoot, "GH-657"));
+      } finally {
+        temp.dispose();
+      }
+    }
+  }, 30_000);
+
+  test("an unresolved head and blocking path findings refuse before any slot acquisition", async () => {
+    {
+      const temp = gh657Temp("unresolved-head");
+      try {
+        const guard = gh657Guard(temp.projectRoot);
+        const env = gh657Runtime({
+          hostRoot: temp.hostRoot,
+          guard,
+          facts: [gh657Facts({ head: { status: "unresolved" } })],
+        });
+        const result = await runVerify(env.runtime, ["gates", "GH-657", "--quality-gates"]);
+        expect(result.exitCode).toBe(2);
+        expect(errorOf(result).code).toBe("verify.gates.unavailable");
+        const admission = gh657AdmissionOf(result);
+        const findings = admission.findings as readonly Record<string, unknown>[];
+        expect(findings[0]).toMatchObject({
+          kind: "head",
+          code: "verify.gates.unavailable",
+          status: "unavailable",
+        });
+        gh657ExpectZero(env, temp.hostRoot, markerPathOf(temp.projectRoot, "GH-657"));
+      } finally {
+        temp.dispose();
+      }
+    }
+    for (const code of ["change.paths.out-of-scope", "change.map.protected"] as const) {
+      const temp = gh657Temp(`blocking-${code.replaceAll(".", "-")}`);
+      try {
+        const blockingPath =
+          code === "change.paths.out-of-scope"
+            ? "packages/core/src/domain/elsewhere.ts"
+            : ".opencode/agents/probe.md";
+        const guard = gh657Guard(temp.projectRoot);
+        const env = gh657Runtime({
+          hostRoot: temp.hostRoot,
+          guard,
+          facts: [
+            gh657Facts({
+              blocking: [
+                {
+                  code,
+                  path: blockingPath,
+                  detail: `the diff touches ${blockingPath} outside the admitted scope`,
+                },
+              ],
+            }),
+          ],
+        });
+        const result = await runVerify(env.runtime, ["gates", "GH-657", "--quality-gates"]);
+        expect(result.exitCode, code).toBe(1);
+        expect(errorOf(result).code).toBe("verify.gates.failed");
+        expect(String(errorOf(result).summary)).toContain(blockingPath);
+        const admission = gh657AdmissionOf(result);
+        const findings = admission.findings as readonly Record<string, unknown>[];
+        expect(findings[0]).toMatchObject({
+          kind: "paths",
+          code,
+          identifier: blockingPath,
+          status: "blocking",
+        });
+        expect(String(findings[0]?.remediation)).toContain(
+          "re-run jaiship verify gates GH-657 --quality-gates",
+        );
+        gh657ExpectZero(env, temp.hostRoot, markerPathOf(temp.projectRoot, "GH-657"));
+      } finally {
+        temp.dispose();
+      }
+    }
+  }, 30_000);
+
+  test("warning-only admission admits, runs the aggregate exactly once and records its measured pass or fail", async () => {
+    const warnings = [
+      {
+        kind: "change.paths.undeclared",
+        path: "packages/core/src/domain/probe.ts",
+        detail: "the diff touches a path inside a declared covered directory",
+      },
+    ];
+    {
+      const temp = gh657Temp("admit-pass");
+      try {
+        const guard = gh657Guard(temp.projectRoot);
+        const baseline = gh657Facts({ warnings });
+        const env = gh657Runtime({
+          hostRoot: temp.hostRoot,
+          guard,
+          facts: [baseline, baseline, baseline],
+          obligations: [gh657FreshProof()],
+          run: async () => gh582PassingRun(),
+        });
+        const result = await runVerify(env.runtime, ["gates", "GH-657", "--quality-gates"]);
+        expect(result.exitCode, result.stderr).toBe(0);
+        expect(env.counters.runAggregate).toBe(1);
+        expect(env.counters.readAdmission).toBe(3);
+        expect(env.counters.slotAcquire).toBe(1);
+        expect(env.counters.slotRelease).toBe(1);
+        expect(env.counters.sleep).toBe(0);
+        expect(env.counters.capsule).toBe(1);
+        expect(env.counters.recordRun).toBe(1);
+        expect(env.requests).toHaveLength(1);
+        const payload = gh582PayloadOf(env.requests[0]);
+        expect(payloadFieldViolations("gate.outcome", payload)).toEqual([]);
+        const outcome = recordedGateOutcomeOf(payload);
+        expect(outcome).toBeDefined();
+        if (outcome !== undefined) expect(isGreenGateOutcome(outcome)).toBe(true);
+        expect(gh582SlotFiles(temp.hostRoot)).toEqual([]);
+        expect(existsSync(markerPathOf(temp.projectRoot, "GH-657"))).toBe(false);
+      } finally {
+        temp.dispose();
+      }
+    }
+    {
+      const temp = gh657Temp("admit-fail");
+      try {
+        const guard = gh657Guard(temp.projectRoot);
+        const baseline = gh657Facts({ warnings });
+        const env = gh657Runtime({
+          hostRoot: temp.hostRoot,
+          guard,
+          facts: [baseline, baseline, baseline],
+          obligations: [gh657FreshProof()],
+          run: async () => ({
+            stdout: "0 pass\n0 fail\n\nRan 0 tests across 1 file.\n",
+            stderr: "",
+            status: 1,
+            timedOut: false,
+          }),
+        });
+        const result = await runVerify(env.runtime, ["gates", "GH-657", "--quality-gates"]);
+        expect(result.exitCode, result.stderr).toBe(1);
+        expect(errorOf(result).code).toBe("verify.gates.failed");
+        expect(env.counters.runAggregate).toBe(1);
+        expect(env.counters.slotAcquire).toBe(1);
+        expect(env.counters.slotRelease).toBe(1);
+        expect(env.requests).toHaveLength(1);
+        const payload = gh582PayloadOf(env.requests[0]);
+        expect(payloadFieldViolations("gate.outcome", payload)).toEqual([]);
+        const outcome = recordedGateOutcomeOf(payload);
+        expect(outcome).toBeDefined();
+        if (outcome !== undefined) expect(isGreenGateOutcome(outcome)).toBe(false);
+        expect(gh582SlotFiles(temp.hostRoot)).toEqual([]);
+      } finally {
+        temp.dispose();
+      }
+    }
+  }, 30_000);
+
+  test("head drift while waiting for a held slot releases the slot, names old and new head and calls no aggregate", async () => {
+    const temp = gh657Temp("head-drift");
+    try {
+      const holderClock = gh582Clock();
+      const holder = gh582Start({
+        ref: "GH-657-HOLD",
+        hostRoot: temp.hostRoot,
+        pid: 6571,
+        limit: 1,
+        clock: holderClock,
+        waitLines: [],
+      });
+      await gh582Flush();
+      expect(holder.aggregateCalls()).toBe(1);
+
+      const waiterClock = gh582Clock();
+      const guard = gh657Guard(temp.projectRoot);
+      const baseline = gh657Facts();
+      const drifted = gh657Facts({
+        head: { status: "resolved", headSha: gh657HeadB, treeDigest: gh657TreeA },
+      });
+      const waitLines: string[] = [];
+      const env = gh657Runtime({
+        hostRoot: temp.hostRoot,
+        guard,
+        facts: [baseline, drifted],
+        clock: waiterClock,
+        limit: 1,
+        waitLines,
+        pid: 6572,
+      });
+      const waiter = runVerify(env.runtime, ["gates", "GH-657", "--quality-gates"]);
+      await gh582Flush();
+      expect(env.counters.runAggregate).toBe(0);
+      expect(env.counters.sleep).toBeGreaterThanOrEqual(1);
+      expect(env.counters.waitLines).toBe(1);
+      expect(waitLines).toHaveLength(1);
+
+      holder.resolveAggregate(gh582PassingRun());
+      expect((await holder.result).exitCode).toBe(0);
+      waiterClock.wake();
+      await gh582Flush();
+      const result = await waiter;
+      expect(result.exitCode).toBe(1);
+      expect(errorOf(result).code).toBe("verify.gates.failed");
+      expect(String(errorOf(result).summary)).toContain("head changed from");
+      expect(String(errorOf(result).summary)).toContain(gh657HeadA.slice(0, 20));
+      expect(String(errorOf(result).summary)).toContain(gh657HeadB.slice(0, 20));
+      const admission = gh657AdmissionOf(result);
+      const findings = admission.findings as readonly Record<string, unknown>[];
+      expect(findings[0]).toMatchObject({
+        kind: "drift",
+        code: "verify.gates.failed",
+        identifier: "head",
+        status: "changed",
+      });
+      expect(String(findings[0]?.detail)).toContain(gh657HeadA);
+      expect(String(findings[0]?.detail)).toContain(gh657HeadB);
+      expect(env.counters.runAggregate).toBe(0);
+      expect(env.counters.capsule).toBe(0);
+      expect(env.counters.recordRun).toBe(0);
+      expect(env.counters.recordDiagnostics).toBe(0);
+      expect(env.requests).toEqual([]);
+      expect(env.counters.slotRelease).toBeGreaterThanOrEqual(1);
+      expect(gh582SlotFiles(temp.hostRoot)).toEqual([]);
+      expect(existsSync(markerPathOf(temp.projectRoot, "GH-657"))).toBe(false);
+    } finally {
+      temp.dispose();
+    }
+  }, 30_000);
+
+  test("tree and stale-vault proof drift after the run release the slot and record no green gate.outcome", async () => {
+    const cases: readonly {
+      readonly label: string;
+      readonly factsFor: (baseline: VerifyGatesAdmissionFacts) => VerifyGatesAdmissionFacts;
+      readonly identifier: string;
+      readonly expectedStatus: string;
+      readonly expectedDetail: string;
+    }[] = [
+      {
+        label: "tree",
+        factsFor: () =>
+          gh657Facts({
+            head: { status: "resolved", headSha: gh657HeadA, treeDigest: gh657TreeB },
+          }),
+        identifier: "tree",
+        expectedStatus: "changed",
+        expectedDetail: gh657TreeB,
+      },
+      {
+        label: "stale-vault",
+        factsFor: () =>
+          gh657Facts({
+            obligations: [
+              gh657FreshProof({
+                evidenceAvailable: false,
+                evidenceReason: "the evidence body is missing",
+              }),
+            ],
+          }),
+        identifier: "PROOF-01",
+        expectedStatus: "PASS",
+        expectedDetail: "PROOF-01",
+      },
+    ];
+    for (const entry of cases) {
+      const temp = gh657Temp(`post-run-${entry.label}`);
+      try {
+        const guard = gh657Guard(temp.projectRoot);
+        const baseline = gh657Facts();
+        const env = gh657Runtime({
+          hostRoot: temp.hostRoot,
+          guard,
+          facts: [baseline, baseline, entry.factsFor(baseline)],
+          obligations: [gh657FreshProof()],
+          run: async () => gh582PassingRun(),
+        });
+        const result = await runVerify(env.runtime, ["gates", "GH-657", "--quality-gates"]);
+        expect(result.exitCode, entry.label).toBe(1);
+        expect(errorOf(result).code).toBe("verify.gates.failed");
+        const admission = gh657AdmissionOf(result);
+        const findings = admission.findings as readonly Record<string, unknown>[];
+        const driftFinding = findings.find(
+          (finding) => finding.kind === "drift" && finding.identifier === entry.identifier,
+        );
+        expect(driftFinding).toMatchObject({
+          kind: "drift",
+          code: "verify.gates.failed",
+          identifier: entry.identifier,
+          status: entry.expectedStatus,
+        });
+        expect(String(driftFinding?.detail)).toContain(entry.expectedDetail);
+        expect(env.counters.runAggregate).toBe(1);
+        expect(env.counters.capsule).toBe(0);
+        expect(env.counters.recordRun).toBe(0);
+        expect(env.counters.recordDiagnostics).toBe(0);
+        expect(env.requests).toEqual([]);
+        expect(env.counters.slotRelease).toBeGreaterThanOrEqual(1);
+        expect(gh582SlotFiles(temp.hostRoot)).toEqual([]);
+        expect(existsSync(markerPathOf(temp.projectRoot, "GH-657"))).toBe(false);
+      } finally {
+        temp.dispose();
+      }
+    }
+  }, 30_000);
+
+  test("a seeded missing-prerequisite refusal returns in under 60 000 ms of real elapsed time with zero counters", async () => {
+    const temp = gh657Temp("real-clock-timing");
+    try {
+      const guard = gh657Guard(temp.projectRoot);
+      const env = gh657Runtime({
+        hostRoot: temp.hostRoot,
+        guard,
+        facts: [
+          gh657Facts({
+            obligations: [gh657FreshProof({ status: "UNATTEMPTED", fresh: false })],
+          }),
+        ],
+      });
+      const startedAt = performance.now();
+      const result = await runVerify(env.runtime, ["gates", "GH-657", "--quality-gates"]);
+      const elapsedMs = performance.now() - startedAt;
+      expect(elapsedMs).toBeLessThan(60_000);
+      expect(result.exitCode).toBe(1);
+      expect(errorOf(result).code).toBe("verify.gates.failed");
+      expect(String(errorOf(result).summary)).toContain("PROOF-01");
+      expect(String(errorOf(result).summary)).toContain(
+        "jaiship obligation run GH-657 --leg candidate --id PROOF-01",
+      );
+      gh657ExpectZero(env, temp.hostRoot, markerPathOf(temp.projectRoot, "GH-657"));
+    } finally {
+      temp.dispose();
+    }
+  }, 30_000);
+
+  test("a throwing readAdmission reports the failing fact kind with unavailable status and zero counters", async () => {
+    const stringsOf = (value: unknown, out: string[] = []): string[] => {
+      if (typeof value === "string") out.push(value);
+      else if (Array.isArray(value)) for (const entry of value) stringsOf(entry, out);
+      else if (typeof value === "object" && value !== null) {
+        for (const entry of Object.values(value)) stringsOf(entry, out);
+      }
+      return out;
+    };
+    const taggedFailure = (tag: string): Error => {
+      const error = new Error(
+        `${tag} fact read failed at /home/synthetic-gh657-lifecycle-secret/${tag} with hidden-secret-value`,
+      ) as Error & Record<string, unknown>;
+      Object.assign(error, {
+        factKind: tag,
+        admissionFact: tag,
+        admissionKind: tag,
+        failingFact: tag,
+        fact: tag,
+        kind: tag,
+        code: tag,
+      });
+      return error;
+    };
+    const cases: readonly {
+      readonly label: string;
+      readonly makeError: () => Error;
+      readonly expectedKind: string;
+    }[] = [
+      { label: "head", makeError: () => taggedFailure("head"), expectedKind: "head" },
+      { label: "paths", makeError: () => taggedFailure("paths"), expectedKind: "paths" },
+      { label: "evidence", makeError: () => taggedFailure("evidence"), expectedKind: "evidence" },
+      { label: "contract", makeError: () => taggedFailure("contract"), expectedKind: "paths" },
+      {
+        label: "untagged",
+        makeError: () =>
+          new Error(
+            "admission facts could not be read at /home/synthetic-gh657-lifecycle-secret/raw with hidden-secret-value",
+          ),
+        expectedKind: "evidence",
+      },
+    ];
+    for (const entry of cases) {
+      const temp = gh657Temp(`throwing-${entry.label}`);
+      try {
+        const guard = gh657Guard(temp.projectRoot);
+        const env = gh657Runtime({
+          hostRoot: temp.hostRoot,
+          guard,
+          facts: [gh657Facts()],
+          admissionRead: async () => {
+            throw entry.makeError();
+          },
+        });
+        const result = await runVerify(env.runtime, ["gates", "GH-657", "--quality-gates"]);
+        expect(result.exitCode, entry.label).toBe(2);
+        const error = errorOf(result);
+        expect(error.code).toBe("verify.gates.unavailable");
+        expect(String(error.summary)).toContain("unavailable");
+        expect(String(error.summary)).toContain("verify gates GH-657 --quality-gates");
+        expect(String(error.summary)).not.toContain("/home/synthetic-gh657-lifecycle-secret");
+        expect(String(error.summary)).not.toContain("hidden-secret-value");
+        const admission = gh657AdmissionOf(result);
+        expect(admission.code).toBe("verify.gates.unavailable");
+        expect(admission.omittedFindings).toBe(0);
+        const findings = admission.findings as readonly Record<string, unknown>[];
+        expect(findings[0], entry.label).toMatchObject({
+          kind: entry.expectedKind,
+          code: "verify.gates.unavailable",
+          status: "unavailable",
+        });
+        expect(String(findings[0]?.detail)).toContain("unavailable");
+        for (const text of stringsOf(admission)) {
+          expect([...text].length).toBeLessThanOrEqual(120);
+          expect(text).not.toContain("/home/synthetic-gh657-lifecycle-secret");
+          expect(text).not.toContain("hidden-secret-value");
+          expect(text).not.toContain("could not be read");
+        }
+        expect(env.counters.readAdmission).toBe(1);
+        gh657ExpectZero(env, temp.hostRoot, markerPathOf(temp.projectRoot, "GH-657"));
+      } finally {
+        temp.dispose();
+      }
+    }
+  }, 30_000);
 });

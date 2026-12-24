@@ -14,16 +14,18 @@
  * composes, seams and defaults included. TC-MERGE-005/006 remain the
  * handler-level authority and are not re-run here.
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
 import {
   appendFileSync,
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { createVerifyCommandDefinition } from "../../packages/cli/src/commands/verify";
 import type { CommandProgram } from "../../packages/cli/src/index";
 import { runCli } from "../../packages/cli/src/index";
@@ -43,6 +45,11 @@ import {
   type StateStorePort,
   VERIFY_GATES_MAX_CITATION_NAMES,
 } from "../../packages/core/src/contracts/index";
+import { createNodeEvidenceVaultStore } from "../../packages/adapters/src/host/evidence-vault";
+import {
+  evidenceVaultRules,
+  obligationEnvironmentFingerprint,
+} from "../../packages/core/src/domain/index";
 import { payloadFieldViolations } from "../../packages/core/src/domain/capsule";
 import { resolveMergeGateSet } from "../../packages/core/src/domain/merge-gate-set";
 import {
@@ -70,8 +77,11 @@ import { createNoNetworkGuard } from "../fixtures/verify-gates/cases/network-gua
 import {
   createVerifyGatesProductionHarness,
   normalizeProductionBytes,
+  type VerifyGatesProductionHarness,
+  VG_PROD_DEFAULT_CONTRACT_YAML,
   VG_PROD_REF,
 } from "../fixtures/verify-gates/production-composition";
+import { git } from "../fixtures/projects/temp-repos";
 import {
   declaredRead,
   invalidRead,
@@ -1795,7 +1805,7 @@ describe("GH-656 quality-gates diagnostics checkpoint, redaction and success tai
     'kind: "feature"',
     "milestone: none",
     "goal:",
-    '  statement: "The fixture declares one required proof obligation."',
+    '  statement: "The fixture proof."',
     "  docs: none",
     "  scope:",
     "    in:",
@@ -1803,16 +1813,16 @@ describe("GH-656 quality-gates diagnostics checkpoint, redaction and success tai
     "    interfaces: []",
     "  nonGoals: []",
     "criteria:",
-    '  - { id: "AC-01", type: "example", statement: "The fixture proof is satisfied." }',
+    '  - {id: "AC-01", type: "example", statement: "The fixture proof is satisfied."}',
     "facts: []",
     "decisions:",
     "  taken: []",
     "  openQuestions: []",
     "proofs:",
     "  obligations:",
-    '    - { id: "PROOF-01", criterion: "AC-01", establishes: "The fixture proof.", observable: "The fixture test.", predicate: "The fixture test passes.", method: "test", notProven: "Nothing.", test: "TC-01", expectedOnBase: "green", requiredForMerge: true }',
+    '    - {id: "PROOF-01", criterion: "AC-01", establishes: "The fixture proof.", observable: "The fixture test result.", predicate: "The fixture test passes.", method: "test", notProven: "An unrun fixture test.", test: "TC-01", expectedOnBase: "green", requiredForMerge: true}',
     "  tests:",
-    '    - { id: "TC-01", path: "tests/behaviour/verify-gates-persistence.test.ts", case: "the fixture proof case" }',
+    '    - {id: "TC-01", path: "tests/behaviour/verify-gates-persistence.test.ts", case: "the fixture proof case"}',
     "work:",
     "  phases:",
     '    - id: "PH-01"',
@@ -1820,12 +1830,12 @@ describe("GH-656 quality-gates diagnostics checkpoint, redaction and success tai
     '      goal: "One phase delivers the fixture."',
     '      criteria: ["AC-01"]',
     "      paths:",
-    '        - "tests/behaviour/verify-gates-persistence.test.ts"',
+    '        - ".github/workflows/ci.yml"',
     "      steps:",
     '        - id: "PH-01-S01"',
     '          action: "Assert the fixture."',
-    '          verify: [{ gate: "bun test" }]',
-    '      verify: [{ gate: "bun test" }]',
+    '          verify: [{gate: "bun test"}]',
+    '      verify: [{gate: "bun test"}]',
     "      dependsOn: []",
     "      handover:",
     "        required: false",
@@ -2068,42 +2078,51 @@ describe("GH-656 quality-gates diagnostics checkpoint, redaction and success tai
     }
   }, 30_000);
 
-  test("TC-05 production malformed failing output with proof obligations reports unparseable with a bounded limitation", async () => {
+  test("TC-05 production custom required proof obligation refuses before the slot instead of running the aggregate", async () => {
+    let spawns = 0;
     const harness = createVerifyGatesProductionHarness({
-      label: "gh656-malformed-with-obligations",
+      label: "gh657-custom-required-proof-refusal",
       packageJson: { scripts: { check: "cmd-one && cmd-two" } },
       configYaml: qualityConfigYaml(),
       contractYaml: proofObligationContractYaml,
-      spawnRunner: async () => ({
-        stdout: "not bun output\n[unterminated",
-        stderr: "another malformed fragment",
-        status: 1,
-        timedOut: false,
-      }),
+      spawnRunner: async () => {
+        spawns += 1;
+        return {
+          stdout: "not bun output\n[unterminated",
+          stderr: "another malformed fragment",
+          status: 1,
+          timedOut: false,
+        };
+      },
     });
     try {
       const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
       expect(json.exitCode, json.stderr).toBe(1);
       expect(errorOf(json).code).toBe("verify.gates.failed");
+      expect(String(errorOf(json).summary)).toContain("PROOF-01");
+      expect(String(errorOf(json).summary)).toContain("UNATTEMPTED");
+      expect(String(errorOf(json).summary)).toContain("jaiship obligation run");
       const report = failureReportOf(json);
-      const diagnostics = (report?.diagnostics ?? {}) as Record<string, unknown>;
-      expect(diagnostics.parsing).toBe("unparseable");
-      expect(diagnostics.failingStep).toBe("cmd-one");
-      expect(diagnostics.failingCases).toEqual([]);
-      expect(diagnostics.evidence).toEqual([{ proofId: "PROOF-01", status: "UNATTEMPTED" }]);
-      expect(typeof diagnostics.limitation).toBe("string");
-      expect([...String(diagnostics.limitation ?? "")].length).toBeLessThanOrEqual(120);
-      const { diagnostics: checkpoint } = readDiagnostics(harness);
-      expect(checkpoint?.parsing).toBe("unparseable");
-      expect(checkpoint?.failingCases).toEqual([]);
-      expect(typeof checkpoint?.limitation).toBe("string");
+      const admission = (report?.admission ?? {}) as Record<string, unknown>;
+      expect(admission.code).toBe("verify.gates.failed");
+      expect(admission.reason).toContain("PROOF-01");
+      const findings = (admission.findings ?? []) as readonly Record<string, unknown>[];
+      expect(findings[0]).toMatchObject({
+        kind: "evidence",
+        code: "verify.gates.failed",
+        identifier: "PROOF-01",
+        status: "UNATTEMPTED",
+      });
+      expect(spawns).toBe(0);
+      expect(existsSync(diagnosticsPathOf(harness))).toBe(false);
+      expect(gateOutcomePayloads(harness)).toEqual([]);
+      expect(existsSync(join(harness.stateLocation, QUALITY_GATES_RUNS_FILE_NAME))).toBe(false);
 
       const human = await harness.run(["verify", "gates", VG_PROD_REF, "--quality-gates"]);
       expect(human.exitCode, human.stderr).toBe(1);
-      expect(human.stdout).toContain("failingStep=cmd-one");
-      expect(human.stdout).toContain("parsing=unparseable");
-      expect(human.stdout).toContain(`limitation=${String(diagnostics.limitation)}`);
-      expect(human.stdout).toContain("evidence=PROOF-01=UNATTEMPTED");
+      expect(human.stderr).toContain("PROOF-01");
+      expect(human.stderr).toContain("UNATTEMPTED");
+      expect(spawns).toBe(0);
     } finally {
       harness.dispose();
     }
@@ -2226,4 +2245,1151 @@ describe("GH-656 quality-gates diagnostics checkpoint, redaction and success tai
       harness.dispose();
     }
   }, 30_000);
+});
+
+describe("GH-657 production admission and replacement malformed-output cases", () => {
+  const aggregateCounts = "2 pass\n0 fail\n\nRan 2 tests across 1 file.\n";
+  const passingAggregate = (): {
+    readonly stdout: string;
+    readonly stderr: string;
+    readonly status: number;
+    readonly timedOut: boolean;
+  } => ({ stdout: aggregateCounts, stderr: "", status: 0, timedOut: false });
+
+  const qualityConfigYaml = (): string =>
+    [
+      "verify:",
+      "  suite-map:",
+      "    schemaVersion: delivery.verify.suite-map.v1",
+      "    jobs:",
+      "      - job: local",
+      "        suites:",
+      "          - tests",
+      "          - lint",
+      "    local:",
+      "      - tests",
+      "      - lint",
+      "",
+    ].join("\n");
+
+  const requiredContractYaml = (): string =>
+    VG_PROD_DEFAULT_CONTRACT_YAML.replace("requiredForMerge: false", "requiredForMerge: true");
+
+  const contractFileOf = (harness: { readonly checkout: string }): string =>
+    join(
+      harness.checkout,
+      `doc/changes/2026-11/2026-11-23--${VG_PROD_REF}--verify-gates-persistence/chg-${VG_PROD_REF}-contract.yaml`,
+    );
+  const eventsFileOf = (harness: { readonly checkout: string }): string =>
+    join(
+      harness.checkout,
+      `doc/changes/2026-11/2026-11-23--${VG_PROD_REF}--verify-gates-persistence/events.jsonl`,
+    );
+  const diagnosticsPathOf = (harness: { readonly stateLocation: string }): string =>
+    join(harness.stateLocation, QUALITY_GATES_DIAGNOSTICS_FILE_NAME);
+  const runFilePathOf = (harness: { readonly stateLocation: string }): string =>
+    join(harness.stateLocation, QUALITY_GATES_RUNS_FILE_NAME);
+  const slotDirectoryOf = (harness: { readonly host: { readonly hostRoot: string } }): string =>
+    join(harness.host.hostRoot, "gate-battery-slots");
+  const slotFilesOf = (harness: {
+    readonly host: { readonly hostRoot: string };
+  }): readonly string[] => {
+    const directory = slotDirectoryOf(harness);
+    if (!existsSync(directory)) return [];
+    return readdirSync(directory)
+      .filter((name) => name.startsWith("slot-"))
+      .sort();
+  };
+  const gateOutcomePayloads = (harness: {
+    readonly checkout: string;
+  }): readonly Record<string, unknown>[] => {
+    const file = eventsFileOf(harness);
+    if (!existsSync(file)) return [];
+    return readFileSync(file, "utf8")
+      .split("\n")
+      .filter((line) => line.length > 0)
+      .flatMap((line) => {
+        try {
+          const event = JSON.parse(line) as { readonly kind?: string; readonly payload?: unknown };
+          return event.kind === "gate.outcome"
+            ? [(event.payload as Record<string, unknown> | undefined) ?? {}]
+            : [];
+        } catch {
+          return [];
+        }
+      });
+  };
+  const admissionOf = (run: {
+    readonly envelope?: Record<string, unknown>;
+  }): Record<string, unknown> => {
+    const detail = run.envelope?.detail as
+      | { readonly report?: { readonly admission?: Record<string, unknown> } }
+      | undefined;
+    const admission = detail?.report?.admission;
+    if (admission === undefined) throw new Error("the refusal carries no detail.report.admission");
+    return admission;
+  };
+  const packageManagerOf = (checkout: string): string => {
+    try {
+      const manifest: unknown = JSON.parse(readFileSync(join(checkout, "package.json"), "utf8"));
+      if (typeof manifest !== "object" || manifest === null || Array.isArray(manifest)) {
+        return "unknown";
+      }
+      const value = (manifest as Record<string, unknown>).packageManager;
+      return typeof value === "string" ? value : "unknown";
+    } catch {
+      return "unknown";
+    }
+  };
+  const seedCandidateGateRun = (
+    harness: VerifyGatesProductionHarness,
+    evidenceKind:
+      | "fresh"
+      | "absent-record"
+      | "missing-body"
+      | "integrity-failure"
+      | "torn-record" = "fresh",
+  ): { readonly ref: string } => {
+    const cloneKey = basename(harness.stateLocation);
+    const headSha = git(harness.checkout, ["rev-parse", "HEAD"]).trim();
+    const treeSha = git(harness.checkout, ["rev-parse", "HEAD^{tree}"]).trim();
+    const envFingerprint = obligationEnvironmentFingerprint({
+      platform: process.platform,
+      arch: process.arch,
+      bunVersion: (process.versions as { readonly bun?: string }).bun ?? "unknown",
+      pnpmVersion: packageManagerOf(harness.checkout),
+      nodeVersion: process.versions.node ?? "unknown",
+    });
+    const nowIso = "2026-11-23T10:00:00.000Z";
+    const vault = createNodeEvidenceVaultStore({
+      stateRoot: harness.stateLocation,
+      rules: evidenceVaultRules,
+    });
+    const context = {
+      repositoryId: cloneKey,
+      changeRef: VG_PROD_REF,
+      changeId: `${cloneKey}:${VG_PROD_REF}`,
+      commit: headSha,
+      tree: treeSha,
+      environmentFingerprint: envFingerprint,
+      attemptId: "seed-candidate-proof",
+      nowMs: Date.parse(nowIso),
+      nowIso,
+    };
+    let ref: string;
+    if (
+      evidenceKind === "fresh" ||
+      evidenceKind === "missing-body" ||
+      evidenceKind === "integrity-failure"
+    ) {
+      const put = vault.put({
+        context,
+        kind: "test-execution",
+        summary: "seeded candidate proof evidence",
+        trustLevel: "tool-observed",
+        producer: {
+          role: "tool",
+          command: "bun test tests/behaviour/verify-gates-persistence.test.ts",
+          toolVersion: "0.0.0",
+        },
+        body: new TextEncoder().encode(
+          JSON.stringify({ leg: "candidate", status: "PASS", obligationIds: ["PROOF-01"] }),
+        ),
+      });
+      if (!put.ok) throw new Error(`the seeded evidence put failed: ${put.code}`);
+      ref = put.ref;
+      if (evidenceKind === "missing-body") rmSync(put.bodyPath, { force: true });
+      if (evidenceKind === "integrity-failure") {
+        writeFileSync(put.bodyPath, "corrupted seeded body bytes", "utf8");
+      }
+    } else if (evidenceKind === "absent-record") {
+      ref = "c".repeat(64);
+    } else {
+      ref = "d".repeat(64);
+      const recordsDirectory = join(
+        harness.stateLocation,
+        "evidence",
+        cloneKey,
+        VG_PROD_REF,
+        "records",
+      );
+      mkdirSync(recordsDirectory, { recursive: true });
+      writeFileSync(join(recordsDirectory, `${ref}.json`), "{not valid json", "utf8");
+    }
+    const eventsFile = eventsFileOf(harness);
+    mkdirSync(dirname(eventsFile), { recursive: true });
+    const opened = {
+      schemaId: "delivery.capsule.event.v5",
+      sequence: 1,
+      eventKey: "seed-opened",
+      workItemRef: VG_PROD_REF,
+      runId: "seed",
+      kind: "capsule.opened",
+      writer: "contract",
+      occurredAt: nowIso,
+      payload: { contractVersion: "delivery.capsule.v1", workItemRef: VG_PROD_REF },
+    };
+    const gateRun = {
+      schemaId: "delivery.capsule.event.v5",
+      sequence: 2,
+      eventKey: "seed-gate-run-proof-01",
+      workItemRef: VG_PROD_REF,
+      runId: "seed",
+      kind: "gate.run",
+      writer: "verify",
+      occurredAt: nowIso,
+      payload: {
+        subject: "PROOF-01",
+        leg: "candidate",
+        candidate: headSha,
+        tree: treeSha,
+        command: ["bun", "test", "tests/behaviour/verify-gates-persistence.test.ts"],
+        status: "PASS",
+        counts: { selected: 1, executed: 1, passed: 1, failed: 0, skipped: 0 },
+        durationMs: 1,
+        environment: envFingerprint,
+        evidence: ref,
+      },
+    };
+    writeFileSync(eventsFile, `${JSON.stringify(opened)}\n${JSON.stringify(gateRun)}\n`, "utf8");
+    return { ref };
+  };
+  const commitPath = (
+    harness: VerifyGatesProductionHarness,
+    relativePath: string,
+    content: string,
+  ): void => {
+    const full = join(harness.checkout, relativePath);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, content, "utf8");
+    git(harness.checkout, ["add", "--", relativePath]);
+    git(harness.checkout, ["commit", "-m", `feat: add ${relativePath}`]);
+  };
+  const expectSilentComposition = (harness: VerifyGatesProductionHarness): void => {
+    expect(harness.transportCalls).toEqual([]);
+    expect(harness.transportRequests).toEqual([]);
+    expect(harness.credentialReads()).toBe(0);
+  };
+  const expectRefusalZero = (
+    harness: VerifyGatesProductionHarness,
+    run: { readonly stdout: string; readonly stderr: string },
+    spawns: number,
+  ): void => {
+    expect(spawns).toBe(0);
+    expect(slotFilesOf(harness)).toEqual([]);
+    expect(`${run.stdout}\n${run.stderr}`).not.toContain("waiting for a gate battery slot");
+    expect(existsSync(diagnosticsPathOf(harness))).toBe(false);
+    expect(existsSync(runFilePathOf(harness))).toBe(false);
+    expect(gateOutcomePayloads(harness)).toEqual([]);
+    expectSilentComposition(harness);
+  };
+  const expectUnavailableNotMissing = (
+    json: VerifyGatesProductionRun,
+    expectedKinds: readonly string[],
+  ): readonly Record<string, unknown>[] => {
+    expect(json.exitCode, json.stderr).toBe(2);
+    expect(errorOf(json).code).toBe("verify.gates.unavailable");
+    const admission = admissionOf(json);
+    expect(admission.code).toBe("verify.gates.unavailable");
+    expect(JSON.stringify(admission).toLowerCase()).not.toContain("missing");
+    const findings = (admission.findings ?? []) as readonly Record<string, unknown>[];
+    for (const kind of expectedKinds) {
+      const finding = findings.find((entry) => entry.kind === kind);
+      expect(finding, `expected a ${kind} findings entry`).toBeDefined();
+      expect(finding).toMatchObject({ status: "unavailable" });
+      expect(String(finding?.detail).toLowerCase()).toContain("unavailable");
+      expect(String(finding?.detail).toLowerCase()).not.toContain("missing");
+    }
+    expect(findings.every((finding) => finding.status === "unavailable")).toBe(true);
+    return findings;
+  };
+
+  test("TC-13 absent or unreadable contract and torn capsule events report unavailable not missing with zero counters", async () => {
+    for (const mode of ["absent", "unreadable"] as const) {
+      let spawns = 0;
+      const harness = createVerifyGatesProductionHarness({
+        label: `gh657-contract-${mode}`,
+        packageJson: { scripts: { check: "bun test" } },
+        configYaml: qualityConfigYaml(),
+        spawnRunner: async () => {
+          spawns += 1;
+          return passingAggregate();
+        },
+      });
+      try {
+        const contractFile = contractFileOf(harness);
+        if (mode === "absent") rmSync(contractFile, { force: true });
+        else writeFileSync(contractFile, "schemaVersion: [unterminated\n", "utf8");
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
+        const findings = expectUnavailableNotMissing(json, ["paths", "evidence"]);
+        expect(findings.length).toBeGreaterThanOrEqual(2);
+        expectRefusalZero(harness, json, spawns);
+      } finally {
+        harness.dispose();
+      }
+    }
+    {
+      let spawns = 0;
+      const harness = createVerifyGatesProductionHarness({
+        label: "gh657-torn-events",
+        packageJson: { scripts: { check: "bun test" } },
+        configYaml: qualityConfigYaml(),
+        spawnRunner: async () => {
+          spawns += 1;
+          return passingAggregate();
+        },
+      });
+      try {
+        writeFileSync(
+          eventsFileOf(harness),
+          '{"schemaId":"delivery.capsule.event.v5","sequence":1}\n{"broken"',
+          "utf8",
+        );
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
+        expectUnavailableNotMissing(json, ["evidence"]);
+        expectRefusalZero(harness, json, spawns);
+      } finally {
+        harness.dispose();
+      }
+    }
+  }, 30_000);
+
+  test("TC-13 a vault read failure reports unavailable not missing while absent or unusable evidence bodies report failed proof findings", async () => {
+    {
+      let spawns = 0;
+      const harness = createVerifyGatesProductionHarness({
+        label: "gh657-vault-torn",
+        packageJson: { scripts: { check: "bun test" } },
+        configYaml: qualityConfigYaml(),
+        contractYaml: requiredContractYaml(),
+        spawnRunner: async () => {
+          spawns += 1;
+          return passingAggregate();
+        },
+      });
+      try {
+        seedCandidateGateRun(harness, "torn-record");
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
+        expectUnavailableNotMissing(json, ["evidence"]);
+        expectRefusalZero(harness, json, spawns);
+      } finally {
+        harness.dispose();
+      }
+    }
+    for (const evidenceKind of ["absent-record", "missing-body", "integrity-failure"] as const) {
+      let spawns = 0;
+      const harness = createVerifyGatesProductionHarness({
+        label: `gh657-evidence-${evidenceKind}`,
+        packageJson: { scripts: { check: "bun test" } },
+        configYaml: qualityConfigYaml(),
+        contractYaml: requiredContractYaml(),
+        spawnRunner: async () => {
+          spawns += 1;
+          return passingAggregate();
+        },
+      });
+      try {
+        seedCandidateGateRun(harness, evidenceKind);
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
+        expect(json.exitCode, `${evidenceKind}: ${json.stderr}`).toBe(1);
+        expect(errorOf(json).code).toBe("verify.gates.failed");
+        const summary = String(errorOf(json).summary);
+        expect(summary).toContain("PROOF-01");
+        expect(summary).toContain(
+          `jaiship obligation run ${VG_PROD_REF} --leg candidate --id PROOF-01`,
+        );
+        const admission = admissionOf(json);
+        expect(admission.code).toBe("verify.gates.failed");
+        const findings = (admission.findings ?? []) as readonly Record<string, unknown>[];
+        const proofFinding = findings.find(
+          (finding) => finding.kind === "evidence" && finding.identifier === "PROOF-01",
+        );
+        expect(proofFinding, evidenceKind).toBeDefined();
+        expect(proofFinding).toMatchObject({
+          kind: "evidence",
+          code: "verify.gates.failed",
+          identifier: "PROOF-01",
+          status: "PASS",
+        });
+        expect(String(proofFinding?.remediation)).toBe(
+          `jaiship obligation run ${VG_PROD_REF} --leg candidate --id PROOF-01`,
+        );
+        expectRefusalZero(harness, json, spawns);
+      } finally {
+        harness.dispose();
+      }
+    }
+  }, 30_000);
+
+  test("TC-13 an unresolved head or unresolved tree reports unavailable not missing with zero counters", async () => {
+    const cases: readonly {
+      readonly label: string;
+      readonly corruptHead: (harness: VerifyGatesProductionHarness) => void;
+    }[] = [
+      {
+        label: "head",
+        corruptHead: (harness) => {
+          writeFileSync(
+            join(harness.checkout, ".git", "HEAD"),
+            "ref: refs/heads/nonexistent-branch\n",
+            "utf8",
+          );
+        },
+      },
+      {
+        label: "tree",
+        corruptHead: (harness) => {
+          const blobSha = git(harness.checkout, [
+            "hash-object",
+            "-w",
+            ".jaiship/config.yaml",
+          ]).trim();
+          writeFileSync(join(harness.checkout, ".git", "HEAD"), `${blobSha}\n`, "utf8");
+        },
+      },
+    ];
+    for (const entry of cases) {
+      let spawns = 0;
+      const harness = createVerifyGatesProductionHarness({
+        label: `gh657-unresolved-${entry.label}`,
+        packageJson: { scripts: { check: "bun test" } },
+        configYaml: qualityConfigYaml(),
+        spawnRunner: async () => {
+          spawns += 1;
+          return passingAggregate();
+        },
+      });
+      try {
+        entry.corruptHead(harness);
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
+        expectUnavailableNotMissing(json, ["head"]);
+        expectRefusalZero(harness, json, spawns);
+      } finally {
+        harness.dispose();
+      }
+    }
+  }, 30_000);
+
+  test("TC-14 out-of-scope and protected committed paths refuse blocking with zero counters", async () => {
+    {
+      let spawns = 0;
+      const harness = createVerifyGatesProductionHarness({
+        label: "gh657-out-of-scope",
+        packageJson: { scripts: { check: "bun test" } },
+        configYaml: qualityConfigYaml(),
+        spawnRunner: async () => {
+          spawns += 1;
+          return passingAggregate();
+        },
+      });
+      try {
+        const relativePath = "packages/core/src/domain/elsewhere.ts";
+        commitPath(harness, relativePath, "export const elsewhere = 1;\n");
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
+        expect(json.exitCode, json.stderr).toBe(1);
+        expect(errorOf(json).code).toBe("verify.gates.failed");
+        expect(String(errorOf(json).summary)).toContain(relativePath);
+        const admission = admissionOf(json);
+        expect(admission.code).toBe("verify.gates.failed");
+        const findings = (admission.findings ?? []) as readonly Record<string, unknown>[];
+        expect(findings).toContainEqual(
+          expect.objectContaining({
+            kind: "paths",
+            code: "change.paths.out-of-scope",
+            status: "blocking",
+          }),
+        );
+        expectRefusalZero(harness, json, spawns);
+      } finally {
+        harness.dispose();
+      }
+    }
+    {
+      let spawns = 0;
+      const protectedPath = "packages/core/src/contracts/probe.ts";
+      const protectedContract = VG_PROD_DEFAULT_CONTRACT_YAML.replaceAll(
+        '        - ".github/workflows/ci.yml"',
+        `        - "${protectedPath}"`,
+      );
+      expect(protectedContract).not.toBe(VG_PROD_DEFAULT_CONTRACT_YAML);
+      const harness = createVerifyGatesProductionHarness({
+        label: "gh657-protected-path",
+        packageJson: { scripts: { check: "bun test" } },
+        configYaml: qualityConfigYaml(),
+        contractYaml: protectedContract,
+        spawnRunner: async () => {
+          spawns += 1;
+          return passingAggregate();
+        },
+      });
+      try {
+        commitPath(harness, protectedPath, "export const probe = 1;\n");
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
+        expect(json.exitCode, json.stderr).toBe(1);
+        expect(errorOf(json).code).toBe("verify.gates.failed");
+        const admission = admissionOf(json);
+        expect(admission.code).toBe("verify.gates.failed");
+        const findings = (admission.findings ?? []) as readonly Record<string, unknown>[];
+        const protectedFinding = findings.find(
+          (finding) => finding.code === "change.map.protected",
+        );
+        expect(protectedFinding).toBeDefined();
+        expect(protectedFinding).toMatchObject({
+          kind: "paths",
+          code: "change.map.protected",
+          status: "blocking",
+        });
+        expect(String(protectedFinding?.detail)).toContain(protectedPath);
+        expectRefusalZero(harness, json, spawns);
+      } finally {
+        harness.dispose();
+      }
+    }
+  }, 30_000);
+
+  test("TC-14 a change.paths.undeclared warning-only admission admits and runs the aggregate once", async () => {
+    let spawns = 0;
+    const warningContract = VG_PROD_DEFAULT_CONTRACT_YAML.replaceAll(
+      '        - ".github/workflows/ci.yml"',
+      '        - "packages/core/src/domain/"',
+    );
+    expect(warningContract).not.toBe(VG_PROD_DEFAULT_CONTRACT_YAML);
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh657-warning-only-admission",
+      packageJson: { scripts: { check: "bun test" } },
+      configYaml: qualityConfigYaml(),
+      contractYaml: warningContract,
+      spawnRunner: async () => {
+        spawns += 1;
+        return passingAggregate();
+      },
+    });
+    try {
+      commitPath(harness, "packages/core/src/domain/probe.ts", "export const probe = 2;\n");
+      const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(json.exitCode, json.stderr).toBe(0);
+      expect(spawns).toBe(1);
+      expect(slotFilesOf(harness)).toEqual([]);
+      expectSilentComposition(harness);
+      const file = diagnosticsPathOf(harness);
+      expect(existsSync(file)).toBe(true);
+      const parsed = JSON.parse(readFileSync(file, "utf8")) as { readonly state?: string };
+      expect(parsed.state).toBe("passed");
+      const payloads = gateOutcomePayloads(harness);
+      expect(payloads).toHaveLength(1);
+      const gates = (payloads[0]?.gates as readonly Record<string, unknown>[] | undefined) ?? [];
+      expect(gates.length).toBeGreaterThan(0);
+      for (const gate of gates) expect(gate.verdict).toBe("pass");
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("TC-14 the canonical default fixture contract admits and runs the aggregate once, while a custom required-UNATTEMPTED proof refuses before the slot", async () => {
+    {
+      let spawns = 0;
+      const harness = createVerifyGatesProductionHarness({
+        label: "gh657-default-contract-admissible",
+        packageJson: { scripts: { check: "bun test" } },
+        configYaml: qualityConfigYaml(),
+        spawnRunner: async () => {
+          spawns += 1;
+          return passingAggregate();
+        },
+      });
+      try {
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
+        expect(json.exitCode, json.stderr).toBe(0);
+        expect(spawns).toBe(1);
+        expect(slotFilesOf(harness)).toEqual([]);
+        expectSilentComposition(harness);
+        const file = diagnosticsPathOf(harness);
+        expect(existsSync(file)).toBe(true);
+        const parsed = JSON.parse(readFileSync(file, "utf8")) as { readonly state?: string };
+        expect(parsed.state).toBe("passed");
+        const payloads = gateOutcomePayloads(harness);
+        expect(payloads).toHaveLength(1);
+        const gates = (payloads[0]?.gates as readonly Record<string, unknown>[] | undefined) ?? [];
+        expect(gates.length).toBeGreaterThan(0);
+        for (const gate of gates) expect(gate.verdict).toBe("pass");
+      } finally {
+        harness.dispose();
+      }
+    }
+    {
+      let spawns = 0;
+      const harness = createVerifyGatesProductionHarness({
+        label: "gh657-canonical-required-unattempted",
+        packageJson: { scripts: { check: "bun test" } },
+        configYaml: qualityConfigYaml(),
+        contractYaml: requiredContractYaml(),
+        spawnRunner: async () => {
+          spawns += 1;
+          return passingAggregate();
+        },
+      });
+      try {
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
+        expect(json.exitCode, json.stderr).toBe(1);
+        expect(errorOf(json).code).toBe("verify.gates.failed");
+        const summary = String(errorOf(json).summary);
+        expect(summary).toContain("PROOF-01");
+        expect(summary).toContain("UNATTEMPTED");
+        expect(summary).toContain(
+          `jaiship obligation run ${VG_PROD_REF} --leg candidate --id PROOF-01`,
+        );
+        const admission = admissionOf(json);
+        expect(admission.code).toBe("verify.gates.failed");
+        const findings = (admission.findings ?? []) as readonly Record<string, unknown>[];
+        expect(findings[0]).toMatchObject({
+          kind: "evidence",
+          code: "verify.gates.failed",
+          identifier: "PROOF-01",
+          status: "UNATTEMPTED",
+        });
+        expect(String(findings[0]?.remediation)).toBe(
+          `jaiship obligation run ${VG_PROD_REF} --leg candidate --id PROOF-01`,
+        );
+        expectRefusalZero(harness, json, spawns);
+      } finally {
+        harness.dispose();
+      }
+    }
+  }, 30_000);
+
+  test("TC-15 an admissible fresh-PASS proof obligation keeps the replacement malformed-output diagnostics, checkpoint and human output", async () => {
+    let spawns = 0;
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh656-malformed-with-admissible-proof",
+      packageJson: { scripts: { check: "cmd-one && cmd-two" } },
+      configYaml: qualityConfigYaml(),
+      contractYaml: requiredContractYaml(),
+      spawnRunner: async () => {
+        spawns += 1;
+        return {
+          stdout: "not bun output\n[unterminated",
+          stderr: "another malformed fragment",
+          status: 1,
+          timedOut: false,
+        };
+      },
+    });
+    try {
+      seedCandidateGateRun(harness, "fresh");
+      const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(json.exitCode, json.stderr).toBe(1);
+      expect(errorOf(json).code).toBe("verify.gates.failed");
+      const report = failureReportOf(json);
+      const diagnostics = (report?.diagnostics ?? {}) as Record<string, unknown>;
+      expect(diagnostics.parsing).toBe("unparseable");
+      expect(diagnostics.failingStep).toBe("cmd-one");
+      expect(diagnostics.failingCases).toEqual([]);
+      expect(diagnostics.evidence).toEqual([{ proofId: "PROOF-01", status: "PASS" }]);
+      expect(typeof diagnostics.limitation).toBe("string");
+      expect([...String(diagnostics.limitation ?? "")].length).toBeLessThanOrEqual(120);
+      const checkpointFile = diagnosticsPathOf(harness);
+      expect(existsSync(checkpointFile)).toBe(true);
+      const checkpoint = parseQualityGatesDiagnostics(readFileSync(checkpointFile, "utf8"));
+      expect(checkpoint?.parsing).toBe("unparseable");
+      expect(checkpoint?.failingCases).toEqual([]);
+      expect(typeof checkpoint?.limitation).toBe("string");
+      expect(spawns).toBe(1);
+      expect(slotFilesOf(harness)).toEqual([]);
+
+      const human = await harness.run(["verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(human.exitCode, human.stderr).toBe(1);
+      expect(human.stdout).toContain("failingStep=cmd-one");
+      expect(human.stdout).toContain("parsing=unparseable");
+      expect(human.stdout).toContain(`limitation=${String(diagnostics.limitation)}`);
+      expect(human.stdout).toContain("evidence=PROOF-01=PASS");
+      expect(spawns).toBe(2);
+      expect(slotFilesOf(harness)).toEqual([]);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("TC-17 production admission composes locally with zero transport calls, zero transport requests and zero credential reads", async () => {
+    {
+      let spawns = 0;
+      const harness = createVerifyGatesProductionHarness({
+        label: "gh657-tc17-unresolved-head",
+        packageJson: { scripts: { check: "bun test" } },
+        configYaml: qualityConfigYaml(),
+        spawnRunner: async () => {
+          spawns += 1;
+          return passingAggregate();
+        },
+      });
+      try {
+        writeFileSync(
+          join(harness.checkout, ".git", "HEAD"),
+          "ref: refs/heads/does-not-exist\n",
+          "utf8",
+        );
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
+        expectUnavailableNotMissing(json, ["head"]);
+        expectRefusalZero(harness, json, spawns);
+      } finally {
+        harness.dispose();
+      }
+    }
+    {
+      let spawns = 0;
+      const harness = createVerifyGatesProductionHarness({
+        label: "gh657-tc17-out-of-scope",
+        packageJson: { scripts: { check: "bun test" } },
+        configYaml: qualityConfigYaml(),
+        spawnRunner: async () => {
+          spawns += 1;
+          return passingAggregate();
+        },
+      });
+      try {
+        commitPath(harness, "packages/core/src/domain/elsewhere.ts", "export const x = 1;\n");
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
+        expect(json.exitCode, json.stderr).toBe(1);
+        expect(errorOf(json).code).toBe("verify.gates.failed");
+        expectRefusalZero(harness, json, spawns);
+      } finally {
+        harness.dispose();
+      }
+    }
+    {
+      let spawns = 0;
+      const protectedPath = "packages/core/src/contracts/probe.ts";
+      const protectedContract = VG_PROD_DEFAULT_CONTRACT_YAML.replaceAll(
+        '        - ".github/workflows/ci.yml"',
+        `        - "${protectedPath}"`,
+      );
+      const harness = createVerifyGatesProductionHarness({
+        label: "gh657-tc17-protected",
+        packageJson: { scripts: { check: "bun test" } },
+        configYaml: qualityConfigYaml(),
+        contractYaml: protectedContract,
+        spawnRunner: async () => {
+          spawns += 1;
+          return passingAggregate();
+        },
+      });
+      try {
+        commitPath(harness, protectedPath, "export const probe = 1;\n");
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
+        expect(json.exitCode, json.stderr).toBe(1);
+        expect(errorOf(json).code).toBe("verify.gates.failed");
+        const admission = admissionOf(json);
+        const findings = (admission.findings ?? []) as readonly Record<string, unknown>[];
+        expect(findings).toContainEqual(
+          expect.objectContaining({
+            kind: "paths",
+            code: "change.map.protected",
+            status: "blocking",
+          }),
+        );
+        expectRefusalZero(harness, json, spawns);
+      } finally {
+        harness.dispose();
+      }
+    }
+    {
+      let spawns = 0;
+      const harness = createVerifyGatesProductionHarness({
+        label: "gh657-tc17-required-unattempted",
+        packageJson: { scripts: { check: "bun test" } },
+        configYaml: qualityConfigYaml(),
+        contractYaml: requiredContractYaml(),
+        spawnRunner: async () => {
+          spawns += 1;
+          return passingAggregate();
+        },
+      });
+      try {
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
+        expect(json.exitCode, json.stderr).toBe(1);
+        expect(errorOf(json).code).toBe("verify.gates.failed");
+        expectRefusalZero(harness, json, spawns);
+      } finally {
+        harness.dispose();
+      }
+    }
+    {
+      let spawns = 0;
+      const harness = createVerifyGatesProductionHarness({
+        label: "gh657-tc17-admissible",
+        packageJson: { scripts: { check: "bun test" } },
+        configYaml: qualityConfigYaml(),
+        spawnRunner: async () => {
+          spawns += 1;
+          return passingAggregate();
+        },
+      });
+      try {
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
+        expect(json.exitCode, json.stderr).toBe(0);
+        expect(spawns).toBe(1);
+        expect(slotFilesOf(harness)).toEqual([]);
+        expectSilentComposition(harness);
+        expect(gateOutcomePayloads(harness)).toHaveLength(1);
+      } finally {
+        harness.dispose();
+      }
+    }
+  }, 60_000);
+
+  test("TC-19 a thrown vault read keeps admission evidence unavailable and dod/brief verify.gates.unavailable classification", async () => {
+    const productionPath = join(ROOT, "packages/cli/src/production.ts");
+    const harnessPath = join(ROOT, "tests/fixtures/verify-gates/production-composition.ts");
+    type HostModule = typeof import("@delivery-os/adapters/host");
+    type EvidenceVaultStore = ReturnType<typeof createNodeEvidenceVaultStore>;
+    type EvidenceVaultShowRequest = Parameters<EvidenceVaultStore["show"]>[0];
+    const loadedHost: HostModule = await import("@delivery-os/adapters/host");
+    const realCreateNodeEvidenceVaultStore = loadedHost.createNodeEvidenceVaultStore;
+    const actualHost: HostModule = { ...loadedHost };
+    const originalProduction = await import(productionPath);
+    let throwOnCall: number | undefined;
+    let throwAfterSpawn = false;
+    const wrappedHost: HostModule = {
+      ...actualHost,
+      createNodeEvidenceVaultStore: (
+        options: Parameters<typeof createNodeEvidenceVaultStore>[0],
+      ): EvidenceVaultStore => {
+        const real = realCreateNodeEvidenceVaultStore(options);
+        let calls = 0;
+        return {
+          ...real,
+          show: (request: EvidenceVaultShowRequest) => {
+            calls += 1;
+            if (throwAfterSpawn || (throwOnCall !== undefined && calls === throwOnCall)) {
+              throw new Error("synthetic evidence vault read failure");
+            }
+            return real.show(request);
+          },
+        };
+      },
+    };
+    const fixtureQuery = "gh657-persistence-vault-fixture";
+    mock.module("@delivery-os/adapters/host", () => wrappedHost);
+    const freshProduction = await import(`${productionPath}?${fixtureQuery}`);
+    mock.module(productionPath, () => freshProduction);
+    const freshHarness: typeof import("../fixtures/verify-gates/production-composition") =
+      await import(`${harnessPath}?${fixtureQuery}`);
+    try {
+      const newHarness = (
+        label: string,
+        onSpawn?: () => void,
+      ): { readonly harness: VerifyGatesProductionHarness; readonly spawns: () => number } => {
+        let spawns = 0;
+        const harness = freshHarness.createVerifyGatesProductionHarness({
+          label,
+          packageJson: { scripts: { check: "bun test" } },
+          configYaml: qualityConfigYaml(),
+          contractYaml: requiredContractYaml(),
+          spawnRunner: async () => {
+            spawns += 1;
+            onSpawn?.();
+            return passingAggregate();
+          },
+        });
+        return { harness, spawns: () => spawns };
+      };
+
+      // Admission seam: thrown vault read is evidence unavailable, never missing,
+      // with zero slot, wait, spawn and green side effects.
+      {
+        throwOnCall = 1;
+        throwAfterSpawn = false;
+        const { harness, spawns } = newHarness("gh657-tc19-admission");
+        try {
+          seedCandidateGateRun(harness, "fresh");
+          const json = await harness.run([
+            "--json",
+            "verify",
+            "gates",
+            VG_PROD_REF,
+            "--quality-gates",
+          ]);
+          expect(json.exitCode, json.stderr).toBe(2);
+          expect(errorOf(json).code).toBe("verify.gates.unavailable");
+          const admission = admissionOf(json);
+          expect(admission.code).toBe("verify.gates.unavailable");
+          expect(JSON.stringify(admission).toLowerCase()).not.toContain("missing");
+          const findings = (admission.findings ?? []) as readonly Record<string, unknown>[];
+          expect(findings).toContainEqual(
+            expect.objectContaining({
+              kind: "evidence",
+              code: "verify.gates.unavailable",
+              status: "unavailable",
+            }),
+          );
+          expectRefusalZero(harness, json, spawns());
+        } finally {
+          harness.dispose();
+        }
+      }
+
+      // Post-run readExecutionEvidence keeps the unavailable classification.
+      {
+        throwOnCall = undefined;
+        throwAfterSpawn = false;
+        const { harness, spawns } = newHarness("gh657-tc19-post-run", () => {
+          throwAfterSpawn = true;
+        });
+        try {
+          seedCandidateGateRun(harness, "fresh");
+          const json = await harness.run([
+            "--json",
+            "verify",
+            "gates",
+            VG_PROD_REF,
+            "--quality-gates",
+          ]);
+          expect(json.exitCode, json.stderr).toBe(2);
+          expect(errorOf(json).code).toBe("verify.gates.unavailable");
+          expect(String(errorOf(json).summary).toLowerCase()).not.toContain("missing");
+          expect(
+            `${json.stdout}\n${json.stderr}\n${JSON.stringify(json.envelope ?? {})}`,
+          ).not.toContain('"verify.gates.failed"');
+          expect(spawns()).toBe(1);
+          expect(slotFilesOf(harness)).toEqual([]);
+          expect(gateOutcomePayloads(harness)).toEqual([]);
+          expectSilentComposition(harness);
+        } finally {
+          harness.dispose();
+        }
+      }
+
+      // Brief definition-of-done preserves unavailable classification.
+      {
+        throwOnCall = 1;
+        throwAfterSpawn = false;
+        const { harness } = newHarness("gh657-tc19-brief");
+        try {
+          seedCandidateGateRun(harness, "fresh");
+          const brief = await harness.run(["--json", "brief", "change", VG_PROD_REF]);
+          expect(brief.exitCode, brief.stderr).toBe(2);
+          expect(errorOf(brief).code).toBe("verify.gates.unavailable");
+          const text = `${brief.stdout}\n${brief.stderr}\n${JSON.stringify(brief.envelope ?? {})}`;
+          expect(text.toLowerCase()).not.toContain("missing evidence body");
+          expect(text).not.toContain('"verify.gates.failed"');
+        } finally {
+          harness.dispose();
+        }
+      }
+
+      // Workflow status preserves unavailable classification.
+      {
+        throwOnCall = 1;
+        throwAfterSpawn = false;
+        const { harness } = newHarness("gh657-tc19-workflow");
+        try {
+          seedCandidateGateRun(harness, "fresh");
+          const workflow = await harness.run(["--json", "workflow", "status", VG_PROD_REF]);
+          expect(workflow.exitCode, workflow.stderr).toBe(2);
+          expect(errorOf(workflow).code).toBe("verify.gates.unavailable");
+          const text = `${workflow.stdout}\n${workflow.stderr}\n${JSON.stringify(workflow.envelope ?? {})}`;
+          expect(text.toLowerCase()).not.toContain("missing evidence body");
+          expect(text).not.toContain('"verify.gates.failed"');
+        } finally {
+          harness.dispose();
+        }
+      }
+    } finally {
+      throwOnCall = undefined;
+      mock.module(productionPath, () => originalProduction);
+      mock.module("@delivery-os/adapters/host", () => actualHost);
+    }
+  }, 120_000);
+
+  test("TC-22 a production post-run thrown vault read scrubs a seeded host path and registered secret from the refusal summary", async () => {
+    const productionPath = join(ROOT, "packages/cli/src/production.ts");
+    const harnessPath = join(ROOT, "tests/fixtures/verify-gates/production-composition.ts");
+    type HostModule = typeof import("@delivery-os/adapters/host");
+    type EvidenceVaultStore = ReturnType<typeof createNodeEvidenceVaultStore>;
+    type EvidenceVaultShowRequest = Parameters<EvidenceVaultStore["show"]>[0];
+    const loadedHost: HostModule = await import("@delivery-os/adapters/host");
+    const realCreateNodeEvidenceVaultStore = loadedHost.createNodeEvidenceVaultStore;
+    const actualHost: HostModule = { ...loadedHost };
+    const originalProduction = await import(productionPath);
+    const postRunCanary = "GH657-PROD-POSTRUN-CANARY-3e9b1f";
+    const defaultThrow = "synthetic evidence vault read failure";
+    let throwAfterSpawn = false;
+    let throwMessage = defaultThrow;
+    const wrappedHost: HostModule = {
+      ...actualHost,
+      createNodeEvidenceVaultStore: (
+        options: Parameters<typeof createNodeEvidenceVaultStore>[0],
+      ): EvidenceVaultStore => {
+        const real = realCreateNodeEvidenceVaultStore(options);
+        return {
+          ...real,
+          show: (request: EvidenceVaultShowRequest) => {
+            if (throwAfterSpawn) throw new Error(throwMessage);
+            return real.show(request);
+          },
+        };
+      },
+    };
+    const fixtureQuery = "gh657-persistence-postrun-privacy";
+    mock.module("@delivery-os/adapters/host", () => wrappedHost);
+    const freshProduction = await import(`${productionPath}?${fixtureQuery}`);
+    mock.module(productionPath, () => freshProduction);
+    const freshHarness: typeof import("../fixtures/verify-gates/production-composition") =
+      await import(`${harnessPath}?${fixtureQuery}`);
+    const absoluteHostPath = /(?:^|[\s'"(`])\/[A-Za-z0-9._-]+\/[^\s'"]*/u;
+    try {
+      const runPostRun = async (label: string, argv: readonly string[]): Promise<void> => {
+        throwAfterSpawn = false;
+        throwMessage = defaultThrow;
+        let spawns = 0;
+        const harness = freshHarness.createVerifyGatesProductionHarness({
+          label,
+          packageJson: { scripts: { check: "bun test" } },
+          configYaml: qualityConfigYaml(),
+          contractYaml: requiredContractYaml(),
+          registeredSecrets: [postRunCanary],
+          spawnRunner: async () => {
+            spawns += 1;
+            throwAfterSpawn = true;
+            return passingAggregate();
+          },
+        });
+        try {
+          seedCandidateGateRun(harness, "fresh");
+          const seededPath = `${harness.checkout}/doc/changes/events.jsonl`;
+          throwMessage = `vault read failed at ${seededPath} with ${postRunCanary}`;
+          const result = await harness.run(argv);
+          expect(result.exitCode, result.stderr).toBe(2);
+          const text = `${result.stdout}\n${result.stderr}\n${JSON.stringify(result.envelope ?? {})}`;
+          expect(spawns).toBe(1);
+          expect(slotFilesOf(harness)).toEqual([]);
+          expect(gateOutcomePayloads(harness)).toEqual([]);
+          expect(text).not.toContain(seededPath);
+          expect(text).not.toContain(postRunCanary);
+          expect(absoluteHostPath.test(text)).toBe(false);
+          expectSilentComposition(harness);
+          if (argv.includes("--json")) {
+            expect(errorOf(result).code).toBe("verify.gates.unavailable");
+            const summary = String(errorOf(result).summary);
+            expect(summary).toContain("execution evidence read failed");
+            expect(summary).toContain(`verify gates ${VG_PROD_REF} --quality-gates`);
+            expect([...summary].length).toBeLessThanOrEqual(512);
+            expect(summary.toLowerCase()).not.toContain("missing");
+            expect(summary).not.toContain(seededPath);
+            expect(summary).not.toContain(postRunCanary);
+            expect(absoluteHostPath.test(summary)).toBe(false);
+            expect(text).not.toContain('"verify.gates.failed"');
+          } else {
+            expect(text).toContain("unavailable");
+            expect(text).toContain(`verify gates ${VG_PROD_REF} --quality-gates`);
+          }
+        } finally {
+          throwAfterSpawn = false;
+          throwMessage = defaultThrow;
+          harness.dispose();
+        }
+      };
+      await runPostRun("gh657-tc22-post-run-json", [
+        "--json",
+        "verify",
+        "gates",
+        VG_PROD_REF,
+        "--quality-gates",
+      ]);
+      await runPostRun("gh657-tc22-post-run-human", [
+        "verify",
+        "gates",
+        VG_PROD_REF,
+        "--quality-gates",
+      ]);
+    } finally {
+      throwAfterSpawn = false;
+      throwMessage = defaultThrow;
+      mock.module(productionPath, () => originalProduction);
+      mock.module("@delivery-os/adapters/host", () => actualHost);
+    }
+  }, 120_000);
 });

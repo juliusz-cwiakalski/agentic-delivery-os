@@ -315,6 +315,27 @@
       "path": "doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/events.jsonl",
       "rules": ["private.absolute-user-path"],
       "reason": "The GH-661 capsule records tool-written obligation base-leg gate.run error results (PROOF-03, PROOF-06) whose Bun missing-symbol output quotes the invoking developer host path; the verify identity writes the capsule, so it cannot be redacted without rewriting tool-written state. Scoped to this one rule and this one file."
+    },
+    {
+      "id": "gh-657-capsule-events",
+      "kind": "file",
+      "path": "doc/changes/2026-12/2026-12-24--GH-657--refuse-inadmissible-battery-before-slot/events.jsonl",
+      "rules": ["private.absolute-user-path"],
+      "reason": "The GH-657 capsule records tool-written verify and review events whose quoted gate evidence carries the invoking developer host worktree path; the writer identities own the capsule, so it cannot be redacted without rewriting tool-written state. Scoped to this one rule and this one file."
+    },
+    {
+      "id": "gh-657-code-review-iter-1",
+      "kind": "file",
+      "path": "doc/changes/2026-12/2026-12-24--GH-657--refuse-inadmissible-battery-before-slot/code-review/review-iter-1.yaml",
+      "rules": ["private.absolute-user-path"],
+      "reason": "The GH-657 review round 1 report quotes tool-written gate evidence carrying the invoking developer host worktree path; the review identity writes the report, so it cannot be redacted without rewriting tool-written evidence. Scoped to this one rule and this one file."
+    },
+    {
+      "id": "gh-657-code-review-iter-2",
+      "kind": "file",
+      "path": "doc/changes/2026-12/2026-12-24--GH-657--refuse-inadmissible-battery-before-slot/code-review/review-iter-2.yaml",
+      "rules": ["private.absolute-user-path"],
+      "reason": "The GH-657 review round 2 report quotes tool-written gate evidence carrying the invoking developer host worktree path; the review identity writes the report, so it cannot be redacted without rewriting tool-written evidence. Scoped to this one rule and this one file."
     }
   ],
   "exclusions": [

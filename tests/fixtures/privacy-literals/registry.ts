@@ -298,6 +298,24 @@ export const EXPECTED_ALLOWLIST: readonly ExpectedAllowlist[] = [
     path: "doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/events.jsonl",
     rules: ["private.absolute-user-path"],
   },
+  {
+    id: "gh-657-capsule-events",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-24--GH-657--refuse-inadmissible-battery-before-slot/events.jsonl",
+    rules: ["private.absolute-user-path"],
+  },
+  {
+    id: "gh-657-code-review-iter-1",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-24--GH-657--refuse-inadmissible-battery-before-slot/code-review/review-iter-1.yaml",
+    rules: ["private.absolute-user-path"],
+  },
+  {
+    id: "gh-657-code-review-iter-2",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-24--GH-657--refuse-inadmissible-battery-before-slot/code-review/review-iter-2.yaml",
+    rules: ["private.absolute-user-path"],
+  },
 ];
 
 export const fixtureEntry = (index: number, className: string, length = 8): EntryLike => ({
