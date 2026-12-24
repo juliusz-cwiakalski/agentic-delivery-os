@@ -1842,6 +1842,7 @@ export {
   evaluateParkRecord,
   evaluatePathSyncFromDiff,
   evaluateQualityGateEvidence,
+  evaluateQualityGatesAdmission,
   evaluateQueueReadiness,
   evaluateQueueReady,
   evaluateRequiredJobGate,
@@ -2486,6 +2487,16 @@ export {
   type InstallAdmission,
   installTargetStability,
 } from "./domain/install-admission.js";
+export type {
+  VerifyGatesAdmissionEvaluation,
+  VerifyGatesAdmissionEvidenceFact,
+  VerifyGatesAdmissionFacts,
+  VerifyGatesAdmissionFinding,
+  VerifyGatesAdmissionHeadFact,
+  VerifyGatesAdmissionPathFinding,
+  VerifyGatesAdmissionPathsFact,
+  VerifyGatesAdmissionWarningFact,
+} from "./contracts/index.js";
 export {
   compatibilityAdvisories,
   incompatibleRoots,

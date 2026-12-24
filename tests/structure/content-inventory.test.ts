@@ -3266,6 +3266,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "evaluateDeclaredBattery",
     "evaluateHeadCi",
     "evaluateQualityGateEvidence",
+    "evaluateQualityGatesAdmission",
     "evaluateVerifyGates",
     "expectedSetValid",
     "isFullHexSha",

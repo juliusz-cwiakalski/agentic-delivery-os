@@ -7,6 +7,16 @@
 export type DomainPlaceholder = { readonly __tier: "domain" };
 
 export type { CloseoutTelemetryRuntime } from "#contracts";
+export type {
+  VerifyGatesAdmissionEvaluation,
+  VerifyGatesAdmissionEvidenceFact,
+  VerifyGatesAdmissionFacts,
+  VerifyGatesAdmissionFinding,
+  VerifyGatesAdmissionHeadFact,
+  VerifyGatesAdmissionPathFinding,
+  VerifyGatesAdmissionPathsFact,
+  VerifyGatesAdmissionWarningFact,
+} from "#contracts";
 export {
   ARCHIVE_TAG_EXCLUDE_GLOB,
   ARCHIVE_TAG_PREFIX,
@@ -1413,6 +1423,7 @@ export {
   evaluateDeclaredBattery,
   evaluateHeadCi,
   evaluateQualityGateEvidence,
+  evaluateQualityGatesAdmission,
   evaluateVerifyGates,
   expectedSetValid,
   isFullHexSha,

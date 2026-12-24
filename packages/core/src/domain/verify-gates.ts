@@ -60,6 +60,9 @@ import {
   type VerifyGatesReport,
   type VerifyGatesSummary,
   type VerifyGateVerdict,
+  type VerifyGatesAdmissionEvaluation,
+  type VerifyGatesAdmissionFacts,
+  type VerifyGatesAdmissionFinding,
   type WorkItem,
 } from "#contracts";
 import { evaluateRequiredJobGate, ownerAttentionLabels } from "./merge-probe.js";
@@ -1615,6 +1618,285 @@ export const evaluateQualityGateEvidence = (input: {
     reason: `${reasons.join("; ")}${refText}`,
     references,
     obligations: outcomes,
+  };
+};
+
+const ADMISSION_FIELD_MAX = QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS;
+const ADMISSION_FINDING_LIMIT = QUALITY_GATES_DIAGNOSTIC_ENTRY_LIMIT;
+
+const admissionClamp = (value: string): string => clamp(value, ADMISSION_FIELD_MAX);
+
+const admissionUnavailableText = (value: string): string =>
+  value.replace(/\bmissing\b/giu, "unavailable");
+
+const admissionRefOf = (changeRef: string | undefined): string => {
+  const trimmed = changeRef?.trim();
+  return trimmed === undefined || trimmed.length === 0 ? "<ref>" : trimmed;
+};
+
+const admissionProofRemediation = (ref: string, proofId: string): string =>
+  `jaiship obligation run ${ref} --leg candidate --id ${proofId}`;
+
+const admissionVerifyRemediation = (ref: string, action: string): string =>
+  `${action} then re-run jaiship verify gates ${ref} --quality-gates`;
+
+const admissionPathRemediation = (code: string, ref: string): string => {
+  if (code === "change.paths.out-of-scope") {
+    return admissionVerifyRemediation(ref, "declare or revert the path");
+  }
+  if (code === "change.map.protected") {
+    return admissionVerifyRemediation(ref, "record owner sign-off");
+  }
+  return admissionVerifyRemediation(ref, "resolve the blocking path finding");
+};
+
+const admissionDriftRemediation = (ref: string): string =>
+  admissionVerifyRemediation(
+    ref,
+    "stabilize the checkout at one head with fresh proof evidence",
+  );
+
+const admissionFindingOf = (
+  finding: VerifyGatesAdmissionFinding,
+): VerifyGatesAdmissionFinding => ({
+  kind: finding.kind,
+  code: admissionClamp(finding.code),
+  ...(finding.identifier === undefined ? {} : { identifier: admissionClamp(finding.identifier) }),
+  ...(finding.status === undefined ? {} : { status: admissionClamp(finding.status) }),
+  detail: admissionClamp(finding.detail),
+  remediation: admissionClamp(finding.remediation),
+});
+
+const admissionProofIssue = (
+  obligation: VerifyGatesQualityObligationEvidence,
+): string | undefined => {
+  if (obligation.status !== "PASS") {
+    return `required proof ${obligation.proofId} status is ${obligation.status}`;
+  }
+  if (!obligation.fresh || (obligation.staleReasons?.length ?? 0) > 0) {
+    const reasons = (obligation.staleReasons ?? []).join("; ");
+    return `required proof ${obligation.proofId} is stale${reasons.length === 0 ? "" : `: ${reasons}`}`;
+  }
+  if (obligation.evidenceAvailable !== true) {
+    const reason = obligation.evidenceReason?.trim() ?? "";
+    return `required proof ${obligation.proofId} evidence body is missing or unavailable${reason.length === 0 ? "" : `: ${reason}`}`;
+  }
+  return undefined;
+};
+
+const admissionProofIsFreshPass = (obligation: VerifyGatesQualityObligationEvidence): boolean =>
+  obligation.status === "PASS" &&
+  obligation.fresh &&
+  (obligation.staleReasons?.length ?? 0) === 0 &&
+  obligation.evidenceAvailable === true;
+
+const admissionDriftFindings = (
+  facts: VerifyGatesAdmissionFacts,
+  previous: VerifyGatesAdmissionFacts,
+  ref: string,
+): VerifyGatesAdmissionFinding[] => {
+  const drift: VerifyGatesAdmissionFinding[] = [];
+  const driftRemediation = admissionDriftRemediation(ref);
+  if (previous.head.status === "resolved" && facts.head.status === "resolved") {
+    if (previous.head.headSha !== facts.head.headSha) {
+      drift.push(
+        admissionFindingOf({
+          kind: "drift",
+          code: "verify.gates.failed",
+          identifier: "head",
+          status: "changed",
+          detail: `head changed from ${previous.head.headSha} to ${facts.head.headSha}`,
+          remediation: driftRemediation,
+        }),
+      );
+    }
+    if (previous.head.treeDigest !== facts.head.treeDigest) {
+      drift.push(
+        admissionFindingOf({
+          kind: "drift",
+          code: "verify.gates.failed",
+          identifier: "tree",
+          status: "changed",
+          detail: `tree digest changed from ${previous.head.treeDigest} to ${facts.head.treeDigest}`,
+          remediation: driftRemediation,
+        }),
+      );
+    }
+  }
+  if (previous.evidence.status === "read" && facts.evidence.status === "read") {
+    const currentByProof = new Map<string, VerifyGatesQualityObligationEvidence>();
+    for (const obligation of facts.evidence.obligations) {
+      if (!currentByProof.has(obligation.proofId)) {
+        currentByProof.set(obligation.proofId, obligation);
+      }
+    }
+    for (const prior of previous.evidence.obligations) {
+      if (!prior.requiredForMerge || !admissionProofIsFreshPass(prior)) continue;
+      const current = currentByProof.get(prior.proofId);
+      if (current !== undefined && admissionProofIsFreshPass(current)) continue;
+      const newState =
+        current === undefined
+          ? "no current obligation fact"
+          : `status ${current.status}, ${current.fresh ? "fresh" : "stale"}${(current.staleReasons?.length ?? 0) > 0 ? " with stale reasons" : ""}, evidence ${current.evidenceAvailable === true ? "available" : "unavailable"}`;
+      drift.push(
+        admissionFindingOf({
+          kind: "drift",
+          code: "verify.gates.failed",
+          identifier: prior.proofId,
+          status: current?.status ?? "absent",
+          detail: `required proof ${prior.proofId} changed from PASS fresh with available evidence to ${newState}`,
+          remediation: admissionProofRemediation(ref, prior.proofId),
+        }),
+      );
+    }
+  }
+  return drift;
+};
+
+/**
+ * Evaluate quality-gates admission preconditions from pure prerequisite facts
+ * (GH-657 DEC-01).
+ *
+ * Refuses failed or unresolvable required reads as verify.gates.unavailable
+ * (never reporting them missing), refuses known blocking path findings and
+ * required proofs that are not fresh PASS with available evidence as
+ * verify.gates.failed, ignores non-blocking warnings, and compares an optional
+ * previous baseline to refuse on head, tree or proof-freshness drift. It never
+ * reads aggregate counts, exit status, output or any result the invocation
+ * itself produces. Findings are capped at the existing diagnostic entry/field
+ * bounds with omissions disclosed.
+ */
+export const evaluateQualityGatesAdmission = (input: {
+  readonly facts: VerifyGatesAdmissionFacts;
+  readonly previous?: VerifyGatesAdmissionFacts;
+  readonly changeRef?: string;
+}): VerifyGatesAdmissionEvaluation => {
+  const facts = input.facts;
+  const ref = admissionRefOf(input.changeRef);
+  const findings: VerifyGatesAdmissionFinding[] = [];
+  let unavailable = false;
+  const verifyRemediation = (action: string): string => admissionVerifyRemediation(ref, action);
+
+  if (facts.head.status !== "resolved") {
+    unavailable = true;
+    const rawDetail =
+      facts.head.status === "unresolved"
+        ? "head is unresolved; the head fact is unavailable"
+        : `head fact is unavailable${facts.head.detail === undefined ? "" : `: ${facts.head.detail}`}`;
+    findings.push(
+      admissionFindingOf({
+        kind: "head",
+        code: "verify.gates.unavailable",
+        status: "unavailable",
+        detail: admissionUnavailableText(rawDetail),
+        remediation: verifyRemediation("resolve HEAD"),
+      }),
+    );
+  }
+
+  if (facts.paths.status === "unavailable") {
+    unavailable = true;
+    const rawDetail = `paths fact is unavailable${facts.paths.detail === undefined ? "" : `: ${facts.paths.detail}`}`;
+    findings.push(
+      admissionFindingOf({
+        kind: "paths",
+        code: "verify.gates.unavailable",
+        status: "unavailable",
+        detail: admissionUnavailableText(rawDetail),
+        remediation: verifyRemediation("make the contract, diff and surface map readable"),
+      }),
+    );
+  } else {
+    for (const entry of facts.paths.blocking) {
+      findings.push(
+        admissionFindingOf({
+          kind: "paths",
+          code: entry.code,
+          identifier: entry.path,
+          status: "blocking",
+          detail:
+            entry.detail === undefined
+              ? `blocking path finding ${entry.code} at ${entry.path}`
+              : entry.detail,
+          remediation: admissionPathRemediation(entry.code, ref),
+        }),
+      );
+    }
+  }
+
+  if (facts.evidence.status === "unavailable") {
+    unavailable = true;
+    const rawDetail = `evidence fact is unavailable${facts.evidence.detail === undefined ? "" : `: ${facts.evidence.detail}`}`;
+    findings.push(
+      admissionFindingOf({
+        kind: "evidence",
+        code: "verify.gates.unavailable",
+        status: "unavailable",
+        detail: admissionUnavailableText(rawDetail),
+        remediation: verifyRemediation("restore the prerequisite evidence read"),
+      }),
+    );
+  } else {
+    for (const obligation of facts.evidence.obligations) {
+      if (!obligation.requiredForMerge) continue;
+      const issue = admissionProofIssue(obligation);
+      if (issue === undefined) continue;
+      findings.push(
+        admissionFindingOf({
+          kind: "evidence",
+          code: "verify.gates.failed",
+          identifier: obligation.proofId,
+          status: obligation.status,
+          detail: issue,
+          remediation: admissionProofRemediation(ref, obligation.proofId),
+        }),
+      );
+    }
+  }
+
+  const drift =
+    input.previous === undefined
+      ? []
+      : admissionDriftFindings(facts, input.previous, ref);
+  const all = [...findings, ...drift];
+  const kept = all.slice(0, ADMISSION_FINDING_LIMIT);
+  const omittedFindings = Math.max(0, all.length - kept.length);
+
+  if (all.length === 0) {
+    if (facts.head.status !== "resolved") {
+      return {
+        verdict: "refuse",
+        code: "verify.gates.unavailable",
+        reason: "admission refused: head is unavailable",
+        findings: [],
+        omittedFindings: 0,
+      };
+    }
+    return {
+      verdict: "admit",
+      headSha: admissionClamp(facts.head.headSha),
+      treeDigest: admissionClamp(facts.head.treeDigest),
+    };
+  }
+
+  const code: "verify.gates.failed" | "verify.gates.unavailable" =
+    unavailable || kept.some((finding) => finding.code === "verify.gates.unavailable")
+      ? "verify.gates.unavailable"
+      : "verify.gates.failed";
+  const basis =
+    code === "verify.gates.unavailable"
+      ? kept.filter((finding) => finding.code === "verify.gates.unavailable")
+      : kept.filter((finding) => finding.code !== "verify.gates.unavailable");
+  const reasonBasis = basis.length === 0 ? kept : basis;
+  const reason = admissionClamp(
+    `admission refused: ${reasonBasis.map((finding) => finding.detail).join("; ")}`,
+  );
+  return {
+    verdict: "refuse",
+    code,
+    reason,
+    findings: kept,
+    omittedFindings,
   };
 };
 
