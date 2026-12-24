@@ -200,6 +200,7 @@ type Scratch = {
     readonly cwd: string;
     readonly sawValue: number;
     readonly hasTest: boolean;
+    readonly timeout: number;
   }[];
   readonly dispose: () => void;
 };
@@ -259,6 +260,7 @@ const scratch = (): Scratch => {
     readonly cwd: string;
     readonly sawValue: number;
     readonly hasTest: boolean;
+    readonly timeout: number;
   }[] = [];
   return {
     root,
@@ -309,7 +311,12 @@ const runtimeOf = (facts: Scratch): ObligationCommandRuntime => {
         const valueText = readFileSync(join(options.cwd, "src", "value.ts"), "utf8");
         const value = valueText.includes("() => 2") ? 2 : 1;
         const hasTest = existsSync(join(options.cwd, "tests", "acceptance", "probe.test.ts"));
-        facts.spawnCalls.push({ cwd: options.cwd, sawValue: value, hasTest });
+        facts.spawnCalls.push({
+          cwd: options.cwd,
+          sawValue: value,
+          hasTest,
+          timeout: options.timeout,
+        });
         return value === 2
           ? {
               stdout: " 1 pass\n 0 fail\nRan 1 test across 1 file.\n",
@@ -643,6 +650,47 @@ describe("TC-02 base and candidate legs record complete fields and go stale", ()
       }
     } finally {
       facts.dispose();
+    }
+  }, 30_000);
+});
+
+describe("GH-669 obligation run forwards the resolved command timeoutMs and keeps 120000 default", () => {
+  test("the candidate leg passes declared timeoutMs to the policy runner and uses 120000 when absent", async () => {
+    const declared = scratch();
+    try {
+      const baseDocument = documentOf();
+      const timedDocument: ContractDocument = {
+        ...baseDocument,
+        work: {
+          ...baseDocument.work,
+          commands: baseDocument.work.commands?.map((definition) =>
+            definition.name === "characterization-baseline"
+              ? { ...definition, spec: { ...definition.spec, timeoutMs: 4321 } }
+              : definition,
+          ),
+        },
+      };
+      const timedRuntime: ObligationCommandRuntime = {
+        ...runtimeOf(declared),
+        read: () => ({ ok: true, ref: REF, document: timedDocument }),
+      };
+      const result = await run(timedRuntime, { "--leg": "candidate", "--id": "PROOF-03" });
+      expect(result.error).toBeUndefined();
+      expect(declared.spawnCalls).toHaveLength(1);
+      expect(declared.spawnCalls[0]?.timeout).toBe(4321);
+      expect(declared.spawnCalls[0]?.cwd).toBe(declared.repo);
+    } finally {
+      declared.dispose();
+    }
+
+    const absent = scratch();
+    try {
+      const result = await run(runtimeOf(absent), { "--leg": "candidate", "--id": "PROOF-03" });
+      expect(result.error).toBeUndefined();
+      expect(absent.spawnCalls).toHaveLength(1);
+      expect(absent.spawnCalls[0]?.timeout).toBe(120_000);
+    } finally {
+      absent.dispose();
     }
   }, 30_000);
 });

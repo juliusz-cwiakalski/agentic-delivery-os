@@ -10,16 +10,18 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { parse as parseYaml, parseDocument, stringify } from "yaml";
+import { COMMAND_POLICY_RUN_TIMEOUT_MS } from "@delivery-os/adapters/host";
+import { parseDocument, parse as parseYaml, stringify } from "yaml";
 import { renderContractShowText } from "../../packages/cli/src/output/contract-text";
 import {
+  CONTRACT_COMMAND_TIMEOUT_MS_MAX,
   CONTRACT_DEFAULT_EXECUTOR,
   CONTRACT_DELIVERY_TEXT_MAX,
   CONTRACT_DELIVERY_TITLE_MAX,
   CONTRACT_MAX_BYTES,
   CONTRACT_OPEN_ITEMS_MAX_BYTES,
-  DELIVERY_STATIC_CHECK_IDS,
   type ContractYamlPort,
+  DELIVERY_STATIC_CHECK_IDS,
 } from "../../packages/core/src/contracts/index";
 import { refusedCitedCommand } from "../../packages/core/src/domain/command-policy";
 import { compactContract } from "../../packages/core/src/domain/contract-compact-form";
@@ -27,6 +29,7 @@ import {
   effectiveExecutor,
   emitContractDocument,
   parseContractDocument,
+  parseContractValue,
 } from "../../packages/core/src/domain/contract-document";
 import { resolveStaticChecks } from "../../packages/core/src/domain/static-checks";
 
@@ -726,5 +729,129 @@ describe("GH-581 work.staticChecks is a restricted optional citation", () => {
         JSON.stringify(value),
       ).toBe("change.schema.invalid");
     }
+  });
+});
+
+describe("GH-669 command spec optional bounded timeoutMs", () => {
+  const withCommandSpec = (
+    mutator: (spec: Record<string, unknown>) => void,
+  ): Record<string, unknown> => {
+    const parsed = port.parse(minimal());
+    if (!parsed.ok) throw new Error("fixture does not parse");
+    const value = parsed.value as Record<string, unknown>;
+    const work = value.work as { commands?: unknown };
+    const spec: Record<string, unknown> = {
+      argv: ["bun", "test", "tests/behaviour/x.test.ts"],
+      cwd: ".",
+      origin: "author",
+    };
+    mutator(spec);
+    work.commands = [{ name: "cmd-01", spec }];
+    return value;
+  };
+
+  test("1 and 600000 are accepted and round-trip; absent keeps the 120000 ms default", () => {
+    expect(CONTRACT_COMMAND_TIMEOUT_MS_MAX).toBe(600_000);
+    expect(COMMAND_POLICY_RUN_TIMEOUT_MS).toBe(120_000);
+    for (const timeoutMs of [1, 600_000]) {
+      const value = withCommandSpec((spec) => {
+        spec.timeoutMs = timeoutMs;
+      });
+      const result = parseContractValue(value, { milestone: { required: false } });
+      expect(result.ok).toBe(true);
+      if (!result.ok) continue;
+      const definition = result.document.work.commands?.[0];
+      expect(definition?.spec.timeoutMs).toBe(timeoutMs);
+      const emitted = emitContractDocument(result.document);
+      expect(emitted).toContain(`timeoutMs: ${String(timeoutMs)}`);
+      const reparsed = parseContractDocument(emitted, port, { milestone: { required: false } });
+      expect(reparsed.ok).toBe(true);
+      if (!reparsed.ok) continue;
+      expect(reparsed.document.work.commands?.[0]?.spec.timeoutMs).toBe(timeoutMs);
+      expect(emitContractDocument(reparsed.document)).toBe(emitted);
+    }
+    const absent = parseContractValue(
+      withCommandSpec(() => undefined),
+      {
+        milestone: { required: false },
+      },
+    );
+    expect(absent.ok).toBe(true);
+    if (!absent.ok) return;
+    const spec = absent.document.work.commands?.[0]?.spec;
+    expect(spec?.timeoutMs).toBeUndefined();
+    expect(spec !== undefined && "timeoutMs" in spec).toBe(false);
+    expect(emitContractDocument(absent.document)).not.toContain("timeoutMs");
+  });
+
+  test("an inline command spec round-trips timeoutMs and refuses invalid values by field", () => {
+    const inline = withEdit((value) => {
+      const work = value.work as { phases: { steps: { verify: unknown[] }[] }[] };
+      const phase = work.phases[0];
+      if (phase === undefined) throw new Error("no phase");
+      const step = phase.steps[0];
+      if (step === undefined) throw new Error("no step");
+      step.verify = [
+        {
+          argv: ["bun", "test", "tests/behaviour/x.test.ts"],
+          cwd: ".",
+          origin: "author",
+          timeoutMs: 600_000,
+        },
+      ];
+    });
+    const parsed = parseContractDocument(inline, port, { milestone: { required: false } });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.document.work.phases[0]?.steps[0]?.verify[0]).toEqual({
+      kind: "spec",
+      spec: {
+        argv: ["bun", "test", "tests/behaviour/x.test.ts"],
+        cwd: ".",
+        origin: "author",
+        timeoutMs: 600_000,
+      },
+    });
+    expect(emitContractDocument(parsed.document)).toContain("timeoutMs: 600000");
+
+    for (const invalid of [0, -1, 1.5, 600_001, "100"]) {
+      const bad = parseContractValue(
+        withCommandSpec((spec) => {
+          spec.timeoutMs = invalid;
+        }),
+        { milestone: { required: false } },
+      );
+      expect(bad.ok, JSON.stringify(invalid)).toBe(false);
+      if (bad.ok) continue;
+      const failure = bad.failures.find(
+        (entry) => entry.field === "work.commands[0].spec.timeoutMs",
+      );
+      expect(failure, JSON.stringify(invalid)).toBeDefined();
+      expect(failure?.code).toBe("change.schema.invalid");
+      expect(failure?.detail).toContain("positive integer");
+      expect(failure?.detail).toContain("1..600000");
+    }
+
+    const inlineBad = withEdit((value) => {
+      const work = value.work as { phases: { steps: { verify: unknown[] }[] }[] };
+      const phase = work.phases[0];
+      if (phase === undefined) throw new Error("no phase");
+      const step = phase.steps[0];
+      if (step === undefined) throw new Error("no step");
+      step.verify = [
+        {
+          argv: ["bun", "test", "tests/behaviour/x.test.ts"],
+          cwd: ".",
+          origin: "author",
+          timeoutMs: 0,
+        },
+      ];
+    });
+    const inlineResult = parseContractDocument(inlineBad, port, { milestone: { required: false } });
+    expect(inlineResult.ok).toBe(false);
+    if (inlineResult.ok) return;
+    expect(inlineResult.failures.map((entry) => entry.field)).toContain(
+      "work.phases[0].steps[0].verify[0].timeoutMs",
+    );
   });
 });

@@ -1549,6 +1549,7 @@ const commandsProjection = (runtime: PreflightRuntime, document: ContractDocumen
     field: cited.field,
     identifier: cited.identifier,
     expectedExit: expectedExitOf(document, cited),
+    timeoutMs: cited.timeoutMs ?? null,
   })),
   maxConcurrentCommands: runtime.maxConcurrentCommands ?? DEFAULT_MAX_CONCURRENT_COMMANDS,
   gateNames: runtime.gateNames,

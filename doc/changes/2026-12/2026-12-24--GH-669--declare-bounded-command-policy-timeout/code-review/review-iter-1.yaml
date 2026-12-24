@@ -1,0 +1,69 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-669
+branch: feat/GH-669/declare-bounded-command-policy-timeout
+status: PASS
+summary: "Round 1 review of GH-669 (contract revision 4, head 4dac7ad2b plus review commits): the optional bounded timeoutMs (1..600000, absent 120000 ms default) is validated in schema, parser, canonical emitter, compact-form identity and lint, and propagated per cited command through CitedCommand, preflight production runCommand, commandsProjection cache key, ObligationPolicyInvocation, obligation run/mutate and createObligationPolicyRunner with allowlist/cwd/environment/egress/decisions unchanged. All five candidate obligations passed fresh under the command policy (PROOF-01 41/41, PROOF-02 49/49, PROOF-03 5/5, PROOF-04 2/2, PROOF-05 262/262), lint change and typecheck pass, doc-conformance 262/262, production composition 2/2, and the diff stays inside the declared paths with no secret or absolute host path. No material finding stands; four non-material findings (three useful, one cosmetic) are recorded as RFIND-06..09."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 3
+  low: 1
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-06
+    severity: medium
+    confidence: high
+    category: environment
+    location: "doc/changes/2026-12/2026-12-24--GH-669--declare-bounded-command-policy-timeout/chg-GH-669-contract.yaml:1"
+    message: "Base-leg obligation runs for PROOF-01..05 all record ERROR (kind unresolved-import: `Cannot find module '@delivery-os/core'` / `Cannot find package 'yaml'`) because the materialized merge-base tree at 7385a3c34 carries no workspace node_modules or package links; expectedOnBase red is therefore not independently demonstrated. Candidate legs are fresh PASS for all five obligations."
+    suggestion: "Install or link workspace dependencies in the base-leg materialization (or run base legs with TMPDIR on the same device and workspace node_modules available) so expectedOnBase red can be observed; treat the candidate PASS as the merge evidence meanwhile."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-07
+    severity: medium
+    confidence: high
+    category: process
+    location: "doc/changes/2026-12/2026-12-24--GH-669--declare-bounded-command-policy-timeout/chg-GH-669-contract.yaml:111"
+    message: "`jaiship obligation mutate GH-669 --id PROOF-01|PROOF-03 --removal --role reviewer` refuses `change.ref.unresolved` (\"the obligation PROOF-01 cites no command; a mutation needs one to run\") because PROOF-01..05 carry method test with a `test: TC-0x` reference and no `command` slot, so removal/fault-set mutation evidence is unavailable for this thin-coverage change."
+    suggestion: "File a ticket so obligation mutate resolves a test-referenced obligation through its TC path, or have future proofs carry a command citation when mutation evidence is required."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-08
+    severity: medium
+    confidence: high
+    category: process
+    location: "doc/changes/2026-12/2026-12-24--GH-669--declare-bounded-command-policy-timeout/events.jsonl:49"
+    message: "`jaiship workflow next GH-669` invoked during review inspection at state=review completed the review phase with no round-1 verdict present (commit 4dac7ad2b, events.jsonl sequence 48 phase.transition review complete) and advanced to gates while round 1 was still in progress; the review complete guard (\"no material finding stands and no further round is allowed\") is satisfied when no findings exist yet."
+    suggestion: "File a ticket to require a recorded reviewer verdict for the active round in the review complete guard; the round-1 verdict is recorded after the fold and capsule facts remain intact."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-09
+    severity: low
+    confidence: high
+    category: code
+    location: "packages/core/src/domain/contract-compact-form.ts:197"
+    message: "The compact-form duplicate-vector refusal detail appends \"; timeoutMs must be a single positive integer in 1..600000\" even when the duplicate differs only in expect.exit and neither declaration carries timeoutMs, so an exit-only duplicate reports a misleading timeoutMs requirement."
+    suggestion: "Append the timeoutMs sentence only when the duplicate differs in timeoutMs or when a timeoutMs is present in either declaration."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-24T21:25:00Z"
+next_step: PROCEED
