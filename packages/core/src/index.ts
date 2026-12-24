@@ -662,6 +662,16 @@ export {
   type GateTierId,
   type VerifyTiersDeclaration,
 } from "./contracts/gate-tier.js";
+export type {
+  VerifyGatesAdmissionEvaluation,
+  VerifyGatesAdmissionEvidenceFact,
+  VerifyGatesAdmissionFacts,
+  VerifyGatesAdmissionFinding,
+  VerifyGatesAdmissionHeadFact,
+  VerifyGatesAdmissionPathFinding,
+  VerifyGatesAdmissionPathsFact,
+  VerifyGatesAdmissionWarningFact,
+} from "./contracts/index.js";
 export {
   CI_EVIDENCE_BASE_FAILURE_LIMIT,
   CI_EVIDENCE_PEER_PR_LIMIT,
@@ -1842,6 +1852,7 @@ export {
   evaluateParkRecord,
   evaluatePathSyncFromDiff,
   evaluateQualityGateEvidence,
+  evaluateQualityGatesAdmission,
   evaluateQueueReadiness,
   evaluateQueueReady,
   evaluateRequiredJobGate,

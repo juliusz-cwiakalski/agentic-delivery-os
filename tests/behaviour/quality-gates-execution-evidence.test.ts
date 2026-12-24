@@ -10,12 +10,15 @@ import {
   QUALITY_GATES_DIAGNOSTIC_TAIL_MAX_BYTES,
   QUALITY_GATES_DIAGNOSTICS_FILE_NAME,
   QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID,
+  type VerifyGatesAdmissionFacts,
+  type VerifyGatesAdmissionPathsFact,
   type VerifyGatesQualityObligationEvidence,
 } from "../../packages/core/src/contracts/index";
 import { parseObligationCounts } from "../../packages/core/src/domain/obligation-run";
 import {
   buildQualityGatesDiagnostics,
   evaluateQualityGateEvidence,
+  evaluateQualityGatesAdmission,
   isSafeQualityGatesDiagnosticPath,
   parseQualityGatesDiagnostics,
   parseQualityGatesRunDurations,
@@ -549,5 +552,307 @@ describe("GH-656 bounded quality-gates failure diagnostics model", () => {
     expect(
       parseQualityGatesDiagnostics(JSON.stringify({ schemaId: "other", changeRef: "GH-656" })),
     ).toBeUndefined();
+  });
+});
+
+const admissionFacts = (
+  overrides: {
+    head?: VerifyGatesAdmissionFacts["head"];
+    paths?: VerifyGatesAdmissionPathsFact;
+    evidence?: VerifyGatesAdmissionFacts["evidence"];
+  } = {},
+): VerifyGatesAdmissionFacts => ({
+  head: overrides.head ?? {
+    status: "resolved",
+    headSha: "a".repeat(40),
+    treeDigest: "t".repeat(64),
+  },
+  paths: overrides.paths ?? { status: "read", blocking: [], warnings: [] },
+  evidence: overrides.evidence ?? { status: "read", obligations: [obligation()] },
+});
+
+const readEvidence = (
+  obligations: readonly VerifyGatesQualityObligationEvidence[],
+): VerifyGatesAdmissionFacts["evidence"] => ({ status: "read", obligations });
+
+describe("GH-657 pure quality-gates admission evaluator", () => {
+  test("missing, stale, non-PASS and evidence-unavailable required proofs refuse with proof ID, status and remediation", () => {
+    const cases: readonly {
+      readonly label: string;
+      readonly overrides: Partial<VerifyGatesQualityObligationEvidence>;
+      readonly status: string;
+      readonly detail: RegExp;
+    }[] = [
+      {
+        label: "missing/unattempted",
+        overrides: { status: "UNATTEMPTED" },
+        status: "UNATTEMPTED",
+        detail: /status/u,
+      },
+      { label: "failed", overrides: { status: "FAIL" }, status: "FAIL", detail: /status/u },
+      { label: "stale status", overrides: { status: "STALE" }, status: "STALE", detail: /status/u },
+      {
+        label: "not fresh",
+        overrides: { fresh: false, staleReasons: ["tree changed"] },
+        status: "PASS",
+        detail: /stale/u,
+      },
+      {
+        label: "stale reasons",
+        overrides: { staleReasons: ["head changed"] },
+        status: "PASS",
+        detail: /stale/u,
+      },
+      {
+        label: "missing evidence body",
+        overrides: { evidenceAvailable: false, evidenceReason: "body absent" },
+        status: "PASS",
+        detail: /evidence|body/u,
+      },
+    ];
+    for (const entry of cases) {
+      const evaluation = evaluateQualityGatesAdmission({
+        changeRef: "GH-657",
+        facts: admissionFacts({
+          evidence: readEvidence([obligation({ proofId: "PROOF-02", ...entry.overrides })]),
+        }),
+      });
+      expect(evaluation.verdict, entry.label).toBe("refuse");
+      if (evaluation.verdict !== "refuse") continue;
+      expect(evaluation.code, entry.label).toBe("verify.gates.failed");
+      const finding = evaluation.findings.find(
+        (candidate) => candidate.kind === "evidence" && candidate.identifier === "PROOF-02",
+      );
+      expect(finding, entry.label).toBeDefined();
+      expect(finding?.status, entry.label).toBe(entry.status);
+      expect(finding?.detail, entry.label).toMatch(entry.detail);
+      expect(finding?.remediation, entry.label).toContain(
+        "jaiship obligation run GH-657 --leg candidate --id PROOF-02",
+      );
+      expect(evaluation.reason, entry.label).toContain("PROOF-02");
+    }
+  });
+
+  test("unavailable and unresolved required reads map to verify.gates.unavailable and report unavailable, never missing", () => {
+    const evaluations = [
+      evaluateQualityGatesAdmission({ facts: admissionFacts({ head: { status: "unresolved" } }) }),
+      evaluateQualityGatesAdmission({
+        facts: admissionFacts({
+          head: { status: "unavailable", detail: "git read failed for missing head" },
+        }),
+      }),
+      evaluateQualityGatesAdmission({
+        facts: admissionFacts({
+          paths: { status: "unavailable", detail: "contract missing or unreadable" },
+        }),
+      }),
+      evaluateQualityGatesAdmission({
+        facts: admissionFacts({
+          evidence: { status: "unavailable", detail: "vault read missing" },
+        }),
+      }),
+    ];
+    for (const evaluation of evaluations) {
+      expect(evaluation.verdict).toBe("refuse");
+      if (evaluation.verdict !== "refuse") continue;
+      expect(evaluation.code).toBe("verify.gates.unavailable");
+      expect(evaluation.reason).toContain("unavailable");
+      expect(evaluation.reason.toLowerCase()).not.toContain("missing");
+      expect(evaluation.findings).toHaveLength(1);
+      const finding = evaluation.findings[0];
+      expect(finding?.status).toBe("unavailable");
+      expect(finding?.code).toBe("verify.gates.unavailable");
+      expect(finding?.detail.toLowerCase()).toContain("unavailable");
+      expect(finding?.detail.toLowerCase()).not.toContain("missing");
+      expect(finding?.remediation).toContain("jaiship verify gates <ref> --quality-gates");
+    }
+  });
+
+  test("blocking path findings refuse while change.paths.undeclared warning-only facts admit", () => {
+    const blocking = evaluateQualityGatesAdmission({
+      changeRef: "GH-657",
+      facts: admissionFacts({
+        paths: {
+          status: "read",
+          blocking: [{ code: "change.paths.out-of-scope", path: "docs/extra.md" }],
+          warnings: [{ kind: "change.paths.undeclared", path: "packages/core/src/new.ts" }],
+        },
+      }),
+    });
+    expect(blocking.verdict).toBe("refuse");
+    if (blocking.verdict === "refuse") {
+      expect(blocking.code).toBe("verify.gates.failed");
+      expect(blocking.findings[0]?.kind).toBe("paths");
+      expect(blocking.findings[0]?.code).toBe("change.paths.out-of-scope");
+      expect(blocking.findings[0]?.identifier).toBe("docs/extra.md");
+      expect(blocking.findings[0]?.remediation).toContain("declare or revert the path");
+    }
+    const protectedFinding = evaluateQualityGatesAdmission({
+      changeRef: "GH-657",
+      facts: admissionFacts({
+        paths: {
+          status: "read",
+          blocking: [{ code: "change.map.protected", path: "packages/cli/src/production.ts" }],
+          warnings: [],
+        },
+      }),
+    });
+    expect(protectedFinding.verdict).toBe("refuse");
+    if (protectedFinding.verdict === "refuse") {
+      expect(protectedFinding.findings[0]?.remediation).toContain("record owner sign-off");
+    }
+    const warningOnly = evaluateQualityGatesAdmission({
+      facts: admissionFacts({
+        paths: {
+          status: "read",
+          blocking: [],
+          warnings: [{ kind: "change.paths.undeclared", path: "packages/core/src/new.ts" }],
+        },
+      }),
+    });
+    expect(warningOnly.verdict).toBe("admit");
+  });
+
+  test("fresh PASS or no required obligation facts admit without counts, exit status or invocation-produced results", () => {
+    const withProof = admissionFacts();
+    expect(Object.keys(withProof).sort()).toEqual(["evidence", "head", "paths"]);
+    expect(Object.keys(withProof.evidence)).toContain("obligations");
+    expect(Object.keys(withProof)).not.toContain("counts");
+    expect(Object.keys(withProof)).not.toContain("status");
+    const admitted = evaluateQualityGatesAdmission({ facts: withProof });
+    expect(admitted).toEqual({
+      verdict: "admit",
+      headSha: "a".repeat(40),
+      treeDigest: "t".repeat(64),
+    });
+    expect(Object.keys(admitted)).not.toContain("counts");
+
+    const noObligations = evaluateQualityGatesAdmission({
+      facts: admissionFacts({ evidence: readEvidence([]) }),
+    });
+    expect(noObligations.verdict).toBe("admit");
+
+    const optionalFailing = evaluateQualityGatesAdmission({
+      facts: admissionFacts({
+        evidence: readEvidence([
+          obligation({ requiredForMerge: false, status: "FAIL", fresh: false }),
+        ]),
+      }),
+    });
+    expect(optionalFailing.verdict).toBe("admit");
+  });
+
+  test("baseline comparison detects head, tree and proof freshness drift naming changed facts", () => {
+    const baseline = admissionFacts();
+    const headChanged = evaluateQualityGatesAdmission({
+      facts: admissionFacts({
+        head: { status: "resolved", headSha: "b".repeat(40), treeDigest: "t".repeat(64) },
+      }),
+      previous: baseline,
+    });
+    expect(headChanged.verdict).toBe("refuse");
+    if (headChanged.verdict === "refuse") {
+      expect(headChanged.code).toBe("verify.gates.failed");
+      const drift = headChanged.findings.find(
+        (finding) => finding.kind === "drift" && finding.identifier === "head",
+      );
+      expect(drift?.detail).toContain("a".repeat(40));
+      expect(drift?.detail).toContain("b".repeat(40));
+      expect(drift?.detail).toContain("head changed");
+    }
+
+    const treeBaseline = admissionFacts({
+      head: { status: "resolved", headSha: "a".repeat(40), treeDigest: "tree-old" },
+    });
+    const treeChanged = evaluateQualityGatesAdmission({
+      facts: admissionFacts({
+        head: { status: "resolved", headSha: "a".repeat(40), treeDigest: "tree-new" },
+      }),
+      previous: treeBaseline,
+    });
+    expect(treeChanged.verdict).toBe("refuse");
+    if (treeChanged.verdict === "refuse") {
+      const drift = treeChanged.findings.find(
+        (finding) => finding.kind === "drift" && finding.identifier === "tree",
+      );
+      expect(drift?.detail).toContain("tree-old");
+      expect(drift?.detail).toContain("tree-new");
+    }
+
+    const proofChanged = evaluateQualityGatesAdmission({
+      changeRef: "GH-657",
+      facts: admissionFacts({
+        evidence: readEvidence([
+          obligation({ fresh: false, staleReasons: ["tree changed after slot wait"] }),
+        ]),
+      }),
+      previous: baseline,
+    });
+    expect(proofChanged.verdict).toBe("refuse");
+    if (proofChanged.verdict === "refuse") {
+      const drift = proofChanged.findings.find(
+        (finding) => finding.kind === "drift" && finding.identifier === "PROOF-01",
+      );
+      expect(drift?.detail).toContain("PASS fresh with available evidence");
+      expect(drift?.detail).toContain("stale");
+      expect(drift?.status).toBe("PASS");
+      expect(drift?.remediation).toContain(
+        "jaiship obligation run GH-657 --leg candidate --id PROOF-01",
+      );
+      const evidenceFinding = proofChanged.findings.find(
+        (finding) => finding.kind === "evidence" && finding.identifier === "PROOF-01",
+      );
+      expect(evidenceFinding?.status).toBe("PASS");
+    }
+
+    const unchanged = evaluateQualityGatesAdmission({
+      facts: admissionFacts(),
+      previous: baseline,
+    });
+    expect(unchanged).toEqual({
+      verdict: "admit",
+      headSha: "a".repeat(40),
+      treeDigest: "t".repeat(64),
+    });
+  });
+
+  test("findings cap at 20 entries and every field at 120 characters with disclosed omissions", () => {
+    const longPath = `packages/${"p".repeat(150)}.ts`;
+    const blocking = Array.from({ length: 25 }, (_, index) => ({
+      code: "change.paths.out-of-scope",
+      path: index === 0 ? longPath : `${longPath}-${String(index)}`,
+      detail: index === 0 ? "d".repeat(200) : `blocking ${String(index)}`,
+    }));
+    const evaluation = evaluateQualityGatesAdmission({
+      changeRef: "GH-657",
+      facts: admissionFacts({
+        paths: { status: "read", blocking, warnings: [] },
+      }),
+    });
+    expect(evaluation.verdict).toBe("refuse");
+    if (evaluation.verdict !== "refuse") return;
+    expect(evaluation.findings).toHaveLength(QUALITY_GATES_DIAGNOSTIC_ENTRY_LIMIT);
+    expect(evaluation.omittedFindings).toBe(5);
+    expect(evaluation.findings).toHaveLength(20);
+    for (const finding of evaluation.findings) {
+      expect([...finding.code].length).toBeLessThanOrEqual(
+        QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS,
+      );
+      expect([...(finding.identifier ?? "")].length).toBeLessThanOrEqual(
+        QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS,
+      );
+      expect([...(finding.status ?? "")].length).toBeLessThanOrEqual(
+        QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS,
+      );
+      expect([...finding.detail].length).toBeLessThanOrEqual(
+        QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS,
+      );
+      expect([...finding.remediation].length).toBeLessThanOrEqual(
+        QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS,
+      );
+    }
+    expect([...evaluation.reason].length).toBeLessThanOrEqual(
+      QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS,
+    );
   });
 });

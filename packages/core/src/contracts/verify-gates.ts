@@ -275,6 +275,85 @@ export type QualityGatesDiagnostics = {
 };
 
 /* ------------------------------------------------------------------------- */
+/* GH-657 — quality-gates admission precondition facts and evaluation.       */
+/* Additive model: prerequisite head, path and proof facts evaluated before  */
+/* a slot is acquired; it adds no error-table row, count or aggregate input. */
+/* ------------------------------------------------------------------------- */
+
+/** The resolved head and tree fact, or an unresolved/unavailable read. */
+export type VerifyGatesAdmissionHeadFact =
+  | {
+      readonly status: "resolved";
+      readonly headSha: string;
+      readonly treeDigest: string;
+    }
+  | { readonly status: "unresolved" }
+  | { readonly status: "unavailable"; readonly detail?: string };
+
+/** One blocking path finding supplied by the existing lint/surface rules. */
+export type VerifyGatesAdmissionPathFinding = {
+  readonly code: string;
+  readonly path: string;
+  readonly detail?: string;
+};
+
+/** One non-blocking path warning that never refuses admission. */
+export type VerifyGatesAdmissionWarningFact = {
+  readonly kind: string;
+  readonly path: string;
+  readonly detail?: string;
+};
+
+/** The readable path findings and warnings, or an unavailable path read. */
+export type VerifyGatesAdmissionPathsFact =
+  | {
+      readonly status: "read";
+      readonly blocking: readonly VerifyGatesAdmissionPathFinding[];
+      readonly warnings: readonly VerifyGatesAdmissionWarningFact[];
+    }
+  | { readonly status: "unavailable"; readonly detail?: string };
+
+/** The readable prerequisite proof obligations, or an unavailable read. */
+export type VerifyGatesAdmissionEvidenceFact =
+  | {
+      readonly status: "read";
+      readonly obligations: readonly VerifyGatesQualityObligationEvidence[];
+    }
+  | { readonly status: "unavailable"; readonly detail?: string };
+
+/** The pure admission facts read before slot acquisition and on revalidation. */
+export type VerifyGatesAdmissionFacts = {
+  readonly head: VerifyGatesAdmissionHeadFact;
+  readonly paths: VerifyGatesAdmissionPathsFact;
+  readonly evidence: VerifyGatesAdmissionEvidenceFact;
+};
+
+/** One bounded admission refusal or drift finding. */
+export type VerifyGatesAdmissionFinding = {
+  readonly kind: "head" | "paths" | "evidence" | "drift";
+  readonly code: string;
+  readonly identifier?: string;
+  readonly status?: string;
+  readonly detail: string;
+  readonly remediation: string;
+};
+
+/** The deterministic admission evaluation: admit or refuse with findings. */
+export type VerifyGatesAdmissionEvaluation =
+  | {
+      readonly verdict: "admit";
+      readonly headSha: string;
+      readonly treeDigest: string;
+    }
+  | {
+      readonly verdict: "refuse";
+      readonly code: "verify.gates.failed" | "verify.gates.unavailable";
+      readonly reason: string;
+      readonly findings: readonly VerifyGatesAdmissionFinding[];
+      readonly omittedFindings: number;
+    };
+
+/* ------------------------------------------------------------------------- */
 /* GH-582 — lifecycle gate-battery recorder coordination.                    */
 /* Shared constants and port types for numbered slot admission under the     */
 /* resolved host root.                                                       */

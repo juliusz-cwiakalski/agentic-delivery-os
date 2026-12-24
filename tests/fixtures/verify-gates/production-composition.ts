@@ -53,6 +53,111 @@ export const VG_PROD_REPOSITORY = `github.com/${VG_PROD_OWNER}/verify-gates-pers
 /** The CI workflow job names the checkout declares and the provider page answers. */
 export const VG_PROD_JOBS = ["CI / test", "CI / lint"] as const;
 
+/**
+ * The canonical default contract for the fixture change: one non-required
+ * proof obligation, so admission is readable and admissible without any
+ * evidence body. Custom contracts may override it through `contractYaml`.
+ */
+export const VG_PROD_DEFAULT_CONTRACT_YAML = [
+  'schemaVersion: "change.contract.v1"',
+  `changeRef: "${VG_PROD_REF}"`,
+  "revision: 1",
+  'generatedBy: "contract set@0.1.0"',
+  'title: "Fixture default contract"',
+  'kind: "feature"',
+  "milestone: none",
+  "goal:",
+  '  statement: "The fixture default contract is admissible."',
+  "  docs: none",
+  "  scope:",
+  "    in:",
+  '      - "One fixture path."',
+  "    interfaces: []",
+  "  nonGoals: []",
+  "criteria:",
+  '  - {id: "AC-01", type: "example", statement: "The fixture proof is satisfied."}',
+  "facts: []",
+  "decisions:",
+  "  taken: []",
+  "  openQuestions: []",
+  "proofs:",
+  "  obligations:",
+  '    - {id: "PROOF-01", criterion: "AC-01", establishes: "The fixture default contract is admissible.", observable: "The fixture test result.", predicate: "The fixture test passes.", method: "test", notProven: "An unrun fixture test.", test: "TC-01", expectedOnBase: "green", requiredForMerge: false}',
+  "  tests:",
+  '    - {id: "TC-01", path: "tests/behaviour/verify-gates-persistence.test.ts", case: "the fixture proof case"}',
+  "work:",
+  "  phases:",
+  '    - id: "PH-01"',
+  '      title: "Deliver fixture phase 1"',
+  '      goal: "Phase 1 delivers the fixture."',
+  '      criteria: ["AC-01"]',
+  "      paths:",
+  '        - ".github/workflows/ci.yml"',
+  "      steps:",
+  '        - id: "PH-01-S01"',
+  '          action: "Assert fixture phase 1."',
+  '          verify: [{gate: "bun test"}]',
+  '      verify: [{gate: "bun test"}]',
+  "      dependsOn: []",
+  "      handover:",
+  "        required: false",
+  "        nextInputs: []",
+  '    - id: "PH-02"',
+  '      title: "Deliver fixture phase 2"',
+  '      goal: "Phase 2 delivers the fixture."',
+  '      criteria: ["AC-01"]',
+  "      paths:",
+  '        - ".github/workflows/ci.yml"',
+  "      steps:",
+  '        - id: "PH-02-S01"',
+  '          action: "Assert fixture phase 2."',
+  '          verify: [{gate: "bun test"}]',
+  '      verify: [{gate: "bun test"}]',
+  '      dependsOn: ["PH-01"]',
+  "      handover:",
+  "        required: false",
+  "        nextInputs: []",
+  '    - id: "PH-03"',
+  '      title: "Deliver fixture phase 3"',
+  '      goal: "Phase 3 delivers the fixture."',
+  '      criteria: ["AC-01"]',
+  "      paths:",
+  '        - ".github/workflows/ci.yml"',
+  "      steps:",
+  '        - id: "PH-03-S01"',
+  '          action: "Assert fixture phase 3."',
+  '          verify: [{gate: "bun test"}]',
+  '      verify: [{gate: "bun test"}]',
+  '      dependsOn: ["PH-02"]',
+  "      handover:",
+  "        required: false",
+  "        nextInputs: []",
+  "flags:",
+  "  active: []",
+  "  removed: []",
+  "  risks: []",
+  "",
+].join("\n");
+
+/**
+ * The committed merge-base `.jaiship/config.yaml`: the declared command
+ * allowlist and a minimal surface map, so `lint change` reads both revisions
+ * and the recorder admission can read the contract diff and map.
+ */
+export const VG_PROD_CONFIG_YAML = [
+  "commandPolicy:",
+  "  allow:",
+  "    - [bun, test]",
+  "surfaceMap:",
+  "  schemaVersion: delivery.surface-map.v1",
+  "  flags:",
+  "    contract:",
+  "      - packages/core/src/contracts/**",
+  "  protected:",
+  "    - packages/core/src/contracts/**",
+  "",
+].join("\n");
+
 export type VerifyGatesProductionRun = {
   readonly exitCode: number;
   readonly stdout: string;
@@ -313,6 +418,22 @@ const buildCheckout = (
         : `${JSON.stringify(options.packageJson, null, 2)}\n`;
     writeFileSync(join(root, "package.json"), text, "utf8");
   }
+  // The admission fixtures (quality-gates tests and explicit contract cases)
+  // carry a local config, prefix register and canonical contract; plain
+  // verify/merge fixtures keep their delivered checkout shape.
+  const admissionFixture = options.packageJson !== undefined || options.contractYaml !== undefined;
+  if (admissionFixture) {
+    const jaishipDirectory = join(root, ".jaiship");
+    mkdirSync(jaishipDirectory, { recursive: true });
+    writeFileSync(join(jaishipDirectory, "config.yaml"), VG_PROD_CONFIG_YAML, "utf8");
+    const registerDirectory = join(root, "doc/planning/concepts");
+    mkdirSync(registerDirectory, { recursive: true });
+    writeFileSync(
+      join(registerDirectory, "id-prefix-register.yaml"),
+      readFileSync(join(process.cwd(), "doc/planning/concepts/id-prefix-register.yaml"), "utf8"),
+      "utf8",
+    );
+  }
   git(root, ["add", "-A"]);
   git(root, ["commit", "-m", "chore: seed the CI workflow"]);
   git(root, ["checkout", "-B", VG_PROD_BRANCH, VG_PROD_BASE]);
@@ -327,15 +448,21 @@ const buildCheckout = (
   );
   mkdirSync(recordDirectory, { recursive: true });
   writeFileSync(join(recordDirectory, `chg-${VG_PROD_REF}-pm-notes.yaml`), pmNotesForRef(), "utf8");
-  if (options.contractYaml !== undefined) {
+  if (admissionFixture) {
     writeFileSync(
       join(recordDirectory, `chg-${VG_PROD_REF}-contract.yaml`),
-      options.contractYaml,
+      options.contractYaml ?? VG_PROD_DEFAULT_CONTRACT_YAML,
       "utf8",
     );
   }
   git(root, ["add", "doc/changes"]);
-  git(root, ["commit", "-m", `docs(${VG_PROD_REF}): declare the change branch`]);
+  git(root, [
+    "commit",
+    "-m",
+    `docs(${VG_PROD_REF}): declare the change branch`,
+    "-m",
+    "Role: contract-author",
+  ]);
   const headSha = git(root, ["rev-parse", "HEAD"]).trim();
   return { root, headSha };
 };
