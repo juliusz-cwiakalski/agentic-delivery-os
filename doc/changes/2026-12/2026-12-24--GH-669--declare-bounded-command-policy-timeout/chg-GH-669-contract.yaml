@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-669"
-revision: 1
-generatedBy: "contract classify@0.1.0"
+revision: 2
+generatedBy: "contract set@0.1.0"
 title: "Declare a bounded command-policy timeout for preflight and obligation-run cited commands"
 kind: "feature"
 changeType: "feat"
@@ -269,6 +269,12 @@ work:
     - {path: "tests/behaviour/command-policy-reviewer.test.ts", reason: "References an existing exported symbol of a declared source path for tests or docs unrelated to the GH-669 timeout seam; this file is not modified by GH-669."}
     - {path: "tests/behaviour/contract-write-budget.test.ts", reason: "References an existing exported symbol of a declared source path for tests or docs unrelated to the GH-669 timeout seam; this file is not modified by GH-669."}
     - {path: "tests/behaviour/quality-gates-execution-evidence.test.ts", reason: "References an existing exported symbol of a declared source path for tests or docs unrelated to the GH-669 timeout seam; this file is not modified by GH-669."}
+    - {path: "tests/behaviour/preflight-literals.test.ts", reason: "References an existing exported symbol of a declared source path for tests or docs unrelated to the GH-669 timeout seam; this file is not modified by GH-669."}
+    - {path: "tests/behaviour/preflight-pass.test.ts", reason: "References an existing exported symbol of a declared source path for tests or docs unrelated to the GH-669 timeout seam; this file is not modified by GH-669."}
+    - {path: "tests/behaviour/preflight-typed-block.test.ts", reason: "References an existing exported symbol of a declared source path for tests or docs unrelated to the GH-669 timeout seam; this file is not modified by GH-669."}
+    - {path: "tests/behaviour/workflow-guard-completion.test.ts", reason: "References an existing exported symbol of a declared source path for tests or docs unrelated to the GH-669 timeout seam; this file is not modified by GH-669."}
+    - {path: "tests/checks/contract-bounds.test.ts", reason: "References an existing exported symbol of a declared source path for tests or docs unrelated to the GH-669 timeout seam; this file is not modified by GH-669."}
+    - {path: "tests/fixtures/contract/preflight/harness.ts", reason: "References an existing exported symbol of a declared source path for tests or docs unrelated to the GH-669 timeout seam; this file is not modified by GH-669."}
 flags:
   active: ["contract", "thin-coverage", "first-of-a-kind"]
   removed: []
