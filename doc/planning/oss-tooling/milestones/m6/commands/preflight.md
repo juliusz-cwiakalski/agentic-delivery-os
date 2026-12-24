@@ -71,7 +71,7 @@ Eight checks run in this declared order:
 |---|---|---|
 | 1 | Every cited fact's path exists and its anchor resolves | a mechanical `RFIND-`, exit 1 |
 | 2 | Every cited version resolves through the injected resolver | a mechanical `RFIND-`, exit 1 |
-| 3 | Every cited command runs once under the command policy on a cold or re-run `commands` check and meets its declared exit, concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (default 2, preserving citation order, each command keeping its 120-second bound); a reused check executes none and reports `durationMs` 0; a rejected `runCommand` stops workers pulling further citations and propagates the rejection unchanged | a miss; an off-allowlist vector is `change.command.not-allowed` |
+| 3 | Every cited command runs once under the command policy on a cold or re-run `commands` check and meets its declared exit, concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (default 2, preserving citation order, each command keeping its declared `timeoutMs` bound or the 120000 ms default); a reused check executes none and reports `durationMs` 0; a rejected `runCommand` stops workers pulling further citations and propagates the rejection unchanged | a miss; an off-allowlist vector is `change.command.not-allowed` |
 | 4 | Every changed literal is searched across the repository, its tests, its CI and its documentation, excluding the resolved live change folder and `.local/**` scratch/cache per DEC-08 so lifecycle, report and cache files never contribute occurrences or `filesRead` | every occurrence reported with its path and surface |
 | 5 | Every named gate exists in the CI configuration | a mechanical `RFIND-`, exit 1 |
 | 6 | Every criterion has a `proofs` entry | a mechanical `RFIND-` of category `coverage`, exit 1 |
@@ -92,11 +92,20 @@ Eight checks run in this declared order:
   refusal runs nothing and records its policy decision id. A reused `commands`
   check executes none of its cited commands and reports `durationMs` 0 on the
   check and every command record.
+- A cited command's contract command spec (a `work.commands` definition or inline
+  phase/step verify or obligation spec) may declare an optional `timeoutMs`
+  positive integer in 1..600000 ms; an absent declaration keeps the 120000 ms
+  default, and a declared bound applies per cited command to that citation only
+  through the delivered command-policy runner in preflight, obligation run and
+  obligation mutation, with no allowlist, `cwd`, environment or egress widening.
+  The commands cache projection includes each citation's `timeoutMs`, so a
+  contract revision that changes only `timeoutMs` re-runs the `commands` check
+  under the new declared bound.
 - Cited commands run concurrently in a bounded worker pool under
   `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2,
   refused `config.value.invalid` at that key before any check runs), preserving
   citation order in `report.commands` and the `commands` check while each child
-  keeps the 120-second per-command bound. An invalid declared cap is refused
+  keeps its declared `timeoutMs` bound or the 120000 ms default bound. An invalid declared cap is refused
   `config.value.invalid` at the command envelope with its registered config kind
   (never `fallback.internal`), runs zero checks, and records a non-admitting
   `gate.outcome` whose eight gates each carry verdict `error` and reason
@@ -176,7 +185,7 @@ the total and never changes the verdict, and the 200-line/32,768-byte bounds are
 unchanged. The machine payload stays authoritative. Cited commands run
 concurrently under `verify.preflight-max-concurrent-commands` (integer >= 1,
 shipped default 2, refused `config.value.invalid` at that key otherwise), each
-child keeping the 120-second per-command default bound. An invalid declared cap
+child keeping its declared `timeoutMs` bound or the 120000 ms default bound. An invalid declared cap
 is refused `config.value.invalid` at the command envelope with its registered
 config kind, runs no check, and records a non-admitting `gate.outcome`; a
 rejected `runCommand` stops workers pulling further citations; and the literal

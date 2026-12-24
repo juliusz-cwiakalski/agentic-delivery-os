@@ -7632,7 +7632,7 @@ const GH595_ROWS: readonly Gh595Row[] = [
       "p95 duration on the reference tree for a 30-phase contract on a cold cache, with `<changeFolder>/.local/preflight-check-cache.json` cleared before each sample (cold-cache cleared-before-each-sample), excluding the cited commands' own runtime: **≤ 60 s**",
       "A warm run is measured and reported separately and is not part of that cold-cache KPI.",
       "every cited command runs exactly once under the command policy on a cold or re-run `commands` check and meets its declared expected exit, while a reused `commands` check executes none of its cited commands and reports `durationMs` 0 on the check and on every command record",
-      "cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2), preserving citation order in the report and keeping each command's 120-second bound",
+      "cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2), preserving citation order in the report and keeping each command's declared `timeoutMs` bound or the 120000 ms default",
       "every check report carries an additive non-negative integer `durationMs` and a `disposition` of `re-run` or `reused`",
       "A pass writes no change artifact byte, with one bounded disposable cache exception.",
       "the only file the run may write is the bounded disposable git-ignored check cache at `<changeFolder>/.local/preflight-check-cache.json` (at most 8 entries and 65,536 serialized bytes), and a cache read or write failure is non-gating",
@@ -7641,7 +7641,7 @@ const GH595_ROWS: readonly Gh595Row[] = [
       "carves the change folder's tool-written lifecycle files — `events.jsonl` (including `contract.written` and `gate.outcome` appends), the `chg-<ref>-` pm-notes, open-items and handovers stores, `candidates/**`, `readiness-review/**`, `code-review/**`, `.local/**` and any other tool-written report — out of the commands check hash",
       "any cited command vector naming a change-folder path is never reused",
       "only without an injected clock and without a cache do identical inputs and injected facts produce byte-identical output",
-      "bounding concurrent command cost to the cap while each child keeps its 120-second per-command bound",
+      "bounding concurrent command cost to the cap while each child keeps its declared `timeoutMs` bound or the 120000 ms default bound",
       "The bounded disposable check cache adds a second staleness surface: reuse is keyed by the check id, that check's document projection and the production input fingerprint over HEAD tree content plus uncommitted working-tree changes outside the change folder",
       "only passing non-tracker results are reused, and tracker-derived `typed-block` and every miss, error or skipped result are never reused",
       "The typed `verify.preflight-max-concurrent-commands` key caps cited commands in flight.",
@@ -7665,11 +7665,11 @@ const GH595_ROWS: readonly Gh595Row[] = [
     required: [
       "It writes no change artifact byte on a pass: no contract, open-items or finding file is written.",
       "The bounded disposable git-ignored check cache at `<changeFolder>/.local/preflight-check-cache.json` (at most 8 entries and 65,536 serialized bytes) is the only file exception, and cache failures are non-gating.",
-      "Every cited command runs once under the command policy on a cold or re-run `commands` check and meets its declared exit, concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (default 2, preserving citation order, each command keeping its 120-second bound); a reused check executes none and reports `durationMs` 0",
+      "Every cited command runs once under the command policy on a cold or re-run `commands` check and meets its declared exit, concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (default 2, preserving citation order, each command keeping its declared `timeoutMs` bound or the 120000 ms default); a reused check executes none and reports `durationMs` 0",
       "The run reads the stored contract and the `.local` cache scratch directory and no other change artifact",
       "A cited command is executed exactly once on a cold or re-run `commands` check, through the confined runner",
       "A reused `commands` check executes none of its cited commands and reports `durationMs` 0 on the check and every command record.",
-      "Cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key before any check runs), preserving citation order in `report.commands` and the `commands` check while each child keeps the 120-second per-command bound.",
+      "Cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key before any check runs), preserving citation order in `report.commands` and the `commands` check while each child keeps its declared `timeoutMs` bound or the 120000 ms default bound.",
       "Every check report carries additive non-negative integer `durationMs` (0 when no clock is injected or the check is reused) and a `disposition` of `re-run` or `reused`; every reviewer command record carries additive `durationMs` (0 on a reused `commands` check), rendered in the human report.",
       "Every check reports additive `durationMs` (0 without an injected clock or on a reused check) and `disposition` (`re-run` or `reused`), and a warm report equals the fresh report modulo `disposition` and `durationMs`.",
       "A warm run equals the fresh run modulo `disposition` and `durationMs` across the whole report.",
@@ -7679,7 +7679,7 @@ const GH595_ROWS: readonly Gh595Row[] = [
       "No new capsule kind, envelope version or alias is introduced.",
       "The human report is at most 200 lines and 32 768 UTF-8 bytes",
       "the 200-line/32,768-byte bounds are unchanged",
-      "Cited commands run concurrently under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key otherwise), each child keeping the 120-second per-command default bound.",
+      "Cited commands run concurrently under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key otherwise), each child keeping its declared `timeoutMs` bound or the 120000 ms default bound.",
       "The check cache stays within 8 entries and 65,536 serialized bytes.",
       "Only without an injected clock and without a cache does identical input produce byte-identical output.",
       "The literal search excludes the resolved live change folder and `.local/**` scratch/cache per DEC-08, so lifecycle, report and cache files never contribute occurrences or `filesRead`.",
@@ -7700,11 +7700,11 @@ const GH595_ROWS: readonly Gh595Row[] = [
     page: "doc/spec/features/feature-command-policy.md",
     required: [
       "an additive optional `durationMs` — a non-negative integer measured around the command, absent on a caller-supplied record, rendered in the preflight human report and preserved with `durationMs` 0 on a record replayed from a reused preflight `commands` check",
-      "The policy facts, allowlist and refusal identities are unchanged; the preflight consumer may run cited commands concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2), preserving citation order in the bundle while each command keeps its 120-second per-command bound.",
+      "The policy facts, allowlist and refusal identities are unchanged; the preflight consumer may run cited commands concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2), preserving citation order in the bundle while each command keeps its declared `timeoutMs` bound or the 120000 ms default bound.",
       "Runs each cited command once through the injected runner on a cold or re-run `commands` check, concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` while preserving citation order, reports the bundle with per-command `durationMs`, and executes none on a reused `commands` check.",
       "it carries an additive optional `durationMs` measured in milliseconds, absent on a caller-supplied record and set to 0 on a record replayed from a reused preflight `commands` check",
-      "The preflight commands check bounds concurrent children by `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key otherwise) while keeping the 120-second per-command bound and citation order; a reused commands check executes none.",
-      "At preflight, cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, default 2), so at most that many children are in flight while each child keeps its 120-second per-command bound; a reused commands check starts none.",
+      "The preflight commands check bounds concurrent children by `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key otherwise) while keeping each command's declared `timeoutMs` bound or the 120000 ms default bound and citation order; a reused commands check executes none.",
+      "At preflight, cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, default 2), so at most that many children are in flight while each child keeps its declared `timeoutMs` bound or the 120000 ms default bound; a reused commands check starts none.",
       "A rejected `runCommand` stops workers pulling further citations and propagates the rejection unchanged, so later citations stay uninvoked.",
       "An invalid declared preflight concurrency cap `verify.preflight-max-concurrent-commands` is refused `config.value.invalid` at the preflight command envelope with its registered config kind, runs no check, and records a non-admitting `gate.outcome` whose eight gates each carry verdict `error` and reason `config.value.invalid`",
       "`recordedAdmissionDecision` and the workflow `preflightPassed` guard do not read it as passing",
@@ -7723,7 +7723,7 @@ const GH595_ROWS: readonly Gh595Row[] = [
       "| `verify.preflight-max-concurrent-commands` | integer >= 1 (catalog type `number`) | `2` |",
       "The shipped default is 2 and applies under an absent `verify` branch or a partial `verify` declaration; a declared integer >= 1 is honored.",
       "A declared value that is not an integer >= 1 (zero, negative or fractional) is refused `config.value.invalid` at `verify.preflight-max-concurrent-commands` before any check runs, and a non-number is refused at the configuration schema layer as `config.value.invalid`.",
-      "Each child keeps its 120-second per-command default bound, and `.jaiship/config.yaml` is unchanged.",
+      "Each child keeps its declared `timeoutMs` bound or the 120000 ms default bound per cited command (the cited command's optional `timeoutMs` positive integer in 1..600000 ms, on a contract command definition or inline spec; absent keeps the 120000 ms default), and `.jaiship/config.yaml` is unchanged.",
       "`verify.preflight-max-concurrent-commands` is validated by the preflight run's own integer >= 1 domain check, which refuses `config.value.invalid` at that key before any check runs, while the catalog shape already refuses a non-number.",
       "At the preflight command envelope an invalid declared cap is refused `config.value.invalid` with its registered config kind (never `fallback.internal`), runs zero checks, and records a non-admitting `gate.outcome`",
       "so step-done admission and the workflow `preflightPassed` guard do not read it as passing",
@@ -17241,5 +17241,354 @@ describe("GH-677 the flat GitHub archive tag-create payload docs, metadata and f
         ),
       ).join("\n"),
     ).toContain("unexpected package @delivery-os/extra");
+  });
+});
+
+/**
+ * GH-669 — the bounded command-policy timeout: the seven goal.docs pages state
+ * the optional `timeoutMs` positive integer 1..600000 ms on contract command
+ * specs (definitions and inline specs), the 120000 ms default and its
+ * per-cited-command application in preflight, obligation run and obligation
+ * mutation, carry reconciled front matter preserving ados_distribution, the
+ * GH-595 phrase pins carry the default-or-declared wording, and the
+ * five-package minor changeset declares testkit absent with release and
+ * rollback text.
+ */
+const GH669_COMMAND_POLICY_SPEC = "doc/spec/features/feature-command-policy.md";
+const GH669_CONTRACT_SPEC = "doc/spec/features/feature-contract.md";
+const GH669_PREFLIGHT_SPEC = "doc/spec/features/feature-preflight.md";
+const GH669_CONFIG_LAYER_SPEC = "doc/spec/features/feature-config-layer.md";
+const GH669_VERIFY_GATES_SPEC = "doc/spec/features/feature-verify-gates.md";
+const GH669_DELIVERY_LIFECYCLE_SPEC = "doc/spec/features/feature-delivery-lifecycle.md";
+const GH669_M6_PREFLIGHT_PAGE = "doc/planning/oss-tooling/milestones/m6/commands/preflight.md";
+const GH669_PAGES = [
+  GH669_COMMAND_POLICY_SPEC,
+  GH669_CONTRACT_SPEC,
+  GH669_PREFLIGHT_SPEC,
+  GH669_CONFIG_LAYER_SPEC,
+  GH669_VERIFY_GATES_SPEC,
+  GH669_DELIVERY_LIFECYCLE_SPEC,
+  GH669_M6_PREFLIGHT_PAGE,
+] as const;
+const GH669_CHANGESET = ".changeset/gh-669-bounded-command-policy-timeout-minor.md";
+const GH669_CHANGESET_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+type Gh669Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly distribution: string;
+  readonly metadata: boolean;
+};
+
+const GH669_REQUIRED_COMMON = [
+  "optional `timeoutMs`",
+  "1..600000 ms",
+  "120000 ms default",
+  "per cited command",
+] as const;
+
+const GH669_STALE = [
+  "120-second per-command bound",
+  "120-second per-command default bound",
+  "120-second bound",
+  "bounded at 120 seconds",
+] as const;
+
+const GH669_ROWS: readonly Gh669Row[] = [
+  {
+    page: GH669_COMMAND_POLICY_SPEC,
+    required: [
+      ...GH669_REQUIRED_COMMON,
+      "A contract command spec — a `work.commands` definition, an inline phase or step verify spec, or an inline obligation command spec — may declare an optional `timeoutMs` positive integer in 1..600000 ms, and an absent declaration keeps the 120000 ms default.",
+      "preflight passes a citation's `timeoutMs` into the delivered command-policy runner for that citation only and includes it in the cached commands projection so a timeoutMs-only contract revision re-runs the commands check",
+      "`obligation run` and `obligation mutate` pass the resolved obligation command's `timeoutMs` through the shared obligation policy runner for that obligation only",
+      "zero, negative, fractional, non-integer or above-600000 values are refused `change.schema.invalid` at the exact `.timeoutMs` field naming the positive integer and 1..600000 bound before any command runs",
+      "`COMMAND_POLICY_RUN_TIMEOUT_MS` stays 120000",
+    ],
+    distribution: "internal",
+    metadata: true,
+  },
+  {
+    page: GH669_CONTRACT_SPEC,
+    required: [
+      ...GH669_REQUIRED_COMMON,
+      "A command spec carries an optional `mirrors` path naming the source it mirrors and an optional `timeoutMs` positive integer in 1..600000 ms, covering a `work.commands` definition, an inline phase or step verify spec and an inline obligation command spec",
+      "Compact-form `specKey` includes `timeoutMs` while `vectorKey` stays the base vector argv, cwd and origin",
+      "a duplicate base vector whose `expect.exit` or `timeoutMs` differs is refused `change.schema.invalid` at `work.commands` naming the command and bounds, while an identical base vector dedupes to one definition",
+      "The declared bound applies per cited command in preflight, obligation run and obligation mutation",
+      "A `timeoutMs` that is zero, negative, fractional, non-integer or above 600000 is refused `change.schema.invalid` at its exact `.timeoutMs` field naming the positive integer and 1..600000 bound before any command runs",
+    ],
+    distribution: "internal",
+    metadata: true,
+  },
+  {
+    page: GH669_PREFLIGHT_SPEC,
+    required: [
+      ...GH669_REQUIRED_COMMON,
+      "A contract command spec (a `work.commands` definition or inline phase/step verify or obligation command spec) may declare an optional `timeoutMs` positive integer in 1..600000 ms",
+      "The `commands` check passes a citation's declared `timeoutMs` into the delivered command-policy runner for that citation only and includes it in the cached commands projection so a stored contract revision that changes only `timeoutMs` re-runs the commands check under the new declared bound",
+      "A contract command spec declaring zero, negative, fractional, non-integer or above-600000 `timeoutMs` is refused `change.schema.invalid` at the exact `.timeoutMs` field naming the positive integer and 1..600000 bound before any check runs, with no command executed",
+      "The commands projection includes each cited command's `timeoutMs`, so a stored contract revision that changes only a declared `timeoutMs` re-runs the `commands` check under the new bound for that citation only while other citations keep the 120000 ms default.",
+    ],
+    distribution: "internal",
+    metadata: true,
+  },
+  {
+    page: GH669_CONFIG_LAYER_SPEC,
+    required: [
+      ...GH669_REQUIRED_COMMON,
+      "Each child keeps its declared `timeoutMs` bound or the 120000 ms default bound per cited command (the cited command's optional `timeoutMs` positive integer in 1..600000 ms, on a contract command definition or inline spec; absent keeps the 120000 ms default), and `.jaiship/config.yaml` is unchanged.",
+    ],
+    distribution: "internal",
+    metadata: true,
+  },
+  {
+    page: GH669_VERIFY_GATES_SPEC,
+    required: [
+      ...GH669_REQUIRED_COMMON,
+      "a resolved command spec's optional `timeoutMs` positive integer in 1..600000 ms is passed through `ObligationPolicyInvocation` and the delivered obligation policy runner into the command-policy runner for that obligation only",
+      "The resolved obligation command's optional `timeoutMs` positive integer in 1..600000 ms is honored for that mutation only through the shared obligation policy invocation and runner, with absent keeping the 120000 ms default and the bound applying per cited command without policy widening.",
+    ],
+    distribution: "internal",
+    metadata: true,
+  },
+  {
+    page: GH669_DELIVERY_LIFECYCLE_SPEC,
+    required: [
+      ...GH669_REQUIRED_COMMON,
+      "optional `command.mirrors` and an optional `timeoutMs` positive integer in 1..600000 ms (an absent declaration keeps the 120000 ms default; a declared bound applies per cited command in preflight, obligation run and obligation mutation)",
+      "Each obligation is recorded by `obligation run --leg base|candidate` under the command policy with the resolved command's declared `timeoutMs` applied to that obligation only",
+    ],
+    distribution: "internal",
+    metadata: true,
+  },
+  {
+    page: GH669_M6_PREFLIGHT_PAGE,
+    required: [
+      ...GH669_REQUIRED_COMMON,
+      "A cited command's contract command spec (a `work.commands` definition or inline phase/step verify or obligation spec) may declare an optional `timeoutMs` positive integer in 1..600000 ms; an absent declaration keeps the 120000 ms default, and a declared bound applies per cited command to that citation only through the delivered command-policy runner in preflight, obligation run and obligation mutation, with no allowlist, `cwd`, environment or egress widening.",
+      "The commands cache projection includes each citation's `timeoutMs`, so a contract revision that changes only `timeoutMs` re-runs the `commands` check under the new declared bound.",
+      "each command keeping its declared `timeoutMs` bound or the 120000 ms default",
+    ],
+    distribution: "redistributable",
+    metadata: false,
+  },
+];
+
+export const gh669Violations = (
+  rows: readonly Gh669Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH669_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-669 page set is not the declared seven goal documents");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of GH669_STALE) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh669FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH669_ROWS) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh586FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.ados_distribution) !== row.distribution) {
+      failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
+    }
+    if (!row.metadata) continue;
+    if (String(parsed.last_updated) !== "2026-12-24") {
+      failures.push(`${row.page}: last_updated is not 2026-12-24`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
+    if (!related.includes("GH-669")) {
+      failures.push(`${row.page}: links.related_changes does not include GH-669`);
+    }
+  }
+  return failures;
+};
+
+export const gh669ChangesetViolations = (text: string | undefined): string[] => {
+  if (text === undefined) return [`missing changeset: ${GH669_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
+  if (match === null) {
+    return [`${GH669_CHANGESET} has malformed front matter: no parseable --- block`];
+  }
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseYaml(match[1] ?? "") as Record<string, unknown>;
+  } catch {
+    return [`${GH669_CHANGESET} has malformed front matter: unparseable YAML`];
+  }
+  const body = (match[2] ?? "").trim();
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH669_CHANGESET_PACKAGES].sort())) {
+    failures.push(`${GH669_CHANGESET}: does not name exactly the five fixed-group packages`);
+  }
+  for (const packageName of GH669_CHANGESET_PACKAGES) {
+    if (parsed[packageName] !== "minor") {
+      failures.push(`${GH669_CHANGESET}: ${packageName} is not minor`);
+    }
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push(`${GH669_CHANGESET}: declares @delivery-os/testkit, which must be absent`);
+  }
+  if (body.length === 0) failures.push(`${GH669_CHANGESET}: body is empty`);
+  if (!/release/iu.test(body)) failures.push(`${GH669_CHANGESET}: body does not name release`);
+  if (!/rollback/iu.test(body)) failures.push(`${GH669_CHANGESET}: body does not name rollback`);
+  return failures;
+};
+
+describe("GH-669 the seven goal docs, GH-595 pin wording and five-package minor changeset", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the seven goal docs state optional timeoutMs, the 1..600000 ms bound, 120000 ms default and per-cited-command scope with reconciled front matter", () => {
+    expect(GH669_PAGES.length).toBe(7);
+    expect(gh669Violations(GH669_ROWS, pageText)).toEqual([]);
+    expect(gh669FrontMatterViolations(pageText)).toEqual([]);
+  });
+
+  test("the GH-595 phrase pins carry the default-or-declared bound wording", () => {
+    const pinned = JSON.stringify(GH595_ROWS);
+    expect(pinned).not.toContain("120-second per-command bound");
+    expect(pinned).not.toContain("120-second per-command default bound");
+    expect(pinned).not.toContain("120-second bound");
+    expect(pinned).toContain("declared `timeoutMs` bound or the 120000 ms default bound");
+  });
+
+  test("the page set is exact and every required, stale and front-matter arm fails by name", () => {
+    expect(gh669Violations(GH669_ROWS.slice(0, 6), pageText).join("\n")).toContain(
+      "GH-669 page set is not the declared seven goal documents",
+    );
+    const failures: string[] = [];
+    for (const row of GH669_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh669Violations(GH669_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of GH669_STALE) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh669Violations(GH669_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: stale phrase was not detected: ${phrase}`);
+        }
+      }
+      const wrongDistribution = (page: string): string | undefined =>
+        page === row.page
+          ? original.replace(
+              `ados_distribution: ${row.distribution}`,
+              `ados_distribution: ${row.distribution === "internal" ? "redistributable" : "internal"}`,
+            )
+          : pageText(page);
+      if (
+        !gh669FrontMatterViolations(wrongDistribution)
+          .join("\n")
+          .includes(`${row.page}: ados_distribution is not preserved as ${row.distribution}`)
+      ) {
+        failures.push(`${row.page}: an altered ados_distribution was not detected`);
+      }
+      if (!row.metadata) continue;
+      const staleDate = (page: string): string | undefined =>
+        page === row.page
+          ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
+          : pageText(page);
+      if (
+        !gh669FrontMatterViolations(staleDate)
+          .join("\n")
+          .includes(`${row.page}: last_updated is not 2026-12-24`)
+      ) {
+        failures.push(`${row.page}: a stale last_updated was not detected`);
+      }
+      const missingChange = (page: string): string | undefined =>
+        page === row.page ? original.split("GH-669").join("GH-000") : pageText(page);
+      if (
+        !gh669FrontMatterViolations(missingChange)
+          .join("\n")
+          .includes(`${row.page}: links.related_changes does not include GH-669`)
+      ) {
+        failures.push(`${row.page}: a missing GH-669 related_changes entry was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the GH-669 changeset declares exactly five packages at minor with testkit absent and release and rollback text", () => {
+    const text = existsSync(join(ROOT, GH669_CHANGESET)) ? read(GH669_CHANGESET) : undefined;
+    expect(gh669ChangesetViolations(text)).toEqual([]);
+    expect(gh669ChangesetViolations(undefined).join("\n")).toContain(
+      `missing changeset: ${GH669_CHANGESET}`,
+    );
+    const original = text ?? "";
+    expect(
+      gh669ChangesetViolations(
+        original.replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("@delivery-os/mcp is not minor");
+    expect(
+      gh669ChangesetViolations(
+        original.replace(
+          '"@delivery-os/opencode": minor\n---',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor\n---',
+        ),
+      ).join("\n"),
+    ).toContain("declares @delivery-os/testkit, which must be absent");
+    expect(
+      gh669ChangesetViolations(original.replace(/\n---\n[\s\S]*$/, "\n---\n\n")).join("\n"),
+    ).toContain("body is empty");
+    expect(
+      gh669ChangesetViolations(original.replace(/rollback/giu, "reversal")).join("\n"),
+    ).toContain("body does not name rollback");
+    expect(
+      gh669ChangesetViolations(original.replace(/release/giu, "shipment")).join("\n"),
+    ).toContain("body does not name release");
   });
 });
