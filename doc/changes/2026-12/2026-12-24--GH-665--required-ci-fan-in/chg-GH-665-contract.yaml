@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-665"
-revision: 10
+revision: 11
 generatedBy: "contract revise@0.1.0"
 title: "Remove duplicate CI execution through one required fail-closed fan-in"
 kind: "infra"
@@ -326,7 +326,7 @@ work:
             - {path: "tests/checks/ci-checks.test.ts", access: "read"}
           verify: [{cite: "cmd-docs"}, {gate: "doc-distribution-guard"}, {cite: "cmd-ci-checks"}]
         - id: "PH-04-S02"
-          action: "Refresh the doc-conformance GH-467/GH-639/job-count/phrase/front-matter pins for the delivered branch outcome and add GH-665 assertions for docs, workflow pin set, suite-map mirror, separate timing-field reporting, no branch-protection/advisory/new-checker/second-cache changes and changeset/rollback."
+          action: "Refresh the doc-conformance job-count/phrase/front-matter pins for the delivered branch outcome and add GH-665 assertions for docs, workflow pin set, suite-map mirror, separate timing-field reporting, no branch-protection/advisory/new-checker/second-cache changes and changeset/rollback."
           paths:
             - "tests/checks/doc-conformance.test.ts"
           verify: [{cite: "cmd-docs"}, {cite: "cmd-ci-checks"}]
