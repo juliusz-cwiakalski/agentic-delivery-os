@@ -19,26 +19,26 @@ Both public Actions runs executed the shadow revision (26 baseline jobs plus the
 | changeset-precheck | failure | fail | failure | fail |
 | test | failure | fail | not-reached | blocked |
 | check:boundaries | succeeded | pass | not-reached | blocked |
-| allowlist-tripwire | failure | fail | not-reached | blocked |
+| allowlist-tripwire | not-reached | blocked | not-reached | blocked |
 | check:memory | succeeded | pass | not-reached | blocked |
 | check:forbidden-literals | succeeded | pass | not-reached | blocked |
-| new-code-naming | failure | fail | not-reached | blocked |
-| check:vocabulary-prose | failure | fail | not-reached | blocked |
+| new-code-naming | not-reached | blocked | not-reached | blocked |
+| check:vocabulary-prose | not-reached | blocked | not-reached | blocked |
 | check:namespace-tree | succeeded | pass | not-reached | blocked |
 | id-prefix-register | succeeded | pass | not-reached | blocked |
 | harness-seat-binding | succeeded | pass | not-reached | blocked |
-| prompt-conformance | failure | fail | not-reached | blocked |
+| prompt-conformance | succeeded | pass | succeeded | pass |
 | v1-frontmatter | succeeded | pass | not-reached | blocked |
-| help-guide-coverage | failure | fail | not-reached | blocked |
+| help-guide-coverage | succeeded | pass | succeeded | pass |
 | contract-schema-examples | succeeded | pass | not-reached | blocked |
-| surface-map | failure | fail | not-reached | blocked |
+| surface-map | not-reached | blocked | not-reached | blocked |
 | retired-phase-callers | succeeded | pass | not-reached | blocked |
-| exports-parity | failure | fail | not-reached | blocked |
+| exports-parity | not-reached | blocked | not-reached | blocked |
 | workspace-entrypoints | succeeded | pass | not-reached | blocked |
 | secret-read-boundary | succeeded | pass | not-reached | blocked |
 | ambient-globals | succeeded | pass | not-reached | blocked |
 | dependency-boundaries | succeeded | pass | not-reached | blocked |
-| store-conformance | failure | fail | not-reached | blocked |
+| store-conformance | succeeded | pass | not-reached | blocked |
 | fresh-clone-install | succeeded | pass | unique job succeeded | pass |
 | plugin-build | succeeded | pass | unique job succeeded | pass |
 | plugin-diff-check | succeeded | pass | unique job succeeded | pass |
@@ -79,6 +79,8 @@ Both public Actions runs executed the shadow revision (26 baseline jobs plus the
 | privacy-literals | succeeded | pass | unique job succeeded | pass |
 | retro-render-purity | succeeded | pass | unique job succeeded | pass |
 | retro-key-containment | succeeded | pass | unique job succeeded | pass |
+
+Per-operation rows reflect the executed step where the job log supports it: in both shadow runs `prompt-conformance` and `help-guide-coverage` passed in the `ts-aggregate` pre-step (`prompt-conformance: 19 prompt(s) clean`, `help-guide-coverage: all prompt-required commands covered`), `store-conformance` passed 16/16 in the `ts-test` job before `pnpm test`, `changeset-precheck` failed inside `pnpm check`, and the steps ordered after `changeset-precheck` in `pnpm check` are marked `not-reached`/`blocked`; the `TS aggregate check` and `TS tests` jobs still report failure overall at the job level.
 
 ## Branch decision notes
 
