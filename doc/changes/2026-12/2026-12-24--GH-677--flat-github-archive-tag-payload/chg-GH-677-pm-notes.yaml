@@ -25,3 +25,6 @@ notes:
   - text: "Retro: PM ran `workflow next GH-677` three times in a row to read state; the call at pre_code_read recorded it complete (no finding stood) and advanced the fold to delivery without a pre-code reading round, the same trap recorded for GH-672 at review. Prevent recurrence: between states, read state only with `workflow status`; never invoke `workflow next` at pre_code_read or review until the reader's round verdict is recorded. Reopened pre_code_read (commit 13a9eca64, reason VFACT-09) and delegated the readiness round."
     type: retro
     date: "2026-12-24"
+  - text: "Pre-code read round 1 (reader=pre-code-reader, round=1) on contract rev 4 (bundle sha256:1e1d567d...): PASS/READY (verdict commit b846a9213; findings commit d8968cfa3; record readiness-review/readiness-iter-1.md commit e63788573). All 10 facets PASS; no material findings; round 2 not earned. 2 useful non-material findings accepted by pm (expiry 2027-03-31): RFIND-01 contract wording on per-document related_changes pins (PROOF-09/TC-08); RFIND-02 process note on PH-02 doc-syncer scope covering tests/checks doc-conformance pin and changeset (GH-672 precedent). Findings settled; fold advancing pre_code_read -> delivery for PH-01 coder."
+    type: info
+    date: "2026-12-24"
