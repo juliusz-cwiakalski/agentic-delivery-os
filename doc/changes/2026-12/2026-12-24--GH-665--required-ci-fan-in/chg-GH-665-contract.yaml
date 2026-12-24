@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-665"
-revision: 9
+revision: 10
 generatedBy: "contract revise@0.1.0"
 title: "Remove duplicate CI execution through one required fail-closed fan-in"
 kind: "infra"
@@ -326,12 +326,12 @@ work:
             - {path: "tests/checks/ci-checks.test.ts", access: "read"}
           verify: [{cite: "cmd-docs"}, {gate: "doc-distribution-guard"}, {cite: "cmd-ci-checks"}]
         - id: "PH-04-S02"
-          action: "Update tests/checks/doc-conformance.test.ts GH-467/GH-639/job-count/phrase/front-matter pins and add GH-665 assertions for docs, workflow pin set, suite-map mirror, separate timing-field reporting, no branch-protection/advisory/new-checker/second-cache changes and changeset/rollback."
+          action: "Refresh the doc-conformance GH-467/GH-639/job-count/phrase/front-matter pins for the delivered branch outcome and add GH-665 assertions for docs, workflow pin set, suite-map mirror, separate timing-field reporting, no branch-protection/advisory/new-checker/second-cache changes and changeset/rollback."
           paths:
             - "tests/checks/doc-conformance.test.ts"
           verify: [{cite: "cmd-docs"}, {cite: "cmd-ci-checks"}]
         - id: "PH-04-S03"
-          action: "Add .changeset/gh-665-required-ci-fan-in-minor.md as the five-package minor changeset (core, adapters, cli, mcp, opencode; testkit absent) with the rollback body (irreversible surface confirmed active by owner commit fda81101e; rollback reverts the change commits restoring workflow, pins, suite map, docs and changeset with no schema/state/data migration; owner sign-off retained as an owner gate at blockers sync/DoD), verify via cmd-diff (merge-base range origin/main-tools...HEAD) and gates that the diff stays inside declared paths with local pnpm check and unique checks unchanged, and run doc-conformance, doc-distribution-guard and ts-aggregate."
+          action: "Create the five-package minor changeset with rollback body in .changeset/gh-665-required-ci-fan-in-minor.md (core, adapters, cli, mcp, opencode; testkit absent; irreversible surface confirmed active by owner commit fda81101e; rollback reverts the change commits restoring workflow, pins, suite map, docs and changeset with no schema/state/data migration; owner sign-off retained as an owner gate at blockers sync/DoD), verify via cmd-diff (merge-base range origin/main-tools...HEAD) and gates that the diff stays inside declared paths with local pnpm check and unique checks unchanged, and run doc-conformance, doc-distribution-guard and ts-aggregate."
           paths:
             - {path: ".changeset/gh-665-required-ci-fan-in-minor.md", edit: "add"}
             - "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/ci-fan-in-evidence.md"
