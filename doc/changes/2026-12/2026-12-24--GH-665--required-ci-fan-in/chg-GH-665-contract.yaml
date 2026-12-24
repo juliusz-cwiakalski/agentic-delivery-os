@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-665"
-revision: 6
-generatedBy: "contract revise@0.1.0"
+revision: 7
+generatedBy: "contract set@0.1.0"
 title: "Remove duplicate CI execution through one required fail-closed fan-in"
 kind: "infra"
 changeType: "ci"
@@ -117,7 +117,7 @@ work:
   phases:
     - id: "PH-01"
       title: "Map every CI operation to one execution"
-      goal: "Record the 26-job/19-TS baseline and the exact 21-step local pnpm check chain, then commit a coverage matrix in ci-topology mapping all 21 local aggregate steps and every unique operation in all 26 baseline CI jobs (including operations not separately named as jobs) to exactly one authoritative execution; planted missing-step, duplicate-mapping and unmapped-operation fixtures fail naming the operation."
+      goal: "Record the 26-job/19-TS baseline and the exact 21-step local pnpm check chain, then commit CI_OPERATION_COVERAGE and BRANCH_A_REPLACEMENTS in scripts/checks/ci-topology.ts: the matrix entry shape {operation, source, authoritativeOwner: {jobId, step, command}, duplicateOccurrences: [{jobId, step, command, disposition: removed-in-branch-a|retained-baseline-duplicate}]} covers all 21 local aggregate steps and every unique operation in all 26 baseline CI jobs (including operations not separately named as jobs) with exactly one authoritative owner and declared baseline/shadow/branch-b duplicates; BRANCH_A_REPLACEMENTS enumerates the exact additions-only replacements {jobId, removedOperationOrLine, survivingAuthoritativeOwner} matching API-2 (ts-aggregate removes the pnpm check line, ts-invariants removes workspace-entrypoints.ts and secret-read-boundary.ts lines, ts-test removes the store-conformance bun test line); planted missing-step, duplicate-mapping, unmapped-operation, undeclared-occurrence and unauthorized-removal fixtures fail naming the operation."
       criteria: ["AC-01"]
       paths:
         - "scripts/checks/ci-topology.ts"
@@ -127,19 +127,19 @@ work:
         - {path: "package.json", access: "read"}
       steps:
         - id: "PH-01-S01"
-          action: "Inventory the baseline 26-job workflow (19 ts-* including ts-wall-clock-budgets, 7 bash) and the 21-step package.json check chain, and declare the operation-to-authoritative-execution coverage matrix and validation in scripts/checks/ci-topology.ts without changing workflow behavior."
+          action: "Inventory the baseline 26-job workflow (19 ts-* including ts-wall-clock-budgets, 7 bash) and the 21-step package.json check chain, and declare CI_OPERATION_COVERAGE with entry shape {operation, source, authoritativeOwner: {jobId, step, command}, duplicateOccurrences: [{jobId, step, command, disposition: removed-in-branch-a|retained-baseline-duplicate}]} and the exact BRANCH_A_REPLACEMENTS entries {jobId, removedOperationOrLine, survivingAuthoritativeOwner} (ts-aggregate pnpm check line, ts-invariants workspace-entrypoints/secret-read-boundary lines, ts-test store-conformance bun test line, with surviving owners per API-2) plus validation in scripts/checks/ci-topology.ts without changing workflow behavior."
           paths:
             - "scripts/checks/ci-topology.ts"
             - {path: ".github/workflows/ci.yml", access: "read"}
             - {path: "package.json", access: "read"}
           verify: [{cite: "cmd-ci-checks"}, {cite: "cmd-typecheck"}]
         - id: "PH-01-S02"
-          action: "Add the GH-665 coverage-matrix cases to tests/checks/ci-checks.test.ts: assert all 21 local steps and every unique baseline CI operation map to exactly one owner, and add planted missing-step, duplicate-mapping and unmapped-operation fixtures that each fail naming the offending operation."
+          action: "Add the GH-665 coverage-matrix cases to tests/checks/ci-checks.test.ts: assert all 21 local steps and every unique baseline CI operation have exactly one authoritative owner and that baseline duplicate occurrences are declared retained-baseline-duplicate (as in shadow and branch-b posture), and add planted missing-step, duplicate-mapping, unmapped-operation, undeclared-occurrence, unauthorized-removal and branch-b/shadow duplicate-declaration fixtures that each fail naming the offending operation."
           paths:
             - "tests/checks/ci-checks.test.ts"
           verify: [{cite: "cmd-ci-checks"}]
         - id: "PH-01-S03"
-          action: "Run the filtered CI checks, topology check and typecheck and confirm the matrix enumerates every baseline operation and local step before any workflow change."
+          action: "Run the filtered CI checks, topology check and typecheck and confirm CI_OPERATION_COVERAGE matches live ci.yml commands and package.json check, BRANCH_A_REPLACEMENTS names the exact planned removals, and every baseline operation and local step is enumerated before any workflow change."
           paths:
             - "scripts/checks/ci-topology.ts"
             - "tests/checks/ci-checks.test.ts"
@@ -151,7 +151,7 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Add fail-closed fan-in job and negative fixtures"
-      goal: "Add the non-advisory ts-fan-in job (display TS required CI fan-in) in shadow mode with needs on every mapped execution job, an explicit completion condition that runs when dependencies fail, and a needs-result evaluator failing naming member and evaluated SHA; extend ci-bindingness only for that fail-closed form; update the scoped additions-only exception, topology pins and all pin tests for the 27-job/20-TS set with negative workflow and merge-evaluator fixtures, while ts-aggregate still runs pnpm check as authority."
+      goal: "Add the non-advisory ts-fan-in job (display TS required CI fan-in) in shadow mode with needs on every mapped execution job, an explicit completion condition that runs when dependencies fail, and a needs-result evaluator failing naming member and evaluated SHA; extend ci-bindingness only for that fail-closed form; update the scoped additions-only exception, topology pins and all pin tests for the 27-job/20-TS set with negative workflow and merge-evaluator fixtures, while ts-aggregate still runs pnpm check as authority; in branch (b) the ts-fan-in job, ci-bindingness allowance and 27-job pins are reverted with the fan-in negative workflow fixtures kept test-only and refused by bindingness."
       criteria: ["AC-02"]
       paths:
         - ".github/workflows/ci.yml"
@@ -179,18 +179,18 @@ work:
         - {path: "tests/checks/merge-suite-discovery.test.ts", access: "read"}
       steps:
         - id: "PH-02-S01"
-          action: "Add the ts-fan-in job (display TS required CI fan-in) in shadow mode to .github/workflows/ci.yml with needs on every mapped execution job, an explicit completion condition that runs when a dependency fails, a fail-closed needs-result evaluator step naming each failing/cancelled/skipped/missing member and evaluated SHA, permissions contents: read and SHA-pinned actions, with no advisory or skip construct and ts-aggregate still running pnpm check."
+          action: "Add the ts-fan-in job (display TS required CI fan-in) in shadow mode to .github/workflows/ci.yml with needs on every mapped execution job, an explicit completion condition that runs when a dependency fails, a fail-closed needs-result evaluator step naming each failing/cancelled/skipped/missing member and evaluated SHA, permissions contents: read and SHA-pinned actions, with no advisory or skip construct and ts-aggregate still running pnpm check; in branch (b) this job is reverted and absent."
           paths:
             - ".github/workflows/ci.yml"
           verify: [{cite: "cmd-ci-wiring"}, {cite: "cmd-ci-checks"}]
         - id: "PH-02-S02"
-          action: "Scope scripts/checks/ci-bindingness.ts to admit only the declared fail-closed fan-in completion condition paired with its needs evaluator and keep rejecting continue-on-error, || true, set +e, exit 0 and any other if: always() on ts-* jobs, with negative controls."
+          action: "Scope scripts/checks/ci-bindingness.ts in branch (a) to admit only the declared fail-closed fan-in completion condition paired with its needs evaluator; in branch (b) revert that allowance (not dormant) so every if: always() on ts-* jobs is refused, keeping continue-on-error, || true, set +e and exit 0 refused with negative controls."
           paths:
             - "scripts/checks/ci-bindingness.ts"
             - "tests/checks/ci-checks.test.ts"
           verify: [{cite: "cmd-ci-checks"}]
         - id: "PH-02-S03"
-          action: "Update TS_JOBS/BASH_JOBS, validate() and the scoped specific-replacement additions-only exception in scripts/checks/ci-topology.ts and workflow-topology.json pins for the shadow 27-job/20-TS set, updating ci-checks, ci-wiring, license, privacy, id-prefix, namespace, changeset-precheck and structure job-count tests branch-aware while preserving every baseline job id and display name."
+          action: "Update TS_JOBS/BASH_JOBS, validate() and the additions-only exception in scripts/checks/ci-topology.ts to admit only the exact committed BRANCH_A_REPLACEMENTS entries (ts-aggregate pnpm check line, ts-invariants workspace-entrypoints/secret-read-boundary lines, ts-test store-conformance bun test line) and workflow-topology.json pins for the shadow 27-job/20-TS set, updating ci-checks, ci-wiring, license, privacy, id-prefix, namespace, changeset-precheck and structure job-count tests branch-aware while preserving every baseline job id and display name and accepting the absent ts-fan-in job and baseline 26-job pins in branch (b)."
           paths:
             - "scripts/checks/ci-topology.ts"
             - "tests/fixtures/pins/workflow-topology.json"
@@ -205,7 +205,7 @@ work:
             - "tests/structure/store-conformance-ci.test.ts"
           verify: [{cite: "cmd-ci-checks"}, {cite: "cmd-ci-pins"}, {cite: "cmd-privacy-wiring"}, {cite: "cmd-structure-pins"}, {cite: "cmd-changeset-wiring"}]
         - id: "PH-02-S04"
-          action: "Add negative workflow and merge-evaluator fixtures in tests/checks/ci-checks.test.ts and tests/behaviour/verify-gates-ci.test.ts proving the fan-in fails naming member and SHA on a failed unique command and on absent/skipped/cancelled dependencies, landing rejects absent/skipped/cancelled/failed/untrusted/stale evidence, and topology exception controls reject any other removal."
+          action: "Add negative workflow and merge-evaluator fixtures in tests/checks/ci-checks.test.ts and tests/behaviour/verify-gates-ci.test.ts proving the fan-in fails naming member and SHA on a failed unique command and on absent/skipped/cancelled dependencies, landing rejects absent/skipped/cancelled/failed/untrusted/stale evidence, and topology exception controls reject any removal not in BRANCH_A_REPLACEMENTS; in branch (b) the fan-in negative workflow fixtures remain test-only and ci-bindingness refuses the fan-in form while merge-evaluator rejection runs over the baseline expected set."
           paths:
             - "tests/checks/ci-checks.test.ts"
             - "tests/behaviour/verify-gates-ci.test.ts"
@@ -238,7 +238,7 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Prove shadow parity and switch CI authority"
-      goal: "Produce real public Actions runs at the evaluated SHA on feat/GH-665/required-ci-fan-in comparing shadow fan-in with authoritative TS aggregate check, record linked run IDs/SHAs, coverage comparison, separate runner-minutes and elapsed critical path including queue time, and choose branch (a) switch only on demonstrated equivalent coverage or branch (b) keep old authority with gap/reason; apply the branch decision to workflow, topology exception, pins and suite-map mirror, then capture post-change run evidence or revert to branch (b)."
+      goal: "Produce real public Actions runs at the evaluated SHA on feat/GH-665/required-ci-fan-in comparing shadow fan-in with authoritative TS aggregate check, record linked run IDs/URLs/SHAs, coverage comparison, separate runner-minutes and elapsed critical path including queue time, and choose branch (a) switch only on demonstrated equivalent coverage or branch (b) keep old authority with gap/reason; read the evidence record with the required runnable tests/checks/ci-checks.test.ts TC-09 and TC-10 cases, apply the branch decision to workflow, BRANCH_A_REPLACEMENTS exception, pins, bindingness allowance (reverted in branch b) and suite-map mirror, then capture post-change run evidence or revert to branch (b)."
       criteria: ["AC-03", "AC-04"]
       paths:
         - {path: "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/ci-fan-in-evidence.md", edit: "add"}
@@ -263,19 +263,22 @@ work:
         - "tests/structure/provider-policy-adoption-reference.test.ts"
         - "tests/behaviour/verify-gates-ci.test.ts"
         - "tests/checks/doc-conformance.test.ts"
+        - "scripts/checks/ci-bindingness.ts"
       steps:
         - id: "PH-03-S01"
-          action: "Create the change-folder ci-fan-in-evidence.md and trigger same-revision real CI runs by having @pm run `jaiship push GH-665` and @pr-manager open an early draft PR targeting main-tools; @coder/@committer commit evidence through the commit primitive and never push."
+          action: "Create the change-folder ci-fan-in-evidence.md and trigger same-revision real CI runs by having @pm run `jaiship push GH-665` and @pr-manager open an early draft PR targeting main-tools; add the required runnable tests/checks/ci-checks.test.ts cases TC-09 (evidence record names the evaluated SHA, linked push and pull_request run IDs/URLs/SHAs, per-operation shadow-versus-authoritative coverage and verdict comparison, and branch-b observed runs/gap/reason, failing when required fields are missing) and TC-10 (separate runner-minutes sum of job durations with queue versus run where available and elapsed critical path from workflow start to finish including queue time for paired baseline/post-change runs, failing when required fields are missing); @coder/@committer commit evidence and tests through the commit primitive and never push."
           paths:
             - {path: "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/ci-fan-in-evidence.md", edit: "add"}
+            - "tests/checks/ci-checks.test.ts"
           verify: [{cite: "cmd-ci-checks"}]
         - id: "PH-03-S02"
-          action: "Record the evaluated SHA, linked push and pull-request run IDs/SHAs, per-operation shadow-versus-authoritative coverage and verdict comparison, and paired timings separating runner-minutes from elapsed critical path including queue time; set branch (a) only when equivalent coverage is demonstrated, otherwise branch (b) retaining old authority with observed runs, gap and reason."
+          action: "Record the evaluated SHA, linked push and pull-request run IDs/URLs/SHAs, per-operation shadow-versus-authoritative coverage and verdict comparison, and paired timings separating runner-minutes (sum of job durations, queue versus run where available) from elapsed critical path (workflow start to finish including queue time); run the required runnable tests/checks/ci-checks.test.ts cases TC-09 and TC-10 so they read ci-fan-in-evidence.md and fail if any required field is missing; set branch (a) only when equivalent coverage is demonstrated, otherwise branch (b) retaining old authority with observed runs, gap and reason."
           paths:
             - "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/ci-fan-in-evidence.md"
+            - "tests/checks/ci-checks.test.ts"
           verify: [{cite: "cmd-ci-checks"}]
         - id: "PH-03-S03"
-          action: "Apply branch (a): make ts-fan-in authoritative, remove only the declared duplicate executions with the scoped specific-replacement topology exception, and update the .jaiship/config.yaml suite-map mirror job to TS required CI fan-in keeping schema and local suites; in branch (b) keep ts-aggregate running pnpm check, suite-map mirror on TS aggregate check and baseline 26-job pins, and update branch-aware pin, topology, bindingness, structure and suite-map reference tests."
+          action: "Apply branch (a): make ts-fan-in authoritative, remove only the exact committed BRANCH_A_REPLACEMENTS entries (ts-aggregate pnpm check line with surviving owners and unique-check step per API-2, ts-invariants workspace-entrypoints.ts and secret-read-boundary.ts lines, ts-test store-conformance bun test line) with the scoped topology exception, and update the .jaiship/config.yaml suite-map mirror job to TS required CI fan-in keeping schema and local suites; in branch (b) keep ts-aggregate running pnpm check, suite-map mirror on TS aggregate check and baseline 26-job pins, revert the ts-fan-in job, pin and ci-bindingness allowance (not dormant) with fan-in negative fixtures kept test-only and refused by bindingness, and update branch-aware pin, topology, bindingness, structure and suite-map reference tests that accept the absent fan-in job in branch (b)."
           paths:
             - ".github/workflows/ci.yml"
             - "scripts/checks/ci-topology.ts"
@@ -297,6 +300,7 @@ work:
             - "tests/structure/verify-gates-suite-map-reference.test.ts"
             - "tests/structure/provider-policy-adoption-reference.test.ts"
             - "tests/behaviour/verify-gates-ci.test.ts"
+            - "scripts/checks/ci-bindingness.ts"
           verify: [{cite: "cmd-ci-checks"}, {cite: "cmd-ci-pins"}, {cite: "cmd-privacy-wiring"}, {cite: "cmd-structure-pins"}, {cite: "cmd-gate-wiring"}, {cite: "cmd-changeset-wiring"}, {cite: "cmd-verify-gates"}]
         - id: "PH-03-S04"
           action: "Commit the switched head through the commit primitive, have @pm push it and @pr-manager update the draft PR, record the post-change run IDs/SHAs and confirmed absence of duplicate mapped executions with paired runner-minutes and elapsed critical-path timings, and revert to branch (b) old authority with gap recorded if equivalence or duplicate removal fails."
@@ -313,7 +317,7 @@ work:
         nextInputs: []
     - id: "PH-04"
       title: "Reconcile CI specs pins and release boundary"
-      goal: "Reconcile the eight current-truth docs, doc-conformance phrase/job-count/front-matter pins and workflow/topology/parity pin tests to the delivered branch outcome, separate timing metrics and no-branch-protection/advisory/new-checker/second-cache posture; add the five-package minor changeset with rollback (irreversible surface confirmed active by owner commit fda81101e, owner sign-off retained as an owner gate at blockers sync/DoD); confirm the final diff stays inside declared scope with local pnpm check and unique checks preserved."
+      goal: "Reconcile the eight current-truth docs, doc-conformance phrase/job-count/front-matter pins, workflow/topology/parity pin tests and required tests/checks/ci-checks.test.ts TC-09/TC-10 evidence-record cases to the delivered branch outcome, separate timing metrics and no-branch-protection/advisory/new-checker/second-cache posture; add the five-package minor changeset with rollback (irreversible surface confirmed active by owner commit fda81101e, owner sign-off retained as an owner gate at blockers sync/DoD); confirm the final diff stays inside declared scope with local pnpm check and unique checks preserved."
       criteria: ["AC-04", "AC-05"]
       paths:
         - "doc/spec/features/feature-monorepo-scaffold-toolchain.md"
@@ -330,9 +334,10 @@ work:
         - {path: ".jaiship/config.yaml", access: "read"}
         - {path: ".github/workflows/ci.yml", access: "read"}
         - {path: "tests/fixtures/pins/workflow-topology.json", access: "read"}
+        - {path: "tests/checks/ci-checks.test.ts", access: "read"}
       steps:
         - id: "PH-04-S01"
-          action: "Reconcile the eight current-truth docs to state the delivered branch outcome (27 jobs/20 TS with ts-fan-in in branch a or baseline 26/19 retained in branch b), the operation coverage matrix, separate runner-minutes versus elapsed critical-path timing including queue time, no branch-protection edit/advisory job/new checker/second gate cache, preserved local 21-step pnpm check and rollback, updating front matter and related_changes."
+          action: "Reconcile the eight current-truth docs to state the delivered branch outcome (27 jobs/20 TS with ts-fan-in in branch a or baseline 26/19 retained in branch b with reverted bindingness allowance and test-only fan-in fixtures), the operation coverage matrix and BRANCH_A_REPLACEMENTS, separate runner-minutes versus elapsed critical-path timing including queue time, no branch-protection edit/advisory job/new checker/second gate cache, preserved local 21-step pnpm check and rollback, updating front matter and related_changes; run the required runnable tests/checks/ci-checks.test.ts TC-09 and TC-10 evidence-record cases against ci-fan-in-evidence.md so docs and recorded evidence agree."
           paths:
             - "doc/spec/features/feature-monorepo-scaffold-toolchain.md"
             - "doc/spec/features/feature-verify-gates.md"
@@ -342,14 +347,15 @@ work:
             - "doc/guides/change-lifecycle.md"
             - ".ai/rules/testing-strategy.md"
             - "doc/planning/oss-tooling/cli-command-registry.md"
-          verify: [{cite: "cmd-docs"}, {gate: "doc-distribution-guard"}]
+            - {path: "tests/checks/ci-checks.test.ts", access: "read"}
+          verify: [{cite: "cmd-docs"}, {gate: "doc-distribution-guard"}, {cite: "cmd-ci-checks"}]
         - id: "PH-04-S02"
           action: "Update tests/checks/doc-conformance.test.ts GH-467/GH-639/job-count/phrase/front-matter pins and add GH-665 assertions for docs, workflow pin set, suite-map mirror, separate timing-field reporting, no branch-protection/advisory/new-checker/second-cache changes and changeset/rollback."
           paths:
             - "tests/checks/doc-conformance.test.ts"
           verify: [{cite: "cmd-docs"}, {cite: "cmd-ci-checks"}]
         - id: "PH-04-S03"
-          action: "Add .changeset/gh-665-required-ci-fan-in-minor.md as the five-package minor changeset (core, adapters, cli, mcp, opencode; testkit absent) with the rollback body (irreversible surface confirmed active by owner commit fda81101e; rollback reverts the change commits restoring workflow, pins, suite map, docs and changeset with no schema/state/data migration; owner sign-off retained as an owner gate at blockers sync/DoD), verify via diff and gates that the diff stays inside declared paths with local pnpm check and unique checks unchanged, and run doc-conformance, doc-distribution-guard and ts-aggregate."
+          action: "Add .changeset/gh-665-required-ci-fan-in-minor.md as the five-package minor changeset (core, adapters, cli, mcp, opencode; testkit absent) with the rollback body (irreversible surface confirmed active by owner commit fda81101e; rollback reverts the change commits restoring workflow, pins, suite map, docs and changeset with no schema/state/data migration; owner sign-off retained as an owner gate at blockers sync/DoD), verify via cmd-diff (merge-base range origin/main-tools...HEAD) and gates that the diff stays inside declared paths with local pnpm check and unique checks unchanged, and run doc-conformance, doc-distribution-guard and ts-aggregate."
           paths:
             - {path: ".changeset/gh-665-required-ci-fan-in-minor.md", edit: "add"}
             - "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/ci-fan-in-evidence.md"
@@ -372,7 +378,7 @@ work:
     - {name: "cmd-verify-gates", spec: {argv: ["bun", "test", "tests/behaviour/verify-gates-ci.test.ts", "tests/behaviour/verify-gates-corpus.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-docs", spec: {argv: ["bun", "test", "--timeout", "120000", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-diff", spec: {argv: ["git", "diff", "--name-only"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-diff", spec: {argv: ["git", "diff", "--name-only", "origin/main-tools...HEAD"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
   active: ["environment-bound", "protected-path", "irreversible"]
   removed: []
