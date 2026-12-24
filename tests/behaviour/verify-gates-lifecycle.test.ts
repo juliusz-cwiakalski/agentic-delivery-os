@@ -3302,7 +3302,7 @@ describe("GH-657 recorder admission precondition and revalidation guards", () =>
     };
     const taggedFailure = (tag: string): Error => {
       const error = new Error(
-        `${tag} fact read failed at /home/gh657-lifecycle-secret/${tag} with hidden-secret-value`,
+        `${tag} fact read failed at /home/synthetic-gh657-lifecycle-secret/${tag} with hidden-secret-value`,
       ) as Error & Record<string, unknown>;
       Object.assign(error, {
         factKind: tag,
@@ -3328,7 +3328,7 @@ describe("GH-657 recorder admission precondition and revalidation guards", () =>
         label: "untagged",
         makeError: () =>
           new Error(
-            "admission facts could not be read at /home/gh657-lifecycle-secret/raw with hidden-secret-value",
+            "admission facts could not be read at /home/synthetic-gh657-lifecycle-secret/raw with hidden-secret-value",
           ),
         expectedKind: "evidence",
       },
@@ -3351,7 +3351,7 @@ describe("GH-657 recorder admission precondition and revalidation guards", () =>
         expect(error.code).toBe("verify.gates.unavailable");
         expect(String(error.summary)).toContain("unavailable");
         expect(String(error.summary)).toContain("verify gates GH-657 --quality-gates");
-        expect(String(error.summary)).not.toContain("/home/gh657-lifecycle-secret");
+        expect(String(error.summary)).not.toContain("/home/synthetic-gh657-lifecycle-secret");
         expect(String(error.summary)).not.toContain("hidden-secret-value");
         const admission = gh657AdmissionOf(result);
         expect(admission.code).toBe("verify.gates.unavailable");
@@ -3365,7 +3365,7 @@ describe("GH-657 recorder admission precondition and revalidation guards", () =>
         expect(String(findings[0]?.detail)).toContain("unavailable");
         for (const text of stringsOf(admission)) {
           expect([...text].length).toBeLessThanOrEqual(120);
-          expect(text).not.toContain("/home/gh657-lifecycle-secret");
+          expect(text).not.toContain("/home/synthetic-gh657-lifecycle-secret");
           expect(text).not.toContain("hidden-secret-value");
           expect(text).not.toContain("could not be read");
         }

@@ -1200,9 +1200,9 @@ describe("GH-657 admission refusal JSON and human output", () => {
   }, 30_000);
 
   test("a throwing raw-error admission read scrubs host roots, registered secrets and raw error paths from JSON and human output", async () => {
-    const hostRoot = "/home/gh657-output-host";
+    const hostRoot = "/home/synthetic-gh657-output-host";
     const checkoutRoot = `${hostRoot}/checkout`;
-    const homeDirectory = "/home/gh657-output-home";
+    const homeDirectory = "/home/synthetic-gh657-output-home";
     const canary = "GH657-OUTPUT-SECRET-CANARY-5b7d";
     const rawMessage = `vault read failed at ${checkoutRoot}/doc/changes/events.jsonl under ${homeDirectory} with ${canary}`;
     const redact = (text: string): string => {
@@ -1274,9 +1274,9 @@ describe("GH-657 admission refusal JSON and human output", () => {
   }, 30_000);
 
   test("a throwing post-run execution-evidence read scrubs host roots, registered secrets and raw error paths from the refusal summary", async () => {
-    const hostRoot = "/home/gh657-postrun-host";
+    const hostRoot = "/home/synthetic-gh657-postrun-host";
     const checkoutRoot = `${hostRoot}/checkout`;
-    const homeDirectory = "/home/gh657-postrun-home";
+    const homeDirectory = "/home/synthetic-gh657-postrun-home";
     const canary = "GH657-POSTRUN-OUTPUT-CANARY-2f8c";
     const rawMessage = `vault read failed at ${checkoutRoot}/doc/changes/events.jsonl under ${homeDirectory} with ${canary}`;
     const hasAbsoluteHostPath = (text: string): boolean =>

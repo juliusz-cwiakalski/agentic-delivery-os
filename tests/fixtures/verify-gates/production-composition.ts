@@ -418,16 +418,22 @@ const buildCheckout = (
         : `${JSON.stringify(options.packageJson, null, 2)}\n`;
     writeFileSync(join(root, "package.json"), text, "utf8");
   }
-  const jaishipDirectory = join(root, ".jaiship");
-  mkdirSync(jaishipDirectory, { recursive: true });
-  writeFileSync(join(jaishipDirectory, "config.yaml"), VG_PROD_CONFIG_YAML, "utf8");
-  const registerDirectory = join(root, "doc/planning/concepts");
-  mkdirSync(registerDirectory, { recursive: true });
-  writeFileSync(
-    join(registerDirectory, "id-prefix-register.yaml"),
-    readFileSync(join(process.cwd(), "doc/planning/concepts/id-prefix-register.yaml"), "utf8"),
-    "utf8",
-  );
+  // The admission fixtures (quality-gates tests and explicit contract cases)
+  // carry a local config, prefix register and canonical contract; plain
+  // verify/merge fixtures keep their delivered checkout shape.
+  const admissionFixture = options.packageJson !== undefined || options.contractYaml !== undefined;
+  if (admissionFixture) {
+    const jaishipDirectory = join(root, ".jaiship");
+    mkdirSync(jaishipDirectory, { recursive: true });
+    writeFileSync(join(jaishipDirectory, "config.yaml"), VG_PROD_CONFIG_YAML, "utf8");
+    const registerDirectory = join(root, "doc/planning/concepts");
+    mkdirSync(registerDirectory, { recursive: true });
+    writeFileSync(
+      join(registerDirectory, "id-prefix-register.yaml"),
+      readFileSync(join(process.cwd(), "doc/planning/concepts/id-prefix-register.yaml"), "utf8"),
+      "utf8",
+    );
+  }
   git(root, ["add", "-A"]);
   git(root, ["commit", "-m", "chore: seed the CI workflow"]);
   git(root, ["checkout", "-B", VG_PROD_BRANCH, VG_PROD_BASE]);
@@ -442,11 +448,13 @@ const buildCheckout = (
   );
   mkdirSync(recordDirectory, { recursive: true });
   writeFileSync(join(recordDirectory, `chg-${VG_PROD_REF}-pm-notes.yaml`), pmNotesForRef(), "utf8");
-  writeFileSync(
-    join(recordDirectory, `chg-${VG_PROD_REF}-contract.yaml`),
-    options.contractYaml ?? VG_PROD_DEFAULT_CONTRACT_YAML,
-    "utf8",
-  );
+  if (admissionFixture) {
+    writeFileSync(
+      join(recordDirectory, `chg-${VG_PROD_REF}-contract.yaml`),
+      options.contractYaml ?? VG_PROD_DEFAULT_CONTRACT_YAML,
+      "utf8",
+    );
+  }
   git(root, ["add", "doc/changes"]);
   git(root, [
     "commit",

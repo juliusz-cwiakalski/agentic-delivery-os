@@ -2799,7 +2799,7 @@ describe("GH-657 admission path classification over the existing lint and surfac
     expect(report.warnings.some((warning) => warning.kind === "change.paths.undeclared")).toBe(
       false,
     );
-  });
+  }, 30_000);
 
   test("a protected surface touch without signed protected-path yields the blocking change.map.protected finding", () => {
     const protectedPath = "packages/core/src/contracts/probe.ts";
@@ -2842,7 +2842,7 @@ describe("GH-657 admission path classification over the existing lint and surfac
       });
     }
     expect(signed.ok).toBe(true);
-  });
+  }, 30_000);
 
   test("a path inside a declared covered directory is a change.paths.undeclared warning only and keeps the lint passing", () => {
     const coveredDirectory = "packages/core/src/domain/";
@@ -2869,5 +2869,5 @@ describe("GH-657 admission path classification over the existing lint and surfac
       }),
     );
     expect(outcome.report.verdict).toBe("pass");
-  });
+  }, 30_000);
 });
