@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-677"
 revision: 1
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Send the flat GitHub archive tag create payload and verify a live archive retry"
 kind: "fix"
 changeType: "fix"
@@ -211,7 +211,7 @@ work:
     - {path: "tests/behaviour/providers/github-workflow-map.test.ts", reason: "Existing suite references pre-existing packages/adapters/src/github/client.ts identifier GithubTransitionWorkItemInput that GH-677 leaves unchanged while it corrects the archiveTag flat tag-create payload and fixture assertions; this change does not modify this file."}
     - {path: "tests/structure/provider-surface.test.ts", reason: "Existing suite references pre-existing packages/adapters/src/github/client.ts identifier GithubClientOptions that GH-677 leaves unchanged while it corrects the archiveTag flat tag-create payload and fixture assertions; this change does not modify this file."}
 flags:
-  active: []
+  active: ["contract", "first-of-a-kind", "thin-coverage"]
   removed: []
   risks: []
 notes:
