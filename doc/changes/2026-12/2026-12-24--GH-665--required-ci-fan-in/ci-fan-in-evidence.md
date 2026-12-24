@@ -1,38 +1,109 @@
 # GH-665 required CI fan-in evidence
 
-Branch decision: (pending — PH-03-S02 records (a) or (b) after same-revision public Actions runs)
-Evaluated SHA: pending
+Branch decision: (b)
+Evaluated SHA: a5a6f3dd8d2a3a0f7c2af4762aa99075a5dc35aa
 Evaluated branch: feat/GH-665/required-ci-fan-in
 
-Push run: pending
-Pull_request run: pending
+Push run: ID 51647807170 — URL https://github.com/juliusz-cwiakalski/agentic-delivery-os/actions/runs/51647807170 — head SHA a5a6f3dd8d2a3a0f7c2af4762aa99075a5dc35aa
+Pull_request run: ID 51652380804 — URL https://github.com/juliusz-cwiakalski/agentic-delivery-os/actions/runs/51652380804 — head SHA a5a6f3dd8d2a3a0f7c2af4762aa99075a5dc35aa
+
+Both public Actions runs executed the shadow revision (26 baseline jobs plus the shadow `ts-fan-in` job, 27 jobs total) on the same evaluated SHA `a5a6f3dd8d2a3a0f7c2af4762aa99075a5dc35aa`. The runs are red on the missing-changeset precondition, not on a shadow fan-in defect: 24 of 26 mapped execution jobs succeeded, `TS tests` and `TS aggregate check` failed with `missing changeset: 11 release-affecting path(s) changed and no changeset was added` (the release changeset is scheduled for PH-04-S03), and the shadow `TS required CI fan-in` job rejected the SHA after all needs completed, reporting `ts-fan-in: evaluated SHA a5a6f3dd8d2a3a0f7c2af4762aa99075a5dc35aa rejected; failing members: ts-aggregate(failure), ts-test(failure)`.
 
 ## Per-operation comparison
 
 | Operation | Shadow fan-in result | Shadow fan-in verdict | TS aggregate check result | TS aggregate check verdict |
 | --- | --- | --- | --- | --- |
-| pending | pending | pending | pending | pending |
+| lint | succeeded | pass | succeeded | pass |
+| format:check | succeeded | pass | succeeded | pass |
+| typecheck | succeeded | pass | succeeded | pass |
+| changeset-precheck | failure | fail | failure | fail |
+| test | failure | fail | not-reached | blocked |
+| check:boundaries | succeeded | pass | not-reached | blocked |
+| allowlist-tripwire | failure | fail | not-reached | blocked |
+| check:memory | succeeded | pass | not-reached | blocked |
+| check:forbidden-literals | succeeded | pass | not-reached | blocked |
+| new-code-naming | failure | fail | not-reached | blocked |
+| check:vocabulary-prose | failure | fail | not-reached | blocked |
+| check:namespace-tree | succeeded | pass | not-reached | blocked |
+| id-prefix-register | succeeded | pass | not-reached | blocked |
+| harness-seat-binding | succeeded | pass | not-reached | blocked |
+| prompt-conformance | failure | fail | not-reached | blocked |
+| v1-frontmatter | succeeded | pass | not-reached | blocked |
+| help-guide-coverage | failure | fail | not-reached | blocked |
+| contract-schema-examples | succeeded | pass | not-reached | blocked |
+| surface-map | failure | fail | not-reached | blocked |
+| retired-phase-callers | succeeded | pass | not-reached | blocked |
+| exports-parity | failure | fail | not-reached | blocked |
+| workspace-entrypoints | succeeded | pass | not-reached | blocked |
+| secret-read-boundary | succeeded | pass | not-reached | blocked |
+| ambient-globals | succeeded | pass | not-reached | blocked |
+| dependency-boundaries | succeeded | pass | not-reached | blocked |
+| store-conformance | failure | fail | not-reached | blocked |
+| fresh-clone-install | succeeded | pass | unique job succeeded | pass |
+| plugin-build | succeeded | pass | unique job succeeded | pass |
+| plugin-diff-check | succeeded | pass | unique job succeeded | pass |
+| doc-distribution | succeeded | pass | unique job succeeded | pass |
+| doc-distribution-modes | succeeded | pass | unique job succeeded | pass |
+| inception-doc-set | succeeded | pass | unique job succeeded | pass |
+| result-tuple | succeeded | pass | unique job succeeded | pass |
+| result-tuple-modes | succeeded | pass | unique job succeeded | pass |
+| mutation-sandbox | succeeded | pass | unique job succeeded | pass |
+| bash-suites | succeeded | pass | unique job succeeded | pass |
+| shellcheck | succeeded | pass | unique job succeeded | pass |
+| build | succeeded | pass | succeeded | pass |
+| exports-discipline | succeeded | pass | unique job succeeded | pass |
+| structure-tests | succeeded | pass | unique job succeeded | pass |
+| publint | succeeded | pass | unique job succeeded | pass |
+| attw | succeeded | pass | unique job succeeded | pass |
+| pin-equality | succeeded | pass | unique job succeeded | pass |
+| publish-guard | succeeded | pass | unique job succeeded | pass |
+| license-audit | succeeded | pass | unique job succeeded | pass |
+| vulnerability-gate | succeeded | pass | unique job succeeded | pass |
+| commitlint-authority | succeeded | pass | unique job succeeded | pass |
+| commitlint | succeeded | pass | unique job succeeded | pass |
+| retired-consumer-inventory | succeeded | pass | unique job succeeded | pass |
+| wall-clock-suites | succeeded | pass | unique job succeeded | pass |
+| pnpm-foundation | succeeded | pass | unique job succeeded | pass |
+| ignore-rules | succeeded | pass | unique job succeeded | pass |
+| manifest-privacy | succeeded | pass | unique job succeeded | pass |
+| script-surface | succeeded | pass | unique job succeeded | pass |
+| tsconfig-strictness | succeeded | pass | unique job succeeded | pass |
+| changesets-group | succeeded | pass | unique job succeeded | pass |
+| testkit-exclusion | succeeded | pass | unique job succeeded | pass |
+| ci-topology | succeeded | pass | unique job succeeded | pass |
+| ci-bindingness | succeeded | pass | unique job succeeded | pass |
+| ci-supply-chain | succeeded | pass | unique job succeeded | pass |
+| error-table-sync | succeeded | pass | unique job succeeded | pass |
+| exit-code-literals | succeeded | pass | unique job succeeded | pass |
+| boundary-ci-parity | succeeded | pass | unique job succeeded | pass |
+| privacy-literals | succeeded | pass | unique job succeeded | pass |
+| retro-render-purity | succeeded | pass | unique job succeeded | pass |
+| retro-key-containment | succeeded | pass | unique job succeeded | pass |
 
 ## Branch decision notes
 
-- Equivalence: pending
-- Linked runs recorded before switch: pending
-- Observed run outcomes: pending
-- Coverage gap: pending
-- Reason: pending
-- Post-change duplicate removals: pending
+- Equivalence: not demonstrated — the authoritative `TS aggregate check` job completed `lint`, `format:check` and `typecheck`, then aborted at `changeset-precheck` on the missing changeset; 17 local `pnpm check` steps and the `check:boundaries` expansion were not reached by the aggregate.
+- Linked runs recorded before switch: yes — both push and pull_request runs at `a5a6f3dd8d2a3a0f7c2af4762aa99075a5dc35aa` completed before any authority switch, and no switch is landed in branch (b).
+- Observed run outcomes: push run 51647807170 and pull_request run 51652380804 both failed overall; 24 of 26 mapped execution jobs succeeded; `ts-test` failed on the missing-changeset precondition before running `pnpm test`; `ts-aggregate` failed at `changeset-precheck`; shadow `ts-fan-in` failed closed naming `ts-aggregate(failure), ts-test(failure)` at the evaluated SHA.
+- Coverage gap: per-operation equivalence between the shadow fan-in and the authoritative `TS aggregate check` was not demonstrated because the aggregate aborted at the missing-changeset precondition before running the remaining 17 local check steps and `check:boundaries`, and `ts-test` aborted before executing `pnpm test`; the shadow fan-in evaluated all 26 mapped execution jobs and rejected the SHA.
+- Reason: the missing release changeset is a PH-04-S03 deliverable, so red same-revision runs cannot demonstrate equivalent coverage; per DEC-03 branch (a) is permitted only on demonstrated equivalent coverage, so branch (b) retains `TS aggregate check` authority, baseline 26-job/19-TS pins, suite-map mirror `TS aggregate check`, and the baseline ci-bindingness posture, with fan-in negative fixtures kept test-only.
+- Post-change duplicate removals: none — retained baseline posture; `BRANCH_A_REPLACEMENTS` removals are not applied in branch (b).
 
 ## Timing evidence
 
-Baseline run: pending
-Post-change run: pending
+The paired public runs below are the shadow push run 51647807170 (baseline) and the shadow pull_request run 51652380804 (post-change) at evaluated SHA `a5a6f3dd8d2a3a0f7c2af4762aa99075a5dc35aa`. Both are red on the missing-changeset precondition described above; the post-switch retained-baseline run at the branch (b) head is recorded in PH-03-S04.
+
+Baseline run: Run ID 51647807170 — URL https://github.com/juliusz-cwiakalski/agentic-delivery-os/actions/runs/51647807170 — Head SHA a5a6f3dd8d2a3a0f7c2af4762aa99075a5dc35aa
+Post-change run: Run ID 51652380804 — URL https://github.com/juliusz-cwiakalski/agentic-delivery-os/actions/runs/51652380804 — Head SHA a5a6f3dd8d2a3a0f7c2af4762aa99075a5dc35aa
 
 ### Runner-minutes
 
-- Baseline: pending
-- Post-change: pending
+- Baseline: 21.9 runner-minutes (sum of job durations across 27 jobs; queue 0.1 minutes; run 6.4 minutes)
+- Post-change: 23.7 runner-minutes (sum of job durations across 27 jobs; queue 0.1 minutes; run 7.1 minutes)
 
 ### Elapsed critical path
 
-- Baseline: pending
-- Post-change: pending
+- Baseline: 6.5 minutes (workflow start to finish including queue time; created 2026-12-24T18:54:02Z to completed 2026-12-24T19:00:30Z)
+- Post-change: 7.2 minutes (workflow start to finish including queue time; created 2026-12-24T19:24:33Z to completed 2026-12-24T19:31:47Z)
+
+Timing derivation: runner-minutes is the sum of each job's `completedAt - startedAt` durations (parallel runners counted separately), queue is workflow creation to first job start, run is first job start to last job completion, and elapsed critical path is workflow start to finish including queue time. The two metrics are intentionally distinct: runner-minutes measures total runner consumption while elapsed critical path measures wall-clock workflow duration.
