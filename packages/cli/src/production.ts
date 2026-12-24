@@ -7826,8 +7826,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // fact; a thrown fact failure carries its failing fact kind.
         readAdmission: async (changeRef): Promise<VerifyGatesAdmissionFacts> => {
           const boundedErrorText = (error: unknown): string => {
-            const raw =
-              error instanceof Error ? error.message : "a non-error value was thrown";
+            const raw = error instanceof Error ? error.message : "a non-error value was thrown";
             const redacted = diagnosticsRedact(raw);
             return redacted.length > 200 ? `${redacted.slice(0, 197)}...` : redacted;
           };
@@ -7976,7 +7975,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                   ),
                 };
               }
-              const vaultFailure = proofFacts.find((fact) => fact.evidenceReadFailure !== undefined);
+              const vaultFailure = proofFacts.find(
+                (fact) => fact.evidenceReadFailure !== undefined,
+              );
               if (vaultFailure !== undefined) {
                 return {
                   status: "unavailable",
