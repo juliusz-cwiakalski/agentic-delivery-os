@@ -1,9 +1,34 @@
+version: 1
 iteration: 1
+mode: local
+work_item_ref: GH-661
+branch: feat/GH-661/required-ci-wall-clock-budgets
 status: FAIL
-review_seat:
-  seat: reviewer
-  role: reviewer
-  provider: deepseek
-  model: deepseek-flash
-  profile: paid
-  substituted: false
+summary: "Delivered branch (a) transfer matches the contract in ci.yml, topology pins, battery-durations.ts, docs and changeset, and the merge with GH-656/GH-672 preserves both sides' content and pins. However the change leaves a real repository test suite red: the retired-surface mutation battery in tests/checks/ci-checks.test.ts fault 2 fails because its expectedRed map was not reconciled with the 26-job GH-661 assertions, and the declared TC-03/PROOF-03 dedicated-job proof case is absent from ci-checks.test.ts so the required obligation records ERROR (timeout)."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: correctness
+    location: tests/checks/ci-checks.test.ts:1488
+    message: "retired-surface mutation battery fault 2 fails on the candidate (reproduced: `bun test tests/checks/ci-checks.test.ts` -> 63 pass 1 fail, fault 2 reports unexpected red tests/gate/gate-wiring-invariants.test.ts): removing ts-retired-checks trips the new GH-661 26-job assertion in gate-wiring-invariants, and doc-conformance now reports 'the ci.yml job set is not twenty-six jobs' while fault 2 still expects 'twenty-five jobs'."
+    suggestion: "Update fault 2's expectedRed in tests/checks/ci-checks.test.ts: add tests/gate/gate-wiring-invariants.test.ts with its diagnostic and change the doc-conformance expected message to 'the ci.yml job set is not twenty-six jobs'; rerun the full ci-checks suite."
+    suppressed: false
+  - id: F-2
+    severity: high
+    confidence: high
+    category: coverage
+    location: tests/checks/ci-checks.test.ts:1234
+    message: "PROOF-03/TC-03 declares a GH-661 dedicated-job case in tests/checks/ci-checks.test.ts asserting the parsed job shape (runs-on ubuntu-latest, contents read, no continue-on-error/job if, SHA-pinned actions, direct run of both real suites), but no GH-661 case exists there; cmd-ci-checks -t 'GH-661' matches zero tests, no test asserts the new job's runs-on or direct two-suite run step, and `jaiship obligation run GH-661 --leg candidate --id PROOF-03` records ERROR (environment: timeout 120s on the ~149s full ci-checks file, twice), so the requiredForMerge obligation cannot record PASS."
+    suggestion: "Add the declared branch-aware GH-661 job-shape case to tests/checks/ci-checks.test.ts (verifying job id/name, runs-on, permissions, no if/continue-on-error, pinned actions and the direct two-suite run line) and keep the file or proof command within the obligation command-policy timeout, or revise TC-03/PROOF-03 to name the actual test files."
+    suppressed: false
+reviewed_at: 2026-12-24T14:00:00Z
+next_step: RETURN_TO_DELIVERY
