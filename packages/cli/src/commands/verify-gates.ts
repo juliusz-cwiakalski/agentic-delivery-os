@@ -564,14 +564,66 @@ const markerLine = (text: string, max: number): string => {
   return line.length <= max ? line : `${line.slice(0, max - 3)}...`;
 };
 
+type AdmissionFactKind = "head" | "paths" | "evidence";
+
+/**
+ * Derive the failing admission fact kind from a thrown readAdmission failure
+ * (GH-657 PH-04 RFIND-09): head, paths or evidence; a contract read maps to
+ * paths, and an untagged failure falls back to evidence.
+ */
+const admissionFailureFactKindOf = (error: unknown): AdmissionFactKind => {
+  if (typeof error === "object" && error !== null) {
+    const record = error as Record<string, unknown>;
+    for (const key of [
+      "factKind",
+      "admissionFact",
+      "admissionKind",
+      "failingFact",
+      "fact",
+      "kind",
+      "code",
+    ]) {
+      const raw = record[key];
+      if (typeof raw !== "string") continue;
+      const normalized = raw.trim().toLowerCase();
+      if (normalized === "head") return "head";
+      if (normalized === "paths" || normalized === "path" || normalized === "contract") {
+        return "paths";
+      }
+      if (normalized === "evidence" || normalized === "proof" || normalized === "proofs") {
+        return "evidence";
+      }
+    }
+  }
+  return "evidence";
+};
+
 /** Build the bounded refusal for a known blocking or unavailable admission fact. */
 const admissionRefusal = (
   changeRef: string,
   evaluation: Extract<VerifyGatesAdmissionEvaluation, { readonly verdict: "refuse" }>,
+  redact?: (text: string) => string,
 ): VerifyGatesFailure => {
-  const next = evaluation.findings.find((finding) => finding.remediation.length > 0)?.remediation;
+  const redactText = (text: string): string => (redact === undefined ? text : redact(text));
+  const bounded = (text: string, max: number): string => markerLine(redactText(text), max);
+  const findings: readonly VerifyGatesAdmissionFinding[] = evaluation.findings.map((finding) => ({
+    kind: finding.kind,
+    code: bounded(finding.code, QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS),
+    ...(finding.identifier === undefined
+      ? {}
+      : { identifier: bounded(finding.identifier, QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS) }),
+    ...(finding.status === undefined
+      ? {}
+      : { status: bounded(finding.status, QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS) }),
+    detail: bounded(finding.detail, QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS),
+    remediation: bounded(finding.remediation, QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS),
+  }));
+  const reason = bounded(evaluation.reason, QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS);
+  const next = findings.find((finding) => finding.remediation.length > 0)?.remediation;
   const summary = markerLine(
-    `admission refused (${evaluation.code}): ${evaluation.reason}${next === undefined ? "" : `; next: ${next}`}`,
+    redactText(
+      `admission refused (${evaluation.code}): ${reason}${next === undefined ? "" : `; next: ${next}`}`,
+    ),
     512,
   );
   return {
@@ -585,8 +637,8 @@ const admissionRefusal = (
           changeRef,
           admission: {
             code: evaluation.code,
-            reason: evaluation.reason,
-            findings: evaluation.findings,
+            reason,
+            findings,
             omittedFindings: evaluation.omittedFindings,
           },
         },
@@ -595,29 +647,51 @@ const admissionRefusal = (
   };
 };
 
-/** Build the bounded refusal when the admission facts read itself throws. */
-const admissionReadFailureRefusal = (changeRef: string, detail: string): VerifyGatesFailure => {
-  const safeDetail = detail.replace(/\bmissing\b/giu, "unavailable");
-  const boundedDetail = markerLine(`admission facts read is unavailable: ${safeDetail}`, 120);
-  const boundedReason = markerLine(`admission refused: ${boundedDetail}`, 120);
+/**
+ * Build the bounded refusal when the admission facts read itself throws.
+ * Raw thrown text is included only after the runtime diagnostics redactor
+ * scrubs it; without a redactor the finding carries a bounded fact-kind phrase
+ * and never the raw thrown text.
+ */
+const admissionReadFailureRefusal = (
+  changeRef: string,
+  error: unknown,
+  redact?: (text: string) => string,
+): VerifyGatesFailure => {
+  const failingFact = admissionFailureFactKindOf(error);
+  const rawDetail = error instanceof Error ? error.message : "a non-error value was thrown";
+  const detailText =
+    redact === undefined
+      ? `the ${failingFact} admission fact read is unavailable`
+      : `admission facts read is unavailable: ${redact(rawDetail)}`;
+  const safeDetail = detailText.replace(/\bmissing\b/giu, "unavailable");
+  const boundedDetail = markerLine(safeDetail, QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS);
+  const boundedReason = markerLine(
+    `admission refused: ${boundedDetail}`,
+    QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS,
+  );
   const boundedRemediation = markerLine(
     `restore the prerequisite read then re-run jaiship verify gates ${changeRef} --quality-gates`,
     QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS,
   );
   const finding: VerifyGatesAdmissionFinding = {
-    kind: "evidence",
+    kind: failingFact,
     code: "verify.gates.unavailable",
     status: "unavailable",
     detail: boundedDetail,
     remediation: boundedRemediation,
   };
-  return admissionRefusal(changeRef, {
-    verdict: "refuse",
-    code: "verify.gates.unavailable",
-    reason: boundedReason,
-    findings: [finding],
-    omittedFindings: 0,
-  });
+  return admissionRefusal(
+    changeRef,
+    {
+      verdict: "refuse",
+      code: "verify.gates.unavailable",
+      reason: boundedReason,
+      findings: [finding],
+      omittedFindings: 0,
+    },
+    redact,
+  );
 };
 
 /** Build the fail-closed `verify.gates.unavailable` refusal for a marker (GH-597). */
@@ -1193,7 +1267,10 @@ export const createVerifyGatesQualityHandler = (
       try {
         facts = await readAdmission(ref);
       } catch (error) {
-        return { ok: false, failure: admissionReadFailureRefusal(ref, boundedError(error)) };
+        return {
+          ok: false,
+          failure: admissionReadFailureRefusal(ref, error, quality.redactDiagnostics),
+        };
       }
       const evaluation = evaluateQualityGatesAdmission({
         facts,
@@ -1201,7 +1278,10 @@ export const createVerifyGatesQualityHandler = (
         ...(previous === undefined ? {} : { previous }),
       });
       if (evaluation.verdict === "refuse") {
-        return { ok: false, failure: admissionRefusal(ref, evaluation) };
+        return {
+          ok: false,
+          failure: admissionRefusal(ref, evaluation, quality.redactDiagnostics),
+        };
       }
       return { ok: true, facts };
     };
