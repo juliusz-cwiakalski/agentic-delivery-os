@@ -333,6 +333,9 @@ import {
   type LaneSettings,
   type LaneWorktreeEnvironment,
   LINT_CHANGE_GATE_SET,
+  type LintChangeOutcome,
+  type LintChangeRuntime,
+  lintChange,
   type LoopDelay,
   type LoopLogSink,
   type LoopSessionFacts,
@@ -679,6 +682,9 @@ import {
   VERIFY_GATES_BATTERY_STALE_MS,
   VERIFY_GATES_CI_RUN_LIMIT,
   VERIFY_GATES_INTEGRATION_BASE,
+  type VerifyGatesAdmissionEvidenceFact,
+  type VerifyGatesAdmissionFacts,
+  type VerifyGatesAdmissionPathsFact,
   type VerifyGatesBatteryInFlight,
   type WorkflowFactSource,
   type WorkflowFactSourceMap,
@@ -7781,6 +7787,145 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ...(fact.evidenceReason === undefined ? {} : { evidenceReason: fact.evidenceReason }),
           }));
         },
+        // GH-657 DEC-02: compose the pre-slot admission facts from the existing
+        // head/tree git reads, the delivered lint change rules and surface map,
+        // and the existing obligation proof facts and evidence vault reads.
+        readAdmission: async (changeRef): Promise<VerifyGatesAdmissionFacts> => {
+          const boundedErrorText = (error: unknown): string =>
+            error instanceof Error ? error.message : "a non-error value was thrown";
+          let headSha: string | undefined;
+          try {
+            headSha = await commitRuntime.currentHead();
+          } catch {
+            headSha = undefined;
+          }
+          const treeDigest = candidateTreeDigestOf();
+          const head: VerifyGatesAdmissionFacts["head"] =
+            headSha === undefined || treeDigest === undefined
+              ? { status: "unresolved" }
+              : { status: "resolved", headSha, treeDigest };
+
+          const stored = contractRead(changeRef);
+          const paths = await (async (): Promise<VerifyGatesAdmissionPathsFact> => {
+            if (!stored.ok) {
+              return {
+                status: "unavailable",
+                detail: `the contract read is unavailable (${stored.code})`,
+              };
+            }
+            let lintRuntimeForChange: LintChangeRuntime;
+            try {
+              lintRuntimeForChange = await lintRuntime.change(changeRef);
+            } catch (error) {
+              return {
+                status: "unavailable",
+                detail: `the lint change read failed: ${boundedErrorText(error)}`,
+              };
+            }
+            let outcome: LintChangeOutcome;
+            try {
+              outcome = lintChange(lintRuntimeForChange, changeRef);
+            } catch (error) {
+              return {
+                status: "unavailable",
+                detail: `the lint change run failed: ${boundedErrorText(error)}`,
+              };
+            }
+            if (outcome.report === undefined) {
+              return {
+                status: "unavailable",
+                detail: `the contract, diff or surface map read refused (${outcome.ok ? "no-report" : outcome.code})`,
+              };
+            }
+            const report = outcome.report;
+            if (report.diff.status !== "read") {
+              return { status: "unavailable", detail: "the change diff is unavailable" };
+            }
+            if (report.map.status !== "read") {
+              return {
+                status: "unavailable",
+                detail: report.map.detail ?? "the surface map is unavailable",
+              };
+            }
+            return {
+              status: "read",
+              blocking: report.findings.map((finding) => ({
+                code: finding.code,
+                path: finding.identifier ?? finding.field,
+                detail: finding.detail,
+              })),
+              warnings: report.warnings.map((warning) => ({
+                kind: warning.kind,
+                path: warning.field,
+                detail: warning.detail,
+              })),
+            };
+          })();
+
+          const evidence = await (async (): Promise<VerifyGatesAdmissionEvidenceFact> => {
+            if (!stored.ok) {
+              return {
+                status: "unavailable",
+                detail: `the contract read is unavailable (${stored.code})`,
+              };
+            }
+            let eventsResult: ReturnType<typeof readChangeEvents>;
+            try {
+              eventsResult = readChangeEvents(changeRef);
+            } catch (error) {
+              return {
+                status: "unavailable",
+                detail: `the change events read failed: ${boundedErrorText(error)}`,
+              };
+            }
+            if (!eventsResult.ok) {
+              return {
+                status: "unavailable",
+                detail: `the change events read is unavailable (${eventsResult.code})`,
+              };
+            }
+            let proofFacts: readonly ObligationProofFact[];
+            try {
+              proofFacts = await obligationProofFactsOf(
+                changeRef,
+                stored.document,
+                eventsResult.events,
+              );
+            } catch (error) {
+              return {
+                status: "unavailable",
+                detail: `the obligation proof facts read failed: ${boundedErrorText(error)}`,
+              };
+            }
+            const vaultFailure = proofFacts.find(
+              (fact) => fact.evidenceReadFailure !== undefined,
+            );
+            if (vaultFailure !== undefined) {
+              return {
+                status: "unavailable",
+                detail: `the evidence vault read is unavailable (${vaultFailure.evidenceReadFailure ?? "read failed"})`,
+              };
+            }
+            return {
+              status: "read",
+              obligations: proofFacts.map((fact) => ({
+                proofId: fact.id,
+                criterion: fact.criterion,
+                requiredForMerge: fact.requiredForMerge,
+                status: fact.status,
+                fresh: fact.fresh,
+                staleReasons: fact.staleReasons,
+                ...(fact.evidence === undefined ? {} : { evidence: fact.evidence }),
+                evidenceAvailable: fact.evidenceAvailable,
+                ...(fact.evidenceReason === undefined
+                  ? {}
+                  : { evidenceReason: fact.evidenceReason }),
+              })),
+            };
+          })();
+
+          return { head, paths, evidence };
+        },
       },
     });
 
@@ -14790,6 +14935,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       readonly evidenceAvailable: boolean;
       readonly evidenceStatus: ObligationEvidenceBodyState;
       readonly evidenceReason?: string;
+      readonly evidenceReadFailure?: string;
       readonly fresh: boolean;
       readonly staleReasons: readonly string[];
       readonly waiver?: ObligationWaiverFact;
@@ -14919,31 +15065,44 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         let evidenceAvailable = false;
         let evidenceStatus: ObligationEvidenceBodyState = "unrecorded";
         let evidenceReason: string | undefined;
+        let evidenceReadFailure: string | undefined;
         if (status === "WAIVED") {
           evidenceReason = "a waiver event carries no test-execution evidence body";
         } else if (evidence !== undefined) {
-          const show = obligationEvidenceVault.show({ context: readContext, ref: evidence });
-          if (show.ok) {
-            if (show.availability === "available") {
-              if (
-                show.record.commit !== currentCandidate ||
-                show.record.tree !== currentTree ||
-                show.record.environmentFingerprint !== currentEnvironment
-              ) {
-                evidenceStatus = "stale";
-                evidenceReason =
-                  "the evidence body is STALE: its recorded candidate, tree or environment changed";
+          let show: ReturnType<typeof obligationEvidenceVault.show> | undefined;
+          try {
+            show = obligationEvidenceVault.show({ context: readContext, ref: evidence });
+          } catch (error) {
+            evidenceReadFailure = `${error instanceof Error ? error.message : "a non-error value was thrown"}`;
+            evidenceStatus = "missing";
+            evidenceReason = `the evidence vault read failed: ${evidenceReadFailure}`;
+          }
+          if (show !== undefined) {
+            if (show.ok) {
+              if (show.availability === "available") {
+                if (
+                  show.record.commit !== currentCandidate ||
+                  show.record.tree !== currentTree ||
+                  show.record.environmentFingerprint !== currentEnvironment
+                ) {
+                  evidenceStatus = "stale";
+                  evidenceReason =
+                    "the evidence body is STALE: its recorded candidate, tree or environment changed";
+                } else {
+                  evidenceAvailable = true;
+                  evidenceStatus = "available";
+                }
               } else {
-                evidenceAvailable = true;
-                evidenceStatus = "available";
+                evidenceStatus = show.availability as ObligationEvidenceBodyState;
+                evidenceReason = `the evidence body is ${show.availability}`;
               }
             } else {
-              evidenceStatus = show.availability as ObligationEvidenceBodyState;
-              evidenceReason = `the evidence body is ${show.availability}`;
+              if (show.code !== "change.ref.unresolved") {
+                evidenceReadFailure = `${show.code}: ${show.detail}`;
+              }
+              evidenceStatus = "missing";
+              evidenceReason = `the evidence body is missing or absent: ${show.detail}`;
             }
-          } else {
-            evidenceStatus = "missing";
-            evidenceReason = `the evidence body is missing or absent: ${show.detail}`;
           }
         } else {
           evidenceReason = "no test-execution evidence reference is recorded";
@@ -15023,6 +15182,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           evidenceAvailable,
           evidenceStatus,
           ...(evidenceReason === undefined ? {} : { evidenceReason }),
+          ...(evidenceReadFailure === undefined ? {} : { evidenceReadFailure }),
           fresh: status === "WAIVED" ? true : payload !== undefined && staleReasons.length === 0,
           staleReasons,
           ...(waiver === undefined ? {} : { waiver }),
