@@ -2601,7 +2601,6 @@ describe("GH-656 quality-gates handler diagnostics", () => {
   });
 });
 
-
 describe("GH-657 recorder admission precondition and revalidation guards", () => {
   const gh657HeadA = "a".repeat(40);
   const gh657HeadB = "b".repeat(40);

@@ -844,7 +844,6 @@ describe("GH-656 quality-gates failure diagnostics output", () => {
   });
 });
 
-
 describe("GH-657 admission refusal JSON and human output", () => {
   const gh657FreshProof = (
     overrides: Partial<VerifyGatesQualityObligationEvidence> = {},
@@ -1055,8 +1054,7 @@ describe("GH-657 admission refusal JSON and human output", () => {
       const findings = admission.findings as readonly Record<string, unknown>[];
       expect(findings).toHaveLength(1);
       expect(findings[0]).toMatchObject({
-        code:
-          entry.label === "blocking-path" ? "change.paths.out-of-scope" : "verify.gates.failed",
+        code: entry.label === "blocking-path" ? "change.paths.out-of-scope" : "verify.gates.failed",
         identifier: entry.expectedIdentifier,
         status: entry.expectedStatus,
       });
@@ -1114,9 +1112,7 @@ describe("GH-657 admission refusal JSON and human output", () => {
     const error = machine.envelope?.error as Record<string, unknown> | undefined;
     expect(error?.code).toBe("verify.gates.unavailable");
     expect(String(error?.summary)).toContain("unavailable");
-    expect(String(error?.summary)).toContain(
-      "re-run jaiship verify gates GH-178 --quality-gates",
-    );
+    expect(String(error?.summary)).toContain("re-run jaiship verify gates GH-178 --quality-gates");
     const report = gh657ReportOf(machine);
     expect(Object.hasOwn(report, "diagnostics")).toBe(false);
     const admission = gh657AdmissionOf(machine);

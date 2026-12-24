@@ -596,10 +596,7 @@ const admissionRefusal = (
 };
 
 /** Build the bounded refusal when the admission facts read itself throws. */
-const admissionReadFailureRefusal = (
-  changeRef: string,
-  detail: string,
-): VerifyGatesFailure => {
+const admissionReadFailureRefusal = (changeRef: string, detail: string): VerifyGatesFailure => {
   const safeDetail = detail.replace(/\bmissing\b/giu, "unavailable");
   const boundedDetail = markerLine(`admission facts read is unavailable: ${safeDetail}`, 120);
   const boundedReason = markerLine(`admission refused: ${boundedDetail}`, 120);

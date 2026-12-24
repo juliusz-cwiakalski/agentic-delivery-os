@@ -2247,7 +2247,6 @@ describe("GH-656 quality-gates diagnostics checkpoint, redaction and success tai
   }, 30_000);
 });
 
-
 describe("GH-657 production admission and replacement malformed-output cases", () => {
   const aggregateCounts = "2 pass\n0 fail\n\nRan 2 tests across 1 file.\n";
   const passingAggregate = (): {
@@ -2290,9 +2289,8 @@ describe("GH-657 production admission and replacement malformed-output cases", (
     join(harness.stateLocation, QUALITY_GATES_DIAGNOSTICS_FILE_NAME);
   const runFilePathOf = (harness: { readonly stateLocation: string }): string =>
     join(harness.stateLocation, QUALITY_GATES_RUNS_FILE_NAME);
-  const slotDirectoryOf = (harness: {
-    readonly host: { readonly hostRoot: string };
-  }): string => join(harness.host.hostRoot, "gate-battery-slots");
+  const slotDirectoryOf = (harness: { readonly host: { readonly hostRoot: string } }): string =>
+    join(harness.host.hostRoot, "gate-battery-slots");
   const slotFilesOf = (harness: {
     readonly host: { readonly hostRoot: string };
   }): readonly string[] => {
@@ -2516,7 +2514,13 @@ describe("GH-657 production admission and replacement malformed-output cases", (
         const contractFile = contractFileOf(harness);
         if (mode === "absent") rmSync(contractFile, { force: true });
         else writeFileSync(contractFile, "schemaVersion: [unterminated\n", "utf8");
-        const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
         const findings = expectUnavailableNotMissing(json, ["paths", "evidence"]);
         expect(findings.length).toBeGreaterThanOrEqual(2);
         expectRefusalZero(harness, json, spawns);
@@ -2541,7 +2545,13 @@ describe("GH-657 production admission and replacement malformed-output cases", (
           '{"schemaId":"delivery.capsule.event.v5","sequence":1}\n{"broken"',
           "utf8",
         );
-        const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
         expectUnavailableNotMissing(json, ["evidence"]);
         expectRefusalZero(harness, json, spawns);
       } finally {
@@ -2565,7 +2575,13 @@ describe("GH-657 production admission and replacement malformed-output cases", (
       });
       try {
         seedCandidateGateRun(harness, "torn-record");
-        const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
         expectUnavailableNotMissing(json, ["evidence"]);
         expectRefusalZero(harness, json, spawns);
       } finally {
@@ -2586,7 +2602,13 @@ describe("GH-657 production admission and replacement malformed-output cases", (
       });
       try {
         seedCandidateGateRun(harness, evidenceKind);
-        const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
         expect(json.exitCode, `${evidenceKind}: ${json.stderr}`).toBe(1);
         expect(errorOf(json).code).toBe("verify.gates.failed");
         const summary = String(errorOf(json).summary);
@@ -2657,7 +2679,13 @@ describe("GH-657 production admission and replacement malformed-output cases", (
       });
       try {
         entry.corruptHead(harness);
-        const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
         expectUnavailableNotMissing(json, ["head"]);
         expectRefusalZero(harness, json, spawns);
       } finally {
@@ -2681,7 +2709,13 @@ describe("GH-657 production admission and replacement malformed-output cases", (
       try {
         const relativePath = "packages/core/src/domain/elsewhere.ts";
         commitPath(harness, relativePath, "export const elsewhere = 1;\n");
-        const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
         expect(json.exitCode, json.stderr).toBe(1);
         expect(errorOf(json).code).toBe("verify.gates.failed");
         expect(String(errorOf(json).summary)).toContain(relativePath);
@@ -2720,7 +2754,13 @@ describe("GH-657 production admission and replacement malformed-output cases", (
       });
       try {
         commitPath(harness, protectedPath, "export const probe = 1;\n");
-        const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
         expect(json.exitCode, json.stderr).toBe(1);
         expect(errorOf(json).code).toBe("verify.gates.failed");
         const admission = admissionOf(json);
@@ -2793,7 +2833,13 @@ describe("GH-657 production admission and replacement malformed-output cases", (
         },
       });
       try {
-        const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
         expect(json.exitCode, json.stderr).toBe(0);
         expect(spawns).toBe(1);
         expect(slotFilesOf(harness)).toEqual([]);
@@ -2823,7 +2869,13 @@ describe("GH-657 production admission and replacement malformed-output cases", (
         },
       });
       try {
-        const json = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+        const json = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
         expect(json.exitCode, json.stderr).toBe(1);
         expect(errorOf(json).code).toBe("verify.gates.failed");
         const summary = String(errorOf(json).summary);

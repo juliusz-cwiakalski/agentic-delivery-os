@@ -7897,9 +7897,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 detail: `the obligation proof facts read failed: ${boundedErrorText(error)}`,
               };
             }
-            const vaultFailure = proofFacts.find(
-              (fact) => fact.evidenceReadFailure !== undefined,
-            );
+            const vaultFailure = proofFacts.find((fact) => fact.evidenceReadFailure !== undefined);
             if (vaultFailure !== undefined) {
               return {
                 status: "unavailable",
