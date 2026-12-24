@@ -87,8 +87,8 @@ work:
 flags: { active: [], removed: [], risks: [] }
 `;
 
-const documentOf = (): ContractDocument => {
-  const parsed = parseContractDocument(CONTRACT, port, { milestone: { required: false } });
+const documentOf = (text = CONTRACT): ContractDocument => {
+  const parsed = parseContractDocument(text, port, { milestone: { required: false } });
   if (!parsed.ok) throw new Error(JSON.stringify(parsed.failures));
   return parsed.document;
 };
@@ -98,6 +98,7 @@ type ObservedSpawn = {
   readonly args: readonly string[];
   readonly cwd: string;
   readonly env: Readonly<Record<string, string>>;
+  readonly timeout: number;
 };
 
 type Scratch = {
@@ -111,7 +112,7 @@ type Scratch = {
   readonly dispose: () => void;
 };
 
-const scratch = (): Scratch => {
+const scratch = (options: { readonly contract?: string } = {}): Scratch => {
   mkdirSync(TMP, { recursive: true });
   const root = mkdtempSync(join(TMP, "gh438-command-policy-"));
   const worktreeRoot = join(root, "worktree");
@@ -145,7 +146,7 @@ const scratch = (): Scratch => {
   const runtime = (
     allowlist: readonly (readonly string[])[] = [["bun", "run", "scripts/probe.ts"]],
   ): ObligationCommandRuntime => ({
-    read: () => ({ ok: true, ref: REF, document: documentOf() }),
+    read: () => ({ ok: true, ref: REF, document: documentOf(options.contract) }),
     readFaultSet: (name) => ({
       ok: true,
       faultSet: {
@@ -163,6 +164,7 @@ const scratch = (): Scratch => {
           args: [...args],
           cwd: options.cwd,
           env: options.env as Readonly<Record<string, string>>,
+          timeout: options.timeout,
         });
         return {
           stdout: ` 1 pass\n 0 fail\nRan 1 test across 1 file.\n${"x".repeat(400)}`,
@@ -316,6 +318,103 @@ describe("TC-09 obligation commands run only under the delivered command policy"
       expect(facts.evidenceRequests).toHaveLength(0);
     } finally {
       facts.dispose();
+    }
+  });
+});
+
+const TWO_COMMAND_CONTRACT = CONTRACT.replace(
+  `    - name: gate
+      spec: { argv: ["bun", "run", "scripts/probe.ts", "$(touch evil.txt)"], cwd: ".", origin: tool }`,
+  `    - name: slow
+      spec: { argv: ["bun", "run", "scripts/probe.ts", "slow"], cwd: ".", origin: tool, timeoutMs: 500 }
+    - name: plain
+      spec: { argv: ["bun", "run", "scripts/probe.ts", "plain"], cwd: ".", origin: tool }`,
+).replace(
+  `      command: {cite: gate}
+      expectedOnBase: red
+      requiredForMerge: true`,
+  `      command: {cite: slow}
+      expectedOnBase: red
+      requiredForMerge: true
+    - id: PROOF-02
+      criterion: AC-01
+      establishes: "The plain command runs under the policy."
+      observable: "The policy decision and default bounded result."
+      predicate: "The allowed default vector runs with no timeoutMs."
+      method: command
+      notProven: "That the command is benign."
+      command: {cite: plain}
+      expectedOnBase: red
+      requiredForMerge: true`,
+).replaceAll("{cite: gate}", "{cite: slow}");
+
+describe("GH-669 obligation run and mutate pass the declared timeoutMs with the 120000 ms default", () => {
+  test("the declared timeout reaches the spawn seam for that obligation only and policy facts stay unchanged", async () => {
+    for (const [id, expectedTimeout] of [
+      ["PROOF-01", 500],
+      ["PROOF-02", 120_000],
+    ] as const) {
+      const runFacts = scratch({ contract: TWO_COMMAND_CONTRACT });
+      try {
+        const result = await call(runFacts.runtime(), ["run", REF], {
+          "--leg": "candidate",
+          "--id": id,
+        });
+        expect(errorOf(result), id).toBeUndefined();
+        expect(runFacts.spawn).toHaveLength(1);
+        const observed = runFacts.spawn[0];
+        expect(observed?.timeout, id).toBe(expectedTimeout);
+        expect(observed?.cwd.startsWith(runFacts.worktreeRoot), id).toBe(true);
+        expect(observed?.env.GITHUB_TOKEN, id).toBeUndefined();
+        expect(observed?.env.TZ, id).toBe("UTC");
+        expect(observed?.env.GIT_TERMINAL_PROMPT, id).toBe("0");
+      } finally {
+        runFacts.dispose();
+      }
+
+      const mutateFacts = scratch({ contract: TWO_COMMAND_CONTRACT });
+      try {
+        const result = await call(mutateFacts.runtime(), ["mutate", REF], {
+          "--id": id,
+          "--fault-set": "default",
+          "--role": "reviewer",
+        });
+        expect(errorOf(result), id).toBeUndefined();
+        expect(mutateFacts.spawn).toHaveLength(1);
+        const observed = mutateFacts.spawn[0];
+        expect(observed?.timeout, id).toBe(expectedTimeout);
+        expect(observed?.cwd.startsWith(mutateFacts.root), id).toBe(true);
+        expect(observed?.env.GITHUB_TOKEN, id).toBeUndefined();
+        expect(observed?.env.TZ, id).toBe("UTC");
+      } finally {
+        mutateFacts.dispose();
+      }
+    }
+  });
+
+  test("an off-allowlist vector with a declared timeout still refuses with nothing spawned", async () => {
+    const runFacts = scratch({ contract: TWO_COMMAND_CONTRACT });
+    try {
+      const result = await call(runFacts.runtime([["pnpm", "check"]]), ["run", REF], {
+        "--leg": "candidate",
+        "--id": "PROOF-01",
+      });
+      expect(errorOf(result)?.code).toBe("change.command.not-allowed");
+      expect(runFacts.spawn).toHaveLength(0);
+    } finally {
+      runFacts.dispose();
+    }
+    const mutateFacts = scratch({ contract: TWO_COMMAND_CONTRACT });
+    try {
+      const result = await call(mutateFacts.runtime([["pnpm", "check"]]), ["mutate", REF], {
+        "--id": "PROOF-01",
+        "--role": "reviewer",
+        "--fault-set": "default",
+      });
+      expect(errorOf(result)?.code).toBe("change.command.not-allowed");
+      expect(mutateFacts.spawn).toHaveLength(0);
+    } finally {
+      mutateFacts.dispose();
     }
   });
 });

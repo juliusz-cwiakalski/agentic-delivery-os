@@ -24,7 +24,11 @@ import { join } from "node:path";
 import { parseDocument } from "yaml";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import { decideCommandPolicy } from "../../packages/core/src/domain/command-policy";
-import type { ContractDocument, ContractYamlPort } from "../../packages/core/src/contracts/index";
+import type {
+  ContractDocument,
+  ContractYamlPort,
+  ObligationPolicyPort,
+} from "../../packages/core/src/contracts/index";
 import { FALLBACK_INVOCATION_CODE } from "../../packages/core/src/contracts/index";
 import {
   createNodeMutationStore,
@@ -32,6 +36,7 @@ import {
   createMutationPolicyRunner,
   readMutationFaultSet,
 } from "../../packages/adapters/src/host/mutation-runner";
+import { createObligationPolicyRunner } from "../../packages/adapters/src/host/obligation-runner";
 import {
   createObligationCommandDefinition,
   type ObligationCommandRuntime,
@@ -118,7 +123,7 @@ type Scratch = {
   readonly contractFile: string;
   readonly eventsFile: string;
   readonly faultSetFile: string;
-  readonly spawnCalls: { cwd: string; sawFault: boolean }[];
+  readonly spawnCalls: { cwd: string; sawFault: boolean; timeout: number }[];
   dispose(): void;
 };
 
@@ -141,7 +146,7 @@ const scratch = (): Scratch => {
   writeFileSync(contractFile, CONTRACT);
   const eventsFile = join(changeFolder, "events.jsonl");
   writeFileSync(eventsFile, '{"schemaId":"delivery.capsule.event.v3","sequence":1}\n');
-  const spawnCalls: { cwd: string; sawFault: boolean }[] = [];
+  const spawnCalls: { cwd: string; sawFault: boolean; timeout: number }[] = [];
   return {
     root,
     source,
@@ -170,7 +175,11 @@ const runtimeOf = (facts: Scratch): ObligationCommandRuntime => ({
     decide: decideCommandPolicy,
     spawn: async (_file, _args, options) => {
       const text = readFileSync(join(options.cwd, "src", "value.ts"), "utf8");
-      facts.spawnCalls.push({ cwd: options.cwd, sawFault: text.includes("return 2") });
+      facts.spawnCalls.push({
+        cwd: options.cwd,
+        sawFault: text.includes("return 2"),
+        timeout: options.timeout,
+      });
       return { stdout: "mutation observed", stderr: "", status: 1, timedOut: false };
     },
     environment: { PATH: "/usr/bin:/bin" },
@@ -341,6 +350,93 @@ describe("TC-09 the delivered refusals run nothing", () => {
       });
     } finally {
       facts.dispose();
+    }
+  });
+});
+
+describe("GH-669 obligation mutate forwards the resolved command timeoutMs and keeps 120000 default", () => {
+  const timedDocument = (): ContractDocument => {
+    const text = CONTRACT.replace(
+      '      spec: { argv: ["bun", "test", "src/value.test.ts"], cwd: ".", origin: tool }',
+      '      spec: { argv: ["bun", "test", "src/value.test.ts"], cwd: ".", origin: tool, timeoutMs: 777 }',
+    );
+    const parsed = parseContractDocument(text, port, { milestone: { required: false } });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.failures));
+    return parsed.document;
+  };
+
+  const runnerWith = (facts: Scratch): ObligationPolicyPort =>
+    createObligationPolicyRunner({
+      decide: decideCommandPolicy,
+      spawn: async (_file, _args, options) => {
+        const text = readFileSync(join(options.cwd, "src", "value.ts"), "utf8");
+        facts.spawnCalls.push({
+          cwd: options.cwd,
+          sawFault: text.includes("return 2"),
+          timeout: options.timeout,
+        });
+        return { stdout: "mutation observed", stderr: "", status: 1, timedOut: false };
+      },
+      environment: { PATH: "/usr/bin:/bin" },
+    });
+
+  test("a declared timeout reaches the spawn seam and absent keeps 120000 without policy widening", async () => {
+    const declared = scratch();
+    try {
+      const runtime: ObligationCommandRuntime = {
+        ...runtimeOf(declared),
+        read: () => ({ ok: true, ref: "GH-999", document: timedDocument() }),
+        policy: runnerWith(declared),
+      };
+      const result = await run(runtime, ["mutate", "GH-999"], {
+        "--id": "PROOF-01",
+        "--fault-set": "default",
+        "--role": "reviewer",
+      });
+      expect(errorOf(result)).toBeUndefined();
+      expect(declared.spawnCalls).toHaveLength(1);
+      expect(declared.spawnCalls[0]?.timeout).toBe(777);
+      expect(declared.spawnCalls[0]?.sawFault).toBe(true);
+      expect(declared.spawnCalls[0]?.cwd.startsWith(declared.temporary)).toBe(true);
+    } finally {
+      declared.dispose();
+    }
+
+    const absent = scratch();
+    try {
+      const runtime: ObligationCommandRuntime = {
+        ...runtimeOf(absent),
+        policy: runnerWith(absent),
+      };
+      const result = await run(runtime, ["mutate", "GH-999"], {
+        "--id": "PROOF-01",
+        "--fault-set": "default",
+        "--role": "reviewer",
+      });
+      expect(errorOf(result)).toBeUndefined();
+      expect(absent.spawnCalls).toHaveLength(1);
+      expect(absent.spawnCalls[0]?.timeout).toBe(120_000);
+    } finally {
+      absent.dispose();
+    }
+
+    const refused = scratch();
+    try {
+      const runtime: ObligationCommandRuntime = {
+        ...runtimeOf(refused),
+        read: () => ({ ok: true, ref: "GH-999", document: timedDocument() }),
+        readAllowlist: async () => [["pnpm", "check"]],
+        policy: runnerWith(refused),
+      };
+      const result = await run(runtime, ["mutate", "GH-999"], {
+        "--id": "PROOF-01",
+        "--fault-set": "default",
+        "--role": "reviewer",
+      });
+      expect(errorOf(result)?.code).toBe("change.command.not-allowed");
+      expect(refused.spawnCalls).toHaveLength(0);
+    } finally {
+      refused.dispose();
     }
   });
 });

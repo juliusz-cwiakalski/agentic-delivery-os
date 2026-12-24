@@ -4789,3 +4789,104 @@ describe("GH-595 production command-envelope concurrency cap (TC-08)", () => {
     }
   }, 240_000);
 });
+
+describe("GH-669 production preflight bounds a cited command by its declared timeoutMs and re-runs on timeoutMs-only revision", () => {
+  const sleepConfig = (): string => `${CONFIG.trimEnd()}\n`.replace(
+    "    - [git, diff]\n",
+    "    - [git, diff]\n    - [sleep]\n",
+  );
+  const formWithTimeout = (slowTimeoutMs: number): string =>
+    CONTRACT_FORM.replace(
+      '       verify: [{argv: ["git", "diff", "--check"], cwd: ".", origin: "author"}],',
+      `       verify: [{argv: ["sleep", "0.2"], cwd: ".", origin: "author", expect: {exit: 0}, timeoutMs: ${String(slowTimeoutMs)}}, {argv: ["sleep", "0.01"], cwd: ".", origin: "author", expect: {exit: 0}}],`,
+    );
+  const reportOf = (outcome: { readonly envelope?: Record<string, unknown> }) => {
+    const data = dataOf(outcome) as Record<string, unknown> | undefined;
+    const detail = outcome.envelope?.detail as Record<string, unknown> | undefined;
+    return data ?? (detail?.report as Record<string, unknown> | undefined) ?? {};
+  };
+  const checksOf = (outcome: { readonly envelope?: Record<string, unknown> }) =>
+    reportOf(outcome).checks as readonly Record<string, unknown>[];
+
+  test("GH-669 production preflight enforces the declared bound, keeps the default and re-runs the commands check when only timeoutMs changes", async () => {
+    const composition = await buildComposition({
+      seed: (repo) => {
+        writeFileSync(join(repo, ".jaiship/config.yaml"), sleepConfig(), "utf8");
+      },
+    });
+    const configPath = join(composition.root, ".jaiship/config.yaml");
+    const configBefore = readFileSync(configPath, "utf8");
+    mkdirSync(join(composition.root, "tmp", "forms"), { recursive: true });
+    const passingForm = join(composition.root, "tmp/forms/gh669-passing.yaml");
+    writeFileSync(passingForm, formWithTimeout(1200), "utf8");
+    const written = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      passingForm,
+      "--role",
+      "contract-author",
+    ]);
+    expect(written.exitCode, JSON.stringify(written.envelope)).toBe(0);
+
+    // 1. The declared timeoutMs passes at 1200 ms while the undeclared sleep
+    //    command passes under the 120000 ms default; the commands check caches.
+    const first = await run(composition, ["preflight", REF]);
+    expect(first.exitCode, JSON.stringify(first.envelope)).toBe(0);
+    const firstCommandsCheck = checksOf(first).find((check) => check.id === "commands");
+    expect(firstCommandsCheck?.status).toBe("pass");
+    expect(firstCommandsCheck?.disposition).toBe("re-run");
+    const firstCommandRecords = (reportOf(first).commands ?? []) as readonly Record<string, unknown>[];
+    expect(firstCommandRecords.length).toBeGreaterThanOrEqual(2);
+    expect(firstCommandRecords.every((record) => record.cwd === ".")).toBe(true);
+    expect(firstCommandRecords.every((record) => record.origin === "author")).toBe(true);
+    expect(firstCommandRecords.every((record) => record.outcome === "ran")).toBe(true);
+
+    // 2. Revising only the stored command's timeoutMs bumps the contract
+    //    revision and changes the commands cache key.
+    const steepForm = join(composition.root, "tmp/forms/gh669-steep.yaml");
+    writeFileSync(steepForm, formWithTimeout(50), "utf8");
+    const revised = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      steepForm,
+      "--role",
+      "contract-author",
+    ]);
+    expect(revised.exitCode, JSON.stringify(revised.envelope)).toBe(0);
+    const storedContract = readFileSync(
+      join(composition.root, FOLDER, `chg-${REF}-contract.yaml`),
+      "utf8",
+    );
+    expect(storedContract).toContain("timeoutMs: 50");
+    expect(storedContract).toContain("sleep");
+
+    const bounded = await run(composition, ["preflight", REF]);
+    expect(bounded.exitCode).toBe(1);
+    const boundedCommandsCheck = checksOf(bounded).find((check) => check.id === "commands");
+    expect(boundedCommandsCheck?.disposition).toBe("re-run");
+    const boundedRecords = (reportOf(bounded).commands ?? []) as readonly Record<string, unknown>[];
+    const slowRecords = boundedRecords.filter((record) => {
+      const argv = record.argv as readonly string[] | undefined;
+      return argv?.[0] === "sleep" && argv[1] === "0.2";
+    });
+    const quickRecords = boundedRecords.filter((record) => {
+      const argv = record.argv as readonly string[] | undefined;
+      return argv?.[0] === "sleep" && argv[1] === "0.01";
+    });
+    expect(slowRecords.length).toBe(2);
+    expect(quickRecords.length).toBe(2);
+    for (const record of slowRecords) {
+      expect(record.outcome).toBe("failed");
+      expect(String(record.result)).toContain("timed out");
+    }
+    for (const record of quickRecords) {
+      expect(record.outcome).toBe("ran");
+      expect(record.exitCode).toBe(0);
+    }
+    expect(readFileSync(configPath, "utf8")).toBe(configBefore);
+  }, 60_000);
+});

@@ -9,7 +9,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseConfigYaml } from "@delivery-os/adapters/file";
 import { COMMAND_POLICY_RUN_TIMEOUT_MS } from "@delivery-os/adapters/host";
-import { type PreflightCommandRun, resolveConfig, runPreflight } from "@delivery-os/core";
+import {
+  citedCommands,
+  parseContractValue,
+  type PreflightCommandRun,
+  resolveConfig,
+  runPreflight,
+} from "@delivery-os/core";
 import {
   PREFLIGHT_MAX_HUMAN_BYTES,
   PREFLIGHT_MAX_HUMAN_LINES,
@@ -502,6 +508,163 @@ describe("GH-595 preflight timing, concurrency and cap configuration", () => {
       for (let turn = 0; turn < 16; turn += 1) await Promise.resolve();
       expect(seen).toHaveLength(2);
       expect(harness.runs).toHaveLength(2);
+    } finally {
+      harness.dispose();
+    }
+  });
+});
+
+describe("GH-669 cited commands carry timeoutMs and a timeoutMs-only revision re-runs the commands check", () => {
+  test("citedCommands carries timeoutMs from definitions, phase and step verify specs and obligation commands", () => {
+    const value = baseValue();
+    const work = recordOf(value.work);
+    const commands = work.commands as Record<string, unknown>[];
+    const suite = recordOf(commands[0]);
+    const suiteSpec = recordOf(suite.spec);
+    suiteSpec.timeoutMs = 1234;
+    commands.push({
+      name: "plain",
+      spec: {
+        argv: ["bun", "test", "tests/behaviour/plain.test.ts"],
+        cwd: ".",
+        origin: "author",
+      },
+    });
+    const phases = work.phases as Record<string, unknown>[];
+    const phase = recordOf(phases[0]);
+    phase.verify = [
+      { cite: "suite" },
+      { cite: "plain" },
+      { gate: KNOWN_GATE },
+      {
+        argv: ["bun", "test", "tests/behaviour/phase-inline.test.ts"],
+        cwd: ".",
+        origin: "author",
+        timeoutMs: 2345,
+      },
+    ];
+    phase.steps = [
+      {
+        id: "PH-01-S01",
+        action: "Stepped verify.",
+        verify: [
+          {
+            argv: ["bun", "test", "tests/behaviour/step-inline.test.ts"],
+            cwd: ".",
+            origin: "author",
+            timeoutMs: 3456,
+          },
+        ],
+      },
+    ];
+    const proofs = recordOf(value.proofs);
+    const obligations = proofs.obligations as Record<string, unknown>[];
+    obligations[1] = {
+      ...obligations[1],
+      command: {
+        argv: ["bun", "test", "tests/behaviour/obligation-inline.test.ts"],
+        cwd: ".",
+        origin: "author",
+        timeoutMs: 4567,
+      },
+    };
+    const parsed = parseContractValue(value, { milestone: { required: false } });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const byArgv = new Map(
+      citedCommands(parsed.document).map((cited) => [cited.argv.join(" "), cited.timeoutMs]),
+    );
+    expect(byArgv.get(CITED_VECTOR.join(" "))).toBe(1234);
+    expect(byArgv.get("bun test tests/behaviour/plain.test.ts")).toBeUndefined();
+    expect(byArgv.get("bun test tests/behaviour/phase-inline.test.ts")).toBe(2345);
+    expect(byArgv.get("bun test tests/behaviour/step-inline.test.ts")).toBe(3456);
+    expect(byArgv.get("bun test tests/behaviour/obligation-inline.test.ts")).toBe(4567);
+  });
+
+  test("a timeoutMs-only contract revision changes the commands cache key and re-runs with the new bound", async () => {
+    const seen: Array<{ readonly argv: string; readonly timeoutMs?: number }> = [];
+    const recordingRun = async (cited: {
+      readonly argv: readonly string[];
+      readonly origin: string;
+      readonly timeoutMs?: number;
+    }): Promise<PreflightCommandRun> => {
+      seen.push({
+        argv: cited.argv.join(" "),
+        ...(cited.timeoutMs === undefined ? {} : { timeoutMs: cited.timeoutMs }),
+      });
+      return {
+        ran: true,
+        exitCode: 0,
+        stdout: "ok\n",
+        record: {
+          argv: cited.argv,
+          cwd: ".",
+          origin: cited.origin as "author",
+          outcome: "ran",
+          exitCode: 0,
+          result: "exit 0: ok",
+          decisionId: "cpol-gh669000000",
+        },
+      };
+    };
+    const contractWithTimeout = (timeoutMs?: number): string => {
+      const value = baseValue();
+      const work = recordOf(value.work);
+      const commands = work.commands as Record<string, unknown>[];
+      const spec = recordOf(recordOf(commands[0]).spec);
+      if (timeoutMs === undefined) delete spec.timeoutMs;
+      else spec.timeoutMs = timeoutMs;
+      return canonical(value);
+    };
+    const cache = new Map<string, string>();
+    const harness = createPreflightHarness({
+      contract: contractWithTimeout(1000),
+      runCommand: recordingRun,
+      checkCache: {
+        get: (key) => cache.get(key),
+        put: (key, value) => {
+          cache.set(key, value);
+        },
+      },
+      inputFingerprint: "gh-669-fingerprint",
+    });
+    try {
+      const first = await runPreflight(harness.runtime, CHANGE_REF);
+      expect(first.ok).toBe(true);
+      if (!first.ok) return;
+      expect(first.report.checks.find((check) => check.id === "commands")?.disposition).toBe(
+        "re-run",
+      );
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen.every((entry) => entry.timeoutMs === 1000)).toBe(true);
+      const afterFirst = seen.length;
+
+      const second = await runPreflight(harness.runtime, CHANGE_REF);
+      expect(second.ok).toBe(true);
+      if (!second.ok) return;
+      expect(second.report.checks.find((check) => check.id === "commands")?.disposition).toBe(
+        "reused",
+      );
+      expect(seen.length).toBe(afterFirst);
+
+      harness.writeContract(contractWithTimeout(2000));
+      const third = await runPreflight(harness.runtime, CHANGE_REF);
+      expect(third.ok).toBe(true);
+      if (!third.ok) return;
+      expect(third.report.checks.find((check) => check.id === "commands")?.disposition).toBe(
+        "re-run",
+      );
+      expect(seen.length).toBeGreaterThan(afterFirst);
+      expect(seen.slice(afterFirst).every((entry) => entry.timeoutMs === 2000)).toBe(true);
+
+      harness.writeContract(contractWithTimeout());
+      const fourth = await runPreflight(harness.runtime, CHANGE_REF);
+      expect(fourth.ok).toBe(true);
+      if (!fourth.ok) return;
+      expect(fourth.report.checks.find((check) => check.id === "commands")?.disposition).toBe(
+        "re-run",
+      );
+      expect(seen.slice(-1)[0]?.timeoutMs).toBeUndefined();
     } finally {
       harness.dispose();
     }

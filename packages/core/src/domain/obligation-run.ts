@@ -626,6 +626,9 @@ export const runObligationLeg = async (
           cwd: first.command.cwd,
           origin: first.command.origin,
           allowlist: input.allowlist,
+          ...(first.command.timeoutMs === undefined
+            ? {}
+            : { timeoutMs: first.command.timeoutMs }),
           worktreeRoot: materialized.root,
         });
         if (run.denial !== undefined) {

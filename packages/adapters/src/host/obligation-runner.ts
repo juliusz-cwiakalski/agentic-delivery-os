@@ -260,6 +260,7 @@ export const createObligationPolicyRunner = (
       cwd: invocation.cwd,
       origin: invocation.origin,
       allowlist: invocation.allowlist,
+      ...(invocation.timeoutMs === undefined ? {} : { timeoutMs: invocation.timeoutMs }),
       worktreeRoot,
     });
     const record: ObligationPolicyRecord = {

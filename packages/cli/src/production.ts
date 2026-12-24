@@ -6441,6 +6441,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           decide: decideCommandPolicy,
           spawn: harnessSpawnRunner,
           environment: facts.environment,
+          ...(cited.timeoutMs === undefined ? {} : { timeoutMs: cited.timeoutMs }),
         });
         const gateNames = ciGateNames();
         const result = await runner.run({

@@ -6,7 +6,10 @@
  */
 import { describe, expect, test } from "bun:test";
 import { decideCommandPolicy } from "@delivery-os/core";
-import { commandPolicyEnvironment } from "../../packages/adapters/src/host/command-policy-runner";
+import {
+  commandPolicyEnvironment,
+  createCommandPolicyRunner,
+} from "../../packages/adapters/src/host/command-policy-runner";
 import {
   BASE_ALLOWLIST,
   createPolicyRepository,
@@ -246,4 +249,52 @@ describe("TC-POLICY-002 the policy refuses a shell, outside cwd, credential envi
     expect(overCap.calls).toHaveLength(0);
     expect(capped.denial?.reason).toBe("payload-over-cap");
   }, 30_000);
+});
+
+describe("GH-669 a run invocation timeoutMs bounds only the spawn and never widens policy", () => {
+  test("a declared invocation timeout reaches spawn while absent keeps 120000 and a refusal spawns nothing", async () => {
+    const spawnTimeouts: number[] = [];
+    const runner = createCommandPolicyRunner({
+      decide: decideCommandPolicy,
+      spawn: async (_file, _args, options) => {
+        spawnTimeouts.push(options.timeout);
+        return { stdout: "ok\n", stderr: "", status: 0, timedOut: false };
+      },
+      environment: HOST_ENVIRONMENT,
+    });
+    const declared = await runner.run({
+      argv: ["pnpm", "test"],
+      cwd: ".",
+      origin: "author",
+      allowlist: BASE_ALLOWLIST,
+      worktreeRoot: WORKTREE,
+      timeoutMs: 4321,
+    });
+    expect(declared.denial).toBeUndefined();
+    expect(declared.record.outcome).toBe("ran");
+    expect(spawnTimeouts).toEqual([4321]);
+
+    const defaulted = await runner.run({
+      argv: ["pnpm", "test"],
+      cwd: ".",
+      origin: "author",
+      allowlist: BASE_ALLOWLIST,
+      worktreeRoot: WORKTREE,
+    });
+    expect(defaulted.denial).toBeUndefined();
+    expect(spawnTimeouts).toEqual([4321, 120_000]);
+
+    const refused = await runner.run({
+      argv: ["rm", "-rf", "build"],
+      cwd: ".",
+      origin: "author",
+      allowlist: BASE_ALLOWLIST,
+      worktreeRoot: WORKTREE,
+      timeoutMs: 1,
+    });
+    expect(refused.denial?.code).toBe("change.command.not-allowed");
+    expect(refused.denial?.reason).toBe("not-on-allowlist");
+    expect(refused.record.outcome).toBe("refused");
+    expect(spawnTimeouts).toEqual([4321, 120_000]);
+  });
 });

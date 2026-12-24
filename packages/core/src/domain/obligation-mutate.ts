@@ -357,6 +357,9 @@ export const runObligationMutation = async (
       cwd: resolved.command.cwd,
       origin: resolved.command.origin,
       allowlist: input.allowlist,
+      ...(resolved.command.timeoutMs === undefined
+        ? {}
+        : { timeoutMs: resolved.command.timeoutMs }),
       worktreeRoot: destination,
     });
     if (run.denial !== undefined) {

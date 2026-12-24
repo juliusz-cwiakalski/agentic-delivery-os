@@ -513,6 +513,8 @@ export type CitedCommand = {
   readonly argv: readonly string[];
   readonly cwd: string;
   readonly origin: ContractCommandOrigin;
+  /** The citation's optional declared command bound in milliseconds (GH-669). */
+  readonly timeoutMs?: number;
   readonly field: string;
   readonly identifier: string;
 };
@@ -534,6 +536,7 @@ export const citedCommands = (document: ContractDocument): readonly CitedCommand
         readonly argv: readonly string[];
         readonly cwd: string;
         readonly origin: ContractCommandOrigin;
+        readonly timeoutMs?: number;
       }
     | undefined => {
     if (slot.kind === "spec") return slot.spec;
@@ -546,6 +549,9 @@ export const citedCommands = (document: ContractDocument): readonly CitedCommand
       argv: definition.spec.argv,
       cwd: definition.spec.cwd,
       origin: definition.spec.origin,
+      ...(definition.spec.timeoutMs === undefined
+        ? {}
+        : { timeoutMs: definition.spec.timeoutMs }),
       field: `work.commands.${definition.name}`,
       identifier: definition.name,
     });
