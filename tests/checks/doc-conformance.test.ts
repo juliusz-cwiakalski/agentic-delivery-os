@@ -5377,11 +5377,12 @@ export const gh467FixtureViolations = (fixtureText: string, workflowText: string
     failures.push("the topology pin fixture does not hold seven bash jobs");
   }
   const checkNames = fixture.checkNames["tests/checks/ci-checks.test.ts"] ?? [];
-  if (checkNames.length !== 13) {
-    failures.push("checkNames for tests/checks/ci-checks.test.ts is not thirteen names");
+  if (checkNames.length !== 14) {
+    failures.push("checkNames for tests/checks/ci-checks.test.ts is not fourteen names");
   }
   if (
     !checkNames.includes("CI job battery") ||
+    !checkNames.includes("GH-665 operation coverage matrix and CI fan-in") ||
     !checkNames.includes("retired-surface mutation battery")
   ) {
     failures.push("checkNames for tests/checks/ci-checks.test.ts is missing the new describes");
@@ -16906,5 +16907,448 @@ describe("GH-677 the flat GitHub archive tag-create payload docs, metadata and f
         ),
       ).join("\n"),
     ).toContain("unexpected package @delivery-os/extra");
+  });
+});
+
+/**
+ * GH-665 TC-06 — the eight reconciled goal.docs pages state the delivered
+ * branch (b) outcome (baseline twenty-six-job/19-TS workflow retained with
+ * `TS aggregate check` authoritative, no `ts-fan-in` job, test-only fan-in
+ * fixtures refused by ci-bindingness and reverted allowance), the committed
+ * CI_OPERATION_COVERAGE and BRANCH_A_REPLACEMENTS declarations, the
+ * shadow-versus-authoritative comparison (branch decision (b), observed runs,
+ * gap and reason), separate runner-minutes and elapsed critical-path timing
+ * including queue time, no branch-protection edit/advisory job/new checker/
+ * second gate cache and the rollback; the workflow pin set, suite-map mirror,
+ * timing evidence fields and five-package minor changeset are pinned.
+ */
+const GH665_DOC_PAGES = [
+  "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/nonfunctional.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/features/feature-peak-pausing.md",
+  "doc/guides/change-lifecycle.md",
+  ".ai/rules/testing-strategy.md",
+  "doc/planning/oss-tooling/cli-command-registry.md",
+] as const;
+
+const GH665_CHANGESET = ".changeset/gh-665-required-ci-fan-in-minor.md";
+const GH665_EVIDENCE =
+  "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/ci-fan-in-evidence.md";
+const GH665_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH665_REQUIRED_PHRASES: readonly string[] = [
+  "GH-665",
+  "branch decision (b)",
+  "twenty-six-job CI set",
+  "nineteen TypeScript jobs and seven bash jobs",
+  "ts-fan-in",
+  "TS aggregate check",
+  "test-only fixtures refused by ci-bindingness",
+  "CI_OPERATION_COVERAGE",
+  "BRANCH_A_REPLACEMENTS",
+  "shadow-versus-authoritative",
+  "runner-minutes",
+  "elapsed critical path",
+  "queue time",
+  "no branch-protection edit",
+  "advisory or skipped job",
+  "new checker script",
+  "second gate cache",
+  "twenty-one-step local pnpm check chain",
+  "Rollback reverts the change commits",
+  "no schema, state or data migration",
+  "owner commit fda81101e",
+] as const;
+
+const GH665_STALE_PHRASES: readonly string[] = [
+  "twenty-seven jobs",
+  "twenty TypeScript jobs",
+  "ts-fan-in is authoritative",
+] as const;
+
+const GH665_FRONT_MATTER: readonly {
+  readonly page: string;
+  readonly lastUpdated?: string;
+}[] = [
+  {
+    page: "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
+    lastUpdated: "2026-12-24",
+  },
+  { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-24" },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-24" },
+  { page: "doc/spec/features/feature-quality-gates-and-pr.md", lastUpdated: "2026-12-24" },
+  { page: "doc/spec/features/feature-peak-pausing.md", lastUpdated: "2026-12-24" },
+  { page: "doc/guides/change-lifecycle.md" },
+];
+
+const gh665DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+export const gh665DocViolations = (pageText: (page: string) => string | undefined): string[] => {
+  const failures: string[] = [];
+  for (const page of GH665_DOC_PAGES) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh665DocText(text);
+    for (const phrase of GH665_REQUIRED_PHRASES) {
+      if (!normalized.includes(gh665DocText(phrase))) {
+        failures.push(`${page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of GH665_STALE_PHRASES) {
+      if (normalized.includes(gh665DocText(phrase))) {
+        failures.push(`${page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh665FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH665_FRONT_MATTER) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (row.lastUpdated !== undefined && String(parsed.last_updated) !== row.lastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${row.lastUpdated}`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-665")) {
+      failures.push(`${row.page}: related_changes does not include GH-665`);
+    }
+  }
+  return failures;
+};
+
+export const gh665WorkflowViolations = (
+  workflowText: string,
+  fixtureText: string,
+  configText: string,
+  topologyText: string,
+): string[] => {
+  const failures: string[] = [];
+  const workflow = parseYaml(workflowText) as {
+    readonly jobs: Record<
+      string,
+      { readonly name?: string; readonly steps?: readonly { readonly run?: string }[] }
+    >;
+  };
+  const fixture = JSON.parse(fixtureText) as {
+    readonly workflows: { readonly "ci.yml": { readonly jobs: readonly string[] } };
+  };
+  const liveJobs = Object.keys(workflow.jobs).sort();
+  const fixtureJobs = [...fixture.workflows["ci.yml"].jobs].sort();
+  if (liveJobs.length !== 26) failures.push(`ci.yml has ${liveJobs.length} jobs, not twenty-six`);
+  if (liveJobs.filter((job) => job.startsWith("ts-")).length !== 19) {
+    failures.push("ci.yml does not retain nineteen ts-* jobs");
+  }
+  if (liveJobs.filter((job) => !job.startsWith("ts-")).length !== 7) {
+    failures.push("ci.yml does not retain seven bash jobs");
+  }
+  if (liveJobs.includes("ts-fan-in")) failures.push("ts-fan-in job is present in branch (b)");
+  if (JSON.stringify(liveJobs) !== JSON.stringify(fixtureJobs)) {
+    failures.push("the topology pin fixture does not match the live twenty-six-job ci.yml set");
+  }
+  const aggregate = workflow.jobs["ts-aggregate"];
+  if (aggregate === undefined) {
+    failures.push("ts-aggregate job is absent");
+  } else {
+    if (aggregate.name !== "TS aggregate check") {
+      failures.push("ts-aggregate display name is not TS aggregate check");
+    }
+    const aggregateRuns = (aggregate.steps ?? []).map((step) => step.run ?? "").join("\n");
+    if (!aggregateRuns.includes("pnpm check")) {
+      failures.push("ts-aggregate no longer runs pnpm check as the authoritative aggregate");
+    }
+  }
+  if (workflowText.includes("continue-on-error")) {
+    failures.push("ci.yml declares continue-on-error");
+  }
+  const config = parseYaml(configText) as {
+    readonly verify?: {
+      readonly "suite-map"?: {
+        readonly schemaVersion?: string;
+        readonly jobs?: readonly { readonly job?: string; readonly suites?: readonly string[] }[];
+        readonly local?: readonly string[];
+      };
+    };
+  };
+  const suiteMap = config.verify?.["suite-map"];
+  if (suiteMap === undefined) {
+    failures.push("verify.suite-map is absent");
+  } else {
+    if (suiteMap.schemaVersion !== "delivery.verify.suite-map.v1") {
+      failures.push("verify.suite-map schemaVersion is not delivery.verify.suite-map.v1");
+    }
+    if ((suiteMap.jobs ?? []).length !== 1) {
+      failures.push("verify.suite-map does not declare exactly one mirror job");
+    }
+    const mirror = suiteMap.jobs?.[0];
+    if (mirror?.job !== "TS aggregate check") {
+      failures.push("suite-map mirror job is not TS aggregate check");
+    }
+    if (JSON.stringify(mirror?.suites ?? []) !== JSON.stringify(suiteMap.local ?? [])) {
+      failures.push("suite-map mirror suites differ from the declared local suites");
+    }
+    if ((suiteMap.local ?? []).length !== 8) {
+      failures.push("suite-map local suite list is not the declared eight suites");
+    }
+    const displayNames = new Set(Object.entries(workflow.jobs).map(([id, job]) => job.name ?? id));
+    if (mirror?.job !== undefined && !displayNames.has(mirror.job)) {
+      failures.push("suite-map mirror job is not an exact display name present in ci.yml");
+    }
+  }
+  for (const needed of [
+    "export const CI_OPERATION_COVERAGE",
+    "export const BRANCH_A_REPLACEMENTS",
+  ]) {
+    if (!topologyText.includes(needed)) failures.push(`ci-topology.ts is missing ${needed}`);
+  }
+  return failures;
+};
+
+export const gh665TimingViolations = (evidence: string): string[] => {
+  const failures: string[] = [];
+  const normalized = gh665DocText(evidence);
+  if (!/^### Runner-minutes$/mu.test(evidence)) {
+    failures.push("ci-fan-in-evidence.md is missing the Runner-minutes section");
+  }
+  if (!/^### Elapsed critical path$/mu.test(evidence)) {
+    failures.push("ci-fan-in-evidence.md is missing the Elapsed critical path section");
+  }
+  const runnerMatch =
+    /Runner-minutes\s+[\s\S]*?Baseline: ([\d.]+) runner-minutes[\s\S]*?Post-change: ([\d.]+) runner-minutes/u.exec(
+      normalized,
+    );
+  if (runnerMatch === null) {
+    failures.push("runner-minutes baseline and post-change numeric figures are missing");
+  }
+  const elapsedMatch =
+    /Elapsed critical path\s+[\s\S]*?Baseline: ([\d.]+) minutes[\s\S]*?Post-change: ([\d.]+) minutes/u.exec(
+      normalized,
+    );
+  if (elapsedMatch === null) {
+    failures.push("elapsed critical path baseline and post-change numeric figures are missing");
+  }
+  if (
+    runnerMatch !== null &&
+    elapsedMatch !== null &&
+    runnerMatch[1] === elapsedMatch[1] &&
+    runnerMatch[2] === elapsedMatch[2]
+  ) {
+    failures.push("runner-minutes and elapsed critical path are collapsed to one figure");
+  }
+  for (const phrase of [
+    "queue 0.1 minutes",
+    "run 6.4 minutes",
+    "run 5.9 minutes",
+    "including queue time",
+    "start to finish",
+  ]) {
+    if (!normalized.includes(phrase)) failures.push(`timing derivation is missing: ${phrase}`);
+  }
+  for (const run of ["51647807170", "51656419585"]) {
+    if (!normalized.includes(run)) failures.push(`timing evidence is missing paired run ${run}`);
+  }
+  return failures;
+};
+
+export const gh665ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH665_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/u.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseYaml(match[1] ?? "") as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH665_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH665_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  const body = gh665DocText(match[2] ?? "");
+  if (body.trim().length === 0) failures.push("the changeset body is empty");
+  for (const phrase of [
+    "Rollback reverts the change commits restoring the workflow, pins, suite map, docs and changeset with no schema/state/data migration",
+    "owner commit fda81101e",
+    "owner sign-off is retained as an owner gate at blockers sync/DoD",
+    "runner-minutes",
+    "elapsed critical path",
+    "no branch-protection edit",
+    "no new checker script",
+    "no second gate cache",
+  ]) {
+    if (!body.includes(gh665DocText(phrase))) {
+      failures.push(`the changeset body is missing: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-665 TC-06 docs, pins, timing fields and changeset state the delivered branch (b) posture", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("all eight pages state the branch (b) posture, coverage declarations, separate timing metrics, no-edit posture and rollback", () => {
+    expect(GH665_DOC_PAGES.length).toBe(8);
+    expect(gh665DocViolations(pageText)).toEqual([]);
+    expect(gh665FrontMatterViolations(pageText)).toEqual([]);
+  });
+
+  test("the workflow pin set, suite-map mirror and topology declarations keep the baseline 26/19 posture", () => {
+    expect(
+      gh665WorkflowViolations(
+        read(".github/workflows/ci.yml"),
+        read("tests/fixtures/pins/workflow-topology.json"),
+        read(".jaiship/config.yaml"),
+        read("scripts/checks/ci-topology.ts"),
+      ),
+    ).toEqual([]);
+  });
+
+  test("the evidence record reports runner-minutes and elapsed critical path separately including queue time", () => {
+    expect(gh665TimingViolations(read(GH665_EVIDENCE))).toEqual([]);
+  });
+
+  test("the five-package minor changeset declares testkit absent with the rollback body", () => {
+    const changeset = existsSync(join(ROOT, GH665_CHANGESET)) ? read(GH665_CHANGESET) : undefined;
+    expect(gh665ChangesetViolations(changeset)).toEqual([]);
+  });
+
+  test("every required phrase, stale phrase and front-matter arm fails by name", () => {
+    const failures: string[] = [];
+    for (const page of GH665_DOC_PAGES) {
+      const original = pageText(page) ?? "";
+      for (const phrase of GH665_REQUIRED_PHRASES) {
+        const mutated = (target: string): string | undefined =>
+          target === page
+            ? withoutPhrase(original.replace(/`/gu, ""), gh665DocText(phrase))
+            : pageText(target);
+        const found = gh665DocViolations(mutated).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${page}: removed phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of GH665_STALE_PHRASES) {
+        const mutated = (target: string): string | undefined =>
+          target === page ? `${original}\n${phrase}\n` : pageText(target);
+        const found = gh665DocViolations(mutated).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+    const page = "doc/spec/features/feature-quality-gates-and-pr.md";
+    const original = pageText(page) ?? "";
+    const missingChange = (target: string): string | undefined =>
+      target === page ? original.split('"GH-665"').join('"GH-000"') : pageText(target);
+    expect(gh665FrontMatterViolations(missingChange).join("\n")).toContain(
+      "related_changes does not include GH-665",
+    );
+    const staleDate = (target: string): string | undefined =>
+      target === page
+        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
+        : pageText(target);
+    expect(gh665FrontMatterViolations(staleDate).join("\n")).toContain(
+      "last_updated is not 2026-12-24",
+    );
+  });
+
+  test("workflow, timing and changeset mutation controls fail by name", () => {
+    const workflowText = read(".github/workflows/ci.yml");
+    const fixtureText = read("tests/fixtures/pins/workflow-topology.json");
+    const configText = read(".jaiship/config.yaml");
+    const topologyText = read("scripts/checks/ci-topology.ts");
+    expect(
+      gh665WorkflowViolations(
+        `${workflowText}\n  ts-fan-in:\n    name: TS required CI fan-in\n`,
+        fixtureText,
+        configText,
+        topologyText,
+      ).join("\n"),
+    ).toContain("ts-fan-in job is present in branch (b)");
+    expect(
+      gh665WorkflowViolations(
+        workflowText,
+        fixtureText,
+        configText.replace('job: "TS aggregate check"', 'job: "TS required CI fan-in"'),
+        topologyText,
+      ).join("\n"),
+    ).toContain("suite-map mirror job is not TS aggregate check");
+    expect(
+      gh665WorkflowViolations(workflowText, fixtureText, configText, "export const X = 1;").join(
+        "\n",
+      ),
+    ).toContain("ci-topology.ts is missing export const CI_OPERATION_COVERAGE");
+
+    const evidence = read(GH665_EVIDENCE);
+    expect(
+      gh665TimingViolations(evidence.replace("### Runner-minutes", "### Total")).join("\n"),
+    ).toContain("missing the Runner-minutes section");
+    expect(
+      gh665TimingViolations(evidence.replaceAll("including queue time", "without latency")).join(
+        "\n",
+      ),
+    ).toContain("timing derivation is missing: including queue time");
+
+    const changeset = read(GH665_CHANGESET);
+    expect(gh665ChangesetViolations(undefined).join("\n")).toContain(
+      `missing changeset: ${GH665_CHANGESET}`,
+    );
+    expect(
+      gh665ChangesetViolations(
+        changeset.replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/mcp at minor");
+    expect(
+      gh665ChangesetViolations(
+        changeset.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    expect(
+      gh665ChangesetViolations(changeset.replace("owner commit fda81101e", "an owner act")).join(
+        "\n",
+      ),
+    ).toContain("the changeset body is missing: owner commit fda81101e");
   });
 });
