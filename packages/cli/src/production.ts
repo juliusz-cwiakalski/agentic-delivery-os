@@ -206,6 +206,7 @@ import {
   branchConvention,
   buildFindingRaise,
   buildHarnessSpawnEnvironment,
+  buildQualityGatesDiagnostics,
   buildLifecyclePrompt,
   buildMeasurementCostBlock,
   buildMeasurementRow,
@@ -477,6 +478,7 @@ import {
   selectProjectGroups,
   serializeHostIndexDocument,
   serializeIdentityMarker,
+  serializeQualityGatesDiagnostics,
   serializeQualityGatesRunRecord,
   spawnTitleFor,
   spendChangeOutboxGap,
@@ -633,7 +635,9 @@ import {
   type ProviderSleep,
   type ProviderWorkItemRefResolution,
   type ProviderZoneFacts,
+  type QualityGatesDiagnostics,
   QUALITY_GATES_BOUND_CONFIG_KEY,
+  QUALITY_GATES_DIAGNOSTICS_FILE_NAME,
   QUALITY_GATES_GATE_SET,
   QUALITY_GATES_RUNS_FILE_NAME,
   QUALITY_GATES_SCRIPT_NAME,
@@ -5090,6 +5094,59 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       invocation?.secrets ?? facts.secrets ?? createSecretRegistry();
 
     /**
+     * GH-656: the redactor the quality-gates diagnostics seam runs before any
+     * field truncation, byte tailing, checkpoint serialization or report
+     * construction. Registered credentials are replaced first, then the
+     * checkout, state root and home paths are scrubbed.
+     */
+    const replaceDiagnosticPath = (text: string, path: string, token: string): string =>
+      path.length === 0 ? text : text.split(path).join(token);
+    const diagnosticsRedact = (text: string): string => {
+      const credentialRedacted = replaceRegisteredCredentials(text, [
+        ...secretRegistry.values(),
+        ...(registeredSecrets ?? []),
+      ]);
+      let redacted = replaceDiagnosticPath(credentialRedacted, checkoutRoot, "<repo>");
+      redacted = replaceDiagnosticPath(redacted, cwd, "<repo>");
+      redacted = replaceDiagnosticPath(redacted, hostRoot, "<state>");
+      redacted = replaceDiagnosticPath(redacted, homeDirectory, "~");
+      return redacted;
+    };
+    /**
+     * GH-656: write one atomic mode-0600 diagnostics checkpoint in the
+     * project state directory. Any redaction, serialization or filesystem
+     * failure is swallowed so the gate verdict, exit code and report never
+     * change.
+     */
+    const writeQualityGatesDiagnosticsCheckpoint = (diagnostics: QualityGatesDiagnostics): void => {
+      try {
+        const serialized = serializeQualityGatesDiagnostics(diagnostics);
+        mkdirSync(stateDirectory, { recursive: true, mode: 0o700 });
+        const destination = join(stateDirectory, QUALITY_GATES_DIAGNOSTICS_FILE_NAME);
+        const temporary = join(
+          stateDirectory,
+          `.${QUALITY_GATES_DIAGNOSTICS_FILE_NAME}.${globalThis.crypto.randomUUID()}.tmp`,
+        );
+        try {
+          writeFileSync(temporary, diagnosticsRedact(serialized), {
+            encoding: "utf8",
+            mode: 0o600,
+          });
+          renameSync(temporary, destination);
+        } catch (error) {
+          try {
+            unlinkSync(temporary);
+          } catch {
+            // Best-effort cleanup of the failed staging file.
+          }
+          throw error;
+        }
+      } catch {
+        // The checkpoint is non-gating host-local diagnostics.
+      }
+    };
+
+    /**
      * The credential port (C-2): the strategy resolver over the four injected
      * construction-input seams. The active harness identity and the store
      * facts resolve lazily on the first resolve — the composition never reads
@@ -7564,6 +7621,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             // The host-local run record is non-gating (GH-614 DEC-02).
           }
         },
+        redactDiagnostics: diagnosticsRedact,
+        recordDiagnostics: (diagnostics) => {
+          writeQualityGatesDiagnosticsCheckpoint(diagnostics);
+        },
         runAggregate: async (command, options) => {
           const environment: Record<string, string> = {};
           for (const [key, value] of Object.entries(facts.environment)) {
@@ -7589,6 +7650,29 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             if (tokens === undefined || file === undefined) return runSingle();
             parsedSteps.push({ step, file, args: tokens.slice(1) });
           }
+          const changeRefForDiagnostics = options.changeRef ?? "";
+          const writeStepCheckpoint = (
+            steps: readonly {
+              readonly step: string;
+              readonly verdict: "pass" | "fail" | "timed-out";
+            }[],
+            stdout: string,
+            stderr: string,
+          ): void => {
+            try {
+              const diagnostics = buildQualityGatesDiagnostics({
+                changeRef: changeRefForDiagnostics,
+                state: "incomplete",
+                steps: [...steps],
+                stdout,
+                stderr,
+                redact: diagnosticsRedact,
+              });
+              writeQualityGatesDiagnosticsCheckpoint(diagnostics);
+            } catch {
+              // A checkpoint failure never changes the run outcome.
+            }
+          };
           const startedAt = nowMs();
           const stdoutParts: string[] = [];
           const stderrParts: string[] = [];
@@ -7604,26 +7688,40 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             if (remainingMs <= 0) {
               timedOut = true;
               status = 1;
+              writeStepCheckpoint(finishedSteps, stdoutParts.join(""), stderrParts.join(""));
               break;
             }
-            const result = await harnessSpawnRunner(step.file, [...step.args], {
-              cwd: command.cwd,
-              env: environment,
-              timeout: remainingMs,
-            });
+            let result: Awaited<ReturnType<HarnessSpawnRunner>>;
+            try {
+              result = await harnessSpawnRunner(step.file, [...step.args], {
+                cwd: command.cwd,
+                env: environment,
+                timeout: remainingMs,
+              });
+            } catch (error) {
+              writeStepCheckpoint(finishedSteps, stdoutParts.join(""), stderrParts.join(""));
+              throw error;
+            }
             stdoutParts.push(result.stdout);
             stderrParts.push(result.stderr);
             if (result.timedOut) {
               timedOut = true;
               status = result.status;
+              writeStepCheckpoint(
+                [...finishedSteps, { step: step.step, verdict: "timed-out" }],
+                stdoutParts.join(""),
+                stderrParts.join(""),
+              );
               break;
             }
             if (result.status !== 0) {
               status = result.status;
               finishedSteps.push({ step: step.step, verdict: "fail" });
+              writeStepCheckpoint(finishedSteps, stdoutParts.join(""), stderrParts.join(""));
               break;
             }
             finishedSteps.push({ step: step.step, verdict: "pass" });
+            writeStepCheckpoint(finishedSteps, stdoutParts.join(""), stderrParts.join(""));
           }
           return {
             stdout: stdoutParts.join(""),
@@ -7768,6 +7866,38 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return read.httpStatus === 401 || read.httpStatus === 403
           ? "provider.auth.rejected"
           : "provider.outage";
+      }
+      return "provider.outage";
+    };
+
+    /**
+     * The declared error kind for an archive failure code: a credential
+     * refusal carries the configuration kind so it classifies as
+     * `config.credential.missing`, while provider faults keep provider (GH-672).
+     */
+    const archiveFailureKindOf = (code: string): string =>
+      code === "config.credential.missing" ? "config" : "provider";
+
+    /**
+     * Map an archive discovery or archive-tag failure precisely (GH-672).
+     *
+     * Over-cap transport output and malformed payloads arrive without an HTTP
+     * status and stay the adapter-local `provider.payload.invalid` identity
+     * instead of collapsing to `provider.outage`. Credential and auth refusal
+     * identities remain unchanged (including a payload 401/403), and an
+     * explicit provider response fault or declared outage keeps
+     * `provider.outage`.
+     */
+    const archiveReadCodeOf = (read: {
+      readonly code: string;
+      readonly httpStatus?: number;
+    }): string => {
+      if (read.code === "config.credential.missing") return "config.credential.missing";
+      if (read.code === "provider.auth.rejected") return "provider.auth.rejected";
+      if (read.code === "provider.outage") return "provider.outage";
+      if (read.code === "provider.payload.invalid") {
+        if (read.httpStatus === 401 || read.httpStatus === 403) return "provider.auth.rejected";
+        return read.httpStatus === undefined ? "provider.payload.invalid" : "provider.outage";
       }
       return "provider.outage";
     };
@@ -8377,7 +8507,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           page,
           perPage: ARCHIVE_BACKFILL_PAGE_SIZE,
         });
-        if (!read.ok) return { ok: false, code: mergeReadCodeOf(read) };
+        if (!read.ok) return { ok: false, code: archiveReadCodeOf(read) };
         items = [...items, ...read.value.items];
         truncated = read.value.truncated;
         if (read.value.nextPage === undefined) break;
@@ -8817,7 +8947,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       if (!discovered.ok) {
         return {
           ok: false as const,
-          kind: "provider",
+          kind: archiveFailureKindOf(discovered.code),
           code: discovered.code,
           summary: "archive retry discovery failed",
         };
@@ -8871,10 +9001,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         tagger: archiveTaggerAt(tagger, facts.landing.mergedAt),
       });
       if (!tagged.ok) {
+        const code = archiveReadCodeOf(tagged);
         return {
           ok: false as const,
-          kind: "provider",
-          code: mergeReadCodeOf(tagged),
+          kind: archiveFailureKindOf(code),
+          code,
           summary: "archive retry tag create or read-back failed",
         };
       }
@@ -8914,7 +9045,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       if (!discovered.ok) {
         return {
           ok: false as const,
-          kind: "provider",
+          kind: archiveFailureKindOf(discovered.code),
           code: discovered.code,
           summary: "archive backfill discovery failed",
         };
@@ -8981,7 +9112,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             tagName: facts.tagName,
             targetSha: facts.landing.mergedHeadSha,
             outcome: "refused",
-            reason: `tag-failed:${mergeReadCodeOf(tagged)}`,
+            reason: `tag-failed:${archiveReadCodeOf(tagged)}`,
           });
           continue;
         }

@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the per-lane in-flight gate-battery guard over `<roots.projectRoot>/gate-batteries/<changeRef>.json` (exclusive acquire `wx` mode `0600`, `4,200,000` ms staleness above the `3,600,000` ms aggregate timeout, fail-closed I/O and corrupt refusal, `overStale` liveness-confirmed operator-removal recovery, refusal summary plus wait/removal `remediationHint`, zero persisted record and telemetry) guarding the battery-starting `verify gates` modes while `--head`, `verify gate-run`, `/check` and `/check-fix` stay exempt or unguarded, the additive non-head `--quality-gates` lifecycle recorder that resolves the `verify.quality-gates-bound-ms` or adaptive host-duration bound and runs the ordered declared `package.json` `scripts.check` steps under it with a single-spawn fallback, prints the bound and elapsed time, records `elapsedMs` and finished `{step, verdict}` entries in data, failure detail and the additive `gate.outcome` payload, reads parsed test-execution counts and recorded obligation statuses for the execution-evidence gate when composed, and appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite while writing no merge record and reading no ledger or CI, its green post-record exit `0` with a bounded deterministic `--quality-gates` human summary and the `post-success-render-failed` warning identity on a post-record presentation failure, the two-leg obligation runner and its closed statuses and red kinds, audited obligation waivers, the obligation watchlist and its owner gates, the reviewer's fault-set and removal mutation check, and the host-level evidence vault with provenance, trust levels, retention, caps and availability, the declared fast and full gate tiers with their gate-set identities, the product tree, merge-base and toolchain identities with their exclusion rule, the identity-scoped reuse of a green full-tier outcome, and the `verify gate-run` verb, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits."
 links:
-  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-597", "GH-614", "GH-617", "GH-582", "GH-596", "GH-565", "GH-639", "GH-661"]
+  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-597", "GH-614", "GH-617", "GH-582", "GH-596", "GH-565", "GH-639", "GH-661", "GH-656"]
   related_decisions: ["ADR-0003", "ADR-0006", "TDR-0005", "TDR-0032", "TDR-0094", "TDR-0097"]
   contracts:
     - "packages/core/src/contracts/verify-gates.ts"
@@ -299,6 +299,47 @@ rather than `fallback.internal` at exit `2`. The JSON payload and `gate.outcome`
 record shape stay unchanged. A `runCli`-derived `fallback.internal` failure
 envelope carries its bounded identifier-only `detail.underlying` identity under
 [Result Contract](feature-result-contract.md).
+
+**Bounded quality-gates failure diagnostics (GH-656).** A failed quality-gates
+run additionally reports bounded diagnostics that name the failing declared
+step and the observed Bun failing test cases with repository-relative files.
+The full aggregate output is ANSI-stripped and scanned before tailing, so an
+early Bun `(fail) <describe> > <case> [ms]` line is found even in a long
+stream and paired with the nearest preceding safe repository-relative
+`<path>:` header. Entries are capped at 20 per list, fields at 120 characters
+and each redacted output tail at 2048 UTF-8 bytes, with disclosed omissions
+and truncations (`omittedSteps`, `omittedCases`, `omittedEvidence`,
+`truncatedFields`). Registered-credential redaction and host-root scrubbing run
+before any write or emission, and unsafe paths are omitted rather than
+rewritten (absolute, home `~`, parent-relative, URL, redacted marker or
+non-extension). An evidence-only failure lists the proof IDs and statuses up
+to 20 entries with disclosed omissions and emits no fictional failing case or
+file. Unparseable or malformed runner output never throws: it reports the
+known step, sets `parsing=unparseable` and a bounded parsing-limitation message
+without inventing a test or file; recognized output with at least one failing
+case reports `parsing=parsed`, an evidence-only failure reports
+`parsing=evidence-only`, and no runner input reports `parsing=none`. The
+diagnostics document is an atomic checkpoint at
+`<projectStateRoot>/quality-gates-diagnostics.json` under schema
+`delivery.quality-gates.diagnostics.v1`, written to a temporary file in the
+same state directory with mode 0600 and renamed into place after each
+completed declared step and on timeout or stop, with state `incomplete` until
+the handler records `passed`, `failed` or `timed-out`. A partial, timed-out or
+interrupted result never counts as green, no pass `gate.outcome` is appended
+for an unavailable or interrupted run, and a checkpoint write or redaction
+failure is swallowed non-gatingly and never changes the verdict, exit code or
+report. The JSON failure `error.detail.report.diagnostics` carries the
+structured diagnostics without `stdoutTail` or `stderrTail`, so every emitted
+diagnostics string is at most 120 characters and survives the 512-character
+`detail.report` projection unchanged, while the full redacted
+<=2048-UTF-8-byte tails live in the checkpoint and in the success
+`data.stderrTail` produced by the same redacted UTF-8-byte tail helper. The
+human failure output appends deterministic lines naming the failing step,
+failing case/file pairs, omissions, parsing state, limitation and evidence
+statuses without printing raw tails, while green human output is unchanged.
+Existing verdicts, reason tokens and `gate.outcome` payload keys stay
+unchanged, no raw log enters capsule events, `events.jsonl` or state records,
+and the `quality-gates-runs.jsonl` format is unchanged.
 
 The workflow fold's `gatesGreen` fact accepts the lifecycle identity beside
 `delivery.merge.gates.v1`, so `workflow next` completes `gates` over this
@@ -617,6 +658,11 @@ and the run appends neither the verification record nor the capsule event.
 | `QUALITY_GATES_RUNS_FILE_NAME` | `quality-gates-runs.jsonl` | The host-local run-duration store file name under the project state root, created with mode `0600`. |
 | `QUALITY_GATES_RUNS_SCHEMA_ID` | `delivery.quality-gates.run.v1` | The run record schema identifier, carrying the additive computed `verdict`. |
 | `QUALITY_GATES_PAYLOAD_CAP_BYTES` | 1 048 576 | The declared stdout/stderr cap for the aggregate run. |
+| `QUALITY_GATES_DIAGNOSTIC_ENTRY_LIMIT` | 20 | Maximum entries per diagnostics list (`steps`, `failingCases`, `evidence`) with disclosed omissions. |
+| `QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS` | 120 | Maximum characters per diagnostics field with disclosed truncations. |
+| `QUALITY_GATES_DIAGNOSTIC_TAIL_MAX_BYTES` | 2048 | Maximum UTF-8 bytes per redacted output tail (`stdoutTail`, `stderrTail`). |
+| `QUALITY_GATES_DIAGNOSTICS_FILE_NAME` | `quality-gates-diagnostics.json` | The host-local diagnostics checkpoint file name under the project state root, written atomically with mode `0600`. |
+| `QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID` | `delivery.quality-gates.diagnostics.v1` | The diagnostics checkpoint schema identifier. |
 | `VERIFY_GATES_BATTERY_GUARD_SCHEMA` | `delivery.gate-battery.v1` | The per-lane in-flight gate-battery marker schema. |
 | `VERIFY_GATES_BATTERY_STALE_MS` | 4 200 000 | The marker staleness window, ten minutes above the 3 600 000 ms aggregate timeout. |
 | `VERIFY_GATES_BATTERY_DIRECTORY` | `gate-batteries` | The marker directory under `roots.projectRoot`. |

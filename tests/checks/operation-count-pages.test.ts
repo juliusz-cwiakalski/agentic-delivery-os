@@ -82,10 +82,11 @@ const ELEVEN_STATEMENTS: readonly ElevenStatement[] = [
   {
     id: "seeds.conformance-row",
     file: SEEDS,
-    // Moved from line 297 by the GH-337 reconciliation and from line 304 by the
-    // GH-336 Jira reconciliation: the seeds page grew above the QA table.
+    // Moved from line 297 by the GH-337 reconciliation, from line 304 by the
+    // GH-336 Jira reconciliation and from line 306 by the GH-672 archive
+    // discovery reconciliation: the seeds page grew above the QA table.
     // The pin moves with the page in the same reconciliation commit (J-7).
-    line: 306,
+    line: 308,
     carries: ["Three primitive flows over the eleven closed operations"],
   },
   {

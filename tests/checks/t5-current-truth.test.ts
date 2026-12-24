@@ -400,7 +400,7 @@ describe("TC-14 current truth describes the shipped verification-evidence surfac
         "`--apply`",
         "archive/**",
         "without moving an existing tag",
-        "ten pages of 100",
+        "40 pages of 25",
       ]),
     ).toEqual([]);
   });

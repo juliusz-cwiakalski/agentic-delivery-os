@@ -1119,7 +1119,7 @@ describe("GH-546 AC-17 command-level archive acceptance", () => {
       expect(tagProvider.tagObjectPosts).toHaveLength(0);
       expect(tagProvider.refPosts).toHaveLength(0);
       expect(harness.requests.some((request) => request.url.includes("state=closed"))).toBe(true);
-      expect(harness.requests.some((request) => /[?&]per_page=100(?:&|$)/u.test(request.url))).toBe(
+      expect(harness.requests.some((request) => /[?&]per_page=25(?:&|$)/u.test(request.url))).toBe(
         true,
       );
 
