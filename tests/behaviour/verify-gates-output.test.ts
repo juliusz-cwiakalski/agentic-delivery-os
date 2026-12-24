@@ -891,6 +891,11 @@ describe("GH-657 admission refusal JSON and human output", () => {
       changeRef: string,
     ) => Promise<VerifyGatesAdmissionFacts> | VerifyGatesAdmissionFacts;
     readonly redactDiagnostics?: (text: string) => string;
+    readonly readExecutionEvidence?: (
+      changeRef: string,
+    ) =>
+      | Promise<readonly VerifyGatesQualityObligationEvidence[]>
+      | readonly VerifyGatesQualityObligationEvidence[];
   }): {
     readonly runtime: VerifyCommandRuntime;
     readonly requests: readonly CapsuleProducerRequest[];
@@ -963,6 +968,9 @@ describe("GH-657 admission refusal JSON and human output", () => {
             ...(input.redactDiagnostics === undefined
               ? {}
               : { redactDiagnostics: input.redactDiagnostics }),
+            ...(input.readExecutionEvidence === undefined
+              ? {}
+              : { readExecutionEvidence: input.readExecutionEvidence }),
             capsule,
             recordRun: () => {
               recordRun += 1;
@@ -1263,5 +1271,117 @@ describe("GH-657 admission refusal JSON and human output", () => {
     expect(harness.counts.recordRun).toBe(0);
     expect(harness.counts.recordDiagnostics).toBe(0);
     expect(harness.requests).toEqual([]);
+  }, 30_000);
+
+  test("a throwing post-run execution-evidence read scrubs host roots, registered secrets and raw error paths from the refusal summary", async () => {
+    const hostRoot = "/home/gh657-postrun-host";
+    const checkoutRoot = `${hostRoot}/checkout`;
+    const homeDirectory = "/home/gh657-postrun-home";
+    const canary = "GH657-POSTRUN-OUTPUT-CANARY-2f8c";
+    const rawMessage = `vault read failed at ${checkoutRoot}/doc/changes/events.jsonl under ${homeDirectory} with ${canary}`;
+    const hasAbsoluteHostPath = (text: string): boolean =>
+      /(?:^|[\s'"(`])\/[A-Za-z0-9._-]+\/[^\s'"]*/u.test(text);
+    const redact = (text: string): string => {
+      let out = text.split(canary).join("[redacted]");
+      out = out.split(checkoutRoot).join("<repo>");
+      out = out.split(hostRoot).join("<state>");
+      out = out.split(homeDirectory).join("~");
+      return out;
+    };
+    const leaks = (text: string): boolean =>
+      text.includes(hostRoot) ||
+      text.includes(checkoutRoot) ||
+      text.includes(homeDirectory) ||
+      text.includes(canary);
+    const rawLeaks = (text: string): boolean => leaks(text) || text.includes("vault read failed");
+
+    const redactedHarness = gh657OutputRuntime({
+      facts: [gh657Facts()],
+      readExecutionEvidence: async () => {
+        throw new Error(rawMessage);
+      },
+      redactDiagnostics: redact,
+    });
+    const machine = await runVerify(
+      redactedHarness.runtime,
+      ["gates", "GH-178", "--quality-gates"],
+      { secrets: [canary] },
+    );
+    expect(machine.exitCode).toBe(2);
+    const error = machine.envelope?.error as Record<string, unknown> | undefined;
+    expect(error?.code).toBe("verify.gates.unavailable");
+    const summary = String(error?.summary);
+    expect(summary).toContain("execution evidence read failed");
+    expect(summary).toContain("verify gates GH-178 --quality-gates");
+    expect([...summary].length).toBeLessThanOrEqual(512);
+    expect(summary).not.toContain(hostRoot);
+    expect(summary).not.toContain(checkoutRoot);
+    expect(summary).not.toContain(homeDirectory);
+    expect(summary).not.toContain(canary);
+    expect(hasAbsoluteHostPath(summary)).toBe(false);
+    expect(leaks(summary)).toBe(false);
+    expect(redactedHarness.counts.runAggregate).toBe(1);
+    expect(redactedHarness.counts.recordRun).toBe(0);
+    expect(redactedHarness.counts.recordDiagnostics).toBe(0);
+    expect(redactedHarness.requests).toEqual([]);
+
+    const human = await runVerify(redactedHarness.runtime, ["gates", "GH-178", "--quality-gates"], {
+      json: false,
+      secrets: [canary],
+    });
+    expect(human.exitCode).toBe(2);
+    const humanText = `${human.stdout}\n${human.stderr}`;
+    expect(humanText).toContain("unavailable");
+    expect(humanText).toContain("verify gates GH-178 --quality-gates");
+    expect(humanText).not.toContain(hostRoot);
+    expect(humanText).not.toContain(checkoutRoot);
+    expect(humanText).not.toContain(homeDirectory);
+    expect(humanText).not.toContain(canary);
+    expect(hasAbsoluteHostPath(humanText)).toBe(false);
+    expect(redactedHarness.counts.runAggregate).toBe(2);
+    expect(redactedHarness.counts.recordRun).toBe(0);
+    expect(redactedHarness.counts.recordDiagnostics).toBe(0);
+    expect(redactedHarness.requests).toEqual([]);
+
+    const plainHarness = gh657OutputRuntime({
+      facts: [gh657Facts()],
+      readExecutionEvidence: async () => {
+        throw new Error(rawMessage);
+      },
+    });
+    const plainMachine = await runVerify(
+      plainHarness.runtime,
+      ["gates", "GH-178", "--quality-gates"],
+      { secrets: [canary] },
+    );
+    expect(plainMachine.exitCode).toBe(2);
+    const plainError = plainMachine.envelope?.error as Record<string, unknown> | undefined;
+    expect(plainError?.code).toBe("verify.gates.unavailable");
+    const plainSummary = String(plainError?.summary);
+    expect(plainSummary).toContain("unavailable");
+    expect(plainSummary).toContain("verify gates GH-178 --quality-gates");
+    expect([...plainSummary].length).toBeLessThanOrEqual(512);
+    expect(rawLeaks(plainSummary)).toBe(false);
+    expect(plainSummary).not.toContain("events.jsonl");
+    expect(hasAbsoluteHostPath(plainSummary)).toBe(false);
+    expect(plainHarness.counts.runAggregate).toBe(1);
+    expect(plainHarness.counts.recordRun).toBe(0);
+    expect(plainHarness.counts.recordDiagnostics).toBe(0);
+    expect(plainHarness.requests).toEqual([]);
+
+    const plainHuman = await runVerify(
+      plainHarness.runtime,
+      ["gates", "GH-178", "--quality-gates"],
+      { json: false, secrets: [canary] },
+    );
+    expect(plainHuman.exitCode).toBe(2);
+    const plainHumanText = `${plainHuman.stdout}\n${plainHuman.stderr}`;
+    expect(plainHumanText).toContain("unavailable");
+    expect(plainHumanText).toContain("verify gates GH-178 --quality-gates");
+    expect(rawLeaks(plainHumanText)).toBe(false);
+    expect(hasAbsoluteHostPath(plainHumanText)).toBe(false);
+    expect(plainHarness.counts.recordRun).toBe(0);
+    expect(plainHarness.counts.recordDiagnostics).toBe(0);
+    expect(plainHarness.requests).toEqual([]);
   }, 30_000);
 });

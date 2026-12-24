@@ -3283,4 +3283,113 @@ describe("GH-657 production admission and replacement malformed-output cases", (
       mock.module("@delivery-os/adapters/host", () => actualHost);
     }
   }, 120_000);
+
+  test("TC-22 a production post-run thrown vault read scrubs a seeded host path and registered secret from the refusal summary", async () => {
+    const productionPath = join(ROOT, "packages/cli/src/production.ts");
+    const harnessPath = join(ROOT, "tests/fixtures/verify-gates/production-composition.ts");
+    type HostModule = typeof import("@delivery-os/adapters/host");
+    type EvidenceVaultStore = ReturnType<typeof createNodeEvidenceVaultStore>;
+    type EvidenceVaultShowRequest = Parameters<EvidenceVaultStore["show"]>[0];
+    const loadedHost: HostModule = await import("@delivery-os/adapters/host");
+    const realCreateNodeEvidenceVaultStore = loadedHost.createNodeEvidenceVaultStore;
+    const actualHost: HostModule = { ...loadedHost };
+    const originalProduction = await import(productionPath);
+    const postRunCanary = "GH657-PROD-POSTRUN-CANARY-3e9b1f";
+    const defaultThrow = "synthetic evidence vault read failure";
+    let throwAfterSpawn = false;
+    let throwMessage = defaultThrow;
+    const wrappedHost: HostModule = {
+      ...actualHost,
+      createNodeEvidenceVaultStore: (
+        options: Parameters<typeof createNodeEvidenceVaultStore>[0],
+      ): EvidenceVaultStore => {
+        const real = realCreateNodeEvidenceVaultStore(options);
+        return {
+          ...real,
+          show: (request: EvidenceVaultShowRequest) => {
+            if (throwAfterSpawn) throw new Error(throwMessage);
+            return real.show(request);
+          },
+        };
+      },
+    };
+    const fixtureQuery = "gh657-persistence-postrun-privacy";
+    mock.module("@delivery-os/adapters/host", () => wrappedHost);
+    const freshProduction = await import(`${productionPath}?${fixtureQuery}`);
+    mock.module(productionPath, () => freshProduction);
+    const freshHarness: typeof import("../fixtures/verify-gates/production-composition") =
+      await import(`${harnessPath}?${fixtureQuery}`);
+    const absoluteHostPath = /(?:^|[\s'"(`])\/[A-Za-z0-9._-]+\/[^\s'"]*/u;
+    try {
+      const runPostRun = async (label: string, argv: readonly string[]): Promise<void> => {
+        throwAfterSpawn = false;
+        throwMessage = defaultThrow;
+        let spawns = 0;
+        const harness = freshHarness.createVerifyGatesProductionHarness({
+          label,
+          packageJson: { scripts: { check: "bun test" } },
+          configYaml: qualityConfigYaml(),
+          contractYaml: requiredContractYaml(),
+          registeredSecrets: [postRunCanary],
+          spawnRunner: async () => {
+            spawns += 1;
+            throwAfterSpawn = true;
+            return passingAggregate();
+          },
+        });
+        try {
+          seedCandidateGateRun(harness, "fresh");
+          const seededPath = `${harness.checkout}/doc/changes/events.jsonl`;
+          throwMessage = `vault read failed at ${seededPath} with ${postRunCanary}`;
+          const result = await harness.run(argv);
+          expect(result.exitCode, result.stderr).toBe(2);
+          const text = `${result.stdout}\n${result.stderr}\n${JSON.stringify(result.envelope ?? {})}`;
+          expect(spawns).toBe(1);
+          expect(slotFilesOf(harness)).toEqual([]);
+          expect(gateOutcomePayloads(harness)).toEqual([]);
+          expect(text).not.toContain(seededPath);
+          expect(text).not.toContain(postRunCanary);
+          expect(absoluteHostPath.test(text)).toBe(false);
+          expectSilentComposition(harness);
+          if (argv.includes("--json")) {
+            expect(errorOf(result).code).toBe("verify.gates.unavailable");
+            const summary = String(errorOf(result).summary);
+            expect(summary).toContain("execution evidence read failed");
+            expect(summary).toContain(`verify gates ${VG_PROD_REF} --quality-gates`);
+            expect([...summary].length).toBeLessThanOrEqual(512);
+            expect(summary.toLowerCase()).not.toContain("missing");
+            expect(summary).not.toContain(seededPath);
+            expect(summary).not.toContain(postRunCanary);
+            expect(absoluteHostPath.test(summary)).toBe(false);
+            expect(text).not.toContain('"verify.gates.failed"');
+          } else {
+            expect(text).toContain("unavailable");
+            expect(text).toContain(`verify gates ${VG_PROD_REF} --quality-gates`);
+          }
+        } finally {
+          throwAfterSpawn = false;
+          throwMessage = defaultThrow;
+          harness.dispose();
+        }
+      };
+      await runPostRun("gh657-tc22-post-run-json", [
+        "--json",
+        "verify",
+        "gates",
+        VG_PROD_REF,
+        "--quality-gates",
+      ]);
+      await runPostRun("gh657-tc22-post-run-human", [
+        "verify",
+        "gates",
+        VG_PROD_REF,
+        "--quality-gates",
+      ]);
+    } finally {
+      throwAfterSpawn = false;
+      throwMessage = defaultThrow;
+      mock.module(productionPath, () => originalProduction);
+      mock.module("@delivery-os/adapters/host", () => actualHost);
+    }
+  }, 120_000);
 });
