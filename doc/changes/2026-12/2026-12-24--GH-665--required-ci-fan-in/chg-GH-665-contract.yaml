@@ -370,7 +370,7 @@ work:
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-diff", spec: {argv: ["git", "diff", "--name-only"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["environment-bound", "protected-path"]
+  active: ["environment-bound", "protected-path", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "A GitHub Actions job with needs is skipped when a dependency fails, so the fan-in could silently omit a red member and go green or neutral.", mitigation: "The fan-in declares an explicit completion condition that runs when dependencies fail, its evaluator step reads needs results and exits non-zero naming every non-success member and the evaluated SHA, negative workflow fixtures plant failed/skipped/cancelled/missing members and a failed unique command, and ci-bindingness admits only that scoped form while rejecting every other bypass."}
