@@ -1,0 +1,18 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-661"
+revision: 2
+generatedBy: "blockers sync@0.1.0"
+receipt:
+  key: "idem-bb746b0d388de34f90f7f6d2dce968fb"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "owner gate: irreversible requires sign-off"
+    owner: "owner"
+    askedAt: "2026-12-24T15:19:17.362Z"
+  - ref: 2
+    text: "owner gate: ci-workflow touch on .github/workflows/ci.yml affects PROOF-01, PROOF-02, PROOF-03, PROOF-04, PROOF-05, PROOF-06, PROOF-07, PROOF-08"
+    owner: "owner"
+    askedAt: "2026-12-24T15:19:17.362Z"
+decisions: []
