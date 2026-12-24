@@ -295,6 +295,45 @@
         {
           "method": "GET",
           "path": "/repos/group-placeholder/project-placeholder/git/ref/tags/archive/2026-11-18/GH-188",
+          "status": 404,
+          "body": {
+            "message": "Not Found"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/repos/group-placeholder/project-placeholder/git/tags",
+          "status": 201,
+          "body": {
+            "sha": "4444444444444444444444444444444444444444",
+            "tag": "archive/2026-11-18/GH-188",
+            "message": "Transport parity archive tag",
+            "object": {
+              "sha": "1111111111111111111111111111111111111111",
+              "type": "commit"
+            },
+            "tagger": {
+              "name": "Conformance Bot",
+              "email": "tagger-placeholder",
+              "date": "2026-11-18T10:00:00Z"
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/repos/group-placeholder/project-placeholder/git/refs",
+          "status": 201,
+          "body": {
+            "ref": "refs/tags/archive/2026-11-18/GH-188",
+            "object": {
+              "sha": "4444444444444444444444444444444444444444",
+              "type": "tag"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/repos/group-placeholder/project-placeholder/git/ref/tags/archive/2026-11-18/GH-188",
           "status": 200,
           "body": {
             "ref": "refs/tags/archive/2026-11-18/GH-188",

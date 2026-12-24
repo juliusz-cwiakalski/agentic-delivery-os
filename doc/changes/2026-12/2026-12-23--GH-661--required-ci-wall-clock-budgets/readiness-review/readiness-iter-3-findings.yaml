@@ -1,0 +1,12 @@
+# GH-661 readiness round 3 (pre-code-reader) — targeted re-review of contract revision 7.
+# Recorded through `jaiship review finding add-batch GH-661 --round 3 --reader pre-code-reader --from-file <this file>`.
+# Evidence for every clause is in readiness-iter-3.md.
+findings:
+  - category: contract
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/chg-GH-661-contract.yaml
+    line: 36
+    cites: [API-2, AC-03, AC-06, DEC-03, DEC-05, PH-03-S02]
+    ticket: GH-661
+    nonMaterialReason: "The load-bearing exclusion mechanism is accurate and works (DEDICATED_CI_ONLY_SUITES in wallClockIgnorePatterns feeding pathIgnoreArguments for the main and runAffected children, isolated child spawning only PARALLEL_ISOLATED_SUITES, runAffected filtering, WALL_CLOCK-only final serial child), and PROOF-06's predicate already names only the main and runAffected step children; only the summary clauses overstate the isolated child and the PH-03-S02 pronoun is ambiguous, so no ticket requirement is unproven, no role rule or admission check is violated, and delivery would not stall."
+    summary: "Rev7 exclusion prose overstates/clarifies imprecisely the mechanism: API-2/AC-03/AC-06/DEC-03/DEC-05 say the main, isolated and affected children pass --path-ignore-patterns for the transferred suites, but scripts/gate/battery-durations.ts:828-841 and :1703-1706 spawn the isolated child with only PARALLEL_ISOLATED_SUITES and no ignore flags (it cannot run the transferred suites because it spawns only the isolated list); PH-03-S02 (line 257) also says 'keep dispatch-parity-battery, include it ... so all local children ignore it', where 'it' reads as dispatch-parity-battery although the intended subject is DEDICATED_CI_ONLY_SUITES. Fix: say the ignore patterns are passed to the main and runAffected step children while the isolated child runs only PARALLEL_ISOLATED_SUITES, and replace both 'it' pronouns with DEDICATED_CI_ONLY_SUITES."

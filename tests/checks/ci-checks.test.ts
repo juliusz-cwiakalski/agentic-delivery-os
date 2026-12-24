@@ -6,7 +6,7 @@
  * floating ref (supply chain), or the advisory (vulnerability gate).
  */
 import { describe, expect, test } from "bun:test";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -19,10 +19,14 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { readCiWorkflowJobNames } from "../../packages/adapters/src/file/ci-workflow";
+import {
+  DEDICATED_CI_ONLY_SUITES,
+  WALL_CLOCK_BUDGET_SUITES,
+} from "../../scripts/gate/battery-durations";
 import {
   scanText as scanBindingness,
   validate as validateBindingness,
@@ -832,7 +836,7 @@ describe("GH-172 CI binding", () => {
     for (const check of NEW_CHECKS) expect(job).toContain(check);
   }, 30_000);
 
-  test("TS_JOBS lists eighteen jobs including ts-retired-checks", () => {
+  test("TS_JOBS lists nineteen jobs including ts-retired-checks and ts-wall-clock-budgets", () => {
     expect(TS_JOBS).toEqual([
       "ts-fresh-clone",
       "ts-invariants",
@@ -852,6 +856,7 @@ describe("GH-172 CI binding", () => {
       "ts-forbidden-literals",
       "ts-namespace-tree",
       "ts-retired-checks",
+      "ts-wall-clock-budgets",
     ]);
     const workflow = parseYaml(readFileSync(join(ROOT, CI_PATH), "utf8")) as {
       jobs?: Record<string, unknown>;
@@ -1108,6 +1113,7 @@ type CiStep = {
 
 type CiJob = {
   readonly name?: string;
+  readonly "runs-on"?: unknown;
   readonly permissions?: Record<string, unknown>;
   readonly "continue-on-error"?: unknown;
   readonly if?: unknown;
@@ -1179,10 +1185,11 @@ describe("CI job battery", () => {
         expect(runLines, `${entry.jobId}: ${command}`).toContain(command);
       }
     }
-    expect(TS_JOBS).toHaveLength(18);
+    expect(TS_JOBS).toHaveLength(19);
     expect(TS_JOBS).toContain(RETIRED_CHECK_JOB);
+    expect(TS_JOBS).toContain("ts-wall-clock-budgets");
     expect(BASH_JOBS).toHaveLength(7);
-    expect(ids).toHaveLength(25);
+    expect(ids).toHaveLength(26);
     expect([...ids].sort()).toEqual([...TS_JOBS, ...BASH_JOBS].sort());
     const retiredRun = (jobs[RETIRED_CHECK_JOB]?.steps ?? [])
       .map((step) => step.run ?? "")
@@ -1229,13 +1236,13 @@ describe("CI job battery", () => {
     expect(scanBindingness(text)).toEqual([]);
   }, 30_000);
 
-  test("the pin fixture, checkNames and preflight and verify-gates job names carry the twenty-five-job set", () => {
+  test("the pin fixture, checkNames and preflight and verify-gates job names carry the twenty-six-job set", () => {
     const pin = pinDocumentOf(ROOT);
     const ciPin = pin.workflows["ci.yml"];
     expect(ciPin).toBeDefined();
     if (ciPin === undefined) return;
     const liveJobs = workflowJobsOf(ROOT);
-    expect(liveJobs).toHaveLength(25);
+    expect(liveJobs).toHaveLength(26);
     expect([...ciPin.jobs].sort()).toEqual(liveJobs);
     expect(ciPin.jobs).toContain(RETIRED_CHECK_JOB);
     const pinnedCheckNames = pin.checkNames["tests/checks/ci-checks.test.ts"] ?? [];
@@ -1258,9 +1265,97 @@ describe("CI job battery", () => {
       },
     });
     expect(expectedJobs.outcome).toBe("read");
-    expect(expectedJobs.names).toHaveLength(25);
+    expect(expectedJobs.names).toHaveLength(26);
     expect(expectedJobs.names).toContain(RETIRED_CHECK_NAME);
     expect(expectedJobs.names).not.toContain(RETIRED_CHECK_JOB);
+  }, 30_000);
+
+  test("GH-661 dedicated ts-wall-clock-budgets job shape, pins and branch posture", () => {
+    const evidence = readFileSync(
+      join(
+        ROOT,
+        "doc/changes/2026-12/2026-12-23--GH-661--required-ci-wall-clock-budgets/wall-clock-ci-evidence.md",
+      ),
+      "utf8",
+    );
+    const decisionMatch = /branch decision:\s*\(([ab])\)/i.exec(evidence);
+    const decision = decisionMatch?.[1]?.toLowerCase();
+    expect(decision === "a" || decision === "b").toBe(true);
+    const DAEMON_LATENCY = "tests/behaviour/daemon-foreground-stop-latency.test.ts";
+    const PROJECTS_PERFORMANCE = "tests/behaviour/projects-performance.test.ts";
+    const PARITY = "tests/conformance/dispatch/dispatch-parity-battery.test.ts";
+    const workflow = parseCiWorkflow(ROOT);
+    const jobs = workflow.jobs ?? {};
+    const ids = Object.keys(jobs);
+    const pin = pinDocumentOf(ROOT);
+    const ciPin = pin.workflows["ci.yml"];
+    expect(ciPin).toBeDefined();
+    if (ciPin === undefined) return;
+    const pinnedCheckNames = pin.checkNames["tests/checks/ci-checks.test.ts"] ?? [];
+    expect(pinnedCheckNames.length).toBeGreaterThan(0);
+    expect(pinCheckNamesOf(ROOT, "tests/checks/ci-checks.test.ts")).toEqual([...pinnedCheckNames]);
+
+    if (decision === "a") {
+      expect(ids.filter((id) => id === "ts-wall-clock-budgets")).toHaveLength(1);
+      const job = jobs["ts-wall-clock-budgets"];
+      expect(job).toBeDefined();
+      if (job === undefined) return;
+      expect(job.name).toBe("TS wall-clock latency budgets");
+      expect(job["runs-on"]).toBe("ubuntu-latest");
+      expect(job.permissions).toEqual({ contents: "read" });
+      expect(job["continue-on-error"]).toBeUndefined();
+      expect(job.if).toBeUndefined();
+      const steps = job.steps ?? [];
+      const action = (prefix: string) => steps.find((step) => step.uses?.startsWith(prefix));
+      expect(action("actions/checkout@")?.uses).toBe(
+        "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+      );
+      expect(action("oven-sh/setup-bun@")?.uses).toBe(
+        "oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6",
+      );
+      expect(action("pnpm/action-setup@")?.uses).toBe(
+        "pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320",
+      );
+      for (const step of steps) {
+        if (step.uses !== undefined) expect(step.uses).toMatch(/@[0-9a-f]{40}$/);
+      }
+      expect(runLinesOf(job)).toContain(`bun test ${DAEMON_LATENCY} ${PROJECTS_PERFORMANCE}`);
+      expect(TS_JOBS).toContain("ts-wall-clock-budgets");
+      expect(TS_JOBS).toHaveLength(19);
+      expect(BASH_JOBS).toHaveLength(7);
+      expect(ids).toHaveLength(26);
+      expect(ciPin.jobs).toHaveLength(26);
+      expect([...ciPin.jobs].sort()).toEqual([...ids].sort());
+      expect([...TS_JOBS, ...BASH_JOBS].sort()).toEqual([...ids].sort());
+      expect(validateTopology(ROOT)).toEqual([]);
+      const expectedJobs = readCiWorkflowJobNames({
+        baseDirectory: ROOT,
+        fs: {
+          exists: (path) => existsSync(path),
+          readText: (path) => readFileSync(path, "utf8"),
+        },
+      });
+      expect(expectedJobs.outcome).toBe("read");
+      expect(expectedJobs.names).toHaveLength(26);
+      expect(expectedJobs.names).toContain("TS wall-clock latency budgets");
+      expect([...DEDICATED_CI_ONLY_SUITES]).toEqual([DAEMON_LATENCY, PROJECTS_PERFORMANCE]);
+      expect([...WALL_CLOCK_BUDGET_SUITES]).toEqual([PARITY]);
+      return;
+    }
+
+    expect(decision).toBe("b");
+    expect(jobs["ts-wall-clock-budgets"]).toBeUndefined();
+    expect(ids).toHaveLength(25);
+    expect(TS_JOBS).toHaveLength(18);
+    expect(TS_JOBS).not.toContain("ts-wall-clock-budgets");
+    expect(BASH_JOBS).toHaveLength(7);
+    expect(ciPin.jobs).toHaveLength(25);
+    expect([...ciPin.jobs].sort()).toEqual([...ids].sort());
+    expect([...WALL_CLOCK_BUDGET_SUITES].sort()).toEqual(
+      [DAEMON_LATENCY, PARITY, PROJECTS_PERFORMANCE].sort(),
+    );
+    expect([...DEDICATED_CI_ONLY_SUITES]).toHaveLength(0);
+    expect(evidence).toContain("(b)");
   }, 30_000);
 });
 
@@ -1310,28 +1405,88 @@ const makeRetiredBatteryTree = (mutate: (root: string) => void): string => {
   }
 };
 
+// Every mutation test shares one child pool. Six tests each spawning their own
+// pool of four multiplied the child count to 24 and starved the GH-615 live
+// tree scan (30 s test budget) on the 2-vCPU CI runner. The shared pool leaves
+// one CPU for sibling suites, so a 2-vCPU runner runs a single child at a time.
+const MUTATION_CHECK_CONCURRENCY = Math.max(1, Math.min(12, availableParallelism() - 1));
+
+const createSlotLimiter = (limit: number): (<T>(run: () => Promise<T>) => Promise<T>) => {
+  let active = 0;
+  const waiting: Array<() => void> = [];
+  const acquire = (): Promise<void> => {
+    if (active < limit) {
+      active += 1;
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+      waiting.push(resolve);
+    });
+  };
+  const release = (): void => {
+    const next = waiting.shift();
+    if (next === undefined) {
+      active -= 1;
+      return;
+    }
+    next();
+  };
+  return async <T>(run: () => Promise<T>): Promise<T> => {
+    await acquire();
+    try {
+      return await run();
+    } finally {
+      release();
+    }
+  };
+};
+
+const withMutationSlot = createSlotLimiter(MUTATION_CHECK_CONCURRENCY);
+
 const runNamedMutationCheck = (
   root: string,
   check: NamedMutationCheck,
-): { readonly status: number | null; readonly output: string } => {
+): Promise<{ readonly status: number | null; readonly output: string }> => {
   const arguments_ =
     check.kind === "script"
       ? ["run", check.id]
       : ["test", check.id, ...(check.filter === undefined ? [] : ["-t", check.filter])];
-  const result = spawnSync("bun", arguments_, {
-    cwd: root,
-    encoding: "utf8",
-    env: { ...process.env, [MUTATION_NESTED_GUARD]: "1" },
-  });
-  const error = result.error instanceof Error ? result.error.message : "";
-  return {
-    status: result.status,
-    output: `${result.stdout ?? ""}${result.stderr ?? ""}${error}`,
-  };
+  return withMutationSlot(
+    () =>
+      new Promise((resolvePromise) => {
+        const child = spawn("bun", arguments_, {
+          cwd: root,
+          env: { ...process.env, [MUTATION_NESTED_GUARD]: "1" },
+          stdio: ["ignore", "pipe", "pipe"],
+        });
+        let stdout = "";
+        let stderr = "";
+        let errorMessage = "";
+        let settled = false;
+        const finish = (status: number | null): void => {
+          if (settled) return;
+          settled = true;
+          resolvePromise({ status, output: `${stdout}${stderr}${errorMessage}` });
+        };
+        child.stdout.setEncoding("utf8");
+        child.stdout.on("data", (chunk: string) => {
+          stdout += chunk;
+        });
+        child.stderr.setEncoding("utf8");
+        child.stderr.on("data", (chunk: string) => {
+          stderr += chunk;
+        });
+        child.on("error", (error) => {
+          errorMessage = error instanceof Error ? error.message : String(error);
+          finish(null);
+        });
+        child.on("close", (status) => finish(status));
+      }),
+  );
 };
 
-const assertMutationGreen = (root: string, check: NamedMutationCheck): void => {
-  const result = runNamedMutationCheck(root, check);
+const assertMutationGreen = async (root: string, check: NamedMutationCheck): Promise<void> => {
+  const result = await runNamedMutationCheck(root, check);
   expect(result.status, `${check.id} must stay green: ${result.output}`).toBe(0);
   if (check.kind === "suite") {
     expect(result.output, check.id).toContain("pass");
@@ -1381,6 +1536,7 @@ const mutateFault5 = (root: string): void => {
 };
 
 const NAMED_MUTATION_CHECKS: readonly NamedMutationCheck[] = [
+  { id: "tests/checks/doc-conformance.test.ts", kind: "suite" },
   { id: RETIRED_PHASE_SCRIPT, kind: "script" },
   { id: RETIRED_CONSUMER_SCRIPT, kind: "script" },
   { id: "scripts/checks/ci-topology.ts", kind: "script" },
@@ -1407,16 +1563,17 @@ const NAMED_MUTATION_CHECKS: readonly NamedMutationCheck[] = [
   { id: "tests/checks/milestone-workflow.test.ts", kind: "suite" },
   { id: "tests/checks/milestone-gate.test.ts", kind: "suite" },
   { id: "tests/gate/gate-wiring-invariants.test.ts", kind: "suite" },
-  { id: "tests/checks/doc-conformance.test.ts", kind: "suite" },
 ];
 
-const exerciseFault = (fault: MutationFault): void => {
+const exerciseFault = async (fault: MutationFault): Promise<void> => {
   const root = makeRetiredBatteryTree(fault.mutate);
   try {
-    const outcomes = NAMED_MUTATION_CHECKS.map((check) => ({
-      check,
-      ...runNamedMutationCheck(root, check),
-    }));
+    const outcomes = await Promise.all(
+      NAMED_MUTATION_CHECKS.map(async (check) => ({
+        check,
+        ...(await runNamedMutationCheck(root, check)),
+      })),
+    );
     const expectedRedIds = Object.keys(fault.expectedRed).sort();
     const actualRedIds = outcomes
       .filter((outcome) => outcome.status !== 0)
@@ -1455,19 +1612,19 @@ const RETIRED_PHASE_SUITE_ID = "tests/checks/retired-phase-callers.test.ts";
 const RETIRED_CONSUMER_SUITE_ID = "tests/checks/retired-consumer-inventory.test.ts";
 
 describe("retired-surface mutation battery", () => {
-  test("the unmutated temporary copy stays green for every named check", () => {
+  test.concurrent("the unmutated temporary copy stays green for every named check", async () => {
     if (nestedMutationBattery()) return;
     const root = makeRetiredBatteryTree(() => undefined);
     try {
-      for (const check of NAMED_MUTATION_CHECKS) assertMutationGreen(root, check);
+      await Promise.all(NAMED_MUTATION_CHECKS.map((check) => assertMutationGreen(root, check)));
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
   }, 240_000);
 
-  test("fault 1 re-adds a live phase caller to a production-composed test fixture", () => {
+  test.concurrent("fault 1 re-adds a live phase caller to a production-composed test fixture", async () => {
     if (nestedMutationBattery()) return;
-    exerciseFault({
+    await exerciseFault({
       name: "fault 1",
       mutate: mutateFault1,
       expectedRed: {
@@ -1478,9 +1635,9 @@ describe("retired-surface mutation battery", () => {
     });
   }, 240_000);
 
-  test("fault 2 removes the ts-retired-checks job from the temporary workflow copy", () => {
+  test.concurrent("fault 2 removes the ts-retired-checks job from the temporary workflow copy", async () => {
     if (nestedMutationBattery()) return;
-    exerciseFault({
+    await exerciseFault({
       name: "fault 2",
       mutate: mutateFault2,
       expectedRed: {
@@ -1495,18 +1652,19 @@ describe("retired-surface mutation battery", () => {
           "required TypeScript job ts-retired-checks is missing",
         "tests/checks/id-prefix-register-binding.test.ts":
           "required TypeScript job ts-retired-checks is missing",
-        "tests/checks/ci-wiring.test.ts": "Expected length: 25",
+        "tests/checks/ci-wiring.test.ts": "Expected length: 26",
         "tests/gate/changeset-precheck-wiring.test.ts": "ts-retired-checks",
         "tests/checks/milestone-workflow.test.ts":
           "required TypeScript job ts-retired-checks is missing",
-        "tests/checks/doc-conformance.test.ts": "the ci.yml job set is not twenty-five jobs",
+        "tests/gate/gate-wiring-invariants.test.ts": "Expected length: 26",
+        "tests/checks/doc-conformance.test.ts": "the ci.yml job set is not twenty-six jobs",
       },
     });
   }, 240_000);
 
-  test("fault 3 removes the retired-phase check from the package.json check chain", () => {
+  test.concurrent("fault 3 removes the retired-phase check from the package.json check chain", async () => {
     if (nestedMutationBattery()) return;
-    exerciseFault({
+    await exerciseFault({
       name: "fault 3",
       mutate: mutateFault3,
       expectedRed: {
@@ -1520,9 +1678,9 @@ describe("retired-surface mutation battery", () => {
     });
   }, 240_000);
 
-  test("fault 4 removes the documented ceo-loop.sh fallback from the temporary tree copy", () => {
+  test.concurrent("fault 4 removes the documented ceo-loop.sh fallback from the temporary tree copy", async () => {
     if (nestedMutationBattery()) return;
-    exerciseFault({
+    await exerciseFault({
       name: "fault 4",
       mutate: mutateFault4,
       expectedRed: {
@@ -1534,9 +1692,9 @@ describe("retired-surface mutation battery", () => {
     });
   }, 240_000);
 
-  test("fault 5 regresses the v3 envelope writer to v2-only in the temporary copy", () => {
+  test.concurrent("fault 5 regresses the v3 envelope writer to v2-only in the temporary copy", async () => {
     if (nestedMutationBattery()) return;
-    exerciseFault({
+    await exerciseFault({
       name: "fault 5",
       mutate: mutateFault5,
       expectedRed: {

@@ -160,6 +160,7 @@ describe("TC-IDREG-031 inventory, topology and bindingness meta-tests stay green
       "ts-forbidden-literals",
       "ts-namespace-tree",
       "ts-retired-checks",
+      "ts-wall-clock-budgets",
     ]);
     expect(BASH_JOBS).toEqual([
       "verify-claude-build",

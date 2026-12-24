@@ -809,7 +809,8 @@ export const createGitHubClient = (options: GithubClientOptions): GithubClient =
     const createdTag = await send("POST", `${repositoryPath}/git/tags`, {
       tag: input.tagName,
       message: input.message,
-      object: { sha: input.targetSha, type: "commit" },
+      object: input.targetSha,
+      type: "commit",
       tagger: {
         name: input.tagger.name,
         email: input.tagger.email,
@@ -835,13 +836,16 @@ export const createGitHubClient = (options: GithubClientOptions): GithubClient =
     const verified = await verifyExistingArchiveTag(input, readBack.value.body);
     if (!verified.ok) return verified;
     if (verified.value.outcome !== "already-present") return verified;
+    if (verified.value.message !== input.message) {
+      return providerPayloadFailure("GitHub tag object create read-back message did not match");
+    }
     return {
       ok: true,
       value: {
         ...verified.value,
         outcome: "created",
         tagObjectSha,
-        message: input.message,
+        message: verified.value.message,
       },
     };
   };

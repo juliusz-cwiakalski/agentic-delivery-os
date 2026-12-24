@@ -67,10 +67,15 @@ in the data file before it gets a narrow run.
   exists through its injectable existence seam and fails naming any missing
   declared path, because Bun treats a non-matching named path as a filter when
   another named file matches. The final child runs `bun test --max-concurrency=1`
-  with the timing flags over exactly the three declared suites
-  (`tests/behaviour/daemon-foreground-stop-latency.test.ts`,
-  `tests/behaviour/projects-performance.test.ts` and
-  `tests/conformance/dispatch/dispatch-parity-battery.test.ts`). The printed
+  with the timing flags over exactly the declared `WALL_CLOCK_BUDGET_SUITES`
+  (`tests/conformance/dispatch/dispatch-parity-battery.test.ts` after GH-661);
+  `tests/behaviour/daemon-foreground-stop-latency.test.ts` and
+  `tests/behaviour/projects-performance.test.ts` are declared in
+  `DEDICATED_CI_ONLY_SUITES`, excluded from every local child through repeated
+  `--path-ignore-patterns` occurrences and filtered out of `run-affected`, so
+  `ts-test`/`pnpm test` runs neither suite and the dedicated non-advisory
+  `ubuntu-latest` CI job `ts-wall-clock-budgets` (display name `TS wall-clock
+  latency budgets`) is their sole CI execution. The printed
   per-file duration table merges both children's rows once, names the ten
   slowest files in minutes, and exits with the first non-zero child code on
   green and on red. The declared order is declaration, argument and
@@ -94,8 +99,8 @@ in the data file before it gets a narrow run.
   `--changed` or the diff runs only in the final serial child, never step one.
   When a changed path's affected-tests map entry selects an exact declared
   suite path or a directory suite containing a declared wall-clock budget test
-  (for example `tests/behaviour` contains `daemon-foreground-stop-latency` and
-  `projects-performance`), every selected declared wall-clock budget test is
+  (for example `tests/conformance/dispatch` contains `dispatch-parity-battery`),
+  every selected declared wall-clock budget test is
   excluded from the regular step-two child and runs only in the final serial
   child with `--max-concurrency=1` and the declared existence check on both
   `run-affected` arms; the regular step-two child carries repeated
@@ -116,8 +121,13 @@ in the data file before it gets a narrow run.
   skipped; an explicit-target invocation runs only the requested targets and
   only declared isolated suites among them, injecting no unrelated isolated
   suites. The final serial wall-clock child stays exactly
-  `bun test --max-concurrency=1` over the three `WALL_CLOCK_BUDGET_SUITES` with
-  the timing flags and no `--parallel`, and the two-phase wall-clock serial
+  `bun test --max-concurrency=1` over the `WALL_CLOCK_BUDGET_SUITES`
+  (`tests/conformance/dispatch/dispatch-parity-battery.test.ts`) with the timing
+  flags and no `--parallel`, the two transferred latency suites in
+  `DEDICATED_CI_ONLY_SUITES` are excluded from every local child through
+  repeated `--path-ignore-patterns` occurrences, filtered out of `run-affected`
+  and run only in the dedicated `ts-wall-clock-budgets` CI job, and the
+  two-phase wall-clock serial
   section still applies to `run` and to both `run-affected` arms (each
   non-final child carries the default parallel token once). The wrapper refuses
   `--changed`, `--shard`, `--filter`, `--passWithNoTests`, `--bail` and the
@@ -161,6 +171,12 @@ in the data file before it gets a narrow run.
   (maintenance), and dispatch-parity-battery keeps its 60 000 ms timeout. The
   policy and its limits are recorded in
   [TDR-0098](../../doc/decisions/TDR-0098-serial-wall-clock-budget-section-and-test-timeouts.md).
+  TDR-0098's role is unchanged (GH-661): its text stays as recorded, its timeout
+  policy and two-phase serial-section mechanics remain authoritative for the
+  kept local dispatch-parity suite and the per-test timeout policy, and the
+  transferred membership of the two latency suites belongs to the dedicated
+  `ts-wall-clock-budgets` CI job; amending or superseding TDR-0098 is a separate
+  owner-accepted decision act outside this change. The repository CI job set is twenty-six jobs (nineteen TypeScript jobs and seven bash jobs) including the dedicated non-advisory `ubuntu-latest` job `ts-wall-clock-budgets` (display name `TS wall-clock latency budgets`) running the real TC-DAEMON-121 and TC-PROJ-037 latency suites directly, so `ts-test`/`pnpm test` runs neither latency suite, and the final serial child spawns only `WALL_CLOCK_BUDGET_SUITES`. GH-661 preserved coverage: every numeric latency budget, sample rule and harness timeout is unchanged (TC-DAEMON-121 cancellation 250 ms and stop 1 000 ms over five samples under a 60 000 ms timeout; TC-PROJ-037 p95 500 ms text/json, 4 000 ms 200-entry and 10 ms maintenance over ten samples under a 120 000 ms timeout), and dispatch parity (TC-PARITY-001..005 with their two 60 000 ms timeouts and 30 000 ms guards), TC-WATCHDOG-060 (30 000 ms guards) and deterministic daemon cancellation and durable release semantics remain in the local battery. Release and rollback (GH-661): released on the next `main-tools` build with no feature flag, migration, schema, state or published-content change; rolling back reverts the change commits (the `ci.yml` dedicated job, topology and pin edits, `WALL_CLOCK_BUDGET_SUITES`/`DEDICATED_CI_ONLY_SUITES` wiring and pins, docs and the changeset) restoring prior wiring while keeping local coverage.
 - The table carries a report-only target from `budgetMs` in
   `scripts/gate/affected-tests.yaml`: a row whose raw duration exceeds it is
   marked `over` and never changes the verdict or the exit code. Before a measured
