@@ -1216,11 +1216,26 @@ export const createVerifyGatesQualityHandler = (
       const text = error instanceof Error ? error.message : "a non-error value was thrown";
       return text.length > 200 ? `${text.slice(0, 197)}...` : text;
     };
+    /**
+     * GH-657 PH-06 (DEC-10): every quality-gates unavailable summary scrubs
+     * thrown error text through the runtime diagnostics redactor before
+     * bounding. Without a redactor the raw thrown text is omitted in favour of
+     * a bounded fact-kind phrase, so no path or secret can leak.
+     */
+    const unavailableErrorText = (error: unknown): string => {
+      if (quality.redactDiagnostics === undefined) return "unavailable";
+      const raw = error instanceof Error ? error.message : "a non-error value was thrown";
+      const safe = quality.redactDiagnostics(raw).replace(/\bmissing\b/giu, "unavailable");
+      return safe.length > 200 ? `${safe.slice(0, 197)}...` : safe;
+    };
     const unavailable = (stage: string, error: unknown): VerifyGatesFailure =>
       failure(
         "verify",
         "verify.gates.unavailable",
-        `the aggregate quality-gates ${stage} failed: ${boundedError(error)}`,
+        markerLine(
+          `the aggregate quality-gates ${stage} failed: ${unavailableErrorText(error)}; re-run jaiship verify gates ${ref} --quality-gates`,
+          512,
+        ),
       );
     let command: VerifyGatesAggregateCommand;
     try {
