@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-669"
 revision: 4
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Declare a bounded command-policy timeout for preflight and obligation-run cited commands"
 kind: "feature"
 changeType: "feat"
@@ -282,7 +282,7 @@ work:
     - {path: "tests/checks/contract-bounds.test.ts", reason: "References an existing exported symbol of a declared source path for tests or docs unrelated to the GH-669 timeout seam; this file is not modified by GH-669."}
     - {path: "tests/fixtures/contract/preflight/harness.ts", reason: "References an existing exported symbol of a declared source path for tests or docs unrelated to the GH-669 timeout seam; this file is not modified by GH-669."}
 flags:
-  active: ["contract", "thin-coverage", "first-of-a-kind"]
+  active: ["contract", "thin-coverage", "first-of-a-kind", "irreversible"]
   removed: []
   risks: []
 notes:
