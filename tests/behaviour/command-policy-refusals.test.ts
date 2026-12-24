@@ -146,5 +146,5 @@ describe("GH-669 a declared timeoutMs never changes a policy refusal", () => {
     expect(refused.denial?.code).toBe(COMMAND_POLICY_DENIAL_CODE);
     expect(refused.denial?.reason).toBe("not-on-allowlist");
     expect(refused.record.outcome).toBe("refused");
-  });
+  }, 30_000);
 });

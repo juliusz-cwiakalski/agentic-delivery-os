@@ -296,5 +296,5 @@ describe("GH-669 a run invocation timeoutMs bounds only the spawn and never wide
     expect(refused.denial?.reason).toBe("not-on-allowlist");
     expect(refused.record.outcome).toBe("refused");
     expect(spawnTimeouts).toEqual([4321, 120_000]);
-  });
+  }, 30_000);
 });

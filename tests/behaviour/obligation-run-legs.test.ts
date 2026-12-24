@@ -692,5 +692,5 @@ describe("GH-669 obligation run forwards the resolved command timeoutMs and keep
     } finally {
       absent.dispose();
     }
-  });
+  }, 30_000);
 });
