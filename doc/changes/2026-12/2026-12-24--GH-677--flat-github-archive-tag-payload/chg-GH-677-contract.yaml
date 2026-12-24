@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-677"
-revision: 1
-generatedBy: "contract classify@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "Send the flat GitHub archive tag create payload and verify a live archive retry"
 kind: "fix"
 changeType: "fix"
@@ -213,7 +213,8 @@ work:
 flags:
   active: ["contract", "first-of-a-kind", "thin-coverage", "irreversible"]
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "test statement", mitigation: "test mitigation"}
 notes:
   - {name: "scope-and-flags", readBy: ["pm", "readiness-reviewer", "reviewer"], text: "The change corrects only the GitHub archiveTag POST /git/tags request body to the flat REST shape (string object target commit SHA and top-level type commit beside tag, message and tagger) and adds create-path read-back target SHA/message verification, updates every fake/acceptance/conformance/merge-composition fixture that emulates GitHub POST /git/tags to assert the flat shape and reject nested objects with 422, adds unit and composed CLI negative tests including live non-gating evidence, reconciles feature-archive.md and feature-adapter-ports.md plus doc-conformance pins (moving the GH-672 date pin for those two docs to 2026-12-24), and adds the five-package minor changeset with rollback. Active path-matched flags are contract, first-of-a-kind, thin-coverage and irreversible (.changeset/**); data, security, protected-path and environment-bound are history-only proposals left unconfirmed and never removed; no data/security flag is active so no acceptance-author phase is needed. Out of scope: discovery page shape, transport cap, tag naming/suffixing/target/message rendering, merge-time archive flow, GitLab path, validation loosening, credential widening and new exports/ports/error-table rows."}
   - {name: "verification-and-live-evidence", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "All cited commands are existing base-green allowlisted invocations: cmd-github-landing (github-landing.test.ts, 12 tests in 43ms on base), cmd-merge-composition (merge-production-composition.test.ts, 62 tests within the 10.11s combined run), cmd-acceptance-archive (gh-546 archive acceptance, 6 tests within the same run), cmd-conformance-parity (github-transport-parity.test.ts, 14 tests in 35ms), cmd-doc-conformance (doc-conformance.test.ts and t5-current-truth.test.ts, 14.35s for doc-conformance on base) and cmd-typecheck (pnpm typecheck). No new test file is added. Required proofs are method test on existing paths; doc-distribution-guard and ts-aggregate gate-slot proofs and the live archive retry/backfill manual proof are requiredForMerge false, confirmed by lifecycle quality gates/CI and recorded delivery evidence. The live commands run with unchanged credentials and permissions and never run under the offline obligation runner."}
