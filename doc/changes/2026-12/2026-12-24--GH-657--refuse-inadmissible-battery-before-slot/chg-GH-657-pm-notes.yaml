@@ -112,6 +112,12 @@ notes:
   - text: "Retro (gates attempt 2 FAIL): a pm-notes note quoted literal absolute host fixture paths which privacy-literals flags in the live tree; the acceptance fixture fix was correct but the note documenting it introduced the violating literal. Prevent recurrence: never quote raw absolute host paths in pm-notes or change artifacts; describe them generically."
     type: retro
     date: "2026-12-24"
+  - text: "Gates state range-lint verdict (passing run): `./scripts/lint-commit-range.sh --base main-tools` PASS (merge-base ad9906840, head 706d8020, 117 commits in range, 0 offending commits, 0 distinct rules hit, mode none, commitlint binary node_modules/.bin/commitlint origin repository-local; log tmp/run-logs-runner/2026-12-24/184437-lint-commit-range.log)."
+    type: info
+    date: "2026-12-24"
+  - text: "Gates state attempt 3 SUCCESS: candidate obligations at head 706d8020 PASS PROOF-01..12,14..28 (PROOF-25 PASS ev 2813fe74; PROOF-13 UNATTEMPTED non-required command gate); new base legs PROOF-24 PASS f42ff4a9, PROOF-25 PASS 90be1cb2, PROOF-26 FAIL a25caab1 (expectedOnBase=green but base red — recorded discrepancy), PROOF-27 PASS eca15fd6, PROOF-28 PASS 68b7450f; prior base legs fresh; brief criteriaProved=true. Quality-gates battery `TMPDIR=$PWD/tmp/tmpdir GITHUB_TOKEN=$(gh auth token) jaiship verify gates GH-657 --quality-gates` exit 0 pass 8/8 boundMs=3600000 origin=adaptive elapsedMs=810010 gateSet delivery.quality-gates.v1:tests,lint,format,typecheck,boundaries,prompt-conformance,help-guide-coverage,exports-parity; all steps pass including pnpm test 17725/17725 0 skipped; gate.outcome seq 301 at head 706d8020; log tmp/run-logs-runner/2026-12-24/184618-verify-gates-quality-gates.log. Next: advance gates -> dod; run blockers sync for owner gates."
+    type: info
+    date: "2026-12-24"
   - text: "Retro (review round 2 FAIL): RFIND-10 post-run unavailable() error summary bypassed the diagnostics redactor because only admission refusal strings were scrubbed, and the AC-11 acceptance fixture threw generic error text without a host path so the privacy leak survived. Prevent recurrence: scrub every quality-gates refusal summary (admission and post-run) through the diagnostics redactor and seed privacy fixtures with absolute host paths and secrets rather than generic error text."
     type: retro
     date: "2026-12-24"
