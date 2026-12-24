@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-661"
-revision: 16
-generatedBy: "contract path-sync@0.1.0"
+revision: 17
+generatedBy: "contract revise@0.1.0"
 title: "Move real wall-clock latency budgets to an owned required CI check"
 kind: "infra"
 changeType: "ci"
@@ -291,10 +291,10 @@ work:
         - "tests/checks/doc-conformance.test.ts"
       steps:
         - id: "PH-04-S01"
-          action: "Reconcile the eight goal.docs pages to state the delivered branch outcome (branch a: dedicated CI job, 26-job set 19 TS/7 bash, and ts-test/pnpm test excludes them via DEDICATED_CI_ONLY_SUITES in scripts/gate/battery-durations.ts so no local child runs them; branch b: 25-job set, base battery, gap), preserved budgets/samples/timeouts, kept local coverage, TDR-0098's unchanged role and why, and release/rollback (next main-tools build, no feature flag/migration/schema/state/published-content change; rollback reverts change commits restoring prior wiring while keeping local coverage); update front matter including GH-661 and GH-639 six-page wording."
+          action: "Reconcile the eight goal.docs pages to state the delivered branch outcome (branch a: dedicated CI job, 26-job set 19 TS/7 bash, and ts-test/pnpm test excludes them via DEDICATED_CI_ONLY_SUITES in scripts/gate/battery-durations.ts so no local child runs them; branch b: 25-job set, base battery, gap), preserved budgets/samples/timeouts, kept local coverage, TDR-0098's unchanged role and why, and release/rollback (next main-tools build, no feature flag/migration/schema/state/published-content change; rollback reverts change commits restoring prior wiring while keeping local coverage); update front matter including GH-661 and the six-page phrase pins."
           verify: [{cite: "cmd-docs"}]
         - id: "PH-04-S02"
-          action: "Update tests/checks/doc-conformance.test.ts: GH-467 job-set pins to the delivered set (26 jobs 19 ts-*/7 bash in branch a; unchanged 25 in branch b), GH-615 battery/suite pins branch-aware to WALL_CLOCK_BUDGET_SUITES and DEDICATED_CI_ONLY_SUITES, GH-639 six-page phrase pins to delivered wording (DEDICATED_CI_ONLY_SUITES exclusion wording in branch a or unchanged three-suite phrase in branch b), front matter pins, and add the GH-661 doc/changeset/TDR-0098-role pin case; run cmd-docs, cmd-ci-checks and cmd-typecheck; keep doc-conformance mutation controls green."
+          action: "Update tests/checks/doc-conformance.test.ts: the job-set pin case to the delivered set (26 jobs 19 ts-*/7 bash in branch a; unchanged 25 in branch b), the wall-clock battery/suite pins branch-aware to WALL_CLOCK_BUDGET_SUITES and DEDICATED_CI_ONLY_SUITES, the six-page phrase pins to delivered wording (DEDICATED_CI_ONLY_SUITES exclusion wording in branch a or unchanged three-suite phrase in branch b), front matter pins, and add the GH-661 doc/changeset/TDR-0098-role pin case; run cmd-docs, cmd-ci-checks and cmd-typecheck; keep doc-conformance mutation controls green."
           verify: [{cite: "cmd-docs"}, {cite: "cmd-ci-checks"}, {cite: "cmd-typecheck"}]
         - id: "PH-04-S03"
           action: "Add .changeset/gh-661-required-ci-wall-clock-budgets-minor.md naming exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body; confirm its irreversible surface flag is active and the rollback plan is recorded; verify via cmd-diff the diff stays inside declared paths with no product code, numeric budget, .jaiship/config.yaml or bunfig.toml change, branch-protection edit or secret/absolute host path; run cmd-docs, cmd-ci-checks, cmd-typecheck, doc-distribution-guard and ts-aggregate."
