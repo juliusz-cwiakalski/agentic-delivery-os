@@ -1765,6 +1765,13 @@ describe("GH-665 operation coverage matrix and CI fan-in", () => {
         named,
       ).toBe(true);
     }
+    const installEntry = CI_OPERATION_COVERAGE.find((entry) => entry.operation === "pnpm-install");
+    expect(installEntry?.authoritativeOwner.jobId).toBe("ts-fresh-clone");
+    expect(installEntry?.duplicateOccurrences).toHaveLength(20);
+    const fetchEntry = CI_OPERATION_COVERAGE.find(
+      (entry) => entry.operation === "git-fetch-main-tools",
+    );
+    expect(fetchEntry?.duplicateOccurrences).toHaveLength(4);
     expect(BRANCH_A_REPLACEMENTS).toHaveLength(4);
     const declared = BRANCH_A_REPLACEMENTS.map(
       (entry) => `${entry.jobId}:${entry.removedOperationOrLine}`,
@@ -1806,6 +1813,35 @@ describe("GH-665 operation coverage matrix and CI fan-in", () => {
     expect(
       unmapped.some((message) => message.includes("publint") && message.includes("unmapped")),
     ).toBe(true);
+
+    const base = liveWorkflow();
+    const withMysteryStep = base.replace(
+      "      - run: bun run scripts/checks/vulnerability-gate.ts",
+      "      - name: Run mystery audit\n        run: pnpm audit --prod\n      - run: bun run scripts/checks/vulnerability-gate.ts",
+    );
+    expect(withMysteryStep).not.toBe(base);
+    const liveUnmapped = coverageViolations({ workflowText: withMysteryStep });
+    expect(
+      liveUnmapped.some(
+        (message) =>
+          message.includes("ts-vuln/Run mystery audit") &&
+          message.includes("unmapped") &&
+          message.includes("pnpm audit --prod"),
+      ),
+    ).toBe(true);
+
+    const directory = makeWorkflowTreeFromText(withMysteryStep);
+    try {
+      expect(
+        validateTopology(directory).some(
+          (message) =>
+            message.includes("coverage: live operation at ts-vuln/Run mystery audit") &&
+            message.includes("unmapped"),
+        ),
+      ).toBe(true);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   }, 30_000);
 
   test("undeclared-occurrence and shadow/branch-b duplicate-declaration fixtures fail naming the operation", () => {
@@ -1844,12 +1880,20 @@ describe("GH-665 operation coverage matrix and CI fan-in", () => {
   test("branch-a replacement exceptions admit only declared lines and refuse unauthorized removals", () => {
     const base = liveWorkflow();
     let allowedHead = base.replace(
-      "      - run: bun test --timeout 30000 tests/behaviour/store-conformance.test.ts\n",
+      "        run: bun test --timeout 30000 tests/behaviour/store-conformance.test.ts\n",
       "",
     );
     allowedHead = allowedHead.replace("          pnpm check\n", "");
     expect(allowedHead).not.toBe(base);
-    expect(removedLineViolations(base, unifiedDiff(base, allowedHead))).toEqual([]);
+    const defaultRefused = removedLineViolations(base, unifiedDiff(base, allowedHead));
+    expect(defaultRefused.some((message) => message.includes("store-conformance.test.ts"))).toBe(
+      true,
+    );
+    expect(
+      removedLineViolations(base, unifiedDiff(base, allowedHead), {
+        allowBranchAReplacements: true,
+      }),
+    ).toEqual([]);
 
     const unauthorizedHead = base.replace(
       "      - run: bun run scripts/checks/license-audit.ts\n",
@@ -2921,10 +2965,18 @@ describe("retired-surface mutation battery", () => {
       name: "fault 3",
       mutate: mutateFault3,
       expectedRed: {
+        "scripts/checks/ci-topology.ts":
+          "coverage: local check step retired-phase-callers is missing",
         "tests/checks/ci-checks.test.ts": "retired-phase-callers.ts",
         "tests/checks/privacy-ci-wiring.test.ts": "retired-phase-callers.ts",
         "tests/checks/license-ci-binding.test.ts": "retired-phase-callers.ts",
         "tests/checks/milestone-gate.test.ts": "Expected: true",
+        "tests/checks/id-prefix-register-binding.test.ts":
+          "coverage: local check step retired-phase-callers is missing",
+        "tests/checks/milestone-workflow.test.ts":
+          "coverage: local check step retired-phase-callers is missing",
+        "tests/checks/namespace-gate-binding.test.ts":
+          "coverage: local check step retired-phase-callers is missing",
         "tests/gate/gate-wiring-invariants.test.ts": "retired-phase-callers.ts",
         "tests/gate/changeset-precheck-wiring.test.ts": "Expected: 21",
       },

@@ -66,6 +66,13 @@ Both public Actions runs executed the shadow revision (26 baseline jobs plus the
 | commitlint | succeeded | pass | unique job succeeded | pass |
 | retired-consumer-inventory | succeeded | pass | unique job succeeded | pass |
 | wall-clock-suites | succeeded | pass | unique job succeeded | pass |
+| pnpm-install | succeeded | pass | succeeded | pass |
+| git-fetch-main-tools | succeeded | pass | succeeded | pass |
+| git-fetch-corpus-baseline | succeeded | pass | unique job succeeded | pass |
+| fresh-clone-checkout | succeeded | pass | unique job succeeded | pass |
+| plugin-chmod | succeeded | pass | unique job succeeded | pass |
+| install-jq | succeeded | pass | unique job succeeded | pass |
+| node-version-record | succeeded | pass | succeeded | pass |
 | pnpm-foundation | succeeded | pass | unique job succeeded | pass |
 | ignore-rules | succeeded | pass | unique job succeeded | pass |
 | manifest-privacy | succeeded | pass | unique job succeeded | pass |
@@ -139,6 +146,13 @@ Post-change run records the retained baseline 26-job workflow (no `ts-fan-in` jo
 | commitlint | succeeded | pass | unique job succeeded | pass |
 | retired-consumer-inventory | succeeded | pass | unique job succeeded | pass |
 | wall-clock-suites | succeeded | pass | unique job succeeded | pass |
+| pnpm-install | succeeded | pass | succeeded | pass |
+| git-fetch-main-tools | succeeded | pass | succeeded | pass |
+| git-fetch-corpus-baseline | succeeded | pass | unique job succeeded | pass |
+| fresh-clone-checkout | succeeded | pass | unique job succeeded | pass |
+| plugin-chmod | succeeded | pass | unique job succeeded | pass |
+| install-jq | succeeded | pass | unique job succeeded | pass |
+| node-version-record | succeeded | pass | succeeded | pass |
 | pnpm-foundation | succeeded | pass | unique job succeeded | pass |
 | ignore-rules | succeeded | pass | unique job succeeded | pass |
 | manifest-privacy | succeeded | pass | unique job succeeded | pass |

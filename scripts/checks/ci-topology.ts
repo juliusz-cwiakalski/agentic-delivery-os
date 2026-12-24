@@ -3,7 +3,7 @@
  * bash jobs, on PRs to main-tools and pushes to delivery branches.
  */
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { type Dirent, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 
@@ -899,6 +899,141 @@ export const CI_OPERATION_COVERAGE: readonly CoverageEntry[] = [
     },
     duplicateOccurrences: [],
   },
+  {
+    operation: "pnpm-install",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-fresh-clone",
+      step: "Install from the committed pins only",
+      command: "pnpm install --frozen-lockfile",
+    },
+    duplicateOccurrences: [
+      retained(
+        "doc-distribution-guard",
+        "Install workspace dependencies",
+        "pnpm install --frozen-lockfile",
+      ),
+      retained("bash-tests", "Install workspace dependencies", "pnpm install --frozen-lockfile"),
+      retained("ts-invariants", "Install dependencies", "pnpm install --frozen-lockfile"),
+      retained("ts-typecheck", "pnpm install --frozen-lockfile", "pnpm install --frozen-lockfile"),
+      retained("ts-lint", "pnpm install --frozen-lockfile", "pnpm install --frozen-lockfile"),
+      retained("ts-format", "pnpm install --frozen-lockfile", "pnpm install --frozen-lockfile"),
+      retained("ts-test", "pnpm install --frozen-lockfile", "pnpm install --frozen-lockfile"),
+      retained("ts-boundaries", "pnpm install --frozen-lockfile", "pnpm install --frozen-lockfile"),
+      retained("ts-build", "pnpm install --frozen-lockfile", "pnpm install --frozen-lockfile"),
+      retained("ts-exports", "pnpm install --frozen-lockfile", "pnpm install --frozen-lockfile"),
+      retained("ts-pins", "pnpm install --frozen-lockfile", "pnpm install --frozen-lockfile"),
+      retained(
+        "ts-publish-guard",
+        "pnpm install --frozen-lockfile",
+        "pnpm install --frozen-lockfile",
+      ),
+      retained(
+        "ts-license-audit",
+        "pnpm install --frozen-lockfile",
+        "pnpm install --frozen-lockfile",
+      ),
+      retained("ts-vuln", "pnpm install --frozen-lockfile", "pnpm install --frozen-lockfile"),
+      retained("ts-aggregate", "pnpm install --frozen-lockfile", "pnpm install --frozen-lockfile"),
+      retained("ts-commitlint", "pnpm install --frozen-lockfile", "pnpm install --frozen-lockfile"),
+      retained("ts-forbidden-literals", "Install dependencies", "pnpm install --frozen-lockfile"),
+      retained("ts-namespace-tree", "Install dependencies", "pnpm install --frozen-lockfile"),
+      retained("ts-retired-checks", "Install dependencies", "pnpm install --frozen-lockfile"),
+      retained(
+        "ts-wall-clock-budgets",
+        "pnpm install --frozen-lockfile",
+        "pnpm install --frozen-lockfile",
+      ),
+    ],
+  },
+  {
+    operation: "git-fetch-main-tools",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-invariants",
+      step: "Fetch base branch for the topology diff",
+      command: "git fetch --no-tags origin main-tools",
+    },
+    duplicateOccurrences: [
+      retained(
+        "ts-test",
+        "Fetch base branch for the topology check",
+        "git fetch --no-tags origin main-tools",
+      ),
+      retained(
+        "ts-aggregate",
+        "Fetch base branch for the topology check",
+        "git fetch --no-tags origin main-tools",
+      ),
+      retained(
+        "ts-commitlint",
+        "commitlint against the delivery-branch base",
+        "git fetch --no-tags origin main-tools",
+      ),
+      retained(
+        "ts-commitlint",
+        "commitlint against the merge-base range (push)",
+        "git fetch --no-tags origin main-tools",
+      ),
+    ],
+  },
+  {
+    operation: "git-fetch-corpus-baseline",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-forbidden-literals",
+      step: "Fetch the recorded corpus baseline",
+      command: "git fetch --no-tags origin 32784affbb8a1b82a57b6c4578a331b8bd99b4c4",
+    },
+    duplicateOccurrences: [
+      retained(
+        "ts-namespace-tree",
+        "Fetch the recorded corpus baseline",
+        "git fetch --no-tags origin 32784affbb8a1b82a57b6c4578a331b8bd99b4c4",
+      ),
+    ],
+  },
+  {
+    operation: "fresh-clone-checkout",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-fresh-clone",
+      step: "Clone into an empty directory",
+      command:
+        'rm -rf "$RUNNER_TEMP/fresh-clone"\ngit clone --local "$GITHUB_WORKSPACE" "$RUNNER_TEMP/fresh-clone"\ngit -C "$RUNNER_TEMP/fresh-clone" checkout --detach "$GITHUB_SHA"',
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "plugin-chmod",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "verify-claude-build",
+      step: "Make build script executable",
+      command: "chmod +x scripts/build-claude-plugin.sh",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "install-jq",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "bash-tests",
+      step: "Install jq",
+      command: "sudo apt-get update && sudo apt-get install -y jq",
+    },
+    duplicateOccurrences: [],
+  },
+  {
+    operation: "node-version-record",
+    source: "ci-job",
+    authoritativeOwner: {
+      jobId: "ts-test",
+      step: "Record the Node version used by the MCP smoke",
+      command: "node --version",
+    },
+    duplicateOccurrences: [],
+  },
   ...[
     "pnpm-foundation",
     "ignore-rules",
@@ -962,6 +1097,13 @@ export const REQUIRED_OPERATIONS: readonly string[] = [
   "commitlint",
   "retired-consumer-inventory",
   "wall-clock-suites",
+  "pnpm-install",
+  "git-fetch-main-tools",
+  "git-fetch-corpus-baseline",
+  "fresh-clone-checkout",
+  "plugin-chmod",
+  "install-jq",
+  "node-version-record",
   "pnpm-foundation",
   "ignore-rules",
   "manifest-privacy",
@@ -1021,6 +1163,7 @@ const ALLOWED_BRANCH_A_REPLACEMENTS: readonly { readonly jobId: string; readonly
 
 export type CoveragePosture = "baseline" | "shadow" | "branch-a" | "branch-b";
 export type CoverageValidationOptions = {
+  readonly root?: string;
   readonly coverage?: readonly CoverageEntry[];
   readonly replacements?: readonly BranchAReplacement[];
   readonly workflowText?: string;
@@ -1267,7 +1410,7 @@ const coverageEntryFailures = (
  * inject a mutated matrix, workflow or package scripts.
  */
 export const coverageViolations = (options: CoverageValidationOptions = {}): string[] => {
-  const root = process.cwd();
+  const root = options.root ?? process.cwd();
   const coverage = options.coverage ?? CI_OPERATION_COVERAGE;
   const replacements = options.replacements ?? BRANCH_A_REPLACEMENTS;
   const scripts =
@@ -1351,6 +1494,29 @@ export const coverageViolations = (options: CoverageValidationOptions = {}): str
 
   for (const entry of coverage) {
     failures.push(...coverageEntryFailures(entry, jobs, scripts, replacements, branchADelivered));
+  }
+
+  // Enumerate every live workflow run step so a step that no matrix entry owns
+  // or declares as a retained duplicate fails closed as an unmapped operation.
+  const claimedSteps = new Set<string>();
+  for (const entry of coverage) {
+    claimedSteps.add(`${entry.authoritativeOwner.jobId}|${entry.authoritativeOwner.step}`);
+    for (const duplicate of entry.duplicateOccurrences) {
+      claimedSteps.add(`${duplicate.jobId}|${duplicate.step}`);
+    }
+  }
+  for (const [jobId, rawJob] of Object.entries(jobs)) {
+    const job = jobOf(jobs, jobId);
+    if (job === undefined) continue;
+    for (const step of job.steps ?? []) {
+      if (step.run === undefined) continue;
+      const label = stepLabel(step);
+      if (claimedSteps.has(`${jobId}|${label}`)) continue;
+      const firstLine = normalizeRun(step.run).split("\n")[0] ?? "";
+      failures.push(
+        `coverage: live operation at ${jobId}/${label} (${firstLine}) is unmapped (no matrix entry owns or declares it)`,
+      );
+    }
   }
 
   const replacementKeys = new Set<string>();
@@ -1533,7 +1699,7 @@ export const removedLineViolations = (
       for (const line of runBlockLineNumbers(baseLines, range)) allowed.add(line);
     }
   }
-  const allowReplacements = policy.allowBranchAReplacements ?? true;
+  const allowReplacements = policy.allowBranchAReplacements ?? false;
   if (allowReplacements) {
     const baseLines = baseText.split("\n");
     for (const replacement of policy.replacements ?? BRANCH_A_REPLACEMENTS) {
@@ -1610,6 +1776,38 @@ const includesDeliveryBranch = (patterns: string[]): boolean =>
       pattern === "**",
   );
 
+/**
+ * Read the committed branch decision from the change-folder fan-in evidence
+ * record; the branch-(a) replacement allowance is enabled only when the
+ * evidence declares branch (a). Missing or unreadable evidence fails closed.
+ */
+const evidenceDeclaresBranchA = (root: string): boolean => {
+  let evidencePath: string | undefined;
+  const visit = (directory: string): void => {
+    if (evidencePath !== undefined) return;
+    let entries: Dirent[];
+    try {
+      entries = readdirSync(directory, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (evidencePath !== undefined) return;
+      const full = join(directory, entry.name);
+      if (entry.isDirectory()) visit(full);
+      else if (entry.isFile() && entry.name === "ci-fan-in-evidence.md") evidencePath = full;
+    }
+  };
+  visit(join(root, "doc", "changes"));
+  if (evidencePath === undefined) return false;
+  try {
+    const match = /branch decision:\s*\(([ab])\)/i.exec(readFileSync(evidencePath, "utf8"));
+    return match?.[1]?.toLowerCase() === "a";
+  } catch {
+    return false;
+  }
+};
+
 export const validate = (root: string): string[] => {
   const failures: string[] = [];
   const path = join(root, ".github/workflows/ci.yml");
@@ -1627,7 +1825,7 @@ export const validate = (root: string): string[] => {
   failures.push(...scanJobFailures(root, workflow));
   failures.push(...treeJobFailures(root, workflow));
   failures.push(...concurrencyFailures(workflow.concurrency));
-  failures.push(...coverageViolations());
+  failures.push(...coverageViolations({ root }));
   failures.push(...fanInJobFailures(workflow));
 
   const branches = workflow.on?.pull_request?.branches ?? [];
@@ -1660,7 +1858,11 @@ export const validate = (root: string): string[] => {
         "origin/main-tools:.github/workflows/ci.yml is unavailable; fetch the base branch before this check",
       );
     } else {
-      failures.push(...removedLineViolations(baseFile.stdout ?? "", diff.stdout ?? ""));
+      failures.push(
+        ...removedLineViolations(baseFile.stdout ?? "", diff.stdout ?? "", {
+          allowBranchAReplacements: evidenceDeclaresBranchA(root),
+        }),
+      );
     }
   }
 
