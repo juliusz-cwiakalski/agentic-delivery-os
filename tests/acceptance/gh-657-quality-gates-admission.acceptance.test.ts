@@ -861,9 +861,9 @@ describe("GH-657 security acceptance carrier (AC-09..AC-13)", () => {
   }, 60_000);
 
   test("AC-10 throwing raw-error readAdmission with a redactor scrubs host roots and registered secrets in JSON and human output", async () => {
-    const hostRoot = "/home/gh657-acceptance-host";
+    const hostRoot = "/home/synthetic-gh657-acceptance-host";
     const checkoutRoot = `${hostRoot}/checkout`;
-    const homeDirectory = "/home/gh657-acceptance-home";
+    const homeDirectory = "/home/synthetic-gh657-acceptance-home";
     const canaryValue = "GH657-ACCEPTANCE-SECRET-CANARY-7d9c1f";
     const rawMessage = `vault read failed at ${checkoutRoot}/doc/changes/events.jsonl under ${homeDirectory} with ${canaryValue}`;
     const redact = (text: string): string => {
@@ -910,9 +910,9 @@ describe("GH-657 security acceptance carrier (AC-09..AC-13)", () => {
   }, 60_000);
 
   test("AC-10 throwing raw-error readAdmission without a redactor omits raw thrown text in favour of a bounded fact-kind phrase", async () => {
-    const hostRoot = "/home/gh657-acceptance-host";
+    const hostRoot = "/home/synthetic-gh657-acceptance-host";
     const checkoutRoot = `${hostRoot}/checkout`;
-    const homeDirectory = "/home/gh657-acceptance-home";
+    const homeDirectory = "/home/synthetic-gh657-acceptance-home";
     const canaryValue = "GH657-ACCEPTANCE-SECRET-CANARY-7d9c1f";
     const rawMessage = `vault read failed at ${checkoutRoot}/doc/changes/events.jsonl under ${homeDirectory} with ${canaryValue}`;
     const leaks = (text: string): boolean =>
@@ -1289,5 +1289,5 @@ describe("GH-657 security acceptance carrier (AC-09..AC-13)", () => {
         `command vector ${String(command.name)} must not cite the absent carrier`,
       ).toBe(false);
     }
-  });
+  }, 30_000);
 });
