@@ -211,7 +211,7 @@ work:
     - {path: "tests/behaviour/providers/github-workflow-map.test.ts", reason: "Existing suite references pre-existing packages/adapters/src/github/client.ts identifier GithubTransitionWorkItemInput that GH-677 leaves unchanged while it corrects the archiveTag flat tag-create payload and fixture assertions; this change does not modify this file."}
     - {path: "tests/structure/provider-surface.test.ts", reason: "Existing suite references pre-existing packages/adapters/src/github/client.ts identifier GithubClientOptions that GH-677 leaves unchanged while it corrects the archiveTag flat tag-create payload and fixture assertions; this change does not modify this file."}
 flags:
-  active: ["contract", "first-of-a-kind", "thin-coverage"]
+  active: ["contract", "first-of-a-kind", "thin-coverage", "irreversible"]
   removed: []
   risks: []
 notes:
