@@ -184,19 +184,19 @@ Per-operation rows reflect the executed step where the job log supports it: in b
 
 ## Timing evidence
 
-The paired public runs below are the baseline push run 51647807170 at shadow evaluated SHA `a5a6f3dd8d2a3a0f7c2af4762aa99075a5dc35aa` and the post-change retained-baseline pull_request run 51656419585 at head `44693f2aeb07689a359023bccbbb29cd02b713d9`. Both are red only on the missing-changeset precondition described above; the post-change head keeps the retained 26-job baseline posture with no shadow fan-in job and no duplicate mapped executions removed.
+The paired public runs below compare two different revisions: the pre-change entry is the shadow 27-job revision push run 51647807170 at shadow evaluated SHA `a5a6f3dd8d2a3a0f7c2af4762aa99075a5dc35aa` (26 baseline jobs plus the shadow `ts-fan-in` job), and the post-change entry is the retained-baseline 26-job pull_request run 51656419585 at head `44693f2aeb07689a359023bccbbb29cd02b713d9`. The pair is not a like-for-like job-count baseline: the pre-change run includes the shadow `ts-fan-in` job, so the timing delta includes that extra shadow job; the post-change run keeps the retained 26-job baseline posture with no shadow fan-in job and no duplicate mapped executions removed under branch decision (b). Both runs are red only on the missing-changeset precondition described above.
 
-Baseline run: Run ID 51647807170 — URL https://github.com/juliusz-cwiakalski/agentic-delivery-os/actions/runs/51647807170 — Head SHA a5a6f3dd8d2a3a0f7c2af4762aa99075a5dc35aa
-Post-change run: Run ID 51656419585 — URL https://github.com/juliusz-cwiakalski/agentic-delivery-os/actions/runs/51656419585 — Head SHA 44693f2aeb07689a359023bccbbb29cd02b713d9
+Baseline run: Run ID 51647807170 — URL https://github.com/juliusz-cwiakalski/agentic-delivery-os/actions/runs/51647807170 — Head SHA a5a6f3dd8d2a3a0f7c2af4762aa99075a5dc35aa — shadow 27-job revision (26 baseline jobs plus shadow ts-fan-in)
+Post-change run: Run ID 51656419585 — URL https://github.com/juliusz-cwiakalski/agentic-delivery-os/actions/runs/51656419585 — Head SHA 44693f2aeb07689a359023bccbbb29cd02b713d9 — retained-baseline 26-job revision
 
 ### Runner-minutes
 
-- Baseline: 21.9 runner-minutes (sum of job durations across 27 jobs; queue 0.1 minutes; run 6.4 minutes)
-- Post-change: 21.3 runner-minutes (sum of job durations across 26 jobs; queue 0.1 minutes; run 5.9 minutes)
+- Baseline: 21.9 runner-minutes (shadow 27-job revision, run 51647807170; sum of job durations across 27 jobs; queue 0.1 minutes; run 6.4 minutes)
+- Post-change: 21.3 runner-minutes (retained-baseline 26-job revision, run 51656419585; sum of job durations across 26 jobs; queue 0.1 minutes; run 5.9 minutes)
 
 ### Elapsed critical path
 
-- Baseline: 6.5 minutes (workflow start to finish including queue time; created 2026-12-24T18:54:02Z to completed 2026-12-24T19:00:30Z)
-- Post-change: 6.1 minutes (workflow start to finish including queue time; created 2026-12-24T19:52:19Z to completed 2026-12-24T19:58:22Z)
+- Baseline: 6.5 minutes (shadow 27-job revision, run 51647807170; workflow start to finish including queue time; created 2026-12-24T18:54:02Z to completed 2026-12-24T19:00:30Z)
+- Post-change: 6.1 minutes (retained-baseline 26-job revision, run 51656419585; workflow start to finish including queue time; created 2026-12-24T19:52:19Z to completed 2026-12-24T19:58:22Z)
 
-Timing derivation: runner-minutes is the sum of each job's `completedAt - startedAt` durations (parallel runners counted separately), queue is workflow creation to first job start, run is first job start to last job completion, and elapsed critical path is workflow start to finish including queue time. The two metrics are intentionally distinct: runner-minutes measures total runner consumption while elapsed critical path measures wall-clock workflow duration.
+Timing derivation: runner-minutes is the sum of each job's `completedAt - startedAt` durations (parallel runners counted separately), queue is workflow creation to first job start, run is first job start to last job completion, and elapsed critical path is workflow start to finish including queue time. The two metrics are intentionally distinct: runner-minutes measures total runner consumption while elapsed critical path measures wall-clock workflow duration. The compared runs differ by one job (shadow 27-job revision versus retained-baseline 26-job revision), so the baseline figures include the shadow `ts-fan-in` job and are not a like-for-like job-count baseline; the post-change figures record the retained 26-job branch (b) posture.

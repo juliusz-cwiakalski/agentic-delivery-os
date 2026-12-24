@@ -16954,7 +16954,20 @@ const GH665_REQUIRED_PHRASES: readonly string[] = [
   "test-only fixtures refused by ci-bindingness",
   "CI_OPERATION_COVERAGE",
   "BRANCH_A_REPLACEMENTS",
+  "seventy-three operations",
+  "seven mapped setup operations",
+  "pnpm-install",
+  "git-fetch-main-tools",
+  "git-fetch-corpus-baseline",
+  "fresh-clone-checkout",
+  "plugin-chmod",
+  "install-jq",
+  "node-version-record",
+  "coverageViolations enumerates every live workflow run step",
+  "planted unmapped live-operation fixture",
   "shadow-versus-authoritative",
+  "shadow 27-job revision",
+  "not a like-for-like job-count baseline",
   "runner-minutes",
   "elapsed critical path",
   "queue time",
@@ -17167,6 +17180,9 @@ export const gh665TimingViolations = (evidence: string): string[] => {
     "run 5.9 minutes",
     "including queue time",
     "start to finish",
+    "shadow 27-job revision",
+    "retained-baseline 26-job revision",
+    "not a like-for-like job-count baseline",
   ]) {
     if (!normalized.includes(phrase)) failures.push(`timing derivation is missing: ${phrase}`);
   }
@@ -17200,6 +17216,8 @@ export const gh665ChangesetViolations = (changesetText: string | undefined): str
   const body = gh665DocText(match[2] ?? "");
   if (body.trim().length === 0) failures.push("the changeset body is empty");
   for (const phrase of [
+    "seventy-three-operation",
+    "coverageViolations enumerates every live workflow run step",
     "Rollback reverts the change commits restoring the workflow, pins, suite map, docs and changeset with no schema/state/data migration",
     "owner commit fda81101e",
     "owner sign-off is retained as an owner gate at blockers sync/DoD",
