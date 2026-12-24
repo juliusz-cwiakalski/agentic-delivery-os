@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-661"
-revision: 19
-generatedBy: "contract revise@0.1.0"
+revision: 20
+generatedBy: "contract path-sync@0.1.0"
 title: "Move real wall-clock latency budgets to an owned required CI check"
 kind: "infra"
 changeType: "ci"
@@ -289,6 +289,9 @@ work:
         - "doc/spec/features/feature-verify-gates.md"
         - "doc/spec/nonfunctional.md"
         - "tests/checks/doc-conformance.test.ts"
+        - "scripts/checks/privacy-literals.registry.json"
+        - "tests/fixtures/privacy-literals/registry.ts"
+        - {path: "doc/spec/features/feature-privacy-guard.md", access: "read"}
       steps:
         - id: "PH-04-S01"
           action: "Reconcile the eight goal.docs pages to state the delivered branch outcome (branch a: dedicated CI job, 26-job set 19 TS/7 bash, and ts-test/pnpm test excludes them via DEDICATED_CI_ONLY_SUITES in scripts/gate/battery-durations.ts so no local child runs them; branch b: 25-job set, base battery, gap), preserved budgets/samples/timeouts, kept local coverage, TDR-0098's unchanged role and why, and release/rollback (next main-tools build, no feature flag/migration/schema/state/published-content change; rollback reverts change commits restoring prior wiring while keeping local coverage); update front matter including GH-661 and the six-page phrase pins."
