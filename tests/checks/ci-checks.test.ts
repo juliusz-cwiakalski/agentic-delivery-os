@@ -75,6 +75,80 @@ const PIN_FILES = [
   ".github/workflows/release.yml",
 ];
 
+const GH665_EVIDENCE_PATH =
+  "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/ci-fan-in-evidence.md";
+
+const gh665BranchDecision = (): "a" | "b" => {
+  const match = /branch decision:\s*\(([ab])\)/i.exec(
+    readFileSync(join(ROOT, GH665_EVIDENCE_PATH), "utf8"),
+  );
+  const token = match?.[1]?.toLowerCase();
+  if (token !== "a" && token !== "b") throw new Error("GH-665 branch decision is missing");
+  return token;
+};
+
+const GH665_FAN_IN_EVALUATOR_SCRIPT = [
+  "set -euo pipefail",
+  "node <<'NODE'",
+  'const needs = JSON.parse(process.env.NEEDS_JSON ?? "{}");',
+  'const expected = (process.env.EXPECTED_MEMBERS ?? "").split(/\\s+/).filter(Boolean);',
+  'const sha = process.env.EVALUATED_SHA ?? "";',
+  "if (!/^[0-9a-f]{40}$/.test(sha)) {",
+  '  console.error(`ts-fan-in: evaluated SHA ${sha || "(missing)"} is not a full commit`);',
+  "  process.exit(1);",
+  "}",
+  "const missing = [];",
+  "const failed = [];",
+  "for (const member of expected) {",
+  "  if (!(member in needs)) {",
+  "    missing.push(member);",
+  "    continue;",
+  "  }",
+  "  const result = needs[member]?.result;",
+  '  if (result !== "success") failed.push(`${member}(${result ?? "unknown"})`);',
+  "}",
+  "if (missing.length > 0 || failed.length > 0) {",
+  "  const names = [",
+  "    ...failed,",
+  "    ...missing.map((member) => `${member}(missing)`),",
+  '  ].join(", ");',
+  "  console.error(`ts-fan-in: evaluated SHA ${sha} rejected; failing members: ${names}`);",
+  "  process.exit(1);",
+  "}",
+  "console.log(`ts-fan-in: all ${expected.length} mapped members succeeded at ${sha}`);",
+  "NODE",
+].join("\n");
+
+/** Test-only GH-665 fan-in fixture: branch (b) keeps these negative fixtures out
+ * of the live workflow and verifies ci-bindingness refuses the construct. */
+const gh665FanInFixture = (): string => {
+  const needs = MAPPED_EXECUTION_JOBS.map((id) => `      - ${id}`).join("\n");
+  const expected = MAPPED_EXECUTION_JOBS.join(" ");
+  return [
+    "jobs:",
+    `  ${FAN_IN_JOB_ID}:`,
+    `    name: ${FAN_IN_DISPLAY_NAME}`,
+    "    needs:",
+    needs,
+    "    if: always()",
+    "    runs-on: ubuntu-latest",
+    "    permissions:",
+    "      contents: read",
+    "    steps:",
+    "      - name: Checkout repository",
+    "        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+    "        with:",
+    "          fetch-depth: 0",
+    `      - name: ${FAN_IN_EVALUATOR_STEP}`,
+    "        env:",
+    "          EVALUATED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}",
+    "          NEEDS_JSON: ${{ toJSON(needs) }}",
+    `          EXPECTED_MEMBERS: "${expected}"`,
+    "        run: |",
+    ...GH665_FAN_IN_EVALUATOR_SCRIPT.split("\n").map((line) => `          ${line}`),
+  ].join("\n");
+};
+
 const makePinTree = (): string => {
   const directory = mkdtempSync(join(tmpdir(), "pins-"));
   for (const relative of PIN_FILES) {
@@ -846,7 +920,8 @@ describe("GH-172 CI binding", () => {
     for (const check of NEW_CHECKS) expect(job).toContain(check);
   }, 30_000);
 
-  test("TS_JOBS lists twenty jobs including ts-fan-in, ts-retired-checks and ts-wall-clock-budgets", () => {
+  test("TS_JOBS lists the branch-aware ts job set including ts-retired-checks and ts-wall-clock-budgets", () => {
+    const branch = gh665BranchDecision();
     expect(TS_JOBS).toEqual([
       "ts-fresh-clone",
       "ts-invariants",
@@ -867,7 +942,7 @@ describe("GH-172 CI binding", () => {
       "ts-namespace-tree",
       "ts-retired-checks",
       "ts-wall-clock-budgets",
-      "ts-fan-in",
+      ...(branch === "a" ? ["ts-fan-in"] : []),
     ]);
     const workflow = parseYaml(readFileSync(join(ROOT, CI_PATH), "utf8")) as {
       jobs?: Record<string, unknown>;
@@ -1196,12 +1271,14 @@ describe("CI job battery", () => {
         expect(runLines, `${entry.jobId}: ${command}`).toContain(command);
       }
     }
-    expect(TS_JOBS).toHaveLength(20);
+    const branch = gh665BranchDecision();
+    expect(TS_JOBS).toHaveLength(branch === "a" ? 20 : 19);
     expect(TS_JOBS).toContain(RETIRED_CHECK_JOB);
     expect(TS_JOBS).toContain("ts-wall-clock-budgets");
-    expect(TS_JOBS).toContain("ts-fan-in");
+    if (branch === "a") expect(TS_JOBS).toContain("ts-fan-in");
+    else expect(TS_JOBS).not.toContain("ts-fan-in");
     expect(BASH_JOBS).toHaveLength(7);
-    expect(ids).toHaveLength(27);
+    expect(ids).toHaveLength(branch === "a" ? 27 : 26);
     expect([...ids].sort()).toEqual([...TS_JOBS, ...BASH_JOBS].sort());
     const retiredRun = (jobs[RETIRED_CHECK_JOB]?.steps ?? [])
       .map((step) => step.run ?? "")
@@ -1253,8 +1330,9 @@ describe("CI job battery", () => {
     const ciPin = pin.workflows["ci.yml"];
     expect(ciPin).toBeDefined();
     if (ciPin === undefined) return;
+    const branch = gh665BranchDecision();
     const liveJobs = workflowJobsOf(ROOT);
-    expect(liveJobs).toHaveLength(27);
+    expect(liveJobs).toHaveLength(branch === "a" ? 27 : 26);
     expect([...ciPin.jobs].sort()).toEqual(liveJobs);
     expect(ciPin.jobs).toContain(RETIRED_CHECK_JOB);
     const pinnedCheckNames = pin.checkNames["tests/checks/ci-checks.test.ts"] ?? [];
@@ -1277,9 +1355,10 @@ describe("CI job battery", () => {
       },
     });
     expect(expectedJobs.outcome).toBe("read");
-    expect(expectedJobs.names).toHaveLength(27);
+    expect(expectedJobs.names).toHaveLength(branch === "a" ? 27 : 26);
     expect(expectedJobs.names).toContain(RETIRED_CHECK_NAME);
-    expect(expectedJobs.names).toContain("TS required CI fan-in");
+    if (branch === "a") expect(expectedJobs.names).toContain("TS required CI fan-in");
+    else expect(expectedJobs.names).not.toContain("TS required CI fan-in");
     expect(expectedJobs.names).not.toContain(RETIRED_CHECK_JOB);
   }, 30_000);
 
@@ -1818,9 +1897,138 @@ describe("GH-665 operation coverage matrix and CI fan-in", () => {
     ).toBe(true);
   }, 30_000);
 
-  test("GH-665 ts-fan-in job shape, mapped needs, fail-closed evaluator and negative controls", () => {
+  test("GH-665 branch posture, suite-map mirror, 21-step chain and baseline job identities stay coherent", () => {
+    const evidence = readFileSync(join(ROOT, GH665_EVIDENCE_PATH), "utf8");
+    const branch = parseEvidenceBranch(evidence);
+    expect(branch).toBeDefined();
+    if (branch === undefined) return;
     const text = liveWorkflow();
-    const workflow = parseYaml(text) as {
+    const workflow = parseYaml(text) as { jobs?: Record<string, { name?: string }> };
+    const jobs = workflow.jobs ?? {};
+    const ids = Object.keys(jobs);
+    const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
+      scripts: Record<string, string>;
+    };
+    expect(LOCAL_CHECK_STEPS).toHaveLength(21);
+    expect(manifest.scripts.check).toBe(LOCAL_CHECK_STEPS.map((step) => step.token).join(" && "));
+    const config = readFileSync(join(ROOT, ".jaiship/config.yaml"), "utf8");
+    expect(config).toContain('schemaVersion: "delivery.verify.suite-map.v1"');
+    for (const suite of [
+      "tests",
+      "lint",
+      "format",
+      "typecheck",
+      "boundaries",
+      "prompt-conformance",
+      "help-guide-coverage",
+      "exports-parity",
+    ]) {
+      expect(config).toContain(`          - ${suite}`);
+    }
+    const pinned = JSON.parse(
+      readFileSync(join(ROOT, "tests/fixtures/pins/workflow-topology.json"), "utf8"),
+    ) as { workflows: Record<string, { jobs: string[] }> };
+    const expectedJobs = readCiWorkflowJobNames({
+      baseDirectory: ROOT,
+      fs: {
+        exists: (path) => existsSync(path),
+        readText: (path) => readFileSync(path, "utf8"),
+      },
+    });
+    expect(expectedJobs.outcome).toBe("read");
+    const baselineJobs: Record<string, string> = {
+      "verify-claude-build": "Verify Claude Code plugin is current",
+      "doc-distribution-guard": "Doc distribution drift guard",
+      "inception-doc-consistency": "Inception doc-set consistency guard",
+      "result-tuple-guard": "Result-tuple doc guard",
+      "mutation-sandbox": "Delivery mutation sandbox",
+      "bash-tests": "Bash test suites",
+      shellcheck: "Shellcheck",
+      "ts-fresh-clone": "TS fresh clone (install from pins)",
+      "ts-invariants": "TS repository invariants",
+      "ts-typecheck": "TS typecheck",
+      "ts-lint": "TS lint",
+      "ts-format": "TS format check",
+      "ts-test": "TS tests",
+      "ts-boundaries": "TS boundary enforcement",
+      "ts-build": "TS build",
+      "ts-exports": "TS exports, publint, attw",
+      "ts-pins": "TS pin equality",
+      "ts-publish-guard": "TS publish guard",
+      "ts-license-audit": "TS license audit",
+      "ts-vuln": "TS vulnerability gate",
+      "ts-aggregate": "TS aggregate check",
+      "ts-commitlint": "TS commitlint (CI authority)",
+      "ts-forbidden-literals": "TS forbidden-literal scan",
+      "ts-namespace-tree": "TS namespace tree arm",
+      "ts-retired-checks": "TS retired-surface invariants",
+      "ts-wall-clock-budgets": "TS wall-clock latency budgets",
+    };
+    for (const [id, display] of Object.entries(baselineJobs)) {
+      expect(ids, id).toContain(id);
+      expect(jobs[id]?.name, id).toBe(display);
+    }
+    for (const unique of [
+      "bun run scripts/checks/license-audit.ts",
+      "bun run scripts/checks/vulnerability-gate.ts",
+      "pnpm exec publint",
+      "pnpm exec attw --pack . --profile esm-only",
+      "pnpm exec commitlint",
+      "bun run scripts/checks/pin-equality.ts",
+      "ludeeus/action-shellcheck@master",
+    ]) {
+      expect(text).toContain(unique);
+    }
+    const mirrorJob = branch === "a" ? FAN_IN_DISPLAY_NAME : "TS aggregate check";
+    expect(config).toContain(`- job: "${mirrorJob}"`);
+    expect(expectedJobs.names).toContain(mirrorJob);
+    if (branch === "a") {
+      expect(jobs[FAN_IN_JOB_ID]).toBeDefined();
+      expect(jobs[FAN_IN_JOB_ID]?.name).toBe(FAN_IN_DISPLAY_NAME);
+      expect(TS_JOBS).toHaveLength(20);
+      expect(TS_JOBS).toContain(FAN_IN_JOB_ID);
+      expect(BASH_JOBS).toHaveLength(7);
+      expect(ids).toHaveLength(27);
+      expect(pinned.workflows["ci.yml"]?.jobs).toHaveLength(27);
+      expect(pinned.workflows["ci.yml"]?.jobs).toContain(FAN_IN_JOB_ID);
+      expect(expectedJobs.names).toHaveLength(27);
+    } else {
+      expect(jobs[FAN_IN_JOB_ID]).toBeUndefined();
+      expect(TS_JOBS).toHaveLength(19);
+      expect(TS_JOBS).not.toContain(FAN_IN_JOB_ID);
+      expect(BASH_JOBS).toHaveLength(7);
+      expect(ids).toHaveLength(26);
+      expect(pinned.workflows["ci.yml"]?.jobs).toHaveLength(26);
+      expect(pinned.workflows["ci.yml"]?.jobs).not.toContain(FAN_IN_JOB_ID);
+      expect(expectedJobs.names).not.toContain(FAN_IN_DISPLAY_NAME);
+      expect(expectedJobs.names).toHaveLength(26);
+      expect(jobBlock(text, "ts-aggregate")).toContain("pnpm check");
+      const bindingSource = readFileSync(join(ROOT, "scripts/checks/ci-bindingness.ts"), "utf8");
+      expect(bindingSource).not.toContain("ts-fan-in");
+      expect(bindingSource).not.toContain("FAN_IN");
+      expect(evidence).toMatch(/coverage gap:\s*\S+/i);
+      expect(evidence).toMatch(/reason:\s*\S+/i);
+      expect(scanBindingness(text)).toEqual([]);
+      const refused = scanBindingness(`${text}\n${gh665FanInFixture()}`);
+      expect(
+        refused.some(
+          (message) => message.includes(`${FAN_IN_JOB_ID}:`) && message.includes("if: always()"),
+        ),
+      ).toBe(true);
+    }
+  }, 30_000);
+
+  test("GH-665 ts-fan-in fixture shape, mapped needs, fail-closed evaluator and negative controls", () => {
+    const branch = gh665BranchDecision();
+    const text = liveWorkflow();
+    if (branch === "b") {
+      expect(
+        (parseYaml(text) as { jobs?: Record<string, unknown> }).jobs?.[FAN_IN_JOB_ID],
+      ).toBeUndefined();
+      expect(scanBindingness(text)).toEqual([]);
+    }
+    const source = branch === "a" ? text : gh665FanInFixture();
+    const workflow = parseYaml(source) as {
       jobs?: Record<
         string,
         {
@@ -1845,6 +2053,7 @@ describe("GH-665 operation coverage matrix and CI fan-in", () => {
     if (job === undefined) return;
     expect(job.name).toBe(FAN_IN_DISPLAY_NAME);
     expect([...(job.needs ?? [])].sort()).toEqual([...MAPPED_EXECUTION_JOBS].sort());
+    expect(job.needs).toHaveLength(MAPPED_EXECUTION_JOBS.length);
     expect(job.needs).toHaveLength(26);
     expect(job.if).toBe("always()");
     expect(job.permissions).toEqual({ contents: "read" });
@@ -1944,9 +2153,74 @@ describe("GH-665 operation coverage matrix and CI fan-in", () => {
     }
   }, 30_000);
 
-  test("GH-665 scoped bindingness admits only the paired ts-fan-in always form and refuses bypasses", () => {
+  test("GH-665 scoped bindingness admits only the paired ts-fan-in always form in (a) and refuses every if: always() in (b)", () => {
     const text = liveWorkflow();
+    const branch = gh665BranchDecision();
     expect(scanBindingness(text)).toEqual([]);
+    if (branch === "b") {
+      const source = readFileSync(join(ROOT, "scripts/checks/ci-bindingness.ts"), "utf8");
+      expect(source).not.toContain("ts-fan-in");
+      expect(source).not.toContain("FAN_IN");
+      const fixtureFailures = scanBindingness(`${text}\n${gh665FanInFixture()}`);
+      expect(
+        fixtureFailures.some(
+          (message) =>
+            message.includes(`${FAN_IN_JOB_ID}:`) &&
+            message.includes("forbidden bypass construct if: always()"),
+        ),
+      ).toBe(true);
+      const bypasses: Array<[string, string, string]> = [
+        [
+          "ts-lint always",
+          text.replace(
+            "  ts-lint:\n    name: TS lint\n",
+            "  ts-lint:\n    name: TS lint\n    if: always()\n",
+          ),
+          "ts-lint",
+        ],
+        [
+          "ts-invariants continue-on-error",
+          text.replace(
+            "  ts-invariants:\n    name: TS repository invariants\n",
+            "  ts-invariants:\n    name: TS repository invariants\n    continue-on-error: true\n",
+          ),
+          "continue-on-error",
+        ],
+        [
+          "ts-invariants set +e",
+          text.replace(
+            "          bun run scripts/checks/pnpm-foundation.ts\n",
+            "          set +e\n          bun run scripts/checks/pnpm-foundation.ts\n",
+          ),
+          "set +e",
+        ],
+        [
+          "ts-invariants || true",
+          text.replace(
+            "          bun run scripts/checks/pnpm-foundation.ts\n",
+            "          bun run scripts/checks/pnpm-foundation.ts || true\n",
+          ),
+          "|| true",
+        ],
+        [
+          "ts-invariants exit 0",
+          text.replace(
+            "          bun run scripts/checks/pnpm-foundation.ts\n",
+            "          bun run scripts/checks/pnpm-foundation.ts\n          exit 0\n",
+          ),
+          "exit 0 wrap",
+        ],
+      ];
+      for (const [label, mutated, expected] of bypasses) {
+        expect(mutated, label).not.toBe(text);
+        const failures = scanBindingness(mutated);
+        expect(
+          failures.some((message) => message.includes(expected)),
+          label,
+        ).toBe(true);
+      }
+      return;
+    }
     const line = `      - name: ${FAN_IN_EVALUATOR_STEP}`;
     const bypasses: Array<[string, string, string]> = [
       [
@@ -2013,7 +2287,9 @@ describe("GH-665 operation coverage matrix and CI fan-in", () => {
   }, 30_000);
 
   test("GH-665 fan-in evaluator fails naming failing, skipped, cancelled and missing members and the evaluated SHA", () => {
-    const workflow = parseYaml(liveWorkflow()) as {
+    const branch = gh665BranchDecision();
+    const source = branch === "a" ? liveWorkflow() : gh665FanInFixture();
+    const workflow = parseYaml(source) as {
       jobs?: Record<
         string,
         {

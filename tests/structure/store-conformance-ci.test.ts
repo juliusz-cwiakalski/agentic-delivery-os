@@ -15,6 +15,16 @@ const ROOT = process.cwd();
 const CI_PATH = ".github/workflows/ci.yml";
 const SUITE_PATH = "tests/behaviour/store-conformance.test.ts";
 const STEP_NAME_PREFIX = "Store conformance suite";
+const GH665_EVIDENCE_PATH =
+  "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/ci-fan-in-evidence.md";
+const gh665BranchDecision = (): "a" | "b" => {
+  const match = /branch decision:\s*\(([ab])\)/i.exec(
+    readFileSync(join(ROOT, GH665_EVIDENCE_PATH), "utf8"),
+  );
+  const token = match?.[1]?.toLowerCase();
+  if (token !== "a" && token !== "b") throw new Error("GH-665 branch decision is missing");
+  return token;
+};
 
 type Step = {
   readonly name?: string;
@@ -154,7 +164,9 @@ describe("GH-604 AC-08 store conformance CI wiring", () => {
   });
 
   test("job set, triggers and ts-test permissions keep their posture", () => {
-    expect(Object.keys(workflow.jobs ?? {})).toHaveLength(27);
+    expect(Object.keys(workflow.jobs ?? {})).toHaveLength(
+      gh665BranchDecision() === "a" ? 27 : 26,
+    );
     expect(Object.keys(workflow.on ?? {}).sort()).toEqual(["pull_request", "push"]);
     const job = workflow.jobs?.["ts-test"];
     expect(job?.permissions).toEqual({ contents: "read" });

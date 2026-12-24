@@ -12,6 +12,16 @@ const ci = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
 const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
   readonly scripts: Readonly<Record<string, string>>;
 };
+const GH665_EVIDENCE_PATH =
+  "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/ci-fan-in-evidence.md";
+const gh665BranchDecision = (): "a" | "b" => {
+  const match = /branch decision:\s*\(([ab])\)/i.exec(
+    readFileSync(join(ROOT, GH665_EVIDENCE_PATH), "utf8"),
+  );
+  const token = match?.[1]?.toLowerCase();
+  if (token !== "a" && token !== "b") throw new Error("GH-665 branch decision is missing");
+  return token;
+};
 
 describe("ci checks wiring", () => {
   test("CI runs the aggregate gate that includes both scans", () => {
@@ -133,17 +143,19 @@ describe("GH-520 CI run dedupe", () => {
     expect(cancels("refs/pull/520/merge")).toBe(true);
   });
 
-  test("the triggers and the twenty-seven jobs keep their posture", () => {
+  test("the triggers and the branch-aware job set keep their posture", () => {
     expect(workflow.on?.push?.branches).toEqual(["main", "main-tools", "feat/**", "fix/**"]);
     expect(workflow.on?.pull_request?.branches).toEqual(["main", "main-tools"]);
+    const branch = gh665BranchDecision();
     const jobs = Object.entries(workflow.jobs ?? {});
-    expect(jobs).toHaveLength(27);
+    expect(jobs).toHaveLength(branch === "a" ? 27 : 26);
+    if (branch === "b") expect(workflow.jobs?.["ts-fan-in"]).toBeUndefined();
     for (const [jobId, job] of jobs) {
       expect(typeof job.name, jobId).toBe("string");
       expect(job.name?.length ?? 0, jobId).toBeGreaterThan(0);
-      if (jobId === "ts-fan-in") {
-        // GH-665: the only declared completion condition that runs when a
-        // dependency fails.
+      if (branch === "a" && jobId === "ts-fan-in") {
+        // GH-665 branch (a): the only declared completion condition that runs
+        // when a dependency fails.
         expect(job.if, jobId).toBe("always()");
       } else {
         // No job-level event condition: every other job runs on both triggers.

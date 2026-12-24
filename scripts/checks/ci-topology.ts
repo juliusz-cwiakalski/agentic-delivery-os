@@ -42,7 +42,6 @@ export const TS_JOBS = [
   "ts-namespace-tree",
   "ts-retired-checks",
   "ts-wall-clock-budgets",
-  "ts-fan-in",
 ];
 
 /** Every baseline job that owns a mapped execution in the coverage matrix. */

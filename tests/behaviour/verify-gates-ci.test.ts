@@ -19,6 +19,23 @@ import { combinedRuntime, runVerify } from "../fixtures/verify-gates/cases/harne
 
 const ci = (facts: ReturnType<typeof baseFacts>) => evaluateVerifyGates(facts).gates[1];
 
+const GH665_EVIDENCE_PATH =
+  "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/ci-fan-in-evidence.md";
+const gh665BranchDecision = (): "a" | "b" => {
+  const match = /branch decision:\s*\(([ab])\)/i.exec(
+    readFileSync(join(process.cwd(), GH665_EVIDENCE_PATH), "utf8"),
+  );
+  const token = match?.[1]?.toLowerCase();
+  if (token !== "a" && token !== "b") throw new Error("GH-665 branch decision is missing");
+  return token;
+};
+const gh665SuiteMapMirror = (): string => {
+  const config = readFileSync(join(process.cwd(), ".jaiship/config.yaml"), "utf8");
+  const match = /-\s*job:\s*"([^"]+)"/.exec(config);
+  if (match?.[1] === undefined) throw new Error("suite-map mirror job is missing");
+  return match[1];
+};
+
 const countOf = (record: ReturnType<typeof ci>, name: string): number | undefined =>
   record.citation.counts.find((entry) => entry.name === name)?.value;
 
@@ -398,11 +415,23 @@ describe("GH-665 fan-in expected-set landing evidence", () => {
     return facts;
   };
 
-  test("the ci.yml expected set includes TS required CI fan-in and the suite-map mirror job", () => {
-    expect(expected).toContain("TS required CI fan-in");
-    expect(expected).toContain("TS aggregate check");
-    expect(expected.filter((name) => name === "TS required CI fan-in")).toHaveLength(1);
-    expect(expected).toHaveLength(27);
+  test("the ci.yml expected set matches the recorded branch posture and contains the suite-map mirror job", () => {
+    const branch = gh665BranchDecision();
+    const mirror = gh665SuiteMapMirror();
+    if (branch === "a") {
+      expect(expected).toContain("TS required CI fan-in");
+      expect(expected).toContain("TS aggregate check");
+      expect(expected.filter((name) => name === "TS required CI fan-in")).toHaveLength(1);
+      expect(expected).toHaveLength(27);
+      expect(mirror).toBe("TS required CI fan-in");
+    } else {
+      expect(expected).not.toContain("TS required CI fan-in");
+      expect(expected).toContain("TS aggregate check");
+      expect(expected.filter((name) => name === "TS aggregate check")).toHaveLength(1);
+      expect(expected).toHaveLength(26);
+      expect(mirror).toBe("TS aggregate check");
+    }
+    expect(expected).toContain(mirror);
   }, 30_000);
 
   test("failed unique command, absent, skipped, cancelled, mismatched and unresolved evidence block landing", () => {
@@ -419,11 +448,13 @@ describe("GH-665 fan-in expected-set landing evidence", () => {
     expect(red?.reason).toBe("ci-failed");
     expect(namesOf(red, "failed-jobs")).toContain("TS license audit");
 
-    const absent = green.filter((entry) => entry.pipelineName !== "TS required CI fan-in");
+    const absentTarget =
+      gh665BranchDecision() === "a" ? "TS required CI fan-in" : "TS aggregate check";
+    const absent = green.filter((entry) => entry.pipelineName !== absentTarget);
     const missing = ci(factsForRuns(absent));
     expect(missing?.verdict).toBe("fail");
     expect(missing?.reason).toBe("ci-missing-jobs");
-    expect(namesOf(missing, "missing-jobs")).toContain("TS required CI fan-in");
+    expect(namesOf(missing, "missing-jobs")).toContain(absentTarget);
 
     const allSkipped = ci(factsForRuns(expected.map((name) => run(name, "skipped"))));
     expect(allSkipped?.verdict).toBe("fail");
