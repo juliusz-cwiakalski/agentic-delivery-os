@@ -1,0 +1,69 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-657
+branch: feat/GH-657/refuse-inadmissible-battery-before-slot
+status: FAIL
+summary: "Reproduced the change and ran the cited suites (142 + 44 pass), doc-conformance/inventories/changeset (293 pass), format:check, changeset-precheck and typecheck; all 15 required candidate-leg proofs PASS and were recorded, while the base acceptance leg matched no obligation and removal mutation is not applicable to test-method proofs. Two material findings stand: production readAdmission performs live GitHub provider reads through lintRuntime.change (2 requests per admission read; 6 on one admissible run), contradicting API-3/DEC-02 'no network read' and the bounded-local-precheck NFR, and admission refusal output leaks raw error text including an absolute host path (/home/juliusz/.jaiship-state/wo...) from an unreadable events.jsonl, violating AC-06 privacy. Two useful findings cover the shared thrown-vault-read catch changing post-run evidence classification and the hardcoded evidence finding kind in admissionReadFailureRefusal."
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 2
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-06
+    severity: high
+    confidence: high
+    category: code
+    location: "packages/cli/src/production.ts:7818"
+    message: "Production readAdmission calls lintRuntime.change, whose resolveMilestoneExpectation calls client.readWorkItemObservation; a production-harness admissible quality-gates run made 6 GitHub API requests (issues/388 + dependencies/blocked_by, 2 per admission read) and even a pre-slot refusal issues provider requests, contradicting API-3/DEC-02 ('no network read'/'adds no network call') and the ticket's bounded-local-precheck NFR."
+    suggestion: "Compose admission path facts from a local-only lint runtime (or skip/cache the tracker milestone read on admission) while reusing lintChange rules; assert harness.transportCalls stays empty for admission/refusal fixtures."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-07
+    severity: high
+    confidence: high
+    category: security
+    location: "packages/cli/src/commands/verify-gates.ts:599"
+    message: "Admission refusal does not enforce its private-output bound: admissionClamp only truncates and admissionReadFailureRefusal/production readAdmission pass raw error and vault detail text through; a production-harness run with an unreadable events.jsonl emitted '/home/juliusz/.jaiship-state/wo...' in error.summary and detail.report.admission findings/reason, violating AC-06/NFR 'no absolute host paths, secrets or raw content'. Escalation: flag security (owner), add-ons a security-aimed review and acceptance tests written first; command jaiship contract classify GH-657 --confirm security --role owner."
+    suggestion: "Scrub host roots, registered secrets and raw error paths from admission finding details/reason before reporting and add a refusal fixture with a throwing/raw-error read containing an absolute host path."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-08
+    severity: medium
+    confidence: high
+    category: code
+    location: "packages/cli/src/production.ts:15073"
+    message: "The shared obligationProofFactsOf now catches a thrown vault read and returns evidenceStatus 'missing' instead of letting it propagate, so post-run readExecutionEvidence and the dod/brief consumers classify a thrown vault read as evidence-missing (verify.gates.failed) instead of the previous unavailable read refusal (verify.gates.unavailable) the goal says to keep unchanged."
+    suggestion: "Scope the catch to the admission seam or preserve unavailable classification for the post-run and dod/brief readers."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-09
+    severity: medium
+    confidence: medium
+    category: code
+    location: "packages/cli/src/commands/verify-gates.ts:609"
+    message: "admissionReadFailureRefusal hardcodes kind: 'evidence' for every thrown readAdmission failure (contract, head, paths or evidence), mislabelling the failed fact in detail.report.admission and leaving the thrown-seam path without a dedicated test."
+    suggestion: "Pass the fact kind through or derive it from the failure and cover the throwing readAdmission seam."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-24T14:46:00Z"
+next_step: "RETURN_TO_DELIVERY (open RFIND-06..09; RFIND-07 escalates flag security: jaiship contract classify GH-657 --confirm security --role owner). Plan: PH-01..PH-03 all steps landed, scope matches declared paths, pm-notes record phase verification; candidate proofs 15/15 PASS recorded, base acceptance leg n/a (no matching acceptance obligation), removal mutation n/a (test-method proof cites no command)."
