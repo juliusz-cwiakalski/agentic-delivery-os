@@ -1,0 +1,25 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-663
+branch: perf/GH-663/shorten-slow-test-suites
+status: PASS
+summary: "Round 3 PASS: RFIND-16 is fixed and no material finding stands; RFIND-06 and RFIND-07 remain intact. Reviewed source tree 710e6614c; c0e458cc9 adds only the capsule line that records the fixer's resolve claim for RFIND-16 (by coder, step PH-03-S02, event 160), which precedes this verdict, and the verdict commit adds this round's capsule audit events and this report; no source, doc or contract file differs. The only non-change-folder change since round 2 is tests/gate/gate-wiring-invariants.test.ts (+61/-18, content landed in 59169fca9) under contract revision 9, which bounds the added-.test.ts proof to the recorded manifest and to the real control..delivered-candidate diff when those objects resolve. RFIND-16 reproduced in a clone holding only fixed base 1cac7fca plus one squash commit with the identical tree and every pre-squash object pruned: 52 pass / 0 fail at the landing commit; 52 / 0 after a later commit adding tests/later/later.test.ts (the round-2 reproducer, then 7 pass / 2 fail); 52 / 0 after four more later test files under tests/gate, tests/checks, tests/fixtures and tests/behaviour; 52 / 0 with control and candidate tag-reachable but not ancestors of HEAD, where the real ancestry and diff branch runs; 52 / 0 when only the control object resolves. In-range detection still fires with real git: an added tests/boundaries/zz-range.test.ts or tests/fixtures/harness/zz-range.test.ts gives 49 pass / 3 fail. The 13 planted negative assertions and the stub check are rejected and the four green controls pass. Residual, same class as accepted RFIND-13 (an evergreen assertion that a later legitimate edit can trip): a later test file under tests/boundaries/ or tests/fixtures/harness/ still fails the scan (1 of the 284 landed commits in the base's first-parent history ever added one, the suite's own scaffold). RFIND-06 holds in the same worlds. RFIND-07 holds: boundaries 154 pass / 0 fail with no shared root, sealed directory or new private scratch left; its files are unchanged since round 2. Recorded evidence on c0e458cc9 (tree 734e512a): candidate leg 9 obligations PASS on the first attempt with bodies available (tool-observed), PROOF-01/02/03/04/06 52/52, PROOF-05 41/41, PROOF-07 28/28, PROOF-09 273/273, PROOF-11 7/7, so AC-01 to AC-06 each stand on a fresh required test proof. Base legs attempted for the same nine on the unchanged merge base: PROOF-11 FAIL by assertion (1 of 7); PROOF-01 to 07 and 09 ERROR unresolved-import because the base copy carries no installed dependencies (Cannot find package typescript or yaml), which establishes nothing either way (RFIND-10, accepted). PROOF-08/10/12 are gate slots and PROOF-13/14 manual proofs; neither was run by the reviewer. No obligation mutate run is recorded: none of the three declared fault sets names a file this change touches, so a mutant would be equivalent for the remediation. Also on 710e6614c: typecheck exit 0, Biome infos only on the changed file, git diff --check clean for tests/; the full ts-test and ts-aggregate battery was not re-run by the reviewer after the remediation. Plan: PH-03-S02 carries a step.done event by the coder, the whole-branch diff stays inside the declared write paths, and round 3 is earned by a material finding (plan diff refused input.value.rejected, so scope was audited through git). Not re-raised: the PH-03-S02 landing commit f6a4cca50 is event-only (RFIND-18 class), and event 158 recorded review complete at 17:37:46Z while the guard fact noMaterialFinding was false with three open material findings, reopened 27 s later (RFIND-08 class; cause not investigated and no workflow command run by the reviewer). No source, doc, contract or change file was edited by the reviewer."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings: []
+reviewed_at: "2026-12-25T18:05:21Z"
+next_step: "PROCEED. This verdict closes RFIND-06, RFIND-07 and RFIND-16. Run the quality gates on the merge candidate, then dod_check; recorded candidate evidence must stay fresh at the final head (RFIND-09)."
