@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-593"
-revision: 36
+revision: 37
 generatedBy: "contract revise@0.1.0"
 title: "Opt-in resource accounting for worker and gate spans"
 kind: "feature"
@@ -721,6 +721,7 @@ work:
         - "tests/checks/t5-current-truth.test.ts"
         - "scripts/checks/privacy-literals.registry.json"
         - "tests/fixtures/privacy-literals/registry.ts"
+        - "tests/structure/store-test-classification.test.ts"
       steps:
         - id: "PH-09-S01"
           action: "RFIND-25: boundary-clip and flush sample intervals at every active leaf span start/end transition including closing span end, exclude ancestor gate containers and join sequential siblings uniquely with gate facts aggregating descendant/self intervals no double count, sharing only genuinely concurrent non-ancestor spans; add unaligned-tick fixtures and production tier/store/sampler probe asserting per-step and gate aggregate facts not all shared in attribution, timing, lifecycle, battery and gate-wiring suites."
