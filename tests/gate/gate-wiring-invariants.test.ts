@@ -2659,21 +2659,29 @@ export const validateGh663BenchmarkReport = (
     }
   }
 
-  const head = git.headSha();
-  if (head === undefined) {
+  if (git.headSha() === undefined) {
     failures.push("branch HEAD could not be resolved");
+  }
+  const manifestDirs = new Set<string>();
+  for (const path of manifestPaths.keys()) {
+    const slash = path.lastIndexOf("/");
+    if (slash > 0) manifestDirs.add(path.slice(0, slash + 1));
+  }
+  const treeDiff = git.workingTreeDiffNameStatus(GH_663_FIXED_BASE_SHA);
+  if (treeDiff === undefined) {
+    failures.push("fixed-base..tree diff could not be read");
   } else {
-    const treeDiff = git.workingTreeDiffNameStatus(GH_663_FIXED_BASE_SHA);
-    if (treeDiff === undefined) {
-      failures.push("fixed-base..tree diff could not be read");
-    } else {
-      for (const line of treeDiff.split("\n")) {
-        const trimmed = line.trim();
-        if (trimmed.length === 0) continue;
-        const [status, path] = trimmed.split("\t");
-        if (status === "A" && (path ?? "").endsWith(".test.ts")) {
-          failures.push(`fixed-base..tree diff adds new test file ${path}`);
-        }
+    for (const line of treeDiff.split("\n")) {
+      const trimmed = line.trim();
+      if (trimmed.length === 0) continue;
+      const [status, path] = trimmed.split("\t");
+      const candidatePath = path ?? "";
+      if (status !== "A" || !candidatePath.endsWith(".test.ts")) continue;
+      const manifestScoped =
+        manifestPaths.has(candidatePath) ||
+        [...manifestDirs].some((dir) => candidatePath.startsWith(dir));
+      if (manifestScoped) {
+        failures.push(`fixed-base..tree diff adds new test file ${candidatePath}`);
       }
     }
   }
@@ -2696,6 +2704,9 @@ export const validateGh663BenchmarkReport = (
             const [status, path] = trimmed.split("\t");
             if (path === undefined) continue;
             realEntries.set(path, status ?? "");
+            if (status === "A" && path.endsWith(".test.ts")) {
+              failures.push(`control..delivered-candidate diff adds new test file ${path}`);
+            }
             const manifestStatus = manifestPaths.get(path);
             if (manifestStatus === undefined) {
               failures.push(
@@ -3208,7 +3219,7 @@ describe("GH-663 TC-07 paired benchmark report validator", () => {
     ).toBe(true);
   }, 30_000);
 
-  test("a planted changed test-declaration count, manifest new .test.ts or fixed-base..tree new .test.ts is rejected", () => {
+  test("a planted changed test-declaration count or GH-663-range added .test.ts is rejected while a later unrelated main-tools test file stays green", () => {
     const declaredCountReader: Gh663GitReader = {
       ...GH_663_GIT_READER,
       blobAt: (rev, path) => {
@@ -3234,21 +3245,49 @@ describe("GH-663 TC-07 paired benchmark report validator", () => {
         failure.includes("adds new test file"),
       ),
     ).toBe(true);
-    const newTreeTestReader: Gh663GitReader = {
+    const inRangeTreeTestReader: Gh663GitReader = {
       ...GH_663_GIT_READER,
       workingTreeDiffNameStatus: (base) => {
         const real = GH_663_GIT_READER.workingTreeDiffNameStatus(base) ?? "";
+        return `A\ttests/boundaries/later.test.ts\n${real}`;
+      },
+    };
+    expect(
+      validateGh663BenchmarkReport(benchmarkText, inRangeTreeTestReader).some((failure) =>
+        failure.includes("fixed-base..tree diff adds new test file"),
+      ),
+    ).toBe(true);
+    const realDiffNewTestReader: Gh663GitReader = {
+      ...GH_663_GIT_READER,
+      resolvesCommit: (sha) =>
+        sha === control || sha === deliveredCandidate
+          ? true
+          : GH_663_GIT_READER.resolvesCommit(sha),
+      isAncestor: (left, right) =>
+        left === control && right === deliveredCandidate
+          ? true
+          : GH_663_GIT_READER.isAncestor(left, right),
+      diffNameStatus: (left, right) => {
+        const real = GH_663_GIT_READER.diffNameStatus(left, right) ?? "";
         return `A\ttests/boundaries/planted.test.ts\n${real}`;
       },
     };
     expect(
-      validateGh663BenchmarkReport(benchmarkText, newTreeTestReader).some((failure) =>
-        failure.includes("fixed-base..tree diff adds new test file"),
+      validateGh663BenchmarkReport(benchmarkText, realDiffNewTestReader).some((failure) =>
+        failure.includes("adds new test file"),
       ),
     ).toBe(true);
+    const laterUnrelatedTestReader: Gh663GitReader = {
+      ...GH_663_GIT_READER,
+      workingTreeDiffNameStatus: (base) => {
+        const real = GH_663_GIT_READER.workingTreeDiffNameStatus(base) ?? "";
+        return `A\ttests/later/later.test.ts\n${real}`;
+      },
+    };
+    expect(validateGh663BenchmarkReport(benchmarkText, laterUnrelatedTestReader)).toEqual([]);
   }, 30_000);
 
-  test("validates in a fresh clone after squash landing where pre-squash commits do not resolve and accepts either candidate SHA in load-snapshot rows", () => {
+  test("validates in a fresh clone after squash landing where pre-squash commits do not resolve, even after a later main-tools commit adds a test file, and accepts either candidate SHA in load-snapshot rows", () => {
     const absentPreSquash = new Set([
       control,
       deliveredCandidate,
@@ -3270,6 +3309,10 @@ describe("GH-663 TC-07 paired benchmark report validator", () => {
           throw new Error("pre-squash diff must not be required after squash landing");
         }
         return GH_663_GIT_READER.diffNameStatus(left, right);
+      },
+      workingTreeDiffNameStatus: (base) => {
+        const real = GH_663_GIT_READER.workingTreeDiffNameStatus(base) ?? "";
+        return `A\ttests/later/later.test.ts\n${real}`;
       },
       blobAt: (rev, path) => {
         if (absentPreSquash.has(rev)) {
