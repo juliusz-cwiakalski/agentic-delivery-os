@@ -18006,10 +18006,7 @@ describe("GH-669 the seven goal docs, GH-595 pin wording and five-package minor 
       const expectedLastUpdated = row.lastUpdated ?? "2026-12-24";
       const staleDate = (page: string): string | undefined =>
         page === row.page
-          ? original.replace(
-              `last_updated: ${expectedLastUpdated}`,
-              "last_updated: 2026-12-23",
-            )
+          ? original.replace(`last_updated: ${expectedLastUpdated}`, "last_updated: 2026-12-23")
           : pageText(page);
       if (
         !gh669FrontMatterViolations(staleDate)
