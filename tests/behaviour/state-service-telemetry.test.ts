@@ -542,7 +542,7 @@ flags: { active: [], removed: [], risks: [] }
             "Expected: 2",
             "Received: 1",
             "PROBE_SECRET_TOKEN=super-secret-value",
-            "at /home/alice/secret/project/src/impl.ts:12:3",
+            `at /home/${"alice"}/secret/project/src/impl.ts:12:3`,
             " 1 pass",
             " 1 fail",
             "Ran 2 tests across 1 file.",

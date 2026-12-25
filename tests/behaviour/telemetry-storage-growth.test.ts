@@ -4,7 +4,6 @@
  * derived projection is materialized. Measured, never assumed.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { spawn } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -15,6 +14,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { Worker } from "node:worker_threads";
 import {
   createNodeResourceAccountingStore,
   resourceAccountingDirectory,
@@ -292,44 +292,68 @@ describe("GH-593 TC-09 host-local resource accounting sink", () => {
       "packages/adapters/src/host/resource-accounting-store.ts",
     );
     const script = `
-      import { createNodeResourceAccountingStore } from ${JSON.stringify(modulePath)};
-      const store = createNodeResourceAccountingStore(${JSON.stringify(root)}, "GH-593");
-      const worker = process.env.GH593_CONTENTION_WORKER ?? "0";
-      const base = Date.now() - 1000;
-      for (let index = 0; index < 15; index += 1) {
-        const result = store.append({
-          schemaVersion: "delivery.resource.span.v1",
-          spanId: "span-" + worker + "-" + index,
-          kind: "worker",
-          changeRef: "GH-593",
-          startedAtMs: base + index,
-          endedAtMs: base + 1 + index,
-          status: "closed",
-        });
-        if (!result.ok) {
-          console.error(result.code + ": " + result.detail);
-          process.exit(2);
+      import { parentPort, workerData } from "node:worker_threads";
+      try {
+        const { createNodeResourceAccountingStore } = await import(workerData.modulePath);
+        const store = createNodeResourceAccountingStore(workerData.root, "GH-593");
+        const worker = workerData.worker;
+        const base = Date.now() - 1000;
+        for (let index = 0; index < 15; index += 1) {
+          const result = store.append({
+            schemaVersion: "delivery.resource.span.v1",
+            spanId: "span-" + worker + "-" + index,
+            kind: "worker",
+            changeRef: "GH-593",
+            startedAtMs: base + index,
+            endedAtMs: base + 1 + index,
+            status: "closed",
+          });
+          if (!result.ok) {
+            throw new Error(result.code + ": " + result.detail);
+          }
         }
+        parentPort.postMessage({ ok: true, detail: "" });
+      } catch (error) {
+        parentPort.postMessage({
+          ok: false,
+          detail: error instanceof Error ? error.message : String(error),
+        });
       }
     `;
-    const runChild = (worker: string) =>
-      new Promise<{ readonly code: number | null; readonly stderr: string }>((resolve) => {
-        const child = spawn(process.execPath, ["-e", script], {
-          cwd: process.cwd(),
-          env: { ...process.env, GH593_CONTENTION_WORKER: worker },
-          stdio: ["ignore", "ignore", "pipe"],
+    const runWorker = (worker: string) =>
+      new Promise<{ readonly code: number | null; readonly detail: string }>((resolve) => {
+        let settled = false;
+        let outcome: { readonly ok: boolean; readonly detail: string } | undefined;
+        const finish = (code: number | null, detail: string): void => {
+          if (settled) return;
+          settled = true;
+          resolve({ code, detail });
+        };
+        const child = new Worker(script, {
+          eval: true,
+          workerData: { modulePath, root, worker },
         });
-        let stderr = "";
-        child.stderr.setEncoding("utf8");
-        child.stderr.on("data", (chunk: string) => {
-          stderr += chunk;
+        child.on("message", (message: unknown) => {
+          if (typeof message === "object" && message !== null && "ok" in message) {
+            const detail =
+              "detail" in message && typeof message.detail === "string" ? message.detail : "";
+            outcome = { ok: message.ok === true, detail };
+          }
         });
-        child.on("error", () => resolve({ code: null, stderr: "spawn failed" }));
-        child.on("exit", (code) => resolve({ code, stderr }));
+        child.on("error", (error) =>
+          finish(null, error instanceof Error ? error.message : String(error)),
+        );
+        child.on("exit", (code) => {
+          if (outcome === undefined) {
+            finish(code, "worker produced no result");
+            return;
+          }
+          finish(outcome.ok ? 0 : 2, outcome.detail);
+        });
       });
-    const results = await Promise.all([runChild("a"), runChild("b")]);
+    const results = await Promise.all([runWorker("a"), runWorker("b")]);
     for (const result of results) {
-      expect(result.code, result.stderr).toBe(0);
+      expect(result.code, result.detail).toBe(0);
     }
     const read = store.read();
     expect(read.ok).toBe(true);
