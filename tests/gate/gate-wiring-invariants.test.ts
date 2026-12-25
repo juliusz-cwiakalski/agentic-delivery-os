@@ -2289,7 +2289,7 @@ describe("GH-593 TC-14 production tier entry records real spans and samples with
     const parsedConfig = parseYaml(read(".jaiship/config.yaml")) as Record<string, unknown>;
     try {
       const outcome = await withStateRoot(stateRoot, async () => {
-        const projectRoot = resolveProductionStateRoot(ROOT);
+        const resolvedStateRoot = resolveProductionStateRoot(ROOT);
         const enabledDocument = {
           ...parsedConfig,
           resources: { enabled: true, sampleIntervalMs: 10 },
@@ -2306,9 +2306,9 @@ describe("GH-593 TC-14 production tier entry records real spans and samples with
           write: () => undefined,
           writeError: () => undefined,
         });
-        expect(projectRoot).toBeDefined();
-        if (projectRoot === undefined) return on;
-        const sink = resourceAccountingFilePath(projectRoot, "GH-593");
+        expect(resolvedStateRoot).toBeDefined();
+        if (resolvedStateRoot === undefined) return on;
+        const sink = resourceAccountingFilePath(resolvedStateRoot, "GH-593");
         const text = readFileSync(sink, "utf8");
         const lines = text
           .trim()
@@ -2548,11 +2548,11 @@ describe("GH-593 TC-17 real fast-tier off/on overhead and active-only sampling",
         "utf8",
       );
 
-      const projectRoot = resolveProductionStateRoot(ROOT);
-      expect(projectRoot).toBeDefined();
-      if (projectRoot === undefined) return;
-      const sinkPath = resourceAccountingFilePath(projectRoot, "GH-593");
-      const sinkDirectory = resourceAccountingDirectory(projectRoot, "GH-593");
+      const resolvedStateRoot = resolveProductionStateRoot(ROOT);
+      expect(resolvedStateRoot).toBeDefined();
+      if (resolvedStateRoot === undefined) return;
+      const sinkPath = resourceAccountingFilePath(resolvedStateRoot, "GH-593");
+      const sinkDirectory = resourceAccountingDirectory(resolvedStateRoot, "GH-593");
 
       // Production failure is non-gating: an unwritable state location leaves
       // the tier outcome unchanged (real declared steps with an injected stub).

@@ -2345,9 +2345,9 @@ describe("GH-593 TC-05 production battery entry records real spans with epoch in
       const previous = process.env[stateKey];
       process.env[stateKey] = stateHostRoot;
       try {
-        const projectRoot = resolveProductionStateRoot(root);
-        expect(projectRoot).toBeDefined();
-        if (projectRoot === undefined) return;
+        const resolvedStateRoot = resolveProductionStateRoot(root);
+        expect(resolvedStateRoot).toBeDefined();
+        if (resolvedStateRoot === undefined) return;
         const outcome = await runBattery({
           root,
           pathExists: () => true,
@@ -2364,7 +2364,7 @@ describe("GH-593 TC-05 production battery entry records real spans with epoch in
           tier: "fast",
         });
         expect(outcome.exitCode).toBe(0);
-        const sink = resourceAccountingFilePath(projectRoot, "GH-593");
+        const sink = resourceAccountingFilePath(resolvedStateRoot, "GH-593");
         const lines = readFileSync(sink, "utf8")
           .trim()
           .split("\n")
