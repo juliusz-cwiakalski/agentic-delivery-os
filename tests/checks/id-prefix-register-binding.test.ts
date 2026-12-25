@@ -23,6 +23,14 @@ const CHECK_SCRIPT = "scripts/checks/id-prefix-register.ts";
 const LOADER_SCRIPT = "scripts/checks/id-prefix/register-loader.ts";
 
 const read = (relative: string): string => readFileSync(join(ROOT, relative), "utf8");
+const GH665_EVIDENCE_PATH =
+  "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/ci-fan-in-evidence.md";
+const gh665BranchDecision = (): "a" | "b" => {
+  const match = /branch decision:\s*\(([ab])\)/i.exec(read(GH665_EVIDENCE_PATH));
+  const token = match?.[1]?.toLowerCase();
+  if (token !== "a" && token !== "b") throw new Error("GH-665 branch decision is missing");
+  return token;
+};
 
 const manifest = (): { scripts: Record<string, string> } =>
   JSON.parse(read("package.json")) as { scripts: Record<string, string> };
@@ -141,6 +149,7 @@ describe("TC-IDREG-031 inventory, topology and bindingness meta-tests stay green
     expect(validateTopology(ROOT)).toEqual([]);
     expect(validateBindingness(ROOT)).toEqual([]);
     expect(validateScriptSurface(ROOT)).toEqual([]);
+    const branch = gh665BranchDecision();
     expect(TS_JOBS).toEqual([
       "ts-fresh-clone",
       "ts-invariants",
@@ -161,6 +170,7 @@ describe("TC-IDREG-031 inventory, topology and bindingness meta-tests stay green
       "ts-namespace-tree",
       "ts-retired-checks",
       "ts-wall-clock-budgets",
+      ...(branch === "a" ? ["ts-fan-in"] : []),
     ]);
     expect(BASH_JOBS).toEqual([
       "verify-claude-build",

@@ -37,10 +37,20 @@ import {
 } from "../../scripts/checks/ci-supply-chain";
 import {
   BASH_JOBS,
+  BRANCH_A_REPLACEMENTS,
+  CI_OPERATION_COVERAGE,
   CONCURRENCY_CANCEL_EXPRESSION,
   CONCURRENCY_GROUP,
+  FAN_IN_DISPLAY_NAME,
+  FAN_IN_EVALUATOR_STEP,
+  FAN_IN_JOB_ID,
+  LOCAL_CHECK_STEPS,
+  MAPPED_EXECUTION_JOBS,
+  REQUIRED_OPERATIONS,
   collectWorkflowWiring,
   concurrencyFailures,
+  coverageViolations,
+  fanInJobFailures,
   removedLineViolations,
   TS_JOBS,
   validate as validateTopology,
@@ -64,6 +74,80 @@ const PIN_FILES = [
   ".github/workflows/ci.yml",
   ".github/workflows/release.yml",
 ];
+
+const GH665_EVIDENCE_PATH =
+  "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/ci-fan-in-evidence.md";
+
+const gh665BranchDecision = (): "a" | "b" => {
+  const match = /branch decision:\s*\(([ab])\)/i.exec(
+    readFileSync(join(ROOT, GH665_EVIDENCE_PATH), "utf8"),
+  );
+  const token = match?.[1]?.toLowerCase();
+  if (token !== "a" && token !== "b") throw new Error("GH-665 branch decision is missing");
+  return token;
+};
+
+const GH665_FAN_IN_EVALUATOR_SCRIPT = [
+  "set -euo pipefail",
+  "node <<'NODE'",
+  'const needs = JSON.parse(process.env.NEEDS_JSON ?? "{}");',
+  'const expected = (process.env.EXPECTED_MEMBERS ?? "").split(/\\s+/).filter(Boolean);',
+  'const sha = process.env.EVALUATED_SHA ?? "";',
+  "if (!/^[0-9a-f]{40}$/.test(sha)) {",
+  '  console.error(`ts-fan-in: evaluated SHA ${sha || "(missing)"} is not a full commit`);',
+  "  process.exit(1);",
+  "}",
+  "const missing = [];",
+  "const failed = [];",
+  "for (const member of expected) {",
+  "  if (!(member in needs)) {",
+  "    missing.push(member);",
+  "    continue;",
+  "  }",
+  "  const result = needs[member]?.result;",
+  '  if (result !== "success") failed.push(`${member}(${result ?? "unknown"})`);',
+  "}",
+  "if (missing.length > 0 || failed.length > 0) {",
+  "  const names = [",
+  "    ...failed,",
+  "    ...missing.map((member) => `${member}(missing)`),",
+  '  ].join(", ");',
+  "  console.error(`ts-fan-in: evaluated SHA ${sha} rejected; failing members: ${names}`);",
+  "  process.exit(1);",
+  "}",
+  "console.log(`ts-fan-in: all ${expected.length} mapped members succeeded at ${sha}`);",
+  "NODE",
+].join("\n");
+
+/** Test-only GH-665 fan-in fixture: branch (b) keeps these negative fixtures out
+ * of the live workflow and verifies ci-bindingness refuses the construct. */
+const gh665FanInFixture = (): string => {
+  const needs = MAPPED_EXECUTION_JOBS.map((id) => `      - ${id}`).join("\n");
+  const expected = MAPPED_EXECUTION_JOBS.join(" ");
+  return [
+    "jobs:",
+    `  ${FAN_IN_JOB_ID}:`,
+    `    name: ${FAN_IN_DISPLAY_NAME}`,
+    "    needs:",
+    needs,
+    "    if: always()",
+    "    runs-on: ubuntu-latest",
+    "    permissions:",
+    "      contents: read",
+    "    steps:",
+    "      - name: Checkout repository",
+    "        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+    "        with:",
+    "          fetch-depth: 0",
+    `      - name: ${FAN_IN_EVALUATOR_STEP}`,
+    "        env:",
+    "          EVALUATED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}",
+    "          NEEDS_JSON: ${{ toJSON(needs) }}",
+    `          EXPECTED_MEMBERS: "${expected}"`,
+    "        run: |",
+    ...GH665_FAN_IN_EVALUATOR_SCRIPT.split("\n").map((line) => `          ${line}`),
+  ].join("\n");
+};
 
 const makePinTree = (): string => {
   const directory = mkdtempSync(join(tmpdir(), "pins-"));
@@ -836,7 +920,8 @@ describe("GH-172 CI binding", () => {
     for (const check of NEW_CHECKS) expect(job).toContain(check);
   }, 30_000);
 
-  test("TS_JOBS lists nineteen jobs including ts-retired-checks and ts-wall-clock-budgets", () => {
+  test("TS_JOBS lists the branch-aware ts job set including ts-retired-checks and ts-wall-clock-budgets", () => {
+    const branch = gh665BranchDecision();
     expect(TS_JOBS).toEqual([
       "ts-fresh-clone",
       "ts-invariants",
@@ -857,6 +942,7 @@ describe("GH-172 CI binding", () => {
       "ts-namespace-tree",
       "ts-retired-checks",
       "ts-wall-clock-budgets",
+      ...(branch === "a" ? ["ts-fan-in"] : []),
     ]);
     const workflow = parseYaml(readFileSync(join(ROOT, CI_PATH), "utf8")) as {
       jobs?: Record<string, unknown>;
@@ -1185,11 +1271,14 @@ describe("CI job battery", () => {
         expect(runLines, `${entry.jobId}: ${command}`).toContain(command);
       }
     }
-    expect(TS_JOBS).toHaveLength(19);
+    const branch = gh665BranchDecision();
+    expect(TS_JOBS).toHaveLength(branch === "a" ? 20 : 19);
     expect(TS_JOBS).toContain(RETIRED_CHECK_JOB);
     expect(TS_JOBS).toContain("ts-wall-clock-budgets");
+    if (branch === "a") expect(TS_JOBS).toContain("ts-fan-in");
+    else expect(TS_JOBS).not.toContain("ts-fan-in");
     expect(BASH_JOBS).toHaveLength(7);
-    expect(ids).toHaveLength(26);
+    expect(ids).toHaveLength(branch === "a" ? 27 : 26);
     expect([...ids].sort()).toEqual([...TS_JOBS, ...BASH_JOBS].sort());
     const retiredRun = (jobs[RETIRED_CHECK_JOB]?.steps ?? [])
       .map((step) => step.run ?? "")
@@ -1241,12 +1330,13 @@ describe("CI job battery", () => {
     const ciPin = pin.workflows["ci.yml"];
     expect(ciPin).toBeDefined();
     if (ciPin === undefined) return;
+    const branch = gh665BranchDecision();
     const liveJobs = workflowJobsOf(ROOT);
-    expect(liveJobs).toHaveLength(26);
+    expect(liveJobs).toHaveLength(branch === "a" ? 27 : 26);
     expect([...ciPin.jobs].sort()).toEqual(liveJobs);
     expect(ciPin.jobs).toContain(RETIRED_CHECK_JOB);
     const pinnedCheckNames = pin.checkNames["tests/checks/ci-checks.test.ts"] ?? [];
-    expect(pinnedCheckNames).toHaveLength(13);
+    expect(pinnedCheckNames).toHaveLength(14);
     expect(pinCheckNamesOf(ROOT, "tests/checks/ci-checks.test.ts")).toEqual([...pinnedCheckNames]);
     const workflow = parseCiWorkflow(ROOT);
     const jobs = workflow.jobs ?? {};
@@ -1265,8 +1355,10 @@ describe("CI job battery", () => {
       },
     });
     expect(expectedJobs.outcome).toBe("read");
-    expect(expectedJobs.names).toHaveLength(26);
+    expect(expectedJobs.names).toHaveLength(branch === "a" ? 27 : 26);
     expect(expectedJobs.names).toContain(RETIRED_CHECK_NAME);
+    if (branch === "a") expect(expectedJobs.names).toContain("TS required CI fan-in");
+    else expect(expectedJobs.names).not.toContain("TS required CI fan-in");
     expect(expectedJobs.names).not.toContain(RETIRED_CHECK_JOB);
   }, 30_000);
 
@@ -1321,10 +1413,11 @@ describe("CI job battery", () => {
       }
       expect(runLinesOf(job)).toContain(`bun test ${DAEMON_LATENCY} ${PROJECTS_PERFORMANCE}`);
       expect(TS_JOBS).toContain("ts-wall-clock-budgets");
-      expect(TS_JOBS).toHaveLength(19);
+      const gh665ExpectedCount = ids.includes("ts-fan-in") ? 27 : 26;
+      expect(TS_JOBS).toHaveLength(gh665ExpectedCount - 7);
       expect(BASH_JOBS).toHaveLength(7);
-      expect(ids).toHaveLength(26);
-      expect(ciPin.jobs).toHaveLength(26);
+      expect(ids).toHaveLength(gh665ExpectedCount);
+      expect(ciPin.jobs).toHaveLength(gh665ExpectedCount);
       expect([...ciPin.jobs].sort()).toEqual([...ids].sort());
       expect([...TS_JOBS, ...BASH_JOBS].sort()).toEqual([...ids].sort());
       expect(validateTopology(ROOT)).toEqual([]);
@@ -1336,7 +1429,7 @@ describe("CI job battery", () => {
         },
       });
       expect(expectedJobs.outcome).toBe("read");
-      expect(expectedJobs.names).toHaveLength(26);
+      expect(expectedJobs.names).toHaveLength(gh665ExpectedCount);
       expect(expectedJobs.names).toContain("TS wall-clock latency budgets");
       expect([...DEDICATED_CI_ONLY_SUITES]).toEqual([DAEMON_LATENCY, PROJECTS_PERFORMANCE]);
       expect([...WALL_CLOCK_BUDGET_SUITES]).toEqual([PARITY]);
@@ -1611,6 +1704,1210 @@ const exerciseFault = async (fault: MutationFault): Promise<void> => {
 const RETIRED_PHASE_SUITE_ID = "tests/checks/retired-phase-callers.test.ts";
 const RETIRED_CONSUMER_SUITE_ID = "tests/checks/retired-consumer-inventory.test.ts";
 
+describe("GH-665 operation coverage matrix and CI fan-in", () => {
+  const liveWorkflow = (): string => readFileSync(join(ROOT, CI_PATH), "utf8");
+  const liveScripts = (): Record<string, string> =>
+    (
+      JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
+        scripts: Record<string, string>;
+      }
+    ).scripts;
+
+  test("live baseline matrix maps all 21 local steps and every unique CI operation to one owned execution", () => {
+    expect(validateTopology(ROOT)).toEqual([]);
+    expect(coverageViolations()).toEqual([]);
+    expect(LOCAL_CHECK_STEPS).toHaveLength(21);
+    expect(CI_OPERATION_COVERAGE).toHaveLength(REQUIRED_OPERATIONS.length);
+    for (const step of LOCAL_CHECK_STEPS) {
+      const entries = CI_OPERATION_COVERAGE.filter((entry) => entry.operation === step.operation);
+      expect(entries, step.operation).toHaveLength(1);
+      expect(entries[0]?.source, step.operation).toBe("local-check");
+    }
+    for (const entry of CI_OPERATION_COVERAGE) {
+      expect(entry.operation.length).toBeGreaterThan(0);
+      expect(entry.authoritativeOwner.jobId.length).toBeGreaterThan(0);
+      expect(entry.authoritativeOwner.step.length).toBeGreaterThan(0);
+      expect(entry.authoritativeOwner.command.length).toBeGreaterThan(0);
+      for (const duplicate of entry.duplicateOccurrences) {
+        expect(["retained-baseline-duplicate", "removed-in-branch-a"]).toContain(
+          duplicate.disposition,
+        );
+      }
+    }
+    const duplicateDispositions = CI_OPERATION_COVERAGE.flatMap((entry) =>
+      entry.duplicateOccurrences.map((duplicate) => duplicate.disposition),
+    );
+    expect(duplicateDispositions.length).toBeGreaterThan(0);
+    expect(duplicateDispositions.every((entry) => entry === "retained-baseline-duplicate")).toBe(
+      true,
+    );
+    for (const named of [
+      "store-conformance",
+      "build",
+      "publint",
+      "attw",
+      "exports-discipline",
+      "pin-equality",
+      "commitlint",
+      "license-audit",
+      "vulnerability-gate",
+      "fresh-clone-install",
+      "shellcheck",
+      "bash-suites",
+      "doc-distribution",
+      "inception-doc-set",
+      "result-tuple",
+      "mutation-sandbox",
+      "plugin-build",
+    ]) {
+      expect(
+        CI_OPERATION_COVERAGE.some((entry) => entry.operation === named),
+        named,
+      ).toBe(true);
+    }
+    const installEntry = CI_OPERATION_COVERAGE.find((entry) => entry.operation === "pnpm-install");
+    expect(installEntry?.authoritativeOwner.jobId).toBe("ts-fresh-clone");
+    expect(installEntry?.duplicateOccurrences).toHaveLength(20);
+    const fetchEntry = CI_OPERATION_COVERAGE.find(
+      (entry) => entry.operation === "git-fetch-main-tools",
+    );
+    expect(fetchEntry?.duplicateOccurrences).toHaveLength(4);
+    expect(BRANCH_A_REPLACEMENTS).toHaveLength(4);
+    const declared = BRANCH_A_REPLACEMENTS.map(
+      (entry) => `${entry.jobId}:${entry.removedOperationOrLine}`,
+    );
+    expect(declared).toContain("ts-aggregate:pnpm check");
+    expect(declared).toContain("ts-invariants:bun run scripts/checks/workspace-entrypoints.ts");
+    expect(declared).toContain("ts-invariants:bun run scripts/checks/secret-read-boundary.ts");
+    expect(declared).toContain(
+      "ts-test:bun test --timeout 30000 tests/behaviour/store-conformance.test.ts",
+    );
+  }, 30_000);
+
+  test("planted missing-step, duplicate-mapping and unmapped-operation fixtures fail naming the operation", () => {
+    const missingEntry = coverageViolations({
+      coverage: CI_OPERATION_COVERAGE.filter((entry) => entry.operation !== "lint"),
+    });
+    expect(missingEntry.some((message) => message.includes("lint"))).toBe(true);
+    const scripts = liveScripts();
+    const missingLocal = coverageViolations({
+      scripts: { ...scripts, check: (scripts.check ?? "").replace("pnpm lint && ", "") },
+    });
+    expect(missingLocal.some((message) => message.includes("lint"))).toBe(true);
+
+    const lintEntry = CI_OPERATION_COVERAGE.find((entry) => entry.operation === "lint");
+    expect(lintEntry).toBeDefined();
+    if (lintEntry === undefined) return;
+    const duplicateMapping = coverageViolations({
+      coverage: [...CI_OPERATION_COVERAGE, lintEntry],
+    });
+    expect(
+      duplicateMapping.some(
+        (message) => message.includes("lint") && message.includes("duplicate mapping"),
+      ),
+    ).toBe(true);
+
+    const unmapped = coverageViolations({
+      coverage: CI_OPERATION_COVERAGE.filter((entry) => entry.operation !== "publint"),
+    });
+    expect(
+      unmapped.some((message) => message.includes("publint") && message.includes("unmapped")),
+    ).toBe(true);
+
+    const base = liveWorkflow();
+    const withMysteryStep = base.replace(
+      "      - run: bun run scripts/checks/vulnerability-gate.ts",
+      "      - name: Run mystery audit\n        run: pnpm audit --prod\n      - run: bun run scripts/checks/vulnerability-gate.ts",
+    );
+    expect(withMysteryStep).not.toBe(base);
+    const liveUnmapped = coverageViolations({ workflowText: withMysteryStep });
+    expect(
+      liveUnmapped.some(
+        (message) =>
+          message.includes("ts-vuln/Run mystery audit") &&
+          message.includes("unmapped") &&
+          message.includes("pnpm audit --prod"),
+      ),
+    ).toBe(true);
+
+    const directory = makeWorkflowTreeFromText(withMysteryStep);
+    try {
+      expect(
+        validateTopology(directory).some(
+          (message) =>
+            message.includes("coverage: live operation at ts-vuln/Run mystery audit") &&
+            message.includes("unmapped"),
+        ),
+      ).toBe(true);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  test("undeclared-occurrence and shadow/branch-b duplicate-declaration fixtures fail naming the operation", () => {
+    const base = liveWorkflow();
+    const workflowWithExtra = base.replace(
+      "      - run: bun run scripts/checks/vulnerability-gate.ts",
+      "      - run: bun run scripts/checks/pin-equality.ts\n      - run: bun run scripts/checks/vulnerability-gate.ts",
+    );
+    expect(workflowWithExtra).not.toBe(base);
+    const undeclared = coverageViolations({ workflowText: workflowWithExtra });
+    expect(
+      undeclared.some(
+        (message) => message.includes("pin-equality") && message.includes("undeclared occurrence"),
+      ),
+    ).toBe(true);
+
+    const mutated = CI_OPERATION_COVERAGE.map((entry) =>
+      entry.operation === "lint"
+        ? {
+            ...entry,
+            duplicateOccurrences: entry.duplicateOccurrences.map((duplicate) => ({
+              ...duplicate,
+              disposition: "removed-in-branch-a" as const,
+            })),
+          }
+        : entry,
+    );
+    const shadowDuplicate = coverageViolations({ coverage: mutated });
+    expect(
+      shadowDuplicate.some(
+        (message) => message.includes("lint") && message.includes("retained-baseline-duplicate"),
+      ),
+    ).toBe(true);
+  }, 30_000);
+
+  test("branch-a replacement exceptions admit only declared lines and refuse unauthorized removals", () => {
+    const base = liveWorkflow();
+    let allowedHead = base.replace(
+      "        run: bun test --timeout 30000 tests/behaviour/store-conformance.test.ts\n",
+      "",
+    );
+    allowedHead = allowedHead.replace("          pnpm check\n", "");
+    expect(allowedHead).not.toBe(base);
+    const defaultRefused = removedLineViolations(base, unifiedDiff(base, allowedHead));
+    expect(defaultRefused.some((message) => message.includes("store-conformance.test.ts"))).toBe(
+      true,
+    );
+    expect(
+      removedLineViolations(base, unifiedDiff(base, allowedHead), {
+        allowBranchAReplacements: true,
+      }),
+    ).toEqual([]);
+
+    const unauthorizedHead = base.replace(
+      "      - run: bun run scripts/checks/license-audit.ts\n",
+      "",
+    );
+    expect(unauthorizedHead).not.toBe(base);
+    const unauthorized = removedLineViolations(base, unifiedDiff(base, unauthorizedHead));
+    expect(unauthorized.some((message) => message.includes("license-audit"))).toBe(true);
+
+    const withoutJob = base.replace(jobBlock(base, "ts-license-audit"), "");
+    const directory = makeWorkflowTreeFromText(withoutJob);
+    try {
+      expect(
+        validateTopology(directory).some((message) =>
+          message.includes("required TypeScript job ts-license-audit is missing"),
+        ),
+      ).toBe(true);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+
+    const absentOwner = coverageViolations({
+      replacements: BRANCH_A_REPLACEMENTS.map((entry, index) =>
+        index === 0 ? { ...entry, survivingAuthoritativeOwner: "ts-absent" } : entry,
+      ),
+    });
+    expect(absentOwner.some((message) => message.includes("ts-absent"))).toBe(true);
+
+    const extraReplacement = coverageViolations({
+      replacements: [
+        ...BRANCH_A_REPLACEMENTS,
+        {
+          jobId: "ts-vuln",
+          removedOperationOrLine: "bun run scripts/checks/vulnerability-gate.ts",
+          survivingAuthoritativeOwner: "ts-vuln",
+        },
+      ],
+    });
+    expect(
+      extraReplacement.some(
+        (message) =>
+          message.includes("ts-vuln") &&
+          message.includes("not in the declared branch-a replacement set"),
+      ),
+    ).toBe(true);
+  }, 30_000);
+
+  test("GH-665 branch posture, suite-map mirror, 21-step chain and baseline job identities stay coherent", () => {
+    const evidence = readFileSync(join(ROOT, GH665_EVIDENCE_PATH), "utf8");
+    const branch = parseEvidenceBranch(evidence);
+    expect(branch).toBeDefined();
+    if (branch === undefined) return;
+    const text = liveWorkflow();
+    const workflow = parseYaml(text) as { jobs?: Record<string, { name?: string }> };
+    const jobs = workflow.jobs ?? {};
+    const ids = Object.keys(jobs);
+    const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
+      scripts: Record<string, string>;
+    };
+    expect(LOCAL_CHECK_STEPS).toHaveLength(21);
+    expect(manifest.scripts.check).toBe(LOCAL_CHECK_STEPS.map((step) => step.token).join(" && "));
+    const config = readFileSync(join(ROOT, ".jaiship/config.yaml"), "utf8");
+    expect(config).toContain('schemaVersion: "delivery.verify.suite-map.v1"');
+    for (const suite of [
+      "tests",
+      "lint",
+      "format",
+      "typecheck",
+      "boundaries",
+      "prompt-conformance",
+      "help-guide-coverage",
+      "exports-parity",
+    ]) {
+      expect(config).toContain(`          - ${suite}`);
+    }
+    const pinned = JSON.parse(
+      readFileSync(join(ROOT, "tests/fixtures/pins/workflow-topology.json"), "utf8"),
+    ) as { workflows: Record<string, { jobs: string[] }> };
+    const expectedJobs = readCiWorkflowJobNames({
+      baseDirectory: ROOT,
+      fs: {
+        exists: (path) => existsSync(path),
+        readText: (path) => readFileSync(path, "utf8"),
+      },
+    });
+    expect(expectedJobs.outcome).toBe("read");
+    const baselineJobs: Record<string, string> = {
+      "verify-claude-build": "Verify Claude Code plugin is current",
+      "doc-distribution-guard": "Doc distribution drift guard",
+      "inception-doc-consistency": "Inception doc-set consistency guard",
+      "result-tuple-guard": "Result-tuple doc guard",
+      "mutation-sandbox": "Delivery mutation sandbox",
+      "bash-tests": "Bash test suites",
+      shellcheck: "Shellcheck",
+      "ts-fresh-clone": "TS fresh clone (install from pins)",
+      "ts-invariants": "TS repository invariants",
+      "ts-typecheck": "TS typecheck",
+      "ts-lint": "TS lint",
+      "ts-format": "TS format check",
+      "ts-test": "TS tests",
+      "ts-boundaries": "TS boundary enforcement",
+      "ts-build": "TS build",
+      "ts-exports": "TS exports, publint, attw",
+      "ts-pins": "TS pin equality",
+      "ts-publish-guard": "TS publish guard",
+      "ts-license-audit": "TS license audit",
+      "ts-vuln": "TS vulnerability gate",
+      "ts-aggregate": "TS aggregate check",
+      "ts-commitlint": "TS commitlint (CI authority)",
+      "ts-forbidden-literals": "TS forbidden-literal scan",
+      "ts-namespace-tree": "TS namespace tree arm",
+      "ts-retired-checks": "TS retired-surface invariants",
+      "ts-wall-clock-budgets": "TS wall-clock latency budgets",
+    };
+    for (const [id, display] of Object.entries(baselineJobs)) {
+      expect(ids, id).toContain(id);
+      expect(jobs[id]?.name, id).toBe(display);
+    }
+    for (const unique of [
+      "bun run scripts/checks/license-audit.ts",
+      "bun run scripts/checks/vulnerability-gate.ts",
+      "pnpm exec publint",
+      "pnpm exec attw --pack . --profile esm-only",
+      "pnpm exec commitlint",
+      "bun run scripts/checks/pin-equality.ts",
+      "ludeeus/action-shellcheck@master",
+    ]) {
+      expect(text).toContain(unique);
+    }
+    const mirrorJob = branch === "a" ? FAN_IN_DISPLAY_NAME : "TS aggregate check";
+    expect(config).toContain(`- job: "${mirrorJob}"`);
+    expect(expectedJobs.names).toContain(mirrorJob);
+    if (branch === "a") {
+      expect(jobs[FAN_IN_JOB_ID]).toBeDefined();
+      expect(jobs[FAN_IN_JOB_ID]?.name).toBe(FAN_IN_DISPLAY_NAME);
+      expect(TS_JOBS).toHaveLength(20);
+      expect(TS_JOBS).toContain(FAN_IN_JOB_ID);
+      expect(BASH_JOBS).toHaveLength(7);
+      expect(ids).toHaveLength(27);
+      expect(pinned.workflows["ci.yml"]?.jobs).toHaveLength(27);
+      expect(pinned.workflows["ci.yml"]?.jobs).toContain(FAN_IN_JOB_ID);
+      expect(expectedJobs.names).toHaveLength(27);
+    } else {
+      expect(jobs[FAN_IN_JOB_ID]).toBeUndefined();
+      expect(TS_JOBS).toHaveLength(19);
+      expect(TS_JOBS).not.toContain(FAN_IN_JOB_ID);
+      expect(BASH_JOBS).toHaveLength(7);
+      expect(ids).toHaveLength(26);
+      expect(pinned.workflows["ci.yml"]?.jobs).toHaveLength(26);
+      expect(pinned.workflows["ci.yml"]?.jobs).not.toContain(FAN_IN_JOB_ID);
+      expect(expectedJobs.names).not.toContain(FAN_IN_DISPLAY_NAME);
+      expect(expectedJobs.names).toHaveLength(26);
+      expect(jobBlock(text, "ts-aggregate")).toContain("pnpm check");
+      const bindingSource = readFileSync(join(ROOT, "scripts/checks/ci-bindingness.ts"), "utf8");
+      expect(bindingSource).not.toContain("ts-fan-in");
+      expect(bindingSource).not.toContain("FAN_IN");
+      expect(evidence).toMatch(/coverage gap:\s*\S+/i);
+      expect(evidence).toMatch(/reason:\s*\S+/i);
+      expect(scanBindingness(text)).toEqual([]);
+      const refused = scanBindingness(`${text}\n${gh665FanInFixture()}`);
+      expect(
+        refused.some(
+          (message) => message.includes(`${FAN_IN_JOB_ID}:`) && message.includes("if: always()"),
+        ),
+      ).toBe(true);
+    }
+  }, 30_000);
+
+  test("GH-665 ts-fan-in fixture shape, mapped needs, fail-closed evaluator and negative controls", () => {
+    const branch = gh665BranchDecision();
+    const text = liveWorkflow();
+    if (branch === "b") {
+      expect(
+        (parseYaml(text) as { jobs?: Record<string, unknown> }).jobs?.[FAN_IN_JOB_ID],
+      ).toBeUndefined();
+      expect(scanBindingness(text)).toEqual([]);
+    }
+    const source = branch === "a" ? text : gh665FanInFixture();
+    const workflow = parseYaml(source) as {
+      jobs?: Record<
+        string,
+        {
+          name?: string;
+          needs?: string[];
+          if?: string;
+          permissions?: Record<string, string>;
+          "continue-on-error"?: unknown;
+          steps?: Array<{
+            name?: string;
+            uses?: string;
+            run?: string;
+            env?: Record<string, unknown>;
+            if?: unknown;
+            "continue-on-error"?: unknown;
+          }>;
+        }
+      >;
+    };
+    const job = workflow.jobs?.[FAN_IN_JOB_ID];
+    expect(job).toBeDefined();
+    if (job === undefined) return;
+    expect(job.name).toBe(FAN_IN_DISPLAY_NAME);
+    expect([...(job.needs ?? [])].sort()).toEqual([...MAPPED_EXECUTION_JOBS].sort());
+    expect(job.needs).toHaveLength(MAPPED_EXECUTION_JOBS.length);
+    expect(job.needs).toHaveLength(26);
+    expect(job.if).toBe("always()");
+    expect(job.permissions).toEqual({ contents: "read" });
+    expect(job["continue-on-error"]).toBeUndefined();
+    const steps = job.steps ?? [];
+    for (const step of steps) {
+      if (step.uses !== undefined) expect(step.uses).toMatch(/@[0-9a-f]{40}$/);
+      expect(step.if).toBeUndefined();
+      expect(step["continue-on-error"]).toBeUndefined();
+    }
+    const evaluator = steps.find((step) => step.name === FAN_IN_EVALUATOR_STEP);
+    expect(evaluator).toBeDefined();
+    if (evaluator === undefined) return;
+    expect(String(evaluator.env?.NEEDS_JSON)).toContain("toJSON(needs)");
+    expect(String(evaluator.env?.EVALUATED_SHA)).toContain("github.event.pull_request.head.sha");
+    expect(String(evaluator.env?.EXPECTED_MEMBERS)).toBe(MAPPED_EXECUTION_JOBS.join(" "));
+    expect(evaluator.run ?? "").toContain("process.exit(1)");
+    expect(evaluator.run ?? "").toContain("evaluated SHA");
+    expect(evaluator.run ?? "").toContain("failing members");
+    expect(fanInJobFailures(workflow)).toEqual([]);
+    expect(jobBlock(text, "ts-aggregate")).toContain("pnpm check");
+
+    const cloneWorkflow = () => JSON.parse(JSON.stringify(workflow)) as typeof workflow;
+    const mutations: Array<[string, (copy: typeof workflow) => void, string]> = [
+      [
+        "missing need",
+        (copy) => {
+          const target = copy.jobs?.[FAN_IN_JOB_ID];
+          if (target !== undefined) {
+            target.needs = (target.needs ?? []).filter((need) => need !== "ts-vuln");
+          }
+        },
+        "ts-vuln",
+      ],
+      [
+        "wrong display name",
+        (copy) => {
+          const target = copy.jobs?.[FAN_IN_JOB_ID];
+          if (target !== undefined) target.name = "TS fan-in";
+        },
+        FAN_IN_DISPLAY_NAME,
+      ],
+      [
+        "missing evaluator",
+        (copy) => {
+          const target = copy.jobs?.[FAN_IN_JOB_ID];
+          if (target !== undefined) {
+            target.steps = (target.steps ?? []).filter(
+              (step) => step.name !== FAN_IN_EVALUATOR_STEP,
+            );
+          }
+        },
+        FAN_IN_EVALUATOR_STEP,
+      ],
+      [
+        "advisory",
+        (copy) => {
+          const target = copy.jobs?.[FAN_IN_JOB_ID];
+          if (target !== undefined) target["continue-on-error"] = true;
+        },
+        "continue-on-error",
+      ],
+      [
+        "wider permissions",
+        (copy) => {
+          const target = copy.jobs?.[FAN_IN_JOB_ID];
+          if (target !== undefined) target.permissions = { contents: "write" };
+        },
+        "permissions.contents: read",
+      ],
+      [
+        "missing completion condition",
+        (copy) => {
+          const target = copy.jobs?.[FAN_IN_JOB_ID];
+          if (target !== undefined) delete target.if;
+        },
+        "completion condition",
+      ],
+      [
+        "floating action",
+        (copy) => {
+          const target = copy.jobs?.[FAN_IN_JOB_ID];
+          const first = target?.steps?.[0];
+          if (first !== undefined) first.uses = "actions/checkout@v4";
+        },
+        "not SHA-pinned",
+      ],
+    ];
+    for (const [label, mutate, expected] of mutations) {
+      const copy = cloneWorkflow();
+      mutate(copy);
+      const failures = fanInJobFailures(copy);
+      expect(
+        failures.some((message) => message.includes(expected)),
+        label,
+      ).toBe(true);
+    }
+  }, 30_000);
+
+  test("GH-665 scoped bindingness admits only the paired ts-fan-in always form in (a) and refuses every if: always() in (b)", () => {
+    const text = liveWorkflow();
+    const branch = gh665BranchDecision();
+    expect(scanBindingness(text)).toEqual([]);
+    if (branch === "b") {
+      const source = readFileSync(join(ROOT, "scripts/checks/ci-bindingness.ts"), "utf8");
+      expect(source).not.toContain("ts-fan-in");
+      expect(source).not.toContain("FAN_IN");
+      const fixtureFailures = scanBindingness(`${text}\n${gh665FanInFixture()}`);
+      expect(
+        fixtureFailures.some(
+          (message) =>
+            message.includes(`${FAN_IN_JOB_ID}:`) &&
+            message.includes("forbidden bypass construct if: always()"),
+        ),
+      ).toBe(true);
+      const bypasses: Array<[string, string, string]> = [
+        [
+          "ts-lint always",
+          text.replace(
+            "  ts-lint:\n    name: TS lint\n",
+            "  ts-lint:\n    name: TS lint\n    if: always()\n",
+          ),
+          "ts-lint",
+        ],
+        [
+          "ts-invariants continue-on-error",
+          text.replace(
+            "  ts-invariants:\n    name: TS repository invariants\n",
+            "  ts-invariants:\n    name: TS repository invariants\n    continue-on-error: true\n",
+          ),
+          "continue-on-error",
+        ],
+        [
+          "ts-invariants set +e",
+          text.replace(
+            "          bun run scripts/checks/pnpm-foundation.ts\n",
+            "          set +e\n          bun run scripts/checks/pnpm-foundation.ts\n",
+          ),
+          "set +e",
+        ],
+        [
+          "ts-invariants || true",
+          text.replace(
+            "          bun run scripts/checks/pnpm-foundation.ts\n",
+            "          bun run scripts/checks/pnpm-foundation.ts || true\n",
+          ),
+          "|| true",
+        ],
+        [
+          "ts-invariants exit 0",
+          text.replace(
+            "          bun run scripts/checks/pnpm-foundation.ts\n",
+            "          bun run scripts/checks/pnpm-foundation.ts\n          exit 0\n",
+          ),
+          "exit 0 wrap",
+        ],
+      ];
+      for (const [label, mutated, expected] of bypasses) {
+        expect(mutated, label).not.toBe(text);
+        const failures = scanBindingness(mutated);
+        expect(
+          failures.some((message) => message.includes(expected)),
+          label,
+        ).toBe(true);
+      }
+      return;
+    }
+    const line = `      - name: ${FAN_IN_EVALUATOR_STEP}`;
+    const bypasses: Array<[string, string, string]> = [
+      [
+        "ts-lint always",
+        text.replace(
+          "  ts-lint:\n    name: TS lint\n",
+          "  ts-lint:\n    name: TS lint\n    if: always()\n",
+        ),
+        "ts-lint",
+      ],
+      [
+        "ts-fan-in evaluator renamed",
+        text.replace(line, "      - name: Evaluate mapped execution results renamed"),
+        "requires the declared needs evaluator",
+      ],
+      [
+        "ts-fan-in needs not serialized",
+        text.replace("toJSON(needs)", "needs"),
+        "requires the declared needs evaluator",
+      ],
+      [
+        "ts-fan-in continue-on-error",
+        text.replace(
+          `  ${FAN_IN_JOB_ID}:\n    name: ${FAN_IN_DISPLAY_NAME}\n`,
+          `  ${FAN_IN_JOB_ID}:\n    name: ${FAN_IN_DISPLAY_NAME}\n    continue-on-error: true\n`,
+        ),
+        "continue-on-error",
+      ],
+      [
+        "ts-fan-in set +e",
+        text.replace("          set -euo pipefail\n", "          set +e\n"),
+        "set +e",
+      ],
+      [
+        "ts-fan-in || true",
+        text.replace("          set -euo pipefail\n", "          set -euo pipefail || true\n"),
+        "|| true",
+      ],
+      [
+        "ts-fan-in exit 0",
+        text.replace(
+          "          set -euo pipefail\n",
+          "          set -euo pipefail\n          exit 0\n",
+        ),
+        "exit 0 wrap",
+      ],
+      [
+        "ts-fan-in step-level always",
+        text.replace(
+          "      - name: Checkout repository\n        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n",
+          "      - name: Checkout repository\n        if: always()\n        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n",
+        ),
+        "forbidden bypass construct if: always()",
+      ],
+    ];
+    for (const [label, mutated, expected] of bypasses) {
+      expect(mutated, label).not.toBe(text);
+      const failures = scanBindingness(mutated);
+      expect(
+        failures.some((message) => message.includes(expected)),
+        label,
+      ).toBe(true);
+    }
+  }, 30_000);
+
+  test("GH-665 fan-in evaluator fails naming failing, skipped, cancelled and missing members and the evaluated SHA", () => {
+    const branch = gh665BranchDecision();
+    const source = branch === "a" ? liveWorkflow() : gh665FanInFixture();
+    const workflow = parseYaml(source) as {
+      jobs?: Record<
+        string,
+        {
+          steps?: Array<{
+            name?: string;
+            env?: Record<string, unknown>;
+            run?: string;
+          }>;
+        }
+      >;
+    };
+    const evaluator = (workflow.jobs?.[FAN_IN_JOB_ID]?.steps ?? []).find(
+      (step) => step.name === FAN_IN_EVALUATOR_STEP,
+    );
+    expect(evaluator).toBeDefined();
+    if (evaluator === undefined) return;
+    const run = evaluator.run ?? "";
+    const expectedMembers = String(evaluator.env?.EXPECTED_MEMBERS ?? "");
+    const sha = "a".repeat(40);
+    const evaluate = (
+      results: Record<string, { readonly result?: string }>,
+      evaluatedSha: string = sha,
+    ) =>
+      spawnSync("bash", ["-c", run], {
+        cwd: ROOT,
+        env: {
+          ...process.env,
+          NEEDS_JSON: JSON.stringify(results),
+          EVALUATED_SHA: evaluatedSha,
+          EXPECTED_MEMBERS: expectedMembers,
+        },
+        encoding: "utf8",
+      });
+    const allSuccess = Object.fromEntries(
+      expectedMembers
+        .split(/\s+/)
+        .filter((member) => member.length > 0)
+        .map((member) => [member, { result: "success" }]),
+    );
+    const green = evaluate(allSuccess);
+    expect(green.status, green.stderr).toBe(0);
+    expect(green.stdout).toContain(
+      `all ${MAPPED_EXECUTION_JOBS.length} mapped members succeeded at ${sha}`,
+    );
+
+    const failedUnique = evaluate({ ...allSuccess, "ts-license-audit": { result: "failure" } });
+    expect(failedUnique.status).not.toBe(0);
+    expect(failedUnique.stderr).toContain("ts-license-audit(failure)");
+    expect(failedUnique.stderr).toContain(sha);
+
+    const skipped = evaluate({ ...allSuccess, "ts-vuln": { result: "skipped" } });
+    expect(skipped.status).not.toBe(0);
+    expect(skipped.stderr).toContain("ts-vuln(skipped)");
+    expect(skipped.stderr).toContain(sha);
+
+    const cancelled = evaluate({ ...allSuccess, "ts-lint": { result: "cancelled" } });
+    expect(cancelled.status).not.toBe(0);
+    expect(cancelled.stderr).toContain("ts-lint(cancelled)");
+    expect(cancelled.stderr).toContain(sha);
+
+    const missingResults = { ...allSuccess };
+    delete missingResults["ts-boundaries"];
+    const missing = evaluate(missingResults);
+    expect(missing.status).not.toBe(0);
+    expect(missing.stderr).toContain("ts-boundaries(missing)");
+    expect(missing.stderr).toContain(sha);
+
+    const unresolved = evaluate(allSuccess, "");
+    expect(unresolved.status).not.toBe(0);
+    expect(unresolved.stderr).toContain("evaluated SHA");
+  }, 30_000);
+
+  test("GH-665 TC-09 ci-fan-in-evidence.md names evaluated SHA, linked runs, per-operation comparison and branch-b gap", () => {
+    const evidence = readFileSync(
+      join(
+        ROOT,
+        "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/ci-fan-in-evidence.md",
+      ),
+      "utf8",
+    );
+    expect(tc09EvidenceViolations(evidence)).toEqual([]);
+  }, 30_000);
+
+  test("GH-665 TC-09 evidence negative controls fail when required fields are missing", () => {
+    const valid = validEvidenceRecord("a");
+    expect(tc09EvidenceViolations(valid)).toEqual([]);
+    expect(tc09EvidenceViolations(validEvidenceRecord("b"))).toEqual([]);
+
+    const missingBranch = valid.replace(/Branch decision: .*/, "Branch decision:");
+    expect(
+      tc09EvidenceViolations(missingBranch).some((message) => message.includes("branch decision")),
+    ).toBe(true);
+
+    const missingSha = valid.replace(/Evaluated SHA: [0-9a-f]{40}/, "Evaluated SHA: pending");
+    expect(
+      tc09EvidenceViolations(missingSha).some((message) => message.includes("evaluated SHA")),
+    ).toBe(true);
+
+    const missingPush = valid
+      .split("\n")
+      .filter((line) => !line.startsWith("Push run:"))
+      .join("\n");
+    expect(
+      tc09EvidenceViolations(missingPush).some((message) => message.includes("push run")),
+    ).toBe(true);
+
+    const missingPull = valid
+      .split("\n")
+      .filter((line) => !line.startsWith("Pull_request run:"))
+      .join("\n");
+    expect(
+      tc09EvidenceViolations(missingPull).some((message) => message.includes("pull_request")),
+    ).toBe(true);
+
+    const mismatchedHead = valid.replace(
+      /(Pull_request run: ID 51463026710[^\n]*head SHA )[0-9a-f]{40}/,
+      `$1${"9".repeat(40)}`,
+    );
+    expect(
+      tc09EvidenceViolations(mismatchedHead).some((message) =>
+        message.includes("does not match evaluated SHA"),
+      ),
+    ).toBe(true);
+
+    const missingOperation = valid
+      .split("\n")
+      .filter((line) => !line.startsWith("| publint |"))
+      .join("\n");
+    expect(
+      tc09EvidenceViolations(missingOperation).some((message) => message.includes("publint")),
+    ).toBe(true);
+
+    const mismatchedVerdict = valid.replace(
+      "| lint | succeeded | pass | succeeded | pass |",
+      "| lint | succeeded | pass | succeeded | fail |",
+    );
+    expect(
+      tc09EvidenceViolations(mismatchedVerdict).some((message) =>
+        message.includes("verdicts differ for lint"),
+      ),
+    ).toBe(true);
+
+    const missingEquivalence = valid.replace("Equivalence: demonstrated\n", "");
+    expect(
+      tc09EvidenceViolations(missingEquivalence).some((message) => message.includes("equivalence")),
+    ).toBe(true);
+
+    const missingBranchBFacts = validEvidenceRecord("b").replace(/Observed run outcomes: .*\n/, "");
+    expect(
+      tc09EvidenceViolations(missingBranchBFacts).some((message) =>
+        message.includes("observed run outcomes"),
+      ),
+    ).toBe(true);
+
+    const hostPath = valid.replace(
+      "## Timing evidence",
+      "## Timing evidence\nLocal log: /home/someone/logs/run.txt",
+    );
+    expect(tc09EvidenceViolations(hostPath).some((message) => message.includes("host path"))).toBe(
+      true,
+    );
+
+    const secret = valid.replace(
+      "## Timing evidence",
+      `## Timing evidence\ntoken ${"gh" + "p_"}${"a".repeat(36)}`,
+    );
+    expect(tc09EvidenceViolations(secret).some((message) => message.includes("secret"))).toBe(true);
+  }, 30_000);
+
+  test("GH-665 TC-10 ci-fan-in-evidence.md reports separate runner-minutes and elapsed critical path for paired runs", () => {
+    const evidence = readFileSync(
+      join(
+        ROOT,
+        "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/ci-fan-in-evidence.md",
+      ),
+      "utf8",
+    );
+    expect(tc10EvidenceViolations(evidence)).toEqual([]);
+  }, 30_000);
+
+  test("GH-665 TC-10 timing negative controls fail when required fields are missing", () => {
+    const valid = validEvidenceRecord("a");
+    expect(tc10EvidenceViolations(valid)).toEqual([]);
+    expect(tc10EvidenceViolations(validEvidenceRecord("b"))).toEqual([]);
+
+    const missingRunner = valid.replace(
+      /### Runner-minutes[\s\S]*?(?=### Elapsed critical path)/,
+      "",
+    );
+    expect(
+      tc10EvidenceViolations(missingRunner).some((message) => message.includes("runner-minutes")),
+    ).toBe(true);
+
+    const missingQueueDetail = valid.replace(
+      "queue 3.0 minutes; run 39.0 minutes",
+      "details unavailable",
+    );
+    expect(
+      tc10EvidenceViolations(missingQueueDetail).some((message) => message.includes("queue")),
+    ).toBe(true);
+
+    const missingElapsed = valid.replace(/### Elapsed critical path[\s\S]*$/, "");
+    expect(
+      tc10EvidenceViolations(missingElapsed).some((message) =>
+        message.includes("elapsed critical path"),
+      ),
+    ).toBe(true);
+
+    const missingQueueTimeInclusion = valid.replaceAll(
+      "workflow start to finish including queue time",
+      "workflow start to finish",
+    );
+    expect(
+      tc10EvidenceViolations(missingQueueTimeInclusion).some((message) =>
+        message.includes("including queue time"),
+      ),
+    ).toBe(true);
+
+    const missingPostRun = valid
+      .split("\n")
+      .filter((line) => !line.startsWith("Post-change run:"))
+      .join("\n");
+    expect(
+      tc10EvidenceViolations(missingPostRun).some((message) => message.includes("post-change run")),
+    ).toBe(true);
+
+    const sameMetrics = valid.replace("Baseline: 48.0 minutes", "Baseline: 42.0 minutes");
+    expect(
+      tc10EvidenceViolations(sameMetrics).some((message) => message.includes("distinct")),
+    ).toBe(true);
+
+    const missingBranchPosture = valid.replace(
+      /Post-change duplicate removals: .*/,
+      "Post-change duplicate removals: pending",
+    );
+    expect(
+      tc10EvidenceViolations(missingBranchPosture).some((message) =>
+        message.includes("Post-change duplicate removals"),
+      ),
+    ).toBe(true);
+  }, 30_000);
+});
+
+const TC09_RUN_PATTERN = (label: string): RegExp =>
+  new RegExp(
+    `^.*${label}\\s*:\\s*ID\\s+(\\d{6,})\\b.*?\\bURL\\s+(https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs/(\\d+))\\b.*?\\bhead SHA\\s+([0-9a-f]{40})\\b.*$`,
+    "im",
+  );
+
+const TC09_TABLE_HEADER =
+  /\|\s*Operation\s*\|\s*Shadow fan-in result\s*\|\s*Shadow fan-in verdict\s*\|\s*TS aggregate check result\s*\|\s*TS aggregate check verdict\s*\|/i;
+
+const EVIDENCE_PLACEHOLDER = /pending|todo|tbd|placeholder|dry-run|yaml-only/i;
+const EVIDENCE_HOST_PATH = /(^|[\s("'`])\/(?:home|Users|root|private|var|tmp|opt|usr|etc)\//m;
+const EVIDENCE_SECRET =
+  /\bgh[pousr]_[A-Za-z0-9]{20,}\b|\bgithub_pat_[A-Za-z0-9_]{20,}\b|\bAKIA[0-9A-Z]{16}\b|BEGIN [A-Z ]*PRIVATE KEY/;
+
+const parseEvidenceBranch = (text: string): "a" | "b" | undefined => {
+  const match = /branch decision:\s*\(([ab])\)/i.exec(text);
+  const token = match?.[1]?.toLowerCase();
+  return token === "a" || token === "b" ? token : undefined;
+};
+
+const evidenceSecurityViolations = (text: string): string[] => {
+  const failures: string[] = [];
+  if (EVIDENCE_HOST_PATH.test(text)) failures.push("evidence contains an absolute host path");
+  if (EVIDENCE_SECRET.test(text)) failures.push("evidence contains a secret");
+  return failures;
+};
+
+const parseComparisonRows = (text: string): Map<string, readonly string[]> => {
+  const rows = new Map<string, string[]>();
+  let inTable = false;
+  for (const raw of text.split("\n")) {
+    const trimmed = raw.trim();
+    if (!trimmed.startsWith("|")) continue;
+    const cells = trimmed
+      .split("|")
+      .slice(1, -1)
+      .map((cell) => cell.trim());
+    if (cells.length < 5) continue;
+    if (/^operation$/i.test(cells[0] ?? "")) {
+      inTable = true;
+      continue;
+    }
+    if (!inTable) continue;
+    if (/^[-: ]+$/.test(cells[0] ?? "")) continue;
+    rows.set(cells[0] as string, cells.slice(1, 5));
+  }
+  return rows;
+};
+
+const tc09EvidenceViolations = (text: string): string[] => {
+  const failures: string[] = [];
+  const branch = parseEvidenceBranch(text);
+  if (branch === undefined) {
+    failures.push("branch decision line must be branch decision: (a) or branch decision: (b)");
+  }
+  if (!text.includes("feat/GH-665/required-ci-fan-in")) {
+    failures.push("evaluated branch feat/GH-665/required-ci-fan-in is missing");
+  }
+  const shaMatch = /evaluated SHA:\s*([0-9a-f]{40})\b/i.exec(text);
+  const evaluatedSha = shaMatch?.[1];
+  if (evaluatedSha === undefined) failures.push("evaluated SHA (40-hex) is missing");
+  for (const [label, pattern] of [
+    ["push", TC09_RUN_PATTERN("Push run")],
+    ["pull_request", TC09_RUN_PATTERN("Pull[_ ]request run")],
+  ] as const) {
+    const match = pattern.exec(text);
+    if (match === null) {
+      failures.push(`${label} run ID/URL/head SHA link is missing`);
+      continue;
+    }
+    const id = match[1] ?? "";
+    const url = match[2] ?? "";
+    const urlId = match[3] ?? "";
+    const headSha = match[4] ?? "";
+    if (id !== urlId) failures.push(`${label} run ID ${id} does not match URL run ${urlId}`);
+    if (evaluatedSha !== undefined && headSha !== evaluatedSha) {
+      failures.push(
+        `${label} run head SHA ${headSha} does not match evaluated SHA ${evaluatedSha}`,
+      );
+    }
+    if (EVIDENCE_PLACEHOLDER.test(id) || EVIDENCE_PLACEHOLDER.test(url)) {
+      failures.push(`${label} run link is a placeholder`);
+    }
+  }
+  if (!TC09_TABLE_HEADER.test(text)) {
+    failures.push("per-operation comparison table header is missing");
+  }
+  const rows = parseComparisonRows(text);
+  if (rows.size === 0) failures.push("per-operation comparison table has no rows");
+  for (const operation of REQUIRED_OPERATIONS) {
+    const row = rows.get(operation);
+    if (row === undefined) {
+      failures.push(`per-operation comparison omits mapped operation ${operation}`);
+      continue;
+    }
+    for (const [index, cell] of row.entries()) {
+      if (cell.length === 0 || EVIDENCE_PLACEHOLDER.test(cell)) {
+        failures.push(
+          `per-operation comparison for ${operation} has a missing or placeholder column ${index + 1}`,
+        );
+      }
+      if (branch === "a" && /missing|not-covered|gap/i.test(cell)) {
+        failures.push(`branch (a) comparison reports a coverage gap for ${operation}`);
+      }
+    }
+    if (branch === "a") {
+      const shadowResult = (row[0] ?? "").toLowerCase();
+      const shadowVerdict = (row[1] ?? "").toLowerCase();
+      const aggregateResult = (row[2] ?? "").toLowerCase();
+      const aggregateVerdict = (row[3] ?? "").toLowerCase();
+      if (shadowResult !== aggregateResult) {
+        failures.push(`branch (a) comparison results differ for ${operation}`);
+      }
+      if (shadowVerdict !== aggregateVerdict) {
+        failures.push(`branch (a) comparison verdicts differ for ${operation}`);
+      }
+    }
+  }
+  if (branch === "a") {
+    if (!/equivalence:\s*demonstrated/i.test(text)) {
+      failures.push("branch (a) must record equivalence: demonstrated");
+    }
+    if (!/linked runs recorded before switch:\s*yes/i.test(text)) {
+      failures.push("branch (a) must record that both linked runs were recorded before switch");
+    }
+  }
+  if (branch === "b") {
+    if (!/observed run outcomes:\s*\S+/i.test(text)) {
+      failures.push("branch (b) must record observed run outcomes");
+    }
+    if (!/coverage gap:\s*\S+/i.test(text)) {
+      failures.push("branch (b) must record the coverage gap");
+    }
+    if (!/reason:\s*\S+/i.test(text)) {
+      failures.push("branch (b) must record the reason");
+    }
+  }
+  failures.push(...evidenceSecurityViolations(text));
+  return failures;
+};
+
+const sectionUnderHeading = (text: string, heading: RegExp): string | undefined => {
+  const lines = text.split("\n");
+  const start = lines.findIndex((line) => heading.test(line.trim()));
+  if (start < 0) return undefined;
+  const collected: string[] = [];
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const line = lines[index] as string;
+    if (/^#{1,6}\s/.test(line.trim())) break;
+    collected.push(line);
+  }
+  return collected.join("\n");
+};
+
+const TC10_RUN_PATTERN = (label: string): RegExp =>
+  new RegExp(
+    `^.*${label}\\s*:\\s*Run ID\\s+(\\d{6,})\\b.*?\\bURL\\s+(https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs/(\\d+))\\b.*?\\bHead SHA\\s+([0-9a-f]{40})\\b.*$`,
+    "im",
+  );
+
+const tc10EvidenceViolations = (text: string): string[] => {
+  const failures: string[] = [];
+  const branch = parseEvidenceBranch(text);
+  if (branch === undefined) failures.push("branch decision is missing for timing posture");
+
+  const runnerSection = sectionUnderHeading(text, /runner-minutes/i);
+  if (runnerSection === undefined) {
+    failures.push("runner-minutes timing section is missing");
+  } else {
+    const runnerPattern = (label: string): RegExp =>
+      new RegExp(
+        `^.*${label}\\s*:\\s*(\\d+(?:\\.\\d+)?)\\s*runner[- ]minutes?\\b.*?sum of job durations.*?queue\\s*(?:of\\s*)?(\\d+(?:\\.\\d+)?)\\s*min(?:ute)?s?.*?run(?: time)?\\s*(?:of\\s*)?(\\d+(?:\\.\\d+)?)\\s*min(?:ute)?s?`,
+        "im",
+      );
+    for (const label of ["Baseline", "Post-change"]) {
+      const match = runnerPattern(label).exec(runnerSection);
+      if (match === null) {
+        failures.push(
+          `${label.toLowerCase()} runner-minutes must be numeric with sum of job durations and queue versus run detail`,
+        );
+        continue;
+      }
+      if (EVIDENCE_PLACEHOLDER.test(match[0])) {
+        failures.push(`${label.toLowerCase()} runner-minutes is a placeholder`);
+      }
+    }
+  }
+
+  const elapsedSection = sectionUnderHeading(text, /elapsed critical path/i);
+  const elapsedNumbers: Record<string, number> = {};
+  if (elapsedSection === undefined) {
+    failures.push("elapsed critical path timing section is missing");
+  } else {
+    const elapsedPattern = (label: string): RegExp =>
+      new RegExp(
+        `^.*${label}\\s*:\\s*(\\d+(?:\\.\\d+)?)\\s*(minutes?|min|hours?|hour|h|seconds?|second|s)\\b.*?workflow start to finish.*?including queue time`,
+        "im",
+      );
+    for (const label of ["Baseline", "Post-change"]) {
+      const match = elapsedPattern(label).exec(elapsedSection);
+      if (match === null) {
+        failures.push(
+          `${label.toLowerCase()} elapsed critical path must be numeric with workflow start to finish including queue time`,
+        );
+        continue;
+      }
+      elapsedNumbers[label] = Number(match[1]);
+      if (EVIDENCE_PLACEHOLDER.test(match[0])) {
+        failures.push(`${label.toLowerCase()} elapsed critical path is a placeholder`);
+      }
+    }
+  }
+
+  const runnerNumbers: Record<string, number> = {};
+  if (runnerSection !== undefined) {
+    for (const label of ["Baseline", "Post-change"]) {
+      const match = new RegExp(
+        `^.*${label}\\s*:\\s*(\\d+(?:\\.\\d+)?)\\s*runner[- ]minutes?`,
+        "im",
+      ).exec(runnerSection);
+      if (match !== null) runnerNumbers[label] = Number(match[1]);
+    }
+  }
+  for (const label of ["Baseline", "Post-change"]) {
+    const runner = runnerNumbers[label];
+    const elapsed = elapsedNumbers[label];
+    if (runner !== undefined && elapsed !== undefined && runner === elapsed) {
+      failures.push(
+        `${label.toLowerCase()} runner-minutes and elapsed critical path must be distinct metrics`,
+      );
+    }
+  }
+
+  let baselineId = "";
+  let postId = "";
+  for (const [label, pattern, key] of [
+    ["Baseline run", TC10_RUN_PATTERN("Baseline run"), "baseline"],
+    ["Post-change run", TC10_RUN_PATTERN("Post-change run"), "post"],
+  ] as const) {
+    const match = pattern.exec(text);
+    if (match === null) {
+      failures.push(`${label.toLowerCase()} ID/URL/head SHA linkage is missing`);
+      continue;
+    }
+    const id = match[1] ?? "";
+    const urlId = match[3] ?? "";
+    if (id !== urlId) failures.push(`${label} ID ${id} does not match URL run ${urlId}`);
+    if (EVIDENCE_PLACEHOLDER.test(id)) failures.push(`${label} is a placeholder`);
+    if (key === "baseline") baselineId = id;
+    else postId = id;
+  }
+  if (baselineId.length > 0 && baselineId === postId) {
+    failures.push("paired baseline and post-change runs must be distinct run IDs");
+  }
+
+  const removalLine = /post-change duplicate removals:\s*(.*)/i.exec(text);
+  if (removalLine === null) {
+    failures.push("Post-change duplicate removals posture is missing");
+  } else if (branch === "a") {
+    const line = removalLine[1] ?? "";
+    if (!/within BRANCH_A_REPLACEMENTS/i.test(line)) {
+      failures.push(
+        "branch (a) Post-change duplicate removals must record removal within BRANCH_A_REPLACEMENTS",
+      );
+    }
+    for (const token of [
+      "pnpm check",
+      "workspace-entrypoints.ts",
+      "secret-read-boundary.ts",
+      "store-conformance.test.ts",
+    ]) {
+      if (!line.includes(token)) {
+        failures.push(`branch (a) Post-change duplicate removals omits ${token}`);
+      }
+    }
+  } else if (branch === "b") {
+    if (!/retained baseline/i.test(removalLine[1] ?? "")) {
+      failures.push(
+        "branch (b) Post-change duplicate removals must record the retained baseline posture",
+      );
+    }
+  }
+  failures.push(...evidenceSecurityViolations(text));
+  return failures;
+};
+
+const validEvidenceRecord = (branch: "a" | "b"): string => {
+  const sha = "b".repeat(40);
+  const rows = REQUIRED_OPERATIONS.map((operation) =>
+    branch === "a"
+      ? `| ${operation} | succeeded | pass | succeeded | pass |`
+      : `| ${operation} | failed | fail | failed | fail |`,
+  ).join("\n");
+  const branchSpecific =
+    branch === "a"
+      ? "Equivalence: demonstrated\nLinked runs recorded before switch: yes\nPost-change duplicate removals: removed within BRANCH_A_REPLACEMENTS — ts-aggregate pnpm check; ts-invariants workspace-entrypoints.ts; ts-invariants secret-read-boundary.ts; ts-test store-conformance.test.ts"
+      : "Observed run outcomes: push and pull_request runs red on ts-test pending evidence\nCoverage gap: shadow fan-in lacks demonstrated equivalence for one mapped member\nReason: keep TS aggregate check authority\nPost-change duplicate removals: none — retained baseline posture";
+  return `# GH-665 required CI fan-in evidence
+
+Branch decision: (${branch})
+Evaluated SHA: ${sha}
+Evaluated branch: feat/GH-665/required-ci-fan-in
+
+Push run: ID 51460143007 — URL https://github.com/juliusz-cwiakalski/agentic-delivery-os/actions/runs/51460143007 — head SHA ${sha}
+Pull_request run: ID 51463026710 — URL https://github.com/juliusz-cwiakalski/agentic-delivery-os/actions/runs/51463026710 — head SHA ${sha}
+
+## Per-operation comparison
+
+| Operation | Shadow fan-in result | Shadow fan-in verdict | TS aggregate check result | TS aggregate check verdict |
+| --- | --- | --- | --- | --- |
+${rows}
+
+${branchSpecific}
+
+## Timing evidence
+
+Baseline run: Run ID 51460143007 — URL https://github.com/juliusz-cwiakalski/agentic-delivery-os/actions/runs/51460143007 — Head SHA ${"1".repeat(40)}
+Post-change run: Run ID 51463026710 — URL https://github.com/juliusz-cwiakalski/agentic-delivery-os/actions/runs/51463026710 — Head SHA ${sha}
+
+### Runner-minutes
+
+- Baseline: 42.0 runner-minutes (sum of job durations; queue 3.0 minutes; run 39.0 minutes)
+- Post-change: 35.0 runner-minutes (sum of job durations; queue 2.5 minutes; run 32.5 minutes)
+
+### Elapsed critical path
+
+- Baseline: 48.0 minutes (workflow start to finish including queue time)
+- Post-change: 39.5 minutes (workflow start to finish including queue time)
+`;
+};
+
 describe("retired-surface mutation battery", () => {
   test.concurrent("the unmutated temporary copy stays green for every named check", async () => {
     if (nestedMutationBattery()) return;
@@ -1668,10 +2965,18 @@ describe("retired-surface mutation battery", () => {
       name: "fault 3",
       mutate: mutateFault3,
       expectedRed: {
+        "scripts/checks/ci-topology.ts":
+          "coverage: local check step retired-phase-callers is missing",
         "tests/checks/ci-checks.test.ts": "retired-phase-callers.ts",
         "tests/checks/privacy-ci-wiring.test.ts": "retired-phase-callers.ts",
         "tests/checks/license-ci-binding.test.ts": "retired-phase-callers.ts",
         "tests/checks/milestone-gate.test.ts": "Expected: true",
+        "tests/checks/id-prefix-register-binding.test.ts":
+          "coverage: local check step retired-phase-callers is missing",
+        "tests/checks/milestone-workflow.test.ts":
+          "coverage: local check step retired-phase-callers is missing",
+        "tests/checks/namespace-gate-binding.test.ts":
+          "coverage: local check step retired-phase-callers is missing",
         "tests/gate/gate-wiring-invariants.test.ts": "retired-phase-callers.ts",
         "tests/gate/changeset-precheck-wiring.test.ts": "Expected: 21",
       },

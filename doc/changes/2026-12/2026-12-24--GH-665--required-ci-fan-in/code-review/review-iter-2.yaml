@@ -1,0 +1,102 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-665
+branch: feat/GH-665/required-ci-fan-in
+status: PASS
+summary: "Targeted re-review after round-1 remediation at HEAD 46d942008 (contract rev 12). Every round-1 material finding is resolved and verified on the current tree, with fresh candidate-leg obligation runs recording PASS for all eight required proofs (PROOF-01/02/04/08/10/11: ci-checks 77/77; PROOF-03: verify-gates-ci 23/23; PROOF-06: doc-conformance 260/260). The merge candidate's full `pnpm test` with a repo-local TMPDIR passes (17732 + 42 + 11 tests, 0 fail), as do typecheck, operation-count-pages (6), doc-distribution guard, preflight (8 pass / 0 miss), plan validate and contract lint. No new material finding stands. The known out-of-scope base-leg obligation runner defect (RFIND-12, accepted with expiry 2027-03-31) still reports base legs unattempted/ERROR with the misleading \"merge-base could not be resolved\" reason; candidate proofs are fresh PASS and the base-leg gap is reported, not silent."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 1
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: false
+round1_verification:
+  - id: RFIND-07
+    materiality: material
+    category: coverage
+    status: resolved
+    verified: "full `bun test tests/checks/ci-checks.test.ts` 77 pass / 0 fail (fault 3 expectedRed widened at tests/checks/ci-checks.test.ts:2965-2982); `pnpm test` green; PROOF-01/02/04/08/10/11 pass."
+  - id: RFIND-08
+    materiality: material
+    category: coverage
+    status: resolved
+    verified: "CI_OPERATION_COVERAGE now maps 73 operations (21 local + 45 unique + 7 setup: pnpm-install, git-fetch-main-tools, git-fetch-corpus-baseline, fresh-clone-checkout, plugin-chmod, install-jq, node-version-record; pnpm-install 1 owner ts-fresh-clone + 20 declared duplicates; git-fetch 1+4 and 1+1); coverageViolations enumerates every live workflow run step (fail-closed on unmapped steps) with planted unmapped live-operation fixtures in ci-checks.test.ts; validate() returns 0 failures on the live tree; docs and pins updated to the 73-operation matrix."
+  - id: RFIND-09
+    materiality: material
+    category: process
+    status: resolved
+    verified: "chg-GH-665-pm-notes.yaml carries PH-03 and PH-04 entries naming phase ids, phase/step commits and test results, plus the round-1 review entry and retros (commit daba604a6)."
+  - id: RFIND-10
+    materiality: useful
+    category: code
+    status: resolved
+    verified: "validate(root) passes {root} into coverageViolations (scripts/checks/ci-topology.ts:1828); coverageViolations reads package.json and ci.yml from options.root."
+  - id: RFIND-11
+    materiality: useful
+    category: code
+    status: resolved
+    verified: "RemovedLinePolicy.allowBranchAReplacements defaults to false (scripts/checks/ci-topology.ts:1702) and validate enables it only from evidenceDeclaresBranchA(root) (current evidence is branch (b) → false); negative fixture proves the default refuses declared replacements."
+  - id: RFIND-12
+    materiality: useful
+    category: process
+    status: accepted
+    verified: "Accepted by PM (expiry 2027-03-31) as out-of-scope tooling defect (base-leg runner ERROR unresolved-import; brief misreports merge-base). Fresh base-leg run not attempted further; brief now reports candidate proof status PASS with baseLeg unattempted/ERROR."
+  - id: RFIND-13
+    materiality: useful
+    category: contract
+    status: resolved
+    verified: "Contract rev 12 notes commands-and-evidence (line 371) now states PROOF-10/TC-09 and PROOF-11/TC-10 are required runnable evidence-record tests with PROOF-05/PROOF-07 manual reviewer read-through; lint change pass, plan validate valid."
+  - id: RFIND-14
+    materiality: useful
+    category: fact
+    status: resolved
+    verified: "ci-fan-in-evidence.md relabels the pre-change timing pair as shadow 27-job revision vs retained-baseline 26-job revision, discloses it is not a like-for-like job-count baseline, and adds the seven setup operations to both per-operation tables; doc-conformance pins updated and 260/260 pass."
+fresh_obligation_runs:
+  leg: candidate
+  head: "46d94200818fb4d60c863e387f11b72f7c151e1f"
+  results:
+    - id: PROOF-01
+      status: PASS
+      counts: "77/77"
+      evidence: "8ff534a2858d642ff21dbacf6981249dcd213036105ff77da70b902bbdb3808f"
+    - id: PROOF-02
+      status: PASS
+      counts: "77/77"
+      evidence: "8d66ac2aac7f4706ff2f6462dcf210c7b0a6f6c047e7886a122e31f5d459828e"
+    - id: PROOF-03
+      status: PASS
+      counts: "23/23"
+      evidence: "399e6fdc01cf1f9ac2cf59379b47c0f741a3d50a24344fbadcc67596ecf111e7"
+    - id: PROOF-04
+      status: PASS
+      counts: "77/77"
+      evidence: f912bddb5739743b54e98d938fc2a1233c694ac0005a77a2d93aec729424714f
+    - id: PROOF-06
+      status: PASS
+      counts: "260/260"
+      evidence: babcd8a989e564ef903c83f54163b035111fc91fb36ea0208f18d01f91729b55
+    - id: PROOF-08
+      status: PASS
+      counts: "77/77"
+      evidence: ed9db153c0ea891066a7a9a1b02055297b462a8c6ee9c0cd933028f2f44a5ce2
+    - id: PROOF-10
+      status: PASS
+      counts: "77/77"
+      evidence: "937f0e1286ada003eb9c3cdb05d4e1978fe007665401ccbf85f6098158213799"
+    - id: PROOF-11
+      status: PASS
+      counts: "77/77"
+      evidence: b6c7c326729cb7eed855b23af8ce1b7231393af18df77f4d3a4bcd0031496f93
+findings: []
+reviewed_at: "2026-12-24T21:36:33Z"
+next_step: PROCEED

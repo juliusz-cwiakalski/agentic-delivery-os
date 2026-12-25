@@ -1,6 +1,6 @@
 /** TC-VGATES-018..027, 061, 067, 068, 070 — CI gate rules and counts. */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readCiWorkflowJobNames } from "../../packages/adapters/src/file/ci-workflow";
 import type { VerifyCommandRuntime } from "../../packages/cli/src/commands/verify";
@@ -18,6 +18,23 @@ import {
 import { combinedRuntime, runVerify } from "../fixtures/verify-gates/cases/harness";
 
 const ci = (facts: ReturnType<typeof baseFacts>) => evaluateVerifyGates(facts).gates[1];
+
+const GH665_EVIDENCE_PATH =
+  "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/ci-fan-in-evidence.md";
+const gh665BranchDecision = (): "a" | "b" => {
+  const match = /branch decision:\s*\(([ab])\)/i.exec(
+    readFileSync(join(process.cwd(), GH665_EVIDENCE_PATH), "utf8"),
+  );
+  const token = match?.[1]?.toLowerCase();
+  if (token !== "a" && token !== "b") throw new Error("GH-665 branch decision is missing");
+  return token;
+};
+const gh665SuiteMapMirror = (): string => {
+  const config = readFileSync(join(process.cwd(), ".jaiship/config.yaml"), "utf8");
+  const match = /-\s*job:\s*"([^"]+)"/.exec(config);
+  if (match?.[1] === undefined) throw new Error("suite-map mirror job is missing");
+  return match[1];
+};
 
 const countOf = (record: ReturnType<typeof ci>, name: string): number | undefined =>
   record.citation.counts.find((entry) => entry.name === name)?.value;
@@ -370,4 +387,102 @@ describe("GH-568 held-landing hook on the verify gates battery path", () => {
     const passed = await runVerify(throwingRuntime, ["gates", "GH-178"]);
     expect(passed.exitCode).toBe(0);
   });
+});
+
+describe("GH-665 fan-in expected-set landing evidence", () => {
+  const ciExpectedJobs = (): readonly string[] => {
+    const result = readCiWorkflowJobNames({
+      baseDirectory: process.cwd(),
+      fs: {
+        exists: (path) => existsSync(path),
+        readText: (path) => readFileSync(path, "utf8"),
+      },
+    });
+    expect(result.outcome).toBe("read");
+    return result.names;
+  };
+
+  const expected = ciExpectedJobs();
+  const greenFor = (names: readonly string[]): PipelineRun[] =>
+    names.map((name) => run(name, "succeeded"));
+  const factsForRuns = (runs: readonly PipelineRun[]) => {
+    const facts = clone(baseFacts());
+    facts.workflow = { outcome: "read", names: [...expected] };
+    facts.checkRuns = {
+      ok: true,
+      value: { items: [...runs], pageItemCount: runs.length },
+    };
+    return facts;
+  };
+
+  test("the ci.yml expected set matches the recorded branch posture and contains the suite-map mirror job", () => {
+    const branch = gh665BranchDecision();
+    const mirror = gh665SuiteMapMirror();
+    if (branch === "a") {
+      expect(expected).toContain("TS required CI fan-in");
+      expect(expected).toContain("TS aggregate check");
+      expect(expected.filter((name) => name === "TS required CI fan-in")).toHaveLength(1);
+      expect(expected).toHaveLength(27);
+      expect(mirror).toBe("TS required CI fan-in");
+    } else {
+      expect(expected).not.toContain("TS required CI fan-in");
+      expect(expected).toContain("TS aggregate check");
+      expect(expected.filter((name) => name === "TS aggregate check")).toHaveLength(1);
+      expect(expected).toHaveLength(26);
+      expect(mirror).toBe("TS aggregate check");
+    }
+    expect(expected).toContain(mirror);
+  }, 30_000);
+
+  test("failed unique command, absent, skipped, cancelled, mismatched and unresolved evidence block landing", () => {
+    const green = greenFor(expected);
+    const clean = ci(factsForRuns(green));
+    expect(clean?.verdict).toBe("pass");
+    expect(clean?.reason).toBe("ci-green");
+
+    const failedUnique = green.map((entry) =>
+      entry.pipelineName === "TS license audit" ? run(entry.pipelineName, "failed") : entry,
+    );
+    const red = ci(factsForRuns(failedUnique));
+    expect(red?.verdict).toBe("fail");
+    expect(red?.reason).toBe("ci-failed");
+    expect(namesOf(red, "failed-jobs")).toContain("TS license audit");
+
+    const absentTarget =
+      gh665BranchDecision() === "a" ? "TS required CI fan-in" : "TS aggregate check";
+    const absent = green.filter((entry) => entry.pipelineName !== absentTarget);
+    const missing = ci(factsForRuns(absent));
+    expect(missing?.verdict).toBe("fail");
+    expect(missing?.reason).toBe("ci-missing-jobs");
+    expect(namesOf(missing, "missing-jobs")).toContain(absentTarget);
+
+    const allSkipped = ci(factsForRuns(expected.map((name) => run(name, "skipped"))));
+    expect(allSkipped?.verdict).toBe("fail");
+    expect(allSkipped?.reason).toBe("ci-all-skipped");
+
+    const cancelledMember = green.map((entry) =>
+      entry.pipelineName === "TS vulnerability gate" ? run(entry.pipelineName, "canceled") : entry,
+    );
+    const cancelled = ci(factsForRuns(cancelledMember));
+    expect(cancelled?.verdict).toBe("fail");
+    expect(cancelled?.reason).toBe("ci-canceled");
+
+    const mismatched = factsForRuns(green);
+    mismatched.deliveryRequestDetail = {
+      ok: true,
+      value: { request: request({ sourceHeadSha: "2".repeat(40) }) },
+    };
+    const parity = evaluateVerifyGates(mismatched).gates[2];
+    expect(parity?.verdict).toBe("fail");
+    expect(parity?.reason).toBe("parity-mismatched");
+
+    const unresolved = factsForRuns(green);
+    unresolved.deliveryRequestDetail = { ok: false, reason: "not-found" };
+    unresolved.checkRuns = { ok: false, reason: "not-attempted" };
+    const unresolvedGates = evaluateVerifyGates(unresolved).gates;
+    expect(unresolvedGates[1]?.verdict).toBe("fail");
+    expect(unresolvedGates[1]?.reason).toBe("head-unresolved");
+    expect(unresolvedGates[2]?.verdict).toBe("fail");
+    expect(unresolvedGates[2]?.reason).toBe("head-unresolved");
+  }, 30_000);
 });

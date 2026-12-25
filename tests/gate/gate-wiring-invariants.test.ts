@@ -1911,7 +1911,8 @@ describe("GH-661 landing fixtures for the dedicated wall-clock CI job", () => {
     expect(evidence).toContain(GH_661_WALL_CLOCK_DISPLAY_NAME);
     if (decision === "a") {
       expect(dedicatedPresent).toBe(true);
-      expect(expected).toHaveLength(26);
+      const fanInPresent = expected.includes("TS required CI fan-in");
+      expect(expected).toHaveLength(fanInPresent ? 27 : 26);
       expect(expected.filter((name) => name === GH_661_WALL_CLOCK_DISPLAY_NAME)).toHaveLength(1);
     } else {
       expect(decision).toBe("b");
@@ -2070,13 +2071,15 @@ describe("GH-661 pinned evidence and branch transfer checks", () => {
 
     const expected = gh661ExpectedJobNames();
     expect(expected).toContain(GH_661_WALL_CLOCK_DISPLAY_NAME);
-    expect(expected).toHaveLength(26);
+    expect(expected).toHaveLength(expected.includes("TS required CI fan-in") ? 27 : 26);
     const ciDocument = parseYaml(read(CI)) as { jobs?: Record<string, unknown> };
     expect(Object.keys(ciDocument.jobs ?? {})).toContain(GH_661_WALL_CLOCK_JOB_ID);
     const pin = JSON.parse(read(GH_661_PIN_PATH)) as {
       readonly workflows: Readonly<Record<string, { readonly jobs: readonly string[] }>>;
     };
-    expect(pin.workflows["ci.yml"]?.jobs).toHaveLength(26);
+    expect(pin.workflows["ci.yml"]?.jobs).toHaveLength(
+      pin.workflows["ci.yml"]?.jobs.includes("ts-fan-in") === true ? 27 : 26,
+    );
     expect(pin.workflows["ci.yml"]?.jobs).toContain(GH_661_WALL_CLOCK_JOB_ID);
 
     expect([...WALL_CLOCK_BUDGET_SUITES]).toContain(PARITY_SUITE);
