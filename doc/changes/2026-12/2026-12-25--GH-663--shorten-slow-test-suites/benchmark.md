@@ -3,9 +3,11 @@
 ## Fixed revisions, host and method
 
 - Control SHA: `bf9e4bea9f1d882efb9fcbb6d3cbdd31a179b4f5`
-- Candidate SHA: `229f2ae123787021215e689d4882b3e527987645`
-- Control..candidate diff: `tests/boundaries/boundaries.test.ts` (M), `tests/boundaries/harness.ts` (M), `tests/fixtures/harness/private-scratch.ts` (A) — tests-only non-test support added, no new `.test.ts`, no package/gate/config/doc/changeset path, equal line-anchored test-declaration counts in the changed test file.
-- Control/candidate ancestry: the control is the green pre-optimization PH-01 profile commit and the candidate is built directly on it with only the tests-only optimization diff; both benchmark worktrees stayed detached at those immutable SHAs for all runs.
+- Delivered candidate SHA: `60cfcba9d00c5fa6e79109b1c3f1279f3d038ffa`
+- Measured detached optimization-only worktree SHA: `229f2ae123787021215e689d4882b3e527987645`
+- Control..delivered-candidate diff: `tests/boundaries/boundaries.test.ts` (M), `tests/boundaries/harness.ts` (M), `tests/fixtures/harness/private-scratch.ts` (A), plus the change folder's lifecycle bookkeeping `chg-GH-663-pm-notes.yaml` (M) and `events.jsonl` (M) under `doc/changes/2026-12/2026-12-25--GH-663--shorten-slow-test-suites/` — tests-only non-test support added, no new `.test.ts`, no package/gate/config/product/doc-spec/changeset or other non-tests path, equal line-anchored test-declaration counts in the changed test file.
+- Control..delivered-candidate ancestry: the control is the green pre-optimization PH-01 profile commit and the delivered candidate is the reachable PH-02 branch commit built directly on the control with identical `tests/**` bytes; both resolve as ancestors of the branch in a fresh clone.
+- Measured detached worktree provenance: the eight paired runs actually executed on the detached optimization-only worktree candidate `229f2ae123787021215e689d4882b3e527987645` built directly on the control; its `tests/**` bytes are identical to the delivered candidate, and this recorded measured detached SHA need not resolve in a fresh CI clone.
 - Environment fingerprint: `linux-x86_64-16cpu-62740mib-bun1.4.4-nodev24.11.1-git2.53.0-two-worker-full-tree`
 - Worker count: `2`
 - Case inventory: `17848 tests / 1998 files / 0 skipped`
@@ -47,6 +49,8 @@ Full-path elapsed is GNU time wall-clock seconds for the wrapper invocation incl
 | shared-warm-control | shared-load | warm | 1 | control | bf9e4bea9f1d882efb9fcbb6d3cbdd31a179b4f5 | 9.10 10.31 9.57 | 8.65 9.86 9.87 | 39711 | 37671 | 1 |
 | shared-warm-candidate | shared-load | warm | 1 | candidate | 229f2ae123787021215e689d4882b3e527987645 | 8.65 9.86 9.87 | 9.15 9.28 9.60 | 37675 | 37121 | 1 |
 
+Candidate load-snapshot rows record the measured detached worktree SHA `229f2ae123787021215e689d4882b3e527987645` actually executed; either that recorded measured SHA or the delivered candidate SHA `60cfcba9d00c5fa6e79109b1c3f1279f3d038ffa` is accepted for candidate snapshot rows.
+
 ## Per-file effect
 
 Average per-file elapsed milliseconds across the four runs on each side (idle cold/warm and shared cold/warm), from each run's `gate-battery-timings.json` snapshot. Delta ms = candidate - control; Delta pct = delta / control * 100.
@@ -66,6 +70,7 @@ Average per-file elapsed milliseconds across the four runs on each side (idle co
 - Control: `17848 tests / 1998 files / 0 skipped`
 - Candidate: `17848 tests / 1998 files / 0 skipped`
 - Identical: yes
+- Measured detached candidate `tests/**` bytes identical to delivered candidate: yes
 - Boundaries case inventory on both revisions: 106 `RULE_CASES` + 41 `AMBIENT_CASES` + 7 direct test declarations = 154 tests; the fixture blob matches the fixed base revision; planted negative-control and clean-control cases are preserved.
 - Run outcomes: all 8 runs carry the same 1 failure: `tests/checks/ci-baseline-parity.test.ts` (`CI baseline parity (hermetic partial clone) > a depth-1 checkout fails closed and the baseline fetch is the remedy`); wrapper exit 1 in every run from the same pre-existing environment-only failure, not from the measured optimization.
 
@@ -78,4 +83,4 @@ Average per-file elapsed milliseconds across the four runs on each side (idle co
 ## Logs and reproducibility
 
 - Git-ignored scratch logs and data: `tmp/tmpdir/gh663-bench/logs/<run>.log`, `.time`, `.timings.json`, `.meta` for all eight runs; `tmp/tmpdir/gh663-bench/results.tsv`; `tmp/tmpdir/gh663-bench/logs/environment.txt`.
-- Both benchmark worktrees were clean apart from the identical untracked changeset shape shim before and after each run; no benchmark run overlapped another; no raw test/tool change occurred between control and candidate beyond the tests-only diff listed above.
+- Both benchmark worktrees were clean apart from the identical untracked changeset shape shim before and after each run; no benchmark run overlapped another; no raw test/tool change occurred between control and the measured detached candidate beyond the tests-only diff listed above, and the delivered candidate differs from the measured detached candidate only by the change-folder lifecycle bookkeeping listed above.

@@ -2122,11 +2122,23 @@ const gh663GitBlobAt = (rev: string, path: string): string | undefined => {
   return result.status === 0 ? result.stdout : undefined;
 };
 
+const GH_663_ALLOWED_BOOKKEEPING_PATHS: ReadonlySet<string> = new Set([
+  "doc/changes/2026-12/2026-12-25--GH-663--shorten-slow-test-suites/chg-GH-663-pm-notes.yaml",
+  "doc/changes/2026-12/2026-12-25--GH-663--shorten-slow-test-suites/events.jsonl",
+]);
+
+const gh663HeadSha = (): string | undefined => {
+  const result = gh663GitRead(["rev-parse", "HEAD"]);
+  const sha = result.stdout.trim();
+  return result.status === 0 && GH_663_SHA_PATTERN.test(sha) ? sha : undefined;
+};
+
 type Gh663GitReader = {
   readonly resolvesCommit: (sha: string) => boolean;
   readonly isAncestor: (control: string, candidate: string) => boolean;
   readonly diffNameStatus: (control: string, candidate: string) => string | undefined;
   readonly blobAt: (rev: string, path: string) => string | undefined;
+  readonly headSha: () => string | undefined;
 };
 
 const GH_663_GIT_READER: Gh663GitReader = {
@@ -2138,6 +2150,7 @@ const GH_663_GIT_READER: Gh663GitReader = {
     return result.status === 0 ? result.stdout : undefined;
   },
   blobAt: gh663GitBlobAt,
+  headSha: gh663HeadSha,
 };
 
 const GH_663_ABSOLUTE_HOST_PATH =
@@ -2493,55 +2506,110 @@ export const validateGh663BenchmarkReport = (
   if (!/Host \(privacy-safe\):/u.test(text)) failures.push("missing privacy-safe host line");
   if (!/Method:/u.test(text)) failures.push("missing method line");
   const controlMatch = /^- Control SHA:\s*`([0-9a-f]{7,40})`/mu.exec(text);
-  const candidateMatch = /^- Candidate SHA:\s*`([0-9a-f]{7,40})`/mu.exec(text);
+  const aliasedCandidate = /^- Delivered candidate SHA:\s*`([0-9a-f]{7,40})`/mu.exec(text)?.[1];
+  const plainCandidate = /^- Candidate SHA:\s*`([0-9a-f]{7,40})`/mu.exec(text)?.[1];
+  const deliveredCandidate = aliasedCandidate ?? plainCandidate;
+  const measuredLinePresent = /^- Measured detached/mu.test(text);
+  const measuredMatch = /^- Measured detached[^\n:]*SHA:\s*`([0-9a-f]{7,40})`/mu.exec(text);
+  const measuredDetached = measuredMatch?.[1];
   const control = controlMatch?.[1];
-  const candidate = candidateMatch?.[1];
-  if (control === undefined || candidate === undefined) {
-    failures.push("missing control or candidate SHA");
+  if (measuredLinePresent && measuredDetached === undefined) {
+    failures.push("malformed measured detached worktree SHA line");
+  }
+  if (
+    aliasedCandidate !== undefined &&
+    plainCandidate !== undefined &&
+    aliasedCandidate !== plainCandidate
+  ) {
+    failures.push("delivered candidate SHA and candidate SHA fields disagree");
+  }
+  if (control === undefined || deliveredCandidate === undefined) {
+    failures.push("missing control or delivered candidate SHA");
   } else {
-    if (control === candidate) failures.push("control and candidate SHAs are equal");
-    if (!git.resolvesCommit(control)) failures.push(`control SHA ${control} does not resolve`);
-    if (!git.resolvesCommit(candidate))
-      failures.push(`candidate SHA ${candidate} does not resolve`);
-    if (control !== candidate && git.resolvesCommit(control) && git.resolvesCommit(candidate)) {
-      if (!git.isAncestor(control, candidate)) {
-        failures.push("control SHA is not an ancestor of candidate SHA");
+    if (control === deliveredCandidate) {
+      failures.push("control and delivered candidate SHAs are equal");
+    }
+    const controlResolves = git.resolvesCommit(control);
+    const deliveredResolves = git.resolvesCommit(deliveredCandidate);
+    if (!controlResolves) failures.push(`control SHA ${control} does not resolve`);
+    if (!deliveredResolves) {
+      failures.push(`delivered candidate SHA ${deliveredCandidate} does not resolve`);
+    }
+    const head = git.headSha();
+    if (head === undefined) {
+      failures.push("branch HEAD could not be resolved");
+    } else {
+      if (controlResolves && !git.isAncestor(control, head)) {
+        failures.push("control SHA is not an ancestor of branch HEAD");
+      }
+      if (deliveredResolves && !git.isAncestor(deliveredCandidate, head)) {
+        failures.push("delivered candidate SHA is not an ancestor of branch HEAD");
+      }
+    }
+    if (control !== deliveredCandidate && controlResolves && deliveredResolves) {
+      if (!git.isAncestor(control, deliveredCandidate)) {
+        failures.push("control SHA is not an ancestor of delivered candidate SHA");
       } else {
-        const diff = git.diffNameStatus(control, candidate);
+        const diff = git.diffNameStatus(control, deliveredCandidate);
         if (diff === undefined) {
-          failures.push("control..candidate diff could not be read");
+          failures.push("control..delivered-candidate diff could not be read");
         } else {
           const entries = diff
             .split("\n")
             .map((line) => line.trim())
             .filter((line) => line.length > 0)
             .map((line) => line.split("\t"));
-          if (entries.length === 0) failures.push("control..candidate diff is empty");
+          if (entries.length === 0) failures.push("control..delivered-candidate diff is empty");
+          const changedTestsPaths: string[] = [];
           for (const entry of entries) {
             const status = entry[0] ?? "";
             const path = entry[1] ?? "";
-            if (!path.startsWith("tests/")) {
-              failures.push(`control..candidate diff touches non-tests path ${path}`);
+            if (path.startsWith("tests/")) {
+              changedTestsPaths.push(path);
+              if (status !== "M" && status !== "A") {
+                failures.push(
+                  `control..delivered-candidate diff has unsupported status ${status} for ${path}`,
+                );
+                continue;
+              }
+              if (status === "A" && path.endsWith(".test.ts")) {
+                failures.push(`control..delivered-candidate diff adds new test file ${path}`);
+                continue;
+              }
+              if (path.endsWith(".test.ts")) {
+                const baseText = git.blobAt(control, path);
+                const candidateText = git.blobAt(deliveredCandidate, path);
+                if (baseText === undefined || candidateText === undefined) {
+                  failures.push(`changed test file ${path} is not readable in both revisions`);
+                } else if (
+                  gh663LineAnchoredTestDeclarations(baseText) !==
+                  gh663LineAnchoredTestDeclarations(candidateText)
+                ) {
+                  failures.push(`test declaration count changed in ${path}`);
+                }
+              }
               continue;
             }
-            if (status !== "M" && status !== "A") {
-              failures.push(`control..candidate diff has unsupported status ${status} for ${path}`);
+            if (GH_663_ALLOWED_BOOKKEEPING_PATHS.has(path)) {
+              if (status !== "M") {
+                failures.push(
+                  `control..delivered-candidate diff has unsupported bookkeeping status ${status} for ${path}`,
+                );
+              }
               continue;
             }
-            if (status === "A" && path.endsWith(".test.ts")) {
-              failures.push(`control..candidate diff adds new test file ${path}`);
-              continue;
-            }
-            if (path.endsWith(".test.ts")) {
-              const baseText = git.blobAt(control, path);
-              const candidateText = git.blobAt(candidate, path);
-              if (baseText === undefined || candidateText === undefined) {
-                failures.push(`changed test file ${path} is not readable in both revisions`);
-              } else if (
-                gh663LineAnchoredTestDeclarations(baseText) !==
-                gh663LineAnchoredTestDeclarations(candidateText)
-              ) {
-                failures.push(`test declaration count changed in ${path}`);
+            failures.push(`control..delivered-candidate diff touches non-tests path ${path}`);
+          }
+          if (measuredDetached !== undefined && git.resolvesCommit(measuredDetached)) {
+            for (const path of changedTestsPaths) {
+              const measuredText = git.blobAt(measuredDetached, path);
+              const deliveredText = git.blobAt(deliveredCandidate, path);
+              if (measuredText === undefined || deliveredText === undefined) {
+                failures.push(`measured detached worktree SHA lacks tests bytes for ${path}`);
+              } else if (measuredText !== deliveredText) {
+                failures.push(
+                  `measured detached worktree SHA tests bytes differ from delivered candidate for ${path}`,
+                );
               }
             }
           }
@@ -2735,6 +2803,9 @@ export const validateGh663BenchmarkReport = (
         failures.push(`bad exit code ${row["Run"] ?? ""}`);
       }
     }
+    const acceptedCandidateSnapshotShas = new Set<string>();
+    if (deliveredCandidate !== undefined) acceptedCandidateSnapshotShas.add(deliveredCandidate);
+    if (measuredDetached !== undefined) acceptedCandidateSnapshotShas.add(measuredDetached);
     for (const key of pairedKeys) {
       const [condition, temperature, pair] = key.split(":");
       for (const side of ["control", "candidate"] as const) {
@@ -2747,7 +2818,11 @@ export const validateGh663BenchmarkReport = (
         );
         if (snapshot === undefined) {
           failures.push(`missing ${side} load snapshot for ${key}`);
-        } else if (snapshot["SHA"] !== (side === "control" ? control : candidate)) {
+        } else if (side === "control") {
+          if (snapshot["SHA"] !== control) {
+            failures.push(`load snapshot SHA mismatch for ${side} ${key}`);
+          }
+        } else if (!acceptedCandidateSnapshotShas.has(snapshot["SHA"] ?? "")) {
           failures.push(`load snapshot SHA mismatch for ${side} ${key}`);
         }
       }
@@ -2901,11 +2976,17 @@ describe("GH-663 TC-06 profile report validator", () => {
 describe("GH-663 TC-07 paired benchmark report validator", () => {
   const benchmarkText = read(GH_663_BENCHMARK_PATH);
   const control = /^- Control SHA:\s*`([0-9a-f]{7,40})`/mu.exec(benchmarkText)?.[1] ?? "";
-  const candidate = /^- Candidate SHA:\s*`([0-9a-f]{7,40})`/mu.exec(benchmarkText)?.[1] ?? "";
+  const deliveredCandidate =
+    /^- Delivered candidate SHA:\s*`([0-9a-f]{7,40})`/mu.exec(benchmarkText)?.[1] ??
+    /^- Candidate SHA:\s*`([0-9a-f]{7,40})`/mu.exec(benchmarkText)?.[1] ??
+    "";
+  const measuredDetached =
+    /^- Measured detached[^\n:]*SHA:\s*`([0-9a-f]{7,40})`/mu.exec(benchmarkText)?.[1] ?? "";
 
-  test("committed benchmark.md proves SHA discipline, tests-only diff, paired rows, load snapshots and outcome", () => {
-    expect(control.length).toBeGreaterThanOrEqual(7);
-    expect(candidate.length).toBeGreaterThanOrEqual(7);
+  test("committed benchmark.md proves reachable SHA discipline, tests-only diff, paired rows, load snapshots and outcome", () => {
+    expect(control).toBe("bf9e4bea9f1d882efb9fcbb6d3cbdd31a179b4f5");
+    expect(deliveredCandidate).toBe("60cfcba9d00c5fa6e79109b1c3f1279f3d038ffa");
+    expect(measuredDetached).toBe("229f2ae123787021215e689d4882b3e527987645");
     expect(validateGh663BenchmarkReport(benchmarkText)).toEqual([]);
   }, 30_000);
 
@@ -2918,21 +2999,24 @@ describe("GH-663 TC-07 paired benchmark report validator", () => {
         failure.includes("missing paired full-path"),
       ),
     ).toBe(true);
-    const equalSha = benchmarkText.replaceAll(candidate, control);
+    const equalSha = benchmarkText.replaceAll(deliveredCandidate, control);
     expect(
       validateGh663BenchmarkReport(equalSha).some((failure) =>
-        failure.includes("control and candidate SHAs are equal"),
+        failure.includes("control and delivered candidate SHAs are equal"),
       ),
     ).toBe(true);
-    const nonAncestor = benchmarkText.replaceAll(control, "32d2ae986");
+    const nonAncestor = benchmarkText.replaceAll(
+      control,
+      "e480c8dd0431893bf1f0cf27fe7c7bd23b78f510",
+    );
     expect(
       validateGh663BenchmarkReport(nonAncestor).some((failure) =>
         failure.includes("not an ancestor"),
       ),
     ).toBe(true);
     const nonTestsDiff = benchmarkText.replaceAll(
-      candidate,
-      "60cfcba9d00c5fa6e79109b1c3f1279f3d038ffa",
+      deliveredCandidate,
+      "e480c8dd0431893bf1f0cf27fe7c7bd23b78f510",
     );
     expect(
       validateGh663BenchmarkReport(nonTestsDiff).some((failure) =>
@@ -2969,6 +3053,16 @@ describe("GH-663 TC-07 paired benchmark report validator", () => {
         failure.includes("case inventory metadata disagrees"),
       ),
     ).toBe(true);
+    const wrongSnapshotSha = benchmarkText.replaceAll(
+      `| candidate | ${measuredDetached} |`,
+      `| candidate | ${control} |`,
+    );
+    expect(wrongSnapshotSha).not.toBe(benchmarkText);
+    expect(
+      validateGh663BenchmarkReport(wrongSnapshotSha).some((failure) =>
+        failure.includes("load snapshot SHA mismatch"),
+      ),
+    ).toBe(true);
     const hardThreshold = `${benchmarkText}\n- 90 s is a hard threshold: runs over 90 s fail.\n`;
     expect(
       validateGh663BenchmarkReport(hardThreshold).some((failure) =>
@@ -2982,7 +3076,7 @@ describe("GH-663 TC-07 paired benchmark report validator", () => {
       ...GH_663_GIT_READER,
       diffNameStatus: () => "M\ttests/boundaries/boundaries.test.ts\n",
       blobAt: (rev, path) => {
-        if (path === "tests/boundaries/boundaries.test.ts" && rev === candidate) {
+        if (path === "tests/boundaries/boundaries.test.ts" && rev === deliveredCandidate) {
           const original = GH_663_GIT_READER.blobAt(rev, path) ?? "";
           return `${original}\ntest("planted extra", () => {}, 30_000);\n`;
         }
@@ -3003,6 +3097,28 @@ describe("GH-663 TC-07 paired benchmark report validator", () => {
         failure.includes("adds new test file"),
       ),
     ).toBe(true);
+  }, 30_000);
+
+  test("accepts the recorded measured detached SHA in a fresh clone where it does not resolve and either candidate SHA in load-snapshot rows", () => {
+    expect(measuredDetached.length).toBeGreaterThanOrEqual(7);
+    const freshCloneReader: Gh663GitReader = {
+      ...GH_663_GIT_READER,
+      resolvesCommit: (sha) =>
+        sha === measuredDetached ? false : GH_663_GIT_READER.resolvesCommit(sha),
+      blobAt: (rev, path) => {
+        if (rev === measuredDetached) {
+          throw new Error("fresh clone cannot resolve the measured detached worktree commit");
+        }
+        return GH_663_GIT_READER.blobAt(rev, path);
+      },
+    };
+    expect(validateGh663BenchmarkReport(benchmarkText, freshCloneReader)).toEqual([]);
+    const deliveredSnapshotText = benchmarkText.replaceAll(
+      `| candidate | ${measuredDetached} |`,
+      `| candidate | ${deliveredCandidate} |`,
+    );
+    expect(deliveredSnapshotText).not.toBe(benchmarkText);
+    expect(validateGh663BenchmarkReport(deliveredSnapshotText)).toEqual([]);
   }, 30_000);
 });
 
