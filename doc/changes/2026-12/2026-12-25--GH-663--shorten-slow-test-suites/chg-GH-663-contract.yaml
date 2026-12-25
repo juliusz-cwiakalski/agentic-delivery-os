@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-663"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "Shorten the slowest test suites on the two-worker gate-battery critical path"
 kind: "infra"
 changeType: "perf"
@@ -267,7 +267,8 @@ work:
 flags:
   active: []
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "probe statement", mitigation: "probe mitigation"}
 notes:
   - {name: "scratch-boundary-and-reuse", readBy: ["pm", "coder", "reviewer", "readiness-reviewer"], text: "Reuse only immutable inputs read-only; every mutating test gets a private per-mutation scratch directory under an approved temp root, cleaned only when owned in finally. Retain real CLI, fresh-clone, package, depcruise and cross-process tests where they are the subject; never share mutable fixture state, replace real boundary tests with mocks, or relax thresholds/timeouts/failure messages. Preserve every pre-existing case ID, executed case count and planted negative control. The plugin-generation and pack-check isolation work from the parallel-battery follow-up already landed on main-tools; do not duplicate it. A shared support helper is anticipated at tests/fixtures/harness/private-scratch.ts but the coder may use another existing support module; reconcile paths by contract path-sync before editing a profiling-selected different slow suite or helper. Candidate SHA for paired benchmarking carries only the measured optimization edits with no new test cases; regression invariant cases land after the paired measurement so the paired case inventory stays constant."}
   - {name: "verification-and-benchmark-slots", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "Heavy profiling and paired cold/warm idle/shared full-battery runs are manual non-gating evidence recorded in the change-folder profile.md and benchmark.md, like the prior parallel-battery benchmark. No cited work command exceeds the 120 s default bound: base timings measured battery-durations-run 0.75 s (41 pass), battery-durations-render 0.03 s (28 pass), gate-wiring-invariants 3.11 s (40 pass), privacy-release 9.87 s (7 pass), doc-conformance 17.71 s (268 pass); preflight runs them concurrently at default 2. Gate slots ts-test, ts-aggregate and doc-distribution-guard are checked against CI and not executed by obligation runs, so their proofs are requiredForMerge false; every requiredForMerge proof is a method test on an existing base-green bun test path. The shared support new path is edit:add and absent on base, so it is covered by gates/obligation runs rather than a cited base command. The about 90 s saving is a target, not a threshold or finding; report noisy or inconclusive results as such."}
