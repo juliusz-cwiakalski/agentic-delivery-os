@@ -1,0 +1,21 @@
+change_id: GH-666
+title: "Preserve active lane worktrees on failed dispatch and recover them on resume"
+branch: fix/GH-666/preserve-active-lane-worktrees
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "Intake 2026-12-26. Ticket GH-666 is OPEN with labels bug, change, priority:high and milestone `M6: Efficient change delivery` attached (number 7). State detection: no change folder, no branch, no pull request, no prior lifecycle events for GH-666; lane GH-666 recorded delivering behind=false; worktree detached at main-tools tip 699f0e1e5ca911d60bc6217044ec6b8861d402ed equal to main-tools and origin/main-tools; branch `fix/GH-666/preserve-active-lane-worktrees` created from that tip; change folder `doc/changes/2026-12/2026-12-26--GH-666--preserve-active-lane-worktrees/`. Scope from ticket: fix the pre-session rollback cleanup that reclaims a registered checkout after ownership transferred to a lane; error cleanup must not remove a worktree once provisioning is acquired unless it provably still owns it; cleanup decision-table and production fixtures; failed post-acquisition dispatch (including failure to persist the active record) retains the worktree registered and byte-identical; resume recovery of a missing checkout restores only at the verified owned location from the identified delivery branch and recoverable recorded commit, verifying HEAD before re-entry and never substituting current base for the recorded commit; typed non-destructive refusals when the recorded commit is unavailable or ambiguous, the path belongs to another lane, or the run is live/unobservable. In scope: packages/cli/src/edge.ts cleanup gate and disclosure, packages/core/src/app/dispatch.ts error-result facts, packages/cli/src/production.ts resume provisioning, additive result types in packages/core/src/contracts, tests under tests/behaviour/, and doc/spec/features/feature-dispatch-engine.md. Out of scope: changing dirty-worktree refusal policy, automatic dead-session termination, sweep or closeout deletion rules, worktree placement hierarchy. Not to do: force-remove dirty worktrees, delete a worktree named by an active record, re-provision under an in-flight or unobservable session, or change resume re-entry semantics. Spec cross-check: doc/spec/features/feature-dispatch-engine.md documents 'A failed run reclaims only what it created' (CLI reads error.provisioning and removes only a created worktree through the dirty-refusing seam) and 'Resume verifies the recorded worktree' whose active-record-missing recovery arm re-creates the worktree at the recorded path from the lane's recorded base; both paragraphs must be reconciled with the ownership guard and recorded-commit recovery rules. No blocking requirement gap or contradiction found; declared risk surfaces contract (additive error-result fields under packages/core/src/contracts) and thin-coverage (dispatch/production source under packages/**/src/**). Next: classify flags and author contract via @contract-author."
+    type: info
+    date: "2026-12-26"
