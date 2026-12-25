@@ -231,7 +231,10 @@ export const createNodeMutationTree = (): MutationTreePort => ({
       .map((line) => line.trim())
       .filter((line) => line.length > 0 && isSafeMutationPath(line));
     const declared = input.paths.filter(isSafeMutationPath);
-    const selected = changed.filter((path) => matchesDeclaredPath(path, declared));
+    const excluded = (input.excludePaths ?? []).filter(isSafeMutationPath);
+    const selected = changed.filter(
+      (path) => matchesDeclaredPath(path, declared) && !matchesDeclaredPath(path, excluded),
+    );
     for (const relative of selected) {
       const target = resolve(destinationRoot, relative);
       if (!isInside(destinationRoot, target)) {

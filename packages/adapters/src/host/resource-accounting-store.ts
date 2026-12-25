@@ -10,9 +10,24 @@
  * truncation, malformed lines are skipped on read, and a missing or wholly
  * damaged sink is classified as absence rather than zero.
  */
-import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  chmodSync,
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readSync,
+  renameSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import {
+  RESOURCE_DEFAULTS,
   RESOURCE_DIRECTORY_NAME,
   RESOURCE_FILE_NAME,
   RESOURCE_RECORD_MAX_BYTES,
@@ -29,8 +44,8 @@ import {
 
 /** The shipped store bounds (DEC-01): retention in days and the sink byte cap. */
 export const RESOURCE_STORE_DEFAULTS = {
-  retentionDays: 7,
-  maxBytes: 16777216,
+  retentionDays: RESOURCE_DEFAULTS.retentionDays,
+  maxBytes: RESOURCE_DEFAULTS.maxBytes,
 } as const;
 
 /** One persisted resource record: a bounded span or a bounded host sample. */
@@ -77,10 +92,18 @@ export type ResourceAccountingStoreRead =
     };
 
 /** The host-local resource sink seam. */
+export type ResourceAccountingStoreStats = {
+  /** Appends refused (invalid record, missing root, lock timeout or I/O error). */
+  readonly rejectedWrites: number;
+  /** Writes lost while another writer held the sink; serialization keeps this zero. */
+  readonly lostWrites: number;
+};
+
 export type ResourceAccountingStore = {
   readonly path: string;
   readonly append: (record: unknown) => ResourceAccountingStoreAppend;
   readonly read: () => ResourceAccountingStoreRead;
+  readonly stats: () => ResourceAccountingStoreStats;
 };
 
 /** The optional store wiring: injected clock and configured bounds. */
@@ -150,6 +173,34 @@ const SAMPLE_ALLOWED_KEYS = new Set([
   "memoryUsedBytes",
 ]);
 
+const isSpanKind = (value: unknown): value is ResourceSpanKind =>
+  RESOURCE_SPAN_KINDS.some((kind) => kind === value);
+
+const isSpanStatus = (value: unknown): value is ResourceSpanStatus =>
+  RESOURCE_SPAN_STATUSES.some((status) => status === value);
+
+const readBoundedString = (
+  record: Readonly<Record<string, unknown>>,
+  key: string,
+  maxLength = 256,
+): string | undefined => {
+  const value = record[key];
+  return isBoundedString(value, maxLength) ? value : undefined;
+};
+
+const optionalBoundedStrings = (
+  record: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, string>> | undefined => {
+  const present: Record<string, string> = {};
+  for (const key of SPAN_OPTIONAL_STRING_KEYS) {
+    const value = record[key];
+    if (value === undefined) continue;
+    if (!isBoundedString(value)) return undefined;
+    present[key] = value;
+  }
+  return present;
+};
+
 const parseSpanRecord = (
   value: Readonly<Record<string, unknown>>,
 ): ResourceSpanRecord | undefined => {
@@ -157,49 +208,59 @@ const parseSpanRecord = (
     if (!SPAN_ALLOWED_KEYS.has(key)) return undefined;
   }
   if (value.schemaVersion !== RESOURCE_SPAN_SCHEMA_ID) return undefined;
-  if (!isBoundedString(value.spanId)) return undefined;
-  if (
-    typeof value.kind !== "string" ||
-    !(RESOURCE_SPAN_KINDS as readonly string[]).includes(value.kind)
-  ) {
-    return undefined;
-  }
-  if (!isBoundedString(value.changeRef, 128)) return undefined;
-  for (const key of SPAN_OPTIONAL_STRING_KEYS) {
-    if (value[key] !== undefined && !isBoundedString(value[key])) return undefined;
-  }
-  if (!isFiniteNumber(value.startedAtMs)) return undefined;
-  if (value.endedAtMs !== undefined && !isFiniteNumber(value.endedAtMs)) return undefined;
-  if (
-    typeof value.status !== "string" ||
-    !(RESOURCE_SPAN_STATUSES as readonly string[]).includes(value.status)
-  ) {
-    return undefined;
-  }
-  const status = value.status as ResourceSpanStatus;
-  if (status === "closed" && value.endedAtMs === undefined) return undefined;
-  if (status === "unclosed" && value.endedAtMs !== undefined) return undefined;
-  const record: ResourceSpanRecord = {
+  const spanId = readBoundedString(value, "spanId");
+  if (spanId === undefined) return undefined;
+  const kind = isSpanKind(value.kind) ? value.kind : undefined;
+  if (kind === undefined) return undefined;
+  const changeRef = readBoundedString(value, "changeRef", 128);
+  if (changeRef === undefined) return undefined;
+  const optional = optionalBoundedStrings(value);
+  if (optional === undefined) return undefined;
+  const startedAtMs = isFiniteNumber(value.startedAtMs) ? value.startedAtMs : undefined;
+  if (startedAtMs === undefined) return undefined;
+  const rawEndedAtMs = value.endedAtMs;
+  const endedAtMs =
+    rawEndedAtMs === undefined
+      ? undefined
+      : isFiniteNumber(rawEndedAtMs)
+        ? rawEndedAtMs
+        : undefined;
+  if (rawEndedAtMs !== undefined && endedAtMs === undefined) return undefined;
+  const status = isSpanStatus(value.status) ? value.status : undefined;
+  if (status === undefined) return undefined;
+  if (status === "closed" && endedAtMs === undefined) return undefined;
+  if (status === "unclosed" && endedAtMs !== undefined) return undefined;
+  const attemptId = optional.attemptId;
+  const runId = optional.runId;
+  const sessionId = optional.sessionId;
+  const role = optional.role;
+  const seat = optional.seat;
+  const harnessKind = optional.harnessKind;
+  const gateId = optional.gateId;
+  const headSha = optional.headSha;
+  const tier = optional.tier;
+  const parentSpanId = optional.parentSpanId;
+  const stepId = optional.stepId;
+  return {
     schemaVersion: RESOURCE_SPAN_SCHEMA_ID,
-    spanId: value.spanId,
-    kind: value.kind as ResourceSpanKind,
-    changeRef: value.changeRef,
-    ...(value.attemptId === undefined ? {} : { attemptId: value.attemptId as string }),
-    ...(value.runId === undefined ? {} : { runId: value.runId as string }),
-    ...(value.sessionId === undefined ? {} : { sessionId: value.sessionId as string }),
-    ...(value.role === undefined ? {} : { role: value.role as string }),
-    ...(value.seat === undefined ? {} : { seat: value.seat as string }),
-    ...(value.harnessKind === undefined ? {} : { harnessKind: value.harnessKind as string }),
-    ...(value.gateId === undefined ? {} : { gateId: value.gateId as string }),
-    ...(value.headSha === undefined ? {} : { headSha: value.headSha as string }),
-    ...(value.tier === undefined ? {} : { tier: value.tier as string }),
-    ...(value.parentSpanId === undefined ? {} : { parentSpanId: value.parentSpanId as string }),
-    ...(value.stepId === undefined ? {} : { stepId: value.stepId as string }),
-    startedAtMs: value.startedAtMs,
-    ...(value.endedAtMs === undefined ? {} : { endedAtMs: value.endedAtMs }),
+    spanId,
+    kind,
+    changeRef,
+    ...(attemptId === undefined ? {} : { attemptId }),
+    ...(runId === undefined ? {} : { runId }),
+    ...(sessionId === undefined ? {} : { sessionId }),
+    ...(role === undefined ? {} : { role }),
+    ...(seat === undefined ? {} : { seat }),
+    ...(harnessKind === undefined ? {} : { harnessKind }),
+    ...(gateId === undefined ? {} : { gateId }),
+    ...(headSha === undefined ? {} : { headSha }),
+    ...(tier === undefined ? {} : { tier }),
+    ...(parentSpanId === undefined ? {} : { parentSpanId }),
+    ...(stepId === undefined ? {} : { stepId }),
+    startedAtMs,
+    ...(endedAtMs === undefined ? {} : { endedAtMs }),
     status,
   };
-  return record;
 };
 
 const parseSampleRecord = (
@@ -311,11 +372,129 @@ const writeBoundedFile = (
   }
   const content =
     entries.length === 0 ? "" : `${entries.map((entry) => entry.serialized).join("\n")}\n`;
-  writeFileSync(path, content, { encoding: "utf8", mode: 0o600 });
+  const temporary = `${path}.${process.pid.toString(36)}.tmp`;
   try {
-    chmodSync(path, 0o600);
+    rmSync(temporary, { force: true });
+    writeFileSync(temporary, content, { encoding: "utf8", mode: 0o600 });
+    try {
+      chmodSync(temporary, 0o600);
+    } catch {
+      // A platform that cannot set the file mode keeps the created mode.
+    }
+    renameSync(temporary, path);
+  } catch (error) {
+    try {
+      rmSync(temporary, { force: true });
+    } catch {
+      // Nothing to clean up.
+    }
+    throw error;
+  }
+};
+
+const LOCK_TIMEOUT_MS = 10_000;
+const LOCK_RETRY_MS = 2;
+const STALE_LOCK_MS = 60_000;
+
+const sleepMilliseconds = (milliseconds: number): void => {
+  const signal = new Int32Array(new SharedArrayBuffer(4));
+  Atomics.wait(signal, 0, 0, milliseconds);
+};
+
+const acquireLock = (lockPath: string): (() => void) | undefined => {
+  const deadline = Date.now() + LOCK_TIMEOUT_MS;
+  for (;;) {
+    try {
+      const descriptor = openSync(lockPath, "wx", 0o600);
+      try {
+        writeFileSync(descriptor, `${String(process.pid)}\n`, "utf8");
+      } finally {
+        closeSync(descriptor);
+      }
+      return () => {
+        try {
+          unlinkSync(lockPath);
+        } catch {
+          // A lock already removed by a stale cleanup stays released.
+        }
+      };
+    } catch (error) {
+      const code = isRecord(error) ? error.code : undefined;
+      if (code !== "EEXIST") return undefined;
+      try {
+        const lockStat = statSync(lockPath);
+        if (Date.now() - lockStat.mtimeMs > STALE_LOCK_MS) {
+          unlinkSync(lockPath);
+          continue;
+        }
+      } catch {
+        // The lock vanished between the refusal and the stale check; retry.
+        continue;
+      }
+      if (Date.now() >= deadline) return undefined;
+      sleepMilliseconds(LOCK_RETRY_MS);
+    }
+  }
+};
+
+const readFirstLine = (
+  path: string,
+):
+  | { readonly kind: "empty" }
+  | { readonly kind: "line"; readonly line: string }
+  | { readonly kind: "unreadable" } => {
+  let descriptor: number | undefined;
+  try {
+    descriptor = openSync(path, "r");
+    const buffer = Buffer.alloc(8192);
+    const bytesRead = readSync(descriptor, buffer, 0, buffer.length, 0);
+    if (bytesRead <= 0) return { kind: "empty" };
+    const text = buffer.subarray(0, bytesRead).toString("utf8");
+    for (const line of text.split("\n")) {
+      if (line.trim().length === 0) continue;
+      return { kind: "line", line };
+    }
+    return { kind: "empty" };
   } catch {
-    // A platform that cannot set the file mode keeps the created mode.
+    return { kind: "unreadable" };
+  } finally {
+    if (descriptor !== undefined) {
+      try {
+        closeSync(descriptor);
+      } catch {
+        // The descriptor is already gone.
+      }
+    }
+  }
+};
+
+const fileEndsWithNewline = (path: string, size: number): boolean => {
+  if (size <= 0) return false;
+  let descriptor: number | undefined;
+  try {
+    descriptor = openSync(path, "r");
+    const buffer = Buffer.alloc(1);
+    const bytesRead = readSync(descriptor, buffer, 0, 1, size - 1);
+    return bytesRead === 1 && buffer[0] === 0x0a;
+  } catch {
+    return false;
+  } finally {
+    if (descriptor !== undefined) {
+      try {
+        closeSync(descriptor);
+      } catch {
+        // The descriptor is already gone.
+      }
+    }
+  }
+};
+
+const firstTimestampOf = (line: string): number | undefined => {
+  try {
+    const parsed = parseResourceAccountingRecord(JSON.parse(line));
+    return parsed === undefined ? undefined : recordTimestampMs(parsed);
+  } catch {
+    return undefined;
   }
 };
 
@@ -327,115 +506,182 @@ export const createNodeResourceAccountingStore = (
 ): ResourceAccountingStore => {
   const path = resourceAccountingFilePath(stateRoot, changeRef);
   const directory = resourceAccountingDirectory(stateRoot, changeRef);
+  const lockPath = `${path}.lock`;
   const retentionDays = options.retentionDays ?? RESOURCE_STORE_DEFAULTS.retentionDays;
   const maxBytes = options.maxBytes ?? RESOURCE_STORE_DEFAULTS.maxBytes;
   const nowMs = options.nowMs ?? (() => Date.now());
+  let rejectedWrites = 0;
+  let lostWrites = 0;
+  const refused = (
+    code: ResourceAccountingStoreFailureCode,
+    detail: string,
+  ): ResourceAccountingStoreAppend => {
+    rejectedWrites += 1;
+    return { ok: false, code, path, detail };
+  };
   return {
     path,
     append: (record) => {
       if (!rootIsDirectory(stateRoot)) {
-        return {
-          ok: false,
-          code: "state.root.missing",
-          path,
-          detail: `the project state root ${stateRoot} is missing`,
-        };
+        return refused("state.root.missing", `the project state root ${stateRoot} is missing`);
       }
       const parsed = parseResourceAccountingRecord(record);
       if (parsed === undefined) {
-        return {
-          ok: false,
-          code: "resource.record.invalid",
-          path,
-          detail: "the resource record is malformed or carries an undeclared field",
-        };
+        return refused(
+          "resource.record.invalid",
+          "the resource record is malformed or carries an undeclared field",
+        );
       }
       const serialized = JSON.stringify(parsed);
       const recordBytes = Buffer.byteLength(serialized, "utf8");
       if (recordBytes > RESOURCE_RECORD_MAX_BYTES) {
-        return {
-          ok: false,
-          code: "resource.record.invalid",
-          path,
-          detail: `the resource record exceeds ${RESOURCE_RECORD_MAX_BYTES} bytes`,
-        };
+        return refused(
+          "resource.record.invalid",
+          `the resource record exceeds ${RESOURCE_RECORD_MAX_BYTES} bytes`,
+        );
       }
       if (recordBytes + 1 > maxBytes) {
-        return {
-          ok: false,
-          code: "resource.record.invalid",
-          path,
-          detail: `the resource record exceeds the configured maxBytes bound of ${maxBytes}`,
-        };
-      }
-      const loaded = loadFileLines(path);
-      if (!loaded.ok) {
-        return { ok: false, code: "state.write.failed", path, detail: loaded.detail };
+        return refused(
+          "resource.record.invalid",
+          `the resource record exceeds the configured maxBytes bound of ${maxBytes}`,
+        );
       }
       let now: number;
       try {
         now = nowMs();
       } catch (error) {
-        return {
-          ok: false,
-          code: "state.write.failed",
-          path,
-          detail: error instanceof Error ? error.message : String(error),
-        };
+        return refused(
+          "state.write.failed",
+          error instanceof Error ? error.message : String(error),
+        );
       }
       if (!isFiniteNumber(now)) {
-        return {
-          ok: false,
-          code: "state.write.failed",
-          path,
-          detail: "the store clock returned no finite instant",
-        };
-      }
-      const newEntry: LoadedLine = {
-        record: parsed,
-        serialized,
-        timestamp: recordTimestampMs(parsed),
-        ordinal: loaded.entries.length,
-        bytes: recordBytes + 1,
-      };
-      const cutoff = now - retentionDays * 86_400_000;
-      const keptAfterAge = [...loaded.entries, newEntry].filter(
-        (entry) => entry.timestamp >= cutoff,
-      );
-      const retiredByAge = loaded.entries.length + 1 - keptAfterAge.length;
-      const entries = [...keptAfterAge];
-      let totalBytes = entries.reduce((total, entry) => total + entry.bytes, 0);
-      let retiredByBytes = 0;
-      while (totalBytes > maxBytes && entries.length > 1) {
-        let oldestIndex = 0;
-        for (let index = 1; index < entries.length; index += 1) {
-          const candidate = entries[index];
-          const oldest = entries[oldestIndex];
-          if (candidate === undefined || oldest === undefined) continue;
-          if (
-            candidate.timestamp < oldest.timestamp ||
-            (candidate.timestamp === oldest.timestamp && candidate.ordinal < oldest.ordinal)
-          ) {
-            oldestIndex = index;
-          }
-        }
-        const removed = entries.splice(oldestIndex, 1)[0];
-        if (removed === undefined) break;
-        totalBytes -= removed.bytes;
-        retiredByBytes += 1;
+        return refused("state.write.failed", "the store clock returned no finite instant");
       }
       try {
-        writeBoundedFile(directory, path, entries);
+        mkdirSync(directory, { recursive: true, mode: 0o700 });
+        try {
+          chmodSync(directory, 0o700);
+        } catch {
+          // A platform that cannot set the directory mode keeps the created mode.
+        }
       } catch (error) {
-        return {
-          ok: false,
-          code: "state.write.failed",
-          path,
-          detail: error instanceof Error ? error.message : String(error),
-        };
+        return refused(
+          "state.write.failed",
+          error instanceof Error ? error.message : String(error),
+        );
       }
-      const retired = retiredByAge + retiredByBytes;
-      return { ok: true, path, record: parsed, retired, truncated: retired > 0 };
+      const release = acquireLock(lockPath);
+      if (release === undefined) {
+        return refused(
+          "state.write.failed",
+          "the resource accounting sink lock could not be acquired",
+        );
+      }
+      try {
+        const cutoff = now - retentionDays * 86_400_000;
+        const newEntry: LoadedLine = {
+          record: parsed,
+          serialized,
+          timestamp: recordTimestampMs(parsed),
+          ordinal: 0,
+          bytes: recordBytes + 1,
+        };
+        let existingSize = 0;
+        let fileExists = false;
+        try {
+          const fileStat = statSync(path);
+          fileExists = fileStat.isFile();
+          existingSize = fileStat.size;
+        } catch {
+          fileExists = false;
+        }
+        if (!fileExists) {
+          try {
+            writeFileSync(path, `${serialized}\n`, { encoding: "utf8", mode: 0o600 });
+            try {
+              chmodSync(path, 0o600);
+            } catch {
+              // A platform that cannot set the file mode keeps the created mode.
+            }
+          } catch (error) {
+            return refused(
+              "state.write.failed",
+              error instanceof Error ? error.message : String(error),
+            );
+          }
+          return { ok: true, path, record: parsed, retired: 0, truncated: false };
+        }
+        const first = readFirstLine(path);
+        const firstTimestamp = first.kind === "line" ? firstTimestampOf(first.line) : undefined;
+        const canAppendOnly =
+          first.kind === "line" &&
+          firstTimestamp !== undefined &&
+          firstTimestamp >= cutoff &&
+          existingSize + recordBytes + 1 <= maxBytes &&
+          fileEndsWithNewline(path, existingSize);
+        if (canAppendOnly) {
+          try {
+            appendFileSync(path, `${serialized}\n`, { encoding: "utf8", mode: 0o600 });
+            try {
+              chmodSync(path, 0o600);
+            } catch {
+              // A platform that cannot set the file mode keeps the created mode.
+            }
+          } catch (error) {
+            return refused(
+              "state.write.failed",
+              error instanceof Error ? error.message : String(error),
+            );
+          }
+          return { ok: true, path, record: parsed, retired: 0, truncated: false };
+        }
+        const loaded = loadFileLines(path);
+        if (!loaded.ok) {
+          return refused("state.write.failed", loaded.detail);
+        }
+        const nextEntry: LoadedLine = {
+          ...newEntry,
+          ordinal: loaded.entries.length,
+        };
+        const keptAfterAge = [...loaded.entries, nextEntry].filter(
+          (entry) => entry.timestamp >= cutoff,
+        );
+        const retiredByAge = loaded.entries.length + 1 - keptAfterAge.length;
+        const entries = [...keptAfterAge];
+        let totalBytes = entries.reduce((total, entry) => total + entry.bytes, 0);
+        let retiredByBytes = 0;
+        while (totalBytes > maxBytes && entries.length > 1) {
+          let oldestIndex = 0;
+          for (let index = 1; index < entries.length; index += 1) {
+            const candidate = entries[index];
+            const oldest = entries[oldestIndex];
+            if (candidate === undefined || oldest === undefined) continue;
+            if (
+              candidate.timestamp < oldest.timestamp ||
+              (candidate.timestamp === oldest.timestamp && candidate.ordinal < oldest.ordinal)
+            ) {
+              oldestIndex = index;
+            }
+          }
+          const removed = entries.splice(oldestIndex, 1)[0];
+          if (removed === undefined) break;
+          totalBytes -= removed.bytes;
+          retiredByBytes += 1;
+        }
+        try {
+          writeBoundedFile(directory, path, entries);
+        } catch (error) {
+          return refused(
+            "state.write.failed",
+            error instanceof Error ? error.message : String(error),
+          );
+        }
+        const retired = retiredByAge + retiredByBytes;
+        return { ok: true, path, record: parsed, retired, truncated: retired > 0 };
+      } finally {
+        release();
+      }
     },
     read: () => {
       if (!rootIsDirectory(stateRoot) || !existsSync(directory) || !existsSync(path)) {
@@ -473,5 +719,6 @@ export const createNodeResourceAccountingStore = (
         damagedLines: loaded.damagedLines,
       };
     },
+    stats: () => ({ rejectedWrites, lostWrites }),
   };
 };

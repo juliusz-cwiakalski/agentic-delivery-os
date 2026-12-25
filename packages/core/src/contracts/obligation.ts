@@ -108,7 +108,12 @@ export type MutationTreePort = {
   readonly revertToBase?: (
     destinationRoot: string,
     sourceRoot: string,
-    input: { readonly mergeBase: string; readonly paths: readonly string[] },
+    input: {
+      readonly mergeBase: string;
+      readonly paths: readonly string[];
+      /** Test paths that belong to the proof itself and never revert. */
+      readonly excludePaths?: readonly string[];
+    },
   ) => void;
   /** A deterministic digest of the tree content. */
   readonly digest?: (root: string) => string;
@@ -327,6 +332,10 @@ export type ObligationAttemptRecord = {
   readonly redKind?: ObligationRedKind;
   readonly exitCode?: number;
   readonly counts: ObligationCounts;
+  /** The failing test name extracted from a failed attempt, never a path. */
+  readonly failingTest?: string;
+  /** Bounded redacted failure output from at or after the failing line. */
+  readonly outputExcerpt?: string;
 };
 
 /** A port refusal: a code, a detail and the failing input. */

@@ -51,6 +51,12 @@ import {
   recordedGateOutcomeOf,
   verifyGatesUnknownIdentity,
 } from "../../packages/core/src/domain/index";
+import {
+  buildResourceReport,
+  buildResourceSampleRecord,
+  buildResourceSpanRecord,
+  joinResourceSamples,
+} from "../../packages/core/src/domain/resources";
 import { type GateRunPorts, runGateRun } from "../../packages/core/src/index";
 import { API_MEMBER } from "../fixtures/cross-repository/constants";
 import {
@@ -3633,5 +3639,149 @@ describe("GH-593 TC-04 gate paths record bounded gate and child spans with no ra
     expect(failedQuality.exitCode).toBe(baselineQuality.exitCode);
     expect(failedQuality.stdout).toBe(baselineQuality.stdout);
     expect(failingQuality.spans).toEqual([]);
+  }, 30_000);
+});
+
+describe("GH-593 TC-04 nested gate and step resource attribution", () => {
+  const span = (overrides: Partial<Parameters<typeof buildResourceSpanRecord>[0]>) =>
+    buildResourceSpanRecord({
+      spanId: "span",
+      kind: "gate-step",
+      changeRef: "GH-593",
+      gateId: "gate-run",
+      startedAtMs: 0,
+      endedAtMs: 1000,
+      ...overrides,
+    });
+  const sample = (start: number, end: number, cpu: number, memory: number) =>
+    buildResourceSampleRecord({
+      intervalStartMs: start,
+      intervalEndMs: end,
+      cpuTimeDeltaMs: cpu,
+      memoryUsedBytes: memory,
+    });
+
+  test("gate and step spans attribute to the deepest leaf and gate facts aggregate without double counting", () => {
+    const gate = span({ spanId: "gate", kind: "gate", startedAtMs: 0, endedAtMs: 3000 });
+    const first = span({
+      spanId: "step-1",
+      stepId: "lint",
+      parentSpanId: "gate",
+      startedAtMs: 0,
+      endedAtMs: 1000,
+    });
+    const second = span({
+      spanId: "step-2",
+      stepId: "typecheck",
+      parentSpanId: "gate",
+      startedAtMs: 1000,
+      endedAtMs: 2000,
+    });
+    const joined = joinResourceSamples(
+      [gate, first, second],
+      [sample(0, 1000, 1, 10), sample(1000, 2000, 2, 20), sample(2000, 3000, 3, 30)],
+    );
+    expect(joined.find((entry) => entry.span.spanId === "gate")).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 6, memoryUsedBytes: 60 },
+    });
+    expect(joined.find((entry) => entry.span.spanId === "step-1")).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 1, memoryUsedBytes: 10 },
+    });
+    expect(joined.find((entry) => entry.span.spanId === "step-2")).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 2, memoryUsedBytes: 20 },
+    });
+  }, 30_000);
+
+  test("sibling, two-gate and worker-plus-gate overlaps are shared; cap and unclosed bounds stay honest", () => {
+    const siblings = [
+      span({ spanId: "a", startedAtMs: 0, endedAtMs: 2000 }),
+      span({ spanId: "b", startedAtMs: 1000, endedAtMs: 3000 }),
+    ];
+    for (const entry of joinResourceSamples(siblings, [sample(1200, 1800, 4, 40)])) {
+      expect(entry.coverage).toBe("shared");
+      expect(entry.status).toBe("shared");
+      expect(entry.facts).toBeUndefined();
+    }
+    const twoGates = [
+      span({ spanId: "gate-a", kind: "gate", startedAtMs: 0, endedAtMs: 2000 }),
+      span({
+        spanId: "gate-b",
+        kind: "gate",
+        gateId: "battery",
+        startedAtMs: 1000,
+        endedAtMs: 3000,
+      }),
+    ];
+    for (const entry of joinResourceSamples(twoGates, [sample(1200, 1800, 5, 50)])) {
+      expect(entry.coverage).toBe("shared");
+      expect(entry.facts).toBeUndefined();
+    }
+    const workerAndGate = [
+      span({
+        spanId: "worker",
+        kind: "worker",
+        gateId: undefined,
+        startedAtMs: 0,
+        endedAtMs: 2000,
+      }),
+      span({ spanId: "gate", kind: "gate", startedAtMs: 500, endedAtMs: 2500 }),
+    ];
+    for (const entry of joinResourceSamples(workerAndGate, [sample(800, 1200, 6, 60)])) {
+      expect(entry.coverage).toBe("shared");
+      expect(entry.facts).toBeUndefined();
+    }
+    const capped = [
+      span({ spanId: "reported", startedAtMs: 0, endedAtMs: 500_000 }),
+      ...Array.from({ length: 50 }, (_, index) =>
+        span({
+          spanId: `middle-${String(index)}`,
+          startedAtMs: 1000 + index * 100,
+          endedAtMs: 1005 + index * 100,
+        }),
+      ),
+      span({ spanId: "hidden", startedAtMs: 100_000, endedAtMs: 101_000 }),
+    ];
+    const report = buildResourceReport({
+      ref: "GH-593",
+      spans: capped,
+      samples: [sample(100_000, 101_000, 8, 80)],
+    });
+    expect(report.state).toBe("present");
+    if (report.state !== "present") return;
+    expect(report.rows).toHaveLength(50);
+    expect(report.truncated).toBe(true);
+    expect(report.rows.find((row) => row.spanId === "reported")).toMatchObject({
+      coverage: "shared",
+      status: "shared",
+    });
+    const unclosed = span({
+      spanId: "unclosed",
+      kind: "worker",
+      gateId: undefined,
+      startedAtMs: 0,
+      endedAtMs: undefined,
+      status: "unclosed",
+    });
+    const later = span({ spanId: "later", kind: "gate", startedAtMs: 5000, endedAtMs: 6000 });
+    const joined = joinResourceSamples(
+      [unclosed, later],
+      [sample(0, 1000, 1, 10), sample(5000, 6000, 2, 20)],
+    );
+    expect(joined.find((entry) => entry.span.spanId === "unclosed")).toMatchObject({
+      coverage: "partial",
+      status: "partial",
+      facts: { cpuTimeDeltaMs: 1, memoryUsedBytes: 10 },
+    });
+    expect(joined.find((entry) => entry.span.spanId === "later")).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 2, memoryUsedBytes: 20 },
+    });
   }, 30_000);
 });

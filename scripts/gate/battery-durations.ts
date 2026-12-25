@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 import {
   configureGateSpanRecorder,
+  epochNowMs,
   type GateResourceSink,
   type GateResourceSampler,
   type GateSpanHandle,
@@ -592,8 +593,18 @@ const readBatteryResourceNow = (clock: () => number): number | undefined => {
   }
 };
 
+const defaultBatteryResourceValues = (root: string): unknown => {
+  try {
+    const text = readFileSync(resolve(root, ".jaiship/config.yaml"), "utf8");
+    return parseYaml(text);
+  } catch {
+    return {};
+  }
+};
+
 const prepareBatteryResource = (
   options: {
+    readonly root?: string;
     readonly resources?: unknown;
     readonly clock?: () => number;
     readonly sink?: GateResourceSink;
@@ -607,10 +618,14 @@ const prepareBatteryResource = (
   },
   defaultGateId: string,
 ): { readonly ok: true; readonly prepared: PreparedBatteryResource } | { readonly ok: false; readonly diagnostic: string } => {
-  const clock = options.clock ?? (() => performance.now());
+  const root = options.root ?? process.cwd();
+  const clock = options.clock ?? epochNowMs;
   const setup = configureGateSpanRecorder({
-    values: options.resources ?? {},
+    values: options.resources ?? defaultBatteryResourceValues(root),
     clock,
+    cwd: root,
+    ...(options.changeRef === undefined ? {} : { changeRef: options.changeRef }),
+    productionWiring: options.recorder === undefined,
     ...(options.sink === undefined ? {} : { sink: options.sink }),
     ...(options.sampler === undefined ? {} : { sampler: options.sampler }),
     ...(options.newSpanId === undefined ? {} : { newSpanId: options.newSpanId }),
@@ -627,9 +642,11 @@ const prepareBatteryResource = (
     prepared: {
       recorder,
       clock,
-      changeRef: options.changeRef ?? "unknown-change",
+      changeRef: setup.changeRef ?? options.changeRef ?? "unknown-change",
       gateId: options.gateId ?? defaultGateId,
-      ...(options.headSha === undefined ? {} : { headSha: options.headSha }),
+      ...(options.headSha === undefined && setup.headSha === undefined
+        ? {}
+        : { headSha: options.headSha ?? setup.headSha }),
       ...(options.tier === undefined ? {} : { tier: options.tier }),
     },
   };
@@ -907,7 +924,7 @@ export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> 
   const write = options.write ?? defaultWrite;
   const writeDiagnostic = options.writeDiagnostic ?? defaultWriteDiagnostic;
 
-  const preparedResource = prepareBatteryResource(options, "battery");
+  const preparedResource = prepareBatteryResource({ ...options, root }, "battery");
   if (!preparedResource.ok) {
     writeDiagnostic(preparedResource.diagnostic);
     return {
@@ -1656,7 +1673,7 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
   let nextChildStepId = "changed";
   const childRunner: ChildRunner = (input) =>
     runBatteryChild(activeGateResource, nextChildStepId, baseChildRunner, input);
-  const preparedResource = prepareBatteryResource(options, "battery");
+  const preparedResource = prepareBatteryResource({ ...options, root }, "battery");
   if (!preparedResource.ok) {
     writeDiagnostic(preparedResource.diagnostic);
     return {

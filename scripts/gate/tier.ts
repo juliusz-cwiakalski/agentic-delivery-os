@@ -21,6 +21,7 @@ import {
 import type { GateTierId } from "../../packages/core/src/contracts/index";
 import {
   configureGateSpanRecorder,
+  epochNowMs,
   type GateResourceSink,
   type GateResourceSampler,
   type GateSpanIdFactory,
@@ -129,7 +130,7 @@ export const runTier = async (
   const plan = gateTierPlan(tiers.value, tier);
   if (!plan.ok) return fail(plan.detail);
 
-  const clock = options.clock ?? (() => performance.now());
+  const clock = options.clock ?? epochNowMs;
   const readNow = (): number | undefined => {
     try {
       const now = clock();
@@ -141,6 +142,9 @@ export const runTier = async (
   const setup = configureGateSpanRecorder({
     values: document,
     clock,
+    cwd,
+    ...(options.changeRef === undefined ? {} : { changeRef: options.changeRef }),
+    productionWiring: options.recorder === undefined,
     ...(options.sink === undefined ? {} : { sink: options.sink }),
     ...(options.sampler === undefined ? {} : { sampler: options.sampler }),
     ...(options.newSpanId === undefined ? {} : { newSpanId: options.newSpanId }),
@@ -151,14 +155,15 @@ export const runTier = async (
   const recorder = setup.active
     ? (options.recorder ?? setup.recorder)
     : undefined;
-  const changeRef = options.changeRef ?? "unknown-change";
+  const changeRef = setup.changeRef ?? options.changeRef ?? "unknown-change";
+  const headSha = options.headSha ?? setup.headSha;
   const gateId = "tier";
   const runStartedAtMs = readNow();
   const gateHandle = recorder?.begin({
     kind: "gate",
     changeRef,
     gateId,
-    ...(options.headSha === undefined ? {} : { headSha: options.headSha }),
+    ...(headSha === undefined ? {} : { headSha }),
     tier,
     ...(runStartedAtMs === undefined ? {} : { startedAtMs: runStartedAtMs }),
   });
@@ -188,7 +193,7 @@ export const runTier = async (
       kind: "gate-step",
       changeRef,
       gateId,
-      ...(options.headSha === undefined ? {} : { headSha: options.headSha }),
+      ...(headSha === undefined ? {} : { headSha }),
       tier,
       ...(gateHandle === undefined ? {} : { parentSpanId: gateHandle.spanId }),
       stepId: step.identifier,

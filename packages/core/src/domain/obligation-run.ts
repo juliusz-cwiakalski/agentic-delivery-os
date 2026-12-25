@@ -347,6 +347,69 @@ type AttemptAnalysis = {
   readonly counts: ObligationCounts;
 };
 
+const redactFailureText = (text: string): string => {
+  const withoutPaths = text
+    .replace(/(?:[A-Za-z]:\\|\/)(?:[^\s:'"()\[\]{}]+[\\/])*[^\s:'"()\[\]{}]+/gu, "<path>")
+    .replace(
+      /[A-Za-z0-9_-]*(?:token|secret|password|passwd|api[_-]?key|credential|authorization)\s*[:=]\s*[^\s,;'"}\]]+/giu,
+      "<redacted>",
+    )
+    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gu, "Bearer <redacted>")
+    .replace(
+      /\b(?:gh[pousr]_[A-Za-z0-9_]+|sk-[A-Za-z0-9_-]{8,}|AKIA[0-9A-Z]{16})\b/gu,
+      "<redacted>",
+    );
+  return withoutPaths;
+};
+
+const FAILURE_EXCERPT_MAX_CHARS = 1200;
+
+const failureDiagnosticsOf = (
+  text: string,
+  failed: boolean,
+): { readonly failingTest?: string; readonly outputExcerpt?: string } => {
+  if (!failed && !/\(fail\)|\bfail(?:ed|ure)?\b/iu.test(text)) return {};
+  const clean = stripAnsi(text);
+  const lines = clean.split(/\r?\n/u);
+  let failureIndex = -1;
+  let failingTest: string | undefined;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+    const bunFail = /\(fail\)\s+(.+?)(?:\s+\[\d+(?:\.\d+)?\s*(?:ms|s)\])?\s*$/u.exec(line);
+    if (bunFail?.[1] !== undefined) {
+      failureIndex = index;
+      failingTest = bunFail[1].trim();
+      break;
+    }
+    const cross = /^\s*(?:✗|×|✖|FAIL)\s+(.+?)\s*$/u.exec(line);
+    if (cross?.[1] !== undefined && failureIndex === -1) {
+      failureIndex = index;
+      failingTest = cross[1].trim();
+    }
+  }
+  if (failureIndex === -1) {
+    const errorIndex = lines.findIndex((line) => /^\s*(?:error|Error):/u.test(line));
+    if (errorIndex >= 0) failureIndex = errorIndex;
+  }
+  if (failureIndex === -1) failureIndex = Math.max(0, lines.length - 1);
+  const selected = lines.slice(failureIndex);
+  const combined = selected.join("\n").trim();
+  if (combined.length === 0) return {};
+  const redacted = redactFailureText(combined);
+  let excerpt = redacted;
+  if (excerpt.length > FAILURE_EXCERPT_MAX_CHARS) {
+    const headSize = Math.floor(FAILURE_EXCERPT_MAX_CHARS / 2);
+    const tailSize = FAILURE_EXCERPT_MAX_CHARS - headSize - 1;
+    const head = redacted.slice(0, headSize);
+    const tail = redacted.slice(Math.max(headSize, redacted.length - tailSize));
+    excerpt = `${head}…${tail}`.slice(0, FAILURE_EXCERPT_MAX_CHARS);
+  }
+  return {
+    ...(failingTest === undefined ? {} : { failingTest: redactFailureText(failingTest).trim() }),
+    outputExcerpt: excerpt,
+  };
+};
+
 const analyseAttempt = (input: {
   readonly stdout: string;
   readonly stderr: string;
@@ -371,6 +434,7 @@ const analyseAttempt = (input: {
       failed: 0,
       skipped: 0,
     };
+    const diagnostics = failureDiagnosticsOf(text, true);
     return {
       counts,
       attempt: {
@@ -383,6 +447,7 @@ const analyseAttempt = (input: {
         redKind: redKindDetected,
         ...(input.exitCode === undefined ? {} : { exitCode: input.exitCode }),
         counts,
+        ...diagnostics,
       },
     };
   }
@@ -418,6 +483,7 @@ const analyseAttempt = (input: {
     failed: Math.max(base.failed, 1),
     skipped: base.skipped,
   };
+  const diagnostics = failureDiagnosticsOf(text, true);
   return {
     counts,
     attempt: {
@@ -430,6 +496,7 @@ const analyseAttempt = (input: {
       redKind: "assertion-failure",
       ...(input.exitCode === undefined ? {} : { exitCode: input.exitCode }),
       counts,
+      ...diagnostics,
     },
   };
 };
@@ -673,6 +740,20 @@ export const runObligationLeg = async (
       const durationMs = Math.max(0, input.nowMs() - startedAt);
       const occurredAt = input.nowIso();
       const obligationIds = group.map((entry) => entry.obligation.id);
+      const failingAttempt = [...attemptRecords]
+        .reverse()
+        .find((entry) => entry.failingTest !== undefined || entry.outputExcerpt !== undefined);
+      const failureDiagnostics =
+        failingAttempt === undefined
+          ? undefined
+          : {
+              ...(failingAttempt.failingTest === undefined
+                ? {}
+                : { failingTest: failingAttempt.failingTest }),
+              ...(failingAttempt.outputExcerpt === undefined
+                ? {}
+                : { outputExcerpt: failingAttempt.outputExcerpt }),
+            };
       const evidenceBody = {
         schemaVersion: "delivery.obligation-run.evidence.v1",
         changeRef: input.contract.changeRef,
@@ -688,12 +769,13 @@ export const runObligationLeg = async (
         command: first.command.argv,
         cwd: first.command.cwd,
         origin: first.command.origin,
-        result: last.result,
+        result: redactFailureText(last.result),
         decisionId: last.decisionId,
         durationMs,
         environmentFingerprint: environment,
         occurredAt,
         attempts: attemptRecords,
+        ...(failureDiagnostics === undefined ? {} : { failureDiagnostics }),
       };
       const put = input.evidence.put({
         changeRef: input.contract.changeRef,

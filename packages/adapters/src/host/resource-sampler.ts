@@ -1,27 +1,37 @@
 /**
- * The bounded host resource sampler (GH-593 API-04, DEC-01, DEC-04, DEC-06).
+ * The bounded host resource sampler (GH-593 API-04, DEC-01, DEC-04, DEC-06,
+ * DEC-12, DEC-14).
  *
- * Reads injected host facts at the configured interval while at least one
- * resource span is active, computes the CPU-time delta between consecutive
- * reads and carries the memory-used snapshot, and appends one bounded sample
- * record through the injected append point. It reads no ambient environment,
- * starts no timer while no span is active, and swallows every sampler, host
- * fact or append failure so accounting never changes an outcome.
+ * Reads host-wide CPU-time total and memory-used bytes at the configured
+ * interval while at least one resource span is active, computes the CPU-time
+ * delta between consecutive reads and carries the memory-used snapshot, and
+ * appends one bounded sample record through the injected append point. The
+ * default facts reader reads host-wide cumulative CPU times (`os.cpus()`) and
+ * host memory-in-use (`os.totalmem() - os.freemem()`), so spawned child CPU
+ * work moves the facts. A worker-thread transport lets the sampler tick while
+ * the main thread is blocked in synchronous child spawns. It reads no ambient
+ * environment, starts no timer while no span is active, and swallows every
+ * sampler, host fact or append failure so accounting never changes an outcome.
  */
+import { cpus, freemem, totalmem } from "node:os";
+import {
+  MessageChannel,
+  type MessagePort,
+  Worker,
+  receiveMessageOnPort,
+} from "node:worker_threads";
 import {
   type ConfigFailure,
   type ConfigNodeOrigins,
+  RESOURCE_DEFAULTS,
   RESOURCE_SAMPLE_SCHEMA_ID,
   type ResourceSampleRecord,
+  type ResourcesSettings,
+  resolveResourcesSettings,
 } from "@delivery-os/core/contracts";
 
 /** The four resolved resource settings the guard reads (DEC-01). */
-export type ResourceConfigSettings = {
-  readonly enabled: boolean;
-  readonly sampleIntervalMs: number;
-  readonly retentionDays: number;
-  readonly maxBytes: number;
-};
+export type ResourceConfigSettings = ResourcesSettings;
 
 /** The guard outcome: active/inactive settings, or a classified config refusal. */
 export type ResourceConfigResolution =
@@ -32,100 +42,23 @@ export type ResourceConfigResolution =
     }
   | { readonly ok: false; readonly error: ConfigFailure };
 
-const RESOURCE_CONFIG_DEFAULTS: ResourceConfigSettings = {
-  enabled: false,
-  sampleIntervalMs: 1000,
-  retentionDays: 7,
-  maxBytes: 16777216,
-};
-
-const RESOURCE_KEYS = ["enabled", "sampleIntervalMs", "retentionDays", "maxBytes"] as const;
-
-const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const isPositiveSafeInteger = (value: unknown): value is number =>
-  typeof value === "number" && Number.isSafeInteger(value) && value > 0;
-
-const resourceConfigFailure = (
-  code: ConfigFailure["code"],
-  origins: ConfigNodeOrigins,
-  key: string,
-): ResourceConfigResolution => {
-  const origin = origins[key];
-  return {
-    ok: false,
-    error: {
-      kind: "config",
-      code,
-      key,
-      ...(origin === undefined
-        ? {}
-        : origin.layer === "environment" || origin.layer === "cli"
-          ? { layer: origin.layer }
-          : { layer: origin.layer, file: origin.file, line: origin.line }),
-    },
-  };
-};
-
 /**
- * Resolve and guard the `resources` branch before work (GH-593 DEC-01, DEC-06).
+ * Resolve and guard the `resources` branch before work (GH-593 DEC-01, DEC-06,
+ * DEC-14).
  *
- * A disabled branch is inactive; an invalid type, non-positive safe integer or
- * unknown key refuses `config.value.invalid`/`config.key.unknown` naming
- * `resources.<field>` before a sampler, sink or span is created.
+ * The validation and defaults are the one core declaration; this adapter only
+ * derives the active flag. A disabled branch is inactive; an invalid type,
+ * non-positive safe integer or unknown key refuses
+ * `config.value.invalid`/`config.key.unknown` naming `resources.<field>` before
+ * a sampler, sink or span is created.
  */
 export const resolveResourceConfig = (
   values: Readonly<Record<string, unknown>>,
   origins: ConfigNodeOrigins = {},
 ): ResourceConfigResolution => {
-  const branch = values.resources;
-  if (branch === undefined) {
-    return { ok: true, active: false, settings: { ...RESOURCE_CONFIG_DEFAULTS } };
-  }
-  if (!isPlainRecord(branch)) {
-    return resourceConfigFailure("config.value.invalid", origins, "resources");
-  }
-  for (const key of Object.keys(branch)) {
-    if (!(RESOURCE_KEYS as readonly string[]).includes(key)) {
-      return resourceConfigFailure("config.key.unknown", origins, `resources.${key}`);
-    }
-  }
-  let enabled: boolean = RESOURCE_CONFIG_DEFAULTS.enabled;
-  if (branch.enabled !== undefined) {
-    if (typeof branch.enabled !== "boolean") {
-      return resourceConfigFailure("config.value.invalid", origins, "resources.enabled");
-    }
-    enabled = branch.enabled;
-  }
-  let sampleIntervalMs: number = RESOURCE_CONFIG_DEFAULTS.sampleIntervalMs;
-  if (branch.sampleIntervalMs !== undefined) {
-    if (!isPositiveSafeInteger(branch.sampleIntervalMs)) {
-      return resourceConfigFailure("config.value.invalid", origins, "resources.sampleIntervalMs");
-    }
-    sampleIntervalMs = branch.sampleIntervalMs;
-  }
-  let retentionDays: number = RESOURCE_CONFIG_DEFAULTS.retentionDays;
-  if (branch.retentionDays !== undefined) {
-    if (!isPositiveSafeInteger(branch.retentionDays)) {
-      return resourceConfigFailure("config.value.invalid", origins, "resources.retentionDays");
-    }
-    retentionDays = branch.retentionDays;
-  }
-  let maxBytes: number = RESOURCE_CONFIG_DEFAULTS.maxBytes;
-  if (branch.maxBytes !== undefined) {
-    if (!isPositiveSafeInteger(branch.maxBytes)) {
-      return resourceConfigFailure("config.value.invalid", origins, "resources.maxBytes");
-    }
-    maxBytes = branch.maxBytes;
-  }
-  const settings: ResourceConfigSettings = {
-    enabled,
-    sampleIntervalMs,
-    retentionDays,
-    maxBytes,
-  };
-  return { ok: true, active: enabled, settings };
+  const resolved = resolveResourcesSettings(values, origins);
+  if (!resolved.ok) return resolved;
+  return { ok: true, active: resolved.value.enabled, settings: resolved.value };
 };
 
 /** The injected host facts snapshot: cumulative CPU time and memory used. */
@@ -152,6 +85,12 @@ export type ResourceSamplerOptions = {
   readonly timer?: ResourceSamplerTimer;
   /** Whether sampling is enabled; defaults true (the guard owns opt-in). */
   readonly enabled?: boolean;
+  /**
+   * Run the interval loop in a worker thread so it keeps sampling while the
+   * main thread is blocked in a synchronous child spawn (DEC-12). The worker
+   * reads host-wide facts and epoch millisecond instants itself.
+   */
+  readonly workerThread?: boolean;
 };
 
 /** The sampler's aggregate observation counters; never used for gating. */
@@ -178,8 +117,14 @@ export const createNodeResourceSamplerTimer = (): ResourceSamplerTimer => {
   return {
     setInterval: (callback, milliseconds) => {
       const handle = setInterval(callback, milliseconds);
-      const maybeUnref = handle as { readonly unref?: () => void };
-      maybeUnref.unref?.();
+      if (
+        typeof handle === "object" &&
+        handle !== null &&
+        "unref" in handle &&
+        typeof handle.unref === "function"
+      ) {
+        handle.unref();
+      }
       const token = { handle };
       handles.set(token, handle);
       return token;
@@ -193,36 +138,294 @@ export const createNodeResourceSamplerTimer = (): ResourceSamplerTimer => {
   };
 };
 
-/** The default Node host-facts reader: cumulative CPU time and RSS memory. */
+/** Read host-wide cumulative CPU time (ms) and memory used (bytes). */
+const readHostWideFacts = (): ResourceHostFacts | undefined => {
+  const processors = cpus();
+  if (processors.length === 0) return undefined;
+  let cpuTimeTotalMs = 0;
+  for (const processor of processors) {
+    const { user, nice, sys, irq } = processor.times;
+    const total = user + nice + sys + irq;
+    if (!Number.isFinite(total) || total < 0) return undefined;
+    cpuTimeTotalMs += total;
+  }
+  const memoryUsedBytes = totalmem() - freemem();
+  if (!Number.isFinite(cpuTimeTotalMs) || !Number.isFinite(memoryUsedBytes)) return undefined;
+  if (cpuTimeTotalMs < 0 || memoryUsedBytes < 0) return undefined;
+  return { cpuTimeTotalMs, memoryUsedBytes };
+};
+
+/**
+ * The default host-facts reader: host-wide cumulative CPU time and host
+ * memory-in-use, covering spawned children (GH-593 DEC-12).
+ */
 export const createNodeResourceHostFactsReader = (): ResourceHostFactsReader => () => {
   try {
-    const usage = process.cpuUsage();
-    const cpuTimeTotalMs = (usage.user + usage.system) / 1000;
-    const memoryUsedBytes = process.memoryUsage().rss;
-    return Number.isFinite(cpuTimeTotalMs) && Number.isFinite(memoryUsedBytes)
-      ? { cpuTimeTotalMs, memoryUsedBytes }
-      : undefined;
+    return readHostWideFacts();
   } catch {
     return undefined;
   }
 };
 
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 const isFiniteNonNegative = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0;
 
+const parseSampleMessage = (value: unknown): ResourceSampleRecord | undefined => {
+  if (!isRecord(value)) return undefined;
+  if (value.schemaVersion !== RESOURCE_SAMPLE_SCHEMA_ID) return undefined;
+  const intervalStartMs = value.intervalStartMs;
+  const intervalEndMs = value.intervalEndMs;
+  const cpuTimeDeltaMs = value.cpuTimeDeltaMs;
+  const memoryUsedBytes = value.memoryUsedBytes;
+  if (
+    !isFiniteNonNegative(intervalStartMs) ||
+    !isFiniteNonNegative(intervalEndMs) ||
+    !isFiniteNonNegative(cpuTimeDeltaMs) ||
+    !isFiniteNonNegative(memoryUsedBytes) ||
+    intervalEndMs <= intervalStartMs
+  ) {
+    return undefined;
+  }
+  return {
+    schemaVersion: RESOURCE_SAMPLE_SCHEMA_ID,
+    intervalStartMs,
+    intervalEndMs,
+    cpuTimeDeltaMs,
+    memoryUsedBytes,
+  };
+};
+
+const isAppendRefusal = (outcome: unknown): boolean => isRecord(outcome) && outcome.ok === false;
+
+const WORKER_SAMPLER_SOURCE = `
+const { parentPort, workerData } = require("node:worker_threads");
+const os = require("node:os");
+const dataPort = workerData.dataPort;
+const intervalMs = workerData.intervalMs;
+let timer = null;
+let lastCpu;
+let lastNow;
+const readFacts = () => {
+  try {
+    const processors = os.cpus();
+    if (!processors || processors.length === 0) return null;
+    let total = 0;
+    for (const processor of processors) {
+      const times = processor.times;
+      total += times.user + times.nice + times.sys + times.irq;
+    }
+    const memory = os.totalmem() - os.freemem();
+    if (!Number.isFinite(total) || total < 0 || !Number.isFinite(memory) || memory < 0) return null;
+    return { cpuTimeTotalMs: total, memoryUsedBytes: memory };
+  } catch {
+    return null;
+  }
+};
+const sampleNow = () => {
+  const now = Date.now();
+  const facts = readFacts();
+  if (facts === null || !Number.isFinite(now)) return;
+  if (lastCpu === undefined || lastNow === undefined) {
+    lastCpu = facts.cpuTimeTotalMs;
+    lastNow = now;
+    return;
+  }
+  const delta = facts.cpuTimeTotalMs - lastCpu;
+  if (!Number.isFinite(delta) || delta < 0 || now <= lastNow) {
+    lastCpu = facts.cpuTimeTotalMs;
+    lastNow = now;
+    return;
+  }
+  dataPort.postMessage({
+    schemaVersion: "delivery.resource.sample.v1",
+    intervalStartMs: lastNow,
+    intervalEndMs: now,
+    cpuTimeDeltaMs: delta,
+    memoryUsedBytes: facts.memoryUsedBytes,
+  });
+  lastCpu = facts.cpuTimeTotalMs;
+  lastNow = now;
+};
+const clear = () => {
+  if (timer !== null) {
+    clearInterval(timer);
+    timer = null;
+  }
+  lastCpu = undefined;
+  lastNow = undefined;
+};
+const start = () => {
+  if (timer !== null) return;
+  lastCpu = undefined;
+  lastNow = undefined;
+  const now = Date.now();
+  const facts = readFacts();
+  if (facts !== null && Number.isFinite(now)) {
+    lastCpu = facts.cpuTimeTotalMs;
+    lastNow = now;
+  }
+  timer = setInterval(sampleNow, intervalMs);
+  if (timer && typeof timer.unref === "function") timer.unref();
+};
+parentPort.on("message", (message) => {
+  if (!message || typeof message !== "object") return;
+  if (message.type === "begin") start();
+  else if (message.type === "end" || message.type === "stop") clear();
+  else if (message.type === "sample") sampleNow();
+});
+`;
+
 /** Build the bounded host sampler over the injected facts, clock and append seam. */
 export const createResourceSampler = (options: ResourceSamplerOptions): ResourceSampler => {
-  const timer = options.timer ?? createNodeResourceSamplerTimer();
   const intervalMs =
-    Number.isFinite(options.intervalMs) && options.intervalMs > 0 ? options.intervalMs : 1000;
+    Number.isFinite(options.intervalMs) && options.intervalMs > 0
+      ? options.intervalMs
+      : RESOURCE_DEFAULTS.sampleIntervalMs;
   let enabled = options.enabled ?? true;
   let activeSpans = 0;
+  let samples = 0;
+  let failures = 0;
+
+  const appendSample = (record: ResourceSampleRecord): boolean => {
+    try {
+      const outcome = options.append(record);
+      if (isAppendRefusal(outcome)) {
+        failures += 1;
+        return false;
+      }
+      samples += 1;
+      return true;
+    } catch {
+      failures += 1;
+      return false;
+    }
+  };
+
+  if (options.workerThread === true) {
+    let worker: Worker | undefined;
+    let dataPort: MessagePort | undefined;
+    let lastSample: ResourceSampleRecord | undefined;
+    const setUnref = (handle: Worker): void => {
+      if (typeof handle.unref === "function") handle.unref();
+    };
+    const drain = (): void => {
+      const port = dataPort;
+      if (port === undefined) return;
+      for (;;) {
+        let received: ReturnType<typeof receiveMessageOnPort>;
+        try {
+          received = receiveMessageOnPort(port);
+        } catch {
+          failures += 1;
+          return;
+        }
+        if (received === undefined) return;
+        const record = parseSampleMessage(received.message);
+        if (record === undefined) {
+          failures += 1;
+          continue;
+        }
+        lastSample = record;
+        appendSample(record);
+      }
+    };
+    const ensureWorker = (): boolean => {
+      if (worker !== undefined && dataPort !== undefined) return true;
+      try {
+        const channel = new MessageChannel();
+        const created = new Worker(WORKER_SAMPLER_SOURCE, {
+          eval: true,
+          workerData: { dataPort: channel.port1, intervalMs },
+          transferList: [channel.port1],
+        });
+        setUnref(created);
+        worker = created;
+        dataPort = channel.port2;
+        return true;
+      } catch {
+        failures += 1;
+        worker = undefined;
+        dataPort = undefined;
+        return false;
+      }
+    };
+    const post = (type: "begin" | "end" | "stop" | "sample"): void => {
+      if (worker === undefined) return;
+      try {
+        worker.postMessage({ type });
+      } catch {
+        failures += 1;
+      }
+    };
+    const stopWorker = (): void => {
+      drain();
+      post("stop");
+      drain();
+    };
+    const terminateWorker = (): void => {
+      stopWorker();
+      const currentWorker = worker;
+      const currentPort = dataPort;
+      worker = undefined;
+      dataPort = undefined;
+      if (currentPort !== undefined) {
+        try {
+          currentPort.close();
+        } catch {
+          failures += 1;
+        }
+      }
+      if (currentWorker !== undefined) {
+        try {
+          void currentWorker.terminate();
+        } catch {
+          failures += 1;
+        }
+      }
+    };
+    return {
+      start: () => {
+        enabled = true;
+        if (activeSpans > 0 && ensureWorker()) post("begin");
+      },
+      stop: () => {
+        enabled = false;
+        stopWorker();
+      },
+      beginSpan: () => {
+        activeSpans += 1;
+        if (activeSpans !== 1 || !enabled) return;
+        drain();
+        if (ensureWorker()) post("begin");
+      },
+      endSpan: () => {
+        if (activeSpans <= 0) return;
+        activeSpans -= 1;
+        drain();
+        if (activeSpans > 0) return;
+        terminateWorker();
+      },
+      isRunning: () => enabled && activeSpans > 0 && worker !== undefined,
+      activeSpanCount: () => activeSpans,
+      sampleNow: () => {
+        if (!enabled || activeSpans <= 0) return undefined;
+        drain();
+        post("sample");
+        drain();
+        return lastSample;
+      },
+      stats: () => ({ samples, failures }),
+    };
+  }
+
+  const timer = options.timer ?? createNodeResourceSamplerTimer();
   let timerHandle: unknown;
   let hasTimer = false;
   let previousCpuTotalMs: number | undefined;
   let lastBoundaryMs: number | undefined;
-  let samples = 0;
-  let failures = 0;
 
   const safeNow = (): number | undefined => {
     try {
@@ -244,24 +447,6 @@ export const createResourceSampler = (options: ResourceSamplerOptions): Resource
     } catch {
       failures += 1;
       return undefined;
-    }
-  };
-
-  const appendSample = (record: ResourceSampleRecord): void => {
-    try {
-      const outcome = options.append(record);
-      if (
-        typeof outcome === "object" &&
-        outcome !== null &&
-        "ok" in outcome &&
-        (outcome as { readonly ok?: unknown }).ok === false
-      ) {
-        failures += 1;
-        return;
-      }
-      samples += 1;
-    } catch {
-      failures += 1;
     }
   };
 

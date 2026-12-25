@@ -1,3 +1,32 @@
+type ResourceConfigOrigin =
+  | {
+      readonly layer:
+        | "defaults"
+        | "system"
+        | "user-global"
+        | "repository-committed"
+        | "repository-local";
+      readonly file: string;
+      readonly line: number;
+    }
+  | { readonly layer: "environment"; readonly env: string }
+  | { readonly layer: "cli"; readonly flag: string };
+
+type ConfigNodeOrigins = Readonly<Record<string, ResourceConfigOrigin>>;
+
+type ConfigFailure = {
+  readonly kind: "config";
+  readonly code: "config.value.invalid" | "config.key.unknown";
+  readonly key: string;
+  readonly layer?: ResourceConfigOrigin["layer"];
+  readonly file?: string;
+  readonly line?: number;
+};
+
+type Result<T, E> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: E };
+
 /**
  * The `delivery.resource.span.v1` / `delivery.resource.sample.v1` vocabulary
  * (GH-593 API-02, DEC-02..DEC-05).
@@ -164,3 +193,103 @@ export type ResourceReportPresent = {
 
 /** The additive tenth metrics `resources` section (DEC-05). */
 export type ResourceReportSection = ResourceReportAbsent | ResourceReportPresent;
+
+/** The shipped `resources` defaults (GH-593 DEC-01, OQ-01, DEC-14). */
+export const RESOURCE_DEFAULTS = {
+  enabled: false,
+  sampleIntervalMs: 1000,
+  retentionDays: 7,
+  maxBytes: 16777216,
+} as const;
+
+/** The resolved, validated `resources` branch. */
+export type ResourcesSettings = {
+  readonly enabled: boolean;
+  readonly sampleIntervalMs: number;
+  readonly retentionDays: number;
+  readonly maxBytes: number;
+};
+
+const RESOURCE_BRANCH_KEYS = ["enabled", "sampleIntervalMs", "retentionDays", "maxBytes"] as const;
+
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const resourceFailure = (
+  code: ConfigFailure["code"],
+  origins: ConfigNodeOrigins,
+  key: string,
+): Result<never, ConfigFailure> => {
+  const origin = origins[key];
+  return {
+    ok: false,
+    error: {
+      kind: "config",
+      code,
+      key,
+      ...(origin === undefined
+        ? {}
+        : origin.layer === "environment" || origin.layer === "cli"
+          ? { layer: origin.layer }
+          : { layer: origin.layer, file: origin.file, line: origin.line }),
+    },
+  };
+};
+
+const isPositiveSafeInteger = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+
+/**
+ * Validate the `resources` branch fail closed and resolve its four settings.
+ *
+ * The schema resolver owns the type split first; this pure reader also validates
+ * the boolean and positive safe integer domains and refuses
+ * `config.value.invalid` naming `resources.<field>` (or `config.key.unknown`
+ * for an unknown key) before any work begins. An absent branch resolves the
+ * shipped defaults. This is the one declaration the domain, adapters and gate
+ * helpers compose (DEC-14).
+ */
+export const resolveResourcesSettings = (
+  values: Readonly<Record<string, unknown>>,
+  origins: ConfigNodeOrigins = {},
+): Result<ResourcesSettings, ConfigFailure> => {
+  const branch = values.resources;
+  if (branch === undefined) return { ok: true, value: { ...RESOURCE_DEFAULTS } };
+  if (!isPlainRecord(branch)) {
+    return resourceFailure("config.value.invalid", origins, "resources");
+  }
+  for (const key of Object.keys(branch)) {
+    if (!RESOURCE_BRANCH_KEYS.some((declared) => declared === key)) {
+      return resourceFailure("config.key.unknown", origins, `resources.${key}`);
+    }
+  }
+  let enabled: boolean = RESOURCE_DEFAULTS.enabled;
+  if (branch.enabled !== undefined) {
+    if (typeof branch.enabled !== "boolean") {
+      return resourceFailure("config.value.invalid", origins, "resources.enabled");
+    }
+    enabled = branch.enabled;
+  }
+  let sampleIntervalMs: number = RESOURCE_DEFAULTS.sampleIntervalMs;
+  if (branch.sampleIntervalMs !== undefined) {
+    if (!isPositiveSafeInteger(branch.sampleIntervalMs)) {
+      return resourceFailure("config.value.invalid", origins, "resources.sampleIntervalMs");
+    }
+    sampleIntervalMs = branch.sampleIntervalMs;
+  }
+  let retentionDays: number = RESOURCE_DEFAULTS.retentionDays;
+  if (branch.retentionDays !== undefined) {
+    if (!isPositiveSafeInteger(branch.retentionDays)) {
+      return resourceFailure("config.value.invalid", origins, "resources.retentionDays");
+    }
+    retentionDays = branch.retentionDays;
+  }
+  let maxBytes: number = RESOURCE_DEFAULTS.maxBytes;
+  if (branch.maxBytes !== undefined) {
+    if (!isPositiveSafeInteger(branch.maxBytes)) {
+      return resourceFailure("config.value.invalid", origins, "resources.maxBytes");
+    }
+    maxBytes = branch.maxBytes;
+  }
+  return { ok: true, value: { enabled, sampleIntervalMs, retentionDays, maxBytes } };
+};

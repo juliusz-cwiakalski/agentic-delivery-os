@@ -8,8 +8,6 @@
  * I/O, clock, environment, randomness or ambient state lives here.
  */
 import {
-  type ConfigFailure,
-  type ConfigNodeOrigins,
   RESOURCE_REPORT_MAX_SPANS,
   RESOURCE_SAMPLE_SCHEMA_ID,
   RESOURCE_SPAN_SCHEMA_ID,
@@ -28,107 +26,13 @@ import {
   type ResourceSpanKind,
   type ResourceSpanRecord,
   type ResourceSpanStatus,
-  type Result,
 } from "#contracts";
 
-/** The shipped `resources` defaults (DEC-01, OQ-01). */
-export const RESOURCE_DEFAULTS = {
-  enabled: false,
-  sampleIntervalMs: 1000,
-  retentionDays: 7,
-  maxBytes: 16777216,
-} as const;
-
-/** The resolved, validated `resources` branch. */
-export type ResourcesSettings = {
-  readonly enabled: boolean;
-  readonly sampleIntervalMs: number;
-  readonly retentionDays: number;
-  readonly maxBytes: number;
-};
-
-const RESOURCE_BRANCH_KEYS = ["enabled", "sampleIntervalMs", "retentionDays", "maxBytes"] as const;
-
-const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const resourceFailure = (
-  code: ConfigFailure["code"],
-  origins: ConfigNodeOrigins,
-  key: string,
-): Result<never, ConfigFailure> => {
-  const origin = origins[key];
-  return {
-    ok: false,
-    error: {
-      kind: "config",
-      code,
-      key,
-      ...(origin === undefined
-        ? {}
-        : origin.layer === "environment" || origin.layer === "cli"
-          ? { layer: origin.layer }
-          : { layer: origin.layer, file: origin.file, line: origin.line }),
-    },
-  };
-};
-
-const isPositiveSafeInteger = (value: unknown): value is number =>
-  typeof value === "number" && Number.isSafeInteger(value) && value > 0;
-
-/**
- * Validate the `resources` branch fail closed and resolve its four settings.
- *
- * The schema resolver owns the type split first; this pure reader also validates
- * the boolean and positive safe integer domains and refuses
- * `config.value.invalid` naming `resources.<field>` (or `config.key.unknown`
- * for an unknown key) before any work begins. An absent branch resolves the
- * shipped defaults.
- */
-export const resolveResourcesSettings = (
-  values: Readonly<Record<string, unknown>>,
-  origins: ConfigNodeOrigins = {},
-): Result<ResourcesSettings, ConfigFailure> => {
-  const branch = values.resources;
-  if (branch === undefined) return { ok: true, value: { ...RESOURCE_DEFAULTS } };
-  if (!isPlainRecord(branch)) {
-    return resourceFailure("config.value.invalid", origins, "resources");
-  }
-  for (const key of Object.keys(branch)) {
-    if (!(RESOURCE_BRANCH_KEYS as readonly string[]).includes(key)) {
-      return resourceFailure("config.key.unknown", origins, `resources.${key}`);
-    }
-  }
-  let enabled: boolean = RESOURCE_DEFAULTS.enabled;
-  if (branch.enabled !== undefined) {
-    if (typeof branch.enabled !== "boolean") {
-      return resourceFailure("config.value.invalid", origins, "resources.enabled");
-    }
-    enabled = branch.enabled;
-  }
-  let sampleIntervalMs: number = RESOURCE_DEFAULTS.sampleIntervalMs;
-  if (branch.sampleIntervalMs !== undefined) {
-    if (!isPositiveSafeInteger(branch.sampleIntervalMs)) {
-      return resourceFailure("config.value.invalid", origins, "resources.sampleIntervalMs");
-    }
-    sampleIntervalMs = branch.sampleIntervalMs;
-  }
-  let retentionDays: number = RESOURCE_DEFAULTS.retentionDays;
-  if (branch.retentionDays !== undefined) {
-    if (!isPositiveSafeInteger(branch.retentionDays)) {
-      return resourceFailure("config.value.invalid", origins, "resources.retentionDays");
-    }
-    retentionDays = branch.retentionDays;
-  }
-  let maxBytes: number = RESOURCE_DEFAULTS.maxBytes;
-  if (branch.maxBytes !== undefined) {
-    if (!isPositiveSafeInteger(branch.maxBytes)) {
-      return resourceFailure("config.value.invalid", origins, "resources.maxBytes");
-    }
-    maxBytes = branch.maxBytes;
-  }
-  return { ok: true, value: { enabled, sampleIntervalMs, retentionDays, maxBytes } };
-};
+export {
+  RESOURCE_DEFAULTS,
+  type ResourcesSettings,
+  resolveResourcesSettings,
+} from "#contracts";
 
 /** The input of one bounded span record builder. */
 export type ResourceSpanInput = {
@@ -193,10 +97,14 @@ export const buildResourceSampleRecord = (input: ResourceSampleInput): ResourceS
   memoryUsedBytes: input.memoryUsedBytes,
 });
 
-const intervalsOverlap = (span: ResourceSpanRecord, sample: ResourceSampleRecord): boolean => {
+const intervalsOverlap = (
+  spanStartMs: number,
+  spanEndMs: number,
+  sample: ResourceSampleRecord,
+): boolean => {
   if (sample.intervalEndMs <= sample.intervalStartMs) return false;
-  if (sample.intervalEndMs <= span.startedAtMs) return false;
-  if (span.endedAtMs !== undefined && sample.intervalStartMs >= span.endedAtMs) return false;
+  if (sample.intervalEndMs <= spanStartMs) return false;
+  if (sample.intervalStartMs >= spanEndMs) return false;
   return true;
 };
 
@@ -205,14 +113,15 @@ const coversSpan = (
   samples: readonly ResourceSampleRecord[],
 ): boolean => {
   if (span.endedAtMs === undefined) return false;
+  const spanEnd = Math.max(span.startedAtMs, span.endedAtMs);
   const sorted = [...samples].sort((left, right) => left.intervalStartMs - right.intervalStartMs);
   let coveredUntil = span.startedAtMs;
   for (const sample of sorted) {
     if (sample.intervalStartMs > coveredUntil) return false;
     if (sample.intervalEndMs > coveredUntil) coveredUntil = sample.intervalEndMs;
-    if (coveredUntil >= span.endedAtMs) return true;
+    if (coveredUntil >= spanEnd) return true;
   }
-  return coveredUntil >= span.endedAtMs;
+  return coveredUntil >= spanEnd;
 };
 
 const sumFacts = (samples: readonly ResourceSampleRecord[]): ResourceSpanFacts => ({
@@ -220,46 +129,158 @@ const sumFacts = (samples: readonly ResourceSampleRecord[]): ResourceSpanFacts =
   memoryUsedBytes: samples.reduce((total, sample) => total + sample.memoryUsedBytes, 0),
 });
 
+type JoinNode = {
+  readonly index: number;
+  readonly span: ResourceSpanRecord;
+  parent: number | undefined;
+  readonly children: number[];
+  effectiveEndMs: number;
+};
+
+const resolveJoinTree = (
+  spans: readonly ResourceSpanRecord[],
+  samples: readonly ResourceSampleRecord[],
+): readonly JoinNode[] => {
+  const idToIndex = new Map<string, number>();
+  for (let index = 0; index < spans.length; index += 1) {
+    const span = spans[index];
+    if (span !== undefined && !idToIndex.has(span.spanId)) idToIndex.set(span.spanId, index);
+  }
+  const nodes: JoinNode[] = spans.map((span, index) => ({
+    index,
+    span,
+    parent: undefined,
+    children: [],
+    effectiveEndMs:
+      span.endedAtMs === undefined ? span.startedAtMs : Math.max(span.startedAtMs, span.endedAtMs),
+  }));
+  for (const node of nodes) {
+    const parentId = node.span.parentSpanId;
+    if (parentId === undefined) continue;
+    const parentIndex = idToIndex.get(parentId);
+    if (parentIndex === undefined || parentIndex === node.index) continue;
+    const parentNode = nodes[parentIndex];
+    if (parentNode === undefined) continue;
+    // Refuse a cycle rather than inventing a hierarchy that does not terminate.
+    let cursor: number | undefined = parentIndex;
+    let cyclic = false;
+    while (cursor !== undefined) {
+      if (cursor === node.index) {
+        cyclic = true;
+        break;
+      }
+      cursor = nodes[cursor]?.parent;
+    }
+    if (cyclic) continue;
+    node.parent = parentIndex;
+    parentNode.children.push(node.index);
+  }
+  const isAncestor = (ancestorIndex: number, descendantIndex: number): boolean => {
+    let cursor = nodes[descendantIndex]?.parent;
+    while (cursor !== undefined) {
+      if (cursor === ancestorIndex) return true;
+      cursor = nodes[cursor]?.parent;
+    }
+    return false;
+  };
+  const related = (left: number, right: number): boolean =>
+    left === right || isAncestor(left, right) || isAncestor(right, left);
+  let horizonMs = 0;
+  for (const node of nodes) {
+    horizonMs = Math.max(horizonMs, node.span.startedAtMs);
+    if (node.span.endedAtMs !== undefined) {
+      horizonMs = Math.max(horizonMs, node.span.endedAtMs);
+    }
+  }
+  // The observed horizon includes every sample end so an unclosed span is
+  // bounded to what was actually observed, never to an invented end.
+  for (const sample of samples) {
+    if (Number.isFinite(sample.intervalEndMs)) {
+      horizonMs = Math.max(horizonMs, sample.intervalEndMs);
+    }
+  }
+  for (const node of nodes) {
+    if (node.span.endedAtMs !== undefined) continue;
+    let boundary = horizonMs;
+    for (const other of nodes) {
+      if (other.index === node.index || related(node.index, other.index)) continue;
+      if (other.span.startedAtMs > node.span.startedAtMs) {
+        boundary = Math.min(boundary, other.span.startedAtMs);
+      }
+    }
+    node.effectiveEndMs = Math.max(node.span.startedAtMs, boundary);
+  }
+  return nodes;
+};
+
 /**
- * Join host sample intervals to spans (DEC-04).
+ * Join host sample intervals to spans (GH-593 DEC-04, DEC-11).
  *
- * A sample overlapping exactly one span contributes its CPU-time delta and
- * memory-used bytes to that span. A sample overlapping two or more spans marks
- * every affected span `shared` and contributes no per-span value. A span with
- * no covering sample is `none`/`unknown` with absent facts; a closed span whose
- * unique samples contiguous-cover it is `complete`/`zero` when both sums are
- * zero and `complete`/`measured` otherwise; a gap or an unclosed boundary is
- * `partial`/`partial`. Values are never guessed or split.
+ * Nested parent/child spans are a hierarchy, not contention: an interval
+ * covering a span and its own descendant attributes to the deepest active
+ * descendant, and a parent's facts aggregate its descendant and self intervals
+ * with no double counting. Only intervals covering spans outside an
+ * ancestor-descendant relation (siblings, two gate runs, worker plus gate) mark
+ * every affected spanning span `shared` with no per-span value. An unclosed span
+ * is bounded to its observed boundary (never the observation horizon beyond the
+ * next unrelated span) so it never poisons later spans and keeps its
+ * partial/unclosed coverage. A span with no covering interval is `none`/`unknown`
+ * with absent facts; a closed uniquely covered span is `complete`/`zero` when
+ * both sums are zero and `complete`/`measured` otherwise; a gap or an unclosed
+ * boundary is `partial`/`partial`. Values are never guessed or split.
  */
 export const joinResourceSamples = (
   spans: readonly ResourceSpanRecord[],
   samples: readonly ResourceSampleRecord[],
 ): readonly ResourceJoinedSpan[] => {
-  const unique = spans.map((): ResourceSampleRecord[] => []);
-  const shared = spans.map(() => false);
+  const nodes = resolveJoinTree(spans, samples);
+  const isAncestor = (ancestorIndex: number, descendantIndex: number): boolean => {
+    let cursor = nodes[descendantIndex]?.parent;
+    while (cursor !== undefined) {
+      if (cursor === ancestorIndex) return true;
+      cursor = nodes[cursor]?.parent;
+    }
+    return false;
+  };
+  const subtreeSamples = nodes.map((): ResourceSampleRecord[] => []);
+  const shared = nodes.map(() => false);
   for (const sample of samples) {
     const overlapping: number[] = [];
-    for (let index = 0; index < spans.length; index += 1) {
-      const span = spans[index];
-      if (span !== undefined && intervalsOverlap(span, sample)) overlapping.push(index);
+    for (const node of nodes) {
+      if (intervalsOverlap(node.span.startedAtMs, node.effectiveEndMs, sample)) {
+        overlapping.push(node.index);
+      }
     }
-    if (overlapping.length === 1) {
-      const index = overlapping[0];
-      if (index !== undefined) unique[index]?.push(sample);
-    } else if (overlapping.length > 1) {
+    if (overlapping.length === 0) continue;
+    const leaves = overlapping.filter(
+      (candidate) =>
+        !overlapping.some((other) => other !== candidate && isAncestor(candidate, other)),
+    );
+    if (leaves.length === 1) {
+      const leaf = leaves[0];
+      if (leaf === undefined) continue;
+      let cursor: number | undefined = leaf;
+      const seen = new Set<number>();
+      while (cursor !== undefined && !seen.has(cursor)) {
+        seen.add(cursor);
+        subtreeSamples[cursor]?.push(sample);
+        cursor = nodes[cursor]?.parent;
+      }
+    } else {
       for (const index of overlapping) shared[index] = true;
     }
   }
-  return spans.map((span, index) => {
+  return nodes.map((node, index) => {
+    const span = node.span;
     if (shared[index] === true) {
       return { span, coverage: "shared", status: "shared" };
     }
-    const covering = unique[index] ?? [];
+    const covering = subtreeSamples[index] ?? [];
     if (covering.length === 0) {
       return { span, coverage: "none", status: "unknown" };
     }
     const facts = sumFacts(covering);
-    if (!coversSpan(span, covering)) {
+    if (span.endedAtMs === undefined || !coversSpan(span, covering)) {
       return { span, facts, coverage: "partial", status: "partial" };
     }
     const zero = facts.cpuTimeDeltaMs === 0 && facts.memoryUsedBytes === 0;
@@ -406,10 +427,11 @@ export const buildResourceReport = (input: ResourceReportInput): ResourceReportS
       left.startedAtMs - right.startedAtMs || left.spanId.localeCompare(right.spanId),
   );
   const cap = Math.min(maxSpans, RESOURCE_REPORT_MAX_SPANS);
-  const kept = ordered.slice(0, cap);
-  const spanCap = ordered.length - kept.length;
-  const joined = joinResourceSamples(kept, input.samples);
-  const rows = joined.map(toReportRow);
+  const spanCap = ordered.length - cap;
+  // Join over every matched span BEFORE the bounded row cap so a span hidden
+  // below the cap still marks a reported span shared (DEC-11).
+  const joined = joinResourceSamples(ordered, input.samples);
+  const rows = joined.slice(0, cap).map(toReportRow);
   const omissions = buildOmissions({
     "ref-mismatch": refMismatch,
     "outside-window": outsideWindow,

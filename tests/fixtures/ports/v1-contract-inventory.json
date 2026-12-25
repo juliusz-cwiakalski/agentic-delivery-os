@@ -4940,6 +4940,7 @@
       "RESOURCE_ABSENCE_REASONS",
       "RESOURCE_COVERAGES",
       "RESOURCE_COVERAGE_STATUSES",
+      "RESOURCE_DEFAULTS",
       "RESOURCE_DIRECTORY_NAME",
       "RESOURCE_FILE_NAME",
       "RESOURCE_RECORD_MAX_BYTES",
@@ -5070,6 +5071,7 @@
       "ResourceSpanKind",
       "ResourceSpanRecord",
       "ResourceSpanStatus",
+      "ResourcesSettings",
       "RestartBudgetDecision",
       "Result",
       "RetroActionAging",
@@ -5959,6 +5961,7 @@
       "planArtifactPath",
       "priorIdentityNoticeToken",
       "renderPriorIdentityNotice",
+      "resolveResourcesSettings",
       "resolveWorkingNameOverride",
       "retroActionClosureRecordKey",
       "retroActionRecordKey",
@@ -7374,6 +7377,7 @@
       "RESOURCE_ABSENCE_REASONS",
       "RESOURCE_COVERAGES",
       "RESOURCE_COVERAGE_STATUSES",
+      "RESOURCE_DEFAULTS",
       "RESOURCE_DIRECTORY_NAME",
       "RESOURCE_FILE_NAME",
       "RESOURCE_RECORD_MAX_BYTES",
@@ -7397,7 +7401,9 @@
       "ResourceSpanFacts",
       "ResourceSpanKind",
       "ResourceSpanRecord",
-      "ResourceSpanStatus"
+      "ResourceSpanStatus",
+      "ResourcesSettings",
+      "resolveResourcesSettings"
     ],
     "result.ts": [
       "AppErrorCode",

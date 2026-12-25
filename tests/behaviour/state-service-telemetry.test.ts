@@ -4,6 +4,7 @@
  * the same five facts land in the append-only host-local telemetry artifact.
  */
 import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -13,7 +14,8 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { parseDocument } from "yaml";
 import { createOpencodeSession } from "../../packages/adapters/src/harness/index";
 import {
   createNodeResourceAccountingStore,
@@ -21,8 +23,20 @@ import {
   guardResourceWorkerSpans,
   type ResourceSpanSink,
 } from "../../packages/adapters/src/host/index";
+import { createNodeMutationTree } from "../../packages/adapters/src/host/mutation-runner";
+import { createObligationPolicyRunner } from "../../packages/adapters/src/host/obligation-runner";
 import { startOutboxDrain } from "../../packages/core/src/app/outbox-drainer";
-import type { AsyncEffectIntent } from "../../packages/core/src/contracts/index";
+import type {
+  AsyncEffectIntent,
+  ContractDocument,
+  ContractYamlPort,
+  MutationTreePort,
+  ObligationEvidencePutRequest,
+} from "../../packages/core/src/contracts/index";
+import { decideCommandPolicy } from "../../packages/core/src/domain/command-policy";
+import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
+import { runObligationMutation } from "../../packages/core/src/domain/obligation-mutate";
+import { runObligationLeg } from "../../packages/core/src/domain/obligation-run";
 import { buildResourceSpanRecord } from "../../packages/core/src/domain/resources";
 import { buildRecord } from "../../packages/core/src/state/ledger";
 import {
@@ -438,6 +452,287 @@ describe("GH-593 TC-11 resource sink and sampler failures never change outcomes"
       );
       expect(appended.ok).toBe(false);
       if (!appended.ok) expect(appended.code).toBe("state.root.missing");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
+
+describe("GH-593 PH-07-S04 removal exclusion and obligation failure diagnostics", () => {
+  const port: ContractYamlPort = {
+    parse: (text) => {
+      const document = parseDocument(text, {
+        schema: "core",
+        uniqueKeys: true,
+        prettyErrors: false,
+      });
+      if (document.errors.length > 0) return { ok: false, reason: "parse" };
+      return { ok: true, value: document.toJS() };
+    },
+  };
+
+  const S04_CONTRACT = `schemaVersion: "change.contract.v1"
+changeRef: "GH-999"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "Fixture removal and diagnostics contract"
+kind: "feature"
+goal:
+  statement: "The fixture is a valid stored contract."
+  docs: none
+  scope: { in: ["One fixture."], interfaces: [] }
+  nonGoals: []
+criteria:
+  - { id: AC-01, type: example, statement: "The fixture criterion parses." }
+facts: []
+decisions: { taken: [], openQuestions: [] }
+proofs:
+  obligations:
+    - id: PROOF-01
+      criterion: AC-01
+      establishes: "The cited test run is attributable and the removal keeps its own tests."
+      observable: "The evidence diagnostics and the removal revert input."
+      predicate: "A failing test is named with redacted output and the proof test is not reverted."
+      method: command
+      notProven: "That mutations cover every branch."
+      test: TC-01
+      command: {cite: gate}
+      expectedOnBase: red
+      requiredForMerge: true
+  tests:
+    - {id: TC-01, path: "tests/behaviour/example.test.ts", case: "the example test runs"}
+work:
+  commands:
+    - name: gate
+      spec: { argv: ["bun", "test", "tests/behaviour/example.test.ts"], cwd: ".", origin: tool }
+  phases:
+    - id: PH-01
+      title: "Prove the fixture"
+      goal: "One phase."
+      criteria: ["AC-01"]
+      paths: ["src/impl.ts", "tests/behaviour/example.test.ts", "doc/spec/feature.md"]
+      steps:
+        - { id: PH-01-S01, action: "First step.", verify: [{cite: gate}] }
+      verify: [{cite: gate}]
+      dependsOn: []
+      handover: { required: false, nextInputs: [] }
+flags: { active: [], removed: [], risks: [] }
+`;
+
+  const documentOf = (): ContractDocument => {
+    const parsed = parseContractDocument(S04_CONTRACT, port, { milestone: { required: false } });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.failures));
+    return parsed.document;
+  };
+
+  test("obligation run evidence names the failing test with bounded redacted output", async () => {
+    mkdirSync(join(process.cwd(), "tmp/tmpdir"), { recursive: true });
+    const root = mkdtempSync(join(process.cwd(), "tmp/tmpdir/gh593-s04-evidence-"));
+    const worktreeRoot = join(root, "worktree");
+    mkdirSync(worktreeRoot, { recursive: true });
+    try {
+      const evidenceBodies: Uint8Array[] = [];
+      const policy = createObligationPolicyRunner({
+        decide: decideCommandPolicy,
+        spawn: async () => ({
+          stdout: [
+            "tests/behaviour/example.test.ts:",
+            "(fail) rejects a tampered value [12.00ms]",
+            "error: expect(received).toBe(expected)",
+            "Expected: 2",
+            "Received: 1",
+            "PROBE_SECRET_TOKEN=super-secret-value",
+            "at /home/alice/secret/project/src/impl.ts:12:3",
+            " 1 pass",
+            " 1 fail",
+            "Ran 2 tests across 1 file.",
+            `${"x".repeat(1400)}`,
+          ].join("\n"),
+          stderr: "",
+          status: 1,
+          timedOut: false,
+        }),
+        environment: { PATH: "/usr/bin:/bin", HOME: root },
+      });
+      const outcome = await runObligationLeg({
+        contract: documentOf(),
+        leg: "candidate",
+        obligationId: "PROOF-01",
+        baseRef: "main-tools",
+        allowlist: [["bun", "test"]],
+        git: {
+          headSha: () => "c".repeat(40),
+          mergeBase: () => "b".repeat(40),
+        },
+        tree: {
+          candidate: () => ({ ok: true, root: worktreeRoot, tree: "a".repeat(64) }),
+          materializeBase: () => ({ ok: true, root: worktreeRoot, tree: "a".repeat(64) }),
+          cleanup: () => undefined,
+        },
+        policy,
+        evidence: {
+          put: (request: ObligationEvidencePutRequest) => {
+            evidenceBodies.push(request.body);
+            return { ok: true, ref: "e".repeat(64) };
+          },
+        },
+        capsule: {
+          append: (request) => ({
+            ok: true,
+            appended: true,
+            sequence: 1,
+            eventKey: request.eventKey,
+          }),
+        },
+        environmentFingerprint: "f".repeat(64),
+        toolVersion: "0.0.0",
+        runId: "s04-run",
+        nowMs: () => 1_000,
+        nowIso: () => "2026-12-25T10:00:00.000Z",
+      });
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok) return;
+      expect(outcome.records[0]?.status).toBe("FAIL");
+      expect(evidenceBodies).toHaveLength(1);
+      const decoded = new TextDecoder().decode(evidenceBodies[0]);
+      expect(decoded).not.toContain("super-secret-value");
+      expect(decoded).not.toContain("/home/alice");
+      const body = JSON.parse(decoded) as Record<string, unknown>;
+      const diagnostics = body.failureDiagnostics as Record<string, unknown> | undefined;
+      expect(diagnostics).toBeDefined();
+      expect(String(diagnostics?.failingTest ?? "")).toContain("rejects a tampered value");
+      const excerpt = String(diagnostics?.outputExcerpt ?? "");
+      expect(excerpt).toContain("Expected: 2");
+      expect(excerpt).toContain("Received: 1");
+      expect(excerpt).not.toContain("super-secret-value");
+      expect(excerpt).not.toContain("/home/alice");
+      expect(excerpt.length).toBeLessThanOrEqual(1200);
+      const attempts = body.attempts as readonly Record<string, unknown>[];
+      expect(attempts[0]?.failingTest).toContain("rejects a tampered value");
+      expect(String(body.result ?? "")).not.toContain("super-secret-value");
+      expect(String(body.result ?? "")).not.toContain("/home/alice");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  test("removal excludes the proof own test paths from the revert set and the adapter keeps them", async () => {
+    mkdirSync(join(process.cwd(), "tmp/tmpdir"), { recursive: true });
+    const root = mkdtempSync(join(process.cwd(), "tmp/tmpdir/gh593-s04-removal-"));
+    try {
+      let captured:
+        | { readonly paths: readonly string[]; readonly excludePaths?: readonly string[] }
+        | undefined;
+      const tree: MutationTreePort = {
+        copy: () => undefined,
+        apply: () => undefined,
+        remove: () => undefined,
+        revertToBase: (_destinationRoot, _sourceRoot, input) => {
+          captured = input;
+        },
+      };
+      const outcome = await runObligationMutation({
+        contract: documentOf(),
+        obligationId: "PROOF-01",
+        role: "reviewer",
+        faultSet: undefined,
+        removal: true,
+        baseRef: "main-tools",
+        mergeBase: "b".repeat(40),
+        git: {
+          headSha: () => "c".repeat(40),
+          mergeBase: () => "b".repeat(40),
+        },
+        allowlist: [["bun", "test"]],
+        worktreeRoot: join(root, "source"),
+        tempRoot: join(root, "temporary"),
+        runId: "s04-removal",
+        clock: () => "2026-12-25T10:00:00.000Z",
+        nowMs: () => 1_000,
+        tree,
+        policy: {
+          run: async () => ({
+            record: {
+              outcome: "failed",
+              exitCode: 1,
+              result: "exit 1: (fail) rejects a tampered value",
+              decisionId: "decision-s04",
+            },
+            stdout: "(fail) rejects a tampered value\n 1 fail\n",
+            stderr: "",
+          }),
+        },
+      });
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok) return;
+      expect(outcome.record.status).toBe("killed");
+      expect(captured).toBeDefined();
+      expect(captured?.paths).toContain("src/impl.ts");
+      expect(captured?.paths).toContain("doc/spec/feature.md");
+      expect(captured?.excludePaths).toContain("tests/behaviour/example.test.ts");
+
+      const source = join(root, "repo");
+      const destination = join(root, "copy");
+      mkdirSync(join(source, "src"), { recursive: true });
+      mkdirSync(join(source, "tests/behaviour"), { recursive: true });
+      mkdirSync(join(source, "doc/spec"), { recursive: true });
+      const git = (cwd: string, args: readonly string[]): string => {
+        const result = spawnSync("git", [...args], {
+          cwd,
+          encoding: "utf8",
+          env: {
+            PATH: process.env.PATH ?? "/usr/bin:/bin",
+            GIT_AUTHOR_NAME: "GH-593 fixture",
+            GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+            GIT_COMMITTER_NAME: "GH-593 fixture",
+            GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+            GIT_CONFIG_GLOBAL: "/dev/null",
+            GIT_CONFIG_SYSTEM: "/dev/null",
+            GIT_TERMINAL_PROMPT: "0",
+          },
+        });
+        if (result.status !== 0) {
+          throw new Error(
+            `git ${args.join(" ")} failed: ${result.stderr || result.error?.message}`,
+          );
+        }
+        return result.stdout;
+      };
+      git(source, ["init", "-q"]);
+      writeFileSync(join(source, "src/impl.ts"), "export const value = () => 1;\n", "utf8");
+      writeFileSync(
+        join(source, "tests/behaviour/example.test.ts"),
+        "expect(1).toBe(1);\n",
+        "utf8",
+      );
+      writeFileSync(join(source, "doc/spec/feature.md"), "# base\n", "utf8");
+      git(source, ["add", "."]);
+      git(source, ["commit", "-q", "-m", "base"]);
+      const baseSha = git(source, ["rev-parse", "HEAD"]).trim();
+      writeFileSync(join(source, "src/impl.ts"), "export const value = () => 2;\n", "utf8");
+      writeFileSync(
+        join(source, "tests/behaviour/example.test.ts"),
+        "expect(2).toBe(2);\n",
+        "utf8",
+      );
+      writeFileSync(join(source, "doc/spec/feature.md"), "# candidate\n", "utf8");
+      git(source, ["add", "."]);
+      git(source, ["commit", "-q", "-m", "candidate"]);
+      const adapter = createNodeMutationTree();
+      adapter.copy(source, destination);
+      adapter.revertToBase?.(destination, source, {
+        mergeBase: baseSha,
+        paths: ["src/impl.ts", "tests/behaviour/example.test.ts", "doc/spec/feature.md"],
+        excludePaths: ["tests/behaviour/example.test.ts"],
+      });
+      expect(readFileSync(join(destination, "src/impl.ts"), "utf8")).toBe(
+        "export const value = () => 1;\n",
+      );
+      expect(readFileSync(join(destination, "doc/spec/feature.md"), "utf8")).toBe("# base\n");
+      expect(readFileSync(join(destination, "tests/behaviour/example.test.ts"), "utf8")).toBe(
+        "expect(2).toBe(2);\n",
+      );
+      expect(dirname(join(destination, "src/impl.ts"))).toContain("copy");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

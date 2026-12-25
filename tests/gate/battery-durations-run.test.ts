@@ -38,6 +38,19 @@ import {
   wallClockIgnorePatterns,
 } from "../../scripts/gate/battery-durations";
 import { createReleaseRepo } from "../checks/changeset-support";
+import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
+import {
+  RESOURCE_SAMPLE_SCHEMA_ID,
+  RESOURCE_SPAN_SCHEMA_ID,
+  type ResourceSpanRecord,
+} from "../../packages/core/src/contracts/index";
+import {
+  buildResourceSampleRecord,
+  buildResourceSpanRecord,
+  joinResourceSamples,
+} from "../../packages/core/src/domain/resources";
+import { resolveProductionStateRoot } from "../../scripts/gate/resource-spans";
+import { resourceAccountingFilePath } from "../../packages/adapters/src/host/index";
 import { childGreen } from "../fixtures/gate/scripts/child-green";
 import { childRed } from "../fixtures/gate/scripts/child-red";
 import { childWritesFixture } from "../fixtures/gate/scripts/child-writes-fixture";
@@ -2210,6 +2223,215 @@ describe("GH-593 TC-05 battery entries record bounded gate and step spans", () =
       expect(serialized).not.toContain('"argv"');
       expect(serialized).not.toContain("--changed=refs/heads/example-base");
     } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
+
+describe("GH-593 TC-05 nested gate and step resource attribution", () => {
+  test("battery gate and step spans aggregate without double counting and non-ancestor overlaps are shared", () => {
+    const gate = buildResourceSpanRecord({
+      spanId: "gate",
+      kind: "gate",
+      changeRef: "GH-593",
+      gateId: "battery",
+      startedAtMs: 0,
+      endedAtMs: 4000,
+    });
+    const first = buildResourceSpanRecord({
+      spanId: "main",
+      kind: "gate-step",
+      changeRef: "GH-593",
+      gateId: "battery",
+      stepId: "main",
+      parentSpanId: "gate",
+      startedAtMs: 0,
+      endedAtMs: 2000,
+    });
+    const second = buildResourceSpanRecord({
+      spanId: "final",
+      kind: "gate-step",
+      changeRef: "GH-593",
+      gateId: "battery",
+      stepId: "final",
+      parentSpanId: "gate",
+      startedAtMs: 2000,
+      endedAtMs: 3000,
+    });
+    const samples = [
+      buildResourceSampleRecord({
+        intervalStartMs: 0,
+        intervalEndMs: 2000,
+        cpuTimeDeltaMs: 10,
+        memoryUsedBytes: 100,
+      }),
+      buildResourceSampleRecord({
+        intervalStartMs: 2000,
+        intervalEndMs: 3000,
+        cpuTimeDeltaMs: 5,
+        memoryUsedBytes: 50,
+      }),
+      buildResourceSampleRecord({
+        intervalStartMs: 3000,
+        intervalEndMs: 4000,
+        cpuTimeDeltaMs: 1,
+        memoryUsedBytes: 10,
+      }),
+    ];
+    const joined = joinResourceSamples([gate, first, second], samples);
+    expect(joined.find((entry) => entry.span.spanId === "gate")).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 16, memoryUsedBytes: 160 },
+    });
+    expect(joined.find((entry) => entry.span.spanId === "main")).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 10, memoryUsedBytes: 100 },
+    });
+    expect(joined.find((entry) => entry.span.spanId === "final")).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 5, memoryUsedBytes: 50 },
+    });
+    const twoGates = [
+      buildResourceSpanRecord({
+        spanId: "battery-a",
+        kind: "gate",
+        changeRef: "GH-593",
+        gateId: "battery",
+        startedAtMs: 0,
+        endedAtMs: 2000,
+      }),
+      buildResourceSpanRecord({
+        spanId: "battery-b",
+        kind: "gate",
+        changeRef: "GH-593",
+        gateId: "battery",
+        startedAtMs: 1000,
+        endedAtMs: 3000,
+      }),
+    ];
+    for (const entry of joinResourceSamples(twoGates, [
+      buildResourceSampleRecord({
+        intervalStartMs: 1200,
+        intervalEndMs: 1800,
+        cpuTimeDeltaMs: 4,
+        memoryUsedBytes: 40,
+      }),
+    ])) {
+      expect(entry.coverage).toBe("shared");
+      expect(entry.status).toBe("shared");
+      expect(entry.facts).toBeUndefined();
+    }
+  }, 30_000);
+});
+
+describe("GH-593 TC-05 production battery entry records real spans with epoch instants", () => {
+  test("enabled production battery run persists real spans and samples; disabled creates nothing", async () => {
+    if (process.env.GH467_MUTATION_BATTERY === "1") return;
+    const root = scratchRoot();
+    const stateHostRoot = mkdtempSync(join(ROOT, "tmp/tmpdir/gh593-battery-prod-state-"));
+    try {
+      mkdirSync(join(root, ".jaiship"), { recursive: true });
+      writeFileSync(
+        join(root, ".jaiship", "config.yaml"),
+        "resources:\n  enabled: true\n  sampleIntervalMs: 10\n",
+        "utf8",
+      );
+      const brand = resolveBrandIdentity({ workingName: "jaiship" });
+      if (!brand.ok) throw new Error("the repository identity did not resolve");
+      const stateKey = `${brand.value.environmentPrefix}STATE_DIR`;
+      const previous = process.env[stateKey];
+      process.env[stateKey] = stateHostRoot;
+      try {
+        const projectRoot = resolveProductionStateRoot(root);
+        expect(projectRoot).toBeDefined();
+        if (projectRoot === undefined) return;
+        const outcome = await runBattery({
+          root,
+          pathExists: () => true,
+          childRunner: async (input) => {
+            await new Promise((resolve) => setTimeout(resolve, 30));
+            writeFileSync(resolve(input.root, input.timingPath), fixtureText(THREE), "utf8");
+            return { code: 0 };
+          },
+          loadMap: loadMapOf(DECLARED_MAP),
+          write: () => undefined,
+          writeDiagnostic: () => undefined,
+          changeRef: "GH-593",
+          headSha: "b".repeat(40),
+          tier: "fast",
+        });
+        expect(outcome.exitCode).toBe(0);
+        const sink = resourceAccountingFilePath(projectRoot, "GH-593");
+        const lines = readFileSync(sink, "utf8")
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line) as Record<string, unknown>);
+        const spans = lines.filter(
+          (line) => line.schemaVersion === RESOURCE_SPAN_SCHEMA_ID,
+        ) as unknown as ResourceSpanRecord[];
+        const samples = lines.filter((line) => line.schemaVersion === RESOURCE_SAMPLE_SCHEMA_ID);
+        expect(spans).toHaveLength(4);
+        const gate = spans.find((span) => span.kind === "gate");
+        expect(gate).toMatchObject({
+          gateId: "battery",
+          changeRef: "GH-593",
+          headSha: "b".repeat(40),
+          tier: "fast",
+          status: "closed",
+        });
+        expect(gate?.startedAtMs ?? 0).toBeGreaterThan(1_000_000_000_000);
+        expect(gate?.endedAtMs ?? 0).toBeGreaterThan(gate?.startedAtMs ?? 0);
+        expect(
+          spans.filter((span) => span.kind === "gate-step").map((span) => span.stepId),
+        ).toEqual(["main", "isolated", "final"]);
+        expect(samples.length).toBeGreaterThan(0);
+        for (const sample of samples) {
+          expect(sample.intervalStartMs as number).toBeGreaterThan(1_000_000_000_000);
+          expect(sample.intervalEndMs as number).toBeGreaterThan(sample.intervalStartMs as number);
+        }
+        const offRoot = scratchRoot();
+        const offStateRoot = mkdtempSync(join(ROOT, "tmp/tmpdir/gh593-battery-prod-off-"));
+        const priorState = process.env[stateKey];
+        process.env[stateKey] = offStateRoot;
+        try {
+          mkdirSync(join(offRoot, ".jaiship"), { recursive: true });
+          writeFileSync(
+            join(offRoot, ".jaiship", "config.yaml"),
+            "resources:\n  enabled: false\n",
+            "utf8",
+          );
+          const off = await runBattery({
+            root: offRoot,
+            pathExists: () => true,
+            childRunner: (input) => {
+              writeFileSync(resolve(input.root, input.timingPath), fixtureText(THREE), "utf8");
+              return { code: 0 };
+            },
+            loadMap: loadMapOf(DECLARED_MAP),
+            write: () => undefined,
+            writeDiagnostic: () => undefined,
+            changeRef: "GH-593",
+            tier: "fast",
+          });
+          expect(off.exitCode).toBe(0);
+          const files = readdirSync(offStateRoot, { recursive: true, withFileTypes: true }).filter(
+            (entry) => entry.name.includes("resource-accounting"),
+          );
+          expect(files).toEqual([]);
+        } finally {
+          process.env[stateKey] = priorState ?? stateHostRoot;
+          rmSync(offStateRoot, { recursive: true, force: true });
+          rmSync(offRoot, { recursive: true, force: true });
+        }
+      } finally {
+        if (previous === undefined) delete process.env[stateKey];
+        else process.env[stateKey] = previous;
+      }
+    } finally {
+      rmSync(stateHostRoot, { recursive: true, force: true });
       rmSync(root, { recursive: true, force: true });
     }
   }, 30_000);

@@ -3415,6 +3415,7 @@ export {
   RESOURCE_ABSENCE_REASONS,
   RESOURCE_COVERAGE_STATUSES,
   RESOURCE_COVERAGES,
+  RESOURCE_DEFAULTS,
   RESOURCE_DIRECTORY_NAME,
   RESOURCE_FILE_NAME,
   RESOURCE_RECORD_MAX_BYTES,
@@ -3439,6 +3440,8 @@ export {
   type ResourceSpanKind,
   type ResourceSpanRecord,
   type ResourceSpanStatus,
+  type ResourcesSettings,
+  resolveResourcesSettings,
 } from "./resources.js";
 // The command-surface envelope lives beside the generic `Result<T, E>` and does
 // not replace it (DEC-1). See `./result` for the full contract documentation.

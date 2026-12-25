@@ -5553,6 +5553,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "RESOURCE_ABSENCE_REASONS",
     "RESOURCE_COVERAGES",
     "RESOURCE_COVERAGE_STATUSES",
+    "RESOURCE_DEFAULTS",
     "RESOURCE_DIRECTORY_NAME",
     "RESOURCE_FILE_NAME",
     "RESOURCE_RECORD_MAX_BYTES",
@@ -5562,6 +5563,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "RESOURCE_SPAN_KINDS",
     "RESOURCE_SPAN_SCHEMA_ID",
     "RESOURCE_SPAN_STATUSES",
+    "resolveResourcesSettings",
   ],
   "core/src/domain/resources.ts": [
     "RESOURCE_DEFAULTS",

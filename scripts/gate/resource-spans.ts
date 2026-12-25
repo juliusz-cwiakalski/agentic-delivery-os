@@ -8,17 +8,35 @@
  * transcript), starts a sampler only for an active span, and swallows every
  * clock, sampler and sink failure so accounting never changes an outcome.
  */
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
+import { resolveCloneScope, stateScopeRoots } from "../../packages/core/src/app/state-scope";
 import {
-  buildResourceSampleRecord,
   buildResourceSpanRecord,
   resolveResourcesSettings,
   type ResourcesSettings,
 } from "../../packages/core/src/domain/index";
-import type {
-  ConfigFailure,
-  ResourceSampleRecord,
-  ResourceSpanRecord,
+import {
+  type ConfigFailure,
+  RESOURCE_SPAN_SCHEMA_ID,
+  type ResourceSampleRecord,
+  type ResourceSpanRecord,
+  resolveWorkingNameOverride,
 } from "../../packages/core/src/contracts/index";
+import { readCheckoutIdentity, nodeRepositoryIo } from "../../packages/adapters/src/repo/index";
+import {
+  ensureProjectIdentityMarkerText,
+  readProjectIdentityMarker,
+} from "../../packages/adapters/src/file/project-identity";
+import {
+  createNodeResourceAccountingStore,
+  createNodeResourceHostFactsReader,
+  createResourceSampler,
+  type ResourceAccountingStore,
+  type ResourceSampler,
+} from "../../packages/adapters/src/host/index";
 
 /** The injected record sink; it accepts bounded spans or bounded samples. */
 export type GateResourceSink = (record: ResourceSpanRecord | ResourceSampleRecord) => unknown;
@@ -81,8 +99,14 @@ export type GateResourceSetup =
       readonly active: boolean;
       readonly settings: ResourcesSettings;
       readonly recorder: GateSpanRecorder | undefined;
+      readonly changeRef?: string;
+      readonly headSha?: string;
+      readonly production?: boolean;
     }
   | { readonly ok: false; readonly error: ConfigFailure };
+
+/** The production epoch-millisecond clock (`Date.now()`) shared by gate entries. */
+export const epochNowMs = (): number => Date.now();
 
 const isPlainRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -96,104 +120,166 @@ const safeNow = (clock: () => number): number | undefined => {
   }
 };
 
-const createDefaultGateSampler = (input: {
-  readonly intervalMs: number;
-  readonly clock: () => number;
+const gitText = (arguments_: readonly string[], cwd: string): string | undefined => {
+  try {
+    const result = spawnSync("git", [...arguments_], {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    if (result.status !== 0) return undefined;
+    const text = (result.stdout ?? "").trim();
+    return text.length === 0 ? undefined : text;
+  } catch {
+    return undefined;
+  }
+};
+
+/** Derive the change ref from the branch when the caller supplied none. */
+export const resolveGateChangeRef = (cwd: string, explicit?: string): string => {
+  if (explicit !== undefined && explicit.length > 0 && explicit !== "unknown-change") {
+    return explicit;
+  }
+  const branch = gitText(["rev-parse", "--abbrev-ref", "HEAD"], cwd);
+  if (branch !== undefined) {
+    const match = /(?:^|\/)([A-Z][A-Z0-9]*-[0-9]+)(?:\/|$)/u.exec(branch);
+    if (match?.[1] !== undefined) return match[1];
+  }
+  return explicit !== undefined && explicit.length > 0 ? explicit : "unknown-change";
+};
+
+/** Derive the fixed HEAD sha for production spans when the caller supplied none. */
+export const resolveGateHeadSha = (cwd: string, explicit?: string): string | undefined => {
+  if (explicit !== undefined && explicit.length > 0) return explicit;
+  const sha = gitText(["rev-parse", "HEAD"], cwd);
+  return sha !== undefined && /^[0-9a-f]{40}$/u.test(sha) ? sha : undefined;
+};
+
+const discoverWorkingName = (cwd: string): string | undefined => {
+  try {
+    const directories = readdirSync(cwd, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(join(cwd, entry.name, "config.yaml")))
+      .map((entry) => entry.name)
+      .sort();
+    const configDirectory =
+      directories.find((name) => name.startsWith(".")) ?? directories[0];
+    if (configDirectory === undefined) return undefined;
+    const stripped = configDirectory.startsWith(".")
+      ? configDirectory.slice(1)
+      : configDirectory;
+    return stripped.length > 0 ? stripped : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Resolve the host-local project state root for a gate script through the one
+ * clone-scope policy and the repository's own configuration directory name.
+ */
+export const resolveProductionStateRoot = (cwd: string): string | undefined => {
+  try {
+    const environment = process.env;
+    const workingName = discoverWorkingName(cwd);
+    if (workingName === undefined) return undefined;
+    const base = resolveBrandIdentity({ workingName });
+    if (!base.ok) return undefined;
+    const resolution = resolveWorkingNameOverride({
+      environment,
+      environmentPrefix: base.value.environmentPrefix,
+    });
+    const branded = resolveBrandIdentity(
+      resolution.override === undefined
+        ? { workingName }
+        : { workingName, override: resolution.override },
+    );
+    if (!branded.ok) return undefined;
+    const brand = branded.value;
+    const homeDirectory = environment.HOME ?? environment.USERPROFILE ?? "";
+    const checkout = readCheckoutIdentity({ cwd, io: nodeRepositoryIo() });
+    const scope = resolveCloneScope({
+      environment,
+      environmentPrefix: brand.environmentPrefix,
+      stateDirectoryName: brand.stateDirectoryName,
+      homeDirectory,
+      probeDefaultRoot: (path) => {
+        try {
+          return existsSync(path) && statSync(path).isDirectory();
+        } catch {
+          return false;
+        }
+      },
+      checkout,
+      ports: {
+        readMarker: (commonDir) => readProjectIdentityMarker(commonDir),
+        writeMarker: (commonDir, text) => ensureProjectIdentityMarkerText(commonDir, text),
+        newProjectIdentifier: () => globalThis.crypto.randomUUID().replace(/-/gu, ""),
+      },
+    });
+    if (!scope.ok) return undefined;
+    return stateScopeRoots(scope.value).projectRoot;
+  } catch {
+    return undefined;
+  }
+};
+
+type ProductionGateResource = {
   readonly sink: GateResourceSink;
-}): GateResourceSampler => {
-  let activeSpans = 0;
-  let timer: ReturnType<typeof setInterval> | undefined;
-  let previousCpuMs: number | undefined;
-  let previousClockMs: number | undefined;
+  readonly sampler: ResourceSampler;
+  readonly changeRef: string;
+  readonly headSha?: string;
+};
 
-  const readCpuMs = (): number | undefined => {
-    try {
-      const usage = process.cpuUsage();
-      const total = (usage.user + usage.system) / 1000;
-      return Number.isFinite(total) ? total : undefined;
-    } catch {
-      return undefined;
-    }
-  };
-
-  const readMemoryBytes = (): number | undefined => {
-    try {
-      const used = process.memoryUsage().rss;
-      return Number.isFinite(used) ? used : undefined;
-    } catch {
-      return undefined;
-    }
-  };
-
-  const sample = (): void => {
-    try {
-      const now = safeNow(input.clock);
-      const cpu = readCpuMs();
-      const memory = readMemoryBytes();
-      if (now === undefined || cpu === undefined || memory === undefined) return;
-      if (previousCpuMs === undefined || previousClockMs === undefined) {
-        previousCpuMs = cpu;
-        previousClockMs = now;
-        return;
-      }
-      const delta = cpu - previousCpuMs;
-      if (!Number.isFinite(delta) || delta < 0 || now <= previousClockMs) {
-        previousCpuMs = cpu;
-        previousClockMs = now;
-        return;
-      }
-      input.sink(
-        buildResourceSampleRecord({
-          intervalStartMs: previousClockMs,
-          intervalEndMs: now,
-          cpuTimeDeltaMs: delta,
-          memoryUsedBytes: memory,
-        }),
-      );
-      previousCpuMs = cpu;
-      previousClockMs = now;
-    } catch {
-      // Sampling is optional observation and never changes an outcome.
-    }
-  };
-
-  const clear = (): void => {
-    if (timer !== undefined) {
+const createProductionGateResource = (input: {
+  readonly cwd: string;
+  readonly settings: ResourcesSettings;
+  readonly clock: () => number;
+  readonly changeRef?: string;
+}): ProductionGateResource | undefined => {
+  try {
+    const stateRoot = resolveProductionStateRoot(input.cwd);
+    if (stateRoot === undefined) return undefined;
+    mkdirSync(stateRoot, { recursive: true, mode: 0o700 });
+    const changeRef = resolveGateChangeRef(input.cwd, input.changeRef);
+    const headSha = resolveGateHeadSha(input.cwd);
+    const stores = new Map<string, ResourceAccountingStore>();
+    const storeFor = (ref: string): ResourceAccountingStore => {
+      const existing = stores.get(ref);
+      if (existing !== undefined) return existing;
+      const store = createNodeResourceAccountingStore(stateRoot, ref, {
+        retentionDays: input.settings.retentionDays,
+        maxBytes: input.settings.maxBytes,
+        nowMs: input.clock,
+      });
+      stores.set(ref, store);
+      return store;
+    };
+    const sink: GateResourceSink = (record) => {
       try {
-        clearInterval(timer);
+        const ref =
+          record.schemaVersion === RESOURCE_SPAN_SCHEMA_ID ? record.changeRef : changeRef;
+        return storeFor(ref).append(record);
       } catch {
-        // Clearing an already-cleared timer is non-gating.
+        return undefined;
       }
-      timer = undefined;
-    }
-    previousCpuMs = undefined;
-    previousClockMs = undefined;
-  };
-
-  const start = (): void => {
-    if (timer !== undefined) return;
-    try {
-      previousCpuMs = readCpuMs();
-      previousClockMs = safeNow(input.clock);
-      timer = setInterval(sample, input.intervalMs);
-      const maybeUnref = timer as { readonly unref?: () => void };
-      maybeUnref.unref?.();
-    } catch {
-      timer = undefined;
-    }
-  };
-
-  return {
-    beginSpan: () => {
-      activeSpans += 1;
-      if (activeSpans === 1) start();
-    },
-    endSpan: () => {
-      if (activeSpans <= 0) return;
-      activeSpans -= 1;
-      if (activeSpans === 0) clear();
-    },
-  };
+    };
+    const sampler = createResourceSampler({
+      intervalMs: input.settings.sampleIntervalMs,
+      nowMs: input.clock,
+      readHostFacts: createNodeResourceHostFactsReader(),
+      append: (record) => sink(record),
+      enabled: true,
+      workerThread: true,
+    });
+    return {
+      sink,
+      sampler,
+      changeRef,
+      ...(headSha === undefined ? {} : { headSha }),
+    };
+  } catch {
+    return undefined;
+  }
 };
 
 /**
@@ -305,6 +391,10 @@ export const configureGateSpanRecorder = (input: {
   readonly sampler?: GateResourceSampler;
   readonly clock: () => number;
   readonly newSpanId?: GateSpanIdFactory;
+  readonly cwd?: string;
+  readonly changeRef?: string;
+  /** When false, an enabled branch with no injected sink records nothing. */
+  readonly productionWiring?: boolean;
 }): GateResourceSetup => {
   const resolved = resolveGateResourceConfig(input.values);
   if (!resolved.ok) return resolved;
@@ -316,20 +406,41 @@ export const configureGateSpanRecorder = (input: {
       recorder: undefined,
     };
   }
-  const sampler =
-    input.sampler ??
-    (input.sink === undefined
-      ? undefined
-      : createDefaultGateSampler({
-          intervalMs: resolved.settings.sampleIntervalMs,
-          clock: input.clock,
-          sink: input.sink,
-        }));
+  const cwd = input.cwd ?? process.cwd();
+  let sink = input.sink;
+  let sampler: GateResourceSampler | undefined = input.sampler;
+  let changeRef = input.changeRef;
+  let headSha: string | undefined;
+  let productionWired = false;
+  if (sink === undefined && input.productionWiring !== false) {
+    const production = createProductionGateResource({
+      cwd,
+      settings: resolved.settings,
+      clock: input.clock,
+      ...(input.changeRef === undefined ? {} : { changeRef: input.changeRef }),
+    });
+    if (production !== undefined) {
+      sink = production.sink;
+      sampler = sampler ?? production.sampler;
+      changeRef = production.changeRef;
+      headSha = production.headSha;
+      productionWired = true;
+    }
+  }
+  if (sink !== undefined && sampler === undefined) {
+    sampler = createResourceSampler({
+      intervalMs: resolved.settings.sampleIntervalMs,
+      nowMs: input.clock,
+      readHostFacts: createNodeResourceHostFactsReader(),
+      append: (record) => sink(record),
+      enabled: true,
+    });
+  }
   const recorder =
-    input.sink === undefined
+    sink === undefined
       ? undefined
       : createGateSpanRecorder({
-          sink: input.sink,
+          sink,
           clock: input.clock,
           ...(sampler === undefined ? {} : { sampler }),
           ...(input.newSpanId === undefined ? {} : { newSpanId: input.newSpanId }),
@@ -339,5 +450,8 @@ export const configureGateSpanRecorder = (input: {
     active: true,
     settings: resolved.settings,
     recorder,
+    ...(changeRef === undefined ? {} : { changeRef }),
+    ...(headSha === undefined ? {} : { headSha }),
+    production: productionWired,
   };
 };

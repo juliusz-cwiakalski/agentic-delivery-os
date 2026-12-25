@@ -4,6 +4,7 @@
  * derived projection is materialized. Measured, never assumed.
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { spawn } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -267,5 +268,81 @@ describe("GH-593 TC-09 host-local resource accounting sink", () => {
       "span-002",
       "span-003",
     ]);
+  }, 30_000);
+
+  test("rejected writes are counted, casts stay out of parsing, and concurrent appends serialize without loss", async () => {
+    const root = tempRoot("contention");
+    const store = createNodeResourceAccountingStore(root, "GH-593", { nowMs: () => 1_000_000 });
+    const invalid = store.append({ schemaVersion: "delivery.resource.span.v1", spanId: 7 });
+    expect(invalid.ok).toBe(false);
+    expect(store.stats().rejectedWrites).toBe(1);
+    expect(store.stats().lostWrites).toBe(0);
+    const missingStore = createNodeResourceAccountingStore(join(root, "missing"), "GH-593");
+    expect(missingStore.append(span("span-missing", 1000, { endedAtMs: 1001 })).ok).toBe(false);
+    expect(missingStore.stats().rejectedWrites).toBe(1);
+    expect(missingStore.stats().lostWrites).toBe(0);
+
+    const modulePath = join(
+      process.cwd(),
+      "packages/adapters/src/host/resource-accounting-store.ts",
+    );
+    const script = `
+      import { createNodeResourceAccountingStore } from ${JSON.stringify(modulePath)};
+      const store = createNodeResourceAccountingStore(${JSON.stringify(root)}, "GH-593");
+      const worker = process.env.GH593_CONTENTION_WORKER ?? "0";
+      const base = Date.now() - 1000;
+      for (let index = 0; index < 15; index += 1) {
+        const result = store.append({
+          schemaVersion: "delivery.resource.span.v1",
+          spanId: "span-" + worker + "-" + index,
+          kind: "worker",
+          changeRef: "GH-593",
+          startedAtMs: base + index,
+          endedAtMs: base + 1 + index,
+          status: "closed",
+        });
+        if (!result.ok) {
+          console.error(result.code + ": " + result.detail);
+          process.exit(2);
+        }
+      }
+    `;
+    const runChild = (worker: string) =>
+      new Promise<{ readonly code: number | null; readonly stderr: string }>((resolve) => {
+        const child = spawn(process.execPath, ["-e", script], {
+          cwd: process.cwd(),
+          env: { ...process.env, GH593_CONTENTION_WORKER: worker },
+          stdio: ["ignore", "ignore", "pipe"],
+        });
+        let stderr = "";
+        child.stderr.setEncoding("utf8");
+        child.stderr.on("data", (chunk: string) => {
+          stderr += chunk;
+        });
+        child.on("error", () => resolve({ code: null, stderr: "spawn failed" }));
+        child.on("exit", (code) => resolve({ code, stderr }));
+      });
+    const results = await Promise.all([runChild("a"), runChild("b")]);
+    for (const result of results) {
+      expect(result.code, result.stderr).toBe(0);
+    }
+    const read = store.read();
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    const ids = read.records
+      .map((record) => ("spanId" in record ? record.spanId : ""))
+      .filter((id) => id.startsWith("span-"));
+    expect(ids).toHaveLength(30);
+    expect(new Set(ids).size).toBe(30);
+    expect(read.damagedLines).toBe(0);
+    expect(store.stats().rejectedWrites).toBe(1);
+    expect(store.stats().lostWrites).toBe(0);
+    const storeSource = readFileSync(
+      join(process.cwd(), "packages/adapters/src/host/resource-accounting-store.ts"),
+      "utf8",
+    );
+    expect(storeSource).not.toMatch(/\bas\s+string\b/u);
+    expect(storeSource).not.toContain("as ResourceSpanKind");
+    expect(storeSource).not.toContain("as ResourceSpanStatus");
   }, 30_000);
 });
