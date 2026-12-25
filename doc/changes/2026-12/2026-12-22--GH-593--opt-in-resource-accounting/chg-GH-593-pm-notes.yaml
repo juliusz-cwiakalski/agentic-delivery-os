@@ -142,3 +142,9 @@ notes:
   - text: "Retro (TC-17 fast-tier failure after adding a test file): adding tests/behaviour/resource-accounting-host-facts.test.ts changed the GH-604 store-test-classification scan-count pins, and only the real fast-tier test-structure step surfaced it; PROOF-05/14 failed after the gate-fix landing. Prevention: after adding or removing any tests/**/*.test.ts file, run tests/structure/store-test-classification.test.ts and the fast tier before final evidence."
     type: retro
     date: "2026-12-25"
+  - text: "Quality gates PASS at head 6c0e81039: candidate obligations fresh PASS 21/21 (events seq 430-450, evidence refs PROOF-01 9cbb11b5..PROOF-21 0d84f4b3, 440s, 0 failed/skipped); `jaiship verify gates GH-593 --quality-gates` exit 0 verdict PASS 8/8 gates (tests, lint, format, typecheck, boundaries, prompt-conformance, help-guide-coverage, exports-parity), outcome gate.outcome seq 451 eventKey e220fa365e6d6d3c486837dc499f79d581b48102a00733bedadbbf3af32c58c4 headSha 6c0e81039, boundMs 3600000 origin adaptive, elapsedMs 1121242 (18m44s), tests selected 17875, executed 17875, passed 17875, failed 0, skipped 0; no waiver; log tmp/tmpdir/gates/quality-gates-4.log. Next: workflow next -> dod."
+    type: info
+    date: "2026-12-25"
+  - text: "Range lint final (base main-tools ref refs/remotes/origin/main-tools, head 6c0e81039): verdict PASS, commits in range 206, offending commits 0, distinct rules hit 0, mode none, commitlint binary node_modules/.bin/commitlint origin repository-local, merge-base 1cac7fca1; log tmp/tmpdir/gates/lint-commit-range-final2.log. (Earlier range lint at b0768761c PASS 203 commits 0 offenders mode none.)"
+    type: info
+    date: "2026-12-25"
