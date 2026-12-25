@@ -4,7 +4,10 @@
  * Immutable fixture inputs are materialised once per key under a shared temp
  * root, sealed read-only, and copied into a fresh `mkdtemp` private scratch
  * directory for every mutation. Scratch cleanup removes only the directory it
- * owns. A tree digest proves a shared input's bytes stayed unchanged.
+ * owns. A tree digest proves a shared input's bytes stayed unchanged. A
+ * consuming test suite calls `disposeImmutableInputs()` from its `afterAll`
+ * hook so the shared root is removed deterministically under `bun test`; the
+ * process exit hook remains a fallback for non-test runtimes.
  */
 import { createHash } from "node:crypto";
 import {
@@ -204,8 +207,9 @@ export const copyImmutableToScratch = (input: ImmutableInput, scratch: PrivateSc
 export const disposeImmutableInputs = (): void => {
   immutableInputs.clear();
   if (sharedInputRoot !== undefined) {
-    makeTreeWritable(sharedInputRoot);
-    rmSync(sharedInputRoot, { recursive: true, force: true });
+    const root = sharedInputRoot;
     sharedInputRoot = undefined;
+    makeTreeWritable(root);
+    rmSync(root, { recursive: true, force: true });
   }
 };

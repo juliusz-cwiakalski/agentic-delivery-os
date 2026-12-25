@@ -6,12 +6,13 @@
  * clean baseline (shared once per identical immutable workspace input), then
  * inject into their private scratch; controls cruise once and must stay clean.
  */
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AMBIENT_SCOPE, scan } from "../../scripts/checks/ambient-globals";
+import { disposeImmutableInputs } from "../fixtures/harness/private-scratch";
 import { AMBIENT_CASES, RULE_CASES } from "./fixtures/cases";
 import { cleanup, cruise, cruiseCleanBaseline, materializeWorkspace, writeProbe } from "./harness";
 
@@ -24,6 +25,10 @@ type ForbiddenRule = {
   to?: { path?: string | RegExp; pathNot?: string | string[] };
 };
 const config = require("../../.dependency-cruiser.cjs") as { forbidden: ForbiddenRule[] };
+
+afterAll(() => {
+  disposeImmutableInputs();
+});
 
 describe("dependency-cruiser negative fixtures", () => {
   for (const fixture of RULE_CASES) {
