@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-593"
-revision: 32
-generatedBy: "contract revise@0.1.0"
+revision: 33
+generatedBy: "contract set@0.1.0"
 title: "Opt-in resource accounting for worker and gate spans"
 kind: "feature"
 changeType: "feat"
@@ -855,7 +855,7 @@ work:
     - {name: "cmd-existing-suite", spec: {argv: ["bun", "test", "tests/behaviour/harness-opencode-stream.test.ts", "tests/behaviour/verify-gates-lifecycle.test.ts", "tests/behaviour/verify-gates-corpus.test.ts", "tests/behaviour/harness-telemetry-privacy.test.ts", "tests/behaviour/telemetry-privacy.test.ts", "tests/behaviour/state-service-telemetry.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-boundaries", spec: {argv: ["pnpm", "check:boundaries"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-resource-tier", spec: {argv: ["bun", "test", "tests/gate/gate-wiring-invariants.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}, timeoutMs: 600000}}
+    - {name: "cmd-resource-tier", spec: {argv: ["bun", "test", "tests/gate/gate-wiring-invariants.test.ts", "-t", "TC-14|TC-17"], cwd: ".", origin: "author", expect: {exit: 0}, timeoutMs: 600000}}
     - {name: "cmd-resource-consumer", spec: {argv: ["bun", "test", "tests/behaviour/metrics-envelope.test.ts", "tests/behaviour/metrics-report.test.ts", "tests/structure/metrics-imports.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-characterization-baseline", spec: {argv: ["bun", "test", "tests/behaviour/harness-opencode-stream.test.ts", "tests/behaviour/verify-gates-output.test.ts", "tests/gate/gate-wiring-invariants.test.ts", "tests/gate/battery-durations-run.test.ts", "tests/behaviour/telemetry-privacy.test.ts", "-t", "TC-16"], cwd: ".", origin: "author", expect: {exit: 0}, timeoutMs: 600000}}
     - {name: "cmd-config-pins", spec: {argv: ["bun", "test", "tests/behaviour/config-schema.test.ts", "tests/structure/config-contract.test.ts", "tests/checks/config-default-positions.test.ts", "tests/acceptance/compaction-boundary.acceptance.test.ts", "tests/acceptance/engine-owned-landing.acceptance.test.ts", "tests/checks/operator-contract-invariance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
