@@ -1,0 +1,105 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-665
+branch: feat/GH-665/required-ci-fan-in
+status: FAIL
+summary: "Branch decision (b) delivered the committed coverage matrix, branch-aware pins/tests, reconciled docs, changeset and verified public-run evidence (Actions run IDs, SHAs, 21.88/21.33 runner-minutes and 6.5/6.1 minute critical paths verified; all contract-listed filtered commands pass). The merge candidate nevertheless fails its own full test suite: the retired-surface mutation battery fault 3 breaks because the new coverage validation binds package.json's 21-step chain without updating that battery's expected red set, so six required runnable obligations (PROOF-01/02/04/08/10/11) record FAIL on candidate f2fc666c3 and pnpm test inside TS tests / TS aggregate check fails. AC-01 is also not exhaustive (live duplicated setup operations such as pnpm install --frozen-lockfile in 21 job steps and git fetch in 7 steps are unmapped and undetectable by the validator), and PH-03/PH-04 lack pm-notes completion entries. Round verdict fail; return to delivery via PM."
+severity_breakdown:
+  critical: 0
+  high: 3
+  medium: 3
+  low: 2
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: false
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: coverage
+    location: "tests/checks/ci-checks.test.ts:2918"
+    message: "RFIND-07: The merge candidate fails `bun test tests/checks/ci-checks.test.ts` (76 pass / 1 fail; retired-surface mutation battery fault 3 reports unexpected red scripts/checks/ci-topology.ts, tests/checks/id-prefix-register-binding.test.ts, tests/checks/milestone-workflow.test.ts and tests/checks/namespace-gate-binding.test.ts) because the new coverageViolations() in validate() (scripts/checks/ci-topology.ts:1630) binds package.json's 21-step chain while fault 3's expectedRed was not updated, and the contract's filtered cmd-ci-checks regex excludes the mutation battery. Fresh candidate-leg obligation runs record FAIL for PROOF-01/02/04/08/10/11, and pnpm test inside TS tests / TS aggregate check fails at HEAD f2fc666c3."
+    suggestion: "Update the retired-surface mutation battery's fault-3 expectedRed (and any other fault whose red set the new package.json-chain validation widens) to include the new checks, verify the full unfiltered ci-checks.test.ts file and pnpm test pass at the candidate head, and record fresh passing candidate-leg obligation runs for every required proof."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: high
+    confidence: high
+    category: coverage
+    location: "scripts/checks/ci-topology.ts:359"
+    message: "RFIND-08: AC-01 coverage is not exhaustive: CI_OPERATION_COVERAGE omits live duplicated operations of baseline ci.yml (pnpm install --frozen-lockfile in 21 job steps, 20 outside the ts-fresh-clone owner; git fetch in 7 steps across 5 jobs) with no owner or declared duplicate occurrences, and coverageViolations() only scans for commands already in the matrix rather than enumerating workflow steps, so an unmapped live operation is never detected (the planted unmapped-operation fixture only removes a hand-listed REQUIRED_OPERATIONS entry). PROOF-01's claim that every live occurrence is either the owner or a declared duplicate is false for the live workflow."
+    suggestion: "Extend CI_OPERATION_COVERAGE/REQUIRED_OPERATIONS to map (with declared duplicate occurrences) the duplicated setup operations such as pnpm install --frozen-lockfile and git fetch, or explicitly exclude and document setup steps, and make coverageViolations() enumerate every workflow run step to flag any operation absent from the matrix; add a planted fixture for an unmapped live operation."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: high
+    confidence: high
+    category: process
+    location: doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/chg-GH-665-pm-notes.yaml
+    message: "RFIND-09: Plan-audit EVIDENCE_MISSING: steps PH-03-S01..S04 and PH-04-S01..S03 record step.done and delivery complete (events 64..84), but chg-GH-665-pm-notes.yaml carries per-phase notes only through PH-02; there is no notes entry naming PH-03 or PH-04 with its phase commit and test result, so the required per-phase completion evidence for the branch decision/revert and doc-reconciliation phases is absent at DoD."
+    suggestion: "Add pm-notes notes entries naming PH-03 and PH-04 with their phase commits and test results before DoD, as the phase-completion rule requires."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: medium
+    confidence: high
+    category: code
+    location: "scripts/checks/ci-topology.ts:1270"
+    message: "RFIND-10: validate(root) calls coverageViolations() which reads package.json and .github/workflows/ci.yml from process.cwd() (scripts/checks/ci-topology.ts:1270) instead of the root argument, so validateTopology(directory) over temp trees validates the live checkout's coverage rather than the directory's (the mutation battery works only because it spawns with cwd set to the copy)."
+    suggestion: "Pass root into coverageViolations (read package.json and ci.yml from that root) so the seam validates the requested tree, and keep the injected options for fixtures."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    severity: medium
+    confidence: high
+    category: code
+    location: "scripts/checks/ci-topology.ts:1536"
+    message: "RFIND-11: removedLineViolations defaults allowBranchAReplacements to true (scripts/checks/ci-topology.ts:1536), so the bare additions-only seam admits deleting the four BRANCH_A_REPLACEMENTS lines even in branch (b) where duplicates are retained and without a branch-a decision; coverageViolations catches such a removal in the live posture, but the default contradicts the branch-scoped exception."
+    suggestion: "Default allowBranchAReplacements to false and enable it only when the branch-a posture is declared, keeping the scoped replacement exception tied to the evidence branch decision."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    severity: medium
+    confidence: high
+    category: process
+    location: "packages/cli/src/production.ts:14958"
+    message: "RFIND-12: Base-leg obligation execution is broken in this environment and misreported: `jaiship obligation run GH-665 --leg base --id PROOF-03` records status ERROR (red kind unresolved-import: Cannot find module '@delivery-os/core/contracts' from the merge-base tree copy, which lacks workspace install/dist), while `jaiship brief change GH-665` reports baseLeg=unattempted with 'the merge-base could not be resolved' (packages/cli/src/production.ts:14958) even though merge-base 67c5e71c5 resolves."
+    suggestion: "File a ticket for the base-leg runner/brief reason (base tree copy lacks workspace install dist and brief misstates an unresolved merge base); base legs stay ERROR/unattempted until fixed."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    severity: low
+    confidence: high
+    category: contract
+    location: "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/chg-GH-665-contract.yaml:371"
+    message: "RFIND-13: The contract notes entry commands-and-evidence (line 371) still states that run IDs, SHAs, comparison and timings 'are manual proofs (requiredForMerge false)' while workflow/pin/negative-fixture tests are the required proofs, contradicting revision 11's requiredForMerge runnable PROOF-10/TC-09 and PROOF-11/TC-10. Non-material: stale advisory text does not alter any proof predicate, work step, test or gate evaluation."
+    suggestion: "Update the notes text to state that PROOF-10/TC-09 and PROOF-11/TC-10 are required runnable evidence-record tests, with PROOF-05/07 as manual reviewer read-through."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    severity: low
+    confidence: high
+    category: fact
+    location: "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/ci-fan-in-evidence.md:180"
+    message: "RFIND-14: ci-fan-in-evidence.md labels the shadow 27-job run 51647807170 at a5a6f3dd8 (26 baseline jobs plus the shadow ts-fan-in job) as 'Baseline' for the paired timing comparison against post-change 26-job run 51656419585; the figures are accurate (21.88 and 21.33 runner-minutes verified via the Actions API) and disclose 27 vs 26 jobs, but the pre-change entry is the shadow revision, not the baseline workflow, so the delta includes the shadow job."
+    suggestion: "Relabel the timing baseline as the shadow 27-job revision (or report it against the 26-job baseline) so the separate runner-minutes and elapsed-critical-path metrics compare like with like."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-24T20:27:59Z"
+next_step: RETURN_TO_DELIVERY

@@ -1,0 +1,10 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-665"
+revision: 2
+generatedBy: "blockers sync@0.1.0"
+receipt:
+  key: "idem-f5493b1bd73b6a409441847a86ae36cc"
+  outcome: "applied"
+blockers: []
+questions: []
+decisions: []

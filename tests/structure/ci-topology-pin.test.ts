@@ -26,6 +26,16 @@ type WorkflowPin = {
 };
 
 const pin = JSON.parse(readFileSync(join(ROOT, PIN), "utf8")) as WorkflowPin;
+const GH665_EVIDENCE_PATH =
+  "doc/changes/2026-12/2026-12-24--GH-665--required-ci-fan-in/ci-fan-in-evidence.md";
+const gh665BranchDecision = (): "a" | "b" => {
+  const match = /branch decision:\s*\(([ab])\)/i.exec(
+    readFileSync(join(ROOT, GH665_EVIDENCE_PATH), "utf8"),
+  );
+  const token = match?.[1]?.toLowerCase();
+  if (token !== "a" && token !== "b") throw new Error("GH-665 branch decision is missing");
+  return token;
+};
 
 const workflowNames = (): string[] =>
   readdirSync(join(ROOT, WORKFLOW_DIR))
@@ -111,7 +121,7 @@ describe("TC-GATE-002 the workflow topology pin", () => {
       "cancel-in-progress":
         "${{ !(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/main-tools') }}",
     });
-    expect(Object.keys(document.jobs ?? {})).toHaveLength(26);
+    expect(Object.keys(document.jobs ?? {})).toHaveLength(gh665BranchDecision() === "a" ? 27 : 26);
   });
 
   test("the two delivered workflow suites' check-name inventories equal the pins", () => {
