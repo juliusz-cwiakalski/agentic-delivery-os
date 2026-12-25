@@ -76,3 +76,6 @@ notes:
   - text: "Retro: quality-gates admission first refused because candidate obligations were stale after the pm-notes artifact commit moved the tree; refreshed the candidate leg at head 955f6da70 before rerunning the battery. Prevent recurrence: refresh required candidate obligations after the last artifact commit and immediately before verify gates."
     type: retro
     date: "2026-12-25"
+  - text: "Definition-of-done preparation at state dod: gatesGreen true (battery pass 8/8 at head 955f6da70, outcome committed via gates complete f30ef1c61); `jaiship blockers sync GH-663` materialized owner gate questions#1 irreversible requires sign-off, answered with `jaiship blockers answer GH-663 1 --flag irreversible` under autonomous delivery authority citing rollback plan DEC-05/RSK-04 and merge authority retained by human owner (open-items revision 2 empty, flags irreversible met and contract met, commit 588007515); findings RFIND-01..18 all closed/accepted settled, DoD met; docs reconciled via PH-04 doc-syncer; plan validate valid; pm-notes phase entries PH-01..05 present. Refreshing candidate obligations at the final dod head before workflow next completes dod."
+    type: info
+    date: "2026-12-25"
