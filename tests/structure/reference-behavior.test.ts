@@ -1306,3 +1306,44 @@ describe("GH-336 TC-10 reconciled seven spec pages, three overview pages and TDR
     );
   });
 });
+
+/**
+ * GH-593 — the reference behavior page pins the opt-in resource-accounting
+ * contract it references beside the 162-key ordinary catalog and the additive
+ * tenth metrics `resources` key: production tier and battery entries resolve
+ * `resources` before work, the host-facts reader is host-wide and
+ * process-tree inclusive, nested parent/child gate/step spans aggregate gate
+ * facts without double counting, and non-ancestor overlaps are shared.
+ */
+const GH593_REFERENCE_PAGE = "doc/spec/features/feature-adapter-reference-behavior.md";
+const GH593_REFERENCE_PINS = [
+  "162 configuration keys",
+  "additive `resources` branch after `compaction`",
+  "tenth `resources` metrics key",
+  "production tier runner and battery entries resolve it before work",
+  "host-wide, process-tree inclusive",
+  "nested parent/child gate/step spans aggregate gate facts without double counting",
+] as const;
+
+export const gh593ReferenceViolations = (text: string): string[] =>
+  GH593_REFERENCE_PINS.filter((phrase) => !text.includes(phrase)).map(
+    (phrase) => `${GH593_REFERENCE_PAGE}: missing "${phrase}"`,
+  );
+
+describe("GH-593 reference behavior resource-accounting pins", () => {
+  test("the reference behavior page carries every pinned resource-accounting phrase", () => {
+    expect(gh593ReferenceViolations(read(GH593_REFERENCE_PAGE))).toEqual([]);
+  });
+
+  test("each removed reference pin fails by name", () => {
+    const original = read(GH593_REFERENCE_PAGE);
+    const failures: string[] = [];
+    for (const phrase of GH593_REFERENCE_PINS) {
+      const found = gh593ReferenceViolations(original.split(phrase).join("")).join("\n");
+      if (!found.includes(`${GH593_REFERENCE_PAGE}: missing "${phrase}"`)) {
+        failures.push(`${GH593_REFERENCE_PAGE}: removed pin was not detected: ${phrase}`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+});

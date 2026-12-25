@@ -9622,7 +9622,7 @@ const GH615_FRONT_MATTER_PAGES = [
   },
   {
     page: "doc/spec/features/feature-quality-gates-and-pr.md",
-    lastUpdated: "2026-12-24",
+    lastUpdated: "2026-12-25",
     relatedDecisions: true,
   },
   { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-24", relatedDecisions: false },
@@ -13539,12 +13539,12 @@ const GH639_FRONT_MATTER: readonly {
 }[] = [
   {
     page: "doc/spec/features/feature-verify-gates.md",
-    lastUpdated: "2026-12-24",
+    lastUpdated: "2026-12-25",
     relatedDecisions: false,
   },
   {
     page: "doc/spec/features/feature-quality-gates-and-pr.md",
-    lastUpdated: "2026-12-24",
+    lastUpdated: "2026-12-25",
     relatedDecisions: true,
   },
   { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-24", relatedDecisions: false },
@@ -13690,10 +13690,10 @@ describe("GH-639 TC-06 the six pages state the parallel battery default, serial 
     const failures: string[] = [];
     const staleDate = (target: string): string | undefined =>
       target === page
-        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
+        ? original.replace("last_updated: 2026-12-25", "last_updated: 2026-12-23")
         : pageText(target);
     if (
-      !gh639FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-24")
+      !gh639FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-25")
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -13862,8 +13862,8 @@ export const gh656FrontMatterViolations = (
       failures.push(`${row.page}: front matter is missing or does not parse`);
       continue;
     }
-    if (String(parsed.last_updated) !== "2026-12-24") {
-      failures.push(`${row.page}: last_updated is not 2026-12-24`);
+    if (String(parsed.last_updated) !== "2026-12-25") {
+      failures.push(`${row.page}: last_updated is not 2026-12-25`);
     }
     const links = (parsed.links ?? {}) as Record<string, unknown>;
     const relatedChanges = Array.isArray(links.related_changes)
@@ -13968,10 +13968,10 @@ describe("GH-656 TC-09 both quality-gates specs state the bounded failure diagno
     const failures: string[] = [];
     const staleDate = (target: string): string | undefined =>
       target === page
-        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
+        ? original.replace("last_updated: 2026-12-25", "last_updated: 2026-12-23")
         : pageText(target);
     if (
-      !gh656FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-24")
+      !gh656FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-25")
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -14143,8 +14143,8 @@ export const gh657FrontMatterViolations = (
       failures.push(`${row.page}: front matter is missing or does not parse`);
       continue;
     }
-    if (String(parsed.last_updated) !== "2026-12-24") {
-      failures.push(`${row.page}: last_updated is not 2026-12-24`);
+    if (String(parsed.last_updated) !== "2026-12-25") {
+      failures.push(`${row.page}: last_updated is not 2026-12-25`);
     }
     const links = (parsed.links ?? {}) as Record<string, unknown>;
     const relatedChanges = Array.isArray(links.related_changes)
@@ -14303,10 +14303,10 @@ describe("GH-657 TC-11 both quality-gates specs state the admission precheck and
     const failures: string[] = [];
     const staleDate = (target: string): string | undefined =>
       target === page
-        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
+        ? original.replace("last_updated: 2026-12-25", "last_updated: 2026-12-23")
         : pageText(target);
     if (
-      !gh657FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-24")
+      !gh657FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-25")
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -15625,7 +15625,7 @@ const GH586_ROWS: readonly Gh586Row[] = [
   },
   {
     page: "doc/spec/features/feature-state-layer.md",
-    lastUpdated: "2026-12-22",
+    lastUpdated: "2026-12-25",
     required: [
       "**Closeout lane-file destination:**",
       "`<state root>/closeout-lane-files/<workItemRef>/`",
@@ -16312,9 +16312,9 @@ const GH661_FRONT_MATTER: readonly {
 }[] = [
   {
     page: "doc/spec/features/feature-quality-gates-and-pr.md",
-    lastUpdated: "2026-12-24",
+    lastUpdated: "2026-12-25",
   },
-  { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-24" },
+  { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-25" },
   { page: "doc/spec/features/feature-peak-pausing.md", lastUpdated: "2026-12-24" },
   { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-24" },
   {
@@ -16541,10 +16541,10 @@ describe("GH-661 TC-08 the reconciled docs, pins and changeset state the deliver
     const original = pageText(page) ?? "";
     const staleDate = (target: string): string | undefined =>
       target === page
-        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
+        ? original.replace("last_updated: 2026-12-25", "last_updated: 2026-12-23")
         : pageText(target);
     if (
-      !gh661FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-24")
+      !gh661FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-25")
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -17330,9 +17330,9 @@ const GH665_FRONT_MATTER: readonly {
     page: "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
     lastUpdated: "2026-12-24",
   },
-  { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-24" },
+  { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-25" },
   { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-24" },
-  { page: "doc/spec/features/feature-quality-gates-and-pr.md", lastUpdated: "2026-12-24" },
+  { page: "doc/spec/features/feature-quality-gates-and-pr.md", lastUpdated: "2026-12-25" },
   { page: "doc/spec/features/feature-peak-pausing.md", lastUpdated: "2026-12-24" },
   { page: "doc/guides/change-lifecycle.md" },
 ];
@@ -17637,10 +17637,10 @@ describe("GH-665 TC-06 docs, pins, timing fields and changeset state the deliver
     );
     const staleDate = (target: string): string | undefined =>
       target === page
-        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
+        ? original.replace("last_updated: 2026-12-25", "last_updated: 2026-12-23")
         : pageText(target);
     expect(gh665FrontMatterViolations(staleDate).join("\n")).toContain(
-      "last_updated is not 2026-12-24",
+      "last_updated is not 2026-12-25",
     );
   });
 
@@ -17746,6 +17746,7 @@ type Gh669Row = {
   readonly required: readonly string[];
   readonly distribution: string;
   readonly metadata: boolean;
+  readonly lastUpdated?: string;
 };
 
 const GH669_REQUIRED_COMMON = [
@@ -17809,6 +17810,7 @@ const GH669_ROWS: readonly Gh669Row[] = [
     ],
     distribution: "internal",
     metadata: true,
+    lastUpdated: "2026-12-25",
   },
   {
     page: GH669_VERIFY_GATES_SPEC,
@@ -17819,6 +17821,7 @@ const GH669_ROWS: readonly Gh669Row[] = [
     ],
     distribution: "internal",
     metadata: true,
+    lastUpdated: "2026-12-25",
   },
   {
     page: GH669_DELIVERY_LIFECYCLE_SPEC,
@@ -17894,8 +17897,9 @@ export const gh669FrontMatterViolations = (
       failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
     }
     if (!row.metadata) continue;
-    if (String(parsed.last_updated) !== "2026-12-24") {
-      failures.push(`${row.page}: last_updated is not 2026-12-24`);
+    const expectedLastUpdated = row.lastUpdated ?? "2026-12-24";
+    if (String(parsed.last_updated) !== expectedLastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${expectedLastUpdated}`);
     }
     const links = (parsed.links ?? {}) as Record<string, unknown>;
     const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
@@ -17999,14 +18003,18 @@ describe("GH-669 the seven goal docs, GH-595 pin wording and five-package minor 
         failures.push(`${row.page}: an altered ados_distribution was not detected`);
       }
       if (!row.metadata) continue;
+      const expectedLastUpdated = row.lastUpdated ?? "2026-12-24";
       const staleDate = (page: string): string | undefined =>
         page === row.page
-          ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
+          ? original.replace(
+              `last_updated: ${expectedLastUpdated}`,
+              "last_updated: 2026-12-23",
+            )
           : pageText(page);
       if (
         !gh669FrontMatterViolations(staleDate)
           .join("\n")
-          .includes(`${row.page}: last_updated is not 2026-12-24`)
+          .includes(`${row.page}: last_updated is not ${expectedLastUpdated}`)
       ) {
         failures.push(`${row.page}: a stale last_updated was not detected`);
       }
@@ -18109,6 +18117,14 @@ const GH593_ROWS: readonly Gh593Row[] = [
       "outside the state ledger",
       "no raw argv, pid, environment, prompt, transcript, diff or credential",
       "non-gating",
+      "host-wide and process-tree inclusive",
+      "deepest active descendant",
+      "without double counting",
+      "pre-cap overlap detection",
+      "rejected writes counted",
+      "lost writes tracked",
+      "epoch `Date.now()` clock",
+      "worker-thread sampler",
     ],
   },
   {
@@ -18135,6 +18151,17 @@ const GH593_ROWS: readonly Gh593Row[] = [
       "gate-step",
       "tenth",
       "never guessed or split",
+      "host-wide and process-tree inclusive",
+      "deepest active descendant",
+      "aggregate its descendant and self intervals with no double counting",
+      "siblings, two gate runs, or worker plus gate",
+      "before the 50-row report cap",
+      "bounded to the observed horizon",
+      "worker thread",
+      "epoch `Date.now()` clock",
+      "rejected writes are counted",
+      "lost writes stay tracked",
+      "cast-free",
     ],
   },
   {
@@ -18149,6 +18176,13 @@ const GH593_ROWS: readonly Gh593Row[] = [
       "PROOF-14",
       "byte-identical",
       "tenth `resources` key",
+      "resolve the `resources` branch before work",
+      "epoch `Date.now()` clock",
+      "worker thread",
+      "host-wide, process-tree-inclusive CPU-time total and memory-used bytes",
+      "deepest active descendant",
+      "filled sink near `maxBytes`",
+      "production sampler with robust repeated measurement",
     ],
   },
   {
@@ -18164,6 +18198,18 @@ const GH593_ROWS: readonly Gh593Row[] = [
       "byte-identical",
       "non-gating",
       "config-override mode",
+      "resolve the `resources` branch before any step or child work",
+      "epoch `Date.now()` clock",
+      "worker thread",
+      "host-wide, process-tree-inclusive CPU-time total and memory-used bytes",
+      "deepest active descendant",
+      "non-ancestor-descendant overlaps",
+      "before the 50-row report cap",
+      "observed horizon",
+      "filled sink near `maxBytes`",
+      "robust repeated measurement",
+      "failing test",
+      "proof's own cited test file(s)",
     ],
   },
   {
@@ -18179,6 +18225,10 @@ const GH593_ROWS: readonly Gh593Row[] = [
       "byte-identical",
       "attemptId",
       "harnessKind",
+      "host-wide, process-tree-inclusive CPU-time total and memory-used bytes",
+      "one shared sampler",
+      "epoch `Date.now()` clock",
+      "rejected writes counted",
     ],
   },
   {
@@ -18191,6 +18241,9 @@ const GH593_ROWS: readonly Gh593Row[] = [
       "delivery.resource.sample.v1",
       "resource-accounting/<changeRef>/resource-accounting.jsonl",
       "never a liveness signal",
+      "host-wide, process-tree-inclusive CPU-time total and memory-used bytes",
+      "resolve the `resources` branch before work",
+      "aggregate descendant and self facts without double counting",
     ],
   },
   {
@@ -18201,6 +18254,10 @@ const GH593_ROWS: readonly Gh593Row[] = [
       "resource-accounting/<changeRef>/resource-accounting.jsonl",
       "never classification input",
       "no CPU field",
+      "host-wide, process-tree-inclusive CPU-time total and memory-used bytes",
+      "resolve the `resources` branch before work",
+      "deepest active descendant",
+      "without double counting",
     ],
   },
   {
@@ -18224,6 +18281,14 @@ const GH593_ROWS: readonly Gh593Row[] = [
       "`unknown`",
       "Resources: absent",
       "host-local resource-accounting sink",
+      "host-wide, process-tree-inclusive reader",
+      "deepest active descendant",
+      "without double counting",
+      "before the 50-row report cap",
+      "observed horizon",
+      "rejected writes counted",
+      "lost writes tracked",
+      "serializes appends per sink",
     ],
   },
   {
@@ -18243,6 +18308,14 @@ const GH593_ROWS: readonly Gh593Row[] = [
       "162 configuration keys",
       "162 `catalogPaths`",
       "`resources` after `compaction`",
+      "single core declaration",
+      "one shared sampler",
+      "epoch `Date.now()` clock",
+      "worker-thread sampler",
+      "host-wide and process-tree inclusive",
+      "nested parent/child gate/step spans aggregate gate facts without double counting",
+      "rejected writes counted",
+      "lost writes tracked",
     ],
   },
   {
@@ -18251,6 +18324,9 @@ const GH593_ROWS: readonly Gh593Row[] = [
       "162 configuration keys",
       "additive `resources` branch after `compaction`",
       "tenth `resources` metrics key",
+      "production tier runner and battery entries resolve it before work",
+      "host-wide, process-tree inclusive",
+      "nested parent/child gate/step spans aggregate gate facts without double counting",
     ],
   },
 ];
@@ -18287,6 +18363,12 @@ export const gh593Violations = (
     if (parsed === undefined) {
       failures.push(`${row.page}: front matter is missing or does not parse`);
       continue;
+    }
+    if (String(parsed.ados_distribution ?? "") !== "internal") {
+      failures.push(`${row.page}: ados_distribution is not preserved as internal`);
+    }
+    if (String(parsed.last_updated ?? "") !== "2026-12-25") {
+      failures.push(`${row.page}: last_updated is not 2026-12-25`);
     }
     const links = (parsed.links ?? {}) as Record<string, unknown>;
     const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
@@ -18360,6 +18442,36 @@ describe("GH-593 TC-12 the ten reconciled pages state the opt-in resource-accoun
           .includes("links.related_changes does not include GH-593")
       ) {
         failures.push(`${row.page}: missing GH-593 trace was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every page preserves ados_distribution internal and last_updated 2026-12-25", () => {
+    const failures: string[] = [];
+    for (const row of GH593_ROWS) {
+      const original = pageText(row.page) ?? "";
+      const wrongDistribution = (page: string): string | undefined =>
+        page === row.page
+          ? original.replace("ados_distribution: internal", "ados_distribution: redistributable")
+          : pageText(page);
+      if (
+        !gh593Violations(GH593_ROWS, wrongDistribution)
+          .join("\n")
+          .includes(`${row.page}: ados_distribution is not preserved as internal`)
+      ) {
+        failures.push(`${row.page}: an altered ados_distribution was not detected`);
+      }
+      const staleDate = (page: string): string | undefined =>
+        page === row.page
+          ? original.replace("last_updated: 2026-12-25", "last_updated: 2026-12-24")
+          : pageText(page);
+      if (
+        !gh593Violations(GH593_ROWS, staleDate)
+          .join("\n")
+          .includes(`${row.page}: last_updated is not 2026-12-25`)
+      ) {
+        failures.push(`${row.page}: a stale last_updated was not detected`);
       }
     }
     expect(failures).toEqual([]);
