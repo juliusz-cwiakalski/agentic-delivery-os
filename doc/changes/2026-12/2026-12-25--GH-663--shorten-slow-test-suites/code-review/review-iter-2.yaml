@@ -1,0 +1,55 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-663
+branch: perf/GH-663/shorten-slow-test-suites
+status: FAIL
+summary: "Round 2 FAIL with one new material finding; both round-1 material findings are verified fixed but stay raised for the fixers' resolve claims. RFIND-06: reproduced green in two post-squash worlds built from the reviewed tree 0af540484 (a clone holding only fixed base 1cac7fca plus one squash commit with pre-squash objects pruned: 52 pass / 0 fail with the real reader; the same clone with control bf9e4bea9 and candidate 60cfcba9d tag-reachable but not ancestors of HEAD, round 1's 9 pass / 2 fail world: 52 / 0). In the reviewed worktree the real control..delivered-candidate diff equals the recorded manifest, measured 229f2ae12 and delivered 60cfcba9d carry identical tests/** bytes, and the planted stub, missing-row, equal, substituted, non-ancestor, non-tests-path, new-.test.ts, changed-declaration, environment, worker, inventory, snapshot-SHA and hard-90 s controls still fail the validator. RFIND-07: boundaries 154 pass / 0 fail twice (61.07 s and 61.94 s) and 206 / 0 in one invocation with gate-wiring; a sealed shared root (shared-Wz9jXF, 544 files, 605 directories, 49 symlinks) is present mid-run and gone after, no sealed directory remains and no private scratch is left behind. New RFIND-16 (contract, material): the remediation's added-.test.ts control scans `git diff --no-renames --name-status 1cac7fca` against the working tree, which is every later landing on main-tools rather than this change; reproduced in the post-squash clone, where one later commit adding tests/later/later.test.ts turns TC-07 to 7 pass / 2 fail, and 18 of the last 60 landed tickets added a test file, so ts-test and ts-aggregate go red on main-tools within a few landings (origin/main-tools is still 1cac7fca today, so the landing commit itself is green). RFIND-17 (fact, useful): two manifest paths changed after the paired measurement, so the final tree's optimization bytes differ from the benchmarked bytes. RFIND-18 (process, useful): the PH-03 remediation rode a5f952444, recorded as the PH-02-S01 landing. Evidence recorded on 0af540484: nine candidate PASSes (52/41/28/273/7, tool-observed bodies available); base legs are ERROR unresolved-import for PROOF-01..07 and PROOF-09 (not red; the accepted pre-existing runner gap RFIND-10, so expected-on-base red stays unproven by recorded evidence) and PROOF-11 FAIL assertion-failure on base. The full ts-test and ts-aggregate battery was not re-run by the reviewer after the remediation; typecheck exit 0, Biome infos only, diff --check clean, changeset-precheck-wiring 13 / 0 and ci-checks 77 / 0. Plan: all 11 declared steps have step.done events, the PH-02 note is restored, and the read-only git diff 9e1d6fdb5..HEAD stays inside the declared PH-02 and PH-03 paths (plan diff refused input.value.rejected, so scope was audited through git); jaiship verify change still reads verify.ledger.incomplete because the pm-notes phases are null. Mutation was not requested: --removal reverts the validator file itself, so no leg can reach a GH-663 assertion. No source, doc, contract or change file was edited and no workflow command was run; the reviewer recorded no resolve, which is the fixer's claim."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 1
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: contract
+    location: "tests/gate/gate-wiring-invariants.test.ts:2666"
+    message: "RFIND-16 (material, contract, route=contract-author): PROOF-04 clause 2 (\"rejects any added .test.ts in the change fixed-base..tree diff\") is implemented as `git diff --no-renames --name-status 1cac7fca` against the working tree with a failure on any added `*.test.ts` (validateGh663BenchmarkReport lines 2662-2679), and that range is every commit landed on main-tools after the fixed base, not this change. Reproduced in a clone holding only the fixed base and one squash commit with the reviewed tree: 52 pass / 0 fail at the landing commit; after one later commit adding tests/later/later.test.ts, `bun test tests/gate/gate-wiring-invariants.test.ts -t TC-07` = 7 pass / 2 fail (\"fixed-base..tree diff adds new test file tests/later/later.test.ts\"). 18 of the last 60 landed tickets added a test file, so DEC-03's \"a fresh clone stays green before and after squash landing\" holds only until the next such landing turns ts-test and ts-aggregate red on main-tools, and this change's own sync or PR CI stalls if one lands first. Outside accepted RFIND-13, whose pins cover GH-663's own slices."
+    suggestion: "Bound the added-.test.ts proof to this change's own range in PROOF-04 clause 2 and DEC-03 (for example derive it from the recorded manifest and its directories, or evaluate it only while the recorded control and candidate objects resolve), then adjust the validator and its fixed-base..tree control and keep both post-squash worlds green. Escalation unchanged: flag contract, role pm, add-ons the pre-code reader (due delivery) and a consumer check (due gates), command contract classify GH-663 --confirm contract --role pm."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: medium
+    confidence: high
+    category: fact
+    location: "doc/changes/2026-12/2026-12-25--GH-663--shorten-slow-test-suites/benchmark.md:6"
+    message: "RFIND-17 (useful, fact, route=contract-author): benchmark.md lines 6, 9 and 73 name 60cfcba9d the delivered candidate whose tests/** bytes are identical to the measured candidate 229f2ae12; that holds, but the RFIND-07 remediation in a5f952444 changed two manifest paths after measurement (tests/boundaries/boundaries.test.ts, afterAll disposal, 7 lines; tests/fixtures/harness/private-scratch.ts, pointer cleared before chmod and remove, 10 lines), so the final tree's optimization bytes differ from the benchmarked bytes and the paired rows were not re-run on the final tree. The validator never compares delivered candidate against current tree, so it cannot see this drift."
+    suggestion: "Add one provenance sentence to benchmark.md naming the post-measurement disposal delta; a re-measured pair is not required."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: low
+    confidence: high
+    category: process
+    location: "doc/changes/2026-12/2026-12-25--GH-663--shorten-slow-test-suites/chg-GH-663-pm-notes.yaml:52"
+    message: "RFIND-18 (useful, process, route=pm): all three remediation edits landed in a5f952444, recorded as the PH-02-S01 landing, while the commits the round-1 note names for the reopened PH-03 steps (e4a8760cf for PH-03-S01, 68607a098 for PH-03-S02) change only events.jsonl, so the per-phase evidence names PH-03 commits that carry none of the declared PH-03 paths."
+    suggestion: "Name a5f952444 as the commit carrying the PH-03 remediation in the pm-notes so dod_check reads the real phase evidence."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-25T17:27:43Z"
+next_step: "REVISION_REQUESTED and RETURN_TO_DELIVERY. RFIND-16 is a revision request the PM hands to the contract author (jaiship contract revise GH-663 --reason RFIND-16 --from-file <form> --role contract-author); the validator change then rides a declared PH-03 step (jaiship workflow reopen GH-663 delivery --reason RFIND-16). RFIND-17 routes to the contract author and RFIND-18 to the PM. RFIND-06 and RFIND-07 are verified fixed and await the fixers' claims (contract-author or coder: review finding resolve GH-663 RFIND-06 --step PH-03-S02; coder: review finding resolve GH-663 RFIND-07 --step PH-02-S01); the next verdict closes them. Round 3 needs a changed decision (jaiship review rounds allowed GH-663 --reader reviewer --round 3 --goal-changed) or a recorded ceiling raise (--allow --reason). Re-run the candidate obligation leg on the final merge candidate (RFIND-09)."

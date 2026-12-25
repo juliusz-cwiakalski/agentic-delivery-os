@@ -2,11 +2,11 @@
 id: SPEC-TOOLING-NONFUNCTIONAL
 status: Proposed
 created: 2026-11-01
-last_updated: 2026-12-24
+last_updated: 2026-12-25
 owners: [engineering]
 ados_distribution: internal
 links:
-  related_changes: [GH-200, GH-222, GH-221, GH-227, GH-228, GH-229, GH-224, GH-231, GH-225, GH-251, GH-233, GH-232, GH-243, GH-230, GH-235, GH-238, GH-242, GH-275, GH-291, GH-320, GH-296, GH-287, GH-299, GH-335, GH-339, GH-346, GH-366, GH-375, GH-412, GH-413, GH-416, GH-422, GH-426, GH-464, GH-487, GH-489, GH-520, GH-542, GH-581, GH-585, GH-591, GH-615, GH-639, GH-661, GH-665]
+  related_changes: [GH-200, GH-222, GH-221, GH-227, GH-228, GH-229, GH-224, GH-231, GH-225, GH-251, GH-233, GH-232, GH-243, GH-230, GH-235, GH-238, GH-242, GH-275, GH-291, GH-320, GH-296, GH-287, GH-299, GH-335, GH-339, GH-346, GH-366, GH-375, GH-412, GH-413, GH-416, GH-422, GH-426, GH-464, GH-487, GH-489, GH-520, GH-542, GH-581, GH-585, GH-591, GH-615, GH-639, GH-661, GH-665, GH-663]
 summary: "Cross-cutting index of implemented tooling quality contracts and separately proposed validation targets."
 ---
 
@@ -613,3 +613,25 @@ wrapped in `/usr/bin/time`). The recorded run completed the whole ten-step tier 
 one pin read and spawns no step; the digest is sha256 over at most 50,000 tree entries. The
 measurement is a reference-host observation, not a promise for every host: a step over the
 ceiling or a tier over the total re-decides the bound rather than being reported as met.
+
+## GH-663 NFR evidence
+
+The slow-suite timing work is the change's own paired measurement, recorded in
+`doc/changes/2026-12/2026-12-25--GH-663--shorten-slow-test-suites/profile.md` and
+`doc/changes/2026-12/2026-12-25--GH-663--shorten-slow-test-suites/benchmark.md`.
+The measured optimization approach reuses immutable fixture inputs read-only and gives
+every mutation private per-mutation scratch materialized under an approved temporary
+root and cleaned only when owned, retaining real CLI, fresh-clone, package and
+cross-process boundaries while preserving every pre-existing case ID, executed case
+count and planted negative control. `DEFAULT_TEST_PARALLEL_WORKERS = 2`, the three-suite
+`PARALLEL_ISOLATED_SUITES`, `WALL_CLOCK_BUDGET_SUITES`, `DEDICATED_CI_ONLY_SUITES` and
+the gate wiring stay unchanged. The about 90 s saving is a report-only target, not a
+threshold or finding. Measured outcome (GH-663): the targeted boundaries suite runs
+82.20 s -> 64.86 s (154 tests), and the paired cold/warm full-battery benchmark under
+idle and shared load is kept because the candidate is faster in all four paired
+comparisons (mean -20.14 s / -2.53%; boundaries per-file -20,977.3 ms / -22.08%) with the
+case inventory constant at 17,848 tests / 1,998 files / 0 skipped. The resident-state
+lifecycle suite and the other slow suites are judged subprocess/scan-subject bound and
+unchanged. Evidence: `tests/gate/gate-wiring-invariants.test.ts`,
+`tests/gate/battery-durations-run.test.ts` and the change's `profile.md` and
+`benchmark.md`.
