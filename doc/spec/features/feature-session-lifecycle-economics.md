@@ -322,10 +322,20 @@ outside the state ledger and the change capsule, and are read only by the
 additive metrics `resources` section ([Harness Telemetry v2](feature-telemetry-v2.md),
 [Metrics Report and Burn-Rate Alarms](feature-metrics.md)). The host facts are
 host-wide, process-tree-inclusive CPU-time total and memory-used bytes behind
-the injected seam, the production tier and battery entries resolve the
-`resources` branch before work, and nested parent/child gate/step spans
-aggregate descendant and self facts without double counting while
-non-ancestor overlaps are shared. The liveness signal shape still has no CPU
+the injected seam, the host-facts reader and sampling loop are one shared
+implementation across main and worker threads, production tier, battery and
+CLI gate commands resolve the `resources` branch before work, and the sampler
+boundary-clips and flushes intervals at every active span start/end transition
+including the closing flush at span end so sequential sibling steps receive
+unique per-step facts while production worker spans flush unclosed on exit and
+signal. Nested parent/child gate/step spans aggregate descendant and self facts
+without double counting while genuinely concurrent non-ancestor overlaps are
+shared, with pre-cap overlap detection and unclosed spans bounded to the
+observed horizon. The sink uses a short bounded lock wait with early refusal
+and stale-lock reclamation, retires a batch of oldest records at the real
+default `maxBytes` bound so appends stay amortized and batched, and persists
+rejected, lost, retired and truncated counters surfaced in the metrics
+`resources` omissions. The liveness signal shape still has no CPU
 field, no CPU-derived value and no CPU signal source, and a CPU or resource
 reading cannot classify a verdict.
 

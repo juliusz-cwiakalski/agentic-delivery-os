@@ -926,14 +926,28 @@ The span carries only the existing identity refs and times — `workItemRef` as
 pid, raw argv, environment, prompt, transcript, diff or credential; the handle's
 optional `pid` remains a termination identity and is never recorded in a span.
 An unobserved end stays `unclosed` with no fabricated `endedAtMs`; the decorator
-exposes an explicit flush for those spans. The production composition wires the
-host-local resource store, an epoch `Date.now()` clock and the one shared
-sampler whose default host-facts reader reads host-wide, process-tree-inclusive
-CPU-time total and memory-used bytes behind the injected seam; the single core
-`resolveResourcesSettings`/`RESOURCE_DEFAULTS` declaration and
-`resolveResourceConfig` guard back the worker, tier and battery compositions.
-Sampling runs only while a span is active, appends serialize per sink with
-rejected writes counted, and every clock, sampler or sink failure is swallowed,
+exposes an explicit flush for those spans, and the production composition
+registers an exit and signal flush (`exit`, `SIGINT` and `SIGTERM`, re-raising
+the signal after flushing) so an open production worker span is written as
+`unclosed` with no fabricated `endedAtMs` through the real store sink with
+exit behavior unchanged and every registration or flush failure swallowed. The
+production composition wires the host-local resource store, an epoch
+`Date.now()` clock and the one shared sampler whose default host-facts reader
+reads host-wide, process-tree-inclusive CPU-time total and memory-used bytes
+behind the injected seam; the host-facts reader and sampling loop are one
+shared host-facts reader and sampling loop implementation serving main and
+worker threads, and the child-CPU test covers the worker-thread reader; the
+single core `resolveResourcesSettings`/`RESOURCE_DEFAULTS` declaration and
+`resolveResourceConfig` guard back the worker, tier, battery and CLI gate
+compositions. Sampling runs only while a span is active, boundary-clips and
+flushes its pending interval at every active span start/end transition
+including the closing flush at span end, and appends serialize per sink
+through a short bounded lock wait with early refusal on a fresh foreign lock
+and stale-lock reclamation; a full sink retires a batch of oldest records at
+the real default `maxBytes` bound of 16777216 so appends stay amortized and
+batched, rejected writes counted, and persisted
+rejected/lost/retired/truncated counters surface in the metrics `resources`
+omissions. Every clock, sampler or sink failure is swallowed,
 so the wrapped port's outcome, output and exit are unchanged. When
 `resources.enabled` is false or unset, the decorator starts no sampler, appends
 or creates nothing, and the worker path stays byte-identical; an invalid

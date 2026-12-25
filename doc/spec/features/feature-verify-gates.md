@@ -1081,7 +1081,7 @@ The obligation watchlist is computed from the test file, its transitive relative
 
 ### Mutation and removal check (`obligation mutate`)
 
-`obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] [--removal] --role reviewer` is reviewer-only and runs inside a copy under the delivered command policy. Without `--removal`, it reads the declared fault set from `.jaiship/mutation/<name>.{yaml,yml,json}` (default `default`), applies it in the copy and runs the obligation's vector; with `--removal`, it reverts the change's changed source files and declared phase-level paths in the copy to the merge base while excluding the proof's own cited test file(s) — the declared test reference, test-file arguments of its cited command, and matching declared test entries — and runs the obligation to check that the test catches the removal against the reverted implementation and docs. The resolved obligation command's optional `timeoutMs` positive integer in 1..600000 ms is honored for that mutation only through the shared obligation policy invocation and runner, with absent keeping the 120000 ms default and the bound applying per cited command without policy widening. The two modes are exclusive. The tool records leg `mutant`, command, result, policy decision id, an evidence reference and a `gate.run` event, stores the host-local JSONL result under `<state root>/obligation-mutations/<REF>/mutation-results.jsonl`, and leaves the source tree, contract and capsule unchanged apart from the audit event. A survived mutation is reported as a material coverage finding (`review.finding` category `coverage`); a killed mutation records its evidence and no finding. Statuses are `killed`, `survived`, `error` and `refused`.
+`obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] [--removal] --role reviewer` is reviewer-only and runs inside a copy under the delivered command policy. Without `--removal`, it reads the declared fault set from `.jaiship/mutation/<name>.{yaml,yml,json}` (default `default`), applies it in the copy and runs the obligation's vector; with `--removal`, it reverts the change's changed source files and declared phase-level paths in the copy to the merge base while excluding the proof's own cited test file(s) — the declared test reference, test-file arguments of its cited command, and matching declared test entries — only when that own-test set is non-empty; a proof with no own test path applies no exclusion and reverts the changed source and doc paths normally, so the obligation runs against the reverted implementation and docs and a failing test catches the removal. The resolved obligation command's optional `timeoutMs` positive integer in 1..600000 ms is honored for that mutation only through the shared obligation policy invocation and runner, with absent keeping the 120000 ms default and the bound applying per cited command without policy widening. The two modes are exclusive. The tool records leg `mutant`, command, result, policy decision id, an evidence reference and a `gate.run` event, stores the host-local JSONL result under `<state root>/obligation-mutations/<REF>/mutation-results.jsonl`, and leaves the source tree, contract and capsule unchanged apart from the audit event. A survived mutation is reported as a material coverage finding (`review.finding` category `coverage`); a killed mutation records its evidence and no finding. Statuses are `killed`, `survived`, `error` and `refused`.
 
 ### Host-level evidence vault (`evidence put|show|get|list|keep`)
 
@@ -1203,28 +1203,45 @@ credential; outcomes, output, exit codes and recorded gate verdicts are
 unchanged, and a clock, sampler or sink failure is swallowed and never alters
 a verdict. The production tier runner (`scripts/gate/tier.ts`) and battery
 entries (`scripts/gate/battery-durations.ts`) resolve the `resources` branch
-before any step or child work: enabled wires the host-local resource store, an
-epoch `Date.now()` clock and an active-only sampler on a worker thread that
-keeps ticking while blocking `spawnSync` steps run; disabled or unset starts
-no sampler, appends nothing, creates no sink file and performs zero sampler or
-append work, keeping gate and tier output and exit byte-identical; invalid
-fields refuse `config.value.invalid` at `resources.<field>` before any work.
-The injected host-facts seam reads host-wide, process-tree-inclusive CPU-time
-total and memory-used bytes, not only the calling process. Parent/child
-gate/step spans attribute each sample interval to the deepest active descendant
-and add it to each ancestor, so gate facts aggregate descendants and self with
-no double counting; only non-ancestor-descendant overlaps (siblings, two gate
-runs, worker plus gate) mark spans `shared`, overlap detection runs over every
-matched span before the 50-row report cap, and an unclosed span is bounded to
-the observed horizon without poisoning later spans. `scripts/gate/tier.ts`
+before any step or child work, and the three CLI gate commands resolve it
+before work and wire the shared store and active-only sampler: enabled wires
+the host-local resource store, an epoch `Date.now()` clock and an active-only
+sampler on a worker thread that keeps ticking while blocking `spawnSync` steps
+run; disabled or unset starts no sampler, appends nothing, creates no sink
+file and performs zero sampler or append work, keeping gate and tier output
+and exit byte-identical; invalid fields refuse `config.value.invalid` at
+`resources.<field>` before any work. The injected host-facts seam reads
+host-wide, process-tree-inclusive CPU-time total and memory-used bytes, not
+only the calling process; the host-facts reader and sampling loop are one
+shared implementation embedded once and run on both the main thread and the
+worker thread, and the worker-thread reader is covered by the child-CPU test.
+The sampler boundary-clips and flushes its pending interval at every active
+span start/end transition including the closing flush at span end, so
+sequential sibling step spans receive unique per-step facts and never share;
+parent/child gate/step spans attribute each clipped sample interval to the
+deepest active descendant and add it to each ancestor, so gate facts aggregate
+descendants and self with no double counting; only genuinely concurrent
+non-ancestor-descendant overlaps (concurrent siblings, two gate runs, worker
+plus gate) mark spans `shared`, overlap detection runs over every matched span
+before the 50-row report cap, and an unclosed span is bounded to the observed
+horizon without poisoning later spans. Production worker spans record
+`unclosed` without a fabricated `endedAtMs` on the exit and signal flush. The
+sink uses a short bounded lock wait with early refusal on a fresh foreign lock
+and stale-lock reclamation, and at the real default `maxBytes` bound of
+16777216 retires a batch of oldest records in one atomic replace so appends
+stay amortized and batched rather than rewriting the whole file per append;
+persisted rejected, lost, retired and truncated counters surface in the
+metrics `resources` omissions. `scripts/gate/tier.ts`
 exports an injectable tier-run seam and a real-spawn config-override mode used
 by the real fast-tier overhead proof, which runs the declared ten-step fast
 tier off and on at a fixed head with configuration only toggling
-`resources.enabled`, measures the real delivered store including a filled sink
-near `maxBytes` and the production sampler with robust repeated measurement,
-asserts positive off/on overhead below 1% of the enabled tier span wall time
-while sampling starts only with an active span, off performs zero sampler or
-append work, and recording failure stays non-gating.
+`resources.enabled`, measures the real delivered store pre-filled to the real
+default `maxBytes` bound of 16777216 with headroom below one record (never
+overriding the bound) and exercising the amortized batched
+retirement/compaction path, and the production sampler with robust repeated
+measurement, asserts positive off/on overhead below 1% of the enabled tier
+span wall time while sampling starts only with an active span, off performs
+zero sampler or append work, and recording failure stays non-gating.
 
 ## Capsule gate append
 

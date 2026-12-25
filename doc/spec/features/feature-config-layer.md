@@ -785,21 +785,34 @@ reader `resolveResourcesSettings` with its `RESOURCE_DEFAULTS` export — and th
 composition guard `resolveResourceConfig` validate the domain and refuse
 invalid input before any work begins, and adapters compose that one resolver
 and one shared sampler rather than restating validation, defaults or loops. The
-production tier runner and battery entries resolve the branch before work and,
-when enabled, wire the host-local resource store, an epoch `Date.now()` clock
-and an active-only worker-thread sampler that ticks under blocking `spawnSync`
-steps; the default host-facts reader is host-wide and process-tree inclusive
-(CPU-time total and memory-used bytes behind the injected seam), nested
-parent/child gate/step spans aggregate gate facts without double counting, and
-sink appends serialize per sink with rejected writes counted and lost writes
-tracked as zero under serialization.
+production tier runner, battery entries and CLI gate commands (`verify gates`,
+`verify gate-run` and the `--quality-gates` recorder) resolve the branch before
+work and, when enabled, wire the host-local resource store, an epoch
+`Date.now()` clock and an active-only worker-thread sampler that ticks under
+blocking `spawnSync` steps; the default host-facts reader is host-wide and
+process-tree inclusive (CPU-time total and memory-used bytes behind the
+injected seam) and the reader and sampling loop are one shared host-facts
+reader and sampling loop implementation across main and worker threads. The
+sampler boundary-clips and flushes intervals at every active span start/end
+transition including the closing flush at span end so sequential sibling steps
+receive unique per-step facts; nested parent/child gate/step spans aggregate
+gate facts without double counting while genuinely concurrent non-ancestor
+overlaps are shared with pre-cap overlap detection and unclosed spans bounded
+to the observed horizon; production worker spans flush unclosed on exit and
+signal. Sink appends serialize per sink through a short bounded lock wait with
+early refusal on a fresh foreign lock and stale-lock reclamation; at the real
+default `maxBytes` bound a full sink retires a batch of oldest records in one
+atomic replace so appends stay amortized and batched, with rejected writes
+counted and lost writes tracked as zero under serialization, and persisted
+rejected, lost, retired and truncated counters surface in the metrics
+`resources` omissions.
 
 | Key | Shape | Default | Semantics |
 |---|---|---|---|
 | `resources.enabled` | boolean | `false` | The opt-in switch. Default off: worker and gate paths start no sampler, append or create nothing, and stay byte-identical; `metrics` gains only the additive tenth `resources` key and digest block. |
 | `resources.sampleIntervalMs` | positive safe integer | `1000` | The host sample interval in milliseconds. Sampling starts only while at least one resource span is active. |
 | `resources.retentionDays` | positive safe integer | `7` | Records whose instant is older than this many days are retired when the sink appends. |
-| `resources.maxBytes` | positive safe integer | `16777216` | The sink byte bound. An append that would exceed it retires the oldest records with a counted truncation. |
+| `resources.maxBytes` | positive safe integer | `16777216` | The sink byte bound. At the bound an append retires a batch of oldest records (about one sixteenth of the bound, capped at 1 MiB) in one atomic replace with a counted truncation, restoring append-only headroom so appends stay amortized and batched. |
 
 An absent branch or absent key resolves the shipped defaults with `defaults`
 origins. A non-boolean `enabled`, a non-positive, fractional, non-finite or

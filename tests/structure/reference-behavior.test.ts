@@ -1323,6 +1323,16 @@ const GH593_REFERENCE_PINS = [
   "production tier runner and battery entries resolve it before work",
   "host-wide, process-tree inclusive",
   "nested parent/child gate/step spans aggregate gate facts without double counting",
+  "CLI gate commands `verify gates`, `verify gate-run` and the `--quality-gates` recorder",
+  "boundary-clips and flushes intervals at every active span start/end transition including the closing flush at span end",
+  "sequential sibling steps receive unique per-step facts",
+  "one shared host-facts reader and sampling loop implementation",
+  "genuinely concurrent non-ancestor overlaps",
+  "production worker spans flush unclosed",
+  "short bounded lock wait with early refusal",
+  "batch of oldest records",
+  "amortized and batched",
+  "persists rejected/lost/retired/truncated counters",
 ] as const;
 
 export const gh593ReferenceViolations = (text: string): string[] =>

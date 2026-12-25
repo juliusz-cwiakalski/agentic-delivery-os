@@ -221,16 +221,27 @@ is optional; an unwired seam is classified absence, never a zero.
 - **Absent.** `state: "absent"` carries the requested `ref` and one closed
   reason — `resource.sink-missing` for an absent sink or unwired read seam, or
   `resource.sink-damaged` for a wholly unreadable or undecodable sink — with
-  counted `omitted`/`omissions`. Absence is never rendered as zero facts.
+  counted `omitted`/`omissions`, including the sink's persisted accounting
+  omissions. Absence is never rendered as zero facts.
 - **Omissions and truncation.** `omissions[]` counts the closed reasons
-  `ref-mismatch`, `outside-window`, `span-cap` and `malformed-line`; the row cap
-  and the 65 536-byte machine bound drop resource rows tail-first (after
-  per-agent lines), each drop incrementing `omitted` and setting `truncated`.
-  The sink serializes appends per sink with rejected writes counted and lost
-  writes tracked as zero under serialization, and retirement loss is counted
-  as truncation rather than silent loss; overlap and shared detection runs
-  over every matched span before the 50-row report cap, so a span below the
-  cap still marks a reported span shared.
+  `ref-mismatch`, `outside-window`, `span-cap`, `malformed-line`,
+  `rejected-write`, `lost-write`, `retired` and `truncated-write`; the last
+  four are the sink's persisted rejected, lost, retired and truncated write
+  counters carried on present and absent reads. The row cap and the
+  65 536-byte machine bound drop resource rows tail-first (after per-agent
+  lines), each drop incrementing `omitted` and setting `truncated`; a present
+  section also sets `truncated` when any persisted accounting omission is
+  non-zero. The sink serializes appends per sink through a short bounded lock
+  wait (a fresh foreign lock refuses early and a stale lock is reclaimed) with
+  rejected writes counted and lost writes tracked as zero under serialization,
+  retires a batch of oldest records at the real default `maxBytes` bound of
+  16777216 (about one sixteenth of the bound, capped at 1 MiB) so appends
+  stay amortized and batched rather than rewriting the whole file per append,
+  and counts retirement loss as truncation rather than silent loss; the
+  rejected, lost, retired and truncated counters persist in the sink
+  accounting sidecar. Overlap and shared detection runs over every matched
+  span before the 50-row report cap, so a span below the cap still marks a
+  reported span shared.
 - **Human digest.** The deterministic digest renders a `Resources:` block after
   the comparison rows: an absent line naming the reason and omissions, or a
   present summary line naming span/sample counts, aggregate coverage/status,
@@ -238,19 +249,23 @@ is optional; an unwired seam is classified absence, never a zero.
   `facts=absent`, and `spanStatus`, followed by its omissions line. Resource
   rows are the last section shed under the human bounds.
 - **Coverage posture.** Join and coverage are pure domain rules over a
-  parent/child hierarchy through `parentSpanId`: a sample covering a span and
-  its own descendant attributes to the deepest active descendant and adds to
-  each ancestor, so a gate's facts aggregate its descendant and self intervals
-  without double counting; only a sample overlapping spans outside an
-  ancestor-descendant relation — siblings, two gate runs, or worker plus gate —
-  marks every affected span `shared` with no per-span value. The host facts
-  come from the host-wide, process-tree-inclusive reader summing host CPU time
-  across `os.cpus()` and memory used as `totalmem() - freemem()`, behind the
-  injected seam rather than the calling process only. An unclosed span is
-  bounded to the observed horizon (never beyond the next unrelated span start)
-  and never poisons later spans; an unobserved end is never fabricated. The
-  section reports only joined facts and explicit coverage; it invents no split
-  and no zero.
+  parent/child hierarchy through `parentSpanId`: the sampler boundary-clips
+  and flushes sample intervals at every active span start/end transition
+  including the closing flush at span end, so sequential sibling step
+  intervals are unique and never straddle; a sample covering a span and its
+  own descendant attributes to the deepest active descendant and adds to each
+  ancestor, so a gate's facts aggregate its descendant and self intervals
+  without double counting; only a sample overlapping genuinely concurrent
+  spans outside an ancestor-descendant relation — concurrent siblings, two
+  gate runs, or worker plus gate — marks every affected span `shared` with no
+  per-span value. The host facts come from the one shared host-wide,
+  process-tree-inclusive reader and sampling loop (main and worker threads)
+  summing host CPU time across `os.cpus()` and memory used as `totalmem() -
+  freemem()`, behind the injected seam rather than the calling process only.
+  An unclosed span is bounded to the observed horizon (never beyond the next
+  unrelated span start) and never poisons later spans; an unobserved end is
+  never fabricated. The section reports only joined facts and explicit
+  coverage; it invents no split and no zero.
 
 ### Burn-rate alarms
 

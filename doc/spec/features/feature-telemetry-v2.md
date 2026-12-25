@@ -185,20 +185,24 @@ or unset branch starts no sampler, appends nothing and creates no sink file,
 so worker and gate paths stay byte-identical and `metrics` gains only the
 additive tenth `resources` key and digest block; an invalid field is refused
 `config.value.invalid` at `resources.<field>` before any work begins. The
-production tier runner (`scripts/gate/tier.ts`) and battery entries
-(`scripts/gate/battery-durations.ts`) resolve the branch before any step, gate
-or child work: when enabled they wire the host-local resource store, an epoch
-`Date.now()` clock and a sampler running on a worker thread so it keeps ticking
-while blocking `spawnSync` steps execute; the worker CLI composition uses the
-same shared store, epoch clock, host-facts reader and sampler composition.
-When off they create no store or sampler and perform zero sampler or append
-work.
+production tier runner (`scripts/gate/tier.ts`), the battery entries
+(`scripts/gate/battery-durations.ts`) and the CLI gate commands (`verify gates`,
+`verify gate-run` and the `--quality-gates` recorder) resolve the branch before
+any step, gate or child work: when enabled they wire the host-local resource
+store, an epoch `Date.now()` clock and an active-only sampler running on a
+worker thread so it keeps ticking while blocking `spawnSync` steps execute; the
+worker CLI composition uses the same shared store, epoch clock, host-facts
+reader and sampler composition. When off they create no store or sampler and
+perform zero sampler or append work.
 
 **Spans.** A worker span is recorded per spawned, resumed or delivered session
 with the existing identity refs only: `workItemRef` as `changeRef`, available
 `attemptId`/`runId`/`sessionId`, `role`/`seat`, `harnessKind`, `startedAtMs`,
 an observed `endedAtMs` and `status` `closed`; an unobserved end is `unclosed`
-with no fabricated `endedAtMs`. A gate span and one child `gate-step` span per
+with no fabricated `endedAtMs`, and the production composition registers an
+exit and signal flush (`SIGINT`/`SIGTERM`, re-raising the signal after the
+flush) so an open worker span is written as `unclosed` on an unobserved
+session end. A gate span and one child `gate-step` span per
 declared step are recorded for gate commands, the tier runner and battery
 entries with `gateId`, `changeRef`, `headSha`, optional `tier`, parent
 `parentSpanId`, `stepId`, `startedAtMs`, an observed end and `status`, where
@@ -211,19 +215,30 @@ or credential.
 CPU-time delta between consecutive reads and the memory-used snapshot, and
 appends one sample record; no timer runs with zero active spans, and clock,
 facts, sampler or append failures are swallowed with append refusals counted.
-The default host-facts reader is host-wide and process-tree inclusive: it sums
-host CPU time across `os.cpus()` and reports host memory used as `totalmem() -
-freemem()`, so spawned child and worker work moves the facts, behind the
-injected `readHostFacts` seam rather than the calling process only.
+At every active span start/end transition — including sequential sibling step
+boundaries and the closing flush at span end — the sampler boundary-clips and
+flushes the pending interval at the transition instant and restarts its
+baseline there, so no emitted interval straddles a step boundary;
+sequential sibling steps therefore receive unique per-step facts while their
+gate's facts aggregate descendant and self intervals with no double count, and
+only genuinely concurrent non-ancestor spans are shared. The default
+host-facts reader is host-wide and process-tree inclusive: it sums host CPU
+time across `os.cpus()` and reports host memory used as `totalmem() - freemem()`,
+so spawned child and worker work moves the facts, behind the injected
+`readHostFacts` seam rather than the calling process only. The reader and
+sampling loop are one shared implementation embedded once and run on both the
+main thread and the worker thread; the child-CPU test covers the worker-thread
+reader.
 
 Join is a parent/child hierarchy through `parentSpanId`: an interval covering
 a span and its own descendant attributes to the deepest active descendant and
 adds to each ancestor so a gate's facts aggregate its descendant and self
-intervals with no double counting. Only an interval covering spans outside an
-ancestor-descendant relation — siblings, two gate runs, or worker plus gate —
-marks every affected overlapping span `shared` with no per-span value;
-overlap and shared detection runs over every matched span before the 50-row
-report cap, so a span below the cap still marks a reported span shared. An
+intervals with no double counting. Only an interval covering genuinely
+concurrent spans outside an ancestor-descendant relation — concurrent siblings,
+two gate runs, or worker plus gate — marks every affected overlapping span
+`shared` with no per-span value; overlap and shared detection runs over every
+matched span before the 50-row report cap, so a span below the cap still marks
+a reported span shared. An
 unclosed span is bounded to the observed horizon (never beyond the next
 unrelated span start), keeps `partial` coverage and never poisons later spans.
 A span with no covering sample is `none`/`unknown` with absent facts; a closed
@@ -231,15 +246,25 @@ uniquely covered span with contiguous samples is `complete`/`zero` when both
 sums are zero and `complete`/`measured` otherwise; a gap or an unclosed
 boundary is `partial`/`partial`. Values are never guessed or split.
 
-**Sink bounds and retention.** Appends serialize per sink through an exclusive
-lock and take an append-only path while within `retentionDays` and `maxBytes`,
-switching to a locked atomic rewrite when records retire; rejected writes are
-counted and lost writes stay tracked as zero under serialization, with records
-older than `retentionDays` or the oldest records retired when the file would
-exceed `maxBytes` counted as truncation. Retirement touches only this sink's
-own records. A read skips malformed lines and counts them, and a missing or
-wholly unreadable/undecodable sink is classified `resource.sink-missing` or
-`resource.sink-damaged` absence rather than zero.
+**Sink bounds and retention.** Appends serialize per sink through a short
+bounded exclusive lock wait: a fresh foreign lock refuses early after 100 ms
+with counted `state.write.failed` non-gating, and a lock older than 1 s is
+reclaimed as stale. Appends take an append-only path while within
+`retentionDays` and `maxBytes`; at the real default `maxBytes` bound of
+16777216 a full sink retires a batch of oldest records (about one sixteenth of
+the bound, capped at 1 MiB) in one locked atomic replace and restores
+append-only headroom, so appends stay amortized and batched rather than
+rewriting the whole file per append. Under serialization rejected writes are
+counted and lost writes stay tracked as zero, with records older than
+`retentionDays` or retired for `maxBytes` counted as truncation. Rejection,
+loss, retirement and truncation counters persist in the sink's accounting
+sidecar across instances and surface in the metrics `resources` omissions as
+`rejected-write`, `lost-write`, `retired` and `truncated-write` (with
+`truncated` set for any persisted accounting omission). Retirement touches only
+this sink's own records. A read skips malformed lines and counts them, and a
+missing or wholly unreadable/undecodable sink is classified
+`resource.sink-missing` or `resource.sink-damaged` absence rather than zero,
+still carrying its persisted accounting omissions.
 
 **Boundaries and failure posture.** Every append, sampler or span failure is
 swallowed and never changes an outcome, exit code, output, ledger or capsule
