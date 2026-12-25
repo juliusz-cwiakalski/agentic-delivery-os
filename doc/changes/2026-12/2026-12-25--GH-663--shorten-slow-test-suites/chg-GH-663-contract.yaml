@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-663"
-revision: 6
-generatedBy: "contract revise@0.1.0"
+revision: 7
+generatedBy: "contract path-sync@0.1.0"
 title: "Shorten the slowest test suites on the two-worker gate-battery critical path"
 kind: "infra"
 changeType: "perf"
@@ -138,40 +138,15 @@ work:
       goal: "Optimize the profile-selected slow test slice one measured group at a time using read-only immutable input reuse and private per-mutation scratch while retaining real CLI, fresh-clone, package and cross-process boundaries and every case ID, count, threshold and planted negative control."
       criteria: ["AC-02", "AC-04"]
       paths:
-        - "tests/checks/ci-checks.test.ts"
         - "tests/boundaries/boundaries.test.ts"
         - "tests/boundaries/harness.ts"
-        - "tests/acceptance/resident-state-service-lifecycle.acceptance.test.ts"
-        - "tests/checks/prior-identity-hermetic.test.ts"
-        - "tests/checks/install-launcher-installer.test.ts"
-        - "tests/behaviour/queue-reconcile-read-cost.test.ts"
-        - "tests/behaviour/queue-reconcile-bounds.test.ts"
-        - "tests/fixtures/queue/reconcile/harness.ts"
-        - "tests/fixtures/queue/cli/harness.ts"
-        - "tests/fixtures/queue/production/harness.ts"
-        - "tests/fixtures/projects/temp-repos.ts"
         - {path: "tests/fixtures/harness/private-scratch.ts", edit: "add"}
       steps:
         - id: "PH-02-S01"
           action: "Implement the first profile-selected slice (starting with tests/checks/ci-checks.test.ts or tests/boundaries/boundaries.test.ts when measurement confirms them): add read-only immutable input reuse and private per-mutation scratch in shared support (anticipated tests/fixtures/harness/private-scratch.ts) and the selected suites/harnesses, reduce only measured repeated setup/subprocess/scan work, retain real CLI/depcruise/fresh-clone/package/cross-process boundaries and every case ID, count and planted negative control, and reconcile paths by path-sync before editing a different selected suite or support file."
-          paths:
-            - "tests/checks/ci-checks.test.ts"
-            - "tests/boundaries/boundaries.test.ts"
-            - "tests/boundaries/harness.ts"
-            - {path: "tests/fixtures/harness/private-scratch.ts", edit: "add"}
           verify: [{cite: "cmd-gate-wiring"}, {gate: "ts-test"}]
         - id: "PH-02-S02"
           action: "If the profile shows another measured contributor with safe repeatable setup/scratch gain, optimize that next group one slice at a time using the same immutable-input and private-scratch rules on the remaining slow suites and shared queue/project harnesses, preserving every case ID, count, threshold, real CLI/fresh-clone/package/cross-process boundary and planted negative control; revert any slice with no safe gain and record it for the paired benchmark report."
-          paths:
-            - "tests/acceptance/resident-state-service-lifecycle.acceptance.test.ts"
-            - "tests/checks/prior-identity-hermetic.test.ts"
-            - "tests/checks/install-launcher-installer.test.ts"
-            - "tests/behaviour/queue-reconcile-read-cost.test.ts"
-            - "tests/behaviour/queue-reconcile-bounds.test.ts"
-            - "tests/fixtures/queue/reconcile/harness.ts"
-            - "tests/fixtures/queue/cli/harness.ts"
-            - "tests/fixtures/queue/production/harness.ts"
-            - "tests/fixtures/projects/temp-repos.ts"
           verify: [{cite: "cmd-gate-wiring"}, {gate: "ts-test"}]
       verify: [{cite: "cmd-gate-wiring"}, {gate: "ts-test"}]
       dependsOn: ["PH-01"]
