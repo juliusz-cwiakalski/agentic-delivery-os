@@ -90,6 +90,10 @@ export const RESOURCE_REPORT_OMISSION_REASONS = [
   "outside-window",
   "span-cap",
   "malformed-line",
+  "rejected-write",
+  "lost-write",
+  "retired",
+  "truncated-write",
 ] as const;
 export type ResourceReportOmissionReason = (typeof RESOURCE_REPORT_OMISSION_REASONS)[number];
 
@@ -128,6 +132,14 @@ export type ResourceSampleRecord = {
 export type ResourceSpanFacts = {
   readonly cpuTimeDeltaMs: number;
   readonly memoryUsedBytes: number;
+};
+
+/** Sink-persisted write and retirement counters surfaced in report omissions. */
+export type ResourceSinkAccounting = {
+  readonly rejectedWrites: number;
+  readonly lostWrites: number;
+  readonly retired: number;
+  readonly truncatedWrites: number;
 };
 
 /** One span joined to its covering sample facts and declared coverage. */

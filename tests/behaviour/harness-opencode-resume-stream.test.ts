@@ -5,11 +5,18 @@
  * TC-OCS-030..034. Hermetic: every stream fact is injected.
  */
 import { describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import {
   createOpencodeSession,
   OPENCODE_CAPABILITIES,
 } from "../../packages/adapters/src/harness/index";
-import { decorateResourceWorkerSpans } from "../../packages/adapters/src/host/index";
+import {
+  createNodeResourceAccountingStore,
+  decorateResourceWorkerSpans,
+  resolveResourceConfig,
+} from "../../packages/adapters/src/host/index";
+import { composeProductionResourceWorkerSpans } from "../../packages/cli/src/production";
 import {
   type HarnessSessionPort,
   RESOURCE_SPAN_SCHEMA_ID,
@@ -666,5 +673,81 @@ describe("GH-593 TC-03 bounded worker spans with injected port, clock and sink",
     expect(Buffer.byteLength(JSON.stringify(span), "utf8")).toBeLessThanOrEqual(4096);
     expect(recorded.sampler).toEqual({ begin: 1, end: 1 });
     expect(decorated.openSpanCount()).toBe(0);
+  }, 30_000);
+});
+
+describe("GH-593 RFIND-29 production worker exit and signal unclosed flush", () => {
+  test("the composed production worker observer flushes an open span as unclosed on exit and SIGTERM through the real store", async () => {
+    mkdirSync(join(process.cwd(), "tmp/tmpdir"), { recursive: true });
+    const root = mkdtempSync(join(process.cwd(), "tmp/tmpdir/gh593-worker-flush-"));
+    try {
+      const resolved = resolveResourceConfig({
+        resources: { enabled: true, sampleIntervalMs: 10_000 },
+      });
+      if (!resolved.ok || !resolved.active) throw new Error("fixture resources did not activate");
+      for (const event of ["exit", "SIGTERM"] as const) {
+        const stateDirectory = join(root, event);
+        mkdirSync(stateDirectory, { recursive: true });
+        const listeners = new Map<string, () => void>();
+        const killed: { readonly pid: number; readonly signal: string }[] = [];
+        const flushHost = {
+          once: (name: "exit" | "SIGINT" | "SIGTERM", listener: () => void): unknown => {
+            listeners.set(name, listener);
+          },
+          removeListener: (name: "exit" | "SIGINT" | "SIGTERM", listener: () => void): unknown => {
+            if (listeners.get(name) === listener) listeners.delete(name);
+          },
+          kill: (pid: number, signal: "SIGINT" | "SIGTERM"): unknown => {
+            killed.push({ pid, signal });
+          },
+          pid: 4242,
+        };
+        const startedAtMs = event === "exit" ? 3000 : 4000;
+        const fake = fakeFor({ lines: [stepStart(ROOT_SESSION)] });
+        const composed = composeProductionResourceWorkerSpans({
+          port: makePort(fake),
+          kind: "opencode",
+          stateDirectory,
+          settings: resolved.settings,
+          configValues: { resources: { enabled: true, sampleIntervalMs: 10_000 } },
+          nowMs: () => startedAtMs,
+          flushHost,
+        });
+        expect(composed.decorator?.openSpanCount()).toBe(0);
+        const spawned = await composed.port.spawn(spawnInput());
+        expect(spawned.ok).toBe(true);
+        expect(composed.decorator?.openSpanCount()).toBe(1);
+        const store = createNodeResourceAccountingStore(stateDirectory, WORK_ITEM_REF);
+        expect(store.read().ok).toBe(false);
+        const listener = listeners.get(event);
+        expect(listener).toBeDefined();
+        listener?.();
+        if (event === "SIGTERM") {
+          expect(killed).toEqual([{ pid: 4242, signal: "SIGTERM" }]);
+        } else {
+          expect(killed).toEqual([]);
+        }
+        const read = store.read();
+        expect(read.ok).toBe(true);
+        if (!read.ok) continue;
+        const spans = read.records.filter(
+          (record) => record.schemaVersion === RESOURCE_SPAN_SCHEMA_ID,
+        ) as ResourceSpanRecord[];
+        expect(spans).toHaveLength(1);
+        expect(spans[0]).toMatchObject({
+          kind: "worker",
+          changeRef: WORK_ITEM_REF,
+          sessionId: ROOT_SESSION,
+          startedAtMs,
+          status: "unclosed",
+        });
+        expect(spans[0]?.endedAtMs).toBeUndefined();
+        expect(Object.hasOwn(spans[0] ?? {}, "endedAtMs")).toBe(false);
+        expect(JSON.stringify(spans[0])).not.toContain("4242");
+        expect(composed.decorator?.openSpanCount()).toBe(0);
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   }, 30_000);
 });

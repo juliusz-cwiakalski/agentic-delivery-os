@@ -588,9 +588,11 @@ export {
 export {
   decorateResourceWorkerSpans,
   guardResourceWorkerSpans,
+  registerResourceWorkerSpanFlush,
   type ResourceSpanSampler,
   type ResourceSpanSink,
   type ResourceWorkerSpanDecorator,
+  type ResourceWorkerSpanFlushHost,
   type ResourceWorkerSpanGuard,
   type ResourceWorkerSpanOptions,
 } from "./resource-worker-spans.js";

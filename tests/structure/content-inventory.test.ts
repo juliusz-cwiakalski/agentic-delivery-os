@@ -3982,6 +3982,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "cli/src/help/prompt-required-commands.ts": ["PROMPT_REQUIRED_COMMANDS"],
   "cli/src/production.ts": [
+    "composeProductionResourceWorkerSpans",
+    "createProductionGateResourceRecorderFor",
     "createVerifyGatesBatteryGuard",
     "createProductionReviewSeatReader",
     "MERGE_COMPOSITION_EMITTABLE_CODES",
@@ -5586,9 +5588,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "createResourceSampler",
     "resolveResourceConfig",
   ],
+  "adapters/src/host/resource-sampling-core.ts": ["createSamplingCore", "readHostWideFacts"],
+  "adapters/src/host/resource-sampling-source.ts": ["readResourceSamplingCoreSource"],
   "adapters/src/host/resource-worker-spans.ts": [
     "decorateResourceWorkerSpans",
     "guardResourceWorkerSpans",
+    "registerResourceWorkerSpanFlush",
   ],
 };
 

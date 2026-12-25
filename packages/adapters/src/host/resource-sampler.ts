@@ -1,17 +1,17 @@
 /**
  * The bounded host resource sampler (GH-593 API-04, DEC-01, DEC-04, DEC-06,
- * DEC-12, DEC-14).
+ * DEC-12, DEC-14, DEC-16).
  *
  * Reads host-wide CPU-time total and memory-used bytes at the configured
- * interval while at least one resource span is active, computes the CPU-time
- * delta between consecutive reads and carries the memory-used snapshot, and
- * appends one bounded sample record through the injected append point. The
- * default facts reader reads host-wide cumulative CPU times (`os.cpus()`) and
- * host memory-in-use (`os.totalmem() - os.freemem()`), so spawned child CPU
- * work moves the facts. A worker-thread transport lets the sampler tick while
- * the main thread is blocked in synchronous child spawns. It reads no ambient
- * environment, starts no timer while no span is active, and swallows every
- * sampler, host fact or append failure so accounting never changes an outcome.
+ * interval while at least one resource span is active, boundary-clips and
+ * flushes every pending interval at an active span transition (including the
+ * closing flush at span end), and appends one bounded sample record through the
+ * injected append point. The host-facts reader and sampling loop live in one
+ * shared module evaluated in the main thread and run in a worker thread so the
+ * same implementation ticks while the main thread is blocked in synchronous
+ * child spawns. It reads no ambient environment in the main path, starts no
+ * timer while no span is active, and swallows every sampler, host fact or
+ * append failure so accounting never changes an outcome.
  */
 import { cpus, freemem, totalmem } from "node:os";
 import {
@@ -29,6 +29,7 @@ import {
   type ResourcesSettings,
   resolveResourcesSettings,
 } from "@delivery-os/core/contracts";
+import { readResourceSamplingCoreSource } from "./resource-sampling-source.js";
 
 /** The four resolved resource settings the guard reads (DEC-01). */
 export type ResourceConfigSettings = ResourcesSettings;
@@ -88,7 +89,7 @@ export type ResourceSamplerOptions = {
   /**
    * Run the interval loop in a worker thread so it keeps sampling while the
    * main thread is blocked in a synchronous child spawn (DEC-12). The worker
-   * reads host-wide facts and epoch millisecond instants itself.
+   * runs the one shared host-facts reader and sampling loop.
    */
   readonly workerThread?: boolean;
 };
@@ -103,8 +104,8 @@ export type ResourceSamplerStats = {
 export type ResourceSampler = {
   readonly start: () => void;
   readonly stop: () => void;
-  readonly beginSpan: () => void;
-  readonly endSpan: () => void;
+  readonly beginSpan: (atMs?: number) => void;
+  readonly endSpan: (atMs?: number) => void;
   readonly isRunning: () => boolean;
   readonly activeSpanCount: () => number;
   readonly sampleNow: () => ResourceSampleRecord | undefined;
@@ -138,40 +139,86 @@ export const createNodeResourceSamplerTimer = (): ResourceSamplerTimer => {
   };
 };
 
-/** Read host-wide cumulative CPU time (ms) and memory used (bytes). */
-const readHostWideFacts = (): ResourceHostFacts | undefined => {
-  const processors = cpus();
-  if (processors.length === 0) return undefined;
-  let cpuTimeTotalMs = 0;
-  for (const processor of processors) {
-    const { user, nice, sys, irq } = processor.times;
-    const total = user + nice + sys + irq;
-    if (!Number.isFinite(total) || total < 0) return undefined;
-    cpuTimeTotalMs += total;
-  }
-  const memoryUsedBytes = totalmem() - freemem();
-  if (!Number.isFinite(cpuTimeTotalMs) || !Number.isFinite(memoryUsedBytes)) return undefined;
-  if (cpuTimeTotalMs < 0 || memoryUsedBytes < 0) return undefined;
-  return { cpuTimeTotalMs, memoryUsedBytes };
-};
-
-/**
- * The default host-facts reader: host-wide cumulative CPU time and host
- * memory-in-use, covering spawned children (GH-593 DEC-12).
- */
-export const createNodeResourceHostFactsReader = (): ResourceHostFactsReader => () => {
-  try {
-    return readHostWideFacts();
-  } catch {
-    return undefined;
-  }
-};
-
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isFiniteNonNegative = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0;
+
+type SharedHostOs = {
+  readonly cpus: () => readonly {
+    readonly times: {
+      readonly user: number;
+      readonly nice: number;
+      readonly sys: number;
+      readonly irq: number;
+    };
+  }[];
+  readonly freemem: () => number;
+  readonly totalmem: () => number;
+};
+
+type SharedHostFacts = {
+  readonly cpuTimeTotalMs: number;
+  readonly memoryUsedBytes: number;
+};
+
+type SharedSamplingRecord = {
+  readonly schemaVersion: "delivery.resource.sample.v1";
+  readonly intervalStartMs: number;
+  readonly intervalEndMs: number;
+  readonly cpuTimeDeltaMs: number;
+  readonly memoryUsedBytes: number;
+};
+
+type SharedCoreOptions = {
+  readonly nowMs: () => number;
+  readonly readFacts: () => SharedHostFacts | undefined;
+  readonly publish: (record: SharedSamplingRecord) => boolean;
+  readonly deferEmit?: boolean;
+};
+
+type SharedCore = {
+  readonly beginSpan: (atMs?: number) => void;
+  readonly endSpan: (atMs?: number) => void;
+  readonly tick: () => void;
+  readonly sampleNow: () => SharedSamplingRecord | undefined;
+  readonly stop: () => void;
+  readonly activeCount: () => number;
+  readonly stats: () => ResourceSamplerStats;
+};
+
+type SharedSamplingModule = {
+  readonly readHostWideFacts: (hostOs: SharedHostOs) => SharedHostFacts | undefined;
+  readonly createSamplingCore: (options: SharedCoreOptions) => SharedCore | undefined;
+};
+
+const parseHostFacts = (value: unknown): SharedHostFacts | undefined => {
+  if (!isRecord(value)) return undefined;
+  const cpuTimeTotalMs = value.cpuTimeTotalMs;
+  const memoryUsedBytes = value.memoryUsedBytes;
+  if (!isFiniteNonNegative(cpuTimeTotalMs) || !isFiniteNonNegative(memoryUsedBytes)) {
+    return undefined;
+  }
+  return { cpuTimeTotalMs, memoryUsedBytes };
+};
+
+const parseSampleStats = (value: unknown): ResourceSamplerStats | undefined => {
+  if (!isRecord(value)) return undefined;
+  const samples = value.samples;
+  const failures = value.failures;
+  if (
+    typeof samples !== "number" ||
+    !Number.isSafeInteger(samples) ||
+    samples < 0 ||
+    typeof failures !== "number" ||
+    !Number.isSafeInteger(failures) ||
+    failures < 0
+  ) {
+    return undefined;
+  }
+  return { samples, failures };
+};
 
 const parseSampleMessage = (value: unknown): ResourceSampleRecord | undefined => {
   if (!isRecord(value)) return undefined;
@@ -198,85 +245,181 @@ const parseSampleMessage = (value: unknown): ResourceSampleRecord | undefined =>
   };
 };
 
+const wrapSharedCore = (value: unknown): SharedCore | undefined => {
+  if (!isRecord(value)) return undefined;
+  const raw = value;
+  const call = (name: string, args: readonly unknown[]): unknown => {
+    const method = raw[name];
+    if (typeof method !== "function") return undefined;
+    try {
+      return Reflect.apply(method, raw, args);
+    } catch {
+      return undefined;
+    }
+  };
+  return {
+    beginSpan: (atMs) => {
+      call("beginSpan", atMs === undefined ? [] : [atMs]);
+    },
+    endSpan: (atMs) => {
+      call("endSpan", atMs === undefined ? [] : [atMs]);
+    },
+    tick: () => {
+      call("tick", []);
+    },
+    sampleNow: () => parseSampleMessage(call("sampleNow", [])),
+    stop: () => {
+      call("stop", []);
+    },
+    activeCount: () => {
+      const count = call("activeCount", []);
+      return typeof count === "number" && Number.isFinite(count) ? count : 0;
+    },
+    stats: () => parseSampleStats(call("stats", [])) ?? { samples: 0, failures: 0 },
+  };
+};
+
+let sharedModuleLoaded = false;
+let sharedModule: SharedSamplingModule | undefined;
+let sharedCoreTranspiled: string | undefined;
+
+const transpileSharedCore = (): string | undefined => {
+  if (sharedCoreTranspiled !== undefined) return sharedCoreTranspiled;
+  try {
+    const source = readResourceSamplingCoreSource();
+    if (source.length === 0) return undefined;
+    const transpiled = new Bun.Transpiler({ loader: "ts" }).transformSync(source);
+    sharedCoreTranspiled = transpiled;
+    return transpiled;
+  } catch {
+    return undefined;
+  }
+};
+
+const loadSharedSamplingModule = (): SharedSamplingModule | undefined => {
+  if (sharedModuleLoaded) return sharedModule;
+  sharedModuleLoaded = true;
+  try {
+    const transpiled = transpileSharedCore();
+    if (transpiled === undefined) return undefined;
+    const stripped = transpiled.replace(/\bexport\s+(?=(?:const|function|let|var|class)\b)/gu, "");
+    const factory = new Function(`${stripped}\nreturn { readHostWideFacts, createSamplingCore };`);
+    const raw: unknown = Reflect.apply(factory, undefined, []);
+    if (!isRecord(raw)) return undefined;
+    const readHostWideFactsFn = raw.readHostWideFacts;
+    const createSamplingCoreFn = raw.createSamplingCore;
+    if (typeof readHostWideFactsFn !== "function" || typeof createSamplingCoreFn !== "function") {
+      return undefined;
+    }
+    const hostFactsRecord = raw;
+    const loaded: SharedSamplingModule = {
+      readHostWideFacts: (hostOs) => {
+        const fn = hostFactsRecord.readHostWideFacts;
+        if (typeof fn !== "function") return undefined;
+        const result: unknown = Reflect.apply(fn, undefined, [hostOs]);
+        return parseHostFacts(result);
+      },
+      createSamplingCore: (options) => {
+        const fn = hostFactsRecord.createSamplingCore;
+        if (typeof fn !== "function") return undefined;
+        const result: unknown = Reflect.apply(fn, undefined, [options]);
+        return wrapSharedCore(result);
+      },
+    };
+    sharedModule = loaded;
+    return loaded;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * The default host-facts reader: host-wide cumulative CPU time and host
+ * memory-in-use, covering spawned children (GH-593 DEC-12), read through the
+ * one shared host-facts implementation.
+ */
+export const createNodeResourceHostFactsReader = (): ResourceHostFactsReader => () => {
+  try {
+    const shared = loadSharedSamplingModule();
+    if (shared === undefined) return undefined;
+    return shared.readHostWideFacts({ cpus, freemem, totalmem });
+  } catch {
+    return undefined;
+  }
+};
+
 const isAppendRefusal = (outcome: unknown): boolean => isRecord(outcome) && outcome.ok === false;
 
-const WORKER_SAMPLER_SOURCE = `
-const { parentPort, workerData } = require("node:worker_threads");
-const os = require("node:os");
+const WORKER_PREFIX = `import { cpus, freemem, totalmem } from "node:os";
+import { parentPort, workerData } from "node:worker_threads";
+`;
+
+const WORKER_SUFFIX = `
+const hostOs = { cpus, freemem, totalmem };
+const control = new Int32Array(workerData.control);
 const dataPort = workerData.dataPort;
 const intervalMs = workerData.intervalMs;
 let timer = null;
-let lastCpu;
-let lastNow;
-const readFacts = () => {
-  try {
-    const processors = os.cpus();
-    if (!processors || processors.length === 0) return null;
-    let total = 0;
-    for (const processor of processors) {
-      const times = processor.times;
-      total += times.user + times.nice + times.sys + times.irq;
-    }
-    const memory = os.totalmem() - os.freemem();
-    if (!Number.isFinite(total) || total < 0 || !Number.isFinite(memory) || memory < 0) return null;
-    return { cpuTimeTotalMs: total, memoryUsedBytes: memory };
-  } catch {
-    return null;
-  }
-};
-const sampleNow = () => {
-  const now = Date.now();
-  const facts = readFacts();
-  if (facts === null || !Number.isFinite(now)) return;
-  if (lastCpu === undefined || lastNow === undefined) {
-    lastCpu = facts.cpuTimeTotalMs;
-    lastNow = now;
-    return;
-  }
-  const delta = facts.cpuTimeTotalMs - lastCpu;
-  if (!Number.isFinite(delta) || delta < 0 || now <= lastNow) {
-    lastCpu = facts.cpuTimeTotalMs;
-    lastNow = now;
-    return;
-  }
-  dataPort.postMessage({
-    schemaVersion: "delivery.resource.sample.v1",
-    intervalStartMs: lastNow,
-    intervalEndMs: now,
-    cpuTimeDeltaMs: delta,
-    memoryUsedBytes: facts.memoryUsedBytes,
-  });
-  lastCpu = facts.cpuTimeTotalMs;
-  lastNow = now;
-};
-const clear = () => {
+const clearTimer = () => {
   if (timer !== null) {
     clearInterval(timer);
     timer = null;
   }
-  lastCpu = undefined;
-  lastNow = undefined;
 };
-const start = () => {
+const core = createSamplingCore({
+  nowMs: () => Date.now(),
+  readFacts: () => readHostWideFacts(hostOs),
+  publish: (record) => {
+    try {
+      dataPort.postMessage(record);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  deferEmit: true,
+});
+const schedule = () => {
   if (timer !== null) return;
-  lastCpu = undefined;
-  lastNow = undefined;
-  const now = Date.now();
-  const facts = readFacts();
-  if (facts !== null && Number.isFinite(now)) {
-    lastCpu = facts.cpuTimeTotalMs;
-    lastNow = now;
-  }
-  timer = setInterval(sampleNow, intervalMs);
+  timer = setInterval(() => {
+    try {
+      core.tick();
+    } catch {}
+  }, intervalMs);
   if (timer && typeof timer.unref === "function") timer.unref();
+};
+const acknowledge = (id) => {
+  if (typeof id !== "number") return;
+  Atomics.store(control, 0, id);
+  Atomics.notify(control, 0);
 };
 parentPort.on("message", (message) => {
   if (!message || typeof message !== "object") return;
-  if (message.type === "begin") start();
-  else if (message.type === "end" || message.type === "stop") clear();
-  else if (message.type === "sample") sampleNow();
+  try {
+    if (message.type === "span-begin") {
+      core.beginSpan(message.atMs);
+      if (core.activeCount() > 0) schedule();
+    } else if (message.type === "span-end") {
+      core.endSpan(message.atMs);
+      if (core.activeCount() <= 0) clearTimer();
+    } else if (message.type === "sample") {
+      core.sampleNow();
+    } else if (message.type === "stop") {
+      clearTimer();
+      core.stop();
+    }
+  } catch {}
+  acknowledge(message.id);
 });
 `;
+
+const buildWorkerModuleSource = (): string | undefined => {
+  const transpiled = transpileSharedCore();
+  if (transpiled === undefined) return undefined;
+  return `${WORKER_PREFIX}${transpiled}\n${WORKER_SUFFIX}`;
+};
+
+const WORKER_ACK_WAIT_MS = 1000;
 
 /** Build the bounded host sampler over the injected facts, clock and append seam. */
 export const createResourceSampler = (options: ResourceSamplerOptions): ResourceSampler => {
@@ -286,28 +429,34 @@ export const createResourceSampler = (options: ResourceSamplerOptions): Resource
       : RESOURCE_DEFAULTS.sampleIntervalMs;
   let enabled = options.enabled ?? true;
   let activeSpans = 0;
-  let samples = 0;
-  let failures = 0;
 
   const appendSample = (record: ResourceSampleRecord): boolean => {
     try {
       const outcome = options.append(record);
-      if (isAppendRefusal(outcome)) {
-        failures += 1;
-        return false;
-      }
-      samples += 1;
-      return true;
+      return !isAppendRefusal(outcome);
     } catch {
-      failures += 1;
       return false;
+    }
+  };
+
+  const resolveAtMs = (atMs?: number): number | undefined => {
+    if (atMs !== undefined && Number.isFinite(atMs)) return atMs;
+    try {
+      const now = options.nowMs();
+      return Number.isFinite(now) ? now : undefined;
+    } catch {
+      return undefined;
     }
   };
 
   if (options.workerThread === true) {
     let worker: Worker | undefined;
     let dataPort: MessagePort | undefined;
+    let controlView: Int32Array | undefined;
+    let messageId = 0;
     let lastSample: ResourceSampleRecord | undefined;
+    let samples = 0;
+    let failures = 0;
     const setUnref = (handle: Worker): void => {
       if (typeof handle.unref === "function") handle.unref();
     };
@@ -329,48 +478,91 @@ export const createResourceSampler = (options: ResourceSamplerOptions): Resource
           continue;
         }
         lastSample = record;
-        appendSample(record);
+        if (appendSample(record)) samples += 1;
+        else failures += 1;
       }
     };
     const ensureWorker = (): boolean => {
-      if (worker !== undefined && dataPort !== undefined) return true;
+      if (worker !== undefined && dataPort !== undefined && controlView !== undefined) return true;
       try {
+        const source = buildWorkerModuleSource();
+        if (source === undefined) {
+          failures += 1;
+          return false;
+        }
         const channel = new MessageChannel();
-        const created = new Worker(WORKER_SAMPLER_SOURCE, {
-          eval: true,
-          workerData: { dataPort: channel.port1, intervalMs },
+        const controlBuffer = new SharedArrayBuffer(4);
+        const url = new URL(
+          `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`,
+        );
+        const created = new Worker(url, {
+          workerData: {
+            dataPort: channel.port1,
+            intervalMs,
+            control: controlBuffer,
+          },
           transferList: [channel.port1],
+        });
+        created.on("error", () => {
+          failures += 1;
         });
         setUnref(created);
         worker = created;
         dataPort = channel.port2;
+        controlView = new Int32Array(controlBuffer);
         return true;
       } catch {
         failures += 1;
         worker = undefined;
         dataPort = undefined;
+        controlView = undefined;
         return false;
       }
     };
-    const post = (type: "begin" | "end" | "stop" | "sample"): void => {
-      if (worker === undefined) return;
+    const postAndWait = (type: string, atMs?: number): void => {
+      const currentWorker = worker;
+      const view = controlView;
+      if (currentWorker === undefined || view === undefined) return;
+      messageId += 1;
+      const id = messageId;
       try {
-        worker.postMessage({ type });
+        currentWorker.postMessage({
+          type,
+          id,
+          ...(atMs === undefined ? {} : { atMs }),
+        });
       } catch {
         failures += 1;
+        return;
       }
-    };
-    const stopWorker = (): void => {
+      const deadline = Date.now() + WORKER_ACK_WAIT_MS;
+      for (;;) {
+        drain();
+        if (Atomics.load(view, 0) >= id) break;
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) {
+          failures += 1;
+          break;
+        }
+        try {
+          Atomics.wait(view, 0, Atomics.load(view, 0), Math.min(remaining, 25));
+        } catch {
+          failures += 1;
+          break;
+        }
+        drain();
+      }
       drain();
-      post("stop");
-      drain();
     };
-    const terminateWorker = (): void => {
-      stopWorker();
+    const terminateWorker = (sendStop: boolean): void => {
+      if (worker === undefined) return;
+      if (sendStop) postAndWait("stop");
+      drain();
       const currentWorker = worker;
       const currentPort = dataPort;
       worker = undefined;
       dataPort = undefined;
+      controlView = undefined;
       if (currentPort !== undefined) {
         try {
           currentPort.close();
@@ -386,34 +578,39 @@ export const createResourceSampler = (options: ResourceSamplerOptions): Resource
         }
       }
     };
+    const beginWorkerSpan = (atMs?: number): void => {
+      const started = ensureWorker();
+      if (!started) return;
+      postAndWait("span-begin", resolveAtMs(atMs));
+    };
     return {
       start: () => {
         enabled = true;
-        if (activeSpans > 0 && ensureWorker()) post("begin");
+        if (activeSpans > 0 && worker === undefined) beginWorkerSpan();
       },
       stop: () => {
         enabled = false;
-        stopWorker();
+        terminateWorker(true);
       },
-      beginSpan: () => {
+      beginSpan: (atMs) => {
         activeSpans += 1;
-        if (activeSpans !== 1 || !enabled) return;
-        drain();
-        if (ensureWorker()) post("begin");
+        if (!enabled) return;
+        if (activeSpans === 1) beginWorkerSpan(atMs);
+        else postAndWait("span-begin", resolveAtMs(atMs));
       },
-      endSpan: () => {
+      endSpan: (atMs) => {
         if (activeSpans <= 0) return;
+        if (worker !== undefined) postAndWait("span-end", resolveAtMs(atMs));
         activeSpans -= 1;
         drain();
-        if (activeSpans > 0) return;
-        terminateWorker();
+        if (activeSpans === 0) terminateWorker(false);
       },
       isRunning: () => enabled && activeSpans > 0 && worker !== undefined,
       activeSpanCount: () => activeSpans,
       sampleNow: () => {
         if (!enabled || activeSpans <= 0) return undefined;
-        drain();
-        post("sample");
+        if (worker === undefined && !ensureWorker()) return undefined;
+        postAndWait("sample");
         drain();
         return lastSample;
       },
@@ -421,34 +618,16 @@ export const createResourceSampler = (options: ResourceSamplerOptions): Resource
     };
   }
 
+  const core = loadSharedSamplingModule()?.createSamplingCore({
+    nowMs: options.nowMs,
+    readFacts: options.readHostFacts,
+    publish: (record) => appendSample(record),
+    deferEmit: false,
+  });
   const timer = options.timer ?? createNodeResourceSamplerTimer();
   let timerHandle: unknown;
   let hasTimer = false;
-  let previousCpuTotalMs: number | undefined;
-  let lastBoundaryMs: number | undefined;
-
-  const safeNow = (): number | undefined => {
-    try {
-      const now = options.nowMs();
-      return Number.isFinite(now) ? now : undefined;
-    } catch {
-      failures += 1;
-      return undefined;
-    }
-  };
-
-  const readFacts = (): ResourceHostFacts | undefined => {
-    try {
-      const facts = options.readHostFacts();
-      if (facts === undefined) return undefined;
-      if (!isFiniteNonNegative(facts.cpuTimeTotalMs)) return undefined;
-      if (!isFiniteNonNegative(facts.memoryUsedBytes)) return undefined;
-      return facts;
-    } catch {
-      failures += 1;
-      return undefined;
-    }
-  };
+  let fallbackFailures = 0;
 
   const clearTimer = (): void => {
     if (!hasTimer) return;
@@ -458,118 +637,66 @@ export const createResourceSampler = (options: ResourceSamplerOptions): Resource
     try {
       timer.clearInterval(handle);
     } catch {
-      failures += 1;
+      fallbackFailures += 1;
     }
-  };
-
-  const resetBaseline = (): void => {
-    previousCpuTotalMs = undefined;
-    lastBoundaryMs = undefined;
-  };
-
-  const primeBaseline = (): void => {
-    resetBaseline();
-    const now = safeNow();
-    const facts = readFacts();
-    if (now === undefined || facts === undefined) return;
-    previousCpuTotalMs = facts.cpuTimeTotalMs;
-    lastBoundaryMs = now;
   };
 
   const schedule = (): void => {
     if (!enabled || activeSpans <= 0 || hasTimer) return;
-    if (previousCpuTotalMs === undefined || lastBoundaryMs === undefined) primeBaseline();
+    if (core === undefined) {
+      fallbackFailures += 1;
+      return;
+    }
     try {
       timerHandle = timer.setInterval(() => {
         try {
-          sampleNow();
+          core.tick();
         } catch {
-          failures += 1;
+          fallbackFailures += 1;
         }
       }, intervalMs);
       hasTimer = true;
     } catch {
-      failures += 1;
+      fallbackFailures += 1;
       hasTimer = false;
       timerHandle = undefined;
     }
   };
 
-  const sampleNow = (): ResourceSampleRecord | undefined => {
-    if (!enabled || activeSpans <= 0) return undefined;
-    const now = safeNow();
-    if (now === undefined) return undefined;
-    const facts = readFacts();
-    if (facts === undefined) return undefined;
-    if (previousCpuTotalMs === undefined || lastBoundaryMs === undefined) {
-      previousCpuTotalMs = facts.cpuTimeTotalMs;
-      lastBoundaryMs = now;
-      return undefined;
-    }
-    const delta = facts.cpuTimeTotalMs - previousCpuTotalMs;
-    if (!Number.isFinite(delta) || delta < 0 || now <= lastBoundaryMs) {
-      // Never fabricate a negative or zero-length interval: reset the baseline.
-      previousCpuTotalMs = facts.cpuTimeTotalMs;
-      lastBoundaryMs = now;
-      return undefined;
-    }
-    const record: ResourceSampleRecord = {
-      schemaVersion: RESOURCE_SAMPLE_SCHEMA_ID,
-      intervalStartMs: lastBoundaryMs,
-      intervalEndMs: now,
-      cpuTimeDeltaMs: delta,
-      memoryUsedBytes: facts.memoryUsedBytes,
-    };
-    previousCpuTotalMs = facts.cpuTimeTotalMs;
-    lastBoundaryMs = now;
-    appendSample(record);
-    return record;
-  };
-
-  const beginSpan = (): void => {
-    activeSpans += 1;
-    if (activeSpans !== 1) return;
-    if (!enabled) return;
-    try {
-      schedule();
-    } catch {
-      failures += 1;
-    }
-  };
-
-  const endSpan = (): void => {
-    if (activeSpans <= 0) return;
-    activeSpans -= 1;
-    if (activeSpans > 0) return;
-    clearTimer();
-    resetBaseline();
-  };
-
-  const start = (): void => {
-    enabled = true;
-    if (activeSpans > 0) {
-      try {
-        schedule();
-      } catch {
-        failures += 1;
-      }
-    }
-  };
-
-  const stop = (): void => {
-    enabled = false;
-    clearTimer();
-    resetBaseline();
-  };
-
   return {
-    start,
-    stop,
-    beginSpan,
-    endSpan,
+    start: () => {
+      enabled = true;
+      if (activeSpans > 0) schedule();
+    },
+    stop: () => {
+      enabled = false;
+      clearTimer();
+      core?.stop();
+    },
+    beginSpan: (atMs) => {
+      activeSpans += 1;
+      core?.beginSpan(atMs);
+      if (activeSpans === 1) schedule();
+    },
+    endSpan: (atMs) => {
+      if (activeSpans <= 0) return;
+      core?.endSpan(atMs);
+      activeSpans -= 1;
+      if (activeSpans > 0) return;
+      clearTimer();
+    },
     isRunning: () => enabled && activeSpans > 0 && hasTimer,
     activeSpanCount: () => activeSpans,
-    sampleNow,
-    stats: () => ({ samples, failures }),
+    sampleNow: () => {
+      if (!enabled || activeSpans <= 0) return undefined;
+      return core?.sampleNow();
+    },
+    stats: () => {
+      const base = core?.stats() ?? { samples: 0, failures: 0 };
+      return {
+        samples: base.samples,
+        failures: base.failures + fallbackFailures,
+      };
+    },
   };
 };

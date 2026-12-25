@@ -11,6 +11,7 @@ import {
   readdirSync,
   readFileSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -19,7 +20,10 @@ import {
   resourceAccountingDirectory,
   resourceAccountingFilePath,
 } from "../../packages/adapters/src/host/index";
-import { RESOURCE_RECORD_MAX_BYTES } from "../../packages/core/src/contracts/index";
+import {
+  RESOURCE_DEFAULTS,
+  RESOURCE_RECORD_MAX_BYTES,
+} from "../../packages/core/src/contracts/index";
 import {
   buildResourceSampleRecord,
   buildResourceSpanRecord,
@@ -35,6 +39,7 @@ import {
 import { makeStepRecord, SESSION_A, seedSteps, TELEMETRY_REF, tokens } from "../fixtures/telemetry";
 
 const roots: string[] = [];
+const RESOURCE_DEFAULT_MAX_BYTES = RESOURCE_DEFAULTS.maxBytes;
 
 afterEach(() => {
   for (const root of roots.splice(0)) removeRoot(root);
@@ -344,5 +349,149 @@ describe("GH-593 TC-09 host-local resource accounting sink", () => {
     expect(storeSource).not.toMatch(/\bas\s+string\b/u);
     expect(storeSource).not.toContain("as ResourceSpanKind");
     expect(storeSource).not.toContain("as ResourceSpanStatus");
+  }, 30_000);
+
+  test("at the real default maxBytes bound, batched retirement keeps appends amortized and persists retirement counters", () => {
+    const root = tempRoot("at-bound-default");
+    const store = createNodeResourceAccountingStore(root, "GH-593", { nowMs: () => 5_000_000 });
+    const maxBytes = RESOURCE_DEFAULT_MAX_BYTES;
+    const fillNow = 4_998_000;
+    const fillRecord = buildResourceSampleRecord({
+      intervalStartMs: fillNow - 1000,
+      intervalEndMs: fillNow - 500,
+      cpuTimeDeltaMs: 0,
+      memoryUsedBytes: 1,
+    });
+    const fillLine = `${JSON.stringify(fillRecord)}\n`;
+    const fillBytes = Buffer.byteLength(fillLine, "utf8");
+    const fillCount = Math.floor(maxBytes / fillBytes);
+    mkdirSync(resourceAccountingDirectory(root, "GH-593"), { recursive: true, mode: 0o700 });
+    writeFileSync(store.path, fillLine.repeat(fillCount), { encoding: "utf8", mode: 0o600 });
+    const filledSize = statSync(store.path).size;
+    expect(filledSize).toBeLessThanOrEqual(maxBytes);
+    expect(maxBytes - filledSize).toBeLessThan(fillBytes);
+
+    const firstStart = performance.now();
+    const first = store.append(
+      buildResourceSampleRecord({
+        intervalStartMs: 4_999_000,
+        intervalEndMs: 4_999_100,
+        cpuTimeDeltaMs: 1,
+        memoryUsedBytes: 2,
+      }),
+    );
+    const firstMs = performance.now() - firstStart;
+    expect(first.ok).toBe(true);
+    if (first.ok) {
+      expect(first.retired).toBeGreaterThan(0);
+      expect(first.truncated).toBe(true);
+    }
+    expect(firstMs).toBeLessThan(5_000);
+    const sizeAfterCompaction = statSync(store.path).size;
+    expect(sizeAfterCompaction).toBeLessThanOrEqual(maxBytes);
+    const inodeAfterCompaction = statSync(store.path).ino;
+
+    const appendTimes: number[] = [];
+    for (let index = 0; index < 8; index += 1) {
+      const started = performance.now();
+      const outcome = store.append(
+        buildResourceSampleRecord({
+          intervalStartMs: 4_999_200 + index * 10,
+          intervalEndMs: 4_999_250 + index * 10,
+          cpuTimeDeltaMs: 1,
+          memoryUsedBytes: 2,
+        }),
+      );
+      appendTimes.push(performance.now() - started);
+      expect(outcome.ok).toBe(true);
+      if (outcome.ok) {
+        expect(outcome.retired).toBe(0);
+        expect(outcome.truncated).toBe(false);
+      }
+    }
+    // Append-only path after the batched compaction: same inode, file grows in place.
+    expect(statSync(store.path).ino).toBe(inodeAfterCompaction);
+    expect(statSync(store.path).size).toBeGreaterThan(sizeAfterCompaction);
+    const ordered = [...appendTimes].sort((left, right) => left - right);
+    const median = ordered[Math.floor(ordered.length / 2)] ?? 0;
+    expect(median).toBeLessThan(25);
+
+    const read = store.read();
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.accounting.retired).toBeGreaterThan(0);
+    expect(read.accounting.truncatedWrites).toBeGreaterThan(0);
+    const fresh = createNodeResourceAccountingStore(root, "GH-593", { nowMs: () => 5_000_000 });
+    expect(fresh.stats().retired).toBe(read.accounting.retired);
+    expect(fresh.stats().truncatedWrites).toBe(read.accounting.truncatedWrites);
+  }, 60_000);
+
+  test("a fresh foreign lock refuses early non-gating and a stale lock is reclaimed, with rejected counts persisted", () => {
+    const root = tempRoot("lock-bounds");
+    const store = createNodeResourceAccountingStore(root, "GH-593", { nowMs: () => 5_000_000 });
+    mkdirSync(resourceAccountingDirectory(root, "GH-593"), { recursive: true, mode: 0o700 });
+    const lockPath = `${store.path}.lock`;
+    writeFileSync(lockPath, "999999\n", { encoding: "utf8", mode: 0o600 });
+    const started = performance.now();
+    const refused = store.append(
+      span("span-locked", 4_999_000, { endedAtMs: 4_999_100, status: "closed" }),
+    );
+    const elapsed = performance.now() - started;
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.code).toBe("state.write.failed");
+    expect(elapsed).toBeLessThan(1_500);
+    expect(store.stats().rejectedWrites).toBe(1);
+    const readAfterRefusal = store.read();
+    expect(readAfterRefusal.accounting.rejectedWrites).toBe(1);
+    const fresh = createNodeResourceAccountingStore(root, "GH-593", { nowMs: () => 5_000_000 });
+    expect(fresh.stats().rejectedWrites).toBe(1);
+    expect(fresh.stats().lostWrites).toBe(0);
+
+    const stale = new Date(Date.now() - 5_000);
+    utimesSync(lockPath, stale, stale);
+    const accepted = store.append(
+      span("span-reclaimed", 4_999_000, { endedAtMs: 4_999_100, status: "closed" }),
+    );
+    expect(accepted.ok).toBe(true);
+    expect(store.stats().rejectedWrites).toBe(1);
+    expect(store.stats().lostWrites).toBe(0);
+  }, 30_000);
+
+  test("rejected, lost and retired counters persist in sink accounting across instances", () => {
+    const root = tempRoot("accounting-persist");
+    const probe = createNodeResourceAccountingStore(root, "GH-593", { nowMs: () => 5_000_000 });
+    expect(
+      probe.append(span("span-probe", 4_999_000, { endedAtMs: 4_999_100, status: "closed" })).ok,
+    ).toBe(true);
+    const singleSize = statSync(probe.path).size;
+    const root2 = tempRoot("accounting-persist-budget");
+    const store = createNodeResourceAccountingStore(root2, "GH-593", {
+      maxBytes: singleSize * 2,
+      nowMs: () => 5_000_000,
+    });
+    const invalid = store.append({ schemaVersion: "delivery.resource.span.v1", spanId: 7 });
+    expect(invalid.ok).toBe(false);
+    expect(store.append(span("span-1", 4_999_000, { endedAtMs: 4_999_100 })).ok).toBe(true);
+    expect(store.append(span("span-2", 4_999_000, { endedAtMs: 4_999_100 })).ok).toBe(true);
+    const third = store.append(span("span-3", 4_999_000, { endedAtMs: 4_999_100 }));
+    expect(third.ok).toBe(true);
+    if (third.ok) expect(third.retired).toBe(1);
+    const read = store.read();
+    expect(read.accounting).toMatchObject({
+      rejectedWrites: 1,
+      lostWrites: 0,
+      retired: 1,
+      truncatedWrites: 1,
+    });
+    const fresh = createNodeResourceAccountingStore(root2, "GH-593", {
+      maxBytes: singleSize * 2,
+      nowMs: () => 5_000_000,
+    });
+    expect(fresh.stats()).toMatchObject({
+      rejectedWrites: 1,
+      lostWrites: 0,
+      retired: 1,
+      truncatedWrites: 1,
+    });
   }, 30_000);
 });

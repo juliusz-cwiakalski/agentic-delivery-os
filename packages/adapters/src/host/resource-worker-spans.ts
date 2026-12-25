@@ -122,17 +122,17 @@ export const decorateResourceWorkerSpans = (
     return `${changeRef}:worker:${spanCounter}`;
   };
 
-  const beginSampler = (): void => {
+  const beginSampler = (atMs?: number): void => {
     try {
-      options.sampler?.beginSpan();
+      options.sampler?.beginSpan(atMs);
     } catch {
       // Sampling is optional observation and never changes an outcome.
     }
   };
 
-  const endSampler = (): void => {
+  const endSampler = (atMs?: number): void => {
     try {
-      options.sampler?.endSpan();
+      options.sampler?.endSpan(atMs);
     } catch {
       // Sampling is optional observation and never changes an outcome.
     }
@@ -156,7 +156,7 @@ export const decorateResourceWorkerSpans = (
   const closeSpan = (open: OpenSpan, endedAtMs: number): void => {
     openSpans.delete(open.spanId);
     appendRecord(makeRecord(open, endedAtMs));
-    endSampler();
+    endSampler(endedAtMs);
   };
 
   const closeSession = (sessionId: string, endedAtMs: number): void => {
@@ -171,16 +171,16 @@ export const decorateResourceWorkerSpans = (
   const spawn = async (input: HarnessSpawnInput): Promise<HarnessResult<HarnessSessionHandle>> => {
     const startAttempt = readNow();
     if (startAttempt === undefined) return port.spawn(input);
-    beginSampler();
+    beginSampler(startAttempt);
     let result: HarnessResult<HarnessSessionHandle>;
     try {
       result = await port.spawn(input);
     } catch (error) {
-      endSampler();
+      endSampler(readNow());
       throw error;
     }
     if (!result.ok) {
-      endSampler();
+      endSampler(readNow());
       return result;
     }
     openAfterResultWithStart(
@@ -207,7 +207,7 @@ export const decorateResourceWorkerSpans = (
       const changeRef = options.changeRef ?? handle.workItemRef ?? changeRefFallback;
       const spanId = nextSpanId(changeRef);
       if (spanId.length === 0) {
-        endSampler();
+        endSampler(readNow());
         return;
       }
       const role = input.binding?.agent ?? input.agent ?? options.role;
@@ -225,7 +225,7 @@ export const decorateResourceWorkerSpans = (
         ...(harnessKind === undefined ? {} : { harnessKind }),
       });
     } catch {
-      endSampler();
+      endSampler(readNow());
     }
   };
 
@@ -237,16 +237,16 @@ export const decorateResourceWorkerSpans = (
     if (startAttempt === undefined) {
       return kind === "resume" ? port.resume(input) : port.deliver(input);
     }
-    beginSampler();
+    beginSampler(startAttempt);
     let result: HarnessResult<HarnessSessionHandle>;
     try {
       result = kind === "resume" ? await port.resume(input) : await port.deliver(input);
     } catch (error) {
-      endSampler();
+      endSampler(readNow());
       throw error;
     }
     if (!result.ok) {
-      endSampler();
+      endSampler(readNow());
       return result;
     }
     openAfterResultWithStart(
@@ -316,7 +316,7 @@ export const decorateResourceWorkerSpans = (
         // Observation never throws.
       } finally {
         openSpans.delete(open.spanId);
-        endSampler();
+        endSampler(readNow());
       }
     }
     sessionSpans.clear();
@@ -346,4 +346,93 @@ export const guardResourceWorkerSpans = (
   if (!resolved.active) return { ok: true, active: false, port };
   const decorator = decorateResourceWorkerSpans(port, options);
   return { ok: true, active: true, port: decorator.port, decorator };
+};
+
+/** The minimal process-signal host the production flush registration reads. */
+export type ResourceWorkerSpanFlushHost = {
+  readonly once?: (event: "exit" | "SIGINT" | "SIGTERM", listener: () => void) => unknown;
+  readonly removeListener?: (event: "exit" | "SIGINT" | "SIGTERM", listener: () => void) => unknown;
+  readonly kill?: (pid: number, signal: "SIGINT" | "SIGTERM") => unknown;
+  readonly pid?: number;
+};
+
+/** The real process host used for production exit/signal flushing. */
+const defaultFlushHost = (): ResourceWorkerSpanFlushHost => ({
+  once: (event, listener) => {
+    if (event === "exit") process.once("exit", listener);
+    else process.once(event, listener);
+    return undefined;
+  },
+  removeListener: (event, listener) => {
+    if (event === "exit") process.removeListener("exit", listener);
+    else process.removeListener(event, listener);
+    return undefined;
+  },
+  kill: (pid, signal) => {
+    process.kill(pid, signal);
+    return undefined;
+  },
+  pid: process.pid,
+});
+
+/**
+ * Register the production exit and signal flush for open worker spans
+ * (GH-593 DEC-16). An unobserved end is recorded as `unclosed` without a
+ * fabricated `endedAtMs` through the decorator's real store sink; every
+ * registration or flush failure is swallowed and the returned disposer
+ * removes the listeners. A signal handler re-raises the signal after flushing
+ * so the process's exit behavior stays unchanged.
+ */
+export const registerResourceWorkerSpanFlush = (
+  decorator: ResourceWorkerSpanDecorator,
+  host?: ResourceWorkerSpanFlushHost,
+): (() => void) => {
+  const target = host ?? defaultFlushHost();
+  const flush = (): void => {
+    try {
+      decorator.flushUnclosed();
+    } catch {
+      // Observation never changes an exit or signal outcome.
+    }
+  };
+  const registered: {
+    readonly event: "exit" | "SIGINT" | "SIGTERM";
+    readonly listener: () => void;
+  }[] = [];
+  const add = (event: "exit" | "SIGINT" | "SIGTERM", listener: () => void): void => {
+    try {
+      target.once?.(event, listener);
+      registered.push({ event, listener });
+    } catch {
+      // A host without signal hooks stays inert.
+    }
+  };
+  add("exit", () => {
+    flush();
+  });
+  const addSignal = (signal: "SIGINT" | "SIGTERM"): void => {
+    const listener = (): void => {
+      flush();
+      try {
+        target.removeListener?.(signal, listener);
+        if (target.pid !== undefined && target.kill !== undefined) {
+          target.kill(target.pid, signal);
+        }
+      } catch {
+        // Re-raising failure leaves the host's prior behavior in place.
+      }
+    };
+    add(signal, listener);
+  };
+  addSignal("SIGINT");
+  addSignal("SIGTERM");
+  return () => {
+    for (const entry of registered) {
+      try {
+        target.removeListener?.(entry.event, entry.listener);
+      } catch {
+        // The listener is already gone.
+      }
+    }
+  };
 };

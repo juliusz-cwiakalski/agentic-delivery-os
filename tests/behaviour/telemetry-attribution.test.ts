@@ -8,7 +8,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { createProductionTelemetrySink } from "../../packages/cli/src/production";
-import { createNodeResourceHostFactsReader } from "../../packages/adapters/src/host/index";
+import {
+  createNodeResourceHostFactsReader,
+  createResourceSampler,
+} from "../../packages/adapters/src/host/index";
 import {
   RESULT_SCHEMA_VERSION,
   TELEMETRY_UNATTRIBUTED_DIMENSION_RULE,
@@ -429,6 +432,141 @@ describe("GH-593 TC-06 resource sample attribution at the configured interval", 
     if (after === undefined) return;
     expect(after.cpuTimeTotalMs - before.cpuTimeTotalMs).toBeGreaterThan(50);
     expect(after.memoryUsedBytes).toBeGreaterThanOrEqual(0);
+  }, 30_000);
+
+  test("unaligned ticks with sequential sibling boundary clipping yield per-step and gate aggregate facts, not shared", () => {
+    const samples: ResourceSampleRecord[] = [];
+    let now = 1000;
+    let cpu = 0;
+    const ticks: (() => void)[] = [];
+    const sampler = createResourceSampler({
+      intervalMs: 1000,
+      nowMs: () => now,
+      readHostFacts: () => ({ cpuTimeTotalMs: cpu, memoryUsedBytes: 100 }),
+      append: (record) => {
+        samples.push(record);
+        return { ok: true };
+      },
+      timer: {
+        setInterval: (callback) => {
+          ticks.push(callback);
+          return 1;
+        },
+        clearInterval: () => undefined,
+      },
+    });
+    const gateStart = now;
+    sampler.beginSpan(gateStart);
+    now = 1050;
+    cpu = 5;
+    const firstStart = now;
+    sampler.beginSpan(firstStart);
+    now = 1337;
+    cpu = 20;
+    for (const tick of ticks) tick();
+    now = 2100;
+    cpu = 50;
+    sampler.endSpan(now);
+    const secondStart = now;
+    sampler.beginSpan(secondStart);
+    now = 2500;
+    cpu = 70;
+    for (const tick of ticks) tick();
+    now = 3000;
+    cpu = 90;
+    sampler.endSpan(now);
+    sampler.endSpan(now);
+    const gate = buildResourceSpanRecord({
+      spanId: "gate",
+      kind: "gate",
+      changeRef: "GH-593",
+      gateId: "fast",
+      startedAtMs: gateStart,
+      endedAtMs: 3000,
+    });
+    const first = buildResourceSpanRecord({
+      spanId: "step-1",
+      kind: "gate-step",
+      changeRef: "GH-593",
+      gateId: "fast",
+      parentSpanId: "gate",
+      stepId: "lint",
+      startedAtMs: firstStart,
+      endedAtMs: 2100,
+    });
+    const second = buildResourceSpanRecord({
+      spanId: "step-2",
+      kind: "gate-step",
+      changeRef: "GH-593",
+      gateId: "fast",
+      parentSpanId: "gate",
+      stepId: "typecheck",
+      startedAtMs: secondStart,
+      endedAtMs: 3000,
+    });
+    const joined = joinResourceSamples([gate, first, second], samples);
+    const gateJoined = joined.find((entry) => entry.span.spanId === "gate");
+    const firstJoined = joined.find((entry) => entry.span.spanId === "step-1");
+    const secondJoined = joined.find((entry) => entry.span.spanId === "step-2");
+    expect(gateJoined).toMatchObject({ coverage: "complete", status: "measured" });
+    expect(firstJoined).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 45, memoryUsedBytes: 200 },
+    });
+    expect(secondJoined).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 40, memoryUsedBytes: 200 },
+    });
+    expect(gateJoined?.facts?.cpuTimeDeltaMs).toBe(90);
+    expect(
+      (firstJoined?.facts?.cpuTimeDeltaMs ?? 0) + (secondJoined?.facts?.cpuTimeDeltaMs ?? 0),
+    ).toBeLessThanOrEqual(gateJoined?.facts?.cpuTimeDeltaMs ?? 0);
+    expect(joined.some((entry) => entry.coverage === "shared")).toBe(false);
+    for (const sample of samples) {
+      const overlappingSteps = [first, second].filter(
+        (span) =>
+          (span.endedAtMs ?? span.startedAtMs) > sample.intervalStartMs &&
+          span.startedAtMs < sample.intervalEndMs,
+      );
+      expect(overlappingSteps.length).toBeLessThanOrEqual(1);
+    }
+  }, 30_000);
+
+  test("the worker-thread host facts reader moves under real spawned child CPU work", () => {
+    const samples: ResourceSampleRecord[] = [];
+    const sampler = createResourceSampler({
+      intervalMs: 60_000,
+      nowMs: () => Date.now(),
+      readHostFacts: createNodeResourceHostFactsReader(),
+      append: (record) => {
+        samples.push(record);
+        return { ok: true };
+      },
+      enabled: true,
+      workerThread: true,
+    });
+    try {
+      sampler.beginSpan(Date.now());
+      const child = spawnSync(
+        process.execPath,
+        [
+          "-e",
+          "const end = Date.now() + 600; let spins = 0; while (Date.now() < end) { spins += 1; } if (spins <= 0) process.exit(1);",
+        ],
+        { encoding: "utf8", timeout: 15_000 },
+      );
+      expect(child.status).toBe(0);
+      const sample = sampler.sampleNow();
+      expect(sample).toBeDefined();
+      expect(sample?.cpuTimeDeltaMs ?? 0).toBeGreaterThan(50);
+      expect(samples.length).toBeGreaterThan(0);
+      expect(sampler.stats().failures).toBe(0);
+    } finally {
+      sampler.endSpan(Date.now());
+      sampler.stop();
+    }
   }, 30_000);
 
   test("nested gate and step intervals attribute to the deepest leaf and gate facts aggregate without double counting", () => {

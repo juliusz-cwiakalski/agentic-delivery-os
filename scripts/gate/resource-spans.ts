@@ -43,8 +43,8 @@ export type GateResourceSink = (record: ResourceSpanRecord | ResourceSampleRecor
 
 /** The active-span sampler surface the recorder drives while a span is open. */
 export type GateResourceSampler = {
-  readonly beginSpan: () => void;
-  readonly endSpan: () => void;
+  readonly beginSpan: (atMs?: number) => void;
+  readonly endSpan: (atMs?: number) => void;
 };
 
 /** The identity input for one generated span id. */
@@ -332,7 +332,7 @@ export const createGateSpanRecorder = (options: GateSpanRecorderOptions): GateSp
       ...(input.stepId === undefined ? {} : { stepId: input.stepId }),
     });
     try {
-      options.sampler?.beginSpan();
+      options.sampler?.beginSpan(startedAtMs);
     } catch {
       // Sampling is optional observation and never changes an outcome.
     }
@@ -340,8 +340,8 @@ export const createGateSpanRecorder = (options: GateSpanRecorderOptions): GateSp
     const finish = (endedAtMs?: number | null): ResourceSpanRecord | undefined => {
       if (finished) return undefined;
       finished = true;
+      let observedEnd: number | undefined;
       try {
-        let observedEnd: number | undefined;
         if (endedAtMs === null) observedEnd = undefined;
         else if (typeof endedAtMs === "number" && Number.isFinite(endedAtMs)) {
           observedEnd = Math.max(startedAtMs, endedAtMs);
@@ -369,7 +369,7 @@ export const createGateSpanRecorder = (options: GateSpanRecorderOptions): GateSp
         return record;
       } finally {
         try {
-          options.sampler?.endSpan();
+          options.sampler?.endSpan(observedEnd);
         } catch {
           // Sampler stop is non-gating.
         }

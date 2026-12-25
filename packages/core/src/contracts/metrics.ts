@@ -13,6 +13,7 @@ import type {
   ResourceAbsenceReason,
   ResourceReportSection,
   ResourceSampleRecord,
+  ResourceSinkAccounting,
   ResourceSpanRecord,
 } from "./resources.js";
 import type { SpendLedgerRead } from "./spend.js";
@@ -398,11 +399,15 @@ export type MetricsResourcesRead =
       readonly spans: readonly ResourceSpanRecord[];
       readonly samples: readonly ResourceSampleRecord[];
       readonly damagedLines: number;
+      /** Sink-persisted rejected/lost/retired/truncated counters. */
+      readonly accounting?: ResourceSinkAccounting;
     }
   | {
       readonly ok: false;
       readonly reason: ResourceAbsenceReason;
       readonly damagedLines: number;
+      /** Sink-persisted rejected/lost/retired/truncated counters. */
+      readonly accounting?: ResourceSinkAccounting;
     };
 
 /** The resolved threshold declaration (DM-6). */

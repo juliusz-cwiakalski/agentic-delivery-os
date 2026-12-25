@@ -3436,6 +3436,7 @@ export {
   type ResourceReportRow,
   type ResourceReportSection,
   type ResourceSampleRecord,
+  type ResourceSinkAccounting,
   type ResourceSpanFacts,
   type ResourceSpanKind,
   type ResourceSpanRecord,

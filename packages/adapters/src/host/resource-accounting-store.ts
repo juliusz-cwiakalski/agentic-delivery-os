@@ -37,6 +37,7 @@ import {
   RESOURCE_SPAN_STATUSES,
   type ResourceAbsenceReason,
   type ResourceSampleRecord,
+  type ResourceSinkAccounting,
   type ResourceSpanKind,
   type ResourceSpanRecord,
   type ResourceSpanStatus,
@@ -82,6 +83,8 @@ export type ResourceAccountingStoreRead =
       readonly records: readonly ResourceAccountingRecord[];
       /** Counted malformed lines skipped beside valid records. */
       readonly damagedLines: number;
+      /** Sink-persisted refusal, loss and retirement counters. */
+      readonly accounting: ResourceSinkAccounting;
     }
   | {
       readonly ok: false;
@@ -89,15 +92,12 @@ export type ResourceAccountingStoreRead =
       readonly reason: ResourceAbsenceReason;
       readonly damagedLines: number;
       readonly detail: string;
+      /** Sink-persisted refusal, loss and retirement counters. */
+      readonly accounting: ResourceSinkAccounting;
     };
 
 /** The host-local resource sink seam. */
-export type ResourceAccountingStoreStats = {
-  /** Appends refused (invalid record, missing root, lock timeout or I/O error). */
-  readonly rejectedWrites: number;
-  /** Writes lost while another writer held the sink; serialization keeps this zero. */
-  readonly lostWrites: number;
-};
+export type ResourceAccountingStoreStats = ResourceSinkAccounting;
 
 export type ResourceAccountingStore = {
   readonly path: string;
@@ -392,9 +392,12 @@ const writeBoundedFile = (
   }
 };
 
-const LOCK_TIMEOUT_MS = 10_000;
+// Bounded short wait: a fresh foreign lock refuses early after 100 ms instead
+// of stalling a lane event loop for 10 s, and a lock older than 1 s is stale.
+const LOCK_TIMEOUT_MS = 100;
 const LOCK_RETRY_MS = 2;
-const STALE_LOCK_MS = 60_000;
+const STALE_LOCK_MS = 1_000;
+const ACCOUNTING_FILE_SUFFIX = ".accounting.json";
 
 const sleepMilliseconds = (milliseconds: number): void => {
   const signal = new Int32Array(new SharedArrayBuffer(4));
@@ -498,6 +501,64 @@ const firstTimestampOf = (line: string): number | undefined => {
   }
 };
 
+const EMPTY_ACCOUNTING = (): ResourceSinkAccounting => ({
+  rejectedWrites: 0,
+  lostWrites: 0,
+  retired: 0,
+  truncatedWrites: 0,
+});
+
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+const readAccountingFile = (accountingPath: string): ResourceSinkAccounting => {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(accountingPath, "utf8"));
+    if (!isRecord(parsed)) return EMPTY_ACCOUNTING();
+    const rejectedWrites = isCount(parsed.rejectedWrites) ? parsed.rejectedWrites : 0;
+    const lostWrites = isCount(parsed.lostWrites) ? parsed.lostWrites : 0;
+    const retired = isCount(parsed.retired) ? parsed.retired : 0;
+    const truncatedWrites = isCount(parsed.truncatedWrites) ? parsed.truncatedWrites : 0;
+    return { rejectedWrites, lostWrites, retired, truncatedWrites };
+  } catch {
+    return EMPTY_ACCOUNTING();
+  }
+};
+
+const writeAccountingFile = (
+  directory: string,
+  accountingPath: string,
+  value: ResourceSinkAccounting,
+): void => {
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  try {
+    chmodSync(directory, 0o700);
+  } catch {
+    // A platform that cannot set the directory mode keeps the created mode.
+  }
+  const temporary = `${accountingPath}.${process.pid.toString(36)}.tmp`;
+  try {
+    rmSync(temporary, { force: true });
+    writeFileSync(temporary, `${JSON.stringify(value)}\n`, {
+      encoding: "utf8",
+      mode: 0o600,
+    });
+    try {
+      chmodSync(temporary, 0o600);
+    } catch {
+      // A platform that cannot set the file mode keeps the created mode.
+    }
+    renameSync(temporary, accountingPath);
+  } catch (error) {
+    try {
+      rmSync(temporary, { force: true });
+    } catch {
+      // Nothing to clean up.
+    }
+    throw error;
+  }
+};
+
 /** Open the host-local resource accounting sink over one project state root. */
 export const createNodeResourceAccountingStore = (
   stateRoot: string,
@@ -510,13 +571,65 @@ export const createNodeResourceAccountingStore = (
   const retentionDays = options.retentionDays ?? RESOURCE_STORE_DEFAULTS.retentionDays;
   const maxBytes = options.maxBytes ?? RESOURCE_STORE_DEFAULTS.maxBytes;
   const nowMs = options.nowMs ?? (() => Date.now());
-  let rejectedWrites = 0;
-  let lostWrites = 0;
+  const accountingPath = `${path}${ACCOUNTING_FILE_SUFFIX}`;
+  const accountingLockPath = `${accountingPath}.lock`;
+  const localAccounting: {
+    rejectedWrites: number;
+    lostWrites: number;
+    retired: number;
+    truncatedWrites: number;
+  } = { ...EMPTY_ACCOUNTING() };
+  const currentAccounting = (): ResourceSinkAccounting => {
+    const persisted = readAccountingFile(accountingPath);
+    return {
+      rejectedWrites: Math.max(localAccounting.rejectedWrites, persisted.rejectedWrites),
+      lostWrites: Math.max(localAccounting.lostWrites, persisted.lostWrites),
+      retired: Math.max(localAccounting.retired, persisted.retired),
+      truncatedWrites: Math.max(localAccounting.truncatedWrites, persisted.truncatedWrites),
+    };
+  };
+  const persistAccounting = (delta: Partial<ResourceSinkAccounting>): void => {
+    const rejectedDelta = delta.rejectedWrites ?? 0;
+    const lostDelta = delta.lostWrites ?? 0;
+    const retiredDelta = delta.retired ?? 0;
+    const truncatedDelta = delta.truncatedWrites ?? 0;
+    if (rejectedDelta === 0 && lostDelta === 0 && retiredDelta === 0 && truncatedDelta === 0) {
+      return;
+    }
+    localAccounting.rejectedWrites += rejectedDelta;
+    localAccounting.lostWrites += lostDelta;
+    localAccounting.retired += retiredDelta;
+    localAccounting.truncatedWrites += truncatedDelta;
+    if (!rootIsDirectory(stateRoot)) return;
+    try {
+      mkdirSync(directory, { recursive: true, mode: 0o700 });
+      try {
+        chmodSync(directory, 0o700);
+      } catch {
+        // A platform that cannot set the directory mode keeps the created mode.
+      }
+      const release = acquireLock(accountingLockPath);
+      if (release === undefined) return;
+      try {
+        const existing = readAccountingFile(accountingPath);
+        writeAccountingFile(directory, accountingPath, {
+          rejectedWrites: existing.rejectedWrites + rejectedDelta,
+          lostWrites: existing.lostWrites + lostDelta,
+          retired: existing.retired + retiredDelta,
+          truncatedWrites: existing.truncatedWrites + truncatedDelta,
+        });
+      } finally {
+        release();
+      }
+    } catch {
+      // Persistence is best-effort and never changes an append outcome.
+    }
+  };
   const refused = (
     code: ResourceAccountingStoreFailureCode,
     detail: string,
   ): ResourceAccountingStoreAppend => {
-    rejectedWrites += 1;
+    persistAccounting({ rejectedWrites: 1 });
     return { ok: false, code, path, detail };
   };
   return {
@@ -648,29 +761,49 @@ export const createNodeResourceAccountingStore = (
           (entry) => entry.timestamp >= cutoff,
         );
         const retiredByAge = loaded.entries.length + 1 - keptAfterAge.length;
-        const entries = [...keptAfterAge];
-        let totalBytes = entries.reduce((total, entry) => total + entry.bytes, 0);
+        // Amortized batched retirement: on a full real sink retire a batch of
+        // oldest records so following appends use the append-only path until
+        // the headroom is spent, keeping per-append cost amortized/O(1).
+        const batchHeadroom =
+          maxBytes >= 65_536 ? Math.min(Math.floor(maxBytes / 16), 1_048_576) : 0;
+        const targetBytes =
+          batchHeadroom > 0 ? Math.max(recordBytes + 1, maxBytes - batchHeadroom) : maxBytes;
+        const kept = [...keptAfterAge];
+        let totalBytes = kept.reduce((total, entry) => total + entry.bytes, 0);
         let retiredByBytes = 0;
-        while (totalBytes > maxBytes && entries.length > 1) {
-          let oldestIndex = 0;
-          for (let index = 1; index < entries.length; index += 1) {
-            const candidate = entries[index];
-            const oldest = entries[oldestIndex];
-            if (candidate === undefined || oldest === undefined) continue;
-            if (
-              candidate.timestamp < oldest.timestamp ||
-              (candidate.timestamp === oldest.timestamp && candidate.ordinal < oldest.ordinal)
-            ) {
-              oldestIndex = index;
+        if (totalBytes > targetBytes && kept.length > 1) {
+          // Order the removal candidates once (oldest timestamp, then ordinal)
+          // instead of rescanning and splicing the whole array per record, so
+          // batched compaction stays O(n log n) once per batch, not per append.
+          const order = kept.map((_, index) => index);
+          order.sort((left, right) => {
+            const leftEntry = kept[left];
+            const rightEntry = kept[right];
+            if (leftEntry === undefined || rightEntry === undefined) return 0;
+            if (leftEntry.timestamp !== rightEntry.timestamp) {
+              return leftEntry.timestamp - rightEntry.timestamp;
             }
+            return leftEntry.ordinal - rightEntry.ordinal;
+          });
+          const removed = new Uint8Array(kept.length);
+          for (const index of order) {
+            if (totalBytes <= targetBytes || kept.length - retiredByBytes <= 1) break;
+            const entry = kept[index];
+            if (entry === undefined) continue;
+            removed[index] = 1;
+            totalBytes -= entry.bytes;
+            retiredByBytes += 1;
           }
-          const removed = entries.splice(oldestIndex, 1)[0];
-          if (removed === undefined) break;
-          totalBytes -= removed.bytes;
-          retiredByBytes += 1;
+          const retained: LoadedLine[] = [];
+          for (let index = 0; index < kept.length; index += 1) {
+            const entry = kept[index];
+            if (entry !== undefined && removed[index] !== 1) retained.push(entry);
+          }
+          kept.length = 0;
+          kept.push(...retained);
         }
         try {
-          writeBoundedFile(directory, path, entries);
+          writeBoundedFile(directory, path, kept);
         } catch (error) {
           return refused(
             "state.write.failed",
@@ -678,6 +811,9 @@ export const createNodeResourceAccountingStore = (
           );
         }
         const retired = retiredByAge + retiredByBytes;
+        if (retired > 0) {
+          persistAccounting({ retired, truncatedWrites: 1 });
+        }
         return { ok: true, path, record: parsed, retired, truncated: retired > 0 };
       } finally {
         release();
@@ -691,6 +827,7 @@ export const createNodeResourceAccountingStore = (
           reason: "resource.sink-missing",
           damagedLines: 0,
           detail: `the resource accounting sink ${path} is missing`,
+          accounting: currentAccounting(),
         };
       }
       const loaded = loadFileLines(path);
@@ -701,6 +838,7 @@ export const createNodeResourceAccountingStore = (
           reason: "resource.sink-damaged",
           damagedLines: 0,
           detail: loaded.detail,
+          accounting: currentAccounting(),
         };
       }
       if (loaded.entries.length === 0 && loaded.damagedLines > 0) {
@@ -710,6 +848,7 @@ export const createNodeResourceAccountingStore = (
           reason: "resource.sink-damaged",
           damagedLines: loaded.damagedLines,
           detail: "every resource accounting line is malformed or undecodable",
+          accounting: currentAccounting(),
         };
       }
       return {
@@ -717,8 +856,9 @@ export const createNodeResourceAccountingStore = (
         path,
         records: loaded.entries.map((entry) => entry.record),
         damagedLines: loaded.damagedLines,
+        accounting: currentAccounting(),
       };
     },
-    stats: () => ({ rejectedWrites, lostWrites }),
+    stats: () => currentAccounting(),
   };
 };

@@ -14,6 +14,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createGateBatterySlotStore } from "../../packages/adapters/src/file/gate-battery-slots";
+import { createNodeResourceAccountingStore } from "../../packages/adapters/src/host/resource-accounting-store";
+import { resolveResourceConfig } from "../../packages/adapters/src/host/resource-sampler";
 import type { VerifyCommandRuntime } from "../../packages/cli/src/commands/verify";
 import type {
   VerifyGatesAggregateRun,
@@ -22,7 +24,10 @@ import type {
   VerifyGatesPmNotesRead,
   VerifyGatesRegistryRead,
 } from "../../packages/cli/src/commands/verify-gates";
-import { createVerifyGatesBatteryGuard } from "../../packages/cli/src/production";
+import {
+  createProductionGateResourceRecorderFor,
+  createVerifyGatesBatteryGuard,
+} from "../../packages/cli/src/production";
 import {
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
   CAPSULE_PAYLOAD_FIELDS,
@@ -35,6 +40,10 @@ import {
   QUALITY_GATES_GATE_SET,
   QUALITY_GATES_TIMEOUT_MS,
   type QualityGatesDiagnostics,
+  RESOURCE_SAMPLE_SCHEMA_ID,
+  RESOURCE_SPAN_SCHEMA_ID,
+  type ResourceSampleRecord,
+  type ResourceSpanRecord,
   type TreeReadPort,
   VERIFY_GATES_BATTERY_DIRECTORY,
   VERIFY_GATES_BATTERY_GUARD_SCHEMA,
@@ -3640,6 +3649,165 @@ describe("GH-593 TC-04 gate paths record bounded gate and child spans with no ra
     expect(failedQuality.stdout).toBe(baselineQuality.stdout);
     expect(failingQuality.spans).toEqual([]);
   }, 30_000);
+});
+
+describe("GH-593 RFIND-28 production CLI gate sampling composition", () => {
+  const HEAD_SHA = "e".repeat(40);
+  const BASE_SHA = "f".repeat(40);
+  const FORBIDDEN_KEY =
+    /^(?:pid|argv|args|command|env|environment|prompt|transcript|diff|credential|credentials)$/u;
+  const settings = () => {
+    const resolved = resolveResourceConfig({
+      resources: { enabled: true, sampleIntervalMs: 5 },
+    });
+    if (!resolved.ok) throw new Error("fixture resources did not resolve");
+    return resolved.settings;
+  };
+  const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+  test("the production recorder samples quality-gates and gate-run active spans and joins per-step and gate aggregate facts without shared", async () => {
+    mkdirSync(join(process.cwd(), "tmp/tmpdir"), { recursive: true });
+    const root = mkdtempSync(join(process.cwd(), "tmp/tmpdir/gh593-rfind28-recorder-"));
+    try {
+      const recorder = createProductionGateResourceRecorderFor({
+        stateDirectory: root,
+        settings: settings(),
+        nowMs: () => Date.now(),
+      });
+      const runtime = withGateOverrides({
+        resourceRecorder: recorder,
+        qualityGates: {
+          readAggregateCommand: () => ({
+            ok: true as const,
+            file: "bun",
+            args: ["run", "check"],
+            cwd: ".",
+            steps: ["lint", "typecheck"],
+          }),
+          runAggregate: async () => {
+            await wait(120);
+            return {
+              stdout: "",
+              stderr: "",
+              status: 0,
+              timedOut: false,
+              finishedSteps: [
+                { step: "lint", verdict: "pass" as const },
+                { step: "typecheck", verdict: "pass" as const },
+              ],
+            };
+          },
+          readLocalSuites: () => ["tests"],
+          readHeadSha: async () => HEAD_SHA,
+        },
+      });
+      const quality = await runVerify(runtime, ["gates", "GH-438", "--quality-gates"]);
+      expect(quality.exitCode).toBe(0);
+      const qualityRead = createNodeResourceAccountingStore(root, "GH-438").read();
+      expect(qualityRead.ok).toBe(true);
+      if (!qualityRead.ok) return;
+      const qualitySpans = qualityRead.records.filter(
+        (record) => record.schemaVersion === RESOURCE_SPAN_SCHEMA_ID,
+      ) as ResourceSpanRecord[];
+      const qualitySamples = qualityRead.records.filter(
+        (record) => record.schemaVersion === RESOURCE_SAMPLE_SCHEMA_ID,
+      ) as ResourceSampleRecord[];
+      const qualityGate = qualitySpans.find((span) => span.kind === "gate");
+      expect(qualityGate).toMatchObject({
+        gateId: "quality-gates",
+        changeRef: "GH-438",
+        headSha: HEAD_SHA,
+        status: "closed",
+      });
+      expect(qualitySpans.filter((span) => span.kind === "gate-step")).toHaveLength(2);
+      expect(qualitySamples.length).toBeGreaterThan(0);
+      for (const sample of qualitySamples) {
+        expect(sample.intervalStartMs).toBeGreaterThanOrEqual(qualityGate?.startedAtMs ?? 0);
+        expect(sample.intervalEndMs).toBeLessThanOrEqual(qualityGate?.endedAtMs ?? 0);
+        expect(sample.intervalEndMs).toBeGreaterThan(sample.intervalStartMs);
+      }
+      const qualityJoined = joinResourceSamples(qualitySpans, qualitySamples);
+      expect(
+        qualityJoined.find((entry) => entry.span.spanId === qualityGate?.spanId),
+      ).toMatchObject({ coverage: "complete", status: "measured" });
+      expect(qualityJoined.some((entry) => entry.coverage === "shared")).toBe(false);
+      expect(Object.keys(qualityGate ?? {}).some((key) => FORBIDDEN_KEY.test(key))).toBe(false);
+
+      const folder = "doc/changes/2026-12/2026-12-22--GH-593--opt-in-resource-accounting";
+      const treeEntry = (path: string): ProductTreeEntry => ({
+        path,
+        mode: "100644",
+        type: "blob",
+        blobSha: "d".repeat(40),
+      });
+      const tree: TreeReadPort = {
+        readTree: async () => ({
+          ok: true,
+          entries: [treeEntry(`${folder}/chg-GH-593-contract.yaml`), treeEntry("package.json")],
+          truncated: false,
+        }),
+      };
+      const ports: GateRunPorts = {
+        readHead: () => HEAD_SHA,
+        readMergeBase: () => BASE_SHA,
+        readTree: tree,
+        readToolchainPins: () => ({
+          bunVersion: "1.4.4",
+          packageManager: "pnpm@10.18.3",
+          lockfileSha: "c".repeat(64),
+        }),
+        readDirtyPaths: () => [],
+        readRecordedOutcomes: () => [],
+        readTiers: () => ({ fast: [...FAST_TIER_STEP_IDS], full: [...GATE_CHAIN_STEP_IDS] }),
+        readEvidencePaths: () => [],
+        isCommittedDirectory: () => true,
+        changeFolderOf: () => folder,
+        appendOutcome: {
+          append: (request) => ({
+            ok: true,
+            appended: true,
+            sequence: 1,
+            eventKey: request.eventKey,
+          }),
+        },
+        spawnStep: async () => {
+          await wait(60);
+          return { exitCode: 0 };
+        },
+        resourceRecorder: recorder,
+      };
+      const gateRun = await runGateRun(
+        { changeRef: "GH-593", tier: "fast", headSha: HEAD_SHA },
+        ports,
+      );
+      expect(gateRun.ok).toBe(true);
+      const runRead = createNodeResourceAccountingStore(root, "GH-593").read();
+      expect(runRead.ok).toBe(true);
+      if (!runRead.ok) return;
+      const runSpans = runRead.records.filter(
+        (record) => record.schemaVersion === RESOURCE_SPAN_SCHEMA_ID,
+      ) as ResourceSpanRecord[];
+      const runSamples = runRead.records.filter(
+        (record) => record.schemaVersion === RESOURCE_SAMPLE_SCHEMA_ID,
+      ) as ResourceSampleRecord[];
+      expect(runSpans).toHaveLength(FAST_TIER_STEP_IDS.length + 1);
+      expect(runSamples.length).toBeGreaterThan(0);
+      const runJoined = joinResourceSamples(runSpans, runSamples);
+      const runGate = runJoined.find((entry) => entry.span.kind === "gate");
+      expect(runGate).toMatchObject({ coverage: "complete", status: "measured" });
+      expect(runGate?.facts).toBeDefined();
+      let childCpuTotal = 0;
+      for (const child of runJoined.filter((entry) => entry.span.kind === "gate-step")) {
+        expect(child).toMatchObject({ coverage: "complete", status: "measured" });
+        expect(child.facts).toBeDefined();
+        childCpuTotal += child.facts?.cpuTimeDeltaMs ?? 0;
+      }
+      expect(runJoined.some((entry) => entry.coverage === "shared")).toBe(false);
+      expect(runGate?.facts?.cpuTimeDeltaMs ?? 0).toBeGreaterThanOrEqual(childCpuTotal);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
 });
 
 describe("GH-593 TC-04 nested gate and step resource attribution", () => {

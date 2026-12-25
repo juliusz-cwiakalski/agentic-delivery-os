@@ -35,6 +35,7 @@ import {
   METRICS_SAMPLE_MINIMUM,
   METRICS_TELEMETRY_ABSENT_REASON,
   RESOURCE_REPORT_MAX_SPANS,
+  RESOURCE_REPORT_OMISSION_REASONS,
   type MeasurementKind,
   type MetricsAlarm,
   type MetricsAlarmEvaluation,
@@ -842,12 +843,7 @@ type TruncationState = {
 const serializedBytes = (value: unknown): number =>
   new TextEncoder().encode(JSON.stringify(value)).length;
 
-const OMISSION_ORDER: readonly ResourceReportOmissionReason[] = [
-  "ref-mismatch",
-  "outside-window",
-  "span-cap",
-  "malformed-line",
-];
+const OMISSION_ORDER: readonly ResourceReportOmissionReason[] = RESOURCE_REPORT_OMISSION_REASONS;
 
 const addOmission = (
   omissions: readonly ResourceReportOmission[],
@@ -1031,6 +1027,7 @@ const resourceSectionOf = (input: MetricsFoldInput): ResourceReportSection => {
       samples: [],
       absence: read.reason,
       damagedLines: read.damagedLines,
+      ...(read.accounting === undefined ? {} : { accounting: read.accounting }),
       ...bounds,
     });
   }
@@ -1039,6 +1036,7 @@ const resourceSectionOf = (input: MetricsFoldInput): ResourceReportSection => {
     spans: read.spans,
     samples: read.samples,
     damagedLines: read.damagedLines,
+    ...(read.accounting === undefined ? {} : { accounting: read.accounting }),
     ...bounds,
   });
 };

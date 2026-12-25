@@ -215,6 +215,93 @@ describe("TC-METRICS-001 the bare report carries the declared payload", () => {
     expect(human).toContain("omissions=malformed-line:3");
   }, 30_000);
 
+  test("sink-persisted rejected, lost, retired and truncated counters surface in bounded omissions and truncation", async () => {
+    const fixture = fullCase("resources-accounting");
+    const startedAtMs = METRICS_NOW_MS - 2 * 3_600_000;
+    const endedAtMs = METRICS_NOW_MS - 3_600_000;
+    fixture.setResources({
+      ok: true,
+      spans: [
+        {
+          schemaVersion: "delivery.resource.span.v1",
+          spanId: "GH-299:worker:accounting",
+          kind: "worker",
+          changeRef: METRICS_REF,
+          startedAtMs,
+          endedAtMs,
+          status: "closed",
+        },
+      ],
+      samples: [
+        {
+          schemaVersion: "delivery.resource.sample.v1",
+          intervalStartMs: startedAtMs,
+          intervalEndMs: endedAtMs,
+          cpuTimeDeltaMs: 3,
+          memoryUsedBytes: 30,
+        },
+      ],
+      damagedLines: 1,
+      accounting: {
+        rejectedWrites: 2,
+        lostWrites: 1,
+        retired: 4,
+        truncatedWrites: 3,
+      },
+    });
+    const jsonRun = await runMetrics(fixture, ["metrics", "--json"]);
+    const resources = reportOf(jsonRun).resources as Record<string, unknown>;
+    expect(resources).toMatchObject({
+      state: "present",
+      omitted: 11,
+      truncated: true,
+      omissions: [
+        { reason: "malformed-line", count: 1 },
+        { reason: "rejected-write", count: 2 },
+        { reason: "lost-write", count: 1 },
+        { reason: "retired", count: 4 },
+        { reason: "truncated-write", count: 3 },
+      ],
+    });
+    const human = (await runMetrics(fixture, ["metrics"])).human;
+    expect(human).toContain(
+      "omissions=malformed-line:1,rejected-write:2,lost-write:1,retired:4,truncated-write:3",
+    );
+    expect(human).toContain("omitted=11 truncated=true");
+  }, 30_000);
+
+  test("an absent sink still reports persisted accounting omissions without inventing rows or zero facts", async () => {
+    const fixture = fullCase("resources-missing-accounting");
+    fixture.setResources({
+      ok: false,
+      reason: "resource.sink-missing",
+      damagedLines: 0,
+      accounting: {
+        rejectedWrites: 1,
+        lostWrites: 2,
+        retired: 3,
+        truncatedWrites: 4,
+      },
+    });
+    const run = await runMetrics(fixture, ["metrics", "--json"]);
+    const resources = reportOf(run).resources as Record<string, unknown>;
+    expect(resources).toEqual({
+      state: "absent",
+      ref: METRICS_REF,
+      reason: "resource.sink-missing",
+      omitted: 10,
+      omissions: [
+        { reason: "rejected-write", count: 1 },
+        { reason: "lost-write", count: 2 },
+        { reason: "retired", count: 3 },
+        { reason: "truncated-write", count: 4 },
+      ],
+    });
+    expect(resources).not.toHaveProperty("rows");
+    const human = (await runMetrics(fixture, ["metrics"])).human;
+    expect(human).toContain("omissions=rejected-write:1,lost-write:2,retired:3,truncated-write:4");
+  }, 30_000);
+
   test("the bare report leaves every source byte-identical", async () => {
     const fixture = fullCase("bare-readonly");
     const before = fixture.snapshot();

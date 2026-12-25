@@ -58,6 +58,24 @@ export type GateRunFailingStep = {
   readonly outputTruncated: boolean;
 };
 
+/** The input of one recorder-open gate or step span. */
+export type GateRunResourceSpanBeginInput = {
+  readonly kind: "gate" | "gate-step";
+  readonly changeRef: string;
+  readonly gateId: string;
+  readonly headSha?: string;
+  readonly tier?: string;
+  readonly parentSpanId?: string;
+  readonly stepId?: string;
+  readonly startedAtMs?: number;
+};
+
+/** One open span handle; finish records the observed end or an unclosed span. */
+export type GateRunResourceSpanHandle = {
+  readonly spanId?: string;
+  readonly finish: (endedAtMs?: number | null) => void;
+};
+
 /** The optional non-gating gate/step resource span recorder seam (GH-593). */
 export type GateRunResourceRecorder = {
   readonly nowMs: () => number;
@@ -68,6 +86,8 @@ export type GateRunResourceRecorder = {
     readonly gateId: string;
     readonly stepId?: string;
   }) => string;
+  /** Optional active-span begin; absent keeps the retroactive record path. */
+  readonly begin?: (input: GateRunResourceSpanBeginInput) => GateRunResourceSpanHandle | undefined;
 };
 
 /** Everything the orchestration reads or writes; all effects arrive injected. */
@@ -167,6 +187,29 @@ const safeResourceSpanId = (
 const safeRecordSpan = (recorder: GateRunResourceRecorder, span: ResourceSpanRecord): void => {
   try {
     recorder.record(span);
+  } catch {
+    // Resource observation is non-gating and never changes a gate outcome.
+  }
+};
+
+const safeBeginResourceSpan = (
+  recorder: GateRunResourceRecorder,
+  input: GateRunResourceSpanBeginInput,
+): GateRunResourceSpanHandle | undefined => {
+  if (recorder.begin === undefined) return undefined;
+  try {
+    return recorder.begin(input);
+  } catch {
+    return undefined;
+  }
+};
+
+const safeFinishResourceSpan = (
+  handle: GateRunResourceSpanHandle,
+  endedAtMs: number | undefined,
+): void => {
+  try {
+    handle.finish(endedAtMs === undefined ? null : endedAtMs);
   } catch {
     // Resource observation is non-gating and never changes a gate outcome.
   }
@@ -394,12 +437,24 @@ export const runGateRun = async (
           changeRef: request.changeRef,
           gateId: GATE_RUN_RESOURCE_GATE_ID,
         });
+  const gateHandle =
+    recorder === undefined || gateStartedAtMs === undefined
+      ? undefined
+      : safeBeginResourceSpan(recorder, {
+          kind: "gate",
+          changeRef: request.changeRef,
+          gateId: GATE_RUN_RESOURCE_GATE_ID,
+          headSha: head,
+          tier: request.tier,
+          startedAtMs: gateStartedAtMs,
+        });
+  const effectiveGateSpanId = gateHandle?.spanId ?? gateSpanId;
   const recordStepSpan = (
     stepId: string,
     startedAtMs: number | undefined,
     endedAtMs: number | undefined,
   ): void => {
-    if (recorder === undefined || gateSpanId === undefined) return;
+    if (recorder === undefined || effectiveGateSpanId === undefined) return;
     const start = startedAtMs ?? gateStartedAtMs;
     if (start === undefined) return;
     const span = buildResourceSpanRecord({
@@ -414,7 +469,7 @@ export const runGateRun = async (
       gateId: GATE_RUN_RESOURCE_GATE_ID,
       headSha: head,
       tier: request.tier,
-      parentSpanId: gateSpanId,
+      parentSpanId: effectiveGateSpanId,
       stepId,
       startedAtMs: start,
       ...(endedAtMs === undefined ? {} : { endedAtMs }),
@@ -424,12 +479,29 @@ export const runGateRun = async (
   };
   for (const step of plan.plan) {
     const stepStartedAtMs = recorder === undefined ? undefined : safeResourceNow(recorder);
+    const stepHandle =
+      recorder === undefined || stepStartedAtMs === undefined
+        ? undefined
+        : safeBeginResourceSpan(recorder, {
+            kind: "gate-step",
+            changeRef: request.changeRef,
+            gateId: GATE_RUN_RESOURCE_GATE_ID,
+            headSha: head,
+            tier: request.tier,
+            ...(effectiveGateSpanId === undefined ? {} : { parentSpanId: effectiveGateSpanId }),
+            stepId: step.identifier,
+            startedAtMs: stepStartedAtMs,
+          });
     const spawned = await ports.spawnStep(step.argv, {
       tier: request.tier,
       timeoutMs: stepTimeoutMs,
     });
     const stepEndedAtMs = recorder === undefined ? undefined : safeResourceNow(recorder);
-    recordStepSpan(step.identifier, stepStartedAtMs, stepEndedAtMs);
+    if (stepHandle !== undefined) {
+      safeFinishResourceSpan(stepHandle, stepEndedAtMs);
+    } else {
+      recordStepSpan(step.identifier, stepStartedAtMs, stepEndedAtMs);
+    }
     steps.push({ identifier: step.identifier, exitCode: spawned.exitCode });
     gates.push({ gate: step.identifier, verdict: spawned.exitCode === 0 ? "pass" : "fail" });
     if (spawned.exitCode !== 0) {
@@ -445,20 +517,24 @@ export const runGateRun = async (
       break;
     }
   }
-  if (recorder !== undefined && gateSpanId !== undefined && gateStartedAtMs !== undefined) {
+  if (recorder !== undefined && gateStartedAtMs !== undefined) {
     const gateEndedAtMs = safeResourceNow(recorder);
-    const span = buildResourceSpanRecord({
-      spanId: gateSpanId,
-      kind: "gate",
-      changeRef: request.changeRef,
-      gateId: GATE_RUN_RESOURCE_GATE_ID,
-      headSha: head,
-      tier: request.tier,
-      startedAtMs: gateStartedAtMs,
-      ...(gateEndedAtMs === undefined ? {} : { endedAtMs: gateEndedAtMs }),
-      status: gateEndedAtMs === undefined ? "unclosed" : "closed",
-    });
-    safeRecordSpan(recorder, span);
+    if (gateHandle !== undefined) {
+      safeFinishResourceSpan(gateHandle, gateEndedAtMs);
+    } else if (gateSpanId !== undefined) {
+      const span = buildResourceSpanRecord({
+        spanId: gateSpanId,
+        kind: "gate",
+        changeRef: request.changeRef,
+        gateId: GATE_RUN_RESOURCE_GATE_ID,
+        headSha: head,
+        tier: request.tier,
+        startedAtMs: gateStartedAtMs,
+        ...(gateEndedAtMs === undefined ? {} : { endedAtMs: gateEndedAtMs }),
+        status: gateEndedAtMs === undefined ? "unclosed" : "closed",
+      });
+      safeRecordSpan(recorder, span);
+    }
   }
   const gateSet = GATE_SET_BY_TIER[request.tier];
   const appended = ports.appendOutcome.append({

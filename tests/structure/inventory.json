@@ -515,6 +515,8 @@
     "src/host/read-telemetry-store.ts",
     "src/host/resource-accounting-store.ts",
     "src/host/resource-sampler.ts",
+    "src/host/resource-sampling-core.ts",
+    "src/host/resource-sampling-source.ts",
     "src/host/resource-worker-spans.ts",
     "src/inference/index.ts",
     "src/io/envelope-codec.ts",

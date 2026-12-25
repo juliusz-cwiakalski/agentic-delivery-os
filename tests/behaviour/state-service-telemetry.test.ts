@@ -737,4 +737,135 @@ flags: { active: [], removed: [], risks: [] }
       rmSync(root, { recursive: true, force: true });
     }
   }, 30_000);
+
+  test("a proof with no own test path reverts changed source and docs normally, and the adapter treats an absent exclusion list as no exclusion", async () => {
+    mkdirSync(join(process.cwd(), "tmp/tmpdir"), { recursive: true });
+    const root = mkdtempSync(join(process.cwd(), "tmp/tmpdir/gh593-s04-no-own-test-"));
+    try {
+      const noOwnTestContract = S04_CONTRACT.replace("      test: TC-01\n", "").replace(
+        'argv: ["bun", "test", "tests/behaviour/example.test.ts"]',
+        'argv: ["bun", "run", "check"]',
+      );
+      const noOwnTestDocument = (): ContractDocument => {
+        const parsed = parseContractDocument(noOwnTestContract, port, {
+          milestone: { required: false },
+        });
+        if (!parsed.ok) throw new Error(JSON.stringify(parsed.failures));
+        return parsed.document;
+      };
+      let captured:
+        | { readonly paths: readonly string[]; readonly excludePaths?: readonly string[] }
+        | undefined;
+      const tree: MutationTreePort = {
+        copy: () => undefined,
+        apply: () => undefined,
+        remove: () => undefined,
+        revertToBase: (_destinationRoot, _sourceRoot, input) => {
+          captured = input;
+        },
+      };
+      const outcome = await runObligationMutation({
+        contract: noOwnTestDocument(),
+        obligationId: "PROOF-01",
+        role: "reviewer",
+        faultSet: undefined,
+        removal: true,
+        baseRef: "main-tools",
+        mergeBase: "b".repeat(40),
+        git: {
+          headSha: () => "c".repeat(40),
+          mergeBase: () => "b".repeat(40),
+        },
+        allowlist: [["bun", "run"]],
+        worktreeRoot: join(root, "source"),
+        tempRoot: join(root, "temporary"),
+        runId: "s04-no-own-test",
+        clock: () => "2026-12-25T10:00:00.000Z",
+        nowMs: () => 1_000,
+        tree,
+        policy: {
+          run: async () => ({
+            record: {
+              outcome: "failed",
+              exitCode: 1,
+              result: "exit 1: (fail) reverts the source",
+              decisionId: "decision-s04-no-own-test",
+            },
+            stdout: "(fail) reverts the source\n 1 fail\n",
+            stderr: "",
+          }),
+        },
+      });
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok) return;
+      expect(outcome.record.status).toBe("killed");
+      expect(captured).toBeDefined();
+      expect(captured?.paths).toContain("src/impl.ts");
+      expect(captured?.paths).toContain("doc/spec/feature.md");
+      expect(captured?.excludePaths).toBeUndefined();
+
+      const source = join(root, "repo");
+      const destination = join(root, "copy");
+      mkdirSync(join(source, "src"), { recursive: true });
+      mkdirSync(join(source, "tests/behaviour"), { recursive: true });
+      mkdirSync(join(source, "doc/spec"), { recursive: true });
+      const git = (cwd: string, args: readonly string[]): string => {
+        const result = spawnSync("git", [...args], {
+          cwd,
+          encoding: "utf8",
+          env: {
+            PATH: process.env.PATH ?? "/usr/bin:/bin",
+            GIT_AUTHOR_NAME: "GH-593 fixture",
+            GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+            GIT_COMMITTER_NAME: "GH-593 fixture",
+            GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+            GIT_CONFIG_GLOBAL: "/dev/null",
+            GIT_CONFIG_SYSTEM: "/dev/null",
+            GIT_TERMINAL_PROMPT: "0",
+          },
+        });
+        if (result.status !== 0) {
+          throw new Error(
+            `git ${args.join(" ")} failed: ${result.stderr || result.error?.message}`,
+          );
+        }
+        return result.stdout;
+      };
+      git(source, ["init", "-q"]);
+      writeFileSync(join(source, "src/impl.ts"), "export const value = () => 1;\n", "utf8");
+      writeFileSync(
+        join(source, "tests/behaviour/example.test.ts"),
+        "expect(1).toBe(1);\n",
+        "utf8",
+      );
+      writeFileSync(join(source, "doc/spec/feature.md"), "# base\n", "utf8");
+      git(source, ["add", "."]);
+      git(source, ["commit", "-q", "-m", "base"]);
+      const baseSha = git(source, ["rev-parse", "HEAD"]).trim();
+      writeFileSync(join(source, "src/impl.ts"), "export const value = () => 2;\n", "utf8");
+      writeFileSync(
+        join(source, "tests/behaviour/example.test.ts"),
+        "expect(2).toBe(2);\n",
+        "utf8",
+      );
+      writeFileSync(join(source, "doc/spec/feature.md"), "# candidate\n", "utf8");
+      git(source, ["add", "."]);
+      git(source, ["commit", "-q", "-m", "candidate"]);
+      const adapter = createNodeMutationTree();
+      adapter.copy(source, destination);
+      adapter.revertToBase?.(destination, source, {
+        mergeBase: baseSha,
+        paths: ["src/impl.ts", "tests/behaviour/example.test.ts", "doc/spec/feature.md"],
+      });
+      expect(readFileSync(join(destination, "src/impl.ts"), "utf8")).toBe(
+        "export const value = () => 1;\n",
+      );
+      expect(readFileSync(join(destination, "doc/spec/feature.md"), "utf8")).toBe("# base\n");
+      expect(readFileSync(join(destination, "tests/behaviour/example.test.ts"), "utf8")).toBe(
+        "expect(1).toBe(1);\n",
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

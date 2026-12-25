@@ -157,10 +157,13 @@ import {
   createObligationPolicyRunner,
   guardResourceWorkerSpans,
   readCommandPolicyDeclaration,
+  registerResourceWorkerSpanFlush,
   readMutationFaultSet,
   resolveResourceConfig,
   type ResourceAccountingStore,
   type ResourceConfigSettings,
+  type ResourceWorkerSpanDecorator,
+  type ResourceWorkerSpanFlushHost,
 } from "@delivery-os/adapters/host";
 import {
   type JiraChildRunner,
@@ -211,6 +214,7 @@ import {
   bindingEnvironmentRecords,
   bindingInvocationArgs,
   blockersPublishedPayload,
+  buildResourceSpanRecord,
   branchConvention,
   buildFindingRaise,
   buildHarnessSpawnEnvironment,
@@ -4349,6 +4353,273 @@ export const createVerifyGatesBatteryGuard = (
   };
 };
 
+/** The input of one recorder-open gate or step span (GH-593). */
+export type ProductionResourceSpanBeginInput = {
+  readonly kind: "gate" | "gate-step";
+  readonly changeRef: string;
+  readonly gateId: string;
+  readonly headSha?: string;
+  readonly tier?: string;
+  readonly parentSpanId?: string;
+  readonly stepId?: string;
+  readonly startedAtMs?: number;
+};
+
+/** One open production gate/step span handle; finish records the observed end. */
+export type ProductionResourceSpanHandle = {
+  readonly spanId: string;
+  readonly finish: (
+    endedAtMs?: number | null,
+    meta?: { readonly headSha?: string; readonly tier?: string },
+  ) => void;
+};
+
+/** The production gate/step resource recorder over a per-change lazy sink. */
+export type ProductionGateResourceRecorder = {
+  readonly nowMs: () => number;
+  readonly newSpanId: (input: {
+    readonly kind: "gate" | "gate-step";
+    readonly changeRef: string;
+    readonly gateId: string;
+    readonly stepId?: string;
+  }) => string;
+  readonly record: (span: ResourceSpanRecord) => unknown;
+  readonly begin: (
+    input: ProductionResourceSpanBeginInput,
+  ) => ProductionResourceSpanHandle | undefined;
+};
+
+/**
+ * Compose the production gate/step recorder over the real host-local sink and
+ * the shared worker-thread sampler (GH-593 DEC-16). The first `begin` starts
+ * the sampler, ticks stay active-only while a span is open, and every failure
+ * is swallowed so resource accounting never changes a gate or step outcome.
+ */
+export const createProductionGateResourceRecorderFor = (input: {
+  readonly stateDirectory: string;
+  readonly settings: ResourceConfigSettings;
+  readonly nowMs: () => number;
+}): ProductionGateResourceRecorder => {
+  const settings = input.settings;
+  const nowMs = input.nowMs;
+  const stores = new Map<string, ResourceAccountingStore>();
+  const storeFor = (changeRef: string): ResourceAccountingStore => {
+    const existing = stores.get(changeRef);
+    if (existing !== undefined) return existing;
+    const store = createNodeResourceAccountingStore(input.stateDirectory, changeRef, {
+      retentionDays: settings.retentionDays,
+      maxBytes: settings.maxBytes,
+      nowMs,
+    });
+    stores.set(changeRef, store);
+    return store;
+  };
+  let ordinal = 0;
+  const newSpanId = (span: {
+    readonly kind: "gate" | "gate-step";
+    readonly changeRef: string;
+    readonly gateId: string;
+    readonly stepId?: string;
+  }): string => {
+    ordinal += 1;
+    return `${span.changeRef}:${span.kind}:${span.gateId}${span.stepId === undefined ? "" : `:${span.stepId}`}:${ordinal}`;
+  };
+  let currentRef: string | undefined;
+  const sampler = createResourceSampler({
+    intervalMs: settings.sampleIntervalMs,
+    nowMs,
+    readHostFacts: createNodeResourceHostFactsReader(),
+    append: (record) => {
+      if (currentRef === undefined) return undefined;
+      try {
+        return storeFor(currentRef).append(record);
+      } catch {
+        return undefined;
+      }
+    },
+    timer: createNodeResourceSamplerTimer(),
+    enabled: true,
+    workerThread: true,
+  });
+  const record = (span: ResourceSpanRecord): unknown => {
+    try {
+      return storeFor(span.changeRef).append(span);
+    } catch {
+      return undefined;
+    }
+  };
+  const begin = (
+    span: ProductionResourceSpanBeginInput,
+  ): ProductionResourceSpanHandle | undefined => {
+    let startedAtMs: number;
+    try {
+      startedAtMs =
+        span.startedAtMs !== undefined && Number.isFinite(span.startedAtMs)
+          ? span.startedAtMs
+          : nowMs();
+    } catch {
+      return undefined;
+    }
+    if (!Number.isFinite(startedAtMs)) return undefined;
+    currentRef = span.changeRef;
+    const spanId = newSpanId(span);
+    try {
+      sampler.beginSpan(startedAtMs);
+    } catch {
+      // Sampling is optional observation and never changes an outcome.
+    }
+    let finished = false;
+    return {
+      spanId,
+      finish: (endedAtMs, meta) => {
+        if (finished) return;
+        finished = true;
+        let observedEnd: number | undefined;
+        if (endedAtMs === null) observedEnd = undefined;
+        else if (typeof endedAtMs === "number" && Number.isFinite(endedAtMs)) {
+          observedEnd = Math.max(startedAtMs, endedAtMs);
+        } else {
+          try {
+            const clockEnd = nowMs();
+            observedEnd = Number.isFinite(clockEnd) ? Math.max(startedAtMs, clockEnd) : undefined;
+          } catch {
+            observedEnd = undefined;
+          }
+        }
+        try {
+          sampler.endSpan(observedEnd);
+        } catch {
+          // Sampling is optional observation and never changes an outcome.
+        }
+        const headSha = meta?.headSha ?? span.headSha;
+        const tier = meta?.tier ?? span.tier;
+        try {
+          record(
+            buildResourceSpanRecord({
+              spanId,
+              kind: span.kind,
+              changeRef: span.changeRef,
+              gateId: span.gateId,
+              ...(headSha === undefined || headSha.length === 0 ? {} : { headSha }),
+              ...(tier === undefined ? {} : { tier }),
+              ...(span.parentSpanId === undefined ? {} : { parentSpanId: span.parentSpanId }),
+              ...(span.stepId === undefined ? {} : { stepId: span.stepId }),
+              startedAtMs,
+              ...(observedEnd === undefined ? {} : { endedAtMs: observedEnd }),
+              status: observedEnd === undefined ? "unclosed" : "closed",
+            }),
+          );
+        } catch {
+          // Recording is non-gating and never changes an outcome.
+        }
+      },
+    };
+  };
+  return { nowMs, newSpanId, record, begin };
+};
+
+/** The composed production worker resource observer over the real sink. */
+export type ProductionWorkerResourceSpans = {
+  readonly port: HarnessSessionPort;
+  readonly decorator?: ResourceWorkerSpanDecorator;
+};
+
+/**
+ * Compose the production worker-span decorator over the real host-local sink
+ * and shared sampler, and register the exit/signal flush for unobserved ends
+ * (GH-593 DEC-16, AC-02). Disabled returns the untouched port; every failure is
+ * swallowed so observation never changes a session outcome.
+ */
+export const composeProductionResourceWorkerSpans = (input: {
+  readonly port: HarnessSessionPort;
+  readonly kind: HarnessKind;
+  readonly stateDirectory: string;
+  readonly settings: ResourceConfigSettings;
+  readonly configValues: Readonly<Record<string, unknown>>;
+  readonly configOrigins?: ConfigNodeOrigins;
+  readonly nowMs: () => number;
+  readonly flushHost?: ResourceWorkerSpanFlushHost;
+}): ProductionWorkerResourceSpans => {
+  const settings = input.settings;
+  const nowMs = input.nowMs;
+  const stores = new Map<string, ResourceAccountingStore>();
+  const storeFor = (changeRef: string): ResourceAccountingStore => {
+    const existing = stores.get(changeRef);
+    if (existing !== undefined) return existing;
+    const store = createNodeResourceAccountingStore(input.stateDirectory, changeRef, {
+      retentionDays: settings.retentionDays,
+      maxBytes: settings.maxBytes,
+      nowMs,
+    });
+    stores.set(changeRef, store);
+    return store;
+  };
+  let currentRef: string | undefined;
+  const port = input.port;
+  const trackingPort: HarnessSessionPort = {
+    ...port,
+    spawn: (spawnInput) => {
+      currentRef = spawnInput.workItemRef;
+      return port.spawn(spawnInput);
+    },
+    resume: (resumeInput) => {
+      currentRef = resumeInput.handle.workItemRef;
+      return port.resume(resumeInput);
+    },
+    deliver: (deliverInput) => {
+      currentRef = deliverInput.handle.workItemRef;
+      return port.deliver(deliverInput);
+    },
+  };
+  const sampler = createResourceSampler({
+    intervalMs: settings.sampleIntervalMs,
+    nowMs,
+    readHostFacts: createNodeResourceHostFactsReader(),
+    append: (record) => {
+      if (currentRef === undefined) return undefined;
+      try {
+        return storeFor(currentRef).append(record);
+      } catch {
+        return undefined;
+      }
+    },
+    timer: createNodeResourceSamplerTimer(),
+    enabled: true,
+  });
+  const guard = guardResourceWorkerSpans(
+    trackingPort,
+    input.configValues,
+    {
+      sink: {
+        append: (span) => {
+          try {
+            return storeFor(span.changeRef).append(span);
+          } catch {
+            return undefined;
+          }
+        },
+      },
+      nowMs,
+      harnessKind: input.kind,
+      sampler,
+    },
+    input.configOrigins ?? {},
+  );
+  if (guard.ok && guard.active) {
+    try {
+      if (input.flushHost === undefined) {
+        registerResourceWorkerSpanFlush(guard.decorator);
+      } else {
+        registerResourceWorkerSpanFlush(guard.decorator, input.flushHost);
+      }
+    } catch {
+      // Exit/signal flush registration is non-gating.
+    }
+    return { port: guard.port, decorator: guard.decorator };
+  }
+  return { port: guard.ok ? guard.port : input.port };
+};
+
 export const createProductionComposer = (facts: ProductionCompositionFacts): EntrypointComposer => {
   return (brand: BrandIdentity, invocation?: EntrypointInvocationFact) => {
     const environment = facts.environment;
@@ -4946,46 +5217,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /** The gate/step resource recorder over a per-change lazy sink (GH-593). */
-    const createProductionGateResourceRecorder = (
-      settings: ResourceConfigSettings,
-    ): {
-      readonly nowMs: () => number;
-      readonly newSpanId: (input: {
-        readonly kind: "gate" | "gate-step";
-        readonly changeRef: string;
-        readonly gateId: string;
-        readonly stepId?: string;
-      }) => string;
-      readonly record: (span: ResourceSpanRecord) => unknown;
-    } => {
-      const stores = new Map<string, ResourceAccountingStore>();
-      const storeFor = (changeRef: string): ResourceAccountingStore => {
-        const existing = stores.get(changeRef);
-        if (existing !== undefined) return existing;
-        const store = createNodeResourceAccountingStore(stateDirectory, changeRef, {
-          retentionDays: settings.retentionDays,
-          maxBytes: settings.maxBytes,
-          nowMs,
-        });
-        stores.set(changeRef, store);
-        return store;
-      };
-      let ordinal = 0;
-      return {
-        nowMs,
-        newSpanId: (input) => {
-          ordinal += 1;
-          return `${input.changeRef}:${input.kind}:${input.gateId}${input.stepId === undefined ? "" : `:${input.stepId}`}:${ordinal}`;
-        },
-        record: (span) => {
-          try {
-            return storeFor(span.changeRef).append(span);
-          } catch {
-            return undefined;
-          }
-        },
-      };
-    };
+    const createProductionGateResourceRecorder = (settings: ResourceConfigSettings) =>
+      createProductionGateResourceRecorderFor({ stateDirectory, settings, nowMs });
 
     /** The production gate-set read refuses an invalid resources branch first. */
     const readProductionGateSet = (): ReturnType<VerifyGatesCommandRuntime["readGateSet"]> => {
@@ -5014,7 +5247,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const store = createNodeResourceAccountingStore(stateDirectory, ref);
       const read = store.read();
       if (!read.ok) {
-        return { ok: false, reason: read.reason, damagedLines: read.damagedLines };
+        return {
+          ok: false,
+          reason: read.reason,
+          damagedLines: read.damagedLines,
+          accounting: read.accounting,
+        };
       }
       const spans: ResourceSpanRecord[] = [];
       const samples: ResourceSampleRecord[] = [];
@@ -5027,6 +5265,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         spans,
         samples,
         damagedLines: read.damagedLines,
+        accounting: read.accounting,
       };
     };
 
@@ -9749,70 +9988,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       if (!resolution.ok || !resolution.active) return port;
       const { acquired, resolved } = projectConfigurationOnce;
       if (!acquired.ok || resolved === undefined || !resolved.ok) return port;
-      const settings = resolution.settings;
-      const stores = new Map<string, ResourceAccountingStore>();
-      const storeFor = (changeRef: string): ResourceAccountingStore => {
-        const existing = stores.get(changeRef);
-        if (existing !== undefined) return existing;
-        const store = createNodeResourceAccountingStore(stateDirectory, changeRef, {
-          retentionDays: settings.retentionDays,
-          maxBytes: settings.maxBytes,
-          nowMs,
-        });
-        stores.set(changeRef, store);
-        return store;
-      };
-      let currentRef: string | undefined;
-      const trackingPort: HarnessSessionPort = {
-        ...port,
-        spawn: (input) => {
-          currentRef = input.workItemRef;
-          return port.spawn(input);
-        },
-        resume: (input) => {
-          currentRef = input.handle.workItemRef;
-          return port.resume(input);
-        },
-        deliver: (input) => {
-          currentRef = input.handle.workItemRef;
-          return port.deliver(input);
-        },
-      };
-      const sampler = createResourceSampler({
-        intervalMs: settings.sampleIntervalMs,
+      return composeProductionResourceWorkerSpans({
+        port,
+        kind,
+        stateDirectory,
+        settings: resolution.settings,
+        configValues: resolved.value.values,
+        configOrigins: resolved.value.origins,
         nowMs,
-        readHostFacts: createNodeResourceHostFactsReader(),
-        append: (record) => {
-          if (currentRef === undefined) return undefined;
-          try {
-            return storeFor(currentRef).append(record);
-          } catch {
-            return undefined;
-          }
-        },
-        timer: createNodeResourceSamplerTimer(),
-        enabled: true,
-      });
-      const guard = guardResourceWorkerSpans(
-        trackingPort,
-        resolved.value.values,
-        {
-          sink: {
-            append: (span) => {
-              try {
-                return storeFor(span.changeRef).append(span);
-              } catch {
-                return undefined;
-              }
-            },
-          },
-          nowMs,
-          harnessKind: kind,
-          sampler,
-        },
-        resolved.value.origins,
-      );
-      return guard.ok && guard.active ? guard.port : port;
+      }).port;
     };
 
     /** Build the delivered session port for one configured kind. */

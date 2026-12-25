@@ -233,7 +233,9 @@ export const createNodeMutationTree = (): MutationTreePort => ({
     const declared = input.paths.filter(isSafeMutationPath);
     const excluded = (input.excludePaths ?? []).filter(isSafeMutationPath);
     const selected = changed.filter(
-      (path) => matchesDeclaredPath(path, declared) && !matchesDeclaredPath(path, excluded),
+      (path) =>
+        matchesDeclaredPath(path, declared) &&
+        (excluded.length === 0 || !matchesDeclaredPath(path, excluded)),
     );
     for (const relative of selected) {
       const target = resolve(destinationRoot, relative);

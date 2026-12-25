@@ -9,6 +9,7 @@
  */
 import {
   RESOURCE_REPORT_MAX_SPANS,
+  RESOURCE_REPORT_OMISSION_REASONS,
   RESOURCE_SAMPLE_SCHEMA_ID,
   RESOURCE_SPAN_SCHEMA_ID,
   type ResourceAbsenceReason,
@@ -22,6 +23,7 @@ import {
   type ResourceReportRow,
   type ResourceReportSection,
   type ResourceSampleRecord,
+  type ResourceSinkAccounting,
   type ResourceSpanFacts,
   type ResourceSpanKind,
   type ResourceSpanRecord,
@@ -300,17 +302,34 @@ export type ResourceReportInput = {
   readonly samples: readonly ResourceSampleRecord[];
   readonly absence?: ResourceAbsenceReason;
   readonly damagedLines?: number;
+  readonly accounting?: ResourceSinkAccounting;
   readonly windowStartMs?: number;
   readonly windowEndMs?: number;
   readonly maxSpans?: number;
 };
 
-const OMISSION_ORDER: readonly ResourceReportOmissionReason[] = [
-  "ref-mismatch",
-  "outside-window",
-  "span-cap",
-  "malformed-line",
-];
+const OMISSION_ORDER: readonly ResourceReportOmissionReason[] = RESOURCE_REPORT_OMISSION_REASONS;
+
+const emptyOmissionCounts = (): Record<ResourceReportOmissionReason, number> => ({
+  "ref-mismatch": 0,
+  "outside-window": 0,
+  "span-cap": 0,
+  "malformed-line": 0,
+  "rejected-write": 0,
+  "lost-write": 0,
+  retired: 0,
+  "truncated-write": 0,
+});
+
+const accountingCounts = (
+  accounting: ResourceSinkAccounting | undefined,
+): Readonly<Record<ResourceReportOmissionReason, number>> => ({
+  ...emptyOmissionCounts(),
+  "rejected-write": accounting?.rejectedWrites ?? 0,
+  "lost-write": accounting?.lostWrites ?? 0,
+  retired: accounting?.retired ?? 0,
+  "truncated-write": accounting?.truncatedWrites ?? 0,
+});
 
 const buildOmissions = (
   counts: Readonly<Record<ResourceReportOmissionReason, number>>,
@@ -393,9 +412,7 @@ export const buildResourceReport = (input: ResourceReportInput): ResourceReportS
   const damagedLines = input.damagedLines ?? 0;
   if (input.absence !== undefined) {
     const omissions = buildOmissions({
-      "ref-mismatch": 0,
-      "outside-window": 0,
-      "span-cap": 0,
+      ...accountingCounts(input.accounting),
       "malformed-line": damagedLines,
     });
     const absent: ResourceReportAbsent = {
@@ -433,11 +450,17 @@ export const buildResourceReport = (input: ResourceReportInput): ResourceReportS
   const joined = joinResourceSamples(ordered, input.samples);
   const rows = joined.slice(0, cap).map(toReportRow);
   const omissions = buildOmissions({
+    ...accountingCounts(input.accounting),
     "ref-mismatch": refMismatch,
     "outside-window": outsideWindow,
     "span-cap": spanCap,
     "malformed-line": damagedLines,
   });
+  const accountingOmitted =
+    (input.accounting?.rejectedWrites ?? 0) +
+    (input.accounting?.lostWrites ?? 0) +
+    (input.accounting?.retired ?? 0) +
+    (input.accounting?.truncatedWrites ?? 0);
   const aggregate = aggregateCoverage(rows);
   const present: ResourceReportPresent = {
     state: "present",
@@ -448,7 +471,7 @@ export const buildResourceReport = (input: ResourceReportInput): ResourceReportS
     spanCount: matched.length,
     sampleCount: input.samples.length,
     omitted: totalOmitted(omissions),
-    truncated: spanCap > 0,
+    truncated: spanCap > 0 || accountingOmitted > 0,
     omissions,
   };
   return present;
