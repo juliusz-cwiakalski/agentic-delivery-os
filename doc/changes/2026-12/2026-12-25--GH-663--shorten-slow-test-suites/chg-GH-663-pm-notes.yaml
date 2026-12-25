@@ -28,3 +28,6 @@ notes:
   - text: "Retro: pre-code read round 1 found material RFIND-01 because AC-01/AC-03 relied only on manual requiredForMerge:false proofs, so DoD criteriaProved would omit them; prevent recurrence by giving every criterion a runnable requiredForMerge proof (test/command) that cannot be satisfied by a stub file, with manual benchmarks as supplementary non-gating evidence."
     type: retro
     date: "2026-12-25"
+  - text: "RFIND-01 remediation: @contract-author revised contract to revision 4 (commit 20865146c, finding RFIND-01): AC-01 has required runnable test proof PROOF-01/TC-06, AC-03 has required runnable test proof PROOF-04/TC-07 validating committed profile/benchmark reports against base/candidate git blobs, paired-run/SHA/case-inventory discipline and planted stub/mismatch negative controls within the 120 s bound; long full-battery evidence stays supplementary non-gating manual PROOF-13/PROOF-14; DEC-05 and PH-01/PH-03 updated coherently; accepted RFIND-02/03/04 untouched. Gates: lint change pass, plan validate valid tier=full readyForDevelopment=true, preflight pass 8 checks 0 misses (33 commands exit 0). Fold advanced contract -> pre_code_read (commit d2a8569e6); round 2 allowed (material_findings=1, ceiling=3); targeted pre-code read round 2 delegated to @readiness-reviewer."
+    type: info
+    date: "2026-12-25"
