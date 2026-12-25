@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-663"
 revision: 3
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Shorten the slowest test suites on the two-worker gate-battery critical path"
 kind: "infra"
 changeType: "perf"
@@ -265,7 +265,7 @@ work:
     - {name: "cmd-privacy-release", spec: {argv: ["bun", "test", "tests/checks/privacy-release.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "A speedup could drop, skip, filter or mock-away cases, relax thresholds/timeouts or share mutable fixtures, losing coverage while appearing faster.", mitigation: "DEC-02/DEC-04 forbid these; PROOF-02/03/06/07/08 assert preserved case IDs, counts, planted negative controls, real boundaries and unchanged scripts/wiring, and the full ts-test/ts-aggregate gates execute all cases."}
