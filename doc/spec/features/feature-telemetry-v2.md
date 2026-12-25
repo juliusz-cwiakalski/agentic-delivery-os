@@ -3,7 +3,7 @@ ados_distribution: internal
 id: SPEC-TELEMETRY-V2
 status: Current
 created: 2026-11-13
-last_updated: 2026-12-23
+last_updated: 2026-12-25
 owners: ["engineering"]
 service: delivery-os
 summary: "Harness telemetry v2: per-step token, calls, and cost ingest beside the delivered opencode JSONL drain with present-zero distinguished from omitted, five-dimension attribution joined from session economics and command-audit identity, one bounded read-only per-session totals query at stream close captured as a harness.telemetry.baseline record, schema-versioned additive step and baseline record families under delivery.telemetry.storage.v1 with re-read migration, classified damage, linear growth, the captured delivery.harness.telemetry.v1 row's additive seat, resolved-model, store-sourced duration, and observed-axis-absence members over the observed store contract, the stream-ingest/closeout-capture/combined reading bases with the declared session-dedup combination rule, the storage identity the peak-pause window-scoped zero-spend evidence counts over, the metrics report's dispatch and burn-rate reads over the same families, aggregates-only privacy, the separate trigger-only host-local JSONL lifecycle compaction telemetry (`delivery.compaction.telemetry.v1`) at `<state root>/compaction-telemetry/<REF>/compaction-telemetry.jsonl` outside the state record kinds and capsule events, the host-local step done command telemetry (`delivery.command.telemetry.v1`) at `<projectStateRoot>/command-telemetry/<changeRef>/command-telemetry.jsonl` with its eight-part duration split, declared bounds and breaches, and the opt-in host-local resource-accounting JSONL sink (`delivery.resource.span.v1` bounded worker/gate/gate-step spans and `delivery.resource.sample.v1` host sample intervals) at `<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`, bounded at 4096 bytes per record with retention/maxBytes oldest retirement and aggregate-only privacy, feeding the additive metrics `resources` section."
@@ -163,7 +163,7 @@ The record is non-gating operational evidence: a missing state root, malformed r
 ## 4c. Resource accounting telemetry
 
 Opt-in resource accounting is a separate host-local observation plane outside
-the state ledger and the change capsule. Its sink is the append-only JSONL file
+the state ledger and the change capsule. Its sink is the JSONL file
 `<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`
 written by the adapters host store
 (`packages/adapters/src/host/resource-accounting-store.ts`), with directory
@@ -172,15 +172,27 @@ mode `0700` and file mode `0600`. It carries two data-only record identities:
 and `delivery.resource.sample.v1` for a bounded host sample interval carrying
 `intervalStartMs`, `intervalEndMs`, `cpuTimeDeltaMs` and `memoryUsedBytes`.
 Each record is capped at 4096 bytes and an oversize, malformed or unknown-key
-record is refused non-gating.
+record is refused non-gating. Parsing validates each field with cast-free
+narrowing helpers, and the single `resolveResourcesSettings` declaration with
+its `RESOURCE_DEFAULTS` export backs the one `resolveResourceConfig` guard and
+`createResourceSampler` composition.
 
 **Opt-in and defaults.** The `resources` branch ships `resources.enabled: false` with
 `sampleIntervalMs` 1000, `retentionDays` 7 and `maxBytes` 16777216
 ([Configuration Layer](feature-config-layer.md#the-resources-configuration-branch)).
-When disabled or unset, no sampler starts, no record is appended and no sink
-file is created; worker and gate paths stay byte-identical, and `metrics` gains
-only the additive tenth `resources` key and digest block. An invalid field is
-refused `config.value.invalid` at `resources.<field>` before any work.
+The `resolveResourceConfig` guard resolves the branch before work: a disabled
+or unset branch starts no sampler, appends nothing and creates no sink file,
+so worker and gate paths stay byte-identical and `metrics` gains only the
+additive tenth `resources` key and digest block; an invalid field is refused
+`config.value.invalid` at `resources.<field>` before any work begins. The
+production tier runner (`scripts/gate/tier.ts`) and battery entries
+(`scripts/gate/battery-durations.ts`) resolve the branch before any step, gate
+or child work: when enabled they wire the host-local resource store, an epoch
+`Date.now()` clock and a sampler running on a worker thread so it keeps ticking
+while blocking `spawnSync` steps execute; the worker CLI composition uses the
+same shared store, epoch clock, host-facts reader and sampler composition.
+When off they create no store or sampler and perform zero sampler or append
+work.
 
 **Spans.** A worker span is recorded per spawned, resumed or delivered session
 with the existing identity refs only: `workItemRef` as `changeRef`, available
@@ -189,26 +201,44 @@ an observed `endedAtMs` and `status` `closed`; an unobserved end is `unclosed`
 with no fabricated `endedAtMs`. A gate span and one child `gate-step` span per
 declared step are recorded for gate commands, the tier runner and battery
 entries with `gateId`, `changeRef`, `headSha`, optional `tier`, parent
-`parentSpanId`, `stepId`, `startedAtMs`, an observed end and `status`. No span
-carries a pid, raw argv, environment, prompt, transcript, diff or credential.
+`parentSpanId`, `stepId`, `startedAtMs`, an observed end and `status`, where
+the child carries its gate's `parentSpanId` and the gate stays open across its
+steps. No span carries a pid, raw argv, environment, prompt, transcript, diff
+or credential.
 
 **Sampling and join.** A bounded sampler reads injected host facts at
 `sampleIntervalMs` only while at least one span is active, records the
 CPU-time delta between consecutive reads and the memory-used snapshot, and
-appends one sample record. A sample interval overlapping exactly one span
-contributes its CPU-time delta and memory-used bytes to that span; a sample
-overlapping two or more spans marks every affected span `shared` with no
-per-span value. A span with no covering sample is `none`/`unknown` with absent
-facts; a closed uniquely covered span with contiguous samples is
-`complete`/`zero` when both sums are zero and `complete`/`measured` otherwise; a
-gap or an unclosed boundary is `partial`/`partial`. Values are never guessed or
-split.
+appends one sample record; no timer runs with zero active spans, and clock,
+facts, sampler or append failures are swallowed with append refusals counted.
+The default host-facts reader is host-wide and process-tree inclusive: it sums
+host CPU time across `os.cpus()` and reports host memory used as `totalmem() -
+freemem()`, so spawned child and worker work moves the facts, behind the
+injected `readHostFacts` seam rather than the calling process only.
 
-**Sink bounds and retention.** Appends retire records older than
-`retentionDays` and, when the file would exceed `maxBytes`, retire the oldest
-records with a counted truncation; retirement touches only this sink's own
-records. A read skips malformed lines and counts them, and a missing or wholly
-unreadable/undecodable sink is classified `resource.sink-missing` or
+Join is a parent/child hierarchy through `parentSpanId`: an interval covering
+a span and its own descendant attributes to the deepest active descendant and
+adds to each ancestor so a gate's facts aggregate its descendant and self
+intervals with no double counting. Only an interval covering spans outside an
+ancestor-descendant relation — siblings, two gate runs, or worker plus gate —
+marks every affected overlapping span `shared` with no per-span value;
+overlap and shared detection runs over every matched span before the 50-row
+report cap, so a span below the cap still marks a reported span shared. An
+unclosed span is bounded to the observed horizon (never beyond the next
+unrelated span start), keeps `partial` coverage and never poisons later spans.
+A span with no covering sample is `none`/`unknown` with absent facts; a closed
+uniquely covered span with contiguous samples is `complete`/`zero` when both
+sums are zero and `complete`/`measured` otherwise; a gap or an unclosed
+boundary is `partial`/`partial`. Values are never guessed or split.
+
+**Sink bounds and retention.** Appends serialize per sink through an exclusive
+lock and take an append-only path while within `retentionDays` and `maxBytes`,
+switching to a locked atomic rewrite when records retire; rejected writes are
+counted and lost writes stay tracked as zero under serialization, with records
+older than `retentionDays` or the oldest records retired when the file would
+exceed `maxBytes` counted as truncation. Retirement touches only this sink's
+own records. A read skips malformed lines and counts them, and a missing or
+wholly unreadable/undecodable sink is classified `resource.sink-missing` or
 `resource.sink-damaged` absence rather than zero.
 
 **Boundaries and failure posture.** Every append, sampler or span failure is
@@ -216,7 +246,8 @@ swallowed and never changes an outcome, exit code, output, ledger or capsule
 bytes. The sink is host-local, outside the state ledger, the record kinds, the
 derived documents, the capsule events, the salvage path and the repair path,
 and adds no schema-version bump or migration. The privacy boundary is
-aggregate-only: records carry identity refs and times, never raw payloads.
+aggregate-only: records carry identity refs and times only — no raw argv, pid,
+environment, prompt, transcript, diff or credential — and never raw payloads.
 The additive metrics `resources` read section is specified in
 [Metrics Report and Burn-Rate Alarms](feature-metrics.md).
 

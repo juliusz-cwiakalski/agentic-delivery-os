@@ -3,7 +3,7 @@ ados_distribution: internal
 id: SPEC-HARNESS-ADAPTERS
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-23
+last_updated: 2026-12-25
 owners: ["engineering"]
 service: delivery-os
 summary: "The delivered harness adapter seam: the HarnessInstance and HarnessSession primitive ports with closed harness-kind, operation, lifecycle-capability, and liveness-kind vocabularies and explicit capability gaps, including the additive optional capability-gated `terminate` operation and the additive optional session process id on the handle; the opencode delivery adapter (line-acquired streaming spawn and resume/steer over the JSONL stream with completion-scoped collection, the caller-supplied fresh-spawn `--title` rendering, read-only session listing, sourced liveness, heartbeat-age and token-delta sourced-signal declarations, and the supported terminate with its server exclusion and group-content-conservative target rule); the additive streaming spawn starter beside the one-shot runner, the process-group tree runner for delivery-completion static checks, with the benign child-stdin observer at all three host seams; the Claude Code headless adapter (spawn and collect) with deliver, resume/steer, session listing, terminate, liveness kinds, and both sourced-signal kinds declared as gaps; the built delivery-lifecycle prompt with its five stable sections; the additive sourced-signal carriage beside the exact-three liveness kinds; the deny-by-default execution-environment descriptor with build-from-declaration spawn environments and use-time credential resolution; the variable-only optional marker and the record-only marker on a declared environment variable, with the session-bearing path declaring one record-only entry per lane binding entry; the typed harness configuration branch; one shared harness-neutral classifier with the outcome-to-delivery-result token projection; read-only bounded telemetry extraction from both stores into one harness-neutral statistics shape at one record per session group, with a bounded Claude byte read and held-identity-scoped reads, beside the additive identity-only projection over the session row and every message row's identity fields; the optional per-step stream ingest sink feeding attributed telemetry-step records with a bounded per-session totals read at stream close; the non-gating, idempotent closeout capture into additive harness.telemetry state records with bounded output, union session attribution for the closeout compaction checkpoint, and the code-level GH-233 review-deferral record; the optional configured supported-version window with its shipped default and origin, the probe grammar with the version refusals, the declared integration mode with its origin, the per-spawn caller-supplied agent identity and single-seat binding mapped onto the honoured surface (the dispatch `pm` identity and the loop `ceo` identity), the observed-store telemetry contract with seat, resolved-model, duration, and observed-axis-absence facts, and the conformance extension scenarios on the delivered registry; the adapter-owned transcript read seam as the content use of the existing `session-introspection` lifecycle capability with its additive run-lifecycle `run` facts, implemented by opencode and a declared gap on Claude Code (whose statistics-only telemetry capture is `telemetry-extraction`, not this seam); the typed dispatch engine and the `loop` supervision profile are the production consumers of the session port; the committed lane permission block that confines a lane's read, grep and edit to the active worktree, its temporary directory, the repository-shared local scope and the default `~/.jaiship-state` root, with the managed-worktree sibling external deny, the repository-shared local external/read/edit carve-outs, the restated `.env`/`.env.*` ask with `.env.example` allow after the state-root read allow, the worktree and local-scope edit allows after the state-root edit deny (the rest of the state store stays edit-denied for coder/pm/contract-author and the four edit-* seats keep their override), its default-root-only allow and disclosed override and explicit-root limits, beside the declared shell, glob and list residuals and the withdrawn tool-call bound's live-source residual, all tracked by #468; the read-only context-trace grammars and extractors over held root session trees including delegate child sessions with observed agent/model propagation and classified absence, and the opt-in non-gating worker-span decorator that wraps an injected session port and clock to record one bounded `delivery.resource.span.v1` worker span per spawned, resumed or delivered session with existing identity refs only and no raw payload."
@@ -919,15 +919,22 @@ Opt-in resource accounting ([Harness Telemetry v2](feature-telemetry-v2.md),
 decorator around an injected `HarnessSessionPort` and an injected millisecond
 clock. When `resources.enabled` is true, a successful `spawn`, `resume` or
 `deliver` opens one bounded worker span and closes it on the observed `collect`
-(or a successful `terminate`), while the active span gates the host sampler. The
-span carries only the existing identity refs and times — `workItemRef` as
+(or a successful `terminate`), while the active span gates the host sampler.
+The span carries only the existing identity refs and times — `workItemRef` as
 `changeRef`, every available `attemptId`/`runId`/`sessionId`, `role`/`seat`,
 `harnessKind`, `startedAtMs`, an observed `endedAtMs` and `status` — and never a
 pid, raw argv, environment, prompt, transcript, diff or credential; the handle's
 optional `pid` remains a termination identity and is never recorded in a span.
 An unobserved end stays `unclosed` with no fabricated `endedAtMs`; the decorator
-exposes an explicit flush for those spans. Every clock, sampler or sink failure
-is swallowed, so the wrapped port's outcome, output and exit are unchanged. When
+exposes an explicit flush for those spans. The production composition wires the
+host-local resource store, an epoch `Date.now()` clock and the one shared
+sampler whose default host-facts reader reads host-wide, process-tree-inclusive
+CPU-time total and memory-used bytes behind the injected seam; the single core
+`resolveResourcesSettings`/`RESOURCE_DEFAULTS` declaration and
+`resolveResourceConfig` guard back the worker, tier and battery compositions.
+Sampling runs only while a span is active, appends serialize per sink with
+rejected writes counted, and every clock, sampler or sink failure is swallowed,
+so the wrapped port's outcome, output and exit are unchanged. When
 `resources.enabled` is false or unset, the decorator starts no sampler, appends
 or creates nothing, and the worker path stays byte-identical; an invalid
 `resources` branch is refused `config.value.invalid` at `resources.<field>`

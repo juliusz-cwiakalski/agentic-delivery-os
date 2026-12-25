@@ -3,7 +3,7 @@ ados_distribution: internal
 id: SPEC-METRICS
 status: Current
 created: 2026-11-17
-last_updated: 2026-12-23
+last_updated: 2026-12-25
 owners: ["engineering"]
 service: delivery-os
 summary: "The delivery metrics and alarm family: the read-only `metrics [--ref <ref>] [--from <iso>] [--through <iso>] [--json]` report under `delivery.metrics.v1`, carrying the four vocabulary entries (native ceremony share from the runner fold, native cycle time from the transition history with right-censoring, the CI-failure-rate proxy recomputed under the committed definition, and the escaped-defects curated floor with its closed three-class set), the per-dispatch tokens/cost/restarts block composed from the delivered spend fold with the attributable-scoped roll-up disclosure, the burn-rate alarm evaluated against the repository-committed `metrics.burn-rate` declaration node (schema `delivery.metrics.burn-rate.v1`, one alarm per crossing, `crossedAt` the read instant), the live comparison view under the committed protocol (`sampleMinimum: 5`, `insufficient-sample` below it, the proxy-vs-native caveat exactly on cross-kind rows), the per-section classified-absence posture with the single `metrics.baseline-unreadable` platform row, the additive tenth bounded `resources` section over the opt-in host-local resource-accounting sink (joined facts with explicit coverage, counted omissions and truncation, classified `resource.sink-missing`/`resource.sink-damaged` absence that is never zero), the deterministic bounded machine and human output with tail-ordered counted drops and a never-dropped alarm set, and the mount as the twenty-fourth prompt-required family."
@@ -226,18 +226,31 @@ is optional; an unwired seam is classified absence, never a zero.
   `ref-mismatch`, `outside-window`, `span-cap` and `malformed-line`; the row cap
   and the 65 536-byte machine bound drop resource rows tail-first (after
   per-agent lines), each drop incrementing `omitted` and setting `truncated`.
+  The sink serializes appends per sink with rejected writes counted and lost
+  writes tracked as zero under serialization, and retirement loss is counted
+  as truncation rather than silent loss; overlap and shared detection runs
+  over every matched span before the 50-row report cap, so a span below the
+  cap still marks a reported span shared.
 - **Human digest.** The deterministic digest renders a `Resources:` block after
   the comparison rows: an absent line naming the reason and omissions, or a
   present summary line naming span/sample counts, aggregate coverage/status,
   omitted, truncated and one line per span with its coverage, status, facts or
   `facts=absent`, and `spanStatus`, followed by its omissions line. Resource
   rows are the last section shed under the human bounds.
-- **Coverage posture.** Join and coverage are pure domain rules:
-  one sample overlapping exactly one span contributes its CPU-time delta and
-  memory-used bytes to that span; a sample overlapping two or more spans marks
-  every affected span `shared` with no per-span value; an unobserved end is
-  never fabricated. The section reports only joined facts and explicit
-  coverage; it invents no split and no zero.
+- **Coverage posture.** Join and coverage are pure domain rules over a
+  parent/child hierarchy through `parentSpanId`: a sample covering a span and
+  its own descendant attributes to the deepest active descendant and adds to
+  each ancestor, so a gate's facts aggregate its descendant and self intervals
+  without double counting; only a sample overlapping spans outside an
+  ancestor-descendant relation — siblings, two gate runs, or worker plus gate —
+  marks every affected span `shared` with no per-span value. The host facts
+  come from the host-wide, process-tree-inclusive reader summing host CPU time
+  across `os.cpus()` and memory used as `totalmem() - freemem()`, behind the
+  injected seam rather than the calling process only. An unclosed span is
+  bounded to the observed horizon (never beyond the next unrelated span start)
+  and never poisons later spans; an unobserved end is never fabricated. The
+  section reports only joined facts and explicit coverage; it invents no split
+  and no zero.
 
 ### Burn-rate alarms
 

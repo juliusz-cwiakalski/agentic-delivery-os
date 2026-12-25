@@ -3,7 +3,7 @@ ados_distribution: internal
 id: SPEC-CONFIG-LAYER
 status: Current
 created: 2026-10-30
-last_updated: 2026-12-24
+last_updated: 2026-12-25
 owners: ["engineering"]
 service: delivery-os
 summary: "The implemented seven-layer configuration system: ordered defaults, platform and repository sources, environment and CLI facts, a trusted draft-07 partial/final schema, the typed provider catalog branch with dynamic-name record maps (including the central `provider.peakDefaults` catalog and the spend-ceiling budgets branch), profile `peakPolicy` effective resolution and shipped overridable defaults, declarable credential source keys over the closed four-style vocabulary (literal, environment-prefixed, command, harness-store) with load-time slot-grammar validation and the declarable tracker credential reference (github.credential, shipped default literal GITHUB_TOKEN), the 162-key ordinary catalog with the typed jira branch after `github` (`jira.credential.sourceKey` shipped default literal `JIRA_TOKEN` and the startup-validated per-issue-key-prefix `jira.workflows` workflow-mapping record), per-repository provider policy over the five layers that can declare a provider value, the typed commit branch with the phase-commit disable key, the typed merge branch (freshness bound, held-landing budget, declared gate set, deploy expectations), the typed verify branch (the declared suite-to-job map, the two declared gate tiers, the evidence-path list, the preflight concurrency cap and the quality-gates millisecond bound), the typed metrics branch (the burn-rate threshold declaration), the typed surface-map branch (the per-flag pattern lists, the protected list, and the coverage threshold), the typed message branch (the message-template override document and the tracker prefix set the single-change-ref rule reads), the typed harness branch (selected kind, declared integration mode with its origin, the optional declared supported-version window with its shipped default and origin, execution kind, store locations reconciled with the harness data directory and its store override, deny-by-default environment allowlist with the variable-only optional and record-only markers and their mutual-exclusion refusal), the typed lane branch (liveness interval, restart budget, the lane worktree root, the disable-worktrees and disable-peak-pausing exceptions, the per-repository lane cap that decides admission only for a claim composed without a live-scope reader, the declared budget floor and paid balance, the sync CI bound, the resume-start bound, and the fresh-lane provisioning bound), the typed queue branch (lease TTL and per-condition-type park recheck), the typed daemon branch (eleven cadence, transport, and socket keys), the typed coordinator branch (six supervision policy keys), and the typed poll branch (per-platform base, maximum, and minimum spacing), the typed archive branch (archive.enabled and archive.sign booleans with defaults true and false), the typed compaction branch (enabled, number soft-limit-tokens, boundary flags, and role/profile/model override maps with a scope-selecting fail-closed resolver), the typed resources branch (opt-in resource accounting `enabled`, `sampleIntervalMs`, `retentionDays`, `maxBytes`), source restrictions, reset and warning semantics, real origin evidence, the config inspection command in human and machine modes, the per-layer prior-identity read fallback for the two repository-owned layers, and nine classified config errors."
@@ -780,9 +780,19 @@ hand-edited.
 
 The production catalog declares a typed `resources` branch after `compaction`,
 holding the opt-in resource-accounting policy as data. Resolving the branch
-starts no sampler, timer or store; the pure reader `resolveResourcesSettings`
-and the composition guard `resolveResourceConfig` validate the domain and
-refuse invalid input before any work begins.
+starts no sampler, timer or store; the single core declaration — the pure
+reader `resolveResourcesSettings` with its `RESOURCE_DEFAULTS` export — and the
+composition guard `resolveResourceConfig` validate the domain and refuse
+invalid input before any work begins, and adapters compose that one resolver
+and one shared sampler rather than restating validation, defaults or loops. The
+production tier runner and battery entries resolve the branch before work and,
+when enabled, wire the host-local resource store, an epoch `Date.now()` clock
+and an active-only worker-thread sampler that ticks under blocking `spawnSync`
+steps; the default host-facts reader is host-wide and process-tree inclusive
+(CPU-time total and memory-used bytes behind the injected seam), nested
+parent/child gate/step spans aggregate gate facts without double counting, and
+sink appends serialize per sink with rejected writes counted and lost writes
+tracked as zero under serialization.
 
 | Key | Shape | Default | Semantics |
 |---|---|---|---|

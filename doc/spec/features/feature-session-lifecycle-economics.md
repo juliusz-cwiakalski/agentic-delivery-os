@@ -3,7 +3,7 @@ ados_distribution: internal
 id: SPEC-SESSION-LIFECYCLE-ECONOMICS
 status: Current
 created: 2026-11-07
-last_updated: 2026-12-23
+last_updated: 2026-12-25
 owners: ["engineering"]
 service: delivery-os
 summary: "Session lifecycle economics: adapter-sourced progress signals (heartbeat age, session traffic, token delta) projected into the unchanged watchdog signal shape with the exact-three liveness-kind vocabulary untouched, source-less lanes still classifying `watchdog.signals-absent` and no CPU signal anywhere; prefill/resume safety so a rising token delta or traffic classifies `progressing` and a stall requires the full corroboration; the classified `watchdog.liveness-stalled` refusal at exit 1; capability-driven attach-and-continue versus classified uneconomical re-entry; a durable per-delivery restart budget consumed by supervised-style and one-shot-style compositions through one gate, with the budget gate evaluated before evidence completeness, a loud `dispatch.restart-budget-exceeded` refusal, a terminal exhaustion record carrying the restart history, and a failed terminal append surfaced as `terminalAppendError`; the capability-gated harness `terminate` operation that ends a stalled session before an in-process restart, with the borrowed `coordinator.kill-grace`, idempotence, and the exact-identity reap; additive `economics.restart` and `economics.budget-exhaustion` record kinds with no schema-version bump, the in-process restart producing one `economics.restart` with reason `watchdog.liveness-stalled`; a rebuildable per-delivery economics view deriving restart count, ordered history, and the resume-amplification signal with null-with-warning degradation; and the typed `lane.liveness-interval` and `lane.restart-budget` configuration branch beside the lane worktree settings that branch also carries; the dispatch engine composes the restart gate and resume admission for one-shot lanes with the pinned failure tokens; the liveness signal shape keeps no CPU field and opt-in host-local resource accounting is a separate non-liveness telemetry plane."
@@ -320,9 +320,14 @@ a liveness signal: its `delivery.resource.span.v1` and
 `<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`,
 outside the state ledger and the change capsule, and are read only by the
 additive metrics `resources` section ([Harness Telemetry v2](feature-telemetry-v2.md),
-[Metrics Report and Burn-Rate Alarms](feature-metrics.md)). The liveness signal
-shape still has no CPU field, no CPU-derived value and no CPU signal source, and
-a CPU or resource reading cannot classify a verdict.
+[Metrics Report and Burn-Rate Alarms](feature-metrics.md)). The host facts are
+host-wide, process-tree-inclusive CPU-time total and memory-used bytes behind
+the injected seam, the production tier and battery entries resolve the
+`resources` branch before work, and nested parent/child gate/step spans
+aggregate descendant and self facts without double counting while
+non-ancestor overlaps are shared. The liveness signal shape still has no CPU
+field, no CPU-derived value and no CPU signal source, and a CPU or resource
+reading cannot classify a verdict.
 
 ### 7.3 Consumers and boundaries
 
