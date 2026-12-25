@@ -148,3 +148,6 @@ notes:
   - text: "Range lint final (base main-tools ref refs/remotes/origin/main-tools, head 6c0e81039): verdict PASS, commits in range 206, offending commits 0, distinct rules hit 0, mode none, commitlint binary node_modules/.bin/commitlint origin repository-local, merge-base 1cac7fca1; log tmp/tmpdir/gates/lint-commit-range-final2.log. (Earlier range lint at b0768761c PASS 203 commits 0 offenders mode none.)"
     type: info
     date: "2026-12-25"
+  - text: "Dod entry: workflow next from gates recorded gates complete commit 96ee1b232 (gates PASS pm-notes note and range lint PASS recorded before state left; gate.outcome seq 451 included). `jaiship brief change GH-593` at 96ee1b232 reports all 21 proofs STALE (candidate changed; tree changed), PROOF-06 baseLeg stale (obligation changed), blockers sync revision 6 with no entries, all findings settled, all flags met. Re-run candidate leg all 21 and base leg PROOF-06 at the new head before completing dod."
+    type: info
+    date: "2026-12-25"
