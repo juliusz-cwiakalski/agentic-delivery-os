@@ -7935,7 +7935,7 @@ const GH591_HEADER_PHRASES: readonly string[] = [
 ];
 
 const gh591ExpectedLastUpdated = (page: string): string =>
-  page === "doc/spec/nonfunctional.md" ? "2026-12-24" : "2026-12-19";
+  page === "doc/spec/nonfunctional.md" ? "2026-12-25" : "2026-12-19";
 
 const gh591FrontMatterViolations = (page: string, text: string): string[] => {
   const failures: string[] = [];
@@ -9622,10 +9622,10 @@ const GH615_FRONT_MATTER_PAGES = [
   },
   {
     page: "doc/spec/features/feature-quality-gates-and-pr.md",
-    lastUpdated: "2026-12-24",
+    lastUpdated: "2026-12-25",
     relatedDecisions: true,
   },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-24", relatedDecisions: false },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-25", relatedDecisions: false },
 ] as const;
 
 const gh615DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
@@ -13544,10 +13544,10 @@ const GH639_FRONT_MATTER: readonly {
   },
   {
     page: "doc/spec/features/feature-quality-gates-and-pr.md",
-    lastUpdated: "2026-12-24",
+    lastUpdated: "2026-12-25",
     relatedDecisions: true,
   },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-24", relatedDecisions: false },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-25", relatedDecisions: false },
   { page: "doc/guides/change-lifecycle.md", relatedDecisions: false },
 ];
 
@@ -13690,10 +13690,10 @@ describe("GH-639 TC-06 the six pages state the parallel battery default, serial 
     const failures: string[] = [];
     const staleDate = (target: string): string | undefined =>
       target === page
-        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
+        ? original.replace("last_updated: 2026-12-25", "last_updated: 2026-12-23")
         : pageText(target);
     if (
-      !gh639FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-24")
+      !gh639FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-25")
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -13812,16 +13812,19 @@ const GH656_REQUIRED = [
 
 const GH656_FRONT_MATTER: readonly {
   readonly page: string;
+  readonly lastUpdated: string;
   readonly keepsRelatedChanges: readonly string[];
   readonly needsTdr0098: boolean;
 }[] = [
   {
     page: "doc/spec/features/feature-verify-gates.md",
+    lastUpdated: "2026-12-24",
     keepsRelatedChanges: ["GH-639"],
     needsTdr0098: false,
   },
   {
     page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    lastUpdated: "2026-12-25",
     keepsRelatedChanges: ["GH-615", "GH-639"],
     needsTdr0098: true,
   },
@@ -13862,8 +13865,8 @@ export const gh656FrontMatterViolations = (
       failures.push(`${row.page}: front matter is missing or does not parse`);
       continue;
     }
-    if (String(parsed.last_updated) !== "2026-12-24") {
-      failures.push(`${row.page}: last_updated is not 2026-12-24`);
+    if (String(parsed.last_updated) !== row.lastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${row.lastUpdated}`);
     }
     const links = (parsed.links ?? {}) as Record<string, unknown>;
     const relatedChanges = Array.isArray(links.related_changes)
@@ -13968,10 +13971,10 @@ describe("GH-656 TC-09 both quality-gates specs state the bounded failure diagno
     const failures: string[] = [];
     const staleDate = (target: string): string | undefined =>
       target === page
-        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
+        ? original.replace("last_updated: 2026-12-25", "last_updated: 2026-12-23")
         : pageText(target);
     if (
-      !gh656FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-24")
+      !gh656FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-25")
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -14093,16 +14096,19 @@ const GH657_REQUIRED = [
 
 const GH657_FRONT_MATTER: readonly {
   readonly page: string;
+  readonly lastUpdated: string;
   readonly keepsRelatedChanges: readonly string[];
   readonly needsTdr0098: boolean;
 }[] = [
   {
     page: "doc/spec/features/feature-verify-gates.md",
+    lastUpdated: "2026-12-24",
     keepsRelatedChanges: ["GH-639", "GH-656"],
     needsTdr0098: false,
   },
   {
     page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    lastUpdated: "2026-12-25",
     keepsRelatedChanges: ["GH-615", "GH-639", "GH-656"],
     needsTdr0098: true,
   },
@@ -14143,8 +14149,8 @@ export const gh657FrontMatterViolations = (
       failures.push(`${row.page}: front matter is missing or does not parse`);
       continue;
     }
-    if (String(parsed.last_updated) !== "2026-12-24") {
-      failures.push(`${row.page}: last_updated is not 2026-12-24`);
+    if (String(parsed.last_updated) !== row.lastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${row.lastUpdated}`);
     }
     const links = (parsed.links ?? {}) as Record<string, unknown>;
     const relatedChanges = Array.isArray(links.related_changes)
@@ -14303,10 +14309,10 @@ describe("GH-657 TC-11 both quality-gates specs state the admission precheck and
     const failures: string[] = [];
     const staleDate = (target: string): string | undefined =>
       target === page
-        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
+        ? original.replace("last_updated: 2026-12-25", "last_updated: 2026-12-23")
         : pageText(target);
     if (
-      !gh657FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-24")
+      !gh657FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-25")
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -16312,11 +16318,11 @@ const GH661_FRONT_MATTER: readonly {
 }[] = [
   {
     page: "doc/spec/features/feature-quality-gates-and-pr.md",
-    lastUpdated: "2026-12-24",
+    lastUpdated: "2026-12-25",
   },
   { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-24" },
   { page: "doc/spec/features/feature-peak-pausing.md", lastUpdated: "2026-12-24" },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-24" },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-25" },
   {
     page: "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
     lastUpdated: "2026-12-24",
@@ -16541,10 +16547,10 @@ describe("GH-661 TC-08 the reconciled docs, pins and changeset state the deliver
     const original = pageText(page) ?? "";
     const staleDate = (target: string): string | undefined =>
       target === page
-        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
+        ? original.replace("last_updated: 2026-12-25", "last_updated: 2026-12-23")
         : pageText(target);
     if (
-      !gh661FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-24")
+      !gh661FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-25")
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -17331,8 +17337,8 @@ const GH665_FRONT_MATTER: readonly {
     lastUpdated: "2026-12-24",
   },
   { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-24" },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-24" },
-  { page: "doc/spec/features/feature-quality-gates-and-pr.md", lastUpdated: "2026-12-24" },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-25" },
+  { page: "doc/spec/features/feature-quality-gates-and-pr.md", lastUpdated: "2026-12-25" },
   { page: "doc/spec/features/feature-peak-pausing.md", lastUpdated: "2026-12-24" },
   { page: "doc/guides/change-lifecycle.md" },
 ];
@@ -17637,10 +17643,10 @@ describe("GH-665 TC-06 docs, pins, timing fields and changeset state the deliver
     );
     const staleDate = (target: string): string | undefined =>
       target === page
-        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-23")
+        ? original.replace("last_updated: 2026-12-25", "last_updated: 2026-12-23")
         : pageText(target);
     expect(gh665FrontMatterViolations(staleDate).join("\n")).toContain(
-      "last_updated is not 2026-12-24",
+      "last_updated is not 2026-12-25",
     );
   });
 
@@ -18052,5 +18058,327 @@ describe("GH-669 the seven goal docs, GH-595 pin wording and five-package minor 
     expect(
       gh669ChangesetViolations(original.replace(/release/giu, "shipment")).join("\n"),
     ).toContain("body does not name release");
+  });
+});
+
+/**
+ * GH-663 TC-05 — both reconciled current-truth timing documents state the
+ * measured slow-suite battery optimization: read-only immutable fixture input
+ * reuse and private per-mutation scratch, retained real CLI, fresh-clone,
+ * package and cross-process boundaries with every pre-existing case ID,
+ * executed case count and planted negative control, unchanged
+ * DEFAULT_TEST_PARALLEL_WORKERS = 2, PARALLEL_ISOLATED_SUITES,
+ * WALL_CLOCK_BUDGET_SUITES, DEDICATED_CI_ONLY_SUITES and gate wiring, the
+ * about 90 s saving as a report-only target and not a threshold or finding,
+ * the targeted boundaries suite 82.20 s -> 64.86 s and the kept paired
+ * cold/warm idle/shared-load full-battery benchmark (all four paired
+ * comparisons faster; mean -20.14 s / -2.53%; boundaries per-file
+ * -20,977.3 ms / -22.08%; case inventory constant 17,848 tests / 1,998 files
+ * / 0 skipped), the resident-state and other slow suites judged
+ * subprocess/scan-subject bound and unchanged, and GH-663 metadata
+ * (last_updated 2026-12-25, related_changes including GH-663,
+ * ados_distribution internal and every existing pinned phrase and TDR-0098
+ * citation preserved).
+ */
+const GH663_PAGES = [
+  "doc/spec/nonfunctional.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+] as const;
+
+const GH663_PAGE_HEADINGS: Readonly<Record<string, string>> = {
+  "doc/spec/nonfunctional.md": "GH-663 NFR evidence",
+  "doc/spec/features/feature-quality-gates-and-pr.md":
+    "Measured slow-suite battery optimization (GH-663)",
+};
+
+const GH663_ROWS: readonly { readonly page: string; readonly heading: string }[] = GH663_PAGES.map(
+  (page) => ({ page, heading: GH663_PAGE_HEADINGS[page] ?? "" }),
+);
+
+const GH663_REQUIRED: readonly string[] = [
+  "GH-663",
+  "reuses immutable fixture inputs read-only",
+  "private per-mutation scratch",
+  "retaining real CLI, fresh-clone, package and cross-process boundaries",
+  "preserving every pre-existing case ID, executed case count and planted negative control",
+  "DEFAULT_TEST_PARALLEL_WORKERS = 2",
+  "three-suite PARALLEL_ISOLATED_SUITES",
+  "WALL_CLOCK_BUDGET_SUITES, DEDICATED_CI_ONLY_SUITES",
+  "the gate wiring stay unchanged",
+  "The about 90 s saving is a report-only target, not a threshold or finding",
+  "targeted boundaries suite runs 82.20 s -> 64.86 s (154 tests)",
+  "all four paired comparisons",
+  "mean -20.14 s / -2.53%",
+  "boundaries per-file -20,977.3 ms / -22.08%",
+  "17,848 tests / 1,998 files / 0 skipped",
+  "resident-state lifecycle suite",
+  "subprocess/scan-subject bound and unchanged",
+  "TDR-0098-serial-wall-clock-budget-section-and-test-timeouts.md",
+  "tests/gate/gate-wiring-invariants.test.ts",
+];
+
+const GH663_STALE: readonly string[] = [
+  "about 90 s is a pass threshold",
+  "DEFAULT_TEST_PARALLEL_WORKERS = 4",
+  "shared mutable fixture state",
+];
+
+const GH663_FRONT_MATTER: readonly {
+  readonly page: string;
+  readonly lastUpdated: string;
+  readonly distribution: string;
+  readonly keepsRelatedChanges: readonly string[];
+  readonly needsTdr0098: boolean;
+}[] = [
+  {
+    page: "doc/spec/nonfunctional.md",
+    lastUpdated: "2026-12-25",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-591", "GH-615", "GH-639", "GH-661", "GH-665"],
+    needsTdr0098: false,
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    lastUpdated: "2026-12-25",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-615", "GH-639", "GH-656", "GH-657", "GH-661", "GH-665"],
+    needsTdr0098: true,
+  },
+];
+
+const GH663_TDR_CITATION = "TDR-0098-serial-wall-clock-budget-section-and-test-timeouts.md";
+
+const gh663DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+export const gh663DocViolations = (
+  rows: readonly { readonly page: string; readonly heading: string }[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH663_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-663 page set is not the declared two timing documents");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh663DocText(text);
+    if (!normalized.includes(gh663DocText(row.heading))) {
+      failures.push(`${row.page}: missing GH-663 heading: ${row.heading}`);
+    }
+    for (const phrase of GH663_REQUIRED) {
+      if (!normalized.includes(gh663DocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of GH663_STALE) {
+      if (normalized.includes(gh663DocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh663FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH663_FRONT_MATTER) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.last_updated) !== row.lastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${row.lastUpdated}`);
+    }
+    if (String(parsed.ados_distribution) !== row.distribution) {
+      failures.push(`${row.page}: ados_distribution is not ${row.distribution}`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-663")) {
+      failures.push(`${row.page}: related_changes does not include GH-663`);
+    }
+    for (const kept of row.keepsRelatedChanges) {
+      if (!relatedChanges.includes(kept)) {
+        failures.push(`${row.page}: related_changes does not include ${kept}`);
+      }
+    }
+    if (row.needsTdr0098) {
+      const relatedDecisions = Array.isArray(links.related_decisions)
+        ? links.related_decisions.map(String)
+        : [];
+      if (!relatedDecisions.includes("TDR-0098")) {
+        failures.push(`${row.page}: related_decisions does not include TDR-0098`);
+      }
+    }
+    if (!text.includes(GH663_TDR_CITATION)) {
+      failures.push(`${row.page}: TDR-0098 citation is missing`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-663 TC-05 both timing specs state the measured slow-suite optimization with GH-663 metadata and preserved pins", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("both pages state the measured optimization statements and reconciled GH-663 front matter", () => {
+    expect(GH663_PAGES.length).toBe(2);
+    expect(gh663DocViolations(GH663_ROWS, pageText)).toEqual([]);
+    expect(gh663FrontMatterViolations(pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required phrase or heading fails by name when removed", () => {
+    expect(gh663DocViolations(GH663_ROWS.slice(0, 1), pageText).join("\n")).toContain(
+      "GH-663 page set is not the declared two timing documents",
+    );
+    const failures: string[] = [];
+    for (const row of GH663_ROWS) {
+      const original = pageText(row.page) ?? "";
+      const headingInjected = (page: string): string | undefined =>
+        page === row.page ? withoutPhrase(original, row.heading) : pageText(page);
+      if (
+        !gh663DocViolations(GH663_ROWS, headingInjected)
+          .join("\n")
+          .includes(`missing GH-663 heading: ${row.heading}`)
+      ) {
+        failures.push(`${row.page}: removed GH-663 heading was not detected`);
+      }
+      for (const phrase of GH663_REQUIRED) {
+        const injected = (page: string): string | undefined =>
+          page === row.page
+            ? withoutPhrase(original.replace(/`/gu, ""), gh663DocText(phrase))
+            : pageText(page);
+        const found = gh663DocViolations(GH663_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every stale arm fails by name when injected", () => {
+    const failures: string[] = [];
+    for (const row of GH663_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of GH663_STALE) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh663DocViolations(GH663_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter fails by name on stale date, missing GH-663 or kept entry, altered distribution and missing TDR-0098", () => {
+    const page = "doc/spec/features/feature-quality-gates-and-pr.md";
+    const original = pageText(page) ?? "";
+    const failures: string[] = [];
+    const staleDate = (target: string): string | undefined =>
+      target === page
+        ? original.replace("last_updated: 2026-12-25", "last_updated: 2026-12-23")
+        : pageText(target);
+    if (
+      !gh663FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-25")
+    ) {
+      failures.push("a stale last_updated was not detected");
+    }
+    const missingChange = (target: string): string | undefined =>
+      target === page ? original.split("GH-663").join("GH-000") : pageText(target);
+    if (
+      !gh663FrontMatterViolations(missingChange)
+        .join("\n")
+        .includes("related_changes does not include GH-663")
+    ) {
+      failures.push("a missing GH-663 related_changes entry was not detected");
+    }
+    const missingKept = (target: string): string | undefined =>
+      target === page ? original.replace('"GH-639"', '"GH-000"') : pageText(target);
+    if (
+      !gh663FrontMatterViolations(missingKept)
+        .join("\n")
+        .includes("related_changes does not include GH-639")
+    ) {
+      failures.push("a missing kept related_changes entry was not detected");
+    }
+    const wrongDistribution = (target: string): string | undefined =>
+      target === page
+        ? original.replace("ados_distribution: internal", "ados_distribution: redistributable")
+        : pageText(target);
+    if (
+      !gh663FrontMatterViolations(wrongDistribution)
+        .join("\n")
+        .includes("ados_distribution is not internal")
+    ) {
+      failures.push("an altered ados_distribution was not detected");
+    }
+    const missingDecision = (target: string): string | undefined =>
+      target === page ? original.replace('"TDR-0098"', '"TDR-0099"') : pageText(target);
+    if (
+      !gh663FrontMatterViolations(missingDecision)
+        .join("\n")
+        .includes("related_decisions does not include TDR-0098")
+    ) {
+      failures.push("a missing TDR-0098 related_decisions entry was not detected");
+    }
+    const nonfunctional = "doc/spec/nonfunctional.md";
+    const nonfunctionalOriginal = pageText(nonfunctional) ?? "";
+    const missingCitation = (target: string): string | undefined =>
+      target === nonfunctional
+        ? nonfunctionalOriginal.split(GH663_TDR_CITATION).join("TDR-0000-citation.md")
+        : pageText(target);
+    if (
+      !gh663FrontMatterViolations(missingCitation)
+        .join("\n")
+        .includes("TDR-0098 citation is missing")
+    ) {
+      failures.push("a missing TDR-0098 citation was not detected");
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("existing pinned phrases and TDR-0098 citations stay preserved alongside GH-663", () => {
+    const feature = pageText("doc/spec/features/feature-quality-gates-and-pr.md") ?? "";
+    const nonfunctional = pageText("doc/spec/nonfunctional.md") ?? "";
+    for (const phrase of [
+      "Wall-clock budget serial section and per-test timeout policy",
+      "Parallel battery workers and serial isolation (GH-639)",
+      "Bounded quality-gates failure diagnostics (GH-656)",
+      "Pre-slot admission precheck and revalidation (GH-657)",
+      "TDR-0098-serial-wall-clock-budget-section-and-test-timeouts.md",
+    ]) {
+      expect(feature, phrase).toContain(phrase);
+    }
+    for (const phrase of [
+      "Gate battery wall-clock budget serial section and per-test timeout policy",
+      "Gate battery parallel worker default and serial isolation (GH-639)",
+      "Required CI fan-in posture (GH-665, branch decision (b)).",
+      "TDR-0098-serial-wall-clock-budget-section-and-test-timeouts.md",
+    ]) {
+      expect(nonfunctional, phrase).toContain(phrase);
+    }
   });
 });

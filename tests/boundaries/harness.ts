@@ -11,14 +11,18 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import {
+  copyImmutableToScratch,
+  createPrivateScratch,
+  disposePrivateScratch,
+  immutableInput,
+} from "../fixtures/harness/private-scratch";
 
 export const REPO_ROOT = process.cwd();
 const DEPCRUISE = join(REPO_ROOT, "node_modules/.bin/depcruise");
@@ -44,6 +48,17 @@ export const ADAPTER_SUBPATHS = [
 
 export type Violation = { rule: string; from: string; to: string };
 export type CruiseResult = { status: number; violations: Violation[] };
+
+const workspaceSignature = (
+  packages: readonly PackageName[],
+  extraFiles: Record<string, string>,
+): string =>
+  JSON.stringify({
+    packages: [...packages].sort(),
+    extraFiles: Object.entries(extraFiles).sort(([left], [right]) => left.localeCompare(right)),
+  });
+
+const cleanBaselines = new Map<string, CruiseResult>();
 
 const writeFiles = (root: string, files: Record<string, string>): void => {
   for (const [relative, content] of Object.entries(files)) {
@@ -152,32 +167,62 @@ export const baseFilesFor = (packageName: PackageName): Record<string, string> =
   return files;
 };
 
+const boundaryWorkspaceInput = (
+  packages: readonly PackageName[],
+  extraFiles: Record<string, string>,
+): ReturnType<typeof immutableInput> => {
+  const signature = workspaceSignature(packages, extraFiles);
+  return immutableInput(`boundaries-workspace:${signature}`, (root) => {
+    writeFileSync(
+      join(root, "package.json"),
+      `${JSON.stringify({ name: "boundary-fixture", private: true, type: "module" })}\n`,
+    );
+    cpSync(join(REPO_ROOT, ".dependency-cruiser.cjs"), join(root, ".dependency-cruiser.cjs"));
+    for (const packageName of packages) {
+      mkdirSync(join(root, "packages", packageName, "src"), { recursive: true });
+      writeFileSync(join(root, "packages", packageName, "package.json"), manifestFor(packageName));
+      writeFiles(root, baseFilesFor(packageName));
+      writeFiles(root, distFilesFor(packageName));
+    }
+    mkdirSync(join(root, "node_modules/@delivery-os"), { recursive: true });
+    for (const packageName of packages) {
+      symlinkSync(
+        `../../packages/${packageName}`,
+        join(root, "node_modules/@delivery-os", packageName),
+        "dir",
+      );
+    }
+    writeFiles(root, extraFiles);
+  });
+};
+
 export const materializeWorkspace = (
   packages: PackageName[],
   extraFiles: Record<string, string> = {},
 ): string => {
-  const root = mkdtempSync(join(tmpdir(), "boundary-fixture-"));
-  writeFileSync(
-    join(root, "package.json"),
-    `${JSON.stringify({ name: "boundary-fixture", private: true, type: "module" })}\n`,
-  );
-  cpSync(join(REPO_ROOT, ".dependency-cruiser.cjs"), join(root, ".dependency-cruiser.cjs"));
-  for (const packageName of packages) {
-    mkdirSync(join(root, "packages", packageName, "src"), { recursive: true });
-    writeFileSync(join(root, "packages", packageName, "package.json"), manifestFor(packageName));
-    writeFiles(root, baseFilesFor(packageName));
-    writeFiles(root, distFilesFor(packageName));
-  }
-  mkdirSync(join(root, "node_modules/@delivery-os"), { recursive: true });
-  for (const packageName of packages) {
-    symlinkSync(
-      join(root, "packages", packageName),
-      join(root, "node_modules/@delivery-os", packageName),
-      "dir",
-    );
-  }
-  writeFiles(root, extraFiles);
-  return root;
+  const input = boundaryWorkspaceInput(packages, extraFiles);
+  const scratch = createPrivateScratch("boundary-fixture");
+  copyImmutableToScratch(input, scratch);
+  return scratch.root;
+};
+
+/**
+ * Cruise an immutable workspace input once per distinct package/extra-file
+ * signature. Violation cases share the clean baseline result for identical
+ * immutable workspace inputs while still cruising their own injected private
+ * scratch workspace.
+ */
+export const cruiseCleanBaseline = (
+  packages: PackageName[],
+  extraFiles: Record<string, string> = {},
+): CruiseResult => {
+  const signature = workspaceSignature(packages, extraFiles);
+  const cached = cleanBaselines.get(signature);
+  if (cached !== undefined) return cached;
+  const input = boundaryWorkspaceInput(packages, extraFiles);
+  const result = cruise(input.root);
+  cleanBaselines.set(signature, result);
+  return result;
 };
 
 export const writeProbe = (root: string, probe: string, source: string): void => {
@@ -200,6 +245,7 @@ export const cruise = (root: string): CruiseResult => {
 };
 
 export const cleanup = (root: string): void => {
+  if (disposePrivateScratch(root)) return;
   rmSync(root, { recursive: true, force: true });
 };
 

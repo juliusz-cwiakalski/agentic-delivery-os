@@ -1,18 +1,20 @@
 /**
  * TC-SCAFFOLD-008..015 — boundary negative fixtures and ambient-global guard.
  *
- * Every case runs in an `mkdtemp` workspace with the production config copied
- * verbatim. Failing cases cruise clean first, then inject; controls cruise once
- * and must stay clean.
+ * Every case runs in a private `mkdtemp` scratch copy of a shared read-only
+ * workspace with the production config copied verbatim. Failing cases cruise a
+ * clean baseline (shared once per identical immutable workspace input), then
+ * inject into their private scratch; controls cruise once and must stay clean.
  */
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AMBIENT_SCOPE, scan } from "../../scripts/checks/ambient-globals";
+import { disposeImmutableInputs } from "../fixtures/harness/private-scratch";
 import { AMBIENT_CASES, RULE_CASES } from "./fixtures/cases";
-import { cleanup, cruise, materializeWorkspace, writeProbe } from "./harness";
+import { cleanup, cruise, cruiseCleanBaseline, materializeWorkspace, writeProbe } from "./harness";
 
 const require = createRequire(import.meta.url);
 type ForbiddenRule = {
@@ -24,13 +26,17 @@ type ForbiddenRule = {
 };
 const config = require("../../.dependency-cruiser.cjs") as { forbidden: ForbiddenRule[] };
 
+afterAll(() => {
+  disposeImmutableInputs();
+});
+
 describe("dependency-cruiser negative fixtures", () => {
   for (const fixture of RULE_CASES) {
     test(`${fixture.id} → ${fixture.expect === "violation" ? fixture.rule : "clean"}`, () => {
       const root = materializeWorkspace(fixture.packages, fixture.extraFiles);
       try {
         if (fixture.expect === "violation") {
-          const before = cruise(root);
+          const before = cruiseCleanBaseline(fixture.packages, fixture.extraFiles);
           expect({ status: before.status, violations: before.violations }).toEqual({
             status: 0,
             violations: [],

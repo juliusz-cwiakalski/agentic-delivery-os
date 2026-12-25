@@ -51,11 +51,20 @@ import {
   WALL_CLOCK_BUDGET_SUITES,
   wallClockIgnorePatterns,
 } from "../../scripts/gate/battery-durations";
+import { AMBIENT_CASES, RULE_CASES } from "../boundaries/fixtures/cases";
 import {
   DETERMINISTIC_STOP_CASE_ID,
   type DeterministicStopSummary,
   deterministicStopViolations,
 } from "../fixtures/daemon/foreground-stop-semantics";
+import {
+  assertImmutableInputUnchanged,
+  copyImmutableToScratch,
+  createPrivateScratch,
+  disposeImmutableInputs,
+  immutableInput,
+  treeDigest,
+} from "../fixtures/harness/private-scratch";
 import {
   DETERMINISTIC_PROJECTS_CASE_ID,
   type ProjectsListMaintenanceObservation,
@@ -2085,6 +2094,1444 @@ describe("GH-661 pinned evidence and branch transfer checks", () => {
       expect([...WALL_CLOCK_BUDGET_SUITES]).not.toContain(kept);
       expect([...DEDICATED_CI_ONLY_SUITES]).not.toContain(kept);
       expect([...batteryIgnorePatterns()]).not.toContain(kept);
+    }
+  }, 30_000);
+});
+
+// GH-663 profile/benchmark validator helpers and slow-suite/shared-scratch invariants.
+const GH_663_PROFILE_PATH =
+  "doc/changes/2026-12/2026-12-25--GH-663--shorten-slow-test-suites/profile.md";
+const GH_663_BENCHMARK_PATH =
+  "doc/changes/2026-12/2026-12-25--GH-663--shorten-slow-test-suites/benchmark.md";
+const GH_663_FIXED_BASE_SHA = "1cac7fca106e5626b5dd85eb672abb4f2b474e1d";
+const GH_663_CONTROL_SHA = "bf9e4bea9f1d882efb9fcbb6d3cbdd31a179b4f5";
+const GH_663_DELIVERED_CANDIDATE_SHA = "60cfcba9d00c5fa6e79109b1c3f1279f3d038ffa";
+const GH_663_MEASURED_DETACHED_SHA = "229f2ae123787021215e689d4882b3e527987645";
+
+type Gh663GitRead = { readonly status: number; readonly stdout: string };
+
+const gh663GitRead = (args: readonly string[]): Gh663GitRead => {
+  const result = spawnSync("git", args, { cwd: ROOT, encoding: "utf8" });
+  return { status: result.status ?? -1, stdout: result.stdout ?? "" };
+};
+
+const GH_663_SHA_PATTERN = /^[0-9a-f]{7,40}$/u;
+
+const gh663CommitResolves = (sha: string): boolean =>
+  GH_663_SHA_PATTERN.test(sha) && gh663GitRead(["cat-file", "-e", `${sha}^{commit}`]).status === 0;
+
+const gh663GitBlobAt = (rev: string, path: string): string | undefined => {
+  const result = gh663GitRead(["show", `${rev}:${path}`]);
+  return result.status === 0 ? result.stdout : undefined;
+};
+
+const GH_663_ALLOWED_BOOKKEEPING_PATHS: ReadonlySet<string> = new Set([
+  "doc/changes/2026-12/2026-12-25--GH-663--shorten-slow-test-suites/chg-GH-663-pm-notes.yaml",
+  "doc/changes/2026-12/2026-12-25--GH-663--shorten-slow-test-suites/events.jsonl",
+]);
+
+const gh663HeadSha = (): string | undefined => {
+  const result = gh663GitRead(["rev-parse", "HEAD"]);
+  const sha = result.stdout.trim();
+  return result.status === 0 && GH_663_SHA_PATTERN.test(sha) ? sha : undefined;
+};
+
+type Gh663GitReader = {
+  readonly resolvesCommit: (sha: string) => boolean;
+  readonly isAncestor: (control: string, candidate: string) => boolean;
+  readonly diffNameStatus: (control: string, candidate: string) => string | undefined;
+  readonly workingTreeDiffNameStatus: (base: string) => string | undefined;
+  readonly blobAt: (rev: string, path: string) => string | undefined;
+  readonly headSha: () => string | undefined;
+};
+
+const GH_663_GIT_READER: Gh663GitReader = {
+  resolvesCommit: gh663CommitResolves,
+  isAncestor: (control, candidate) =>
+    gh663GitRead(["merge-base", "--is-ancestor", control, candidate]).status === 0,
+  diffNameStatus: (control, candidate) => {
+    const result = gh663GitRead(["diff", "--no-renames", "--name-status", control, candidate]);
+    return result.status === 0 ? result.stdout : undefined;
+  },
+  workingTreeDiffNameStatus: (base) => {
+    const result = gh663GitRead(["diff", "--no-renames", "--name-status", base]);
+    return result.status === 0 ? result.stdout : undefined;
+  },
+  blobAt: gh663GitBlobAt,
+  headSha: gh663HeadSha,
+};
+
+const GH_663_ABSOLUTE_HOST_PATH =
+  /(?:^|[\s`"'(])\/(?:home|Users|root|tmp|var|etc|opt|mnt|srv)\/|[A-Za-z]:\\|~\/|file:\/\//mu;
+
+const gh663SectionText = (text: string, headingPrefix: string): string | undefined => {
+  const lines = text.split("\n");
+  const start = lines.findIndex((line) => line.startsWith(`## ${headingPrefix}`));
+  if (start < 0) return undefined;
+  const end = lines.findIndex((line, index) => index > start && line.startsWith("## "));
+  return lines.slice(start, end < 0 ? lines.length : end).join("\n");
+};
+
+type Gh663ParsedTable = {
+  readonly header: readonly string[];
+  readonly rows: readonly Record<string, string>[];
+};
+
+const gh663ParseMarkdownTables = (block: string): readonly Gh663ParsedTable[] => {
+  const tables: Gh663ParsedTable[] = [];
+  const lines = block.split("\n");
+  let index = 0;
+  while (index < lines.length) {
+    if (!(lines[index] ?? "").trim().startsWith("|")) {
+      index += 1;
+      continue;
+    }
+    const raw: string[] = [];
+    while (index < lines.length && (lines[index] ?? "").trim().startsWith("|")) {
+      raw.push(lines[index] ?? "");
+      index += 1;
+    }
+    if (raw.length < 2) continue;
+    const splitRow = (line: string): string[] =>
+      line
+        .trim()
+        .replace(/^\|/u, "")
+        .replace(/\|$/u, "")
+        .split("|")
+        .map((cell) => cell.trim());
+    const header = splitRow(raw[0] ?? "");
+    const separator = splitRow(raw[1] ?? "");
+    if (!separator.every((cell) => /^:?-+:?$/u.test(cell))) continue;
+    const rows: Record<string, string>[] = [];
+    for (const line of raw.slice(2)) {
+      const cells = splitRow(line);
+      if (cells.length !== header.length) continue;
+      const row: Record<string, string> = {};
+      for (let column = 0; column < header.length; column += 1) {
+        row[header[column] ?? ""] = cells[column] ?? "";
+      }
+      rows.push(row);
+    }
+    tables.push({ header, rows });
+  }
+  return tables;
+};
+
+const gh663CountCallSites = (text: string, identifier: string): number =>
+  text.match(new RegExp(`\\b${identifier}\\s*\\(`, "gu"))?.length ?? 0;
+
+type Gh663WorkCounts = {
+  readonly mkdtempSync: number;
+  readonly cpSync: number;
+  readonly setup: number;
+  readonly spawn: number;
+  readonly spawnSync: number;
+  readonly execFileSync: number;
+  readonly execSync: number;
+  readonly subprocess: number;
+  readonly readFileSync: number;
+  readonly readdirSync: number;
+  readonly existsSync: number;
+  readonly scan: number;
+};
+
+const gh663WorkCountsFor = (text: string): Gh663WorkCounts => {
+  const mkdtempSync = gh663CountCallSites(text, "mkdtempSync");
+  const cpSync = gh663CountCallSites(text, "cpSync");
+  const spawn = gh663CountCallSites(text, "spawn");
+  const spawnSync = gh663CountCallSites(text, "spawnSync");
+  const execFileSync = gh663CountCallSites(text, "execFileSync");
+  const execSync = gh663CountCallSites(text, "execSync");
+  const readFileSync = gh663CountCallSites(text, "readFileSync");
+  const readdirSync = gh663CountCallSites(text, "readdirSync");
+  const existsSync = gh663CountCallSites(text, "existsSync");
+  return {
+    mkdtempSync,
+    cpSync,
+    setup: mkdtempSync + cpSync,
+    spawn,
+    spawnSync,
+    execFileSync,
+    execSync,
+    subprocess: spawn + spawnSync + execFileSync + execSync,
+    readFileSync,
+    readdirSync,
+    existsSync,
+    scan: readFileSync + readdirSync + existsSync,
+  };
+};
+
+const gh663AddCounts = (left: Gh663WorkCounts, right: Gh663WorkCounts): Gh663WorkCounts => {
+  const mkdtempSync = left.mkdtempSync + right.mkdtempSync;
+  const cpSync = left.cpSync + right.cpSync;
+  const spawn = left.spawn + right.spawn;
+  const spawnSync = left.spawnSync + right.spawnSync;
+  const execFileSync = left.execFileSync + right.execFileSync;
+  const execSync = left.execSync + right.execSync;
+  const readFileSync = left.readFileSync + right.readFileSync;
+  const readdirSync = left.readdirSync + right.readdirSync;
+  const existsSync = left.existsSync + right.existsSync;
+  return {
+    mkdtempSync,
+    cpSync,
+    setup: mkdtempSync + cpSync,
+    spawn,
+    spawnSync,
+    execFileSync,
+    execSync,
+    subprocess: spawn + spawnSync + execFileSync + execSync,
+    readFileSync,
+    readdirSync,
+    existsSync,
+    scan: readFileSync + readdirSync + existsSync,
+  };
+};
+
+const GH_663_WORK_COLUMNS: readonly (readonly [keyof Gh663WorkCounts, string])[] = [
+  ["mkdtempSync", "mkdtempSync"],
+  ["cpSync", "cpSync"],
+  ["setup", "Setup call sites"],
+  ["spawn", "spawn"],
+  ["spawnSync", "spawnSync"],
+  ["execFileSync", "execFileSync"],
+  ["execSync", "execSync"],
+  ["subprocess", "Subprocess call sites"],
+  ["readFileSync", "readFileSync"],
+  ["readdirSync", "readdirSync"],
+  ["existsSync", "existsSync"],
+  ["scan", "Scan call sites"],
+];
+
+export const validateGh663ProfileReport = (
+  text: string,
+  git: Gh663GitReader = GH_663_GIT_READER,
+): string[] => {
+  const failures: string[] = [];
+  if (GH_663_ABSOLUTE_HOST_PATH.test(text)) failures.push("profile carries an absolute host path");
+  const baseMatch = /- Fixed base revision SHA:\s*`([0-9a-f]{7,40})`/u.exec(text);
+  const baseSha = baseMatch?.[1];
+  if (baseSha === undefined) {
+    failures.push("missing fixed base revision SHA");
+  } else if (!git.resolvesCommit(baseSha)) {
+    failures.push(`fixed base revision ${baseSha} does not resolve as a commit`);
+  }
+  if (!/Host \(privacy-safe\):/u.test(text)) failures.push("missing privacy-safe host line");
+  if (!/Method:/u.test(text) || !/two workers/u.test(text)) {
+    failures.push("missing method or two-worker method text");
+  }
+
+  const contributor = /- Largest demonstrated contributor:\s*`([^`]+)`\s+—\s+(\d+)\s+ms/u.exec(
+    text,
+  );
+  const selected = /- Selected first slice:\s*`([^`]+)`/u.exec(text);
+  if (contributor === null) failures.push("missing largest demonstrated contributor line");
+  if (selected === null) failures.push("missing selected first slice line");
+
+  const timingSection = gh663SectionText(text, "Per-file timing table");
+  const timingTables = timingSection === undefined ? [] : gh663ParseMarkdownTables(timingSection);
+  const timingRows = timingTables[0]?.rows ?? [];
+  let largest: { readonly path: string; readonly ms: number } | undefined;
+  const timingByPath = new Map<string, number>();
+  for (const row of timingRows) {
+    const path = row["File"] ?? "";
+    const msText = row["Elapsed ms"] ?? "";
+    const secondsText = row["Elapsed s"] ?? "";
+    if (path.length === 0 || !/^\d+$/u.test(msText) || !/^\d+\.\d{2}$/u.test(secondsText)) {
+      failures.push(`malformed timing row: ${path || "<empty>"}`);
+      continue;
+    }
+    const ms = Number(msText);
+    if (Math.abs(ms / 1000 - Number(secondsText)) > 0.011) {
+      failures.push(`timing seconds mismatch for ${path}`);
+    }
+    timingByPath.set(path, ms);
+    if (largest === undefined || ms > largest.ms) largest = { path, ms };
+  }
+  if (timingRows.length === 0) failures.push("missing per-file timing table rows");
+  for (const requiredPath of [
+    "tests/checks/ci-checks.test.ts",
+    "tests/boundaries/boundaries.test.ts",
+  ]) {
+    if (!timingByPath.has(requiredPath)) failures.push(`missing timing row ${requiredPath}`);
+  }
+  if (largest !== undefined) {
+    if (contributor !== null) {
+      if (contributor[1] !== largest.path) {
+        failures.push(
+          `largest contributor ${contributor[1]} is not the largest timing row ${largest.path}`,
+        );
+      }
+      if (Number(contributor[2]) !== largest.ms) {
+        failures.push("largest contributor milliseconds differ from the timing table");
+      }
+    }
+    if (selected !== null && !selected[1]?.startsWith(largest.path)) {
+      failures.push(
+        `selected first slice ${selected[1] ?? ""} does not start with the largest row ${largest.path}`,
+      );
+    }
+  }
+
+  if (baseSha === undefined) return failures;
+  const workSection = gh663SectionText(text, "Setup, subprocess and scan work counts");
+  const workTables = workSection === undefined ? [] : gh663ParseMarkdownTables(workSection);
+  const workTable =
+    workTables.find((table) => table.header.includes("Setup call sites")) ?? workTables[0];
+  if (workTable === undefined || workTable.rows.length === 0) {
+    failures.push("missing work-count table");
+  } else {
+    const rowFor = (predicate: (file: string) => boolean): Record<string, string> | undefined =>
+      workTable.rows.find((row) => predicate(row["File"] ?? ""));
+    const checkRow = (
+      label: string,
+      row: Record<string, string> | undefined,
+      expected: Gh663WorkCounts,
+    ): void => {
+      if (row === undefined) {
+        failures.push(`missing work-count row ${label}`);
+        return;
+      }
+      for (const [key, column] of GH_663_WORK_COLUMNS) {
+        const raw = row[column] ?? "";
+        if (!/^\d+$/u.test(raw)) {
+          failures.push(`malformed work-count cell ${label} ${column}`);
+          continue;
+        }
+        if (Number(raw) !== expected[key]) {
+          failures.push(
+            `work-count mismatch ${label} ${column}: report ${raw}, recomputed ${expected[key]}`,
+          );
+        }
+      }
+    };
+    const ciText = git.blobAt(baseSha, "tests/checks/ci-checks.test.ts");
+    const boundariesText = git.blobAt(baseSha, "tests/boundaries/boundaries.test.ts");
+    const harnessText = git.blobAt(baseSha, "tests/boundaries/harness.ts");
+    if (ciText === undefined || boundariesText === undefined || harnessText === undefined) {
+      failures.push("base revision is missing a profiled source blob");
+    } else {
+      const ci = gh663WorkCountsFor(ciText);
+      const boundaries = gh663WorkCountsFor(boundariesText);
+      const harness = gh663WorkCountsFor(harnessText);
+      checkRow(
+        "tests/checks/ci-checks.test.ts",
+        rowFor((file) => file === "tests/checks/ci-checks.test.ts"),
+        ci,
+      );
+      checkRow(
+        "tests/boundaries/boundaries.test.ts",
+        rowFor((file) => file === "tests/boundaries/boundaries.test.ts"),
+        boundaries,
+      );
+      checkRow(
+        "tests/boundaries/harness.ts",
+        rowFor((file) => file === "tests/boundaries/harness.ts"),
+        harness,
+      );
+      checkRow(
+        "boundaries suite total",
+        rowFor((file) =>
+          file.startsWith("tests/boundaries/boundaries.test.ts + tests/boundaries/harness.ts"),
+        ),
+        gh663AddCounts(boundaries, harness),
+      );
+    }
+  }
+
+  const fixtureBase = git.blobAt(baseSha, "tests/boundaries/fixtures/cases.ts");
+  const fixtureCurrent = read("tests/boundaries/fixtures/cases.ts");
+  if (fixtureBase !== fixtureCurrent) {
+    failures.push("boundaries fixture blob differs from the fixed base revision");
+  }
+  const baseBoundaries = git.blobAt(baseSha, "tests/boundaries/boundaries.test.ts") ?? "";
+  const testLines = baseBoundaries.split("\n").filter((line) => /^\s*test\(/u.test(line)).length;
+  const loopCount =
+    (baseBoundaries.match(/for \(const fixture of RULE_CASES\)/gu)?.length ?? 0) +
+    (baseBoundaries.match(/for \(const fixture of AMBIENT_CASES\)/gu)?.length ?? 0);
+  const directDeclarations = testLines - loopCount;
+  const expectedRuleCases = RULE_CASES.length;
+  const expectedAmbientCases = AMBIENT_CASES.length;
+  const ruleMatch = /- `RULE_CASES`:\s*(\d+) entries/u.exec(text);
+  const ambientMatch = /- `AMBIENT_CASES`:\s*(\d+) entries/u.exec(text);
+  const fixtureLine =
+    /- Fixture case total:\s*(\d+) loop cases; with the\s*(\d+) direct test declarations[^\n]*declares\s*(\d+) tests/u.exec(
+      text,
+    );
+  if (ruleMatch === null || Number(ruleMatch[1]) !== expectedRuleCases) {
+    failures.push(
+      `RULE_CASES count mismatch: report ${ruleMatch?.[1] ?? "<missing>"}, recomputed ${expectedRuleCases}`,
+    );
+  }
+  if (ambientMatch === null || Number(ambientMatch[1]) !== expectedAmbientCases) {
+    failures.push(
+      `AMBIENT_CASES count mismatch: report ${ambientMatch?.[1] ?? "<missing>"}, recomputed ${expectedAmbientCases}`,
+    );
+  }
+  if (fixtureLine === null) {
+    failures.push("missing fixture case total line");
+  } else {
+    const loopCases = Number(fixtureLine[1]);
+    const direct = Number(fixtureLine[2]);
+    const declared = Number(fixtureLine[3]);
+    const expectedLoop = expectedRuleCases + expectedAmbientCases;
+    const expectedDeclared = expectedLoop + directDeclarations;
+    if (loopCases !== expectedLoop) {
+      failures.push(`fixture loop total mismatch: report ${loopCases}, recomputed ${expectedLoop}`);
+    }
+    if (direct !== directDeclarations) {
+      failures.push(
+        `direct test count mismatch: report ${direct}, recomputed ${directDeclarations}`,
+      );
+    }
+    if (declared !== expectedDeclared) {
+      failures.push(
+        `declared test count mismatch: report ${declared}, recomputed ${expectedDeclared}`,
+      );
+    }
+  }
+  return failures;
+};
+
+const gh663ParseNumber = (value: string | undefined): number | undefined => {
+  if (value === undefined) return undefined;
+  const clean = value.replace(/[,_]/gu, "");
+  if (!/^-?\d+(?:\.\d+)?$/u.test(clean)) return undefined;
+  return Number(clean);
+};
+
+const gh663LineAnchoredTestDeclarations = (text: string): number =>
+  text.match(
+    /^\s*(?:test|it)(?:\.(?:only|skip|todo|concurrent|failing|each|for|skipIf|if|runIf))?\s*\(/gmu,
+  )?.length ?? 0;
+
+const gh663CurrentTreeText = (path: string): string | undefined => {
+  try {
+    return read(path);
+  } catch {
+    return undefined;
+  }
+};
+
+type Gh663ManifestEntry = { readonly path: string; readonly status: string };
+
+const gh663ParseDiffManifest = (text: string): Gh663ManifestEntry[] => {
+  const line = text
+    .split("\n")
+    .find((entry) => entry.startsWith("- Control..delivered-candidate diff:"));
+  if (line === undefined) return [];
+  const entries: Gh663ManifestEntry[] = [];
+  const pattern = /`([^`]+)`\s*\(([A-Z][0-9]*)\)/gu;
+  let match: RegExpExecArray | null = pattern.exec(line);
+  while (match !== null) {
+    entries.push({ path: match[1] ?? "", status: match[2] ?? "" });
+    match = pattern.exec(line);
+  }
+  return entries;
+};
+
+export const validateGh663BenchmarkReport = (
+  text: string,
+  git: Gh663GitReader = GH_663_GIT_READER,
+): string[] => {
+  const failures: string[] = [];
+  if (GH_663_ABSOLUTE_HOST_PATH.test(text))
+    failures.push("benchmark carries an absolute host path");
+  if (!/Host \(privacy-safe\):/u.test(text)) failures.push("missing privacy-safe host line");
+  if (!/Method:/u.test(text)) failures.push("missing method line");
+  const controlMatch = /^- Control SHA:\s*`([0-9a-f]{7,40})`/mu.exec(text);
+  const aliasedCandidate = /^- Delivered candidate SHA:\s*`([0-9a-f]{7,40})`/mu.exec(text)?.[1];
+  const plainCandidate = /^- Candidate SHA:\s*`([0-9a-f]{7,40})`/mu.exec(text)?.[1];
+  const deliveredCandidate = aliasedCandidate ?? plainCandidate;
+  const measuredLinePresent = /^- Measured detached/mu.test(text);
+  const measuredMatch = /^- Measured detached[^\n:]*SHA:\s*`([0-9a-f]{7,40})`/mu.exec(text);
+  const measuredDetached = measuredMatch?.[1];
+  const control = controlMatch?.[1];
+  if (measuredLinePresent && measuredDetached === undefined) {
+    failures.push("malformed measured detached worktree SHA line");
+  } else if (!measuredLinePresent) {
+    failures.push("missing measured detached worktree SHA");
+  }
+  if (
+    aliasedCandidate !== undefined &&
+    plainCandidate !== undefined &&
+    aliasedCandidate !== plainCandidate
+  ) {
+    failures.push("delivered candidate SHA and candidate SHA fields disagree");
+  }
+  if (control === undefined || deliveredCandidate === undefined) {
+    failures.push("missing control or delivered candidate SHA");
+  } else {
+    if (control === deliveredCandidate) {
+      failures.push("control and delivered candidate SHAs are equal");
+    }
+    if (control !== GH_663_CONTROL_SHA) {
+      failures.push(
+        `control SHA ${control} is substituted (not the recorded fixed provenance SHA ${GH_663_CONTROL_SHA})`,
+      );
+    }
+    if (deliveredCandidate !== GH_663_DELIVERED_CANDIDATE_SHA) {
+      failures.push(
+        `delivered candidate SHA ${deliveredCandidate} is substituted (not the recorded fixed provenance SHA ${GH_663_DELIVERED_CANDIDATE_SHA})`,
+      );
+    }
+    if (measuredDetached !== undefined) {
+      if (measuredDetached !== GH_663_MEASURED_DETACHED_SHA) {
+        failures.push(
+          `measured detached worktree SHA ${measuredDetached} is substituted (not the recorded fixed provenance SHA ${GH_663_MEASURED_DETACHED_SHA})`,
+        );
+      }
+      if (measuredDetached === control || measuredDetached === deliveredCandidate) {
+        failures.push(
+          "measured detached worktree SHA is not distinct from control or delivered candidate",
+        );
+      }
+    }
+  }
+
+  const manifestEntries = gh663ParseDiffManifest(text);
+  const manifestPaths = new Map<string, string>();
+  if (manifestEntries.length === 0) {
+    failures.push("missing recorded control..delivered-candidate diff manifest");
+  } else {
+    for (const entry of manifestEntries) {
+      if (manifestPaths.has(entry.path)) {
+        failures.push(`duplicate manifest path ${entry.path}`);
+        continue;
+      }
+      manifestPaths.set(entry.path, entry.status);
+      if (entry.status !== "M" && entry.status !== "A") {
+        failures.push(
+          `recorded diff manifest has unsupported status ${entry.status} for ${entry.path}`,
+        );
+        continue;
+      }
+      if (entry.path.startsWith("tests/")) {
+        if (entry.status === "A" && entry.path.endsWith(".test.ts")) {
+          failures.push(`recorded diff manifest adds new test file ${entry.path}`);
+          continue;
+        }
+        const currentText = gh663CurrentTreeText(entry.path);
+        if (currentText === undefined) {
+          failures.push(`recorded diff manifest path ${entry.path} is missing from current tree`);
+          continue;
+        }
+        const baseText = git.blobAt(GH_663_FIXED_BASE_SHA, entry.path);
+        if (baseText === undefined) {
+          if (entry.status !== "A") {
+            failures.push(
+              `recorded diff manifest status ${entry.status} for ${entry.path} but path is absent at fixed base revision`,
+            );
+          }
+        } else {
+          if (entry.status === "A") {
+            failures.push(
+              `recorded diff manifest status A for ${entry.path} but path exists at fixed base revision`,
+            );
+          }
+          if (baseText === currentText) {
+            failures.push(
+              `recorded diff manifest optimization path ${entry.path} is unchanged at fixed base revision`,
+            );
+          }
+        }
+        if (entry.path.endsWith(".test.ts")) {
+          if (baseText === undefined) {
+            failures.push(`recorded diff manifest adds new test file ${entry.path}`);
+          } else {
+            const baseCount = gh663LineAnchoredTestDeclarations(baseText);
+            const currentCount = gh663LineAnchoredTestDeclarations(currentText);
+            if (baseCount !== currentCount) {
+              failures.push(`test declaration count changed in ${entry.path}`);
+            }
+          }
+        }
+        continue;
+      }
+      if (GH_663_ALLOWED_BOOKKEEPING_PATHS.has(entry.path)) {
+        if (entry.status !== "M") {
+          failures.push(
+            `recorded diff manifest has unsupported bookkeeping status ${entry.status} for ${entry.path}`,
+          );
+        }
+        continue;
+      }
+      failures.push(`recorded diff manifest touches non-tests path ${entry.path}`);
+    }
+  }
+
+  if (git.headSha() === undefined) {
+    failures.push("branch HEAD could not be resolved");
+  }
+  const manifestDirs = new Set<string>();
+  for (const path of manifestPaths.keys()) {
+    const slash = path.lastIndexOf("/");
+    if (slash > 0) manifestDirs.add(path.slice(0, slash + 1));
+  }
+  const treeDiff = git.workingTreeDiffNameStatus(GH_663_FIXED_BASE_SHA);
+  if (treeDiff === undefined) {
+    failures.push("fixed-base..tree diff could not be read");
+  } else {
+    for (const line of treeDiff.split("\n")) {
+      const trimmed = line.trim();
+      if (trimmed.length === 0) continue;
+      const [status, path] = trimmed.split("\t");
+      const candidatePath = path ?? "";
+      if (status !== "A" || !candidatePath.endsWith(".test.ts")) continue;
+      const manifestScoped =
+        manifestPaths.has(candidatePath) ||
+        [...manifestDirs].some((dir) => candidatePath.startsWith(dir));
+      if (manifestScoped) {
+        failures.push(`fixed-base..tree diff adds new test file ${candidatePath}`);
+      }
+    }
+  }
+
+  if (control !== undefined && deliveredCandidate !== undefined) {
+    const controlResolves = git.resolvesCommit(control);
+    const deliveredResolves = git.resolvesCommit(deliveredCandidate);
+    if (controlResolves && deliveredResolves) {
+      if (!git.isAncestor(control, deliveredCandidate)) {
+        failures.push("control SHA is not an ancestor of delivered candidate SHA");
+      } else {
+        const diff = git.diffNameStatus(control, deliveredCandidate);
+        if (diff === undefined) {
+          failures.push("control..delivered-candidate diff could not be read");
+        } else {
+          const realEntries = new Map<string, string>();
+          for (const line of diff.split("\n")) {
+            const trimmed = line.trim();
+            if (trimmed.length === 0) continue;
+            const [status, path] = trimmed.split("\t");
+            if (path === undefined) continue;
+            realEntries.set(path, status ?? "");
+            if (status === "A" && path.endsWith(".test.ts")) {
+              failures.push(`control..delivered-candidate diff adds new test file ${path}`);
+            }
+            const manifestStatus = manifestPaths.get(path);
+            if (manifestStatus === undefined) {
+              failures.push(
+                `real control..delivered-candidate diff touches path not in recorded manifest: ${path}`,
+              );
+            } else if (manifestStatus !== status) {
+              failures.push(
+                `real control..delivered-candidate diff status ${status ?? ""} for ${path} differs from recorded manifest status ${manifestStatus}`,
+              );
+            }
+          }
+          for (const path of manifestPaths.keys()) {
+            if (!realEntries.has(path)) {
+              failures.push(
+                `recorded diff manifest path ${path} is absent from real control..delivered-candidate diff`,
+              );
+            }
+          }
+          if (
+            measuredDetached !== undefined &&
+            git.resolvesCommit(measuredDetached) &&
+            deliveredResolves
+          ) {
+            for (const path of manifestPaths.keys()) {
+              if (!path.startsWith("tests/")) continue;
+              const measuredText = git.blobAt(measuredDetached, path);
+              const deliveredText = git.blobAt(deliveredCandidate, path);
+              if (measuredText === undefined || deliveredText === undefined) {
+                failures.push(`measured detached worktree SHA lacks tests bytes for ${path}`);
+              } else if (measuredText !== deliveredText) {
+                failures.push(
+                  `measured detached worktree SHA tests bytes differ from delivered candidate for ${path}`,
+                );
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const environment = /^- Environment fingerprint:\s*`([^`]+)`/mu.exec(text)?.[1];
+  const workers = /^- Worker count:\s*`?(\d+)`?/mu.exec(text)?.[1];
+  const inventory = /^- Case inventory:\s*`([^`]+)`/mu.exec(text)?.[1];
+  if (environment === undefined) failures.push("missing environment fingerprint");
+  if (workers !== "2") failures.push(`worker count must be 2, found ${workers ?? "<missing>"}`);
+  if (inventory === undefined) failures.push("missing case inventory");
+  const controlInventory = /^- Control case inventory:\s*`([^`]+)`/mu.exec(text)?.[1];
+  const candidateInventory = /^- Candidate case inventory:\s*`([^`]+)`/mu.exec(text)?.[1];
+  if (controlInventory === undefined || candidateInventory === undefined) {
+    failures.push("missing control or candidate case inventory line");
+  } else if (controlInventory !== candidateInventory) {
+    failures.push("control and candidate case inventories differ");
+  } else if (inventory !== undefined && controlInventory !== inventory) {
+    failures.push("case inventory metadata disagrees with the side lines");
+  }
+  if (!/^- Case inventory identical:\s*yes\b/mu.test(text)) {
+    failures.push("missing identical case inventory confirmation");
+  }
+  if (/[1-9]\d*\s+skipped/u.test(inventory ?? ""))
+    failures.push("case inventory reports skipped tests");
+  const outcomeLine = /^- Outcome:\s*(.+)$/mu.exec(text)?.[1]?.trim().toLowerCase();
+  const outcome = outcomeLine?.split(/[\s(]/u)[0];
+  const allowedOutcomes = new Set([
+    "kept",
+    "reverted",
+    "noisy",
+    "inconclusive",
+    "noisy/inconclusive",
+  ]);
+  if (outcome === undefined || !allowedOutcomes.has(outcome)) {
+    failures.push("missing kept/reverted/noisy outcome");
+  }
+
+  if (!/\b(?:about\s+)?90\s*s\b/iu.test(text)) failures.push("missing about 90 s target statement");
+  if (!/report-only target/iu.test(text) || !/(?:never|not)\s+a\s+threshold/iu.test(text)) {
+    failures.push("about 90 s is not stated as a report-only target and not a threshold");
+  }
+  if (/\bhard threshold\b|\bpass\/fail threshold\b|\bruns over 90\s*s fail\b/iu.test(text)) {
+    failures.push("benchmark states a hard 90 s pass/fail threshold");
+  }
+
+  const pairedSection = gh663SectionText(text, "Paired full-path rows");
+  const pairedTables = pairedSection === undefined ? [] : gh663ParseMarkdownTables(pairedSection);
+  const pairedTable = pairedTables[0];
+  const requiredPairedColumns = [
+    "Condition",
+    "Temperature",
+    "Pair",
+    "Workers",
+    "Environment",
+    "Case inventory",
+    "Control elapsed s",
+    "Candidate elapsed s",
+    "Delta s",
+    "Variation pct",
+  ];
+  const pairedKeys = new Set<string>();
+  const byCondition = new Map<string, { control: number[]; candidate: number[] }>();
+  const pairedRows: {
+    condition: string;
+    temperature: string;
+    pair: string;
+    control: number;
+    candidate: number;
+  }[] = [];
+  if (pairedTable === undefined || pairedTable.rows.length === 0) {
+    failures.push("missing paired full-path control/candidate rows");
+  } else {
+    for (const column of requiredPairedColumns) {
+      if (!pairedTable.header.includes(column)) failures.push(`missing paired column ${column}`);
+    }
+    for (const row of pairedTable.rows) {
+      const condition = row["Condition"] ?? "";
+      const temperature = row["Temperature"] ?? "";
+      const pair = row["Pair"] ?? "";
+      if (!["idle", "shared-load"].includes(condition)) failures.push(`bad condition ${condition}`);
+      if (!["cold", "warm"].includes(temperature)) {
+        failures.push(`bad temperature ${temperature}`);
+      }
+      if (!/^\d+$/u.test(pair)) failures.push(`bad pair ${pair}`);
+      if (row["Workers"] !== "2" || (workers !== undefined && row["Workers"] !== workers)) {
+        failures.push(`paired row worker mismatch (${condition}/${temperature}/${pair})`);
+      }
+      if (row["Environment"] !== environment) {
+        failures.push(`paired row environment mismatch (${condition}/${temperature}/${pair})`);
+      }
+      if (row["Case inventory"] !== inventory) {
+        failures.push(`paired row case inventory mismatch (${condition}/${temperature}/${pair})`);
+      }
+      const controlElapsed = gh663ParseNumber(row["Control elapsed s"]);
+      const candidateElapsed = gh663ParseNumber(row["Candidate elapsed s"]);
+      const delta = gh663ParseNumber(row["Delta s"]);
+      const variation = gh663ParseNumber(row["Variation pct"]);
+      if (
+        controlElapsed === undefined ||
+        candidateElapsed === undefined ||
+        controlElapsed <= 0 ||
+        candidateElapsed <= 0
+      ) {
+        failures.push(`non-numeric elapsed row (${condition}/${temperature}/${pair})`);
+        continue;
+      }
+      if (delta === undefined || Math.abs(delta - (candidateElapsed - controlElapsed)) > 0.2) {
+        failures.push(`delta mismatch (${condition}/${temperature}/${pair})`);
+      }
+      const expectedVariation = ((candidateElapsed - controlElapsed) / controlElapsed) * 100;
+      if (variation === undefined || Math.abs(variation - expectedVariation) > 0.3) {
+        failures.push(`variation mismatch (${condition}/${temperature}/${pair})`);
+      }
+      pairedKeys.add(`${condition}:${temperature}:${pair}`);
+      pairedRows.push({
+        condition,
+        temperature,
+        pair,
+        control: controlElapsed,
+        candidate: candidateElapsed,
+      });
+      const bucket = byCondition.get(condition) ?? { control: [], candidate: [] };
+      bucket.control.push(controlElapsed);
+      bucket.candidate.push(candidateElapsed);
+      byCondition.set(condition, bucket);
+    }
+    for (const condition of ["idle", "shared-load"]) {
+      for (const temperature of ["cold", "warm"]) {
+        const found = pairedTable.rows.some(
+          (row) => row["Condition"] === condition && row["Temperature"] === temperature,
+        );
+        if (!found) failures.push(`missing paired row for ${condition}/${temperature}`);
+      }
+      const bucket = byCondition.get(condition);
+      if (bucket === undefined || bucket.control.length < 2) {
+        failures.push(`condition ${condition} is not repeated across cold and warm pairs`);
+      }
+    }
+    if (outcome?.toLowerCase() === "kept") {
+      const slowerRows = pairedRows.filter((row) => !(row.candidate < row.control));
+      if (slowerRows.length > 0) {
+        failures.push(
+          `kept outcome has no repeatable full-path improvement for ${slowerRows
+            .map((row) => `${row.condition}/${row.temperature}/${row.pair}`)
+            .join(", ")}`,
+        );
+      }
+    }
+  }
+
+  const loadSection = gh663SectionText(text, "Load snapshots");
+  const loadTables = loadSection === undefined ? [] : gh663ParseMarkdownTables(loadSection);
+  const loadTable = loadTables[0];
+  const requiredLoadColumns = [
+    "Run",
+    "Condition",
+    "Temperature",
+    "Pair",
+    "Side",
+    "SHA",
+    "Loadavg before",
+    "Loadavg after",
+    "MemAvailable MiB before",
+    "MemAvailable MiB after",
+    "Exit",
+  ];
+  if (loadTable === undefined || loadTable.rows.length === 0) {
+    failures.push("missing load snapshot rows");
+  } else {
+    for (const column of requiredLoadColumns) {
+      if (!loadTable.header.includes(column)) failures.push(`missing load column ${column}`);
+    }
+    for (const row of loadTable.rows) {
+      if (!/^\d+\.\d+ \d+\.\d+ \d+\.\d+$/u.test(row["Loadavg before"] ?? "")) {
+        failures.push(`bad before load snapshot ${row["Run"] ?? ""}`);
+      }
+      if (!/^\d+\.\d+ \d+\.\d+ \d+\.\d+$/u.test(row["Loadavg after"] ?? "")) {
+        failures.push(`bad after load snapshot ${row["Run"] ?? ""}`);
+      }
+      if (gh663ParseNumber(row["MemAvailable MiB before"]) === undefined) {
+        failures.push(`bad before memory snapshot ${row["Run"] ?? ""}`);
+      }
+      if (gh663ParseNumber(row["MemAvailable MiB after"]) === undefined) {
+        failures.push(`bad after memory snapshot ${row["Run"] ?? ""}`);
+      }
+      if (gh663ParseNumber(row["Exit"]) === undefined) {
+        failures.push(`bad exit code ${row["Run"] ?? ""}`);
+      }
+    }
+    const acceptedCandidateSnapshotShas = new Set<string>();
+    if (deliveredCandidate !== undefined) acceptedCandidateSnapshotShas.add(deliveredCandidate);
+    if (measuredDetached !== undefined) acceptedCandidateSnapshotShas.add(measuredDetached);
+    for (const key of pairedKeys) {
+      const [condition, temperature, pair] = key.split(":");
+      for (const side of ["control", "candidate"] as const) {
+        const snapshot = loadTable.rows.find(
+          (row) =>
+            row["Condition"] === condition &&
+            row["Temperature"] === temperature &&
+            row["Pair"] === pair &&
+            row["Side"] === side,
+        );
+        if (snapshot === undefined) {
+          failures.push(`missing ${side} load snapshot for ${key}`);
+        } else if (side === "control") {
+          if (snapshot["SHA"] !== control) {
+            failures.push(`load snapshot SHA mismatch for ${side} ${key}`);
+          }
+        } else if (!acceptedCandidateSnapshotShas.has(snapshot["SHA"] ?? "")) {
+          failures.push(`load snapshot SHA mismatch for ${side} ${key}`);
+        }
+      }
+    }
+  }
+
+  const perFileSection = gh663SectionText(text, "Per-file effect");
+  const perFileTables =
+    perFileSection === undefined ? [] : gh663ParseMarkdownTables(perFileSection);
+  const perFileTable = perFileTables[0];
+  if (perFileTable === undefined || perFileTable.rows.length === 0) {
+    failures.push("missing per-file effect rows");
+  } else {
+    for (const column of ["File", "Control avg ms", "Candidate avg ms", "Delta ms", "Delta pct"]) {
+      if (!perFileTable.header.includes(column)) failures.push(`missing per-file column ${column}`);
+    }
+    const boundaries = perFileTable.rows.find(
+      (row) => row["File"] === "tests/boundaries/boundaries.test.ts",
+    );
+    if (boundaries === undefined) failures.push("missing per-file effect row for boundaries");
+    for (const row of perFileTable.rows) {
+      const controlMs = gh663ParseNumber(row["Control avg ms"]);
+      const candidateMs = gh663ParseNumber(row["Candidate avg ms"]);
+      const deltaMs = gh663ParseNumber(row["Delta ms"]);
+      const deltaPct = gh663ParseNumber(row["Delta pct"]);
+      if (controlMs === undefined || candidateMs === undefined || controlMs <= 0) {
+        failures.push(`non-numeric per-file row ${row["File"] ?? ""}`);
+        continue;
+      }
+      if (deltaMs === undefined || Math.abs(deltaMs - (candidateMs - controlMs)) > 0.3) {
+        failures.push(`per-file delta mismatch ${row["File"] ?? ""}`);
+      }
+      const expectedPct = ((candidateMs - controlMs) / controlMs) * 100;
+      if (deltaPct === undefined || Math.abs(deltaPct - expectedPct) > 0.3) {
+        failures.push(`per-file pct mismatch ${row["File"] ?? ""}`);
+      }
+    }
+  }
+  return failures;
+};
+
+const gh663ProfileBaseSha = (): string => {
+  const match = /- Fixed base revision SHA:\s*`([0-9a-f]{7,40})`/u.exec(read(GH_663_PROFILE_PATH));
+  const sha = match?.[1];
+  if (sha === undefined) throw new Error("profile.md has no fixed base revision SHA");
+  return sha;
+};
+
+const gh663SourceFileFromText = (name: string, text: string): ts.SourceFile =>
+  ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+
+const GH_663_OPTIMIZED_SOURCE_PATHS = [
+  "tests/boundaries/boundaries.test.ts",
+  "tests/boundaries/harness.ts",
+  "tests/fixtures/harness/private-scratch.ts",
+] as const;
+
+const GH_663_UNCHANGED_SLOW_SUITES = [
+  "tests/checks/ci-checks.test.ts",
+  "tests/acceptance/resident-state-service-lifecycle.acceptance.test.ts",
+  "tests/checks/prior-identity-hermetic.test.ts",
+  "tests/checks/install-launcher-installer.test.ts",
+  "tests/behaviour/queue-reconcile-read-cost.test.ts",
+  "tests/behaviour/queue-reconcile-bounds.test.ts",
+  "tests/fixtures/queue/reconcile/harness.ts",
+  "tests/fixtures/queue/cli/harness.ts",
+  "tests/fixtures/queue/production/harness.ts",
+  "tests/fixtures/projects/temp-repos.ts",
+] as const;
+
+const GH_663_FORBIDDEN_SOURCE_PATTERNS: readonly RegExp[] = [
+  /\btest\.skip\s*\(/u,
+  /\btest\.todo\s*\(/u,
+  /\bdescribe\.skip\s*\(/u,
+  /\bdescribe\.todo\s*\(/u,
+  /\btest\.only\s*\(/u,
+  /\bdescribe\.only\s*\(/u,
+  /\bit\.skip\s*\(/u,
+  /\bit\.todo\s*\(/u,
+  /\bmock\s*\(/u,
+  /\bmock\.module\s*\(/u,
+  /\bspyOn\s*\(/u,
+  /--no-isolate\b/u,
+  /--bail\b/u,
+  /--filter\b/u,
+  /--shard\b/u,
+  /--passWithNoTests\b/u,
+  /--changed\b/u,
+  /\|\|\s*true\b/u,
+];
+
+describe("GH-663 TC-06 profile report validator", () => {
+  const profileText = read(GH_663_PROFILE_PATH);
+
+  test("committed profile.md matches fixed-base timing, work-count, fixture and contributor evidence", () => {
+    expect(validateGh663ProfileReport(profileText)).toEqual([]);
+    expect(gh663ProfileBaseSha()).toBe(GH_663_FIXED_BASE_SHA);
+  }, 30_000);
+
+  test("planted stub, omitted timing/work-count rows, misstated counts and non-largest contributor are rejected", () => {
+    expect(validateGh663ProfileReport("# stub").length).toBeGreaterThan(0);
+    const missingTiming = profileText.replace(
+      /^\| tests\/checks\/ci-checks\.test\.ts \| \d+ \| \d+\.\d{2} \|\n/mu,
+      "",
+    );
+    expect(missingTiming).not.toBe(profileText);
+    expect(
+      validateGh663ProfileReport(missingTiming).some((failure) =>
+        failure.includes("missing timing row tests/checks/ci-checks.test.ts"),
+      ),
+    ).toBe(true);
+    const missingWorkRow = profileText.replace(/^\| tests\/boundaries\/harness\.ts \|.*\n/mu, "");
+    expect(missingWorkRow).not.toBe(profileText);
+    expect(
+      validateGh663ProfileReport(missingWorkRow).some((failure) =>
+        failure.includes("missing work-count row tests/boundaries/harness.ts"),
+      ),
+    ).toBe(true);
+    const misstatedCount = profileText.replace(
+      "| tests/checks/ci-checks.test.ts | 10 | 13 | 23 |",
+      "| tests/checks/ci-checks.test.ts | 11 | 13 | 24 |",
+    );
+    expect(misstatedCount).not.toBe(profileText);
+    expect(
+      validateGh663ProfileReport(misstatedCount).some((failure) =>
+        failure.includes("work-count mismatch tests/checks/ci-checks.test.ts mkdtempSync"),
+      ),
+    ).toBe(true);
+    const nonLargest = profileText.replace(
+      "Largest demonstrated contributor: `tests/boundaries/boundaries.test.ts`",
+      "Largest demonstrated contributor: `tests/checks/ci-checks.test.ts`",
+    );
+    expect(nonLargest).not.toBe(profileText);
+    expect(
+      validateGh663ProfileReport(nonLargest).some((failure) =>
+        failure.includes("is not the largest timing row"),
+      ),
+    ).toBe(true);
+    const unknownBase = profileText.replace(
+      GH_663_FIXED_BASE_SHA,
+      "ffffffffffffffffffffffffffffffffffffffff",
+    );
+    expect(
+      validateGh663ProfileReport(unknownBase).some((failure) =>
+        failure.includes("does not resolve"),
+      ),
+    ).toBe(true);
+  }, 30_000);
+});
+
+describe("GH-663 TC-07 paired benchmark report validator", () => {
+  const benchmarkText = read(GH_663_BENCHMARK_PATH);
+  const control = /^- Control SHA:\s*`([0-9a-f]{7,40})`/mu.exec(benchmarkText)?.[1] ?? "";
+  const deliveredCandidate =
+    /^- Delivered candidate SHA:\s*`([0-9a-f]{7,40})`/mu.exec(benchmarkText)?.[1] ??
+    /^- Candidate SHA:\s*`([0-9a-f]{7,40})`/mu.exec(benchmarkText)?.[1] ??
+    "";
+  const measuredDetached =
+    /^- Measured detached[^\n:]*SHA:\s*`([0-9a-f]{7,40})`/mu.exec(benchmarkText)?.[1] ?? "";
+
+  test("committed benchmark.md proves reachable SHA discipline, tests-only diff, paired rows, load snapshots and outcome", () => {
+    expect(control).toBe("bf9e4bea9f1d882efb9fcbb6d3cbdd31a179b4f5");
+    expect(deliveredCandidate).toBe("60cfcba9d00c5fa6e79109b1c3f1279f3d038ffa");
+    expect(measuredDetached).toBe("229f2ae123787021215e689d4882b3e527987645");
+    expect(validateGh663BenchmarkReport(benchmarkText)).toEqual([]);
+  }, 30_000);
+
+  test("planted stub, missing rows, equal/substituted/non-ancestor SHA, manifest non-tests path, environment, worker, inventory and hard 90 s threshold controls are rejected", () => {
+    expect(validateGh663BenchmarkReport("# stub").length).toBeGreaterThan(0);
+    const missingPairs = benchmarkText.replace(/^\| (?:idle|shared-load) \|.*\n/gmu, "");
+    expect(missingPairs).not.toBe(benchmarkText);
+    expect(
+      validateGh663BenchmarkReport(missingPairs).some((failure) =>
+        failure.includes("missing paired full-path"),
+      ),
+    ).toBe(true);
+    const equalSha = benchmarkText.replaceAll(deliveredCandidate, control);
+    expect(
+      validateGh663BenchmarkReport(equalSha).some((failure) =>
+        failure.includes("control and delivered candidate SHAs are equal"),
+      ),
+    ).toBe(true);
+    const substitutedControl = benchmarkText.replaceAll(
+      control,
+      "e480c8dd0431893bf1f0cf27fe7c7bd23b78f510",
+    );
+    expect(substitutedControl).not.toBe(benchmarkText);
+    expect(
+      validateGh663BenchmarkReport(substitutedControl).some((failure) =>
+        failure.includes("substituted"),
+      ),
+    ).toBe(true);
+    const nonAncestorReader: Gh663GitReader = {
+      ...GH_663_GIT_READER,
+      resolvesCommit: (sha) =>
+        sha === control || sha === deliveredCandidate
+          ? true
+          : GH_663_GIT_READER.resolvesCommit(sha),
+      isAncestor: (left, right) =>
+        left === control && right === deliveredCandidate
+          ? false
+          : GH_663_GIT_READER.isAncestor(left, right),
+    };
+    expect(
+      validateGh663BenchmarkReport(benchmarkText, nonAncestorReader).some((failure) =>
+        failure.includes("not an ancestor"),
+      ),
+    ).toBe(true);
+    const nonTestsManifest = benchmarkText.replace(
+      /^(- Control\.\.delivered-candidate diff:[^\n]*)$/mu,
+      "$1, `packages/core/src/index.ts` (M)",
+    );
+    expect(nonTestsManifest).not.toBe(benchmarkText);
+    expect(
+      validateGh663BenchmarkReport(nonTestsManifest).some((failure) =>
+        failure.includes("non-tests path"),
+      ),
+    ).toBe(true);
+    const envMutation = benchmarkText.replace(
+      /^(- Environment fingerprint:\s*)`[^`]+`/mu,
+      "$1`changed-environment`",
+    );
+    expect(envMutation).not.toBe(benchmarkText);
+    expect(
+      validateGh663BenchmarkReport(envMutation).some((failure) =>
+        failure.includes("environment mismatch"),
+      ),
+    ).toBe(true);
+    const workerMutation = benchmarkText.replace(
+      /^- Worker count:\s*`?2`?/mu,
+      "- Worker count: `3`",
+    );
+    expect(workerMutation).not.toBe(benchmarkText);
+    expect(
+      validateGh663BenchmarkReport(workerMutation).some((failure) =>
+        failure.includes("worker count must be 2"),
+      ),
+    ).toBe(true);
+    const inventoryMutation = benchmarkText.replace(
+      /^(- Case inventory:\s*)`[^`]+`/mu,
+      "$1`17000 tests / 1900 files / 0 skipped`",
+    );
+    expect(inventoryMutation).not.toBe(benchmarkText);
+    expect(
+      validateGh663BenchmarkReport(inventoryMutation).some((failure) =>
+        failure.includes("case inventory metadata disagrees"),
+      ),
+    ).toBe(true);
+    const wrongSnapshotSha = benchmarkText.replaceAll(
+      `| candidate | ${measuredDetached} |`,
+      `| candidate | ${control} |`,
+    );
+    expect(wrongSnapshotSha).not.toBe(benchmarkText);
+    expect(
+      validateGh663BenchmarkReport(wrongSnapshotSha).some((failure) =>
+        failure.includes("load snapshot SHA mismatch"),
+      ),
+    ).toBe(true);
+    const hardThreshold = `${benchmarkText}\n- 90 s is a hard threshold: runs over 90 s fail.\n`;
+    expect(
+      validateGh663BenchmarkReport(hardThreshold).some((failure) =>
+        failure.includes("hard 90 s pass/fail threshold"),
+      ),
+    ).toBe(true);
+  }, 30_000);
+
+  test("a planted changed test-declaration count or GH-663-range added .test.ts is rejected while a later unrelated main-tools test file stays green", () => {
+    const declaredCountReader: Gh663GitReader = {
+      ...GH_663_GIT_READER,
+      blobAt: (rev, path) => {
+        if (rev === GH_663_FIXED_BASE_SHA && path === "tests/boundaries/boundaries.test.ts") {
+          const original = GH_663_GIT_READER.blobAt(rev, path) ?? "";
+          return `${original}\ntest("planted extra", () => {}, 30_000);\n`;
+        }
+        return GH_663_GIT_READER.blobAt(rev, path);
+      },
+    };
+    expect(
+      validateGh663BenchmarkReport(benchmarkText, declaredCountReader).some((failure) =>
+        failure.includes("test declaration count changed"),
+      ),
+    ).toBe(true);
+    const newManifestTest = benchmarkText.replace(
+      /^(- Control\.\.delivered-candidate diff:[^\n]*)$/mu,
+      "$1, `tests/boundaries/planted.test.ts` (A)",
+    );
+    expect(newManifestTest).not.toBe(benchmarkText);
+    expect(
+      validateGh663BenchmarkReport(newManifestTest).some((failure) =>
+        failure.includes("adds new test file"),
+      ),
+    ).toBe(true);
+    const inRangeTreeTestReader: Gh663GitReader = {
+      ...GH_663_GIT_READER,
+      workingTreeDiffNameStatus: (base) => {
+        const real = GH_663_GIT_READER.workingTreeDiffNameStatus(base) ?? "";
+        return `A\ttests/boundaries/later.test.ts\n${real}`;
+      },
+    };
+    expect(
+      validateGh663BenchmarkReport(benchmarkText, inRangeTreeTestReader).some((failure) =>
+        failure.includes("fixed-base..tree diff adds new test file"),
+      ),
+    ).toBe(true);
+    const realDiffNewTestReader: Gh663GitReader = {
+      ...GH_663_GIT_READER,
+      resolvesCommit: (sha) =>
+        sha === control || sha === deliveredCandidate
+          ? true
+          : GH_663_GIT_READER.resolvesCommit(sha),
+      isAncestor: (left, right) =>
+        left === control && right === deliveredCandidate
+          ? true
+          : GH_663_GIT_READER.isAncestor(left, right),
+      diffNameStatus: (left, right) => {
+        const real = GH_663_GIT_READER.diffNameStatus(left, right) ?? "";
+        return `A\ttests/boundaries/planted.test.ts\n${real}`;
+      },
+    };
+    expect(
+      validateGh663BenchmarkReport(benchmarkText, realDiffNewTestReader).some((failure) =>
+        failure.includes("adds new test file"),
+      ),
+    ).toBe(true);
+    const laterUnrelatedTestReader: Gh663GitReader = {
+      ...GH_663_GIT_READER,
+      workingTreeDiffNameStatus: (base) => {
+        const real = GH_663_GIT_READER.workingTreeDiffNameStatus(base) ?? "";
+        return `A\ttests/later/later.test.ts\n${real}`;
+      },
+    };
+    expect(validateGh663BenchmarkReport(benchmarkText, laterUnrelatedTestReader)).toEqual([]);
+  }, 30_000);
+
+  test("validates in a fresh clone after squash landing where pre-squash commits do not resolve, even after a later main-tools commit adds a test file, and accepts either candidate SHA in load-snapshot rows", () => {
+    const absentPreSquash = new Set([
+      control,
+      deliveredCandidate,
+      measuredDetached,
+      "e480c8dd0431893bf1f0cf27fe7c7bd23b78f510",
+    ]);
+    const postSquashReader: Gh663GitReader = {
+      ...GH_663_GIT_READER,
+      resolvesCommit: (sha) =>
+        absentPreSquash.has(sha) ? false : GH_663_GIT_READER.resolvesCommit(sha),
+      isAncestor: (left, right) => {
+        if (absentPreSquash.has(left) || absentPreSquash.has(right)) {
+          throw new Error("pre-squash ancestry must not be required after squash landing");
+        }
+        return GH_663_GIT_READER.isAncestor(left, right);
+      },
+      diffNameStatus: (left, right) => {
+        if (absentPreSquash.has(left) || absentPreSquash.has(right)) {
+          throw new Error("pre-squash diff must not be required after squash landing");
+        }
+        return GH_663_GIT_READER.diffNameStatus(left, right);
+      },
+      workingTreeDiffNameStatus: (base) => {
+        const real = GH_663_GIT_READER.workingTreeDiffNameStatus(base) ?? "";
+        return `A\ttests/later/later.test.ts\n${real}`;
+      },
+      blobAt: (rev, path) => {
+        if (absentPreSquash.has(rev)) {
+          throw new Error("pre-squash blob must not be required after squash landing");
+        }
+        return GH_663_GIT_READER.blobAt(rev, path);
+      },
+    };
+    expect(validateGh663BenchmarkReport(benchmarkText, postSquashReader)).toEqual([]);
+    const deliveredSnapshotText = benchmarkText.replaceAll(
+      `| candidate | ${measuredDetached} |`,
+      `| candidate | ${deliveredCandidate} |`,
+    );
+    expect(deliveredSnapshotText).not.toBe(benchmarkText);
+    expect(validateGh663BenchmarkReport(deliveredSnapshotText, postSquashReader)).toEqual([]);
+  }, 30_000);
+});
+
+describe("GH-663 TC-03 preserved boundary case inventory, planted controls and narrowing invariants", () => {
+  test("the optimized boundaries suite preserves baseline case IDs, counts, planted controls and real boundaries", () => {
+    const baseSha = gh663ProfileBaseSha();
+    const ruleIds = RULE_CASES.map((entry) => entry.id);
+    const ambientIds = AMBIENT_CASES.map((entry) => entry.id);
+    expect(ruleIds).toHaveLength(106);
+    expect(ambientIds).toHaveLength(41);
+    const allIds = new Set([...ruleIds, ...ambientIds]);
+    expect(allIds.size).toBe(147);
+    expect(RULE_CASES.filter((entry) => entry.expect === "violation")).toHaveLength(68);
+    expect(RULE_CASES.filter((entry) => entry.expect === "clean")).toHaveLength(38);
+    expect(AMBIENT_CASES.filter((entry) => entry.expect === "violation")).toHaveLength(39);
+    expect(AMBIENT_CASES.filter((entry) => entry.expect === "clean")).toHaveLength(2);
+    for (const planted of [
+      "matrix-cli-mcp",
+      "matrix-control-adapters-core-contracts",
+      "runtime-control-provider-github",
+      "ambient-branding-process-env",
+      "ambient-control-cli-surface",
+    ]) {
+      expect(allIds.has(planted), planted).toBe(true);
+    }
+    const fixtureText = read("tests/boundaries/fixtures/cases.ts");
+    expect(gh663GitBlobAt(baseSha, "tests/boundaries/fixtures/cases.ts")).toBe(fixtureText);
+    const boundariesText = read("tests/boundaries/boundaries.test.ts");
+    const baseBoundariesText = gh663GitBlobAt(baseSha, "tests/boundaries/boundaries.test.ts") ?? "";
+    expect(baseBoundariesText.length).toBeGreaterThan(0);
+    const testCallLines = boundariesText.split("\n").filter((line) => /^\s*test\(/u.test(line));
+    const baseTestCallLines = baseBoundariesText
+      .split("\n")
+      .filter((line) => /^\s*test\(/u.test(line));
+    expect(baseTestCallLines).toHaveLength(9);
+    expect(testCallLines).toHaveLength(9);
+    expect(RULE_CASES.length + AMBIENT_CASES.length + (testCallLines.length - 2)).toBe(154);
+    const currentDeclarations = testDeclarationsOf(
+      gh663SourceFileFromText("tests/boundaries/boundaries.test.ts", boundariesText),
+    ).map((entry) => ({ name: entry.name, timeoutMs: entry.timeoutMs ?? null }));
+    const baseDeclarations = testDeclarationsOf(
+      gh663SourceFileFromText("tests/boundaries/boundaries.test.ts", baseBoundariesText),
+    ).map((entry) => ({ name: entry.name, timeoutMs: entry.timeoutMs ?? null }));
+    expect(currentDeclarations).toEqual(baseDeclarations);
+    expect(currentDeclarations.filter((entry) => entry.timeoutMs === 120_000)).toHaveLength(2);
+    expect(currentDeclarations.every((entry) => (entry.timeoutMs ?? 0) >= 30_000)).toBe(true);
+    expect(boundariesText).toContain('if (fixture.expect === "violation")');
+    expect(boundariesText).toContain("cruiseCleanBaseline(fixture.packages, fixture.extraFiles)");
+    expect(boundariesText).toContain(
+      "expect(after.violations.map((violation) => violation.rule)).toContain",
+    );
+    expect(boundariesText).toContain('require("../../.dependency-cruiser.cjs")');
+    expect(boundariesText).toContain('from "../../scripts/checks/ambient-globals"');
+    const harnessText = read("tests/boundaries/harness.ts");
+    expect(harnessText).toContain("node_modules/.bin/depcruise");
+    expect(harnessText).toContain("spawnSync(DEPCRUISE");
+    expect(harnessText).toContain("timeout: 120_000");
+    expect(harnessText).toContain("symlinkSync(");
+    expect(harnessText).toContain('"package.json"');
+    const sharedSupport = read("tests/fixtures/harness/private-scratch.ts");
+    expect(sharedSupport).toContain("copyFileSync(");
+    expect(sharedSupport).toContain("symlinkSync(");
+    expect(sharedSupport).toContain("assertImmutableInputUnchanged");
+    for (const suite of GH_663_UNCHANGED_SLOW_SUITES) {
+      expect(gh663GitBlobAt(baseSha, suite), suite).toBe(read(suite));
+    }
+  }, 30_000);
+
+  test("no narrowing, skip, mock-away or timeout relaxation was introduced and scripts/gate wiring stay unchanged", () => {
+    for (const path of GH_663_OPTIMIZED_SOURCE_PATHS) {
+      const text = read(path);
+      for (const pattern of GH_663_FORBIDDEN_SOURCE_PATTERNS) {
+        expect(pattern.test(text), `${path} matched ${String(pattern)}`).toBe(false);
+      }
+    }
+    const toolSource = sourceOfTool();
+    expect(toolSource).toContain("--passWithNoTests");
+    expect(toolSource).toContain("--filter");
+    expect(toolSource).toContain("--bail");
+    expect(toolSource).toContain("--shard");
+    expect(toolSource).toContain("--changed");
+    expect(toolSource).not.toContain("--no-isolate");
+    expect(scripts()["test"]).toBe(TOOL_INVOCATION);
+    const steps = (scripts()["check"] ?? "").split(" && ");
+    expect(steps).toHaveLength(21);
+    expect(steps).toEqual(GATE_CHAIN_STEP_IDS.map((id) => GATE_STEP_TABLE[id].argv.join(" ")));
+    expect([...PARALLEL_ISOLATED_SUITES]).toEqual([
+      "tests/checks/forbidden-literals.test.ts",
+      "tests/checks/privacy-release.test.ts",
+      "tests/checks/namespace-gate-binding.test.ts",
+    ]);
+    expect(DEFAULT_TEST_PARALLEL_WORKERS).toBe(2);
+    expect([...WALL_CLOCK_BUDGET_SUITES]).toEqual([
+      "tests/conformance/dispatch/dispatch-parity-battery.test.ts",
+    ]);
+    expect([...DEDICATED_CI_ONLY_SUITES]).toEqual([
+      "tests/behaviour/daemon-foreground-stop-latency.test.ts",
+      "tests/behaviour/projects-performance.test.ts",
+    ]);
+    for (const bypass of BYPASS_TOKENS) {
+      expect(scripts()["test"] ?? "").not.toContain(bypass);
+      expect(scripts()["check"] ?? "").not.toContain(bypass);
+    }
+  }, 30_000);
+});
+
+describe("GH-663 TC-03 shared scratch and immutable input invariants", () => {
+  test("two mutations receive distinct private scratch directories and immutable input bytes stay unchanged", () => {
+    const scratchA = createPrivateScratch("gh663-gate-mutation-a");
+    const scratchB = createPrivateScratch("gh663-gate-mutation-b");
+    try {
+      expect(scratchA.root).not.toBe(scratchB.root);
+      expect(scratchA.root).toContain("gh663-private-scratch");
+      expect(scratchB.root).toContain("gh663-private-scratch");
+      const input = immutableInput("gh663-gate-invariants-shared-input", (root) => {
+        mkdirSync(join(root, "nested"), { recursive: true });
+        writeFileSync(join(root, "fixture.txt"), "immutable-bytes\n");
+        writeFileSync(join(root, "nested", "data.txt"), "nested-bytes\n");
+      });
+      const digestBefore = input.digest;
+      const treeBefore = treeDigest(input.root);
+      const bytesBefore = readFileSync(join(input.root, "fixture.txt"), "utf8");
+      copyImmutableToScratch(input, scratchA);
+      copyImmutableToScratch(input, scratchB);
+      writeFileSync(join(scratchA.root, "fixture.txt"), "mutation-a\n");
+      writeFileSync(join(scratchB.root, "fixture.txt"), "mutation-b\n");
+      expect(readFileSync(join(scratchA.root, "fixture.txt"), "utf8")).toBe("mutation-a\n");
+      expect(readFileSync(join(scratchB.root, "fixture.txt"), "utf8")).toBe("mutation-b\n");
+      expect(readFileSync(join(input.root, "fixture.txt"), "utf8")).toBe(bytesBefore);
+      expect(treeDigest(input.root)).toBe(treeBefore);
+      expect(input.digest).toBe(digestBefore);
+      expect(() => assertImmutableInputUnchanged(input)).not.toThrow();
+    } finally {
+      scratchA.dispose();
+      scratchB.dispose();
+      disposeImmutableInputs();
+    }
+  }, 30_000);
+
+  test("owned cleanup removes only its scratch and leaves sibling and live files untouched", () => {
+    const owner = createPrivateScratch("gh663-gate-owner");
+    const sibling = createPrivateScratch("gh663-gate-sibling");
+    try {
+      writeFileSync(join(owner.root, "owned.txt"), "owned\n");
+      writeFileSync(join(sibling.root, "live.txt"), "live\n");
+      owner.dispose();
+      expect(existsSync(owner.root)).toBe(false);
+      expect(existsSync(sibling.root)).toBe(true);
+      expect(readFileSync(join(sibling.root, "live.txt"), "utf8")).toBe("live\n");
+    } finally {
+      owner.dispose();
+      sibling.dispose();
+    }
+  }, 30_000);
+
+  test("a planted write into the shared input is rejected or detected by the digest invariant", () => {
+    try {
+      const input = immutableInput("gh663-gate-invariants-planted-write", (root) => {
+        writeFileSync(join(root, "fixture.txt"), "immutable-bytes\n");
+      });
+      const detectedByDigest = (candidate: ReturnType<typeof immutableInput>): boolean => {
+        try {
+          assertImmutableInputUnchanged(candidate);
+          return false;
+        } catch {
+          return true;
+        }
+      };
+      expect(detectedByDigest({ ...input, digest: "0".repeat(64) })).toBe(true);
+      let writeRejected = false;
+      try {
+        writeFileSync(join(input.root, "planted-tamper.txt"), "tamper\n");
+      } catch {
+        writeRejected = true;
+      }
+      expect(writeRejected || detectedByDigest(input)).toBe(true);
+    } finally {
+      disposeImmutableInputs();
+    }
+  }, 30_000);
+
+  test("the boundaries suite disposes shared input roots after all cases and sealed roots are removed", () => {
+    const boundariesSource = read("tests/boundaries/boundaries.test.ts");
+    expect(boundariesSource).toContain(
+      'import { afterAll, describe, expect, test } from "bun:test";',
+    );
+    expect(boundariesSource).toMatch(
+      /afterAll\(\(\)\s*=>\s*\{\s*disposeImmutableInputs\(\);\s*\}\)/u,
+    );
+    const sharedSupport = read("tests/fixtures/harness/private-scratch.ts");
+    expect(sharedSupport).toContain("makeTreeWritable(root)");
+    const input = immutableInput("gh663-gate-shared-root-disposal", (root) => {
+      mkdirSync(join(root, "nested"), { recursive: true });
+      writeFileSync(join(root, "fixture.txt"), "sealed-disposal\n");
+    });
+    const root = input.root;
+    const sharedRoot = dirname(root);
+    try {
+      expect(existsSync(root)).toBe(true);
+      disposeImmutableInputs();
+      expect(existsSync(root)).toBe(false);
+      expect(existsSync(sharedRoot)).toBe(false);
+    } finally {
+      disposeImmutableInputs();
     }
   }, 30_000);
 });

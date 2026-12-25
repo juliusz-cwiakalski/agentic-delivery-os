@@ -1,0 +1,125 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-663
+branch: perf/GH-663/shorten-slow-test-suites
+status: FAIL
+summary: "Round 1 FAIL with two material findings. RFIND-06 (contract): PROOF-04/DEC-03 anchor the required TC-07 validator on branch-only commits (bf9e4bea9, 60cfcba9d, e480c8dd0) that must resolve and be ancestors of HEAD, but the repository lands by squash (packages/adapters/src/git/merge.ts:652; main-tools history is linear), so the GH-663 tests fail on every fresh clone after landing: reproduced 7 pass / 4 fail (does not resolve) and 9 pass / 2 fail (not an ancestor of branch HEAD) when the objects are only tag-reachable. RFIND-07 (code): the process.once exit cleanup in tests/fixtures/harness/private-scratch.ts:159-168 never runs under bun test (probe listener not invoked), so each run leaks a sealed 0o555 shared-input tree that rm -rf and git worktree remove (closeout path, packages/adapters/src/git/index.ts:976) cannot delete (exit 255 reproduced). What holds: the boundaries optimization is real and safe (clean depcruise cruises 174 to 133 by signature; every candidate boundaries run 70.9-79.4 s beats every control run 82.7-101.3 s; 154 cases, IDs and planted controls preserved; standalone run 154 pass in 58.80 s), gate wiring, scripts, case inventory and the changeset are unchanged, and all five cited proof commands re-ran green at the reviewed head (51/41/28/273/7, 0 fail). Plan: all 11 declared steps have step.done events and the read-only git diff matches the declared phase paths (jaiship plan diff refused input.value.rejected, so scope was audited through git); the only gap is the missing PH-02 pm-notes entry (RFIND-11). Recorded obligations: nine candidate PASSes on 840ee6713 are STALE at the reviewed head; base legs are ERROR unresolved-import because the runner base copy has no installed dependencies (RFIND-09, RFIND-10, RFIND-14); mutation was not requested because every required proof is method test and no leg can reach an assertion. Benchmark reading (PROOF-14): paired rows and per-file averages match the raw time and timing files; the full-path attribution is overstated (RFIND-12). Unintended write: jaiship workflow next GH-663, run for the plan audit, committed 6643bafb4 review complete before any verdict (RFIND-08); no source, contract, doc or change file was edited by the reviewer."
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 6
+  low: 2
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: contract
+    location: "tests/gate/gate-wiring-invariants.test.ts:2532"
+    message: "RFIND-06 (material, contract, route=contract-author): PROOF-04/DEC-03 require branch-only commits (control bf9e4bea9, delivered candidate 60cfcba9d, planted e480c8dd0) to resolve and be ancestors of HEAD, but the repository lands by squash, so TC-07 fails on every fresh clone after landing: reproduced 7 pass / 4 fail (control SHA does not resolve) and 9 pass / 2 fail (control SHA is not an ancestor of branch HEAD) when the objects are only tag-reachable. benchmark.md:9 and PROOF-04 CI-reproducible hold only before landing."
+    suggestion: "Revise DEC-03/PROOF-04 through the PM so TC-07 proves the tests-only no-new-test diff and paired-row discipline without pre-squash commits, then change the test and benchmark.md. Escalation reported unchanged: flag contract, role pm, add-ons the pre-code reader (due delivery) and a consumer check (due gates), command contract classify GH-663 --confirm contract --role pm."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: high
+    confidence: high
+    category: correctness
+    location: "tests/fixtures/harness/private-scratch.ts:161"
+    message: "RFIND-07 (material, code, route=coder): the process.once exit shared-input cleanup (lines 159-168) never runs under bun test, so each test process leaks one sealed 0o555 tree under tmp/tmpdir/gh663-shared-inputs (a passing boundaries run left 580 files, 643 directories and 51 symlinks; eight roots leaked in the lane worktree), and rm -rf and git worktree remove (the closeout path at packages/adapters/src/git/index.ts:976) fail with Permission denied (exit 255 reproduced). TC-03 masks the leak by calling disposeImmutableInputs in finally."
+    suggestion: "Dispose shared inputs through an afterAll hook in the consuming suites or the helper and pin that no shared root remains after the boundaries suite; clear the leaked roots in the lane worktree with a chmod pass before closeout."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: medium
+    confidence: high
+    category: process
+    location: "doc/changes/2026-12/2026-12-25--GH-663--shorten-slow-test-suites/events.jsonl:86"
+    message: "RFIND-08 (useful, process, route=pm): jaiship workflow next GH-663, run by this reviewer for the plan audit, completed the review phase (commit 6643bafb4) before any round-1 verdict because the guard is trivially true before findings exist; the fold reads gates although round 1 fails. Same behaviour as GH-669 F-3 and GH-677 RFIND-04 (packages/core/src/domain/workflow-state.ts:489); no tracking ticket found."
+    suggestion: "PM reopens review (or delivery) when handling this round; file a ticket for the review-complete guard."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: medium
+    confidence: high
+    category: process
+    location: "doc/changes/2026-12/2026-12-25--GH-663--shorten-slow-test-suites/events.jsonl:85"
+    message: "RFIND-09 (useful, process, route=pm): the nine candidate PASSes were recorded on 840ee6713 and are STALE at the reviewed head (criteriaProved=false) because 9e1d6fdb5 and 6643bafb4 changed the tree afterwards; PROOF-08/10/12 base legs are unattempted. Direct re-run of the five cited commands at the reviewed head passed."
+    suggestion: "Run review round-start before obligation run --leg candidate, or re-run the candidate leg on the final merge candidate before dod_check."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    severity: medium
+    confidence: high
+    category: process
+    location: "packages/adapters/src/host/obligation-runner.ts:159"
+    message: "RFIND-10 (useful, process, route=pm): every base leg is ERROR unresolved-import before any assertion (Cannot find package typescript or yaml from the obligation-base copy) because materializeBase copies the merge base through a bare git worktree add without installed dependencies; pre-existing runner behaviour (GH-669 F-1) outside this change, and the only adjacent open ticket #587 does not cover it."
+    suggestion: "File a ticket for the base-copy dependency gap; no change to this branch."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    severity: medium
+    confidence: high
+    category: process
+    location: "doc/changes/2026-12/2026-12-25--GH-663--shorten-slow-test-suites/chg-GH-663-pm-notes.yaml:46"
+    message: "RFIND-11 (useful, process, route=pm): pm-notes carry no PH-02 complete entry (dropped at 392b4e2ca), so dod_check lacks the PH-02 phase commit and test result; that entry was also the only committed provenance of the 82.20 s to 64.86 s figure stated in both specs and pinned at tests/checks/doc-conformance.test.ts:18109 (local git-ignored logs confirm the numbers; nothing committed records the method)."
+    suggestion: "Restore the PH-02 note and record the targeted-run method in the change folder."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    severity: medium
+    confidence: high
+    category: contract
+    location: "doc/changes/2026-12/2026-12-25--GH-663--shorten-slow-test-suites/benchmark.md:79"
+    message: "RFIND-12 (useful, fact, route=contract-author): benchmark.md says the boundaries delta accounts for the full-path mean, but the unchanged files moved -38.2 s (idle-warm) and -48.3 s (shared-warm), more than the boundaries delta in those pairs, while the cold pairs' full-path deltas are -0.83 percent and -0.51 percent; the per-file gain is repeatable, the mean -20.14 s is not attributable to the optimization, one pair per condition gives no noise estimate, and a discarded first attempt is unmentioned."
+    suggestion: "Report the per-pair work decomposition or the cold-pair deltas as the attributable full-path effect and reword the attribution in benchmark.md, the specs and the pin."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    severity: medium
+    confidence: high
+    category: correctness
+    location: "tests/gate/gate-wiring-invariants.test.ts:3185"
+    message: "RFIND-13 (useful, code, route=coder): TC-03/TC-06 pin ten live test files, the boundaries fixture and the boundaries test declarations to their blobs at the fixed base SHA (lines 2433-2437, 3148, 3165, 3185-3187), an evergreen assertion over the working tree that fails on any later legitimate edit and needs full history."
+    suggestion: "Scope the unchanged-by-GH-663 proof to the change's own diff range or to change-folder evidence instead of the live tree."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-9
+    severity: low
+    confidence: high
+    category: contract
+    location: "doc/changes/2026-12/2026-12-25--GH-663--shorten-slow-test-suites/chg-GH-663-contract.yaml:102"
+    message: "RFIND-14 (useful, contract, route=contract-author): PROOF-11 declares expectedOnBase green, but its predicate requires the branch's added changeset; the recorded base leg is FAIL assertion-failure (TC-RELEASE-001, 6 pass / 1 fail)."
+    suggestion: "Declare expectedOnBase red for PROOF-11."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-10
+    severity: low
+    confidence: high
+    category: format
+    location: "doc/spec/nonfunctional.md:628"
+    message: "RFIND-15 (cosmetic, format, route=pm): the ungrammatical phrase and the gate wiring stay unchanged is carried by both specs and pinned at tests/checks/doc-conformance.test.ts:18107."
+    suggestion: "Reword to and the gate wiring stays unchanged in nonfunctional.md:628, feature-quality-gates-and-pr.md:77 and the pin."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-25T16:41:16Z"
+next_step: "RETURN_TO_DELIVERY and REVISION_REQUESTED: RFIND-06 is a revision request the PM hands to the contract author (jaiship contract revise GH-663 --reason RFIND-06 --from-file <form> --role contract-author) with the escalation reported unchanged (flag contract; contract classify GH-663 --confirm contract --role pm); RFIND-07 and RFIND-13 return the change to delivery through the PM (jaiship workflow reopen GH-663 delivery --reason RFIND-07), noting the fold already reads gates from the premature review complete (RFIND-08); re-run the candidate obligation leg on the final merge candidate (RFIND-09); round 2 is earned by the material findings."
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
