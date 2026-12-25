@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-663"
-revision: 4
+revision: 5
 generatedBy: "contract revise@0.1.0"
 title: "Shorten the slowest test suites on the two-worker gate-battery critical path"
 kind: "infra"
@@ -192,7 +192,7 @@ work:
             - {path: "doc/changes/2026-12/2026-12-25--GH-663--shorten-slow-test-suites/benchmark.md", edit: "add"}
           verify: [{cite: "cmd-battery-wiring"}, {cite: "cmd-battery-render"}]
         - id: "PH-03-S02"
-          action: "Keep only a repeatable full-path improvement; revert or report any slice whose paired result is noisy, inconclusive or shows no safe repeatable gain; then extend tests/gate/gate-wiring-invariants.test.ts with GH-663 validator and invariant cases: profile-report validator cases checking profile.md fixed-base timing/work-count and contributor content against recomputed base git blobs, benchmark-report validator cases checking benchmark.md control/candidate SHA ancestry, tests-only no-new-test diff and equal test-declaration counts, paired cold/warm idle/shared-load rows, variation, per-file effect, load snapshots, kept/reverted/noisy outcome and report-only 90 s target, with planted stub/mismatch/SHA/environment/worker/threshold negative controls rejected; invariant cases asserting each optimized suite preserves its baseline case-ID and count inventory and planted negative-control cases with no skip/todo/filter/mock-away or forbidden narrowing tokens or relaxed thresholds, and asserting the shared scratch support gives each mutation a private directory, keeps immutable inputs read-only and rejects a planted shared-input mutation while scripts and gate wiring stay unchanged."
+          action: "Keep only a repeatable full-path improvement; revert or report any noisy, inconclusive or no-safe-gain slice; then extend tests/gate/gate-wiring-invariants.test.ts with GH-663 validator and invariant cases: profile-report validation against fixed-base git blobs; benchmark-report validation of SHA ancestry, tests-only diff, equal test-declaration counts, paired cold/warm idle/shared rows, variation, per-file effect, load snapshots, kept/reverted/noisy outcome, report-only 90 s target and planted negatives; preserved case inventories, planted controls, no skip/mock/narrowing tokens and shared private-scratch immutable-input invariants."
           paths:
             - "tests/gate/gate-wiring-invariants.test.ts"
           verify: [{cite: "cmd-gate-wiring"}, {gate: "ts-test"}]
