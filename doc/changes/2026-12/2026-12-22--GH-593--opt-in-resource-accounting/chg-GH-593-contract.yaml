@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-593"
-revision: 34
-generatedBy: "contract revise@0.1.0"
+revision: 35
+generatedBy: "contract set@0.1.0"
 title: "Opt-in resource accounting for worker and gate spans"
 kind: "feature"
 changeType: "feat"
@@ -717,6 +717,10 @@ work:
         - "tests/structure/inventory.json"
         - "tests/structure/content-inventory.test.ts"
         - "tests/fixtures/ports/v1-contract-inventory.json"
+        - {path: "tests/behaviour/resource-accounting-host-facts.test.ts", edit: "add"}
+        - "tests/checks/t5-current-truth.test.ts"
+        - "scripts/checks/privacy-literals.registry.json"
+        - "tests/fixtures/privacy-literals/registry.ts"
       steps:
         - id: "PH-09-S01"
           action: "RFIND-25: boundary-clip and flush sample intervals at every active leaf span start/end transition including closing span end, exclude ancestor gate containers and join sequential siblings uniquely with gate facts aggregating descendant/self intervals no double count, sharing only genuinely concurrent non-ancestor spans; add unaligned-tick fixtures and production tier/store/sampler probe asserting per-step and gate aggregate facts not all shared in attribution, timing, lifecycle, battery and gate-wiring suites."
@@ -842,7 +846,7 @@ work:
     - {name: "cmd-resource-worker", spec: {argv: ["bun", "test", "tests/behaviour/harness-opencode-resume-stream.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-resource-gate", spec: {argv: ["bun", "test", "tests/behaviour/verify-gates-lifecycle.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-resource-script", spec: {argv: ["bun", "test", "tests/gate/battery-durations-run.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-resource-join", spec: {argv: ["bun", "test", "tests/behaviour/telemetry-attribution.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-resource-join", spec: {argv: ["bun", "test", "tests/behaviour/telemetry-attribution.test.ts", "tests/behaviour/resource-accounting-host-facts.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-resource-coverage", spec: {argv: ["bun", "test", "tests/behaviour/telemetry-timing.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-resource-metrics", spec: {argv: ["bun", "test", "tests/behaviour/metrics-report.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-resource-sink", spec: {argv: ["bun", "test", "tests/behaviour/telemetry-storage-growth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
@@ -946,6 +950,7 @@ work:
     - {path: "tests/gate/battery-durations-render.test.ts", reason: "same"}
     - {path: "tests/gate/changeset-precheck-wiring.test.ts", reason: "same"}
     - {path: "tests/behaviour/closeout-branch.test.ts", reason: "same"}
+    - {path: "doc/spec/features/feature-privacy-guard.md", reason: "same"}
 flags:
   active: ["contract", "thin-coverage", "first-of-a-kind", "irreversible"]
   removed: []
