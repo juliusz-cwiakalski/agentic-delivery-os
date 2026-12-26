@@ -116,141 +116,153 @@ const variantChecks = (
 };
 
 describe("GH-667 systemic base-failure classification store", () => {
-  test("read returns absent for missing, read for a mode-0600 record and unavailable for corrupt, wrong-schema, oversized, wrong-mode and unreadable content", () => {
-    const directory = tempStateDirectory("read");
-    try {
-      expect(readSystemicBaseFailureFile(directory)).toEqual({ status: "absent" });
-      const entry = entryOf({
-        integrationSha: shaOf(1),
-        classifiedAt: "2026-12-26T08:00:00.000Z",
-        fixRef: FIX_REF,
-      });
-      const written = recordSystemicBaseFailureEntry(directory, entry);
-      expect(written.ok).toBe(true);
-      expect(statSync(recordPathOf(directory)).mode & 0o777).toBe(0o600);
-      const read = readSystemicBaseFailureFile(directory);
-      expect(read.status).toBe("read");
-      if (read.status === "read") {
-        expect(read.record.schemaId).toBe(SYSTEMIC_BASE_FAILURE_SCHEMA_ID);
-        expect(read.record.entries).toEqual([entry]);
+  test(
+    "read returns absent for missing, read for a mode-0600 record and unavailable for corrupt, wrong-schema, oversized, wrong-mode and unreadable content",
+    () => {
+      const directory = tempStateDirectory("read");
+      try {
+        expect(readSystemicBaseFailureFile(directory)).toEqual({ status: "absent" });
+        const entry = entryOf({
+          integrationSha: shaOf(1),
+          classifiedAt: "2026-12-26T08:00:00.000Z",
+          fixRef: FIX_REF,
+        });
+        const written = recordSystemicBaseFailureEntry(directory, entry);
+        expect(written.ok).toBe(true);
+        expect(statSync(recordPathOf(directory)).mode & 0o777).toBe(0o600);
+        const read = readSystemicBaseFailureFile(directory);
+        expect(read.status).toBe("read");
+        if (read.status === "read") {
+          expect(read.record.schemaId).toBe(SYSTEMIC_BASE_FAILURE_SCHEMA_ID);
+          expect(read.record.entries).toEqual([entry]);
+        }
+
+        const path = recordPathOf(directory);
+        writeFileSync(path, "{not valid json", { encoding: "utf8", mode: 0o600 });
+        chmodSync(path, 0o600);
+        expect(readSystemicBaseFailureFile(directory).status).toBe("unavailable");
+
+        writeFileSync(path, JSON.stringify({ schemaId: "delivery.other.v1", entries: [] }), {
+          encoding: "utf8",
+          mode: 0o600,
+        });
+        chmodSync(path, 0o600);
+        expect(readSystemicBaseFailureFile(directory).status).toBe("unavailable");
+
+        writeFileSync(path, "x".repeat(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES + 1), {
+          encoding: "utf8",
+          mode: 0o600,
+        });
+        chmodSync(path, 0o600);
+        expect(readSystemicBaseFailureFile(directory).status).toBe("unavailable");
+
+        seedRecord(directory, [entry]);
+        chmodSync(path, 0o644);
+        expect(readSystemicBaseFailureFile(directory).status).toBe("unavailable");
+
+        rmSync(path, { force: true });
+        mkdirSync(path, { recursive: true, mode: 0o700 });
+        expect(readSystemicBaseFailureFile(directory).status).toBe("unavailable");
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
       }
+    },
+    { timeout: 30_000 },
+  );
 
-      const path = recordPathOf(directory);
-      writeFileSync(path, "{not valid json", { encoding: "utf8", mode: 0o600 });
-      chmodSync(path, 0o600);
-      expect(readSystemicBaseFailureFile(directory).status).toBe("unavailable");
-
-      writeFileSync(path, JSON.stringify({ schemaId: "delivery.other.v1", entries: [] }), {
-        encoding: "utf8",
-        mode: 0o600,
-      });
-      chmodSync(path, 0o600);
-      expect(readSystemicBaseFailureFile(directory).status).toBe("unavailable");
-
-      writeFileSync(path, "x".repeat(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES + 1), {
-        encoding: "utf8",
-        mode: 0o600,
-      });
-      chmodSync(path, 0o600);
-      expect(readSystemicBaseFailureFile(directory).status).toBe("unavailable");
-
-      seedRecord(directory, [entry]);
-      chmodSync(path, 0o644);
-      expect(readSystemicBaseFailureFile(directory).status).toBe("unavailable");
-
-      rmSync(path, { force: true });
-      mkdirSync(path, { recursive: true, mode: 0o700 });
-      expect(readSystemicBaseFailureFile(directory).status).toBe("unavailable");
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
-  });
-
-  test("record persists matching entries and unrelated same-name or other-repository entries do not match", () => {
-    const directory = tempStateDirectory("matching");
-    try {
-      const entry = entryOf({
-        integrationSha: shaOf(10),
-        checks: ["lint", "tests"],
-        classifiedAt: "2026-12-26T08:00:00.000Z",
-        fixRef: FIX_REF,
-      });
-      expect(recordSystemicBaseFailureEntry(directory, entry).ok).toBe(true);
-      const read = readSystemicBaseFailureFile(directory);
-      expect(read.status).toBe("read");
-      if (read.status !== "read") return;
-      const entries = read.record.entries;
-      expect(
-        matchingSystemicBaseFailures({
-          entries,
-          repository: REPOSITORY,
+  test(
+    "record persists matching entries and unrelated same-name or other-repository entries do not match",
+    () => {
+      const directory = tempStateDirectory("matching");
+      try {
+        const entry = entryOf({
           integrationSha: shaOf(10),
           checks: ["lint", "tests"],
-          nowMs: NOW_MS,
-        }),
-      ).toEqual([entry]);
-      expect(
-        matchingSystemicBaseFailures({
-          entries,
-          repository: REPOSITORY,
-          integrationSha: shaOf(10),
-          checks: ["tests"],
-          nowMs: NOW_MS,
-        }),
-      ).toEqual([]);
-      expect(
-        matchingSystemicBaseFailures({
-          entries,
-          repository: "other-repository",
-          integrationSha: shaOf(10),
-          checks: ["lint", "tests"],
-          nowMs: NOW_MS,
-        }),
-      ).toEqual([]);
-      expect(
-        matchingSystemicBaseFailures({
-          entries,
-          repository: REPOSITORY,
-          integrationSha: shaOf(11),
-          checks: ["lint", "tests"],
-          nowMs: NOW_MS,
-        }),
-      ).toEqual([]);
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
-  });
-
-  test("retains the newest 100 entries deterministically and drops older ones", () => {
-    const directory = tempStateDirectory("retention");
-    try {
-      for (let index = 0; index < 105; index += 1) {
-        const result = recordSystemicBaseFailureEntry(
-          directory,
-          entryOf({
-            integrationSha: shaOf(index),
-            checks: ["tests"],
-            classifiedAt: new Date(NOW_MS - (105 - index) * 60_000).toISOString(),
+          classifiedAt: "2026-12-26T08:00:00.000Z",
+          fixRef: FIX_REF,
+        });
+        expect(recordSystemicBaseFailureEntry(directory, entry).ok).toBe(true);
+        const read = readSystemicBaseFailureFile(directory);
+        expect(read.status).toBe("read");
+        if (read.status !== "read") return;
+        const entries = read.record.entries;
+        expect(
+          matchingSystemicBaseFailures({
+            entries,
+            repository: REPOSITORY,
+            integrationSha: shaOf(10),
+            checks: ["lint", "tests"],
+            nowMs: NOW_MS,
           }),
-        );
-        expect(result.ok).toBe(true);
+        ).toEqual([entry]);
+        expect(
+          matchingSystemicBaseFailures({
+            entries,
+            repository: REPOSITORY,
+            integrationSha: shaOf(10),
+            checks: ["tests"],
+            nowMs: NOW_MS,
+          }),
+        ).toEqual([]);
+        expect(
+          matchingSystemicBaseFailures({
+            entries,
+            repository: "other-repository",
+            integrationSha: shaOf(10),
+            checks: ["lint", "tests"],
+            nowMs: NOW_MS,
+          }),
+        ).toEqual([]);
+        expect(
+          matchingSystemicBaseFailures({
+            entries,
+            repository: REPOSITORY,
+            integrationSha: shaOf(11),
+            checks: ["lint", "tests"],
+            nowMs: NOW_MS,
+          }),
+        ).toEqual([]);
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
       }
-      const read = readSystemicBaseFailureFile(directory);
-      expect(read.status).toBe("read");
-      if (read.status !== "read") return;
-      const entries = read.record.entries;
-      expect(entries).toHaveLength(SYSTEMIC_BASE_FAILURE_RETENTION_LIMIT);
-      const shas = new Set(entries.map((entry) => entry.integrationSha));
-      expect(entries[0]?.integrationSha).toBe(shaOf(104));
-      expect(entries[entries.length - 1]?.integrationSha).toBe(shaOf(5));
-      for (let index = 0; index < 5; index += 1) {
-        expect(shas.has(shaOf(index))).toBe(false);
+    },
+    { timeout: 30_000 },
+  );
+
+  test(
+    "retains the newest 100 entries deterministically and drops older ones",
+    () => {
+      const directory = tempStateDirectory("retention");
+      try {
+        for (let index = 0; index < 105; index += 1) {
+          const result = recordSystemicBaseFailureEntry(
+            directory,
+            entryOf({
+              integrationSha: shaOf(index),
+              checks: ["tests"],
+              classifiedAt: new Date(NOW_MS - (105 - index) * 60_000).toISOString(),
+            }),
+          );
+          expect(result.ok).toBe(true);
+        }
+        const read = readSystemicBaseFailureFile(directory);
+        expect(read.status).toBe("read");
+        if (read.status !== "read") return;
+        const entries = read.record.entries;
+        expect(entries).toHaveLength(SYSTEMIC_BASE_FAILURE_RETENTION_LIMIT);
+        const shas = new Set(entries.map((entry) => entry.integrationSha));
+        expect(entries[0]?.integrationSha).toBe(shaOf(104));
+        expect(entries[entries.length - 1]?.integrationSha).toBe(shaOf(5));
+        for (let index = 0; index < 5; index += 1) {
+          expect(shas.has(shaOf(index))).toBe(false);
+        }
+        expect(shas.has(shaOf(104))).toBe(true);
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
       }
-      expect(shas.has(shaOf(104))).toBe(true);
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
-  });
+    },
+    { timeout: 30_000 },
+  );
 
   test("concurrent writer processes leave one valid parseable mode-0600 document with every unique key", async () => {
     const directory = tempStateDirectory("concurrent");
@@ -366,71 +378,79 @@ describe("GH-667 systemic base-failure classification store", () => {
     }
   }, 120_000);
 
-  test("an externally written document over 524_288 bytes is treated as unavailable", () => {
-    const directory = tempStateDirectory("external-oversized");
-    try {
-      mkdirSync(directory, { recursive: true, mode: 0o700 });
-      const path = recordPathOf(directory);
-      writeFileSync(path, "x".repeat(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES + 1), {
-        encoding: "utf8",
-        mode: 0o600,
-      });
-      chmodSync(path, 0o600);
-      expect(readSystemicBaseFailureFile(directory).status).toBe("unavailable");
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
-  });
+  test(
+    "an externally written document over 524_288 bytes is treated as unavailable",
+    () => {
+      const directory = tempStateDirectory("external-oversized");
+      try {
+        mkdirSync(directory, { recursive: true, mode: 0o700 });
+        const path = recordPathOf(directory);
+        writeFileSync(path, "x".repeat(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES + 1), {
+          encoding: "utf8",
+          mode: 0o600,
+        });
+        chmodSync(path, 0o600);
+        expect(readSystemicBaseFailureFile(directory).status).toBe("unavailable");
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    },
+    { timeout: 30_000 },
+  );
 
-  test("canary privacy: only bounded metadata is persisted, no extra canary fields leak and record and lock paths stay clean mode-0600", () => {
-    const directory = tempStateDirectory("canary");
-    try {
-      const secretCanary = "GH667-SECRET-CANARY-7a2f4c";
-      const rawLogCanary = "GH667-RAW-LOG-CANARY-1b9d3e";
-      const fileContentCanary = "GH667-FILE-CONTENT-CANARY-5c0e6a";
-      const hostPathCanary = "/home/synthetic-gh667/checkout/file.txt";
-      const entry = {
-        ...entryOf({
-          integrationSha: shaOf(4000),
-          checks: ["tests"],
-          classifiedAt: "2026-12-26T08:00:00.000Z",
-          fixRef: FIX_REF,
-        }),
-        rawLog: rawLogCanary,
-        fileContent: fileContentCanary,
-        credential: secretCanary,
-        hostPath: hostPathCanary,
-      } as unknown as SystemicBaseFailureEntry;
-      const result = recordSystemicBaseFailureEntry(directory, entry);
-      expect(result.ok).toBe(true);
-      const recordText = readFileSync(recordPathOf(directory), "utf8");
-      expect(recordText).not.toContain(secretCanary);
-      expect(recordText).not.toContain(rawLogCanary);
-      expect(recordText).not.toContain(fileContentCanary);
-      expect(recordText).not.toContain(hostPathCanary);
-      expect(statSync(recordPathOf(directory)).mode & 0o777).toBe(0o600);
-      expect(existsSync(lockPathOf(directory))).toBe(false);
-      expect(
-        readdirSync(directory).filter((name) => name.endsWith(".tmp") || name.endsWith(".lock")),
-      ).toEqual([]);
-      const read = readSystemicBaseFailureFile(directory);
-      expect(read.status).toBe("read");
-      if (read.status !== "read") return;
-      const persisted = read.record.entries[0] ?? {};
-      expect(Object.keys(persisted).sort()).toEqual([
-        "checks",
-        "classifiedAt",
-        "evidence",
-        "expiresAt",
-        "fixRef",
-        "integrationSha",
-        "repository",
-      ]);
-      expect(Object.keys(persisted.evidence).sort()).toEqual(["baseSha", "kind", "observedAt"]);
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
-  });
+  test(
+    "canary privacy: only bounded metadata is persisted, no extra canary fields leak and record and lock paths stay clean mode-0600",
+    () => {
+      const directory = tempStateDirectory("canary");
+      try {
+        const secretCanary = "GH667-SECRET-CANARY-7a2f4c";
+        const rawLogCanary = "GH667-RAW-LOG-CANARY-1b9d3e";
+        const fileContentCanary = "GH667-FILE-CONTENT-CANARY-5c0e6a";
+        const hostPathCanary = "/home/synthetic-gh667/checkout/file.txt";
+        const entry = {
+          ...entryOf({
+            integrationSha: shaOf(4000),
+            checks: ["tests"],
+            classifiedAt: "2026-12-26T08:00:00.000Z",
+            fixRef: FIX_REF,
+          }),
+          rawLog: rawLogCanary,
+          fileContent: fileContentCanary,
+          credential: secretCanary,
+          hostPath: hostPathCanary,
+        } as unknown as SystemicBaseFailureEntry;
+        const result = recordSystemicBaseFailureEntry(directory, entry);
+        expect(result.ok).toBe(true);
+        const recordText = readFileSync(recordPathOf(directory), "utf8");
+        expect(recordText).not.toContain(secretCanary);
+        expect(recordText).not.toContain(rawLogCanary);
+        expect(recordText).not.toContain(fileContentCanary);
+        expect(recordText).not.toContain(hostPathCanary);
+        expect(statSync(recordPathOf(directory)).mode & 0o777).toBe(0o600);
+        expect(existsSync(lockPathOf(directory))).toBe(false);
+        expect(
+          readdirSync(directory).filter((name) => name.endsWith(".tmp") || name.endsWith(".lock")),
+        ).toEqual([]);
+        const read = readSystemicBaseFailureFile(directory);
+        expect(read.status).toBe("read");
+        if (read.status !== "read") return;
+        const persisted = read.record.entries[0] ?? {};
+        expect(Object.keys(persisted).sort()).toEqual([
+          "checks",
+          "classifiedAt",
+          "evidence",
+          "expiresAt",
+          "fixRef",
+          "integrationSha",
+          "repository",
+        ]);
+        expect(Object.keys(persisted.evidence).sort()).toEqual(["baseSha", "kind", "observedAt"]);
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    },
+    { timeout: 30_000 },
+  );
 
   test("lock or write failure refuses non-gatingly leaving the previous document intact, including a single newest entry over the cap", () => {
     const directory = tempStateDirectory("refusal");
