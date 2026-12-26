@@ -17900,8 +17900,7 @@ export const gh669FrontMatterViolations = (
       failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
     }
     if (!row.metadata) continue;
-    const expectedLastUpdated =
-      row.page === GH669_VERIFY_GATES_SPEC ? "2026-12-26" : "2026-12-24";
+    const expectedLastUpdated = row.page === GH669_VERIFY_GATES_SPEC ? "2026-12-26" : "2026-12-24";
     if (String(parsed.last_updated) !== expectedLastUpdated) {
       failures.push(`${row.page}: last_updated is not ${expectedLastUpdated}`);
     }
@@ -18011,10 +18010,7 @@ describe("GH-669 the seven goal docs, GH-595 pin wording and five-package minor 
         row.page === GH669_VERIFY_GATES_SPEC ? "2026-12-26" : "2026-12-24";
       const staleDate = (page: string): string | undefined =>
         page === row.page
-          ? original.replace(
-              `last_updated: ${expectedLastUpdated}`,
-              "last_updated: 2026-12-23",
-            )
+          ? original.replace(`last_updated: ${expectedLastUpdated}`, "last_updated: 2026-12-23")
           : pageText(page);
       if (
         !gh669FrontMatterViolations(staleDate)
