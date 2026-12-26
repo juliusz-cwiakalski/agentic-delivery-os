@@ -4,13 +4,26 @@
  * source set grows additively only (AC-F8-1, RSK-6, NG-7).
  */
 import { describe, expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import {
+  compactionTelemetryFilePath,
+  createNodeCompactionTelemetryStore,
+} from "../../packages/adapters/src/host/compaction-telemetry-store";
+import { readProductionCompactionTelemetry } from "../../packages/cli/src/production";
+import {
+  COMPACTION_BOUNDARY_REASONS,
+  RETRO_COMPACTION_ABSENT_CODE,
+  RETRO_COMPACTION_ABSENT_REASONS,
+  RETRO_COMPACTION_TELEMETRY_SUMMARY_SCHEMA,
   RETRO_EVIDENCE_SOURCES,
   RETRO_PAYLOAD_SCHEMAS,
+  type CompactionTelemetryRecord,
   type RetroChangeFacts,
   type RetroSpendEvidence,
 } from "../../packages/core/src/contracts/index";
 import { collectRetro, reportRetro } from "../../packages/core/src/domain/retro";
+import { readRetroRegistry, readRetroRuns } from "../../packages/core/src/state/index";
 import {
   auditOutcome,
   auditRecord,
@@ -18,6 +31,7 @@ import {
   makeRetroDir,
   reportDeps,
   transitionRecord,
+  type RetroFixture,
 } from "../fixtures/retro/harness";
 
 const DELIVERED_SOURCES = [
@@ -71,8 +85,9 @@ describe("TC-TELEMETRY-027 retro evidence citation", () => {
       ...DELIVERED_SOURCES,
     ]);
     expect(RETRO_EVIDENCE_SOURCES).toContain("spend-telemetry");
-    expect(RETRO_EVIDENCE_SOURCES).toHaveLength(DELIVERED_SOURCES.length + 1);
+    expect(RETRO_EVIDENCE_SOURCES).toHaveLength(DELIVERED_SOURCES.length + 2);
     expect(RETRO_EVIDENCE_SOURCES[DELIVERED_SOURCES.length]).toBe("context-trace");
+    expect(RETRO_EVIDENCE_SOURCES[DELIVERED_SOURCES.length + 1]).toBe("compaction-telemetry");
     expect(RETRO_PAYLOAD_SCHEMAS.spendTelemetry).toBe("delivery.retro.spend-telemetry.v1");
   });
 
@@ -222,5 +237,271 @@ describe("GH-556 TC-07 context-trace source additivity", () => {
       "level",
       "spend",
     ]);
+  });
+});
+
+const seedCompactionChange = (fixture: RetroFixture, changeRef: string): void => {
+  fixture.scriptDeliveryChanges([change(changeRef)]);
+  fixture.scriptAudit(auditOutcome({ records: [auditRecord({ runId: `audit-${changeRef}` })] }));
+  fixture.scriptStateFamilies(changeRef, {
+    transitions: [transitionRecord({ changeRef })],
+    closeouts: [{ outcome: "complete" }],
+    telemetry: [],
+  });
+  fixture.scriptNotes(changeRef, { retroNotes: [] });
+};
+
+const compactionTelemetryRecord = (
+  changeRef: string,
+  reason: CompactionTelemetryRecord["reason"],
+  outcome: CompactionTelemetryRecord["outcome"],
+): CompactionTelemetryRecord => ({
+  schemaVersion: "delivery.compaction.telemetry.v1",
+  changeRef,
+  reason,
+  outcome,
+  currentTokens: 230_000,
+  softLimit: 220_000,
+  occurredAt: "2026-11-06T09:00:00Z",
+});
+
+const compactionPayloadRefs = (record: { readonly payloadRefs: readonly string[] }): string[] =>
+  record.payloadRefs.filter((ref) => ref.startsWith("compaction:"));
+
+describe("GH-566 TC-06 compaction-telemetry ninth evidence source", () => {
+  test("compaction telemetry joins ninth after context-trace with its declared schemas", () => {
+    expect([...RETRO_EVIDENCE_SOURCES].slice(DELIVERED_SOURCES.length)).toEqual([
+      "context-trace",
+      "compaction-telemetry",
+    ]);
+    expect(RETRO_PAYLOAD_SCHEMAS.compactionTelemetry).toBe(
+      "delivery.retro.compaction-telemetry.v1",
+    );
+    expect(RETRO_PAYLOAD_SCHEMAS.compactionTelemetryAbsent).toBe(
+      "delivery.retro.compaction-telemetry-absent.v1",
+    );
+    expect(RETRO_COMPACTION_TELEMETRY_SUMMARY_SCHEMA).toBe("compaction-telemetry.v1");
+    expect(RETRO_COMPACTION_ABSENT_CODE).toBe("compaction.telemetry-absent");
+    expect([...RETRO_COMPACTION_ABSENT_REASONS]).toEqual([
+      "state-root-missing",
+      "no-records",
+      "unreadable",
+    ]);
+  });
+
+  test("collect with the production telemetry reader appends one present record cited by report evidenceRefs", () => {
+    const fixture = makeRetroDir("compaction-present");
+    const changeRef = "GH-566";
+    seedCompactionChange(fixture, changeRef);
+    const store = createNodeCompactionTelemetryStore(fixture.stateDirectory, changeRef);
+    for (const record of [
+      compactionTelemetryRecord(changeRef, "phase-boundary", "directive"),
+      compactionTelemetryRecord(changeRef, "phase-boundary", "port-invoked"),
+      compactionTelemetryRecord(changeRef, "workflow-boundary", "directive"),
+      compactionTelemetryRecord(changeRef, "review-boundary", "port-invoked"),
+    ]) {
+      expect(store.append(record).ok).toBe(true);
+    }
+    fixture.scriptCompaction(
+      changeRef,
+      readProductionCompactionTelemetry(fixture.stateDirectory, changeRef),
+    );
+    expect(collectRetro(collectDeps(fixture)).ok).toBe(true);
+    expect(fixture.compactionReads).toEqual([changeRef]);
+
+    const read = fixture.sidecar.read();
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    const records = read.value.records.filter((record) => record.source === "compaction-telemetry");
+    expect(records).toHaveLength(1);
+    const record = records[0];
+    if (record === undefined) throw new Error("compaction record missing");
+    expect(record.payloadSchemaId).toBe(RETRO_PAYLOAD_SCHEMAS.compactionTelemetry);
+    expect(compactionPayloadRefs(record)).toEqual([
+      "compaction:schema:compaction-telemetry.v1",
+      "compaction:records:4",
+      "compaction:total:evaluated:4:directives:2:invocations:2",
+      "compaction:boundary:phase-boundary:evaluated:2:directives:1:invocations:1",
+      "compaction:boundary:workflow-boundary:evaluated:1:directives:1:invocations:0",
+      "compaction:boundary:review-boundary:evaluated:1:directives:0:invocations:1",
+    ]);
+
+    const registry = readRetroRegistry(fixture.store);
+    expect(registry.ok).toBe(true);
+    if (registry.ok) {
+      const runs = readRetroRuns(registry.value);
+      const consumed = runs[runs.length - 1]?.consumed ?? [];
+      expect(consumed.find((entry) => entry.source === "compaction-telemetry")).toEqual({
+        source: "compaction-telemetry",
+        verified: true,
+        records: 1,
+        truncated: false,
+      });
+    }
+
+    const report = reportRetro(reportDeps(fixture));
+    expect(report.ok).toBe(true);
+    if (!report.ok) return;
+    if (!("findings" in report.data)) throw new Error("not a report");
+    expect(report.data.evidenceRefs).toContain(record.traceId);
+  });
+
+  test("without the readCompactionTelemetry seam no compaction record or consumed source appears", () => {
+    const fixture = collected(presentEvidence);
+    const read = fixture.sidecar.read();
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.value.records.some((record) => record.source === "compaction-telemetry")).toBe(
+      false,
+    );
+    const registry = readRetroRegistry(fixture.store);
+    expect(registry.ok).toBe(true);
+    if (registry.ok) {
+      const runs = readRetroRuns(registry.value);
+      const consumed = runs[runs.length - 1]?.consumed ?? [];
+      expect(consumed.some((entry) => entry.source === "compaction-telemetry")).toBe(false);
+    }
+    const report = reportRetro(reportDeps(fixture));
+    expect(report.ok).toBe(true);
+    if (!report.ok) return;
+    if (!("findings" in report.data)) throw new Error("not a report");
+    expect(Object.keys(report.data).sort()).toEqual([
+      "evidenceRefs",
+      "findings",
+      "followThrough",
+      "level",
+      "spend",
+    ]);
+  });
+});
+
+describe("GH-566 TC-07 compaction-telemetry classified absence and trigger-only counts", () => {
+  type AbsentCase = {
+    readonly label: string;
+    readonly reason: string;
+    readonly prepare: (fixture: RetroFixture, changeRef: string) => string;
+  };
+
+  const absentCases: readonly AbsentCase[] = [
+    {
+      label: "state-root-missing",
+      reason: "state-root-missing",
+      prepare: (fixture) => join(fixture.root, "missing-state-root"),
+    },
+    {
+      label: "missing-file",
+      reason: "no-records",
+      prepare: (fixture) => fixture.stateDirectory,
+    },
+    {
+      label: "empty-file",
+      reason: "no-records",
+      prepare: (fixture, changeRef) => {
+        const path = compactionTelemetryFilePath(fixture.stateDirectory, changeRef);
+        mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+        writeFileSync(path, "", { encoding: "utf8", mode: 0o600 });
+        return fixture.stateDirectory;
+      },
+    },
+    {
+      label: "malformed-only",
+      reason: "no-records",
+      prepare: (fixture, changeRef) => {
+        const path = compactionTelemetryFilePath(fixture.stateDirectory, changeRef);
+        mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+        writeFileSync(path, '{not-json}\n{"schemaVersion":"delivery.compaction.telemetry.v1"}\n', {
+          encoding: "utf8",
+          mode: 0o600,
+        });
+        return fixture.stateDirectory;
+      },
+    },
+    {
+      label: "unreadable",
+      reason: "unreadable",
+      prepare: (fixture, changeRef) => {
+        const path = compactionTelemetryFilePath(fixture.stateDirectory, changeRef);
+        mkdirSync(path, { recursive: true, mode: 0o700 });
+        return fixture.stateDirectory;
+      },
+    },
+  ];
+
+  for (const absentCase of absentCases) {
+    test(`${absentCase.label} classifies as ${absentCase.reason} and appends the absent record`, () => {
+      const fixture = makeRetroDir(`compaction-absent-${absentCase.label}`);
+      const changeRef = "GH-567";
+      seedCompactionChange(fixture, changeRef);
+      const stateRoot = absentCase.prepare(fixture, changeRef);
+      const classification = readProductionCompactionTelemetry(stateRoot, changeRef);
+      expect(classification).toEqual({ state: "absent", reason: absentCase.reason });
+      fixture.scriptCompaction(changeRef, classification);
+      expect(collectRetro(collectDeps(fixture)).ok).toBe(true);
+
+      const read = fixture.sidecar.read();
+      expect(read.ok).toBe(true);
+      if (!read.ok) return;
+      const records = read.value.records.filter(
+        (record) => record.source === "compaction-telemetry",
+      );
+      expect(records).toHaveLength(1);
+      const record = records[0];
+      if (record === undefined) throw new Error("compaction absent record missing");
+      expect(record.payloadSchemaId).toBe(RETRO_PAYLOAD_SCHEMAS.compactionTelemetryAbsent);
+      expect(compactionPayloadRefs(record)).toEqual([
+        "compaction:state:absent",
+        "compaction:code:compaction.telemetry-absent",
+        `compaction:reason:${absentCase.reason}`,
+      ]);
+      expect(compactionPayloadRefs(record).some((ref) => ref.startsWith("compaction:total"))).toBe(
+        false,
+      );
+      expect(
+        compactionPayloadRefs(record).some((ref) => ref.startsWith("compaction:boundary")),
+      ).toBe(false);
+      expect(compactionPayloadRefs(record)).not.toContain("compaction:records:0");
+
+      const report = reportRetro(reportDeps(fixture));
+      expect(report.ok).toBe(true);
+      if (!report.ok) return;
+      if (!("findings" in report.data)) throw new Error("not a report");
+      expect(report.data.evidenceRefs).toContain(record.traceId);
+    });
+  }
+
+  test("present counts derive only from recorded directive and port-invoked trigger records", () => {
+    const fixture = makeRetroDir("compaction-trigger-only");
+    const changeRef = "GH-567";
+    seedCompactionChange(fixture, changeRef);
+    fixture.scriptCompaction(changeRef, {
+      state: "present",
+      records: [
+        compactionTelemetryRecord(changeRef, "phase-boundary", "directive"),
+        compactionTelemetryRecord(changeRef, "phase-boundary", "directive"),
+        compactionTelemetryRecord(changeRef, "workflow-boundary", "port-invoked"),
+      ],
+    });
+    expect(collectRetro(collectDeps(fixture)).ok).toBe(true);
+    const read = fixture.sidecar.read();
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    const records = read.value.records.filter((record) => record.source === "compaction-telemetry");
+    expect(records).toHaveLength(1);
+    const record = records[0];
+    if (record === undefined) throw new Error("compaction record missing");
+    expect(record.payloadSchemaId).toBe(RETRO_PAYLOAD_SCHEMAS.compactionTelemetry);
+    expect(compactionPayloadRefs(record)).toEqual([
+      "compaction:schema:compaction-telemetry.v1",
+      "compaction:records:3",
+      "compaction:total:evaluated:3:directives:2:invocations:1",
+      "compaction:boundary:phase-boundary:evaluated:2:directives:2:invocations:0",
+      "compaction:boundary:workflow-boundary:evaluated:1:directives:0:invocations:1",
+      "compaction:boundary:review-boundary:evaluated:0:directives:0:invocations:0",
+    ]);
+    expect(
+      compactionPayloadRefs(record)
+        .filter((ref) => ref.startsWith("compaction:boundary:"))
+        .map((ref) => ref.split(":")[2]),
+    ).toEqual([...COMPACTION_BOUNDARY_REASONS]);
   });
 });
