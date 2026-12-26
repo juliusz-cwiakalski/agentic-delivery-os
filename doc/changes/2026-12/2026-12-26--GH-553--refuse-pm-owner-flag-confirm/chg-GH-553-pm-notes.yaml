@@ -67,6 +67,12 @@ notes:
   - text: "Retro: third gates battery failed only on GH-593 TC-17 fast-tier real run under concurrent host load after all other 17954 tests passed; diagnose isolated via @fixer, then rerun battery when host load allows and refresh obligations at final head."
     type: retro
     date: "2026-12-26"
+  - text: "Gates battery retry 2 at head 482578f2dc6efc1047247d616933e7fa37370949 (TMPDIR=$PWD/tmp/tmpdir): candidate obligations PROOF-01/02 ev 639ad835c2b6, PROOF-03/04 ev 87fe42b07879, PROOF-05 ev 53403b4c95a8, PROOF-06 ev 9eb0ceb01f6f, PROOF-07 ev 298a90618ab6 PASS. Battery outcome event seq 126 eventKey be24f3b03b48b0da23c77f6e231b14a92d5cb0f6fe50cb531b5ccb9364f1deac: VERDICT fail 0/8, elapsedMs 1644296 boundMs 3831310; lint/format:check/typecheck/changeset-precheck pass, pnpm test fail 2 of 17955: tests/behaviour/watchdog-exit.test.ts TC-WATCHDOG-005 two matrix cases. Log tmp/run-logs-runner/2026-12-26/152803-verify-gates-quality-gates.log. Fixer diagnosis: environment/host-load 30s test timeout in watchdog matrix (13 leftover partial gh221-watchdog-* fixtures under tmp/tmpdir timestamped during battery, git killed mid-setup); isolated tests pass 4/4 both default TMPDIR and repo-local TMPDIR (30.5s, 34.8s); not TMPDIR nesting, not GH-553; /tmp is tmpfs so TMPDIR must stay repo-local for ci-baseline-parity and build-claude-plugin scratch guard. Worktree unchanged; stale ignored fixtures under tmp/."
+    type: info
+    date: "2026-12-26"
+  - text: "Retro: fourth gates battery attempt failed only on watchdog matrix 30s timeouts under host load ~15 (4 concurrent lanes + qemu VM); isolated pass confirms environment flake; rerun battery when load allows, follow-up out of scope to raise watchdog matrix timeouts / isolate watchdog-exit suite."
+    type: retro
+    date: "2026-12-26"
   - text: "Retro: quality-gates battery failed at pnpm test with 3 failing cases (ci-baseline-parity depth-1 checkout, contract-production-composition TC-COMPOSE-435 owner removal, gate-wiring-invariants GH-593 TC-17 fast tier); diagnose via @fixer before any assumption of env flake, fix product-caused failures, then refresh required candidate obligations at the new head and rerun one battery."
     type: retro
     date: "2026-12-26"
