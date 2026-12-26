@@ -12653,11 +12653,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * the newest `dispatch.lane` record decides (a `worktreePath` reads that
      * worktree; a pathless record reads the invoking checkout regardless of any
      * `dispatch.lane-worktree` record), and only when no `dispatch.lane` record
-     * exists does the newest `dispatch.lane-worktree` record supply the path;
-     * a readable empty ledger answers an absent lane fact, while a failed or
-     * torn ledger read answers `ok: false` so live-scope resolution fails closed
-     * instead of treating an unreadable read as "no durable record". The newest
-     * durable record's recorded instant feeds the re-provisioning predicate.
+     * exists does the newest `dispatch.lane-worktree` record supply the path.
+     * A decisive `dispatch.lane` record is read alone: a failed or torn
+     * `dispatch.lane-worktrees` ledger read never overrides it (RFIND-19).
+     * When no `dispatch.lane` record exists, a readable empty ledger answers an
+     * absent lane fact, while a failed or torn ledger read answers `ok: false`
+     * so live-scope resolution fails closed instead of treating an unreadable
+     * read as "no durable record" (RFIND-09). The newest durable record's
+     * recorded instant feeds the re-provisioning predicate.
      */
     const durableLaneFactOf = (
       ref: string,
@@ -12671,29 +12674,25 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const lanes = readDispatchLanes(store);
       if (!lanes.ok) return { ok: false };
       const laneRecord = latestDispatchLaneFor(lanes.records, ref);
-      const worktrees = readDispatchLaneWorktrees(store);
-      if (!worktrees.ok) return { ok: false };
-      const worktreeRecord = latestDispatchLaneWorktreeFor(worktrees.records, ref);
-      let recordedAt: string | undefined;
-      if (laneRecord !== undefined) recordedAt = laneRecord.recordedAt;
-      if (
-        worktreeRecord !== undefined &&
-        (recordedAt === undefined || Date.parse(worktreeRecord.recordedAt) > Date.parse(recordedAt))
-      ) {
-        recordedAt = worktreeRecord.recordedAt;
-      }
       if (laneRecord !== undefined) {
         return {
           ok: true,
           lane:
             laneRecord.worktreePath === undefined ? {} : { worktreePath: laneRecord.worktreePath },
-          recordedAt,
+          recordedAt: laneRecord.recordedAt,
         };
       }
+      const worktrees = readDispatchLaneWorktrees(store);
+      if (!worktrees.ok) return { ok: false };
+      const worktreeRecord = latestDispatchLaneWorktreeFor(worktrees.records, ref);
       if (worktreeRecord !== undefined) {
-        return { ok: true, lane: { worktreePath: worktreeRecord.worktreePath }, recordedAt };
+        return {
+          ok: true,
+          lane: { worktreePath: worktreeRecord.worktreePath },
+          recordedAt: worktreeRecord.recordedAt,
+        };
       }
-      return { ok: true, lane: undefined, recordedAt };
+      return { ok: true, lane: undefined, recordedAt: undefined };
     };
     /**
      * Resolve one live lane's declared scope with the durable fact and lease
