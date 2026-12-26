@@ -21,13 +21,21 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createGitBranchSeam } from "@delivery-os/adapters/git";
+import {
+  createDispatchCommandRuntime,
+  type DispatchComposition,
+} from "../../packages/cli/src/edge";
 import { type CliStreams, runCli } from "../../packages/cli/src/index";
 import { createProductionComposer } from "../../packages/cli/src/production";
-import type { DispatchWorktreeProvisioning } from "../../packages/core/src/app/dispatch";
+import type {
+  DispatchRunResult,
+  DispatchWorktreeProvisioning,
+} from "../../packages/core/src/app/dispatch";
 import { runDispatch } from "../../packages/core/src/app/dispatch";
 import { newestDispatchLaneWorktreePaths } from "../../packages/core/src/app/dispatch-lane-view";
 import {
   isDispatchLaneRecord,
+  isDispatchLaneWorktreeRecord,
   latestDispatchLaneFor,
   latestDispatchLaneWorktreeFor,
   readDispatchAttempts,
@@ -42,12 +50,22 @@ import {
 import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
 import {
   DISPATCH_LANE_PAYLOAD_SCHEMA,
+  DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA,
   DISPATCH_LANE_WORKTREE_RECORD_KIND,
 } from "../../packages/core/src/contracts/dispatch";
-import type {
-  CredentialPort,
-  HarnessSpawnRunner,
-  StateStorePort,
+import {
+  DISPATCH_CLEANUP_DECISION_OUTCOMES,
+  DISPATCH_CLEANUP_DECISION_REASONS,
+  DISPATCH_FAILURE_ACTIVE_RECORD_STATES,
+  DISPATCH_WORKTREE_RECOVERY_REFUSAL_REASONS,
+  type CredentialPort,
+  type DispatchCleanupDecision,
+  type DispatchFailureOwnershipFact,
+  type DispatchFailureProvisioningFact,
+  type DispatchProvisioningRefusal,
+  type DispatchWorktreeRecoveryOutcome,
+  type HarnessSpawnRunner,
+  type StateStorePort,
 } from "../../packages/core/src/contracts/index";
 import { deriveLaneWorktreeEnvironment } from "../../packages/core/src/domain/lane-worktree-plan";
 import {
@@ -59,6 +77,7 @@ import {
   COMPLETED_EVIDENCE,
   createDispatchState,
   createScriptedHarness,
+  DISPATCH_NOW,
 } from "../fixtures/dispatch/harness";
 import { failLaneAppends } from "../fixtures/dispatch/parity/lane";
 import { streamStarterFromRunner } from "../fixtures/harness/stream";
@@ -1271,6 +1290,311 @@ describe("GH-571 production provisioning bound regression", () => {
       expect(existsSync(harness.placement("GH-571").worktreePath)).toBe(false);
     } finally {
       harness.dispose();
+    }
+  }, 30_000);
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-666 — compatibility/NFR posture and spec reconciliation                 */
+/* ------------------------------------------------------------------------- */
+
+const GH666_REPO_ROOT = join(import.meta.dir, "..", "..");
+
+const makeGh666DisclosureFixture = (label: string) => {
+  const state = createDispatchState(`gh666-disclosure-${label}`);
+  const worktreePath = join(state.root, "lane");
+  const removeCalls: string[] = [];
+  const harness = createScriptedHarness({
+    spawnFailure: {
+      kind: "harness",
+      code: "harness.version.unsupported",
+      summary: "the harness version is outside the supported window",
+    },
+  });
+  const composition: DispatchComposition = {
+    store: state.store,
+    stateRoot: state.root,
+    fenceToken: state.fenceToken,
+    nowIso: () => DISPATCH_NOW,
+    newAttemptId: (ref) => `attempt-${ref}`,
+    newDivergenceId: () => `DIV-${label}`,
+    harnesses: { opencode: harness.port },
+    defaultHarness: "opencode",
+    descriptor: { kind: "headless", workDirectory: "/nowhere", environment: [] },
+    prompt: () => "GH666-PROMPT-SECRET",
+    repository: () => "github.com/owner/repo",
+    readTruth: async () => ({
+      artifacts: {
+        ok: true,
+        value: {
+          branchCommits: 1,
+          pr: { state: "open", url: "https://x/pr", checks: { verdict: "success" } },
+          pmNotes: { complete: true, phases: 11 },
+        },
+      },
+      ledger: {
+        ok: true,
+        value: { completed: 10, total: 11, progressed: true, workRemaining: true },
+      },
+      tracker: { ok: true, value: { state: "in-progress", blocking: false } },
+      ci: { ok: true, value: { verdict: "success" } },
+      verifyOutcome: null,
+      trackerToken: null,
+      phasesComplete: false,
+    }),
+    claimLease: () => ({ ok: true, leaseId: "lease-gh666-disclosure" }),
+    releaseLease: () => true,
+    provisionWorktree: () => {
+      mkdirSync(worktreePath, { recursive: true });
+      writeFileSync(join(worktreePath, "dirty-local.txt"), "local work\n");
+      return {
+        ok: true,
+        mode: "worktree",
+        worktreePath,
+        created: true,
+      } as DispatchWorktreeProvisioning;
+    },
+    phaseLedger: () => ({ completed: 0, total: 11, variant: "full" }),
+    removeWorktree: async (input: { readonly path: string }) => {
+      removeCalls.push(input.path);
+      return { ok: false as const, code: "closeout.branch.unsafe", detail: "dirty worktree" };
+    },
+  } as DispatchComposition;
+  return {
+    runtime: createDispatchCommandRuntime(composition),
+    worktreePath,
+    removeCalls,
+    dispose: () => state.dispose(),
+  };
+};
+
+describe("GH-666 compatibility and NFR posture", () => {
+  test("pre-change records parse, placement/re-entry/dirty-refusal are unchanged, additive types exist and disclosure is bounded", async () => {
+    // Closed additive vocabularies and result types exist on the exported surface.
+    expect(DISPATCH_CLEANUP_DECISION_OUTCOMES).toEqual(["remove", "retain"]);
+    expect(DISPATCH_CLEANUP_DECISION_REASONS).toEqual([
+      "fresh-unowned-pre-session",
+      "acquired",
+      "active-record",
+      "active-record-failed",
+      "other-lane-record",
+      "other-attempt-record",
+      "uncertain",
+      "reused",
+      "dirty-refused",
+      "removal-refused",
+    ]);
+    expect(DISPATCH_WORKTREE_RECOVERY_REFUSAL_REASONS).toEqual([
+      "run-live",
+      "run-unobservable",
+      "recorded-commit-unavailable",
+      "recorded-commit-ambiguous",
+      "path-other-lane",
+    ]);
+    expect(DISPATCH_FAILURE_ACTIVE_RECORD_STATES).toEqual([
+      "persisted",
+      "failed",
+      "not-attempted",
+    ]);
+
+    const cleanupDecisions: readonly DispatchCleanupDecision[] = [
+      { outcome: "remove", path: "/tmp/gh666/worktree", reason: "fresh-unowned-pre-session" },
+      { outcome: "retain", path: "/tmp/gh666/worktree", reason: "active-record" },
+    ];
+    expect(cleanupDecisions.map((decision) => decision.outcome)).toEqual(["remove", "retain"]);
+    const ownership: DispatchFailureOwnershipFact = {
+      acquired: true,
+      activeRecord: "persisted",
+      attemptId: "attempt-1",
+    };
+    const provisioningFact: DispatchFailureProvisioningFact = {
+      path: "/tmp/gh666/worktree",
+      created: true,
+      ...ownership,
+    };
+    expect(provisioningFact).toEqual({
+      path: "/tmp/gh666/worktree",
+      created: true,
+      acquired: true,
+      activeRecord: "persisted",
+      attemptId: "attempt-1",
+    });
+    const recoveryOutcomes: readonly DispatchWorktreeRecoveryOutcome[] = [
+      { ok: true, mode: "worktree", path: "/tmp/gh666/worktree" },
+      {
+        ok: false,
+        path: "/tmp/gh666/worktree",
+        code: "lane-worktree-missing",
+        reason: "recorded-commit-unavailable",
+      },
+    ];
+    expect(recoveryOutcomes).toHaveLength(2);
+    const refusal: DispatchProvisioningRefusal = {
+      path: "/tmp/gh666/worktree",
+      code: "worktree-provision-refused",
+      reason: "path-other-lane",
+    };
+    const failure: Extract<DispatchRunResult, { ok: false }> = {
+      ok: false,
+      error: {
+        kind: "dispatch",
+        code: "dispatch.session.spawn-failed",
+        provisioningRefusal: refusal,
+      },
+    };
+    expect(failure.error.provisioningRefusal).toEqual(refusal);
+    const portRefusal: DispatchWorktreeProvisioning = {
+      ok: false,
+      code: "lane-worktree-missing",
+      detail: "missing",
+      path: "/tmp/gh666/worktree",
+      reason: "run-live",
+    };
+    expect(portRefusal.ok).toBe(false);
+    if (portRefusal.ok) return;
+    expect(portRefusal.path).toBe("/tmp/gh666/worktree");
+    expect(portRefusal.reason).toBe("run-live");
+
+    // Pre-change lane and lane-worktree records without additive fields parse.
+    const legacyLane = {
+      schema: DISPATCH_LANE_PAYLOAD_SCHEMA,
+      ref: "GH-404",
+      repository: "github.com/owner/repo",
+      attemptId: "attempt-legacy",
+      sessionId: "session-legacy",
+      harnessKind: "opencode",
+      owner: { processId: 1, startedAt: "2026-11-25T12:00:00.000Z" },
+      iterationOrdinal: 1,
+      restartsConsumed: 0,
+      state: "active",
+      recordedAt: "2026-11-25T12:00:00.000Z",
+    };
+    expect(isDispatchLaneRecord(legacyLane)).toBe(true);
+    expect("worktreePath" in legacyLane).toBe(false);
+    expect("baseRef" in legacyLane).toBe(false);
+    const legacyWorktree = {
+      schema: DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA,
+      ref: "GH-404",
+      repository: "github.com/owner/repo",
+      attemptId: "attempt-legacy",
+      owner: { processId: 1, startedAt: "2026-11-25T12:00:00.000Z" },
+      harnessKind: "opencode",
+      worktreePath: "/repos/checkout-GH-404",
+      recordedAt: "2026-11-25T12:00:00.000Z",
+    };
+    expect(isDispatchLaneWorktreeRecord(legacyWorktree)).toBe(true);
+    expect("baseRef" in legacyWorktree).toBe(false);
+    expect("providerProfile" in legacyWorktree).toBe(false);
+
+    // Placement, re-entry environment derivation and dirty-refusal are unchanged.
+    const repo = makeBaseRepo();
+    try {
+      const placement = resolveLaneWorktreePlacement({
+        hostRoot: repo.hostRoot,
+        cloneKey: repo.cloneKey,
+        ref: "GH-404",
+      });
+      expect(placement.worktreePath).toBe(
+        join(repo.hostRoot, "worktrees", repo.cloneKey, "GH-404"),
+      );
+      const derived = deriveLaneWorktreeEnvironment({ worktreePath: placement.worktreePath });
+      expect(derived.workingDirectory).toBe(placement.worktreePath);
+      expect(derived.pathLeadingBin).toBe(join(placement.worktreePath, "node_modules", ".bin"));
+      expect(derived.gateTemporaryDirectory).toBe(join(placement.worktreePath, "tmp", "tmpdir"));
+      mkdirSync(dirname(placement.worktreePath), { recursive: true });
+      const seam = createGitBranchSeam({ cwd: repo.directory, timeoutMs: 10_000 });
+      const added = await seam.addWorktree({
+        path: placement.worktreePath,
+        baseRef: repo.baseRef,
+      });
+      expect(added.ok).toBe(true);
+      writeFileSync(join(placement.worktreePath, "dirty-local.txt"), "local work\n");
+      const refused = await seam.removeWorktree({ path: placement.worktreePath });
+      expect(refused.ok).toBe(false);
+      if (!refused.ok) expect(refused.code).toBe("closeout.branch.unsafe");
+      expect(existsSync(join(placement.worktreePath, "dirty-local.txt"))).toBe(true);
+    } finally {
+      repo.remove();
+    }
+
+    // Disclosure carries only the path and a closed reason/code, no session content.
+    const fixture = makeGh666DisclosureFixture("dirty");
+    try {
+      const result = await fixture.runtime.run.run({ ref: "GH-666" });
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      const provisioning = result.error.provisioning;
+      expect(provisioning).toEqual({
+        path: fixture.worktreePath,
+        created: true,
+        acquired: false,
+        activeRecord: "not-attempted",
+        attemptId: "attempt-GH-666",
+      });
+      expect(fixture.removeCalls).toEqual([fixture.worktreePath]);
+      const summary = String(result.error.summary ?? "");
+      const disclosure = `the lane worktree ${fixture.worktreePath} this attempt created was retained after the failure (reason: dirty-refused; code: closeout.branch.unsafe)`;
+      expect(summary.endsWith(disclosure)).toBe(true);
+      expect(summary).not.toContain("GH666-PROMPT-SECRET");
+      expect(summary.toLowerCase()).not.toContain("transcript");
+      expect(summary.toLowerCase()).not.toContain("credential");
+    } finally {
+      fixture.dispose();
+    }
+
+    // Cleanup and recovery use bounded local reads with no added timer, poll loop or subprocess.
+    const edgeSource = readFileSync(join(GH666_REPO_ROOT, "packages/cli/src/edge.ts"), "utf8");
+    const cleanupStart = edgeSource.indexOf("const decideFailedWorktreeCleanup");
+    const cleanupEnd = edgeSource.indexOf("export const createDispatchCommandRuntime");
+    expect(cleanupStart).toBeGreaterThan(0);
+    expect(cleanupEnd).toBeGreaterThan(cleanupStart);
+    const cleanupBlock = edgeSource.slice(cleanupStart, cleanupEnd);
+    expect(cleanupBlock).not.toMatch(
+      /(setTimeout|setInterval|child_process|spawnSync|execFile|execSync|Bun\.spawn)/u,
+    );
+    expect(cleanupBlock).not.toMatch(/\bwhile\s*\(/u);
+
+    const productionSource = readFileSync(
+      join(GH666_REPO_ROOT, "packages/cli/src/production.ts"),
+      "utf8",
+    );
+    const recoveryStart = productionSource.indexOf("const provisionLaneWorktree");
+    const recoveryEnd = productionSource.indexOf("const provisioningStartedAtMs", recoveryStart);
+    expect(recoveryStart).toBeGreaterThan(0);
+    expect(recoveryEnd).toBeGreaterThan(recoveryStart);
+    const recoveryBlock = productionSource.slice(recoveryStart, recoveryEnd);
+    expect(recoveryBlock).not.toMatch(
+      /(setTimeout|setInterval|child_process|spawnSync|execFile|execSync|Bun\.spawn)/u,
+    );
+    expect(recoveryBlock).not.toMatch(/\bwhile\s*\(/u);
+  }, 30_000);
+});
+
+describe("GH-666 spec reconciliation", () => {
+  const docs = [
+    "doc/spec/features/feature-dispatch-engine.md",
+    "doc/guides/engine-first-operations.md",
+    "doc/quality/test-specs/test-spec-dispatch-engine.md",
+    "doc/spec/nonfunctional.md",
+  ] as const;
+
+  test("each doc states ownership-guarded cleanup and recorded-delivery-branch/recorded-commit HEAD-verified recovery with typed refusals and no stale recorded-base claim", () => {
+    for (const doc of docs) {
+      const text = readFileSync(join(GH666_REPO_ROOT, doc), "utf8");
+      expect(text).toContain("ados_distribution:");
+      expect(text).toContain("GH-666");
+      expect(text).toContain("ownership-guarded");
+      expect(text).toContain("fresh unowned pre-session");
+      expect(text).toContain("dirty-refusing");
+      expect(text).toContain("identified delivery branch");
+      expect(text).toContain("recorded commit");
+      expect(text).toContain("HEAD verified");
+      expect(text).toContain("provisioningRefusal");
+      expect(text).toMatch(/typed\s+non-destructive\s+refusal/iu);
+      expect(text).toContain("current or advanced base tip");
+      expect(text).not.toContain("recorded base");
+      expect(text).not.toContain("recorded-base");
+      expect(text).not.toContain("re-created at the recorded path from the lane");
     }
   }, 30_000);
 });
