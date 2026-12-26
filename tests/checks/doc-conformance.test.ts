@@ -14360,6 +14360,319 @@ describe("GH-657 TC-11 both quality-gates specs state the admission precheck and
 });
 
 /**
+ * GH-658 TC-08 — the three current-truth specs state the durable gate-battery
+ * run identity and host-local run ledger, additive holder and process-tree
+ * ownership, safe reconciliation and once-only terminal resolution, legacy
+ * holder compatibility, bounded metadata, retention bound 200, the quality-gates
+ * diagnostics document carrying the additive runId join, and the unchanged host
+ * slot limit key verify.max-concurrent-gate-batteries (default 2), per-lane
+ * guard, duration-sampling format and gate.outcome authority; reconciled
+ * 2026-12-26 front matter appends GH-658 preserving prior entries; and the
+ * five-package minor changeset names normal-revert rollback.
+ */
+const GH658_PAGES = [
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+] as const;
+
+const GH658_CHANGESET = ".changeset/gh-658-durable-battery-run-identity-minor.md";
+
+const GH658_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH658_REQUIRED = [
+  "Durable run identity and host-local run ledger (GH-658)",
+  "<projectStateRoot>/gate-battery-runs.jsonl",
+  "delivery.gate-battery.run.v1",
+  "separate from quality-gates-runs.jsonl",
+  "outside the state record set, derived-document set, salvage path and repair path",
+  "adding no state-ledger record kind and no migration",
+  "one canonical bounded row per run keyed by its durable runId (latest state wins)",
+  "written under the exclusive slot-directory lock with a temporary file mode 0600 and atomic replace",
+  "created mode 0600",
+  "4096-byte row cap",
+  "identifiers, run state, slot, timings and process/tree identities only",
+  "never output, credentials, secrets or absolute host paths",
+  "closed states are allocated, waiting, acquired, running and terminal",
+  "closed terminal outcomes are pass, fail, timeout and abandoned",
+  "one durable run ID is allocated before the first slot wait and joined across waiting, slot acquisition, child execution and terminal result",
+  "a normal pass, failure or timeout records exactly one terminal state",
+  "once-only terminal resolution never rewrites a terminal row",
+  "competing reconcilers converge to one slot release and one terminal resolution",
+  "Holders extend additively with runId, a process identity (pid plus startIdentity) and the owned execution-tree identity",
+  "legacy { changeRef, pid, acquiredAt } holders read, reap and release as today with no migration",
+  "ownership is proven only by matching live process identity and owned execution tree, never by PID alone",
+  "PID reuse is not ownership",
+  "a surviving descendant keeps the run's capacity and slot reserved",
+  "unknown liveness or elapsed TTL alone never authorizes release",
+  "injected process-tree and liveness ports with bounded reads",
+  "termination targets the whole owned execution tree",
+  "execution remains foreground with no detach, daemon or timer",
+  "no PID or stop file is read or written outside the typed holder and ledger stores",
+  "writes the initial run ownership row and holder before any spawn, so a failed initial ownership write prevents spawn with zero spawns",
+  "reconciliation runs under the exclusive slot lock on the next recorder admission/acquisition and the next explicit invocation",
+  "a waiting or acquiring caller loss records exactly one non-green terminal abandoned row with no child started and no slot owned while every other holder remains intact",
+  "a running caller loss resolves only after its whole owned execution tree is proven terminated then releases only that run's slot and resolves its terminal status once",
+  "loss or unreadable terminal evidence and an unreadable ledger fail closed non-green and never produce a green gate.outcome or terminal pass",
+  "Retention keeps the newest 200 runs per project pruning only older terminal rows on append under the lock and never pruning nonterminal runs",
+  "no configuration key is added for the bound",
+  "quality-gates diagnostics document/checkpoint <projectStateRoot>/quality-gates-diagnostics.json under schema delivery.quality-gates.diagnostics.v1 carries the additive runId of the same run ledger row",
+  "legacy diagnostics documents without runId still parse",
+  "the host slot limit key verify.max-concurrent-gate-batteries (default 2)",
+  "per-lane in-flight gate-battery guard",
+  "duration-sampling format under delivery.quality-gates.run.v1 (latest five green verdict-pass non-timed-out samples, multiplier 2.5, floor 3,600,000 ms)",
+  "gate.outcome authority and payload",
+  "5000 ms poll interval",
+  "1000 ms waiting-line bound",
+  "4,200,000 ms per-lane marker staleness above the 3,600,000 ms aggregate timeout",
+  "exclusive wx slot files and .lock",
+  "no new configuration key, no state migration, no new state-ledger record kind and no replacement of quality-gates-runs.jsonl",
+] as const;
+
+const GH658_FRONT_MATTER: readonly {
+  readonly page: string;
+  readonly lastUpdated: string;
+  readonly keepsRelatedChanges: readonly string[];
+  readonly needsTdr0098: boolean;
+}[] = [
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    lastUpdated: "2026-12-26",
+    keepsRelatedChanges: ["GH-639", "GH-656", "GH-657", "GH-669"],
+    needsTdr0098: false,
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    lastUpdated: "2026-12-26",
+    keepsRelatedChanges: ["GH-586", "GH-614"],
+    needsTdr0098: false,
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    lastUpdated: "2026-12-26",
+    keepsRelatedChanges: ["GH-615", "GH-639", "GH-656", "GH-657", "GH-661", "GH-663", "GH-665"],
+    needsTdr0098: true,
+  },
+];
+
+const gh658DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+export const gh658DocViolations = (pageText: (page: string) => string | undefined): string[] => {
+  const failures: string[] = [];
+  for (const page of GH658_PAGES) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh658DocText(text);
+    for (const phrase of GH658_REQUIRED) {
+      if (!normalized.includes(phrase)) {
+        failures.push(`${page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh658FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH658_FRONT_MATTER) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.last_updated) !== row.lastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${row.lastUpdated}`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-658")) {
+      failures.push(`${row.page}: related_changes does not include GH-658`);
+    }
+    for (const kept of row.keepsRelatedChanges) {
+      if (!relatedChanges.includes(kept)) {
+        failures.push(`${row.page}: related_changes does not include ${kept}`);
+      }
+    }
+    if (row.needsTdr0098) {
+      const relatedDecisions = Array.isArray(links.related_decisions)
+        ? links.related_decisions.map(String)
+        : [];
+      if (!relatedDecisions.includes("TDR-0098")) {
+        failures.push(`${row.page}: related_decisions does not include TDR-0098`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh658ChangesetViolations = (changeset: string | undefined): string[] => {
+  if (changeset === undefined) return [`${GH658_CHANGESET}: missing changeset`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changeset);
+  if (match === null) return [`${GH658_CHANGESET}: malformed front matter`];
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(match[1] ?? "");
+  } catch {
+    return [`${GH658_CHANGESET}: malformed front matter`];
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return [`${GH658_CHANGESET}: malformed front matter`];
+  }
+  const packages = parsed as Record<string, unknown>;
+  const failures: string[] = [];
+  for (const pkg of GH658_PACKAGES) {
+    if (!Object.hasOwn(packages, pkg)) {
+      failures.push(`${GH658_CHANGESET}: missing package ${pkg}`);
+    } else if (packages[pkg] !== "minor") {
+      failures.push(`${GH658_CHANGESET}: does not place ${pkg} at minor`);
+    }
+  }
+  for (const pkg of Object.keys(packages)) {
+    if (pkg === "@delivery-os/testkit") {
+      failures.push(`${GH658_CHANGESET}: the changeset names testkit`);
+    } else if (!(GH658_PACKAGES as readonly string[]).includes(pkg)) {
+      failures.push(`${GH658_CHANGESET}: unexpected package ${pkg}`);
+    }
+  }
+  const body = match[2] ?? "";
+  if (body.trim().length === 0) {
+    failures.push(`${GH658_CHANGESET}: the changeset body is empty`);
+  } else {
+    if (!/\brollback\b/iu.test(body) || !/\brevert\b/iu.test(body)) {
+      failures.push(`${GH658_CHANGESET}: the changeset body does not name normal-revert rollback`);
+    }
+    if (!/no schema, data, state or migration effect/iu.test(body)) {
+      failures.push(
+        `${GH658_CHANGESET}: the changeset body does not state no schema, data, state or migration effect`,
+      );
+    }
+  }
+  return failures;
+};
+
+describe("GH-658 TC-08 the three specs state the durable run identity, ownership and reconciliation and the changeset is valid", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+  const changeset = (): string | undefined => {
+    try {
+      return read(GH658_CHANGESET);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the three pages state the run identity, ledger, ownership, reconciliation and unchanged settings with reconciled front matter and changeset", () => {
+    expect(gh658DocViolations(pageText)).toEqual([]);
+    expect(gh658FrontMatterViolations(pageText)).toEqual([]);
+    expect(gh658ChangesetViolations(changeset())).toEqual([]);
+  });
+
+  test("every required run-identity phrase fails by name when removed on any of the three pages", () => {
+    const failures: string[] = [];
+    for (const page of GH658_PAGES) {
+      const original = pageText(page) ?? "";
+      for (const phrase of GH658_REQUIRED) {
+        const mutated = (target: string): string | undefined =>
+          target === page ? withoutPhrase(original.replace(/`/gu, ""), phrase) : pageText(target);
+        const found = gh658DocViolations(mutated).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${page}: removed phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter fails by name on stale date or missing GH-658 and the changeset mutations fail by name", () => {
+    const failures: string[] = [];
+    for (const row of GH658_FRONT_MATTER) {
+      const original = pageText(row.page) ?? "";
+      const staleDate = (target: string): string | undefined =>
+        target === row.page
+          ? original.replace("last_updated: 2026-12-26", "last_updated: 2026-12-23")
+          : pageText(target);
+      if (
+        !gh658FrontMatterViolations(staleDate)
+          .join("\n")
+          .includes(`${row.page}: last_updated is not 2026-12-26`)
+      ) {
+        failures.push(`${row.page}: a stale last_updated was not detected`);
+      }
+      const missingChange = (target: string): string | undefined =>
+        target === row.page ? original.split("GH-658").join("GH-000") : pageText(target);
+      if (
+        !gh658FrontMatterViolations(missingChange)
+          .join("\n")
+          .includes(`${row.page}: related_changes does not include GH-658`)
+      ) {
+        failures.push(`${row.page}: a missing GH-658 related_changes entry was not detected`);
+      }
+    }
+    const text = changeset() ?? "";
+    if (
+      !gh658ChangesetViolations(
+        text.replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      )
+        .join("\n")
+        .includes("does not place @delivery-os/core at minor")
+    ) {
+      failures.push("a non-minor bump was not detected");
+    }
+    if (
+      !gh658ChangesetViolations(
+        text.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      )
+        .join("\n")
+        .includes("the changeset names testkit")
+    ) {
+      failures.push("a named testkit package was not detected");
+    }
+    const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
+    if (
+      !gh658ChangesetViolations(front === null ? undefined : `---\n${front[1]}\n---\n`)
+        .join("\n")
+        .includes("the changeset body is empty")
+    ) {
+      failures.push("an empty changeset body was not detected");
+    }
+    if (
+      !gh658ChangesetViolations(text.replace("Rollback is a normal revert", "The change ships"))
+        .join("\n")
+        .includes("does not name normal-revert rollback")
+    ) {
+      failures.push("a missing rollback body was not detected");
+    }
+    expect(failures).toEqual([]);
+  });
+});
+
+/**
  * GH-599 TC-10 — the seven reconciled feature specs, the M6 review command
  * reference page and the review help family entry pin the delivered review
  * `round-start` and `launch-refused` seams and their `--role`, `--provider`,
@@ -15631,7 +15944,7 @@ const GH586_ROWS: readonly Gh586Row[] = [
   },
   {
     page: "doc/spec/features/feature-state-layer.md",
-    lastUpdated: "2026-12-25",
+    lastUpdated: "2026-12-26",
     required: [
       "**Closeout lane-file destination:**",
       "`<state root>/closeout-lane-files/<workItemRef>/`",
@@ -18078,6 +18391,7 @@ describe("GH-669 the seven goal docs, GH-595 pin wording and five-package minor 
 type Gh593Row = {
   readonly page: string;
   readonly required: readonly string[];
+  readonly lastUpdated?: string;
 };
 
 const GH593_PAGES = [
@@ -18093,11 +18407,6 @@ const GH593_PAGES = [
   "doc/spec/features/feature-adapter-reference-behavior.md",
 ] as const;
 
-const GH593_LATE_PAGES = new Set([
-  "doc/spec/features/feature-quality-gates-and-pr.md",
-  "doc/spec/features/feature-verify-gates.md",
-]);
-
 const GH593_GLOBAL_STALE = [
   "154 configuration keys",
   "154-key ordinary catalog",
@@ -18111,6 +18420,7 @@ const GH593_GLOBAL_STALE = [
 const GH593_ROWS: readonly Gh593Row[] = [
   {
     page: "doc/spec/features/feature-state-layer.md",
+    lastUpdated: "2026-12-26",
     required: [
       "Resource accounting is not a state record",
       "`<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`",
@@ -18196,6 +18506,7 @@ const GH593_ROWS: readonly Gh593Row[] = [
   },
   {
     page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    lastUpdated: "2026-12-26",
     required: [
       "Opt-in resource accounting spans and fast-tier overhead proof (GH-593)",
       "gate-step",
@@ -18227,6 +18538,7 @@ const GH593_ROWS: readonly Gh593Row[] = [
   },
   {
     page: "doc/spec/features/feature-verify-gates.md",
+    lastUpdated: "2026-12-26",
     required: [
       "Opt-in resource span recording (GH-593)",
       "gate-step",
@@ -18479,7 +18791,7 @@ export const gh593Violations = (
     if (String(parsed.ados_distribution ?? "") !== "internal") {
       failures.push(`${row.page}: ados_distribution is not preserved as internal`);
     }
-    const expectedLastUpdated = GH593_LATE_PAGES.has(row.page) ? "2026-12-26" : "2026-12-25";
+    const expectedLastUpdated = row.lastUpdated ?? "2026-12-25";
     if (String(parsed.last_updated ?? "") !== expectedLastUpdated) {
       failures.push(`${row.page}: last_updated is not ${expectedLastUpdated}`);
     }
@@ -18560,11 +18872,10 @@ describe("GH-593 TC-12 the ten reconciled pages state the opt-in resource-accoun
     expect(failures).toEqual([]);
   });
 
-  test("every page preserves ados_distribution internal and its last_updated pin", () => {
+  test("every page preserves ados_distribution internal and last_updated", () => {
     const failures: string[] = [];
     for (const row of GH593_ROWS) {
       const original = pageText(row.page) ?? "";
-      const expectedLastUpdated = GH593_LATE_PAGES.has(row.page) ? "2026-12-26" : "2026-12-25";
       const wrongDistribution = (page: string): string | undefined =>
         page === row.page
           ? original.replace("ados_distribution: internal", "ados_distribution: redistributable")
@@ -18576,6 +18887,7 @@ describe("GH-593 TC-12 the ten reconciled pages state the opt-in resource-accoun
       ) {
         failures.push(`${row.page}: an altered ados_distribution was not detected`);
       }
+      const expectedLastUpdated = row.lastUpdated ?? "2026-12-25";
       const staleDate = (page: string): string | undefined =>
         page === row.page
           ? original.replace(`last_updated: ${expectedLastUpdated}`, "last_updated: 2026-12-24")

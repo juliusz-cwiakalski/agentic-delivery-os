@@ -35,7 +35,12 @@ import {
   type CapsuleProducerPort,
   type CapsuleProducerRequest,
   FAST_TIER_STEP_IDS,
+  GATE_BATTERY_RUN_SCHEMA_ID,
+  GATE_BATTERY_RUNS_FILE_NAME,
   GATE_CHAIN_STEP_IDS,
+  type GateBatteryRunLedgerPort,
+  type GateBatteryRunRecord,
+  type GateBatterySlotPort,
   type ProductTreeEntry,
   QUALITY_GATES_GATE_SET,
   QUALITY_GATES_TIMEOUT_MS,
@@ -67,6 +72,10 @@ import {
   joinResourceSamples,
 } from "../../packages/core/src/domain/resources";
 import { type GateRunPorts, runGateRun } from "../../packages/core/src/index";
+import {
+  parseQualityGatesDiagnostics,
+  serializeQualityGatesDiagnostics,
+} from "../../packages/core/src/domain/verify-gates";
 import { API_MEMBER } from "../fixtures/cross-repository/constants";
 import {
   declaredMember,
@@ -3952,4 +3961,251 @@ describe("GH-593 TC-04 nested gate and step resource attribution", () => {
       facts: { cpuTimeDeltaMs: 2, memoryUsedBytes: 20 },
     });
   }, 30_000);
+});
+
+describe("GH-658 durable run identity and run ledger state machine", () => {
+  const gh658TempHostRoot = (): string =>
+    mkdtempSync(join(process.cwd(), "tmp", "tmpdir", "gh-658-run-ledger-"));
+
+  type Gh658ScenarioKind = "pass" | "fail" | "timeout";
+
+  const gh658RunScenario = async (input: {
+    readonly kind: Gh658ScenarioKind;
+    readonly runId: string;
+    readonly hostRoot: string;
+    readonly holdFirstAttempt: boolean;
+  }): Promise<{
+    readonly result: Run;
+    readonly writes: readonly GateBatteryRunRecord[];
+    readonly events: readonly string[];
+    readonly recordedDiagnostics: readonly QualityGatesDiagnostics[];
+    readonly ledgerRow: (runId: string) => GateBatteryRunRecord | undefined;
+    readonly ledgerRows: () => readonly GateBatteryRunRecord[];
+    readonly aggregateRunIds: readonly (string | undefined)[];
+    readonly slotAcquireRunIds: readonly (string | undefined)[];
+  }> => {
+    const clock = {
+      current: 5_000_000,
+      nowMs: () => clock.current,
+      sleep: async (ms: number) => {
+        clock.current += ms;
+      },
+    };
+    const store = createGateBatterySlotStore({
+      hostRoot: input.hostRoot,
+      pid: 6580,
+      isAlive: () => true,
+    });
+    const writes: GateBatteryRunRecord[] = [];
+    const events: string[] = [];
+    const ledger: GateBatteryRunLedgerPort = {
+      write: (record) => {
+        writes.push(record);
+        events.push(
+          `write:${record.state}${record.terminalOutcome === undefined ? "" : `:${record.terminalOutcome}`}`,
+        );
+        store.runLedger.write(record);
+      },
+      read: (runId) => store.runLedger.read(runId),
+      list: () => store.runLedger.list(),
+    };
+    let attempts = 0;
+    const slotAcquireRunIds: (string | undefined)[] = [];
+    const gateBatterySlots: GateBatterySlotPort = {
+      acquire: (request) => {
+        attempts += 1;
+        slotAcquireRunIds.push(request.runId);
+        events.push(`acquire:${String(attempts)}`);
+        if (input.holdFirstAttempt && attempts === 1) {
+          return { ok: false, reason: "full", heldBy: ["GH-HELD"] };
+        }
+        return {
+          ok: true,
+          slot: "slot-01",
+          path: join(input.hostRoot, "slot-01"),
+          changeRef: request.changeRef,
+          ...(request.runId === undefined ? {} : { runId: request.runId }),
+        };
+      },
+      release: () => {
+        events.push("release");
+      },
+    };
+    const recordedDiagnostics: QualityGatesDiagnostics[] = [];
+    const aggregateRunIds: (string | undefined)[] = [];
+    const base = combinedRuntime({ nowMs: clock.nowMs });
+    const gates = base.gates;
+    if (gates === undefined) throw new Error("combined runtime is missing the gates member");
+    const runtime: Parameters<typeof runVerify>[0] = {
+      ...base,
+      gates: {
+        ...gates,
+        qualityGates: {
+          readAggregateCommand: () => ({
+            ok: true as const,
+            file: "bun",
+            args: ["run", "check"],
+            cwd: ".",
+          }),
+          runAggregate: async (_command, options) => {
+            aggregateRunIds.push(options.runId);
+            events.push(`run:${options.runId ?? ""}`);
+            clock.current += 1000;
+            if (input.kind === "pass") {
+              return {
+                stdout: "2 pass\n0 fail\n\nRan 2 tests across 1 file.\n",
+                stderr: "",
+                status: 0,
+                timedOut: false,
+              };
+            }
+            if (input.kind === "fail") {
+              return {
+                stdout: "tests/behaviour/x.test.ts:\n(fail) suite > case [1ms]\n",
+                stderr: "",
+                status: 1,
+                timedOut: false,
+              };
+            }
+            return { stdout: "", stderr: "", status: 143, timedOut: true };
+          },
+          recordDiagnostics: (diagnostics) => {
+            recordedDiagnostics.push(diagnostics);
+          },
+          readLocalSuites: () => ["tests"],
+          readHeadSha: async () => "a".repeat(40),
+          newRunId: () => input.runId,
+          gateBatterySlots,
+          gateBatteryRunLedger: ledger,
+          writeWaitLine: (line) => {
+            events.push(`wait-line:${line}`);
+          },
+          nowMs: clock.nowMs,
+          sleep: clock.sleep,
+        },
+      },
+    };
+    const result = await runVerify(runtime, ["gates", "GH-658", "--quality-gates"]);
+    return {
+      result,
+      writes,
+      events,
+      recordedDiagnostics,
+      ledgerRow: (runId) => store.runLedger.read(runId),
+      ledgerRows: () => store.runLedger.list(),
+      aggregateRunIds,
+      slotAcquireRunIds,
+    };
+  };
+
+  const expectSingleTerminal = (
+    scenario: Awaited<ReturnType<typeof gh658RunScenario>>,
+    expected: "pass" | "fail" | "timeout",
+  ): void => {
+    expect(scenario.writes.map((record) => record.state)).toEqual([
+      "waiting",
+      "acquired",
+      "running",
+      "terminal",
+    ]);
+    const terminalWrites = scenario.writes.filter((record) => record.state === "terminal");
+    expect(terminalWrites).toHaveLength(1);
+    expect(terminalWrites[0]?.terminalOutcome).toBe(expected);
+  };
+
+  test("a normal pass allocates one run ID before the first wait and joins waiting, acquired, running and one terminal state", async () => {
+    const hostRoot = gh658TempHostRoot();
+    try {
+      const runId = "run-gh658-pass-0001";
+      const scenario = await gh658RunScenario({
+        kind: "pass",
+        runId,
+        hostRoot,
+        holdFirstAttempt: true,
+      });
+      expect(scenario.result.exitCode).toBe(0);
+      expectSingleTerminal(scenario, "pass");
+      expect(scenario.writes.every((record) => record.runId === runId)).toBe(true);
+      expect(scenario.writes[0]?.allocatedAtMs).toBe(5_000_000);
+      const waitingIndex = scenario.events.indexOf("write:waiting");
+      const firstAcquireIndex = scenario.events.findIndex((event) => event.startsWith("acquire:"));
+      expect(waitingIndex).toBeGreaterThanOrEqual(0);
+      expect(firstAcquireIndex).toBeGreaterThan(waitingIndex);
+      expect(scenario.slotAcquireRunIds).toEqual([runId, runId]);
+      expect(scenario.aggregateRunIds).toEqual([runId]);
+      const terminal = scenario.writes[scenario.writes.length - 1];
+      expect(terminal?.slot).toBe("slot-01");
+      expect(terminal?.waitedMs).toBe(5000);
+      expect(terminal?.elapsedMs).toBe(1000);
+
+      const ledgerFile = join(hostRoot, GATE_BATTERY_RUNS_FILE_NAME);
+      const lines = readFileSync(ledgerFile, "utf8").trimEnd().split("\n");
+      expect(lines).toHaveLength(1);
+      const persisted = JSON.parse(lines[0] ?? "{}") as Record<string, unknown>;
+      expect(persisted.schemaId).toBe(GATE_BATTERY_RUN_SCHEMA_ID);
+      expect(persisted.runId).toBe(runId);
+      expect(persisted.state).toBe("terminal");
+      expect(persisted.terminalOutcome).toBe("pass");
+      expect(statSync(ledgerFile).mode & 0o777).toBe(0o600);
+      expect(scenario.ledgerRow(runId)?.state).toBe("terminal");
+      expect(scenario.ledgerRows()).toHaveLength(1);
+
+      expect(scenario.recordedDiagnostics).toHaveLength(1);
+      const diagnostics = scenario.recordedDiagnostics[0];
+      expect(diagnostics?.runId).toBe(runId);
+      expect(diagnostics?.runId).toBe(scenario.ledgerRow(runId)?.runId);
+      if (diagnostics === undefined) throw new Error("the recorder wrote no diagnostics");
+      const roundTripped = parseQualityGatesDiagnostics(
+        serializeQualityGatesDiagnostics(diagnostics),
+      );
+      expect(roundTripped?.runId).toBe(runId);
+    } finally {
+      rmSync(hostRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("a failing aggregate records exactly one terminal fail state under the same run ID and one ledger row", async () => {
+    const hostRoot = gh658TempHostRoot();
+    try {
+      const runId = "run-gh658-fail-0001";
+      const scenario = await gh658RunScenario({
+        kind: "fail",
+        runId,
+        hostRoot,
+        holdFirstAttempt: false,
+      });
+      expect(scenario.result.exitCode).toBe(1);
+      expectSingleTerminal(scenario, "fail");
+      expect(scenario.writes.every((record) => record.runId === runId)).toBe(true);
+      expect(scenario.writes.filter((record) => record.state === "terminal")).toHaveLength(1);
+      expect(scenario.ledgerRows()).toHaveLength(1);
+      expect(scenario.ledgerRow(runId)?.terminalOutcome).toBe("fail");
+      expect(scenario.recordedDiagnostics[0]?.runId).toBe(runId);
+    } finally {
+      rmSync(hostRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("a timed-out aggregate records exactly one terminal timeout state under the same run ID and one ledger row", async () => {
+    const hostRoot = gh658TempHostRoot();
+    try {
+      const runId = "run-gh658-timeout-0001";
+      const scenario = await gh658RunScenario({
+        kind: "timeout",
+        runId,
+        hostRoot,
+        holdFirstAttempt: false,
+      });
+      expect(scenario.result.exitCode).toBe(1);
+      expectSingleTerminal(scenario, "timeout");
+      expect(scenario.writes.every((record) => record.runId === runId)).toBe(true);
+      expect(scenario.writes.filter((record) => record.state === "terminal")).toHaveLength(1);
+      expect(scenario.ledgerRows()).toHaveLength(1);
+      expect(scenario.ledgerRow(runId)?.terminalOutcome).toBe("timeout");
+      expect(scenario.recordedDiagnostics[0]?.runId).toBe(runId);
+      expect(scenario.recordedDiagnostics[0]?.state).toBe("timed-out");
+    } finally {
+      rmSync(hostRoot, { recursive: true, force: true });
+    }
+  });
 });

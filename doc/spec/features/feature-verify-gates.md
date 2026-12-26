@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the per-lane in-flight gate-battery guard over `<roots.projectRoot>/gate-batteries/<changeRef>.json` (exclusive acquire `wx` mode `0600`, `4,200,000` ms staleness above the `3,600,000` ms aggregate timeout, fail-closed I/O and corrupt refusal, `overStale` liveness-confirmed operator-removal recovery, refusal summary plus wait/removal `remediationHint`, zero persisted record and telemetry) guarding the battery-starting `verify gates` modes while `--head`, `verify gate-run`, `/check` and `/check-fix` stay exempt or unguarded, the additive non-head `--quality-gates` lifecycle recorder that resolves the `verify.quality-gates-bound-ms` or adaptive host-duration bound and runs the ordered declared `package.json` `scripts.check` steps under it with a single-spawn fallback, prints the bound and elapsed time, records `elapsedMs` and finished `{step, verdict}` entries in data, failure detail and the additive `gate.outcome` payload, reads parsed test-execution counts and recorded obligation statuses for the execution-evidence gate when composed, and appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite while writing no merge record and reading no ledger or CI, its green post-record exit `0` with a bounded deterministic `--quality-gates` human summary and the `post-success-render-failed` warning identity on a post-record presentation failure, the two-leg obligation runner and its closed statuses and red kinds, audited obligation waivers, the obligation watchlist and its owner gates, the reviewer's fault-set and removal mutation check, and the host-level evidence vault with provenance, trust levels, retention, caps and availability, the declared fast and full gate tiers with their gate-set identities, the product tree, merge-base and toolchain identities with their exclusion rule, the identity-scoped reuse of a green full-tier outcome, and the `verify gate-run` verb, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits, and the opt-in non-gating resource span recording for gate commands, the tier runner and battery entries (one gate span plus a child per declared step with identity/ref/head/tier/step id/start/end and no raw argv)."
 links:
-  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-597", "GH-614", "GH-617", "GH-582", "GH-596", "GH-565", "GH-639", "GH-593", "GH-661", "GH-656", "GH-665", "GH-657", "GH-669", "GH-659"]
+  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-597", "GH-614", "GH-617", "GH-582", "GH-596", "GH-565", "GH-639", "GH-593", "GH-661", "GH-656", "GH-665", "GH-657", "GH-669", "GH-658", "GH-659"]
   related_decisions: ["ADR-0003", "ADR-0006", "TDR-0005", "TDR-0032", "TDR-0094", "TDR-0097"]
   contracts:
     - "packages/core/src/contracts/verify-gates.ts"
@@ -487,6 +487,69 @@ slot, emit no waiting line and are uncoordinated and unchanged. Different host
 roots (for example an isolated `JAISHIP_STATE_DIR`) do not coordinate with each
 other, so the rule is a recorder limit and not a host-wide guarantee for every
 battery starter.
+
+### Durable run identity and host-local run ledger (GH-658)
+
+The lifecycle recorder records a host-local run ledger at
+`<projectStateRoot>/gate-battery-runs.jsonl` under schema
+`delivery.gate-battery.run.v1`, separate from `quality-gates-runs.jsonl` and
+outside the state record set, derived-document set, salvage path and repair
+path, adding no state-ledger record kind and no migration. The ledger holds one
+canonical bounded row per run keyed by its durable `runId` (latest state wins),
+written under the exclusive slot-directory lock with a temporary file mode 0600
+and atomic replace, created mode 0600, with a 4096-byte row cap and bounded
+metadata only — identifiers, run state, slot, timings and process/tree
+identities only, never output, credentials, secrets or absolute host paths. The
+closed states are allocated, waiting, acquired, running and terminal, and the
+closed terminal outcomes are pass, fail, timeout and abandoned; one durable run
+ID is allocated before the first slot wait and joined across waiting, slot
+acquisition, child execution and terminal result, a normal pass, failure or
+timeout records exactly one terminal state, and once-only terminal resolution
+never rewrites a terminal row so competing reconcilers converge to one slot
+release and one terminal resolution.
+
+Holders extend additively with `runId`, a process identity (`pid` plus
+`startIdentity`) and the owned execution-tree identity (tracked child, bounded
+descendants and optional `processGroupId`), while legacy
+`{ changeRef, pid, acquiredAt }` holders read, reap and release as today with
+no migration; ownership is proven only by matching live process identity and
+owned execution tree, never by PID alone, so PID reuse is not ownership, a
+surviving descendant keeps the run's capacity and slot reserved, and unknown
+liveness or elapsed TTL alone never authorizes release. Liveness and termination
+go only through injected process-tree and liveness ports with bounded reads;
+termination targets the whole owned execution tree, execution remains foreground
+with no detach, daemon or timer, and no PID or stop file is read or written
+outside the typed holder and ledger stores.
+
+The recorder writes the initial run ownership row and holder before any spawn,
+so a failed initial ownership write prevents spawn with zero spawns;
+reconciliation runs under the exclusive slot lock on the next recorder
+admission/acquisition and the next explicit invocation: a waiting or acquiring
+caller loss records exactly one non-green terminal abandoned row with no child
+started and no slot owned while every other holder remains intact and one
+subsequent explicit invocation spawns once, a running caller loss resolves only
+after its whole owned execution tree is proven terminated then releases only
+that run's slot and resolves its terminal status once, and loss or unreadable
+terminal evidence and an unreadable ledger fail closed non-green and never
+produce a green `gate.outcome` or terminal pass. Retention keeps the newest 200
+runs per project pruning only older terminal rows on append under the lock and
+never pruning nonterminal runs, and no configuration key is added for the
+bound.
+
+The quality-gates diagnostics document/checkpoint
+`<projectStateRoot>/quality-gates-diagnostics.json` under schema
+`delivery.quality-gates.diagnostics.v1` carries the additive `runId` of the same
+run ledger row, and legacy diagnostics documents without `runId` still parse.
+Delivered behavior stays unchanged: the host slot limit key
+`verify.max-concurrent-gate-batteries` (default 2), the per-lane in-flight
+gate-battery guard, the duration-sampling format under
+`delivery.quality-gates.run.v1` (latest five green verdict-pass non-timed-out
+samples, multiplier 2.5, floor 3,600,000 ms), the `gate.outcome` authority and
+payload, the 5000 ms poll interval, the 1000 ms waiting-line bound, the
+4,200,000 ms per-lane marker staleness above the 3,600,000 ms aggregate
+timeout, and the exclusive wx slot files and `.lock`, with no new configuration
+key, no state migration, no new state-ledger record kind and no replacement of
+`quality-gates-runs.jsonl`.
 
 ### Environmental gate-stop classification input (GH-596, TDR-0097)
 
