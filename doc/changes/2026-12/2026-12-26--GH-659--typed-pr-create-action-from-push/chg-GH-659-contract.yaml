@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-659"
-revision: 5
+revision: 6
 generatedBy: "contract revise@0.1.0"
 title: "Return a typed PR-create action from push and keep held-landing waits out of the PM turn"
 kind: "feature"
@@ -190,7 +190,7 @@ work:
             - "packages/cli/src/commands/merge.ts"
           verify: [{cite: "cmd-push-command"}, {cite: "cmd-merge-classification"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}]
         - id: "PH-02-S03"
-          action: "Extend tests/behaviour/dispatch-lane-push-command.test.ts per DEC-05/PROOF-01..03,07,11: absent and racing-create fixtures asserting create-or-link and reuse; stale-head, read-failure, partial page-saturation and ambiguous-list fixtures asserting stale identity or unknown with zero check polls and no create; matching-head red/pending/green/unknown fixtures asserting one check page read and zero waits; absent-request no-check-poll; event timeline incl. PR-tail ordering (post-PR dispatch.lane-push newer than PR creation) asserting three separate measured durations, newest pre-PR lane-push publication, missing pre-PR publication absent missing-event, absent-not-zero for missing/future/invalid/out-of-order timestamps; bounded private additive human/machine output; GH-568 PR-tail timeline cases assert zero waits and single observation not 10 000/300 000 ms. Keep existing cases green."
+          action: "Extend tests/behaviour/dispatch-lane-push-command.test.ts per DEC-05/PROOF-01..03,07,11: absent and racing-create fixtures asserting create-or-link and reuse; stale-head, read-failure, partial page-saturation and ambiguous-list fixtures asserting stale identity or unknown with zero check polls and no create; matching-head red/pending/green/unknown fixtures asserting one check page read and zero waits; absent-request no-check-poll; event timeline incl. PR-tail ordering (post-PR dispatch.lane-push newer than PR creation) asserting three separate measured durations, newest pre-PR lane-push publication, missing pre-PR publication absent missing-event, absent-not-zero for missing/future/invalid/out-of-order timestamps; bounded private additive human/machine output; existing PR-tail timeline cases assert zero waits and single observation not 10 000/300 000 ms. Keep existing cases green."
           paths:
             - "tests/behaviour/dispatch-lane-push-command.test.ts"
           verify: [{cite: "cmd-push-command"}]
