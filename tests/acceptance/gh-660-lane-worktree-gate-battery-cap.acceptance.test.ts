@@ -179,6 +179,8 @@ type HarnessOptions = {
   readonly trackedLocalOverride?: string;
   readonly localOverride?: string;
   readonly priorLocalOverride?: string;
+  readonly indexVersion?: 2 | 3 | 4;
+  readonly objectFormat?: "sha1" | "sha256";
 };
 
 const makeHarness = async (options: HarnessOptions): Promise<ProductionHarness> => {
@@ -199,10 +201,19 @@ const makeHarness = async (options: HarnessOptions): Promise<ProductionHarness> 
   mkdirSync(repo, { recursive: true });
   const git = (cwd: string, args: readonly string[]): string =>
     execFileSync("git", [...args], { cwd, encoding: "utf8" }).trim();
-  git(repo, ["init", "-q", "-b", "main-tools"]);
+  git(repo, [
+    "init",
+    "-q",
+    "-b",
+    "main-tools",
+    ...(options.objectFormat === undefined ? [] : [`--object-format=${options.objectFormat}`]),
+  ]);
   git(repo, ["config", "user.email", "gh660@example.invalid"]);
   git(repo, ["config", "user.name", "GH-660 Acceptance Fixture"]);
   git(repo, ["config", "commit.gpgsign", "false"]);
+  if (options.indexVersion !== undefined) {
+    git(repo, ["config", "index.version", String(options.indexVersion)]);
+  }
   writeFileSync(join(repo, "README.md"), "fixture\n");
   writeFileSync(join(repo, ".gitignore"), ".*/config.local.yaml\n");
   mkdirSync(join(repo, brandDir), { recursive: true });
@@ -1056,6 +1067,66 @@ describe("GH-660 AC-04 unsafe and conflicting targets refuse without overwrite",
       harness.dispose();
     }
   }, 60_000);
+
+  test("a tracked lane overlay refuses admission on version-4 and SHA-256 git indices without overwrite", async () => {
+    const variants: ReadonlyArray<{
+      readonly label: string;
+      readonly options: Pick<HarnessOptions, "indexVersion" | "objectFormat">;
+    }> = [
+      { label: "ac4-tracked-v4", options: { indexVersion: 4 } },
+      { label: "ac4-tracked-sha256", options: { objectFormat: "sha256" } },
+    ];
+    const observed: Array<{
+      readonly label: string;
+      readonly exitCode: number;
+      readonly errorCode: unknown;
+      readonly refusal: string;
+      readonly sourceBytes: string;
+      readonly targetExists: boolean;
+      readonly worktreeExists: boolean;
+      readonly worktreeRegistered: boolean;
+      readonly targetPath: string;
+    }> = [];
+    for (const variant of variants) {
+      const harness = await makeHarness({
+        label: variant.label,
+        trackedLocalOverride: `verify:\n  ${CAP_FIELD}: 1\n`,
+        ...variant.options,
+      });
+      try {
+        const worktreePath = harness.worktreePathOf("GH-669");
+        const target = localPathIn(worktreePath, harness.brandDir);
+        const sourceBytes = readFileSync(localPathIn(harness.repo, harness.brandDir), "utf8");
+        const refused = await dispatchRef(harness, "GH-669");
+        observed.push({
+          label: variant.label,
+          exitCode: refused.exitCode,
+          errorCode: errorCodeOf(refused),
+          refusal: errorSummaryOf(refused),
+          sourceBytes,
+          targetExists: existsSync(target),
+          worktreeExists: existsSync(worktreePath),
+          worktreeRegistered: harness
+            .git(harness.repo, ["worktree", "list", "--porcelain"])
+            .includes(worktreePath),
+          targetPath: target,
+        });
+      } finally {
+        harness.dispose();
+      }
+    }
+    for (const result of observed) {
+      expect(result.exitCode, result.label).toBe(1);
+      expect(result.errorCode, result.label).toBe("dispatch.session.spawn-failed");
+      expect(result.refusal, result.label).toContain("worktree-provision-refused");
+      expect(result.refusal, result.label).toContain("tracked-target");
+      expect(result.refusal, result.label).toContain(result.targetPath);
+      expect(result.sourceBytes, result.label).toBe(`verify:\n  ${CAP_FIELD}: 1\n`);
+      expect(result.targetExists, result.label).toBe(false);
+      expect(result.worktreeExists, result.label).toBe(false);
+      expect(result.worktreeRegistered, result.label).toBe(false);
+    }
+  }, 120_000);
 
   test("an unowned lane target refuses admission without overwrite (runs when a foreign uid can be created)", async () => {
     if (!canCreateForeignOwnedFile()) {
