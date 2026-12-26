@@ -3450,6 +3450,17 @@ export const runContractWrite = async (
         // arm would name a receipt that does not exist. The mutation answers the
         // stored-document refusal instead.
         if (document === undefined) return false;
+        // A non-owner confirm of an owner-only flag is refused even when the
+        // flag is already active, so it must reach the mutation's role check
+        // instead of answering as a no-change replay.
+        if (
+          request.role !== "owner" &&
+          (request.confirm ?? []).some((flag) =>
+            (CONTRACT_OWNER_FLAGS as readonly string[]).includes(flag),
+          )
+        ) {
+          return false;
+        }
         if (!classificationChanges(document, request)) return true;
         const key = deriveCapsuleEventKey([
           request.changeRef,
