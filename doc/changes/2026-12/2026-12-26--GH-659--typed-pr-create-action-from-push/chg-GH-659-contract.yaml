@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-659"
 revision: 2
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Return a typed PR-create action from push and keep held-landing waits out of the PM turn"
 kind: "feature"
 changeType: "feat"
@@ -350,7 +350,7 @@ work:
     - {path: "tests/structure/merge-refusal-rows.test.ts", reason: "Existing file tests/structure/merge-refusal-rows.test.ts references pre-existing identifier MERGE_DELIVERY_METADATA_UNREADABLE_REASONS of packages/core/src/contracts/merge.ts that GH-659 keeps backward-compatible while adding the typed push PR outcome, single bounded observation, zero push waits, recorded-timestamp timing types, specs, doc-conformance pins and changeset; this change does not modify this file."}
     - {path: "tests/types/merge-sha-on-base.type-test.ts", reason: "Existing file tests/types/merge-sha-on-base.type-test.ts references pre-existing identifier MergeLandingEvidence of packages/core/src/contracts/merge.ts that GH-659 keeps backward-compatible while adding the typed push PR outcome, single bounded observation, zero push waits, recorded-timestamp timing types, specs, doc-conformance pins and changeset; this change does not modify this file."}
 flags:
-  active: []
+  active: ["contract", "thin-coverage"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "Removing the PR-tail wait loops can break existing wait-timeline tests or accidentally drop the head-specific held evaluator, elapsed budget, deduplicated wake, engine-owned ready path or merge-time enforcement.", mitigation: "Update GH-568 PR-tail timeline and acceptance tests to zero waits and single observation while keeping the held evaluator, elapsed budget, deterministic wake, engine-owned landing pass and merge-time checks covered by held-landing, engine-owned and merge-classification suites; keep wait defaults and constants unchanged."}
