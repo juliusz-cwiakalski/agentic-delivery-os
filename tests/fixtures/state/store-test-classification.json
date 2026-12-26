@@ -25,6 +25,10 @@
       "reason": "uses raw layout helper shardDirectory"
     },
     {
+      "path": "tests/acceptance/gh-660-lane-worktree-gate-battery-cap.acceptance.test.ts",
+      "class": "contract"
+    },
+    {
       "path": "tests/acceptance/gh-667-systemic-base-failure-classification.acceptance.test.ts",
       "class": "contract"
     },
