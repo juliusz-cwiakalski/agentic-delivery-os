@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-566"
-revision: 3
+revision: 4
 generatedBy: "contract set@0.1.0"
 title: "Declare the lifecycle compaction policy for the delivery seats so that boundary compaction takes effect"
 kind: "feature"
@@ -185,7 +185,7 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Publish missing-policy report and retro source"
-      goal: "Add the additive doctor missing-policy reason, provider fact and bounded annotation with production configuration read; append compaction-telemetry as the ninth retro source with present and classified-absence records, payload schemas, summary counts and production telemetry reader wired through the edge retro composition; register new core contract and production exports in the v1 contract, content and source inventories; extend doctor-provider, owner-hold production composition, retro-telemetry-evidence, doctor-contract and retro-contract suites."
+      goal: "Add the additive doctor missing-policy reason, provider fact and bounded annotation with production configuration read; append compaction-telemetry as the ninth retro source with present and classified-absence records, payload schemas, summary counts and production telemetry reader wired through the edge retro composition; register new core contract and production exports in the v1 contract, content and source inventories; extend doctor-provider, doctor-state production composition, retro-telemetry-evidence, doctor-contract and retro-contract suites."
       criteria: ["AC-04", "AC-05", "AC-06", "AC-08"]
       paths:
         - "packages/core/src/contracts/doctor.ts"
@@ -197,7 +197,7 @@ work:
         - "packages/core/src/domain/retro.ts"
         - "tests/fixtures/doctor/harness.ts"
         - "tests/behaviour/doctor-provider.test.ts"
-        - "tests/behaviour/owner-hold-production-composition.test.ts"
+        - "tests/behaviour/doctor-state.test.ts"
         - "tests/fixtures/retro/harness.ts"
         - "tests/behaviour/retro-telemetry-evidence.test.ts"
         - "tests/structure/doctor-contract.test.ts"
@@ -225,13 +225,13 @@ work:
             - "tests/structure/content-inventory.test.ts"
           verify: [{cite: "cmd-port-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}]
         - id: "PH-02-S03"
-          action: "Extend tests/fixtures/doctor/harness.ts and tests/behaviour/doctor-provider.test.ts with TC-04; extend tests/behaviour/owner-hold-production-composition.test.ts with TC-05 production doctor over committed configuration with and without compaction; extend tests/structure/doctor-contract.test.ts with TC-10 reason count 24 and order; keep all previous pins green with additive updates."
+          action: "Extend tests/fixtures/doctor/harness.ts and tests/behaviour/doctor-provider.test.ts with TC-04; extend tests/behaviour/doctor-state.test.ts with TC-05 production doctor composition over temp checkouts with and without a committed compaction branch; extend tests/structure/doctor-contract.test.ts with TC-10 reason count 24 and order; keep all previous pins green with additive updates."
           paths:
             - "tests/fixtures/doctor/harness.ts"
             - "tests/behaviour/doctor-provider.test.ts"
-            - "tests/behaviour/owner-hold-production-composition.test.ts"
+            - "tests/behaviour/doctor-state.test.ts"
             - "tests/structure/doctor-contract.test.ts"
-          verify: [{cite: "cmd-doctor-provider"}, {cite: "cmd-owner-hold-production"}, {cite: "cmd-doctor-contract"}, {cite: "cmd-typecheck"}]
+          verify: [{cite: "cmd-doctor-provider"}, {cite: "cmd-doctor-state"}, {cite: "cmd-doctor-contract"}, {cite: "cmd-typecheck"}]
         - id: "PH-02-S04"
           action: "Extend tests/fixtures/retro/harness.ts and tests/behaviour/retro-telemetry-evidence.test.ts with TC-06 present source and TC-07 classified absence/trigger-only counts; extend tests/structure/retro-contract.test.ts with TC-11 source order and schema/absence constants; update the delivered source-set expectation additively without dropping earlier pins."
           paths:
@@ -239,7 +239,7 @@ work:
             - "tests/behaviour/retro-telemetry-evidence.test.ts"
             - "tests/structure/retro-contract.test.ts"
           verify: [{cite: "cmd-retro-telemetry"}, {cite: "cmd-retro-contract"}, {cite: "cmd-typecheck"}]
-      verify: [{cite: "cmd-doctor-provider"}, {cite: "cmd-owner-hold-production"}, {cite: "cmd-doctor-contract"}, {cite: "cmd-retro-telemetry"}, {cite: "cmd-retro-contract"}, {cite: "cmd-port-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}]
+      verify: [{cite: "cmd-doctor-provider"}, {cite: "cmd-doctor-state"}, {cite: "cmd-doctor-contract"}, {cite: "cmd-retro-telemetry"}, {cite: "cmd-retro-contract"}, {cite: "cmd-port-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
@@ -290,8 +290,8 @@ work:
           verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-changeset"}]
         - id: "PH-03-S04"
           action: "Run final verification of all proof commands, inventories, changeset, doc-conformance, typecheck, boundaries and the aggregate gate over the completed change and fix any regression without changing declared behavior."
-          verify: [{cite: "cmd-changeset"}, {cite: "cmd-doc-conformance"}, {cite: "cmd-port-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-doctor-contract"}, {cite: "cmd-retro-contract"}, {cite: "cmd-config-resolver"}, {cite: "cmd-harness-telemetry-opencode"}, {cite: "cmd-compaction-acceptance"}, {cite: "cmd-doctor-provider"}, {cite: "cmd-owner-hold-production"}, {cite: "cmd-retro-telemetry"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}, {gate: "ts-aggregate"}]
-      verify: [{cite: "cmd-changeset"}, {cite: "cmd-doc-conformance"}, {cite: "cmd-port-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-doctor-contract"}, {cite: "cmd-retro-contract"}, {cite: "cmd-config-resolver"}, {cite: "cmd-harness-telemetry-opencode"}, {cite: "cmd-compaction-acceptance"}, {cite: "cmd-doctor-provider"}, {cite: "cmd-owner-hold-production"}, {cite: "cmd-retro-telemetry"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}, {gate: "ts-aggregate"}]
+          verify: [{cite: "cmd-changeset"}, {cite: "cmd-doc-conformance"}, {cite: "cmd-port-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-doctor-contract"}, {cite: "cmd-retro-contract"}, {cite: "cmd-config-resolver"}, {cite: "cmd-harness-telemetry-opencode"}, {cite: "cmd-compaction-acceptance"}, {cite: "cmd-doctor-provider"}, {cite: "cmd-doctor-state"}, {cite: "cmd-retro-telemetry"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}, {gate: "ts-aggregate"}]
+      verify: [{cite: "cmd-changeset"}, {cite: "cmd-doc-conformance"}, {cite: "cmd-port-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-doctor-contract"}, {cite: "cmd-retro-contract"}, {cite: "cmd-config-resolver"}, {cite: "cmd-harness-telemetry-opencode"}, {cite: "cmd-compaction-acceptance"}, {cite: "cmd-doctor-provider"}, {cite: "cmd-doctor-state"}, {cite: "cmd-retro-telemetry"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-02"]
       handover:
         required: false
@@ -304,7 +304,7 @@ work:
     - {name: "cmd-content-inventory", spec: {argv: ["bun", "test", "tests/structure/content-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-port-inventory", spec: {argv: ["bun", "test", "tests/structure/port-contract-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-doctor-provider", spec: {argv: ["bun", "test", "tests/behaviour/doctor-provider.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-owner-hold-production", spec: {argv: ["bun", "test", "tests/behaviour/owner-hold-production-composition.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-doctor-state", spec: {argv: ["bun", "test", "tests/behaviour/doctor-state.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-retro-telemetry", spec: {argv: ["bun", "test", "tests/behaviour/retro-telemetry-evidence.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-doctor-contract", spec: {argv: ["bun", "test", "tests/structure/doctor-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-retro-contract", spec: {argv: ["bun", "test", "tests/structure/retro-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
@@ -326,7 +326,7 @@ work:
     - {path: "tests/behaviour/board-waiver-recording.test.ts", reason: "Existing file pins a pre-existing identifier in a declared GH-566 source path kept backward-compatible while adding the declared repository compaction policy, read-only usage observer, doctor missing-policy annotation and retro compaction-telemetry source; this change does not modify this file."}
     - {path: "tests/behaviour/daemon-degradation-read-cost.test.ts", reason: "Existing file pins a pre-existing identifier in a declared GH-566 source path kept backward-compatible while adding the declared repository compaction policy, read-only usage observer, doctor missing-policy annotation and retro compaction-telemetry source; this change does not modify this file."}
     - {path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", reason: "Existing file pins a pre-existing identifier in a declared GH-566 source path kept backward-compatible while adding the declared repository compaction policy, read-only usage observer, doctor missing-policy annotation and retro compaction-telemetry source; this change does not modify this file."}
-    - {path: "tests/behaviour/doctor-state.test.ts", reason: "Existing file pins a pre-existing identifier in a declared GH-566 source path kept backward-compatible while adding the declared repository compaction policy, read-only usage observer, doctor missing-policy annotation and retro compaction-telemetry source; this change does not modify this file."}
+    - {path: "tests/behaviour/owner-hold-production-composition.test.ts", reason: "Existing file pins a pre-existing identifier in a declared GH-566 source path kept backward-compatible while adding the declared repository compaction policy, read-only usage observer, doctor missing-policy annotation and retro compaction-telemetry source; this change does not modify this file."}
     - {path: "tests/behaviour/economics-liveness-sourcing.test.ts", reason: "Existing file pins a pre-existing identifier in a declared GH-566 source path kept backward-compatible while adding the declared repository compaction policy, read-only usage observer, doctor missing-policy annotation and retro compaction-telemetry source; this change does not modify this file."}
     - {path: "tests/behaviour/harness-telemetry-attribution.test.ts", reason: "Existing file pins a pre-existing identifier in a declared GH-566 source path kept backward-compatible while adding the declared repository compaction policy, read-only usage observer, doctor missing-policy annotation and retro compaction-telemetry source; this change does not modify this file."}
     - {path: "tests/behaviour/provider-budget-ref.test.ts", reason: "Existing file pins a pre-existing identifier in a declared GH-566 source path kept backward-compatible while adding the declared repository compaction policy, read-only usage observer, doctor missing-policy annotation and retro compaction-telemetry source; this change does not modify this file."}
