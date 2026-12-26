@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-658"
 revision: 2
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Give every quality-gates battery one durable run identity, slot ownership and terminal outcome"
 kind: "feature"
 changeType: "feat"
@@ -451,7 +451,7 @@ work:
     - {path: "tests/types/mcp-payload.type-test.ts", reason: "Existing file references pre-existing source identifiers that GH-658 keeps backward-compatible while adding durable gate-battery run identity, additive slot ownership and reconciliation, the host-local run ledger, specs, pins and changeset; this change does not modify this file."}
     - {path: "tests/types/verify-gates-suite-map.type-test.ts", reason: "Existing file references pre-existing source identifiers that GH-658 keeps backward-compatible while adding durable gate-battery run identity, additive slot ownership and reconciliation, the host-local run ledger, specs, pins and changeset; this change does not modify this file."}
 flags:
-  active: []
+  active: ["contract", "first-of-a-kind", "thin-coverage"]
   removed: []
   risks: []
 notes:
