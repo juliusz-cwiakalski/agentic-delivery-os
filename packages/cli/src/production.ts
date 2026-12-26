@@ -7811,11 +7811,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /**
-     * GH-667: deterministic vocabulary between declared local suite identifiers,
-     * local aggregate steps and CI check-run job names. Local steps match a
-     * suite by bounded token; CI job names only match through an exact suite,
-     * a suite-map job, a workflow run command or a strict display-name token
-     * rule, so arbitrary/canary names compare verbatim.
+     * GH-667: deterministic vocabulary between declared local suite identifiers
+     * and CI check-run job names. A name matches only through an exact local
+     * suite id, an exact declared suite-map job, or the strict display-name
+     * token rule below; workflow run commands are never inspected, so
+     * non-battery jobs that merely run a test-named script never map to a suite
+     * and arbitrary/canary names stay verbatim.
      */
     const SYSTEMIC_JOB_NAME_NOISE_TOKENS: ReadonlySet<string> = new Set([
       "ts",
@@ -7840,32 +7841,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
       return [...variants];
     };
-    const systemicPatternChar = (value: string): string =>
-      value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-    const systemicTextHasBoundedToken = (textLower: string, token: string): boolean =>
-      new RegExp(`(?:^|[^a-z0-9])${systemicPatternChar(token)}(?:$|[^a-z0-9])`, "u").test(
-        textLower,
-      );
     const systemicAlnumTokens = (value: string): readonly string[] =>
       value
         .toLowerCase()
         .split(/[^a-z0-9]+/u)
         .filter((token) => token.length > 0);
-    const localSuitesForSystemicStep = (text: string, localSuites: readonly string[]): string[] => {
-      const lower = text.toLowerCase();
-      if (lower.trim().length === 0) return [];
-      const matched: string[] = [];
-      for (const suite of localSuites) {
-        if (
-          systemicSuiteIdVariants(suite).some((variant) =>
-            systemicTextHasBoundedToken(lower, variant),
-          )
-        ) {
-          matched.push(suite);
-        }
-      }
-      return [...new Set(matched)].sort();
-    };
     const localSuitesForSystemicJobName = (
       name: string,
       localSuites: readonly string[],
@@ -7905,18 +7885,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return [...matchedSuites];
     };
 
-    type SystemicRemoteWorkflowJob = {
-      readonly id: string;
-      readonly display?: string;
-      readonly runCommands: readonly string[];
-    };
     type SystemicFailureVocabulary = {
       readonly localSuites: readonly string[];
       readonly suiteMapJobs: readonly {
         readonly job: string;
         readonly suites: readonly string[];
       }[];
-      readonly workflowJobs: readonly SystemicRemoteWorkflowJob[];
     };
     let systemicFailureVocabularyCache: SystemicFailureVocabulary | undefined;
     const systemicFailureVocabulary = (): SystemicFailureVocabulary => {
@@ -7928,45 +7902,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         declared === undefined
           ? []
           : declared.jobs.map((entry) => ({ job: entry.job, suites: [...entry.suites] }));
-      const workflowJobs: SystemicRemoteWorkflowJob[] = [];
-      const workflowFile = join(cwd, ".github/workflows/ci.yml");
-      if (existsSync(workflowFile)) {
-        try {
-          const parsed = parseConfigYaml(
-            readFileSync(workflowFile, "utf8"),
-            "repository-committed",
-            "ci.yml",
-          );
-          const jobs = parsed.ok ? parsed.facts.values.jobs : undefined;
-          if (typeof jobs === "object" && jobs !== null && !Array.isArray(jobs)) {
-            for (const [id, job] of Object.entries(jobs as Record<string, unknown>)) {
-              if (typeof job !== "object" || job === null || Array.isArray(job)) continue;
-              const display = (job as { readonly name?: unknown }).name;
-              const runCommands: string[] = [];
-              const steps = (job as { readonly steps?: unknown }).steps;
-              if (Array.isArray(steps)) {
-                for (const step of steps) {
-                  if (typeof step !== "object" || step === null || Array.isArray(step)) continue;
-                  const run = (step as { readonly run?: unknown }).run;
-                  if (typeof run !== "string") continue;
-                  for (const line of run.split("\n")) {
-                    const trimmed = line.trim();
-                    if (trimmed.length > 0) runCommands.push(trimmed);
-                  }
-                }
-              }
-              workflowJobs.push({
-                id,
-                ...(typeof display === "string" && display.length > 0 ? { display } : {}),
-                runCommands,
-              });
-            }
-          }
-        } catch {
-          // An unreadable workflow contributes no vocabulary.
-        }
-      }
-      systemicFailureVocabularyCache = { localSuites, suiteMapJobs, workflowJobs };
+      systemicFailureVocabularyCache = { localSuites, suiteMapJobs };
       return systemicFailureVocabularyCache;
     };
     const systemicSuitesCoveredByCheckName = (
@@ -7981,19 +7917,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       if (mappedJob !== undefined) {
         const suites = normalizeSystemicFailureChecks(mappedJob.suites);
         if (suites !== undefined && suites.length > 0) return suites;
-      }
-      const workflowJob = vocabulary.workflowJobs.find(
-        (entry) => entry.id === trimmed || entry.display === trimmed,
-      );
-      if (workflowJob !== undefined) {
-        const fromRuns = new Set<string>();
-        for (const command of workflowJob.runCommands) {
-          for (const suite of localSuitesForSystemicStep(command, vocabulary.localSuites)) {
-            fromRuns.add(suite);
-          }
-        }
-        if (fromRuns.size > 0) return [...fromRuns].sort();
-        return localSuitesForSystemicJobName(trimmed, vocabulary.localSuites);
       }
       return localSuitesForSystemicJobName(trimmed, vocabulary.localSuites);
     };
