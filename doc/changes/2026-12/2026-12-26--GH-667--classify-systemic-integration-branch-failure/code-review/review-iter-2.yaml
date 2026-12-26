@@ -1,0 +1,82 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-667
+branch: feat/GH-667/classify-systemic-integration-branch-failure
+candidate: "961fd8e624a66a71a3faa6218d13fe1db8c900e2"
+tree: aff9f4ccadbdc05e7da5a338c7f20a35f1fd8daa
+merge_base: "699f0e1e5ca911d60bc6217044ec6b8861d402ed"
+contract_revision: 14
+status: FAIL
+summary: "The remediation fixes RFIND-09: with the repository's real suite map and committed workflow the production composer now records a classification from the failing finished step mapped to its suite and refuses a following lane before any slot or spawn, and all 21 runnable proofs pass on the remediated candidate. The vocabulary rule it introduced canonicalizes CI job names by token matching over each job's run commands, so five jobs of this repository that merely run test-named scripts are treated as the tests suite; reproduced through the real composer, a fix lane whose head is green on TS tests is refused as a systemic tests failure behind an unrelated red job, and an entry is written while the base's TS tests is green. The round fails on RFIND-21 and returns the change to delivery; RFIND-09 is verified and closes with this verdict."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 2
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+plan_gaps: []
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-21
+    severity: high
+    confidence: high
+    category: correctness
+    materiality: material
+    location: "packages/cli/src/production.ts:7990"
+    message: "Canonicalizing a CI job name by bounded-token matching over its workflow run commands equates any job that merely runs a suite-named path with that suite; in the committed .github/workflows/ci.yml five jobs that are not the test battery (TS wall-clock latency budgets, Doc distribution drift guard, Inception doc-set consistency guard, TS exports publint attw, TS publish guard) canonicalize to the tests suite. Reproduced through the real composer with the real suite map and workflow: a fix lane whose head is green on TS tests and the aggregate but red on TS wall-clock latency budgets or Doc distribution drift guard is refused pre-slot as a systemic tests failure with zero spawns (AC-03), and an entry for tests is written while the base's TS tests is green (AC-01); a control red on TS build runs the normal battery, so the run-command rule is the cause."
+    suggestion: "Stop deriving job coverage from arbitrary run-command tokens: keep the declared suite-map jobs and the strict display-name rule, or match only the suite's own script invocation. Add recording-path and refusal-path negative fixtures for a job whose commands merely mention a suite token."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-22
+    severity: medium
+    confidence: high
+    category: maintainability
+    materiality: useful
+    location: "packages/cli/src/commands/verify-gates.ts:155"
+    message: "The suite-token vocabulary helpers are duplicated logic-identical in verify-gates.ts:155-186 and production.ts:7832-7868, so the local and CI sides of the bridge agree only while the two copies are edited together, the same silent-drift class as RFIND-09, and no test pins the parity."
+    suggestion: "Export one pure helper from packages/core/src/domain and use it from both modules."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-23
+    severity: medium
+    confidence: high
+    category: design
+    materiality: useful
+    location: "doc/spec/features/feature-verify-gates.md:452"
+    message: "The identity's reach is narrower than the spec implies: the intersection rule leaves a base red on two suites unclassified, and three of the eight declared suites have no dedicated CI job so their base failures never match a single-suite identity. The vocabulary rule is in the specs and the code, but DEC-05 of contract revision 14 does not name it."
+    suggestion: "State the reach limits beside the intersection rule, record the rule and its limits in DEC-05 through a contract revision, and file a follow-up for step-level identity (GH-656) if multi-cause bases should classify."
+    suppressed: false
+    published_url: null
+    published_at: null
+rfind_09_verification:
+  status: "the coder's resolution claim is verified; RFIND-09 closes with this round's verdict"
+  fixed: "Identity derives from the failing finished step mapped to the declared local suites (verify-gates.ts:1666-1674), CI job names canonicalize through the suite map and the workflow vocabulary (production.ts:7972-8020), and three RFIND-09 fixtures cover multi-suite recording, a confirmed refusal and fix-lane, changed-base and stale negatives."
+  arms: "P1 single-command aggregate, local [tests], base check-run tests, recorded [tests]; P2 and P2b round-1 case A (local [tests, lint], base fails only tests) recorded [tests], where round 1 recorded nothing; P3 repository shape (8 suites, the suite-naming steps of the real scripts.check in real order, the committed ci.yml) failing at pnpm test against a base red on TS tests and TS aggregate check recorded [tests] with mode 0600 and stopped at the failing step; P4 pnpm check:boundaries against TS boundary enforcement recorded [boundaries]; E2E a real record then a second run refused pre-slot with verify.gates.failed, checks [tests], zero spawns, the gate.outcome count unchanged and the slot directory listing unchanged; N1 fix lane green on the cause, N2 a different cause at head and N3 pending evidence each ran the normal battery."
+  proofs: "PROOF-05 and PROOF-14 PASS 56/56 on the remediated candidate."
+evidence:
+  remediation_delta: "7 non-capsule files changed since the round-1 verdict (packages/cli/src/commands/verify-gates.ts, packages/cli/src/production.ts, tests/behaviour/verify-gates-persistence.test.ts, tests/checks/doc-conformance.test.ts, tests/fixtures/verify-gates/production-composition.ts, doc/spec/features/feature-verify-gates.md, doc/spec/features/feature-quality-gates-and-pr.md); all are declared plan paths and no other path changed. Commits 33a0b51ce, 4afcdd8da, c36c5c3bf, 68c2f722f, 476d7f4da (coder), a649f5078 (doc-syncer); plan validate verdict valid; 14 step.done events for the 14 declared steps with PH-03-S01, PH-03-S02 and PH-04-S01 re-done; pm-notes entries name the reopened phases, the commits and the test results."
+  candidate_leg: "Recorded on 961fd8e62 tree aff9f4cca through jaiship obligation run --leg candidate: PROOF-01 through PROOF-19 PASS, PROOF-21 PASS 235, PROOF-22 PASS 105 on the first attempt (FLAKY in round 1); PROOF-20 refused change.ref.unresolved because gate ts-aggregate is not a policy vector (RFIND-16, accepted). The base leg recorded in round 1 stands unchanged."
+  vectors_at_candidate: "pnpm lint exit 0 (232 warnings, 291 infos); pnpm format:check exit 0 (4057 files); pnpm typecheck exit 0; pnpm check:boundaries exit 0."
+  reproduction: "doc/changes/2026-12/2026-12-26--GH-667--classify-systemic-integration-branch-failure/.local/repro-gh667-round2.test.ts (git-ignored scratch), bun test 15 pass in 3.25 s, log /tmp/opencode/gh-667-review/round2/repro-round2.log. The X1, X1b and X2 arms assert the suspected misbehaviour, so their pass means the defect reproduced."
+  defect_arms: "X1 seeded record [tests] at the base, head green on TS tests and TS aggregate check and red on TS wall-clock latency budgets, refused pre-slot as a systemic tests failure with zero spawns; X1b the same with Doc distribution drift guard; X1c control the same with TS build red, normal battery with 8 spawns and no refusal; X2 base green on TS tests and red on TS publish guard and the aggregate, the candidate's own pnpm test failure wrote an entry [tests]."
+  limits_observed: "O1 base red on TS tests, TS lint and the aggregate with the local battery failing at pnpm test recorded nothing (the intersection is empty); O2 the battery failing at bun run scripts/checks/prompt-conformance.ts against a base red on the aggregate only recorded nothing (the aggregate covers all eight suites). Both fall back to the normal battery."
+  resolve_record: "jaiship review finding resolve GH-667 RFIND-09 --by reviewer was refused (change.schema.invalid: only a raised finding resolves; RFIND-09 is resolved), so the verification evidence is recorded here and the verdict closes the finding."
+  finding_commit: "2dcbf9ad684fd53482641ad65f7f556a9e923774 (RFIND-21, RFIND-22, RFIND-23)"
+  verdict_commit: "this report rides the commit that records the round-2 verdict"
+  logs: "/tmp/opencode/gh-667-review/round2 (repro-round2.log, obligation-candidate.log, gate-vectors.log, gate-lint.log, gate-format-check.log, gate-typecheck.log, gate-check-boundaries.log, plan-validate.log, finding-add-batch.log, finding-resolve-09.log)"
+reviewed_at: "2026-12-26T08:13:35Z"
+next_step: RETURN_TO_DELIVERY
