@@ -19767,15 +19767,17 @@ describe("GH-664 TC-08 the four specs carry the delivered outcome, related_chang
     ).toContain(
       "doc/spec/features/feature-config-layer.md: related_changes does not include GH-664",
     );
+    const removedPhrase =
+      outcome === "keep" ? "JAISHIP_BUILD_INVOCATION_TOKEN" : "no recorder token";
     expect(
       gh664DocViolations(
         injected("doc/spec/features/feature-verify-gates.md", (text) =>
-          text.split("JAISHIP_BUILD_INVOCATION_TOKEN").join("REMOVED"),
+          text.split(removedPhrase).join("REMOVED"),
         ),
         outcome,
       ).join("\n"),
     ).toContain(
-      "doc/spec/features/feature-verify-gates.md: missing required keep phrase: JAISHIP_BUILD_INVOCATION_TOKEN",
+      `doc/spec/features/feature-verify-gates.md: missing required ${outcome} phrase: ${removedPhrase}`,
     );
     if (outcome === "keep") {
       expect(gh664DocViolations(pageText, "revert").length).toBeGreaterThan(0);
