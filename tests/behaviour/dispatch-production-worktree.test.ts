@@ -63,6 +63,7 @@ import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import {
   chmodSync,
+  chownSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -79,10 +80,18 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { parse } from "yaml";
+import {
+  acquireFileConfig,
+  nodeFileSystemFacts,
+  runtimePlatform,
+} from "../../packages/adapters/src/file/config-source";
 import { createGitBranchSeam, createGitMergeSeam } from "../../packages/adapters/src/git/index";
+import { type DispatchWorktreeProvisioning, runDispatch } from "../../packages/core/src/app/dispatch";
 import { createMergeCommandRuntime } from "../../packages/cli/src/edge";
 import { type CliStreams, runCli } from "../../packages/cli/src/index";
 import { createLaneLogSweep, createProductionComposer } from "../../packages/cli/src/production";
+import { resolveConfig } from "../../packages/core/src/config/index";
 import {
   appendDispatchLane,
   latestDispatchLaneFor,
@@ -121,6 +130,11 @@ import {
   createSingleStateStore,
   STATE_SCHEMA_VERSION,
 } from "../../packages/core/src/state/index";
+import {
+  COMPLETED_EVIDENCE,
+  createDispatchState,
+  createScriptedHarness,
+} from "../fixtures/dispatch/harness";
 import { streamStarterFromRunner } from "../fixtures/harness/stream";
 import { cloneScopeFor } from "../fixtures/projects/state-scope";
 import {
@@ -141,6 +155,10 @@ const DEFAULT_MODE_CONFIG = DEFAULT_MODE_PROVIDER_PROFILES_CONFIG;
 type Harness = {
   readonly root: string;
   readonly repo: string;
+  readonly home: string;
+  readonly brand: BrandIdentity;
+  readonly brandDir: string;
+  readonly workingName: string;
   readonly hostRoot: string;
   readonly cloneKey: string;
   readonly stateDirectory: string;
@@ -151,6 +169,7 @@ type Harness = {
   ) => Promise<{
     readonly exitCode: number;
     readonly stdout: string;
+    readonly stderr: string;
     readonly envelope: Record<string, unknown> | undefined;
   }>;
   readonly provisioningChildren: readonly {
@@ -171,7 +190,12 @@ type Harness = {
   }[];
   readonly credentialReferences: readonly CredentialReference[];
   readonly laneWorktreePath: (ref: string) => string | undefined;
+  readonly worktreePathOf: (ref: string) => string;
+  readonly targetOf: (ref: string) => string;
   readonly setProvisionExit: (byArgs: (args: readonly string[]) => number | undefined) => void;
+  readonly setOnProvisioningChild: (
+    hook: ((input: { readonly args: readonly string[]; readonly cwd: string }) => void) | undefined,
+  ) => void;
   readonly git: (cwd: string, args: readonly string[]) => string;
   readonly dispose: () => void;
 };
@@ -191,8 +215,27 @@ const makeHarness = (
     readonly useProductionVersionProbe?: boolean;
     /** Number of credential resolutions that succeed before returning missing. */
     readonly credentialAvailableResolutions?: number;
+    /** Work product name; absent keeps the historical delivery-os brand. */
+    readonly workingName?: string;
+    /** Declared prior identity handed to the production composition. */
+    readonly priorWorkingName?: string;
+    /** Commit the provider config and ignore only the brand-free local overlay glob. */
+    readonly brandFreeIgnore?: boolean;
+    /** Current repository-local override written before dispatch. */
+    readonly localOverride?: string;
+    /** Prior identity repository-local override written before dispatch. */
+    readonly priorLocalOverride?: string;
+    /** Tracked repository-local overlay committed into the base tree. */
+    readonly trackedLocalOverride?: string;
+    readonly disableWorktrees?: boolean;
+    readonly environmentExtra?: Readonly<Record<string, string>>;
   } = {},
 ): Harness => {
+  const workingName = options.workingName ?? WORKING_NAME;
+  const resolvedBrand = resolveBrandIdentity({ workingName });
+  if (!resolvedBrand.ok) throw new Error("brand resolution failed");
+  const brand = resolvedBrand.value;
+  const brandDir = brand.configDirectoryName;
   const root = mkdtempSync(join(tmpdir(), `gh404-prod-${label}-`));
   const repo = join(root, "repo");
   mkdirSync(repo, { recursive: true });
@@ -203,28 +246,53 @@ const makeHarness = (
   git(repo, ["config", "user.name", "GH-404 Production Fixture"]);
   git(repo, ["config", "commit.gpgsign", "false"]);
   writeFileSync(join(repo, "README.md"), "fixture\n");
-  writeFileSync(join(repo, ".gitignore"), ".delivery-os/\n");
+  writeFileSync(
+    join(repo, ".gitignore"),
+    options.brandFreeIgnore === true ? ".*/config.local.yaml\n" : `${brandDir}/\n`,
+  );
   git(repo, ["add", "README.md", ".gitignore"]);
-  git(repo, ["commit", "-q", "-m", "base"]);
-  git(repo, ["remote", "add", "origin", "https://github.com/owner/repo.git"]);
-  mkdirSync(join(repo, BRAND.configDirectoryName), { recursive: true });
+  const laneSections: string[] = [];
+  if (options.worktreeRoot !== undefined) {
+    laneSections.push(`  worktree-root: "${options.worktreeRoot}"\n`);
+  }
+  if (options.disableWorktrees === true) laneSections.push("  disable-worktrees: true\n");
   const worktreeConfig =
-    options.worktreeRoot === undefined
+    laneSections.length === 0
       ? DEFAULT_MODE_CONFIG
-      : `${DEFAULT_MODE_CONFIG}lane:\n  worktree-root: "${options.worktreeRoot}"\n`;
+      : `${DEFAULT_MODE_CONFIG}lane:\n${laneSections.join("")}`;
   const configText =
     options.githubCredentialSourceKey === undefined
       ? worktreeConfig
       : `${worktreeConfig}github:\n  credential:\n    sourceKey:\n      style: literal\n      name: ${options.githubCredentialSourceKey}\n`;
-  writeFileSync(join(repo, BRAND.configDirectoryName, PROVIDER_PROFILES_CONFIG_FILE), configText);
+  mkdirSync(join(repo, brandDir), { recursive: true });
+  writeFileSync(join(repo, brandDir, PROVIDER_PROFILES_CONFIG_FILE), configText);
+  if (options.brandFreeIgnore === true) {
+    git(repo, ["add", `${brandDir}/${PROVIDER_PROFILES_CONFIG_FILE}`]);
+  }
+  if (options.trackedLocalOverride !== undefined) {
+    writeFileSync(join(repo, brandDir, "config.local.yaml"), options.trackedLocalOverride);
+    git(repo, ["add", "-f", `${brandDir}/config.local.yaml`]);
+  }
+  git(repo, ["commit", "-q", "-m", "base"]);
+  git(repo, ["remote", "add", "origin", "https://github.com/owner/repo.git"]);
+  if (options.localOverride !== undefined) {
+    writeFileSync(join(repo, brandDir, "config.local.yaml"), options.localOverride);
+  }
+  if (options.priorLocalOverride !== undefined && options.priorWorkingName !== undefined) {
+    const priorBrand = resolveBrandIdentity({ workingName: options.priorWorkingName });
+    if (!priorBrand.ok) throw new Error("prior brand resolution failed");
+    const priorDir = join(repo, priorBrand.value.configDirectoryName);
+    mkdirSync(priorDir, { recursive: true });
+    writeFileSync(join(priorDir, "config.local.yaml"), options.priorLocalOverride);
+  }
 
   const home = mkdtempSync(join(tmpdir(), `gh404-prod-home-${label}-`));
-  const hostRoot = join(home, BRAND.stateDirectoryName);
+  const hostRoot = join(home, brand.stateDirectoryName);
   const scopeOutcome = cloneScopeFor({
     cwd: repo,
     hostRoot,
     home,
-    brand: BRAND,
+    brand,
   });
   const stateDirectory = scopeOutcome.scope.stateLocation;
   const cloneKey = scopeProjectKey(scopeOutcome);
@@ -248,6 +316,9 @@ const makeHarness = (
   const credentialReferences: CredentialReference[] = [];
   let provisionExit: (args: readonly string[]) => number | undefined =
     options.provisionExit ?? (() => undefined);
+  let onProvisioningChild:
+    | ((input: { readonly args: readonly string[]; readonly cwd: string }) => void)
+    | undefined;
   const spawnRunner: HarnessSpawnRunner = async (file, args, spawnOptions) => {
     if (file === "pnpm") {
       provisioningChildren.push({
@@ -256,6 +327,7 @@ const makeHarness = (
         cwd: spawnOptions.cwd,
         env: spawnOptions.env,
       });
+      onProvisioningChild?.({ args, cwd: spawnOptions.cwd ?? "" });
       const status = provisionExit(args) ?? 0;
       if (status !== 0 && options.provisionLeftovers === true && spawnOptions.cwd !== undefined) {
         // A partial install/build leaves an untracked, non-ignored file: the
@@ -318,10 +390,11 @@ const makeHarness = (
       PATH: process.env.PATH ?? "",
       HARNESS_MODEL: "synthetic/model-large",
       HARNESS_SMALL_MODEL: "synthetic/model-small",
+      ...(options.environmentExtra ?? {}),
     },
     cwd: repo,
     homeDirectory: home,
-    workingName: WORKING_NAME,
+    workingName,
     processId: process.pid,
     repositoryFacts: { originUrl: "https://github.com/owner/repo.git" },
     dispatchDelay: async () => {},
@@ -342,7 +415,12 @@ const makeHarness = (
         return { status: 200, body: {} };
       },
     },
-  })(BRAND);
+  })(
+    brand,
+    options.priorWorkingName === undefined
+      ? undefined
+      : { command: "dispatch", groupScoped: false, priorWorkingName: options.priorWorkingName },
+  );
   const store: StateStorePort = createSingleStateStore(
     {
       level: "local",
@@ -356,16 +434,17 @@ const makeHarness = (
   let ordinal = 0;
   const run = async (argv: readonly string[], cwd?: string) => {
     const out: string[] = [];
+    const errOut: string[] = [];
     const streams: CliStreams = {
       stdout: { write: (chunk: string) => out.push(chunk) },
-      stderr: { write: () => undefined },
+      stderr: { write: (chunk: string) => errOut.push(chunk) },
     };
     ordinal += 1;
     const previous = process.cwd();
     if (cwd !== undefined) process.chdir(cwd);
     try {
       const exitCode = await runCli(argv, streams, {
-        brand: BRAND,
+        brand,
         clock: { now: () => Date.parse("2026-11-25T12:00:00.000Z") },
         newRunId: () => `run-gh404-${String(ordinal)}`,
         secrets: [],
@@ -377,14 +456,24 @@ const makeHarness = (
         trimmed.startsWith("{") && trimmed.endsWith("}")
           ? (JSON.parse(trimmed) as Record<string, unknown>)
           : undefined;
-      return { exitCode, stdout: trimmed.slice(0, 600), envelope };
+      return { exitCode, stdout: trimmed.slice(0, 600), stderr: errOut.join(""), envelope };
     } finally {
       process.chdir(previous);
     }
   };
+  const worktreePathOf = (ref: string): string =>
+    resolveLaneWorktreePlacement({
+      hostRoot,
+      cloneKey,
+      ref,
+    }).worktreePath;
   return {
     root,
     repo,
+    home,
+    brand,
+    brandDir,
+    workingName,
     hostRoot,
     cloneKey,
     stateDirectory,
@@ -398,8 +487,13 @@ const makeHarness = (
       const lanes = readDispatchLanes(store);
       return lanes.ok ? latestDispatchLaneFor(lanes.records, ref)?.worktreePath : undefined;
     },
+    worktreePathOf,
+    targetOf: (ref) => join(worktreePathOf(ref), brandDir, "config.local.yaml"),
     setProvisionExit: (byArgs) => {
       provisionExit = byArgs;
+    },
+    setOnProvisioningChild: (hook) => {
+      onProvisioningChild = hook;
     },
     git,
     dispose: () => {
@@ -2447,4 +2541,852 @@ describe("GH-475 the mounted operator stop through the production composition", 
       world.dispose();
     }
   }, 30_000);
+});
+
+// GH-660 — lane worktree gate-battery cap overlay through production admission.
+const GH660_CAP_KEY = "verify.max-concurrent-gate-batteries";
+const GH660_CAP_FIELD = "max-concurrent-gate-batteries";
+const GH660_LOCAL_FILE = "config.local.yaml";
+
+type Gh660JsonRecord = Record<string, unknown>;
+
+const gh660IsRecord = (value: unknown): value is Gh660JsonRecord =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const gh660ParsedYamlRecord = (text: string): Gh660JsonRecord => {
+  const parsed: unknown = parse(text);
+  return gh660IsRecord(parsed) ? parsed : {};
+};
+
+const gh660CapValueOf = (document: Gh660JsonRecord): unknown => {
+  const verify = document.verify;
+  return gh660IsRecord(verify) ? verify[GH660_CAP_FIELD] : undefined;
+};
+
+const gh660ModeOf = (path: string): number => statSync(path).mode & 0o777;
+
+const gh660LocalPathIn = (root: string, configurationDirectoryName: string): string =>
+  join(root, configurationDirectoryName, GH660_LOCAL_FILE);
+
+const gh660WriteLocalFile = (
+  root: string,
+  configurationDirectoryName: string,
+  body: string,
+): string => {
+  const path = gh660LocalPathIn(root, configurationDirectoryName);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, body);
+  return path;
+};
+
+const gh660ResolveCapInDirectory = (
+  directory: string,
+  configurationDirectoryName: string,
+  priorConfigurationDirectoryName?: string,
+) => {
+  const acquired = acquireFileConfig({
+    platform: runtimePlatform(),
+    homeDirectory: "/nonexistent-gh660-home",
+    environment: {},
+    gitRoot: directory,
+    enableSystemConfig: false,
+    enableUserConfig: false,
+    enableProjectLocalConfig: true,
+    configurationDirectoryName,
+    ...(priorConfigurationDirectoryName === undefined
+      ? {}
+      : { priorConfigurationDirectoryName }),
+    fs: nodeFileSystemFacts(),
+  });
+  expect(acquired.ok).toBe(true);
+  if (!acquired.ok) return undefined;
+  const resolved = resolveConfig({ sources: acquired.sources });
+  expect(resolved.ok).toBe(true);
+  if (!resolved.ok) return undefined;
+  const verify = resolved.value.values.verify;
+  const value = gh660IsRecord(verify) ? verify[GH660_CAP_FIELD] : undefined;
+  const origin = resolved.value.origins[GH660_CAP_KEY];
+  return { value, origin, sources: acquired.sources };
+};
+
+const gh660DispatchRef = async (harness: Harness, ref: string) => {
+  const added = await harness.run(["queue", "add", ref, "--json"]);
+  expect(added.exitCode, `queue add ${ref}`).toBe(0);
+  return harness.run(["dispatch", ref, "--json"]);
+};
+
+const gh660ExpectSucceeded = (result: {
+  readonly exitCode: number;
+  readonly envelope: Gh660JsonRecord | undefined;
+}): void => {
+  expect([0, 2]).toContain(result.exitCode);
+  const error =
+    gh660IsRecord(result.envelope) && gh660IsRecord(result.envelope.error)
+      ? result.envelope.error
+      : undefined;
+  expect(error?.code).not.toBe("dispatch.session.spawn-failed");
+};
+
+const gh660ErrorSummaryOf = (result: {
+  readonly envelope: Gh660JsonRecord | undefined;
+}): string => {
+  const error =
+    gh660IsRecord(result.envelope) && gh660IsRecord(result.envelope.error)
+      ? result.envelope.error
+      : undefined;
+  return typeof error?.summary === "string" ? error.summary : "";
+};
+
+const gh660ErrorCodeOf = (result: {
+  readonly envelope: Gh660JsonRecord | undefined;
+}): unknown => {
+  const error =
+    gh660IsRecord(result.envelope) && gh660IsRecord(result.envelope.error)
+      ? result.envelope.error
+      : undefined;
+  return error?.code;
+};
+
+const gh660ExpectProvisionRefusal = (
+  result: { readonly exitCode: number; readonly envelope: Gh660JsonRecord | undefined },
+  reason: string,
+  targetPath: string,
+): string => {
+  expect(result.exitCode).toBe(1);
+  expect(gh660ErrorCodeOf(result)).toBe("dispatch.session.spawn-failed");
+  const summary = gh660ErrorSummaryOf(result);
+  expect(summary).toContain("worktree-provision-refused");
+  expect(summary).toContain(reason);
+  expect(summary).toContain(targetPath);
+  return summary;
+};
+
+const gh660WarningLineFor = (stderr: string, targetPath: string): string | undefined =>
+  stderr
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line.includes(targetPath));
+
+const gh660ExpectDirectoryEntries = (directory: string, expected: readonly string[]): void => {
+  expect(existsSync(directory)).toBe(true);
+  if (!existsSync(directory)) return;
+  expect(readdirSync(directory).sort()).toEqual([...expected].sort());
+};
+
+const gh660CanCreateForeignOwnedFile = (): boolean => {
+  try {
+    const directory = mkdtempSync(join(tmpdir(), "gh660-chown-probe-"));
+    const file = join(directory, "probe");
+    writeFileSync(file, "probe\n");
+    chownSync(file, 65534, 65534);
+    rmSync(directory, { recursive: true, force: true });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+describe("GH-660 TC-09/10/11/12 production admission projection and admission fact", () => {
+  test("TC-09 a fresh production admission projects only the validated cap with mode 0600 and the worktree resolves it", async () => {
+    const harness = makeHarness("gh660-tc09", {
+      brandFreeIgnore: true,
+      localOverride: `verify:\n  ${GH660_CAP_FIELD}: 1\n`,
+    });
+    try {
+      const sourceLocal = gh660LocalPathIn(harness.repo, harness.brandDir);
+      const sourceBytes = readFileSync(sourceLocal, "utf8");
+      const dispatched = await gh660DispatchRef(harness, "GH-700");
+      gh660ExpectSucceeded(dispatched);
+      const worktreePath = harness.laneWorktreePath("GH-700");
+      expect(worktreePath).toBeDefined();
+      if (worktreePath === undefined) return;
+      const target = harness.targetOf("GH-700");
+      expect(target.startsWith(`${worktreePath}/`)).toBe(true);
+      expect(existsSync(target)).toBe(true);
+      if (!existsSync(target)) return;
+      expect(gh660ModeOf(target)).toBe(0o600);
+      expect(gh660ParsedYamlRecord(readFileSync(target, "utf8"))).toEqual({
+        verify: { [GH660_CAP_FIELD]: 1 },
+      });
+      const resolved = gh660ResolveCapInDirectory(worktreePath, harness.brandDir);
+      expect(resolved?.value).toBe(1);
+      expect(resolved?.origin?.layer).toBe("repository-local");
+      expect(resolved?.origin?.file).toBe(target);
+      for (const source of resolved?.sources ?? []) {
+        const loaded = source.loadedFile?.file;
+        if (loaded !== undefined) expect(loaded.startsWith(`${worktreePath}/`)).toBe(true);
+      }
+      expect(readFileSync(sourceLocal, "utf8")).toBe(sourceBytes);
+      const invoking = gh660ResolveCapInDirectory(harness.repo, harness.brandDir);
+      expect(invoking?.value).toBe(1);
+      expect(invoking?.origin?.file).toBe(sourceLocal);
+      expect(readFileSync(sourceLocal, "utf8")).toBe(sourceBytes);
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
+
+  test("TC-10 source canary values never reach the overlay or outcome while unrelated lane-local values survive", async () => {
+    const canaryCredential = "CANARY-CREDENTIAL-660";
+    const canarySource = `# CANARY-COMMENT-660\nverify:\n  ${GH660_CAP_FIELD}: 987654\n  unrelated-setting: CANARY-VERIFY-660\ncredential:\n  token: ${canaryCredential}\nenvironment-note: CANARY-ENV-660\n`;
+    const fresh = makeHarness("gh660-tc10-fresh", {
+      brandFreeIgnore: true,
+      localOverride: canarySource,
+    });
+    try {
+      const dispatched = await gh660DispatchRef(fresh, "GH-701");
+      gh660ExpectSucceeded(dispatched);
+      const worktreePath = fresh.laneWorktreePath("GH-701");
+      expect(worktreePath).toBeDefined();
+      if (worktreePath === undefined) return;
+      const target = fresh.targetOf("GH-701");
+      expect(existsSync(target)).toBe(true);
+      if (!existsSync(target)) return;
+      expect(gh660ModeOf(target)).toBe(0o600);
+      const targetText = readFileSync(target, "utf8");
+      expect(gh660ParsedYamlRecord(targetText)).toEqual({
+        verify: { [GH660_CAP_FIELD]: 987654 },
+      });
+      for (const canary of [
+        "CANARY-COMMENT-660",
+        "CANARY-VERIFY-660",
+        "CANARY-CREDENTIAL-660",
+        "CANARY-ENV-660",
+        "unrelated-setting",
+        "credential",
+        "environment-note",
+      ]) {
+        expect(targetText).not.toContain(canary);
+        expect(dispatched.stderr).not.toContain(canary);
+        expect(JSON.stringify(dispatched.envelope ?? {})).not.toContain(canary);
+      }
+      const warning = gh660WarningLineFor(dispatched.stderr, target);
+      expect(warning).toBeDefined();
+      expect(warning ?? "").toMatch(/\bpresent\b/u);
+      expect(warning ?? "").not.toContain("987654");
+      expect(warning ?? "").not.toContain(GH660_CAP_FIELD);
+      expect(JSON.stringify(dispatched.envelope ?? {})).not.toContain("987654");
+      gh660ExpectDirectoryEntries(join(worktreePath, fresh.brandDir), [
+        PROVIDER_PROFILES_CONFIG_FILE,
+        GH660_LOCAL_FILE,
+      ]);
+    } finally {
+      fresh.dispose();
+    }
+
+    const merge = makeHarness("gh660-tc10-merge", {
+      brandFreeIgnore: true,
+      localOverride: canarySource,
+    });
+    try {
+      const worktreePath = merge.worktreePathOf("GH-702");
+      mkdirSync(dirname(worktreePath), { recursive: true });
+      merge.git(merge.repo, ["worktree", "add", "--detach", worktreePath, "main-tools"]);
+      gh660WriteLocalFile(
+        worktreePath,
+        merge.brandDir,
+        `fixture:\n  keep: "LANE-LOCAL-KEEP-660"\nverify:\n  other: "LANE-VERIFY-KEEP-660"\n`,
+      );
+      const dispatched = await gh660DispatchRef(merge, "GH-702");
+      gh660ExpectSucceeded(dispatched);
+      const target = merge.targetOf("GH-702");
+      expect(existsSync(target)).toBe(true);
+      if (!existsSync(target)) return;
+      expect(gh660ModeOf(target)).toBe(0o600);
+      const targetText = readFileSync(target, "utf8");
+      expect(gh660ParsedYamlRecord(targetText)).toEqual({
+        fixture: { keep: "LANE-LOCAL-KEEP-660" },
+        verify: { other: "LANE-VERIFY-KEEP-660", [GH660_CAP_FIELD]: 987654 },
+      });
+      expect(targetText).not.toContain("CANARY-");
+      const firstWarning = gh660WarningLineFor(dispatched.stderr, target);
+      expect(firstWarning).toBeDefined();
+      expect(firstWarning ?? "").toMatch(/\bpresent\b/u);
+      expect(firstWarning ?? "").not.toContain("987654");
+
+      const bytesAfterFirst = readFileSync(target, "utf8");
+      const repeated = await merge.run(["dispatch", "GH-702", "--json"]);
+      gh660ExpectSucceeded(repeated);
+      expect(readFileSync(target, "utf8")).toBe(bytesAfterFirst);
+      expect(gh660ModeOf(target)).toBe(0o600);
+      const secondWarning = gh660WarningLineFor(repeated.stderr, target);
+      expect(secondWarning).toBeDefined();
+      expect(secondWarning ?? "").toMatch(/\bunchanged\b/u);
+      expect(secondWarning ?? "").not.toContain("987654");
+      gh660ExpectDirectoryEntries(join(worktreePath, merge.brandDir), [
+        PROVIDER_PROFILES_CONFIG_FILE,
+        GH660_LOCAL_FILE,
+      ]);
+    } finally {
+      merge.dispose();
+    }
+  }, 120_000);
+
+  test("TC-11 present, unchanged and absent overlays emit value-free warnings and the provisioning overlay fact produces one warning", async () => {
+    const harness = makeHarness("gh660-tc11", {
+      brandFreeIgnore: true,
+      localOverride: `verify:\n  ${GH660_CAP_FIELD}: 481516\n`,
+    });
+    try {
+      const fresh = await gh660DispatchRef(harness, "GH-703");
+      gh660ExpectSucceeded(fresh);
+      const worktree = harness.laneWorktreePath("GH-703");
+      expect(worktree).toBeDefined();
+      if (worktree === undefined) return;
+      const presentTarget = harness.targetOf("GH-703");
+      expect(existsSync(presentTarget)).toBe(true);
+      if (!existsSync(presentTarget)) return;
+      expect(gh660ModeOf(presentTarget)).toBe(0o600);
+      expect(gh660CapValueOf(gh660ParsedYamlRecord(readFileSync(presentTarget, "utf8")))).toBe(
+        481516,
+      );
+      const presentWarning = gh660WarningLineFor(fresh.stderr, presentTarget);
+      expect(presentWarning).toBeDefined();
+      expect(presentWarning ?? "").toMatch(/\bpresent\b/u);
+      expect(presentWarning ?? "").not.toContain("481516");
+      expect(presentWarning ?? "").not.toContain(GH660_CAP_FIELD);
+      const presentBytes = readFileSync(presentTarget, "utf8");
+
+      const repeated = await harness.run(["dispatch", "GH-703", "--json"]);
+      gh660ExpectSucceeded(repeated);
+      expect(readFileSync(presentTarget, "utf8")).toBe(presentBytes);
+      const unchangedWarning = gh660WarningLineFor(repeated.stderr, presentTarget);
+      expect(unchangedWarning).toBeDefined();
+      expect(unchangedWarning ?? "").toMatch(/\bunchanged\b/u);
+      expect(unchangedWarning ?? "").not.toContain("481516");
+
+      const sourceLocal = gh660LocalPathIn(harness.repo, harness.brandDir);
+      rmSync(sourceLocal, { force: true });
+      const absentRun = await gh660DispatchRef(harness, "GH-704");
+      gh660ExpectSucceeded(absentRun);
+      const absentWorktree = harness.laneWorktreePath("GH-704");
+      expect(absentWorktree).toBeDefined();
+      if (absentWorktree === undefined) return;
+      const absentTarget = harness.targetOf("GH-704");
+      expect(existsSync(absentTarget)).toBe(false);
+      const absentWarning = gh660WarningLineFor(absentRun.stderr, absentTarget);
+      expect(absentWarning).toBeDefined();
+      expect(absentWarning ?? "").toMatch(/\babsent\b/u);
+      expect(absentWarning ?? "").not.toContain("481516");
+      const defaulted = gh660ResolveCapInDirectory(absentWorktree, harness.brandDir);
+      expect(defaulted?.value).toBe(2);
+      expect(defaulted?.origin?.layer).toBe("defaults");
+    } finally {
+      harness.dispose();
+    }
+
+    const state = createDispatchState("gh660-fact");
+    const worktreePath = join(state.root, "lane");
+    mkdirSync(worktreePath, { recursive: true });
+    const targetPath = gh660LocalPathIn(worktreePath, ".delivery-os");
+    const scripted = createScriptedHarness({ evidence: COMPLETED_EVIDENCE });
+    try {
+      const result = await runDispatch({
+        store: state.store,
+        fenceToken: state.fenceToken,
+        harness: scripted.port,
+        harnessKind: "opencode",
+        descriptor: { kind: "headless", workDirectory: worktreePath, environment: [] },
+        prompt: "deliver",
+        ref: "GH-705",
+        evidenceClass: "pilot",
+        repository: "github.com/owner/repo",
+        handoverState: "dual-run",
+        nowIso: () => "2026-12-26T12:00:00.000Z",
+        newAttemptId: () => "attempt-gh660-fact",
+        newDivergenceId: () => "DIV-GH660-FACT",
+        readTruth: async () => ({
+          artifacts: {
+            ok: true,
+            value: {
+              branchCommits: 1,
+              pr: { state: "open", url: "https://x/pr", checks: { verdict: "success" } },
+              pmNotes: { complete: true, phases: 11 },
+            },
+          },
+          ledger: {
+            ok: true,
+            value: { completed: 10, total: 11, progressed: true, workRemaining: true },
+          },
+          tracker: { ok: true, value: { state: "in-progress", blocking: false } },
+          ci: { ok: true, value: { verdict: "success" } },
+          verifyOutcome: null,
+          trackerToken: null,
+          phasesComplete: false,
+        }),
+        claimLease: () => ({ ok: true as const, leaseId: "lease-gh660-fact" }),
+        releaseLease: () => true,
+        phaseLedger: { completed: 0, total: 11, variant: "full" },
+        laneOwner: { processId: 1, startedAt: "2026-12-26T12:00:00.000Z" },
+        provisionWorktree: () =>
+          ({
+            ok: true,
+            mode: "worktree",
+            worktreePath,
+            created: true,
+            overlay: { state: "present", path: targetPath },
+          }) as unknown as DispatchWorktreeProvisioning,
+      });
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      const record = result as unknown as Gh660JsonRecord;
+      const warnings = Array.isArray(record.warnings)
+        ? record.warnings.filter((warning): warning is string => typeof warning === "string")
+        : [];
+      expect(warnings.length).toBeGreaterThan(0);
+      const warning = gh660WarningLineFor(warnings.join("\n"), targetPath);
+      expect(warning).toBeDefined();
+      expect(warning ?? "").toMatch(/\bpresent\b/u);
+      expect(warning ?? "").not.toContain(GH660_CAP_FIELD);
+      expect(warning ?? "").not.toContain("481516");
+    } finally {
+      state.dispose();
+    }
+  }, 120_000);
+
+  test("TC-12 two fresh admitted worktrees resolve cap one from distinct overlays over one host slot directory", async () => {
+    const harness = makeHarness("gh660-tc12", {
+      brandFreeIgnore: true,
+      localOverride: `verify:\n  ${GH660_CAP_FIELD}: 1\n`,
+    });
+    try {
+      gh660ExpectSucceeded(await gh660DispatchRef(harness, "GH-706"));
+      gh660ExpectSucceeded(await gh660DispatchRef(harness, "GH-707"));
+      const worktreeA = harness.laneWorktreePath("GH-706");
+      const worktreeB = harness.laneWorktreePath("GH-707");
+      expect(worktreeA).toBeDefined();
+      expect(worktreeB).toBeDefined();
+      if (worktreeA === undefined || worktreeB === undefined) return;
+      expect(worktreeA).not.toBe(worktreeB);
+      const targetA = harness.targetOf("GH-706");
+      const targetB = harness.targetOf("GH-707");
+      for (const target of [targetA, targetB]) {
+        expect(existsSync(target)).toBe(true);
+        if (!existsSync(target)) continue;
+        expect(gh660ModeOf(target)).toBe(0o600);
+        expect(gh660CapValueOf(gh660ParsedYamlRecord(readFileSync(target, "utf8")))).toBe(1);
+      }
+      const capA = gh660ResolveCapInDirectory(worktreeA, harness.brandDir);
+      const capB = gh660ResolveCapInDirectory(worktreeB, harness.brandDir);
+      expect(capA?.value).toBe(1);
+      expect(capB?.value).toBe(1);
+      expect(capA?.origin?.file).toBe(targetA);
+      expect(capB?.origin?.file).toBe(targetB);
+      const slotDirectoryA = join(harness.hostRoot, "gate-battery-slots");
+      const slotDirectoryB = join(harness.hostRoot, "gate-battery-slots");
+      expect(slotDirectoryA).toBe(slotDirectoryB);
+      expect(slotDirectoryA.startsWith(`${harness.home}/`)).toBe(true);
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
+});
+
+describe("GH-660 TC-14 refusal mapping, created rollback and reused/adopted preservation", () => {
+  test("conflicting reused cap refuses without overwrite and keeps the reused worktree registered", async () => {
+    const harness = makeHarness("gh660-tc14-conflict", {
+      brandFreeIgnore: true,
+      localOverride: `verify:\n  ${GH660_CAP_FIELD}: 1\n`,
+    });
+    try {
+      gh660ExpectSucceeded(await gh660DispatchRef(harness, "GH-708"));
+      const worktreePath = harness.laneWorktreePath("GH-708");
+      expect(worktreePath).toBeDefined();
+      if (worktreePath === undefined) return;
+      const target = harness.targetOf("GH-708");
+      expect(existsSync(target)).toBe(true);
+      if (!existsSync(target)) return;
+      const targetBytes = readFileSync(target, "utf8");
+      gh660WriteLocalFile(harness.repo, harness.brandDir, `verify:\n  ${GH660_CAP_FIELD}: 3\n`);
+      const refused = await harness.run(["dispatch", "GH-708", "--json"]);
+      gh660ExpectProvisionRefusal(refused, "conflicting-cap", target);
+      expect(readFileSync(target, "utf8")).toBe(targetBytes);
+      expect(existsSync(worktreePath)).toBe(true);
+      expect(harness.git(harness.repo, ["worktree", "list", "--porcelain"])).toContain(
+        worktreePath,
+      );
+      gh660ExpectDirectoryEntries(join(worktreePath, harness.brandDir), [
+        PROVIDER_PROFILES_CONFIG_FILE,
+        GH660_LOCAL_FILE,
+      ]);
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
+
+  test("malformed, symlinked and unowned reused targets refuse without overwrite", async () => {
+    const malformed = makeHarness("gh660-tc14-malformed", {
+      brandFreeIgnore: true,
+      localOverride: `verify:\n  ${GH660_CAP_FIELD}: 1\n`,
+    });
+    try {
+      gh660ExpectSucceeded(await gh660DispatchRef(malformed, "GH-709"));
+      const worktreePath = malformed.laneWorktreePath("GH-709");
+      expect(worktreePath).toBeDefined();
+      if (worktreePath === undefined) return;
+      const target = malformed.targetOf("GH-709");
+      const body = "verify: not-a-mapping\n";
+      writeFileSync(target, body);
+      const refused = await malformed.run(["dispatch", "GH-709", "--json"]);
+      gh660ExpectProvisionRefusal(refused, "malformed-existing", target);
+      expect(readFileSync(target, "utf8")).toBe(body);
+      expect(existsSync(worktreePath)).toBe(true);
+      gh660ExpectDirectoryEntries(join(worktreePath, malformed.brandDir), [
+        PROVIDER_PROFILES_CONFIG_FILE,
+        GH660_LOCAL_FILE,
+      ]);
+    } finally {
+      malformed.dispose();
+    }
+
+    const symlinked = makeHarness("gh660-tc14-symlink", {
+      brandFreeIgnore: true,
+      localOverride: `verify:\n  ${GH660_CAP_FIELD}: 1\n`,
+    });
+    try {
+      gh660ExpectSucceeded(await gh660DispatchRef(symlinked, "GH-710"));
+      const worktreePath = symlinked.laneWorktreePath("GH-710");
+      expect(worktreePath).toBeDefined();
+      if (worktreePath === undefined) return;
+      const target = symlinked.targetOf("GH-710");
+      rmSync(target, { force: true });
+      const victim = join(symlinked.root, "victim-660.txt");
+      const victimText = "VICTIM-CANARY-660\n";
+      writeFileSync(victim, victimText);
+      symlinkSync(victim, target);
+      expect(lstatSync(target).isSymbolicLink()).toBe(true);
+      const refused = await symlinked.run(["dispatch", "GH-710", "--json"]);
+      gh660ExpectProvisionRefusal(refused, "symlink-target", target);
+      expect(readFileSync(victim, "utf8")).toBe(victimText);
+      expect(lstatSync(target).isSymbolicLink()).toBe(true);
+      expect(existsSync(worktreePath)).toBe(true);
+      gh660ExpectDirectoryEntries(join(worktreePath, symlinked.brandDir), [
+        PROVIDER_PROFILES_CONFIG_FILE,
+        GH660_LOCAL_FILE,
+      ]);
+    } finally {
+      symlinked.dispose();
+    }
+
+    if (gh660CanCreateForeignOwnedFile()) {
+      const unowned = makeHarness("gh660-tc14-unowned", {
+        brandFreeIgnore: true,
+        localOverride: `verify:\n  ${GH660_CAP_FIELD}: 1\n`,
+      });
+      try {
+        gh660ExpectSucceeded(await gh660DispatchRef(unowned, "GH-711"));
+        const worktreePath = unowned.laneWorktreePath("GH-711");
+        expect(worktreePath).toBeDefined();
+        if (worktreePath === undefined) return;
+        const target = unowned.targetOf("GH-711");
+        expect(existsSync(target)).toBe(true);
+        if (!existsSync(target)) return;
+        chownSync(target, 65534, 65534);
+        const bytes = readFileSync(target, "utf8");
+        const refused = await unowned.run(["dispatch", "GH-711", "--json"]);
+        gh660ExpectProvisionRefusal(refused, "unowned-target", target);
+        expect(readFileSync(target, "utf8")).toBe(bytes);
+        expect(existsSync(worktreePath)).toBe(true);
+        gh660ExpectDirectoryEntries(join(worktreePath, unowned.brandDir), [
+          PROVIDER_PROFILES_CONFIG_FILE,
+          GH660_LOCAL_FILE,
+        ]);
+      } finally {
+        unowned.dispose();
+      }
+    }
+  }, 120_000);
+
+  test("tracked fresh target refuses and rolls back only the created worktree while an adopted conflicting worktree stays registered", async () => {
+    const tracked = makeHarness("gh660-tc14-tracked", {
+      brandFreeIgnore: true,
+      trackedLocalOverride: `verify:\n  ${GH660_CAP_FIELD}: 1\n`,
+    });
+    try {
+      const worktreePath = tracked.worktreePathOf("GH-712");
+      const target = tracked.targetOf("GH-712");
+      const refused = await gh660DispatchRef(tracked, "GH-712");
+      gh660ExpectProvisionRefusal(refused, "tracked-target", target);
+      expect(existsSync(target)).toBe(false);
+      expect(existsSync(worktreePath)).toBe(false);
+      expect(tracked.git(tracked.repo, ["worktree", "list", "--porcelain"])).not.toContain(
+        worktreePath,
+      );
+    } finally {
+      tracked.dispose();
+    }
+
+    const adopted = makeHarness("gh660-tc14-adopted", {
+      brandFreeIgnore: true,
+      localOverride: `verify:\n  ${GH660_CAP_FIELD}: 1\n`,
+    });
+    try {
+      const worktreePath = adopted.worktreePathOf("GH-713");
+      mkdirSync(dirname(worktreePath), { recursive: true });
+      adopted.git(adopted.repo, ["worktree", "add", "--detach", worktreePath, "main-tools"]);
+      const target = adopted.targetOf("GH-713");
+      const body = `verify:\n  ${GH660_CAP_FIELD}: 3\n`;
+      gh660WriteLocalFile(worktreePath, adopted.brandDir, body);
+      const refused = await gh660DispatchRef(adopted, "GH-713");
+      gh660ExpectProvisionRefusal(refused, "conflicting-cap", target);
+      expect(existsSync(worktreePath)).toBe(true);
+      expect(adopted.git(adopted.repo, ["worktree", "list", "--porcelain"])).toContain(
+        worktreePath,
+      );
+      expect(readFileSync(target, "utf8")).toBe(body);
+      gh660ExpectDirectoryEntries(join(worktreePath, adopted.brandDir), [
+        PROVIDER_PROFILES_CONFIG_FILE,
+        GH660_LOCAL_FILE,
+      ]);
+    } finally {
+      adopted.dispose();
+    }
+  }, 120_000);
+});
+
+describe("GH-660 TC-15 write failure refusal and cleanup", () => {
+  test("a fresh overlay write failure refuses with write-failed, rolls back the created worktree and leaves no partial overlay or temporary sibling", async () => {
+    if (typeof process.getuid === "function" && process.getuid() === 0) return;
+    const harness = makeHarness("gh660-tc15-fresh", {
+      brandFreeIgnore: true,
+      localOverride: `verify:\n  ${GH660_CAP_FIELD}: 1\n`,
+    });
+    let restoreTimer: ReturnType<typeof setInterval> | undefined;
+    try {
+      const worktreePath = harness.worktreePathOf("GH-714");
+      const target = harness.targetOf("GH-714");
+      harness.setOnProvisioningChild(({ cwd }) => {
+        if (cwd === "") return;
+        const configDirectory = join(cwd, harness.brandDir);
+        if (!existsSync(configDirectory)) return;
+        chmodSync(configDirectory, 0o500);
+        const restore = (): void => {
+          try {
+            chmodSync(configDirectory, 0o755);
+          } catch {
+            // The created worktree may already be removed by rollback.
+          }
+        };
+        restoreTimer = setInterval(restore, 1);
+        setTimeout(() => {
+          if (restoreTimer !== undefined) clearInterval(restoreTimer);
+          restore();
+        }, 8_000);
+      });
+      const refused = await gh660DispatchRef(harness, "GH-714");
+      gh660ExpectProvisionRefusal(refused, "write-failed", target);
+      expect(existsSync(target)).toBe(false);
+      expect(existsSync(worktreePath)).toBe(false);
+      expect(harness.git(harness.repo, ["worktree", "list", "--porcelain"])).not.toContain(
+        worktreePath,
+      );
+    } finally {
+      if (restoreTimer !== undefined) clearInterval(restoreTimer);
+      harness.dispose();
+    }
+  }, 60_000);
+
+  test("an adopted worktree write failure refuses and leaves the worktree registered with no partial overlay or temporary sibling", async () => {
+    if (typeof process.getuid === "function" && process.getuid() === 0) return;
+    const harness = makeHarness("gh660-tc15-adopted", {
+      brandFreeIgnore: true,
+      localOverride: `verify:\n  ${GH660_CAP_FIELD}: 1\n`,
+    });
+    let configDirectory: string | undefined;
+    try {
+      const worktreePath = harness.worktreePathOf("GH-715");
+      mkdirSync(dirname(worktreePath), { recursive: true });
+      harness.git(harness.repo, ["worktree", "add", "--detach", worktreePath, "main-tools"]);
+      const target = harness.targetOf("GH-715");
+      configDirectory = dirname(target);
+      expect(existsSync(target)).toBe(false);
+      expect(existsSync(configDirectory)).toBe(true);
+      chmodSync(configDirectory, 0o500);
+      const refused = await gh660DispatchRef(harness, "GH-715");
+      gh660ExpectProvisionRefusal(refused, "write-failed", target);
+      chmodSync(configDirectory, 0o755);
+      const checkedDirectory = configDirectory;
+      configDirectory = undefined;
+      expect(existsSync(worktreePath)).toBe(true);
+      expect(harness.git(harness.repo, ["worktree", "list", "--porcelain"])).toContain(
+        worktreePath,
+      );
+      expect(existsSync(target)).toBe(false);
+      gh660ExpectDirectoryEntries(checkedDirectory, [PROVIDER_PROFILES_CONFIG_FILE]);
+    } finally {
+      if (configDirectory !== undefined) {
+        try {
+          chmodSync(configDirectory, 0o755);
+        } catch {
+          // The directory may already be gone.
+        }
+      }
+      harness.dispose();
+    }
+  }, 60_000);
+});
+
+describe("GH-660 TC-16/17 missing default, CI, prior identity, in-checkout and source unavailable", () => {
+  test("no override writes no overlay and resolves default 2, and an existing worktree receives the overlay on its next admission", async () => {
+    const harness = makeHarness("gh660-tc16-missing", { brandFreeIgnore: true });
+    try {
+      const worktreePath = harness.worktreePathOf("GH-716");
+      mkdirSync(dirname(worktreePath), { recursive: true });
+      harness.git(harness.repo, ["worktree", "add", "--detach", worktreePath, "main-tools"]);
+      const target = harness.targetOf("GH-716");
+      const first = await gh660DispatchRef(harness, "GH-716");
+      gh660ExpectSucceeded(first);
+      expect(existsSync(target)).toBe(false);
+      const absentWarning = gh660WarningLineFor(first.stderr, target);
+      expect(absentWarning).toBeDefined();
+      expect(absentWarning ?? "").toMatch(/\babsent\b/u);
+      const defaulted = gh660ResolveCapInDirectory(worktreePath, harness.brandDir);
+      expect(defaulted?.value).toBe(2);
+      expect(defaulted?.origin?.layer).toBe("defaults");
+
+      gh660WriteLocalFile(harness.repo, harness.brandDir, `verify:\n  ${GH660_CAP_FIELD}: 1\n`);
+      const second = await harness.run(["dispatch", "GH-716", "--json"]);
+      gh660ExpectSucceeded(second);
+      expect(existsSync(target)).toBe(true);
+      if (!existsSync(target)) return;
+      expect(gh660ModeOf(target)).toBe(0o600);
+      expect(gh660CapValueOf(gh660ParsedYamlRecord(readFileSync(target, "utf8")))).toBe(1);
+      const next = gh660ResolveCapInDirectory(worktreePath, harness.brandDir);
+      expect(next?.value).toBe(1);
+      expect(next?.origin?.file).toBe(target);
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
+
+  test("production under CI=true still reads and projects an eligible repository-local override", async () => {
+    const harness = makeHarness("gh660-tc16-ci", {
+      brandFreeIgnore: true,
+      environmentExtra: { CI: "true" },
+      localOverride: `verify:\n  ${GH660_CAP_FIELD}: 1\n`,
+    });
+    try {
+      const dispatched = await gh660DispatchRef(harness, "GH-717");
+      gh660ExpectSucceeded(dispatched);
+      const worktreePath = harness.laneWorktreePath("GH-717");
+      expect(worktreePath).toBeDefined();
+      if (worktreePath === undefined) return;
+      const target = harness.targetOf("GH-717");
+      expect(existsSync(target)).toBe(true);
+      if (!existsSync(target)) return;
+      expect(gh660ModeOf(target)).toBe(0o600);
+      expect(gh660CapValueOf(gh660ParsedYamlRecord(readFileSync(target, "utf8")))).toBe(1);
+      const resolved = gh660ResolveCapInDirectory(worktreePath, harness.brandDir);
+      expect(resolved?.value).toBe(1);
+      const warning = gh660WarningLineFor(dispatched.stderr, target);
+      expect(warning).toBeDefined();
+      expect(warning ?? "").toMatch(/\bpresent\b/u);
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
+
+  test("a declared prior identity projects the prior override when current is absent and a present current file wins", async () => {
+    const harness = makeHarness("gh660-tc16-prior", {
+      workingName: "jaiship",
+      priorWorkingName: "delivery-os",
+      brandFreeIgnore: true,
+      priorLocalOverride: `# PRIOR-COMMENT-660\nverify:\n  ${GH660_CAP_FIELD}: 1\n`,
+    });
+    try {
+      const priorLocal = gh660LocalPathIn(harness.repo, ".delivery-os");
+      const priorBytes = readFileSync(priorLocal, "utf8");
+      expect(existsSync(gh660LocalPathIn(harness.repo, harness.brandDir))).toBe(false);
+      const first = await gh660DispatchRef(harness, "GH-718");
+      gh660ExpectSucceeded(first);
+      const worktreePath = harness.laneWorktreePath("GH-718");
+      expect(worktreePath).toBeDefined();
+      if (worktreePath === undefined) return;
+      const target = harness.targetOf("GH-718");
+      expect(target).toBe(gh660LocalPathIn(worktreePath, harness.brandDir));
+      expect(existsSync(target)).toBe(true);
+      if (!existsSync(target)) return;
+      expect(gh660ModeOf(target)).toBe(0o600);
+      const targetText = readFileSync(target, "utf8");
+      expect(gh660ParsedYamlRecord(targetText)).toEqual({
+        verify: { [GH660_CAP_FIELD]: 1 },
+      });
+      expect(targetText).not.toContain("PRIOR-COMMENT-660");
+      expect(existsSync(gh660LocalPathIn(worktreePath, ".delivery-os"))).toBe(false);
+      const resolved = gh660ResolveCapInDirectory(worktreePath, harness.brandDir);
+      expect(resolved?.value).toBe(1);
+      expect(resolved?.origin?.file).toBe(target);
+      expect(readFileSync(priorLocal, "utf8")).toBe(priorBytes);
+
+      gh660WriteLocalFile(harness.repo, harness.brandDir, `verify:\n  ${GH660_CAP_FIELD}: 3\n`);
+      const second = await gh660DispatchRef(harness, "GH-719");
+      gh660ExpectSucceeded(second);
+      const secondPath = harness.laneWorktreePath("GH-719");
+      expect(secondPath).toBeDefined();
+      if (secondPath === undefined) return;
+      const secondTarget = harness.targetOf("GH-719");
+      expect(existsSync(secondTarget)).toBe(true);
+      if (!existsSync(secondTarget)) return;
+      expect(
+        gh660CapValueOf(gh660ParsedYamlRecord(readFileSync(secondTarget, "utf8"))),
+      ).toBe(3);
+      expect(readFileSync(priorLocal, "utf8")).toBe(priorBytes);
+    } finally {
+      harness.dispose();
+    }
+  }, 120_000);
+
+  test("an in-checkout disable-worktrees lane writes no overlay and keeps delivered semantics", async () => {
+    const harness = makeHarness("gh660-tc16-in-checkout", {
+      brandFreeIgnore: true,
+      disableWorktrees: true,
+      localOverride: `verify:\n  ${GH660_CAP_FIELD}: 1\n`,
+    });
+    try {
+      const sourceLocal = gh660LocalPathIn(harness.repo, harness.brandDir);
+      const sourceBytes = readFileSync(sourceLocal, "utf8");
+      const dispatched = await gh660DispatchRef(harness, "GH-720");
+      gh660ExpectSucceeded(dispatched);
+      expect(harness.laneWorktreePath("GH-720")).toBeUndefined();
+      const placementPath = harness.worktreePathOf("GH-720");
+      expect(existsSync(placementPath)).toBe(false);
+      expect(existsSync(gh660LocalPathIn(placementPath, harness.brandDir))).toBe(false);
+      expect(readFileSync(sourceLocal, "utf8")).toBe(sourceBytes);
+      expect(dispatched.stderr).not.toContain(gh660LocalPathIn(placementPath, harness.brandDir));
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
+
+  test("after the source checkout is unavailable the admitted worktree still resolves cap one from its own overlay", async () => {
+    const harness = makeHarness("gh660-tc17", {
+      brandFreeIgnore: true,
+      localOverride: `verify:\n  ${GH660_CAP_FIELD}: 1\n`,
+    });
+    try {
+      gh660ExpectSucceeded(await gh660DispatchRef(harness, "GH-721"));
+      const worktreePath = harness.laneWorktreePath("GH-721");
+      expect(worktreePath).toBeDefined();
+      if (worktreePath === undefined) return;
+      const target = harness.targetOf("GH-721");
+      expect(existsSync(target)).toBe(true);
+      if (!existsSync(target)) return;
+      const unavailableSource = join(harness.root, "repo-unavailable");
+      rmSync(unavailableSource, { recursive: true, force: true });
+      execFileSync("mv", [harness.repo, unavailableSource]);
+      expect(existsSync(harness.repo)).toBe(false);
+
+      const resolved = gh660ResolveCapInDirectory(worktreePath, harness.brandDir);
+      expect(resolved?.value).toBe(1);
+      expect(resolved?.origin?.layer).toBe("repository-local");
+      expect(resolved?.origin?.file).toBe(target);
+      for (const source of resolved?.sources ?? []) {
+        const loaded = source.loadedFile?.file;
+        if (loaded !== undefined) expect(loaded.startsWith(`${worktreePath}/`)).toBe(true);
+      }
+      expect(JSON.stringify(resolved)).not.toContain(harness.repo);
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
 });

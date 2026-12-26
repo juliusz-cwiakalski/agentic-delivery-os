@@ -389,3 +389,38 @@ describe("TC-VOCAB-006 (GH-237) the queue engine adds no secret-read allowlist e
     expect(validate(ROOT)).toEqual([]);
   }, 30_000);
 });
+
+describe("GH-660 TC-19 overlay reader and writer keep the secret-read boundary clean", () => {
+  test("the live tree, five-entry allowlist and the config-source overlay source report zero credential or environment reads", () => {
+    expect(scan(ROOT)).toEqual([]);
+    expect(validate(ROOT)).toEqual([]);
+    expect(SECRET_READ_ALLOWLIST).toHaveLength(5);
+    expect(
+      SECRET_READ_ALLOWLIST.filter((entry) => entry.class === "credential-material"),
+    ).toHaveLength(1);
+    expect(SECRET_READ_ALLOWLIST.some((entry) => entry.path.includes("testkit"))).toBe(false);
+    expect(
+      SECRET_READ_ALLOWLIST.some(
+        (entry) =>
+          entry.path.includes("config-source") ||
+          entry.path.includes("lane-worktree-config"),
+      ),
+    ).toBe(false);
+
+    const source = readFileSync(
+      join(ROOT, "packages/adapters/src/file/config-source.ts"),
+      "utf8",
+    );
+    expect(source.length).toBeGreaterThan(0);
+    const root = mkdtempSync(join(tmpdir(), "gh660-config-source-secret-"));
+    try {
+      const relative = "packages/adapters/src/file/config-source.ts";
+      mkdirSync(dirname(join(root, relative)), { recursive: true });
+      writeFileSync(join(root, relative), source);
+      expect(scopedFiles(root)).toContain(relative);
+      expect(scan(root)).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
