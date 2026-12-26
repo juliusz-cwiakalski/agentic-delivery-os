@@ -161,7 +161,7 @@ work:
     - {path: "tests/behaviour/quality-gates-execution-evidence.test.ts", reason: "Existing suite imports parseObligationCounts from obligation-run.ts; its behavior is unchanged and this change does not modify this file."}
     - {path: "tests/behaviour/state-service-telemetry.test.ts", reason: "Existing suite imports runObligationLeg from obligation-run.ts; the persisted result sanitization is backward-compatible and this change does not modify this file."}
 flags:
-  active: ["thin-coverage", "contract"]
+  active: ["thin-coverage", "contract", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The sanitizer could miss an absolute path form (Windows drive forward-slash form, path adjacent punctuation, or a truncated boundary) or over-redact and lose the failing diagnostic, or still leak a secret.", mitigation: "Reuse the delivered redactFailureText helper covering Unix absolute paths, Windows drive forms and secret/bearer/token patterns, apply one sanitized result to evidence body, record and payload, keep the 200-character failing-line tail contract, and assert in the GH-587 regression that an unresolved-import error path becomes `<path>` with no private.absolute-user-path literal, no secret and preserved failing line and tail."}
