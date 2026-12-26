@@ -1,16 +1,11 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-667"
-revision: 2
+revision: 3
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-fa84b4efeb085cb001ba1984d5712f59"
+  key: "idem-973dd6e3cbee8554ad142dadf10cc0d9"
   outcome: "applied"
 blockers:
-  - ref: 1
-    text: "step done GH-667 PH-02-S04 is blocked by commit.commitlint-failed: the declared PH-02-S04 action is 1348 chars and step.done.v1 renders it into a 1514-char commit body over COMMIT_MAX_BODY_CHARS 1200, so the event rolls back (PH-04-S01 action at 1331 chars hits the same cap). Shorten PH-02-S04 action to about 1000 chars or fewer (and PH-04-S01 likewise) and bump the contract revision, then coder reruns step done PH-02-S04 and the PH-02 phase commit. S04 code and tests are implemented and verified (characterization 215 pass, store 8 pass, gates-evidence+persistence 84 pass, typecheck/boundaries/inventories/consumer pass), but the S04 step event is not landed and the working tree retains the S04 edits after two state.lock.busy retries at 30000 ms."
-    owner: "contract-author"
-    due: "PH-02"
-    raisedAt: "2026-12-26T02:09:16.543Z"
   - ref: 2
     text: "PH-02 phase verify ts-format gate is red: pnpm format:check reports only the PH-01 declared acceptance carrier tests/acceptance/gh-667-systemic-base-failure-classification.acceptance.test.ts (biome format would reflow the node:fs import and helper signatures). The coder may not edit or commit a declared acceptance test path; acceptance-author should format that carrier so the PH-02 phase ts-format gate can pass."
     owner: "acceptance-author"
