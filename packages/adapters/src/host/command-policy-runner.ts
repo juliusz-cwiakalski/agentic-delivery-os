@@ -149,10 +149,31 @@ export type CommandPolicyRunnerOptions = {
 
 const MAX_RESULT_CHARS = 200;
 
-/** One line, bounded: a record is a result, never a transcript. */
-const boundResult = (text: string): string => {
-  const single = text.replace(/\s+/gu, " ").trim();
-  return single.length <= MAX_RESULT_CHARS ? single : `${single.slice(0, MAX_RESULT_CHARS - 1)}…`;
+const ANSI_ESCAPE = String.fromCharCode(27);
+const ANSI_SGR = new RegExp(`${ANSI_ESCAPE}\\[[0-9;]*[A-Za-z]`, "gu");
+
+const FAILURE_LINE = /(?:^|\s)(?:\(fail\)|✗|×|✖|FAIL\b)/u;
+
+/** One line, bounded, keeping the failing line and the tail (GH-593 DEC-13). */
+const boundResult = (label: string, body: string): string => {
+  const cleanBody = body.replace(ANSI_SGR, "");
+  const single = cleanBody.replace(/\s+/gu, " ").trim();
+  const full = `${label}${single}`;
+  if (full.length <= MAX_RESULT_CHARS) return full;
+  const failingLine = cleanBody
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .find((line) => FAILURE_LINE.test(line));
+  if (failingLine !== undefined) {
+    const prefix = `${label}${failingLine} … `;
+    const tailRoom = Math.max(0, MAX_RESULT_CHARS - prefix.length);
+    return `${prefix}${single.slice(Math.max(0, single.length - tailRoom))}`.slice(
+      0,
+      MAX_RESULT_CHARS,
+    );
+  }
+  const room = Math.max(0, MAX_RESULT_CHARS - label.length - 1);
+  return `${label}…${single.slice(Math.max(0, single.length - room))}`;
 };
 
 /** The fixed part of the minimal environment: deterministic and credential-free. */
@@ -188,14 +209,30 @@ export const commandPolicyEnvironment = (
   return { ...environment, ...FIXED_ENVIRONMENT };
 };
 
-/** Truncate a captured stream to the cap without splitting a code point. */
+/** Truncate a captured stream to the cap, keeping a failing line and the tail. */
 const cap = (
   text: string,
   capBytes: number,
 ): { readonly text: string; readonly truncated: boolean } => {
   const encoder = new TextEncoder();
-  if (encoder.encode(text).length <= capBytes) return { text, truncated: false };
-  return { text: text.slice(0, capBytes), truncated: true };
+  const bytes = encoder.encode(text);
+  if (bytes.length <= capBytes) return { text, truncated: false };
+  if (capBytes <= 0) return { text: "", truncated: true };
+  const decoder = new TextDecoder();
+  const tail = decoder.decode(bytes.slice(bytes.length - capBytes));
+  const failingLine = text
+    .replace(ANSI_SGR, "")
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .find((line) => FAILURE_LINE.test(line));
+  if (failingLine === undefined || tail.includes(failingLine)) {
+    return { text: tail, truncated: true };
+  }
+  const prefix = `${failingLine}\n`;
+  const prefixBytes = encoder.encode(prefix).length;
+  if (prefixBytes >= capBytes) return { text: tail, truncated: true };
+  const tailBytes = bytes.slice(bytes.length - (capBytes - prefixBytes));
+  return { text: `${prefix}${decoder.decode(tailBytes)}`, truncated: true };
 };
 
 /** Build the confined runner over the injected decision and spawn seam. */
@@ -259,8 +296,9 @@ export const createCommandPolicyRunner = (
       const failed = spawned.status !== 0 || spawned.timedOut;
       const result = boundResult(
         failed
-          ? `exit ${String(spawned.status)}${spawned.timedOut ? " (timed out)" : ""}: ${spawned.stderr.length > 0 ? spawned.stderr : spawned.stdout}`
-          : `exit 0: ${spawned.stdout}`,
+          ? `exit ${String(spawned.status)}${spawned.timedOut ? " (timed out)" : ""}: `
+          : "exit 0: ",
+        failed ? (stderr.text.length > 0 ? stderr.text : stdout.text) : stdout.text,
       );
       return {
         record: {

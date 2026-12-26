@@ -181,7 +181,10 @@ export const CONTRACT_BASELINE: ContractBaseline = {
   // `landing.engine-owned` leaf under the landing branch.
   // GH-336 adds the `jira` branch (the branch, its credential node, its
   // source-key node, the eight per-style keys and the `jira.workflows` record).
-  configurationKeyCount: 157,
+  // GH-593 adds the `resources` branch node and its four leaves after
+  // compaction; GH-546 adds the `archive` branch and its two leaves before
+  // compaction.
+  configurationKeyCount: 162,
   opencode: {
     supportedOperations: [
       "spawn",

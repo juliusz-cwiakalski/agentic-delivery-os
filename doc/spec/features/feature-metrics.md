@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-METRICS
 status: Current
 created: 2026-11-17
-last_updated: 2026-12-16
+last_updated: 2026-12-25
 owners: ["engineering"]
 service: delivery-os
-summary: "The delivery metrics and alarm family: the read-only `metrics [--ref <ref>] [--from <iso>] [--through <iso>] [--json]` report under `delivery.metrics.v1`, carrying the four vocabulary entries (native ceremony share from the runner fold, native cycle time from the transition history with right-censoring, the CI-failure-rate proxy recomputed under the committed definition, and the escaped-defects curated floor with its closed three-class set), the per-dispatch tokens/cost/restarts block composed from the delivered spend fold with the attributable-scoped roll-up disclosure, the burn-rate alarm evaluated against the repository-committed `metrics.burn-rate` declaration node (schema `delivery.metrics.burn-rate.v1`, one alarm per crossing, `crossedAt` the read instant), the live comparison view under the committed protocol (`sampleMinimum: 5`, `insufficient-sample` below it, the proxy-vs-native caveat exactly on cross-kind rows), the per-section classified-absence posture with the single `metrics.baseline-unreadable` platform row, the deterministic bounded machine and human output with tail-ordered counted drops and a never-dropped alarm set, and the mount as the twenty-fourth prompt-required family."
+summary: "The delivery metrics and alarm family: the read-only `metrics [--ref <ref>] [--from <iso>] [--through <iso>] [--json]` report under `delivery.metrics.v1`, carrying the four vocabulary entries (native ceremony share from the runner fold, native cycle time from the transition history with right-censoring, the CI-failure-rate proxy recomputed under the committed definition, and the escaped-defects curated floor with its closed three-class set), the per-dispatch tokens/cost/restarts block composed from the delivered spend fold with the attributable-scoped roll-up disclosure, the burn-rate alarm evaluated against the repository-committed `metrics.burn-rate` declaration node (schema `delivery.metrics.burn-rate.v1`, one alarm per crossing, `crossedAt` the read instant), the live comparison view under the committed protocol (`sampleMinimum: 5`, `insufficient-sample` below it, the proxy-vs-native caveat exactly on cross-kind rows), the per-section classified-absence posture with the single `metrics.baseline-unreadable` platform row, the additive tenth bounded `resources` section over the opt-in host-local resource-accounting sink (joined facts with explicit coverage, counted omissions and truncation, classified `resource.sink-missing`/`resource.sink-damaged` absence that is never zero), the deterministic bounded machine and human output with tail-ordered counted drops and a never-dropped alarm set, and the mount as the twenty-fourth prompt-required family."
 links:
-  related_changes: ["GH-299", "GH-346", "GH-381", "GH-412", "GH-413", "GH-436", "GH-437", "GH-544"]
+  related_changes: ["GH-299", "GH-346", "GH-381", "GH-412", "GH-413", "GH-436", "GH-437", "GH-544", "GH-593"]
   related_decisions: ["ODR-0002", "ADR-0003"]
   contracts:
     - "packages/core/src/contracts/metrics.ts"
@@ -22,9 +22,9 @@ links:
 
 ## Overview
 
-The metrics family is the Learn-family `metrics` command. Its surface is exactly `<binary> metrics [--ref <ref>] [--from <iso>] [--through <iso>] [--json]`: one read-only report per invocation, with no subcommands. The report folds the committed measurement baseline log, the delivered telemetry record families, the ref's `phase.transition` history, ceremony run records, the bounded committed corpus scan, and the repository-committed `metrics.burn-rate` declaration node into the `delivery.metrics.v1` payload. It answers the delivery exit metrics from committed sources and raises a classified alarm when measured spend crosses a declared threshold; it authors nothing and writes no byte to any store, log, or document.
+The metrics family is the Learn-family `metrics` command. Its surface is exactly `<binary> metrics [--ref <ref>] [--from <iso>] [--through <iso>] [--json]`: one read-only report per invocation, with no subcommands. The report folds the committed measurement baseline log, the delivered telemetry record families, the ref's `phase.transition` history, ceremony run records, the bounded committed corpus scan, the repository-committed `metrics.burn-rate` declaration node, and the classified read of the opt-in host-local resource-accounting sink into the `delivery.metrics.v1` payload. It answers the delivery exit metrics from committed sources and raises a classified alarm when measured spend crosses a declared threshold; it authors nothing and writes no byte to any store, log, or document.
 
-The success payload is the standard `CommandResult` envelope whose `data` carries exactly nine keys — `ref`, `window`, `metrics[]`, `dispatch`, `alarms[]`, `alarmEvaluation`, `comparisons[]`, `omitted`, and `truncated`. The schema identity `delivery.metrics.v1` is a declared contract constant, not a `data` key. `--ref` follows the spend grammar: omitted resolves the active change ref from the local delivery context without touching the state store; a malformed or unresolvable ref is refused `input.value.rejected` before any read. `--from` and `--through` are inclusive ISO-8601 bounds that are jointly required or jointly omitted; an omitted pair draws the trailing 30 days ending at the injected clock's read instant, and the effective window is disclosed in `window` and on every comparison row's `after` side.
+The success payload is the standard `CommandResult` envelope whose `data` carries exactly ten keys — `ref`, `window`, `metrics[]`, `dispatch`, `alarms[]`, `alarmEvaluation`, `comparisons[]`, `omitted`, `truncated`, and the additive tenth `resources` section. The schema identity `delivery.metrics.v1` is a declared contract constant, not a `data` key. `--ref` follows the spend grammar: omitted resolves the active change ref from the local delivery context without touching the state store; a malformed or unresolvable ref is refused `input.value.rejected` before any read. `--from` and `--through` are inclusive ISO-8601 bounds that are jointly required or jointly omitted; an omitted pair draws the trailing 30 days ending at the injected clock's read instant, and the effective window is disclosed in `window` and on every comparison row's `after` side.
 
 Absence is a classified per-section outcome, never a zero figure: telemetry absence is declared on the dispatch block and the alarm evaluation, an undeclared threshold is declared on the evaluation, a missing log row is declared on its entry, an evidence-empty window is declared `UNAVAILABLE`, and a log that exists but cannot be parsed or validated is the one `metrics.baseline-unreadable` refusal at exit `2`. Store damage keeps the delivered `state.*` identities and their own projections.
 
@@ -92,6 +92,8 @@ Comparisons:
   MET-CEREMONY-SHARE before=0.406648 after=0.031 verdict=improved sampleMinimum=5 sampleSize=6 [caveat: Proxy vs native: the before value is the committed pm-notes proxy basis and the after value is measured from the native source; the two bases are not interchangeable and no trend is claimed across them.]
   MET-CYCLE-TIME before=5.3 after=4.6 verdict=insufficient-sample sampleMinimum=5 sampleSize=1 [caveat: Proxy vs native: the before value is the committed pm-notes proxy basis and the after value is measured from the native source; the two bases are not interchangeable and no trend is claimed across them.]
   MET-CI-FAILURE-RATE before=0.75 after=0.5 verdict=improved sampleMinimum=5 sampleSize=8
+Resources: absent ref=GH-299 reason=resource.sink-missing omitted=0
+  omissions=none
 omitted=0 truncated=false
 ```
 
@@ -99,7 +101,7 @@ A checkout that declares no threshold (machine envelope excerpt):
 
 ```
 $ <binary> metrics --ref GH-299 --json
-{"schemaVersion":"delivery.result.v1","runId":"run-01J8ZR8M6T","exitCode":0,"timing":{"totalMs":18},"data":{"ref":"GH-299","window":{"from":"2026-10-18T00:00:00.000Z","through":"2026-11-17T00:00:00.000Z"},"metrics":[...],"dispatch":{"telemetryState":"absent","absenceReason":"spend.telemetry-absent"},"alarms":[],"alarmEvaluation":{"kind":"burn-rate","status":"threshold-undeclared"},"comparisons":[...],"omitted":0,"truncated":false}}
+{"schemaVersion":"delivery.result.v1","runId":"run-01J8ZR8M6T","exitCode":0,"timing":{"totalMs":18},"data":{"ref":"GH-299","window":{"from":"2026-10-18T00:00:00.000Z","through":"2026-11-17T00:00:00.000Z"},"metrics":[...],"dispatch":{"telemetryState":"absent","absenceReason":"spend.telemetry-absent"},"alarms":[],"alarmEvaluation":{"kind":"burn-rate","status":"threshold-undeclared"},"comparisons":[...],"omitted":0,"truncated":false,"resources":{"state":"absent","ref":"GH-299","reason":"resource.sink-missing","omitted":0,"omissions":[]}}}
 ```
 
 A baseline log that exists but cannot be parsed (machine envelope):
@@ -111,7 +113,7 @@ $ <binary> metrics --ref GH-299 --json
 
 ### The report payload
 
-`data` carries exactly nine keys:
+`data` carries exactly ten keys:
 
 ```
 metrics.data = {
@@ -127,7 +129,16 @@ metrics.data = {
   alarmEvaluation: { kind: "burn-rate", status, threshold?, basis?, window? },
   comparisons: [{ metricId, definitionRef, before, after, sampleMinimum,
                   verdict, caveat? }],
-  omitted, truncated
+  omitted, truncated,
+  resources: { state: "present", ref, rows: [{ spanId, kind, changeRef,
+                 attemptId?, runId?, sessionId?, role?, seat?, harnessKind?,
+                 gateId?, headSha?, tier?, parentSpanId?, stepId?,
+                 startedAtMs, endedAtMs?, spanStatus, coverage, status,
+                 facts?: { cpuTimeDeltaMs, memoryUsedBytes } }],
+               coverage, status, spanCount, sampleCount, omitted, truncated,
+               omissions: [{ reason, count }] }
+           | { state: "absent", ref, reason, omitted,
+               omissions: [{ reason, count }] }
 }
 ```
 
@@ -188,6 +199,74 @@ The `dispatch` block carries the delivered spend fold's figures for the same sel
 
 The delivered roll-up discipline is consumed unchanged. `perAgent` skips records whose role or model is `null`, while the breakdowns keep the `null` value row so their token sums equal the full total on every selection. When unattributable steps exist, the block discloses the gap in `unattributable` (`steps`, `tokens`) and invents no row; over a fully attributable selection the `perAgent` sum equals its totals exactly.
 
+### Resources section (additive tenth key)
+
+The tenth key `resources` is appended after `truncated`. It is a bounded,
+read-only section over the requested ref and evidence window, composed from the
+opt-in host-local resource-accounting sink
+(`<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`,
+host-local and outside the state ledger and the change capsule). Its read seam
+is optional; an unwired seam is classified absence, never a zero.
+
+- **Present.** `state: "present"` carries `rows[]` ordered by start instant then
+  span id (at most `RESOURCE_REPORT_MAX_SPANS` 50 rows), each row carrying the
+  span identity and times, `spanStatus` (`closed`/`unclosed`), `coverage`
+  (`none`, `complete`, `partial`, `shared`), `status` (`unknown`, `zero`,
+  `measured`, `partial`, `shared`), and `facts` (`cpuTimeDeltaMs`,
+  `memoryUsedBytes`) only when a unique join produced a value. `coverage` and
+  `status` at the section level aggregate the rows: any shared row yields
+  `shared`; a partial, gap or unclosed boundary yields `partial`; all
+  complete-zero rows yield `zero`; complete non-zero rows yield `measured`; no
+  covering sample yields `none`/`unknown`.
+- **Absent.** `state: "absent"` carries the requested `ref` and one closed
+  reason — `resource.sink-missing` for an absent sink or unwired read seam, or
+  `resource.sink-damaged` for a wholly unreadable or undecodable sink — with
+  counted `omitted`/`omissions`, including the sink's persisted accounting
+  omissions. Absence is never rendered as zero facts.
+- **Omissions and truncation.** `omissions[]` counts the closed reasons
+  `ref-mismatch`, `outside-window`, `span-cap`, `malformed-line`,
+  `rejected-write`, `lost-write`, `retired` and `truncated-write`; the last
+  four are the sink's persisted rejected, lost, retired and truncated write
+  counters carried on present and absent reads. The row cap and the
+  65 536-byte machine bound drop resource rows tail-first (after per-agent
+  lines), each drop incrementing `omitted` and setting `truncated`; a present
+  section also sets `truncated` when any persisted accounting omission is
+  non-zero. The sink serializes appends per sink through a short bounded lock
+  wait (a fresh foreign lock refuses early and a stale lock is reclaimed) with
+  rejected writes counted and lost writes tracked as zero under serialization,
+  retires a batch of oldest records at the real default `maxBytes` bound of
+  16777216 (about one sixteenth of the bound, capped at 1 MiB) so appends
+  stay amortized and batched rather than rewriting the whole file per append,
+  and counts retirement loss as truncation rather than silent loss; the
+  rejected, lost, retired and truncated counters persist in the sink
+  accounting sidecar. Overlap and shared detection runs over every matched
+  span before the 50-row report cap, so a span below the cap still marks a
+  reported span shared.
+- **Human digest.** The deterministic digest renders a `Resources:` block after
+  the comparison rows: an absent line naming the reason and omissions, or a
+  present summary line naming span/sample counts, aggregate coverage/status,
+  omitted, truncated and one line per span with its coverage, status, facts or
+  `facts=absent`, and `spanStatus`, followed by its omissions line. Resource
+  rows are the last section shed under the human bounds.
+- **Coverage posture.** Join and coverage are pure domain rules over a
+  parent/child hierarchy through `parentSpanId`: the sampler boundary-clips
+  and flushes sample intervals at every active span start/end transition
+  including the closing flush at span end, so sequential sibling step
+  intervals are unique and never straddle; a sample covering a span and its
+  own descendant attributes to the deepest active descendant and adds to each
+  ancestor, so a gate's facts aggregate its descendant and self intervals
+  without double counting; only a sample overlapping genuinely concurrent
+  spans outside an ancestor-descendant relation — concurrent siblings, two
+  gate runs, or worker plus gate — marks every affected span `shared` with no
+  per-span value. The host facts come from the one shared host-wide,
+  process-tree-inclusive reader and sampling loop (main and worker threads)
+  summing host CPU time across `os.cpus()` and memory used as `totalmem() -
+  freemem()`, behind the injected seam rather than the calling process only.
+  An unclosed span is bounded to the observed horizon (never beyond the next
+  unrelated span start) and never poisons later spans; an unobserved end is
+  never fabricated. The section reports only joined facts and explicit
+  coverage; it invents no split and no zero.
+
 ### Burn-rate alarms
 
 The threshold is product policy declared in the repository-committed configuration document as `metrics.burn-rate` (schema `delivery.metrics.burn-rate.v1`) with exactly `threshold` (a positive number), `basis` (`cost | tokens`), and `window` (`<positive-integer>d`, 1..90).
@@ -226,12 +305,14 @@ No section renders a zero for absent evidence, and the report never refuses for 
 | A log row with no measurable input | That entry is `UNAVAILABLE` with its counted exclusion reasons and its limitation |
 | No ceremony run in the window | `MET-CEREMONY-SHARE` is `UNAVAILABLE` with `sample.n = 0` |
 | No admitted committed evidence | `escaped-defects` is `UNAVAILABLE`, never `0` |
+| The host-local resource sink is absent or its read seam is unwired | `resources.state: absent` with `resource.sink-missing`; never zero facts |
+| The host-local resource sink is wholly unreadable or undecodable | `resources.state: absent` with `resource.sink-damaged`; counted damaged lines; never zero facts |
 | The log exists but cannot be parsed or validated | `metrics.baseline-unreadable` at exit 2; no partial report |
 | A telemetry, ceremony, transition, or audit store is damaged | The delivered `state.*` identity with its own projection; never re-projected as absence |
 
 ### Output contract and bounds
 
-The machine payload is the standard envelope whose `data` is the nine-key `delivery.metrics.v1` report. The human digest is a deterministic, bounded rendering of the same data: a header (`<binary> metrics — delivery metrics`, ref, window), one line per metric entry with its detail lines (caveat, incidents), the dispatch block with per-agent lines, the alarm evaluation and alarm lines, the comparison rows, and the omission trailer.
+The machine payload is the standard envelope whose `data` is the ten-key `delivery.metrics.v1` report. The human digest is a deterministic, bounded rendering of the same data: a header (`<binary> metrics — delivery metrics`, ref, window), one line per metric entry with its detail lines (caveat, incidents), the dispatch block with per-agent lines, the alarm evaluation and alarm lines, the comparison rows, the `Resources:` block, and the omission trailer.
 
 | Bound | Value |
 |---|---|
@@ -240,10 +321,11 @@ The machine payload is the standard envelope whose `data` is the nine-key `deliv
 | `incidents[]` rows | ≤ 8 |
 | `perAgent[]` rows | ≤ 20 |
 | `comparisons[]` rows | ≤ 20 |
+| `resources` rows | ≤ 50 (`RESOURCE_REPORT_MAX_SPANS`) |
 | Evidence window | Inclusive ISO-8601 bounds; drawn default 30 trailing days |
 | Threshold window | 1..90 days |
 
-Row caps apply first, then the machine byte cap. When the machine cap binds, rows drop tail-first in the fixed order `comparisons[]` → `incidents[]` → `perAgent[]`; every machine drop increments `omitted` and sets `truncated`. The human digest applies its own line and byte bounds to the bounded report: when they still bind, it drops the same three sections in the same tail-first order, sets its trailer's `truncated`, and appends a marker naming each section it dropped with that section's row count. `ref`, `window`, the metric entries with their caveat lines, the dispatch summary, `alarms[]`, and `alarmEvaluation` are never dropped; only comparison rows, incident detail rows, and per-agent lines shed.
+Row caps apply first, then the machine byte cap. When the machine cap binds, rows drop tail-first in the fixed order `comparisons[]` → `incidents[]` → `perAgent[]` → `resources[]`; every machine drop increments `omitted` and sets `truncated`. The human digest applies its own line and byte bounds to the bounded report: when they still bind, it drops the same four sections in the same tail-first order, sets its trailer's `truncated`, and appends a marker naming each section it dropped with that section's row count. `ref`, `window`, the metric entries with their caveat lines, the dispatch summary, `alarms[]`, and `alarmEvaluation` are never dropped; only comparison rows, incident detail rows, per-agent lines, and resource rows shed.
 
 ### Error identity and exits
 
@@ -271,7 +353,8 @@ The identity resolves by exact code only and joins the closed two-segment allowl
 
 | Path | Component | Responsibility |
 |---|---|---|
-| `packages/core/src/contracts/metrics.ts` | Metrics vocabulary | The `delivery.metrics.v1` constant, the nine data keys, every closed vocabulary (metric IDs, measurement kinds, statuses, verdicts, evaluation states, escaped-defect classes, bases, exclusion reasons), the bounds and truncation targets, the sample minimum, the drawn window length, the declaration-node schema/key/bases/window bounds, the proxy-vs-native and floor caveats, the one error code, and the report/read/seam/runtime types. Types and `as const` data only. |
+| `packages/core/src/contracts/metrics.ts` | Metrics vocabulary | The `delivery.metrics.v1` constant, the ten data keys (including the additive tenth `resources`), every closed vocabulary (metric IDs, measurement kinds, statuses, verdicts, evaluation states, escaped-defect classes, bases, exclusion reasons), the bounds and truncation targets, the sample minimum, the drawn window length, the declaration-node schema/key/bases/window bounds, the proxy-vs-native and floor caveats, the one error code, and the report/read/seam/runtime types. Types and `as const` data only. |
+| `packages/core/src/contracts/resources.ts` | Resource-accounting vocabulary | The `delivery.resource.span.v1`/`delivery.resource.sample.v1` identities, closed span-kind/status/coverage/coverage-status/absence/omission vocabularies, the 4096-byte record cap and 50-row report cap, sink directory and file names, and the span/sample/joined/report types. Types and `as const` data only. |
 | `packages/core/src/domain/metrics.ts` | Pure fold | Window resolution and drawing from the injected clock, the four entry builders (native cycle time with right-censoring, native ceremony share, proxy CI rate, curated escaped defects), the dispatch projection with the unattributable disclosure, the pure burn-rate resolver, the alarm evaluation, the comparison view with the caveat rule, ingress classification, and the bounding stage. Zero I/O, clock, or randomness. |
 | `packages/core/src/domain/metrics-text.ts` | Human renderer | The bounded deterministic digest: entry lines with sample and exclusion counters, caveat and incident detail lines, the dispatch block, alarm lines, comparison rows, and the omission trailer. |
 | `packages/core/src/state/metrics-reads.ts` | Read consumer | One classified, verified, ref-scoped read composing the delivered telemetry record families, the ref's transition history, and the ceremony run/step records over the injected state port; no append, fence, salvage, harness, session, or provider access. |
@@ -357,7 +440,7 @@ Behaviour suites live under `tests/behaviour/metrics-*.test.ts`, shared fixtures
 | Level | Suites | Scope |
 |---|---|---|
 | Structure and contract | `tests/structure/metrics-contract`, `metrics-imports`, `metrics-mounting`, `error-table` | Declaration-only contracts, exact key sets and closed vocabularies, tier and boundary confinement, the 40-family mount with the family-count pins and the widened stale-count scan, error-table registration. |
-| Behaviour — surface and grammar | `metrics-grammar`, `metrics-envelope`, `metrics-help`, `metrics-report` | Locked flag set, pre-read refusals (lone bound, malformed instant, reversed range, missing value, unexpected positional, declared verbs), the nine-key envelope, the drawn window, the human digest, and root/family help. |
+| Behaviour — surface and grammar | `metrics-grammar`, `metrics-envelope`, `metrics-help`, `metrics-report` | Locked flag set, pre-read refusals (lone bound, malformed instant, reversed range, missing value, unexpected positional, declared verbs), the ten-key envelope, the drawn window, the human digest, and root/family help. |
 | Behaviour — baseline and damage | `metrics-baseline`, `metrics-baseline-damage` | Base consumption by ID and definition, committed `definitionRef`, status semantics, counted exclusions, row-absent classification, the byte-snapshot log immutability proof, and `metrics.baseline-unreadable` at exit 2 with no partial report. |
 | Behaviour — measurement kinds | `metrics-cycle-time`, `metrics-ceremony-share`, `metrics-ci-proxy` | The committed interval, right-censoring and `PARTIAL`, the empty and out-of-window cases, the runner-fold share with its run/step/phase sample, and the proxy recomputation with the session-proxy limitation and `no_ci_observation` handling. |
 | Behaviour — comparison view | `metrics-comparisons`, `metrics-caveat` | The protocol verdicts, `sampleMinimum: 5`, `insufficient-sample` with no trend claim, and the caveat appearing exactly on cross-kind rows and nowhere else. |

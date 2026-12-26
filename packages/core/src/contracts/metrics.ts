@@ -9,6 +9,13 @@
  * ordering rule lives here so the pure domain, the command surface, and the
  * checks assert through one declaration.
  */
+import type {
+  ResourceAbsenceReason,
+  ResourceReportSection,
+  ResourceSampleRecord,
+  ResourceSinkAccounting,
+  ResourceSpanRecord,
+} from "./resources.js";
 import type { SpendLedgerRead } from "./spend.js";
 import type { StateFailure, StateSafeLocation } from "./state.js";
 import type { TelemetryState } from "./telemetry.js";
@@ -16,7 +23,7 @@ import type { TelemetryState } from "./telemetry.js";
 /** The only home of the metrics report data schema identifier (DEC-6). */
 export const METRICS_DATA_SCHEMA_ID = "delivery.metrics.v1" as const;
 
-/** The exactly-nine `data` keys, in their declared order (DM-1 exactness). */
+/** The exactly-ten `data` keys, in their declared order (DM-1 exactness; GH-593 DEC-05). */
 export const METRICS_DATA_KEYS = [
   "ref",
   "window",
@@ -27,6 +34,7 @@ export const METRICS_DATA_KEYS = [
   "comparisons",
   "omitted",
   "truncated",
+  "resources",
 ] as const;
 
 /** The closed metric-ID vocabulary in its declared report order (DM-2, DEC-6). */
@@ -375,7 +383,32 @@ export type MetricsReport = {
   readonly comparisons: readonly MetricsComparisonRow[];
   readonly omitted: number;
   readonly truncated: boolean;
+  /** The additive tenth bounded `resources` section (GH-593 DEC-05). */
+  readonly resources: ResourceReportSection;
 };
+
+/**
+ * The classified resource-sink read the composition hands the pure fold
+ * (GH-593 DEC-02, DEC-05). A missing or wholly damaged sink is an absence with
+ * its reason and counted damaged lines, never a zero; a present sink carries
+ * the bounded span and sample records with counted malformed lines.
+ */
+export type MetricsResourcesRead =
+  | {
+      readonly ok: true;
+      readonly spans: readonly ResourceSpanRecord[];
+      readonly samples: readonly ResourceSampleRecord[];
+      readonly damagedLines: number;
+      /** Sink-persisted rejected/lost/retired/truncated counters. */
+      readonly accounting?: ResourceSinkAccounting;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: ResourceAbsenceReason;
+      readonly damagedLines: number;
+      /** Sink-persisted rejected/lost/retired/truncated counters. */
+      readonly accounting?: ResourceSinkAccounting;
+    };
 
 /** The resolved threshold declaration (DM-6). */
 export type MetricsBurnRateDeclaration = {
@@ -617,6 +650,11 @@ export type MetricsReadSeams = {
   readonly readBaselineLog: () => MetricsBaselineLogRead;
   readonly readConfigNode: () => MetricsConfigNodeRead;
   readonly readCorpus: () => MetricsCorpusRead;
+  /**
+   * The opt-in host-local resource sink read (GH-593 DEC-05). An omitted seam
+   * is an absent sink, classified `resource.sink-missing`, never zero.
+   */
+  readonly readResources?: (ref: string) => MetricsResourcesRead;
 };
 
 /** The state read outcome: verified evidence, or a delivered `state.*` identity. */

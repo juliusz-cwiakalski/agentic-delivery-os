@@ -5,6 +5,12 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import {
+  buildResourceReport,
+  buildResourceSampleRecord,
+  buildResourceSpanRecord,
+  joinResourceSamples,
+} from "../../packages/core/src/domain/resources";
+import {
   foldTelemetryStore,
   makeRestartRecord,
   makeStepRecord,
@@ -111,5 +117,194 @@ describe("TC-TELEMETRY-009 timing from delivered records", () => {
     const { fold } = seeded();
     if (fold === undefined || !fold.ok) return;
     expect(fold.data.phaseTiming).toEqual(first.fold.data.phaseTiming);
+  }, 30_000);
+});
+
+describe("GH-593 TC-07 resource coverage vectors", () => {
+  const span = (overrides: Record<string, unknown> = {}) =>
+    buildResourceSpanRecord({
+      spanId: "span-a",
+      kind: "worker",
+      changeRef: "GH-593",
+      startedAtMs: 0,
+      endedAtMs: 1000,
+      ...overrides,
+    });
+  const sample = (start: number, end: number, cpu = 0, memory = 0) =>
+    buildResourceSampleRecord({
+      intervalStartMs: start,
+      intervalEndMs: end,
+      cpuTimeDeltaMs: cpu,
+      memoryUsedBytes: memory,
+    });
+
+  test("empty samples over one closed span yield none/unknown with absent facts", () => {
+    const [joined] = joinResourceSamples([span()], []);
+    expect(joined?.coverage).toBe("none");
+    expect(joined?.status).toBe("unknown");
+    expect(joined?.facts).toBeUndefined();
+  }, 30_000);
+
+  test("a covering sample with zero CPU and memory yields complete/zero with zero facts", () => {
+    const [joined] = joinResourceSamples([span()], [sample(0, 1000)]);
+    expect(joined?.coverage).toBe("complete");
+    expect(joined?.status).toBe("zero");
+    expect(joined?.facts).toEqual({ cpuTimeDeltaMs: 0, memoryUsedBytes: 0 });
+  }, 30_000);
+
+  test("a gap or unclosed or incomplete boundary yields partial/partial", () => {
+    const gap = joinResourceSamples(
+      [span({ endedAtMs: 3000 })],
+      [sample(0, 1000), sample(2000, 3000)],
+    );
+    expect(gap[0]?.coverage).toBe("partial");
+    expect(gap[0]?.status).toBe("partial");
+    const unclosed = joinResourceSamples([span({ endedAtMs: undefined })], [sample(0, 1000)]);
+    expect(unclosed[0]?.coverage).toBe("partial");
+    expect(unclosed[0]?.status).toBe("partial");
+    const incomplete = joinResourceSamples([span({ endedAtMs: 2000 })], [sample(0, 1000)]);
+    expect(incomplete[0]?.coverage).toBe("partial");
+    expect(incomplete[0]?.status).toBe("partial");
+  }, 30_000);
+
+  test("an interval overlapping two active spans yields shared with no per-span value", () => {
+    const joined = joinResourceSamples(
+      [span(), span({ spanId: "span-b" })],
+      [sample(500, 1500, 4, 40)],
+    );
+    expect(joined).toHaveLength(2);
+    for (const entry of joined) {
+      expect(entry.coverage).toBe("shared");
+      expect(entry.status).toBe("shared");
+      expect(entry.facts).toBeUndefined();
+    }
+  }, 30_000);
+
+  test("nested gate and step hierarchy yields reachable aggregate facts without double counting", () => {
+    const gate = span({
+      spanId: "gate",
+      kind: "gate",
+      gateId: "fast",
+      startedAtMs: 0,
+      endedAtMs: 2000,
+    });
+    const step = span({
+      spanId: "step",
+      kind: "gate-step",
+      gateId: "fast",
+      stepId: "lint",
+      parentSpanId: "gate",
+      startedAtMs: 0,
+      endedAtMs: 2000,
+    });
+    const samples = [sample(0, 1000, 3, 30), sample(1000, 2000, 4, 40)];
+    const joined = joinResourceSamples([gate, step], samples);
+    for (const entry of joined) {
+      expect(entry.coverage).toBe("complete");
+      expect(entry.status).toBe("measured");
+      expect(entry.facts).toEqual({ cpuTimeDeltaMs: 7, memoryUsedBytes: 70 });
+    }
+  }, 30_000);
+
+  test("worker plus gate overlap and sibling/step overlaps yield shared with no per-span value", () => {
+    const worker = span({
+      spanId: "worker",
+      kind: "worker",
+      startedAtMs: 0,
+      endedAtMs: 2000,
+    });
+    const gate = span({
+      spanId: "gate",
+      kind: "gate",
+      gateId: "fast",
+      startedAtMs: 0,
+      endedAtMs: 2000,
+    });
+    const joined = joinResourceSamples([worker, gate], [sample(500, 1500, 5, 50)]);
+    for (const entry of joined) {
+      expect(entry.coverage).toBe("shared");
+      expect(entry.status).toBe("shared");
+      expect(entry.facts).toBeUndefined();
+    }
+    const first = span({
+      spanId: "first",
+      kind: "gate-step",
+      gateId: "fast",
+      stepId: "one",
+      startedAtMs: 0,
+      endedAtMs: 1500,
+    });
+    const second = span({
+      spanId: "second",
+      kind: "gate-step",
+      gateId: "fast",
+      stepId: "two",
+      startedAtMs: 1000,
+      endedAtMs: 2500,
+    });
+    const siblings = joinResourceSamples([first, second], [sample(1100, 1400, 2, 20)]);
+    for (const entry of siblings) {
+      expect(entry.coverage).toBe("shared");
+      expect(entry.status).toBe("shared");
+      expect(entry.facts).toBeUndefined();
+    }
+  }, 30_000);
+
+  test("overlap detection runs before the 50-row cap so a hidden span still marks a reported span shared", () => {
+    const spans = [
+      span({ spanId: "reported", startedAtMs: 0, endedAtMs: 500_000 }),
+      ...Array.from({ length: 50 }, (_, index) =>
+        span({
+          spanId: `middle-${String(index)}`,
+          startedAtMs: 1000 + index * 100,
+          endedAtMs: 1005 + index * 100,
+        }),
+      ),
+      span({ spanId: "hidden", startedAtMs: 100_000, endedAtMs: 101_000 }),
+    ];
+    const report = buildResourceReport({
+      ref: "GH-593",
+      spans,
+      samples: [sample(100_000, 101_000, 8, 80)],
+    });
+    expect(report.state).toBe("present");
+    if (report.state !== "present") return;
+    expect(report.rows).toHaveLength(50);
+    expect(report.truncated).toBe(true);
+    expect(report.omissions).toContainEqual({ reason: "span-cap", count: 2 });
+    const reported = report.rows.find((row) => row.spanId === "reported");
+    expect(reported).toMatchObject({ coverage: "shared", status: "shared" });
+    expect(reported?.facts).toBeUndefined();
+  }, 30_000);
+
+  test("an unclosed span bounded to its observed boundary does not poison a later span", () => {
+    const unclosed = span({
+      spanId: "unclosed",
+      kind: "worker",
+      startedAtMs: 0,
+      status: "unclosed",
+      endedAtMs: undefined,
+    });
+    const later = span({
+      spanId: "later",
+      kind: "gate",
+      gateId: "fast",
+      startedAtMs: 5000,
+      endedAtMs: 6000,
+    });
+    const joined = joinResourceSamples(
+      [unclosed, later],
+      [sample(0, 1000, 1, 10), sample(5000, 6000, 2, 20)],
+    );
+    expect(joined.find((entry) => entry.span.spanId === "unclosed")).toMatchObject({
+      coverage: "partial",
+      status: "partial",
+      facts: { cpuTimeDeltaMs: 1, memoryUsedBytes: 10 },
+    });
+    expect(joined.find((entry) => entry.span.spanId === "later")).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 2, memoryUsedBytes: 20 },
+    });
   }, 30_000);
 });

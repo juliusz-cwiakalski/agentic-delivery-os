@@ -34,6 +34,8 @@ import {
   METRICS_PROXY_NATIVE_CAVEAT,
   METRICS_SAMPLE_MINIMUM,
   METRICS_TELEMETRY_ABSENT_REASON,
+  RESOURCE_REPORT_MAX_SPANS,
+  RESOURCE_REPORT_OMISSION_REASONS,
   type MeasurementKind,
   type MetricsAlarm,
   type MetricsAlarmEvaluation,
@@ -52,12 +54,21 @@ import {
   type MetricsExclusionReason,
   type MetricsIncident,
   type MetricsMetricEntry,
+  type MetricsReadSeams,
   type MetricsReport,
   type MetricsSample,
   type MetricsStateRead,
   type MetricsWindow,
+  type ResourceReportOmission,
+  type ResourceReportOmissionReason,
+  type ResourceReportSection,
 } from "#contracts";
+import { buildResourceReport } from "./resources.js";
 import { preferStreamBySession } from "./spend.js";
+
+/** The classified resource-sink read as the seams surface declares it. */
+type MetricsResourcesRead =
+  NonNullable<MetricsReadSeams["readResources"]> extends (ref: string) => infer Read ? Read : never;
 
 /** The window resolution outcome: one effective window or a grammar reason. */
 export type MetricsWindowOutcome =
@@ -832,6 +843,51 @@ type TruncationState = {
 const serializedBytes = (value: unknown): number =>
   new TextEncoder().encode(JSON.stringify(value)).length;
 
+const OMISSION_ORDER: readonly ResourceReportOmissionReason[] = RESOURCE_REPORT_OMISSION_REASONS;
+
+const addOmission = (
+  omissions: readonly ResourceReportOmission[],
+  reason: ResourceReportOmissionReason,
+  count: number,
+): readonly ResourceReportOmission[] =>
+  OMISSION_ORDER.flatMap((candidate) => {
+    const existing = omissions.find((entry) => entry.reason === candidate)?.count ?? 0;
+    const total = existing + (candidate === reason ? count : 0);
+    return total > 0 ? [{ reason: candidate, count: total }] : [];
+  });
+
+/** Cap the resource section's rows to the declared cap, counting each drop. */
+const capResourceRows = (
+  section: ResourceReportSection,
+): { readonly section: ResourceReportSection; readonly omitted: number } => {
+  if (section.state !== "present" || section.rows.length <= RESOURCE_REPORT_MAX_SPANS) {
+    return { section, omitted: 0 };
+  }
+  const dropped = section.rows.length - RESOURCE_REPORT_MAX_SPANS;
+  return {
+    section: {
+      ...section,
+      rows: section.rows.slice(0, RESOURCE_REPORT_MAX_SPANS),
+      omitted: section.omitted + dropped,
+      truncated: true,
+      omissions: addOmission(section.omissions, "span-cap", dropped),
+    },
+    omitted: dropped,
+  };
+};
+
+/** Drop the last resource row under the machine byte cap, counting the drop. */
+const dropResourceRow = (section: ResourceReportSection): ResourceReportSection | undefined => {
+  if (section.state !== "present" || section.rows.length === 0) return undefined;
+  return {
+    ...section,
+    rows: section.rows.slice(0, -1),
+    omitted: section.omitted + 1,
+    truncated: true,
+    omissions: addOmission(section.omissions, "span-cap", 1),
+  };
+};
+
 const applyRowCaps = (
   report: MetricsReport,
 ): { readonly report: MetricsReport; readonly omitted: number } => {
@@ -856,11 +912,14 @@ const applyRowCaps = (
   if (perAgent !== undefined && cappedAgents !== undefined) {
     omitted += perAgent.length - cappedAgents.length;
   }
+  const resources = capResourceRows(report.resources);
+  omitted += resources.omitted;
   return {
     report: {
       ...report,
       metrics,
       comparisons,
+      resources: resources.section,
       ...(cappedAgents === undefined
         ? { dispatch: report.dispatch }
         : { dispatch: { ...report.dispatch, perAgent: cappedAgents } }),
@@ -904,6 +963,11 @@ export const boundMetricsReport = (
       omitted += 1;
       return { ...state, dispatch: { ...state.dispatch, perAgent: agents.slice(0, -1) } };
     }
+    const resources = dropResourceRow(state.resources);
+    if (resources !== undefined) {
+      omitted += 1;
+      return { ...state, resources };
+    }
     return undefined;
   };
   while (serializedBytes(current) > METRICS_MAX_MACHINE_BYTES) {
@@ -927,9 +991,57 @@ export type MetricsFoldInput = {
   readonly baseline: MetricsBaselineLogRead;
   readonly node: MetricsBurnRateNodeRead;
   readonly corpus: MetricsCorpusRead;
+  /** The classified resource-sink read; omitted reads as an absent sink. */
+  readonly resources?: MetricsResourcesRead;
 };
 
-/** Fold one report: entries, dispatch, alarms, comparisons, and the bounds. */
+/**
+ * Fold the classified resource-sink read into the bounded tenth section.
+ *
+ * A sink that is absent, damaged or never wired is classified with its reason
+ * and never rendered as zero; a present sink filters to the report ref and
+ * window, joins uniquely to samples, and bounds rows at the declared cap.
+ */
+const resourceSectionOf = (input: MetricsFoldInput): ResourceReportSection => {
+  const fromMs = Date.parse(input.window.from);
+  const throughMs = Date.parse(input.window.through);
+  const bounds = {
+    ...(Number.isFinite(fromMs) ? { windowStartMs: fromMs } : {}),
+    ...(Number.isFinite(throughMs) ? { windowEndMs: throughMs } : {}),
+  };
+  const read = input.resources;
+  if (read === undefined) {
+    return buildResourceReport({
+      ref: input.ref,
+      spans: [],
+      samples: [],
+      absence: "resource.sink-missing",
+      damagedLines: 0,
+      ...bounds,
+    });
+  }
+  if (!read.ok) {
+    return buildResourceReport({
+      ref: input.ref,
+      spans: [],
+      samples: [],
+      absence: read.reason,
+      damagedLines: read.damagedLines,
+      ...(read.accounting === undefined ? {} : { accounting: read.accounting }),
+      ...bounds,
+    });
+  }
+  return buildResourceReport({
+    ref: input.ref,
+    spans: read.spans,
+    samples: read.samples,
+    damagedLines: read.damagedLines,
+    ...(read.accounting === undefined ? {} : { accounting: read.accounting }),
+    ...bounds,
+  });
+};
+
+/** Fold one report: entries, dispatch, alarms, comparisons, resources, and bounds. */
 export const computeMetricsReport = (input: MetricsFoldInput): MetricsReport => {
   const rawEntries = buildEntries({
     baseline: input.baseline,
@@ -956,6 +1068,7 @@ export const computeMetricsReport = (input: MetricsFoldInput): MetricsReport => 
     comparisons,
     omitted: 0,
     truncated: false,
+    resources: resourceSectionOf(input),
   };
   return boundMetricsReport(report).report;
 };

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  METRICS_DATA_KEYS,
   METRICS_DATA_SCHEMA_ID,
   type MetricsCommandRuntime,
 } from "../../packages/core/src/contracts/index";
@@ -59,6 +60,21 @@ describe("TC-METRICS-005 one identity under the untouched five-field envelope", 
     expect(run.envelope?.data).toBeDefined();
     expect(run.stdout).not.toContain('"ok"');
     expect(run.stdout).not.toContain('"command"');
+  }, 30_000);
+
+  test("the success data carries the additive tenth resources key after truncated", async () => {
+    const run = await runMetrics(fullFixture(), ["metrics", "--json"]);
+    const data = run.envelope?.data as Record<string, unknown>;
+    expect(Object.keys(data)).toEqual([...METRICS_DATA_KEYS]);
+    expect(Object.keys(data).slice(-2)).toEqual(["truncated", "resources"]);
+    expect(data.resources).toEqual({
+      state: "absent",
+      ref: METRICS_REF,
+      reason: "resource.sink-missing",
+      omitted: 0,
+      omissions: [],
+    });
+    expect(data.resources).not.toHaveProperty("rows");
   }, 30_000);
 
   test("the value and grammar refusals carry the error field only", async () => {

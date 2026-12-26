@@ -5,11 +5,23 @@
  * TC-OCS-030..034. Hermetic: every stream fact is injected.
  */
 import { describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import {
   createOpencodeSession,
   OPENCODE_CAPABILITIES,
 } from "../../packages/adapters/src/harness/index";
-import type { HarnessSessionPort } from "../../packages/core/src/contracts/index";
+import {
+  createNodeResourceAccountingStore,
+  decorateResourceWorkerSpans,
+  resolveResourceConfig,
+} from "../../packages/adapters/src/host/index";
+import { composeProductionResourceWorkerSpans } from "../../packages/cli/src/production";
+import {
+  type HarnessSessionPort,
+  RESOURCE_SPAN_SCHEMA_ID,
+  type ResourceSpanRecord,
+} from "../../packages/core/src/contracts/index";
 import {
   assembleLiveness,
   classifier,
@@ -506,5 +518,236 @@ describe("GH-347 the opencode port carries its resolved capability declaration",
     const port = makePort(fakeFor({ lines: [] }), { capabilities: override });
     expect(port.capabilities).toBe(override);
     expect(port.capabilities?.supportedOperations).not.toContain("terminate");
+  }, 30_000);
+});
+
+describe("GH-593 TC-03 bounded worker spans with injected port, clock and sink", () => {
+  const makeClock = (start: number) => {
+    let now = start;
+    return {
+      now: () => now,
+      advance: (milliseconds: number) => {
+        now += milliseconds;
+      },
+    };
+  };
+
+  const forbiddenKeyPattern =
+    /^(?:pid|argv|args|env|environment|prompt|transcript|diff|credential|credentials)$/u;
+
+  const recordSpan = (
+    clock: ReturnType<typeof makeClock>,
+    append: (record: ResourceSpanRecord) => void,
+  ) => {
+    const sampler = { begin: 0, end: 0 };
+    return {
+      sampler,
+      options: {
+        sink: {
+          append: (record: ResourceSpanRecord) => {
+            append(record);
+            return { ok: true };
+          },
+        },
+        nowMs: clock.now,
+        attemptId: "attempt-queue-1",
+        runId: "run-queue-1",
+        role: "coder",
+        seat: "seat-coder",
+        sampler: {
+          beginSpan: () => {
+            sampler.begin += 1;
+          },
+          endSpan: () => {
+            sampler.end += 1;
+          },
+        },
+      },
+    };
+  };
+
+  test("spawn records one closed bounded worker span with existing identity refs and no raw payload", async () => {
+    const clock = makeClock(1000);
+    const spans: ResourceSpanRecord[] = [];
+    const recorded = recordSpan(clock, (record) => spans.push(record));
+    const fake = fakeFor({
+      lines: [stepStart(ROOT_SESSION), stepFinish(ROOT_SESSION, "stop")],
+      autoEnd: true,
+    });
+    const port = makePort(fake);
+    const decorated = decorateResourceWorkerSpans(port, recorded.options);
+    const spawned = await decorated.port.spawn({
+      ...spawnInput(),
+      prompt: `secret prompt for ${ROOT_SESSION}`,
+    });
+    expect(spawned.ok).toBe(true);
+    if (!spawned.ok) return;
+    expect(decorated.openSpanCount()).toBe(1);
+    expect(spans).toHaveLength(0);
+    clock.advance(500);
+    const collected = await decorated.port.collect({ handle: spawned.value });
+    expect(collected.ok).toBe(true);
+    expect(spans).toHaveLength(1);
+    const span = spans[0];
+    expect(span).toMatchObject({
+      schemaVersion: RESOURCE_SPAN_SCHEMA_ID,
+      spanId: `${WORK_ITEM_REF}:worker:1`,
+      kind: "worker",
+      changeRef: WORK_ITEM_REF,
+      attemptId: "attempt-queue-1",
+      runId: "run-queue-1",
+      sessionId: ROOT_SESSION,
+      role: "coder",
+      seat: "seat-coder",
+      harnessKind: "opencode",
+      startedAtMs: 1000,
+      endedAtMs: 1500,
+      status: "closed",
+    });
+    expect(Object.keys(span ?? {}).some((key) => forbiddenKeyPattern.test(key))).toBe(false);
+    const serialized = JSON.stringify(span);
+    expect(Buffer.byteLength(serialized, "utf8")).toBeLessThanOrEqual(4096);
+    expect(serialized).not.toContain("secret prompt");
+    expect(recorded.sampler).toEqual({ begin: 1, end: 1 });
+    expect(decorated.openSpanCount()).toBe(0);
+  }, 30_000);
+
+  test("resume records one closed bounded worker span for the resumed session", async () => {
+    const clock = makeClock(2000);
+    const spans: ResourceSpanRecord[] = [];
+    const recorded = recordSpan(clock, (record) => spans.push(record));
+    const fake = fakeFor({
+      lines: [stepStart(ROOT_SESSION), stepFinish(ROOT_SESSION, "stop")],
+      autoEnd: true,
+    });
+    const port = makePort(fake);
+    const decorated = decorateResourceWorkerSpans(port, recorded.options);
+    const resumed = await decorated.port.resume(resumeInput());
+    expect(resumed.ok).toBe(true);
+    if (!resumed.ok) return;
+    clock.advance(300);
+    const collected = await decorated.port.collect({ handle: resumed.value });
+    expect(collected.ok).toBe(true);
+    expect(spans).toHaveLength(1);
+    expect(spans[0]).toMatchObject({
+      kind: "worker",
+      changeRef: WORK_ITEM_REF,
+      sessionId: ROOT_SESSION,
+      role: "coder",
+      seat: "seat-coder",
+      harnessKind: "opencode",
+      startedAtMs: 2000,
+      endedAtMs: 2300,
+      status: "closed",
+    });
+    expect(Object.keys(spans[0] ?? {}).some((key) => forbiddenKeyPattern.test(key))).toBe(false);
+    expect(JSON.stringify(spans[0])).not.toContain('"pid"');
+    expect(recorded.sampler).toEqual({ begin: 1, end: 1 });
+  }, 30_000);
+
+  test("an unobserved end flushes as unclosed with no fabricated endedAtMs", async () => {
+    const clock = makeClock(3000);
+    const spans: ResourceSpanRecord[] = [];
+    const recorded = recordSpan(clock, (record) => spans.push(record));
+    const fake = fakeFor({ lines: [stepStart(ROOT_SESSION)] });
+    const port = makePort(fake);
+    const decorated = decorateResourceWorkerSpans(port, recorded.options);
+    const spawned = await decorated.port.spawn(spawnInput());
+    expect(spawned.ok).toBe(true);
+    expect(decorated.openSpanCount()).toBe(1);
+    expect(spans).toHaveLength(0);
+    const flushed = decorated.flushUnclosed();
+    expect(flushed).toHaveLength(1);
+    expect(spans).toHaveLength(1);
+    const span = spans[0];
+    expect(span).toMatchObject({
+      kind: "worker",
+      changeRef: WORK_ITEM_REF,
+      sessionId: ROOT_SESSION,
+      startedAtMs: 3000,
+      status: "unclosed",
+    });
+    expect(span?.endedAtMs).toBeUndefined();
+    expect(Object.hasOwn(span ?? {}, "endedAtMs")).toBe(false);
+    expect(JSON.stringify(span)).not.toContain('"pid"');
+    expect(Buffer.byteLength(JSON.stringify(span), "utf8")).toBeLessThanOrEqual(4096);
+    expect(recorded.sampler).toEqual({ begin: 1, end: 1 });
+    expect(decorated.openSpanCount()).toBe(0);
+  }, 30_000);
+});
+
+describe("GH-593 RFIND-29 production worker exit and signal unclosed flush", () => {
+  test("the composed production worker observer flushes an open span as unclosed on exit and SIGTERM through the real store", async () => {
+    mkdirSync(join(process.cwd(), "tmp/tmpdir"), { recursive: true });
+    const root = mkdtempSync(join(process.cwd(), "tmp/tmpdir/gh593-worker-flush-"));
+    try {
+      const resolved = resolveResourceConfig({
+        resources: { enabled: true, sampleIntervalMs: 10_000 },
+      });
+      if (!resolved.ok || !resolved.active) throw new Error("fixture resources did not activate");
+      for (const event of ["exit", "SIGTERM"] as const) {
+        const stateDirectory = join(root, event);
+        mkdirSync(stateDirectory, { recursive: true });
+        const listeners = new Map<string, () => void>();
+        const killed: { readonly pid: number; readonly signal: string }[] = [];
+        const flushHost = {
+          once: (name: "exit" | "SIGINT" | "SIGTERM", listener: () => void): unknown => {
+            listeners.set(name, listener);
+          },
+          removeListener: (name: "exit" | "SIGINT" | "SIGTERM", listener: () => void): unknown => {
+            if (listeners.get(name) === listener) listeners.delete(name);
+          },
+          kill: (pid: number, signal: "SIGINT" | "SIGTERM"): unknown => {
+            killed.push({ pid, signal });
+          },
+          pid: 4242,
+        };
+        const startedAtMs = event === "exit" ? 3000 : 4000;
+        const fake = fakeFor({ lines: [stepStart(ROOT_SESSION)] });
+        const composed = composeProductionResourceWorkerSpans({
+          port: makePort(fake),
+          kind: "opencode",
+          stateDirectory,
+          settings: resolved.settings,
+          configValues: { resources: { enabled: true, sampleIntervalMs: 10_000 } },
+          nowMs: () => startedAtMs,
+          flushHost,
+        });
+        expect(composed.decorator?.openSpanCount()).toBe(0);
+        const spawned = await composed.port.spawn(spawnInput());
+        expect(spawned.ok).toBe(true);
+        expect(composed.decorator?.openSpanCount()).toBe(1);
+        const store = createNodeResourceAccountingStore(stateDirectory, WORK_ITEM_REF);
+        expect(store.read().ok).toBe(false);
+        const listener = listeners.get(event);
+        expect(listener).toBeDefined();
+        listener?.();
+        if (event === "SIGTERM") {
+          expect(killed).toEqual([{ pid: 4242, signal: "SIGTERM" }]);
+        } else {
+          expect(killed).toEqual([]);
+        }
+        const read = store.read();
+        expect(read.ok).toBe(true);
+        if (!read.ok) continue;
+        const spans = read.records.filter(
+          (record) => record.schemaVersion === RESOURCE_SPAN_SCHEMA_ID,
+        ) as ResourceSpanRecord[];
+        expect(spans).toHaveLength(1);
+        expect(spans[0]).toMatchObject({
+          kind: "worker",
+          changeRef: WORK_ITEM_REF,
+          sessionId: ROOT_SESSION,
+          startedAtMs,
+          status: "unclosed",
+        });
+        expect(spans[0]?.endedAtMs).toBeUndefined();
+        expect(Object.hasOwn(spans[0] ?? {}, "endedAtMs")).toBe(false);
+        expect(JSON.stringify(spans[0])).not.toContain("4242");
+        expect(composed.decorator?.openSpanCount()).toBe(0);
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   }, 30_000);
 });

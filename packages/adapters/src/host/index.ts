@@ -477,6 +477,16 @@ export {
   createCommandPolicyRunner,
   readCommandPolicyDeclaration,
 } from "./command-policy-runner.js";
+export {
+  COMMAND_TELEMETRY_DIRECTORY,
+  type CommandTelemetryStore,
+  type CommandTelemetryStoreAppend,
+  type CommandTelemetryStoreFailureCode,
+  type CommandTelemetryStoreRead,
+  commandTelemetryDirectory,
+  commandTelemetryFilePath,
+  createNodeCommandTelemetryStore,
+} from "./command-telemetry-store.js";
 /**
  * The confined command policy surface (GH-435 F-6): the runner that executes an
  * allowed argument vector exactly once and the merge-base declaration reader.
@@ -488,34 +498,22 @@ export {
  * aggregate records outside the state store and the change capsule.
  */
 export {
-  compactionTelemetryDirectory,
-  compactionTelemetryFilePath,
   type CompactionTelemetryStore,
   type CompactionTelemetryStoreAppend,
   type CompactionTelemetryStoreFailureCode,
   type CompactionTelemetryStoreRead,
+  compactionTelemetryDirectory,
+  compactionTelemetryFilePath,
   createNodeCompactionTelemetryStore,
 } from "./compaction-telemetry-store.js";
+// The host-level evidence vault store (GH-438 PH-03; AC-10, AC-11, AC-12):
+// bodies and metadata under `<project state root>/evidence/` behind one lock.
 export {
-  createNodeReadTelemetryStore,
-  READ_TELEMETRY_DIRECTORY,
-  type ReadTelemetryAppend,
-  type ReadTelemetryRead,
-  type ReadTelemetryStore,
-  type ReadTelemetryStoreFailureCode,
-  readTelemetryDirectory,
-  readTelemetryFilePath,
-} from "./read-telemetry-store.js";
-export {
-  COMMAND_TELEMETRY_DIRECTORY,
-  type CommandTelemetryStore,
-  type CommandTelemetryStoreAppend,
-  type CommandTelemetryStoreFailureCode,
-  type CommandTelemetryStoreRead,
-  commandTelemetryDirectory,
-  commandTelemetryFilePath,
-  createNodeCommandTelemetryStore,
-} from "./command-telemetry-store.js";
+  createNodeEvidenceVaultStore,
+  type EvidenceVaultLockScheduler,
+  evidenceVaultRoot,
+  type NodeEvidenceVaultStoreOptions,
+} from "./evidence-vault.js";
 // The obligation mutation's host adapter (GH-437 F-06; AC-09, DEC-09, OQ-04):
 // the tree copy and fault application, the policy port inside the copy, the
 // fault-set read under `.jaiship/mutation/` and the host-local result store.
@@ -533,14 +531,6 @@ export {
   mutationStorePath,
   readMutationFaultSet,
 } from "./mutation-runner.js";
-// The host-level evidence vault store (GH-438 PH-03; AC-10, AC-11, AC-12):
-// bodies and metadata under `<project state root>/evidence/` behind one lock.
-export {
-  createNodeEvidenceVaultStore,
-  evidenceVaultRoot,
-  type EvidenceVaultLockScheduler,
-  type NodeEvidenceVaultStoreOptions,
-} from "./evidence-vault.js";
 // The obligation run host adapter (GH-438 PH-04; AC-02, AC-09):
 // git facts, merge-base tree materialization, the confined policy port and the
 // evidence sink over the host-level vault.
@@ -550,9 +540,59 @@ export {
   createNodeObligationTree,
   createObligationPolicyRunner,
   isSafeObligationRelativePath,
-  obligationTreeDigest,
   type NodeGitResult,
   type NodeGitRunner,
   type NodeObligationEvidencePortOptions,
   type ObligationPolicyRunnerOptions,
+  obligationTreeDigest,
 } from "./obligation-runner.js";
+export {
+  createNodeReadTelemetryStore,
+  READ_TELEMETRY_DIRECTORY,
+  type ReadTelemetryAppend,
+  type ReadTelemetryRead,
+  type ReadTelemetryStore,
+  type ReadTelemetryStoreFailureCode,
+  readTelemetryDirectory,
+  readTelemetryFilePath,
+} from "./read-telemetry-store.js";
+// GH-593 PH-02: the host-local resource accounting sink, bounded host sampler
+// and worker-span decorator.
+export {
+  createNodeResourceAccountingStore,
+  type NodeResourceAccountingStoreOptions,
+  parseResourceAccountingRecord,
+  RESOURCE_STORE_DEFAULTS,
+  type ResourceAccountingRecord,
+  type ResourceAccountingStore,
+  type ResourceAccountingStoreAppend,
+  type ResourceAccountingStoreFailureCode,
+  type ResourceAccountingStoreRead,
+  resourceAccountingDirectory,
+  resourceAccountingFilePath,
+} from "./resource-accounting-store.js";
+export {
+  createNodeResourceHostFactsReader,
+  createNodeResourceSamplerTimer,
+  createResourceSampler,
+  type ResourceConfigResolution,
+  type ResourceConfigSettings,
+  type ResourceHostFacts,
+  type ResourceHostFactsReader,
+  type ResourceSampler,
+  type ResourceSamplerOptions,
+  type ResourceSamplerStats,
+  type ResourceSamplerTimer,
+  resolveResourceConfig,
+} from "./resource-sampler.js";
+export {
+  decorateResourceWorkerSpans,
+  guardResourceWorkerSpans,
+  registerResourceWorkerSpanFlush,
+  type ResourceSpanSampler,
+  type ResourceSpanSink,
+  type ResourceWorkerSpanDecorator,
+  type ResourceWorkerSpanFlushHost,
+  type ResourceWorkerSpanGuard,
+  type ResourceWorkerSpanOptions,
+} from "./resource-worker-spans.js";

@@ -1,7 +1,11 @@
 /** TC-VGATES-040..046, 052, 063 — output, redaction, exit matrix, replay. */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import {
+  createNodeResourceAccountingStore,
+  resolveResourceConfig,
+} from "../../packages/adapters/src/host/index";
 import type { VerifyCommandRuntime } from "../../packages/cli/src/commands/verify";
 import { createVerifyCommandDefinition } from "../../packages/cli/src/commands/verify";
 import type {
@@ -1383,5 +1387,75 @@ describe("GH-657 admission refusal JSON and human output", () => {
     expect(plainHarness.counts.recordRun).toBe(0);
     expect(plainHarness.counts.recordDiagnostics).toBe(0);
     expect(plainHarness.requests).toEqual([]);
+  }, 30_000);
+});
+
+describe("TC-16 characterization baseline: resources unset leaves the gate path inert", () => {
+  test("verify gates output and exit stay byte-identical and create no resource file", async () => {
+    mkdirSync(join(ROOT, "tmp/tmpdir"), { recursive: true });
+    const root = mkdtempSync(join(ROOT, "tmp/tmpdir/gh593-gate-baseline-"));
+    try {
+      const first = await runVerify(combinedRuntime(), ["gates", "GH-178"]);
+      const second = await runVerify(combinedRuntime(), ["gates", "GH-178"]);
+      expect(first.exitCode).toBe(0);
+      expect(second.exitCode).toBe(first.exitCode);
+      expect(second.stdout).toBe(first.stdout);
+      expect(second.stderr).toBe(first.stderr);
+      expect(first.stdout).not.toContain("resource-accounting");
+      expect(readdirSync(root)).toEqual([]);
+      expect(existsSync(join(root, "resource-accounting"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
+
+describe("GH-593 TC-13 off gate guard keeps gate output inert", () => {
+  test("resources disabled is inactive and gate output, exit and state root stay unchanged", async () => {
+    const resolved = resolveResourceConfig({ resources: { enabled: false } });
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.active).toBe(false);
+    expect(resolved.settings).toEqual({
+      enabled: false,
+      sampleIntervalMs: 1000,
+      retentionDays: 7,
+      maxBytes: 16777216,
+    });
+
+    mkdirSync(join(ROOT, "tmp/tmpdir"), { recursive: true });
+    const root = mkdtempSync(join(ROOT, "tmp/tmpdir/gh593-gate-off-"));
+    try {
+      const first = await runVerify(combinedRuntime(), ["gates", "GH-178"]);
+      const second = await runVerify(combinedRuntime(), ["gates", "GH-178"]);
+      expect(first.exitCode).toBe(0);
+      expect(second.exitCode).toBe(first.exitCode);
+      expect(second.stdout).toBe(first.stdout);
+      expect(second.stderr).toBe(first.stderr);
+      const store = createNodeResourceAccountingStore(root, "GH-178");
+      const read = store.read();
+      expect(read.ok).toBe(false);
+      if (!read.ok) expect(read.reason).toBe("resource.sink-missing");
+      expect(readdirSync(root)).toEqual([]);
+      expect(existsSync(join(root, "resource-accounting"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  test("invalid resources fields refuse config.value.invalid before any gate work", () => {
+    for (const [values, key] of [
+      [{ resources: { enabled: 1 } }, "resources.enabled"],
+      [{ resources: { sampleIntervalMs: -5 } }, "resources.sampleIntervalMs"],
+      [{ resources: { retentionDays: 1.5 } }, "resources.retentionDays"],
+      [{ resources: { maxBytes: 0 } }, "resources.maxBytes"],
+    ] as const) {
+      const resolved = resolveResourceConfig(values);
+      expect(resolved.ok, key).toBe(false);
+      if (!resolved.ok) {
+        expect(resolved.error.code).toBe("config.value.invalid");
+        expect(resolved.error.key).toBe(key);
+      }
+    }
   }, 30_000);
 });

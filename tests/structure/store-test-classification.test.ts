@@ -307,7 +307,7 @@ describe("GH-604 AC-09 content-based state test classification", () => {
   const list = JSON.parse(readFileSync(join(ROOT, LIST_PATH), "utf8")) as ClassificationList;
 
   test("completed-tree scan matches the measured store-using counts by directory", () => {
-    expect(scanned.length).toBe(1998);
+    expect(scanned.length).toBe(1999);
     expect(storeUsingPaths.length).toBe(408);
     expect(countByDirectory(storeUsingPaths)).toEqual({
       acceptance: 13,
@@ -330,7 +330,7 @@ describe("GH-604 AC-09 content-based state test classification", () => {
     const baseUsing = baseScanned
       .filter((entry) => entry.scan.storeUsing)
       .map((entry) => entry.path);
-    expect(baseScanned.length).toBe(1996);
+    expect(baseScanned.length).toBe(1997);
     expect(baseUsing.length).toBe(406);
     expect(countByDirectory(baseUsing)).toEqual({
       acceptance: 13,
