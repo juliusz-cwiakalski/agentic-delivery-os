@@ -340,8 +340,7 @@ export const fakeDoctorRuntime = (
     ...(world.provider?.compactionPolicy === undefined
       ? {}
       : {
-          readCompactionPolicy: () =>
-            world.provider?.compactionPolicy ?? { declared: true },
+          readCompactionPolicy: () => world.provider?.compactionPolicy ?? { declared: true },
         }),
     nowIso: () => FIXED_NOW,
     nowMs: () => FIXED_NOW_MS,

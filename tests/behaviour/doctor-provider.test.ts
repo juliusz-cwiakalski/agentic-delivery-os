@@ -462,9 +462,7 @@ describe("GH-566 TC-04 compaction policy annotation on the otherwise-ok provider
       {
         fold: {
           ok: true as const,
-          parks: [
-            parkRecord({ subjectName: "provider-c", cause: "credential-rejected" as const }),
-          ],
+          parks: [parkRecord({ subjectName: "provider-c", cause: "credential-rejected" as const })],
           announcements: [],
         },
       },

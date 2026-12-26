@@ -2267,14 +2267,7 @@ export const collectRetro = (deps: RetroCollectDeps): RetroCommandOutcome => {
   const compactionDrafts =
     compactionRead === undefined
       ? undefined
-      : compactionRecords(
-          compactionRead,
-          runId,
-          deps.level,
-          window,
-          collectedAt,
-          deps.identity,
-        );
+      : compactionRecords(compactionRead, runId, deps.level, window, collectedAt, deps.identity);
   const baseDrafts =
     contextDrafts === undefined && compactionDrafts === undefined
       ? collectedBase
