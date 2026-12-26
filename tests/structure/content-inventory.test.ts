@@ -1774,6 +1774,10 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "dispatchLaneWorktreeRecordKey",
     "dispatchPushEvidenceRef",
     "isSafeRef",
+    "DISPATCH_CLEANUP_DECISION_OUTCOMES",
+    "DISPATCH_CLEANUP_DECISION_REASONS",
+    "DISPATCH_FAILURE_ACTIVE_RECORD_STATES",
+    "DISPATCH_WORKTREE_RECOVERY_REFUSAL_REASONS",
   ],
   "core/src/contracts/delivery-result.ts": [
     "DELIVERY_RESULT_DERIVATION_CLASSES",

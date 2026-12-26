@@ -110,7 +110,13 @@ describe("AC-05 the failure result carries the provisioning path and created fac
     expect(result.ok).toBe(false);
     if (result.ok) return;
     const provisioning = (result.error as unknown as Record<string, unknown>)["provisioning"];
-    expect(provisioning).toEqual({ path: "/tmp/gh472-fresh", created: true });
+    expect(provisioning).toEqual({
+      path: "/tmp/gh472-fresh",
+      created: true,
+      acquired: false,
+      activeRecord: "not-attempted",
+      attemptId: "attempt-gh472-cleanup",
+    });
   }, 30_000);
 
   test("a reused worktree failure reports created: false", async () => {
@@ -118,7 +124,13 @@ describe("AC-05 the failure result carries the provisioning path and created fac
     expect(result.ok).toBe(false);
     if (result.ok) return;
     const provisioning = (result.error as unknown as Record<string, unknown>)["provisioning"];
-    expect(provisioning).toEqual({ path: "/tmp/gh472-reused", created: false });
+    expect(provisioning).toEqual({
+      path: "/tmp/gh472-reused",
+      created: false,
+      acquired: false,
+      activeRecord: "not-attempted",
+      attemptId: "attempt-gh472-cleanup",
+    });
   }, 30_000);
 });
 
@@ -257,7 +269,13 @@ describe("AC-05 the composition removes a failed dispatch's fresh worktree and a
       expect(failed.ok).toBe(false);
       if (failed.ok) return;
       const provisioning = (failed.error as unknown as Record<string, unknown>)["provisioning"];
-      expect(provisioning).toEqual({ path: fixture.worktreePath, created: true });
+      expect(provisioning).toEqual({
+        path: fixture.worktreePath,
+        created: true,
+        acquired: false,
+        activeRecord: "not-attempted",
+        attemptId: "attempt-GH-4721",
+      });
       // The fresh worktree this attempt created is removed through the seam.
       expect(fixture.removeCalls).toEqual([fixture.worktreePath]);
       expect(existsSync(fixture.worktreePath)).toBe(false);
@@ -288,7 +306,13 @@ describe("AC-05 a reused worktree is never removed by the cleanup", () => {
       expect(failed.ok).toBe(false);
       if (failed.ok) return;
       const provisioning = (failed.error as unknown as Record<string, unknown>)["provisioning"];
-      expect(provisioning).toEqual({ path: fixture.worktreePath, created: false });
+      expect(provisioning).toEqual({
+        path: fixture.worktreePath,
+        created: false,
+        acquired: false,
+        activeRecord: "not-attempted",
+        attemptId: "attempt-GH-4722",
+      });
       // A reused worktree may carry a resumable lane: never removed.
       expect(fixture.removeCalls).toEqual([]);
       expect(existsSync(fixture.worktreePath)).toBe(true);
