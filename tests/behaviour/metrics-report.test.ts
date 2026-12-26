@@ -15,6 +15,8 @@ import {
   METRICS_REF,
   type MetricsFixture,
   makeMetricsFixture,
+  damagedResourceRead,
+  missingResourceRead,
   OTHER_REF,
   reportOf,
   runMetrics,
@@ -46,7 +48,7 @@ const fullCase = (label: string): MetricsFixture => {
 };
 
 describe("TC-METRICS-001 the bare report carries the declared payload", () => {
-  test("exit 0, the nine data keys, the drawn window, and the closed entry order", async () => {
+  test("exit 0, the ten data keys, the drawn window, and the closed entry order", async () => {
     const fixture = fullCase("bare");
     const run = await runMetrics(fixture, ["metrics", "--json"]);
     const data = reportOf(run);
@@ -60,10 +62,23 @@ describe("TC-METRICS-001 the bare report carries the declared payload", () => {
         "metrics",
         "omitted",
         "ref",
+        "resources",
         "truncated",
         "window",
       ].sort(),
     );
+    expect(Object.keys(data)).toEqual([
+      "ref",
+      "window",
+      "metrics",
+      "dispatch",
+      "alarms",
+      "alarmEvaluation",
+      "comparisons",
+      "omitted",
+      "truncated",
+      "resources",
+    ]);
     expect(data.ref).toBe(METRICS_REF);
     expect(data.window).toEqual(drawnWindow(fixture.nowMs));
     expect((data.metrics as readonly { id: string }[]).map((entry) => entry.id)).toEqual([
@@ -94,9 +109,197 @@ describe("TC-METRICS-001 the bare report carries the declared payload", () => {
     const fixture = fullCase("bare-human");
     const run = await runMetrics(fixture, ["metrics"]);
     expect(run.exitCode).toBe(0);
-    for (const label of ["Metrics:", "Dispatch:", "Alarm evaluation:", "Comparisons:"]) {
+    for (const label of [
+      "Metrics:",
+      "Dispatch:",
+      "Alarm evaluation:",
+      "Comparisons:",
+      "Resources:",
+    ]) {
       expect(run.human).toContain(label);
     }
+  }, 30_000);
+
+  test("a present host-local sink reports joined facts and explicit coverage", async () => {
+    const fixture = fullCase("resources-present");
+    const startedAtMs = METRICS_NOW_MS - 2 * 3_600_000;
+    const endedAtMs = METRICS_NOW_MS - 3_600_000;
+    fixture.setResources({
+      ok: true,
+      spans: [
+        {
+          schemaVersion: "delivery.resource.span.v1",
+          spanId: "GH-299:worker:1",
+          kind: "worker",
+          changeRef: METRICS_REF,
+          sessionId: "ses-1",
+          role: "coder",
+          seat: "implementer",
+          harnessKind: "opencode",
+          startedAtMs,
+          endedAtMs,
+          status: "closed",
+        },
+      ],
+      samples: [
+        {
+          schemaVersion: "delivery.resource.sample.v1",
+          intervalStartMs: startedAtMs,
+          intervalEndMs: endedAtMs,
+          cpuTimeDeltaMs: 12.5,
+          memoryUsedBytes: 4096,
+        },
+      ],
+      damagedLines: 1,
+    });
+    const run = await runMetrics(fixture, ["metrics", "--json"]);
+    const resources = reportOf(run).resources as Record<string, unknown>;
+    expect(resources).toMatchObject({
+      state: "present",
+      ref: METRICS_REF,
+      spanCount: 1,
+      sampleCount: 1,
+      coverage: "complete",
+      status: "measured",
+      omitted: 1,
+      truncated: false,
+    });
+    const rows = resources.rows as readonly Record<string, unknown>[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      spanId: "GH-299:worker:1",
+      kind: "worker",
+      coverage: "complete",
+      status: "measured",
+      spanStatus: "closed",
+      facts: { cpuTimeDeltaMs: 12.5, memoryUsedBytes: 4096 },
+    });
+    expect(resources.omissions).toEqual([{ reason: "malformed-line", count: 1 }]);
+    const human = (await runMetrics(fixture, ["metrics"])).human;
+    expect(human).toContain("Resources: present ref=GH-299 spans=1 samples=1 coverage=complete");
+    expect(human).toContain("cpuTimeDeltaMs=12.5 memoryUsedBytes=4096");
+  }, 30_000);
+
+  test("a missing sink is classified absent and never rendered as zero", async () => {
+    const fixture = fullCase("resources-missing");
+    fixture.setResources(missingResourceRead());
+    const run = await runMetrics(fixture, ["metrics", "--json"]);
+    const resources = reportOf(run).resources as Record<string, unknown>;
+    expect(resources).toEqual({
+      state: "absent",
+      ref: METRICS_REF,
+      reason: "resource.sink-missing",
+      omitted: 0,
+      omissions: [],
+    });
+    expect(resources).not.toHaveProperty("rows");
+    const human = (await runMetrics(fixture, ["metrics"])).human;
+    expect(human).toContain("Resources: absent ref=GH-299 reason=resource.sink-missing omitted=0");
+    expect(human).not.toContain("spans=0");
+  }, 30_000);
+
+  test("a damaged sink is classified absent with counted malformed lines, never zero", async () => {
+    const fixture = fullCase("resources-damaged");
+    fixture.setResources(damagedResourceRead(3));
+    const run = await runMetrics(fixture, ["metrics", "--json"]);
+    const resources = reportOf(run).resources as Record<string, unknown>;
+    expect(resources).toEqual({
+      state: "absent",
+      ref: METRICS_REF,
+      reason: "resource.sink-damaged",
+      omitted: 3,
+      omissions: [{ reason: "malformed-line", count: 3 }],
+    });
+    const human = (await runMetrics(fixture, ["metrics"])).human;
+    expect(human).toContain("Resources: absent ref=GH-299 reason=resource.sink-damaged omitted=3");
+    expect(human).toContain("omissions=malformed-line:3");
+  }, 30_000);
+
+  test("sink-persisted rejected, lost, retired and truncated counters surface in bounded omissions and truncation", async () => {
+    const fixture = fullCase("resources-accounting");
+    const startedAtMs = METRICS_NOW_MS - 2 * 3_600_000;
+    const endedAtMs = METRICS_NOW_MS - 3_600_000;
+    fixture.setResources({
+      ok: true,
+      spans: [
+        {
+          schemaVersion: "delivery.resource.span.v1",
+          spanId: "GH-299:worker:accounting",
+          kind: "worker",
+          changeRef: METRICS_REF,
+          startedAtMs,
+          endedAtMs,
+          status: "closed",
+        },
+      ],
+      samples: [
+        {
+          schemaVersion: "delivery.resource.sample.v1",
+          intervalStartMs: startedAtMs,
+          intervalEndMs: endedAtMs,
+          cpuTimeDeltaMs: 3,
+          memoryUsedBytes: 30,
+        },
+      ],
+      damagedLines: 1,
+      accounting: {
+        rejectedWrites: 2,
+        lostWrites: 1,
+        retired: 4,
+        truncatedWrites: 3,
+      },
+    });
+    const jsonRun = await runMetrics(fixture, ["metrics", "--json"]);
+    const resources = reportOf(jsonRun).resources as Record<string, unknown>;
+    expect(resources).toMatchObject({
+      state: "present",
+      omitted: 11,
+      truncated: true,
+      omissions: [
+        { reason: "malformed-line", count: 1 },
+        { reason: "rejected-write", count: 2 },
+        { reason: "lost-write", count: 1 },
+        { reason: "retired", count: 4 },
+        { reason: "truncated-write", count: 3 },
+      ],
+    });
+    const human = (await runMetrics(fixture, ["metrics"])).human;
+    expect(human).toContain(
+      "omissions=malformed-line:1,rejected-write:2,lost-write:1,retired:4,truncated-write:3",
+    );
+    expect(human).toContain("omitted=11 truncated=true");
+  }, 30_000);
+
+  test("an absent sink still reports persisted accounting omissions without inventing rows or zero facts", async () => {
+    const fixture = fullCase("resources-missing-accounting");
+    fixture.setResources({
+      ok: false,
+      reason: "resource.sink-missing",
+      damagedLines: 0,
+      accounting: {
+        rejectedWrites: 1,
+        lostWrites: 2,
+        retired: 3,
+        truncatedWrites: 4,
+      },
+    });
+    const run = await runMetrics(fixture, ["metrics", "--json"]);
+    const resources = reportOf(run).resources as Record<string, unknown>;
+    expect(resources).toEqual({
+      state: "absent",
+      ref: METRICS_REF,
+      reason: "resource.sink-missing",
+      omitted: 10,
+      omissions: [
+        { reason: "rejected-write", count: 1 },
+        { reason: "lost-write", count: 2 },
+        { reason: "retired", count: 3 },
+        { reason: "truncated-write", count: 4 },
+      ],
+    });
+    expect(resources).not.toHaveProperty("rows");
+    const human = (await runMetrics(fixture, ["metrics"])).human;
+    expect(human).toContain("omissions=rejected-write:1,lost-write:2,retired:3,truncated-write:4");
   }, 30_000);
 
   test("the bare report leaves every source byte-identical", async () => {

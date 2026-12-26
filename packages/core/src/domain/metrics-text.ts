@@ -15,6 +15,8 @@ import {
   METRICS_TRUNCATION_MARKER,
   type MetricsMetricEntry,
   type MetricsReport,
+  type ResourceReportOmission,
+  type ResourceReportRow,
 } from "#contracts";
 
 const utf8Bytes = (value: string): number => {
@@ -136,6 +138,35 @@ const comparisonLines = (report: MetricsReport): readonly string[] =>
     return `  ${row.metricId} before=${before} after=${after} verdict=${row.verdict} sampleMinimum=${String(row.sampleMinimum)} sampleSize=${String(row.after.sampleSize)}${caveat}`;
   });
 
+const omissionText = (omissions: readonly ResourceReportOmission[]): string =>
+  omissions.length === 0
+    ? "none"
+    : omissions.map((omission) => `${omission.reason}:${String(omission.count)}`).join(",");
+
+const resourceFactsText = (row: ResourceReportRow): string =>
+  row.facts === undefined
+    ? "facts=absent"
+    : `cpuTimeDeltaMs=${String(row.facts.cpuTimeDeltaMs)} memoryUsedBytes=${String(row.facts.memoryUsedBytes)}`;
+
+const resourceSpanLine = (row: ResourceReportRow): string =>
+  `  span ${row.spanId} kind=${row.kind} coverage=${row.coverage} status=${row.status} ${resourceFactsText(row)} spanStatus=${row.spanStatus}`;
+
+const resourceLines = (report: MetricsReport, rowLimit: number): readonly string[] => {
+  const resources = report.resources;
+  if (resources.state === "absent") {
+    return [
+      `Resources: absent ref=${resources.ref} reason=${resources.reason} omitted=${String(resources.omitted)}`,
+      `  omissions=${omissionText(resources.omissions)}`,
+    ];
+  }
+  const lines = [
+    `Resources: present ref=${resources.ref} spans=${String(resources.spanCount)} samples=${String(resources.sampleCount)} coverage=${resources.coverage} status=${resources.status} omitted=${String(resources.omitted)} truncated=${String(resources.truncated)}`,
+  ];
+  for (const row of resources.rows.slice(0, rowLimit)) lines.push(resourceSpanLine(row));
+  lines.push(`  omissions=${omissionText(resources.omissions)}`);
+  return lines;
+};
+
 const withinBounds = (lines: readonly string[]): boolean =>
   lines.length <= METRICS_MAX_HUMAN_LINES && utf8Bytes(lines.join("\n")) <= METRICS_MAX_HUMAN_BYTES;
 
@@ -162,7 +193,8 @@ export const renderMetricsHuman = (report: MetricsReport, brand: BrandIdentity):
   }
   let comparisonRows = report.comparisons.length;
   let agentRows = report.dispatch.perAgent?.length ?? 0;
-  const dropped = { comparisons: 0, incidents: 0, perAgent: 0 };
+  let resourceRows = report.resources.state === "present" ? report.resources.rows.length : 0;
+  const dropped = { comparisons: 0, incidents: 0, perAgent: 0, resources: 0 };
 
   const assemble = (): string[] => {
     const entries = report.metrics.flatMap((entry) => {
@@ -178,7 +210,10 @@ export const renderMetricsHuman = (report: MetricsReport, brand: BrandIdentity):
     if (dropped.comparisons > 0) drops.push(`comparisons=${String(dropped.comparisons)}`);
     if (dropped.incidents > 0) drops.push(`incidents=${String(dropped.incidents)}`);
     if (dropped.perAgent > 0) drops.push(`perAgent=${String(dropped.perAgent)}`);
-    const humanTruncated = report.truncated || drops.length > 0;
+    if (dropped.resources > 0) drops.push(`resources=${String(dropped.resources)}`);
+    const sectionTruncated =
+      report.resources.state === "present" && report.resources.truncated && dropped.resources === 0;
+    const humanTruncated = report.truncated || drops.length > 0 || sectionTruncated;
     const tail = [
       `omitted=${String(report.omitted)} truncated=${String(humanTruncated)}`,
       ...(drops.length > 0
@@ -196,6 +231,7 @@ export const renderMetricsHuman = (report: MetricsReport, brand: BrandIdentity):
       ...alarms,
       ...comparisonsHead,
       ...comparisons,
+      ...resourceLines(report, resourceRows),
       ...tail,
     ];
   };
@@ -214,6 +250,9 @@ export const renderMetricsHuman = (report: MetricsReport, brand: BrandIdentity):
       } else if (agentRows > 0) {
         agentRows -= 1;
         dropped.perAgent += 1;
+      } else if (resourceRows > 0) {
+        resourceRows -= 1;
+        dropped.resources += 1;
       } else {
         break;
       }

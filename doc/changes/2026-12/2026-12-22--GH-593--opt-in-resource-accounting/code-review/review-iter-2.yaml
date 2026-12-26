@@ -1,0 +1,105 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-593
+branch: feat/GH-593/opt-in-resource-accounting
+status: FAIL
+summary: "Round 2 reviewed the remediation delta bafae8170..b04e65e43 (38 files) inside the full diff against main-tools (merge base 1cac7fca1, 89 files) at candidate 9a3e7b23f. Candidate leg (jaiship obligation run GH-593 --leg candidate, installed build 1cac7fc, 16:01:31Z to 16:16:11Z): status PASS, 21/21 proofs at candidate 9a3e7b23fcc154f257050f5f0077356e8c5d186e, tree 9feb78d50837306385f631b38c84acc4087a72c4, evidence bodies present (PROOF-05/14 bb74d7839d02, 46/46 in 438.5 s, TC-17 pair offGap 5.4 ms, onGap 9.0 ms, 107 samples; PROOF-18 2bd205370f04, 161/161). Removal checks through the candidate CLI (node_modules/.bin/jaiship, build dev) are killed for PROOF-04, 06, 09, 13, 16, 19, 20 and 21. RFIND-12, 14, 15, 18, 19, 21, 22 and 23 are resolved as claimed. Two round 1 material findings are not resolved in effect: DEC-11 still reports every real gate run shared with no facts because the sample straddling each sequential step boundary overlaps two sibling leaves (RFIND-25, design, escalation flag contract), and TC-17 fills the sink 262144 bytes below maxBytes so the measured run never takes the whole-file rewrite path that costs 77 to 83 ms per append and 20 to 23% of span wall at the bound (RFIND-26, coverage). The removal exclusion also reverts nothing for a proof without an own test path (RFIND-27, code). Five useful findings record the CLI gate commands sampling nothing, unclosed worker spans never written in production, a 10 s blocking lock wait, the duplicated worker-thread facts reader and rejected or retired writes that never reach the report. Cheap checks: plan validate valid, lint change pass, biome format clean, biome lint exit 0, new-code-naming 0 violations, test-doc-distribution no drift. Docs: the ten pages state the delivered rules and the pins pass (doc-conformance 273, reference-behavior 24), but the nested-attribution and filled-sink statements describe rules and a regime that no real run reaches, so PH-08 follows the join and store decisions. NOTE: the installed jaiship is build 1cac7fc (the merge base); its removal check still reverts the proof's own test and auto-recorded RFIND-24, which was withdrawn after the candidate CLI killed the same check (evidence f89a9525)."
+severity_breakdown:
+  critical: 0
+  high: 3
+  medium: 3
+  low: 2
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: design
+    location: "packages/core/src/domain/resources.ts:259"
+    message: "RFIND-25 (material, design). DEC-11 still yields `shared` with no facts for every real gate run (RFIND-17 residual): sequential step spans never end on a sample boundary, so the one sample straddling each step boundary overlaps two sibling leaves and the join marks the gate and both steps shared. Reproduced: pure probe gate [0,3000] with steps [0,1500] and [1500,3000] over 1000 ms samples gives 3/3 shared, facts null, while every shipped nested-attribution fixture (TC-06, TC-07, TC-14, TC-04, TC-05) aligns step ends with sample edges; production probe through the real tier entry with the real store and the worker sampler at the default 1000 ms over ten 1370 ms steps recorded 11 spans and 13 samples and the shipped join reports 11/11 shared/shared, report coverage shared; a gate run inside an open worker span (the delivery flow) shares worker, gate and steps. The first sample also starts about 9 ms after the gate and no sample closes the span, so even without sharing the gate would be partial. The ticket outcome (CPU/memory facts for gate executions) stays unreachable while the proofs pass."
+    suggestion: "Decide in DEC-11 how an interval straddling two sequential sibling steps and a gate run nested inside an open worker span are attributed (for example by overlap, with the affected interval partial rather than every span shared, or by treating a gate run inside a worker session as a descendant), add a closing sample at span end, then pin it with a real-timing fixture and a coverage assertion on a real production run."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: high
+    confidence: high
+    category: coverage
+    location: "tests/gate/gate-wiring-invariants.test.ts:2626"
+    message: "RFIND-26 (material, coverage). TC-17 still does not measure the delivered store at its bound (RFIND-16 residual): the fill leaves 262144 bytes of headroom (about 1760 records), so all roughly 130 appends of the measured run take the O(1) append-only path. Delivered store probe, two runs: append median 0.05 ms at that fill against 76.7 to 82.6 ms (63.7 to 129.3) once the file is at maxBytes, where every append reloads, re-validates and rewrites the 16 MiB file. Production tier-entry probe with a 1000 ms sampler: parent-side overhead 11.8 ms (0.09%) at the proof's fill against 2682 ms and 3102 ms (19.6% and 22.6% of a 13.7 s span) at the bound across two runs; the real fast tier (102 to 127 samples plus 11 spans per 103 to 128 s run) at the bound appends about 128 records, roughly 9 to 14 s or 8 to 13% of span wall. The sink reaches its bound after about 110k records, about 30 hours of enabled span time inside the 7-day retention. The below-1% NFR is unproven and fails in that state while PROOF-14 passes."
+    suggestion: "Fill the sink to its bound (headroom below one record) or add an at-bound off/on pair to TC-17, and make the at-bound append O(1) (segmented or batched retirement instead of a whole-file rewrite per append) so the measured overhead stays below 1%."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: high
+    confidence: high
+    category: code
+    location: "packages/adapters/src/host/mutation-runner.ts:236"
+    message: "RFIND-27 (material, code). The removal exclusion in `revertToBase` reverts nothing when a proof has no own test path (RFIND-12 remediation regression): `runObligationMutation` omits `excludePaths` when `proofOwnTestPaths` is empty, the adapter then passes an empty list to `matchesDeclaredPath`, whose empty-declaration branch answers true for every ordinary path, so `!matchesDeclaredPath(path, excluded)` drops every changed file. Reproduced with the delivered adapter on a throwaway repo (src/impl.ts and src/other.ts changed under declared `src/`): no excludePaths gives impl reverted=false other reverted=false; with excludePaths both revert. A removal check on any proof whose cited command carries no test file and which declares no test reference now runs the untouched candidate and records `survived`, a false material coverage finding. The GH-593 proofs all carry test files: through the candidate CLI eight removal checks revert and kill (PROOF-04, 06, 09, 13, 16, 19, 20, 21), and only the new adapter test (excludePaths present) covers the branch."
+    suggestion: "Apply the exclusion only when the list is non-empty (for example `excluded.length === 0 || !matchesDeclaredPath(path, excluded)`) and add an adapter test for the absent-exclusion revert."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: medium
+    confidence: high
+    category: design
+    location: "packages/cli/src/production.ts:4949"
+    message: "RFIND-28 (useful, design). The production composition for `verify gates`, `verify gate-run` and the `--quality-gates` recorder wires a span recorder only (`createProductionGateResourceRecorder`: store, clock, span id) and no sampler, so those gate and step spans never receive samples of their own and join none/unknown; inside a lane they share with the open worker span instead. Established by reading production.ts:4949-4988, 5623-5626 and 7697-7703; no sampler is created on these paths."
+    suggestion: "Decide whether the three CLI gate commands sample; if yes, start the shared sampler while a gate span is open and cover the path with a production-shaped test."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    severity: medium
+    confidence: medium
+    category: design
+    location: "packages/adapters/src/host/resource-worker-spans.ts:308"
+    message: "RFIND-29 (useful, design). `unclosed` is reachable only through `decorator.flushUnclosed()`, which has no production caller (`decorateProductionHarnessPort` returns `guard.port` alone), so a session that is killed or crashes before collect or terminate leaves no worker span at all; established by reading and by grep (only the definition and its test reference flushUnclosed)."
+    suggestion: "Call `flushUnclosed` on the production exit paths (session end, signal handling) so an unobserved end is recorded as `unclosed`."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    severity: medium
+    confidence: high
+    category: code
+    location: "packages/adapters/src/host/resource-accounting-store.ts:404"
+    message: "RFIND-30 (useful, code). A lock file left by a writer that died between acquire and release blocks every later append on the calling thread for the full 10000 ms lock timeout before refusing, and the lock counts as stale only after 60000 ms. Probe with the delivered store, two runs: one append against a fresh foreign lock refused `state.write.failed` after 10000 ms, so up to six timed-out appends per process stall a lane event loop or a step boundary for about a minute; a bounded wait with an early refusal would keep the same counted non-gating outcome."
+    suggestion: "Shorten the lock wait to a bounded fraction of the sample interval and refuse early; the refusal is already counted and non-gating."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    severity: low
+    confidence: medium
+    category: code
+    location: "packages/adapters/src/host/resource-sampler.ts:203"
+    message: "RFIND-31 (useful, code). The worker-thread branch runs a second copy of the host-facts reader and of the delta and baseline sampling loop as an eval'd source string and silently ignores the injected `nowMs` and `readHostFacts` seams that the production wiring still passes (resource-spans.ts:266-273). The child-CPU test covers only the main-thread reader, so the copy that tier and battery actually use can drift untested (RFIND-21 residual)."
+    suggestion: "Load the worker from a module that reuses the one host-facts reader and sampling loop, or drop the unused `nowMs`/`readHostFacts` options in worker mode, and cover the worker reader with the child-CPU test."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    severity: low
+    confidence: medium
+    category: code
+    location: "packages/core/src/domain/resources.ts:308"
+    message: "RFIND-32 (useful, code). Rejected writes and retired records are counted only in the process-local `store.stats()` and append result; nothing reads them (grep: no consumer outside the store and its test), and the metrics resources omissions stay closed to ref-mismatch, outside-window, span-cap and malformed-line, so a refused or retired record is invisible to the reader although DEC-14 and the PROOF-09 predicate say omissions/truncation (RFIND-20 residual)."
+    suggestion: "Persist rejected-write and retirement counts in the sink (for example as a counted record) so the metrics resources section can report them as omissions/truncation."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-25T16:29:59Z"
+next_step: "RETURN_TO_DELIVERY and REVISION_REQUESTED. RFIND-26 and RFIND-27 return to the coder and RFIND-25 to the contract author through the PM (DEC-11 revision; escalation as recorded by the tool: flag contract, add-ons the pre-code reader due delivery and a consumer check due gates, nextCommand `contract classify GH-593 --confirm contract --role pm`). PM: `jaiship workflow reopen GH-593 contract --reason RFIND-25`, then reopen delivery for RFIND-26 and RFIND-27 once the contract is revised. A further round is earned by the three material findings and must be requested with `jaiship review rounds allowed GH-593 --reader reviewer --round 3`."

@@ -16,8 +16,10 @@ const ROOT = process.cwd();
 /** The metrics modules this change introduces or extends. */
 export const METRICS_MODULES = [
   "packages/core/src/contracts/metrics.ts",
+  "packages/core/src/contracts/resources.ts",
   "packages/core/src/domain/metrics.ts",
   "packages/core/src/domain/metrics-text.ts",
+  "packages/core/src/domain/resources.ts",
   "packages/core/src/state/metrics-reads.ts",
   "packages/adapters/src/file/metrics-baseline.ts",
   "packages/adapters/src/file/metrics-config.ts",
@@ -55,8 +57,8 @@ const specifiersOf = (source: string, name: string): readonly Specifier[] => {
 
 /** The admitted relative siblings per tier. */
 const ADMITTED_RELATIVES: Readonly<Record<string, readonly RegExp[]>> = {
-  contracts: [/^\.\/(state|telemetry|spend)\.js$/u],
-  domain: [/^\.\/(metrics(-text)?|spend)\.js$/u],
+  contracts: [/^\.\/(state|telemetry|spend|resources)\.js$/u],
+  domain: [/^\.\/(metrics(-text)?|spend|resources)\.js$/u],
   state: [/^\.\/(ceremony|spend-reads)\.js$/u],
   adapters: [/^\.\/(config-source|yaml-parser)\.js$/u],
 };
@@ -144,12 +146,27 @@ describe("TC-METRICS-100 tier and purity confinement", () => {
       readFileSync(join(ROOT, "tests/structure/inventory.json"), "utf8"),
     ) as Record<string, string[]>;
     expect(inventory.core ?? []).toContain("src/contracts/metrics.ts");
+    expect(inventory.core ?? []).toContain("src/contracts/resources.ts");
     expect(inventory.core ?? []).toContain("src/domain/metrics.ts");
     expect(inventory.core ?? []).toContain("src/domain/metrics-text.ts");
+    expect(inventory.core ?? []).toContain("src/domain/resources.ts");
     expect(inventory.core ?? []).toContain("src/state/metrics-reads.ts");
     expect(inventory.adapters ?? []).toContain("src/file/metrics-baseline.ts");
     expect(inventory.adapters ?? []).toContain("src/file/metrics-config.ts");
     expect(inventory.adapters ?? []).toContain("src/file/metrics-corpus.ts");
+  });
+
+  test("the CLI consumer wires the resource seam and the resource contract", () => {
+    const edge = readFileSync(join(ROOT, "packages/cli/src/edge.ts"), "utf8");
+    const metricsText = readFileSync(
+      join(ROOT, "packages/core/src/domain/metrics-text.ts"),
+      "utf8",
+    );
+    const domainMetrics = readFileSync(join(ROOT, "packages/core/src/domain/metrics.ts"), "utf8");
+    expect(edge).toContain('readResources?: MetricsReadSeams["readResources"]');
+    expect(edge).toContain("options.seams.readResources?.(request.ref)");
+    expect(metricsText).toContain("report.resources");
+    expect(domainMetrics).toContain('from "./resources.js"');
   });
 });
 

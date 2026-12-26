@@ -62,7 +62,7 @@ const PAGES: readonly Page[] = [
       "Its closed categories are `test`, `import`, `test-config`, `ci-workflow` and `command`.",
       "a touch of a CI workflow or test configuration file opens an owner gate with no default",
       "`obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] [--removal] --role reviewer` is reviewer-only",
-      "with `--removal`, it reverts the change's changed source files in the copy to the merge base",
+      "with `--removal`, it reverts the change's changed source files and declared phase-level paths in the copy to the merge base",
       "A survived mutation is reported as a material coverage finding",
       "The evidence vault lives under `<project state root>/evidence/`, beside telemetry and never inside a worktree",
       "a closed trust level of `claimed`, `tool-observed` or `independently-verified`",

@@ -11,6 +11,8 @@ import {
   METRICS_MAX_HUMAN_LINES,
   METRICS_MAX_MACHINE_BYTES,
   type MetricsReport,
+  RESOURCE_REPORT_MAX_SPANS,
+  type ResourceReportSection,
 } from "../../packages/core/src/contracts/index";
 import { boundMetricsReport } from "../../packages/core/src/domain/metrics";
 import { renderMetricsHuman } from "../../packages/core/src/domain/metrics-text";
@@ -125,6 +127,13 @@ const syntheticReport = (): MetricsReport => {
     })),
     omitted: 0,
     truncated: false,
+    resources: {
+      state: "absent",
+      ref: METRICS_REF,
+      reason: "resource.sink-missing",
+      omitted: 0,
+      omissions: [],
+    },
   };
 };
 
@@ -246,6 +255,46 @@ describe("TC-METRICS-104 the row caps are independent of the byte cap", () => {
     }).report;
     expect(bounded.dispatch.perAgent?.length).toBe(20);
     expect(bounded.omitted).toBe(1);
+    expect(bounded.truncated).toBe(true);
+  }, 30_000);
+
+  test("resource rows cap at the declared fifty and count every drop", () => {
+    const report = syntheticReport();
+    const resources: ResourceReportSection = {
+      state: "present",
+      ref: METRICS_REF,
+      rows: Array.from({ length: RESOURCE_REPORT_MAX_SPANS + 2 }, (_, index) => ({
+        spanId: `GH-299:worker:${String(index)}`,
+        kind: "worker" as const,
+        changeRef: METRICS_REF,
+        startedAtMs: METRICS_NOW_MS - DAY_MS + index,
+        endedAtMs: METRICS_NOW_MS - DAY_MS + index + 1,
+        spanStatus: "closed" as const,
+        coverage: "none" as const,
+        status: "unknown" as const,
+      })),
+      coverage: "none",
+      status: "unknown",
+      spanCount: RESOURCE_REPORT_MAX_SPANS + 2,
+      sampleCount: 0,
+      omitted: 0,
+      truncated: false,
+      omissions: [],
+    };
+    const bounded = boundMetricsReport({
+      ...report,
+      metrics: [],
+      comparisons: [],
+      dispatch: { telemetryState: "absent" },
+      resources,
+    }).report;
+    expect(bounded.resources.state).toBe("present");
+    if (bounded.resources.state !== "present") return;
+    expect(bounded.resources.rows).toHaveLength(RESOURCE_REPORT_MAX_SPANS);
+    expect(bounded.resources.omitted).toBe(2);
+    expect(bounded.resources.truncated).toBe(true);
+    expect(bounded.resources.omissions).toEqual([{ reason: "span-cap", count: 2 }]);
+    expect(bounded.omitted).toBe(2);
     expect(bounded.truncated).toBe(true);
   }, 30_000);
 

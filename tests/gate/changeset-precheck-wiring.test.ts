@@ -469,7 +469,7 @@ describe("TC-CHGSET-057 the six assertion groups in five suites are re-pinned wi
     const nonBuiltin = importSpecifiers(toolSource).filter(
       (specifier) => !specifier.startsWith("node:"),
     );
-    expect(nonBuiltin).toEqual(["yaml"]);
+    expect(nonBuiltin).toEqual(["yaml", "./resource-spans"]);
     expect(validateScriptSurface(ROOT)).toEqual([]);
     for (const alternate of ALTERNATE_AGGREGATES) {
       expect(manifestScripts()[alternate]).toBeUndefined();

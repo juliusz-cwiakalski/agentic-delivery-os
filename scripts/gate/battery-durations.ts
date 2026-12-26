@@ -20,6 +20,15 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
+import {
+  configureGateSpanRecorder,
+  epochNowMs,
+  type GateResourceSink,
+  type GateResourceSampler,
+  type GateSpanHandle,
+  type GateSpanIdFactory,
+  type GateSpanRecorder,
+} from "./resource-spans";
 
 /** The scratch timing file, repository-relative (under the git-ignored `tmp/`). */
 export const TIMING_PATH_RELATIVE = "tmp/tmpdir/gate-battery-timings.json";
@@ -493,6 +502,16 @@ export type RunOptions = {
   readonly readTimingText?: (absolutePath: string) => string | undefined;
   readonly write?: (line: string) => void;
   readonly writeDiagnostic?: (line: string) => void;
+  readonly resources?: unknown;
+  readonly clock?: () => number;
+  readonly sink?: GateResourceSink;
+  readonly sampler?: GateResourceSampler;
+  readonly recorder?: GateSpanRecorder;
+  readonly newSpanId?: GateSpanIdFactory;
+  readonly changeRef?: string;
+  readonly headSha?: string;
+  readonly tier?: string;
+  readonly gateId?: string;
 };
 
 /** The wrapper's outcome: the child's code, the printed table, and any diagnostic. */
@@ -544,6 +563,154 @@ const defaultLoadMap = (root: string) => (path: string): string | undefined =>
 const defaultSpawnChild: ChildRunner = (input) => {
   const result = spawnSync("bun", [...input.arguments], { cwd: input.root, stdio: "inherit" });
   return { code: result.status ?? PRE_SPAWN_FAILURE_EXIT_CODE };
+};
+
+type PreparedBatteryResource = {
+  readonly recorder: GateSpanRecorder | undefined;
+  readonly clock: () => number;
+  readonly changeRef: string;
+  readonly gateId: string;
+  readonly headSha?: string;
+  readonly tier?: string;
+};
+
+type ActiveBatteryResource = {
+  readonly recorder: GateSpanRecorder;
+  readonly clock: () => number;
+  readonly changeRef: string;
+  readonly gateId: string;
+  readonly headSha?: string;
+  readonly tier?: string;
+  readonly gateHandle: GateSpanHandle | undefined;
+};
+
+const readBatteryResourceNow = (clock: () => number): number | undefined => {
+  try {
+    const now = clock();
+    return Number.isFinite(now) ? now : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const defaultBatteryResourceValues = (root: string): unknown => {
+  try {
+    const text = readFileSync(resolve(root, ".jaiship/config.yaml"), "utf8");
+    return parseYaml(text);
+  } catch {
+    return {};
+  }
+};
+
+const prepareBatteryResource = (
+  options: {
+    readonly root?: string;
+    readonly resources?: unknown;
+    readonly clock?: () => number;
+    readonly sink?: GateResourceSink;
+    readonly sampler?: GateResourceSampler;
+    readonly recorder?: GateSpanRecorder;
+    readonly newSpanId?: GateSpanIdFactory;
+    readonly changeRef?: string;
+    readonly headSha?: string;
+    readonly tier?: string;
+    readonly gateId?: string;
+  },
+  defaultGateId: string,
+): { readonly ok: true; readonly prepared: PreparedBatteryResource } | { readonly ok: false; readonly diagnostic: string } => {
+  const root = options.root ?? process.cwd();
+  const clock = options.clock ?? epochNowMs;
+  const setup = configureGateSpanRecorder({
+    values: options.resources ?? defaultBatteryResourceValues(root),
+    clock,
+    cwd: root,
+    ...(options.changeRef === undefined ? {} : { changeRef: options.changeRef }),
+    productionWiring: options.recorder === undefined,
+    ...(options.sink === undefined ? {} : { sink: options.sink }),
+    ...(options.sampler === undefined ? {} : { sampler: options.sampler }),
+    ...(options.newSpanId === undefined ? {} : { newSpanId: options.newSpanId }),
+  });
+  if (!setup.ok) {
+    return {
+      ok: false,
+      diagnostic: `battery-durations: ${setup.error.code} at ${setup.error.key}`,
+    };
+  }
+  const recorder = setup.active ? (options.recorder ?? setup.recorder) : undefined;
+  return {
+    ok: true,
+    prepared: {
+      recorder,
+      clock,
+      changeRef: setup.changeRef ?? options.changeRef ?? "unknown-change",
+      gateId: options.gateId ?? defaultGateId,
+      ...(options.headSha === undefined && setup.headSha === undefined
+        ? {}
+        : { headSha: options.headSha ?? setup.headSha }),
+      ...(options.tier === undefined ? {} : { tier: options.tier }),
+    },
+  };
+};
+
+const startBatteryGate = (
+  prepared: PreparedBatteryResource,
+): ActiveBatteryResource | undefined => {
+  if (prepared.recorder === undefined) return undefined;
+  const startedAtMs = readBatteryResourceNow(prepared.clock);
+  const gateHandle = prepared.recorder.begin({
+    kind: "gate",
+    changeRef: prepared.changeRef,
+    gateId: prepared.gateId,
+    ...(prepared.headSha === undefined ? {} : { headSha: prepared.headSha }),
+    ...(prepared.tier === undefined ? {} : { tier: prepared.tier }),
+    ...(startedAtMs === undefined ? {} : { startedAtMs }),
+  });
+  return {
+    recorder: prepared.recorder,
+    clock: prepared.clock,
+    changeRef: prepared.changeRef,
+    gateId: prepared.gateId,
+    ...(prepared.headSha === undefined ? {} : { headSha: prepared.headSha }),
+    ...(prepared.tier === undefined ? {} : { tier: prepared.tier }),
+    gateHandle,
+  };
+};
+
+const finishBatteryGate = (resource: ActiveBatteryResource | undefined): void => {
+  if (resource?.gateHandle === undefined) return;
+  const endedAtMs = readBatteryResourceNow(resource.clock);
+  resource.gateHandle.finish(endedAtMs === undefined ? null : endedAtMs);
+};
+
+const runBatteryChild = async (
+  resource: ActiveBatteryResource | undefined,
+  stepId: string,
+  childRunner: ChildRunner,
+  input: ChildRunInput,
+): Promise<ChildRunResult> => {
+  if (resource === undefined) return childRunner(input);
+  const startedAtMs = readBatteryResourceNow(resource.clock);
+  const stepHandle = resource.recorder.begin({
+    kind: "gate-step",
+    changeRef: resource.changeRef,
+    gateId: resource.gateId,
+    ...(resource.headSha === undefined ? {} : { headSha: resource.headSha }),
+    ...(resource.tier === undefined ? {} : { tier: resource.tier }),
+    ...(resource.gateHandle === undefined
+      ? {}
+      : { parentSpanId: resource.gateHandle.spanId }),
+    stepId,
+    ...(startedAtMs === undefined ? {} : { startedAtMs }),
+  });
+  try {
+    const result = await childRunner(input);
+    const endedAtMs = readBatteryResourceNow(resource.clock);
+    stepHandle?.finish(endedAtMs === undefined ? null : endedAtMs);
+    return result;
+  } catch (error) {
+    stepHandle?.finish(null);
+    throw error;
+  }
 };
 
 /**
@@ -757,6 +924,16 @@ export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> 
   const write = options.write ?? defaultWrite;
   const writeDiagnostic = options.writeDiagnostic ?? defaultWriteDiagnostic;
 
+  const preparedResource = prepareBatteryResource({ ...options, root }, "battery");
+  if (!preparedResource.ok) {
+    writeDiagnostic(preparedResource.diagnostic);
+    return {
+      exitCode: PRE_SPAWN_FAILURE_EXIT_CODE,
+      diagnostic: preparedResource.diagnostic,
+      childArguments: [],
+    };
+  }
+
   const owned = ownedFlagOf(forwarded);
   if (owned !== undefined) {
     const diagnostic = `battery-durations: "${owned}" is owned by the wrapper and cannot be supplied by a caller`;
@@ -794,6 +971,7 @@ export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> 
     return { exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, diagnostic, childArguments: [] };
   }
 
+  const gateResource = startBatteryGate(preparedResource.prepared);
   const timingArguments = [`${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`, TIMING_FLAGS[1]];
   const parallelArguments = parallelArgumentsFor(forwarded);
   const forwardedTargets = positionalTargetsOf(forwarded);
@@ -815,9 +993,13 @@ export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> 
     ...pathIgnoreArguments(isolatedSuites),
     ...mainForwarded,
   ];
-  const childRunner = options.childRunner ?? defaultSpawnChild;
+  const baseChildRunner = options.childRunner ?? defaultSpawnChild;
+  let nextChildStepId = "main";
+  const childRunner: ChildRunner = (input) =>
+    runBatteryChild(gateResource, nextChildStepId, baseChildRunner, input);
   let mainChildCode = 0;
   if (!mainIsSkipped) {
+    nextChildStepId = "main";
     const mainChild = await childRunner({
       arguments: childArguments,
       timingPath: TIMING_PATH_RELATIVE,
@@ -841,6 +1023,7 @@ export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> 
     if (missingIsolated.length > 0) {
       const diagnostic = missingIsolatedPathDiagnostic(missingIsolated);
       writeDiagnostic(diagnostic);
+      finishBatteryGate(gateResource);
       return {
         exitCode: mainChild.code !== 0 ? mainChild.code : PRE_SPAWN_FAILURE_EXIT_CODE,
         childArguments,
@@ -853,6 +1036,7 @@ export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> 
       ...timingArguments,
       ...isolatedSuites,
     ];
+    nextChildStepId = "isolated";
     const isolatedChild = await childRunner({
       arguments: isolatedChildArguments,
       timingPath: TIMING_PATH_RELATIVE,
@@ -865,6 +1049,7 @@ export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> 
   if (missing.length > 0) {
     const diagnostic = missingDeclaredPathDiagnostic(missing);
     writeDiagnostic(diagnostic);
+    finishBatteryGate(gateResource);
     return {
       exitCode:
         mainChild.code !== 0
@@ -883,11 +1068,13 @@ export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> 
     ...timingArguments,
     ...WALL_CLOCK_BUDGET_SUITES,
   ];
+  nextChildStepId = "final";
   const finalChild = await childRunner({
     arguments: finalChildArguments,
     timingPath: TIMING_PATH_RELATIVE,
     root,
   });
+  finishBatteryGate(gateResource);
   const exitCode =
     mainChild.code !== 0
       ? mainChild.code
@@ -1422,6 +1609,16 @@ export type SelectiveRunOptions = {
   readonly readTimingText?: (absolutePath: string) => string | undefined;
   readonly write?: (line: string) => void;
   readonly writeDiagnostic?: (line: string) => void;
+  readonly resources?: unknown;
+  readonly clock?: () => number;
+  readonly sink?: GateResourceSink;
+  readonly sampler?: GateResourceSampler;
+  readonly recorder?: GateSpanRecorder;
+  readonly newSpanId?: GateSpanIdFactory;
+  readonly changeRef?: string;
+  readonly headSha?: string;
+  readonly tier?: string;
+  readonly gateId?: string;
 };
 
 export type SelectiveRunOutcome = {
@@ -1470,8 +1667,22 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
   const ensureDirectory = options.ensureDirectory ?? defaultEnsureDirectory;
   const writeTimingText = options.writeTimingText ?? defaultWriteTimingText;
   const readTimingText = options.readTimingText ?? defaultReadTimingText;
-  const childRunner = options.childRunner ?? defaultSpawnChild;
+  const baseChildRunner = options.childRunner ?? defaultSpawnChild;
   const invocations: string[][] = [];
+  let activeGateResource: ActiveBatteryResource | undefined;
+  let nextChildStepId = "changed";
+  const childRunner: ChildRunner = (input) =>
+    runBatteryChild(activeGateResource, nextChildStepId, baseChildRunner, input);
+  const preparedResource = prepareBatteryResource({ ...options, root }, "battery");
+  if (!preparedResource.ok) {
+    writeDiagnostic(preparedResource.diagnostic);
+    return {
+      exitCode: PRE_SPAWN_FAILURE_EXIT_CODE,
+      executed: [],
+      remainder: [],
+      invocations: [],
+    };
+  }
 
   if (options.preCheck !== undefined) {
     const answer = options.preCheck({ root });
@@ -1495,6 +1706,8 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
       writeDiagnostic(diagnostic);
       return { exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, executed: [], remainder: [], invocations };
     }
+    const gateResource = startBatteryGate(preparedResource.prepared);
+    activeGateResource = gateResource;
     const timingArguments = [`${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`, TIMING_FLAGS[1]];
     const childArguments = [
       "test",
@@ -1503,6 +1716,7 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
       ...pathIgnoreArguments(isolatedSuites),
     ];
     invocations.push([...childArguments]);
+    nextChildStepId = "main";
     const mainChild = await childRunner({
       arguments: childArguments,
       timingPath: TIMING_PATH_RELATIVE,
@@ -1515,6 +1729,7 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
       if (missingIsolated.length > 0) {
         const diagnostic = missingIsolatedPathDiagnostic(missingIsolated);
         writeDiagnostic(diagnostic);
+        finishBatteryGate(gateResource);
         return {
           exitCode: mainChild.code !== 0 ? mainChild.code : PRE_SPAWN_FAILURE_EXIT_CODE,
           ...(evaluation.failOpen === undefined ? {} : { failOpen: evaluation.failOpen }),
@@ -1530,6 +1745,7 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
         ...isolatedSuites,
       ];
       invocations.push([...isolatedChildArguments]);
+      nextChildStepId = "isolated";
       const isolatedChild = await childRunner({
         arguments: isolatedChildArguments,
         timingPath: TIMING_PATH_RELATIVE,
@@ -1541,6 +1757,7 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
     if (missing.length > 0) {
       const diagnostic = missingDeclaredPathDiagnostic(missing);
       writeDiagnostic(diagnostic);
+      finishBatteryGate(gateResource);
       return {
         exitCode:
           mainChild.code !== 0
@@ -1561,11 +1778,13 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
       ...WALL_CLOCK_BUDGET_SUITES,
     ];
     invocations.push([...finalChildArguments]);
+    nextChildStepId = "final";
     const finalChild = await childRunner({
       arguments: finalChildArguments,
       timingPath: TIMING_PATH_RELATIVE,
       root,
     });
+    finishBatteryGate(gateResource);
     const exitCode =
       mainChild.code !== 0
         ? mainChild.code
@@ -1610,6 +1829,8 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
     );
     return { exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, executed: [], remainder: [], invocations };
   }
+  const gateResource = startBatteryGate(preparedResource.prepared);
+  activeGateResource = gateResource;
   const stepOneArguments = [
     "test",
     ...parallelArguments,
@@ -1619,6 +1840,7 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
     ...pathIgnoreArguments(isolatedSuites),
   ];
   invocations.push([...stepOneArguments]);
+  nextChildStepId = "changed";
   const stepOne = await childRunner({
     arguments: stepOneArguments,
     timingPath: AFFECTED_TIMING_PATH_RELATIVE,
@@ -1652,6 +1874,7 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
   if (plan.nothingSelected) {
     write(`nothing selected: no test file is affected by the change against ${base}`);
     write("the full pnpm check is the gate");
+    finishBatteryGate(gateResource);
     return { exitCode: 0, executed, remainder: [], invocations };
   }
 
@@ -1688,6 +1911,7 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
       ...regularRemainder,
     ];
     invocations.push([...stepTwoArguments]);
+    nextChildStepId = "remainder";
     const stepTwo = await childRunner({
       arguments: stepTwoArguments,
       timingPath: AFFECTED_TIMING_PATH_RELATIVE,
@@ -1714,6 +1938,7 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
           : stepTwoCode !== 0
             ? stepTwoCode
             : PRE_SPAWN_FAILURE_EXIT_CODE;
+      finishBatteryGate(gateResource);
       return { exitCode: failureCode, executed, remainder: plan.remainder, invocations };
     }
     const isolatedArguments = [
@@ -1724,6 +1949,7 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
       ...isolatedRemainder,
     ];
     invocations.push([...isolatedArguments]);
+    nextChildStepId = "isolated";
     const isolatedChild = await childRunner({
       arguments: isolatedArguments,
       timingPath: AFFECTED_TIMING_PATH_RELATIVE,
@@ -1747,10 +1973,12 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
             : isolatedCode !== 0
               ? isolatedCode
               : PRE_SPAWN_FAILURE_EXIT_CODE;
+      finishBatteryGate(gateResource);
       return { exitCode: failureCode, executed, remainder: plan.remainder, invocations };
     }
     const finalArguments = ["test", "--max-concurrency=1", ...budgetRemainder];
     invocations.push([...finalArguments]);
+    nextChildStepId = "final";
     const finalChild = await childRunner({
       arguments: finalArguments,
       timingPath: AFFECTED_TIMING_PATH_RELATIVE,
@@ -1758,6 +1986,7 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
     });
     finalCode = finalChild.code;
   }
+  finishBatteryGate(gateResource);
   write("affected set only: the full pnpm check is the gate");
   const exitCode =
     stepOne.code !== 0

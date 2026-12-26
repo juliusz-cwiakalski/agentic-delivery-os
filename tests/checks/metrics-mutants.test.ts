@@ -394,6 +394,13 @@ describe("TC-METRICS-112 every honesty rule has a disabling mutant", () => {
       })),
       omitted: 0,
       truncated: false,
+      resources: {
+        state: "absent",
+        ref: METRICS_REF,
+        reason: "resource.sink-missing",
+        omitted: 0,
+        omissions: [],
+      },
     };
     expect(Buffer.byteLength(JSON.stringify(inflated), "utf8")).toBeGreaterThan(
       METRICS_MAX_MACHINE_BYTES,
