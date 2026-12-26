@@ -1604,6 +1604,7 @@ export {
   type DoctorCheckResult,
   type DoctorCiFacts,
   type DoctorCommitResolution,
+  type DoctorCompactionPolicyFact,
   type DoctorCondition,
   type DoctorConditionId,
   type DoctorCredentialPresence,

@@ -19154,6 +19154,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readRetroState: () => readRetroRegistryState(store),
         readActionState: () => readActionRegistryState(store),
         readOwnerHold,
+        readCompactionPolicy: () => {
+          const read = compactionConfiguration();
+          if (!read.ok) return { declared: false };
+          return {
+            declared: Object.entries(read.origins).some(
+              ([path, origin]) =>
+                (path === "compaction" || path.startsWith("compaction.")) &&
+                origin.layer !== "defaults",
+            ),
+          };
+        },
         readStateService: async () => {
           const result = await stateServiceRuntime.status();
           if (!("data" in result)) return undefined;

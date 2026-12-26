@@ -392,6 +392,7 @@ import {
   type DispatchResumeMode,
   type DoctorCheckoutFacts,
   type DoctorCommitResolution,
+  type DoctorCompactionPolicyFact,
   type DoctorCredentialPresence,
   type DoctorParkFoldRead,
   type DoctorProviderCredentialPresence,
@@ -4491,6 +4492,8 @@ export type DoctorComposition = {
   readonly readActionState?: () => DoctorStateStoresRead;
   /** The per-run owner-hold reader supplied by the production composition. */
   readonly readOwnerHold?: () => OwnerHoldFact;
+  /** The compaction-policy fact reader supplied by the production composition (GH-566 API-4). */
+  readonly readCompactionPolicy?: () => DoctorCompactionPolicyFact;
   /** The shared read-only state-service verdict reader (GH-542 API-4). */
   readonly readStateService?: () =>
     | Promise<
@@ -4798,6 +4801,9 @@ export const createDoctorCommandRuntime = (
       };
     },
     ...(options.readOwnerHold === undefined ? {} : { readOwnerHold: options.readOwnerHold }),
+    ...(options.readCompactionPolicy === undefined
+      ? {}
+      : { readCompactionPolicy: options.readCompactionPolicy }),
     nowIso: options.clock.nowIso,
     nowMs: options.clock.nowMs,
   };

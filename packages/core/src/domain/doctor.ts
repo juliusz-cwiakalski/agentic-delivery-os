@@ -87,6 +87,55 @@ const appendOwnerHoldDetail = (
   return `${clampText(baseDetail, available)}${suffix}`;
 };
 
+/** The whole bounded detail segment for an undeclared compaction policy (GH-566). */
+const COMPACTION_POLICY_ABSENT_SEGMENT = "compaction policy not declared (compaction)";
+
+/**
+ * Append the owner-hold and missing-compaction annotations to an otherwise-ok
+ * provider detail (GH-566 API-4/DEC-04). The base detail yields first (to zero
+ * when needed); the compaction segment stays whole, the owner-hold segment
+ * prefix stays whole, and only the owner-hold reason is clamped by code points
+ * to keep both segments within `DOCTOR_MAX_DETAIL_CHARS`.
+ */
+const appendProviderAnnotationsDetail = (
+  baseDetail: string,
+  hold: Extract<OwnerHoldFact, { active: true }> | undefined,
+  compactionPolicyAbsent: boolean,
+): string => {
+  if (!compactionPolicyAbsent) {
+    return hold === undefined ? baseDetail : appendOwnerHoldDetail(baseDetail, hold);
+  }
+  const compactionSuffix = `; ${COMPACTION_POLICY_ABSENT_SEGMENT}`;
+  const compactionLength = Array.from(compactionSuffix).length;
+  if (hold === undefined) {
+    const available = DOCTOR_MAX_DETAIL_CHARS - compactionLength;
+    if (available <= 0) return COMPACTION_POLICY_ABSENT_SEGMENT;
+    return `${clampText(baseDetail, available)}${compactionSuffix}`;
+  }
+  const prefix = `; owner hold active (${hold.source})`;
+  const prefixLength = Array.from(prefix).length;
+  const rawReason =
+    hold.reason === undefined ? undefined : clampText(hold.reason, OWNER_HOLD_MAX_REASON_CHARS);
+  if (rawReason === undefined) {
+    const suffix = `${prefix}${compactionSuffix}`;
+    const available = DOCTOR_MAX_DETAIL_CHARS - Array.from(suffix).length;
+    if (available <= 0) return suffix;
+    return `${clampText(baseDetail, available)}${suffix}`;
+  }
+  const reasonBudget =
+    DOCTOR_MAX_DETAIL_CHARS - prefixLength - Array.from(": ").length - compactionLength;
+  if (reasonBudget <= 0) {
+    const suffix = `${prefix}${compactionSuffix}`;
+    const available = DOCTOR_MAX_DETAIL_CHARS - Array.from(suffix).length;
+    return available <= 0 ? suffix : `${clampText(baseDetail, available)}${suffix}`;
+  }
+  const reason = clampText(rawReason, reasonBudget);
+  const suffix = `${prefix}: ${reason}${compactionSuffix}`;
+  const available = DOCTOR_MAX_DETAIL_CHARS - Array.from(suffix).length;
+  if (available <= 0) return suffix;
+  return `${clampText(baseDetail, available)}${suffix}`;
+};
+
 const catalogEntry = (condition: DoctorConditionId): (typeof DOCTOR_CONDITION_CATALOG)[number] => {
   const entry = DOCTOR_CONDITION_CATALOG.find((candidate) => candidate.condition === condition);
   if (entry === undefined) throw new Error(`undeclared doctor condition: ${condition}`);
@@ -677,6 +726,15 @@ const providerCheck = (provider: DoctorProviderFacts, nowMs: number): DoctorChec
     );
     details.push(`${String(neutralParks.length)} active park(s): ${rendered.join("; ")}`);
   }
+  const compactionPolicyAbsent = provider.compactionPolicy?.declared === false;
+  if (compactionPolicyAbsent) {
+    reasons.push("compaction-policy-absent");
+  }
+  const hold = provider.ownerHold;
+  const activeHold = hold?.active === true ? hold : undefined;
+  if (activeHold !== undefined) {
+    reasons.push("owner-hold");
+  }
   if (announcements.length > 0) {
     reasons.push("announcement-recorded");
     const rendered = announcements.slice(0, 3).map(announcementCode);
@@ -695,16 +753,12 @@ const providerCheck = (provider: DoctorProviderFacts, nowMs: number): DoctorChec
     details.length === 0
       ? "provider chain and credentials resolve; no active park"
       : details.join("; ");
-  const hold = provider.ownerHold;
-  if (hold?.active === true) {
-    return check(
-      "provider",
-      "ok",
-      appendOwnerHoldDetail(baseDetail, hold),
-      buildEvidence(sources, [...reasons, "owner-hold"]),
-    );
-  }
-  return check("provider", "ok", baseDetail, buildEvidence(sources, reasons));
+  return check(
+    "provider",
+    "ok",
+    appendProviderAnnotationsDetail(baseDetail, activeHold, compactionPolicyAbsent),
+    buildEvidence(sources, reasons),
+  );
 };
 
 /* --------------------------------- state --------------------------------- */
