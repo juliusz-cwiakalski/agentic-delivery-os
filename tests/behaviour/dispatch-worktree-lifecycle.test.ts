@@ -1588,10 +1588,18 @@ describe("GH-666 TC-06 compatibility and NFR posture", () => {
     // Cleanup issued only its dirty-refusing removeWorktree seam invocation.
     expect(fixture.removeCalls).toHaveLength(1);
 
-    // RFIND-11 / TC-06: count git invocations through the injected git child
-    // runner instead of a source-text regex. Reuse resume stays bounded at 8
-    // and missing-worktree recovery resume at 9, with no other spawned process
-    // outside the injected git seam.
+    // RFIND-20 / TC-06: count git invocations through the injected git child
+    // runner instead of a source-text regex. With W the worktrees registered in
+    // the clone and b = 1 when a reuse resume is on a delivery branch (else 0),
+    // an existing-worktree reuse resume issues at most 6 + W + b and a
+    // missing-worktree recovery resume at most 7 + W, with no other spawned
+    // process outside the injected git seam.
+    const registeredWorktreeCount = (repoDirectory: string): number =>
+      execFileSync("git", ["-C", repoDirectory, "worktree", "list", "--porcelain"], {
+        encoding: "utf8",
+      })
+        .split("\n")
+        .filter((line) => line.startsWith("worktree ")).length;
     const idleRead: DispatchTranscriptRead = () => ({
       ok: true,
       message: "",
@@ -1602,125 +1610,186 @@ describe("GH-666 TC-06 compatibility and NFR posture", () => {
         outcome: "succeeded",
       },
     });
-    const reuse = makeGh571ProductionHarness({
-      label: "gh666-count-reuse",
-      recordGitCalls: true,
-      onProvisioningChild: () => ({ status: 0, timedOut: false }),
-    });
-    try {
-      const ref = "GH-666";
-      const placement = reuse.placement(ref);
-      mkdirSync(dirname(placement.worktreePath), { recursive: true });
-      const added = await createGitBranchSeam({
-        cwd: reuse.repo.directory,
-        timeoutMs: 10_000,
-      }).addWorktree({
-        path: placement.worktreePath,
-        baseRef: "main-tools",
+    const addExtraWorktrees = async (
+      repoDirectory: string,
+      count: number,
+      label: string,
+    ): Promise<void> => {
+      for (let index = 0; index < count; index += 1) {
+        const extraPath = join(dirname(repoDirectory), `extra-worktree-${label}-${String(index)}`);
+        mkdirSync(dirname(extraPath), { recursive: true });
+        const addedExtra = await createGitBranchSeam({
+          cwd: repoDirectory,
+          timeoutMs: 10_000,
+        }).addWorktree({
+          path: extraPath,
+          baseRef: "main-tools",
+        });
+        expect(addedExtra.ok).toBe(true);
+      }
+    };
+    const reuseCases = [
+      { label: "detached-sole", onBranch: false, extraWorktrees: 0 },
+      { label: "detached-extra", onBranch: false, extraWorktrees: 1 },
+      { label: "on-branch", onBranch: true, extraWorktrees: 0 },
+    ] as const;
+    for (const reuseCase of reuseCases) {
+      const reuse = makeGh571ProductionHarness({
+        label: `gh666-count-reuse-${reuseCase.label}`,
+        recordGitCalls: true,
+        onProvisioningChild: () => ({ status: 0, timedOut: false }),
       });
-      expect(added.ok).toBe(true);
-      const appended = appendDispatchLane(reuse.store, `seed-reuse-${ref}`, {
-        schema: DISPATCH_LANE_PAYLOAD_SCHEMA,
-        ref,
-        repository: "github.com/owner/repo",
-        attemptId: `attempt-seed-${ref}`,
-        sessionId: `ses-seed-${ref}`,
-        harnessKind: "opencode",
-        owner: { processId: 4242, startedAt: "2026-11-25T11:00:00.000Z" },
-        iterationOrdinal: 1,
-        restartsConsumed: 0,
-        state: "active",
-        worktreePath: placement.worktreePath,
-        baseRef: "main-tools",
-        recordedAt: "2026-11-25T11:00:00.000Z",
-      });
-      expect(appended.ok).toBe(true);
-      expect((await reuse.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
-      reuse.gitInvocations.length = 0;
-      const dispatched = await reuse.run(["dispatch", ref, "--json"]);
-      expect(dispatched.envelope?.error).toBeUndefined();
-      expect(dispatched.envelope?.data).toBeDefined();
-      expect(reuse.sessionSpawns.at(-1)?.cwd).toBe(placement.worktreePath);
-      expect(reuse.provisioningSpawns).toHaveLength(0);
-      expect(reuse.gitInvocations.length).toBeGreaterThan(0);
-      expect(reuse.gitInvocations.length).toBeLessThanOrEqual(8);
-      expect(reuse.gitInvocations.every((call) => call.file === "git")).toBe(true);
-    } finally {
-      reuse.dispose();
+      try {
+        const ref = "GH-666";
+        const placement = reuse.placement(ref);
+        await addExtraWorktrees(
+          reuse.repo.directory,
+          reuseCase.extraWorktrees,
+          `reuse-${reuseCase.label}`,
+        );
+        mkdirSync(dirname(placement.worktreePath), { recursive: true });
+        if (reuseCase.onBranch) {
+          const branch = `feat/${ref}/on-branch`;
+          reuse.repo.run(["branch", branch, "main-tools"]);
+          execFileSync(
+            "git",
+            ["-C", reuse.repo.directory, "worktree", "add", "-q", placement.worktreePath, branch],
+            { encoding: "utf8" },
+          );
+        } else {
+          const added = await createGitBranchSeam({
+            cwd: reuse.repo.directory,
+            timeoutMs: 10_000,
+          }).addWorktree({
+            path: placement.worktreePath,
+            baseRef: "main-tools",
+          });
+          expect(added.ok).toBe(true);
+        }
+        const appended = appendDispatchLane(reuse.store, `seed-reuse-${reuseCase.label}-${ref}`, {
+          schema: DISPATCH_LANE_PAYLOAD_SCHEMA,
+          ref,
+          repository: "github.com/owner/repo",
+          attemptId: `attempt-seed-${ref}`,
+          sessionId: `ses-seed-${ref}`,
+          harnessKind: "opencode",
+          owner: { processId: 4242, startedAt: "2026-11-25T11:00:00.000Z" },
+          iterationOrdinal: 1,
+          restartsConsumed: 0,
+          state: "active",
+          worktreePath: placement.worktreePath,
+          baseRef: "main-tools",
+          recordedAt: "2026-11-25T11:00:00.000Z",
+        });
+        expect(appended.ok).toBe(true);
+        const registered = registeredWorktreeCount(reuse.repo.directory);
+        expect(registered).toBe(2 + reuseCase.extraWorktrees);
+        const expectedBranch = reuseCase.onBranch ? `feat/${ref}/on-branch` : "HEAD";
+        expect(branchOf(placement.worktreePath)).toBe(expectedBranch);
+        const onBranch = reuseCase.onBranch ? 1 : 0;
+        expect((await reuse.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
+        reuse.gitInvocations.length = 0;
+        const dispatched = await reuse.run(["dispatch", ref, "--json"]);
+        expect(dispatched.envelope?.error).toBeUndefined();
+        expect(dispatched.envelope?.data).toBeDefined();
+        expect(reuse.sessionSpawns.at(-1)?.cwd).toBe(placement.worktreePath);
+        expect(reuse.provisioningSpawns).toHaveLength(0);
+        expect(reuse.gitInvocations.length).toBeGreaterThan(0);
+        expect(reuse.gitInvocations.length).toBeLessThanOrEqual(6 + registered + onBranch);
+        expect(reuse.gitInvocations.every((call) => call.file === "git")).toBe(true);
+        expect(existsSync(join(placement.worktreePath, ".git"))).toBe(true);
+      } finally {
+        reuse.dispose();
+      }
     }
 
-    const recovery = makeGh571ProductionHarness({
-      label: "gh666-count-recovery",
-      recordGitCalls: true,
-      runObservationRead: idleRead,
-      runObservationCapability: () => true,
-      onProvisioningChild: () => ({ status: 0, timedOut: false }),
-    });
-    try {
-      const ref = "GH-666";
-      const branch = `feat/${ref}/counted`;
-      const baseRef = "main-tools";
-      recovery.repo.run(["checkout", "-q", "-b", branch]);
-      writeFileSync(join(recovery.repo.directory, "lane-commit.txt"), "lane work\n");
-      recovery.repo.run(["add", "lane-commit.txt"]);
-      recovery.repo.run(["commit", "-q", "-m", "lane work"]);
-      const recordedCommit = recovery.repo.run(["rev-parse", "HEAD"]);
-      recovery.repo.run(["checkout", "-q", baseRef]);
-      const recordedPath = recovery.placement(ref).worktreePath;
-      const appendedLane = appendDispatchLane(recovery.store, `seed-lane-${ref}`, {
-        schema: DISPATCH_LANE_PAYLOAD_SCHEMA,
-        ref,
-        repository: "github.com/owner/repo",
-        attemptId: `attempt-seed-${ref}`,
-        sessionId: `ses-seed-${ref}`,
-        harnessKind: "opencode",
-        owner: { processId: 4242, startedAt: "2026-11-25T11:00:00.000Z" },
-        iterationOrdinal: 1,
-        restartsConsumed: 0,
-        state: "active",
-        worktreePath: recordedPath,
-        baseRef,
-        recordedAt: "2026-11-25T11:00:00.000Z",
+    const recoveryCases = [
+      { label: "sole", extraWorktrees: 0 },
+      { label: "extra", extraWorktrees: 1 },
+    ] as const;
+    for (const recoveryCase of recoveryCases) {
+      const recovery = makeGh571ProductionHarness({
+        label: `gh666-count-recovery-${recoveryCase.label}`,
+        recordGitCalls: true,
+        runObservationRead: idleRead,
+        runObservationCapability: () => true,
+        onProvisioningChild: () => ({ status: 0, timedOut: false }),
       });
-      expect(appendedLane.ok).toBe(true);
-      const baseHead = recovery.repo.run(["rev-parse", baseRef]);
-      const appendedSync = appendDispatchLaneSync(recovery.store, `seed-sync-${ref}-${branch}`, {
-        schema: "delivery.dispatch.lane-sync.v1",
-        ref,
-        repository: "github.com/owner/repo",
-        branch,
-        baseRef,
-        baseHead,
-        headBefore: recordedCommit,
-        outcome: "synced",
-        headAfter: recordedCommit,
-        recordedAt: "2026-11-25T11:00:00.000Z",
-      });
-      expect(appendedSync.ok).toBe(true);
-      expect(existsSync(recordedPath)).toBe(false);
-      expect((await recovery.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
-      recovery.gitInvocations.length = 0;
-      const dispatched = await recovery.run(["dispatch", ref, "--json"]);
-      expect(dispatched.envelope?.error).toBeUndefined();
-      expect(dispatched.envelope?.data).toBeDefined();
-      expect(existsSync(recordedPath)).toBe(true);
-      expect(
-        execFileSync("git", ["-C", recordedPath, "rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
-      ).toBe(recordedCommit);
-      expect(recovery.sessionSpawns.at(-1)?.cwd).toBe(recordedPath);
-      expect(recovery.provisioningSpawns).toHaveLength(0);
-      expect(recovery.gitInvocations.length).toBeGreaterThan(0);
-      expect(recovery.gitInvocations.length).toBeLessThanOrEqual(9);
-      expect(recovery.gitInvocations.every((call) => call.file === "git")).toBe(true);
-      expect(
-        recovery.gitInvocations.some(
-          (call) => call.args.includes("worktree") && call.args.includes("remove"),
-        ),
-      ).toBe(false);
-    } finally {
-      recovery.dispose();
+      try {
+        const ref = "GH-666";
+        const branch = `feat/${ref}/counted-${recoveryCase.label}`;
+        const baseRef = "main-tools";
+        await addExtraWorktrees(
+          recovery.repo.directory,
+          recoveryCase.extraWorktrees,
+          `recovery-${recoveryCase.label}`,
+        );
+        recovery.repo.run(["checkout", "-q", "-b", branch]);
+        writeFileSync(join(recovery.repo.directory, "lane-commit.txt"), "lane work\n");
+        recovery.repo.run(["add", "lane-commit.txt"]);
+        recovery.repo.run(["commit", "-q", "-m", "lane work"]);
+        const recordedCommit = recovery.repo.run(["rev-parse", "HEAD"]);
+        recovery.repo.run(["checkout", "-q", baseRef]);
+        const recordedPath = recovery.placement(ref).worktreePath;
+        const appendedLane = appendDispatchLane(recovery.store, `seed-lane-${ref}`, {
+          schema: DISPATCH_LANE_PAYLOAD_SCHEMA,
+          ref,
+          repository: "github.com/owner/repo",
+          attemptId: `attempt-seed-${ref}`,
+          sessionId: `ses-seed-${ref}`,
+          harnessKind: "opencode",
+          owner: { processId: 4242, startedAt: "2026-11-25T11:00:00.000Z" },
+          iterationOrdinal: 1,
+          restartsConsumed: 0,
+          state: "active",
+          worktreePath: recordedPath,
+          baseRef,
+          recordedAt: "2026-11-25T11:00:00.000Z",
+        });
+        expect(appendedLane.ok).toBe(true);
+        const baseHead = recovery.repo.run(["rev-parse", baseRef]);
+        const appendedSync = appendDispatchLaneSync(recovery.store, `seed-sync-${ref}-${branch}`, {
+          schema: "delivery.dispatch.lane-sync.v1",
+          ref,
+          repository: "github.com/owner/repo",
+          branch,
+          baseRef,
+          baseHead,
+          headBefore: recordedCommit,
+          outcome: "synced",
+          headAfter: recordedCommit,
+          recordedAt: "2026-11-25T11:00:00.000Z",
+        });
+        expect(appendedSync.ok).toBe(true);
+        expect(existsSync(recordedPath)).toBe(false);
+        const registered = registeredWorktreeCount(recovery.repo.directory);
+        expect(registered).toBe(1 + recoveryCase.extraWorktrees);
+        expect((await recovery.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
+        recovery.gitInvocations.length = 0;
+        const dispatched = await recovery.run(["dispatch", ref, "--json"]);
+        expect(dispatched.envelope?.error).toBeUndefined();
+        expect(dispatched.envelope?.data).toBeDefined();
+        expect(existsSync(recordedPath)).toBe(true);
+        expect(
+          execFileSync("git", ["-C", recordedPath, "rev-parse", "HEAD"], {
+            encoding: "utf8",
+          }).trim(),
+        ).toBe(recordedCommit);
+        expect(recovery.sessionSpawns.at(-1)?.cwd).toBe(recordedPath);
+        expect(recovery.provisioningSpawns).toHaveLength(0);
+        expect(recovery.gitInvocations.length).toBeGreaterThan(0);
+        expect(recovery.gitInvocations.length).toBeLessThanOrEqual(7 + registered);
+        expect(recovery.gitInvocations.every((call) => call.file === "git")).toBe(true);
+        expect(
+          recovery.gitInvocations.some(
+            (call) => call.args.includes("worktree") && call.args.includes("remove"),
+          ),
+        ).toBe(false);
+      } finally {
+        recovery.dispose();
+      }
     }
-  }, 60_000);
+  }, 120_000);
 });
 
 describe("GH-666 spec reconciliation", () => {
