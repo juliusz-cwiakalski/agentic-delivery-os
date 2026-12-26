@@ -10,13 +10,16 @@
  * prove the surrounding provisioning order unedited.
  */
 import { describe, expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { type CliStreams, runCli } from "../../packages/cli/src/index";
+import { type GitChildRunner } from "../../packages/adapters/src/git/index";
 import { createProductionComposer } from "../../packages/cli/src/production";
 import {
+  appendDispatchLane,
+  appendDispatchLanePush,
   appendDispatchLaneSync,
   appendDispatchLaneWorktree,
   latestDispatchLaneWorktreeFor,
@@ -29,10 +32,14 @@ import type {
   BrandIdentity,
   CredentialPort,
   DispatchTranscriptRead,
+  HarnessKind,
   HarnessSpawnRunner,
   StateStorePort,
 } from "../../packages/core/src/contracts/index";
-import { DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA } from "../../packages/core/src/contracts/index";
+import {
+  DISPATCH_LANE_PAYLOAD_SCHEMA,
+  DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA,
+} from "../../packages/core/src/contracts/index";
 import { isRunInFlight } from "../../packages/core/src/domain/dispatch-resume-observation";
 import {
   createNodeStateEdge,
@@ -131,7 +138,14 @@ describe("TC-RSTART-007 the recovery arm's decision", () => {
 /* ------------------------------------------------------------------------- */
 
 /** A real-git checkout the production composition can provision a worktree in. */
-const makeRealRepoHarness = (label: string) => {
+const makeRealRepoHarness = (
+  label: string,
+  options: {
+    readonly runObservationRead?: DispatchTranscriptRead;
+    readonly runObservationCapability?: (kind: HarnessKind) => boolean;
+    readonly recordGitCalls?: boolean;
+  } = {},
+) => {
   const resolved = resolveBrandIdentity({ workingName: "delivery-os" });
   if (!resolved.ok) throw new Error("brand resolution failed");
   const brand: BrandIdentity = resolved.value;
@@ -169,6 +183,42 @@ const makeRealRepoHarness = (label: string) => {
     readonly cwd: string;
     readonly env: Readonly<Record<string, string>>;
   }[] = [];
+  const worktreeRemoveCalls: string[] = [];
+  const recordingGitRunner: GitChildRunner | undefined =
+    options.recordGitCalls === true
+      ? (file, args, spawnOptions) =>
+          new Promise((resolve) => {
+            const index = args.indexOf("worktree");
+            if (index >= 0 && args[index + 1] === "remove") {
+              const removedPath = args[index + 2];
+              if (removedPath !== undefined) worktreeRemoveCalls.push(removedPath);
+            }
+            execFile(
+              file,
+              [...args],
+              {
+                timeout: spawnOptions.timeout,
+                cwd: spawnOptions.cwd,
+                maxBuffer: spawnOptions.maxBuffer,
+                killSignal: spawnOptions.killSignal,
+              },
+              (error, stdout, stderr) => {
+                const status =
+                  error === null
+                    ? 0
+                    : typeof (error as { code?: unknown }).code === "number"
+                      ? (error as { code: number }).code
+                      : 1;
+                resolve({
+                  stdout: String(stdout ?? ""),
+                  stderr: String(stderr ?? ""),
+                  status,
+                  timedOut: error !== null && (error as { killed?: boolean }).killed === true,
+                });
+              },
+            );
+          })
+      : undefined;
   const spawnRunner: HarnessSpawnRunner = async (file, _args, spawnOptions) => {
     if (file === "pnpm") {
       return { stdout: "", stderr: "", status: 0, timedOut: false };
@@ -188,6 +238,13 @@ const makeRealRepoHarness = (label: string) => {
     resolve: () => ({ ok: true, material: { value: "synthetic-credential" } }),
   };
   const program = createProductionComposer({
+    ...(recordingGitRunner === undefined ? {} : { gitChildRunner: recordingGitRunner }),
+    ...(options.runObservationRead === undefined
+      ? {}
+      : { runObservationRead: options.runObservationRead }),
+    ...(options.runObservationCapability === undefined
+      ? {}
+      : { runObservationCapability: options.runObservationCapability }),
     harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
     environment: {
       HOME: home,
@@ -251,13 +308,27 @@ const makeRealRepoHarness = (label: string) => {
         : undefined;
     return { exitCode, envelope };
   };
+  const runDispatchRaw = async (ref: string): Promise<Record<string, unknown>> => {
+    const definition = program.commands["dispatch"];
+    if (definition === undefined) throw new Error("dispatch command missing");
+    const result = await definition.handler({
+      command: "dispatch",
+      positionals: [ref],
+      flags: {},
+      argv: ["dispatch", ref],
+      brand,
+    });
+    return result as Record<string, unknown>;
+  };
   return {
     repo,
     hostRoot,
     cloneKey,
     store,
     run,
+    runDispatchRaw,
     sessionSpawns,
+    worktreeRemoveCalls,
     git,
     dispose: () => rmSync(root, { recursive: true, force: true }),
   };
@@ -447,6 +518,384 @@ describe("GH-541 TC-08 production dispatch rejects source env.sh resume prompts"
       const controlError = control.envelope?.error as { readonly code?: string } | undefined;
       expect(controlError?.code).not.toBe("input.value.rejected");
       expect(harness.sessionSpawns.length).toBeGreaterThan(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-666 — missing active-lane worktree recovery from the recorded commit.   */
+/* ------------------------------------------------------------------------- */
+
+const GH666_REPO = "github.com/owner/repo";
+
+const gh666IdleRead: DispatchTranscriptRead = () => ({
+  ok: true,
+  message: "",
+  recordedAt: null,
+  run: {
+    startedAt: "2026-11-25T11:00:00.000Z",
+    endedAt: "2026-11-25T11:10:00.000Z",
+    outcome: "succeeded",
+  },
+});
+
+const gh666LiveRead: DispatchTranscriptRead = () => ({
+  ok: true,
+  message: "",
+  recordedAt: null,
+  run: {
+    startedAt: "2026-11-25T11:20:00.000Z",
+    endedAt: null,
+    outcome: null,
+  },
+});
+
+const gh666UnreadableRead: DispatchTranscriptRead = () => ({
+  ok: false,
+  reason: "unreadable",
+});
+
+type Gh666RealHarness = ReturnType<typeof makeRealRepoHarness>;
+
+const seedGh666ActiveLane = (
+  harness: Gh666RealHarness,
+  ref: string,
+  worktreePath: string,
+): void => {
+  const appended = appendDispatchLane(harness.store, `seed-lane-${ref}`, {
+    schema: DISPATCH_LANE_PAYLOAD_SCHEMA,
+    ref,
+    repository: GH666_REPO,
+    attemptId: `attempt-seed-${ref}`,
+    sessionId: `ses-seed-${ref}`,
+    harnessKind: "opencode",
+    owner: { processId: 4242, startedAt: "2026-11-25T11:00:00.000Z" },
+    iterationOrdinal: 1,
+    restartsConsumed: 0,
+    state: "active",
+    worktreePath,
+    baseRef: "main-tools",
+    recordedAt: "2026-11-25T11:00:00.000Z",
+  });
+  expect(appended.ok).toBe(true);
+};
+
+const seedGh666LaneSync = (
+  harness: Gh666RealHarness,
+  ref: string,
+  branch: string,
+  head: string,
+  recordedAt = "2026-11-25T11:00:00.000Z",
+): void => {
+  const baseHead = harness.git(harness.repo, ["rev-parse", "main-tools"]);
+  const appended = appendDispatchLaneSync(harness.store, `seed-sync-${ref}-${branch}`, {
+    schema: "delivery.dispatch.lane-sync.v1" as const,
+    ref,
+    repository: GH666_REPO,
+    branch,
+    baseRef: "main-tools",
+    baseHead,
+    headBefore: head,
+    outcome: "synced",
+    headAfter: head,
+    recordedAt,
+  });
+  expect(appended.ok).toBe(true);
+};
+
+const seedGh666LanePush = (
+  harness: Gh666RealHarness,
+  ref: string,
+  branch: string,
+  head: string,
+  recordedAt = "2026-11-25T11:00:00.000Z",
+): void => {
+  const appended = appendDispatchLanePush(harness.store, `seed-push-${ref}-${branch}`, {
+    schema: "delivery.dispatch.lane-push.v1" as const,
+    ref,
+    repository: GH666_REPO,
+    branch,
+    head,
+    verdict: "pushed",
+    recordedAt,
+  });
+  expect(appended.ok).toBe(true);
+};
+
+const makeGh666DeliveryBranch = (
+  harness: Gh666RealHarness,
+  ref: string,
+  branch: string,
+): string => {
+  harness.git(harness.repo, ["checkout", "-q", "-b", branch]);
+  writeFileSync(join(harness.repo, "lane-commit.txt"), `lane work for ${ref}\n`);
+  harness.git(harness.repo, ["add", "lane-commit.txt"]);
+  harness.git(harness.repo, ["commit", "-q", "-m", `lane work ${ref}`]);
+  const commit = harness.git(harness.repo, ["rev-parse", "HEAD"]);
+  harness.git(harness.repo, ["checkout", "-q", "main-tools"]);
+  return commit;
+};
+
+const advanceGh666Base = (harness: Gh666RealHarness): string => {
+  writeFileSync(join(harness.repo, "base-advance.txt"), "base advance\n");
+  harness.git(harness.repo, ["add", "base-advance.txt"]);
+  harness.git(harness.repo, ["commit", "-q", "-m", "advance base"]);
+  return harness.git(harness.repo, ["rev-parse", "main-tools"]);
+};
+
+const gh666RecordedPath = (harness: Gh666RealHarness, ref: string): string =>
+  resolveLaneWorktreePlacement({
+    hostRoot: harness.hostRoot,
+    cloneKey: harness.cloneKey,
+    ref,
+  }).worktreePath;
+
+describe("GH-666 TC-04 an advancing base and a missing idle active-lane worktree restores from the recorded commit", () => {
+  test("resume restores only at the verified owned recorded path from the recorded delivery branch and head, never the advanced base tip", async () => {
+    const harness = makeRealRepoHarness("gh666-advancing-base", {
+      runObservationRead: gh666IdleRead,
+      runObservationCapability: () => true,
+      recordGitCalls: true,
+    });
+    try {
+      const ref = "GH-666";
+      const branch = `feat/${ref}/preserve-active-lane-worktrees`;
+      const commit = makeGh666DeliveryBranch(harness, ref, branch);
+      const recordedPath = gh666RecordedPath(harness, ref);
+      seedGh666ActiveLane(harness, ref, recordedPath);
+      seedGh666LaneSync(harness, ref, branch, commit);
+      const advancedBaseTip = advanceGh666Base(harness);
+      expect(advancedBaseTip).not.toBe(commit);
+      expect(existsSync(recordedPath)).toBe(false);
+      expect((await harness.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
+      const dispatch = await harness.run(["dispatch", ref, "--json"]);
+      expect(dispatch.envelope?.error).toBeUndefined();
+      expect(dispatch.envelope?.data).toBeDefined();
+      expect(existsSync(recordedPath)).toBe(true);
+      expect(harness.git(recordedPath, ["rev-parse", "HEAD"])).toBe(commit);
+      expect(harness.git(recordedPath, ["rev-parse", "HEAD"])).not.toBe(advancedBaseTip);
+      expect(harness.git(recordedPath, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe("HEAD");
+      expect(harness.git(harness.repo, ["worktree", "list", "--porcelain"])).toContain(
+        `worktree ${recordedPath}`,
+      );
+      // The recovery answer's path is durable in the appended lane-worktree
+      // record and the session spawn cwd; the worktree mode through the linked
+      // registration and detached HEAD.
+      expect(harness.sessionSpawns.at(-1)?.cwd).toBe(recordedPath);
+      expect(harness.worktreeRemoveCalls).toEqual([]);
+      const worktrees = readDispatchLaneWorktrees(harness.store);
+      expect(
+        worktrees.ok ? latestDispatchLaneWorktreeFor(worktrees.records, ref)?.worktreePath : undefined,
+      ).toBe(recordedPath);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("a lane-push recorded head restores the same way from a uniquely matching delivery branch", async () => {
+    const harness = makeRealRepoHarness("gh666-advancing-base-push", {
+      runObservationRead: gh666IdleRead,
+      runObservationCapability: () => true,
+      recordGitCalls: true,
+    });
+    try {
+      const ref = "GH-666";
+      const branch = `fix/${ref}/recorded-push-head`;
+      const commit = makeGh666DeliveryBranch(harness, ref, branch);
+      const recordedPath = gh666RecordedPath(harness, ref);
+      seedGh666ActiveLane(harness, ref, recordedPath);
+      seedGh666LanePush(harness, ref, branch, commit);
+      const advancedBaseTip = advanceGh666Base(harness);
+      expect(advancedBaseTip).not.toBe(commit);
+      expect((await harness.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
+      const dispatch = await harness.run(["dispatch", ref, "--json"]);
+      expect(dispatch.envelope?.error).toBeUndefined();
+      expect(dispatch.envelope?.data).toBeDefined();
+      expect(harness.git(recordedPath, ["rev-parse", "HEAD"])).toBe(commit);
+      expect(harness.git(recordedPath, ["rev-parse", "HEAD"])).not.toBe(advancedBaseTip);
+      expect(harness.sessionSpawns.at(-1)?.cwd).toBe(recordedPath);
+      expect(harness.worktreeRemoveCalls).toEqual([]);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+});
+
+describe("GH-666 TC-05 non-destructive typed recovery refusals", () => {
+  const expectTypedRefusal = (
+    harness: Gh666RealHarness,
+    ref: string,
+    recordedPath: string,
+    result: Record<string, unknown>,
+    expectedReason: string,
+    expectedCode: "lane-worktree-missing" | "worktree-provision-refused",
+  ): void => {
+    const error = result.error as
+      | {
+          readonly code?: string;
+          readonly summary?: string;
+          readonly provisioningRefusal?: Record<string, unknown>;
+        }
+      | undefined;
+    // Existing error identity, no new row: dispatch.session.spawn-failed.
+    expect(error?.code).toBe("dispatch.session.spawn-failed");
+    expect(error?.provisioningRefusal).toEqual({
+      path: recordedPath,
+      code: expectedCode,
+      reason: expectedReason,
+    });
+    expect(Object.keys(error?.provisioningRefusal ?? {}).sort()).toEqual([
+      "code",
+      "path",
+      "reason",
+    ]);
+    expect(error?.summary).toContain("does not reconstruct uncommitted work");
+    expect(error?.summary).not.toMatch(/recover(?:s|ed)? (?:lost )?uncommitted/i);
+    expect(harness.sessionSpawns).toHaveLength(0);
+    expect(harness.worktreeRemoveCalls).toEqual([]);
+    const worktrees = readDispatchLaneWorktrees(harness.store);
+    expect(
+      worktrees.ok ? worktrees.records.filter((record) => record.ref === ref).length : -1,
+    ).toBe(0);
+  };
+
+  test("recorded commit unavailable refuses typed with zero destructive calls and zero spawns", async () => {
+    const harness = makeRealRepoHarness("gh666-unavailable", {
+      runObservationRead: gh666IdleRead,
+      runObservationCapability: () => true,
+      recordGitCalls: true,
+    });
+    try {
+      const ref = "GH-666";
+      const recordedPath = gh666RecordedPath(harness, ref);
+      seedGh666ActiveLane(harness, ref, recordedPath);
+      expect((await harness.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
+      const dispatch = await harness.runDispatchRaw(ref);
+      expectTypedRefusal(
+        harness,
+        ref,
+        recordedPath,
+        dispatch,
+        "recorded-commit-unavailable",
+        "lane-worktree-missing",
+      );
+      expect(existsSync(recordedPath)).toBe(false);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("recorded commit ambiguous refuses typed with zero destructive calls and zero spawns", async () => {
+    const harness = makeRealRepoHarness("gh666-ambiguous", {
+      runObservationRead: gh666IdleRead,
+      runObservationCapability: () => true,
+      recordGitCalls: true,
+    });
+    try {
+      const ref = "GH-666";
+      const branch = `feat/${ref}/ambiguous`;
+      const baseCommit = harness.git(harness.repo, ["rev-parse", "main-tools"]);
+      const commit = makeGh666DeliveryBranch(harness, ref, branch);
+      const recordedPath = gh666RecordedPath(harness, ref);
+      seedGh666ActiveLane(harness, ref, recordedPath);
+      seedGh666LaneSync(harness, ref, branch, commit, "2026-11-25T11:00:00.000Z");
+      seedGh666LanePush(harness, ref, branch, baseCommit, "2026-11-25T11:05:00.000Z");
+      expect((await harness.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
+      const dispatch = await harness.runDispatchRaw(ref);
+      expectTypedRefusal(
+        harness,
+        ref,
+        recordedPath,
+        dispatch,
+        "recorded-commit-ambiguous",
+        "lane-worktree-missing",
+      );
+      expect(existsSync(recordedPath)).toBe(false);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("a path belonging to another lane refuses typed and leaves the existing path untouched", async () => {
+    const harness = makeRealRepoHarness("gh666-path-other-lane", {
+      runObservationRead: gh666IdleRead,
+      runObservationCapability: () => true,
+      recordGitCalls: true,
+    });
+    try {
+      const ref = "GH-666";
+      const otherRef = "GH-999";
+      const recordedPath = gh666RecordedPath(harness, ref);
+      mkdirSync(recordedPath, { recursive: true });
+      writeFileSync(join(recordedPath, "other-lane.txt"), "other lane work\n");
+      seedGh666ActiveLane(harness, otherRef, recordedPath);
+      seedGh666ActiveLane(harness, ref, recordedPath);
+      expect((await harness.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
+      const dispatch = await harness.runDispatchRaw(ref);
+      expectTypedRefusal(
+        harness,
+        ref,
+        recordedPath,
+        dispatch,
+        "path-other-lane",
+        "worktree-provision-refused",
+      );
+      expect(existsSync(recordedPath)).toBe(true);
+      expect(readFileSync(join(recordedPath, "other-lane.txt"), "utf8")).toBe("other lane work\n");
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("a live run refuses typed with run-live and zero destructive calls", async () => {
+    const harness = makeRealRepoHarness("gh666-run-live", {
+      runObservationRead: gh666LiveRead,
+      runObservationCapability: () => true,
+      recordGitCalls: true,
+    });
+    try {
+      const ref = "GH-666";
+      const recordedPath = gh666RecordedPath(harness, ref);
+      seedGh666ActiveLane(harness, ref, recordedPath);
+      expect((await harness.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
+      const dispatch = await harness.runDispatchRaw(ref);
+      expectTypedRefusal(
+        harness,
+        ref,
+        recordedPath,
+        dispatch,
+        "run-live",
+        "lane-worktree-missing",
+      );
+      expect(existsSync(recordedPath)).toBe(false);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("an unobservable run refuses typed with run-unobservable and zero destructive calls", async () => {
+    const harness = makeRealRepoHarness("gh666-run-unobservable", {
+      runObservationRead: gh666UnreadableRead,
+      runObservationCapability: () => true,
+      recordGitCalls: true,
+    });
+    try {
+      const ref = "GH-666";
+      const recordedPath = gh666RecordedPath(harness, ref);
+      seedGh666ActiveLane(harness, ref, recordedPath);
+      expect((await harness.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
+      const dispatch = await harness.runDispatchRaw(ref);
+      expectTypedRefusal(
+        harness,
+        ref,
+        recordedPath,
+        dispatch,
+        "run-unobservable",
+        "lane-worktree-missing",
+      );
+      expect(existsSync(recordedPath)).toBe(false);
     } finally {
       harness.dispose();
     }
