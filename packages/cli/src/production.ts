@@ -3444,6 +3444,31 @@ export const createProductionCompactionSeam = (
 };
 
 /**
+ * Read the host-local compaction telemetry for one change into the retro
+ * evidence vocabulary (GH-566 API-3/DEC-05). A present store carries its
+ * trigger-only records; a missing state root, an empty file and any other
+ * failure or thrown error map to the closed absence reasons.
+ */
+export const readProductionCompactionTelemetry = (
+  stateDirectory: string,
+  changeRef: string,
+): import("@delivery-os/core/contracts").RetroCompactionTelemetryRead => {
+  try {
+    const read = createNodeCompactionTelemetryStore(stateDirectory, changeRef).read();
+    if (read.ok) {
+      return read.records.length === 0
+        ? { state: "absent", reason: "no-records" }
+        : { state: "present", records: read.records };
+    }
+    return read.code === "state.root.missing"
+      ? { state: "absent", reason: "state-root-missing" }
+      : { state: "absent", reason: "unreadable" };
+  } catch {
+    return { state: "absent", reason: "unreadable" };
+  }
+};
+
+/**
  * The opencode invocation args per mode surface (GH-335 F-2, TDR-0042).
  *
  * The default mode's observed surface is `--standalone`; the composition owns
@@ -19643,6 +19668,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           const read = contractRead(changeRef);
           return read.ok ? retroContextBundlePathsForRole(read.document, role) : undefined;
         },
+        readCompactionTelemetry: (changeRef) =>
+          readProductionCompactionTelemetry(stateDirectory, changeRef),
         redact: (text) =>
           replaceRegisteredCredentials(text, [
             ...(registeredSecrets ?? []),

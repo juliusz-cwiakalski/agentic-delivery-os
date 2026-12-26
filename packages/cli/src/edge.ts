@@ -7457,6 +7457,10 @@ export type RetroCompositionOptions = {
   readonly readContext?: (
     changeRef: string,
   ) => import("@delivery-os/core/contracts").RetroContextReadResult;
+  /** The additive compaction-telemetry read seam (GH-566). */
+  readonly readCompactionTelemetry?: (
+    changeRef: string,
+  ) => import("@delivery-os/core/contracts").RetroCompactionTelemetryRead;
   /** The additive served-path seam for context bundle comparison (GH-556). */
   readonly readContextBundlePaths?: import("@delivery-os/core/contracts").RetroContextBundlePathsRead;
   readonly readChanges?: () => readonly import("@delivery-os/core/contracts").RetroChangeFacts[];
@@ -7626,10 +7630,14 @@ export const createRetroCommandRuntime = (
       readNotes: (changeRef) => retroNotesFrom(options, changeRef),
       readSpend: (changeRef) => retroSpendFrom(options.store, changeRef),
     };
-  const collectors: import("@delivery-os/core/contracts").RetroCollectorRead =
+  const withContext: import("@delivery-os/core/contracts").RetroCollectorRead =
     options.readContext === undefined
       ? baseCollectors
       : { ...baseCollectors, readContext: options.readContext };
+  const collectors: import("@delivery-os/core/contracts").RetroCollectorRead =
+    options.readCompactionTelemetry === undefined
+      ? withContext
+      : { ...withContext, readCompactionTelemetry: options.readCompactionTelemetry };
   let actionSeq = 0;
   let closureSeq = 0;
   const actionPort = createRetroActionRegistryPort(options.store);
