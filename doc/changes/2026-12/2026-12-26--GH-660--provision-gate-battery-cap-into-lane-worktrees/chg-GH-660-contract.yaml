@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-660"
-revision: 5
+revision: 6
 generatedBy: "contract revise@0.1.0"
 title: "Provision only the resolved gate-battery cap into admitted lane worktrees"
 kind: "feature"
@@ -150,7 +150,7 @@ work:
         - {path: "tests/acceptance/gh-660-lane-worktree-gate-battery-cap.acceptance.test.ts", access: "read", edit: "add"}
       steps:
         - id: "PH-01-S01"
-          action: "Author tests/acceptance/gh-660-lane-worktree-gate-battery-cap.acceptance.test.ts (edit add) first for AC-01 to AC-07 before any coder phase. Drive the production admission harness to assert projection of only the validated integer verify.max-concurrent-gate-batteries into an admitted worktree's own ignored config.local.yaml with mode 0600 from a current or prior repository-local override, resolution inside two fresh worktrees and host slot root contention at cap one, canary exclusion and unrelated lane-local preservation, conflicting/symlink/tracked/unowned/malformed refusal without overwrite or partial overlay, write failure typed refusal with rollback only for a created worktree, observability through the DispatchWorktreeProvisioning overlay admission fact and value-free warning naming state and path only, missing override default and production CI/in-checkout compatibility, and no cross-checkout read after the source checkout is unavailable. Run it inline on base for expected red, cite no command vector over the absent carrier, record the base acceptance leg once with jaiship obligation run GH-660 --leg base --scope acceptance, and edit no source file."
+          action: "Add tests/acceptance/gh-660-lane-worktree-gate-battery-cap.acceptance.test.ts (edit add) first for AC-01..07. Project only validated verify.max-concurrent-gate-batteries into admitted worktree ignored config.local.yaml mode 0600 from current/prior repository-local override; two fresh worktrees resolve cap one sharing host slot root contention; canary exclusion, unrelated lane-local preservation; conflicting/symlink/tracked/unowned/malformed refusal no overwrite/partial overlay; write-failure typed refusal, created-only rollback; DispatchWorktreeProvisioning overlay admission fact, value-free state/path-only warning; missing-override default, production CI/in-checkout compatibility; no cross-checkout read once source unavailable. Run base inline, expect red, cite no command vector for absent carrier, record base leg once: jaiship obligation run GH-660 --leg base --scope acceptance; edit no source file."
           paths:
             - {path: "tests/acceptance/gh-660-lane-worktree-gate-battery-cap.acceptance.test.ts", edit: "add"}
           verify: [{cite: "cmd-typecheck"}]
