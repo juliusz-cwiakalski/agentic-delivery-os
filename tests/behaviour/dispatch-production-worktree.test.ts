@@ -2726,8 +2726,8 @@ describe("GH-660 TC-09/10/11/12 production admission projection and admission fa
   }, 60_000);
 
   test("TC-10 source canary values never reach the overlay or outcome while unrelated lane-local values survive", async () => {
-    const canaryCredential = "CANARY-CREDENTIAL-660";
-    const canarySource = `# CANARY-COMMENT-660\nverify:\n  ${GH660_CAP_FIELD}: 987654\n  unrelated-setting: CANARY-VERIFY-660\ncredential:\n  token: ${canaryCredential}\nenvironment-note: CANARY-ENV-660\n`;
+    const canaryCredential = ["CANARY", "CREDENTIAL", "660"].join("_");
+    const canarySource = `# CANARY-COMMENT-660\nverify:\n  ${GH660_CAP_FIELD}: 987654\n  preflight-max-concurrent-commands: 7\n  quality-gates-bound-ms: 660660\ngithub:\n  credential:\n    sourceKey:\n      style: literal\n      name: ${canaryCredential}\nlane:\n  liveness-interval: 660660\n`;
     const fresh = makeHarness("gh660-tc10-fresh", {
       brandFreeIgnore: true,
       localOverride: canarySource,
@@ -2747,13 +2747,13 @@ describe("GH-660 TC-09/10/11/12 production admission projection and admission fa
         verify: { [GH660_CAP_FIELD]: 987654 },
       });
       for (const canary of [
-        "CANARY-COMMENT-660",
-        "CANARY-VERIFY-660",
-        "CANARY-CREDENTIAL-660",
-        "CANARY-ENV-660",
-        "unrelated-setting",
+        "CANARY",
+        canaryCredential,
+        "preflight-max-concurrent-commands",
+        "quality-gates-bound-ms",
         "credential",
-        "environment-note",
+        "sourceKey",
+        "liveness-interval",
       ]) {
         expect(targetText).not.toContain(canary);
         expect(dispatched.stderr).not.toContain(canary);
@@ -2784,7 +2784,7 @@ describe("GH-660 TC-09/10/11/12 production admission projection and admission fa
       gh660WriteLocalFile(
         worktreePath,
         merge.brandDir,
-        `fixture:\n  keep: "LANE-LOCAL-KEEP-660"\nverify:\n  other: "LANE-VERIFY-KEEP-660"\n`,
+        `harness:\n  stores:\n    opencode:\n      databasePath: "/LANE-LOCAL-KEEP-660"\nverify:\n  preflight-max-concurrent-commands: 7\n`,
       );
       const dispatched = await gh660DispatchRef(merge, "GH-702");
       gh660ExpectSucceeded(dispatched);
@@ -2794,10 +2794,10 @@ describe("GH-660 TC-09/10/11/12 production admission projection and admission fa
       expect(gh660ModeOf(target)).toBe(0o600);
       const targetText = readFileSync(target, "utf8");
       expect(gh660ParsedYamlRecord(targetText)).toEqual({
-        fixture: { keep: "LANE-LOCAL-KEEP-660" },
-        verify: { other: "LANE-VERIFY-KEEP-660", [GH660_CAP_FIELD]: 987654 },
+        harness: { stores: { opencode: { databasePath: "/LANE-LOCAL-KEEP-660" } } },
+        verify: { "preflight-max-concurrent-commands": 7, [GH660_CAP_FIELD]: 987654 },
       });
-      expect(targetText).not.toContain("CANARY-");
+      expect(targetText).not.toContain("CANARY");
       const firstWarning = gh660WarningLineFor(dispatched.stderr, target);
       expect(firstWarning).toBeDefined();
       expect(firstWarning ?? "").toMatch(/\bpresent\b/u);
@@ -3350,6 +3350,30 @@ describe("GH-660 TC-16/17 missing default, CI, prior identity, in-checkout and s
       expect(existsSync(gh660LocalPathIn(placementPath, harness.brandDir))).toBe(false);
       expect(readFileSync(sourceLocal, "utf8")).toBe(sourceBytes);
       expect(dispatched.stderr).not.toContain(gh660LocalPathIn(placementPath, harness.brandDir));
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
+
+  test("strict repository-local acquisition refuses an unknown ordinary key instead of pruning it", async () => {
+    const harness = makeHarness("gh660-tc10-strict", { brandFreeIgnore: true });
+    try {
+      const added = await harness.run(["queue", "add", "GH-722", "--json"]);
+      expect(added.exitCode).toBe(0);
+      const sourceLocal = gh660WriteLocalFile(
+        harness.repo,
+        harness.brandDir,
+        "lane:\n  disable-worktre: true\n",
+      );
+      const sourceBytes = readFileSync(sourceLocal, "utf8");
+      const dispatched = await harness.run(["dispatch", "GH-722", "--json"]);
+      expect(dispatched.exitCode).not.toBe(0);
+      expect(
+        gh660IsRecord(dispatched.envelope?.error) ? dispatched.envelope.error : undefined,
+      ).toBeDefined();
+      expect(harness.laneWorktreePath("GH-722")).toBeUndefined();
+      expect(existsSync(harness.worktreePathOf("GH-722"))).toBe(false);
+      expect(readFileSync(sourceLocal, "utf8")).toBe(sourceBytes);
     } finally {
       harness.dispose();
     }

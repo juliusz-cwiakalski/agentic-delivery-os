@@ -196,7 +196,6 @@ import type {
 } from "@delivery-os/core";
 import {
   type AuthorityEvidence,
-  type CatalogField,
   addOpenItem,
   aggregateProjectMemberOutcomes,
   appendDispatchLanePush,
@@ -384,7 +383,6 @@ import {
   ownerAddOnsOf,
   PREFLIGHT_GATE_SET,
   PRIOR_NAMESPACE_NAMES,
-  PRODUCTION_CATALOG,
   PRODUCTION_DEFAULTS,
   type PreflightLiteralSearch,
   type PreflightRuntime,
@@ -4539,22 +4537,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         fs: localFs,
       });
       if (acquired.ok) emitConfigNotice(acquired.prior);
-      if (!acquired.ok) return acquired;
-      // GH-660 AC-03: the repository-local operator overlay may carry unrelated
-      // or credential-looking local keys beside the allowlisted cap. The
-      // configuration resolver keeps its strict unknown-key discipline, while
-      // production's settings acquisition considers only catalog-declared
-      // repository-local keys; the admission overlay reads its allowlisted
-      // value directly through the config adapter.
-      const sources = acquired.sources.map((source) =>
-        source.layer === "repository-local"
-          ? {
-              ...source,
-              values: pruneConfigRecordToCatalog(source.values, PRODUCTION_CATALOG, true),
-            }
-          : source,
-      );
-      return { ...acquired, sources };
+      return acquired;
     };
     /**
      * The lane worktree config overlay filesystem facts (GH-660 DEC-04): real
@@ -4562,46 +4545,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * 0600, enforced by chmod and renamed into place; failures propagate to the
      * adapter so it cleans the temporary sibling and refuses write-failed.
      */
-    const isConfigTree = (value: ConfigValue): value is { readonly [key: string]: ConfigValue } =>
-      typeof value === "object" && value !== null && !Array.isArray(value);
-
-    const pruneConfigRecordToCatalog = (
-      value: Readonly<Record<string, ConfigValue>>,
-      fields: Readonly<Record<string, CatalogField>>,
-      root: boolean,
-    ): Record<string, ConfigValue> => {
-      const pruned: Record<string, ConfigValue> = {};
-      for (const [key, child] of Object.entries(value)) {
-        if (root && (key === "$schema" || key === "reset" || key.startsWith("x-"))) {
-          pruned[key] = child;
-          continue;
-        }
-        const field = fields[key];
-        if (field === undefined) continue;
-        pruned[key] = pruneConfigValueToCatalog(child, field);
-      }
-      return pruned;
-    };
-
-    const pruneConfigValueToCatalog = (value: ConfigValue, field: CatalogField): ConfigValue => {
-      if (field.type === "object") {
-        return isConfigTree(value) ? pruneConfigRecordToCatalog(value, field.fields, false) : value;
-      }
-      if (field.type === "record") {
-        if (!isConfigTree(value)) return value;
-        const pruned: Record<string, ConfigValue> = {};
-        for (const [key, child] of Object.entries(value)) {
-          pruned[key] = pruneConfigValueToCatalog(child, field.value);
-        }
-        return pruned;
-      }
-      if (field.type === "array") {
-        return Array.isArray(value)
-          ? value.map((item) => pruneConfigValueToCatalog(item, field.items))
-          : value;
-      }
-      return value;
-    };
     const laneConfigOverlayFileSystem: LaneWorktreeConfigOverlayFileSystem = {
       lstat: (path) => {
         try {
@@ -4645,6 +4588,121 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           }
         },
       };
+    };
+    /**
+     * Whether one repository-relative path is tracked in the worktree's git
+     * index (GH-660 API-3 local tracked fact). Reads the local index file only;
+     * no git child process is spawned.
+     */
+    const laneConfigIndexTracksPath = (indexPath: string, relativeTarget: string): boolean => {
+      let bytes: Buffer;
+      try {
+        bytes = readFileSync(indexPath);
+      } catch {
+        return false;
+      }
+      if (bytes.length < 12 || bytes.toString("ascii", 0, 4) !== "DIRC") return false;
+      const version = bytes.readUInt32BE(4);
+      if (version !== 2 && version !== 3) return false;
+      const entryCount = bytes.readUInt32BE(8);
+      let offset = 12;
+      for (let index = 0; index < entryCount && offset + 62 <= bytes.length; index += 1) {
+        const flags = bytes.readUInt16BE(60 + offset);
+        const extended = version >= 3 && (flags & 0x4000) !== 0;
+        const fixed = extended ? 64 : 62;
+        if (offset + fixed > bytes.length) return false;
+        const nameLength = flags & 0x0fff;
+        const nameStart = offset + fixed;
+        const nameEnd =
+          nameLength < 0x0fff ? nameStart + nameLength : bytes.indexOf(0, nameStart);
+        if (nameEnd < 0 || nameEnd > bytes.length) return false;
+        const name = bytes.toString("utf8", nameStart, nameEnd);
+        if (name === relativeTarget) return true;
+        const entryLength = (fixed + (nameEnd - nameStart) + 8) & ~7;
+        if (entryLength <= 0) return false;
+        offset += entryLength;
+      }
+      return false;
+    };
+    const laneConfigIgnoreRules = (
+      file: string,
+      baseDirectory: string,
+    ): Array<{ readonly line: string; readonly baseDirectory: string }> => {
+      let text: string;
+      try {
+        text = readFileSync(file, "utf8");
+      } catch {
+        return [];
+      }
+      return text.split(/\r?\n/u).map((line) => ({ line, baseDirectory }));
+    };
+    const laneConfigPatternMatches = (
+      pattern: string,
+      baseDirectory: string,
+      relativeTarget: string,
+      segments: readonly string[],
+    ): boolean => {
+      const normalized = pattern.replaceAll("\\", "/");
+      const anchored = normalized.startsWith("/");
+      const hasSlash = normalized.includes("/");
+      const withoutAnchor = anchored ? normalized.slice(1) : normalized;
+      if (withoutAnchor.length === 0) return false;
+      const directoryOnly = withoutAnchor.endsWith("/");
+      const patternBody = directoryOnly ? withoutAnchor.slice(0, -1) : withoutAnchor;
+      if (patternBody.length === 0) return false;
+      const baseParts = baseDirectory.length === 0 ? [] : baseDirectory.split("/");
+      if (anchored || hasSlash) {
+        const regex = globToRegExp([...baseParts, patternBody].join("/"));
+        if (directoryOnly) {
+          for (let index = 1; index < segments.length; index += 1) {
+            if (regex.test(segments.slice(0, index).join("/"))) return true;
+          }
+          return false;
+        }
+        return regex.test(relativeTarget);
+      }
+      const regex = globToRegExp(patternBody);
+      if (directoryOnly) {
+        return segments.slice(0, -1).some((segment) => regex.test(segment));
+      }
+      return segments.some((segment) => regex.test(segment));
+    };
+    /**
+     * Whether the admitted worktree ignores the overlay path (GH-660 API-3
+     * local ignored fact). Reads the local ignore files only; no git child
+     * process is spawned.
+     */
+    const laneConfigTargetIgnored = (
+      checkoutRoot: string,
+      commonDir: string,
+      configurationDirectoryName: string,
+      relativeTarget: string,
+    ): boolean => {
+      const segments = relativeTarget.split("/");
+      const rules = [
+        ...laneConfigIgnoreRules(join(commonDir, "info", "exclude"), ""),
+        ...laneConfigIgnoreRules(join(checkoutRoot, ".gitignore"), ""),
+        ...laneConfigIgnoreRules(
+          join(checkoutRoot, configurationDirectoryName, ".gitignore"),
+          configurationDirectoryName,
+        ),
+      ];
+      let ignored = false;
+      for (const rule of rules) {
+        const trimmed = rule.line.trim();
+        if (trimmed.length === 0 || trimmed.startsWith("#")) continue;
+        let pattern = trimmed;
+        let negated = false;
+        if (pattern.startsWith("!")) {
+          negated = true;
+          pattern = pattern.slice(1);
+        }
+        if (pattern.length === 0) continue;
+        if (laneConfigPatternMatches(pattern, rule.baseDirectory, relativeTarget, segments)) {
+          ignored = !negated;
+        }
+      }
+      return ignored;
     };
     /**
      * Project the allowlisted gate-battery cap into one admitted lane worktree
@@ -4697,14 +4755,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         };
       }
       const relativeTarget = `${brand.configDirectoryName}/${LOCAL_CONFIG_FILE_NAME}`;
+      const checkout = readCheckoutIdentity({ cwd: worktreePath, io: nodeRepositoryIo() });
       const tracked =
-        processGitRunner("git", ["ls-files", "--error-unmatch", "--", relativeTarget], {
-          cwd: worktreePath,
-        }).status === 0;
+        checkout.kind === "resolved"
+          ? laneConfigIndexTracksPath(join(checkout.gitDir, "index"), relativeTarget)
+          : false;
       const ignored =
-        processGitRunner("git", ["check-ignore", "-q", "--", relativeTarget], {
-          cwd: worktreePath,
-        }).status === 0;
+        checkout.kind === "resolved"
+          ? laneConfigTargetIgnored(
+              checkout.checkoutRoot,
+              checkout.commonDir,
+              brand.configDirectoryName,
+              relativeTarget,
+            )
+          : false;
       const outcome = projectLaneWorktreeConfigOverlay({
         worktreePath,
         configurationDirectoryName: brand.configDirectoryName,

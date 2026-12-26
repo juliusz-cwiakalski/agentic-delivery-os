@@ -710,7 +710,7 @@ const directoryEntries = (directory: string): string[] => readdirSync(directory)
 describe("GH-660 TC-02 repository-local override allowlist read", () => {
   test("an eligible current file returns only the allowlisted raw value and current source path", () => {
     const fs = testFs({
-      [PATHS.local]: `verify:\n  ${CAP_FIELD}: 1\n  unrelated: CANARY-UNRELATED\ncredential:\n  token: CANARY-CRED\n`,
+      [PATHS.local]: `verify:\n  ${CAP_FIELD}: 1\n  preflight-max-concurrent-commands: 7\ngithub:\n  credential:\n    sourceKey:\n      style: literal\n      name: CANARY_CREDENTIAL\n`,
       [PRIOR_LOCAL]: `verify:\n  ${CAP_FIELD}: 9\n`,
     });
     const result = readLaneWorktreeConfigOverride(
@@ -744,7 +744,7 @@ describe("GH-660 TC-02 repository-local override allowlist read", () => {
 
   test("a present current file without the key returns absent and never opens the prior file", () => {
     const fs = testFs({
-      [PATHS.local]: "other:\n  value: present\n",
+      [PATHS.local]: "lane:\n  liveness-interval: 660\n",
       [PRIOR_LOCAL]: `verify:\n  ${CAP_FIELD}: 1\n`,
     });
     const result = readLaneWorktreeConfigOverride(
@@ -895,12 +895,12 @@ describe("GH-660 TC-04 source canary isolation, merge preservation and unchanged
       const worktree = join(root, "worktree");
       mkdirSync(join(checkout, DIR), { recursive: true });
       mkdirSync(join(worktree, DIR), { recursive: true });
-      const sourceText = `# ${CANARY}-COMMENT\nverify:\n  ${CAP_FIELD}: 1\n  unrelated: ${CANARY}-VERIFY\ncredential:\n  token: ${CANARY}-CRED\nenvironment-note: ${CANARY}-ENV\n`;
+      const sourceText = `# ${CANARY}-COMMENT\nverify:\n  ${CAP_FIELD}: 1\n  preflight-max-concurrent-commands: 7\ngithub:\n  credential:\n    sourceKey:\n      style: literal\n      name: ${CANARY}_CRED\nlane:\n  liveness-interval: 660660\n`;
       writeFileSync(localFileIn(checkout), sourceText);
       const target = localFileIn(worktree);
       writeFileSync(
         target,
-        `fixture:\n  keep: LANE-LOCAL-KEEP\nverify:\n  other: LANE-VERIFY-KEEP\n`,
+        `harness:\n  stores:\n    opencode:\n      databasePath: "LANE-LOCAL-KEEP"\nverify:\n  preflight-max-concurrent-commands: 7\n`,
       );
       const override = readLaneWorktreeConfigOverride(
         overrideInput({ gitRoot: checkout, fs: nodeFileSystemFacts() }),
@@ -918,12 +918,12 @@ describe("GH-660 TC-04 source canary isolation, merge preservation and unchanged
       expect(projected).toEqual({ ok: true, overlay: { state: "present", path: target } });
       const text = readFileSync(target, "utf8");
       expect(text).not.toContain(CANARY);
-      expect(text).not.toContain("unrelated");
       expect(text).not.toContain("credential");
-      expect(text).not.toContain("environment-note");
-      expect(text).toContain("fixture:");
+      expect(text).not.toContain("sourceKey");
+      expect(text).not.toContain("liveness-interval");
+      expect(text).toContain("harness:");
       expect(text).toContain("LANE-LOCAL-KEEP");
-      expect(text).toContain("LANE-VERIFY-KEEP");
+      expect(text).toContain("preflight-max-concurrent-commands");
       expect(JSON.stringify(projected)).not.toContain(CANARY);
       expect(JSON.stringify(projected)).not.toContain(CAP_KEY);
 
@@ -934,8 +934,8 @@ describe("GH-660 TC-04 source canary isolation, merge preservation and unchanged
       if (!acquired.ok) return;
       const local = acquired.sources.find((source) => source.layer === "repository-local");
       expect(local?.values).toEqual({
-        fixture: { keep: "LANE-LOCAL-KEEP" },
-        verify: { other: "LANE-VERIFY-KEEP", [CAP_FIELD]: 1 },
+        harness: { stores: { opencode: { databasePath: "LANE-LOCAL-KEEP" } } },
+        verify: { "preflight-max-concurrent-commands": 7, [CAP_FIELD]: 1 },
       });
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -948,7 +948,7 @@ describe("GH-660 TC-04 source canary isolation, merge preservation and unchanged
       const worktree = join(root, "worktree");
       mkdirSync(join(worktree, DIR), { recursive: true });
       const target = localFileIn(worktree);
-      const bytes = `# keep comment\nverify:\n  ${CAP_FIELD}: 1\n  keep: value\n`;
+      const bytes = `# keep comment\nverify:\n  ${CAP_FIELD}: 1\n  preflight-max-concurrent-commands: 7\n`;
       writeFileSync(target, bytes);
       let writes = 0;
       const projected = projectLaneWorktreeConfigOverlay({
@@ -1184,7 +1184,7 @@ describe("GH-660 TC-06 atomic 0600 write, failure cleanup and value-free outcome
       const worktree = join(root, "worktree");
       mkdirSync(join(worktree, DIR), { recursive: true });
       const target = localFileIn(worktree);
-      const priorBytes = "fixture:\n  keep: unchanged\n";
+      const priorBytes = "harness:\n  stores:\n    opencode:\n      databasePath: unchanged\n";
       writeFileSync(target, priorBytes);
 
       const writeFailed = projectLaneWorktreeConfigOverlay({
