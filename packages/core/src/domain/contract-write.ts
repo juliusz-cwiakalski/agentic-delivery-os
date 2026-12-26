@@ -2712,6 +2712,16 @@ const mergeContractValue = (
         );
         continue;
       }
+      if ((CONTRACT_OWNER_FLAGS as readonly string[]).includes(flag) && request.role !== "owner") {
+        failures.push(
+          failure(
+            "change.role.forbidden",
+            "flags.active",
+            `${flag} is confirmed only by the owner's answer to a gate`,
+          ),
+        );
+        continue;
+      }
       if (!active.includes(flag)) active.push(flag);
       applied.push(flag);
     }
