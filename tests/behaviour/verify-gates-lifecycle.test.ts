@@ -14,6 +14,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createGateBatterySlotStore } from "../../packages/adapters/src/file/gate-battery-slots";
+import { createNodeResourceAccountingStore } from "../../packages/adapters/src/host/resource-accounting-store";
+import { resolveResourceConfig } from "../../packages/adapters/src/host/resource-sampler";
 import type { VerifyCommandRuntime } from "../../packages/cli/src/commands/verify";
 import type {
   VerifyGatesAggregateRun,
@@ -22,13 +24,24 @@ import type {
   VerifyGatesPmNotesRead,
   VerifyGatesRegistryRead,
 } from "../../packages/cli/src/commands/verify-gates";
-import { createVerifyGatesBatteryGuard } from "../../packages/cli/src/production";
+import {
+  createProductionGateResourceRecorderFor,
+  createVerifyGatesBatteryGuard,
+} from "../../packages/cli/src/production";
 import {
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
   CAPSULE_PAYLOAD_FIELDS,
   type CapsuleEvent,
   type CapsuleProducerPort,
   type CapsuleProducerRequest,
+  FAST_TIER_STEP_IDS,
+  GATE_BATTERY_RUN_SCHEMA_ID,
+  GATE_BATTERY_RUNS_FILE_NAME,
+  GATE_CHAIN_STEP_IDS,
+  type GateBatteryRunLedgerPort,
+  type GateBatteryRunRecord,
+  type GateBatterySlotPort,
+  type ProductTreeEntry,
   QUALITY_GATES_GATE_SET,
   QUALITY_GATES_TIMEOUT_MS,
   type QualityGatesDiagnostics,
@@ -38,6 +51,11 @@ import {
   type SystemicBaseFailureEvidenceObservation,
   type SystemicBaseFailureLookup,
   type SystemicCandidateConfirmation,
+  RESOURCE_SAMPLE_SCHEMA_ID,
+  RESOURCE_SPAN_SCHEMA_ID,
+  type ResourceSampleRecord,
+  type ResourceSpanRecord,
+  type TreeReadPort,
   VERIFY_GATES_BATTERY_DIRECTORY,
   VERIFY_GATES_BATTERY_GUARD_SCHEMA,
   VERIFY_GATES_BATTERY_STALE_MS,
@@ -53,6 +71,17 @@ import {
   recordedGateOutcomeOf,
   verifyGatesUnknownIdentity,
 } from "../../packages/core/src/domain/index";
+import {
+  buildResourceReport,
+  buildResourceSampleRecord,
+  buildResourceSpanRecord,
+  joinResourceSamples,
+} from "../../packages/core/src/domain/resources";
+import { type GateRunPorts, runGateRun } from "../../packages/core/src/index";
+import {
+  parseQualityGatesDiagnostics,
+  serializeQualityGatesDiagnostics,
+} from "../../packages/core/src/domain/verify-gates";
 import { API_MEMBER } from "../fixtures/cross-repository/constants";
 import {
   declaredMember,
@@ -3989,6 +4018,809 @@ describe("GH-667 systemic base-failure pre-slot admission", () => {
       } finally {
         env.dispose();
       }
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-593 TC-04 gate and declared-step spans for verify gates, gate-run and   */
+/* quality-gates.                                                             */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-593 TC-04 gate paths record bounded gate and child spans with no raw argv", () => {
+  const HEAD_SHA = "e".repeat(40);
+  const BASE_SHA = "f".repeat(40);
+  const FORBIDDEN_KEY =
+    /^(?:pid|argv|args|command|env|environment|prompt|transcript|diff|credential|credentials)$/u;
+  type CollectedSpan = {
+    readonly schemaVersion: string;
+    readonly spanId: string;
+    readonly kind: string;
+    readonly changeRef: string;
+    readonly gateId?: string;
+    readonly headSha?: string;
+    readonly tier?: string;
+    readonly parentSpanId?: string;
+    readonly stepId?: string;
+    readonly startedAtMs: number;
+    readonly endedAtMs?: number;
+    readonly status: string;
+  };
+  const recorderHarness = (options: { readonly failing?: boolean } = {}) => {
+    const spans: CollectedSpan[] = [];
+    let tick = 1000;
+    return {
+      spans,
+      recorder: {
+        record: (span: CollectedSpan) => {
+          if (options.failing) throw new Error("resource sink failed");
+          if (span.schemaVersion === "delivery.resource.span.v1") spans.push(span);
+        },
+        nowMs: () => {
+          if (options.failing) throw new Error("resource clock failed");
+          tick += 5;
+          return tick;
+        },
+      },
+    };
+  };
+  const expectBounded = (
+    spans: readonly CollectedSpan[],
+    gateId: string,
+    stepIds: readonly string[],
+  ) => {
+    const gate = spans.find((span) => span.kind === "gate");
+    expect(gate).toBeDefined();
+    if (gate === undefined) return;
+    expect(gate).toMatchObject({
+      schemaVersion: "delivery.resource.span.v1",
+      kind: "gate",
+      gateId,
+      status: "closed",
+    });
+    expect(typeof gate.changeRef).toBe("string");
+    expect(gate.changeRef.length).toBeGreaterThan(0);
+    expect(Number.isFinite(gate.startedAtMs)).toBe(true);
+    expect(gate.endedAtMs).toBeGreaterThanOrEqual(gate.startedAtMs);
+    const children = spans.filter((span) => span.kind === "gate-step");
+    expect(children).toHaveLength(stepIds.length);
+    expect(children.map((child) => child.stepId)).toEqual([...stepIds]);
+    for (const child of children) {
+      expect(child).toMatchObject({
+        kind: "gate-step",
+        gateId,
+        parentSpanId: gate.spanId,
+        status: "closed",
+      });
+      expect(child.changeRef).toBe(gate.changeRef);
+      expect(Number.isFinite(child.startedAtMs)).toBe(true);
+      expect(child.endedAtMs).toBeGreaterThanOrEqual(child.startedAtMs);
+      expect(Object.keys(child).some((key) => FORBIDDEN_KEY.test(key))).toBe(false);
+    }
+    const serialized = JSON.stringify(spans);
+    expect(serialized).not.toContain('"argv"');
+    expect(serialized).not.toContain('"pid"');
+    expect(serialized).not.toContain('"prompt"');
+    expect(serialized).not.toContain("pnpm");
+    expect(serialized).not.toContain("bun run check");
+  };
+
+  test("verify gates merge path records one gate span and a child per declared battery entry", async () => {
+    const { spans, recorder } = recorderHarness();
+    const base = combinedRuntime();
+    const gateSet = base.gates?.readGateSet();
+    expect(gateSet?.ok).toBe(true);
+    const declaredStepIds =
+      gateSet?.ok === true ? gateSet.value.batteryEntries.map((entry) => entry.id) : [];
+    expect(declaredStepIds.length).toBeGreaterThan(0);
+    const result = await runVerify(withGateOverrides({ resourceRecorder: recorder }, base), [
+      "gates",
+      "GH-178",
+    ]);
+    expect(result.exitCode).toBe(0);
+    expectBounded(spans, "verify-gates", declaredStepIds);
+    const gate = spans.find((span) => span.kind === "gate");
+    expect(gate?.changeRef).toBe("GH-178");
+    expect((gate?.headSha ?? "").length).toBeGreaterThan(0);
+  }, 30_000);
+
+  test("gate-run records one gate span plus a closed child per declared fast step", async () => {
+    const { spans, recorder } = recorderHarness();
+    const folder = "doc/changes/2026-12/2026-12-22--GH-593--opt-in-resource-accounting";
+    const treeEntry = (path: string): ProductTreeEntry => ({
+      path,
+      mode: "100644",
+      type: "blob",
+      blobSha: "d".repeat(40),
+    });
+    const treeEntries = [
+      treeEntry(`${folder}/chg-GH-593-contract.yaml`),
+      treeEntry("package.json"),
+    ];
+    const tree: TreeReadPort = {
+      readTree: async () => ({ ok: true, entries: treeEntries, truncated: false }),
+    };
+    const spawned: string[][] = [];
+    const ports: GateRunPorts = {
+      readHead: () => HEAD_SHA,
+      readMergeBase: () => BASE_SHA,
+      readTree: tree,
+      readToolchainPins: () => ({
+        bunVersion: "1.4.4",
+        packageManager: "pnpm@10.18.3",
+        lockfileSha: "c".repeat(64),
+      }),
+      readDirtyPaths: () => [],
+      readRecordedOutcomes: () => [],
+      readTiers: () => ({ fast: [...FAST_TIER_STEP_IDS], full: [...GATE_CHAIN_STEP_IDS] }),
+      readEvidencePaths: () => [],
+      isCommittedDirectory: () => true,
+      changeFolderOf: () => folder,
+      appendOutcome: {
+        append: (request) => ({
+          ok: true,
+          appended: true,
+          sequence: 1,
+          eventKey: request.eventKey,
+        }),
+      },
+      spawnStep: (argv) => {
+        spawned.push([...argv]);
+        return { exitCode: 0 };
+      },
+      resourceRecorder: recorder,
+    };
+    const result = await runGateRun(
+      { changeRef: "GH-593", tier: "fast", headSha: HEAD_SHA },
+      ports,
+    );
+    expect(result.ok).toBe(true);
+    expect(spawned).toHaveLength(FAST_TIER_STEP_IDS.length);
+    expectBounded(spans, "gate-run", [...FAST_TIER_STEP_IDS]);
+    const gate = spans.find((span) => span.kind === "gate");
+    expect(gate).toMatchObject({
+      gateId: "gate-run",
+      changeRef: "GH-593",
+      headSha: HEAD_SHA,
+      tier: "fast",
+    });
+  }, 30_000);
+
+  test("quality-gates records one gate span plus a child per finished declared step", async () => {
+    const { spans, recorder } = recorderHarness();
+    const runtime = withGateOverrides({
+      resourceRecorder: recorder,
+      qualityGates: {
+        readAggregateCommand: () => ({
+          ok: true as const,
+          file: "bun",
+          args: ["run", "check"],
+          cwd: ".",
+          steps: ["lint", "typecheck"],
+        }),
+        runAggregate: async () => ({
+          stdout: "",
+          stderr: "",
+          status: 0,
+          timedOut: false,
+          finishedSteps: [
+            { step: "lint", verdict: "pass" as const },
+            { step: "typecheck", verdict: "pass" as const },
+          ],
+        }),
+        readLocalSuites: () => ["tests"],
+        readHeadSha: async () => HEAD_SHA,
+      },
+    });
+    const result = await runVerify(runtime, ["gates", "GH-438", "--quality-gates"]);
+    expect(result.exitCode).toBe(0);
+    expectBounded(spans, "quality-gates", ["lint", "typecheck"]);
+    const gate = spans.find((span) => span.kind === "gate");
+    expect(gate).toMatchObject({
+      gateId: "quality-gates",
+      changeRef: "GH-438",
+      headSha: HEAD_SHA,
+    });
+  }, 30_000);
+
+  test("throwing recorder and clock seams never change merge or quality-gate outcomes", async () => {
+    const baselineMerge = await runVerify(combinedRuntime(), ["gates", "GH-178"]);
+    const failingMergeRecorder = recorderHarness({ failing: true });
+    const failedMerge = await runVerify(
+      withGateOverrides({ resourceRecorder: failingMergeRecorder.recorder }),
+      ["gates", "GH-178"],
+    );
+    expect(failedMerge.exitCode).toBe(baselineMerge.exitCode);
+    expect(failedMerge.stdout).toBe(baselineMerge.stdout);
+    expect(failingMergeRecorder.spans).toEqual([]);
+
+    const qualityFor = (
+      recorder: ReturnType<typeof recorderHarness>["recorder"] | undefined,
+    ): VerifyCommandRuntime =>
+      withGateOverrides({
+        ...(recorder === undefined ? {} : { resourceRecorder: recorder }),
+        qualityGates: {
+          readAggregateCommand: () => ({
+            ok: true as const,
+            file: "bun",
+            args: ["run", "check"],
+            cwd: ".",
+            steps: ["lint"],
+          }),
+          runAggregate: async () => ({
+            stdout: "",
+            stderr: "",
+            status: 0,
+            timedOut: false,
+            finishedSteps: [{ step: "lint", verdict: "pass" as const }],
+          }),
+          readLocalSuites: () => ["tests"],
+          readHeadSha: async () => HEAD_SHA,
+        },
+      });
+    const baselineQuality = await runVerify(qualityFor(undefined), [
+      "gates",
+      "GH-438",
+      "--quality-gates",
+    ]);
+    const failingQuality = recorderHarness({ failing: true });
+    const failedQuality = await runVerify(qualityFor(failingQuality.recorder), [
+      "gates",
+      "GH-438",
+      "--quality-gates",
+    ]);
+    expect(failedQuality.exitCode).toBe(baselineQuality.exitCode);
+    expect(failedQuality.stdout).toBe(baselineQuality.stdout);
+    expect(failingQuality.spans).toEqual([]);
+  }, 30_000);
+});
+
+describe("GH-593 RFIND-28 production CLI gate sampling composition", () => {
+  const HEAD_SHA = "e".repeat(40);
+  const BASE_SHA = "f".repeat(40);
+  const FORBIDDEN_KEY =
+    /^(?:pid|argv|args|command|env|environment|prompt|transcript|diff|credential|credentials)$/u;
+  const settings = () => {
+    const resolved = resolveResourceConfig({
+      resources: { enabled: true, sampleIntervalMs: 5 },
+    });
+    if (!resolved.ok) throw new Error("fixture resources did not resolve");
+    return resolved.settings;
+  };
+  const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+  test("the production recorder samples quality-gates and gate-run active spans and joins per-step and gate aggregate facts without shared", async () => {
+    mkdirSync(join(process.cwd(), "tmp/tmpdir"), { recursive: true });
+    const root = mkdtempSync(join(process.cwd(), "tmp/tmpdir/gh593-rfind28-recorder-"));
+    try {
+      const recorder = createProductionGateResourceRecorderFor({
+        stateDirectory: root,
+        settings: settings(),
+        nowMs: () => Date.now(),
+      });
+      const runtime = withGateOverrides({
+        resourceRecorder: recorder,
+        qualityGates: {
+          readAggregateCommand: () => ({
+            ok: true as const,
+            file: "bun",
+            args: ["run", "check"],
+            cwd: ".",
+            steps: ["lint", "typecheck"],
+          }),
+          runAggregate: async () => {
+            await wait(120);
+            return {
+              stdout: "",
+              stderr: "",
+              status: 0,
+              timedOut: false,
+              finishedSteps: [
+                { step: "lint", verdict: "pass" as const },
+                { step: "typecheck", verdict: "pass" as const },
+              ],
+            };
+          },
+          readLocalSuites: () => ["tests"],
+          readHeadSha: async () => HEAD_SHA,
+        },
+      });
+      const quality = await runVerify(runtime, ["gates", "GH-438", "--quality-gates"]);
+      expect(quality.exitCode).toBe(0);
+      const qualityRead = createNodeResourceAccountingStore(root, "GH-438").read();
+      expect(qualityRead.ok).toBe(true);
+      if (!qualityRead.ok) return;
+      const qualitySpans = qualityRead.records.filter(
+        (record) => record.schemaVersion === RESOURCE_SPAN_SCHEMA_ID,
+      ) as ResourceSpanRecord[];
+      const qualitySamples = qualityRead.records.filter(
+        (record) => record.schemaVersion === RESOURCE_SAMPLE_SCHEMA_ID,
+      ) as ResourceSampleRecord[];
+      const qualityGate = qualitySpans.find((span) => span.kind === "gate");
+      expect(qualityGate).toMatchObject({
+        gateId: "quality-gates",
+        changeRef: "GH-438",
+        headSha: HEAD_SHA,
+        status: "closed",
+      });
+      expect(qualitySpans.filter((span) => span.kind === "gate-step")).toHaveLength(2);
+      expect(qualitySamples.length).toBeGreaterThan(0);
+      for (const sample of qualitySamples) {
+        expect(sample.intervalStartMs).toBeGreaterThanOrEqual(qualityGate?.startedAtMs ?? 0);
+        expect(sample.intervalEndMs).toBeLessThanOrEqual(qualityGate?.endedAtMs ?? 0);
+        expect(sample.intervalEndMs).toBeGreaterThan(sample.intervalStartMs);
+      }
+      const qualityJoined = joinResourceSamples(qualitySpans, qualitySamples);
+      expect(
+        qualityJoined.find((entry) => entry.span.spanId === qualityGate?.spanId),
+      ).toMatchObject({ coverage: "complete", status: "measured" });
+      expect(qualityJoined.some((entry) => entry.coverage === "shared")).toBe(false);
+      expect(Object.keys(qualityGate ?? {}).some((key) => FORBIDDEN_KEY.test(key))).toBe(false);
+
+      const folder = "doc/changes/2026-12/2026-12-22--GH-593--opt-in-resource-accounting";
+      const treeEntry = (path: string): ProductTreeEntry => ({
+        path,
+        mode: "100644",
+        type: "blob",
+        blobSha: "d".repeat(40),
+      });
+      const tree: TreeReadPort = {
+        readTree: async () => ({
+          ok: true,
+          entries: [treeEntry(`${folder}/chg-GH-593-contract.yaml`), treeEntry("package.json")],
+          truncated: false,
+        }),
+      };
+      const ports: GateRunPorts = {
+        readHead: () => HEAD_SHA,
+        readMergeBase: () => BASE_SHA,
+        readTree: tree,
+        readToolchainPins: () => ({
+          bunVersion: "1.4.4",
+          packageManager: "pnpm@10.18.3",
+          lockfileSha: "c".repeat(64),
+        }),
+        readDirtyPaths: () => [],
+        readRecordedOutcomes: () => [],
+        readTiers: () => ({ fast: [...FAST_TIER_STEP_IDS], full: [...GATE_CHAIN_STEP_IDS] }),
+        readEvidencePaths: () => [],
+        isCommittedDirectory: () => true,
+        changeFolderOf: () => folder,
+        appendOutcome: {
+          append: (request) => ({
+            ok: true,
+            appended: true,
+            sequence: 1,
+            eventKey: request.eventKey,
+          }),
+        },
+        spawnStep: async () => {
+          await wait(60);
+          return { exitCode: 0 };
+        },
+        resourceRecorder: recorder,
+      };
+      const gateRun = await runGateRun(
+        { changeRef: "GH-593", tier: "fast", headSha: HEAD_SHA },
+        ports,
+      );
+      expect(gateRun.ok).toBe(true);
+      const runRead = createNodeResourceAccountingStore(root, "GH-593").read();
+      expect(runRead.ok).toBe(true);
+      if (!runRead.ok) return;
+      const runSpans = runRead.records.filter(
+        (record) => record.schemaVersion === RESOURCE_SPAN_SCHEMA_ID,
+      ) as ResourceSpanRecord[];
+      const runSamples = runRead.records.filter(
+        (record) => record.schemaVersion === RESOURCE_SAMPLE_SCHEMA_ID,
+      ) as ResourceSampleRecord[];
+      expect(runSpans).toHaveLength(FAST_TIER_STEP_IDS.length + 1);
+      expect(runSamples.length).toBeGreaterThan(0);
+      const runJoined = joinResourceSamples(runSpans, runSamples);
+      const runGate = runJoined.find((entry) => entry.span.kind === "gate");
+      expect(runGate).toMatchObject({ coverage: "complete", status: "measured" });
+      expect(runGate?.facts).toBeDefined();
+      let childCpuTotal = 0;
+      for (const child of runJoined.filter((entry) => entry.span.kind === "gate-step")) {
+        expect(child).toMatchObject({ coverage: "complete", status: "measured" });
+        expect(child.facts).toBeDefined();
+        childCpuTotal += child.facts?.cpuTimeDeltaMs ?? 0;
+      }
+      expect(runJoined.some((entry) => entry.coverage === "shared")).toBe(false);
+      expect(runGate?.facts?.cpuTimeDeltaMs ?? 0).toBeGreaterThanOrEqual(childCpuTotal);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
+});
+
+describe("GH-593 TC-04 nested gate and step resource attribution", () => {
+  const span = (overrides: Partial<Parameters<typeof buildResourceSpanRecord>[0]>) =>
+    buildResourceSpanRecord({
+      spanId: "span",
+      kind: "gate-step",
+      changeRef: "GH-593",
+      gateId: "gate-run",
+      startedAtMs: 0,
+      endedAtMs: 1000,
+      ...overrides,
+    });
+  const sample = (start: number, end: number, cpu: number, memory: number) =>
+    buildResourceSampleRecord({
+      intervalStartMs: start,
+      intervalEndMs: end,
+      cpuTimeDeltaMs: cpu,
+      memoryUsedBytes: memory,
+    });
+
+  test("gate and step spans attribute to the deepest leaf and gate facts aggregate without double counting", () => {
+    const gate = span({ spanId: "gate", kind: "gate", startedAtMs: 0, endedAtMs: 3000 });
+    const first = span({
+      spanId: "step-1",
+      stepId: "lint",
+      parentSpanId: "gate",
+      startedAtMs: 0,
+      endedAtMs: 1000,
+    });
+    const second = span({
+      spanId: "step-2",
+      stepId: "typecheck",
+      parentSpanId: "gate",
+      startedAtMs: 1000,
+      endedAtMs: 2000,
+    });
+    const joined = joinResourceSamples(
+      [gate, first, second],
+      [sample(0, 1000, 1, 10), sample(1000, 2000, 2, 20), sample(2000, 3000, 3, 30)],
+    );
+    expect(joined.find((entry) => entry.span.spanId === "gate")).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 6, memoryUsedBytes: 60 },
+    });
+    expect(joined.find((entry) => entry.span.spanId === "step-1")).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 1, memoryUsedBytes: 10 },
+    });
+    expect(joined.find((entry) => entry.span.spanId === "step-2")).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 2, memoryUsedBytes: 20 },
+    });
+  }, 30_000);
+
+  test("sibling, two-gate and worker-plus-gate overlaps are shared; cap and unclosed bounds stay honest", () => {
+    const siblings = [
+      span({ spanId: "a", startedAtMs: 0, endedAtMs: 2000 }),
+      span({ spanId: "b", startedAtMs: 1000, endedAtMs: 3000 }),
+    ];
+    for (const entry of joinResourceSamples(siblings, [sample(1200, 1800, 4, 40)])) {
+      expect(entry.coverage).toBe("shared");
+      expect(entry.status).toBe("shared");
+      expect(entry.facts).toBeUndefined();
+    }
+    const twoGates = [
+      span({ spanId: "gate-a", kind: "gate", startedAtMs: 0, endedAtMs: 2000 }),
+      span({
+        spanId: "gate-b",
+        kind: "gate",
+        gateId: "battery",
+        startedAtMs: 1000,
+        endedAtMs: 3000,
+      }),
+    ];
+    for (const entry of joinResourceSamples(twoGates, [sample(1200, 1800, 5, 50)])) {
+      expect(entry.coverage).toBe("shared");
+      expect(entry.facts).toBeUndefined();
+    }
+    const workerAndGate = [
+      span({
+        spanId: "worker",
+        kind: "worker",
+        gateId: undefined,
+        startedAtMs: 0,
+        endedAtMs: 2000,
+      }),
+      span({ spanId: "gate", kind: "gate", startedAtMs: 500, endedAtMs: 2500 }),
+    ];
+    for (const entry of joinResourceSamples(workerAndGate, [sample(800, 1200, 6, 60)])) {
+      expect(entry.coverage).toBe("shared");
+      expect(entry.facts).toBeUndefined();
+    }
+    const capped = [
+      span({ spanId: "reported", startedAtMs: 0, endedAtMs: 500_000 }),
+      ...Array.from({ length: 50 }, (_, index) =>
+        span({
+          spanId: `middle-${String(index)}`,
+          startedAtMs: 1000 + index * 100,
+          endedAtMs: 1005 + index * 100,
+        }),
+      ),
+      span({ spanId: "hidden", startedAtMs: 100_000, endedAtMs: 101_000 }),
+    ];
+    const report = buildResourceReport({
+      ref: "GH-593",
+      spans: capped,
+      samples: [sample(100_000, 101_000, 8, 80)],
+    });
+    expect(report.state).toBe("present");
+    if (report.state !== "present") return;
+    expect(report.rows).toHaveLength(50);
+    expect(report.truncated).toBe(true);
+    expect(report.rows.find((row) => row.spanId === "reported")).toMatchObject({
+      coverage: "shared",
+      status: "shared",
+    });
+    const unclosed = span({
+      spanId: "unclosed",
+      kind: "worker",
+      gateId: undefined,
+      startedAtMs: 0,
+      endedAtMs: undefined,
+      status: "unclosed",
+    });
+    const later = span({ spanId: "later", kind: "gate", startedAtMs: 5000, endedAtMs: 6000 });
+    const joined = joinResourceSamples(
+      [unclosed, later],
+      [sample(0, 1000, 1, 10), sample(5000, 6000, 2, 20)],
+    );
+    expect(joined.find((entry) => entry.span.spanId === "unclosed")).toMatchObject({
+      coverage: "partial",
+      status: "partial",
+      facts: { cpuTimeDeltaMs: 1, memoryUsedBytes: 10 },
+    });
+    expect(joined.find((entry) => entry.span.spanId === "later")).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 2, memoryUsedBytes: 20 },
+    });
+  }, 30_000);
+});
+
+describe("GH-658 durable run identity and run ledger state machine", () => {
+  const gh658TempHostRoot = (): string =>
+    mkdtempSync(join(process.cwd(), "tmp", "tmpdir", "gh-658-run-ledger-"));
+
+  type Gh658ScenarioKind = "pass" | "fail" | "timeout";
+
+  const gh658RunScenario = async (input: {
+    readonly kind: Gh658ScenarioKind;
+    readonly runId: string;
+    readonly hostRoot: string;
+    readonly holdFirstAttempt: boolean;
+  }): Promise<{
+    readonly result: Run;
+    readonly writes: readonly GateBatteryRunRecord[];
+    readonly events: readonly string[];
+    readonly recordedDiagnostics: readonly QualityGatesDiagnostics[];
+    readonly ledgerRow: (runId: string) => GateBatteryRunRecord | undefined;
+    readonly ledgerRows: () => readonly GateBatteryRunRecord[];
+    readonly aggregateRunIds: readonly (string | undefined)[];
+    readonly slotAcquireRunIds: readonly (string | undefined)[];
+  }> => {
+    const clock = {
+      current: 5_000_000,
+      nowMs: () => clock.current,
+      sleep: async (ms: number) => {
+        clock.current += ms;
+      },
+    };
+    const store = createGateBatterySlotStore({
+      hostRoot: input.hostRoot,
+      pid: 6580,
+      isAlive: () => true,
+    });
+    const writes: GateBatteryRunRecord[] = [];
+    const events: string[] = [];
+    const ledger: GateBatteryRunLedgerPort = {
+      write: (record) => {
+        writes.push(record);
+        events.push(
+          `write:${record.state}${record.terminalOutcome === undefined ? "" : `:${record.terminalOutcome}`}`,
+        );
+        store.runLedger.write(record);
+      },
+      read: (runId) => store.runLedger.read(runId),
+      list: () => store.runLedger.list(),
+    };
+    let attempts = 0;
+    const slotAcquireRunIds: (string | undefined)[] = [];
+    const gateBatterySlots: GateBatterySlotPort = {
+      acquire: (request) => {
+        attempts += 1;
+        slotAcquireRunIds.push(request.runId);
+        events.push(`acquire:${String(attempts)}`);
+        if (input.holdFirstAttempt && attempts === 1) {
+          return { ok: false, reason: "full", heldBy: ["GH-HELD"] };
+        }
+        return {
+          ok: true,
+          slot: "slot-01",
+          path: join(input.hostRoot, "slot-01"),
+          changeRef: request.changeRef,
+          ...(request.runId === undefined ? {} : { runId: request.runId }),
+        };
+      },
+      release: () => {
+        events.push("release");
+      },
+    };
+    const recordedDiagnostics: QualityGatesDiagnostics[] = [];
+    const aggregateRunIds: (string | undefined)[] = [];
+    const base = combinedRuntime({ nowMs: clock.nowMs });
+    const gates = base.gates;
+    if (gates === undefined) throw new Error("combined runtime is missing the gates member");
+    const runtime: Parameters<typeof runVerify>[0] = {
+      ...base,
+      gates: {
+        ...gates,
+        qualityGates: {
+          readAggregateCommand: () => ({
+            ok: true as const,
+            file: "bun",
+            args: ["run", "check"],
+            cwd: ".",
+          }),
+          runAggregate: async (_command, options) => {
+            aggregateRunIds.push(options.runId);
+            events.push(`run:${options.runId ?? ""}`);
+            clock.current += 1000;
+            if (input.kind === "pass") {
+              return {
+                stdout: "2 pass\n0 fail\n\nRan 2 tests across 1 file.\n",
+                stderr: "",
+                status: 0,
+                timedOut: false,
+              };
+            }
+            if (input.kind === "fail") {
+              return {
+                stdout: "tests/behaviour/x.test.ts:\n(fail) suite > case [1ms]\n",
+                stderr: "",
+                status: 1,
+                timedOut: false,
+              };
+            }
+            return { stdout: "", stderr: "", status: 143, timedOut: true };
+          },
+          recordDiagnostics: (diagnostics) => {
+            recordedDiagnostics.push(diagnostics);
+          },
+          readLocalSuites: () => ["tests"],
+          readHeadSha: async () => "a".repeat(40),
+          newRunId: () => input.runId,
+          gateBatterySlots,
+          gateBatteryRunLedger: ledger,
+          writeWaitLine: (line) => {
+            events.push(`wait-line:${line}`);
+          },
+          nowMs: clock.nowMs,
+          sleep: clock.sleep,
+        },
+      },
+    };
+    const result = await runVerify(runtime, ["gates", "GH-658", "--quality-gates"]);
+    return {
+      result,
+      writes,
+      events,
+      recordedDiagnostics,
+      ledgerRow: (runId) => store.runLedger.read(runId),
+      ledgerRows: () => store.runLedger.list(),
+      aggregateRunIds,
+      slotAcquireRunIds,
+    };
+  };
+
+  const expectSingleTerminal = (
+    scenario: Awaited<ReturnType<typeof gh658RunScenario>>,
+    expected: "pass" | "fail" | "timeout",
+  ): void => {
+    expect(scenario.writes.map((record) => record.state)).toEqual([
+      "waiting",
+      "acquired",
+      "running",
+      "terminal",
+    ]);
+    const terminalWrites = scenario.writes.filter((record) => record.state === "terminal");
+    expect(terminalWrites).toHaveLength(1);
+    expect(terminalWrites[0]?.terminalOutcome).toBe(expected);
+  };
+
+  test("a normal pass allocates one run ID before the first wait and joins waiting, acquired, running and one terminal state", async () => {
+    const hostRoot = gh658TempHostRoot();
+    try {
+      const runId = "run-gh658-pass-0001";
+      const scenario = await gh658RunScenario({
+        kind: "pass",
+        runId,
+        hostRoot,
+        holdFirstAttempt: true,
+      });
+      expect(scenario.result.exitCode).toBe(0);
+      expectSingleTerminal(scenario, "pass");
+      expect(scenario.writes.every((record) => record.runId === runId)).toBe(true);
+      expect(scenario.writes[0]?.allocatedAtMs).toBe(5_000_000);
+      const waitingIndex = scenario.events.indexOf("write:waiting");
+      const firstAcquireIndex = scenario.events.findIndex((event) => event.startsWith("acquire:"));
+      expect(waitingIndex).toBeGreaterThanOrEqual(0);
+      expect(firstAcquireIndex).toBeGreaterThan(waitingIndex);
+      expect(scenario.slotAcquireRunIds).toEqual([runId, runId]);
+      expect(scenario.aggregateRunIds).toEqual([runId]);
+      const terminal = scenario.writes[scenario.writes.length - 1];
+      expect(terminal?.slot).toBe("slot-01");
+      expect(terminal?.waitedMs).toBe(5000);
+      expect(terminal?.elapsedMs).toBe(1000);
+
+      const ledgerFile = join(hostRoot, GATE_BATTERY_RUNS_FILE_NAME);
+      const lines = readFileSync(ledgerFile, "utf8").trimEnd().split("\n");
+      expect(lines).toHaveLength(1);
+      const persisted = JSON.parse(lines[0] ?? "{}") as Record<string, unknown>;
+      expect(persisted.schemaId).toBe(GATE_BATTERY_RUN_SCHEMA_ID);
+      expect(persisted.runId).toBe(runId);
+      expect(persisted.state).toBe("terminal");
+      expect(persisted.terminalOutcome).toBe("pass");
+      expect(statSync(ledgerFile).mode & 0o777).toBe(0o600);
+      expect(scenario.ledgerRow(runId)?.state).toBe("terminal");
+      expect(scenario.ledgerRows()).toHaveLength(1);
+
+      expect(scenario.recordedDiagnostics).toHaveLength(1);
+      const diagnostics = scenario.recordedDiagnostics[0];
+      expect(diagnostics?.runId).toBe(runId);
+      expect(diagnostics?.runId).toBe(scenario.ledgerRow(runId)?.runId);
+      if (diagnostics === undefined) throw new Error("the recorder wrote no diagnostics");
+      const roundTripped = parseQualityGatesDiagnostics(
+        serializeQualityGatesDiagnostics(diagnostics),
+      );
+      expect(roundTripped?.runId).toBe(runId);
+    } finally {
+      rmSync(hostRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("a failing aggregate records exactly one terminal fail state under the same run ID and one ledger row", async () => {
+    const hostRoot = gh658TempHostRoot();
+    try {
+      const runId = "run-gh658-fail-0001";
+      const scenario = await gh658RunScenario({
+        kind: "fail",
+        runId,
+        hostRoot,
+        holdFirstAttempt: false,
+      });
+      expect(scenario.result.exitCode).toBe(1);
+      expectSingleTerminal(scenario, "fail");
+      expect(scenario.writes.every((record) => record.runId === runId)).toBe(true);
+      expect(scenario.writes.filter((record) => record.state === "terminal")).toHaveLength(1);
+      expect(scenario.ledgerRows()).toHaveLength(1);
+      expect(scenario.ledgerRow(runId)?.terminalOutcome).toBe("fail");
+      expect(scenario.recordedDiagnostics[0]?.runId).toBe(runId);
+    } finally {
+      rmSync(hostRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("a timed-out aggregate records exactly one terminal timeout state under the same run ID and one ledger row", async () => {
+    const hostRoot = gh658TempHostRoot();
+    try {
+      const runId = "run-gh658-timeout-0001";
+      const scenario = await gh658RunScenario({
+        kind: "timeout",
+        runId,
+        hostRoot,
+        holdFirstAttempt: false,
+      });
+      expect(scenario.result.exitCode).toBe(1);
+      expectSingleTerminal(scenario, "timeout");
+      expect(scenario.writes.every((record) => record.runId === runId)).toBe(true);
+      expect(scenario.writes.filter((record) => record.state === "terminal")).toHaveLength(1);
+      expect(scenario.ledgerRows()).toHaveLength(1);
+      expect(scenario.ledgerRow(runId)?.terminalOutcome).toBe("timeout");
+      expect(scenario.recordedDiagnostics[0]?.runId).toBe(runId);
+      expect(scenario.recordedDiagnostics[0]?.state).toBe("timed-out");
+    } finally {
+      rmSync(hostRoot, { recursive: true, force: true });
     }
   });
 });

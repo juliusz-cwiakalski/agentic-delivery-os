@@ -32,6 +32,7 @@ import { MERGE_COMPOSITION_EMITTABLE_CODES } from "../../packages/cli/src/produc
 import { projectExitCode } from "../../packages/cli/src/projection";
 import {
   appendDispatchLane,
+  appendDispatchLanePush,
   queueParkRecordKey,
   readDispatchLanePushes,
   readDispatchLaneSyncs,
@@ -40,8 +41,8 @@ import {
   standingPeakPark,
 } from "../../packages/core/src/app/index";
 import {
+  DISPATCH_LANE_PUSH_PAYLOAD_SCHEMA,
   ERROR_TABLE,
-  MERGE_GATE_VERIFICATION_SCHEMA,
   MERGE_LANDING_DECISION_SCHEMA,
   MERGE_MAX_HUMAN_BYTES,
   MERGE_TRANSACTION_SCHEMA,
@@ -4667,4 +4668,172 @@ describe("GH-672 bounded archive discovery over the real GitHub CLI transport", 
       guard.restore();
     }
   }, 60_000);
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-659 — recorded-timestamp merge timing projection (PROOF-08).           */
+/* ------------------------------------------------------------------------- */
+
+const MERGE_TIMING_FOLDER = "doc/changes/2026-11/2026-11-18--GH-293--engine-first-operations";
+
+const seedMergeCapsulePr = (harness: MergeProductionHarness, occurredAt: string): void => {
+  const folder = join(harness.checkout, MERGE_TIMING_FOLDER);
+  mkdirSync(folder, { recursive: true });
+  const lines = [
+    {
+      schemaId: "delivery.capsule.event.v5",
+      sequence: 1,
+      eventKey: "gh659-merge-timing-1",
+      workItemRef: MERGE_PROD_REF,
+      runId: "gh659-merge-timing",
+      kind: "capsule.opened",
+      writer: "contract",
+      occurredAt: "2026-11-18T07:00:00.000Z",
+      payload: { contractVersion: "delivery.capsule.v1", workItemRef: MERGE_PROD_REF },
+    },
+    {
+      schemaId: "delivery.capsule.event.v5",
+      sequence: 2,
+      eventKey: "gh659-merge-timing-2",
+      workItemRef: MERGE_PROD_REF,
+      runId: "gh659-merge-timing",
+      kind: "phase.transition",
+      writer: "phase",
+      occurredAt,
+      payload: { phaseId: "pr", operation: "complete", outcome: "landed" },
+    },
+  ];
+  writeFileSync(
+    join(folder, "events.jsonl"),
+    `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`,
+    "utf8",
+  );
+};
+
+const seedMergeLanePush = (harness: MergeProductionHarness, recordedAt: string): void => {
+  const appended = appendDispatchLanePush(harness.store, `gh659-merge-push-${recordedAt}`, {
+    schema: DISPATCH_LANE_PUSH_PAYLOAD_SCHEMA,
+    ref: MERGE_PROD_REF,
+    repository: MERGE_PROD_REPOSITORY,
+    branch: MERGE_PROD_BRANCH,
+    head: harness.headSha,
+    verdict: "pushed",
+    recordedAt,
+  });
+  if (!appended.ok) throw new Error(`merge timing push seed refused: ${appended.error.code}`);
+};
+
+describe("GH-659 recorded-timestamp merge timing", () => {
+  test("a merged report carries three separate measured durations anchored at the newest pre-PR lane-push", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createMergeProductionHarness({
+      label: "gh659-merge-timing",
+      clockIso: () => "2026-11-18T10:00:00.000Z",
+    });
+    try {
+      seedMergeCapsulePr(harness, "2026-11-18T09:00:00.000Z");
+      seedMergeLanePush(harness, "2026-11-18T08:00:00.000Z");
+      seedMergeLanePush(harness, "2026-11-18T09:30:00.000Z");
+      const dry = await harness.run(["merge", MERGE_PROD_REF, "--dry-run", "--json"]);
+      expect(dry.exitCode, dry.stderr).toBe(0);
+      harness.setClock(() => "2026-11-18T10:10:00.000Z");
+      const live = await harness.run(["merge", MERGE_PROD_REF, "--json"]);
+      expect(live.exitCode, live.stderr).toBe(0);
+      const data = envelopeOf(live).data;
+      expect(data?.result).toBe("merged");
+      const timing = data?.timing as Record<string, unknown>;
+      expect(timing.recorded).toEqual({
+        publicationRecordedAt: "2026-11-18T08:00:00.000Z",
+        prCreationRecordedAt: "2026-11-18T09:00:00.000Z",
+        ciTerminalRecordedAt: "2026-11-18T10:00:00.000Z",
+        mergeRecordedAt: "2026-11-18T10:10:00.000Z",
+      });
+      expect(timing.publicationToPrCreation).toEqual({
+        status: "measured",
+        fromRecordedAt: "2026-11-18T08:00:00.000Z",
+        toRecordedAt: "2026-11-18T09:00:00.000Z",
+        durationMs: 3_600_000,
+      });
+      expect(timing.ciExecution).toEqual({
+        status: "measured",
+        fromRecordedAt: "2026-11-18T09:00:00.000Z",
+        toRecordedAt: "2026-11-18T10:00:00.000Z",
+        durationMs: 3_600_000,
+      });
+      expect(timing.terminalCiToMerge).toEqual({
+        status: "measured",
+        fromRecordedAt: "2026-11-18T10:00:00.000Z",
+        toRecordedAt: "2026-11-18T10:10:00.000Z",
+        durationMs: 600_000,
+      });
+      // The merged report still carries the delivered merge facts.
+      expect(
+        harness.transportRequests.filter((request) => request.url.endsWith("/merge")),
+      ).toHaveLength(1);
+      expect(guard.calls).toEqual([]);
+    } finally {
+      harness.dispose();
+      guard.restore();
+    }
+  }, 30_000);
+
+  test("an absent pre-PR publication or missing PR recording yields an absent duration, never zero", async () => {
+    const guard = createNoNetworkGuard();
+    const absentPublication = createMergeProductionHarness({
+      label: "gh659-merge-timing-absent-pub",
+      clockIso: () => "2026-11-18T10:00:00.000Z",
+    });
+    const missingPr = createMergeProductionHarness({
+      label: "gh659-merge-timing-missing-pr",
+      clockIso: () => "2026-11-18T10:00:00.000Z",
+    });
+    try {
+      seedMergeCapsulePr(absentPublication, "2026-11-18T09:00:00.000Z");
+      // Only a newer post-PR push exists: publication is absent missing-event.
+      seedMergeLanePush(absentPublication, "2026-11-18T09:30:00.000Z");
+      const dryAbsent = await absentPublication.run([
+        "merge",
+        MERGE_PROD_REF,
+        "--dry-run",
+        "--json",
+      ]);
+      expect(dryAbsent.exitCode, dryAbsent.stderr).toBe(0);
+      absentPublication.setClock(() => "2026-11-18T10:10:00.000Z");
+      const liveAbsent = await absentPublication.run(["merge", MERGE_PROD_REF, "--json"]);
+      expect(liveAbsent.exitCode, liveAbsent.stderr).toBe(0);
+      const absentTiming = envelopeOf(liveAbsent).data?.timing as Record<string, unknown>;
+      expect(absentTiming.publicationToPrCreation).toEqual({
+        status: "absent",
+        reason: "missing-event",
+      });
+      expect(
+        "durationMs" in (absentTiming.publicationToPrCreation as Record<string, unknown>),
+      ).toBe(false);
+      expect(absentTiming.ciExecution).toMatchObject({ status: "measured", durationMs: 3_600_000 });
+      expect(absentTiming.terminalCiToMerge).toMatchObject({
+        status: "measured",
+        durationMs: 600_000,
+      });
+
+      // No capsule PR-complete recording: both publication and CI execution are absent.
+      seedMergeLanePush(missingPr, "2026-11-18T08:00:00.000Z");
+      const dryMissing = await missingPr.run(["merge", MERGE_PROD_REF, "--dry-run", "--json"]);
+      expect(dryMissing.exitCode, dryMissing.stderr).toBe(0);
+      missingPr.setClock(() => "2026-11-18T10:10:00.000Z");
+      const liveMissing = await missingPr.run(["merge", MERGE_PROD_REF, "--json"]);
+      expect(liveMissing.exitCode, liveMissing.stderr).toBe(0);
+      const missingTiming = envelopeOf(liveMissing).data?.timing as Record<string, unknown>;
+      expect(missingTiming.publicationToPrCreation).toEqual({
+        status: "absent",
+        reason: "missing-event",
+      });
+      expect(missingTiming.ciExecution).toEqual({ status: "absent", reason: "missing-event" });
+      expect("durationMs" in (missingTiming.ciExecution as Record<string, unknown>)).toBe(false);
+      expect(guard.calls).toEqual([]);
+    } finally {
+      absentPublication.dispose();
+      missingPr.dispose();
+      guard.restore();
+    }
+  }, 30_000);
 });

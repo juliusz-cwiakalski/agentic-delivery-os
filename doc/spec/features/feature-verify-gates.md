@@ -6,9 +6,9 @@ created: 2026-10-31
 last_updated: 2026-12-26
 owners: ["engineering"]
 service: delivery-os
-summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the per-lane in-flight gate-battery guard over `<roots.projectRoot>/gate-batteries/<changeRef>.json` (exclusive acquire `wx` mode `0600`, `4,200,000` ms staleness above the `3,600,000` ms aggregate timeout, fail-closed I/O and corrupt refusal, `overStale` liveness-confirmed operator-removal recovery, refusal summary plus wait/removal `remediationHint`, zero persisted record and telemetry) guarding the battery-starting `verify gates` modes while `--head`, `verify gate-run`, `/check` and `/check-fix` stay exempt or unguarded, the additive non-head `--quality-gates` lifecycle recorder that resolves the `verify.quality-gates-bound-ms` or adaptive host-duration bound and runs the ordered declared `package.json` `scripts.check` steps under it with a single-spawn fallback, prints the bound and elapsed time, records `elapsedMs` and finished `{step, verdict}` entries in data, failure detail and the additive `gate.outcome` payload, reads parsed test-execution counts and recorded obligation statuses for the execution-evidence gate when composed, and appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite while writing no merge record and reading no ledger or CI, its green post-record exit `0` with a bounded deterministic `--quality-gates` human summary and the `post-success-render-failed` warning identity on a post-record presentation failure, the two-leg obligation runner and its closed statuses and red kinds, audited obligation waivers, the obligation watchlist and its owner gates, the reviewer's fault-set and removal mutation check, and the host-level evidence vault with provenance, trust levels, retention, caps and availability, the declared fast and full gate tiers with their gate-set identities, the product tree, merge-base and toolchain identities with their exclusion rule, the identity-scoped reuse of a green full-tier outcome, and the `verify gate-run` verb, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits."
+summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the per-lane in-flight gate-battery guard over `<roots.projectRoot>/gate-batteries/<changeRef>.json` (exclusive acquire `wx` mode `0600`, `4,200,000` ms staleness above the `3,600,000` ms aggregate timeout, fail-closed I/O and corrupt refusal, `overStale` liveness-confirmed operator-removal recovery, refusal summary plus wait/removal `remediationHint`, zero persisted record and telemetry) guarding the battery-starting `verify gates` modes while `--head`, `verify gate-run`, `/check` and `/check-fix` stay exempt or unguarded, the additive non-head `--quality-gates` lifecycle recorder that resolves the `verify.quality-gates-bound-ms` or adaptive host-duration bound and runs the ordered declared `package.json` `scripts.check` steps under it with a single-spawn fallback, prints the bound and elapsed time, records `elapsedMs` and finished `{step, verdict}` entries in data, failure detail and the additive `gate.outcome` payload, reads parsed test-execution counts and recorded obligation statuses for the execution-evidence gate when composed, and appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite while writing no merge record and reading no ledger or CI, its green post-record exit `0` with a bounded deterministic `--quality-gates` human summary and the `post-success-render-failed` warning identity on a post-record presentation failure, the two-leg obligation runner and its closed statuses and red kinds, audited obligation waivers, the obligation watchlist and its owner gates, the reviewer's fault-set and removal mutation check, and the host-level evidence vault with provenance, trust levels, retention, caps and availability, the declared fast and full gate tiers with their gate-set identities, the product tree, merge-base and toolchain identities with their exclusion rule, the identity-scoped reuse of a green full-tier outcome, and the `verify gate-run` verb, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits, and the opt-in non-gating resource span recording for gate commands, the tier runner and battery entries (one gate span plus a child per declared step with identity/ref/head/tier/step id/start/end and no raw argv)."
 links:
-  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-597", "GH-614", "GH-617", "GH-582", "GH-596", "GH-565", "GH-639", "GH-661", "GH-656", "GH-665", "GH-657", "GH-669", "GH-667"]
+  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-597", "GH-614", "GH-617", "GH-582", "GH-596", "GH-565", "GH-639", "GH-593", "GH-661", "GH-656", "GH-665", "GH-657", "GH-669", "GH-658", "GH-659", "GH-667"]
   related_decisions: ["ADR-0003", "ADR-0006", "TDR-0005", "TDR-0032", "TDR-0094", "TDR-0097"]
   contracts:
     - "packages/core/src/contracts/verify-gates.ts"
@@ -576,6 +576,69 @@ roots (for example an isolated `JAISHIP_STATE_DIR`) do not coordinate with each
 other, so the rule is a recorder limit and not a host-wide guarantee for every
 battery starter.
 
+### Durable run identity and host-local run ledger (GH-658)
+
+The lifecycle recorder records a host-local run ledger at
+`<projectStateRoot>/gate-battery-runs.jsonl` under schema
+`delivery.gate-battery.run.v1`, separate from `quality-gates-runs.jsonl` and
+outside the state record set, derived-document set, salvage path and repair
+path, adding no state-ledger record kind and no migration. The ledger holds one
+canonical bounded row per run keyed by its durable `runId` (latest state wins),
+written under the exclusive slot-directory lock with a temporary file mode 0600
+and atomic replace, created mode 0600, with a 4096-byte row cap and bounded
+metadata only — identifiers, run state, slot, timings and process/tree
+identities only, never output, credentials, secrets or absolute host paths. The
+closed states are allocated, waiting, acquired, running and terminal, and the
+closed terminal outcomes are pass, fail, timeout and abandoned; one durable run
+ID is allocated before the first slot wait and joined across waiting, slot
+acquisition, child execution and terminal result, a normal pass, failure or
+timeout records exactly one terminal state, and once-only terminal resolution
+never rewrites a terminal row so competing reconcilers converge to one slot
+release and one terminal resolution.
+
+Holders extend additively with `runId`, a process identity (`pid` plus
+`startIdentity`) and the owned execution-tree identity (tracked child, bounded
+descendants and optional `processGroupId`), while legacy
+`{ changeRef, pid, acquiredAt }` holders read, reap and release as today with
+no migration; ownership is proven only by matching live process identity and
+owned execution tree, never by PID alone, so PID reuse is not ownership, a
+surviving descendant keeps the run's capacity and slot reserved, and unknown
+liveness or elapsed TTL alone never authorizes release. Liveness and termination
+go only through injected process-tree and liveness ports with bounded reads;
+termination targets the whole owned execution tree, execution remains foreground
+with no detach, daemon or timer, and no PID or stop file is read or written
+outside the typed holder and ledger stores.
+
+The recorder writes the initial run ownership row and holder before any spawn,
+so a failed initial ownership write prevents spawn with zero spawns;
+reconciliation runs under the exclusive slot lock on the next recorder
+admission/acquisition and the next explicit invocation: a waiting or acquiring
+caller loss records exactly one non-green terminal abandoned row with no child
+started and no slot owned while every other holder remains intact and one
+subsequent explicit invocation spawns once, a running caller loss resolves only
+after its whole owned execution tree is proven terminated then releases only
+that run's slot and resolves its terminal status once, and loss or unreadable
+terminal evidence and an unreadable ledger fail closed non-green and never
+produce a green `gate.outcome` or terminal pass. Retention keeps the newest 200
+runs per project pruning only older terminal rows on append under the lock and
+never pruning nonterminal runs, and no configuration key is added for the
+bound.
+
+The quality-gates diagnostics document/checkpoint
+`<projectStateRoot>/quality-gates-diagnostics.json` under schema
+`delivery.quality-gates.diagnostics.v1` carries the additive `runId` of the same
+run ledger row, and legacy diagnostics documents without `runId` still parse.
+Delivered behavior stays unchanged: the host slot limit key
+`verify.max-concurrent-gate-batteries` (default 2), the per-lane in-flight
+gate-battery guard, the duration-sampling format under
+`delivery.quality-gates.run.v1` (latest five green verdict-pass non-timed-out
+samples, multiplier 2.5, floor 3,600,000 ms), the `gate.outcome` authority and
+payload, the 5000 ms poll interval, the 1000 ms waiting-line bound, the
+4,200,000 ms per-lane marker staleness above the 3,600,000 ms aggregate
+timeout, and the exclusive wx slot files and `.lock`, with no new configuration
+key, no state migration, no new state-ledger record kind and no replacement of
+`quality-gates-runs.jsonl`.
+
 ### Environmental gate-stop classification input (GH-596, TDR-0097)
 
 The lifecycle `gate.outcome` the recorder appends is also the classification input of an environmental gate stop. Production selects through the existing `RecordedGateOutcome` shape and `recordedGateOutcomeOf` reader the latest recorded `gate.outcome` whose gate set is `QUALITY_GATES_GATE_SET` (`delivery.quality-gates.v1`) or colon-prefixed, whose head equals the lane head, and whose `occurredAt` is after that iteration's gate-stop reference instant captured from the injected clock before every harness call, spawn or resume; interleaved lint, preflight and merge gate sets, wrong-head outcomes and outcomes at or before the reference instant are ignored, and a composition supplying no instant selects no outcome. Only a failed selected outcome surfaces the additive `gateStop` fact on `DispatchTruthReads`, with its `RecordedGateOutcome`, `recordedAt` and gates workflow state; pass or absent yields none. Classification is environmental only when the failed reason carries the `aggregate-check-timed-out` prefix or case-insensitive word-bounded `timeout`, `timed-out` or `load` tokens; `aggregate-check-failed`, `payload` and `download` are non-environmental. The measured reach is stated rather than hidden: on 2026-12-17 recorded quality-gates outcomes were 15 timed-out versus 7 failed, and on 2026-12-18 they were 0 timed-out versus 8 failed, so a load-induced `aggregate-check-failed` waits for a prompt and is an accepted risk. The recorder, its `gateSet`/`headSha`/`gates` payload keys, its verdicts and `packages/cli/src/commands/verify-gates.ts` are unchanged.
@@ -667,7 +730,7 @@ and it never writes from a read-only command.
 
 The engine-owned landing classification runs at the delivered write-capable
 command paths — `workflow next` on `pr` completion, the PR-tail `push <ref>`
-wait, the `verify gates` battery path and `merge` — plus the resident-daemon
+single bounded observation, the `verify gates` battery path and `merge` — plus the resident-daemon
 landing duty at `daemon.heartbeat-cycle`, never from a read-only command. It
 appends one `merge.landing-decision` record per change and head and applies
 `landing.engine-owned` (default false): false records shadow only and performs
@@ -700,6 +763,8 @@ evaluator and its `merge.held-landing-budget` wake
 typed-questions, the board ASKS section, the lane brief and `blockers list`, and
 is observed by Mode A `@ceo` on its next status typed-questions iteration. The
 pass follows the unchanged verify-gates gates and exit projection.
+
+At the PR-tail, after a `pushed` verdict the push answer returns a typed additive `prOutcome` from one bounded open-request listing for the resolved repository and target: confirmed absence returns a `create-or-link` action carrying repository, target, delivery branch and head with zero waits and zero check-run polls, and racing-create reuse links that existing request identity when a concurrent matching PR appears instead of suggesting a second PR; a branch-matching request whose `sourceHeadSha` is absent or differs is `stale` with its request identity and head; a read-failed, page-saturated, ambiguous or unresolved-context listing is `unknown` with its reason — neither `stale` nor `unknown` suggests a second PR and push never creates a PR. A matching head yields one bounded `observed` snapshot (`pending`, `red`, `green` or `unknown`) from a single check-run page read (read failure or page saturation is `unknown`); push performs no bounded CI wait, no budget wait and no polling loop within `lane.ci-wait` or `merge.held-landing-budget`. On an observed matching head the head-specific held-landing evaluator runs once at the evaluated head, preserving the elapsed budget, the deduplicated wake (`q-held-<changeRef>-<headSha12>` appended once), the engine-owned ready path, and merge-time checks including red and pending refusals, with no supervisor or external timer. The additive `timing` projection measures `publicationToPrCreation` from the newest `dispatch.lane-push.recordedAt` at or before `prCreationRecordedAt` (the newest capsule `phase.transition` pr complete `occurredAt`; otherwise absent `missing-event`) to PR creation, `ciExecution` from PR creation to terminal CI, the newest `merge.gate-verification.verifiedAt` at the evaluated head, and `terminalCiToMerge` from terminal CI to the newest `merge.transaction.recordedAt`; a missing future event is absent with a reason and never zero, recorded timestamps only are used, existing records and wait defaults unchanged, and the additive fields carry refs, SHAs, check names and numbers only — no tokens or raw logs.
 
 ## Gate rules
 
@@ -1165,7 +1230,7 @@ determinism, read-only posture, and hermeticity are covered by
 
 `obligation run <ref> --leg base|candidate [--id PROOF-<nn>] [--scope acceptance|all] [--attempts <1..10>|--retry <0..9>]` runs the named obligation or selected set under the delivered command policy and records one `gate.run` capsule event per obligation under the `verify` writer. `--id` selects one obligation; `--scope acceptance` selects the acceptance obligations; a candidate leg without a scope selects every `requiredForMerge` obligation; a base leg without a scope selects the acceptance obligations. `--attempts` defaults to `1`, and `--retry` adds one to its count; a retry keeps every earlier attempt in the record, so a failed attempt followed by a passing retry classifies `FLAKY` rather than a silent `PASS`.
 
-The base leg resolves the merge base against the base ref (default `main-tools`), materializes the merge-base tree by digest, and copies the change's test files into it once per change for acceptance obligations; the candidate leg runs on the merge candidate. Every vector is decided under the merge-base allowlist and executed through the confined runner with the leg root as worktree root; a resolved command spec's optional `timeoutMs` positive integer in 1..600000 ms is passed through `ObligationPolicyInvocation` and the delivered obligation policy runner into the command-policy runner for that obligation only, an absent declaration keeps the 120000 ms default, and the bound applies per cited command without changing policy decisions, the allowlist, `cwd`, environment or egress; an off-allowlist vector is refused `change.command.not-allowed` with nothing run, and a `gate` command slot is refused `change.ref.unresolved`. Each run records status, selected/executed/passed/failed/skipped counts, candidate, merge base, tree, command, origin, bounded result, policy decision id, duration, tree and environment fingerprint, obligation and watchlist digests, and an evidence reference into the host vault.
+The base leg resolves the merge base against the base ref (default `main-tools`), materializes the merge-base tree by digest, and copies the change's test files into it once per change for acceptance obligations; the candidate leg runs on the merge candidate. Every vector is decided under the merge-base allowlist and executed through the confined runner with the leg root as worktree root; a resolved command spec's optional `timeoutMs` positive integer in 1..600000 ms is passed through `ObligationPolicyInvocation` and the delivered obligation policy runner into the command-policy runner for that obligation only, an absent declaration keeps the 120000 ms default, and the bound applies per cited command without changing policy decisions, the allowlist, `cwd`, environment or egress; an off-allowlist vector is refused `change.command.not-allowed` with nothing run, and a `gate` command slot is refused `change.ref.unresolved`. Each run records status, selected/executed/passed/failed/skipped counts, candidate, merge base, tree, command, origin, bounded result, policy decision id, duration, tree and environment fingerprint, obligation and watchlist digests, and an evidence reference into the host vault. A failed attempt records bounded failure diagnostics naming the failing test (`failingTest`) and a redacted output excerpt of at most 1200 characters; the evidence body carries `failureDiagnostics` from the last failed attempt, while the 200-character result preserves the failing line and tail with secrets and absolute host paths redacted, never a secret value or host path.
 
 The closed status vocabulary is `PASS`, `FAIL`, `ERROR`, `FLAKY`, `SKIPPED`, `NOT_APPLICABLE`, `STALE` and `WAIVED`. The closed red kinds are `assertion-failure`, `missing-symbol`, `unresolved-import`, `harness-error` and `environment`; only `assertion-failure` is red. The deterministic classifier maps a run as follows: selected and executed both zero is `SKIPPED` with the zero-execution reason; selected greater than executed is `ERROR` with redKind `harness-error` and the unexecuted count disclosed; an error attempt carries its red kind (default `harness-error`); a failed assertion is `FAIL` with redKind `assertion-failure`; all selected executed and passing is `PASS`; any other outcome is `ERROR` with redKind `harness-error`. Output detection records `missing-symbol` for module export failures, `unresolved-import` for module resolution failures, `environment` for missing/permission/command-not-found or timeout failures, and `harness-error` for setup-hook or harness failures; these kinds are recorded and are never red.
 
@@ -1181,7 +1246,7 @@ The obligation watchlist is computed from the test file, its transitive relative
 
 ### Mutation and removal check (`obligation mutate`)
 
-`obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] [--removal] --role reviewer` is reviewer-only and runs inside a copy under the delivered command policy. Without `--removal`, it reads the declared fault set from `.jaiship/mutation/<name>.{yaml,yml,json}` (default `default`), applies it in the copy and runs the obligation's vector; with `--removal`, it reverts the change's changed source files in the copy to the merge base and runs the obligation to check that the test catches the removal. The resolved obligation command's optional `timeoutMs` positive integer in 1..600000 ms is honored for that mutation only through the shared obligation policy invocation and runner, with absent keeping the 120000 ms default and the bound applying per cited command without policy widening. The two modes are exclusive. The tool records leg `mutant`, command, result, policy decision id, an evidence reference and a `gate.run` event, stores the host-local JSONL result under `<state root>/obligation-mutations/<REF>/mutation-results.jsonl`, and leaves the source tree, contract and capsule unchanged apart from the audit event. A survived mutation is reported as a material coverage finding (`review.finding` category `coverage`); a killed mutation records its evidence and no finding. Statuses are `killed`, `survived`, `error` and `refused`.
+`obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] [--removal] --role reviewer` is reviewer-only and runs inside a copy under the delivered command policy. Without `--removal`, it reads the declared fault set from `.jaiship/mutation/<name>.{yaml,yml,json}` (default `default`), applies it in the copy and runs the obligation's vector; with `--removal`, it reverts the change's changed source files and declared phase-level paths in the copy to the merge base while excluding the proof's own cited test file(s) — the declared test reference, test-file arguments of its cited command, and matching declared test entries — only when that own-test set is non-empty; a proof with no own test path applies no exclusion and reverts the changed source and doc paths normally, so the obligation runs against the reverted implementation and docs and a failing test catches the removal. The resolved obligation command's optional `timeoutMs` positive integer in 1..600000 ms is honored for that mutation only through the shared obligation policy invocation and runner, with absent keeping the 120000 ms default and the bound applying per cited command without policy widening. The two modes are exclusive. The tool records leg `mutant`, command, result, policy decision id, an evidence reference and a `gate.run` event, stores the host-local JSONL result under `<state root>/obligation-mutations/<REF>/mutation-results.jsonl`, and leaves the source tree, contract and capsule unchanged apart from the audit event. A survived mutation is reported as a material coverage finding (`review.finding` category `coverage`); a killed mutation records its evidence and no finding. Statuses are `killed`, `survived`, `error` and `refused`.
 
 ### Host-level evidence vault (`evidence put|show|get|list|keep`)
 
@@ -1290,6 +1355,58 @@ is `delivery.gate-run.v1` and carries `mode` (`reuse` or `run`), `appended`,
 `overall`, the three hashes, `reusedFromSha` when reused, and the spawned steps
 with their exit codes. A non-green tier reports `verify.gates.failed`; an
 unreadable tree, merge base or pin set reports `verify.gates.unavailable`.
+
+**Opt-in resource span recording (GH-593).** When `resources.enabled` is true,
+`verify gates`, `verify gate-run`, the `--quality-gates` recorder, the tier
+runner and battery entries record a non-gating resource span pair through the
+declared `delivery.resource.span.v1` records: one gate span carrying
+`gateId`, `changeRef`, `headSha`, optional `tier`, `startedAtMs`, an observed
+`endedAtMs` and `status`, plus one child `gate-step` span per declared step
+carrying `parentSpanId`, `stepId`, `startedAtMs`, an observed end and `status`.
+No span carries a raw argv, pid, environment, prompt, transcript, diff or
+credential; outcomes, output, exit codes and recorded gate verdicts are
+unchanged, and a clock, sampler or sink failure is swallowed and never alters
+a verdict. The production tier runner (`scripts/gate/tier.ts`) and battery
+entries (`scripts/gate/battery-durations.ts`) resolve the `resources` branch
+before any step or child work, and the three CLI gate commands resolve it
+before work and wire the shared store and active-only sampler: enabled wires
+the host-local resource store, an epoch `Date.now()` clock and an active-only
+sampler on a worker thread that keeps ticking while blocking `spawnSync` steps
+run; disabled or unset starts no sampler, appends nothing, creates no sink
+file and performs zero sampler or append work, keeping gate and tier output
+and exit byte-identical; invalid fields refuse `config.value.invalid` at
+`resources.<field>` before any work. The injected host-facts seam reads
+host-wide, process-tree-inclusive CPU-time total and memory-used bytes, not
+only the calling process; the host-facts reader and sampling loop are one
+shared implementation embedded once and run on both the main thread and the
+worker thread, and the worker-thread reader is covered by the child-CPU test.
+The sampler boundary-clips and flushes its pending interval at every active
+span start/end transition including the closing flush at span end, so
+sequential sibling step spans receive unique per-step facts and never share;
+parent/child gate/step spans attribute each clipped sample interval to the
+deepest active descendant and add it to each ancestor, so gate facts aggregate
+descendants and self with no double counting; only genuinely concurrent
+non-ancestor-descendant overlaps (concurrent siblings, two gate runs, worker
+plus gate) mark spans `shared`, overlap detection runs over every matched span
+before the 50-row report cap, and an unclosed span is bounded to the observed
+horizon without poisoning later spans. Production worker spans record
+`unclosed` without a fabricated `endedAtMs` on the exit and signal flush. The
+sink uses a short bounded lock wait with early refusal on a fresh foreign lock
+and stale-lock reclamation, and at the real default `maxBytes` bound of
+16777216 retires a batch of oldest records in one atomic replace so appends
+stay amortized and batched rather than rewriting the whole file per append;
+persisted rejected, lost, retired and truncated counters surface in the
+metrics `resources` omissions. `scripts/gate/tier.ts`
+exports an injectable tier-run seam and a real-spawn config-override mode used
+by the real fast-tier overhead proof, which runs the declared ten-step fast
+tier off and on at a fixed head with configuration only toggling
+`resources.enabled`, measures the real delivered store pre-filled to the real
+default `maxBytes` bound of 16777216 with headroom below one record (never
+overriding the bound) and exercising the amortized batched
+retirement/compaction path, and the production sampler with robust repeated
+measurement, asserts positive off/on overhead below 1% of the enabled tier
+span wall time while sampling starts only with an active span, off performs
+zero sampler or append work, and recording failure stays non-gating.
 
 ## Capsule gate append
 

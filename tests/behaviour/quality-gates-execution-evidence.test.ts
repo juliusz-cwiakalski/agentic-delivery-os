@@ -559,6 +559,42 @@ describe("GH-656 bounded quality-gates failure diagnostics model", () => {
     expect(auto.failingCases).toEqual([]);
   });
 
+  test("GH-658 diagnostics document carries the supplied runId and round-trips under the same schema id", () => {
+    const runId = "run-gh658-diagnostics-0001";
+    const diagnostics = buildQualityGatesDiagnostics({
+      changeRef: "GH-658",
+      runId,
+      state: "passed",
+      steps: [{ step: "scripts.check", verdict: "pass" }],
+      parsing: "none",
+    });
+    expect(diagnostics.runId).toBe(runId);
+    expect(diagnostics.schemaId).toBe(QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID);
+    const serialized = serializeQualityGatesDiagnostics(diagnostics);
+    const parsed = parseQualityGatesDiagnostics(serialized);
+    expect(parsed).toEqual(diagnostics);
+    expect(parsed?.runId).toBe(runId);
+    expect(JSON.parse(serialized)).toMatchObject({
+      schemaId: "delivery.quality-gates.diagnostics.v1",
+      runId,
+    });
+  });
+
+  test("GH-658 legacy diagnostics documents without runId still parse", () => {
+    const legacy = buildQualityGatesDiagnostics({
+      changeRef: "GH-656",
+      state: "failed",
+      steps: [{ step: "scripts.check", verdict: "fail" }],
+      stdout: "tests/behaviour/x.test.ts:\n(fail) suite > case [1ms]\n",
+    });
+    expect(legacy.runId).toBeUndefined();
+    const serialized = serializeQualityGatesDiagnostics(legacy);
+    expect(JSON.parse(serialized)).not.toHaveProperty("runId");
+    const parsed = parseQualityGatesDiagnostics(serialized);
+    expect(parsed).toEqual(legacy);
+    expect(parsed?.runId).toBeUndefined();
+  });
+
   test("the checkpoint serializer round-trips through the parser and malformed or wrong-schema documents return undefined", () => {
     const diagnostics = buildQualityGatesDiagnostics({
       changeRef: "GH-656",

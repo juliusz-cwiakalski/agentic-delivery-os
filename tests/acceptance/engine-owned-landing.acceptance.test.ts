@@ -12,7 +12,7 @@
  * Acceptance coverage:
  *
  * 1. `landing.engine-owned` catalog/default false, boolean acceptance,
- *    non-boolean refusal (`config.value.invalid`), key count 154 and the
+ *    non-boolean refusal (`config.value.invalid`), key count 159 and the
  *    delivered daemon cadence / lane CI-wait defaults.
  * 2. Command-level classification vectors through the write-capable
  *    `verify gates` path: ready, gate (owner gate precedence over red CI),
@@ -670,6 +670,7 @@ type LandingCommandProbe = {
   readonly headSha: string;
   readonly store: () => StoreLike;
   readonly transportRequests: readonly VerifyGatesTransportRequest[];
+  readonly waits: readonly { readonly ms: number; readonly reason: string }[];
   readonly run: (argv: readonly string[]) => Promise<VerifyGatesProductionRun>;
   readonly dispose: () => void;
 };
@@ -728,6 +729,7 @@ const createLandingCommandProbe = (
   const hostRoot = join(base, "host");
   mkdirSync(hostRoot, { recursive: true });
   const requests: VerifyGatesTransportRequest[] = [];
+  const waits: { readonly ms: number; readonly reason: string }[] = [];
   const reply = probeProviderReply({ branch: PROBE_BRANCH, headSha });
   let capturedStore: StoreLike | undefined;
   const environment = {
@@ -768,6 +770,9 @@ const createLandingCommandProbe = (
     clock: {
       nowMs: () => Date.parse("2026-11-23T10:00:00.000Z"),
       nowIso: () => "2026-11-23T10:00:00.000Z",
+    },
+    dispatchDelay: async (ms: number, reason: string) => {
+      waits.push({ ms, reason });
     },
     stateStoreWrap: (opened: StateStorePort): StateStorePort => {
       capturedStore = opened as unknown as StoreLike;
@@ -813,6 +818,7 @@ const createLandingCommandProbe = (
       return capturedStore;
     },
     transportRequests: requests,
+    waits,
     run,
     dispose: () => {
       removeDirectory(base);
@@ -830,7 +836,7 @@ const createLandingCommandProbe = (
 // ---------------------------------------------------------------------------
 
 describe("AC-02 landing.engine-owned configuration policy", () => {
-  test("absent resolves false, true/false are accepted, a non-boolean refuses config.value.invalid and the key count is 157", async () => {
+  test("absent resolves false, true/false are accepted, a non-boolean refuses config.value.invalid and the key count is 162", async () => {
     const catalogRoot = asRecord(PRODUCTION_CATALOG as unknown as JsonRecord);
     const landingBranch = asRecord(catalogRoot.landing);
     expect(landingBranch.type).toBe("object");
@@ -876,7 +882,7 @@ describe("AC-02 landing.engine-owned configuration policy", () => {
         expect(refused.error).not.toHaveProperty("key");
       }
     }
-    expect(CONTRACT_BASELINE.configurationKeyCount).toBe(157);
+    expect(CONTRACT_BASELINE.configurationKeyCount).toBe(162);
 
     // The delivered merge command runtime resolves the same typed branch.
     const read = createMergeCommandRuntime({
@@ -1438,6 +1444,13 @@ describe("AC-07 unfinished landing keeps the delivered merge-transaction state a
       expect(run.exitCode, run.stderr).toBe(0);
       const data = asRecord(run.envelope?.data);
       expect(asRecord(data.lanePush).verdict).toBe("pushed");
+      // GH-659: the PR-tail push performs zero waits and returns one observation.
+      expect(probe.waits).toEqual([]);
+      expect(asRecord(data.prOutcome)).toMatchObject({
+        kind: "observed",
+        head: probe.headSha,
+        status: "green",
+      });
       const store = probe.store();
       const transactions = readTransactions(store);
       expect(transactions).toHaveLength(1);

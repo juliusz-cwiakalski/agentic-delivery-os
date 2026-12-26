@@ -1,0 +1,65 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-658
+branch: feat/GH-658/durable-battery-run-identity
+status: PASS
+summary: "Round 2 PASS, a targeted re-review of the RFIND-09 remediation delta (commit 64602d35c against 02640efbc: 631 insertions and 31 deletions over packages/cli/src/production.ts, tests/behaviour/gh-582-gate-battery-slot-contention.test.ts, tests/behaviour/verify-gates-persistence.test.ts and tests/structure/content-inventory.test.ts) on head e0c572bb2 against merge base 699f0e1e5, contract revision 12 (bundle sha256:8ca5a9d449489c3894af370ac29f0e05599e3ceea65f22c66ef7fbf20489c5b8). RFIND-09 is genuinely addressed and no material defect was found. The production change is a pure extraction: the inline spawnTracked closure became the exported createQualityGatesTrackedSpawn beside the exported createQualityGatesOwnershipPort and mergeOwnedTrees, statement for statement equivalent, and the three exports are registered in the closed content inventory. The gap I measured in round 1 is closed: bun test --coverage over the two remediation suites (68 pass) now hits createQualityGatesOwnershipPort 109 of 110 lines (observeProcess, identityState, inspectTree, collectLiveTree, terminateTree, signalTree, discoverChildTree), mergeOwnedTrees 27 of 27, createQualityGatesTrackedSpawn 17 of 17, verify-gates.ts recordOwnedTree 40 of 40 with the ownershipWriteError non-green path entered, and gate-battery-slots.ts line 842. By reading, the three mutations round 1 named are now killed: PID-alone ownership fails the reused-identity case against the real child (line 566), signalling before proven liveness or beyond the owned tree fails the exact signal-count cases (lines 717 and 771), and never recording the tree fails the tracked-spawn case (line 632) and the recorder cases (running row and holder carry the tree; a failed ownership write is verify.gates.unavailable with a terminal fail row). Fresh candidate-leg obligation runs on e0c572bb2 all PASS with available tool-observed bodies: PROOF-01 59/59 f19d133858a1, PROOF-02 13/13 005f1dd272d4, PROOF-03 15/15 b59849be6ce7, PROOF-04 53/53 7a4fd0de1f44, PROOF-05 15/15 248dbedc7e00, PROOF-06 53/53 6455f44b1f3f, PROOF-07 13/13 8fab7cdf95ec, PROOF-08 276/276 2c61689e045e, PROOF-09 12/12 000cce9ecd76, PROOF-11 30/30 0a61777e9298 (events sequences 128-137). Static gates on the delta are green: pnpm lint, pnpm format:check, pnpm typecheck, pnpm check:boundaries, new-code-naming 0 violations, exports-parity, content-inventory 14/14; the slot-contention suite passed 15/15 in six consecutive runs of about 2.5 s. A scratch reproduction through the composed production program (createVerifyGatesProductionHarness, real host runner, SIGKILLed caller) behaved as the ticket asks on this Linux host: the running row and the slot-01 holder carried tree.child through the composition, the orphaned aggregate kept the slot after caller loss, reconciliation through the production port terminated only the owned tree (an unrelated decoy survived), released slot-01 and resolved the run abandoned exactly once. Not proven and never read as a pass: PROOF-10 (gate, not a policy vector); obligation mutate refused PROOF-03 again (RFIND-15), so no mutation was run; verify change answers partial, as expected mid-lifecycle. Plan: plan validate valid, the delta's four files sit inside the declared PH-01 and PH-02 paths, and no step.done was recorded after the delivery reopen; the delta sits in the paths of the already landed steps PH-01-S01, PH-01-S03 and PH-02-S02, so nothing is appended to the plan. plan diff still refuses (RFIND-16), so scope was audited with git diff. Four useful findings are recorded and none fails the round: RFIND-17 the composition argument that forwards onOwnedTree is executed but asserted by no suite (residual regression protection on one line; the delivered glue works), RFIND-18 the two real-process cases need Linux /proc children, RFIND-19 and RFIND-20 are pre-existing tooling gaps outside this change. State note for the PM: this reviewer's jaiship workflow next GH-658, run as the step-landing read the role names, folded review to gates (sequence 138, commit 0cc6a634a) before this verdict because the guard reads the pre-code reader's round 2 pass as the latest review verdict (RFIND-19); the round is closed by the verdict recorded with this report."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 3
+  low: 1
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    severity: medium
+    confidence: high
+    category: coverage
+    location: "packages/cli/src/production.ts:7926"
+    message: "RFIND-17 (useful, coverage, route=coder): residual of RFIND-09. The composer forwards options.onOwnedTree to createQualityGatesTrackedSpawn through one conditional spread that no suite asserts: the recorder cases inject runAggregate, the tracked-spawn cases call the seam directly, and the composition cases inject spawn runners that start no process. By reading, a mutation dropping that argument would pass every proof suite. Not an observed defect: the scratch reproduction through the composed program recorded the owned tree on the running row and the holder."
+    suggestion: "Add one composition-level case through tests/fixtures/verify-gates/production-composition.ts with the real host runner and a resolvable PATH that asserts the running ledger row and holder carry the tree, or accept it as a one-line regression gap."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: low
+    confidence: medium
+    category: environment
+    location: "tests/behaviour/gh-582-gate-battery-slot-contention.test.ts:566"
+    message: "RFIND-18 (useful, environment, route=coder): the two real-process cases (lines 566 and 632) depend on Linux /proc children; readProcChildrenPids returns an empty list off Linux, so discoverChildTree never yields a tree there. Not reproduced here (Linux host only): by reading both cases then fail on any host without /proc. CI is ubuntu-latest only, so merge gates are unaffected."
+    suggestion: "Guard both cases with test.skipIf(process.platform !== 'linux') or branch on the platform as tests/behaviour/coordinator-kill-grace.test.ts does, asserting the documented non-Linux fallback."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: medium
+    confidence: high
+    category: process
+    location: "packages/cli/src/production.ts:15802"
+    message: "RFIND-19 (useful, process, route=pm): pre-existing and outside this change. latestReviewRound folds every review.verdict by iteration while the payload carries no reader, so it reads the pre-code reader's round 2 pass (sequence 42) beside the reviewer's round 1 fail (sequence 112); noFurtherRound then evaluates round 3, which is refused, although review rounds allowed answers allowed=yes for round 2, and reviewVerdictStands reads the pre-code pass. Observed: this reviewer's jaiship workflow next GH-658, run as the step-landing read the role names, folded review to gates (sequence 138, commit 0cc6a634a) with no reviewer pass verdict recorded. No ticket tracks it; a ticket must be filed."
+    suggestion: "Carry the reader in the review.verdict payload and evaluate noFurtherRound and reviewVerdictStands for the reviewer seat only, refusing the review fold while a started round has no verdict."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: medium
+    confidence: high
+    category: process
+    location: "packages/cli/src/production.ts:5670"
+    message: "RFIND-20 (useful, process, route=pm): pre-existing and outside this change. A candidate-leg obligation run records the committed HEAD tree, not the working tree it tests. The remediation runs recorded in commit 64602d35c (sequences 118-125) name candidate 4fbe80145 and tree c655060298, which holds 9 slot-contention tests, while sequence 121 records PROOF-03 with 15 selected and passed: the tested code was uncommitted. Such a record cannot prove the tree it names; the fresh runs on e0c572bb2 supersede those for this round. No ticket tracks it; a ticket must be filed."
+    suggestion: "Refuse or mark a candidate-leg run on a dirty working tree (the gate runner already reads dirty paths), or record the working-tree digest beside the committed tree."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-26T04:47:46Z"
+next_step: "PROCEED. The round passes and the verdict closes resolved RFIND-09. The PM settles RFIND-17 and RFIND-18 (route=coder) and RFIND-19 and RFIND-20 (route=pm) by acceptance or a fix; RFIND-11, RFIND-12 and RFIND-13 are still raised in the fold and also need settling before the definition of done. The workflow state is already gates (folded before this verdict, RFIND-19); the PM decides whether the ordering needs a reopen. Then quality gates (PROOF-10 through the battery and CI), the irreversible owner sign-off with its rollback add-on (jaiship blockers sync GH-658), and dod_check."

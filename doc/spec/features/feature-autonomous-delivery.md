@@ -6,12 +6,12 @@ ados_distribution: internal
 id: SPEC-AUTONOMOUS-DELIVERY
 status: Current
 created: 2026-07-07
-last_updated: 2026-12-20
+last_updated: 2026-12-26
 owners: ["engineering"]
 service: delivery-os
 summary: "The unattended delivery neighborhood of the lifecycle: the two autonomous modes (Mode A — autonomous CEO loop; Mode B — manual batch), the delivery-script set declared by scripts/install.sh (opencode-session.sh, deliver-ticket.sh, lib/dispatch-authority.sh, batch-deliver.sh, ceo-loop.sh, pm-liveness.sh, lint-commit-range.sh), the AI-vs-script split, and the behavioral invariants (INV-DM-1..6) that keep unattended delivery converging instead of burning tokens. Mode A has two equivalent operator surfaces: the typed `jaiship loop start|stop|status|log|reset` family, a composition profile over the delivered supervision engine, and the retained `scripts/ceo-loop.sh` fallback. Liveness is multi-signal: recursive session-tree message traffic (parent_id traversal of the current message store; opencode 1.19.3 keeps messages in message and parts in part, while session_message is a legacy table that is empty on the reference store) PLUS git/worktree activity; a race-free delivering marker tells ceo-loop.sh the CEO is blocked on a delivery, while the typed loop reads the delivered dispatch/daemon lane records as its corroborator. deliver-ticket.sh does not merge. Since GH-148, deliver-ticket.sh and batch-deliver.sh are platform-aware: they auto-detect GitHub vs GitLab (env override > git remote > glab auth > default github) and route tracker/MR operations through a dispatch seam with JSON normalization, so GitLab deliveries report accurate results and populated PR URLs; ceo-loop.sh is unchanged (it delegates delivery and merges, so needs no platform detection)."
 links:
-  related_changes: ["GH-435", "GH-142", "GH-108", "GH-146", "GH-148", "GH-150", "GH-185", "PDEV-514", "PDEV-516", "GH-180", "GH-242", "GH-239", "GH-280", "GH-286", "GH-288", "GH-268", "GH-313", "GH-293", "GH-348", "GH-354", "GH-365", "GH-386", "GH-412", "GH-413", "GH-416", "GH-418", "GH-436", "GH-542", "GH-568", "GH-565"]
+  related_changes: ["GH-435", "GH-142", "GH-108", "GH-146", "GH-148", "GH-150", "GH-185", "PDEV-514", "PDEV-516", "GH-180", "GH-242", "GH-239", "GH-280", "GH-286", "GH-288", "GH-268", "GH-313", "GH-293", "GH-348", "GH-354", "GH-365", "GH-386", "GH-412", "GH-413", "GH-416", "GH-418", "GH-436", "GH-542", "GH-568", "GH-565", "GH-659"]
   decisions: ["TDR-0002", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0095"]
   guides:
     - "doc/guides/delivery-modes.md"
@@ -91,7 +91,7 @@ Autonomous Delivery is the unattended neighborhood of the delivery lifecycle: it
   request at the evaluated head is recorded as a held-landing episode and shown
   with its failing checks, failure class and age on the board `HELD` section and
   in `lanes show`. The pure evaluator pass runs from a delivered write-capable command path — `workflow next` on `pr` completion, the PR-tail `push <ref>`
-  bounded CI wait and budget wait, the `verify gates` battery path, and `merge`
+  single bounded observation, the `verify gates` battery path, and `merge`
   on a recorded `ci-green` failure — and needs no supervisor, coordinator tick,
   loop cycle, daemon or external timer. In Mode A the `@ceo` is the merge
   authority that consumes the budget wake; in Mode B and interactive delivery
@@ -105,6 +105,36 @@ Autonomous Delivery is the unattended neighborhood of the delivery lifecycle: it
   record. A non-own failure may then be waived with `merge --waive ci-green`
   and a fix-ticket listing; the loop itself neither evaluates held landings nor
   publishes loop-cycle questions.
+- **Typed PR-tail outcome and recorded-timestamp timing (GH-659):** after a
+  `pushed` verdict the PR-tail `push <ref>` returns a typed additive `prOutcome`
+  from one bounded open-request listing for the resolved repository and target:
+  confirmed absence returns a `create-or-link` action carrying repository,
+  target, delivery branch and head with zero waits and zero check-run polls, and
+  racing-create reuse links that existing request identity when a concurrent
+  matching PR appears instead of suggesting a second PR; a branch-matching
+  request whose `sourceHeadSha` is absent or differs is `stale` with its
+  request identity and head; a read-failed, page-saturated, ambiguous or
+  unresolved-context listing is `unknown` with its reason — neither `stale` nor
+  `unknown` suggests a second PR and push never creates a PR. A matching head
+  yields one bounded `observed` snapshot (`pending`, `red`, `green` or `unknown`)
+  from a single check-run page read (read failure or page saturation is
+  `unknown`); push performs no bounded CI wait, no budget wait and no polling
+  loop within `lane.ci-wait` or `merge.held-landing-budget`. On an observed
+  matching head the head-specific held-landing evaluator runs once at the
+  evaluated head, preserving the elapsed budget, the deduplicated wake
+  (`q-held-<changeRef>-<headSha12>` appended once), the engine-owned ready path,
+  and merge-time checks including red and pending refusals, with no supervisor
+  or external timer. The additive `timing` projection measures
+  `publicationToPrCreation` from the newest `dispatch.lane-push.recordedAt` at
+  or before `prCreationRecordedAt` (the newest capsule `phase.transition` pr
+  complete `occurredAt`; otherwise absent `missing-event`) to PR creation,
+  `ciExecution` from PR creation to terminal CI, the newest
+  `merge.gate-verification.verifiedAt` at the evaluated head, and
+  `terminalCiToMerge` from terminal CI to the newest `merge.transaction.recordedAt`;
+  a missing future event is absent with a reason and never zero, recorded
+  timestamps only are used, existing records and wait defaults unchanged, and
+  the additive fields carry refs, SHAs, check names and numbers only — no
+  tokens or raw logs.
 - **Engine-owned landing and the gate wake (GH-565):** with the typed
   `landing.engine-owned` flag on (default false, shadow only) the landing pass
   records one `merge.landing-decision` per change and head and lands a `ready`

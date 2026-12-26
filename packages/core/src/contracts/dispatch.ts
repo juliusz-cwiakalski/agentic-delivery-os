@@ -993,11 +993,163 @@ export type PushLanePushFact = {
   readonly recordedAt?: string;
 };
 
-/** The `push <ref>` command's success data (DM-5, §8.1): three declared keys. */
+/* ------------------------------------------------------------------------- */
+/* GH-659 — the additive push PR-outcome and recorded-timestamp timing       */
+/* contracts. Data, types and one pure projection only; existing fields and  */
+/* record schemas stay unchanged.                                            */
+/* ------------------------------------------------------------------------- */
+
+/** The confirmed-absence create-or-link action a push returns (GH-659 DEC-01). */
+export type PushPrCreateOrLinkAction = {
+  readonly kind: "create-or-link";
+  readonly repository: string;
+  readonly target: string;
+  readonly deliveryBranch: string;
+  readonly head: string;
+};
+
+/** The bounded identity of one existing delivery request (GH-659 DEC-01). */
+export type PushPrRequestIdentity = {
+  readonly entityId: string;
+  readonly sourceRef: string;
+  readonly targetRef: string;
+  readonly sourceHeadSha?: string;
+};
+
+/** The single bounded observation status for a matching head (GH-659 DEC-01). */
+export type PushPrObservationStatus = "pending" | "red" | "green" | "unknown";
+
+/** The closed unknown-listing reasons (GH-659 DEC-01). */
+export type PushPrUnknownReason = "read-failed" | "partial" | "ambiguous" | "unresolved-context";
+
+/**
+ * The closed typed push PR outcome (GH-659 DEC-01, DEC-02): confirmed absence
+ * carries the create-or-link action, a branch-matching stale head carries its
+ * identity and stale status, a failed/partial/ambiguous/unresolved listing
+ * carries an unknown reason (never a create action), and a matching head
+ * carries one bounded pending/red/green/unknown observation.
+ */
+export type PushPrOutcome =
+  | PushPrCreateOrLinkAction
+  | {
+      readonly kind: "stale";
+      readonly request: PushPrRequestIdentity;
+      readonly head: string;
+      readonly status: "stale";
+    }
+  | {
+      readonly kind: "unknown";
+      readonly reason: PushPrUnknownReason;
+      readonly request?: PushPrRequestIdentity;
+    }
+  | {
+      readonly kind: "observed";
+      readonly request: PushPrRequestIdentity;
+      readonly head: string;
+      readonly status: PushPrObservationStatus;
+      readonly failingCheckNames?: readonly string[];
+    };
+
+/**
+ * The four recorded timestamps timing is derived from (GH-659 DEC-04). An
+ * absent key is a missing event; a present key whose value is null/undefined
+ * is a missing timestamp.
+ */
+export type PushTimingRecordedEvents = {
+  readonly publicationRecordedAt?: string | null | undefined;
+  readonly prCreationRecordedAt?: string | null | undefined;
+  readonly ciTerminalRecordedAt?: string | null | undefined;
+  readonly mergeRecordedAt?: string | null | undefined;
+};
+
+/**
+ * One separately measured timing duration or an absent reason (GH-659 DEC-04).
+ * An absent arm carries no `durationMs` and never turns into zero.
+ */
+export type PushTimingDuration =
+  | {
+      readonly status: "measured";
+      readonly fromRecordedAt: string;
+      readonly toRecordedAt: string;
+      readonly durationMs: number;
+    }
+  | {
+      readonly status: "absent";
+      readonly reason: "missing-event" | "missing-timestamp" | "invalid-timestamp" | "out-of-order";
+    };
+
+/** The separate recorded-timestamp timing projection carried by push and merge (DEC-04). */
+export type PushTiming = {
+  readonly recorded: PushTimingRecordedEvents;
+  readonly publicationToPrCreation: PushTimingDuration;
+  readonly ciExecution: PushTimingDuration;
+  readonly terminalCiToMerge: PushTimingDuration;
+};
+
+type PushTimingEndpoint =
+  | { readonly ok: true; readonly recordedAt: string; readonly instantMs: number }
+  | {
+      readonly ok: false;
+      readonly reason: "missing-event" | "missing-timestamp" | "invalid-timestamp";
+    };
+
+const pushTimingEndpoint = (
+  events: PushTimingRecordedEvents,
+  key: keyof PushTimingRecordedEvents,
+): PushTimingEndpoint => {
+  if (!(key in events)) return { ok: false, reason: "missing-event" };
+  const raw = events[key];
+  if (raw === null || raw === undefined) return { ok: false, reason: "missing-timestamp" };
+  if (typeof raw !== "string" || raw.trim().length === 0) {
+    return { ok: false, reason: "invalid-timestamp" };
+  }
+  const instantMs = Date.parse(raw);
+  if (!Number.isFinite(instantMs)) return { ok: false, reason: "invalid-timestamp" };
+  return { ok: true, recordedAt: raw, instantMs };
+};
+
+const pushTimingDuration = (
+  events: PushTimingRecordedEvents,
+  fromKey: keyof PushTimingRecordedEvents,
+  toKey: keyof PushTimingRecordedEvents,
+): PushTimingDuration => {
+  const from = pushTimingEndpoint(events, fromKey);
+  if (!from.ok) return { status: "absent", reason: from.reason };
+  const to = pushTimingEndpoint(events, toKey);
+  if (!to.ok) return { status: "absent", reason: to.reason };
+  if (to.instantMs < from.instantMs) return { status: "absent", reason: "out-of-order" };
+  return {
+    status: "measured",
+    fromRecordedAt: from.recordedAt,
+    toRecordedAt: to.recordedAt,
+    durationMs: to.instantMs - from.instantMs,
+  };
+};
+
+/**
+ * Derive the three separate recorded-timestamp durations (GH-659 DEC-04):
+ * publication-to-PR-creation, CI-execution and terminal-CI-to-merge. Each arm
+ * is measured or absent independently; an absent endpoint yields an absent
+ * reason with no `durationMs` and never zero.
+ */
+export const derivePushTiming = (events: PushTimingRecordedEvents): PushTiming => ({
+  recorded: events,
+  publicationToPrCreation: pushTimingDuration(
+    events,
+    "publicationRecordedAt",
+    "prCreationRecordedAt",
+  ),
+  ciExecution: pushTimingDuration(events, "prCreationRecordedAt", "ciTerminalRecordedAt"),
+  terminalCiToMerge: pushTimingDuration(events, "ciTerminalRecordedAt", "mergeRecordedAt"),
+});
+
+/** The `push <ref>` command's success data (DM-5, §8.1): declared keys plus additive GH-659 fields. */
 export type PushCommandData = {
   readonly ref: string;
   readonly repository: string;
   readonly lanePush: PushLanePushFact;
+  readonly prOutcome?: PushPrOutcome;
+  readonly timing?: PushTiming;
 };
 
 /* ------------------------------------------------------------------------- */

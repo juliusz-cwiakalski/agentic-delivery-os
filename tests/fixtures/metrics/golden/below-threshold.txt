@@ -17,4 +17,6 @@ Comparisons:
   MET-CEREMONY-SHARE before=0.406648 after=0.0000034722222222222224 verdict=insufficient-sample sampleMinimum=5 sampleSize=3 [caveat: Proxy vs native: the before value is the committed pm-notes proxy basis and the after value is measured from the native source; the two bases are not interchangeable and no trend is claimed across them.]
   MET-CYCLE-TIME before=5.3 after=7 verdict=insufficient-sample sampleMinimum=5 sampleSize=1 [caveat: Proxy vs native: the before value is the committed pm-notes proxy basis and the after value is measured from the native source; the two bases are not interchangeable and no trend is claimed across them.]
   MET-CI-FAILURE-RATE before=0.25 after=0.6666666666666666 verdict=insufficient-sample sampleMinimum=5 sampleSize=3
+Resources: absent ref=GH-299 reason=resource.sink-missing omitted=0
+  omissions=none
 omitted=0 truncated=false

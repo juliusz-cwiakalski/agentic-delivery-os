@@ -259,6 +259,8 @@ export type QualityGatesEvidenceStatus = {
 export type QualityGatesDiagnostics = {
   readonly schemaId: typeof QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID;
   readonly changeRef: string;
+  /** The durable gate-battery run identity this document joins (GH-658 DEC-07). */
+  readonly runId?: string;
   readonly state: QualityGatesDiagnosticsState;
   readonly steps: readonly QualityGatesStepDiagnostic[];
   readonly omittedSteps: number;
@@ -370,6 +372,8 @@ export type GateBatterySlotLease = {
   readonly slot: string;
   readonly path: string;
   readonly changeRef: string;
+  /** The durable run identity owning this lease (GH-658 API-01). */
+  readonly runId?: GateBatteryRunId;
 };
 
 /** The acquisition result: a lease, a full limit with holder refs, or a store failure. */
@@ -378,13 +382,112 @@ export type GateBatterySlotAcquisition =
   | { readonly ok: false; readonly reason: "full"; readonly heldBy: readonly string[] }
   | { readonly ok: false; readonly reason: "unavailable"; readonly detail: string };
 
+/* ------------------------------------------------------------------------- */
+/* GH-658 — durable gate-battery run identity and host-local run ledger.     */
+/* Additive model: one bounded row per run keyed by runId outside the state   */
+/* record set; holders extend additively while legacy holders read as today.  */
+/* ------------------------------------------------------------------------- */
+
+/** The durable identity of one admitted gate-battery run. */
+export type GateBatteryRunId = string;
+
+/** The closed run lifecycle states (GH-658 API-01). */
+export const GATE_BATTERY_RUN_STATES = [
+  "allocated",
+  "waiting",
+  "acquired",
+  "running",
+  "terminal",
+] as const;
+export type GateBatteryRunState = (typeof GATE_BATTERY_RUN_STATES)[number];
+
+/** The closed terminal outcomes; one is recorded once per run. */
+export const GATE_BATTERY_RUN_TERMINAL_OUTCOMES = ["pass", "fail", "timeout", "abandoned"] as const;
+export type GateBatteryRunTerminalOutcome = (typeof GATE_BATTERY_RUN_TERMINAL_OUTCOMES)[number];
+
+/** The schema id of one gate-battery run ledger row. */
+export const GATE_BATTERY_RUN_SCHEMA_ID = "delivery.gate-battery.run.v1" as const;
+
+/** The host-local JSONL file recording gate-battery runs under the project state root. */
+export const GATE_BATTERY_RUNS_FILE_NAME = "gate-battery-runs.jsonl" as const;
+
+/** The default number of newest runs retained per project. */
+export const GATE_BATTERY_RUN_RETENTION_DEFAULT = 200 as const;
+
+/** The maximum UTF-8 byte length of one ledger row. */
+export const GATE_BATTERY_RUN_ROW_MAX_BYTES = 4096 as const;
+
+/** One observed process identity: PID plus start identity, never PID alone. */
+export type GateBatteryProcessIdentity = {
+  readonly pid: number;
+  readonly startIdentity: string;
+};
+
+/** The owned execution-tree identity observed through the injected process port. */
+export type GateBatteryProcessTreeIdentity = {
+  readonly child?: GateBatteryProcessIdentity;
+  readonly descendants?: readonly GateBatteryProcessIdentity[];
+  readonly processGroupId?: number;
+};
+
+/** One additive slot holder record; legacy holders carry only the first three fields. */
+export type GateBatterySlotHolder = {
+  readonly changeRef: string;
+  readonly pid: number;
+  readonly acquiredAt: string;
+  readonly runId?: GateBatteryRunId;
+  readonly process?: GateBatteryProcessIdentity;
+  readonly tree?: GateBatteryProcessTreeIdentity;
+};
+
+/** One canonical bounded run ledger row keyed by durable runId (latest state wins). */
+export type GateBatteryRunRecord = {
+  readonly schemaId: typeof GATE_BATTERY_RUN_SCHEMA_ID;
+  readonly runId: GateBatteryRunId;
+  readonly changeRef: string;
+  readonly state: GateBatteryRunState;
+  readonly terminalOutcome?: GateBatteryRunTerminalOutcome;
+  readonly slot?: string;
+  readonly allocatedAtMs: number;
+  readonly waitStartedAtMs?: number;
+  readonly acquiredAtMs?: number;
+  readonly startedAtMs?: number;
+  readonly endedAtMs?: number;
+  readonly waitedMs?: number;
+  readonly elapsedMs?: number;
+  readonly process?: GateBatteryProcessIdentity;
+  readonly tree?: GateBatteryProcessTreeIdentity;
+};
+
+/** The injectable host-local run ledger writer/reader (GH-658 API-02). */
+export type GateBatteryRunLedgerPort = {
+  readonly write: (record: GateBatteryRunRecord) => void;
+  readonly read: (runId: GateBatteryRunId) => GateBatteryRunRecord | undefined;
+  readonly list: () => readonly GateBatteryRunRecord[];
+};
+
 /** The numbered slot port the lifecycle recorder acquires and releases. */
 export type GateBatterySlotPort = {
   readonly acquire: (input: {
     readonly changeRef: string;
     readonly limit: number;
+    readonly runId?: GateBatteryRunId;
+    readonly process?: GateBatteryProcessIdentity;
+    readonly tree?: GateBatteryProcessTreeIdentity;
   }) => GateBatterySlotAcquisition;
   readonly release: (lease: GateBatterySlotLease) => void;
+  /** Update additive ownership metadata on a run's holder, when present. */
+  readonly updateOwnership?: (input: {
+    readonly runId: GateBatteryRunId;
+    readonly process?: GateBatteryProcessIdentity;
+    readonly tree?: GateBatteryProcessTreeIdentity;
+  }) => void;
+  /** Reconcile abandoned and proven-terminated runs under the slot lock. */
+  readonly reconcile?: (input?: { readonly nowMs?: number }) => {
+    readonly releasedSlots: readonly string[];
+    readonly resolvedRuns: readonly GateBatteryRunRecord[];
+    readonly heldRuns: readonly GateBatteryRunRecord[];
+  };
 };
 
 /**

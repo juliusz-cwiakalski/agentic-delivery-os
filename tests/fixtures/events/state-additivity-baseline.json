@@ -177,6 +177,8 @@
     "queue.ts:QUEUE_REMOVAL_KEY_PREFIX": "queue.removals:",
     "queue.ts:QUEUE_REMOVAL_RECORD_KIND": "queue.removal",
     "queue.ts:QUEUE_REMOVAL_SCHEMA": "delivery.queue.removal.v1",
+    "resources.ts:RESOURCE_SAMPLE_SCHEMA_ID": "delivery.resource.sample.v1",
+    "resources.ts:RESOURCE_SPAN_SCHEMA_ID": "delivery.resource.span.v1",
     "retro.ts:RETRO_CHAIN_KEY_PAYLOAD_SCHEMA": "delivery.retro.chain-key.v1",
     "retro.ts:RETRO_CONTEXT_TRACE_SUMMARY_SCHEMA": "context-trace.v1",
     "retro.ts:RETRO_EVIDENCE_PAYLOAD_SCHEMA": "delivery.retro.evidence.v1",
@@ -215,6 +217,7 @@
     "telemetry.ts:TELEMETRY_STEP_KEY_PREFIX": "harness.telemetry.step:",
     "telemetry.ts:TELEMETRY_STEP_RECORD_KIND": "harness.telemetry.step",
     "telemetry.ts:TELEMETRY_STEP_SCHEMA_ID": "delivery.harness.telemetry.step.v1",
+    "verify-gates.ts:GATE_BATTERY_RUN_SCHEMA_ID": "delivery.gate-battery.run.v1",
     "verify-gates.ts:QUALITY_GATES_RUNS_SCHEMA_ID": "delivery.quality-gates.run.v1",
     "verify-gates.ts:SYSTEMIC_BASE_FAILURE_SCHEMA_ID": "delivery.systemic-base-failure.v1",
     "verify-gates.ts:VERIFY_GATES_BATTERY_GUARD_SCHEMA": "delivery.gate-battery.v1"

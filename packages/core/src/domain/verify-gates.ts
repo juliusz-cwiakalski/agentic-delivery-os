@@ -2198,6 +2198,7 @@ const isFiniteNumber = (value: unknown): value is number =>
  */
 export const buildQualityGatesDiagnostics = (input: {
   readonly changeRef: string;
+  readonly runId?: string;
   readonly state: QualityGatesDiagnosticsState;
   readonly steps?: readonly {
     readonly step: string;
@@ -2311,10 +2312,13 @@ export const buildQualityGatesDiagnostics = (input: {
       : redactedDiagnosticField(rawFailingStep, redact, counter);
   const stdoutTail = stdout.length === 0 ? undefined : qualityGatesDiagnosticTail(stdout, redact);
   const stderrTail = stderr.length === 0 ? undefined : qualityGatesDiagnosticTail(stderr, redact);
+  const runId =
+    input.runId === undefined ? undefined : redactedDiagnosticField(input.runId, redact, counter);
 
   return {
     schemaId: QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID,
     changeRef: redactedDiagnosticField(input.changeRef, redact, counter),
+    ...(runId === undefined || runId.length === 0 ? {} : { runId }),
     state: input.state,
     steps,
     omittedSteps: Math.max(0, rawSteps.length - keptSteps.length),
@@ -2397,9 +2401,11 @@ export const parseQualityGatesDiagnostics = (text: string): QualityGatesDiagnost
   if (parsed.limitation !== undefined && typeof parsed.limitation !== "string") return undefined;
   if (parsed.stdoutTail !== undefined && typeof parsed.stdoutTail !== "string") return undefined;
   if (parsed.stderrTail !== undefined && typeof parsed.stderrTail !== "string") return undefined;
+  if (parsed.runId !== undefined && typeof parsed.runId !== "string") return undefined;
   return {
     schemaId: QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID,
     changeRef: parsed.changeRef,
+    ...(typeof parsed.runId === "string" ? { runId: parsed.runId } : {}),
     state: parsed.state,
     steps,
     omittedSteps: Math.trunc(parsed.omittedSteps),

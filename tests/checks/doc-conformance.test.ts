@@ -6448,7 +6448,7 @@ const GH568_ROWS: readonly Gh568Row[] = [
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
-    required: ["merge.held-landing-budget", "1800", "157", "config.value.invalid"],
+    required: ["merge.held-landing-budget", "1800", "162", "config.value.invalid"],
   },
   {
     page: "doc/spec/features/feature-coordinator-supervision.md",
@@ -11872,7 +11872,7 @@ const GH565_ROWS: readonly Gh565Row[] = [
       "boolean",
       "default false",
       "config.value.invalid",
-      "157",
+      "162",
       "landing branch",
     ],
   },
@@ -14360,6 +14360,319 @@ describe("GH-657 TC-11 both quality-gates specs state the admission precheck and
 });
 
 /**
+ * GH-658 TC-08 — the three current-truth specs state the durable gate-battery
+ * run identity and host-local run ledger, additive holder and process-tree
+ * ownership, safe reconciliation and once-only terminal resolution, legacy
+ * holder compatibility, bounded metadata, retention bound 200, the quality-gates
+ * diagnostics document carrying the additive runId join, and the unchanged host
+ * slot limit key verify.max-concurrent-gate-batteries (default 2), per-lane
+ * guard, duration-sampling format and gate.outcome authority; reconciled
+ * 2026-12-26 front matter appends GH-658 preserving prior entries; and the
+ * five-package minor changeset names normal-revert rollback.
+ */
+const GH658_PAGES = [
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+] as const;
+
+const GH658_CHANGESET = ".changeset/gh-658-durable-battery-run-identity-minor.md";
+
+const GH658_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH658_REQUIRED = [
+  "Durable run identity and host-local run ledger (GH-658)",
+  "<projectStateRoot>/gate-battery-runs.jsonl",
+  "delivery.gate-battery.run.v1",
+  "separate from quality-gates-runs.jsonl",
+  "outside the state record set, derived-document set, salvage path and repair path",
+  "adding no state-ledger record kind and no migration",
+  "one canonical bounded row per run keyed by its durable runId (latest state wins)",
+  "written under the exclusive slot-directory lock with a temporary file mode 0600 and atomic replace",
+  "created mode 0600",
+  "4096-byte row cap",
+  "identifiers, run state, slot, timings and process/tree identities only",
+  "never output, credentials, secrets or absolute host paths",
+  "closed states are allocated, waiting, acquired, running and terminal",
+  "closed terminal outcomes are pass, fail, timeout and abandoned",
+  "one durable run ID is allocated before the first slot wait and joined across waiting, slot acquisition, child execution and terminal result",
+  "a normal pass, failure or timeout records exactly one terminal state",
+  "once-only terminal resolution never rewrites a terminal row",
+  "competing reconcilers converge to one slot release and one terminal resolution",
+  "Holders extend additively with runId, a process identity (pid plus startIdentity) and the owned execution-tree identity",
+  "legacy { changeRef, pid, acquiredAt } holders read, reap and release as today with no migration",
+  "ownership is proven only by matching live process identity and owned execution tree, never by PID alone",
+  "PID reuse is not ownership",
+  "a surviving descendant keeps the run's capacity and slot reserved",
+  "unknown liveness or elapsed TTL alone never authorizes release",
+  "injected process-tree and liveness ports with bounded reads",
+  "termination targets the whole owned execution tree",
+  "execution remains foreground with no detach, daemon or timer",
+  "no PID or stop file is read or written outside the typed holder and ledger stores",
+  "writes the initial run ownership row and holder before any spawn, so a failed initial ownership write prevents spawn with zero spawns",
+  "reconciliation runs under the exclusive slot lock on the next recorder admission/acquisition and the next explicit invocation",
+  "a waiting or acquiring caller loss records exactly one non-green terminal abandoned row with no child started and no slot owned while every other holder remains intact",
+  "a running caller loss resolves only after its whole owned execution tree is proven terminated then releases only that run's slot and resolves its terminal status once",
+  "loss or unreadable terminal evidence and an unreadable ledger fail closed non-green and never produce a green gate.outcome or terminal pass",
+  "Retention keeps the newest 200 runs per project pruning only older terminal rows on append under the lock and never pruning nonterminal runs",
+  "no configuration key is added for the bound",
+  "quality-gates diagnostics document/checkpoint <projectStateRoot>/quality-gates-diagnostics.json under schema delivery.quality-gates.diagnostics.v1 carries the additive runId of the same run ledger row",
+  "legacy diagnostics documents without runId still parse",
+  "the host slot limit key verify.max-concurrent-gate-batteries (default 2)",
+  "per-lane in-flight gate-battery guard",
+  "duration-sampling format under delivery.quality-gates.run.v1 (latest five green verdict-pass non-timed-out samples, multiplier 2.5, floor 3,600,000 ms)",
+  "gate.outcome authority and payload",
+  "5000 ms poll interval",
+  "1000 ms waiting-line bound",
+  "4,200,000 ms per-lane marker staleness above the 3,600,000 ms aggregate timeout",
+  "exclusive wx slot files and .lock",
+  "no new configuration key, no state migration, no new state-ledger record kind and no replacement of quality-gates-runs.jsonl",
+] as const;
+
+const GH658_FRONT_MATTER: readonly {
+  readonly page: string;
+  readonly lastUpdated: string;
+  readonly keepsRelatedChanges: readonly string[];
+  readonly needsTdr0098: boolean;
+}[] = [
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    lastUpdated: "2026-12-26",
+    keepsRelatedChanges: ["GH-639", "GH-656", "GH-657", "GH-669"],
+    needsTdr0098: false,
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    lastUpdated: "2026-12-26",
+    keepsRelatedChanges: ["GH-586", "GH-614"],
+    needsTdr0098: false,
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    lastUpdated: "2026-12-26",
+    keepsRelatedChanges: ["GH-615", "GH-639", "GH-656", "GH-657", "GH-661", "GH-663", "GH-665"],
+    needsTdr0098: true,
+  },
+];
+
+const gh658DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+export const gh658DocViolations = (pageText: (page: string) => string | undefined): string[] => {
+  const failures: string[] = [];
+  for (const page of GH658_PAGES) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh658DocText(text);
+    for (const phrase of GH658_REQUIRED) {
+      if (!normalized.includes(phrase)) {
+        failures.push(`${page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh658FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH658_FRONT_MATTER) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.last_updated) !== row.lastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${row.lastUpdated}`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-658")) {
+      failures.push(`${row.page}: related_changes does not include GH-658`);
+    }
+    for (const kept of row.keepsRelatedChanges) {
+      if (!relatedChanges.includes(kept)) {
+        failures.push(`${row.page}: related_changes does not include ${kept}`);
+      }
+    }
+    if (row.needsTdr0098) {
+      const relatedDecisions = Array.isArray(links.related_decisions)
+        ? links.related_decisions.map(String)
+        : [];
+      if (!relatedDecisions.includes("TDR-0098")) {
+        failures.push(`${row.page}: related_decisions does not include TDR-0098`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh658ChangesetViolations = (changeset: string | undefined): string[] => {
+  if (changeset === undefined) return [`${GH658_CHANGESET}: missing changeset`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changeset);
+  if (match === null) return [`${GH658_CHANGESET}: malformed front matter`];
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(match[1] ?? "");
+  } catch {
+    return [`${GH658_CHANGESET}: malformed front matter`];
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return [`${GH658_CHANGESET}: malformed front matter`];
+  }
+  const packages = parsed as Record<string, unknown>;
+  const failures: string[] = [];
+  for (const pkg of GH658_PACKAGES) {
+    if (!Object.hasOwn(packages, pkg)) {
+      failures.push(`${GH658_CHANGESET}: missing package ${pkg}`);
+    } else if (packages[pkg] !== "minor") {
+      failures.push(`${GH658_CHANGESET}: does not place ${pkg} at minor`);
+    }
+  }
+  for (const pkg of Object.keys(packages)) {
+    if (pkg === "@delivery-os/testkit") {
+      failures.push(`${GH658_CHANGESET}: the changeset names testkit`);
+    } else if (!(GH658_PACKAGES as readonly string[]).includes(pkg)) {
+      failures.push(`${GH658_CHANGESET}: unexpected package ${pkg}`);
+    }
+  }
+  const body = match[2] ?? "";
+  if (body.trim().length === 0) {
+    failures.push(`${GH658_CHANGESET}: the changeset body is empty`);
+  } else {
+    if (!/\brollback\b/iu.test(body) || !/\brevert\b/iu.test(body)) {
+      failures.push(`${GH658_CHANGESET}: the changeset body does not name normal-revert rollback`);
+    }
+    if (!/no schema, data, state or migration effect/iu.test(body)) {
+      failures.push(
+        `${GH658_CHANGESET}: the changeset body does not state no schema, data, state or migration effect`,
+      );
+    }
+  }
+  return failures;
+};
+
+describe("GH-658 TC-08 the three specs state the durable run identity, ownership and reconciliation and the changeset is valid", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+  const changeset = (): string | undefined => {
+    try {
+      return read(GH658_CHANGESET);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the three pages state the run identity, ledger, ownership, reconciliation and unchanged settings with reconciled front matter and changeset", () => {
+    expect(gh658DocViolations(pageText)).toEqual([]);
+    expect(gh658FrontMatterViolations(pageText)).toEqual([]);
+    expect(gh658ChangesetViolations(changeset())).toEqual([]);
+  });
+
+  test("every required run-identity phrase fails by name when removed on any of the three pages", () => {
+    const failures: string[] = [];
+    for (const page of GH658_PAGES) {
+      const original = pageText(page) ?? "";
+      for (const phrase of GH658_REQUIRED) {
+        const mutated = (target: string): string | undefined =>
+          target === page ? withoutPhrase(original.replace(/`/gu, ""), phrase) : pageText(target);
+        const found = gh658DocViolations(mutated).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${page}: removed phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter fails by name on stale date or missing GH-658 and the changeset mutations fail by name", () => {
+    const failures: string[] = [];
+    for (const row of GH658_FRONT_MATTER) {
+      const original = pageText(row.page) ?? "";
+      const staleDate = (target: string): string | undefined =>
+        target === row.page
+          ? original.replace("last_updated: 2026-12-26", "last_updated: 2026-12-23")
+          : pageText(target);
+      if (
+        !gh658FrontMatterViolations(staleDate)
+          .join("\n")
+          .includes(`${row.page}: last_updated is not 2026-12-26`)
+      ) {
+        failures.push(`${row.page}: a stale last_updated was not detected`);
+      }
+      const missingChange = (target: string): string | undefined =>
+        target === row.page ? original.split("GH-658").join("GH-000") : pageText(target);
+      if (
+        !gh658FrontMatterViolations(missingChange)
+          .join("\n")
+          .includes(`${row.page}: related_changes does not include GH-658`)
+      ) {
+        failures.push(`${row.page}: a missing GH-658 related_changes entry was not detected`);
+      }
+    }
+    const text = changeset() ?? "";
+    if (
+      !gh658ChangesetViolations(
+        text.replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      )
+        .join("\n")
+        .includes("does not place @delivery-os/core at minor")
+    ) {
+      failures.push("a non-minor bump was not detected");
+    }
+    if (
+      !gh658ChangesetViolations(
+        text.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      )
+        .join("\n")
+        .includes("the changeset names testkit")
+    ) {
+      failures.push("a named testkit package was not detected");
+    }
+    const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
+    if (
+      !gh658ChangesetViolations(front === null ? undefined : `---\n${front[1]}\n---\n`)
+        .join("\n")
+        .includes("the changeset body is empty")
+    ) {
+      failures.push("an empty changeset body was not detected");
+    }
+    if (
+      !gh658ChangesetViolations(text.replace("Rollback is a normal revert", "The change ships"))
+        .join("\n")
+        .includes("does not name normal-revert rollback")
+    ) {
+      failures.push("a missing rollback body was not detected");
+    }
+    expect(failures).toEqual([]);
+  });
+});
+
+/**
  * GH-599 TC-10 — the seven reconciled feature specs, the M6 review command
  * reference page and the review help family entry pin the delivered review
  * `round-start` and `launch-refused` seams and their `--role`, `--provider`,
@@ -14838,7 +15151,7 @@ const GH546_PAGE_ROWS: readonly Gh546PageRow[] = [
       "## The archive configuration branch",
       "archive.enabled",
       "archive.sign",
-      "157 configuration keys",
+      "162 configuration keys",
       "`archive`, and `compaction` branches",
       "A wrong type or an unknown key under `archive` is refused `config.value.invalid`",
     ],
@@ -15552,7 +15865,7 @@ const GH586_PAGES = [
 const GH586_ROWS: readonly Gh586Row[] = [
   {
     page: "doc/guides/engine-first-operations.md",
-    lastUpdated: "2026-12-22",
+    lastUpdated: "2026-12-26",
     required: [
       "**Closeout of a merged dirty lane.**",
       "`<state root>/closeout-lane-files/<ref>/`",
@@ -17816,6 +18129,7 @@ const GH669_ROWS: readonly Gh669Row[] = [
     ],
     distribution: "internal",
     metadata: true,
+    lastUpdated: "2026-12-25",
   },
   {
     page: GH669_VERIFY_GATES_SPEC,
@@ -17902,9 +18216,9 @@ export const gh669FrontMatterViolations = (
       failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
     }
     if (!row.metadata) continue;
-    const expectedDate = row.lastUpdated ?? "2026-12-24";
-    if (String(parsed.last_updated) !== expectedDate) {
-      failures.push(`${row.page}: last_updated is not ${expectedDate}`);
+    const expectedLastUpdated = row.lastUpdated ?? "2026-12-24";
+    if (String(parsed.last_updated) !== expectedLastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${expectedLastUpdated}`);
     }
     const links = (parsed.links ?? {}) as Record<string, unknown>;
     const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
@@ -18008,15 +18322,15 @@ describe("GH-669 the seven goal docs, GH-595 pin wording and five-package minor 
         failures.push(`${row.page}: an altered ados_distribution was not detected`);
       }
       if (!row.metadata) continue;
-      const expectedDate = row.lastUpdated ?? "2026-12-24";
+      const expectedLastUpdated = row.lastUpdated ?? "2026-12-24";
       const staleDate = (page: string): string | undefined =>
         page === row.page
-          ? original.replace(`last_updated: ${expectedDate}`, "last_updated: 2026-12-23")
+          ? original.replace(`last_updated: ${expectedLastUpdated}`, "last_updated: 2026-12-23")
           : pageText(page);
       if (
         !gh669FrontMatterViolations(staleDate)
           .join("\n")
-          .includes(`${row.page}: last_updated is not ${expectedDate}`)
+          .includes(`${row.page}: last_updated is not ${expectedLastUpdated}`)
       ) {
         failures.push(`${row.page}: a stale last_updated was not detected`);
       }
@@ -18062,6 +18376,531 @@ describe("GH-669 the seven goal docs, GH-595 pin wording and five-package minor 
     expect(
       gh669ChangesetViolations(original.replace(/release/giu, "shipment")).join("\n"),
     ).toContain("body does not name release");
+  });
+});
+
+/**
+ * GH-593 TC-12 — the ten reconciled current-truth pages state the opt-in
+ * resource-accounting contract: the additive `resources` config branch with
+ * the shipped defaults and 162 config keys, the host-local bounded span/sample
+ * JSONL sink and its retention/privacy, worker/gate/step spans with existing
+ * refs and no raw payload, the unchanged liveness/supervise no-CPU field, the
+ * additive tenth metrics `resources` section, and the real fast-tier overhead
+ * proof. Stale 154-key and nine-key claims and missing statements fail by name.
+ */
+type Gh593Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly lastUpdated?: string;
+};
+
+const GH593_PAGES = [
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-telemetry-v2.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/spec/features/feature-session-lifecycle-economics.md",
+  "doc/spec/features/feature-supervise.md",
+  "doc/spec/features/feature-metrics.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-adapter-reference-behavior.md",
+] as const;
+
+const GH593_GLOBAL_STALE = [
+  "154 configuration keys",
+  "154-key ordinary catalog",
+  "154 `catalogPaths`",
+  "exactly nine keys",
+  "nine-key",
+  "the nine data keys",
+  "nine keys",
+] as const;
+
+const GH593_ROWS: readonly Gh593Row[] = [
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    lastUpdated: "2026-12-26",
+    required: [
+      "Resource accounting is not a state record",
+      "`<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`",
+      "`0700`",
+      "`0600`",
+      "4096",
+      "`resources.retentionDays`",
+      "`resources.maxBytes`",
+      "`resource.sink-missing`",
+      "`resource.sink-damaged`",
+      "`delivery.resource.span.v1`",
+      "`delivery.resource.sample.v1`",
+      "outside the state ledger",
+      "no raw argv, pid, environment, prompt, transcript, diff or credential",
+      "non-gating",
+      "host-wide and process-tree inclusive",
+      "deepest active descendant",
+      "without double counting",
+      "pre-cap overlap detection",
+      "rejected writes counted",
+      "lost writes tracked",
+      "epoch `Date.now()` clock",
+      "worker-thread sampler",
+      "boundary-clips and flushes intervals at every active span start/end transition including the closing flush at span end",
+      "one shared implementation across main and worker threads",
+      "production tier, battery and CLI gate commands",
+      "production worker spans record `unclosed` without a fabricated end on exit/signal flush",
+      "short bounded exclusive lock wait",
+      "batched atomic compaction",
+      "rejected, lost, retired and truncated counters persist",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-telemetry-v2.md",
+    required: [
+      "## 4c. Resource accounting telemetry",
+      "delivery.resource.span.v1",
+      "delivery.resource.sample.v1",
+      "4096",
+      "0700",
+      "0600",
+      "retentionDays",
+      "maxBytes",
+      "resource.sink-missing",
+      "resource.sink-damaged",
+      "aggregate-only",
+      "no raw argv, pid, environment, prompt, transcript, diff or credential",
+      "resources.enabled",
+      "sampleIntervalMs",
+      "complete",
+      "partial",
+      "shared",
+      "worker",
+      "gate-step",
+      "tenth",
+      "never guessed or split",
+      "host-wide and process-tree inclusive",
+      "deepest active descendant",
+      "aggregate its descendant and self intervals with no double counting",
+      "siblings, two gate runs, or worker plus gate",
+      "before the 50-row report cap",
+      "bounded to the observed horizon",
+      "worker thread",
+      "epoch `Date.now()` clock",
+      "rejected writes are counted",
+      "lost writes stay tracked",
+      "cast-free",
+      "boundary-clips and flushes the pending interval at the transition instant",
+      "closing flush at span end",
+      "sequential sibling steps",
+      "genuinely concurrent spans outside an ancestor-descendant relation",
+      "one shared implementation embedded once and run on both the main thread and the worker thread",
+      "worker-thread reader",
+      "exit and signal flush",
+      "short bounded exclusive lock wait",
+      "batch of oldest records",
+      "amortized and batched",
+      "rejected-write",
+      "lost-write",
+      "retired",
+      "truncated-write",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    lastUpdated: "2026-12-26",
+    required: [
+      "Opt-in resource accounting spans and fast-tier overhead proof (GH-593)",
+      "gate-step",
+      "no raw argv",
+      "resources.enabled",
+      "below 1%",
+      "real declared ten-step fast-tier run",
+      "PROOF-14",
+      "byte-identical",
+      "tenth `resources` key",
+      "resolve the `resources` branch before work",
+      "epoch `Date.now()` clock",
+      "worker thread",
+      "host-wide, process-tree-inclusive CPU-time total and memory-used bytes",
+      "deepest active descendant",
+      "real default `maxBytes` bound of 16777216",
+      "headroom below one record",
+      "production sampler with robust repeated measurement",
+      "boundary-clips and flushes its pending interval at every active span start/end transition including the closing flush at span end",
+      "sequential sibling step spans receive unique per-step facts",
+      "genuinely concurrent non-ancestor overlaps",
+      "one shared host-facts reader and sampling loop implementation",
+      "exit and signal flush",
+      "short bounded lock wait with early refusal on a fresh foreign lock and stale-lock reclamation",
+      "amortized and batched",
+      "persisted rejected, lost, retired and truncated counters",
+      "CLI gate commands",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    lastUpdated: "2026-12-26",
+    required: [
+      "Opt-in resource span recording (GH-593)",
+      "gate-step",
+      "parentSpanId",
+      "headSha",
+      "no raw argv",
+      "below 1%",
+      "resources.enabled",
+      "byte-identical",
+      "non-gating",
+      "config-override mode",
+      "resolve the `resources` branch before any step or child work",
+      "epoch `Date.now()` clock",
+      "worker thread",
+      "host-wide, process-tree-inclusive CPU-time total and memory-used bytes",
+      "deepest active descendant",
+      "non-ancestor-descendant overlaps",
+      "before the 50-row report cap",
+      "observed horizon",
+      "real default `maxBytes` bound of 16777216",
+      "headroom below one record",
+      "robust repeated measurement",
+      "failing test",
+      "proof's own cited test file(s)",
+      "boundary-clips and flushes its pending interval at every active span start/end transition including the closing flush at span end",
+      "sequential sibling step spans receive unique per-step facts",
+      "genuinely concurrent non-ancestor-descendant overlaps",
+      "one shared implementation embedded once",
+      "worker-thread reader is covered by the child-CPU test",
+      "short bounded lock wait with early refusal on a fresh foreign lock and stale-lock reclamation",
+      "batch of oldest records",
+      "amortized and batched",
+      "persisted rejected, lost, retired and truncated counters",
+      "Production worker spans record `unclosed` without a fabricated `endedAtMs` on the exit and signal flush",
+      "own-test set is non-empty",
+      "no own test path applies no exclusion",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-harness-adapters.md",
+    required: [
+      "## 6a. Opt-in resource accounting worker spans",
+      "delivery.resource.span.v1",
+      "worker span",
+      "unclosed",
+      "no fabricated `endedAtMs`",
+      "never a pid, raw argv, environment, prompt, transcript, diff or credential",
+      "resources.enabled",
+      "byte-identical",
+      "attemptId",
+      "harnessKind",
+      "host-wide, process-tree-inclusive CPU-time total and memory-used bytes",
+      "one shared sampler",
+      "epoch `Date.now()` clock",
+      "rejected writes counted",
+      "exit and signal flush (`exit`, `SIGINT` and `SIGTERM`, re-raising the signal after flushing)",
+      "one shared host-facts reader and sampling loop implementation",
+      "child-CPU test covers the worker-thread reader",
+      "boundary-clips and flushes its pending interval at every active span start/end transition including the closing flush at span end",
+      "short bounded lock wait with early refusal on a fresh foreign lock and stale-lock reclamation",
+      "batch of oldest records",
+      "amortized and batched",
+      "persisted rejected/lost/retired/truncated counters",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-session-lifecycle-economics.md",
+    required: [
+      "There is no CPU field in the shape, no CPU-derived value in the evaluation, and no CPU signal source.",
+      "No CPU field exists in the signal shape, no adapter maps a CPU fact, and a CPU-only reading cannot classify a verdict.",
+      "Resource accounting is not liveness",
+      "delivery.resource.span.v1",
+      "delivery.resource.sample.v1",
+      "resource-accounting/<changeRef>/resource-accounting.jsonl",
+      "never a liveness signal",
+      "host-wide, process-tree-inclusive CPU-time total and memory-used bytes",
+      "resolve the `resources` branch before work",
+      "aggregate descendant and self facts without double counting",
+      "one shared implementation across main and worker threads",
+      "production tier, battery and CLI gate commands",
+      "boundary-clips and flushes intervals at every active span start/end transition including the closing flush at span end",
+      "production worker spans flush unclosed on exit and signal",
+      "genuinely concurrent non-ancestor overlaps",
+      "pre-cap overlap detection",
+      "unclosed spans bounded to the observed horizon",
+      "short bounded lock wait with early refusal",
+      "amortized and batched",
+      "persists rejected, lost, retired and truncated counters surfaced in the metrics `resources` omissions",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-supervise.md",
+    required: [
+      "No pid, process start time, CPU, session identifier, or process-port value exists in the shape",
+      "Resource accounting is not a supervision input",
+      "resource-accounting/<changeRef>/resource-accounting.jsonl",
+      "never classification input",
+      "no CPU field",
+      "host-wide, process-tree-inclusive CPU-time total and memory-used bytes",
+      "resolve the `resources` branch before work",
+      "deepest active descendant",
+      "without double counting",
+      "one shared host-facts reader and sampling loop implementation",
+      "production tier, battery and CLI gate commands",
+      "boundary-clips and flushes intervals at every active span start/end transition including the closing flush at span end",
+      "production worker spans flush unclosed on exit and signal",
+      "genuinely concurrent non-ancestor overlaps",
+      "pre-cap overlap detection",
+      "short bounded lock wait with early refusal",
+      "batched retirement at the real default `maxBytes` bound",
+      "persisted rejected, lost, retired and truncated counters",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-metrics.md",
+    required: [
+      "exactly ten keys",
+      "additive tenth `resources`",
+      "appended after `truncated`",
+      "RESOURCE_REPORT_MAX_SPANS",
+      "resource.sink-missing",
+      "resource.sink-damaged",
+      "ref-mismatch",
+      "outside-window",
+      "span-cap",
+      "malformed-line",
+      "never zero",
+      "`shared`",
+      "`partial`",
+      "`zero`",
+      "`measured`",
+      "`unknown`",
+      "Resources: absent",
+      "host-local resource-accounting sink",
+      "host-wide, process-tree-inclusive reader",
+      "deepest active descendant",
+      "without double counting",
+      "before the 50-row report cap",
+      "observed horizon",
+      "rejected writes counted",
+      "lost writes tracked",
+      "serializes appends per sink",
+      "`rejected-write`",
+      "`lost-write`",
+      "`retired`",
+      "`truncated-write`",
+      "persisted rejected, lost, retired and truncated write counters",
+      "boundary-clips and flushes sample intervals at every active span start/end transition including the closing flush at span end",
+      "sequential sibling step intervals are unique",
+      "genuinely concurrent spans outside an ancestor-descendant relation",
+      "short bounded lock wait",
+      "batch of oldest records",
+      "amortized and batched",
+      "persisted accounting omission",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "## The resources configuration branch",
+      "`resources.enabled`",
+      "`resources.sampleIntervalMs`",
+      "`resources.retentionDays`",
+      "`resources.maxBytes`",
+      "`false`",
+      "`1000`",
+      "`7`",
+      "`16777216`",
+      "`config.value.invalid`",
+      "`resources.<field>`",
+      "162 configuration keys",
+      "162 `catalogPaths`",
+      "`resources` after `compaction`",
+      "single core declaration",
+      "one shared sampler",
+      "epoch `Date.now()` clock",
+      "worker-thread sampler",
+      "host-wide and process-tree inclusive",
+      "nested parent/child gate/step spans aggregate gate facts without double counting",
+      "rejected writes counted",
+      "lost writes tracked",
+      "CLI gate commands",
+      "one shared host-facts reader and sampling loop implementation",
+      "boundary-clips and flushes intervals at every active span start/end transition including the closing flush at span end",
+      "sequential sibling steps receive unique per-step facts",
+      "genuinely concurrent non-ancestor overlaps",
+      "production worker spans flush unclosed on exit and signal",
+      "short bounded lock wait with early refusal",
+      "batch of oldest records",
+      "amortized and batched",
+      "persisted rejected, lost, retired and truncated counters",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-adapter-reference-behavior.md",
+    required: [
+      "162 configuration keys",
+      "additive `resources` branch after `compaction`",
+      "tenth `resources` metrics key",
+      "production tier runner and battery entries resolve it before work",
+      "host-wide, process-tree inclusive",
+      "nested parent/child gate/step spans aggregate gate facts without double counting",
+      "CLI gate commands `verify gates`, `verify gate-run` and the `--quality-gates` recorder",
+      "boundary-clips and flushes intervals at every active span start/end transition including the closing flush at span end",
+      "sequential sibling steps receive unique per-step facts",
+      "one shared host-facts reader and sampling loop implementation",
+      "genuinely concurrent non-ancestor overlaps",
+      "production worker spans flush unclosed",
+      "short bounded lock wait with early refusal",
+      "batch of oldest records",
+      "amortized and batched",
+      "persists rejected/lost/retired/truncated counters",
+    ],
+  },
+];
+
+export const gh593Violations = (
+  rows: readonly Gh593Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH593_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-593 page set is not the declared ten resource-accounting pages");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const flat = flatDocText(text);
+    for (const phrase of GH593_GLOBAL_STALE) {
+      if (flat.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!flat.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.ados_distribution ?? "") !== "internal") {
+      failures.push(`${row.page}: ados_distribution is not preserved as internal`);
+    }
+    const expectedLastUpdated = row.lastUpdated ?? "2026-12-25";
+    if (String(parsed.last_updated ?? "") !== expectedLastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${expectedLastUpdated}`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
+    if (!related.includes("GH-593")) {
+      failures.push(`${row.page}: links.related_changes does not include GH-593`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-593 TC-12 the ten reconciled pages state the opt-in resource-accounting contract", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the ten declared pages carry every resource statement and no stale count", () => {
+    expect(GH593_PAGES.length).toBe(10);
+    expect(gh593Violations(GH593_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and a missing page fails by name", () => {
+    expect(gh593Violations(GH593_ROWS.slice(0, 9), pageText).join("\n")).toContain(
+      "GH-593 page set is not the declared ten resource-accounting pages",
+    );
+    const extra = [
+      ...GH593_ROWS,
+      { page: "doc/spec/features/feature-invented.md", required: ["x"] },
+    ];
+    expect(gh593Violations(extra, pageText).join("\n")).toContain(
+      "GH-593 page set is not the declared ten resource-accounting pages",
+    );
+  });
+
+  test("every required arm fails by name when removed", () => {
+    const failures: string[] = [];
+    for (const row of GH593_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh593Violations(GH593_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every stale count fails by name and a missing GH-593 trace fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH593_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of GH593_GLOBAL_STALE) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh593Violations(GH593_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+      const withoutTrace = (page: string): string | undefined =>
+        page === row.page ? original.split('"GH-593"').join('"GH-000"') : pageText(page);
+      if (
+        !gh593Violations(GH593_ROWS, withoutTrace)
+          .join("\n")
+          .includes("links.related_changes does not include GH-593")
+      ) {
+        failures.push(`${row.page}: missing GH-593 trace was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every page preserves ados_distribution internal and last_updated", () => {
+    const failures: string[] = [];
+    for (const row of GH593_ROWS) {
+      const original = pageText(row.page) ?? "";
+      const wrongDistribution = (page: string): string | undefined =>
+        page === row.page
+          ? original.replace("ados_distribution: internal", "ados_distribution: redistributable")
+          : pageText(page);
+      if (
+        !gh593Violations(GH593_ROWS, wrongDistribution)
+          .join("\n")
+          .includes(`${row.page}: ados_distribution is not preserved as internal`)
+      ) {
+        failures.push(`${row.page}: an altered ados_distribution was not detected`);
+      }
+      const expectedLastUpdated = row.lastUpdated ?? "2026-12-25";
+      const staleDate = (page: string): string | undefined =>
+        page === row.page
+          ? original.replace(`last_updated: ${expectedLastUpdated}`, "last_updated: 2026-12-24")
+          : pageText(page);
+      if (
+        !gh593Violations(GH593_ROWS, staleDate)
+          .join("\n")
+          .includes(`${row.page}: last_updated is not ${expectedLastUpdated}`)
+      ) {
+        failures.push(`${row.page}: a stale last_updated was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
   });
 });
 
@@ -18864,5 +19703,399 @@ describe("GH-667 TC-12 the three current-truth pages, data acceptance carrier an
       failures.push("a carrier not naming GH-667 was not detected");
     }
     expect(failures).toEqual([]);
+  });
+});
+/**
+ * GH-659 TC-15 — the ten reconciled current-truth pages and the engine-first
+ * guide state the bounded PR-tail outcome, stale/unknown handling, single
+ * no-wait observation, preserved held/engine-owned/merge checks and separate
+ * recorded-timestamp durations at last_updated 2026-12-26 with GH-659 metadata
+ * preserving prior entries and each page's existing ados_distribution marker.
+ * Protected .opencode/agents/ceo.md and its generated .ados-claude/agents/ceo.md
+ * stay the recorded DEC-07 follow-up rather than claimed reconciled. The
+ * five-package minor changeset shape is pinned; PH-04 adds the file itself.
+ */
+type Gh659Row = {
+  readonly page: string;
+  readonly distribution: string;
+  readonly keepsRelatedChanges: readonly string[];
+};
+
+const GH659_ROWS: readonly Gh659Row[] = [
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-239", "GH-568", "GH-565"],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-79", "GH-615", "GH-661", "GH-657"],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m4/commands/push.md",
+    distribution: "redistributable",
+    keepsRelatedChanges: ["GH-568", "GH-565"],
+  },
+  {
+    page: "doc/spec/features/feature-merge-verify-deploy.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-225", "GH-568", "GH-565"],
+  },
+  {
+    page: "doc/spec/features/feature-autonomous-delivery.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-435", "GH-568", "GH-565"],
+  },
+  {
+    page: "doc/spec/features/feature-scheduling-engine.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-435", "GH-568", "GH-596"],
+  },
+  {
+    page: "doc/spec/features/feature-coordinator-supervision.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-241", "GH-568"],
+  },
+  {
+    page: "doc/spec/features/feature-loop-supervision.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-348", "GH-568", "GH-565"],
+  },
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-178", "GH-568", "GH-669"],
+  },
+  {
+    page: "doc/guides/engine-first-operations.md",
+    distribution: "redistributable",
+    keepsRelatedChanges: ["GH-293", "GH-586", "GH-565"],
+  },
+];
+
+const GH659_PAGES = GH659_ROWS.map((row) => row.page);
+
+const GH659_REQUIRED = [
+  "PR-tail",
+  "create-or-link",
+  "zero waits",
+  "existing request identity",
+  "racing-create reuse",
+  "stale",
+  "unknown",
+  "second PR",
+  "pending",
+  "red",
+  "green",
+  "single check-run page read",
+  "no bounded CI wait",
+  "no budget wait",
+  "lane.ci-wait",
+  "merge.held-landing-budget",
+  "held-landing evaluator",
+  "elapsed budget",
+  "deduplicated wake",
+  "engine-owned ready path",
+  "red and pending refusals",
+  "publicationToPrCreation",
+  "ciExecution",
+  "terminalCiToMerge",
+  "at or before `prCreationRecordedAt`",
+  "missing-event",
+  "never zero",
+  "additive",
+  "existing records",
+  "wait defaults unchanged",
+  "refs, SHAs, check names and numbers only",
+  "no tokens or raw logs",
+] as const;
+
+const GH659_STALE = [
+  "Total wait is at most",
+  "bounds only the PR-tail push wait",
+  "bounds only the PR-tail push bounded wait",
+  "continues a bounded budget wait",
+  "polls the pushed head's check-run page",
+  "bounded CI wait within the resolved",
+] as const;
+
+const GH659_CEO_PAGE = ".opencode/agents/ceo.md" as const;
+const GH659_PLUGIN_PAGE = ".ados-claude/agents/ceo.md" as const;
+const GH659_CHANGESET = ".changeset/gh-659-typed-pr-create-action-from-push-minor.md" as const;
+const GH659_CHANGED_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH659_CHANGESET_SAMPLE = `---
+"@delivery-os/core": minor
+"@delivery-os/adapters": minor
+"@delivery-os/cli": minor
+"@delivery-os/mcp": minor
+"@delivery-os/opencode": minor
+---
+
+Typed create-or-link PR outcome with one bounded observation and zero push waits,
+recorded-timestamp timing, and the explicit rollback boundary: the push
+prOutcome/timing and merge timing fields are additive optional fields with
+existing records, exits and wait defaults unchanged, no schema, record-format or
+stored-data migration and no feature flag, and reverting the source, test, doc,
+conformance-pin and changeset commits together restores prior behavior.
+`;
+
+export const gh659Violations = (
+  rows: readonly Gh659Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH659_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-659 page set is not the declared ten current-truth pages and guide");
+  }
+  for (const row of rows) {
+    if (GH659_REQUIRED.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of GH659_REQUIRED) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of GH659_STALE) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh659FrontMatterViolations = (
+  rows: readonly Gh659Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u.exec(text);
+    if (match === null) {
+      failures.push(`${row.page}: missing YAML front matter`);
+      continue;
+    }
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = (parseYaml(match[1] ?? "") ?? {}) as Record<string, unknown>;
+    } catch {
+      failures.push(`${row.page}: unparseable YAML front matter`);
+      continue;
+    }
+    if (String(parsed.ados_distribution) !== row.distribution) {
+      failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
+    }
+    if (String(parsed.last_updated) !== "2026-12-26") {
+      failures.push(`${row.page}: last_updated is not 2026-12-26`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
+    if (!related.includes("GH-659")) {
+      failures.push(`${row.page}: links.related_changes does not include GH-659`);
+    }
+    for (const prior of row.keepsRelatedChanges) {
+      if (!related.includes(prior)) {
+        failures.push(`${row.page}: links.related_changes lost prior entry ${prior}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh659ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH659_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = (parseYaml(match[1] ?? "") ?? {}) as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const body = (match[2] ?? "").trim();
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH659_CHANGED_PACKAGES].sort())) {
+    failures.push(
+      "the changeset does not name exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode",
+    );
+  }
+  for (const pkg of GH659_CHANGED_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if (body.length === 0) {
+    failures.push("the changeset body is empty");
+    return failures;
+  }
+  const normalized = flatDocText(body).toLowerCase();
+  for (const phrase of ["rollback", "additive", "migration", "feature flag"]) {
+    if (!normalized.includes(phrase)) {
+      failures.push(`the changeset body does not state: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-659 TC-15 the ten reconciled pages and guide state the bounded PR-tail outcome and recorded-timestamp timing", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the declared pages carry every GH-659 statement and no stale wait claim", () => {
+    expect(gh659Violations(GH659_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required and stale arm fails by name", () => {
+    expect(gh659Violations(GH659_ROWS.slice(0, -1), pageText).join("\n")).toContain(
+      "GH-659 page set is not the declared ten current-truth pages and guide",
+    );
+    const failures: string[] = [];
+    for (const row of GH659_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of GH659_REQUIRED) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh659Violations(GH659_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of GH659_STALE) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh659Violations(GH659_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  }, 30000);
+
+  test("front matter pins 2026-12-26, GH-659, preserved prior entries and ados_distribution", () => {
+    expect(gh659FrontMatterViolations(GH659_ROWS, pageText)).toEqual([]);
+  });
+
+  test("front matter fails by name on stale date, missing GH-659, lost prior entry and altered distribution", () => {
+    const failures: string[] = [];
+    for (const row of GH659_ROWS) {
+      const page = row.page;
+      const original = pageText(page) ?? "";
+      const staleDate = (target: string): string | undefined =>
+        target === page
+          ? original.replace("last_updated: 2026-12-26", "last_updated: 2026-12-18")
+          : pageText(target);
+      if (
+        !gh659FrontMatterViolations(GH659_ROWS, staleDate)
+          .join("\n")
+          .includes(`${page}: last_updated is not 2026-12-26`)
+      ) {
+        failures.push(`${page}: a stale last_updated was not detected`);
+      }
+      const missingChange = (target: string): string | undefined =>
+        target === page ? original.split('"GH-659"').join('"GH-000"') : pageText(target);
+      if (
+        !gh659FrontMatterViolations(GH659_ROWS, missingChange)
+          .join("\n")
+          .includes(`${page}: links.related_changes does not include GH-659`)
+      ) {
+        failures.push(`${page}: a missing GH-659 related_changes entry was not detected`);
+      }
+      const prior = row.keepsRelatedChanges[0] ?? "GH-000";
+      const lostPrior = (target: string): string | undefined =>
+        target === page ? original.split(`"${prior}"`).join('"GH-000"') : pageText(target);
+      if (
+        !gh659FrontMatterViolations(GH659_ROWS, lostPrior)
+          .join("\n")
+          .includes(`${page}: links.related_changes lost prior entry ${prior}`)
+      ) {
+        failures.push(`${page}: a lost prior related_changes entry was not detected`);
+      }
+      const otherDistribution = row.distribution === "internal" ? "redistributable" : "internal";
+      const alteredDistribution = (target: string): string | undefined =>
+        target === page
+          ? original.replace(
+              `ados_distribution: ${row.distribution}`,
+              `ados_distribution: ${otherDistribution}`,
+            )
+          : pageText(target);
+      if (
+        !gh659FrontMatterViolations(GH659_ROWS, alteredDistribution)
+          .join("\n")
+          .includes(`${page}: ados_distribution is not preserved as ${row.distribution}`)
+      ) {
+        failures.push(`${page}: an altered ados_distribution was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("protected ceo.md and generated plugin stay the recorded DEC-07 deferral, not claimed reconciled", () => {
+    expect(GH659_PAGES).not.toContain(GH659_CEO_PAGE);
+    expect(GH659_PAGES).not.toContain(GH659_PLUGIN_PAGE);
+    for (const protectedPage of [GH659_CEO_PAGE, GH659_PLUGIN_PAGE]) {
+      const text = read(protectedPage);
+      expect(text, protectedPage).toContain("PR-tail `jaiship push` with");
+      expect(text, protectedPage).toContain("bounded CI and budget wait");
+      expect(text, protectedPage).not.toContain("GH-659");
+    }
+  });
+
+  test("the five-package minor changeset shape is pinned (file added by PH-04)", () => {
+    expect(gh659ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(gh659ChangesetViolations(GH659_CHANGESET_SAMPLE)).toEqual([]);
+    expect(
+      gh659ChangesetViolations(
+        GH659_CHANGESET_SAMPLE.replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/core at minor");
+    expect(
+      gh659ChangesetViolations(
+        GH659_CHANGESET_SAMPLE.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain(
+      "does not name exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode",
+    );
+    expect(
+      gh659ChangesetViolations(GH659_CHANGESET_SAMPLE.replace(/\n---\n[\s\S]*$/, "\n---\n")).join(
+        "\n",
+      ),
+    ).toContain("the changeset body is empty");
+    expect(
+      gh659ChangesetViolations(GH659_CHANGESET_SAMPLE.replace(/rollback/gu, "recovery")).join("\n"),
+    ).toContain("does not state: rollback");
+    if (existsSync(join(ROOT, GH659_CHANGESET))) {
+      expect(gh659ChangesetViolations(read(GH659_CHANGESET))).toEqual([]);
+    }
   });
 });

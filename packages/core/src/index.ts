@@ -2806,6 +2806,19 @@ export {
   aggregateProjectMemberOutcomes,
   projectMemberOutcomeOfHealth,
 } from "./domain/project-groups.js";
+// GH-593 PH-01: the pure opt-in resource accounting rules.
+export {
+  buildResourceReport,
+  buildResourceSampleRecord,
+  buildResourceSpanRecord,
+  joinResourceSamples,
+  RESOURCE_DEFAULTS,
+  type ResourceReportInput,
+  type ResourceSampleInput,
+  type ResourceSpanInput,
+  type ResourcesSettings,
+  resolveResourcesSettings,
+} from "./domain/resources.js";
 export {
   attemptOutOfSeamEvidenceWrite,
   collectRetro,

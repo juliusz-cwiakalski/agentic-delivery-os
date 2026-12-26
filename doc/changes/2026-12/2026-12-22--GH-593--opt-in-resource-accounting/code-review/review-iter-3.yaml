@@ -1,0 +1,95 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-593
+branch: feat/GH-593/opt-in-resource-accounting
+status: PASS
+summary: "Round 3 reviewed the remediation delta 9a3e7b23f..4419c9336 (32 commits, 43 files) at candidate 4419c9336, contract revision 34, merge base 1cac7fca1 (the branch is 1 commit behind main-tools). Candidate leg (jaiship obligation run GH-593 --leg candidate, installed jaiship): PASS, 21 of 21 proofs, 0 failed, 0 skipped, tree 7e703d6e, runId b9769dcb, 444855 ms, evidence bodies available (PROOF-05/14 367ae6cf, PROOF-13 5aeaedf0, PROOF-04 bcd4dec1, PROOF-09 add09ab7, PROOF-06 cc25c2f8, PROOF-19 a4e4bd32, PROOF-20 d8a208ba, PROOF-21 bff9fd24, PROOF-07 fab48341, PROOF-08 7c3d7120, PROOF-18 c0c1c626). RFIND-25 resolved: the reviewer's core probe and the production probe through the real scripts/gate/tier.ts entry (real store, worker-thread sampler, default 1000 ms interval, ten 1370 ms steps) recorded 11 spans and 34 samples with 0 shared, every step complete/measured, no sample straddling a step start and gate CPU 4520 ms equal to the sum of step CPU; shared appears only with a genuinely concurrent non-ancestor span. RFIND-26 resolved: TC-17 run alone at the fixed head measures pair 1 (at the 16777216 bound, compaction on first append) 18.2 ms over a 102684 ms span (0.018%) and pair 2 20.5 ms over 102394 ms (0.020%); the store at the real bound compacts in 77-96 ms, retires 7655 records and restores maxBytes/16; no threshold, allowlist, command or waiver was weakened and the test stays non-gating. RFIND-27 resolved: the delivered revertToBase reverts every changed path when excludePaths is absent or empty and keeps only the cited test otherwise; removal checks with the candidate CLI killed PROOF-19 by assertion (defe33aa) and PROOF-11 (9d9a21be). RFIND-28..32 resolved by the fresh candidate leg, the production probe and the binary run (active-only sampling, zero work when off, bounded lock wait, one shared facts reader, persisted accounting counts). Base legs were unattempted for every proof (the definition of done read criteriaProved false), so the reviewer ran them: all 21 are on record against merge base 1cac7fca1. Their statuses must be read with care and are the root cause of RFIND-36: PROOF-08 and PROOF-17 fail on base by assertion, PROOF-01, 05, 14, 18, 19, 20, 21 by unresolved import, and the eleven command-cited proofs return a vacuous PASS because no test file is added to the merge-base worktree. Discrimination for those is shown by removal checks instead: the author's records for PROOF-04, 06, 09, 13, 16, 19, 20, 21 and the reviewer's for PROOF-02 (a7deabae), 03 (773c2973), 07 (2478bcc0), 10 (ffc20de0), 15 (7a511fd5), 11 and 19, every one killed, none survived. The compiled artifact was checked because no proof exercises the installed path: the binary built at 4419c9336 embeds the sampling-core text asset and its own verify gates with resources enabled wrote one gate span, one real host sample and five step rows. Repository gates pass: lint (no finding in a delta file), format, per-package typecheck, boundaries, prompt, vocabulary, memory, doc-distribution. Plan audit: 10 phases, 30 declared steps, 30 step.done events, every phase carries a pm-notes entry with a commit and a test result; no CI workflow or test configuration was touched. Seven non-material findings are recorded; none fails the round and none earns another."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 6
+  low: 1
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    severity: medium
+    confidence: high
+    category: contract
+    location: "doc/changes/2026-12/2026-12-22--GH-593--opt-in-resource-accounting/chg-GH-593-contract.yaml:200"
+    message: "RFIND-33 (useful, contract). PROOF-07's observable and predicate (line 200) and the TC-07 case text (line 221) claim that tests/behaviour/telemetry-timing.test.ts proves sequential-sibling boundary clipping and flushing over unaligned ticks; the file's twelve tests contain no such case. The clause is established by TC-06 under PROOF-04 and TC-14 under PROOF-05."
+    suggestion: "Point the clipping and flushing clause at TC-06 and TC-14, or add the case to telemetry-timing.test.ts, so the proof that claims the behaviour runs the test that exercises it."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: medium
+    confidence: high
+    category: coverage
+    location: "tests/gate/gate-wiring-invariants.test.ts:2860"
+    message: "RFIND-34 (useful, coverage). The RFIND-28 regression test for the real composed verify gates command is selected by no proof command: the two commands naming its file filter to TC-14|TC-17 and TC-16, so it runs only in the unfiltered aggregate. The lifecycle file drives the production recorder only for --quality-gates and gate-run."
+    suggestion: "Move the case into tests/behaviour/verify-gates-lifecycle.test.ts, which cmd-resource-gate selects whole, or bring it under a proof by a contract revision."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: medium
+    confidence: high
+    category: design
+    location: "packages/cli/src/commands/verify-gates.ts:679"
+    message: "RFIND-35 (useful, design). verify gates records each declared step as a zero-length gate-step row stamped at the gate's end, so per-step facts and coverage for this gate are always zero; reproduced with the compiled binary, and no reconciled page, guide or contract decision states it."
+    suggestion: "Record the decision that verify gates step rows carry identity only, and state it in the reconciled telemetry and quality-gates pages."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: medium
+    confidence: high
+    category: process
+    location: "packages/core/src/domain/obligation-run.ts:665"
+    message: "RFIND-36 (useful, process). Base legs add no test files for proofs that cite a command, so the base leg runs the merge base's own tests on the merge base's code: eleven proofs that declare expectedOnBase red returned PASS (3 of 8, 4 of 12, 268 of 273 tests), while removal checks kill the same proofs. The code is at the merge base and outside this change's scope; a ticket must be filed."
+    suggestion: "File a ticket to add the change's test files to the materialised base, or to mark such base legs as not proving discrimination. Until then read discrimination from recorded removal checks, not from these base statuses."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    severity: medium
+    confidence: high
+    category: coverage
+    location: "tests/gate/gate-wiring-invariants.test.ts:2846"
+    message: "RFIND-37 (useful, coverage). TC-17 asserts the mean of two off/on pairs, and only the first pair carries at-bound compaction, so the at-bound pair alone is not bounded by one percent. Measured alone at 4419c9336 the pairs are 0.018% and 0.020%, about fifty times under the bound."
+    suggestion: "Assert each pair, or the at-bound pair alone, against the one percent bound."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    severity: medium
+    confidence: high
+    category: code
+    location: "packages/adapters/src/host/resource-accounting-store.ts:419"
+    message: "RFIND-38 (useful, code). The sink lock is released by an unconditional unlink and any lock older than one second is reclaimed, so a hold longer than that lets a second writer take the lock and the first writer's release remove it, leaving a third free to write mid-compaction with any loss uncounted. The measured hold is 77-96 ms."
+    suggestion: "Write a per-holder token into the lock and unlink only when it still matches; refresh the lock's mtime during long holds."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    severity: low
+    confidence: high
+    category: design
+    location: "packages/cli/src/commands/verify-gates.ts:1604"
+    message: "RFIND-39 (cosmetic, design). --quality-gates stamps the gate span's start at handler entry but begins the span after the slot wait, so sampling starts inside a window the span claims from entry."
+    suggestion: "Stamp the start where the span begins, or begin the span at entry."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-25T21:23:35Z"
+next_step: "PROCEED. No material finding stands and the pass verdict closes RFIND-25..32. RFIND-33, RFIND-35 and RFIND-39 return to the contract author through the PM, RFIND-34, RFIND-37 and RFIND-38 to the coder and RFIND-36 to the PM as a ticket; none earns a further round. Before dod_check, re-run the candidate leg at the final head: its evidence is bound to 4419c9336 and the review commits move the head, so the recorded candidate PASS will read STALE. The base legs are on record for all 21 proofs and stay fresh until the merge base moves; the branch is one commit behind main-tools, so re-run them after sync."

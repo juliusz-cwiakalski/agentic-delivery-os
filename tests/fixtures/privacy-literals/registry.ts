@@ -316,6 +316,12 @@ export const EXPECTED_ALLOWLIST: readonly ExpectedAllowlist[] = [
     path: "doc/changes/2026-12/2026-12-24--GH-657--refuse-inadmissible-battery-before-slot/code-review/review-iter-2.yaml",
     rules: ["private.absolute-user-path"],
   },
+  {
+    id: "gh-593-capsule-obligation-run-paths",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-22--GH-593--opt-in-resource-accounting/events.jsonl",
+    rules: ["private.absolute-user-path"],
+  },
 ];
 
 export const fixtureEntry = (index: number, className: string, length = 8): EntryLike => ({
