@@ -61,3 +61,6 @@ notes:
   - text: "Retro: after RFIND-09 remediation auto-completed delivery (8412cabad), PM reopened delivery (d35d05953) and then ran workflow next to inspect state; that call completed review under the vacuous guard (open resolved material finding RFIND-09 plus further round still allowed) and moved the fold to gates before the doc-syncer re-run and review round 2. Recovered by reopening review then delivery. Prevent recurrence: after a reopen, use workflow status (read-only) only until the reopened state's remediation lands; never call workflow next while an unresolved/resolved-but-unverified material finding or an unearned round stands. Same fold-guard class as GH-663 RFIND-08."
     type: retro
     date: "2026-12-26"
+  - text: "State recovery 2026-12-26: reopened review (commit e6ce8e32c, reason RFIND-09) and reopening delivery for the doc-syncer identity-wording re-run; review round 2 follows after delivery completes. RFIND-09 remains resolved awaiting the round-2 verdict; all other findings settled."
+    type: info
+    date: "2026-12-26"
