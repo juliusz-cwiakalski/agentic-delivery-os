@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-694"
-revision: 4
+revision: 5
 generatedBy: "contract revise@0.1.0"
 title: "Keep Bun build temp files and test dirty probes out of the shared live checkout"
 kind: "fix"
@@ -105,18 +105,18 @@ work:
           action: "In scripts/build-binary.ts make compileArtifact create one owned mkdtemp scratch directory under resolve(root, 'tmp', 'tmpdir') (mkdirSync recursive), invoke `bun build --compile` with cwd set to that scratch directory while keeping entryPath and outputPath absolute, keep identity capture and output resolution unchanged, and remove only that owned scratch directory in a finally block on success or failure so no transient .bun-build file lands in the repository root."
           paths:
             - "scripts/build-binary.ts"
-          verify: [{cite: "cmd-live-isolation"}, {gate: "ts-test"}]
+          verify: [{gate: "ts-test"}]
         - id: "PH-01-S02"
           action: "Extend tests/checks/artifact-identity.test.ts with a GH-694 regression case using a test-owned executable bun PATH stub that records its invocation cwd into a scratch file and writes a minimal executable --outfile; invoking compileArtifact from ROOT asserts the child cwd starts with resolve(ROOT, 'tmp', 'tmpdir') and is not ROOT, any simulated .bun-build marker stays under that scratch directory, the scratch directory is gone after compileArtifact returns and no .bun-build is left at ROOT; declare explicit per-test timeout >= 30_000 ms and keep existing identity cases green."
           paths:
             - "tests/checks/artifact-identity.test.ts"
-          verify: [{cite: "cmd-live-isolation"}, {gate: "ts-test"}]
+          verify: [{gate: "ts-test"}]
         - id: "PH-01-S03"
           action: "In tests/checks/artifact-self-containment.test.ts move TC-BIN-062's dirty tracked build probe from live doc/00-index.md to an isolated temporary git repository: create scratch repo, copy package.json, commit a tracked probe file, modify it there, invoke compileArtifact with root set to that temporary repository, assert dirty=true and `(build <short>-dirty)` while live doc/00-index.md stays byte-unchanged; keep TC-BIN-061's `bun run build:binary --out` invocation and all existing cases with explicit timeouts >= 30_000 ms."
           paths:
             - "tests/checks/artifact-self-containment.test.ts"
-          verify: [{cite: "cmd-live-isolation"}, {gate: "ts-test"}]
-      verify: [{cite: "cmd-live-isolation"}, {gate: "ts-test"}]
+          verify: [{gate: "ts-test"}]
+      verify: [{gate: "ts-test"}]
       dependsOn: []
       handover:
         required: false
@@ -133,13 +133,13 @@ work:
           action: "In tests/behaviour/contract-scope-bridge.test.ts keep TC-WRITE-006 liveSnapshot strict over HEAD, full git status --porcelain and git diff --cached --name-only with no .bun-build filtering; allow liveSnapshot an optional root parameter defaulting to process.cwd() and add a mutation-control case over an isolated temporary git repository calling the same liveSnapshot closure with that root, proving a working-tree file change and a staged-index change each alter the snapshot so a rehearsal-side live tree, state root or index change still fails; leave tests/behaviour/board-corpus.test.ts gitStatus strict and unchanged."
           paths:
             - "tests/behaviour/contract-scope-bridge.test.ts"
-          verify: [{cite: "cmd-live-isolation"}, {gate: "ts-test"}]
+          verify: [{gate: "ts-test"}]
         - id: "PH-02-S02"
           action: "Add .changeset/gh-694-live-snapshot-bun-build-temp-files-minor.md before any aggregate gate run declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent, a non-empty body summarizing compiler scratch isolation, dirty-probe isolation and strict live snapshots, and a rollback paragraph; confirm no doc/spec edit is needed (goal.docs none) and run the isolation, privacy-release and aggregate gates."
           paths:
             - {path: ".changeset/gh-694-live-snapshot-bun-build-temp-files-minor.md", edit: "add"}
-          verify: [{cite: "cmd-live-isolation"}, {cite: "cmd-privacy-release"}, {gate: "ts-test"}, {gate: "ts-aggregate"}]
-      verify: [{cite: "cmd-live-isolation"}, {cite: "cmd-privacy-release"}, {gate: "ts-test"}, {gate: "ts-aggregate"}]
+          verify: [{cite: "cmd-privacy-release"}, {gate: "ts-test"}, {gate: "ts-aggregate"}]
+      verify: [{cite: "cmd-live-isolation"}, {gate: "ts-test"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
