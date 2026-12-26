@@ -63,6 +63,7 @@ import {
   type HarnessSessionPort,
   type HarnessVersionVerdict,
   type HarnessVersionWindowOrigin,
+  type LaneWorktreeConfigOverlayFact,
   type ProjectionClass,
   type ProviderProfilePeakRules,
   type ProviderZoneFacts,
@@ -462,6 +463,11 @@ export type DispatchWorktreeProvisioning =
        * candidate.
        */
       readonly created?: boolean;
+      /**
+       * The lane-local configuration overlay admission fact (GH-660 API-3,
+       * DEC-05): state and target path only, never a value or file content.
+       */
+      readonly overlay?: LaneWorktreeConfigOverlayFact;
     }
   | { readonly ok: true; readonly mode: "in-checkout" }
   | { readonly ok: false; readonly code: string; readonly detail: string };
@@ -734,6 +740,11 @@ export type DispatchRunResult =
       readonly data: DispatchEnvelopeData;
       readonly attempt: DispatchAttemptRecord;
       readonly projectionClass: ProjectionClass;
+      /**
+       * Bounded success warnings (GH-660 API-3): the lane worktree overlay
+       * admission line names state and target path only.
+       */
+      readonly warnings?: readonly string[];
     }
   | {
       readonly ok: false;
@@ -1798,7 +1809,16 @@ const runDispatchOnce = async (
         ...(peakEpisode === undefined ? {} : { episode: peakEpisode }),
       };
       releaseCause = "completed";
-      return { ok: true, data, attempt, projectionClass: projectionOf(input.token) };
+      const overlay = provisionedWorktree?.overlay;
+      return {
+        ok: true,
+        data,
+        attempt,
+        projectionClass: projectionOf(input.token),
+        ...(overlay === undefined
+          ? {}
+          : { warnings: [`lane worktree config overlay ${overlay.state} at ${overlay.path}`] }),
+      };
     };
 
     if (ports.admission !== undefined) {

@@ -11,6 +11,7 @@
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
+  chmodSync,
   cpSync,
   existsSync,
   lstatSync,
@@ -57,6 +58,8 @@ import {
   type FileSystemFacts,
   type HostIndexAccess,
   hostIndexDocumentPath,
+  type LaneWorktreeConfigOverlayFileSystem,
+  type LaneWorktreeConfigOverlayOwnershipFacts,
   nodeFileSystemFacts,
   nodeOwnerHoldMarkerFileSystem,
   nodePmNotesFileSystemFacts,
@@ -65,12 +68,14 @@ import {
   parsePmNotesText,
   parseYamlValue,
   preserveCorruptHostIndex,
+  projectLaneWorktreeConfigOverlay,
   projectPmNotesCompleteness,
   readCiWorkflowJobNames,
   readCommittedConfigDocument,
   readDispatchAuthorityFact,
   readDispatchIdentityMarkerText,
   readHostIndexFile,
+  readLaneWorktreeConfigOverride,
   readLocalPmContext,
   readOwnerHoldMarker,
   readPmNotesText,
@@ -190,6 +195,7 @@ import type {
 } from "@delivery-os/core";
 import {
   type AuthorityEvidence,
+  type CatalogField,
   addOpenItem,
   aggregateProjectMemberOutcomes,
   appendDispatchLanePush,
@@ -377,6 +383,7 @@ import {
   ownerAddOnsOf,
   PREFLIGHT_GATE_SET,
   PRIOR_NAMESPACE_NAMES,
+  PRODUCTION_CATALOG,
   PRODUCTION_DEFAULTS,
   type PreflightLiteralSearch,
   type PreflightRuntime,
@@ -496,6 +503,7 @@ import {
   type TelemetrySessionTotalsReader,
   typedBlockFactsOf,
   type VerifyDocumentClassification,
+  validateGateBatteryLimit,
   validateOpenItemsDocument,
   validateProjectGroupsDocument,
   WORKFLOW_STATE_GUARD_FACTS,
@@ -604,6 +612,7 @@ import {
   type InstallArtifactIdentity,
   type InstallDaemonPort,
   type InstallRuntime,
+  type LaneWorktreeConfigOverlayFact,
   type LandedRequest,
   LOCAL_CALLER_PRINCIPAL,
   MERGE_CHANGE_RECORD_MAX_BYTES,
@@ -4529,7 +4538,188 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         fs: localFs,
       });
       if (acquired.ok) emitConfigNotice(acquired.prior);
-      return acquired;
+      if (!acquired.ok) return acquired;
+      // GH-660 AC-03: the repository-local operator overlay may carry unrelated
+      // or credential-looking local keys beside the allowlisted cap. The
+      // configuration resolver keeps its strict unknown-key discipline, while
+      // production's settings acquisition considers only catalog-declared
+      // repository-local keys; the admission overlay reads its allowlisted
+      // value directly through the config adapter.
+      const sources = acquired.sources.map((source) =>
+        source.layer === "repository-local"
+          ? {
+              ...source,
+              values: pruneConfigRecordToCatalog(source.values, PRODUCTION_CATALOG, true),
+            }
+          : source,
+      );
+      return { ...acquired, sources };
+    };
+    /**
+     * The lane worktree config overlay filesystem facts (GH-660 DEC-04): real
+     * local writes through a same-directory exclusive temporary file with mode
+     * 0600, enforced by chmod and renamed into place; failures propagate to the
+     * adapter so it cleans the temporary sibling and refuses write-failed.
+     */
+    const isConfigTree = (
+      value: ConfigValue,
+    ): value is { readonly [key: string]: ConfigValue } =>
+      typeof value === "object" && value !== null && !Array.isArray(value);
+
+    const pruneConfigRecordToCatalog = (
+      value: Readonly<Record<string, ConfigValue>>,
+      fields: Readonly<Record<string, CatalogField>>,
+      root: boolean,
+    ): Record<string, ConfigValue> => {
+      const pruned: Record<string, ConfigValue> = {};
+      for (const [key, child] of Object.entries(value)) {
+        if (root && (key === "$schema" || key === "reset" || key.startsWith("x-"))) {
+          pruned[key] = child;
+          continue;
+        }
+        const field = fields[key];
+        if (field === undefined) continue;
+        pruned[key] = pruneConfigValueToCatalog(child, field);
+      }
+      return pruned;
+    };
+
+    const pruneConfigValueToCatalog = (value: ConfigValue, field: CatalogField): ConfigValue => {
+      if (field.type === "object") {
+        return isConfigTree(value)
+          ? pruneConfigRecordToCatalog(value, field.fields, false)
+          : value;
+      }
+      if (field.type === "record") {
+        if (!isConfigTree(value)) return value;
+        const pruned: Record<string, ConfigValue> = {};
+        for (const [key, child] of Object.entries(value)) {
+          pruned[key] = pruneConfigValueToCatalog(child, field.value);
+        }
+        return pruned;
+      }
+      if (field.type === "array") {
+        return Array.isArray(value)
+          ? value.map((item) => pruneConfigValueToCatalog(item, field.items))
+          : value;
+      }
+      return value;
+    };
+    const laneConfigOverlayFileSystem: LaneWorktreeConfigOverlayFileSystem = {
+      lstat: (path) => {
+        try {
+          const stat = lstatSync(path);
+          return {
+            isSymbolicLink: stat.isSymbolicLink(),
+            isDirectory: stat.isDirectory(),
+            uid: stat.uid,
+          };
+        } catch {
+          return undefined;
+        }
+      },
+      readText: (path) => readFileSync(path, "utf8"),
+      makeDirectory: (path) => {
+        mkdirSync(path, { recursive: true });
+      },
+      writeExclusive: (path, content, mode) => {
+        writeFileSync(path, content, { encoding: "utf8", flag: "wx", mode });
+      },
+      rename: (from, to) => {
+        renameSync(from, to);
+      },
+      chmod: (path, mode) => {
+        chmodSync(path, mode);
+      },
+      unlink: (path) => {
+        unlinkSync(path);
+      },
+    };
+    const laneConfigOverlayOwnership = (): LaneWorktreeConfigOverlayOwnershipFacts => {
+      const expectedUid = typeof process.getuid === "function" ? process.getuid() : undefined;
+      return {
+        ...(expectedUid === undefined ? {} : { expectedUid }),
+        ownerUidOf: (path) => {
+          try {
+            return lstatSync(path).uid;
+          } catch {
+            return undefined;
+          }
+        },
+      };
+    };
+    /**
+     * Project the allowlisted gate-battery cap into one admitted lane worktree
+     * (GH-660 DEC-02..DEC-05). Reads only the invoking checkout's eligible
+     * current-or-prior repository-local override, validates through the one
+     * core validator, and returns the bounded admission fact or a
+     * `worktree-provision-refused` detail naming reason and target path only.
+     */
+    const projectLaneConfigOverlay = (
+      worktreePath: string,
+    ):
+      | { readonly ok: true; readonly overlay: LaneWorktreeConfigOverlayFact }
+      | { readonly ok: false; readonly code: "worktree-provision-refused"; readonly detail: string } => {
+      const gitRoot = gitRootForConfig();
+      const override = readLaneWorktreeConfigOverride({
+        platform: runtimePlatform(),
+        homeDirectory,
+        environment,
+        ...(gitRoot === undefined ? {} : { gitRoot }),
+        enableSystemConfig: true,
+        enableUserConfig: true,
+        enableProjectLocalConfig: true,
+        configurationDirectoryName: brand.configDirectoryName,
+        ...(priorNames === undefined
+          ? {}
+          : { priorConfigurationDirectoryName: priorNames.configDirectoryName }),
+        fs: localFs,
+      });
+      const targetPath = join(worktreePath, brand.configDirectoryName, "config.local.yaml");
+      if (!override.ok) {
+        return {
+          ok: false,
+          code: "worktree-provision-refused",
+          detail: `lane worktree config overlay refused (${override.reason}) at ${targetPath}`,
+        };
+      }
+      if (override.state === "absent") {
+        return { ok: true, overlay: { state: "absent", path: targetPath } };
+      }
+      const validated = validateGateBatteryLimit(override.value);
+      if (!validated.ok) {
+        return {
+          ok: false,
+          code: "worktree-provision-refused",
+          detail: `lane worktree config overlay refused (invalid-cap) at ${targetPath}`,
+        };
+      }
+      const relativeTarget = `${brand.configDirectoryName}/config.local.yaml`;
+      const tracked =
+        processGitRunner("git", ["ls-files", "--error-unmatch", "--", relativeTarget], {
+          cwd: worktreePath,
+        }).status === 0;
+      const ignored =
+        processGitRunner("git", ["check-ignore", "-q", "--", relativeTarget], {
+          cwd: worktreePath,
+        }).status === 0;
+      const outcome = projectLaneWorktreeConfigOverlay({
+        worktreePath,
+        configurationDirectoryName: brand.configDirectoryName,
+        cap: validated.value,
+        fs: laneConfigOverlayFileSystem,
+        ownership: laneConfigOverlayOwnership(),
+        tracked,
+        ignored,
+      });
+      if (!outcome.ok) {
+        return {
+          ok: false,
+          code: "worktree-provision-refused",
+          detail: outcome.refusal.detail,
+        };
+      }
+      return { ok: true, overlay: outcome.overlay };
     };
     const nowIso = (): string => facts.clock?.nowIso() ?? new Date().toISOString();
     const nowMs = (): number => facts.clock?.nowMs() ?? Date.now();
@@ -10701,8 +10891,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             detail: `the gate temporary directory ${reusedEnvironment.gateTemporaryDirectory} could not be created while resuming ${input.ref}`,
           };
         }
+        const overlay = projectLaneConfigOverlay(recordedPath);
+        if (!overlay.ok) return overlay;
         activeLaneEnvironment = reusedEnvironment;
-        return { ok: true, mode: "worktree", worktreePath: recordedPath };
+        return {
+          ok: true,
+          mode: "worktree",
+          worktreePath: recordedPath,
+          overlay: overlay.overlay,
+        };
       }
       // The recorded worktree is MISSING. An ACTIVE lane keeps the delivered
       // recovery arm (GH-426 DEC-10, F-2): one gated run-state read decides
@@ -10758,8 +10955,24 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                   detail: `the recovered lane worktree's gate temporary directory ${recoveredEnvironment.gateTemporaryDirectory} could not be created`,
                 };
               }
+              const overlay = projectLaneConfigOverlay(recordedPath);
+              if (!overlay.ok) {
+                const removed = await gitBranches.removeWorktree({ path: recordedPath });
+                return {
+                  ok: false,
+                  code: overlay.code,
+                  detail: removed.ok
+                    ? overlay.detail
+                    : `${overlay.detail}; the recovered worktree ${recordedPath} could not be rolled back (${removed.detail})`,
+                };
+              }
               activeLaneEnvironment = recoveredEnvironment;
-              return { ok: true, mode: "worktree", worktreePath: recordedPath };
+              return {
+                ok: true,
+                mode: "worktree",
+                worktreePath: recordedPath,
+                overlay: overlay.overlay,
+              };
             }
             return { ok: false, code: recovered.code, detail: recovered.detail };
           }
@@ -10949,6 +11162,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           );
         }
       }
+      // GH-660 DEC-05: project only the validated gate-battery cap into the
+      // admitted worktree before the lane environment is bound or success is
+      // returned; a refusal rolls back only a worktree this attempt created.
+      const overlay = projectLaneConfigOverlay(targetPath);
+      if (!overlay.ok) return rollback(overlay.code, overlay.detail);
       // The active lane environment for the session descriptor (F-5): the
       // worktree's dependency binaries lead PATH and TMPDIR anchors inside
       // the worktree for every spawn and resume of this lane.
@@ -10960,6 +11178,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // GH-472 AC-05: a worktree this attempt created (never an adopted one)
         // may be reclaimed by a later failure in this run.
         created: !adopted,
+        overlay: overlay.overlay,
       };
     };
 

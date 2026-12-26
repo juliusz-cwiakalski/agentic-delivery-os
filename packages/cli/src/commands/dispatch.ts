@@ -762,7 +762,10 @@ export const createDispatchCommandDefinition = (
         ...(harness === undefined ? {} : { harness }),
         ...(resumePrompt === undefined ? {} : { resumePrompt }),
       });
-      return result.ok ? { data: result.data } : runtimeFailureOf(result.error);
+      if (!result.ok) return runtimeFailureOf(result.error);
+      return result.warnings === undefined || result.warnings.length === 0
+        ? { data: result.data }
+        : { data: result.data, warnings: result.warnings };
     },
   };
   return definition;
