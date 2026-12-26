@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-658"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "Give every quality-gates battery one durable run identity, slot ownership and terminal outcome"
 kind: "feature"
 changeType: "feat"
@@ -60,7 +60,7 @@ facts:
   - {id: "VFACT-06", statement: "The behaviour and acceptance suites named by the ticket exist on base and pin slot contention, lifecycle recording, persistence and the host concurrency limit.",
      check: {kind: "read", target: ["tests/behaviour/verify-gates-lifecycle.test.ts", "tests/behaviour/verify-gates-persistence.test.ts", "tests/behaviour/gh-582-gate-battery-slot-contention.test.ts", "tests/acceptance/gh-582-gate-battery-concurrency-limit.acceptance.test.ts"], observed: "all four files exist in the repository; gh-582 slot contention defines cross-process contention, dead-pid reaping and holder publication cases; gh-582 concurrency acceptance defines wait line, immediate start, resolved limit, poll floor and reaping/release cases; lifecycle and persistence suites exist and are cited by delivered contracts."}}
   - {id: "VFACT-07", statement: "Repository command policy admits bun test, pnpm typecheck, pnpm test, pnpm check:boundaries and bun run scripts/checks commands, and the surface map matches contract, first-of-a-kind and thin-coverage flags for the declared scope paths.",
-     check: {kind: "read", target: [".jaiship/config.yaml", "jaiship contract classify GH-658 --paths packages/cli/src/commands/verify-gates.ts,packages/cli/src/production.ts,packages/adapters/src/file/gate-battery-slots.ts,packages/core/src/contracts/verify-gates.ts"], observed: "commandPolicy.allow lists [bun,test], [bun,run,scripts/checks], [pnpm,typecheck], [pnpm,test], [pnpm,check:boundaries] and [git,diff]; surfaceMap maps packages/core/src/contracts/** to contract, packages/adapters/src/** to first-of-a-kind and packages/**/src/** to thin-coverage, and classify proposed those three plus history-only owner proposals."}}
+     check: {kind: "read", target: [".jaiship/config.yaml#commandPolicy.allow", ".jaiship/config.yaml#surfaceMap"], observed: "commandPolicy.allow lists [bun,test], [bun,run,scripts/checks], [pnpm,typecheck], [pnpm,test], [pnpm,check:boundaries] and [git,diff]; surfaceMap maps packages/core/src/contracts/** to contract, packages/adapters/src/** to first-of-a-kind and packages/**/src/** to thin-coverage; a read-only `jaiship contract classify GH-658 --paths packages/cli/src/commands/verify-gates.ts,packages/cli/src/production.ts,packages/adapters/src/file/gate-battery-slots.ts,packages/core/src/contracts/verify-gates.ts` proposed those three plus history-only owner proposals and wrote nothing."}}
   - {id: "VFACT-08", statement: "The contract and content inventories, doc-conformance pins and five-package minor changeset additivity check are the repository gates the change must satisfy.",
      check: {kind: "read", target: ["tests/fixtures/ports/v1-contract-inventory.json", "tests/structure/content-inventory.test.ts", "tests/checks/doc-conformance.test.ts", "tests/structure/changeset-additivity.test.ts"], observed: "v1-contract-inventory.json pins every contracts export in both directions; content-inventory.test.ts pins executable allowances per source file and inventory.json file lists; doc-conformance.test.ts pins spec front matter and required phrases; changeset-additivity.test.ts requires additions to declare exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with a non-empty body."}}
   - {id: "VFACT-09", statement: "The existing slot-contention suite passes on base under the command policy.",
