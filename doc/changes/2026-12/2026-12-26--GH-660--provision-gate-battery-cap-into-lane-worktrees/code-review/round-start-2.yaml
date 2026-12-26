@@ -1,12 +1,7 @@
 review_seat:
   seat: reviewer
-  role: pre-code-reader
+  role: reviewer
   provider: zai-coding-plan
   model: glm-5.4
   profile: delivery
-  substituted: true
-  replacedSeat:
-    profile: delivery
-    seat: reviewer
-    provider: zai-coding-plan
-    model: glm-5.4
+  substituted: false
