@@ -1,0 +1,60 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-666
+branch: fix/GH-666/preserve-active-lane-worktrees
+status: PASS
+summary: "Targeted review of the RFIND-20 delta 2107d6afa..f3ed3e050: contract revision 10 to 13, the TC-06 formula fixtures, the four reconciled docs and the PH-04 path declaration. RFIND-20 is verified fixed. The bound is now a formula in all thirteen places that carried a number, recovery 7 + W and reuse 6 + W + b, and measured through the injected git child runner on the candidate it holds with equality in every configuration probed, including a dirty reused worktree. No production code changed and none needed to. The aggregate pnpm check exits 0 on the final tree. Two useful out-of-scope process findings are recorded for the PM; neither concerns this change's behaviour."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 1
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+verified_resolutions:
+  - rfind: RFIND-20
+    verdict: verified
+    evidence: "Contract rev 10 to 13 changed sixteen fields, all bound wording, and added one path (tests/checks/doc-conformance.test.ts on PH-04); no \"at most 8\" or \"at most 9\" remains in the contract, the four docs or the lifecycle suite. Probes on f3ed3e050d through the injected runner: reuse resume 8, 9, 10 and 12 with W = 2, 3, 4 and 6 at b = 0, and 9 with W = 2, b = 1 both at the placement and recorded off it; recovery resume 8, 9 and 11 with W = 1, 2 and 4. A dirty reused worktree (a modified tracked file and an untracked file) resumed at 8, 10, 9 and 9 against the same formula with the work intact, HEAD unchanged and one session spawn. The dispatch path's fetch and merge use their own runners, not the injected one, so the formula is the whole count on these paths. TC-06 derives W from `git worktree list --porcelain`, asserts the branch state before the run, and checks at most 6 + W + b and at most 7 + W across reuse fixtures (W 2, W 3 with another registered worktree, W 2 on a delivery branch) and recovery fixtures (W 1, W 2 with another registered worktree)."
+findings:
+  - id: F-1
+    rfind: RFIND-24
+    materiality: useful
+    severity: medium
+    confidence: high
+    category: process
+    location: "packages/cli/src/commands/review.ts:896"
+    message: "Out of scope. `review rounds allowed --allow` records the round allowance with a reviewer verdict's event key (sequence 207 on this change equals the key a reviewer round-3 pass derives to), so the reviewer's own pass for that round is skipped as a duplicate and only its finding closures land, and the next-round reader counts the allowance as a reviewed round. Closeout reads these artifacts and is not affected."
+    suggestion: "Give the allowance its own event identity (a distinct kind or a key part) and let nextReviewerRound skip events that carry the marker."
+    suppressed: false
+  - id: F-2
+    rfind: RFIND-25
+    materiality: useful
+    severity: low
+    confidence: high
+    category: process
+    location: "tests/checks/ci-baseline-parity.test.ts:58"
+    message: "Out of scope. The suite clones the checkout with `git clone --local` into the OS temp dir and hardlinks objects, so it dies with a cross-device link error when TMPDIR is on another filesystem; a plain pnpm check is then red on one test regardless of the change. The constraint is recorded as lesson-2026-001 and worked around with a TMPDIR prelude, but the test was never made independent of it."
+    suggestion: "Clone with --no-hardlinks, or place the workspace under the repository's tmp/tmpdir."
+    suppressed: false
+obligations:
+  candidate: "PROOF-01 to PROOF-07 PASS at f3ed3e050d, tree 9af755308f, run by the reviewer; evidence bodies available and tool-observed (c18fed3411f9, 6f21cbc18bf8, 79e30befed4d, 6fe1af4f8214, 917d00d65f40, 1e198cf6584d, 54e1301bcf62)."
+  base: "Not re-run; the recorded base-leg results stand at ERROR unresolved-import for all seven test-cited proofs (RFIND-15, accepted)."
+  mutation: "`obligation mutate --id PROOF-06 --removal --role reviewer` refused: the obligation cites no command (RFIND-14, accepted). No survived mutation and no mutant leg recorded."
+  aggregate: "PROOF-08 cites the repository gate and cannot be run by the obligation family (RFIND-23, accepted), so it was reproduced directly with the runner's command: pnpm check exit 0 on tree 9af755308f, 05:59:16 to 06:20:41 UTC, 17836 tests pass and 0 fail across 1994 files, every stage of the chain through exports-parity reached. A first run with TMPDIR on tmpfs exited 1 on that single unrelated test (RFIND-25)."
+plan_audit:
+  status: ALL_STEPS_DONE
+  steps_landed: "11 of 11 declared steps carry a step.done event; PH-05-S01 landed again at sequence 197."
+  scope: "PASS. 17 files changed outside doc/changes and all 17 are declared; the doc-conformance test is declared on PH-04."
+  gaps: "None. Attribution is correct this round: reopen 6d1772fd0 carries events only and step commit 89daaf8c3 carries the lifecycle suite, and the phase note names d486217d8 with its test results."
+test_coverage_gaps: []
+reviewed_at: "2026-12-26T06:22:10Z"
+next_step: PROCEED

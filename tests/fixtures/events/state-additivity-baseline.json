@@ -219,6 +219,7 @@
     "telemetry.ts:TELEMETRY_STEP_SCHEMA_ID": "delivery.harness.telemetry.step.v1",
     "verify-gates.ts:GATE_BATTERY_RUN_SCHEMA_ID": "delivery.gate-battery.run.v1",
     "verify-gates.ts:QUALITY_GATES_RUNS_SCHEMA_ID": "delivery.quality-gates.run.v1",
+    "verify-gates.ts:SYSTEMIC_BASE_FAILURE_SCHEMA_ID": "delivery.systemic-base-failure.v1",
     "verify-gates.ts:VERIFY_GATES_BATTERY_GUARD_SCHEMA": "delivery.gate-battery.v1"
   }
 }

@@ -1,0 +1,87 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-666
+branch: fix/GH-666/preserve-active-lane-worktrees
+status: FAIL
+summary: "Targeted review of the remediation delta b1e948eee..6d8868520f (contract revision 8 to 10, production.ts, the resume-recovery and lifecycle suites, the four reconciled docs and the doc-conformance date pins). RFIND-09 and RFIND-10 are verified fixed on the candidate: an existing worktree recorded off the placement is reused and resumed with its uncommitted file intact while another lane's path still refuses, and idle recovery restores from recorded heads only, refusing `recorded-commit-unavailable` without a spawn and restoring at the recorded head behind a later local commit. RFIND-11's resolution is delivered (the clause is countable and TC-06 counts real invocations through the injected runner) but its numbers were read off two single-worktree fixtures, so the bound stated in AC-05, DEC-03, PROOF-06 and all four docs is exceeded in ordinary operation: a reuse resume issues 6 + W + b and a recovery resume 7 + W git invocations, where W is the number of worktrees registered in the clone, and this repository's clone registers seven. That residual is RFIND-20, material, and it fails the round. Three useful findings cover evidence attribution, an undeclared path and the unrunnable gate-cited proof."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 1
+  low: 2
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+verified_resolutions:
+  - rfind: RFIND-09
+    verdict: verified
+    evidence: "production.ts:10692-10702: the reuse arm applies the other-lane ownership test only. Probe P1 on 6d8868520f, recorded path off the placement, detached at base and on the delivery branch: one session spawn at the recorded path, uncommitted file intact, HEAD unchanged (round 1: typed refusal, zero spawns). Probe R2F: another ref's lane record and another ref's delivery branch at the recorded path still refuse `path-other-lane` with zero spawns. Pinned by the RFIND-09 case in dispatch-resume-recovery.test.ts."
+  - rfind: RFIND-10
+    verdict: verified
+    evidence: "production.ts: the local branch head is no longer a restore candidate. Probe P9 (no recorded head, one local delivery branch): `recorded-commit-unavailable`, zero spawns, nothing restored. Probe R2B (one recorded head, later local commit): restored HEAD equals the recorded commit, the local tip stays on the branch, one spawn. Pinned by the two RFIND-10 cases in dispatch-resume-recovery.test.ts."
+  - rfind: RFIND-11
+    verdict: "resolution delivered, residual carried by RFIND-20"
+    evidence: "AC-05, DEC-03, PROOF-06 and TC-06 now state a countable bound and TC-06 counts invocations through the injected git child runner instead of a source regex. The bound itself does not hold beyond the two fixtures (see F-1)."
+findings:
+  - id: F-1
+    rfind: RFIND-20
+    materiality: material
+    severity: high
+    confidence: high
+    category: spec-compliance
+    location: "doc/changes/2026-12/2026-12-26--GH-666--preserve-active-lane-worktrees/chg-GH-666-contract.yaml:1"
+    message: "The countable bound is stated as a property of every resume but was read off two single-worktree fixtures. Measured on the candidate: reuse resume 6 + W + b, recovery resume 7 + W, with W the worktrees registered in the clone (listWorktrees runs one `rev-parse --absolute-git-dir` per listed block) and b = 1 on a delivery branch. TC-06's fixtures sit at W=2, b=0 and W=1, both 8. A sole lane worktree on its delivery branch issues 9; reuse issues 9, 10 and 12 with 1, 2 and 4 other registered worktrees; recovery 9 and 11 with 1 and 3. This clone registers seven worktrees, so resuming the GH-666 lane issues 14 against a spec row of at most 8."
+    suggestion: "State the bound as a function of the registered-worktree count and the on-branch state, or remove listWorktrees from the reuse arm and state what remains; give TC-06 a fixture with another registered worktree and an on-branch reuse."
+    suppressed: false
+  - id: F-2
+    rfind: RFIND-21
+    materiality: useful
+    severity: medium
+    confidence: high
+    category: process
+    location: "doc/changes/2026-12/2026-12-26--GH-666--preserve-active-lane-worktrees/chg-GH-666-pm-notes.yaml:1"
+    message: "The remediation source (production.ts, two test suites) is committed in b739563ac `fix(workflow): record PH-03 reopen`; the step landings the notes name carry only their step.done event and the named phase commits hold comment and pin lines. A lifecycle landing stages every pending modification inside the declared scope, so edits made before a step was reopened rode the reopen commit."
+    suggestion: "Name b739563ac in the notes as the commit carrying the PH-03 and PH-05-S01 changes, and land a reopened step's edits in that step's own commit."
+    suppressed: false
+  - id: F-3
+    rfind: RFIND-22
+    materiality: useful
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: "tests/checks/doc-conformance.test.ts:7938"
+    message: "Eight `last_updated` date pins changed in 9368b5e57 in a file no phase path declares and the ticket's areas do not include, while PH-05-S03's action requires that no file outside the declared paths changes. The pins must move with the reconciled docs and are green."
+    suggestion: "Declare the path on PH-04 through the contract author."
+    suppressed: false
+  - id: F-4
+    rfind: RFIND-23
+    materiality: useful
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/core/src/domain/obligation-run.ts:164"
+    message: "Outside this change's scope. `obligation run --id PROOF-08` refuses a gate-cited proof as \"not a policy vector\", so AC-06's aggregate proof has no recorded status or evidence body, and no aggregate run existed on the final tree. The reviewer's static stages and 518 targeted tests passed there; the full battery was not run because a sibling lane's battery was in flight."
+    suggestion: "File a ticket or extend RFIND-14's follow-up, and run phase 9 on the final tree before the pull request."
+    suppressed: false
+obligations:
+  candidate: "PROOF-01 to PROOF-07 PASS at 6d8868520f, tree fbae1f7252dc, run by the reviewer with fresh tool-observed evidence (4b9800588b21, b67ab5fe86fc, 692a39f33d64, 3014f2026930, 29ec936f59ac, ebe1977db66e, e923f1683506). The earlier candidate records on tree 65ecb1bd3a predate the doc change in 9368b5e57."
+  base: "Not re-run; the recorded base-leg results stand at ERROR unresolved-import for all seven test-cited proofs (RFIND-15, accepted)."
+  mutation: "`obligation mutate --id PROOF-04 --removal --role reviewer` refused: the obligation cites no command (RFIND-14, accepted). No survived mutation."
+  aggregate: "PROOF-08 cannot be run by the obligation family (RFIND-23). On the final tree the reviewer's run cleared lint, format:check, typecheck and changeset-precheck before the battery, and boundaries, vocabulary-prose, forbidden-literals, memory, namespace-tree, allowlist-tripwire, new-code-naming, surface-map and doc-distribution passed; 518 targeted tests passed across the 12 suites that read the four docs plus the inventory and privacy suites. The full battery was not run."
+plan_audit:
+  status: MISMATCH
+  steps_landed: "PH-03-S01, PH-03-S02 and PH-05-S01 carry fresh step.done events; 11 of 11 declared steps landed."
+  scope: "SCOPE_DEVIATION: tests/checks/doc-conformance.test.ts changed outside every declared phase path (RFIND-22). The other 15 changed files are declared."
+  gaps: "EVIDENCE_MISSING by attribution: the step landings and phase commits the notes name do not carry the remediation source (RFIND-21). No OPEN_PHASES."
+test_coverage_gaps:
+  - "TC-06 counts two single-worktree fixtures only; no fixture with another registered worktree or an on-branch reuse (RFIND-20)."
+reviewed_at: "2026-12-26T05:07:36Z"
+next_step: REVISION_REQUESTED

@@ -14,7 +14,7 @@
  * end to end.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { FileSystemFacts } from "../../../packages/adapters/src/file/config";
 import { nodeFileSystemFacts } from "../../../packages/adapters/src/file/index";
@@ -22,6 +22,8 @@ import { type CliStreams, runCli } from "../../../packages/cli/src/index";
 import {
   appendQualityGatesRunRecord,
   createProductionComposer,
+  readSystemicBaseFailureFile,
+  recordSystemicBaseFailureEntry,
 } from "../../../packages/cli/src/production";
 import type {
   BrandIdentity,
@@ -39,7 +41,7 @@ import { streamStarterFromRunner } from "../harness/stream";
 import {
   brandOf,
   cloneScopeFor,
-  createHostFixture,
+  guardStateFixtureRoot,
   type HostFixture,
   stateOverrideVariable,
 } from "../projects/state-scope";
@@ -182,6 +184,8 @@ export type VerifyGatesProductionHarnessOptions = {
   readonly credential?: "resolved" | "missing";
   /** A project-committed configuration document, or none. */
   readonly configYaml?: string;
+  /** Override the committed CI workflow YAML (GH-667 real job-name fixtures). */
+  readonly ciWorkflowYaml?: string;
   /** Per-URL provider reply; the default answers the clean-PR posture. */
   readonly reply?: (url: string) => VerifyGatesProviderReply;
   /** Wrap the main state store (targeted append faults). */
@@ -198,6 +202,14 @@ export type VerifyGatesProductionHarnessOptions = {
   readonly contractYaml?: string;
   /** Registered credential values the composed program and CLI redact with. */
   readonly registeredSecrets?: readonly string[];
+  /** Optional declared systemic candidate confirmation probe (GH-667). */
+  readonly systemicCandidateProbe?: (query: {
+    readonly repository: string;
+    readonly integrationSha: string;
+    readonly checks: readonly string[];
+  }) =>
+    | { readonly file: string; readonly args: readonly string[]; readonly cwd?: string }
+    | undefined;
 };
 
 /**
@@ -218,6 +230,28 @@ export const appendQualityGatesRunForRehearsal = (input: {
     timedOut: input.timedOut,
     verdict: input.verdict,
   });
+};
+
+/**
+ * GH-667: read/record the production systemic base-failure store under the
+ * fixture's real project state root, for the store and injected check-run
+ * evidence persistence fixtures.
+ */
+export const systemicBaseFailureStoreForRehearsal = (input: {
+  readonly stateDirectory: string;
+  readonly entry?: Parameters<typeof recordSystemicBaseFailureEntry>[1];
+}): {
+  readonly read: ReturnType<typeof readSystemicBaseFailureFile>;
+  readonly record: ReturnType<typeof recordSystemicBaseFailureEntry> | undefined;
+} => {
+  const record =
+    input.entry === undefined
+      ? undefined
+      : recordSystemicBaseFailureEntry(input.stateDirectory, input.entry);
+  return {
+    record,
+    read: readSystemicBaseFailureFile(input.stateDirectory),
+  };
 };
 
 export type VerifyGatesProductionHarness = {
@@ -408,7 +442,8 @@ const buildCheckout = (
   mkdirSync(workflowDirectory, { recursive: true });
   writeFileSync(
     join(workflowDirectory, "ci.yml"),
-    ["jobs:", ...VG_PROD_JOBS.map((name) => `  '${name}':\n    steps: [echo]`), ""].join("\n"),
+    options.ciWorkflowYaml ??
+      ["jobs:", ...VG_PROD_JOBS.map((name) => `  '${name}':\n    steps: [echo]`), ""].join("\n"),
     "utf8",
   );
   if (options.packageJson !== undefined) {
@@ -467,11 +502,35 @@ const buildCheckout = (
   return { root, headSha };
 };
 
+const createProductionHostFixture = (label: string): HostFixture => {
+  const brand = brandOf();
+  const base = "/tmp/opencode";
+  mkdirSync(base, { recursive: true });
+  const hostRoot = mkdtempSync(join(base, `gh288-${label}-host-`));
+  const home = mkdtempSync(join(base, `gh288-${label}-home-`));
+  guardStateFixtureRoot(hostRoot, { brand });
+  guardStateFixtureRoot(home, { brand });
+  const environment = {
+    HOME: home,
+    [stateOverrideVariable(brand)]: hostRoot,
+  };
+  return {
+    brand,
+    hostRoot,
+    home,
+    environment,
+    dispose: () => {
+      rmSync(hostRoot, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    },
+  };
+};
+
 export const createVerifyGatesProductionHarness = (
   options: VerifyGatesProductionHarnessOptions,
 ): VerifyGatesProductionHarness => {
   const brand = brandOf();
-  const host = createHostFixture(options.label);
+  const host = createProductionHostFixture(options.label);
   const base = `${host.hostRoot}-vg-prod`;
   const checkout = buildCheckout(base, options);
   const counter = { value: 0 };
@@ -575,6 +634,9 @@ export const createVerifyGatesProductionHarness = (
       ...(options.registeredSecrets === undefined
         ? {}
         : { registeredSecrets: options.registeredSecrets }),
+      ...(options.systemicCandidateProbe === undefined
+        ? {}
+        : { systemicCandidateProbe: options.systemicCandidateProbe }),
     });
     return composer(brand);
   };

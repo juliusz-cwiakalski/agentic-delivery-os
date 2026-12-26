@@ -10,10 +10,29 @@ import {
   QUALITY_GATES_DIAGNOSTIC_TAIL_MAX_BYTES,
   QUALITY_GATES_DIAGNOSTICS_FILE_NAME,
   QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID,
+  SYSTEMIC_BASE_FAILURE_EVIDENCE_TTL_MS,
+  SYSTEMIC_BASE_FAILURE_FIELD_MAX_CHARS,
+  SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES,
+  SYSTEMIC_BASE_FAILURE_MAX_CHECKS,
+  SYSTEMIC_BASE_FAILURE_RETENTION_LIMIT,
+  SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+  type SystemicBaseFailureDecision,
+  type SystemicBaseFailureEntry,
+  type SystemicBaseFailureLookup,
+  type SystemicBaseFailureRecord,
+  type SystemicCandidateConfirmation,
   type VerifyGatesAdmissionFacts,
   type VerifyGatesAdmissionPathsFact,
   type VerifyGatesQualityObligationEvidence,
 } from "../../packages/core/src/contracts/index";
+import {
+  deriveSystemicBaseFailureEntry,
+  evaluateSystemicBaseFailureAdmission,
+  matchingSystemicBaseFailures,
+  mergeSystemicBaseFailureEntries,
+  normalizeSystemicFailureChecks,
+  systemicBaseFailureKey,
+} from "../../packages/core/src/domain/merge-held-landing";
 import { parseObligationCounts } from "../../packages/core/src/domain/obligation-run";
 import {
   buildQualityGatesDiagnostics,
@@ -22,10 +41,13 @@ import {
   isSafeQualityGatesDiagnosticPath,
   parseQualityGatesDiagnostics,
   parseQualityGatesRunDurations,
+  parseSystemicBaseFailureRecord,
   qualityGatesDiagnosticTail,
   resolveQualityGatesBoundMs,
   serializeQualityGatesDiagnostics,
   serializeQualityGatesRunRecord,
+  serializeSystemicBaseFailureRecord,
+  systemicBaseFailureRefusalDetail,
 } from "../../packages/core/src/domain/verify-gates";
 
 const obligation = (
@@ -890,5 +912,655 @@ describe("GH-657 pure quality-gates admission evaluator", () => {
     expect([...evaluation.reason].length).toBeLessThanOrEqual(
       QUALITY_GATES_DIAGNOSTIC_FIELD_MAX_CHARS,
     );
+  });
+});
+
+describe("GH-667 systemic base-failure pure model", () => {
+  const REPOSITORY = "repository-clone-key";
+  const SHA = "a".repeat(40);
+  const OTHER_SHA = "b".repeat(40);
+  const NOW_MS = Date.parse("2026-12-26T10:00:00.000Z");
+  const BASE_ISO = "2026-12-26T08:00:00.000Z";
+  const CANDIDATE_ISO = "2026-12-26T09:59:00.000Z";
+
+  const entryFixture = (
+    input: {
+      readonly repository?: string;
+      readonly integrationSha?: string;
+      readonly checks?: readonly string[];
+      readonly classifiedAt?: string;
+      readonly expiresAt?: string;
+      readonly fixRef?: string;
+    } = {},
+  ): SystemicBaseFailureEntry => {
+    const integrationSha = input.integrationSha ?? SHA;
+    const classifiedAt = input.classifiedAt ?? BASE_ISO;
+    return {
+      repository: input.repository ?? REPOSITORY,
+      integrationSha,
+      checks: [...(input.checks ?? ["tests"])],
+      evidence: {
+        kind: "integration-base-observation",
+        baseSha: integrationSha,
+        observedAt: classifiedAt,
+      },
+      ...(input.fixRef === undefined ? {} : { fixRef: input.fixRef }),
+      classifiedAt,
+      expiresAt:
+        input.expiresAt ??
+        new Date(Date.parse(classifiedAt) + SYSTEMIC_BASE_FAILURE_EVIDENCE_TTL_MS).toISOString(),
+    };
+  };
+
+  const observationFixture = (
+    overrides: {
+      readonly repository?: string;
+      readonly integrationSha?: string;
+      readonly checks?: readonly string[];
+      readonly evidence?: Record<string, unknown>;
+      readonly fixRef?: string;
+    } = {},
+  ) => {
+    const integrationSha = overrides.integrationSha ?? SHA;
+    const checks = overrides.checks ?? ["tests"];
+    return {
+      repository: overrides.repository ?? REPOSITORY,
+      integrationSha,
+      checks,
+      evidence: {
+        kind: "integration-base-observation",
+        baseSha: integrationSha,
+        observedAt: BASE_ISO,
+        checks,
+        ...overrides.evidence,
+      },
+      ...(overrides.fixRef === undefined ? {} : { fixRef: overrides.fixRef }),
+    };
+  };
+
+  const confirmed = (
+    overrides: Partial<Extract<SystemicCandidateConfirmation, { status: "confirmed" }>> = {},
+  ): SystemicCandidateConfirmation => ({
+    status: "confirmed",
+    checks: ["tests"],
+    source: "same-candidate-evidence",
+    observedAt: CANDIDATE_ISO,
+    ...overrides,
+  });
+
+  const lookupOf = (
+    entries: readonly SystemicBaseFailureEntry[],
+    input: {
+      readonly repository?: string;
+      readonly integrationSha?: string;
+      readonly schemaId?: string;
+    } = {},
+  ): SystemicBaseFailureLookup => ({
+    status: "read",
+    repository: input.repository ?? REPOSITORY,
+    integrationSha: input.integrationSha ?? SHA,
+    record: {
+      schemaId: (input.schemaId ??
+        SYSTEMIC_BASE_FAILURE_SCHEMA_ID) as typeof SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+      entries,
+    },
+  });
+
+  test("normalizeSystemicFailureChecks trims, dedupes, sorts and preserves quote, backslash and control characters within the 120-character cap", () => {
+    expect(normalizeSystemicFailureChecks([" tests ", "lint", "tests", "", "  "])).toEqual([
+      "lint",
+      "tests",
+    ]);
+    expect(normalizeSystemicFailureChecks([])).toBeUndefined();
+    expect(normalizeSystemicFailureChecks(["   ", ""])).toBeUndefined();
+    const quoteBackslashControl = `a"b\\c${String.fromCharCode(1)}`;
+    const normalized = normalizeSystemicFailureChecks([
+      quoteBackslashControl,
+      "z",
+      quoteBackslashControl,
+    ]);
+    expect(normalized).toEqual([quoteBackslashControl, "z"].sort());
+    expect(normalized).toContain(quoteBackslashControl);
+    const maxName = `q${"x".repeat(SYSTEMIC_BASE_FAILURE_FIELD_MAX_CHARS - 1)}`;
+    expect([...maxName].length).toBe(SYSTEMIC_BASE_FAILURE_FIELD_MAX_CHARS);
+    expect(normalizeSystemicFailureChecks([maxName])).toEqual([maxName]);
+    expect(normalizeSystemicFailureChecks([`${maxName}x`])).toBeUndefined();
+    const twenty = Array.from(
+      { length: SYSTEMIC_BASE_FAILURE_MAX_CHECKS },
+      (_, index) => `check-${String(index)}`,
+    );
+    expect(normalizeSystemicFailureChecks(twenty)).toEqual([...twenty].sort());
+    expect(normalizeSystemicFailureChecks([...twenty, "check-extra"])).toBeUndefined();
+  });
+
+  test("systemicBaseFailureKey differs on repository, full base SHA and normalized checks", () => {
+    const base = { repository: REPOSITORY, integrationSha: SHA, checks: ["b", "a", "a"] };
+    const key = systemicBaseFailureKey(base);
+    expect(typeof key).toBe("string");
+    expect(systemicBaseFailureKey({ ...base, checks: ["a", "b"] })).toBe(key);
+    expect(systemicBaseFailureKey({ ...base, repository: "other" })).not.toBe(key);
+    expect(systemicBaseFailureKey({ ...base, integrationSha: OTHER_SHA })).not.toBe(key);
+    expect(systemicBaseFailureKey({ ...base, checks: ["a"] })).not.toBe(key);
+    expect(typeof systemicBaseFailureKey({ ...base, integrationSha: "a".repeat(64) })).toBe(
+      "string",
+    );
+    expect(systemicBaseFailureKey({ ...base, integrationSha: "A".repeat(40) })).toBeUndefined();
+    expect(systemicBaseFailureKey({ ...base, integrationSha: "a".repeat(39) })).toBeUndefined();
+    expect(
+      systemicBaseFailureKey({
+        ...base,
+        repository: "r".repeat(SYSTEMIC_BASE_FAILURE_FIELD_MAX_CHARS + 1),
+      }),
+    ).toBeUndefined();
+    expect(systemicBaseFailureKey({ ...base, repository: "" })).toBeUndefined();
+    expect(systemicBaseFailureKey({ ...base, checks: [] })).toBeUndefined();
+  });
+
+  test("deriveSystemicBaseFailureEntry accepts only positive exact-base evidence with matching normalized checks and sets the 24-hour expiry", () => {
+    const entry = deriveSystemicBaseFailureEntry({
+      ...observationFixture({ fixRef: "GH-651" }),
+      classifiedAt: BASE_ISO,
+    });
+    expect(entry).toBeDefined();
+    if (entry === undefined) return;
+    expect(entry.repository).toBe(REPOSITORY);
+    expect(entry.integrationSha).toBe(SHA);
+    expect(entry.checks).toEqual(["tests"]);
+    expect(entry.fixRef).toBe("GH-651");
+    expect(Object.keys(entry.evidence).sort()).toEqual(["baseSha", "kind", "observedAt"]);
+    expect(Date.parse(entry.expiresAt) - Date.parse(entry.classifiedAt)).toBe(
+      SYSTEMIC_BASE_FAILURE_EVIDENCE_TTL_MS,
+    );
+    const derivedFromEvidenceFix = deriveSystemicBaseFailureEntry({
+      ...observationFixture({ evidence: { fixRef: "GH-700" } }),
+      classifiedAt: BASE_ISO,
+    });
+    expect(derivedFromEvidenceFix?.fixRef).toBe("GH-700");
+    const noFixRef = deriveSystemicBaseFailureEntry({
+      ...observationFixture(),
+      classifiedAt: BASE_ISO,
+    });
+    expect(noFixRef).toBeDefined();
+    expect(noFixRef !== undefined && "fixRef" in noFixRef).toBe(false);
+
+    const rejected = [
+      { ...observationFixture({ evidence: { kind: "other-red-pr" } }), classifiedAt: BASE_ISO },
+      { ...observationFixture({ evidence: { kind: "same-job-name" } }), classifiedAt: BASE_ISO },
+      { ...observationFixture({ evidence: { baseSha: OTHER_SHA } }), classifiedAt: BASE_ISO },
+      {
+        ...observationFixture({ evidence: { repository: "other-repository" } }),
+        classifiedAt: BASE_ISO,
+      },
+      { ...observationFixture({ evidence: { checks: ["lint"] } }), classifiedAt: BASE_ISO },
+      { ...observationFixture({ evidence: { checks: undefined } }), classifiedAt: BASE_ISO },
+      { ...observationFixture({ evidence: { complete: false } }), classifiedAt: BASE_ISO },
+      { ...observationFixture({ evidence: { available: false } }), classifiedAt: BASE_ISO },
+      { ...observationFixture({ evidence: { timedOut: true } }), classifiedAt: BASE_ISO },
+      { ...observationFixture({ evidence: { truncated: true } }), classifiedAt: BASE_ISO },
+      { ...observationFixture({ evidence: { overBudget: true } }), classifiedAt: BASE_ISO },
+      {
+        ...observationFixture({ evidence: { evidenceStatus: "unavailable" } }),
+        classifiedAt: BASE_ISO,
+      },
+      {
+        ...observationFixture({
+          repository: "r".repeat(SYSTEMIC_BASE_FAILURE_FIELD_MAX_CHARS + 1),
+        }),
+        classifiedAt: BASE_ISO,
+      },
+      { ...observationFixture({ fixRef: "x".repeat(121) }), classifiedAt: BASE_ISO },
+      { ...observationFixture({ fixRef: "not a ticket" }), classifiedAt: BASE_ISO },
+      {
+        ...observationFixture({ checks: ["c".repeat(121)] }),
+        classifiedAt: BASE_ISO,
+      },
+      { ...observationFixture({ checks: [] }), classifiedAt: BASE_ISO },
+      { ...observationFixture({ integrationSha: "A".repeat(40) }), classifiedAt: BASE_ISO },
+      { ...observationFixture(), classifiedAt: "not-a-time" },
+    ];
+    for (const input of rejected) {
+      expect(deriveSystemicBaseFailureEntry(input as never)).toBeUndefined();
+    }
+  });
+
+  test("mergeSystemicBaseFailureEntries replaces the same key newest-wins and retains exactly the newest 100 deterministically", () => {
+    const old = entryFixture({
+      classifiedAt: "2026-12-26T08:00:00.000Z",
+      fixRef: "GH-600",
+    });
+    const newer = entryFixture({
+      classifiedAt: "2026-12-26T09:00:00.000Z",
+      fixRef: "GH-651",
+    });
+    expect(mergeSystemicBaseFailureEntries([old], newer)).toEqual([newer]);
+    expect(mergeSystemicBaseFailureEntries([newer], old)).toEqual([newer]);
+    const tieLater = entryFixture({
+      classifiedAt: "2026-12-26T09:00:00.000Z",
+      fixRef: "GH-700",
+    });
+    expect(mergeSystemicBaseFailureEntries([newer], tieLater)).toEqual([tieLater]);
+
+    const many = Array.from({ length: SYSTEMIC_BASE_FAILURE_RETENTION_LIMIT + 5 }, (_, index) =>
+      entryFixture({
+        integrationSha: (0x2000 + index).toString(16).padStart(40, "0"),
+        classifiedAt: new Date(NOW_MS - (105 - index) * 60_000).toISOString(),
+      }),
+    );
+    const merged = mergeSystemicBaseFailureEntries([], many);
+    expect(merged).toHaveLength(SYSTEMIC_BASE_FAILURE_RETENTION_LIMIT);
+    expect(merged[0]?.integrationSha).toBe((0x2000 + 104).toString(16).padStart(40, "0"));
+    expect(merged[merged.length - 1]?.integrationSha).toBe(
+      (0x2000 + 5).toString(16).padStart(40, "0"),
+    );
+    expect(mergeSystemicBaseFailureEntries([], many)).toEqual(merged);
+  });
+
+  test("matchingSystemicBaseFailures returns only exact repository + exact full SHA + fresh matching entries", () => {
+    const fresh = entryFixture({
+      classifiedAt: "2026-12-26T08:00:00.000Z",
+    });
+    const newerFresh = entryFixture({
+      classifiedAt: "2026-12-26T09:30:00.000Z",
+    });
+    const expiredAtBoundary = entryFixture({
+      classifiedAt: "2026-12-26T07:00:00.000Z",
+      expiresAt: new Date(NOW_MS).toISOString(),
+    });
+    const unrelatedSameName = entryFixture({
+      integrationSha: OTHER_SHA,
+      checks: ["tests"],
+    });
+    const otherRepository = entryFixture({ repository: "other-repository" });
+    const otherChecks = entryFixture({ checks: ["lint"] });
+    const entries = [
+      fresh,
+      newerFresh,
+      expiredAtBoundary,
+      unrelatedSameName,
+      otherRepository,
+      otherChecks,
+    ];
+    expect(
+      matchingSystemicBaseFailures({
+        entries,
+        repository: REPOSITORY,
+        integrationSha: SHA,
+        checks: ["tests"],
+        nowMs: NOW_MS,
+      }),
+    ).toEqual([newerFresh, fresh]);
+  });
+
+  test("evaluateSystemicBaseFailureAdmission refuses only a confirmed fresh match and proceeds with a reason for every negative control", () => {
+    const match = entryFixture({
+      classifiedAt: "2026-12-26T08:00:00.000Z",
+      fixRef: "GH-651",
+    });
+    const refused = evaluateSystemicBaseFailureAdmission({
+      repository: REPOSITORY,
+      integrationSha: SHA,
+      checks: ["tests", "tests"],
+      nowMs: NOW_MS,
+      lookup: lookupOf([match]),
+      confirmation: confirmed(),
+    });
+    expect(refused).toEqual({
+      verdict: "refuse",
+      integrationSha: SHA,
+      checks: ["tests"],
+      evidence: match.evidence,
+      fixRef: "GH-651",
+      confirmationSource: "same-candidate-evidence",
+      reason: `confirmed systemic base failure at ${SHA}`,
+    });
+    const candidateCheck = evaluateSystemicBaseFailureAdmission({
+      repository: REPOSITORY,
+      integrationSha: SHA,
+      checks: ["tests"],
+      nowMs: NOW_MS,
+      lookup: lookupOf([match]),
+      confirmation: confirmed({ source: "candidate-check" }),
+    });
+    expect(candidateCheck.verdict).toBe("refuse");
+    if (candidateCheck.verdict === "refuse") {
+      expect(candidateCheck.confirmationSource).toBe("candidate-check");
+    }
+
+    const expiredEntry = entryFixture({
+      classifiedAt: "2026-12-25T08:00:00.000Z",
+      expiresAt: "2026-12-26T09:00:00.000Z",
+    });
+    const proceedCases: readonly {
+      readonly label: string;
+      readonly input: Parameters<typeof evaluateSystemicBaseFailureAdmission>[0];
+      readonly reason?: string;
+    }[] = [
+      {
+        label: "absent storage",
+        input: {
+          repository: REPOSITORY,
+          integrationSha: SHA,
+          checks: ["tests"],
+          nowMs: NOW_MS,
+          lookup: { status: "absent" },
+          confirmation: confirmed(),
+        },
+        reason: "storage-absent",
+      },
+      {
+        label: "unavailable storage",
+        input: {
+          repository: REPOSITORY,
+          integrationSha: SHA,
+          checks: ["tests"],
+          nowMs: NOW_MS,
+          lookup: { status: "unavailable", detail: "corrupt" },
+          confirmation: confirmed(),
+        },
+        reason: "storage-unavailable",
+      },
+      {
+        label: "changed base lookup mismatch",
+        input: {
+          repository: REPOSITORY,
+          integrationSha: OTHER_SHA,
+          checks: ["tests"],
+          nowMs: NOW_MS,
+          lookup: lookupOf([match], { integrationSha: SHA }),
+          confirmation: confirmed(),
+        },
+        reason: "lookup-mismatch",
+      },
+      {
+        label: "wrong schema",
+        input: {
+          repository: REPOSITORY,
+          integrationSha: SHA,
+          checks: ["tests"],
+          nowMs: NOW_MS,
+          lookup: lookupOf([match], { schemaId: "delivery.other.v1" }),
+          confirmation: confirmed(),
+        },
+        reason: "record-schema-mismatch",
+      },
+      {
+        label: "expired",
+        input: {
+          repository: REPOSITORY,
+          integrationSha: SHA,
+          checks: ["tests"],
+          nowMs: NOW_MS,
+          lookup: lookupOf([expiredEntry]),
+          confirmation: confirmed(),
+        },
+        reason: "expired",
+      },
+      {
+        label: "new cause",
+        input: {
+          repository: REPOSITORY,
+          integrationSha: SHA,
+          checks: ["tests"],
+          nowMs: NOW_MS,
+          lookup: lookupOf([entryFixture({ checks: ["lint"] })]),
+          confirmation: confirmed(),
+        },
+        reason: "new-cause",
+      },
+      {
+        label: "other repository only",
+        input: {
+          repository: REPOSITORY,
+          integrationSha: SHA,
+          checks: ["tests"],
+          nowMs: NOW_MS,
+          lookup: lookupOf([entryFixture({ repository: "other-repository" })]),
+          confirmation: confirmed(),
+        },
+        reason: "other-repository",
+      },
+      {
+        label: "changed base entry",
+        input: {
+          repository: REPOSITORY,
+          integrationSha: OTHER_SHA,
+          checks: ["tests"],
+          nowMs: NOW_MS,
+          lookup: lookupOf([match], { integrationSha: OTHER_SHA }),
+          confirmation: confirmed(),
+        },
+        reason: "no-match",
+      },
+      {
+        label: "missing confirmation",
+        input: {
+          repository: REPOSITORY,
+          integrationSha: SHA,
+          checks: ["tests"],
+          nowMs: NOW_MS,
+          lookup: lookupOf([match]),
+        },
+        reason: "confirmation-unavailable",
+      },
+      {
+        label: "cleared confirmation",
+        input: {
+          repository: REPOSITORY,
+          integrationSha: SHA,
+          checks: ["tests"],
+          nowMs: NOW_MS,
+          lookup: lookupOf([match]),
+          confirmation: { status: "cleared" },
+        },
+        reason: "confirmation-cleared",
+      },
+      {
+        label: "ambiguous confirmation",
+        input: {
+          repository: REPOSITORY,
+          integrationSha: SHA,
+          checks: ["tests"],
+          nowMs: NOW_MS,
+          lookup: lookupOf([match]),
+          confirmation: { status: "ambiguous" },
+        },
+        reason: "confirmation-ambiguous",
+      },
+      {
+        label: "unavailable confirmation",
+        input: {
+          repository: REPOSITORY,
+          integrationSha: SHA,
+          checks: ["tests"],
+          nowMs: NOW_MS,
+          lookup: lookupOf([match]),
+          confirmation: { status: "unavailable" },
+        },
+        reason: "confirmation-unavailable",
+      },
+      {
+        label: "confirmation checks mismatch",
+        input: {
+          repository: REPOSITORY,
+          integrationSha: SHA,
+          checks: ["tests"],
+          nowMs: NOW_MS,
+          lookup: lookupOf([match]),
+          confirmation: confirmed({ checks: ["lint"] }),
+        },
+        reason: "confirmation-mismatch",
+      },
+      {
+        label: "stale confirmation",
+        input: {
+          repository: REPOSITORY,
+          integrationSha: SHA,
+          checks: ["tests"],
+          nowMs: NOW_MS,
+          lookup: lookupOf([match]),
+          confirmation: confirmed({
+            observedAt: new Date(NOW_MS - SYSTEMIC_BASE_FAILURE_EVIDENCE_TTL_MS - 1).toISOString(),
+          }),
+        },
+        reason: "confirmation-stale",
+      },
+      {
+        label: "invalid confirmation observed time",
+        input: {
+          repository: REPOSITORY,
+          integrationSha: SHA,
+          checks: ["tests"],
+          nowMs: NOW_MS,
+          lookup: lookupOf([match]),
+          confirmation: confirmed({ observedAt: "not-a-time" }),
+        },
+        reason: "confirmation-invalid",
+      },
+      {
+        label: "invalid confirmation source",
+        input: {
+          repository: REPOSITORY,
+          integrationSha: SHA,
+          checks: ["tests"],
+          nowMs: NOW_MS,
+          lookup: lookupOf([match]),
+          confirmation: {
+            status: "confirmed",
+            checks: ["tests"],
+            source: "other" as never,
+            observedAt: CANDIDATE_ISO,
+          },
+        },
+        reason: "confirmation-mismatch",
+      },
+      {
+        label: "invalid identity",
+        input: {
+          repository: REPOSITORY,
+          integrationSha: "not-a-full-sha",
+          checks: ["tests"],
+          nowMs: NOW_MS,
+          lookup: lookupOf([match]),
+          confirmation: confirmed(),
+        },
+        reason: "invalid-identity",
+      },
+    ];
+    for (const entry of proceedCases) {
+      const decision: SystemicBaseFailureDecision = evaluateSystemicBaseFailureAdmission(
+        entry.input,
+      );
+      expect(decision.verdict, entry.label).toBe("proceed");
+      if (decision.verdict === "proceed") {
+        expect(decision.reason, entry.label).toBe(entry.reason ?? decision.reason);
+        expect(decision.reason.length, entry.label).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  test("systemicBaseFailureRefusalDetail caps checks at 20 and every string at 120 after redaction", () => {
+    const longSecret = `SECRET-${"s".repeat(140)}`;
+    const longPath = `/host-root/${"p".repeat(140)}`;
+    const checks = Array.from(
+      { length: 25 },
+      (_, index) => `${longSecret}-${String(index)}-${longPath}`,
+    );
+    const decision: Extract<SystemicBaseFailureDecision, { readonly verdict: "refuse" }> = {
+      verdict: "refuse",
+      integrationSha: SHA,
+      checks,
+      evidence: {
+        kind: "integration-base-observation",
+        baseSha: SHA,
+        observedAt: longPath,
+      },
+      fixRef: longSecret,
+      confirmationSource: "same-candidate-evidence",
+      reason: longSecret,
+    };
+    const redact = (text: string): string =>
+      text.split("SECRET").join("<redacted>").split("/host-root").join("<state>");
+    const detail = systemicBaseFailureRefusalDetail(decision, redact);
+    expect(detail.checks).toHaveLength(SYSTEMIC_BASE_FAILURE_MAX_CHECKS);
+    for (const text of [
+      ...detail.checks,
+      detail.integrationSha,
+      detail.evidence.baseSha,
+      detail.evidence.observedAt,
+      detail.fixRef ?? "",
+      detail.reason,
+    ]) {
+      expect([...text].length).toBeLessThanOrEqual(SYSTEMIC_BASE_FAILURE_FIELD_MAX_CHARS);
+      expect(text).not.toContain("SECRET");
+      expect(text).not.toContain("/host-root");
+    }
+    expect(detail.reason).toContain("<redacted>");
+    expect(detail.evidence.observedAt).toContain("<state>");
+    const withoutFix = systemicBaseFailureRefusalDetail({
+      ...decision,
+      fixRef: undefined,
+    });
+    expect(withoutFix.fixRef).toBeUndefined();
+    const clamped = systemicBaseFailureRefusalDetail({
+      ...decision,
+      checks: [`${"c".repeat(200)}`],
+    });
+    expect([...(clamped.checks[0] ?? "")].length).toBe(SYSTEMIC_BASE_FAILURE_FIELD_MAX_CHARS);
+  });
+
+  test("parseSystemicBaseFailureRecord validates schema, fields and caps and serializeSystemicBaseFailureRecord emits compact JSON", () => {
+    const entry = entryFixture({ fixRef: "GH-651" });
+    const record: SystemicBaseFailureRecord = {
+      schemaId: SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+      entries: [entry],
+    };
+    const serialized = serializeSystemicBaseFailureRecord(record);
+    expect(serialized).not.toContain("\n");
+    expect(serialized).not.toContain("  ");
+    expect(parseSystemicBaseFailureRecord(serialized)).toEqual({ status: "read", record });
+    expect(parseSystemicBaseFailureRecord("{not json").status).toBe("unavailable");
+    expect(
+      parseSystemicBaseFailureRecord(JSON.stringify({ schemaId: "delivery.other.v1", entries: [] }))
+        .status,
+    ).toBe("unavailable");
+    expect(
+      parseSystemicBaseFailureRecord("x".repeat(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES + 1)).status,
+    ).toBe("unavailable");
+    expect(
+      parseSystemicBaseFailureRecord(
+        JSON.stringify({
+          schemaId: SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+          entries: [{ ...entry, extra: "leak" }],
+        }),
+      ).status,
+    ).toBe("unavailable");
+    expect(
+      parseSystemicBaseFailureRecord(
+        JSON.stringify({
+          schemaId: SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+          entries: Array.from({ length: SYSTEMIC_BASE_FAILURE_RETENTION_LIMIT + 1 }, (_, index) =>
+            entryFixture({
+              integrationSha: (0x3000 + index).toString(16).padStart(40, "0"),
+            }),
+          ),
+        }),
+      ).status,
+    ).toBe("unavailable");
+    expect(
+      parseSystemicBaseFailureRecord(
+        JSON.stringify({
+          schemaId: SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+          entries: [{ ...entry, checks: ["b", "a"] }],
+        }),
+      ).status,
+    ).toBe("unavailable");
+    expect(
+      parseSystemicBaseFailureRecord(
+        JSON.stringify({
+          schemaId: SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+          entries: [{ ...entry, expiresAt: entry.classifiedAt }],
+        }),
+      ).status,
+    ).toBe("unavailable");
   });
 });

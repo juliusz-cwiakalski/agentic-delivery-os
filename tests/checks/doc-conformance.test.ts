@@ -7935,7 +7935,7 @@ const GH591_HEADER_PHRASES: readonly string[] = [
 ];
 
 const gh591ExpectedLastUpdated = (page: string): string =>
-  page === "doc/spec/nonfunctional.md" ? "2026-12-25" : "2026-12-19";
+  page === "doc/spec/nonfunctional.md" ? "2026-12-26" : "2026-12-19";
 
 const gh591FrontMatterViolations = (page: string, text: string): string[] => {
   const failures: string[] = [];
@@ -9625,7 +9625,7 @@ const GH615_FRONT_MATTER_PAGES = [
     lastUpdated: "2026-12-26",
     relatedDecisions: true,
   },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-25", relatedDecisions: false },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26", relatedDecisions: false },
 ] as const;
 
 const gh615DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
@@ -13547,7 +13547,7 @@ const GH639_FRONT_MATTER: readonly {
     lastUpdated: "2026-12-26",
     relatedDecisions: true,
   },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-25", relatedDecisions: false },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26", relatedDecisions: false },
   { page: "doc/guides/change-lifecycle.md", relatedDecisions: false },
 ];
 
@@ -16635,7 +16635,7 @@ const GH661_FRONT_MATTER: readonly {
   },
   { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-26" },
   { page: "doc/spec/features/feature-peak-pausing.md", lastUpdated: "2026-12-24" },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-25" },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26" },
   {
     page: "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
     lastUpdated: "2026-12-24",
@@ -17650,7 +17650,7 @@ const GH665_FRONT_MATTER: readonly {
     lastUpdated: "2026-12-24",
   },
   { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-26" },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-25" },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26" },
   { page: "doc/spec/features/feature-quality-gates-and-pr.md", lastUpdated: "2026-12-26" },
   { page: "doc/spec/features/feature-peak-pausing.md", lastUpdated: "2026-12-24" },
   { page: "doc/guides/change-lifecycle.md" },
@@ -18976,7 +18976,7 @@ const GH663_FRONT_MATTER: readonly {
 }[] = [
   {
     page: "doc/spec/nonfunctional.md",
-    lastUpdated: "2026-12-25",
+    lastUpdated: "2026-12-26",
     distribution: "internal",
     keepsRelatedChanges: ["GH-591", "GH-615", "GH-639", "GH-661", "GH-665"],
     needsTdr0098: false,
@@ -19227,6 +19227,485 @@ describe("GH-663 TC-05 both timing specs state the measured slow-suite optimizat
   });
 });
 
+/**
+ * GH-667 TC-12 — the three reconciled current-truth pages state the systemic
+ * integration-base failure classification contract: the host-local project
+ * state artifact `<projectStateRoot>/systemic-base-failures.json`
+ * (`delivery.systemic-base-failure.v1`, mode 0600, 524_288-byte read cap and
+ * write-side 524_288-byte serialized document budget trimming oldest entries so
+ * written records stay readable under JSON escaping, over-cap external content
+ * unavailable, newest 100 entries, 24-hour evidence expiry, locked merge and
+ * atomic rename, not a state record kind, no migration or new state record
+ * kind), repository + exact full integration SHA + sorted unique check names,
+ * positive base evidence only at that exact SHA, bounded candidate-specific
+ * confirmation without the battery result, zero-slot refusal naming check/SHA/
+ * evidence/fixRef and never a pass, non-match one bounded read and no process,
+ * fallback to normal full verification, bounded scrubbed output, unchanged
+ * classifyCiFailure precedence/own-unavailable-own/waiver/GH-568 held-landing,
+ * plus the data acceptance carrier and the five-package minor changeset.
+ */
+const GH667_PAGES = [
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/features/feature-state-layer.md",
+] as const;
+
+const GH667_VERIFY_GATES_PAGE = "doc/spec/features/feature-verify-gates.md";
+const GH667_QUALITY_GATES_PAGE = "doc/spec/features/feature-quality-gates-and-pr.md";
+const GH667_STATE_LAYER_PAGE = "doc/spec/features/feature-state-layer.md";
+
+const GH667_CARRIER =
+  "tests/acceptance/gh-667-systemic-base-failure-classification.acceptance.test.ts";
+const GH667_CHANGESET = ".changeset/gh-667-classify-systemic-integration-branch-failure-minor.md";
+
+const GH667_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH667_TDR_CITATION = "TDR-0098-serial-wall-clock-budget-section-and-test-timeouts.md";
+
+const GH667_COMMON_REQUIRED = [
+  "GH-667",
+  "systemic-base-failures.json",
+  "delivery.systemic-base-failure.v1",
+  "mode 0600",
+  "524_288",
+  "newest 100 entries",
+  "not a state record kind",
+  "host-local artifact",
+  "systemic-base-failures.lock",
+  "locked merge",
+  "write-side 524_288-byte serialized document budget",
+  "JSON escaping",
+  "atomic rename",
+  "no schema-version bump or routed-kind change",
+  "no migration or new state record kind",
+] as const;
+
+const GH667_QUALITY_REQUIRED = [
+  "exact full integration SHA",
+  "sorted unique check names",
+  "at most 20 check names",
+  "each at most 120 characters",
+  "actual failing finished steps",
+  "declared local suites",
+  "literal declared aggregate command",
+  "unmapped failing step string staying verbatim",
+  "CI job names are canonicalized",
+  "suite-map jobs",
+  "exact local suite id",
+  "declared suite-map jobs mapping",
+  "any unmapped name also stays verbatim",
+  "strict job-name vocabulary",
+  "arbitrary names stay verbatim",
+  "intersection of their local suites when nonempty",
+  "same canonical identity applies to positive base-evidence recording, candidate confirmation and refusal matching",
+  "positive base evidence",
+  "integration-base-observation",
+  "exact integration SHA",
+  "fixRef",
+  "24 hours",
+  "86_400_000",
+  "external content over the cap",
+  "temporary file and atomic rename",
+  "candidate-specific confirmation",
+  "30_000 ms",
+  "one bounded local read and no process",
+  "zero provider transport calls",
+  "zero credential reads",
+  "zero confirmation spawns",
+  "without needing the battery result",
+  "zero slots acquired",
+  "never a pass",
+  "verify.gates.failed",
+  "detail.report.systemicBaseFailure",
+  "check names, exact integration SHA, evidence and fix reference when known",
+  "diagnostics redactor (registered secrets, checkout and cwd, host root and home)",
+  "fix-lane",
+  "changed integration base",
+  "expired entry",
+  "new cause",
+  "ambiguous or unavailable",
+  "storage failure",
+  "normal full verification",
+  "classifyCiFailure",
+  "own/unavailable-own non-waivable",
+  "waiver rules",
+  "GH-568 held-landing",
+  "no new error-table row",
+  "reason token",
+  "gate.outcome",
+  "data acceptance carrier",
+  "tests/acceptance/gh-667-systemic-base-failure-classification.acceptance.test.ts",
+] as const;
+
+const GH667_STATE_REQUIRED = [
+  "Systemic base-failure classification (GH-667) is not a state record",
+  "host-local artifact",
+  "read capped at 524_288 bytes",
+  "write-side 524_288-byte serialized document budget trimming oldest entries",
+  "newest 100 entries",
+  "24-hour evidence expiry",
+  "locked merge under systemic-base-failures.lock",
+  "atomic rename",
+  "beside quality-gates-runs.jsonl",
+  "carries no key prefix",
+  "enters no derived document, capsule event, salvage path or repair path",
+  "| systemic-base-failures.json |",
+  "outside the ledger, record set, derived-document set, salvage path and repair path",
+] as const;
+
+type Gh667Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH667_ROWS: readonly Gh667Row[] = [
+  {
+    page: GH667_VERIFY_GATES_PAGE,
+    required: [...GH667_COMMON_REQUIRED, ...GH667_QUALITY_REQUIRED],
+  },
+  {
+    page: GH667_QUALITY_GATES_PAGE,
+    required: [...GH667_COMMON_REQUIRED, ...GH667_QUALITY_REQUIRED],
+  },
+  {
+    page: GH667_STATE_LAYER_PAGE,
+    required: [...GH667_COMMON_REQUIRED, ...GH667_STATE_REQUIRED],
+  },
+];
+
+const GH667_FRONT_MATTER: readonly {
+  readonly page: string;
+  readonly lastUpdated: string;
+  readonly distribution: string;
+  readonly keepsRelatedChanges: readonly string[];
+  readonly needsTdr0098: boolean;
+}[] = [
+  {
+    page: GH667_VERIFY_GATES_PAGE,
+    lastUpdated: "2026-12-26",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-639", "GH-656", "GH-657", "GH-669", "GH-568", "GH-665"],
+    needsTdr0098: false,
+  },
+  {
+    page: GH667_QUALITY_GATES_PAGE,
+    lastUpdated: "2026-12-26",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-615", "GH-639", "GH-656", "GH-657", "GH-661", "GH-665", "GH-663"],
+    needsTdr0098: true,
+  },
+  {
+    page: GH667_STATE_LAYER_PAGE,
+    lastUpdated: "2026-12-26",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-568", "GH-586"],
+    needsTdr0098: false,
+  },
+];
+
+const gh667DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+export const gh667DocViolations = (
+  rows: readonly Gh667Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH667_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-667 page set is not the declared three current-truth pages");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh667DocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(phrase)) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh667FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH667_FRONT_MATTER) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.last_updated) !== row.lastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${row.lastUpdated}`);
+    }
+    if (String(parsed.ados_distribution) !== row.distribution) {
+      failures.push(`${row.page}: ados_distribution is not ${row.distribution}`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-667")) {
+      failures.push(`${row.page}: related_changes does not include GH-667`);
+    }
+    for (const kept of row.keepsRelatedChanges) {
+      if (!relatedChanges.includes(kept)) {
+        failures.push(`${row.page}: related_changes does not include ${kept}`);
+      }
+    }
+    if (row.needsTdr0098) {
+      const relatedDecisions = Array.isArray(links.related_decisions)
+        ? links.related_decisions.map(String)
+        : [];
+      if (!relatedDecisions.includes("TDR-0098")) {
+        failures.push(`${row.page}: related_decisions does not include TDR-0098`);
+      }
+      if (!text.includes(GH667_TDR_CITATION)) {
+        failures.push(`${row.page}: TDR-0098 citation is missing`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh667ChangesetViolations = (changeset: string | undefined): string[] => {
+  if (changeset === undefined) return [`${GH667_CHANGESET}: missing changeset`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changeset);
+  if (match === null) return [`${GH667_CHANGESET}: malformed front matter`];
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(match[1] ?? "");
+  } catch {
+    return [`${GH667_CHANGESET}: malformed front matter`];
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return [`${GH667_CHANGESET}: malformed front matter`];
+  }
+  const packages = parsed as Record<string, unknown>;
+  const failures: string[] = [];
+  for (const pkg of GH667_PACKAGES) {
+    if (!Object.hasOwn(packages, pkg)) {
+      failures.push(`${GH667_CHANGESET}: missing package ${pkg}`);
+    } else if (packages[pkg] !== "minor") {
+      failures.push(`${GH667_CHANGESET}: does not place ${pkg} at minor`);
+    }
+  }
+  for (const pkg of Object.keys(packages)) {
+    if (pkg === "@delivery-os/testkit") {
+      failures.push(`${GH667_CHANGESET}: the changeset names testkit`);
+    } else if (!(GH667_PACKAGES as readonly string[]).includes(pkg)) {
+      failures.push(`${GH667_CHANGESET}: unexpected package ${pkg}`);
+    }
+  }
+  const body = match[2] ?? "";
+  if (body.trim().length === 0) {
+    failures.push(`${GH667_CHANGESET}: the changeset body is empty`);
+  } else if (!/rollback/iu.test(body) || !/revert/iu.test(body)) {
+    failures.push(`${GH667_CHANGESET}: the changeset body does not name normal-revert rollback`);
+  }
+  return failures;
+};
+
+export const gh667CarrierViolations = (text: string | undefined): string[] => {
+  if (text === undefined) return [`missing data acceptance carrier: ${GH667_CARRIER}`];
+  if (!text.includes("GH-667")) return [`${GH667_CARRIER}: does not name GH-667`];
+  return [];
+};
+
+describe("GH-667 TC-12 the three current-truth pages, data acceptance carrier and five-package minor changeset state the systemic classification contract", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+  const carrierText = (): string | undefined => {
+    try {
+      return read(GH667_CARRIER);
+    } catch {
+      return undefined;
+    }
+  };
+  const changeset = (): string | undefined => {
+    try {
+      return read(GH667_CHANGESET);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the three pages state the systemic classification contract, host-local artifact, no migration and reconciled front matter", () => {
+    expect(GH667_ROWS).toHaveLength(3);
+    expect(gh667DocViolations(GH667_ROWS, pageText)).toEqual([]);
+    expect(gh667FrontMatterViolations(pageText)).toEqual([]);
+    expect(gh667CarrierViolations(carrierText())).toEqual([]);
+    expect(gh667ChangesetViolations(changeset())).toEqual([]);
+  });
+
+  test("every required phrase fails by name when removed on its page", () => {
+    const failures: string[] = [];
+    for (const row of GH667_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const mutated = (target: string): string | undefined =>
+          target === row.page
+            ? withoutPhrase(original.replace(/`/gu, ""), phrase)
+            : pageText(target);
+        const found = gh667DocViolations(GH667_ROWS, mutated).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter fails by name on stale date, missing GH-667, missing prior entry, altered distribution and missing TDR-0098", () => {
+    const page = GH667_QUALITY_GATES_PAGE;
+    const original = pageText(page) ?? "";
+    const failures: string[] = [];
+    const staleDate = (target: string): string | undefined =>
+      target === page
+        ? original.replace("last_updated: 2026-12-26", "last_updated: 2026-12-23")
+        : pageText(target);
+    if (
+      !gh667FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-26")
+    ) {
+      failures.push("a stale last_updated was not detected");
+    }
+    const missingChange = (target: string): string | undefined =>
+      target === page ? original.split("GH-667").join("GH-000") : pageText(target);
+    if (
+      !gh667FrontMatterViolations(missingChange)
+        .join("\n")
+        .includes("related_changes does not include GH-667")
+    ) {
+      failures.push("a missing GH-667 related_changes entry was not detected");
+    }
+    const missingKept = (target: string): string | undefined =>
+      target === page ? original.replace('"GH-639"', '"GH-000"') : pageText(target);
+    if (
+      !gh667FrontMatterViolations(missingKept)
+        .join("\n")
+        .includes("related_changes does not include GH-639")
+    ) {
+      failures.push("a missing kept related_changes entry was not detected");
+    }
+    const wrongDistribution = (target: string): string | undefined =>
+      target === page
+        ? original.replace("ados_distribution: internal", "ados_distribution: redistributable")
+        : pageText(target);
+    if (
+      !gh667FrontMatterViolations(wrongDistribution)
+        .join("\n")
+        .includes("ados_distribution is not internal")
+    ) {
+      failures.push("an altered ados_distribution was not detected");
+    }
+    const missingDecision = (target: string): string | undefined =>
+      target === page ? original.replace('"TDR-0098"', '"TDR-0099"') : pageText(target);
+    if (
+      !gh667FrontMatterViolations(missingDecision)
+        .join("\n")
+        .includes("related_decisions does not include TDR-0098")
+    ) {
+      failures.push("a missing TDR-0098 related_decisions entry was not detected");
+    }
+    const missingCitation = (target: string): string | undefined =>
+      target === page
+        ? original.split(GH667_TDR_CITATION).join("TDR-0000-citation.md")
+        : pageText(target);
+    if (
+      !gh667FrontMatterViolations(missingCitation)
+        .join("\n")
+        .includes("TDR-0098 citation is missing")
+    ) {
+      failures.push("a missing TDR-0098 citation was not detected");
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("changeset shape and data acceptance carrier mutations fail by name", () => {
+    const failures: string[] = [];
+    const text = changeset() ?? "";
+    const expectFailure = (mutated: string | undefined, needle: string, label: string): void => {
+      if (!gh667ChangesetViolations(mutated).join("\n").includes(needle)) {
+        failures.push(label);
+      }
+    };
+    expectFailure(undefined, `${GH667_CHANGESET}: missing changeset`, "missing changeset");
+    expectFailure(
+      text.replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      "does not place @delivery-os/core at minor",
+      "a non-minor bump",
+    );
+    expectFailure(
+      text.replace(
+        '"@delivery-os/opencode": minor',
+        '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+      ),
+      "the changeset names testkit",
+      "a named testkit package",
+    );
+    expectFailure(
+      text.replace(
+        '"@delivery-os/opencode": minor',
+        '"@delivery-os/opencode": minor\n"@delivery-os/extra": minor',
+      ),
+      "unexpected package @delivery-os/extra",
+      "an unexpected sixth package",
+    );
+    const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
+    expectFailure(
+      front === null ? undefined : `---\n${front[1]}\n---\n`,
+      "the changeset body is empty",
+      "an empty changeset body",
+    );
+    expectFailure(
+      text.replace(/rollback/giu, "reversal"),
+      "does not name normal-revert rollback",
+      "a missing rollback statement",
+    );
+    expectFailure(
+      text.replace(/revert/giu, "restore"),
+      "does not name normal-revert rollback",
+      "a missing revert statement",
+    );
+    if (
+      !gh667CarrierViolations(undefined)
+        .join("\n")
+        .includes(`missing data acceptance carrier: ${GH667_CARRIER}`)
+    ) {
+      failures.push("a missing data acceptance carrier was not detected");
+    }
+    if (
+      !gh667CarrierViolations("# unrelated carrier")
+        .join("\n")
+        .includes(`${GH667_CARRIER}: does not name GH-667`)
+    ) {
+      failures.push("a carrier not naming GH-667 was not detected");
+    }
+    expect(failures).toEqual([]);
+  });
+});
 /**
  * GH-659 TC-15 — the ten reconciled current-truth pages and the engine-first
  * guide state the bounded PR-tail outcome, stale/unknown handling, single
