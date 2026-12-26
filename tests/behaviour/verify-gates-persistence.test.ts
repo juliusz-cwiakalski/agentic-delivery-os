@@ -1259,7 +1259,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
       const reconciler = (ownPid: number) =>
         createGateBatterySlotStore({
           hostRoot,
-          projectStateRoot: hostRoot,
+          stateRoot: hostRoot,
           pid: ownPid,
           isAlive: () => true,
           nowMs: () => 5_000,
@@ -1292,7 +1292,9 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
       expect(second.releasedSlots).toEqual([]);
       expect(second.resolvedRuns).toEqual([]);
       expect(terminations).toBe(1);
-      expect(firstStore.runLedger.list().filter((row) => row.runId === "run-gh658-target")).toHaveLength(1);
+      expect(
+        firstStore.runLedger.list().filter((row) => row.runId === "run-gh658-target"),
+      ).toHaveLength(1);
       expect(firstStore.runLedger.read("run-gh658-target")).toMatchObject({
         state: "terminal",
         terminalOutcome: "abandoned",
@@ -1360,7 +1362,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
     try {
       const baseStore = createGateBatterySlotStore({
         hostRoot,
-        projectStateRoot: hostRoot,
+        stateRoot: hostRoot,
         pid: 7001,
         isAlive: () => true,
         processPort: {
@@ -1399,18 +1401,22 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
         const { capsule, requests } = recorder();
         let spawns = 0;
         let recordedRuns = 0;
-        const runtime = qualityRuntime(capsule, { lifecycle: 0, provider: 0, verification: 0 }, {
-          gateBatterySlots: baseStore,
-          gateBatteryRunLedger: entry.ledger,
-          newRunId: () => entry.runId,
-          recordRun: () => {
-            recordedRuns += 1;
+        const runtime = qualityRuntime(
+          capsule,
+          { lifecycle: 0, provider: 0, verification: 0 },
+          {
+            gateBatterySlots: baseStore,
+            gateBatteryRunLedger: entry.ledger,
+            newRunId: () => entry.runId,
+            recordRun: () => {
+              recordedRuns += 1;
+            },
+            runAggregate: async () => {
+              spawns += 1;
+              return { stdout: "2 pass\n0 fail\n", stderr: "", status: 0, timedOut: false };
+            },
           },
-          runAggregate: async () => {
-            spawns += 1;
-            return { stdout: "2 pass\n0 fail\n", stderr: "", status: 0, timedOut: false };
-          },
-        });
+        );
         const outcome = await run(["verify", "gates", "GH-658", "--quality-gates"], runtime);
         expect(outcome.exitCode).toBe(2);
         expect(errorOf(outcome).code).toBe("verify.gates.unavailable");
@@ -1433,7 +1439,7 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
     try {
       const store = createGateBatterySlotStore({
         hostRoot,
-        projectStateRoot: hostRoot,
+        stateRoot: hostRoot,
         pid: 8000,
         isAlive: () => true,
       });

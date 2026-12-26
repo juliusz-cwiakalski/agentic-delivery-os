@@ -340,9 +340,7 @@ describe("GH-658 TC-03 process-tree, reused-PID, unknown-liveness ownership", ()
   const descendantProcess = gh658DescendantProcess;
   const ownedTree = { child: childProcess, descendants: [descendantProcess] } as const;
 
-  const runningRecord = (
-    overrides: Partial<GateBatteryRunRecord> = {},
-  ): GateBatteryRunRecord => ({
+  const runningRecord = (overrides: Partial<GateBatteryRunRecord> = {}): GateBatteryRunRecord => ({
     schemaId: GATE_BATTERY_RUN_SCHEMA_ID,
     runId: "run-gh658-1",
     changeRef: "GH-658",

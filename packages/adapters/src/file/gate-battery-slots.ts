@@ -68,7 +68,7 @@ export type GateBatteryProcessPort = {
 export type GateBatterySlotStoreOptions = {
   readonly hostRoot: string;
   /** The project state root holding the run ledger; defaults to the host root. */
-  readonly projectStateRoot?: string;
+  readonly stateRoot?: string;
   readonly pid: number;
   readonly isAlive: (pid: number) => boolean;
   /** The additive ownership observation/termination port (GH-658). */
@@ -343,7 +343,7 @@ export const createGateBatterySlotStore = (
   options: GateBatterySlotStoreOptions,
 ): GateBatterySlotStore => {
   const directory = join(options.hostRoot, GATE_BATTERY_SLOT_DIRECTORY);
-  const ledgerRoot = options.projectStateRoot ?? options.hostRoot;
+  const ledgerRoot = options.stateRoot ?? options.hostRoot;
   const ledgerPath = join(ledgerRoot, GATE_BATTERY_RUNS_FILE_NAME);
   const slotPath = (ordinal: number): string => join(directory, slotFileName(ordinal));
   const lockPath = join(directory, LOCK_FILE_NAME);
@@ -568,8 +568,7 @@ export const createGateBatterySlotStore = (
             input[PROCESS_FIELD_KEY] === undefined
               ? observeOwnProcess()
               : canonicalProcessIdentity(input[PROCESS_FIELD_KEY]);
-          const tree =
-            input.tree === undefined ? undefined : canonicalProcessTree(input.tree);
+          const tree = input.tree === undefined ? undefined : canonicalProcessTree(input.tree);
           const holder: GateBatterySlotHolder = {
             changeRef: input.changeRef,
             pid: options.pid,
@@ -727,7 +726,9 @@ export const createGateBatterySlotStore = (
       : "gone";
   };
 
-  const classifyRunOwner = (processIdentity: GateBatteryProcessIdentity | undefined): "alive" | "gone" | "unknown" => {
+  const classifyRunOwner = (
+    processIdentity: GateBatteryProcessIdentity | undefined,
+  ): "alive" | "gone" | "unknown" => {
     if (processIdentity === undefined) return "unknown";
     const observe = options.processPort?.observeProcess;
     if (observe === undefined) return options.isAlive(processIdentity.pid) ? "unknown" : "gone";
@@ -736,7 +737,10 @@ export const createGateBatterySlotStore = (
 
   const resolveRunTree = (
     tree: GateBatteryProcessTreeIdentity,
-  ): { readonly kind: "terminated" | "surviving" | "unknown"; readonly tree?: GateBatteryProcessTreeIdentity } => {
+  ): {
+    readonly kind: "terminated" | "surviving" | "unknown";
+    readonly tree?: GateBatteryProcessTreeIdentity;
+  } => {
     const port = options.processPort;
     if (port?.terminateTree !== undefined) {
       try {
@@ -808,7 +812,9 @@ export const createGateBatterySlotStore = (
     return undefined;
   };
 
-  const reconcileLocked = (now: number): {
+  const reconcileLocked = (
+    now: number,
+  ): {
     readonly releasedSlots: readonly string[];
     readonly resolvedRuns: readonly GateBatteryRunRecord[];
     readonly heldRuns: readonly GateBatteryRunRecord[];
@@ -918,7 +924,9 @@ export const createGateBatterySlotStore = (
     }
   };
 
-  const reconcile = (input?: { readonly nowMs?: number }): {
+  const reconcile = (input?: {
+    readonly nowMs?: number;
+  }): {
     readonly releasedSlots: readonly string[];
     readonly resolvedRuns: readonly GateBatteryRunRecord[];
     readonly heldRuns: readonly GateBatteryRunRecord[];

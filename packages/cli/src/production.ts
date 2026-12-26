@@ -1435,9 +1435,7 @@ const createQualityGatesOwnershipPort = (
     if (startTime === undefined) return { kind: "unknown" };
     return { kind: "alive", identity: { pid, startIdentity: String(startTime) } };
   };
-  const identityState = (
-    identity: GateBatteryProcessIdentity,
-  ): "alive" | "gone" | "unknown" => {
+  const identityState = (identity: GateBatteryProcessIdentity): "alive" | "gone" | "unknown" => {
     const observed = observeProcess(identity.pid);
     if (observed.kind !== "alive") return observed.kind;
     return observed.identity.startIdentity === identity.startIdentity ? "alive" : "gone";
@@ -1457,9 +1455,7 @@ const createQualityGatesOwnershipPort = (
       else if (state === "unknown") anyUnknown = true;
     }
     const groupAlive =
-      tree.processGroupId === undefined
-        ? false
-        : nodeProcess.isAlive(-tree.processGroupId);
+      tree.processGroupId === undefined ? false : nodeProcess.isAlive(-tree.processGroupId);
     if (anyAlive || groupAlive) return { kind: "alive", tree };
     if (anyUnknown) return { kind: "unknown" };
     return { kind: "terminated" };
@@ -1500,13 +1496,10 @@ const createQualityGatesOwnershipPort = (
     const before = inspectTree(tree);
     if (before.kind === "terminated") return before;
     if (before.kind === "unknown") return before;
-    const liveRoots = identitiesOf(tree).filter(
-      (identity) => identityState(identity) === "alive",
-    );
+    const liveRoots = identitiesOf(tree).filter((identity) => identityState(identity) === "alive");
     const expanded = collectLiveTree(liveRoots);
     const liveIdentities = expanded.filter((identity) => identityState(identity) === "alive");
-    const snapshot =
-      expanded.length === 0 ? tree : treeOfIdentities(expanded, tree.processGroupId);
+    const snapshot = expanded.length === 0 ? tree : treeOfIdentities(expanded, tree.processGroupId);
     const signalTree = (signal: "SIGTERM" | "SIGKILL"): void => {
       for (const identity of liveIdentities) nodeProcess.signal(identity.pid, signal);
       const groupAlive =
@@ -7758,7 +7751,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     );
     const qualityGatesSlotStore = createGateBatterySlotStore({
       hostRoot,
-      projectStateRoot: stateDirectory,
+      stateRoot: stateDirectory,
       pid: facts.processId ?? process.pid,
       isAlive: (pid) => qualityGatesSlotProcessPort.isAlive(pid),
       processPort: qualityGatesOwnershipPort.processPort,

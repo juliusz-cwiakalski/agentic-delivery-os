@@ -1682,10 +1682,7 @@ export const createVerifyGatesQualityHandler = (
         // GH-658 DEC-03: loss of terminal evidence can never produce a green
         // outcome or a terminal pass.
         if (!verifyTerminalRun(terminalOutcome)) {
-          return unavailable(
-            "run ledger",
-            new Error("the terminal run row could not be verified"),
-          );
+          return unavailable("run ledger", new Error("the terminal run row could not be verified"));
         }
       }
       if (quality.recordRun !== undefined) {

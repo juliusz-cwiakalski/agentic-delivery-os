@@ -217,7 +217,7 @@ const startQualityRecorder = (input: {
   readonly onAggregateStart?: () => void;
   readonly onAggregateSettled?: () => void;
   readonly suites?: readonly string[];
-  readonly projectStateRoot?: string;
+  readonly stateRoot?: string;
   readonly processPort?: GateBatteryProcessPort;
   readonly withRunLedger?: boolean;
   readonly newRunId?: () => string;
@@ -237,33 +237,31 @@ const startQualityRecorder = (input: {
   };
   const store = createGateBatterySlotStore({
     hostRoot: input.hostRoot,
-    ...(input.projectStateRoot === undefined
-      ? {}
-      : { projectStateRoot: input.projectStateRoot }),
+    ...(input.stateRoot === undefined ? {} : { stateRoot: input.stateRoot }),
     pid: input.pid,
     isAlive: input.isAlive ?? (() => true),
     ...(input.processPort === undefined ? {} : { processPort: input.processPort }),
   });
   let acquireCalls = 0;
   let releaseCalls = 0;
-  const gateBatterySlots: SlotPort &
-    Partial<Pick<typeof store, "reconcile" | "updateOwnership">> = {
-    acquire: (request) => {
-      acquireCalls += 1;
-      return store.acquire(request);
-    },
-    release: (lease) => {
-      releaseCalls += 1;
-      store.release(lease);
-    },
-    ...(input.exposeOwnership
-      ? {
-          reconcile: (request?: { readonly nowMs?: number }) => store.reconcile(request),
-          updateOwnership: (request: Parameters<typeof store.updateOwnership>[0]) =>
-            store.updateOwnership(request),
-        }
-      : {}),
-  };
+  const gateBatterySlots: SlotPort & Partial<Pick<typeof store, "reconcile" | "updateOwnership">> =
+    {
+      acquire: (request) => {
+        acquireCalls += 1;
+        return store.acquire(request);
+      },
+      release: (lease) => {
+        releaseCalls += 1;
+        store.release(lease);
+      },
+      ...(input.exposeOwnership
+        ? {
+            reconcile: (request?: { readonly nowMs?: number }) => store.reconcile(request),
+            updateOwnership: (request: Parameters<typeof store.updateOwnership>[0]) =>
+              store.updateOwnership(request),
+          }
+        : {}),
+    };
   const pending = createDeferred<VerifyGatesAggregateRun>();
   let aggregateCalls = 0;
   const runAggregate = () => {
@@ -1038,14 +1036,14 @@ describe("GH-658 TC-02 real foreground waiting-caller loss and reconciliation", 
     'const runId = process.env.GH658_RUN_ID ?? "";',
     'const readyFile = process.env.GH658_READY_FILE ?? "";',
     'const spawnFile = process.env.GH658_SPAWN_FILE ?? "";',
-    'const moduleUrl = (relative) => pathToFileURL(join(root, relative)).href;',
+    "const moduleUrl = (relative) => pathToFileURL(join(root, relative)).href;",
     'const { createGateBatterySlotStore } = await import(moduleUrl("packages/adapters/src/file/gate-battery-slots.ts"));',
     'const { combinedRuntime, runVerify } = await import(moduleUrl("tests/fixtures/verify-gates/cases/harness.ts"));',
-    'const pid = process.pid;',
+    "const pid = process.pid;",
     'const identity = { pid, startIdentity: "acceptance-" + String(pid) };',
     "const store = createGateBatterySlotStore({",
     "  hostRoot,",
-    "  projectStateRoot: stateDir,",
+    "  stateRoot: stateDir,",
     "  pid,",
     "  isAlive: () => true,",
     "  processPort: {",
@@ -1085,13 +1083,13 @@ describe("GH-658 TC-02 real foreground waiting-caller loss and reconciliation", 
     await withHostRoot(async (hostRoot) => {
       const holderA = createGateBatterySlotStore({
         hostRoot,
-        projectStateRoot: hostRoot,
+        stateRoot: hostRoot,
         pid: 5001,
         isAlive: () => true,
       });
       const holderB = createGateBatterySlotStore({
         hostRoot,
-        projectStateRoot: hostRoot,
+        stateRoot: hostRoot,
         pid: 5002,
         isAlive: () => true,
       });
@@ -1142,7 +1140,7 @@ describe("GH-658 TC-02 real foreground waiting-caller loss and reconciliation", 
 
         const reconciler = createGateBatterySlotStore({
           hostRoot,
-          projectStateRoot: hostRoot,
+          stateRoot: hostRoot,
           pid: 9000,
           isAlive: () => true,
           processPort: {
@@ -1198,7 +1196,7 @@ describe("GH-658 TC-02 real foreground waiting-caller loss and reconciliation", 
         limit: 2,
         clock: createFakeClock(),
         waitLines: [],
-        projectStateRoot: hostRoot,
+        stateRoot: hostRoot,
         withRunLedger: true,
         newRunId: () => "run-gh658-after-reconcile",
         aggregate: async () => {
@@ -1213,7 +1211,7 @@ describe("GH-658 TC-02 real foreground waiting-caller loss and reconciliation", 
       expect(holderFiles(hostRoot)).toEqual([]);
       const finalLedger = createGateBatterySlotStore({
         hostRoot,
-        projectStateRoot: hostRoot,
+        stateRoot: hostRoot,
         pid: 9001,
         isAlive: () => true,
       });
