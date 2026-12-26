@@ -28,3 +28,6 @@ notes:
   - text: "Retro: pre-code read round 1 NOT_READY on two material contract findings — harnessFor mode mapping left running-server-client undefined across non-admission production callers, and PROOF-21 claimed the changeset-additivity test asserts rollback-plan body when it only checks non-empty and the test path was not declared. Prevent recurrence: enumerate every mode->args consumer in API facts and scope each proof predicate to exactly what the cited test asserts; also avoid parallel typed state writes on the offline state path (four concurrent accepts hit state.lock.busy; sequential writes succeeded)."
     type: retro
     date: "2026-12-26"
+  - text: "Pre-code read round 2 (reader=pre-code-reader, round=2, contract rev 7 sha256:9091a9b644998df8e1521e4759137adbedf928008a181cb63f2c74b87d195bb8, bundle sha256:27bcf9bd..., verdict commit 57f53c26d, record readiness-review/readiness-iter-2.md): READY/PASS. RFIND-01 and RFIND-02 verified fixed and closed (resolves fd1f1e8f8/62088810b); RFIND-03..06 remain accepted/settled; no new findings; no material finding stands, no reopen. State leaves pre_code_read. Next: advance to delivery and execute PH-01..PH-03 sequentially by declared executor."
+    type: info
+    date: "2026-12-27"
