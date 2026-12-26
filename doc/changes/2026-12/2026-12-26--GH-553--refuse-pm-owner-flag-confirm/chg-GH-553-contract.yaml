@@ -200,6 +200,6 @@ work:
     - {path: "tests/fixtures/contract/write/harness.ts", reason: "Existing shared harness references pre-existing identifiers ContractReadResult and ContractWriteOutcome of packages/cli/src/commands/contract.ts and packages/core/src/domain/contract-write.ts that GH-553 keeps backward-compatible while adding confirm refusal cases; this change does not modify this file."}
     - {path: "tests/structure/content-inventory.test.ts", reason: "Existing inventory test references pre-existing identifier CONTRACT_AUTHOR_SECTIONS of packages/core/src/domain/contract-write.ts that GH-553 keeps unchanged while adding the confirm refusal; this change does not modify this file."}
 flags:
-  active: ["irreversible"]
+  active: ["irreversible", "contract", "thin-coverage"]
   removed: []
   risks: []
