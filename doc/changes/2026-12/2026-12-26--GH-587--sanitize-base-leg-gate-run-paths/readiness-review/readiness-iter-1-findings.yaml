@@ -1,0 +1,48 @@
+# GH-587 readiness round 1 (pre-code-reader) — recorded through
+# `jaiship review finding add-batch GH-587 --round 1 --reader pre-code-reader --from-file <this file>`.
+# One entry per root cause. Evidence for every clause is in readiness-iter-1.md.
+findings:
+  - category: contract
+    materiality: material
+    path: doc/changes/2026-12/2026-12-26--GH-587--sanitize-base-leg-gate-run-paths/chg-GH-587-contract.yaml
+    line: 164
+    cites: [flags, VFACT-07, DEC-05, PH-01, PH-01-S01, PH-02, work.impactAnswers]
+    summary: "Active flag add-ons are undischarged: jaiship brief change GH-587 lists thin-coverage 'characterization tests first' (due delivery) and contract 'a consumer check' (due gates) unmet, yet the contract has no occurrence of characterization or consumer, no phase, step, criterion, proof, test or verify names either add-on, PH-01-S01 edits packages/core/src/domain/obligation-run.ts before any characterization baseline step, and no verify runs the consumer suites named in work.impactAnswers (tests/structure/content-inventory.test.ts, tests/behaviour/quality-gates-execution-evidence.test.ts, tests/behaviour/state-service-telemetry.test.ts); packages/core/src/domain/change-brief.ts:425,437 marks add-ons met by lifecycle position once delivery/gates are reached, so delivery would pass the gates with both add-ons never executed or proven, and the flag-disposition note (line 172) still says stored flags.active and flags.removed are empty after PM confirmed thin-coverage, contract and irreversible (events 13, 14 and 16)."
+  - category: process
+    materiality: material
+    path: doc/changes/2026-12/2026-12-26--GH-587--sanitize-base-leg-gate-run-paths/chg-GH-587-contract.yaml
+    line: 149
+    cites: [PH-02, PH-02-S01, PH-02-S02, API-03, API-04]
+    summary: "PH-02 declares executor doc-syncer (contract line 149) over tests/checks/doc-conformance.test.ts (line 129) and .changeset/gh-587-sanitize-base-leg-gate-run-paths-patch.md (line 130), but .opencode/agents/doc-syncer.md:69-79 limits its allowed surface to doc/ path roots and says it is never touched outside it, line 118 says only modify docs and never touch source code, and the docs-pins-and-release note readBy doc-syncer repeats the non-doc edits, so the phase cannot be delegated as written; split the two spec pages into a doc-syncer phase and the doc-conformance pins plus changeset into a coder phase that depends on it (GH-472 RFIND-11 precedent)."
+  - category: contract
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-26--GH-587--sanitize-base-leg-gate-run-paths/chg-GH-587-contract.yaml
+    line: 28
+    cites: [API-01, AC-01, RSK-01, VFACT-02, PROOF-01]
+    summary: "API-01 (line 28) and RSK-01 (line 167) state that absolute Unix and Windows host/worktree/temp paths become the <path> placeholder, but redactFailureText at packages/core/src/domain/obligation-run.ts:350 matches only a backslash drive prefix or a leading slash, so a forward-slash Windows drive path redacts to C:<path> leaving the drive prefix (verified against the literal regex); packages/adapters/src/io/privacy-rules.ts:81 requires the Users segment after the drive slash, so the live private.absolute-user-path rule still passes and AC-01 still holds, and only the interface wording overstates the replacement."
+    nonMaterialReason: "AC-01's placeholder and no-raw-absolute-path requirement and the live private.absolute-user-path rule still hold with the residual drive prefix; it would become material only if a criterion barred any drive prefix or a scanner rule matched the residual C: prefix."
+  - category: coverage
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-26--GH-587--sanitize-base-leg-gate-run-paths/chg-GH-587-contract.yaml
+    line: 81
+    cites: [PROOF-02, TC-02, PH-01-S02, DEC-03]
+    summary: "PROOF-02/TC-02 (lines 81 and 90) and PH-01-S02 require runPrivacyScan over a temp working tree containing the persisted artifacts to report zero failures and zero violations, but scripts/checks/privacy-literals.ts validates the registry against the scanned tree (lines 430-434) and refuses any allowlist entry matching no file (lines 343-357), so a bare temp tree holding only events.jsonl and the evidence body fails; the delivered helper tests/checks/privacy-support.ts:createPrivacyRepo (lines 54-84) seeds the live registry plus every allowlist target and is importable from tests/behaviour (tests/behaviour/envelope-content-policy.test.ts:35 does), so PH-01-S02 or the sanitizer-and-tests note should name that seeding so the test builds a valid scan root."
+  - category: contract
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-26--GH-587--sanitize-base-leg-gate-run-paths/chg-GH-587-contract.yaml
+    line: 84
+    cites: [PROOF-05, AC-03, TC-07, VFACT-07]
+    summary: "PROOF-05 (line 84) declares expectedOnBase red, but its AC-03 preservation assertions (no GH-587 registry allowlist entry; seeded pre-existing event lines byte-identical) are base-green on the merge-base tree and the cited suite exits non-zero on base only because the co-located PROOF-01/PROOF-02 cases fail against base source; the red is not attributable to the preservation requirement, and the predicate's suite-exit-0 clause is what makes the declaration literally true."
+    nonMaterialReason: "The observable predicate includes tests/behaviour/obligation-run-legs.test.ts exiting 0, which is false on base because the same file's new AC-01/AC-02 cases fail, and the DoD guard only requires an attempted non-stale base leg without comparing its status to expectedOnBase (packages/core/src/domain/workflow-state.ts:560-600, packages/core/src/domain/change-brief.ts:320-340); it would become material if a gate compared expectedOnBase to base-leg status or the preservation case were the sole red proof."
+  - category: process
+    materiality: useful
+    path: doc/spec/features/feature-capsule.md
+    line: 113
+    cites: [goal.docs, PH-02, API-03]
+    summary: "doc/spec/features/feature-capsule.md:113 describes the gate.run optional key as a bounded result and does not state the sanitized result persistence, while goal.docs (contract line 18) and PH-02 name only feature-verify-gates.md and feature-privacy-guard.md; bounded result is still true so there is no contradiction, but adding feature-capsule.md to goal.docs/PH-02 (or recording why it is not stale) would keep the capsule spec explicit about the persisted result."
+  - category: format
+    materiality: cosmetic
+    path: doc/changes/2026-12/2026-12-26--GH-587--sanitize-base-leg-gate-run-paths/chg-GH-587-contract.yaml
+    line: 31
+    cites: [API-04, PROOF-07, TC-06]
+    summary: "All contract, proof and test references name .changeset/gh-587-sanitize-base-leg-gate-run-paths-patch.md while API-04 and the changeset body require a five-package minor bump; peer delivery changesets use the -minor.md suffix and changeset-additivity validates content only, so the -patch filename is a naming-convention mismatch rather than a gate failure."
