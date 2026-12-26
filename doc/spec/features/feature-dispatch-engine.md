@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The typed per-ticket dispatch engine: the `dispatch` command family (`dispatch <ref>`, `dispatch attempts`, `dispatch dual-run summary|resolve`, `dispatch handover [--revert]`, and the four read-only per-ref operator queries `dispatch status`, `dispatch log`, `dispatch is-delivering`, and `dispatch last-message`, each with the global `--json`), the worktree-per-lane foundation (provisioning detached at the base tip after the lease claim and before the first phase at `<worktree-root>/<cloneKey>/<ref>` with the managed default root `<hostRoot>/worktrees` and explicit `lane.worktree-root` root, parent-directory creation before git creation, recorded paths authoritative, the worktree-scoped lane environment, resume verification of the recorded worktree, the additive lane-record worktree path, the append-only `dispatch.lane-worktree` record written before the first session with its reuse precedence and unrecorded-worktree adoption, the failed-dispatch cleanup that removes only a worktree this attempt created through the dirty-refusing seam and discloses the removal or its refusal, and the `lane.worktree-root`/`lane.disable-worktrees` worker settings), the operator lane view over the durable record with the tri-state advisory owner probe, the per-ref per-stream harness-stdout artifact family and its bounded stitched tail, the capability-gated transcript read seam behind `last-message`, harness resolution with the optional configured supported-version window (the shipped default with origin `shipped`, a declared `harness.versionWindow` with origin `configured`) and declared integration mode evaluated once before the lease, the effective window and its origin carried additively on the attempt record, the durable lane record, and `dispatch status`, the provider profile nomination recorded at admission on the attempt and lane records with the classified no-nomination pre-session refusal, the dispatch-owned durable per-ref `dispatch.lane` record appended at each session acquisition and at the terminal classification with latest-wins reads and recorded-attempt resume (a recorded `pr-open` attempt included), the lane lease (the `worktree` scope under the per-lane key `queue.leases:<repository>#<ref>`, folded one active lease per `(repository, work item)`) with the admission decided inside the claim in one declared order (single flight, declared-path overlap or the lane cap when no live-scope reader is composed, the declared budget, the requesting ref's own sync iteration (skipped only for a recorded-lane resume while a fresh dispatch keeps the refusal), then the claim) and its same-ref, capacity, budget, sync-iteration, and multi-repository refusals, and a bounded fence wait, spawn or resume through the harness session port with the caller agent identity `pm`, the single-seat binding, the deterministic `ticket-<REF>` title, and the ref-parameterized delivery-lifecycle prompt, handle acquisition before completion, the five-attempt tracker retry ladder, progress-based liveness with a bounded in-process restart loop that terminates a corroborated stall through the capability-gated `terminate` operation before any restart, the one total derivation ladder shared with the daemon path including the retired ledger no-work arm, the subsumed exit-0-no-artifact failure arm, the tracker-done `merged` arm, the artifact `partial` arm, the open-pull-request arm's parity precondition with its bounded fast-forward ensure-push act (the typed stack's first remote-write seam), and arm-aware corroboration, bash-continuity text and machine envelopes, the pinned failure-token mapping (including the identity-less lifecycle push failure row), the `push:<verdict>` evidence references and the additive machine-envelope push block, durable attempt/divergence/handover records including the locally resolvable delivered-evidence divergence, the derived per-repository authority view, evidence-class counting and the incident-exclusive four-condition handover gate, the production composition of the evidence gate, the rename-invariant identity resolver with its checkout-scoped first-use marker, the factory-proven daemon lane seam with the daemon-path attempt producer, the repository-scoped `dispatch attempts` read side over the durable attempt ledger, the published parity proof boundary, the CLI-independent bash fallback authority read, the offline parity battery that proves all eleven classes with no shell dependency, and the dispatch-owned profile-window watch that parks a one-shot lane inside its nominated profile's declared window (composed only for a harness that declares the terminate operation), keeps the lane's lease live through the pause at `min(lane.liveness-interval, queue.lease-ttl / 2)`, resumes it in the same invocation, and exposes the same bounded-grace stop as the `dispatch stop` operator command, the shipped production composition mounting that operator stop on the same `dispatch` runtime as the operator queries through one stop-composition factory, and the stop's repository resolved from the ref's own durable fact under the identity `dispatch status` reports (a lane record under that identity or a queued entry) with the unresolvable-identity refusal otherwise, plus the lane's own push as a durable fact: the append-only `dispatch.lane-push` record written by the prompt-required `push` command, its fold into the attempt's reserved `lane-push:<verdict>` and `lane-push-cause:<cause>` evidence references, and the additive `lanePush` member on `dispatch status`, and the lane's sync before the pull request: the prompt-required `sync <ref>` command (one bounded base fetch through the new fetch seam, one behind test, one append-only merge when the lane is behind and its one merge iteration is unspent), the append-only `dispatch.lane-sync` record, its fold into the attempt's reserved `sync:<outcome>` and `sync-cause:<cause>` evidence references, the `consumed` discriminator that keys the sync tail, the additive `behind` member on `dispatch status`, `lanes`, and `board`, and the per-lane seat binding: one binding set resolved at admission over the three-source roster, the `provider.profile.invalid` coverage refusal naming the profile and the unbound seats before any lease or session, the additive `seats` member on the durable lane record, the append-only `dispatch.seat-binding` verification record with its four closed verdicts and per-identity fold, and the additive `seats` and `seatVerification` members on `dispatch status`, and the resumed run's own persisted lifecycle binding a resume's completion: the reference instant captured before the resume call, the bounded start wait with its not-observed answer and closed `detail.reason`, the entry-anchored stall-ladder gate on a resumed iteration with its single post-act re-read routed by the end's own outcome, one terminal lane record only at an observed run end, the additive `observedRun` attempt member, the recovery arm for an active lane whose recorded worktree is gone and whose run is not in flight, the additive `sessionActivity` status fact, and the reconciled `final` truth."
 links:
-  related_changes: ["GH-239", "GH-275", "GH-277", "GH-279", "GH-280", "GH-286", "GH-288", "GH-289", "GH-292", "GH-294", "GH-293", "GH-335", "GH-347", "GH-354", "GH-377", "GH-386", "GH-394", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-472", "GH-475", "GH-480", "GH-495", "GH-497", "GH-528", "GH-541", "GH-545", "GH-568", "GH-571", "GH-576", "GH-585", "GH-611", "GH-596", "GH-565", "GH-660"]
+  related_changes: ["GH-239", "GH-275", "GH-277", "GH-279", "GH-280", "GH-286", "GH-288", "GH-289", "GH-292", "GH-294", "GH-293", "GH-335", "GH-347", "GH-354", "GH-377", "GH-386", "GH-394", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-472", "GH-475", "GH-480", "GH-495", "GH-497", "GH-528", "GH-541", "GH-545", "GH-568", "GH-571", "GH-576", "GH-585", "GH-611", "GH-596", "GH-565", "GH-660", "GH-659"]
   related_decisions: ["TDR-0015", "TDR-0005", "TDR-0010", "ADR-0008", "ADR-0014", "TDR-0016", "TDR-0019", "TDR-0020", "TDR-0021", "TDR-0024", "TDR-0026", "TDR-0027", "TDR-0028", "TDR-0031", "TDR-0040", "TDR-0041", "TDR-0042", "TDR-0049", "TDR-0050", "TDR-0051", "TDR-0052", "TDR-0053", "TDR-0054", "TDR-0058", "TDR-0076", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089", "TDR-0091", "TDR-0097", "TDR-0098"]
   contracts:
     - "packages/core/src/contracts/dispatch.ts"
@@ -751,23 +751,48 @@ or a checkout head that could not be read — is disclosed as an answer with no
 recorded instant, never as a record claiming a push that did not happen, and the
 act is not retried.
 
-At the PR-tail the push outcome also feeds the held-landing evaluator in the
-same invocation. After a `pushed` outcome (an already-up-to-date branch
-included), the composition runs a bounded CI wait within the resolved
-`lane.ci-wait` bound: it polls the pushed head's check-run page at
-`VERIFY_GATES_CI_POLL_MS` (10000 ms) and re-reads the open delivery request
-until its `sourceHeadSha` equals the pushed head; `lane.ci-wait` of 0 means one
-read. On a terminal observation it evaluates the held-landing pass at that
-evaluated head (the pushed `dispatch.lane-push` head confirmed equal to
-`sourceHeadSha`) and, when the observation is red, continues a bounded budget
-wait through `merge.held-landing-budget`, re-evaluating at the
-`HELD_EVIDENCE_REFRESH_MS` (300000 ms) cadence until the budget is due and the
-deterministic wake question is appended once in the same invocation. Total wait
-is at most `lane.ci-wait` plus `merge.held-landing-budget`; the push verdict,
-record, output and exit are unchanged by the wait, and if CI stays non-terminal
-or the head never matches within the bound, nothing is appended. The budget wait
-runs with no supervisor, daemon, external timer or later command required to
-observe a red landing after the last tail command.
+At the PR-tail the push answer returns an additive typed `prOutcome` from one
+bounded open-request listing for the resolved repository and target, and the
+held-landing and engine-owned landing passes run in the same invocation. After
+a `pushed` outcome (an already-up-to-date branch included): confirmed absence
+returns a `create-or-link` action carrying `repository`, `target`,
+`deliveryBranch` and `head` with zero waits and zero check-run polls, and
+racing-create reuse links that existing request identity when a concurrent
+matching PR appears instead of suggesting a second PR; a branch-matching request
+whose `sourceHeadSha` is absent or differs from the pushed head returns `stale`
+with its request identity and head; a read-failed, page-saturated (partial),
+ambiguous or unresolved-context listing returns `unknown` with its reason;
+neither `stale` nor `unknown` suggests a second PR and push never creates a PR.
+A matching head produces one bounded `observed` snapshot with status `pending`,
+`red`, `green` or `unknown` from a single check-run page read (a read failure
+or page saturation is `unknown`, and failing checks carry at most eight names),
+with no polling loop, no dispatch delay, no bounded CI wait and no budget wait
+within `lane.ci-wait` or `merge.held-landing-budget`. On an observed matching
+head the composition invokes the head-specific held-landing evaluator once at
+the evaluated head (the pushed `dispatch.lane-push` head confirmed equal to
+`sourceHeadSha`) and the engine-owned landing pass once, preserving the elapsed
+budget check, the deterministic deduplicated wake appended once in the same
+invocation, the engine-owned ready path, and merge-time checks including red
+and pending refusals, with no supervisor, daemon, external timer or later
+command required. Existing `dispatch.lane-push` records, exits and wait defaults
+stay unchanged (`lane.ci-wait` default 1800000 ms, `merge.held-landing-budget`
+default 1800 s, `HELD_EVIDENCE_REFRESH_MS` 300000 ms and
+`VERIFY_GATES_CI_POLL_MS` 10000 ms).
+
+`pushed` answers also carry the additive `timing` projection derived only from
+recorded timestamps: `publicationToPrCreation` measures from the newest
+`dispatch.lane-push.recordedAt` at or before `prCreationRecordedAt` (the newest
+capsule `phase.transition` pr complete `occurredAt`) to PR creation, absent with
+reason `missing-event` when no such publication exists; `ciExecution` measures
+from PR creation to terminal CI, the newest `merge.gate-verification.verifiedAt`
+at the evaluated head; and `terminalCiToMerge` measures from terminal CI to the
+newest `merge.transaction.recordedAt`. Each arm is `measured` or `absent` with a
+reason (`missing-event`, `missing-timestamp`, `invalid-timestamp`, `out-of-order`);
+a missing future event is absent and never zero and no wall-clock now is
+substituted. The additive answer fields keep existing records and wait defaults
+unchanged, the human renderer stays within its 16-line and 2 KiB bounds, and the
+privacy boundary carries refs, SHAs, check names and numbers only — no tokens
+or raw logs.
 
 ## Sync record
 
@@ -1780,7 +1805,8 @@ with no loop-cycle publication, and a held change hands off to the held-landing
 evaluator. The composition computes `mergeCodePath` `present` when the landing
 pass is composed, while daemon modules import no merge execution: the runtime
 injects the callback and adds no merge import edge. `lane.ci-wait` (default
-`1800000` ms) bounds only the PR-tail push wait, so a pending CI at `pr` is
+`1800000` ms) bounds only the `verify gates --head` sync-tail CI read window;
+push performs no bounded CI wait and no budget wait, so a pending CI at `pr` is
 recorded `held` with `ci-not-green` and a later green is evaluated within one
 60000 ms cycle with no session, operator, supervisor or external timer.
 
@@ -1909,7 +1935,7 @@ The lane record, the terminate result, the restart loop, the tracker ladder, and
 | Stall ladder on a resumed iteration | entered only after the run's start is observed and behind the park withhold; from that entry at most 80 000 ms on a terminate-capable composition that composes the act (hold 30 000 + grace 20 000 + one post-act re-read 30 000), and at most 30 000 ms where no act is available or composed; the 60 000 ms withhold is shown separately and is not part of this wait |
 | Lane cap | `lane.max-concurrent-lanes`, positive integer, 1 default; refuses a disjoint lane only when the claim is composed without a live-scope reader, and stays the resource bound for overlapping admission |
 | Declared budget | `lane.min-paid-balance-per-lane` (floor, non-negative integer, 0 default) and `lane.paid-balance` (non-negative integer in minor units, absent default) |
-| Sync CI read window | `lane.ci-wait`, non-negative integer milliseconds, 1 800 000 ms default (`1800000` ms); it bounds only the PR-tail push bounded wait |
+| Sync CI read window | `lane.ci-wait`, non-negative integer milliseconds, 1 800 000 ms default (`1800000` ms); it bounds the `verify gates --head` sync-tail CI read window, while push performs zero bounded CI wait and zero budget wait within `lane.ci-wait` or `merge.held-landing-budget` |
 | Daemon landing duty cadence | `daemon.heartbeat-cycle`, integer milliseconds, `60000` ms default; the injected landing-pass duty runs on the same cadence guard as `detectEffects` |
 | Daemon landing enumeration bound | `STATUS_SOURCE_ITEM_LIMIT` = 100 open delivery requests read through `listDeliveryRequests` |
 | Daemon `mergeCodePath` | `present` when the CLI production daemon composition injects the landing pass, `absent` otherwise; daemon modules import no merge execution |
@@ -1926,7 +1952,8 @@ lane cap that decides admission only when no live-scope reader is composed,
 `lane.min-paid-balance-per-lane` (non-negative integer in minor units,
 default `0`) and `lane.paid-balance` (non-negative integer in minor units, absent by
 default) are the declared budget, and `lane.ci-wait` (non-negative integer
-milliseconds, default `1 800 000` ms) is the sync tail's bounded CI read window;
+milliseconds, default `1 800 000` ms) is the `verify gates --head` sync tail's
+bounded CI read window;
 `lane.resume-start-bound` (integer milliseconds greater than `0`, default
 `120 000` ms) bounds a resumed iteration's wait for its run's start and never
 alters the observation cadence;

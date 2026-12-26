@@ -25,6 +25,128 @@ export type PushCommandRuntime = {
 
 const REF_PATTERN = /^[A-Z][A-Z0-9]*-\d+$/;
 
+const MAX_HUMAN_LINES = 16;
+const MAX_HUMAN_BYTES = 2048;
+const MAX_LINE_VALUE_CHARS = 240;
+const MAX_CHECK_NAMES = 8;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const singleLineValue = (value: string): string => {
+  const single = value.replace(/[\r\n]+/gu, " ").trim();
+  return single.length <= MAX_LINE_VALUE_CHARS
+    ? single
+    : `${single.slice(0, MAX_LINE_VALUE_CHARS - 1)}…`;
+};
+
+const requestLineParts = (request: unknown): string[] => {
+  if (!isRecord(request)) return [];
+  const parts: string[] = [];
+  for (const key of ["entityId", "sourceRef", "targetRef", "sourceHeadSha"] as const) {
+    const value = request[key];
+    if (typeof value === "string" && value.length > 0) {
+      parts.push(`${key}=${singleLineValue(value)}`);
+    }
+  }
+  return parts;
+};
+
+const prOutcomeLine = (outcome: unknown): string | undefined => {
+  if (!isRecord(outcome) || typeof outcome.kind !== "string") return undefined;
+  if (outcome.kind === "create-or-link") {
+    const parts: string[] = [];
+    for (const key of ["repository", "target", "deliveryBranch", "head"] as const) {
+      const value = outcome[key];
+      if (typeof value === "string") parts.push(`${key}=${singleLineValue(value)}`);
+    }
+    return `prOutcome=create-or-link${parts.length === 0 ? "" : ` ${parts.join(" ")}`}`;
+  }
+  if (outcome.kind === "stale") {
+    const parts = [
+      ...requestLineParts(outcome.request),
+      ...(typeof outcome.head === "string" ? [`head=${singleLineValue(outcome.head)}`] : []),
+      "status=stale",
+    ];
+    return `prOutcome=stale ${parts.join(" ")}`;
+  }
+  if (outcome.kind === "unknown") {
+    const parts = [
+      ...(typeof outcome.reason === "string" ? [`reason=${singleLineValue(outcome.reason)}`] : []),
+      ...requestLineParts(outcome.request),
+    ];
+    return `prOutcome=unknown${parts.length === 0 ? "" : ` ${parts.join(" ")}`}`;
+  }
+  if (outcome.kind === "observed") {
+    const parts = [
+      ...requestLineParts(outcome.request),
+      ...(typeof outcome.head === "string" ? [`head=${singleLineValue(outcome.head)}`] : []),
+      ...(typeof outcome.status === "string" ? [`status=${singleLineValue(outcome.status)}`] : []),
+    ];
+    if (Array.isArray(outcome.failingCheckNames)) {
+      const names = outcome.failingCheckNames
+        .filter((entry): entry is string => typeof entry === "string")
+        .slice(0, MAX_CHECK_NAMES)
+        .map((entry) => singleLineValue(entry).slice(0, 80));
+      if (names.length > 0) parts.push(`failingCheckNames=${names.join(",")}`);
+    }
+    return `prOutcome=observed${parts.length === 0 ? "" : ` ${parts.join(" ")}`}`;
+  }
+  return undefined;
+};
+
+const timingDurationText = (value: unknown): string | undefined => {
+  if (!isRecord(value) || typeof value.status !== "string") return undefined;
+  if (value.status === "measured") {
+    if (
+      typeof value.fromRecordedAt !== "string" ||
+      typeof value.toRecordedAt !== "string" ||
+      typeof value.durationMs !== "number" ||
+      !Number.isFinite(value.durationMs)
+    ) {
+      return undefined;
+    }
+    return `measured from=${singleLineValue(value.fromRecordedAt)} to=${singleLineValue(value.toRecordedAt)} durationMs=${String(value.durationMs)}`;
+  }
+  if (value.status === "absent" && typeof value.reason === "string") {
+    return `absent reason=${singleLineValue(value.reason)}`;
+  }
+  return undefined;
+};
+
+const additiveHumanLines = (data: unknown): string[] => {
+  if (!isRecord(data)) return [];
+  const lines: string[] = [];
+  const outcome = prOutcomeLine(data.prOutcome);
+  if (outcome !== undefined) lines.push(outcome);
+  const timing = data.timing;
+  if (isRecord(timing)) {
+    for (const key of ["publicationToPrCreation", "ciExecution", "terminalCiToMerge"] as const) {
+      const rendered = timingDurationText(timing[key]);
+      if (rendered !== undefined) lines.push(`timing.${key}=${rendered}`);
+    }
+  }
+  return lines;
+};
+
+/** Append the bounded single-line additive lines within 16 lines and 2 KiB. */
+const renderPushHumanText = (data: unknown): string | undefined => {
+  const base = renderPushText(data);
+  if (base === undefined) return undefined;
+  const baseLines = base.trimEnd().split("\n");
+  const additive = additiveHumanLines(data);
+  if (additive.length === 0) return base;
+  const room = Math.max(0, MAX_HUMAN_LINES - baseLines.length);
+  let text = `${[...baseLines, ...additive.slice(0, room)].join("\n")}\n`;
+  if (Buffer.byteLength(text, "utf8") > MAX_HUMAN_BYTES) {
+    while (Buffer.byteLength(text, "utf8") > MAX_HUMAN_BYTES) {
+      text = text.slice(0, Math.max(0, text.length - 8));
+    }
+    text = `${text.trimEnd()}\n`;
+  }
+  return text;
+};
+
 const failure = (summary: string): { readonly error: Record<string, unknown> } => ({
   error: { kind: "input", code: "input.value.rejected", summary },
 });
@@ -44,7 +166,7 @@ export const createPushCommandDefinition = (runtime: PushCommandRuntime): Comman
   positionals: { max: 1 },
   flags: [],
   humanSuccess: true,
-  humanText: (data) => renderPushText(data),
+  humanText: (data) => renderPushHumanText(data),
   exitProjection: (data) => exitProjectionFor(data),
   handler: async ({ positionals }) => {
     const [ref, ...extra] = positionals;

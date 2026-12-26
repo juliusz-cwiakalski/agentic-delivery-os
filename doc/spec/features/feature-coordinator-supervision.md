@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-COORDINATOR-SUPERVISION
 status: Current
 created: 2026-11-09
-last_updated: 2026-12-17
+last_updated: 2026-12-26
 owners: ["engineering"]
 service: delivery-os
 summary: "Coordinator supervision: the coordinator start/stop/status/tick family composed by the shipped entrypoint over the delivered harness session port, the append-only instance lease with a liveness-first atomic claim and one-record stale takeover, the two named state-fence rules, the recorded join-or-resume-or-spawn lifecycle decision, artifact-evidence stuck detection with the progress-bound corroborator, identity-verified kill-with-grace over the delivered DaemonProcessPort, the distinct per-epoch restart budget carried durably on the lease, loud owner-brief exhaustion escalation with a reserved render-first slot, wake-on-typed-question with the selected live/resume/spawn effect, the declared foreground supervision loop with its lifetime lease pair, the six additive coordinator.* records, the six coordinator config keys, the six coordinator error identities, and the deterministic delivery.coordinator.v1 observation payload. The delivered supervision engine is shared: the `loop` family is a second composition profile over the lease, the per-epoch budget, the stuck record pair, and the identity-verified kill under the distinct identity `loop-main`, while each profile keeps its own supervised target, predicate, and records."
 links:
-  related_changes: ["GH-241", "GH-348", "GH-541", "GH-568"]
+  related_changes: ["GH-241", "GH-348", "GH-541", "GH-568", "GH-659"]
   related_decisions:
     ["TDR-0017", "TDR-0018", "TDR-0056", "TDR-0057", "ADR-0003", "ODR-0003"]
   contracts:
@@ -355,13 +355,15 @@ delivery is `coordinator.wake.delivery-failed` at exit 2.
 
 The held-landing wake question is not a coordinator wake. Its evaluator runs
 only from a delivered write-capable command path — `workflow next` on `pr`
-completion, the PR-tail `push <ref>` bounded CI and budget wait, the
+completion, the PR-tail `push <ref>` single bounded observation, the
 `verify gates` battery path, and `merge` on a recorded `ci-green` failure — and
 appends its owner-audience `decision-needed` question itself once at the
 `merge.held-landing-budget` instant. It requires no supervisor, no coordinator tick, no loop cycle, no daemon and no
 external timer; it records no coordinator.wake record and claims no lane-session resume, and TDR-0056 C-8 is unchanged. Coordinator supervision still picks up only rank-1
 coordinator-audience questions through its own collection cycle, so a held
 landing is never routed through coordinator supervision.
+
+At the PR-tail, after a `pushed` verdict the push answer returns a typed additive `prOutcome` from one bounded open-request listing for the resolved repository and target: confirmed absence returns a `create-or-link` action carrying repository, target, delivery branch and head with zero waits and zero check-run polls, and racing-create reuse links that existing request identity when a concurrent matching PR appears instead of suggesting a second PR; a branch-matching request whose `sourceHeadSha` is absent or differs is `stale` with its request identity and head; a read-failed, page-saturated, ambiguous or unresolved-context listing is `unknown` with its reason — neither `stale` nor `unknown` suggests a second PR and push never creates a PR. A matching head yields one bounded `observed` snapshot (`pending`, `red`, `green` or `unknown`) from a single check-run page read (read failure or page saturation is `unknown`); push performs no bounded CI wait, no budget wait and no polling loop within `lane.ci-wait` or `merge.held-landing-budget`. On an observed matching head the head-specific held-landing evaluator runs once at the evaluated head, preserving the elapsed budget, the deduplicated wake (`q-held-<changeRef>-<headSha12>` appended once), the engine-owned ready path, and merge-time checks including red and pending refusals, with no supervisor or external timer. The additive `timing` projection measures `publicationToPrCreation` from the newest `dispatch.lane-push.recordedAt` at or before `prCreationRecordedAt` (the newest capsule `phase.transition` pr complete `occurredAt`; otherwise absent `missing-event`) to PR creation, `ciExecution` from PR creation to terminal CI, the newest `merge.gate-verification.verifiedAt` at the evaluated head, and `terminalCiToMerge` from terminal CI to the newest `merge.transaction.recordedAt`; a missing future event is absent with a reason and never zero, recorded timestamps only are used, existing records and wait defaults unchanged, and the additive fields carry refs, SHAs, check names and numbers only — no tokens or raw logs.
 
 ## 8. Records, configuration, and the observation payload
 
