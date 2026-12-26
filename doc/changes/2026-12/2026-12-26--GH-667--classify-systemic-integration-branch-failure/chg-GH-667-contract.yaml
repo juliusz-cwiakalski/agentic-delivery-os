@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-667"
-revision: 3
-generatedBy: "contract set@0.1.0"
+revision: 4
+generatedBy: "contract revise@0.1.0"
 title: "Classify systemic integration-branch failures before repeating the battery"
 kind: "feature"
 changeType: "feat"
@@ -40,6 +40,7 @@ goal:
     - {id: "NG-03", statement: "No raw logs, file contents, secrets, credentials, absolute host paths, command output or test output are persisted, emitted or enter capsule events; the record carries only repository identity, check names, exact SHAs, positive-base evidence kind/timestamps, optional bounded fix reference and timestamps at mode 0600, and refusal output is scrubbed through the diagnostics redactor."}
     - {id: "NG-04", statement: "No new source file under packages; no provider transport or credential read on a non-matching lookup and no candidate confirmation process on a non-match; no credential or external service is required for tests (check-run evidence, clocks, probes and stores are injected); incomplete, other-PR, same-job-name-only, cross-repository or wrong-SHA evidence is never classified as systemic."}
     - {id: "NG-05", statement: "Expanding the failure identity beyond sorted check names at the full base SHA or changing the newest-100 retention is a separate change; GH-651 is a historical example and fix reference only, not current proof and never a prerequisite for resolving GH-651; no automatic CI waiver and no turning a red result green."}
+    - {id: "NG-06", statement: "x"}
 criteria:
   - {id: "AC-01", type: "example", statement: "Given a systemic integration-branch failure classification, then it is persisted once per repository, exact full integration SHA and normalized failure identity keyed on sorted unique check names, requiring positive evidence observed at that exact base (not another red PR and not the same job name alone), deduplicating the same key newest-wins and retaining the newest 100 classifications in one bounded mode-0600 project-state record; matching, unrelated-same-name, other-repository and concurrent-write fixtures each observe only the exact matching entry or no match, and an entry lacking positive exact-base evidence is never written."}
   - {id: "AC-02", type: "example", statement: "Given a fresh matching classification before any per-lane marker or gate-battery slot is acquired, then the recorder confirms the same cause with a bounded candidate-specific check or trustworthy same-candidate evidence without requiring the result of the battery about to be run; a confirmed match refuses verify.gates.failed at exit 1 naming the check names, exact integration SHA, evidence and fix reference when known with remediation and a bounded scrubbed detail, acquires zero slots, records zero waits, spawns zero aggregates and writes no gate.outcome, run record, diagnostics checkpoint or marker, and never counts as a pass; a non-match adds one bounded local read and no confirmation process; refusal output is bounded and private with no new error-table row."}
