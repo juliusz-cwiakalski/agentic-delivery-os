@@ -959,10 +959,18 @@ describe("AC-13 PR-tail push observes red and wakes in the same invocation witho
       seedPrState(harness.store as never, "GH-347", harness.clock.nowMs() - 60_000);
       const run = await harness.run(["push", "GH-347", "--json"]);
       expect(run.exit, run.stderr).toBe(0);
-      const lanePush = asRecord(asRecord(run.envelope?.data).lanePush);
+      const data = asRecord(run.envelope?.data);
+      const lanePush = asRecord(data.lanePush);
       expect(lanePush.verdict).toBe("pushed");
       expect(lanePush.head).toBe(headSha);
       expect(harness.guarded.pushes).toBe(1);
+      // GH-659: zero waits and one bounded red observation.
+      expect(harness.waits).toEqual([]);
+      expect(asRecord(data.prOutcome)).toMatchObject({
+        kind: "observed",
+        head: headSha,
+        status: "red",
+      });
       const held = heldPayloads(harness.store);
       expect(held.length).toBeGreaterThanOrEqual(1);
       expect(held.at(-1)).toMatchObject({
@@ -1005,9 +1013,17 @@ describe("AC-13 PR-tail push observes red and wakes in the same invocation witho
       seedPrState(harness.store as never, "GH-347", harness.clock.nowMs() - 60_000);
       const run = await harness.run(["push", "GH-347", "--json"]);
       expect(run.exit, run.stderr).toBe(0);
-      const lanePush = asRecord(asRecord(run.envelope?.data).lanePush);
+      const data = asRecord(run.envelope?.data);
+      const lanePush = asRecord(data.lanePush);
       expect(lanePush.verdict).toBe("pushed");
       expect(harness.guarded.pushes).toBe(1);
+      // GH-659: zero waits and one bounded pending observation.
+      expect(harness.waits).toEqual([]);
+      expect(asRecord(data.prOutcome)).toMatchObject({
+        kind: "observed",
+        head: headSha,
+        status: "pending",
+      });
       expect(heldPayloads(harness.store)).toHaveLength(0);
       expect(readPayloads(harness.store as never, QUESTION_PREFIX, QUESTION_KIND)).toHaveLength(0);
       expect(harness.guarded.spawns).toBe(0);

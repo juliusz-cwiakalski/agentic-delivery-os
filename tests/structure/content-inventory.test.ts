@@ -1773,6 +1773,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "dispatchLaneSyncRecordKey",
     "dispatchLaneWorktreeRecordKey",
     "dispatchPushEvidenceRef",
+    "derivePushTiming",
     "isSafeRef",
   ],
   "core/src/contracts/delivery-result.ts": [

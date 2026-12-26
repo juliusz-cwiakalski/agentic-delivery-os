@@ -8,6 +8,7 @@
  * kinds, comparators, and caps are pinned; module and field spellings stay
  * delivery-bound (GAP-15).
  */
+import type { PushTiming } from "./dispatch.js";
 import type { OwnerGateClass, OwnerGateSlaComparator } from "./owner-gate-sla.js";
 import type { MergeLandingStatusClass } from "./ports.js";
 import type { VerifyGateCitation, VerifyGateVerdict } from "./verify-gates.js";
@@ -508,6 +509,8 @@ export type MergeReport = {
    * `replayed=true` with the single matched request identity instead.
    */
   readonly resolution?: MergeResolutionFacts;
+  /** The additive optional recorded-timestamp timing projection (GH-659 DEC-04). */
+  readonly timing?: PushTiming;
 };
 
 /** One declared override's dry-run authorization report (GAP-12). */

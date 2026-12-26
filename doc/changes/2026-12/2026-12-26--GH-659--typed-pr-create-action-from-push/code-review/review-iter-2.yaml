@@ -1,0 +1,163 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-659
+branch: feat/GH-659/typed-pr-create-action-from-push
+status: PASS
+round_verdict: pass
+summary: "Round 2 re-reviews the remediation delta since the round-1 candidate d7b8c8437: five change-artifact files, with the tree outside doc/changes byte-identical. RFIND-10 is verified fixed: contract revision 7 adds one accurate work.impactAnswers entry for doc/planning/oss-tooling/milestones/m4/commands/sync.md, `jaiship lint change GH-659` passes all nine steps with zero findings (59 advisory warnings, none blocking), so the verify-gates admission path carries no blocking paths finding and AC-06's lint-change requirement holds. All sixteen merge-required obligations are fresh PASS with available evidence at candidate 6097fe7cc (brief criteriaProved true) and every base leg is attempted and consistent with its declared expectation; RFIND-11..20 are accepted by the PM. No material finding stands, so the round passes. One useful process finding (RFIND-21) records that the remediation skipped the typed closure path: RFIND-10 stays `raised` in the ledger until the contract-author records its resolve claim and the reviewer replays this round's pass verdict, which is the only step between the change and dod."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 1
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+reviewed_candidate: "6097fe7cc038a5fe83478e54d5632dfb4926ada0"
+round_start:
+  earned: "jaiship review rounds allowed GH-659 --reader reviewer --round 2: allowed=yes, earned by a material finding"
+  receipt: "code-review/round-start-2.yaml: seat reviewer, role reviewer, provider zai-coding-plan, model glm-5.4, profile delivery, substituted false"
+  second_seat: "none: no security flag, and a second seat joins round 1 only"
+criteria:
+  AC-01: "PASS: PROOF-01 fresh PASS with available evidence at 6097fe7cc; base leg attempted, ERROR unresolved-import (red-on-base unconfirmed by the tool, RFIND-16 accepted)"
+  AC-02: "PASS: PROOF-02 fresh PASS with available evidence; base leg attempted this round, ERROR unresolved-import (RFIND-16)"
+  AC-03: "PASS: PROOF-03 (base leg ERROR, RFIND-16), PROOF-04 and PROOF-05 (base leg ERROR, RFIND-16), PROOF-06 (green declared, base leg ERROR, RFIND-16); all fresh PASS with available evidence"
+  AC-04: "PASS: PROOF-07 and PROOF-08 fresh PASS with available evidence; base leg ERROR unresolved-import (RFIND-16)"
+  AC-05: "PASS: PROOF-09, PROOF-10, PROOF-12, PROOF-13, PROOF-14 fresh PASS with available evidence; PROOF-09 and PROOF-10 green declared and PASS on base; PROOF-11 fresh PASS with available evidence, base leg ERROR (RFIND-16)"
+  AC-06: "PASS: PROOF-15 fresh PASS with available evidence (base leg ERROR, RFIND-16) and PROOF-16 fresh PASS and green declared and PASS on base; `lint change` pass 9 of 9 steps with 0 findings (RFIND-10 fixed); changeset valid; flags contract, thin-coverage and irreversible active with owner add-ons met; PROOF-17 is the non-gating gate-slot command the obligation runner refuses by design (requiredForMerge false), deferred to quality gates and CI"
+plan_status: ALL_STEPS_DONE
+plan_gaps:
+  OPEN_PHASES: "none: step.done for PH-01-S01..S02, PH-02-S01..S05, PH-03-S01..S02, PH-04-S01..S02 (11 of 11); delivery reopened for RFIND-10 (98b14d4d8) and completed again (6167c0fa8)"
+  EVIDENCE_MISSING: "none: pm-notes carry the PH-01..PH-04 entries naming phase commits and test results, the round-1 note naming the remediation (reopen 98b14d4d8, revision 7, 5bb0a467c, lint change pass all 9 steps) and the retro"
+  SCOPE_DEVIATION: "none: 5 files changed since the round-1 candidate, all under doc/changes; the remediation touched no source, test, doc or config path"
+remediation_delta:
+  commits:
+    - "98b14d4d8 delivery reopen (event key workflow-reopen:GH-659:delivery:RFIND-10)"
+    - "d5f7b84b5 .. d2ad056ed ten `review finding accept` commits (RFIND-11..20)"
+    - "5bb0a467c contract revision 7 (contract set, sections work)"
+    - "24bd76958 pm-notes round-1 note and retro"
+    - "6167c0fa8 delivery complete"
+    - "6097fe7cc round-start receipt 2"
+  files:
+    - chg-GH-659-contract.yaml
+    - chg-GH-659-pm-notes.yaml
+    - code-review/review-iter-1.yaml
+    - code-review/round-start-2.yaml
+    - events.jsonl
+  source_tree: "git ls-tree -r digest outside doc/changes is cc035a9f71528044 at d7b8c8437 and at 6097fe7cc; merge base 699f0e1e5ca911d60bc6217044ec6b8861d402ed unchanged"
+  contract_delta: "revision 6 to 7: two leaves added (work.impactAnswers[76].path and .reason), two changed (revision, generatedBy contract revise to contract set), none removed; goal, criteria, facts, decisions, proofs, flags, phases, steps and paths are unchanged"
+  impact_answer_accuracy: "doc/planning/oss-tooling/milestones/m4/commands/sync.md is absent from the branch diff; MERGE_MAX_CONFLICT_PATHS = 8 as const at the merge base (merge.ts:565) and at HEAD (merge.ts:568); the merge.ts delta is one type import and the optional timing field, so the answer's statement is true"
+rfind_10_verification:
+  verdict: FIXED
+  lint_change: "exit 0; verdict pass; reachedStep measures; 9 of 9 steps pass; findings 0; warnings 59 (55 ci-mirror-missing, 3 measure, 1 change.impact.bounded), all advisory; the five steps skipped fail-fast in round 1 now execute and pass"
+  admission: "packages/cli/src/production.ts:8023 maps report.findings to blocking admission entries; with zero lint findings the paths fact carries no blocking entry, so the verify.gates.failed refusal traced in round 1 no longer follows from the lint report"
+  plan_validate: "verdict=valid artifact=yaml:chg-GH-659-contract.yaml tier=full readyForDevelopment=true"
+  preflight: "verdict=pass checks=8 misses=0"
+  ledger_status: "raised (open)"
+  why_not_closed: "buildVerdictClosures closes only findings already `resolved` (packages/core/src/domain/finding-lifecycle.ts:665) and `resolved` is the fixer's claim; the reviewer seat records neither the claim nor an acceptance, and a withdrawal would misrecord a confirmed true positive as a retraction"
+  closure_path:
+    - "contract-author (fixer; route contract-author): GITHUB_TOKEN=$(gh auth token) jaiship review finding resolve GH-659 RFIND-10 --by contract-author --note \"contract revision 7 (5bb0a467c) adds the work.impactAnswers entry for sync.md; lint change passes 9 steps with 0 findings\""
+    - "reviewer seat: GITHUB_TOKEN=$(gh auth token) jaiship review verdict GH-659 --reader reviewer --round 2 --verdict pass; the verdict event key [GH-659, review.verdict, reviewer, round, 2, pass] replays idempotically and the replay appends the closed event for every resolved finding; round 3 is not needed and not earned (rounds allowed: allowed=no)"
+    - "do both before `workflow next` leaves review and before dod: findingsClosed is a dod guard fact (packages/cli/src/production.ts:15740) and the landing decision holds finding-open (packages/core/src/domain/merge-landing-decision.ts:213) while any finding is open"
+prior_findings:
+  - rfind: RFIND-10
+    category: contract
+    materiality: material
+    round_1_severity: high
+    round_2_status: "raised (open): verified fixed this round at contract revision 7; awaits the fixer's resolve claim and the round-2 verdict replay that closes it"
+  - rfind: RFIND-11
+    category: design
+    materiality: useful
+    round_1_severity: low
+    round_2_status: "accepted by pm, expires 2027-03-31"
+  - rfind: RFIND-12
+    category: coverage
+    materiality: useful
+    round_1_severity: low
+    round_2_status: "accepted by pm, expires 2027-03-31"
+  - rfind: RFIND-13
+    category: format
+    materiality: useful
+    round_1_severity: low
+    round_2_status: "accepted by pm, expires 2027-03-31"
+  - rfind: RFIND-14
+    category: process
+    materiality: useful
+    round_1_severity: low
+    round_2_status: "accepted by pm, expires 2027-03-31"
+  - rfind: RFIND-15
+    category: process
+    materiality: useful
+    round_1_severity: low
+    round_2_status: "accepted by pm, expires 2027-03-31; unchanged (obligation mutate still refuses method-test proofs)"
+  - rfind: RFIND-16
+    category: process
+    materiality: useful
+    round_1_severity: low
+    round_2_status: "accepted by pm, expires 2027-03-31; re-observed this round on 13 base-leg attempts, not re-raised"
+  - rfind: RFIND-17
+    category: process
+    materiality: useful
+    round_1_severity: info
+    round_2_status: "accepted by pm, expires 2027-03-31"
+  - rfind: RFIND-18
+    category: process
+    materiality: useful
+    round_1_severity: info
+    round_2_status: "accepted by pm, expires 2027-03-31"
+  - rfind: RFIND-19
+    category: process
+    materiality: useful
+    round_1_severity: info
+    round_2_status: "accepted by pm, expires 2027-03-31"
+  - rfind: RFIND-20
+    category: process
+    materiality: useful
+    round_1_severity: info
+    round_2_status: "accepted by pm, expires 2027-03-31"
+test_coverage_gaps: "RFIND-12 accepted (unresolved-context arm has no fixture). Red-on-base sensitivity of the nine red-declared obligations (PROOF-01, 02, 03, 04, 05, 07, 08, 11, 15) is unconfirmed by the tool: every base-leg attempt errors before an assertion in the materialized merge-base worktree (RFIND-16 accepted) and the removal check is refused for method-test proofs (RFIND-15 accepted); the source tree is unchanged since round 1, where the discriminating assertions were read by construction."
+obligations:
+  candidate_leg: "PROOF-01..PROOF-16 fresh PASS with available evidence at candidate 6097fe7cc (tree fa874f707fa6f064f3245bde8649d1cd87ad37cd): two full refreshes at 05:26-05:28, runIds f148fd16 and 7850cb8b; `jaiship brief change GH-659` at that candidate reads criteriaProved true and no unproven obligation"
+  base_leg: "attempted for all sixteen merge-required obligations. Round 1 attempted PROOF-01, PROOF-04 and PROOF-05; round 2 attempted the remaining thirteen (PROOF-02, 03, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16), each recorded with an evidence reference at candidate 6097fe7cc and merge base 699f0e1e. PASS on base: PROOF-09, PROOF-10, PROOF-16. ERROR unresolved-import: the other thirteen (Cannot find module @delivery-os, or Cannot find package typescript or yaml, in the materialized merge-base worktree; not red). Before the round-2 attempts the brief read thirteen obligations as PASS with unattempted base leg and criteriaProved false; that was a gap in the round-1 run, closed this round."
+  expected_on_base: "declared red for PROOF-01, 02, 03, 04, 05, 07, 08, 11, 15 and green for PROOF-06, 09, 10, 12, 13, 14, 16, 17; no outcome contradicts its declaration (nothing red-declared passed on base, nothing green-declared failed), and the green-declared PROOF-06, 12, 13 and 14 could not run"
+  not_runnable: "PROOF-17 (method command, gate slot, requiredForMerge false): refused by `obligation run` as in round 1; non-gating, deferred to quality gates and CI (flag add-on a consumer check due gates, met false)"
+  mutation: "`obligation mutate --removal` is still refused for method-test proofs (RFIND-15, accepted); not re-requested"
+  freshness_note: "candidate-leg freshness is keyed to the commit and the tree (packages/core/src/domain/obligation-run.ts:466-500), so this round's own gated commits (bac3b3e3a and the verdict commit) move the candidate and the brief then reads PROOF-01..16 STALE with the reason the candidate changed; the tree changed, although the source outside doc/changes is unchanged; one candidate-leg refresh at the final head is needed before gates and dod"
+  watchlist: "unchanged from round 1: ownerGateRequired false, 12 touches (6 import, 6 test), no CI workflow or test configuration touch"
+reproduction:
+  - "git diff --name-only d7b8c8437..6097fe7cc: 5 files, 0 outside doc/changes; ls-tree digest outside doc/changes cc035a9f71528044 at both commits"
+  - "jaiship context bundle GH-659 --for reviewer --ref GH-659: shape phased, flags contract, thin-coverage, irreversible, revision 7, bundle sha256:c82566ec2da4fddc94306831271da54724ee52b047f0358bd8616d500ab972ef; watchlist identical to round 1"
+  - "jaiship review rounds allowed GH-659 --reader reviewer: round 2 allowed=yes (earned by a material finding); round 3 allowed=no (the round before carries no material finding)"
+  - "jaiship lint change GH-659: exit 0, verdict pass, reachedStep measures, 9 of 9 steps pass, 0 findings, 59 advisory warnings"
+  - "jaiship plan validate GH-659: valid; jaiship preflight GH-659: verdict=pass checks=8 misses=0"
+  - "bun test over the 11 cited test files: 202 pass, 0 fail, 2591 expect() calls, 29.15s"
+  - "jaiship obligation run GH-659 --leg base --id PROOF-nn for the 13 unattempted obligations: 3 PASS (PROOF-09, 10, 16), 10 ERROR unresolved-import, each with an evidence reference"
+  - "jaiship brief change GH-659: criteriaProved false with 13 unattempted base legs at round start; criteriaProved true and unproven none after the base-leg attempts at 6097fe7cc; criteriaProved false with PROOF-01..16 STALE after commit bac3b3e3a moved the candidate"
+escalation: "none: RFIND-21 is a useful process finding and names no escalation; RFIND-10's escalation (flag contract, add-ons the pre-code reader and a gates consumer check) is unchanged and the flag is already active"
+findings:
+  - id: F-1
+    rfind: RFIND-21
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: "doc/changes/2026-12/2026-12-26--GH-659--typed-pr-create-action-from-push/events.jsonl:117"
+    message: "RFIND-10's remediation skipped the typed closure path: contract revision 7 (commit 5bb0a467c) was written through `contract set`, so events.jsonl:117 records contract.written with the placeholder reason \"set write\" and no finding citation (the documented finding-driven route `contract revise --reason <text> --finding RFIND-10` records both), and the fixer recorded no `review finding resolve` claim, so RFIND-10 is still `raised` and a review verdict cannot close it (buildVerdictClosures closes only resolved findings, packages/core/src/domain/finding-lifecycle.ts:665); until the contract-author records the claim and the reviewer replays the round-2 verdict, `dod` stays red on findingsClosed (packages/cli/src/production.ts:15740) and landing is held finding-open (packages/core/src/domain/merge-landing-decision.ts:213)."
+    suggestion: "The contract-author records `jaiship review finding resolve GH-659 RFIND-10 --by contract-author --note <how revision 7 addresses it>`, the PM settles RFIND-21 (accept with a reason and an expiry, or resolve as the pm), and the reviewer replays `jaiship review verdict GH-659 --reader reviewer --round 2 --verdict pass` to append the closures. Going forward, route a finding-driven contract revision through `contract revise --reason <text> --finding RFIND-<nn>` and have the fixer record the resolve claim before the re-review."
+    suppressed: false
+    route: pm
+open_items:
+  - "close RFIND-10: fixer resolve claim, then the round-2 verdict replay (see rfind_10_verification.closure_path); no new round"
+  - "settle RFIND-21 before dod (PM accept or resolve)"
+  - "refresh the candidate leg at the final head after the last review commit, before gates and dod"
+  - "carry-over: PROOF-17 non-gating gate slot to quality gates and CI; DEC-07 ceo.md follow-up ticket after landing; follow-up tickets for the accepted out-of-scope defects RFIND-15..20"
+reviewed_at: "2026-12-26T06:07:28Z"
+next_step: PROCEED
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false

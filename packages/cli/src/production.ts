@@ -303,18 +303,15 @@ import {
   globToRegExp,
   type HandoverEvidence,
   type HarnessSettings,
-  HELD_EVIDENCE_REFRESH_MS,
   type HeldLandingEvaluationPorts,
   type HeldLandingEvaluationResult,
   type HeldLandingOpenRequestsRead,
   type HostIndexRootProbe,
   handoverEntryOf,
   harnessAgentIdentityViolation,
-  heldLandingAgeMs,
   highestRef,
   isAsyncEffectIntent,
   isGreenCheckRunPage,
-  isHeldBudgetDue,
   isLargeChange,
   isLeaseStale,
   isLegacyChangeFolder,
@@ -430,6 +427,7 @@ import {
   readDispatchAttempts,
   readDispatchGate,
   readDispatchHandover,
+  readDispatchLanePushes,
   readDispatchLaneSyncs,
   readDispatchLanes,
   readDispatchLaneWorktrees,
@@ -583,6 +581,7 @@ import {
   type DispatchPushParityReading,
   type DispatchSeatBindingPayload,
   type DispatchSeatFactsPort,
+  derivePushTiming,
   ECONOMICS_EXHAUSTION_OPTIONS,
   ECONOMICS_EXHAUSTION_SCHEMA_ID,
   ECONOMICS_RESTART_SCHEMA_ID,
@@ -653,6 +652,10 @@ import {
   type ProviderSleep,
   type ProviderWorkItemRefResolution,
   type ProviderZoneFacts,
+  type PushPrOutcome,
+  type PushPrRequestIdentity,
+  type PushTiming,
+  type PushTimingRecordedEvents,
   QUALITY_GATES_BOUND_CONFIG_KEY,
   QUALITY_GATES_DIAGNOSTICS_FILE_NAME,
   QUALITY_GATES_GATE_SET,
@@ -701,6 +704,7 @@ import {
   VERIFY_GATES_BATTERY_STALE_MS,
   VERIFY_GATES_CI_RUN_LIMIT,
   VERIFY_GATES_INTEGRATION_BASE,
+  VERIFY_GATES_MAX_CITATION_NAMES,
   type VerifyGatesAdmissionEvidenceFact,
   type VerifyGatesAdmissionFacts,
   type VerifyGatesAdmissionPathsFact,
@@ -774,11 +778,10 @@ import type { PushCommandRuntime } from "./commands/push.js";
 import type { ReposRuntimeRead } from "./commands/repos.js";
 import type { StepCommitOptions } from "./commands/step.js";
 import type { SyncCommandRuntime } from "./commands/sync.js";
-import {
-  VERIFY_GATES_CI_POLL_MS,
-  type VerifyGatesBatteryGuard,
-  type VerifyGatesBatteryGuardAcquisition,
-  type VerifyGatesCommandRuntime,
+import type {
+  VerifyGatesBatteryGuard,
+  VerifyGatesBatteryGuardAcquisition,
+  VerifyGatesCommandRuntime,
 } from "./commands/verify-gates.js";
 import { createDaemonCommandRuntime, resolveProjectDaemonSettings } from "./daemon-compose.js";
 import {
@@ -8081,78 +8084,174 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       });
 
     /**
-     * The PR-tail push bounded observation and budget wait (GH-568 API-07):
-     * polls the pushed head's check-run page within `lane.ci-wait` until a
-     * terminal observation while re-reading the open request for a matching
-     * `sourceHeadSha`, invokes the evidence pass once on termination, and on
-     * red waits through `merge.held-landing-budget` at the refresh cadence.
-     * Never changes the push verdict; appends nothing when CI stays
-     * non-terminal or the head never matches within the bound.
+     * The GH-659 typed push PR-outcome read (DEC-02): one bounded open-request
+     * listing for the resolved repository and target, at most one check-run
+     * page read for a matching head, zero waits and zero polls for an absent,
+     * stale or unknown outcome. Push never creates a PR.
      */
-    const observeHeldLandingAfterPush = async (
-      changeRef: string,
-      pushedHead: string,
-    ): Promise<void> => {
-      if (!/^[0-9a-f]{40}$/iu.test(pushedHead)) return;
-      const ciWaitMs = configuredCiWaitMs();
-      const startedAt = nowMs();
-      const pattern = branchConvention(changeRef);
-      const headMatches = async (): Promise<boolean> => {
-        const open = await readHeldLandingOpenRequests();
-        return (
-          open.ok &&
-          open.items.some(
-            (item) =>
-              item.sourceHeadSha === pushedHead &&
-              typeof item.sourceRef === "string" &&
-              pattern.test(item.sourceRef),
-          )
-        );
-      };
-      let matched = await headMatches();
-      let terminal: "red" | "green" | undefined;
-      for (;;) {
-        if (!matched) matched = await headMatches();
-        const page = await client.readPipelineRun(pushedHead, VERIFY_GATES_CI_RUN_LIMIT);
-        if (page.ok) {
-          if (failingChecksOfPage(page.value).length > 0) terminal = "red";
-          else if (isGreenCheckRunPage(page.value)) terminal = "green";
-        }
-        if (matched && terminal !== undefined) break;
-        const elapsed = nowMs() - startedAt;
-        if (ciWaitMs === 0 || elapsed >= ciWaitMs) return;
-        await dispatchDelay(
-          Math.min(VERIFY_GATES_CI_POLL_MS, Math.max(1, ciWaitMs - elapsed)),
-          "terminate-grace",
-        );
-      }
-      const evaluated = await runHeldLandingEvaluation(changeRef, { pushedHead });
-      if (terminal !== "red") return;
+    const resolvePushPrOutcome = async (input: {
+      readonly changeRef: string;
+      readonly repository: string;
+      readonly target: string;
+      readonly deliveryBranch: string;
+      readonly head: string;
+    }): Promise<PushPrOutcome> => {
+      const { changeRef, repository, target, deliveryBranch, head } = input;
       if (
-        evaluated === undefined ||
-        (evaluated.outcome !== "held" &&
-          evaluated.outcome !== "unchanged" &&
-          evaluated.outcome !== "cache-fresh")
+        repository.length === 0 ||
+        target.length === 0 ||
+        deliveryBranch.length === 0 ||
+        !/^[0-9a-f]{40}$/iu.test(head)
       ) {
-        return;
+        return { kind: "unknown", reason: "unresolved-context" };
       }
-      let current = evaluated;
-      for (;;) {
-        if (current.outcome === "cleared" || current.record?.status === "cleared") return;
-        const heldSince = current.heldSince ?? current.record?.heldSince;
-        if (heldSince === undefined) return;
-        const budgetSeconds = heldLandingBudgetSecondsNow();
-        const ageMs = heldLandingAgeMs(heldSince, nowMs()) ?? 0;
-        if (isHeldBudgetDue(ageMs, budgetSeconds)) return;
-        const remainingMs = Math.max(0, budgetSeconds * 1000 - ageMs);
-        await dispatchDelay(
-          Math.min(HELD_EVIDENCE_REFRESH_MS, Math.max(1, remainingMs)),
-          "terminate-grace",
-        );
-        const next = await runHeldLandingEvaluation(changeRef, { pushedHead });
-        if (next === undefined) return;
-        current = next;
+      const read = await client.listDeliveryRequests(TRUTH_PROVIDER_LIMIT, {
+        includeGateFacts: false,
+      });
+      if (!read.ok) return { kind: "unknown", reason: "read-failed" };
+      if (read.value.pageItemCount >= TRUTH_PROVIDER_LIMIT) {
+        return { kind: "unknown", reason: "partial" };
       }
+      const pattern = branchConvention(changeRef);
+      const matching = read.value.items.filter(
+        (item) => item.targetRef === target && pattern.test(item.sourceRef),
+      );
+      if (matching.length > 1) return { kind: "unknown", reason: "ambiguous" };
+      const match = matching[0];
+      if (match === undefined) {
+        return { kind: "create-or-link", repository, target, deliveryBranch, head };
+      }
+      const request: PushPrRequestIdentity = {
+        entityId: match.identity.entityId,
+        sourceRef: match.sourceRef,
+        targetRef: match.targetRef,
+        ...(match.sourceHeadSha === undefined ? {} : { sourceHeadSha: match.sourceHeadSha }),
+      };
+      if (match.sourceHeadSha === undefined || match.sourceHeadSha !== head) {
+        return { kind: "stale", request, head, status: "stale" };
+      }
+      const checks = await client.readPipelineRun(head, VERIFY_GATES_CI_RUN_LIMIT);
+      if (!checks.ok || checks.value.pageItemCount >= VERIFY_GATES_CI_RUN_LIMIT) {
+        return { kind: "observed", request, head, status: "unknown" };
+      }
+      const failingChecks = failingChecksOfPage(checks.value).slice(
+        0,
+        VERIFY_GATES_MAX_CITATION_NAMES,
+      );
+      if (failingChecks.length > 0) {
+        return {
+          kind: "observed",
+          request,
+          head,
+          status: "red",
+          failingCheckNames: failingChecks,
+        };
+      }
+      const status: "green" | "pending" = isGreenCheckRunPage(checks.value) ? "green" : "pending";
+      return { kind: "observed", request, head, status };
+    };
+
+    /** Parse a recorded timestamp into a finite instant, or absent when invalid. */
+    const pushTimingMs = (value: string | undefined): number | undefined => {
+      if (value === undefined) return undefined;
+      const parsed = Date.parse(value);
+      return Number.isFinite(parsed) ? parsed : undefined;
+    };
+
+    /** Select the newest recorded timestamp by parsed instant; an invalid value wins only when alone. */
+    const newestPushTimingTimestamp = (values: readonly string[]): string | undefined => {
+      let best: string | undefined;
+      let bestMs: number | undefined;
+      for (const value of values) {
+        const ms = pushTimingMs(value);
+        if (best === undefined) {
+          best = value;
+          bestMs = ms;
+          continue;
+        }
+        if (ms !== undefined && bestMs !== undefined) {
+          if (ms >= bestMs) {
+            best = value;
+            bestMs = ms;
+          }
+        } else if (ms !== undefined) {
+          best = value;
+          bestMs = ms;
+        } else if (bestMs === undefined) {
+          best = value;
+        }
+      }
+      return best;
+    };
+
+    /**
+     * GH-659 DEC-04 recorded-timestamp reader: PR creation is the newest
+     * capsule phase.transition pr complete occurredAt; publication is the
+     * newest dispatch.lane-push.recordedAt at or before PR creation (never a
+     * newer post-PR push); terminal CI is the newest merge.gate-verification
+     * verifiedAt at the evaluated head; merge is the newest merge.transaction
+     * recordedAt. Recorded timestamps only; no wall-clock now is substituted.
+     */
+    const readRecordedPushTiming = (changeRef: string, headSha?: string): PushTiming => {
+      const prCreationCandidates: string[] = [];
+      for (const event of readCapsuleEventsIn(cwd, changeRef)) {
+        if (event.kind !== "phase.transition") continue;
+        if (event.payload.phaseId !== "pr" || event.payload.operation !== "complete") continue;
+        prCreationCandidates.push(event.occurredAt);
+      }
+      const prCreationRecordedAt = newestPushTimingTimestamp(prCreationCandidates);
+
+      const pushesRead = readDispatchLanePushes(store);
+      const pushCandidates = pushesRead.ok
+        ? pushesRead.records
+            .filter((record) => record.ref === changeRef)
+            .map((record) => record.recordedAt)
+        : [];
+      let publicationRecordedAt: string | undefined;
+      if (prCreationRecordedAt !== undefined) {
+        const prMs = pushTimingMs(prCreationRecordedAt);
+        if (prMs === undefined) {
+          publicationRecordedAt = newestPushTimingTimestamp(pushCandidates);
+        } else {
+          let best: string | undefined;
+          let bestMs: number | undefined;
+          let latestInvalid: string | undefined;
+          for (const recordedAt of pushCandidates) {
+            const ms = pushTimingMs(recordedAt);
+            if (ms === undefined) {
+              latestInvalid = recordedAt;
+              continue;
+            }
+            if (ms > prMs) continue;
+            if (bestMs === undefined || ms >= bestMs) {
+              best = recordedAt;
+              bestMs = ms;
+            }
+          }
+          publicationRecordedAt = best ?? latestInvalid;
+        }
+      }
+
+      const verifications = readMergeGateVerifications(store, changeRef);
+      const ciTerminalRecordedAt = newestPushTimingTimestamp(
+        verifications.ok
+          ? verifications.records
+              .filter((record) => headSha === undefined || record.headSha === headSha)
+              .map((record) => record.verifiedAt)
+          : [],
+      );
+      const transactions = readMergeTransactions(store, changeRef);
+      const mergeRecordedAt = newestPushTimingTimestamp(
+        transactions.ok ? transactions.records.map((record) => record.recordedAt) : [],
+      );
+
+      const events: PushTimingRecordedEvents = {
+        ...(publicationRecordedAt === undefined ? {} : { publicationRecordedAt }),
+        ...(prCreationRecordedAt === undefined ? {} : { prCreationRecordedAt }),
+        ...(ciTerminalRecordedAt === undefined ? {} : { ciTerminalRecordedAt }),
+        ...(mergeRecordedAt === undefined ? {} : { mergeRecordedAt }),
+      };
+      return derivePushTiming(events);
     };
 
     // GH-658 DEC-01/DEC-02: the slot store owns both the numbered slots under
@@ -9780,6 +9879,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           nowIso: nowIso(),
           fenceToken: newFenceToken(),
         }).ok,
+      readTiming: (changeRef: string, headSha?: string): PushTiming => {
+        try {
+          return readRecordedPushTiming(changeRef, headSha);
+        } catch {
+          return derivePushTiming({});
+        }
+      },
     };
 
     const closeoutBase = createCloseoutComposition({
@@ -14310,19 +14416,43 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           },
           { ref: changeRef },
         );
+        if (result.kind !== "answered" || result.data.lanePush.verdict !== "pushed") {
+          return result;
+        }
+        const pushed = result.data;
+        const pushedHead = pushed.lanePush.head;
+        let prOutcome: PushPrOutcome;
+        try {
+          prOutcome = await resolvePushPrOutcome({
+            changeRef,
+            repository: pushed.repository,
+            target: dispatchBaseBranch,
+            deliveryBranch: pushed.lanePush.branch,
+            head: pushedHead,
+          });
+        } catch {
+          prOutcome = { kind: "unknown", reason: "read-failed" };
+        }
+        let timing: PushTiming;
+        try {
+          timing = readRecordedPushTiming(changeRef, pushedHead);
+        } catch {
+          timing = derivePushTiming({});
+        }
         let landingWarnings: readonly string[] = [];
-        if (result.kind === "answered" && result.data.lanePush.verdict === "pushed") {
+        if (prOutcome.kind === "observed") {
           try {
-            await observeHeldLandingAfterPush(changeRef, result.data.lanePush.head);
-            const landed = await runLandingPass(changeRef, {
-              headSha: result.data.lanePush.head,
-            });
+            await runHeldLandingEvaluation(changeRef, { pushedHead });
+            const landed = await runLandingPass(changeRef, { headSha: pushedHead });
             landingWarnings = landingWarningsOf(landed);
           } catch {
-            // The PR-tail bounded observation is non-gating on the push verdict.
+            // The bounded PR-tail observation is non-gating on the push verdict.
           }
         }
-        return landingWarnings.length === 0 ? result : { ...result, warnings: landingWarnings };
+        const data = { ...pushed, prOutcome, timing };
+        return landingWarnings.length === 0
+          ? { ...result, data }
+          : { ...result, data, warnings: landingWarnings };
       },
     };
 

@@ -20,6 +20,7 @@ import {
   type MergeDryRunReport,
   type MergeReport,
   type MergeWaiverDeclaration,
+  type PushTiming,
   QUEUE_REF_PATTERN,
 } from "@delivery-os/core/contracts";
 import type { CommandDefinition, CommandHandler } from "../index.js";
@@ -68,6 +69,12 @@ export type MergeCommandRuntime = {
       readonly result: "merged" | "dry-run" | "refused";
     },
   ) => Promise<readonly string[] | undefined> | readonly string[] | undefined;
+  /**
+   * GH-659 DEC-04: the recorded-timestamp timing projection read for a merged
+   * report only. Absent keeps the delivered merged report shape unchanged; a
+   * thrown read never rewrites a merged report.
+   */
+  readonly readTiming?: (changeRef: string, headSha?: string) => PushTiming;
 };
 
 type MergeFailureEnvelope = {
@@ -243,9 +250,18 @@ export const createMergeCommandDefinition = (runtime: MergeCommandRuntime): Comm
         ...(released === false ? [PEAK_PARK_RELEASE_FAILED_WARNING] : []),
         ...afterMergeWarnings,
       ];
+      let timing: PushTiming | undefined;
+      if (runtime.readTiming !== undefined) {
+        try {
+          timing = runtime.readTiming(ref, outcome.report.resolution?.headSha);
+        } catch {
+          timing = undefined;
+        }
+      }
+      const report = timing === undefined ? outcome.report : { ...outcome.report, timing };
       return {
         ok: true,
-        data: outcome.report,
+        data: report,
         ...(warnings.length === 0 ? {} : { warnings }),
       } satisfies MergeSuccess;
     }
