@@ -7935,7 +7935,7 @@ const GH591_HEADER_PHRASES: readonly string[] = [
 ];
 
 const gh591ExpectedLastUpdated = (page: string): string =>
-  page === "doc/spec/nonfunctional.md" ? "2026-12-26" : "2026-12-19";
+  page === "doc/spec/nonfunctional.md" ? "2026-12-25" : "2026-12-19";
 
 const gh591FrontMatterViolations = (page: string, text: string): string[] => {
   const failures: string[] = [];
@@ -9625,7 +9625,7 @@ const GH615_FRONT_MATTER_PAGES = [
     lastUpdated: "2026-12-26",
     relatedDecisions: true,
   },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26", relatedDecisions: false },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-25", relatedDecisions: false },
 ] as const;
 
 const gh615DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
@@ -13547,7 +13547,7 @@ const GH639_FRONT_MATTER: readonly {
     lastUpdated: "2026-12-26",
     relatedDecisions: true,
   },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26", relatedDecisions: false },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-25", relatedDecisions: false },
   { page: "doc/guides/change-lifecycle.md", relatedDecisions: false },
 ];
 
@@ -15865,7 +15865,7 @@ const GH586_PAGES = [
 const GH586_ROWS: readonly Gh586Row[] = [
   {
     page: "doc/guides/engine-first-operations.md",
-    lastUpdated: "2026-12-26",
+    lastUpdated: "2026-12-22",
     required: [
       "**Closeout of a merged dirty lane.**",
       "`<state root>/closeout-lane-files/<ref>/`",
@@ -16635,7 +16635,7 @@ const GH661_FRONT_MATTER: readonly {
   },
   { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-26" },
   { page: "doc/spec/features/feature-peak-pausing.md", lastUpdated: "2026-12-24" },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26" },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-25" },
   {
     page: "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
     lastUpdated: "2026-12-24",
@@ -17650,7 +17650,7 @@ const GH665_FRONT_MATTER: readonly {
     lastUpdated: "2026-12-24",
   },
   { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-26" },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26" },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-25" },
   { page: "doc/spec/features/feature-quality-gates-and-pr.md", lastUpdated: "2026-12-26" },
   { page: "doc/spec/features/feature-peak-pausing.md", lastUpdated: "2026-12-24" },
   { page: "doc/guides/change-lifecycle.md" },
@@ -18975,7 +18975,7 @@ const GH663_FRONT_MATTER: readonly {
 }[] = [
   {
     page: "doc/spec/nonfunctional.md",
-    lastUpdated: "2026-12-26",
+    lastUpdated: "2026-12-25",
     distribution: "internal",
     keepsRelatedChanges: ["GH-591", "GH-615", "GH-639", "GH-661", "GH-665"],
     needsTdr0098: false,
