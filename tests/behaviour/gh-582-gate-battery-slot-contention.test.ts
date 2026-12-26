@@ -4,19 +4,31 @@
  */
 import { describe, expect, test } from "bun:test";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { createGateBatterySlotStore } from "../../packages/adapters/src/file/gate-battery-slots";
+import {
+  GATE_BATTERY_RUNS_FILE_NAME,
+  GATE_BATTERY_RUN_ROW_MAX_BYTES,
+  GATE_BATTERY_RUN_SCHEMA_ID,
+  type GateBatteryRunRecord,
+} from "../../packages/core/src/contracts/index";
 
 const ROOT = process.cwd();
 const MODULE_PATH = join(ROOT, "packages/adapters/src/file/gate-battery-slots.ts");
+
+const gh658CallerProcess = { pid: 7001, startIdentity: "start-caller-7001" } as const;
+const gh658ChildProcess = { pid: 7101, startIdentity: "start-child-7101" } as const;
+const gh658DescendantProcess = { pid: 7102, startIdentity: "start-desc-7102" } as const;
 
 const tempHostRoot = (): string => {
   mkdirSync(join(ROOT, "tmp", "tmpdir"), { recursive: true });
@@ -313,6 +325,329 @@ describe("GH-582 RFIND-15 holder publication and unparseable grace", () => {
       writer.release(recovered);
       expect(readdirSync(slotDirectory).filter((name) => name.startsWith("slot-"))).toEqual([]);
       expect(readdirSync(slotDirectory).filter((name) => !name.startsWith("slot-"))).toEqual([]);
+    } finally {
+      rmSync(hostRoot, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
+
+describe("GH-658 TC-03 process-tree, reused-PID, unknown-liveness ownership", () => {
+  const gh658TempHostRoot = (): string =>
+    mkdtempSync(join(ROOT, "tmp", "tmpdir", "gh-658-slot-ownership-"));
+
+  const callerProcess = gh658CallerProcess;
+  const childProcess = gh658ChildProcess;
+  const descendantProcess = gh658DescendantProcess;
+  const ownedTree = { child: childProcess, descendants: [descendantProcess] } as const;
+
+  const runningRecord = (
+    overrides: Partial<GateBatteryRunRecord> = {},
+  ): GateBatteryRunRecord => ({
+    schemaId: GATE_BATTERY_RUN_SCHEMA_ID,
+    runId: "run-gh658-1",
+    changeRef: "GH-658",
+    state: "running",
+    allocatedAtMs: 1_000,
+    waitStartedAtMs: 1_000,
+    acquiredAtMs: 1_500,
+    startedAtMs: 1_600,
+    slot: "slot-01",
+    process: callerProcess,
+    tree: ownedTree,
+    ...overrides,
+  });
+
+  const seedOwnedHolder = (hostRoot: string, runId: string): string => {
+    const directory = slotDirectoryOf(hostRoot);
+    mkdirSync(directory, { recursive: true });
+    const path = slotFileOf(hostRoot, 1);
+    writeFileSync(
+      path,
+      JSON.stringify({
+        changeRef: "GH-658",
+        pid: callerProcess.pid,
+        acquiredAt: "2026-12-20T00:00:00.000Z",
+        runId,
+        process: callerProcess,
+        tree: ownedTree,
+      }),
+      { mode: 0o600 },
+    );
+    return path;
+  };
+
+  test("terminating a running caller terminates only the recorded tree and resolves once", () => {
+    const hostRoot = gh658TempHostRoot();
+    try {
+      const terminatedTrees: unknown[] = [];
+      const store = createGateBatterySlotStore({
+        hostRoot,
+        pid: 7999,
+        isAlive: () => true,
+        nowMs: () => 9_000,
+        processPort: {
+          observeProcess: () => ({ kind: "gone" }),
+          terminateTree: (tree) => {
+            terminatedTrees.push(tree);
+            return { kind: "terminated" };
+          },
+        },
+      });
+      seedOwnedHolder(hostRoot, "run-gh658-1");
+      store.runLedger.write(runningRecord());
+
+      const result = store.reconcile({ nowMs: 9_000 });
+      expect(result.releasedSlots).toEqual(["slot-01"]);
+      expect(result.resolvedRuns).toHaveLength(1);
+      expect(result.resolvedRuns[0]).toMatchObject({
+        runId: "run-gh658-1",
+        state: "terminal",
+        terminalOutcome: "abandoned",
+      });
+      expect(terminatedTrees).toEqual([ownedTree]);
+      expect(existsSync(slotFileOf(hostRoot, 1))).toBe(false);
+
+      const second = store.reconcile();
+      expect(second.releasedSlots).toEqual([]);
+      expect(second.resolvedRuns).toEqual([]);
+      expect(store.runLedger.list()).toHaveLength(1);
+      expect(store.runLedger.read("run-gh658-1")).toMatchObject({
+        state: "terminal",
+        terminalOutcome: "abandoned",
+      });
+    } finally {
+      rmSync(hostRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("a surviving descendant keeps the run's slot capacity reserved", () => {
+    const hostRoot = gh658TempHostRoot();
+    try {
+      const survivor = { pid: 7103, startIdentity: "start-desc-7103" } as const;
+      const store = createGateBatterySlotStore({
+        hostRoot,
+        pid: 7999,
+        isAlive: () => true,
+        processPort: {
+          observeProcess: () => ({ kind: "gone" }),
+          terminateTree: () => ({
+            kind: "surviving",
+            tree: { child: childProcess, descendants: [descendantProcess, survivor] },
+          }),
+        },
+      });
+      seedOwnedHolder(hostRoot, "run-gh658-1");
+      store.runLedger.write(runningRecord());
+
+      const result = store.reconcile();
+      expect(result.releasedSlots).toEqual([]);
+      expect(result.resolvedRuns).toEqual([]);
+      expect(result.heldRuns).toHaveLength(1);
+      expect(existsSync(slotFileOf(hostRoot, 1))).toBe(true);
+      expect(store.runLedger.read("run-gh658-1")).toMatchObject({ state: "running" });
+      expect(store.runLedger.read("run-gh658-1")?.tree?.descendants).toContainEqual(survivor);
+
+      const contender = createGateBatterySlotStore({
+        hostRoot,
+        pid: 8888,
+        isAlive: () => true,
+      });
+      const blocked = contender.acquire({ changeRef: "GH-OTHER", limit: 1 });
+      expect(blocked.ok).toBe(false);
+      if (!blocked.ok && blocked.reason === "full") {
+        expect(blocked.heldBy).toEqual(["GH-658"]);
+      }
+    } finally {
+      rmSync(hostRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("a reused PID with a different start identity is not ownership", () => {
+    const hostRoot = gh658TempHostRoot();
+    try {
+      const store = createGateBatterySlotStore({
+        hostRoot,
+        pid: 7999,
+        isAlive: () => true,
+        processPort: {
+          observeProcess: (pid) =>
+            pid === callerProcess.pid
+              ? {
+                  kind: "alive",
+                  identity: { pid, startIdentity: "start-reused-other-run" },
+                }
+              : { kind: "gone" },
+          terminateTree: () => ({ kind: "terminated" }),
+        },
+      });
+      seedOwnedHolder(hostRoot, "run-gh658-1");
+      store.runLedger.write(runningRecord());
+
+      const result = store.reconcile();
+      expect(result.releasedSlots).toEqual(["slot-01"]);
+      expect(result.resolvedRuns).toHaveLength(1);
+      expect(existsSync(slotFileOf(hostRoot, 1))).toBe(false);
+      expect(store.runLedger.read("run-gh658-1")).toMatchObject({
+        state: "terminal",
+        terminalOutcome: "abandoned",
+      });
+    } finally {
+      rmSync(hostRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("unknown liveness or elapsed TTL alone never releases the slot", () => {
+    const hostRoot = gh658TempHostRoot();
+    try {
+      const unknownOwner = createGateBatterySlotStore({
+        hostRoot,
+        pid: 7999,
+        isAlive: () => true,
+        nowMs: () => 9_999_999_999,
+        processPort: {
+          observeProcess: () => ({ kind: "unknown" }),
+          terminateTree: () => ({ kind: "terminated" }),
+        },
+      });
+      seedOwnedHolder(hostRoot, "run-gh658-1");
+      unknownOwner.runLedger.write(
+        runningRecord({ allocatedAtMs: 1, acquiredAtMs: 2, startedAtMs: 3 }),
+      );
+      const unknownResult = unknownOwner.reconcile({ nowMs: 9_999_999_999 });
+      expect(unknownResult.releasedSlots).toEqual([]);
+      expect(unknownResult.resolvedRuns).toEqual([]);
+      expect(existsSync(slotFileOf(hostRoot, 1))).toBe(true);
+      expect(unknownOwner.runLedger.read("run-gh658-1")).toMatchObject({ state: "running" });
+
+      const unknownTree = createGateBatterySlotStore({
+        hostRoot: slotDirectoryOf(hostRoot) + "-second",
+        pid: 7999,
+        isAlive: () => true,
+        processPort: {
+          observeProcess: () => ({ kind: "gone" }),
+          observeTree: () => ({ kind: "unknown" }),
+        },
+      });
+      rmSync(join(hostRoot, "gate-battery-runs.jsonl"), { force: true });
+      unknownTree.runLedger.write(runningRecord({ runId: "run-gh658-2" }));
+      const treeResult = unknownTree.reconcile();
+      expect(treeResult.releasedSlots).toEqual([]);
+      expect(treeResult.resolvedRuns).toEqual([]);
+      expect(unknownTree.runLedger.read("run-gh658-2")).toMatchObject({ state: "running" });
+    } finally {
+      rmSync(hostRoot, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
+
+describe("GH-658 TC-05 legacy holders and bounded canary metadata", () => {
+  const gh658TempHostRoot = (): string =>
+    mkdtempSync(join(ROOT, "tmp", "tmpdir", "gh-658-canary-"));
+
+  test("legacy holders read and reap exactly as today with no migration", () => {
+    const hostRoot = gh658TempHostRoot();
+    try {
+      const directory = slotDirectoryOf(hostRoot);
+      mkdirSync(directory, { recursive: true });
+      const dead = slotFileOf(hostRoot, 1);
+      const live = slotFileOf(hostRoot, 2);
+      writeFileSync(dead, holderText("GH-DEAD-LEGACY", 4242), { mode: 0o600 });
+      const liveText = holderText("GH-LIVE-LEGACY", 9902);
+      writeFileSync(live, liveText, { mode: 0o600 });
+      const store = createGateBatterySlotStore({
+        hostRoot,
+        pid: 7999,
+        isAlive: (pid) => pid === 9902,
+      });
+
+      const result = store.reconcile();
+      expect(result.releasedSlots).toEqual([]);
+      expect(existsSync(dead)).toBe(false);
+      expect(readFileSync(live, "utf8")).toBe(liveText);
+      const full = store.acquire({ changeRef: "GH-OTHER", limit: 2 });
+      expect(full.ok).toBe(true);
+      if (full.ok) {
+        expect(full.slot).toBe("slot-01");
+        expect(JSON.parse(readFileSync(slotFileOf(hostRoot, 1), "utf8"))).toMatchObject({
+          changeRef: "GH-OTHER",
+          pid: 7999,
+        });
+        store.release(full);
+      }
+    } finally {
+      rmSync(hostRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("ledger and holder metadata are bounded, mode 0600 and free of output, secrets or host paths", () => {
+    const hostRoot = gh658TempHostRoot();
+    try {
+      const store = createGateBatterySlotStore({
+        hostRoot,
+        pid: 7001,
+        isAlive: () => true,
+        processPort: {
+          observeProcess: (pid) => ({
+            kind: "alive",
+            identity: { pid, startIdentity: "start-caller-7001" },
+          }),
+        },
+      });
+      store.runLedger.write({
+        schemaId: GATE_BATTERY_RUN_SCHEMA_ID,
+        runId: "run-gh658-canary",
+        changeRef: "GH-658",
+        state: "waiting",
+        allocatedAtMs: 1_000,
+        waitStartedAtMs: 1_000,
+      });
+      const lease = store.acquire({ changeRef: "GH-658", limit: 2, runId: "run-gh658-canary" });
+      expect(lease.ok).toBe(true);
+      if (!lease.ok) return;
+      store.updateOwnership({
+        runId: "run-gh658-canary",
+        tree: { child: gh658ChildProcess, descendants: [gh658DescendantProcess] },
+      });
+
+      const ledgerPath = join(hostRoot, GATE_BATTERY_RUNS_FILE_NAME);
+      const ledgerText = readFileSync(ledgerPath, "utf8");
+      const ledgerLines = ledgerText.trimEnd().split("\n");
+      expect(ledgerLines).toHaveLength(1);
+      expect(Buffer.byteLength(ledgerLines[0] ?? "", "utf8")).toBeLessThanOrEqual(
+        GATE_BATTERY_RUN_ROW_MAX_BYTES,
+      );
+      expect(statSync(ledgerPath).mode & 0o777).toBe(0o600);
+      for (const forbidden of [hostRoot, "stdout", "stderr", "secret", "TOKEN"]) {
+        expect(ledgerText).not.toContain(forbidden);
+      }
+
+      const holderPath = slotFileOf(hostRoot, 1);
+      const holderTextValue = readFileSync(holderPath, "utf8");
+      expect(Buffer.byteLength(holderTextValue, "utf8")).toBeLessThanOrEqual(
+        GATE_BATTERY_RUN_ROW_MAX_BYTES,
+      );
+      expect(statSync(holderPath).mode & 0o777).toBe(0o600);
+      for (const forbidden of [hostRoot, "stdout", "stderr", "secret", "TOKEN"]) {
+        expect(holderTextValue).not.toContain(forbidden);
+      }
+      expect(JSON.parse(holderTextValue)).toMatchObject({
+        changeRef: "GH-658",
+        runId: "run-gh658-canary",
+        process: gh658CallerProcess,
+        tree: { child: gh658ChildProcess, descendants: [gh658DescendantProcess] },
+      });
+
+      const contender = createGateBatterySlotStore({
+        hostRoot,
+        pid: 7002,
+        isAlive: () => true,
+      });
+      const blocked = contender.acquire({ changeRef: "GH-OTHER", limit: 1 });
+      expect(blocked.ok).toBe(false);
+      if (!blocked.ok && blocked.reason === "full") {
+        expect(blocked.heldBy).toEqual(["GH-658"]);
+      }
+      store.release(lease);
     } finally {
       rmSync(hostRoot, { recursive: true, force: true });
     }

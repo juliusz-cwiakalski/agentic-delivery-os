@@ -21,6 +21,7 @@
  * `assertion-failure`.
  */
 import { describe, expect, test } from "bun:test";
+import { spawn } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -31,7 +32,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { createGateBatterySlotStore } from "../../packages/adapters/src/file/gate-battery-slots";
+import {
+  createGateBatterySlotStore,
+  type GateBatteryProcessPort,
+} from "../../packages/adapters/src/file/gate-battery-slots";
 import type { VerifyCommandRuntime } from "../../packages/cli/src/commands/verify";
 import type { VerifyGatesAggregateRun } from "../../packages/cli/src/commands/verify-gates";
 import {
@@ -76,7 +80,10 @@ type SlotPort = {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const tempHostRoot = (): string => mkdtempSync(join(ROOT, "tmp", "tmpdir", "gh-582-acceptance-"));
+const tempHostRoot = (): string => {
+  mkdirSync(join(ROOT, "tmp", "tmpdir"), { recursive: true });
+  return mkdtempSync(join(ROOT, "tmp", "tmpdir", "gh-582-acceptance-"));
+};
 
 const slotDirectory = (hostRoot: string): string => join(hostRoot, "gate-battery-slots");
 
@@ -210,6 +217,11 @@ const startQualityRecorder = (input: {
   readonly onAggregateStart?: () => void;
   readonly onAggregateSettled?: () => void;
   readonly suites?: readonly string[];
+  readonly projectStateRoot?: string;
+  readonly processPort?: GateBatteryProcessPort;
+  readonly withRunLedger?: boolean;
+  readonly newRunId?: () => string;
+  readonly exposeOwnership?: boolean;
 }): RecorderHandle => {
   const requests: CapsuleProducerRequest[] = [];
   const capsule: CapsuleProducerPort = {
@@ -225,12 +237,17 @@ const startQualityRecorder = (input: {
   };
   const store = createGateBatterySlotStore({
     hostRoot: input.hostRoot,
+    ...(input.projectStateRoot === undefined
+      ? {}
+      : { projectStateRoot: input.projectStateRoot }),
     pid: input.pid,
     isAlive: input.isAlive ?? (() => true),
+    ...(input.processPort === undefined ? {} : { processPort: input.processPort }),
   });
   let acquireCalls = 0;
   let releaseCalls = 0;
-  const gateBatterySlots: SlotPort = {
+  const gateBatterySlots: SlotPort &
+    Partial<Pick<typeof store, "reconcile" | "updateOwnership">> = {
     acquire: (request) => {
       acquireCalls += 1;
       return store.acquire(request);
@@ -239,6 +256,13 @@ const startQualityRecorder = (input: {
       releaseCalls += 1;
       store.release(lease);
     },
+    ...(input.exposeOwnership
+      ? {
+          reconcile: (request?: { readonly nowMs?: number }) => store.reconcile(request),
+          updateOwnership: (request: Parameters<typeof store.updateOwnership>[0]) =>
+            store.updateOwnership(request),
+        }
+      : {}),
   };
   const pending = createDeferred<VerifyGatesAggregateRun>();
   let aggregateCalls = 0;
@@ -277,6 +301,8 @@ const startQualityRecorder = (input: {
         capsule,
         maxConcurrentGateBatteries: input.limit,
         gateBatterySlots,
+        ...(input.withRunLedger ? { gateBatteryRunLedger: store.runLedger } : {}),
+        ...(input.newRunId === undefined ? {} : { newRunId: input.newRunId }),
         writeWaitLine: (line: string) => {
           input.waitLines.push({ line, atMs: input.clock.nowMs(), ref: input.ref });
         },
@@ -998,4 +1024,208 @@ describe("GH-582 AC-08 reaping, live-holder safety, fail-closed refusal and fina
       expect(holderFiles(hostRoot)).toEqual([]);
     });
   });
+});
+
+describe("GH-658 TC-02 real foreground waiting-caller loss and reconciliation", () => {
+  const waitingChildScript = [
+    'import { writeFileSync } from "node:fs";',
+    'import { join } from "node:path";',
+    'import { pathToFileURL } from "node:url";',
+    'const root = process.env.GH658_ROOT ?? "";',
+    'const hostRoot = process.env.GH658_HOST_ROOT ?? "";',
+    'const stateDir = process.env.GH658_STATE_DIR ?? "";',
+    'const ref = process.env.GH658_REF ?? "";',
+    'const runId = process.env.GH658_RUN_ID ?? "";',
+    'const readyFile = process.env.GH658_READY_FILE ?? "";',
+    'const spawnFile = process.env.GH658_SPAWN_FILE ?? "";',
+    'const moduleUrl = (relative) => pathToFileURL(join(root, relative)).href;',
+    'const { createGateBatterySlotStore } = await import(moduleUrl("packages/adapters/src/file/gate-battery-slots.ts"));',
+    'const { combinedRuntime, runVerify } = await import(moduleUrl("tests/fixtures/verify-gates/cases/harness.ts"));',
+    'const pid = process.pid;',
+    'const identity = { pid, startIdentity: "acceptance-" + String(pid) };',
+    "const store = createGateBatterySlotStore({",
+    "  hostRoot,",
+    "  projectStateRoot: stateDir,",
+    "  pid,",
+    "  isAlive: () => true,",
+    "  processPort: {",
+    '    observeProcess: (observed) => observed === pid ? { kind: "alive", identity } : { kind: "gone" },',
+    "  },",
+    "});",
+    "const base = combinedRuntime();",
+    "const gates = base.gates;",
+    "const runtime = {",
+    "  ...base,",
+    "  gates: {",
+    "    ...gates,",
+    "    qualityGates: {",
+    '      readAggregateCommand: () => ({ ok: true, file: "bun", args: ["run", "check"], cwd: "." }),',
+    "      runAggregate: async () => {",
+    '        writeFileSync(spawnFile, "spawned\\n", "utf8");',
+    '        return { stdout: "", stderr: "", status: 0, timedOut: false };',
+    "      },",
+    '      readLocalSuites: () => ["tests"],',
+    '      readHeadSha: async () => "a".repeat(40),',
+    "      maxConcurrentGateBatteries: 2,",
+    "      gateBatterySlots: store,",
+    "      gateBatteryRunLedger: store.runLedger,",
+    "      newRunId: () => runId,",
+    "      writeWaitLine: () => {",
+    '        writeFileSync(readyFile, "waiting\\n", "utf8");',
+    "      },",
+    "      nowMs: () => Date.now(),",
+    "      sleep: () => new Promise(() => {}),",
+    "    },",
+    "  },",
+    "};",
+    'await runVerify(runtime, ["gates", ref, "--quality-gates"]);',
+  ].join("\n");
+
+  test("terminating a waiting caller reconciles one non-green abandoned run with zero spawns, no slot and intact independent holders, then one subsequent invocation spawns once", async () => {
+    await withHostRoot(async (hostRoot) => {
+      const holderA = createGateBatterySlotStore({
+        hostRoot,
+        projectStateRoot: hostRoot,
+        pid: 5001,
+        isAlive: () => true,
+      });
+      const holderB = createGateBatterySlotStore({
+        hostRoot,
+        projectStateRoot: hostRoot,
+        pid: 5002,
+        isAlive: () => true,
+      });
+      const leaseA = holderA.acquire({ changeRef: "GH-HOLD-A", limit: 2 });
+      if (!leaseA.ok) throw new Error("independent holder A failed to acquire");
+      const leaseB = holderB.acquire({ changeRef: "GH-HOLD-B", limit: 2 });
+      if (!leaseB.ok) throw new Error("independent holder B failed to acquire");
+      const beforeA = readFileSync(slotPath(hostRoot, 1), "utf8");
+      const beforeB = readFileSync(slotPath(hostRoot, 2), "utf8");
+
+      const waitingRunId = "run-gh658-waiting-caller";
+      const readyFile = join(hostRoot, "waiting-ready");
+      const spawnFile = join(hostRoot, "waiting-spawned");
+      const child = spawn(process.execPath, ["-e", waitingChildScript], {
+        cwd: ROOT,
+        env: {
+          ...process.env,
+          GH658_ROOT: ROOT,
+          GH658_HOST_ROOT: hostRoot,
+          GH658_STATE_DIR: hostRoot,
+          GH658_REF: "GH-658-WAIT",
+          GH658_RUN_ID: waitingRunId,
+          GH658_READY_FILE: readyFile,
+          GH658_SPAWN_FILE: spawnFile,
+        },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      const childPid = child.pid;
+      if (childPid === undefined) throw new Error("the foreground waiting caller did not spawn");
+      let stderrText = "";
+      child.stderr?.on("data", (chunk: Buffer | string) => {
+        stderrText += chunk.toString();
+      });
+      const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
+      try {
+        const deadline = Date.now() + 15_000;
+        while (!existsSync(readyFile)) {
+          if (child.exitCode !== null) {
+            throw new Error(`the waiting caller exited before waiting: ${stderrText}`);
+          }
+          if (Date.now() > deadline) {
+            throw new Error(`timed out waiting for the foreground waiting caller: ${stderrText}`);
+          }
+          await Bun.sleep(5);
+        }
+        child.kill("SIGKILL");
+        await exited;
+
+        const reconciler = createGateBatterySlotStore({
+          hostRoot,
+          projectStateRoot: hostRoot,
+          pid: 9000,
+          isAlive: () => true,
+          processPort: {
+            observeProcess: (observed) => {
+              if (observed !== childPid) return { kind: "gone" };
+              try {
+                process.kill(observed, 0);
+                return {
+                  kind: "alive",
+                  identity: { pid: observed, startIdentity: `acceptance-${String(observed)}` },
+                };
+              } catch {
+                return { kind: "gone" };
+              }
+            },
+            terminateTree: () => ({ kind: "terminated" }),
+          },
+        });
+        const reconciled = reconciler.reconcile();
+        expect(reconciled.releasedSlots).toEqual([]);
+        expect(reconciled.resolvedRuns.map((row) => row.runId)).toEqual([waitingRunId]);
+        expect(reconciled.resolvedRuns[0]).toMatchObject({
+          state: "terminal",
+          terminalOutcome: "abandoned",
+        });
+        const ledgerRows = reconciler.runLedger.list();
+        expect(ledgerRows).toHaveLength(1);
+        expect(ledgerRows[0]).toMatchObject({
+          runId: waitingRunId,
+          changeRef: "GH-658-WAIT",
+          state: "terminal",
+          terminalOutcome: "abandoned",
+        });
+        expect(ledgerRows.some((row) => row.terminalOutcome === "pass")).toBe(false);
+        expect(existsSync(spawnFile)).toBe(false);
+        expect(holderFiles(hostRoot)).toEqual(["slot-01", "slot-02"]);
+        expect(readFileSync(slotPath(hostRoot, 1), "utf8")).toBe(beforeA);
+        expect(readFileSync(slotPath(hostRoot, 2), "utf8")).toBe(beforeB);
+      } finally {
+        if (child.exitCode === null) child.kill("SIGKILL");
+        await exited;
+      }
+
+      holderA.release(leaseA);
+      holderB.release(leaseB);
+      expect(holderFiles(hostRoot)).toEqual([]);
+
+      let subsequentSpawns = 0;
+      const later = startQualityRecorder({
+        ref: "GH-658-AFTER",
+        hostRoot,
+        pid: 2106,
+        limit: 2,
+        clock: createFakeClock(),
+        waitLines: [],
+        projectStateRoot: hostRoot,
+        withRunLedger: true,
+        newRunId: () => "run-gh658-after-reconcile",
+        aggregate: async () => {
+          subsequentSpawns += 1;
+          return passingRun();
+        },
+      });
+      const laterResult = await later.result;
+      expect(laterResult.exitCode).toBe(0);
+      expect(later.aggregateCalls()).toBe(1);
+      expect(subsequentSpawns).toBe(1);
+      expect(holderFiles(hostRoot)).toEqual([]);
+      const finalLedger = createGateBatterySlotStore({
+        hostRoot,
+        projectStateRoot: hostRoot,
+        pid: 9001,
+        isAlive: () => true,
+      });
+      expect(finalLedger.runLedger.list()).toHaveLength(2);
+      expect(finalLedger.runLedger.read(waitingRunId)).toMatchObject({
+        state: "terminal",
+        terminalOutcome: "abandoned",
+      });
+      expect(finalLedger.runLedger.read("run-gh658-after-reconcile")).toMatchObject({
+        state: "terminal",
+        terminalOutcome: "pass",
+      });
+    });
+  }, 30_000);
 });

@@ -472,8 +472,22 @@ export type GateBatterySlotPort = {
     readonly changeRef: string;
     readonly limit: number;
     readonly runId?: GateBatteryRunId;
+    readonly process?: GateBatteryProcessIdentity;
+    readonly tree?: GateBatteryProcessTreeIdentity;
   }) => GateBatterySlotAcquisition;
   readonly release: (lease: GateBatterySlotLease) => void;
+  /** Update additive ownership metadata on a run's holder, when present. */
+  readonly updateOwnership?: (input: {
+    readonly runId: GateBatteryRunId;
+    readonly process?: GateBatteryProcessIdentity;
+    readonly tree?: GateBatteryProcessTreeIdentity;
+  }) => void;
+  /** Reconcile abandoned and proven-terminated runs under the slot lock. */
+  readonly reconcile?: (input?: { readonly nowMs?: number }) => {
+    readonly releasedSlots: readonly string[];
+    readonly resolvedRuns: readonly GateBatteryRunRecord[];
+    readonly heldRuns: readonly GateBatteryRunRecord[];
+  };
 };
 
 /**

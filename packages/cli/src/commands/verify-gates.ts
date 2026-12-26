@@ -53,6 +53,7 @@ import {
   type CrossRepositoryVerifyGatesReport,
   GATE_BATTERY_POLL_INTERVAL_MS,
   GATE_BATTERY_RUN_SCHEMA_ID,
+  type GateBatteryProcessTreeIdentity,
   type GateBatteryRunId,
   type GateBatteryRunLedgerPort,
   type GateBatteryRunRecord,
@@ -205,7 +206,13 @@ export type VerifyGatesQualityRuntime = {
       readonly cwd: string;
       readonly steps?: readonly string[];
     },
-    options: { readonly timeoutMs: number; readonly changeRef?: string; readonly runId?: string },
+    options: {
+      readonly timeoutMs: number;
+      readonly changeRef?: string;
+      readonly runId?: string;
+      /** The foreground child's owned execution-tree identity, once observed. */
+      readonly onOwnedTree?: (tree: GateBatteryProcessTreeIdentity) => void;
+    },
   ) => Promise<VerifyGatesAggregateRun>;
   /**
    * The resolved aggregate bound (GH-614 API-2). Absent keeps the delivered
@@ -1393,8 +1400,37 @@ export const createVerifyGatesQualityHandler = (
       let runStartedAt: number;
       let run: VerifyGatesAggregateRun | undefined;
       let terminalRecorded = false;
+      let ownedTree: GateBatteryProcessTreeIdentity | undefined;
+      let ownershipWriteError: unknown;
       const writeRunRecord = (record: GateBatteryRunRecord): void => {
         runLedger?.write(record);
+      };
+      const recordOwnedTree = (tree: GateBatteryProcessTreeIdentity): void => {
+        if (terminalRecorded) return;
+        ownedTree = ownedTree === undefined ? tree : { ...ownedTree, ...tree };
+        if (runBaseRecord === undefined) return;
+        const treeStartedAtMs = startedAtMs ?? nowMs();
+        const record: GateBatteryRunRecord = {
+          ...runBaseRecord,
+          state: "running",
+          ...(slotName === undefined ? {} : { slot: slotName }),
+          ...(acquiredAtMs === undefined ? {} : { acquiredAtMs }),
+          waitedMs,
+          startedAtMs: treeStartedAtMs,
+          tree: ownedTree,
+        };
+        try {
+          if (runLedger !== undefined) {
+            writeRunRecord(record);
+            const persisted = runLedger.read(runBaseRecord.runId);
+            if (persisted === undefined || persisted.tree === undefined) {
+              throw new Error("the run ownership tree could not be verified");
+            }
+          }
+          gateBatterySlots?.updateOwnership?.({ runId: runBaseRecord.runId, tree: ownedTree });
+        } catch (error) {
+          ownershipWriteError = error;
+        }
       };
       const writeTerminalRun = (
         outcome: GateBatteryRunTerminalOutcome,
@@ -1409,21 +1445,54 @@ export const createVerifyGatesQualityHandler = (
           ...(slotName === undefined ? {} : { slot: slotName }),
           ...(acquiredAtMs === undefined ? {} : { acquiredAtMs }),
           ...(startedAtMs === undefined ? {} : { startedAtMs }),
+          ...(ownedTree === undefined ? {} : { tree: ownedTree }),
           waitedMs,
           endedAtMs,
           ...(elapsedMsValue === undefined ? {} : { elapsedMs: elapsedMsValue }),
         });
         terminalRecorded = true;
       };
+      const verifyTerminalRun = (outcome: GateBatteryRunTerminalOutcome): boolean => {
+        if (runLedger === undefined || runBaseRecord === undefined) return true;
+        try {
+          const persisted = runLedger.read(runBaseRecord.runId);
+          return (
+            persisted !== undefined &&
+            persisted.runId === runBaseRecord.runId &&
+            persisted.state === "terminal" &&
+            persisted.terminalOutcome === outcome
+          );
+        } catch {
+          return false;
+        }
+      };
       try {
-        if (gateBatterySlots !== undefined) {
-          if (runLedger !== undefined && runBaseRecord !== undefined) {
-            try {
-              writeRunRecord({ ...runBaseRecord, state: "waiting" });
-            } catch (error) {
-              return unavailable("run ledger", error);
-            }
+        if (gateBatterySlots?.reconcile !== undefined) {
+          try {
+            gateBatterySlots.reconcile({ nowMs: nowMs() });
+          } catch (error) {
+            return unavailable("slot store", error);
           }
+        }
+        // GH-658 DEC-02/DEC-03: the initial ownership row is written and
+        // verified before any slot acquisition or child spawn; a failed write
+        // fails closed with zero spawns.
+        if (runLedger !== undefined && runBaseRecord !== undefined) {
+          try {
+            writeRunRecord({ ...runBaseRecord, state: "waiting" });
+            const persisted = runLedger.read(runBaseRecord.runId);
+            if (
+              persisted === undefined ||
+              persisted.runId !== runBaseRecord.runId ||
+              persisted.state !== "waiting"
+            ) {
+              throw new Error("the initial run ownership row could not be verified");
+            }
+          } catch (error) {
+            return unavailable("run ledger", error);
+          }
+        }
+        if (gateBatterySlots !== undefined) {
           const firstAttemptAt = nowMs();
           let waitLineEmitted = false;
           for (;;) {
@@ -1517,6 +1586,7 @@ export const createVerifyGatesQualityHandler = (
             timeoutMs: boundMs,
             changeRef: ref,
             ...(runId === undefined ? {} : { runId }),
+            onOwnedTree: recordOwnedTree,
           },
         );
       } catch (error) {
@@ -1538,6 +1608,14 @@ export const createVerifyGatesQualityHandler = (
           }
         }
         return unavailable("run", new Error("the aggregate returned no result"));
+      }
+      if (ownershipWriteError !== undefined) {
+        try {
+          writeTerminalRun("fail", nowMs(), undefined);
+        } catch {
+          // The ownership-write failure is already non-green.
+        }
+        return unavailable("run ledger", ownershipWriteError);
       }
       const runEndedAt = runtime.nowMs();
       const elapsedMs =
@@ -1600,6 +1678,14 @@ export const createVerifyGatesQualityHandler = (
           writeTerminalRun(terminalOutcome, endedAtMs, elapsedMs);
         } catch (error) {
           return unavailable("run ledger", error);
+        }
+        // GH-658 DEC-03: loss of terminal evidence can never produce a green
+        // outcome or a terminal pass.
+        if (!verifyTerminalRun(terminalOutcome)) {
+          return unavailable(
+            "run ledger",
+            new Error("the terminal run row could not be verified"),
+          );
         }
       }
       if (quality.recordRun !== undefined) {

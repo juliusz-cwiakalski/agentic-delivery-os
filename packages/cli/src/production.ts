@@ -574,6 +574,8 @@ import {
   ECONOMICS_EXHAUSTION_SCHEMA_ID,
   ECONOMICS_RESTART_SCHEMA_ID,
   type ExternalSystemInstance,
+  type GateBatteryProcessIdentity,
+  type GateBatteryProcessTreeIdentity,
   HARNESS_KINDS,
   HARNESS_SUPPORTED_VERSION_WINDOW,
   type HandoverState,
@@ -1390,6 +1392,205 @@ const readProcessGroupId = (processId: number): number | undefined => {
   } catch {
     return undefined;
   }
+};
+
+/** Bounded direct-child read of one Linux process; empty elsewhere. */
+const readProcChildrenPids = (pid: number): readonly number[] => {
+  if (process.platform !== "linux") return [];
+  try {
+    const raw = readFileSync(`/proc/${String(pid)}/task/${String(pid)}/children`, "utf8").trim();
+    if (raw.length === 0) return [];
+    const pids: number[] = [];
+    for (const token of raw.split(/\s+/u).slice(0, 32)) {
+      const parsed = Number(token);
+      if (Number.isInteger(parsed) && parsed > 0 && pids.length < 32) pids.push(parsed);
+    }
+    return pids;
+  } catch {
+    return [];
+  }
+};
+
+type QualityGatesOwnershipObservation =
+  | { readonly kind: "alive"; readonly identity: GateBatteryProcessIdentity }
+  | { readonly kind: "gone" }
+  | { readonly kind: "unknown" };
+
+type QualityGatesTreeObservation =
+  | { readonly kind: "terminated" }
+  | {
+      readonly kind: "alive" | "surviving" | "unknown";
+      readonly tree?: GateBatteryProcessTreeIdentity;
+    };
+
+/** The foreground process-tree tracking/termination port for the recorder child. */
+const createQualityGatesOwnershipPort = (
+  nodeProcess: ReturnType<typeof createNodeProcessPort>,
+  ownPid: number,
+) => {
+  const ownPgrp = readProcessGroupId(ownPid);
+  const observeProcess = (pid: number): QualityGatesOwnershipObservation => {
+    if (!nodeProcess.isAlive(pid)) return { kind: "gone" };
+    const startTime = nodeProcess.startTimeMs?.(pid);
+    if (startTime === undefined) return { kind: "unknown" };
+    return { kind: "alive", identity: { pid, startIdentity: String(startTime) } };
+  };
+  const identityState = (
+    identity: GateBatteryProcessIdentity,
+  ): "alive" | "gone" | "unknown" => {
+    const observed = observeProcess(identity.pid);
+    if (observed.kind !== "alive") return observed.kind;
+    return observed.identity.startIdentity === identity.startIdentity ? "alive" : "gone";
+  };
+  const identitiesOf = (
+    tree: GateBatteryProcessTreeIdentity,
+  ): readonly GateBatteryProcessIdentity[] => [
+    ...(tree.child === undefined ? [] : [tree.child]),
+    ...(tree.descendants ?? []),
+  ];
+  const inspectTree = (tree: GateBatteryProcessTreeIdentity): QualityGatesTreeObservation => {
+    let anyAlive = false;
+    let anyUnknown = false;
+    for (const identity of identitiesOf(tree)) {
+      const state = identityState(identity);
+      if (state === "alive") anyAlive = true;
+      else if (state === "unknown") anyUnknown = true;
+    }
+    const groupAlive =
+      tree.processGroupId === undefined
+        ? false
+        : nodeProcess.isAlive(-tree.processGroupId);
+    if (anyAlive || groupAlive) return { kind: "alive", tree };
+    if (anyUnknown) return { kind: "unknown" };
+    return { kind: "terminated" };
+  };
+  const collectLiveTree = (
+    roots: readonly GateBatteryProcessIdentity[],
+  ): readonly GateBatteryProcessIdentity[] => {
+    const collected: GateBatteryProcessIdentity[] = [];
+    const seen = new Set<string>();
+    const visit = (identity: GateBatteryProcessIdentity, depth: number): void => {
+      if (depth > 4 || collected.length >= 32) return;
+      const key = `${String(identity.pid)}:${identity.startIdentity}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      collected.push(identity);
+      for (const childPid of readProcChildrenPids(identity.pid)) {
+        const observed = observeProcess(childPid);
+        if (observed.kind !== "alive") continue;
+        visit(observed.identity, depth + 1);
+      }
+    };
+    for (const root of roots) visit(root, 0);
+    return collected;
+  };
+  const treeOfIdentities = (
+    identities: readonly GateBatteryProcessIdentity[],
+    processGroupId: number | undefined,
+  ): GateBatteryProcessTreeIdentity => {
+    const child = identities[0];
+    const descendants = identities.slice(1);
+    return {
+      ...(child === undefined ? {} : { child }),
+      ...(descendants.length === 0 ? {} : { descendants }),
+      ...(processGroupId === undefined ? {} : { processGroupId }),
+    };
+  };
+  const terminateTree = (tree: GateBatteryProcessTreeIdentity): QualityGatesTreeObservation => {
+    const before = inspectTree(tree);
+    if (before.kind === "terminated") return before;
+    if (before.kind === "unknown") return before;
+    const liveRoots = identitiesOf(tree).filter(
+      (identity) => identityState(identity) === "alive",
+    );
+    const expanded = collectLiveTree(liveRoots);
+    const liveIdentities = expanded.filter((identity) => identityState(identity) === "alive");
+    const snapshot =
+      expanded.length === 0 ? tree : treeOfIdentities(expanded, tree.processGroupId);
+    const signalTree = (signal: "SIGTERM" | "SIGKILL"): void => {
+      for (const identity of liveIdentities) nodeProcess.signal(identity.pid, signal);
+      const groupAlive =
+        tree.processGroupId === undefined ? false : nodeProcess.isAlive(-tree.processGroupId);
+      if (tree.processGroupId !== undefined && (liveIdentities.length > 0 || groupAlive)) {
+        nodeProcess.signal(-tree.processGroupId, signal);
+      }
+    };
+    signalTree("SIGTERM");
+    let after = inspectTree(snapshot);
+    if (after.kind === "alive") {
+      signalTree("SIGKILL");
+      after = inspectTree(snapshot);
+    }
+    if (after.kind === "alive") return { kind: "surviving", tree: snapshot };
+    if (after.kind === "unknown") return { kind: "unknown", tree: snapshot };
+    return after;
+  };
+  const discoverChildTree = (
+    beforeChildPids: ReadonlySet<number>,
+  ): GateBatteryProcessTreeIdentity | undefined => {
+    const after = readProcChildrenPids(ownPid);
+    const newPids = after.filter((pid) => !beforeChildPids.has(pid));
+    if (newPids.length === 0) return undefined;
+    const identities: GateBatteryProcessIdentity[] = [];
+    const visit = (pid: number, depth: number): void => {
+      if (depth > 4 || identities.length >= 32) return;
+      const observed = observeProcess(pid);
+      if (observed.kind !== "alive") return;
+      identities.push(observed.identity);
+      for (const childPid of readProcChildrenPids(pid)) visit(childPid, depth + 1);
+    };
+    for (const pid of newPids) visit(pid, 0);
+    const child = identities[0];
+    if (child === undefined) return undefined;
+    const childPgrp = readProcessGroupId(child.pid);
+    const processGroupId =
+      childPgrp !== undefined && ownPgrp !== undefined && childPgrp !== ownPgrp
+        ? childPgrp
+        : undefined;
+    const descendants = identities.slice(1);
+    return {
+      child,
+      ...(descendants.length === 0 ? {} : { descendants }),
+      ...(processGroupId === undefined ? {} : { processGroupId }),
+    };
+  };
+  return {
+    processPort: { observeProcess, observeTree: inspectTree, terminateTree },
+    childPids: (): readonly number[] => readProcChildrenPids(ownPid),
+    discoverChildTree,
+  };
+};
+
+/** Merge two observed execution-tree identities without unbounded growth. */
+const mergeOwnedTrees = (
+  current: GateBatteryProcessTreeIdentity | undefined,
+  next: GateBatteryProcessTreeIdentity | undefined,
+): GateBatteryProcessTreeIdentity | undefined => {
+  if (current === undefined) return next;
+  if (next === undefined) return current;
+  const child = current.child ?? next.child;
+  const seen = new Set<string>();
+  const descendants: GateBatteryProcessIdentity[] = [];
+  const candidates: readonly (GateBatteryProcessIdentity | undefined)[] = [
+    ...(current.descendants ?? []),
+    ...(next.descendants ?? []),
+    current.child,
+    next.child,
+  ];
+  for (const identity of candidates) {
+    if (identity === undefined || descendants.length >= 32) continue;
+    const key = `${String(identity.pid)}:${identity.startIdentity}`;
+    if (child !== undefined && key === `${String(child.pid)}:${child.startIdentity}`) continue;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    descendants.push(identity);
+  }
+  const processGroupId = current.processGroupId ?? next.processGroupId;
+  return {
+    ...(child === undefined ? {} : { child }),
+    ...(descendants.length === 0 ? {} : { descendants }),
+    ...(processGroupId === undefined ? {} : { processGroupId }),
+  };
 };
 
 /**
@@ -7546,15 +7747,22 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
     };
 
-    // GH-658 DEC-01: the slot store owns both the numbered slots under
+    // GH-658 DEC-01/DEC-02: the slot store owns both the numbered slots under
     // the host root and the host-local run ledger under the project state root,
-    // serialized by the same exclusive slot-directory lock.
+    // serialized by the same exclusive slot-directory lock, with the bounded
+    // foreground process-tree tracking/termination port injected.
     const qualityGatesSlotProcessPort = createNodeProcessPort();
+    const qualityGatesOwnershipPort = createQualityGatesOwnershipPort(
+      qualityGatesSlotProcessPort,
+      facts.processId ?? process.pid,
+    );
     const qualityGatesSlotStore = createGateBatterySlotStore({
       hostRoot,
       projectStateRoot: stateDirectory,
       pid: facts.processId ?? process.pid,
       isAlive: (pid) => qualityGatesSlotProcessPort.isAlive(pid),
+      processPort: qualityGatesOwnershipPort.processPort,
+      nowMs,
     });
     const gates = createVerifyGatesCommandRuntime({
       ciWaitMs: configuredCiWaitMs,
@@ -7678,12 +7886,34 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           for (const [key, value] of Object.entries(facts.environment)) {
             if (typeof value === "string") environment[key] = value;
           }
-          const runSingle = () =>
-            harnessSpawnRunner(command.file, [...command.args], {
-              cwd: command.cwd,
+          let accumulatedOwnedTree: GateBatteryProcessTreeIdentity | undefined;
+          const spawnTracked = async (
+            file: string,
+            args: readonly string[],
+            cwd: string,
+            timeout: number,
+          ): Promise<Awaited<ReturnType<HarnessSpawnRunner>>> => {
+            const beforeChildren = new Set(qualityGatesOwnershipPort.childPids());
+            const pending = harnessSpawnRunner(file, [...args], {
+              cwd,
               env: environment,
-              timeout: options.timeoutMs,
+              timeout,
             });
+            const discovered = qualityGatesOwnershipPort.discoverChildTree(beforeChildren);
+            if (discovered !== undefined) {
+              accumulatedOwnedTree = mergeOwnedTrees(accumulatedOwnedTree, discovered);
+              if (accumulatedOwnedTree !== undefined) {
+                try {
+                  options.onOwnedTree?.(accumulatedOwnedTree);
+                } catch {
+                  // The recorder records its own ownership failure and fails closed.
+                }
+              }
+            }
+            return await pending;
+          };
+          const runSingle = () =>
+            spawnTracked(command.file, command.args, command.cwd, options.timeoutMs);
           if (command.steps === undefined || command.steps.length === 0) {
             return runSingle();
           }
@@ -7743,11 +7973,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             }
             let result: Awaited<ReturnType<HarnessSpawnRunner>>;
             try {
-              result = await harnessSpawnRunner(step.file, [...step.args], {
-                cwd: command.cwd,
-                env: environment,
-                timeout: remainingMs,
-              });
+              result = await spawnTracked(step.file, step.args, command.cwd, remainingMs);
             } catch (error) {
               writeStepCheckpoint(finishedSteps, stdoutParts.join(""), stderrParts.join(""));
               throw error;
