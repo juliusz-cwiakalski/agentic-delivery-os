@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-SESSION-LIFECYCLE-ECONOMICS
 status: Current
 created: 2026-11-07
-last_updated: 2026-12-06
+last_updated: 2026-12-25
 owners: ["engineering"]
 service: delivery-os
-summary: "Session lifecycle economics: adapter-sourced progress signals (heartbeat age, session traffic, token delta) projected into the unchanged watchdog signal shape with the exact-three liveness-kind vocabulary untouched, source-less lanes still classifying `watchdog.signals-absent` and no CPU signal anywhere; prefill/resume safety so a rising token delta or traffic classifies `progressing` and a stall requires the full corroboration; the classified `watchdog.liveness-stalled` refusal at exit 1; capability-driven attach-and-continue versus classified uneconomical re-entry; a durable per-delivery restart budget consumed by supervised-style and one-shot-style compositions through one gate, with the budget gate evaluated before evidence completeness, a loud `dispatch.restart-budget-exceeded` refusal, a terminal exhaustion record carrying the restart history, and a failed terminal append surfaced as `terminalAppendError`; the capability-gated harness `terminate` operation that ends a stalled session before an in-process restart, with the borrowed `coordinator.kill-grace`, idempotence, and the exact-identity reap; additive `economics.restart` and `economics.budget-exhaustion` record kinds with no schema-version bump, the in-process restart producing one `economics.restart` with reason `watchdog.liveness-stalled`; a rebuildable per-delivery economics view deriving restart count, ordered history, and the resume-amplification signal with null-with-warning degradation; and the typed `lane.liveness-interval` and `lane.restart-budget` configuration branch beside the lane worktree settings that branch also carries; the dispatch engine composes the restart gate and resume admission for one-shot lanes with the pinned failure tokens."
+summary: "Session lifecycle economics: adapter-sourced progress signals (heartbeat age, session traffic, token delta) projected into the unchanged watchdog signal shape with the exact-three liveness-kind vocabulary untouched, source-less lanes still classifying `watchdog.signals-absent` and no CPU signal anywhere; prefill/resume safety so a rising token delta or traffic classifies `progressing` and a stall requires the full corroboration; the classified `watchdog.liveness-stalled` refusal at exit 1; capability-driven attach-and-continue versus classified uneconomical re-entry; a durable per-delivery restart budget consumed by supervised-style and one-shot-style compositions through one gate, with the budget gate evaluated before evidence completeness, a loud `dispatch.restart-budget-exceeded` refusal, a terminal exhaustion record carrying the restart history, and a failed terminal append surfaced as `terminalAppendError`; the capability-gated harness `terminate` operation that ends a stalled session before an in-process restart, with the borrowed `coordinator.kill-grace`, idempotence, and the exact-identity reap; additive `economics.restart` and `economics.budget-exhaustion` record kinds with no schema-version bump, the in-process restart producing one `economics.restart` with reason `watchdog.liveness-stalled`; a rebuildable per-delivery economics view deriving restart count, ordered history, and the resume-amplification signal with null-with-warning degradation; and the typed `lane.liveness-interval` and `lane.restart-budget` configuration branch beside the lane worktree settings that branch also carries; the dispatch engine composes the restart gate and resume admission for one-shot lanes with the pinned failure tokens; the liveness signal shape keeps no CPU field and opt-in host-local resource accounting is a separate non-liveness telemetry plane."
 links:
-  related_changes: ["GH-235", "GH-237", "GH-238", "GH-239", "GH-241", "GH-291", "GH-295", "GH-347", "GH-404", "GH-426", "GH-596"]
+  related_changes: ["GH-235", "GH-237", "GH-238", "GH-239", "GH-241", "GH-291", "GH-295", "GH-347", "GH-404", "GH-426", "GH-596", "GH-593"]
   related_decisions: ["ADR-0003", "ADR-0008", "TDR-0004", "TDR-0005", "TDR-0051", "TDR-0052", "TDR-0088", "TDR-0097"]
   contracts:
     - "packages/core/src/contracts/economics.ts"
@@ -284,6 +284,7 @@ Existing rows are unchanged. The dispatch engine's spawn-failure and state-unver
 | No re-query | The economics view derives from durable records alone; it performs no harness-store query and appends nothing. |
 | No execution | The economics surface declares no spawn, kill, steer, restart-execution, or supervision operation and invokes none. |
 | No CPU signal | No CPU field exists in the signal shape, no adapter maps a CPU fact, and a CPU-only reading cannot classify a verdict. |
+| Resource accounting is not liveness | Opt-in resource spans and host CPU/memory samples are separate host-local telemetry; they enter no liveness input, verdict, economics record, ledger or capsule. |
 | Closed surface | Every outcome emits exactly one valid envelope; exits stay in `{0, 1, 2}`; exit `2` is reserved for source-unavailable. |
 | Additive state | The two record kinds live inside `delivery.state.v1`; no schema-version bump or migration exists. |
 | Separation | Contracts are data-only, the domain is pure, per-harness sourcing lives in the adapter seam, and no product or binary literal appears in the surface. |
@@ -312,6 +313,31 @@ The lane branch is documented in [Configuration Layer and Inspection](feature-co
 ### 7.2 Observability
 
 The two record kinds are the observability substrate: restart count, per-restart re-pay, and amplification are durable, queryable data. Every refusal carries evidence naming the signals, reason, and history reference. Missing figures degrade with closed warnings rather than render zero. No new metrics, tracing, or alerting infrastructure is introduced.
+
+Opt-in resource accounting is a separate host-local telemetry plane and is never
+a liveness signal: its `delivery.resource.span.v1` and
+`delivery.resource.sample.v1` records live in the host-local JSONL sink under
+`<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`,
+outside the state ledger and the change capsule, and are read only by the
+additive metrics `resources` section ([Harness Telemetry v2](feature-telemetry-v2.md),
+[Metrics Report and Burn-Rate Alarms](feature-metrics.md)). The host facts are
+host-wide, process-tree-inclusive CPU-time total and memory-used bytes behind
+the injected seam, the host-facts reader and sampling loop are one shared
+implementation across main and worker threads, production tier, battery and
+CLI gate commands resolve the `resources` branch before work, and the sampler
+boundary-clips and flushes intervals at every active span start/end transition
+including the closing flush at span end so sequential sibling steps receive
+unique per-step facts while production worker spans flush unclosed on exit and
+signal. Nested parent/child gate/step spans aggregate descendant and self facts
+without double counting while genuinely concurrent non-ancestor overlaps are
+shared, with pre-cap overlap detection and unclosed spans bounded to the
+observed horizon. The sink uses a short bounded lock wait with early refusal
+and stale-lock reclamation, retires a batch of oldest records at the real
+default `maxBytes` bound so appends stay amortized and batched, and persists
+rejected, lost, retired and truncated counters surfaced in the metrics
+`resources` omissions. The liveness signal shape still has no CPU
+field, no CPU-derived value and no CPU signal source, and a CPU or resource
+reading cannot classify a verdict.
 
 ### 7.3 Consumers and boundaries
 

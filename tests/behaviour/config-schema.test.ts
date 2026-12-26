@@ -59,6 +59,7 @@ describe("TC-CONFIG-008/009/011 canonical schema, partial and final", () => {
       // GH-546: archive tag behavior before the compaction boundary branch.
       "archive",
       "compaction",
+      "resources",
     ]);
     expect(PRODUCTION_SCHEMA).toEqual(generateConfigSchema(PRODUCTION_CATALOG));
     const result = resolveConfig();
@@ -1006,6 +1007,34 @@ describe("GH-336 TC-01 Jira configuration branch and startup validation", () => 
       expect(resolved.error.code).toBe("config.value.invalid");
       expect(resolved.error.key).toBe("jira.workflows.TRACK.states[0].deliveryState");
       expect(resolved.error.layer).toBe("repository-local");
+    }
+  });
+});
+
+describe("GH-593 resources branch schema split", () => {
+  test("shipped defaults resolve the resources branch after compaction and wrong types refuse", () => {
+    const resolved = resolveConfig();
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.value.values.resources).toEqual({
+      enabled: false,
+      sampleIntervalMs: 1000,
+      retentionDays: 7,
+      maxBytes: 16777216,
+    });
+    expect(resolved.value.origins["resources.enabled"]).toMatchObject({ layer: "defaults" });
+    for (const values of [
+      { resources: { enabled: "yes" } },
+      { resources: { sampleIntervalMs: "1000" } },
+      { resources: { retentionDays: true } },
+      { resources: { maxBytes: [16777216] } },
+    ]) {
+      const result = resolveConfig({ sources: [fileFacts("system", values, 3)] });
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("config.value.invalid");
+        expect(result.error).not.toHaveProperty("key");
+      }
     }
   });
 });

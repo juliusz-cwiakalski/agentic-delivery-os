@@ -57,6 +57,7 @@ describe("TC-CONFIG-023 pure root API and unchanged composition declaration", ()
       // GH-546: the archive tag config branch before compaction.
       "archive",
       "compaction",
+      "resources",
     ]);
     expect(PRODUCTION_CATALOG.provider.type).toBe("object");
     expect(PRODUCTION_CATALOG.commit.type).toBe("object");
@@ -152,6 +153,7 @@ describe("TC-BACKLOG-009 no configuration surface is added for the mapping or th
       // GH-546: the archive tag config branch before compaction.
       "archive",
       "compaction",
+      "resources",
     ]);
     expect(Object.keys(PRODUCTION_CATALOG).filter((key) => /adapter/iu.test(key))).toEqual([]);
   });
@@ -335,7 +337,8 @@ describe("GH-546 archive config branch contract", () => {
     const keys = Object.keys(PRODUCTION_CATALOG);
     expect(keys.indexOf("archive")).toBeGreaterThan(-1);
     expect(keys.indexOf("archive")).toBeLessThan(keys.indexOf("compaction"));
-    expect(keys.at(-1)).toBe("compaction");
+    expect(keys.indexOf("compaction")).toBeLessThan(keys.indexOf("resources"));
+    expect(keys.at(-1)).toBe("resources");
     const branch = PRODUCTION_CATALOG.archive;
     expect(branch.type).toBe("object");
     if (branch.type !== "object") return;
@@ -372,8 +375,8 @@ describe("GH-568 PH-02-S00 characterization: delivered merge configuration branc
 });
 
 describe("GH-565 PH-02 characterization: landing.engine-owned configuration baseline", () => {
-  test("landing.engine-owned is a typed boolean defaulting false, invalid values refuse config.value.invalid and the key count is 157", () => {
-    expect(catalogPaths(PRODUCTION_CATALOG).length).toBe(157);
+  test("landing.engine-owned is a typed boolean defaulting false, invalid values refuse config.value.invalid and the key count is 162", () => {
+    expect(catalogPaths(PRODUCTION_CATALOG).length).toBe(162);
     expect(Object.keys(PRODUCTION_CATALOG)).toContain("landing");
     const landing = PRODUCTION_CATALOG.landing;
     expect(landing.type).toBe("object");
