@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-666"
 revision: 4
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Preserve active lane worktrees on failed dispatch and recover them on resume"
 kind: "fix"
 changeType: "fix"
@@ -359,7 +359,7 @@ work:
     - {path: "tests/golden/lanes-seat-bounds.test.ts", reason: "Existing reference to DispatchSeatBindingPayload from packages/core/src/contracts/dispatch.ts; GH-666 keeps that exported consumer contract and changes only cleanup ownership gating, additive failure provisioning facts and idle worktree recovery."}
     - {path: "tests/structure/dispatch-token-home.test.ts", reason: "Existing reference to DISPATCH_PUSH_VERDICTS from packages/core/src/contracts/dispatch.ts; GH-666 keeps that exported consumer contract and changes only cleanup ownership gating, additive failure provisioning facts and idle worktree recovery."}
 flags:
-  active: []
+  active: ["contract", "thin-coverage"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The additive contract exports and failure ownership facts touch packages/core/src/contracts and packages/core/src/app/dispatch.ts, where the pinned contract export inventory and source allowances can drift or an existing failure-result consumer can break.", mitigation: "Keep additive types in existing packages/core/src/contracts/dispatch.ts and index.ts with no new source file, update tests/fixtures/ports/v1-contract-inventory.json and content-inventory allowances in PH-01, keep existing path and created semantics, and verify with cmd-ports, cmd-content and cmd-typecheck before cleanup and recovery phases."}
