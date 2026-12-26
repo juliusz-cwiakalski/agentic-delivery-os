@@ -3342,7 +3342,7 @@ const gh664EntryNetSavingMs = (entry: Gh664EntryRecord): number =>
   entry.direct.warm.wallMs - entry.keep.warm.wallMs;
 
 const gh664EntryColdRegressed = (entry: Gh664EntryRecord): boolean =>
-  entry.keep.cold.wallMs > entry.direct.cold.wallMs;
+  entry.keep.endToEndWallMs > entry.direct.endToEndWallMs;
 
 const gh664ValidateMeasurementRecord = (record: unknown): string[] => {
   const failures: string[] = [];
@@ -3591,14 +3591,21 @@ describe("GH-664 TC-01 measurement fixture arithmetic and outcome decision", () 
       gh664ValidateMeasurementRecord({ ...inconclusive, outcome: "keep" }).join("\n"),
     ).toContain("not positive");
 
+    const regressedEntry = gh664FixtureEntry({
+      id: "pnpm-check-pre-hooks",
+      keepColdWallMs: 6_000,
+      directColdWallMs: 5_000,
+      keepWarmWallMs: 400,
+      directWarmWallMs: 8_000,
+    });
     const coldRegression = gh664FixtureRecord({ outcome: "revert" }, [
-      gh664FixtureEntry({
-        id: "pnpm-check-pre-hooks",
-        keepColdWallMs: 6_000,
-        directColdWallMs: 5_000,
-        keepWarmWallMs: 400,
-        directWarmWallMs: 8_000,
-      }),
+      {
+        ...regressedEntry,
+        keep: {
+          ...regressedEntry.keep,
+          endToEndWallMs: regressedEntry.direct.endToEndWallMs + 1_000,
+        },
+      },
       gh664FixtureEntry({
         id: "recorder-split-steps",
         keepWarmWallMs: 450,
