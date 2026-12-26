@@ -1,0 +1,17 @@
+# GH-660 readiness round 2 (pre-code-reader) — recorded through
+# `jaiship review finding add-batch GH-660 --round 2 --reader pre-code-reader`.
+# No material finding stands in round 2: RFIND-01 and RFIND-02 are re-checked as resolved
+# in readiness-iter-2.md. One entry per root cause; evidence is in readiness-iter-2.md.
+findings:
+  - category: contract
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-26--GH-660--provision-gate-battery-cap-into-lane-worktrees/chg-GH-660-contract.yaml
+    cites: [AC-08, PROOF-20, TC-20, PH-04-S01, VFACT-10]
+    nonMaterialReason: "Material only if PH-04 ships the CI sentence unscoped so feature-config-layer.md asserts both that CI=true never reads repository-local and that production reads it there, or if the admission read's eligibility diverged from acquireProjectConfiguration; the code paths agree (production.ts:4524) and no gate or ticket clause fails today."
+    summary: "system_spec_consistency: AC-08, PROOF-20, TC-20 and PH-04-S01 put 'exact production eligibility inputs (enableProjectLocalConfig true, ...)' into doc/spec/features/feature-config-layer.md, a page that already states three times that repository-local is ci-disabled under CI=true (lines 76, 150 and 509-510; those statements describe the config inspection surface, tests/behaviour/provider-config-precedence.test.ts:990-1002 TC-CFG-007), while the delivery composition enables the layer unconditionally (packages/cli/src/production.ts:4522-4524; packages/adapters/src/file/config-source.ts:219). Written unscoped, the GH-660 sentence that production under CI=true still reads and projects an eligible override reads as a contradiction on the same page. Fix: have PH-04-S01 and TC-20 name the surface — the lane-admission read mirrors the delivery composition's acquisition, which enables repository-local independently of CI, unlike the config inspection CI defaults — and leave the earlier pinned statements untouched."
+  - category: contract
+    materiality: cosmetic
+    path: doc/changes/2026-12/2026-12-26--GH-660--provision-gate-battery-cap-into-lane-worktrees/chg-GH-660-contract.yaml
+    cites: [PH-02, PH-02-S01, PH-02-S02, API-1, API-3]
+    nonMaterialReason: "Material only if a coder read the clause literally and skipped the contracts/index.ts re-export or an inventory allowance; PH-02-S01 and PH-02-S02 state those edits explicitly and cmd-typecheck, cmd-port-inventory and cmd-content-inventory fail closed."
+    summary: "cross_artifact_consistency: the PH-02 goal says 'export through file/index, register every new executable export in the content inventory without barrel or export-name changes', which contradicts PH-02's own paths and PH-02-S01/S02 (they add re-exports to packages/core/src/contracts/index.ts and packages/adapters/src/file/index.ts and new export names in config.ts and config-source.ts); the clause describes the PH-03 widening of packages/core/src/app/dispatch.ts (API-1 and API-3: no export name, no barrel edit). Fix: move or reword the clause so it names dispatch.ts and PH-03."
