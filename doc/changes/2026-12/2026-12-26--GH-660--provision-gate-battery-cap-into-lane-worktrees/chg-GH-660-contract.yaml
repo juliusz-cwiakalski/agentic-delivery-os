@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-660"
-revision: 12
-generatedBy: "contract set@0.1.0"
+revision: 13
+generatedBy: "contract path-sync@0.1.0"
 title: "Provision only the resolved gate-battery cap into admitted lane worktrees"
 kind: "feature"
 changeType: "feat"
@@ -236,6 +236,8 @@ work:
         - "doc/spec/features/feature-dispatch-engine.md"
         - "tests/checks/doc-conformance.test.ts"
         - {path: ".changeset/gh-660-provision-gate-battery-cap-into-lane-worktrees-minor.md", edit: "add"}
+        - "tests/fixtures/state/store-test-classification.json"
+        - "tests/structure/store-test-classification.test.ts"
       steps:
         - id: "PH-04-S01"
           action: "Edit specs per DEC-07: allowlist-only repository-local admission projection of verify.max-concurrent-gate-batteries; current/prior order, prior read-only; inputs enableProjectLocalConfig=true,no selectedConfig,priorConfigurationDirectoryName if set; cap validation; preserve unrelated lane-local; refuse conflict/unsafe/unowned/symlink/tracked/unignored/malformed, no overwrite/partial overlay; atomic same-dir 0600 rename; write-failure refusal/created-only rollback; DispatchWorktreeProvisioning overlay admission fact, value-free state/path-only warning; missing-override default; production CI=true: lane-admission read matches delivery composition (repo-local on despite CI vs config inspection); CI/selection/in-checkout semantics; no cross-checkout read; security carrier; last_updated 2026-12-26; related_changes+GH-660 keep priors/TDR-0098."
