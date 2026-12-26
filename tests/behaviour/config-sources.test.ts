@@ -4,16 +4,35 @@
  * fact composition. No test reads a real home directory.
  */
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
 import {
   acquireFileConfig,
   type FileAcquisitionInput,
   type FileSystemFacts,
+  type LaneWorktreeConfigOverlayFileSystem,
+  type LaneWorktreeConfigOverlayOwnershipFacts,
   neutralEnvironmentFacts,
+  nodeFileSystemFacts,
+  projectLaneWorktreeConfigOverlay,
+  readLaneWorktreeConfigOverride,
 } from "@delivery-os/adapters/file";
 import { createLegacyCompat } from "@delivery-os/adapters/legacy";
 import { findGitRoot, nodeRepositoryIo } from "@delivery-os/adapters/repo";
+import { resolveConfig } from "../../packages/core/src/index";
 
 const ROOT = process.cwd();
 const HOME = "/home/synthetic";
@@ -600,6 +619,682 @@ describe("TC-CONFIG-024 legacy facts: current names win and warn once", () => {
       expect(quiet).toEqual([]);
     } finally {
       rmSync(home, { recursive: true, force: true });
+    }
+  });
+});
+
+const CAP_KEY = "verify.max-concurrent-gate-batteries";
+const CAP_FIELD = "max-concurrent-gate-batteries";
+const PRIOR_DIR = ".prior";
+const PRIOR_LOCAL = `${REPO}/${PRIOR_DIR}/config.local.yaml`;
+
+const overrideInput = (
+  overrides: Partial<FileAcquisitionInput> & { fs: FileSystemFacts },
+): FileAcquisitionInput => input({ enableProjectLocalConfig: true, ...overrides });
+
+const tempRoot = (label: string): string => {
+  mkdirSync(join(ROOT, "tmp", "tmpdir"), { recursive: true });
+  return mkdtempSync(join(ROOT, "tmp", "tmpdir", `gh660-config-sources-${label}-`));
+};
+
+const localFileIn = (root: string, configurationDirectoryName = DIR): string =>
+  join(root, configurationDirectoryName, "config.local.yaml");
+
+const nodeOverlayFs = (
+  overrides: Partial<LaneWorktreeConfigOverlayFileSystem> = {},
+): LaneWorktreeConfigOverlayFileSystem => ({
+  lstat: (path) => {
+    try {
+      const stat = lstatSync(path);
+      return {
+        isSymbolicLink: stat.isSymbolicLink(),
+        isDirectory: stat.isDirectory(),
+        uid: stat.uid,
+      };
+    } catch {
+      return undefined;
+    }
+  },
+  readText: (path) => readFileSync(path, "utf8"),
+  makeDirectory: (path) => {
+    mkdirSync(path, { recursive: true });
+  },
+  writeExclusive: (path, content, mode) => {
+    writeFileSync(path, content, { encoding: "utf8", flag: "wx", mode });
+  },
+  rename: (from, to) => {
+    renameSync(from, to);
+  },
+  chmod: (path, mode) => {
+    chmodSync(path, mode);
+  },
+  unlink: (path) => {
+    rmSync(path, { force: true });
+  },
+  ...overrides,
+});
+
+const ownershipFor = (
+  expectedUid: number | undefined = typeof process.getuid === "function"
+    ? process.getuid()
+    : undefined,
+  ownerUidOf: (path: string) => number | undefined = (path) => {
+    try {
+      return lstatSync(path).uid;
+    } catch {
+      return undefined;
+    }
+  },
+): LaneWorktreeConfigOverlayOwnershipFacts => ({
+  ...(expectedUid === undefined ? {} : { expectedUid }),
+  ownerUidOf,
+});
+
+const resolvedCapIn = (root: string): unknown => {
+  const acquired = acquireFileConfig(
+    input({ gitRoot: root, enableProjectLocalConfig: true, fs: nodeFileSystemFacts() }),
+  );
+  expect(acquired.ok).toBe(true);
+  if (!acquired.ok) return undefined;
+  const resolved = resolveConfig({ sources: acquired.sources });
+  expect(resolved.ok).toBe(true);
+  if (!resolved.ok) return undefined;
+  const verify = resolved.value.values.verify;
+  return typeof verify === "object" && verify !== null && !Array.isArray(verify)
+    ? (verify as Record<string, unknown>)[CAP_FIELD]
+    : undefined;
+};
+
+const directoryEntries = (directory: string): string[] => readdirSync(directory).sort();
+
+describe("GH-660 TC-02 repository-local override allowlist read", () => {
+  test("an eligible current file returns only the allowlisted raw value and current source path", () => {
+    const fs = testFs({
+      [PATHS.local]: `verify:\n  ${CAP_FIELD}: 1\n  preflight-max-concurrent-commands: 7\ngithub:\n  credential:\n    sourceKey:\n      style: literal\n      name: CANARY_CREDENTIAL\n`,
+      [PRIOR_LOCAL]: `verify:\n  ${CAP_FIELD}: 9\n`,
+    });
+    const result = readLaneWorktreeConfigOverride(
+      overrideInput({ priorConfigurationDirectoryName: PRIOR_DIR, fs }),
+    );
+    expect(result).toEqual({
+      ok: true,
+      state: "present",
+      value: 1,
+      sourcePath: PATHS.local,
+    });
+    expect(fs.reads.get(PATHS.local)).toBe(1);
+    expect(fs.reads.get(PRIOR_LOCAL)).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain("CANARY");
+  });
+
+  test("a prior file supplies the override only when the current file is absent", () => {
+    const fs = testFs({ [PRIOR_LOCAL]: `verify:\n  ${CAP_FIELD}: 1\n` });
+    const result = readLaneWorktreeConfigOverride(
+      overrideInput({ priorConfigurationDirectoryName: PRIOR_DIR, fs }),
+    );
+    expect(result).toEqual({
+      ok: true,
+      state: "present",
+      value: 1,
+      sourcePath: PRIOR_LOCAL,
+    });
+    expect(fs.reads.get(PRIOR_LOCAL)).toBe(1);
+    expect(fs.reads.get(PATHS.local)).toBeUndefined();
+  });
+
+  test("a present current file without the key returns absent and never opens the prior file", () => {
+    const fs = testFs({
+      [PATHS.local]: "lane:\n  liveness-interval: 660\n",
+      [PRIOR_LOCAL]: `verify:\n  ${CAP_FIELD}: 1\n`,
+    });
+    const result = readLaneWorktreeConfigOverride(
+      overrideInput({ priorConfigurationDirectoryName: PRIOR_DIR, fs }),
+    );
+    expect(result).toEqual({ ok: true, state: "absent" });
+    expect(fs.reads.get(PATHS.local)).toBe(1);
+    expect(fs.reads.get(PRIOR_LOCAL)).toBeUndefined();
+  });
+
+  test("selection, ci-disabled, no-git-root and missing return absent without a read", () => {
+    const selectedFs = testFs({ [PATHS.local]: `verify:\n  ${CAP_FIELD}: 1\n` });
+    expect(
+      readLaneWorktreeConfigOverride(
+        overrideInput({ selectedConfig: PATHS.selected, fs: selectedFs }),
+      ),
+    ).toEqual({ ok: true, state: "absent" });
+    expect(selectedFs.reads.size).toBe(0);
+
+    const ciDisabledFs = testFs({ [PATHS.local]: `verify:\n  ${CAP_FIELD}: 1\n` });
+    expect(
+      readLaneWorktreeConfigOverride(
+        overrideInput({
+          environment: { CI: "true" },
+          enableProjectLocalConfig: false,
+          fs: ciDisabledFs,
+        }),
+      ),
+    ).toEqual({ ok: true, state: "absent" });
+    expect(ciDisabledFs.reads.size).toBe(0);
+
+    const ciEnabledFs = testFs({ [PATHS.local]: `verify:\n  ${CAP_FIELD}: 1\n` });
+    expect(
+      readLaneWorktreeConfigOverride(
+        overrideInput({
+          environment: { CI: "true" },
+          enableProjectLocalConfig: true,
+          fs: ciEnabledFs,
+        }),
+      ),
+    ).toMatchObject({ ok: true, state: "present", value: 1 });
+
+    const noRootFs = testFs({ [PATHS.local]: `verify:\n  ${CAP_FIELD}: 1\n` });
+    expect(
+      readLaneWorktreeConfigOverride(
+        overrideInput({ gitRoot: undefined, explicitProjectRoot: undefined, fs: noRootFs }),
+      ),
+    ).toEqual({ ok: true, state: "absent" });
+    expect(noRootFs.reads.size).toBe(0);
+
+    const missingFs = testFs({});
+    expect(readLaneWorktreeConfigOverride(overrideInput({ fs: missingFs }))).toEqual({
+      ok: true,
+      state: "absent",
+    });
+  });
+
+  test("unreadable or unparseable current files refuse source-config-invalid without a prior fallback", () => {
+    const unreadableFs: FileSystemFacts & { reads: Map<string, number> } = {
+      reads: new Map([[PATHS.local, 1]]),
+      exists: (path) => path === PATHS.local || path === PRIOR_LOCAL,
+      readText: () => {
+        throw new Error("CANARY-UNREADABLE");
+      },
+    };
+    const unreadable = readLaneWorktreeConfigOverride(
+      overrideInput({ priorConfigurationDirectoryName: PRIOR_DIR, fs: unreadableFs }),
+    );
+    expect(unreadable).toMatchObject({
+      ok: false,
+      reason: "source-config-invalid",
+      path: PATHS.local,
+    });
+    expect(JSON.stringify(unreadable)).not.toContain("CANARY");
+    expect(unreadableFs.reads.get(PRIOR_LOCAL)).toBeUndefined();
+
+    const malformedFs = testFs({
+      [PATHS.local]: "verify: [unterminated\n",
+      [PRIOR_LOCAL]: `verify:\n  ${CAP_FIELD}: 1\n`,
+    });
+    const malformed = readLaneWorktreeConfigOverride(
+      overrideInput({ priorConfigurationDirectoryName: PRIOR_DIR, fs: malformedFs }),
+    );
+    expect(malformed).toMatchObject({
+      ok: false,
+      reason: "source-config-invalid",
+      path: PATHS.local,
+    });
+    expect(malformedFs.reads.get(PRIOR_LOCAL)).toBeUndefined();
+  });
+});
+
+describe("GH-660 TC-03 projection into a fresh worktree and resolver isolation", () => {
+  test("writes only the validated cap with mode 0600 and both roots resolve independently", () => {
+    const root = tempRoot("tc03");
+    try {
+      const checkout = join(root, "checkout");
+      const other = join(root, "other");
+      const worktree = join(root, "worktree");
+      mkdirSync(join(checkout, DIR), { recursive: true });
+      mkdirSync(join(other, DIR), { recursive: true });
+      mkdirSync(worktree, { recursive: true });
+      const sourcePath = localFileIn(checkout);
+      writeFileSync(sourcePath, `verify:\n  ${CAP_FIELD}: 1\n`);
+      writeFileSync(localFileIn(other), `verify:\n  ${CAP_FIELD}: 5\n`);
+
+      const override = readLaneWorktreeConfigOverride(
+        overrideInput({ gitRoot: checkout, fs: nodeFileSystemFacts() }),
+      );
+      expect(override).toEqual({
+        ok: true,
+        state: "present",
+        value: 1,
+        sourcePath,
+      });
+      const target = localFileIn(worktree);
+      const projected = projectLaneWorktreeConfigOverlay({
+        worktreePath: worktree,
+        configurationDirectoryName: DIR,
+        cap: 1,
+        fs: nodeOverlayFs(),
+        ownership: ownershipFor(),
+        tracked: false,
+        ignored: true,
+      });
+      expect(projected).toEqual({
+        ok: true,
+        overlay: { state: "present", path: target },
+      });
+      expect(statSync(target).mode & 0o777).toBe(0o600);
+      expect(JSON.stringify(projected)).not.toContain(CAP_KEY);
+      expect(resolvedCapIn(worktree)).toBe(1);
+      expect(resolvedCapIn(other)).toBe(5);
+      expect(readFileSync(sourcePath, "utf8")).toBe(`verify:\n  ${CAP_FIELD}: 1\n`);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("GH-660 TC-04 source canary isolation, merge preservation and unchanged cap", () => {
+  const CANARY = "CANARY-CONFIG-660";
+
+  test("projects only the allowlisted scalar, preserves unrelated values and leaks no canary", () => {
+    const root = tempRoot("tc04");
+    try {
+      const checkout = join(root, "checkout");
+      const worktree = join(root, "worktree");
+      mkdirSync(join(checkout, DIR), { recursive: true });
+      mkdirSync(join(worktree, DIR), { recursive: true });
+      const sourceText = `# ${CANARY}-COMMENT\nverify:\n  ${CAP_FIELD}: 1\n  preflight-max-concurrent-commands: 7\ngithub:\n  credential:\n    sourceKey:\n      style: literal\n      name: ${CANARY}_CRED\nlane:\n  liveness-interval: 660660\n`;
+      writeFileSync(localFileIn(checkout), sourceText);
+      const target = localFileIn(worktree);
+      writeFileSync(
+        target,
+        `harness:\n  stores:\n    opencode:\n      databasePath: "LANE-LOCAL-KEEP"\nverify:\n  preflight-max-concurrent-commands: 7\n`,
+      );
+      const override = readLaneWorktreeConfigOverride(
+        overrideInput({ gitRoot: checkout, fs: nodeFileSystemFacts() }),
+      );
+      expect(override).toMatchObject({ ok: true, state: "present", value: 1 });
+      const projected = projectLaneWorktreeConfigOverlay({
+        worktreePath: worktree,
+        configurationDirectoryName: DIR,
+        cap: 1,
+        fs: nodeOverlayFs(),
+        ownership: ownershipFor(),
+        tracked: false,
+        ignored: true,
+      });
+      expect(projected).toEqual({ ok: true, overlay: { state: "present", path: target } });
+      const text = readFileSync(target, "utf8");
+      expect(text).not.toContain(CANARY);
+      expect(text).not.toContain("credential");
+      expect(text).not.toContain("sourceKey");
+      expect(text).not.toContain("liveness-interval");
+      expect(text).toContain("harness:");
+      expect(text).toContain("LANE-LOCAL-KEEP");
+      expect(text).toContain("preflight-max-concurrent-commands");
+      expect(JSON.stringify(projected)).not.toContain(CANARY);
+      expect(JSON.stringify(projected)).not.toContain(CAP_KEY);
+
+      const acquired = acquireFileConfig(
+        input({ gitRoot: worktree, enableProjectLocalConfig: true, fs: nodeFileSystemFacts() }),
+      );
+      expect(acquired.ok).toBe(true);
+      if (!acquired.ok) return;
+      const local = acquired.sources.find((source) => source.layer === "repository-local");
+      expect(local?.values).toEqual({
+        harness: { stores: { opencode: { databasePath: "LANE-LOCAL-KEEP" } } },
+        verify: { "preflight-max-concurrent-commands": 7, [CAP_FIELD]: 1 },
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("an identical existing cap returns unchanged with no rewrite", () => {
+    const root = tempRoot("tc04-unchanged");
+    try {
+      const worktree = join(root, "worktree");
+      mkdirSync(join(worktree, DIR), { recursive: true });
+      const target = localFileIn(worktree);
+      const bytes = `# keep comment\nverify:\n  ${CAP_FIELD}: 1\n  preflight-max-concurrent-commands: 7\n`;
+      writeFileSync(target, bytes);
+      let writes = 0;
+      const projected = projectLaneWorktreeConfigOverlay({
+        worktreePath: worktree,
+        configurationDirectoryName: DIR,
+        cap: 1,
+        fs: nodeOverlayFs({
+          writeExclusive: () => {
+            writes += 1;
+          },
+          rename: () => {
+            writes += 1;
+          },
+        }),
+        ownership: ownershipFor(),
+        tracked: false,
+        ignored: true,
+      });
+      expect(projected).toEqual({ ok: true, overlay: { state: "unchanged", path: target } });
+      expect(writes).toBe(0);
+      expect(readFileSync(target, "utf8")).toBe(bytes);
+      expect(directoryEntries(join(worktree, DIR))).toEqual(["config.local.yaml"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("GH-660 TC-05 refusal vectors without overwrite or temporary sibling", () => {
+  const project = (
+    root: string,
+    worktree: string,
+    overrides: {
+      readonly cap?: number;
+      readonly configurationDirectoryName?: string;
+      readonly tracked?: boolean;
+      readonly ignored?: boolean;
+      readonly fs?: LaneWorktreeConfigOverlayFileSystem;
+      readonly ownership?: LaneWorktreeConfigOverlayOwnershipFacts;
+    } = {},
+  ) =>
+    projectLaneWorktreeConfigOverlay({
+      worktreePath: worktree,
+      configurationDirectoryName: overrides.configurationDirectoryName ?? DIR,
+      cap: overrides.cap ?? 1,
+      fs: overrides.fs ?? nodeOverlayFs(),
+      ownership: overrides.ownership ?? ownershipFor(),
+      tracked: overrides.tracked ?? false,
+      ignored: overrides.ignored ?? true,
+    });
+
+  test("conflicting-cap and malformed-existing leave bytes unchanged and no temporary sibling", () => {
+    const root = tempRoot("tc05");
+    try {
+      const worktree = join(root, "worktree");
+      mkdirSync(join(worktree, DIR), { recursive: true });
+      const target = localFileIn(worktree);
+      const conflicting = `verify:\n  ${CAP_FIELD}: 3\n`;
+      writeFileSync(target, conflicting);
+      const refused = project(root, worktree, { cap: 1 });
+      expect(refused).toMatchObject({
+        ok: false,
+        refusal: { reason: "conflicting-cap", path: target },
+      });
+      expect(readFileSync(target, "utf8")).toBe(conflicting);
+      expect(directoryEntries(join(worktree, DIR))).toEqual(["config.local.yaml"]);
+
+      const malformed = "verify: not-a-mapping\n";
+      writeFileSync(target, malformed);
+      const malformedRefused = project(root, worktree, { cap: 1 });
+      expect(malformedRefused).toMatchObject({
+        ok: false,
+        refusal: { reason: "malformed-existing", path: target },
+      });
+      expect(readFileSync(target, "utf8")).toBe(malformed);
+      expect(directoryEntries(join(worktree, DIR))).toEqual(["config.local.yaml"]);
+
+      const unparseable = "verify: [broken\n";
+      writeFileSync(target, unparseable);
+      expect(project(root, worktree, { cap: 1 })).toMatchObject({
+        ok: false,
+        refusal: { reason: "malformed-existing" },
+      });
+      expect(readFileSync(target, "utf8")).toBe(unparseable);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("symlink target, symlink config directory and escaped path refuse as symlink-target", () => {
+    const root = tempRoot("tc05-symlink");
+    try {
+      const worktree = join(root, "worktree");
+      mkdirSync(join(worktree, DIR), { recursive: true });
+      const target = localFileIn(worktree);
+      const victim = join(root, "victim.txt");
+      const victimText = "VICTIM-CANARY-660\n";
+      writeFileSync(victim, victimText);
+      symlinkSync(victim, target);
+      const refused = project(root, worktree, { cap: 1 });
+      expect(refused).toMatchObject({
+        ok: false,
+        refusal: { reason: "symlink-target", path: target },
+      });
+      expect(readFileSync(victim, "utf8")).toBe(victimText);
+      expect(lstatSync(target).isSymbolicLink()).toBe(true);
+      rmSync(target, { force: true });
+
+      const linkedWorktree = join(root, "linked-worktree");
+      mkdirSync(linkedWorktree, { recursive: true });
+      const outside = join(root, "outside-dir");
+      mkdirSync(outside, { recursive: true });
+      symlinkSync(outside, join(linkedWorktree, DIR));
+      const dirRefused = project(root, linkedWorktree, { cap: 1 });
+      expect(dirRefused).toMatchObject({
+        ok: false,
+        refusal: { reason: "symlink-target" },
+      });
+      expect(directoryEntries(outside)).toEqual([]);
+
+      const escaped = project(root, worktree, {
+        cap: 1,
+        configurationDirectoryName: "../escape",
+      });
+      expect(escaped).toMatchObject({
+        ok: false,
+        refusal: { reason: "symlink-target" },
+      });
+      expect(existsSync(join(root, "escape", "config.local.yaml"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("unowned-target, tracked-target and unignored-target refuse without writing", () => {
+    const root = tempRoot("tc05-facts");
+    try {
+      const worktree = join(root, "worktree");
+      mkdirSync(join(worktree, DIR), { recursive: true });
+      const target = localFileIn(worktree);
+      const bytes = `verify:\n  ${CAP_FIELD}: 1\n`;
+      writeFileSync(target, bytes);
+      const unowned = project(root, worktree, {
+        cap: 1,
+        ownership: ownershipFor(123456, () => 65534),
+      });
+      expect(unowned).toMatchObject({
+        ok: false,
+        refusal: { reason: "unowned-target", path: target },
+      });
+      expect(readFileSync(target, "utf8")).toBe(bytes);
+      expect(directoryEntries(join(worktree, DIR))).toEqual(["config.local.yaml"]);
+
+      rmSync(target, { force: true });
+      const tracked = project(root, worktree, { cap: 1, tracked: true });
+      expect(tracked).toMatchObject({
+        ok: false,
+        refusal: { reason: "tracked-target", path: target },
+      });
+      expect(existsSync(target)).toBe(false);
+      expect(directoryEntries(join(worktree, DIR))).toEqual([]);
+
+      const unignored = project(root, worktree, { cap: 1, ignored: false });
+      expect(unignored).toMatchObject({
+        ok: false,
+        refusal: { reason: "unignored-target", path: target },
+      });
+      expect(existsSync(target)).toBe(false);
+      expect(directoryEntries(join(worktree, DIR))).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("GH-660 TC-06 atomic 0600 write, failure cleanup and value-free outcome", () => {
+  test("writes through a same-directory exclusive 0600 temp renamed into a 0600 target", () => {
+    const root = tempRoot("tc06");
+    try {
+      const worktree = join(root, "worktree");
+      mkdirSync(join(worktree, DIR), { recursive: true });
+      const target = localFileIn(worktree);
+      const writes: { readonly path: string; readonly mode: number }[] = [];
+      const renames: { readonly from: string; readonly to: string }[] = [];
+      const chmods: { readonly path: string; readonly mode: number }[] = [];
+      const projected = projectLaneWorktreeConfigOverlay({
+        worktreePath: worktree,
+        configurationDirectoryName: DIR,
+        cap: 987654,
+        fs: nodeOverlayFs({
+          writeExclusive: (path, content, mode) => {
+            writes.push({ path, mode });
+            writeFileSync(path, content, { encoding: "utf8", flag: "wx", mode });
+          },
+          rename: (from, to) => {
+            renames.push({ from, to });
+            renameSync(from, to);
+          },
+          chmod: (path, mode) => {
+            chmods.push({ path, mode });
+            chmodSync(path, mode);
+          },
+        }),
+        ownership: ownershipFor(),
+        tracked: false,
+        ignored: true,
+      });
+      expect(projected).toEqual({
+        ok: true,
+        overlay: { state: "present", path: target },
+      });
+      expect(writes).toHaveLength(1);
+      const write = writes[0];
+      expect(write?.mode).toBe(0o600);
+      expect(write === undefined ? undefined : dirname(write.path)).toBe(join(worktree, DIR));
+      expect(write?.path).not.toBe(target);
+      expect(chmods).toEqual([{ path: write?.path, mode: 0o600 }]);
+      expect(renames).toEqual([{ from: write?.path, to: target }]);
+      expect(statSync(target).mode & 0o777).toBe(0o600);
+      expect(directoryEntries(join(worktree, DIR))).toEqual(["config.local.yaml"]);
+      const outcomeText = JSON.stringify(projected);
+      expect(outcomeText).not.toContain(CAP_KEY);
+      expect(outcomeText).not.toContain("987654");
+      expect(outcomeText).not.toContain("verify");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("injected write and rename failures return write-failed, keep prior bytes and remove the temp sibling", () => {
+    const root = tempRoot("tc06-fail");
+    try {
+      const worktree = join(root, "worktree");
+      mkdirSync(join(worktree, DIR), { recursive: true });
+      const target = localFileIn(worktree);
+      const priorBytes = "harness:\n  stores:\n    opencode:\n      databasePath: unchanged\n";
+      writeFileSync(target, priorBytes);
+
+      const writeFailed = projectLaneWorktreeConfigOverlay({
+        worktreePath: worktree,
+        configurationDirectoryName: DIR,
+        cap: 1,
+        fs: nodeOverlayFs({
+          writeExclusive: (path, content, mode) => {
+            writeFileSync(path, content, { encoding: "utf8", flag: "wx", mode });
+            throw new Error("injected write failure");
+          },
+        }),
+        ownership: ownershipFor(),
+        tracked: false,
+        ignored: true,
+      });
+      expect(writeFailed).toMatchObject({
+        ok: false,
+        refusal: { reason: "write-failed", path: target },
+      });
+      expect(readFileSync(target, "utf8")).toBe(priorBytes);
+      expect(directoryEntries(join(worktree, DIR))).toEqual(["config.local.yaml"]);
+      expect(JSON.stringify(writeFailed)).not.toContain(CAP_KEY);
+
+      const renameFailed = projectLaneWorktreeConfigOverlay({
+        worktreePath: worktree,
+        configurationDirectoryName: DIR,
+        cap: 1,
+        fs: nodeOverlayFs({
+          rename: () => {
+            throw new Error("injected rename failure");
+          },
+        }),
+        ownership: ownershipFor(),
+        tracked: false,
+        ignored: true,
+      });
+      expect(renameFailed).toMatchObject({
+        ok: false,
+        refusal: { reason: "write-failed", path: target },
+      });
+      expect(readFileSync(target, "utf8")).toBe(priorBytes);
+      expect(directoryEntries(join(worktree, DIR))).toEqual(["config.local.yaml"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("GH-660 TC-07 adapter missing override, injected eligibility and default preservation", () => {
+  test("injected ci-disabled, selected-config, no-git-root and missing override write nothing and keep default 2", () => {
+    const root = tempRoot("tc07");
+    try {
+      const worktree = join(root, "worktree");
+      mkdirSync(join(worktree, DIR), { recursive: true });
+      const target = localFileIn(worktree);
+      const source = join(root, "checkout");
+      mkdirSync(join(source, DIR), { recursive: true });
+
+      rmSync(localFileIn(source), { force: true });
+      const cases: readonly { readonly label: string; readonly read: () => unknown }[] = [
+        {
+          label: "missing",
+          read: () =>
+            readLaneWorktreeConfigOverride(
+              overrideInput({ gitRoot: source, fs: nodeFileSystemFacts() }),
+            ),
+        },
+        {
+          label: "ci-disabled",
+          read: () =>
+            readLaneWorktreeConfigOverride(
+              overrideInput({
+                gitRoot: source,
+                environment: { CI: "true" },
+                enableProjectLocalConfig: false,
+                fs: testFs({ [localFileIn(source)]: `verify:\n  ${CAP_FIELD}: 1\n` }),
+              }),
+            ),
+        },
+        {
+          label: "selected-config",
+          read: () =>
+            readLaneWorktreeConfigOverride(
+              overrideInput({
+                gitRoot: source,
+                selectedConfig: PATHS.selected,
+                fs: testFs({ [localFileIn(source)]: `verify:\n  ${CAP_FIELD}: 1\n` }),
+              }),
+            ),
+        },
+        {
+          label: "no-git-root",
+          read: () =>
+            readLaneWorktreeConfigOverride(
+              overrideInput({
+                gitRoot: undefined,
+                explicitProjectRoot: undefined,
+                fs: testFs({}),
+              }),
+            ),
+        },
+      ];
+      for (const testCase of cases) {
+        expect(testCase.read(), testCase.label).toEqual({ ok: true, state: "absent" });
+      }
+      expect(existsSync(target)).toBe(false);
+      expect(resolvedCapIn(worktree)).toBe(2);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

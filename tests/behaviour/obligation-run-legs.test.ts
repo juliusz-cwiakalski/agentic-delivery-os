@@ -50,6 +50,9 @@ import {
 } from "../../packages/core/src/domain/capsule";
 import { decideCommandPolicy } from "../../packages/core/src/domain/command-policy";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
+import { runPrivacyScan } from "../../scripts/checks/privacy-literals";
+import { createPrivacyRepo, readLiveRegistry } from "../checks/privacy-support";
+import { LIVE_REGISTRY_PATH } from "../fixtures/privacy-literals/registry";
 
 const TMP = join(process.cwd(), "tmp", "tmpdir");
 const REF = "GH-999";
@@ -276,7 +279,10 @@ const scratch = (): Scratch => {
   };
 };
 
-const runtimeOf = (facts: Scratch): ObligationCommandRuntime => {
+const runtimeOf = (
+  facts: Scratch,
+  spawnOverride?: Parameters<typeof createObligationPolicyRunner>[0]["spawn"],
+): ObligationCommandRuntime => {
   const vault = createNodeEvidenceVaultStore({
     stateRoot: facts.stateRoot,
     rules: evidenceVaultRules,
@@ -307,30 +313,32 @@ const runtimeOf = (facts: Scratch): ObligationCommandRuntime => {
     },
     policy: createObligationPolicyRunner({
       decide: decideCommandPolicy,
-      spawn: async (_file, _args, options) => {
-        const valueText = readFileSync(join(options.cwd, "src", "value.ts"), "utf8");
-        const value = valueText.includes("() => 2") ? 2 : 1;
-        const hasTest = existsSync(join(options.cwd, "tests", "acceptance", "probe.test.ts"));
-        facts.spawnCalls.push({
-          cwd: options.cwd,
-          sawValue: value,
-          hasTest,
-          timeout: options.timeout,
-        });
-        return value === 2
-          ? {
-              stdout: " 1 pass\n 0 fail\nRan 1 test across 1 file.\n",
-              stderr: "",
-              status: 0,
-              timedOut: false,
-            }
-          : {
-              stdout: " 0 pass\n 1 fail\nRan 1 test across 1 file.\n",
-              stderr: "expect(value()).toBe(2)",
-              status: 1,
-              timedOut: false,
-            };
-      },
+      spawn:
+        spawnOverride ??
+        (async (_file, _args, options) => {
+          const valueText = readFileSync(join(options.cwd, "src", "value.ts"), "utf8");
+          const value = valueText.includes("() => 2") ? 2 : 1;
+          const hasTest = existsSync(join(options.cwd, "tests", "acceptance", "probe.test.ts"));
+          facts.spawnCalls.push({
+            cwd: options.cwd,
+            sawValue: value,
+            hasTest,
+            timeout: options.timeout,
+          });
+          return value === 2
+            ? {
+                stdout: " 1 pass\n 0 fail\nRan 1 test across 1 file.\n",
+                stderr: "",
+                status: 0,
+                timedOut: false,
+              }
+            : {
+                stdout: " 0 pass\n 1 fail\nRan 1 test across 1 file.\n",
+                stderr: "expect(value()).toBe(2)",
+                status: 1,
+                timedOut: false,
+              };
+        }),
       environment: { PATH: "/usr/bin:/bin" },
     }),
     store: () => ({
@@ -691,6 +699,269 @@ describe("GH-669 obligation run forwards the resolved command timeoutMs and keep
       expect(absent.spawnCalls[0]?.timeout).toBe(120_000);
     } finally {
       absent.dispose();
+    }
+  }, 30_000);
+});
+
+const GH587_USER = "q7x9m2p4r6t8v0";
+const GH587_TOKEN = ["ZQ7XK9M2P4R6T8V0", "W1Y3A5B7C9D2E4F6"].join("");
+const gh587HostPath = (...segments: readonly string[]): string =>
+  ["", "home", GH587_USER, ...segments].join("/");
+const gh587Leak = (hostPath: string): string =>
+  `error: Cannot find module '${hostPath}'\napi_key=${GH587_TOKEN}\nBearer ${GH587_TOKEN}\n`;
+const gh587Spawn =
+  (stderr: string): Parameters<typeof createObligationPolicyRunner>[0]["spawn"] =>
+  async () => ({ stdout: "", stderr, status: 1, timedOut: false });
+
+const gateRunEventsFrom = (eventsFile: string): Record<string, unknown>[] =>
+  readFileSync(eventsFile, "utf8")
+    .split("\n")
+    .filter((line) => line.trim().length > 0)
+    .map((line) => JSON.parse(line) as Record<string, unknown>)
+    .filter((event) => event.kind === "gate.run");
+
+const evidenceBodyTextOf = (facts: Scratch, ref: string, tree: string): string => {
+  const vault = createNodeEvidenceVaultStore({
+    stateRoot: facts.stateRoot,
+    rules: evidenceVaultRules,
+  });
+  const fetched = vault.get({
+    context: {
+      repositoryId: "repo-1",
+      changeRef: REF,
+      changeId: "repo-1:GH-999",
+      branch: "feat/GH-438/fixture",
+      ref: "refs/heads/feat/GH-438/fixture",
+      commit: facts.candidateSha,
+      tree,
+      environmentFingerprint: ENV_FP,
+      attemptId: "run-legs",
+      nowMs: NOW_MS,
+      nowIso: FIXED_NOW,
+    },
+    ref,
+  });
+  if (!fetched.ok) throw new Error(`evidence body missing for ${ref}`);
+  return fetched.body;
+};
+
+const expectGh587Sanitized = (text: unknown): void => {
+  const value = String(text);
+  expect(value.length).toBeLessThanOrEqual(200);
+  expect(value).toContain("<path>");
+  expect(value).toContain("Cannot find module");
+  expect(value).toContain("<redacted>");
+  expect(value.endsWith("Bearer <redacted>")).toBe(true);
+  expect(value).not.toContain(GH587_USER);
+  expect(value).not.toContain(GH587_TOKEN);
+};
+
+describe("GH-587 obligation run persists sanitized error results", () => {
+  test("base and candidate legs replace absolute host paths with <path> while preserving bound, secrets, status, counts and event keys", async () => {
+    const facts = scratch();
+    try {
+      const hostPath = gh587HostPath("worktrees", "agentic-delivery", "src", "missing.ts");
+      const runtime = runtimeOf(facts, gh587Spawn(gh587Leak(hostPath)));
+      const baseResult = await run(runtime, { "--leg": "base", "--scope": "acceptance" });
+      expect(baseResult.error).toBeUndefined();
+      const baseData = (baseResult.data ?? {}) as Record<string, unknown>;
+      expect(baseData.leg).toBe("base");
+      expect(baseData.status).toBe("ERROR");
+      expect(baseData.redKind).toBe("unresolved-import");
+      expect(baseData.counts).toEqual({
+        selected: 1,
+        executed: 1,
+        passed: 0,
+        failed: 0,
+        skipped: 0,
+      });
+      expect(String(baseData.tree ?? "").length).toBeGreaterThan(0);
+      expectGh587Sanitized(baseData.result);
+
+      const candidateResult = await run(runtime, {
+        "--leg": "candidate",
+        "--scope": "acceptance",
+      });
+      expect(candidateResult.error).toBeUndefined();
+      const candidateData = (candidateResult.data ?? {}) as Record<string, unknown>;
+      expect(candidateData.leg).toBe("candidate");
+      expect(candidateData.status).toBe("ERROR");
+      expect(candidateData.redKind).toBe("unresolved-import");
+      expect(candidateData.counts).toEqual({
+        selected: 1,
+        executed: 1,
+        passed: 0,
+        failed: 0,
+        skipped: 0,
+      });
+      expect(String(candidateData.tree ?? "").length).toBeGreaterThan(0);
+      expectGh587Sanitized(candidateData.result);
+
+      const events = gateRunEventsFrom(facts.eventsFile);
+      expect(events).toHaveLength(4);
+      for (const [leg, data] of [
+        ["base", baseData],
+        ["candidate", candidateData],
+      ] as const) {
+        const records = (data.records ?? []) as Record<string, unknown>[];
+        expect(records).toHaveLength(2);
+        const legEvents = events.filter(
+          (event) => (event.payload as Record<string, unknown>).leg === leg,
+        );
+        expect(legEvents).toHaveLength(2);
+
+        const evidenceText = evidenceBodyTextOf(
+          facts,
+          String(data.evidence ?? ""),
+          String(data.tree ?? ""),
+        );
+        const evidenceBody = JSON.parse(evidenceText) as Record<string, unknown>;
+        expect(evidenceBody.leg).toBe(leg);
+        expect(evidenceBody.status).toBe("ERROR");
+        expect(evidenceBody.redKind).toBe("unresolved-import");
+        expect(evidenceBody.counts).toEqual({
+          selected: 1,
+          executed: 1,
+          passed: 0,
+          failed: 0,
+          skipped: 0,
+        });
+        expect(evidenceBody.tree).toBe(data.tree);
+        expectGh587Sanitized(evidenceBody.result);
+
+        for (const record of records) {
+          expect(record.leg).toBe(leg);
+          expect(record.status).toBe("ERROR");
+          expect(record.redKind).toBe("unresolved-import");
+          expect(record.counts).toEqual({
+            selected: 1,
+            executed: 1,
+            passed: 0,
+            failed: 0,
+            skipped: 0,
+          });
+          expect(record.tree).toBe(data.tree);
+          expectGh587Sanitized(record.result);
+        }
+
+        for (const event of legEvents) {
+          const payload = event.payload as Record<string, unknown>;
+          expect(payload.status).toBe("ERROR");
+          expect(payload.redKind).toBe("unresolved-import");
+          expect(payload.counts).toEqual({
+            selected: 1,
+            executed: 1,
+            passed: 0,
+            failed: 0,
+            skipped: 0,
+          });
+          expect(payload.tree).toBe(data.tree);
+          expectGh587Sanitized(payload.result);
+          const expectedKey = deriveCapsuleEventKey([
+            REF,
+            "gate.run",
+            String(payload.subject),
+            leg,
+            facts.candidateSha,
+            String(payload.tree),
+            String(payload.evidence),
+          ]);
+          expect(event.eventKey).toBe(expectedKey);
+          expect(records.map((record) => record.eventKey)).toContain(event.eventKey);
+        }
+      }
+    } finally {
+      facts.dispose();
+    }
+  }, 30_000);
+
+  test("an unresolved-import error with an absolute host path yields privacy-clean persisted artifacts while the unsanitized control fires", async () => {
+    const facts = scratch();
+    try {
+      const hostPath = gh587HostPath("worktrees", "privacy", "src", "missing.ts");
+      const leaked = gh587Leak(hostPath);
+      const runtime = runtimeOf(facts, gh587Spawn(leaked));
+      const baseResult = await run(runtime, { "--leg": "base", "--scope": "acceptance" });
+      expect(baseResult.error).toBeUndefined();
+      const candidateResult = await run(runtime, {
+        "--leg": "candidate",
+        "--scope": "acceptance",
+      });
+      expect(candidateResult.error).toBeUndefined();
+      const baseData = (baseResult.data ?? {}) as Record<string, unknown>;
+      const candidateData = (candidateResult.data ?? {}) as Record<string, unknown>;
+      const eventsContent = readFileSync(facts.eventsFile, "utf8");
+      const evidenceTexts = [
+        evidenceBodyTextOf(facts, String(baseData.evidence ?? ""), String(baseData.tree ?? "")),
+        evidenceBodyTextOf(
+          facts,
+          String(candidateData.evidence ?? ""),
+          String(candidateData.tree ?? ""),
+        ),
+      ];
+      const homePrefix = ["", "home", GH587_USER].join("/");
+      for (const text of [eventsContent, ...evidenceTexts]) {
+        expect(text).not.toContain(homePrefix);
+        expect(text).not.toContain(GH587_TOKEN);
+      }
+      const scanRepo = createPrivacyRepo({
+        "changes/events.jsonl": eventsContent,
+        "evidence/base.json": evidenceTexts[0] ?? "",
+        "evidence/candidate.json": evidenceTexts[1] ?? "",
+      });
+      try {
+        const outcome = runPrivacyScan(scanRepo.root);
+        expect(outcome.failures).toEqual([]);
+        expect(outcome.violations).toEqual([]);
+        expect(outcome.summary?.scannedFiles).toBeGreaterThan(0);
+      } finally {
+        scanRepo.cleanup();
+      }
+      const positiveRepo = createPrivacyRepo({ "scanned/unsanitized.txt": `${leaked}` });
+      try {
+        const fired = runPrivacyScan(positiveRepo.root);
+        expect(fired.failures).toEqual([]);
+        expect(
+          fired.violations.some(
+            (violation) => violation.ruleOrEntryId === "private.absolute-user-path",
+          ),
+        ).toBe(true);
+      } finally {
+        positiveRepo.cleanup();
+      }
+    } finally {
+      facts.dispose();
+    }
+  }, 30_000);
+
+  test("the live registry carries no GH-587 allowlist entry and seeded event lines stay byte-identical", async () => {
+    const registry = readLiveRegistry();
+    for (const entry of [...registry.allowlist, ...registry.exclusions]) {
+      expect(entry.id.toLowerCase()).not.toContain("gh-587");
+      expect(entry.id.toLowerCase()).not.toContain("gh587");
+      expect(entry.path.toLowerCase()).not.toContain("gh-587");
+      expect(entry.path.toLowerCase()).not.toContain("gh587");
+    }
+    const registryRaw = readFileSync(join(process.cwd(), LIVE_REGISTRY_PATH), "utf8");
+    expect(registryRaw).not.toContain("GH-587");
+    expect(registryRaw).not.toContain("gh-587");
+    expect(registryRaw).not.toContain("gh587");
+
+    const facts = scratch();
+    try {
+      const seeded = readFileSync(facts.eventsFile, "utf8");
+      expect(seeded.length).toBeGreaterThan(0);
+      const runtime = runtimeOf(
+        facts,
+        gh587Spawn(gh587Leak(gh587HostPath("worktrees", "seeded", "src", "missing.ts"))),
+      );
+      const result = await run(runtime, { "--leg": "candidate", "--scope": "acceptance" });
+      expect(result.error).toBeUndefined();
+      const after = readFileSync(facts.eventsFile, "utf8");
+      expect(after.startsWith(seeded)).toBe(true);
+      expect(after.length).toBeGreaterThan(seeded.length);
+    } finally {
+      facts.dispose();
     }
   }, 30_000);
 });

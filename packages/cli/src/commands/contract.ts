@@ -674,7 +674,7 @@ const proposeHandler = async (
         mapDetail: mapRead.detail,
         proposals: [],
         escalationInputs: [],
-        nextCommand: `contract classify ${ref} --confirm <flag> --role pm`,
+        nextCommand: `contract classify ${ref} --confirm <flag> --role <pm|owner>`,
       },
     };
   }
@@ -732,7 +732,7 @@ const classifyHandler = async (
   if (role === undefined) {
     return changeFailure(
       "change.schema.invalid",
-      `the role field is not declared; next: contract classify ${ref} --role pm`,
+      `the role field is not declared; next: contract classify ${ref} --role <pm|owner>`,
     );
   }
   return applyAndReport(runtime, {

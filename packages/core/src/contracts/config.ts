@@ -234,3 +234,46 @@ export type MessageTemplatesConfigValue = {
   readonly version?: number;
   readonly templates?: Readonly<Record<string, ConfigValue>>;
 };
+
+/**
+ * The closed allowlist of configuration keys an admitted lane worktree overlay
+ * may receive (GH-660 DEC-01, DEC-08): exactly the resolved gate-battery cap.
+ * No other key is projected, and any expansion needs its own change.
+ */
+export const LANE_WORKTREE_CONFIG_OVERLAY_ALLOWLIST = [
+  "verify.max-concurrent-gate-batteries",
+] as const;
+export type LaneWorktreeConfigOverlayKey = (typeof LANE_WORKTREE_CONFIG_OVERLAY_ALLOWLIST)[number];
+
+/** The overlay admission state: written, identical, or no eligible override. */
+export type LaneWorktreeConfigOverlayState = "present" | "unchanged" | "absent";
+
+/** The closed typed refusal vocabulary of the lane worktree overlay. */
+export type LaneWorktreeConfigOverlayRefusalReason =
+  | "invalid-cap"
+  | "source-config-invalid"
+  | "conflicting-cap"
+  | "malformed-existing"
+  | "symlink-target"
+  | "tracked-target"
+  | "unignored-target"
+  | "unowned-target"
+  | "write-failed";
+
+/** The overlaid or intended lane-local target path and its admission state. */
+export type LaneWorktreeConfigOverlayFact = {
+  readonly state: LaneWorktreeConfigOverlayState;
+  readonly path: string;
+};
+
+/** A bounded refusal naming only the reason, detail and optional target path. */
+export type LaneWorktreeConfigOverlayRefusal = {
+  readonly reason: LaneWorktreeConfigOverlayRefusalReason;
+  readonly detail: string;
+  readonly path?: string;
+};
+
+/** The overlay projection outcome: an admission fact or a typed refusal. */
+export type LaneWorktreeConfigOverlayOutcome =
+  | { readonly ok: true; readonly overlay: LaneWorktreeConfigOverlayFact }
+  | { readonly ok: false; readonly refusal: LaneWorktreeConfigOverlayRefusal };

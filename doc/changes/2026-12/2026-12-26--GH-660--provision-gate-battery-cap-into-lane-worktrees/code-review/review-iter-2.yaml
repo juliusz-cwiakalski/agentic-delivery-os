@@ -1,0 +1,132 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-660
+branch: feat/GH-660/provision-gate-battery-cap-into-lane-worktrees
+status: FAIL
+summary: "Round 2 (reviewer, zai-coding-plan/glm-5.4) over contract revision 14 at candidate 4470e2bc3. RFIND-10 and RFIND-11 are remediated and verified by reproduction: production configuration acquisition is byte-identical to the merge base and admission spawns no ls-files or check-ignore child process. Three material findings fail the round: the replacement index reader answers untracked for version 4 and SHA-256 indices, so a tracked overlay target is overwritten instead of refused (RFIND-22); pnpm check is red at format:check on the remediation hunk (RFIND-21); and the remediation landed outside the workflow with no step, delivery note or gate re-run, including an edit of the PH-01 acceptance carrier (RFIND-23). PROOF-01..23 all PASS on the candidate leg and all 10 declared steps carry step.done."
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 2
+  low: 3
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+findings:
+  - id: F-1
+    rfind: RFIND-22
+    raised_by: reviewer
+    severity: high
+    confidence: high
+    category: correctness
+    location: "packages/cli/src/production.ts:4606"
+    message: "laneConfigIndexTracksPath (4597-4626) decodes only version 2 and 3 entries with 20-byte object ids and answers untracked for anything else, so a tracked overlay target is not refused on a version 4 index or in a SHA-256 repository and is overwritten; reproduced on the candidate in both configurations, where AC-04 and DEC-03 require the typed tracked-target refusal."
+    suggestion: "Decode prefix-compressed version 4 entries and 32-byte object ids (or read the object format from the repository config), fail closed with a typed refusal when the index cannot be decoded, and add version 4 and SHA-256 fixtures to TC-14."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-21
+    raised_by: reviewer
+    severity: high
+    confidence: high
+    category: format
+    location: "packages/cli/src/production.ts:4616"
+    message: "pnpm check exits 1 on the candidate at format:check: biome format reports one error at lines 4616-4617, a hunk git blame attributes to remediation commit a122dc53e; CI runs the same check, so ts-aggregate is red and AC-08 and PROOF-24 do not hold after the remediation."
+    suggestion: "Run biome format on the file and re-run pnpm check on the re-delivered candidate, recording the result."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-23
+    raised_by: reviewer
+    severity: medium
+    confidence: high
+    category: process
+    location: "tests/acceptance/gh-660-lane-worktree-gate-battery-cap.acceptance.test.ts:855"
+    message: "The remediation was delivered outside the workflow: delivery was reopened and recorded complete again 29 seconds later before any remediation existed, then four remediation commits landed with no open delivery phase and no step event, among them an edit of the PH-01 acceptance carrier that AC-07 reserves to acceptance-author; no plan step covers the fix, no delivery note names those commits with a test result, and the aggregate gate was not re-run before the findings were resolved."
+    suggestion: "Reopen delivery on a declared step for the re-delivery, have @acceptance-author re-land the carrier edit on the PH-01 step, and record a delivery note naming the remediation commits with the aggregate result."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-24
+    raised_by: reviewer
+    severity: medium
+    confidence: high
+    category: correctness
+    location: "packages/cli/src/production.ts:4682"
+    message: "laneConfigTargetIgnored (4639-4706) approximates git's ignore semantics: no core.excludesFile, character classes escaped, no parent-directory exclusion rule, so three configurations that git check-ignore reports ignored are refused unignored-target. Every divergence is a fail-closed typed refusal that writes nothing, so it is useful, not material."
+    suggestion: "Extend the reader (core.excludesFile, character classes, parent-directory exclusion) or name the three consulted sources in the refusal detail."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-25
+    raised_by: reviewer
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/cli/src/production.ts:4524"
+    message: "Outside this change and identical on the merge base: an unknown repository-local key exits 1 config.key.unknown from config get but exits 2 fallback.internal from dispatch, so a user configuration error surfaces as an internal failure; no open ticket tracks it, so a ticket must be filed."
+    suggestion: "File a ticket to map the acquisition's typed config error through the dispatch surface."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-26
+    raised_by: reviewer
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/adapters/src/host/obligation-runner.ts:191"
+    message: "Outside this change: the acceptance base leg materializes the merge base without node_modules, so bun test cannot resolve dependencies in the copy; reproduced twice today as ERROR unresolved-import. GH-587 covers base-leg error path sanitization, not dependency resolution, so a ticket must be filed if none else tracks it."
+    suggestion: "File a ticket so the base copy resolves the workspace's dependencies or links node_modules."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    rfind: RFIND-27
+    raised_by: reviewer
+    severity: low
+    confidence: high
+    category: process
+    location: "tests/fixtures/watchdog/temp-git.ts:66"
+    message: "Outside this change: the watchdog fixture commits through the workstation's global git configuration without pinning commit.gpgsign, so with signing enabled three tests stall past the 30 s budget under the full parallel suite and pass alone; no open ticket tracks it, so a ticket must be filed."
+    suggestion: "File a ticket to pin commit.gpgsign false in the fixture repository."
+    suppressed: false
+    published_url: null
+    published_at: null
+evidence:
+  candidate: "4470e2bc31eb75e030134db15b8aa74af35ff214"
+  merge_base: "699f0e1e5ca911d60bc6217044ec6b8861d402ed"
+  contract_revision: 14
+  bundle: "sha256:a7b0d90ab9b95bbcc434353421f2f2af6d768b4caae4112ca0e15ac05637f788"
+  findings_commit: "75e86528730d7cc503f9e8585c3805543c093f32"
+  remediation_delta: "ac8d56b73..4470e2bc3 reviewed: pruneConfigRecordToCatalog removed and acquireProjectConfiguration returns the acquired record; the two admission git child processes replaced by a local index reader and ignore matcher; canary fixtures moved to catalog-declared keys; specs, changeset and doc-conformance pins updated."
+  candidate_leg: "jaiship obligation run GH-660 --leg candidate: PROOF-01..23 all PASS on candidate 4470e2bc3, tree 52bd49121c (gate.run sequence 164 to 186, evidence bodies available). A first invocation (sequence 148 to 155, evidence 026ce364df63) recorded FAIL 1 of 52 for PROOF-04, 05, 08, 10, 12, 13, 15 and 16 because the reviewer's TMPDIR path exceeded the bounded context scopes output of an unrelated pre-existing test; an environment artifact of the invocation, superseded by the recorded re-run. PROOF-24 ts-aggregate is CI's job, not required for merge, and is red locally (RFIND-21)."
+  base_leg: "PH-01 record stands (gate.run sequence 52: FAIL, 4 pass and 17 fail, redKind assertion-failure, evidence 8294013d8dfd available): expected red on the merge base. Two re-attempts today for the edited carrier are ERROR unresolved-import because the base copy has no node_modules (evidence 5cc33b772fbc and 707c12efd5f7; RFIND-26)."
+  aggregate: "pnpm check exit 1: it stops at format:check with one biome format error at packages/cli/src/production.ts:4616-4617 (RFIND-21). The remaining chain run one command at a time with TMPDIR on the repository filesystem: pnpm lint 0 with advisories, typecheck 0, changeset-precheck 0, pnpm test 1 (17866 pass, 3 fail, 3 errors in 1347 s; all three are 30 s watchdog timeouts in files this change does not touch and the two files pass alone, 12 pass and 0 fail; RFIND-27), and boundaries, allowlist-tripwire, memory, forbidden-literals, new-code-naming, vocabulary-prose, namespace-tree, id-prefix-register, harness-seat-binding, prompt-conformance, v1-frontmatter, help-guide-coverage, contract-schema-examples, surface-map, retired-phase-callers and exports-parity all 0."
+  plan: "plan validate valid, tier full, contract projection; 10 of 10 declared steps carry step.done (sequence 56 to 86); pm-notes carry a delivery note per PH-01..PH-04. plan diff refusal stands (RFIND-18), so the 22 changed non-artifact paths were compared against the 70 declared paths by read-only git diff: none outside. The remediation commits 86814bf6f, a122dc53e, 87c148aae and f988035f0 ride no step and no note (RFIND-23)."
+  watchlist: "Import and test touches only; ownerGateRequired false; no CI workflow or test configuration touch."
+  mutation: "jaiship obligation mutate GH-660 --id PROOF-11 --removal --role reviewer and the same for PROOF-10 refused \"change.ref.unresolved: the obligation PROOF-11 cites no command; a mutation needs one to run\" (RFIND-17 stands accepted, not re-raised)."
+  reproduction:
+    - "R1 (RFIND-10 resolved): acquireProjectConfiguration (production.ts:4524-4541) is byte-identical to the merge base and no pruning symbol remains; repository-local lane disable-worktre - config get exits 1 config.key.unknown, dispatch exits 2 fallback.internal, no worktree, zero git calls; the same on a merge-base export."
+    - "R2 (RFIND-11 resolved): PATH git shim during one admission with a repository-local cap of 1 - five git calls (worktree list --porcelain, rev-parse --path-format=absolute --git-common-dir, -C <lane> rev-parse --absolute-git-dir, worktree add --detach and for-each-ref); no ls-files, no check-ignore; the same five with no override and on the base export."
+    - "R3 (RFIND-22): tracked YAML-mapping target with a version 4 lane index (s6b) - dispatch exits 0, the overlay holds the tracked note plus verify.max-concurrent-gate-batteries: 1 and lane git status reports M .delivery-os/config.local.yaml; SHA-256 repository (s15) - the same; a version 2 index (s5) and a split index (s7b) refuse tracked-target."
+    - "R4 (RFIND-24): core.excludesFile only (s9), the pattern .*/config.local.[yh]aml (s11) and an ignored configuration directory with a negated overlay path (s10) are ignored for git check-ignore yet refused unignored-target; info/exclude (s12), a configuration-directory .gitignore (s13) and a plain negation (s14) write the cap."
+    - "R5 (RFIND-21): pnpm exec biome format packages/cli/src/production.ts - one error at 4616-4617; the round-1 revision ac8d56b73 of the file is clean through --stdin-file-path (exit 0); git blame attributes the lines to a122dc53e."
+    - "R6 (RFIND-27): TC-WATCHDOG-060 twice and TC-WATCHDOG-050 once time out at 30000 ms with git commit -m baseline killed by SIGTERM under the full parallel suite; the same two files pass alone in 88 s; one fixture commit takes 0.5 s with commit.gpgsign true."
+  prior_findings: "RFIND-10 and RFIND-11 verified remediated and closed by this verdict; RFIND-12..RFIND-20 stay accepted and are not re-raised; RFIND-03, RFIND-17 and RFIND-18 stand as accepted."
+plan_gaps: "OPEN_PHASES none for the 10 declared steps; EVIDENCE_MISSING for the remediation commits, which ride no step and no delivery note (RFIND-23); SCOPE_DEVIATION none."
+test_coverage_gaps: "TC-14 carries no version 4 or SHA-256 index fixture (RFIND-22); the TC-16 strict-acquisition test pins only a non-zero exit because of the pre-existing fallback.internal dispatch classification (RFIND-25); no mutation or removal evidence is possible for this change (RFIND-17)."
+reviewed_at: "2026-12-26T06:45:30Z"
+next_step: "RETURN_TO_DELIVERY: RFIND-22 (code) returns the change to delivery through the PM (jaiship workflow reopen GH-660 delivery --reason RFIND-22) and rides a declared plan step; RFIND-21 (format) and RFIND-23 (process) go to the PM as typed commands or open items and are closed in the same re-delivery (biome format on packages/cli/src/production.ts, the fix on a declared step with a delivery note naming the remediation commits and the aggregate result, @acceptance-author re-landing the carrier edit on the PH-01 step). Round 3 is earned by the three material findings and must be requested with jaiship review rounds allowed GH-660 --reader reviewer --round 3 before it starts (ceiling 3)."
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false

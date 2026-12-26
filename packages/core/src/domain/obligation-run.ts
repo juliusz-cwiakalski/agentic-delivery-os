@@ -349,7 +349,7 @@ type AttemptAnalysis = {
 
 const redactFailureText = (text: string): string => {
   const withoutPaths = text
-    .replace(/(?:[A-Za-z]:\\|\/)(?:[^\s:'"()\[\]{}]+[\\/])*[^\s:'"()\[\]{}]+/gu, "<path>")
+    .replace(/(?:[A-Za-z]:\\|\/)(?:[^\s:'"()[\]{}]+[\\/])*[^\s:'"()[\]{}]+/gu, "<path>")
     .replace(
       /[A-Za-z0-9_-]*(?:token|secret|password|passwd|api[_-]?key|credential|authorization)\s*[:=]\s*[^\s,;'"}\]]+/giu,
       "<redacted>",
@@ -754,6 +754,7 @@ export const runObligationLeg = async (
                 ? {}
                 : { outputExcerpt: failingAttempt.outputExcerpt }),
             };
+      const sanitizedResult = redactFailureText(last.result);
       const evidenceBody = {
         schemaVersion: "delivery.obligation-run.evidence.v1",
         changeRef: input.contract.changeRef,
@@ -769,7 +770,7 @@ export const runObligationLeg = async (
         command: first.command.argv,
         cwd: first.command.cwd,
         origin: first.command.origin,
-        result: redactFailureText(last.result),
+        result: sanitizedResult,
         decisionId: last.decisionId,
         durationMs,
         environmentFingerprint: environment,
@@ -808,7 +809,7 @@ export const runObligationLeg = async (
           command: [...first.command.argv],
           cwd: first.command.cwd,
           origin: first.command.origin,
-          result: last.result,
+          result: sanitizedResult,
           decisionId: last.decisionId,
           durationMs,
           environmentFingerprint: environment,
@@ -836,7 +837,7 @@ export const runObligationLeg = async (
           obligationDigest: entry.obligationDigest,
           watchlistDigest: entry.watchlistDigest,
           origin: first.command.origin,
-          result: last.result,
+          result: sanitizedResult,
           decisionId: last.decisionId,
           ...(classification.reason === undefined ? {} : { reason: classification.reason }),
         };

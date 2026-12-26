@@ -2,13 +2,13 @@
 id: SPEC-PRIVACY-GUARD
 status: Current
 created: 2026-10-31
-last_updated: 2026-12-02
+last_updated: 2026-12-26
 owners: ["engineering"]
 service: delivery-os
 ados_distribution: internal
 summary: "The two-part privacy and no-cloud guard: a binding working-tree invariant with seven generic secret/private-shape rules and a schema-versioned hashed-literal registry, plus a required injected pure content policy at the envelope codec's single serialization point; content-free reporting, a stdin-only CI-refusing authoring mode, fixed caps, and explicit accepted residuals; and the release-integrity suite over the shared changed-path classification, which exempts an exhaustive five-class documentation-only allowlist and requires a changeset for every other path."
 links:
-  related_changes: ["GH-184", "GH-251", "GH-423"]
+  related_changes: ["GH-184", "GH-251", "GH-423", "GH-587"]
   related_decisions: ["ADR-0003", "TDR-0006", "TDR-0083"]
   contracts:
     - "packages/core/src/contracts/envelope.ts"
@@ -120,6 +120,10 @@ The scan enumerates the working tree exactly once through `git ls-files --cached
 - Line attribution uses a precomputed newline-offset index and a binary search, so match-dense input stays linear instead of rescanning from the start for each match.
 - Violations are sorted by path, then line, then id using deterministic code-unit ordering, independent of locale or ICU. Nothing is written and no network-capable module is imported by the check.
 - History, archive, encoded-content, and binary deep inspection are outside the claim; a literal that landed before the guard remains in history until a separate owner action.
+
+### Change-capsule privacy
+
+Change capsules pass the working-tree `private.absolute-user-path` scan without per-change allowlist entries. Both base and candidate obligation runs sanitize each persisted error result before appending `gate.run` capsule events and vault evidence: the bounded 200-character result keeps secret, bearer and token redaction and replaces absolute host, worktree and temp paths with the bounded `<path>` placeholder token, so persisted capsule event payloads and vault evidence bodies carry no `private.absolute-user-path` literal. Already-recorded capsule events and vault evidence are never rewritten, migrated or backfilled, and existing per-change allowlist entries remain untouched.
 
 ### Fail-closed validation
 

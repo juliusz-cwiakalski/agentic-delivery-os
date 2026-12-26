@@ -1,0 +1,102 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-587
+branch: fix/GH-587/sanitize-base-leg-gate-run-paths
+status: PASS
+summary: "Independent reviewer round 1 over the full diff 9b61e47a..619b8c958 (source, tests, specs, pins, changeset) against contract revision 6 and ticket GH-587. The change computes one sanitized result with the existing redactFailureText helper and persists it as the evidence body result, each run record result and each gate.run payload result on the base and candidate legs; event keys, tree digests, statuses, counts and red kinds are unchanged, the privacy registry is not modified and carries no GH-587 entry, and recorded events are only appended to. All ten obligations hold a fresh PASS on the merge candidate with available evidence bodies, and the fix-detecting cases are red for the right reason on a provisioned merge-base tree. No material finding stands: the seven recorded findings are useful or cosmetic and concern step-scope discipline, diagnosability of relative paths, one over-broad spec sentence, test-control placement, and three tooling gaps outside this change's scope."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 2
+  low: 5
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-09
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/core/src/domain/obligation-run.ts:352"
+    message: "Step PH-01-S03 (declared write path: the legs test file only) landed commit 1985852a2, which also respelled the redactFailureText path-pattern character class in production source without naming it in the step text or commit body. Verified semantically identical: a 60,000-string differential of the base and head patterns shows 0 mismatches and biome format and lint are stable on both spellings."
+    suggestion: "Keep step commits inside the step's declared paths and disclose a production edit in the step text or commit body."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-10
+    severity: medium
+    confidence: high
+    category: code
+    location: "packages/core/src/domain/obligation-run.ts:352"
+    message: "redactFailureText replaces every slash-led token, so applying it to records[].result and the gate.run payload.result also mangles repository-relative paths in ordinary assertion-failure results (a test file path persists as its directory followed by the placeholder and line numbers). The failing file name is lost on the two capsule surfaces; the evidence body keeps failingTest and outputExcerpt, no consumer parses result, and the bound, statuses and keys are intact."
+    suggestion: "A follow-up could anchor the pattern on rooted forms (leading slash, drive, UNC, tilde) so relative paths survive; the diagnostics live on in the evidence body meanwhile."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-11
+    severity: medium
+    confidence: high
+    category: format
+    location: "doc/spec/features/feature-privacy-guard.md:126"
+    message: "The new Change-capsule privacy section opens with an unqualified invariant that change capsules pass the working-tree private.absolute-user-path scan without per-change allowlist entries, broader than contract API-03, which qualifies the same claim by the sanitized base and candidate gate.run results. The mutation leg still persists a raw result and agent-authored capsule text is unchecked, so the invariant is not one the code provides; it holds in observed data (0 of 32 recorded mutant-leg events carry a host path)."
+    suggestion: "Narrow the sentence to the base and candidate gate.run result and update the pinned phrase at tests/checks/doc-conformance.test.ts:19661."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-12
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/core/src/domain/obligation-mutate.ts:226"
+    message: "The tool-mediated mutation and base-leg checks cannot exercise this change's fix-detecting proofs: obligation mutate refuses PROOF-01..08 because they cite no command (PROOF-06 removal refused change.ref.unresolved), a removal copy keeps the built package output the suites execute so PROOF-09 would be reported survived, and the base leg worktree carries no dependencies or build output so bun-test obligations are red there for unresolved imports."
+    suggestion: "Outside this change's scope; file a ticket so mutate resolves method-test obligations like obligation run does and the removal and base trees are built the way the suites execute."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-13
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/cli/src/production.ts:16369"
+    message: "The fold completed review_fix with no reviewer round: review.verdict events carry only iteration and verdict, the latest-verdict fold reads the highest iteration of any seat, and the pre-code reader's round-2 pass satisfied noFurtherRound and reviewVerdictStands (events 60 and 62, commit 3b3835278). A reviewer round-1 fail would likewise be masked by the higher pre-code iteration."
+    suggestion: "The PM owns the state repair; file a ticket to seat-scope the verdict fold."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-14
+    severity: low
+    confidence: high
+    category: coverage
+    location: "tests/behaviour/obligation-run-legs.test.ts:920"
+    message: "The TC-02 positive control plants the unsanitized text at scanned/unsanitized.txt while the zero-violation assertion reads the persisted events file and evidence JSON, so the control does not itself prove those artifact paths are scanned. A probe with the same helpers shows they are (3 violations when planted there, 0 for the clean artifacts)."
+    suggestion: "Plant the control in changes/events.jsonl as well so the scanned artifact path is pinned."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    rfind: RFIND-15
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/core/src/domain/obligation-mutate.ts:491"
+    message: "The mutation leg persists its raw policy result into the vault evidence body, the gate.run payload and the mutation record, so an unresolved-import kill on a lane whose scratch directory sits under the home directory would write an absolute host path into the capsule as the base leg did before this fix. Declared out of scope by NG-03 and deferred by OQ-01; no recorded mutant-leg event carries a host path today."
+    suggestion: "File a ticket to apply the same sanitizedResult chokepoint to the mutant leg."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-26T11:57:18Z"
+next_step: "PROCEED (no material finding; no further round earned). Obligation evidence: candidate leg at f6d8f247a, tree 762ea456, 10 of 10 PASS (PROOF-01/02/05 legs 6 tests; PROOF-03 39; PROOF-04 14; PROOF-08 12; PROOF-06 290; PROOF-07 12; PROOF-09 6; PROOF-10 52 tests and 671 expect() calls), 8 evidence records available and tool-observed; the acceptance base leg is refused change.ref.unresolved because the contract declares no acceptance obligation and records nothing. Fix sensitivity: the merge-base tree plus this change's test files, provisioned offline and built, runs the legs suite 4 pass and 2 fail (TC-01 and TC-02 fail on the raw persisted result; TC-07 is base-green, confirming accepted RFIND-05) and doc-conformance 288 pass and 2 fail; the tool-mediated removal check was not run for PROOF-01, PROOF-02, PROOF-05 and PROOF-09 for the reasons in RFIND-12, and no mutant event was recorded. Sanitizer edge check: the head pattern leaves no home-directory or profile literal over 14 result shapes, including the 200-character tail cut and a passing result that echoes the worktree directory. Gates reproduced on the candidate: legs, privacy-literals, privacy-ci-wiring, privacy-registry, doc-conformance, changeset-additivity, the three consumer suites, pnpm typecheck, check:boundaries, check:privacy-literals (7627 files, 0 violations, registry unchanged), changeset-precheck, allowlist-tripwire, forbidden-literals, new-code-naming, vocabulary-prose, surface-map, exports-parity, biome format and lint on the three changed code files, and the commit-range gate (40 commits, 0 offending). Plan: 6 of 6 steps carry step.done and each phase has a pm-notes entry naming its phase commit; every non-capsule changed path lies in a declared phase path. Notes for the PM: jaiship plan diff GH-587 refuses 'repository diff could not be read', so scope was audited against a read-only git diff; the installed jaiship binary is build c4e556f without this sanitizer, so persisted results written before the fixed build is installed stay unsanitized (the candidate-leg results recorded here carry no path); RFIND-13 is the typed handle for the review-fold state repair."
