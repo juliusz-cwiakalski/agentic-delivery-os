@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the per-lane in-flight gate-battery guard over `<roots.projectRoot>/gate-batteries/<changeRef>.json` (exclusive acquire `wx` mode `0600`, `4,200,000` ms staleness above the `3,600,000` ms aggregate timeout, fail-closed I/O and corrupt refusal, `overStale` liveness-confirmed operator-removal recovery, refusal summary plus wait/removal `remediationHint`, zero persisted record and telemetry) guarding the battery-starting `verify gates` modes while `--head`, `verify gate-run`, `/check` and `/check-fix` stay exempt or unguarded, the additive non-head `--quality-gates` lifecycle recorder that resolves the `verify.quality-gates-bound-ms` or adaptive host-duration bound and runs the ordered declared `package.json` `scripts.check` steps under it with a single-spawn fallback, prints the bound and elapsed time, records `elapsedMs` and finished `{step, verdict}` entries in data, failure detail and the additive `gate.outcome` payload, reads parsed test-execution counts and recorded obligation statuses for the execution-evidence gate when composed, and appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite while writing no merge record and reading no ledger or CI, its green post-record exit `0` with a bounded deterministic `--quality-gates` human summary and the `post-success-render-failed` warning identity on a post-record presentation failure, the two-leg obligation runner and its closed statuses and red kinds, audited obligation waivers, the obligation watchlist and its owner gates, the reviewer's fault-set and removal mutation check, and the host-level evidence vault with provenance, trust levels, retention, caps and availability, the declared fast and full gate tiers with their gate-set identities, the product tree, merge-base and toolchain identities with their exclusion rule, the identity-scoped reuse of a green full-tier outcome, and the `verify gate-run` verb, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits, and the opt-in non-gating resource span recording for gate commands, the tier runner and battery entries (one gate span plus a child per declared step with identity/ref/head/tier/step id/start/end and no raw argv)."
 links:
-  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-597", "GH-614", "GH-617", "GH-582", "GH-596", "GH-565", "GH-639", "GH-593", "GH-661", "GH-656", "GH-665", "GH-657", "GH-669", "GH-658", "GH-659"]
+  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568", "GH-597", "GH-614", "GH-617", "GH-582", "GH-596", "GH-565", "GH-639", "GH-593", "GH-661", "GH-656", "GH-665", "GH-657", "GH-669", "GH-658", "GH-659", "GH-667"]
   related_decisions: ["ADR-0003", "ADR-0006", "TDR-0005", "TDR-0032", "TDR-0094", "TDR-0097"]
   contracts:
     - "packages/core/src/contracts/verify-gates.ts"
@@ -430,6 +430,94 @@ bounds and zero-counter behavior stay unchanged, and the AC-11 post-run fixture
 seeds a host path in its thrown vault error and asserts that path never appears
 in `error.summary` in JSON or human output.
 
+**Systemic integration-base failure classification (GH-667).** Before the
+per-lane marker or a gate-battery slot is acquired, the lifecycle quality-gates
+recorder consults one bounded host-local project-state artifact at
+`<projectStateRoot>/systemic-base-failures.json` under schema
+`delivery.systemic-base-failure.v1`, mode `0600`. The entry identity is the
+repository identity, the exact full integration SHA and the sorted unique check
+names (trimmed, deduplicated and sorted ascending; at most 20 check names, each
+at most 120 characters). Check names come from the actual failing finished
+steps when the aggregate reports them, mapped to the declared local suites by
+bounded token matching on each suite identifier (with singular/plural
+variants), an unmapped failing step string staying verbatim; when no failing
+finished step is mapped, the literal declared aggregate command maps to the
+declared local suites, falling back to the declared local suite set. CI job
+names are canonicalized into the same stored identity only through the exact
+local suite id, the declared suite-map jobs mapping and a strict job-name
+vocabulary and rule that accepts only matched suite tokens plus the fixed noise
+tokens `ts`, `ci`, `check`, `checks`, `suite`, `suites`, `job`, `enforcement`,
+`aggregate` and `workflow` with exactly one matched suite, while arbitrary
+names stay verbatim and any unmapped name also stays verbatim; when several
+failures map,
+the stored checks are the intersection of their local suites when nonempty and
+otherwise the normalized names. The same canonical identity applies to positive
+base-evidence recording, candidate confirmation and refusal matching, so a real
+CI job name such as `TS tests` maps to the declared local suite `tests`. Each
+entry carries positive base evidence of kind
+`integration-base-observation` with `baseSha` equal to that exact integration
+SHA and `observedAt`, an optional bounded `fixRef` of at most 120 characters,
+`classifiedAt` and `expiresAt`; evidence is accepted only from a complete,
+available, non-timed-out, untruncated, within-budget observation at that exact
+base with matching normalized observed checks, and evidence from another pull
+request, another repository, a same job name only, a wrong SHA, or an
+incomplete, unavailable, timed-out, truncated or over-budget read never
+classifies. The document keeps the newest 100 entries and evidence expires 24
+hours (`86_400_000` ms) after `classifiedAt`; an expired entry never matches. A
+read is bounded to 524_288 bytes and treats a missing file as absent and an
+unreadable file, external content over the cap, a wrong mode, malformed JSON or
+a wrong schema as unavailable. A write serializes through the exclusive lock
+`systemic-base-failures.lock` mode `0600` (up to 40 attempts 50 ms apart with
+stale takeover after 10 000 ms): it performs a locked merge under the lock
+keeping the newest entry per key and the newest 100 entries, serializes compact
+JSON and trims the oldest entries until the write-side 524_288-byte serialized
+document budget is satisfied so every written record stays readable regardless
+of JSON escaping cost for quote, backslash or control characters, and always
+keeps the newest entry; a single newest entry that alone exceeds the cap refuses
+the write non-gatingly and leaves the previous document intact. The write lands
+through a mode-`0600` temporary file and atomic rename. The artifact is a
+host-local artifact beside `quality-gates-runs.jsonl`, not a state record kind,
+not a derived document, capsule artifact or salvage/repair input, and adds no
+schema-version bump or routed-kind change and requires no migration or new
+state record kind. Every read, lock or write
+failure is non-gating and falls back to normal full verification.
+
+The recorder evaluates the lookup after the delivered GH-657 admission precheck
+and before the per-lane marker or any gate-battery slot is acquired, calling a
+bounded candidate-specific confirmation only for a fresh matching entry and
+without needing the battery result. A non-match adds one bounded local read and no
+process — zero provider transport calls, zero credential reads and zero
+confirmation spawns. Production confirmation uses trustworthy same-candidate
+check-run evidence at the candidate head SHA from one bounded page, or one
+bounded candidate-specific probe with a 30_000 ms cap when a declared probe
+exists (unavailable otherwise); a confirmed match must name the same normalized
+check set and be observed within the same 24-hour window. A confirmed fresh
+match refuses `verify.gates.failed` at exit `1` with zero slots acquired (zero
+marker acquisitions, zero waits, zero aggregate spawns, zero run records, zero
+diagnostics checkpoints and zero `gate.outcome` events); the refusal counts as a
+failure, never a pass. Its bounded `error.summary` and additive
+`detail.report.systemicBaseFailure` (`integrationSha`, `checks`, `evidence`,
+optional `fixRef`, `confirmationSource`, `reason`) name the check names, exact
+integration SHA, evidence and fix reference when known plus the next command,
+with every check list capped at 20 entries and every string at 120 characters;
+both pass through the runtime diagnostics redactor (registered secrets, checkout
+and cwd, host root and home) before bounding, carry no raw output, log or
+absolute host path, and omit raw thrown error text when no redactor is supplied.
+A cleared candidate, a fix-lane invocation, a changed integration base, an
+expired entry, a new cause, ambiguous or unavailable candidate evidence, storage
+absence, corruption or any storage failure fall back to normal full
+verification without recording a pass or a refusal from unavailable evidence.
+Refusal reuses the existing `verify.gates.failed` row and adds no new
+error-table row, reason token, `gate.outcome` key or existing report field. An
+absent systemic-base-classification seam keeps the delivered handler behavior.
+The unchanged `classifyCiFailure` precedence (infrastructure > systemic >
+flaky > own), own/unavailable-own non-waivable, waiver rules and the GH-568
+held-landing path stay unchanged; the new path never calls `classifyCiFailure`
+and a pre-slot systemic decision records no `merge.gate-verification`,
+held-landing, waiver or pass `gate.outcome` record. The data acceptance carrier
+`tests/acceptance/gh-667-systemic-base-failure-classification.acceptance.test.ts`
+exercises these statements.
+
 The workflow fold's `gatesGreen` fact accepts the lifecycle identity beside
 `delivery.merge.gates.v1`, so `workflow next` completes `gates` over this
 outcome. The two identities stay distinct: the merge transaction still requires
@@ -822,6 +910,18 @@ and the run appends neither the verification record nor the capsule event.
 | `VERIFY_GATES_BATTERY_GUARD_SCHEMA` | `delivery.gate-battery.v1` | The per-lane in-flight gate-battery marker schema. |
 | `VERIFY_GATES_BATTERY_STALE_MS` | 4 200 000 | The marker staleness window, ten minutes above the 3 600 000 ms aggregate timeout. |
 | `VERIFY_GATES_BATTERY_DIRECTORY` | `gate-batteries` | The marker directory under `roots.projectRoot`. |
+| `SYSTEMIC_BASE_FAILURE_FILE_NAME` | `systemic-base-failures.json` | The host-local systemic base-failure classification record file name under the project state root, mode `0600`. |
+| `SYSTEMIC_BASE_FAILURE_LOCK_FILE_NAME` | `systemic-base-failures.lock` | The exclusive lock file serializing systemic record writes, mode `0600`. |
+| `SYSTEMIC_BASE_FAILURE_SCHEMA_ID` | `delivery.systemic-base-failure.v1` | The classification record schema identifier. |
+| `SYSTEMIC_BASE_FAILURE_RETENTION_LIMIT` | 100 | The newest-entry retention ceiling. |
+| `SYSTEMIC_BASE_FAILURE_EVIDENCE_TTL_MS` | 86 400 000 | The 24-hour classification evidence lifetime. |
+| `SYSTEMIC_BASE_FAILURE_CONFIRM_TIMEOUT_MS` | 30 000 | The bounded candidate-specific confirmation probe timeout. |
+| `SYSTEMIC_BASE_FAILURE_MAX_CHECKS` | 20 | The maximum normalized check names in one identity. |
+| `SYSTEMIC_BASE_FAILURE_FIELD_MAX_CHARS` | 120 | The maximum character length of each bounded classification field. |
+| `SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES` | 524 288 | The read cap and write-side serialized document budget in bytes. |
+| `SYSTEMIC_BASE_FAILURE_LOCK_MAX_ATTEMPTS` | 40 | The maximum exclusive lock acquisition attempts. |
+| `SYSTEMIC_BASE_FAILURE_LOCK_RETRY_MS` | 50 | The delay between two lock acquisition attempts in milliseconds. |
+| `SYSTEMIC_BASE_FAILURE_LOCK_STALE_MS` | 10 000 | The age after which an existing lock is taken over in milliseconds. |
 | `VERIFY_SUITE_MAP_SCHEMA_VERSION` | `delivery.verify.suite-map.v1` | The declared suite-to-job map schema. |
 | `VERIFY_SUITE_MAP_CONFIG_KEY` | `verify.suite-map` | The declaration key. |
 | `VERIFY_SUITE_MAP_MAX_JOBS` | 64 | Maximum declared `jobs[]` entries. |
