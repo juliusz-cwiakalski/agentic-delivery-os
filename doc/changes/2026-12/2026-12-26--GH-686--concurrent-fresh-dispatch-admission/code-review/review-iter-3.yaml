@@ -1,0 +1,109 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-686
+branch: fix/GH-686/concurrent-fresh-dispatch-admission
+status: PASS
+summary: "Round 3 re-reviews the RFIND-19 remediation on candidate 38d90dd4f. RFIND-19 is fixed: durableLaneFactOf reads a decisive dispatch.lane record alone and touches the dispatch.lane-worktrees ledger only when no lane record exists, so under a store-level torn read or one real wrong-kind record under that key prefix a recorded-lane resume beside a live overlapping lane-recorded sibling is refused queue.lease-conflict overlap:GH-542; shared:packages/core/src/b.ts and a fresh dispatch beside a disjoint lane-recorded sibling is admitted, the merge-base verdicts the round-2 candidate had lost; across 27 probed scenarios head matches the merge base on every verdict outside the GH-686 provisioning and precedence arms and the declared residual (x). All seven selected proofs pass on the candidate with available evidence, the whole-change removal is killed, the three new cases fail on the pre-fix resolver, the thirteen pages and both TDRs carry one consistent decisive-record qualification, and typecheck, biome, boundaries, doc-distribution, the commit-range gate and the two pin suites are green. No material finding stands; three non-material findings are recorded: the remediation's decisive-record recordedAt rule is asserted by no case and the contract's \"newest durable record\" reads two ways in one re-provisioning window (RFIND-21, useful), a ceiling raise is recorded with the reviewer verdict's identity so this seat's pass leaves no verdict event of its own (RFIND-22, useful, tooling), and the doc and decision follow-up commits are unnamed in pm-notes (RFIND-23, cosmetic)."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 2
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+plan_status: ALL_STEPS_DONE
+plan_gaps:
+  - "EVIDENCE_MISSING (non-material, RFIND-23): the round-2 follow-up doc and decision commits 6e4ad1ab4 (PH-03-S01 pages) and 38d90dd4f (PH-03-S03 TDRs) are named by no pm-notes notes: entry and carry no recorded cmd-docs or cmd-lane-truth result; they ride the original PH-03 step.done events, while the code remediation commits are recorded with their test results"
+candidate:
+  reviewed_commit: "38d90dd4fac1fcd65f8d048e4ee200dd6b0aae4c"
+  merge_base: "37a63f50347d622c196b059f729e19f67e54a437"
+  base_branch_tip: f02d01576
+  base_branch_note: "main-tools is two commits ahead of the merge base (d11654a20 GH-587, f02d01576 GH-660); d11654a20 is not an ancestor of this branch"
+  round2_candidate: b31f27086b68c13aa1a9306f0ac5be9079e920f7
+  contract_revision: 8
+  shape: phased
+  flags: "contract, thin-coverage, irreversible"
+  delta_reviewed: "git diff b31f27086..38d90dd4f: packages/cli/src/production.ts (350fdcefc, step event 26202c521), tests/behaviour/dispatch-lane-overlap-admission.test.ts (c533d0912, step event 93af1fdc9), thirteen declared pages (6e4ad1ab4), TDR-0078 and TDR-0080 (38d90dd4f)"
+remediation_review:
+  rfind: RFIND-19
+  result: "fixed on head 38d90dd4f for both arms it raised; its recorded status stays the fold's to close"
+  columns: "scenario | round-2 candidate b31f27086 | head 38d90dd4f | merge base 37a63f503"
+  rows:
+    - "resume, one real wrong-kind record under dispatch.lane-worktrees:, live overlapping lane-recorded sibling (R-L2) | ADMITTED, session resumed | refused queue.lease-conflict overlap:GH-542; shared:packages/core/src/b.ts, 0 leases, 0 resumes | overlap refusal"
+    - "resume, store-level torn dispatch.lane-worktrees: read, overlapping lane-recorded sibling (L) | ADMITTED, session resumed | overlap refusal, 0 resumes, the torn read never answered for the sibling | overlap refusal"
+    - "resume, torn dispatch.lane-worktrees: read from the second read on (S) | not run | overlap refusal | overlap refusal"
+    - "resume, malformed record under the live sibling's own key, overlapping lane-recorded sibling (R-L3) | ADMITTED, session resumed | overlap refusal | overlap refusal"
+    - "fresh, real malformed lane-worktrees record, disjoint lane-recorded sibling (R-G2; store-level twin G) | refused scope:unreadable; ref:GH-542 | admitted, lease and spawn, 0 waits | admitted"
+    - "fresh, real malformed lane-worktrees record, overlapping lane-recorded sibling (R-G3) | refused scope:unreadable (not by its overlap) | overlap refusal | overlap refusal"
+    - "fresh, malformed lane-worktrees record, sibling lease without a record (R-N2; store-level twin D) | refused scope:unreadable, 0 waits | refused scope:unreadable; ref:GH-542, 0 waits | refused scope:unreadable, 0 waits"
+    - "resume, malformed lane-worktrees record, disjoint lane-recorded sibling (R-P2) | admitted, resumed | admitted, resumed | admitted, resumed"
+    - "resume, torn dispatch.lanes: read (M; real R-M2) | state.store.torn after 90 waits | state.store.torn after 90 waits | state.store.torn after 90 waits"
+    - "fresh, torn dispatch.lanes: read (A, B, E; real R-A2) | refused scope:unreadable, 0 waits | refused scope:unreadable, 0 waits | refused scope:unreadable, 0 waits"
+    - "fresh, readable empty ledger then sibling provisioning (F); healthy sibling with only a lane-worktree record (C) | 1 wait, admitted; admitted | 1 wait, admitted; admitted | refused scope:unreadable (the ticket's defect, removed by GH-686)"
+    - "resume, healthy ledger, overlapping sibling with only a lane-worktree record (R-O3); the same under a malformed lane-worktrees record (R-O2) | overlap refusal; admitted | overlap refusal; admitted (an unreadable entry is tolerated by a resuming lane) | admitted; admitted"
+    - "fresh, re-provisioning lane-recorded sibling between its lane-worktree record and its lane record (Q; Q2 with the lane record landing on the first wait) | scope:unreadable at once; scope:unreadable at once | 90 waits then ; scope:unresolved; ref:GH-542; cause:retry-exhausted; admitted after 1 wait | scope:unreadable at once (TDR-0078 D11 B-6 x; RFIND-21)"
+findings:
+  - id: F-1
+    rfind: RFIND-21
+    materiality: useful
+    severity: medium
+    confidence: high
+    category: coverage
+    location: "tests/behaviour/dispatch-lane-overlap-admission.test.ts:3963"
+    message: "The RFIND-19 remediation also moves the re-provisioning predicate's recordedAt source: durableLaneFactOf (production.ts:12682) answers the decisive dispatch.lane record's own instant where the round-2 candidate answered the later of the two newest records, a rule TDR-0078 D11 B-2 states and residual B-6 (x) declares, and no case asserts it. With the later-of-two instants restored and the read-order fix kept the admission suite still passes 89/89; through the production composition a fresh disjoint dispatch beside a re-provisioning lane-recorded sibling between its lane-worktree record and its lane record waits 90 claim-fence rounds and is refused ; scope:unresolved; ref:GH-542; cause:retry-exhausted (admitted after one wait once the lane record lands) where the round-2 candidate refuses scope:unreadable at once. Both readings fail closed; the contract's AC-01, AC-03 vector 1 and DEC-01 and all thirteen pages still say \"the newest durable record's recordedAt\", which reads two ways in that window."
+    suggestion: "Add one admission case seeding that window and asserting the bounded wait with the admission once the lane record lands (or the pinned unresolved refusal), and state the decisive-record reading beside \"newest durable record\" on the pages and in the contract at its next revision."
+    suppressed: false
+  - id: F-2
+    rfind: RFIND-22
+    materiality: useful
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/cli/src/commands/review.ts:892"
+    message: "A ceiling raise is recorded with the reviewer verdict's own identity (outside this change's diff; a tooling ticket must be filed): review rounds allowed --allow builds a review.verdict pass whose event key covers reader, round and verdict only, so the PM's round-3 raise (32eb5cfa0, 19:47:26Z, eight minutes before the remediation commits) holds the key of the reviewer seat's round-3 pass, review finding list answers next round 4, and this seat's review verdict --reader reviewer --round 3 --verdict pass is an idempotent replay that appends no verdict event. The capsule's only reviewer round-3 verdict therefore carries the ceiling-raised artifact and predates the candidate it passes."
+    suggestion: "Give the ceiling raise its own event kind or key (or an artifact-independent identity) so a seat's verdict always lands as its own event; until then read a raised round's real verdict from the verdict commit, its closed findings and this report's reviewed_at."
+    suppressed: false
+  - id: F-3
+    rfind: RFIND-23
+    materiality: cosmetic
+    severity: low
+    confidence: high
+    category: process
+    location: "doc/changes/2026-12/2026-12-26--GH-686--concurrent-fresh-dispatch-admission/chg-GH-686-pm-notes.yaml:1"
+    message: "The round-2 follow-up doc and decision commits 6e4ad1ab4 (PH-03-S01 pages) and 38d90dd4f (PH-03-S03 TDRs) are named by no pm-notes notes: entry and carry no recorded verification; they ride the original PH-03 step.done events, against the retro rule to record remediation commits and test results at landing time."
+    suggestion: "One notes: entry naming the PH-03 follow-up commits with the cmd-docs (294/0) and cmd-lane-truth (17/0) results."
+    suppressed: false
+evidence:
+  candidate_leg: "jaiship obligation run GH-686 --leg candidate: 7 of 7 PASS on 38d90dd4f (PROOF-01 89/89, PROOF-02 47/47, PROOF-03 6/6, PROOF-04 89/89, PROOF-05 89/89, PROOF-06 142/142, PROOF-07 294/294 doc-conformance only); evidence bodies available, trust tool-observed; PROOF-08 not selected"
+  base_leg: "jaiship obligation run GH-686 --leg base --id PROOF-01..07: all seven record ERROR redKind unresolved-import on the merge-base copy (Cannot find module @delivery-os/...), not red; expectedOnBase red stays unverified by the tool (RFIND-16, accepted)"
+  removal_check: "jaiship obligation mutate GH-686 --id PROOF-06 --removal --role reviewer: killed (exit 1, the GH-686 production-composition concurrent fresh admission case), evidence 5f0afed7"
+  rfind19_reproduction: "bun run .local/review-r3/probe-r3.ts through the parity harness on the production composition, on head, on a scratch copy of head with production.ts from b31f27086 (the round-2 candidate), on a scratch copy carrying the later-of-two recordedAt with the read-order fix kept, and on a scratch copy of merge base 37a63f503 built from git archive; store-wrapper scenarios A..M, S, Q, Q2 and real-malformed-record scenarios R-*; outputs probe-{head,prefix,xvariant,base}.out and probe-real-{head,prefix,base}.out"
+  discrimination: "the three cases of c533d0912 against the round-2 candidate's production.ts: bun test tests/behaviour/dispatch-lane-overlap-admission.test.ts -t 'malformed dispatch.lane-worktrees' answers 1 pass (the fail-closed control) and 2 fail (fresh disjoint admission refused exit 1; resuming lane admitted exit 0); on head 3 of 3 pass (.local/review-r3/prefix-fix-tests.log)"
+  recorded_at_variant: "head with the later-of-two recordedAt restored and the read-order fix kept: the admission suite passes 89/89 (xvariant-admission.log) and probe Q and Q2 return to scope:unreadable at once (probe-xvariant.out), so the decisive-record instant is unpinned (RFIND-21)"
+  extra_suites: "lane-admission-spec-current-truth 17/17, changeset-additivity 12/12, pnpm typecheck exit 0, biome lint and format on the two changed TypeScript files exit 0, pnpm check:boundaries exit 0, bash scripts/.tests/test-doc-distribution.sh no drift (96 in-scope docs)"
+  docs: "all 13 declared pages carry the decisive-record qualification (1 to 5 uses each) and none keeps the unscoped both-ledgers phrase; TDR-0078 D11 (B-1, B-2, B-3, B-6 viii to x, B-7, B-8, the round-2 evidence block, verification criteria, references) and TDR-0080 (C-14, C-15, C-16, D2, D11 B-4, B-5, B-7, outcomes, verification) amended in place by @decision-advisor in 38d90dd4f with accurate code and test line citations (production.ts:12674-12695, 12703-12714, 12786-12789, 13084; queue.ts:3452-3477; admission tests :3904, :3928, :3963); the new qualification is asserted by no pin (0 matches for decisive in both pin suites; RFIND-20's root cause)"
+  scope_audit: "git diff --name-only b31f27086..HEAD outside the change folder: 17 files, all within PH-01-S03, PH-02-S01, PH-03-S01 and PH-03-S03 declared paths; contract byte-identical at revision 8; changeset unchanged; plan diff still refuses (RFIND-15)"
+  plan_steps: "11 of 11 declared steps carry step.done; PH-01-S03 and PH-02-S01 re-landed after the reopen (sequences 136 to 139); jaiship plan validate GH-686 valid; pm-notes carries the RFIND-19 remediation entry naming 26202c521, 350fdcefc, 93af1fdc9, c533d0912, c236fe009, 8efb44b74 and 21ecd8c40 with cmd-overlap 89/0, cmd-production-worktree 47/0, cmd-wave 6/0 and typecheck exit 0; the doc and TDR follow-up commits are unnamed (RFIND-23)"
+  watchlist: "no CI workflow or test configuration touched; ownerGateRequired false"
+  commit_range_gate: "./scripts/lint-commit-range.sh --base main-tools: PASS, 102 commits, 0 offending"
+  merge_preview: "git merge-tree --write-tree HEAD main-tools: conflicts in doc/spec/features/feature-dispatch-engine.md and tests/behaviour/dispatch-production-worktree.test.ts against the main-tools tip f02d01576 (packages/cli/src/production.ts and tests/checks/doc-conformance.test.ts auto-merge)"
+  logs: ".local/review-r3/ in the change folder; scratch copies under /tmp/opencode/gh686-r3"
+  recording: "findings RFIND-21, RFIND-22 and RFIND-23 in one add-batch commit 01226f4fa; this report written before the round verdict so the verdict commit captures it"
+observed_not_recorded:
+  - "The proofs ran on the unsynced candidate 38d90dd4f; main-tools is at f02d01576 and the merge preview conflicts in two files, so jaiship sync GH-686 cannot complete unattended and a fresh PASS on the synced merge candidate is still owed before the pull request"
+  - "RFIND-20's root cause now also covers the decisive-record qualification: neither pin suite carries the phrase"
+  - "The three new cases sit under the describe titled GH-686 torn durable ledger fresh-dispatch fail-closed (PROOF-01) although two of them are a fresh disjoint admission and a resuming overlap refusal (PROOF-05 territory); both proofs read the whole file, so no obligation is affected"
+  - "TDR-0078 D11 B-6 (x) closes with the verdict returning to unreadable at the lane's session acquisition: with the re-created worktree present the lane resolves there (probe Q2, admitted after one wait) and turns unreadable only if the worktree is still absent then; the sentence is the decision owner's to tighten"
+  - "RFIND-22 in practice: between 19:47:26Z and this seat's verdict the capsule held a reviewer round-3 pass that no seat wrote, and review rounds allowed GH-686 --reader reviewer --round 3 without --allow answers allowed=no (escalation=yes) although the raise is recorded"
+  - "A first run of the probe seeded the lane-recorded sibling without its worktree and answered provisioning verdicts for every lane-record scenario; the healthy controls exposed it, the seed was fixed and both first outputs are kept (probe-head.seeding-bug.out, probe-real-head.seeding-bug.out); no source file was edited"
+reviewed_at: "2026-12-26T20:36:00Z"
+next_step: PROCEED
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false

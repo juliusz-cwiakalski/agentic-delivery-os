@@ -1,0 +1,93 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-686
+branch: fix/GH-686/concurrent-fresh-dispatch-admission
+status: FAIL
+summary: "Round 2 re-reviews the RFIND-09 remediation on candidate b31f27086. The round-1 defect is fixed for the arm it raised: beside a live sibling lease, a failed dispatch.lanes: or dispatch.lane-worktrees: read now refuses a fresh dispatch at once with scope:unreadable; ref:<ref> and zero claim-fence waits (round 1 measured 90 waits and then scope:unresolved, or admission at once), the merge-base verdict is restored, provisioning pending is reached only through a readable empty ledger, the four new admission cases discriminate (the three torn cases fail without 7eed4727e), all seven selected proofs pass with available evidence, the whole-change removal is killed, the thirteen pages and both TDRs carry one consistent qualification, and typecheck, biome, boundaries, doc-distribution and the commit-range gate are green. The round still fails on one new material regression introduced by the remediation itself (RFIND-19): a failed read of the non-decisive dispatch.lane-worktrees family now overrides a decisive dispatch.lane record, so under one real malformed record under that key prefix a recorded-lane resume is admitted past a live overlapping sibling (exit 0, session resumed) where the merge base and the round-1 candidate refuse overlap:GH-542; shared:packages/core/src/b.ts, and a fresh dispatch beside a disjoint lane-recorded sibling is refused where the merge base admits (the declared fail-closed residual). RFIND-20 (useful) records that the new doc qualification is asserted by no pin."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 1
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+plan_status: ALL_STEPS_DONE
+plan_gaps:
+  - "EVIDENCE_MISSING (non-material): the remediation delta has step.done events for PH-01-S03 and PH-02-S01 (reopened) but no pm-notes notes: entry naming the remediation commits (7eed4727e, 1e3786199, de35b9f34, c3b1fda1e) or their test result; the PH-01..PH-04 entries name the original phase commits, and the doc/TDR follow-up edits ride the earlier PH-03-S01 and PH-03-S03 step.done events"
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+candidate:
+  reviewed_commit: b31f27086b68c13aa1a9306f0ac5be9079e920f7
+  merge_base: "37a63f50347d622c196b059f729e19f67e54a437"
+  base_branch_tip: f02d01576
+  base_branch_note: "main-tools is two commits ahead of the merge base (d11654a20 GH-587, f02d01576 GH-660); d11654a20 is not an ancestor of this branch"
+  contract_revision: 8
+  shape: phased
+  flags: "contract, thin-coverage, irreversible"
+remediation_review:
+  rfind: RFIND-09
+  result: "fixed for the arm it raised (fresh dispatch); its recorded status stays the fold's to close"
+  columns: "scenario | round-1 candidate 1ed354814 | head b31f27086 | merge base 37a63f503"
+  rows:
+    - "fresh, torn dispatch.lanes: read, sibling lease without a record (A; real malformed record R-A2) | 90 claim-fence waits, then scope:unresolved; cause:retry-exhausted | refused scope:unreadable; ref:GH-542, 0 waits | refused scope:unreadable, 0 waits"
+    - "fresh, torn dispatch.lanes: read, sibling with a lane-worktree record (B) | admitted at once | refused scope:unreadable, 0 waits | refused scope:unreadable, 0 waits"
+    - "fresh, torn dispatch.lane-worktrees: read, sibling lease without a record (D; real malformed record R-N2) | 90 waits, then scope:unresolved | refused scope:unreadable, 0 waits | refused scope:unreadable, 0 waits"
+    - "fresh, dispatch.lanes: torn from the second read (E) | 90 waits | refused scope:unreadable, 0 waits | refused scope:unreadable, 0 waits"
+    - "fresh, readable empty ledger, sibling provisioning then readable (F) | 1 wait, admitted | 1 wait, admitted | refused scope:unreadable (the ticket's defect)"
+    - "fresh, healthy ledger, sibling with a lane-worktree record (C) | admitted | admitted | refused scope:unreadable (the ticket's defect)"
+    - "fresh, torn dispatch.lane-worktrees: read, sibling with a readable disjoint dispatch.lane record (G; real R-G2) | admitted | refused scope:unreadable | admitted (declared fail-closed residual, TDR-0078 D11 B-6 viii)"
+    - "resume, healthy ledger, overlapping lane-recorded sibling (K; real R-K2) | overlap refusal | overlap refusal | overlap refusal"
+    - "resume, torn dispatch.lane-worktrees: read, overlapping lane-recorded sibling (L; real malformed record R-L2) | overlap refusal | ADMITTED, session resumed | overlap refusal (RFIND-19)"
+    - "resume, torn dispatch.lanes: read (M; real malformed record R-M2) | state.store.torn after 90 waits | state.store.torn after 90 waits | state.store.torn after 90 waits"
+    - "fresh, no live sibling, torn ledger (I, J) | admitted | admitted | admitted"
+findings:
+  - id: F-1
+    rfind: RFIND-19
+    materiality: material
+    severity: high
+    confidence: high
+    category: correctness
+    location: "packages/cli/src/production.ts:12675"
+    message: "The RFIND-09 remediation (7eed4727e) lets a failed read of the non-decisive dispatch.lane-worktrees ledger override a decisive dispatch.lane record: durableLaneFactOf (production.ts:12674-12675) answers ok:false for every live lane when that read fails and liveDeclaredScopeOf (:12706) maps it to unreadable. Reproduced through the production composition with one real wrong-kind record under the dispatch.lane-worktrees: key prefix (classifyLedger fails that family alone, packages/core/src/app/dispatch-ledger.ts:262-266): a recorded-lane resume of GH-543 beside live GH-542, whose readable lane record shares packages/core/src/b.ts, is admitted on b31f27086 (exit 0, lease taken, session resumed) because a resuming lane tolerates an unreadable entry (packages/core/src/app/queue.ts:3452-3456), where the merge base and the round-1 candidate refuse queue.lease-conflict overlap:GH-542; shared:packages/core/src/b.ts (GH-585 TC-02). Fresh dispatches fail closed in the same state (a disjoint lane-recorded sibling is refused scope:unreadable where the merge base admits; declared as TDR-0078 D11 B-6 viii). Breaks AC-04's precedence, AC-05's unchanged claim/refusal determinism outside the provisioning-window arm, NG-03 and the goal's unchanged resuming-lane tolerance and overlap verdicts, and the amended records' statement that a resuming lane is unchanged (TDR-0078 D11 B-3, TDR-0080 D11); PROOF-01..07 pass because the remediation's four cases (1e3786199) cover the fresh arm only."
+    suggestion: "Read the lane-worktrees ledger only when no dispatch.lane record exists for the ref, or answer a resuming lane the retryable typed state failure when either ledger read fails, as laneDeclaredScope (:12788) already does for dispatch.lanes; add a recorded-lane resume case with a torn or malformed dispatch.lane-worktrees family beside an overlapping lane-recorded sibling asserting the overlap refusal, and a fresh case beside a disjoint one."
+    suppressed: false
+  - id: F-2
+    rfind: RFIND-20
+    materiality: useful
+    severity: medium
+    confidence: high
+    category: coverage
+    location: "tests/checks/doc-conformance.test.ts:12961"
+    message: "The readable-empty/torn-ledger qualification that de35b9f34 added to the thirteen declared pages and c3b1fda1e to TDR-0078/TDR-0080 is asserted by no pin: GH686_REQUIRED (doc-conformance.test.ts:12961), GH686_TDR_REQUIRED (:13002) and tests/behaviour/lane-admission-spec-current-truth.test.ts carry none of its phrases (grep -c 'readable empty\\|failed or torn' answers 0 in both suites), so reverting both commits would leave PROOF-07 and the TC-07 suite green."
+    suggestion: "Add the qualification phrase to the page and TDR pins so the reconciled statement cannot be dropped silently."
+    suppressed: false
+remediation:
+  - "[high] packages/cli/src/production.ts:12675 — a failed dispatch.lane-worktrees read overrides a decisive dispatch.lane record: a resuming lane is admitted past an overlapping live sibling and a fresh dispatch is refused beside a disjoint lane-recorded sibling; fix: keep a decisive lane record decisive (read the lane-worktrees ledger only when no lane record exists) or fail a resuming lane closed on a failed ledger read, and add the resuming and fresh cases (RFIND-19, coder via jaiship workflow reopen GH-686 delivery --reason RFIND-19)"
+  - "[medium] tests/checks/doc-conformance.test.ts:12961 — the readable-empty/torn qualification is unpinned on the pages and the TDRs; fix: add the phrase to GH686_REQUIRED and GH686_TDR_REQUIRED (RFIND-20, coder; non-material, no round earned)"
+evidence:
+  candidate_leg: "jaiship obligation run GH-686 --leg candidate: 7 of 7 PASS on b31f27086 (PROOF-01 86/86, PROOF-02 47/47, PROOF-03 6/6, PROOF-04 86/86, PROOF-05 86/86, PROOF-06 139/139, PROOF-07 294/294 doc-conformance only); evidence bodies available, trust tool-observed; PROOF-08 not selected"
+  removal_check: "jaiship obligation mutate GH-686 --id PROOF-06 --removal --role reviewer: killed by the GH-686 production-composition concurrent-admission case, evidence 38d76b59; refused for PROOF-01 (method test cites no command)"
+  base_leg: "jaiship obligation run GH-686 --leg base --id PROOF-01: ERROR unresolved-import (not red; RFIND-16); expectedOnBase unverified by the tool"
+  rfind09_reproduction: "bun run .local/review-r2/probe-ledger-torn.ts through the parity harness on the production composition, run on head, on a scratch copy of merge base 37a63f503 built from source, and on a scratch copy of head with production.ts from 1ed354814; store-wrapper scenarios A..M and real-malformed-record scenarios R-*; outputs .local/review-r2/probe-{head,base,prefix}.out and probe-real-{head,base,prefix}.out"
+  discrimination: "bun test tests/behaviour/dispatch-lane-overlap-admission.test.ts -t 'torn durable ledger' on the pre-fix production.ts: 1 pass (readable-empty control), 3 fail (the torn cases); on head 4 pass (.local/review-r2/prefix-torn-tests.log, extra-torn-head.log)"
+  extra_suites: "lane-admission-spec-current-truth 17/17, changeset-additivity 12/12, pnpm typecheck exit 0, biome lint and format on the changed TypeScript exit 0, pnpm check:boundaries exit 0, bash scripts/.tests/test-doc-distribution.sh no drift (96 in-scope docs)"
+  docs: "all 15 declared pages carry the qualification (13 pages: one parenthetical, 29 uses on 11 pages plus the master-plan and queue-ready forms; TDR-0078 and TDR-0080 amended in place by @decision-advisor in c3b1fda1e with accurate code citations); no pin asserts it (RFIND-20)"
+  scope_audit: "git diff --name-only 1ed354814..HEAD outside the change folder: 17 files, all within PH-01-S03, PH-02-S01, PH-03-S01 and PH-03-S03 declared paths; plan diff still refuses (RFIND-15)"
+  plan_steps: "11 of 11 declared steps carry step.done; PH-01-S03 and PH-02-S01 re-landed after the reopen; jaiship plan validate GH-686 valid"
+  watchlist: "no CI workflow or test configuration touched; ownerGateRequired false"
+  commit_range_gate: "./scripts/lint-commit-range.sh --base main-tools: PASS, 85 commits, 0 offending"
+  merge_preview: "git merge-tree --write-tree HEAD main-tools: conflicts in doc/spec/features/feature-dispatch-engine.md and tests/behaviour/dispatch-production-worktree.test.ts against the main-tools tip f02d01576 (GH-660 also touches packages/cli/src/production.ts and tests/checks/doc-conformance.test.ts, auto-merged)"
+  logs: ".local/review-r2/ in the change folder"
+  recording: "findings RFIND-19 and RFIND-20 in one add-batch commit 53baa5466; this report written before the round verdict so the verdict commit captures it"
+observed_not_recorded:
+  - "The proofs ran on the unsynced candidate b31f27086; main-tools has moved to f02d01576 and the merge preview conflicts in two files, so jaiship sync GH-686 cannot complete unattended and a fresh PASS on the synced merge candidate is still owed before the pull request"
+  - "jaiship workflow status GH-686 still answers state gates; with a material finding standing the change returns to delivery through jaiship workflow reopen GH-686 delivery --reason RFIND-19, not workflow next (RFIND-18)"
+reviewed_at: "2026-12-26T19:46:30Z"
+next_step: RETURN_TO_DELIVERY
