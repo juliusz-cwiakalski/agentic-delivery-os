@@ -20099,3 +20099,310 @@ describe("GH-659 TC-15 the ten reconciled pages and guide state the bounded PR-t
     }
   });
 });
+
+/**
+ * GH-587 TC-05/TC-06 — the two reconciled current-truth specs state the
+ * sanitized persisted base and candidate `gate.run` result persistence and the
+ * change-capsule privacy rule, keep their ados_distribution and prior
+ * related_changes entries with last_updated 2026-12-26 and GH-587, and the
+ * five-package minor changeset carries a non-empty release and normal-revert
+ * rollback body with testkit absent. Every prior doc-conformance pin stays
+ * untouched and green.
+ */
+type Gh587Row = {
+  readonly page: string;
+  readonly distribution: string;
+  readonly required: readonly string[];
+  readonly keepsRelatedChanges: readonly string[];
+};
+
+const GH587_PAGES = [
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-privacy-guard.md",
+] as const;
+
+const GH587_ROWS: readonly Gh587Row[] = [
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    distribution: "internal",
+    required: [
+      "Both the base leg and the candidate leg sanitize the persisted error result once before appending `gate.run` events and vault evidence",
+      "the bounded 200-character result preserves the failing line and tail, keeps secret, bearer and token redaction, and replaces absolute host, worktree and temp paths with the bounded `<path>` placeholder token",
+      "so the `gate.run` payload `result`, each run record `result` and the vault evidence body `result` carry no secret value or absolute host path",
+      "Already-recorded events and vault evidence are never rewritten, migrated or backfilled, and statuses, counts, red kinds, tree digests and event keys stay unchanged",
+    ],
+    keepsRelatedChanges: ["GH-178", "GH-659", "GH-669"],
+  },
+  {
+    page: "doc/spec/features/feature-privacy-guard.md",
+    distribution: "internal",
+    required: [
+      "Change capsules pass the working-tree `private.absolute-user-path` scan without per-change allowlist entries",
+      "Both base and candidate obligation runs sanitize each persisted error result before appending `gate.run` capsule events and vault evidence",
+      "the bounded 200-character result keeps secret, bearer and token redaction and replaces absolute host, worktree and temp paths with the bounded `<path>` placeholder token",
+      "so persisted capsule event payloads and vault evidence bodies carry no `private.absolute-user-path` literal",
+      "Already-recorded capsule events and vault evidence are never rewritten, migrated or backfilled, and existing per-change allowlist entries remain untouched",
+    ],
+    keepsRelatedChanges: ["GH-184", "GH-251", "GH-423"],
+  },
+];
+
+const GH587_CHANGESET = ".changeset/gh-587-sanitize-base-leg-gate-run-paths-patch.md";
+
+const GH587_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH587_STALE = [
+  "sanitizes the persisted error result only on the candidate leg",
+  "existing recorded capsule events are rewritten",
+] as const;
+
+const gh587DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+export const gh587Violations = (
+  rows: readonly Gh587Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH587_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-587 page set is not the declared two current-truth specs");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh587DocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(gh587DocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of GH587_STALE) {
+      if (normalized.includes(gh587DocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh587FrontMatterViolations = (
+  rows: readonly Gh587Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.last_updated) !== "2026-12-26") {
+      failures.push(`${row.page}: last_updated is not 2026-12-26`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
+    if (!related.includes("GH-587")) {
+      failures.push(`${row.page}: links.related_changes does not include GH-587`);
+    }
+    for (const prior of row.keepsRelatedChanges) {
+      if (!related.includes(prior)) {
+        failures.push(`${row.page}: links.related_changes lost prior entry ${prior}`);
+      }
+    }
+    if (String(parsed.ados_distribution) !== row.distribution) {
+      failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
+    }
+  }
+  return failures;
+};
+
+export const gh587ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH587_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/u.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseYaml(match[1] ?? "") as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH587_PACKAGES].sort())) {
+    failures.push(
+      "the changeset does not name exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode",
+    );
+  }
+  for (const pkg of GH587_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  const body = gh587DocText(match[2] ?? "");
+  if (body.trim().length === 0) {
+    failures.push("the changeset body is empty");
+    return failures;
+  }
+  const normalized = body.toLowerCase();
+  for (const phrase of [
+    "release:",
+    "rollback:",
+    "normal revert",
+    "no schema, data, state or migration effect",
+    "no recorded-event rewrite",
+  ]) {
+    if (!normalized.includes(phrase)) {
+      failures.push(`the changeset body does not state: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-587 TC-05/TC-06 the reconciled specs pin sanitized gate.run persistence and the five-package minor changeset", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("both specs carry the sanitized persistence and capsule privacy statements with reconciled metadata", () => {
+    expect(GH587_PAGES.length).toBe(2);
+    expect(gh587Violations(GH587_ROWS, pageText)).toEqual([]);
+    expect(gh587FrontMatterViolations(GH587_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set, every required phrase, every stale phrase and the front matter pins fail by name", () => {
+    expect(gh587Violations(GH587_ROWS.slice(0, 1), pageText).join("\n")).toContain(
+      "GH-587 page set is not the declared two current-truth specs",
+    );
+    const failures: string[] = [];
+    for (const row of GH587_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const mutated = (page: string): string | undefined =>
+          page === row.page
+            ? withoutPhrase(original.replace(/`/gu, ""), gh587DocText(phrase))
+            : pageText(page);
+        const found = gh587Violations(GH587_ROWS, mutated).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of GH587_STALE) {
+        const mutated = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh587Violations(GH587_ROWS, mutated).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+      const staleDate = (target: string): string | undefined =>
+        target === row.page
+          ? original.replace("last_updated: 2026-12-26", "last_updated: 2026-12-20")
+          : pageText(target);
+      if (
+        !gh587FrontMatterViolations(GH587_ROWS, staleDate)
+          .join("\n")
+          .includes(`${row.page}: last_updated is not 2026-12-26`)
+      ) {
+        failures.push(`${row.page}: a stale last_updated was not detected`);
+      }
+      const missingChange = (target: string): string | undefined =>
+        target === row.page ? original.split('"GH-587"').join('"GH-000"') : pageText(target);
+      if (
+        !gh587FrontMatterViolations(GH587_ROWS, missingChange)
+          .join("\n")
+          .includes(`${row.page}: links.related_changes does not include GH-587`)
+      ) {
+        failures.push(`${row.page}: a missing GH-587 related_changes entry was not detected`);
+      }
+      const prior = row.keepsRelatedChanges[0] ?? "GH-000";
+      const lostPrior = (target: string): string | undefined =>
+        target === row.page ? original.split(`"${prior}"`).join('"GH-000"') : pageText(target);
+      if (
+        !gh587FrontMatterViolations(GH587_ROWS, lostPrior)
+          .join("\n")
+          .includes(`${row.page}: links.related_changes lost prior entry ${prior}`)
+      ) {
+        failures.push(`${row.page}: a lost prior related_changes entry was not detected`);
+      }
+      const alteredDistribution = (target: string): string | undefined =>
+        target === row.page
+          ? original.replace(
+              `ados_distribution: ${row.distribution}`,
+              "ados_distribution: redistributable",
+            )
+          : pageText(target);
+      if (
+        !gh587FrontMatterViolations(GH587_ROWS, alteredDistribution)
+          .join("\n")
+          .includes(`${row.page}: ados_distribution is not preserved as ${row.distribution}`)
+      ) {
+        failures.push(`${row.page}: an altered ados_distribution was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the five-package minor changeset declares testkit absent and a release/rollback body", () => {
+    const changeset = existsSync(join(ROOT, GH587_CHANGESET)) ? read(GH587_CHANGESET) : undefined;
+    expect(gh587ChangesetViolations(changeset)).toEqual([]);
+    expect(gh587ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh587ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/core at minor");
+    expect(
+      gh587ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain(
+      "does not name exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode",
+    );
+    expect(
+      gh587ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/extra": minor',
+        ),
+      ).join("\n"),
+    ).toContain(
+      "does not name exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode",
+    );
+    const frontMatter = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/u.exec(changeset ?? "");
+    expect(gh587ChangesetViolations(`---\n${frontMatter?.[1] ?? ""}\n---\n`).join("\n")).toContain(
+      "the changeset body is empty",
+    );
+    expect(
+      gh587ChangesetViolations(
+        (changeset ?? "").replace("no recorded-event rewrite", "events may change"),
+      ).join("\n"),
+    ).toContain("does not state: no recorded-event rewrite");
+    expect(
+      gh587ChangesetViolations((changeset ?? "").replace("Rollback:", "Recovery:")).join("\n"),
+    ).toContain("does not state: rollback:");
+  });
+});
