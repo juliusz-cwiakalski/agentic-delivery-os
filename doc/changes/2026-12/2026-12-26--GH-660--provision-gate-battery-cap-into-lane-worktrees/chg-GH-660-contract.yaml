@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-660"
-revision: 7
-generatedBy: "contract revise@0.1.0"
+revision: 8
+generatedBy: "contract path-sync@0.1.0"
 title: "Provision only the resolved gate-battery cap into admitted lane worktrees"
 kind: "feature"
 changeType: "feat"
@@ -206,31 +206,15 @@ work:
         - "packages/core/src/app/dispatch.ts"
         - "packages/cli/src/production.ts"
         - "packages/cli/src/commands/dispatch.ts"
-        - "tests/behaviour/config-cli.test.ts"
-        - "tests/behaviour/dispatch-production-worktree.test.ts"
-        - "tests/behaviour/gh-582-gate-battery-slot-contention.test.ts"
-        - "tests/checks/ignore-rules.test.ts"
-        - "tests/checks/secret-read-boundary.test.ts"
       steps:
         - id: "PH-03-S01"
           action: "app/dispatch.ts: widen DispatchWorktreeProvisioning worktree success: overlay?: LaneWorktreeConfigOverlayFact (#contracts), DispatchRunResult warnings?: readonly string[]; no new exports (re-exported); derive bounded state/path-only warning (present|unchanged|absent). production.ts: provisionLaneWorktree per DEC-02/05 (fresh/recovery/adoption/reuse) after exists, pre-success/activeLaneEnvironment; read override via DEC-02; absent=>default 2+overlay absent; validateGateBatteryLimit/invalid-cap refusal; local ownership/tracked/ignored; no network/child/new git adapter; refusal/write-failure=>worktree-provision-refused (reason/path only); created-only rollback, reused/adopted byte-identical; skip in-checkout/disable-worktrees; return overlay {state,path}. commands/dispatch.ts: forward {data,warnings} to stderr (state/path-only, value-free)."
-          paths:
-            - "packages/core/src/app/dispatch.ts"
-            - "packages/cli/src/production.ts"
-            - "packages/cli/src/commands/dispatch.ts"
           verify: [{cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}]
         - id: "PH-03-S02"
           action: "Extend tests/behaviour/dispatch-production-worktree.test.ts for TC-09/10/11/12/14/15/16/17 per PROOF-04/08/12/05/10/13/15/16: fresh admission projection/resolution, invoking checkout byte-unchanged; canary isolation, existing lane-local preservation, identical-cap unchanged; DispatchWorktreeProvisioning overlay admission fact via runDispatch; present/unchanged/absent value-free warning; two worktrees resolve cap 1 on same host slot root; conflict/symlink/tracked/unowned/malformed refusal map, created-only rollback, reused/adopted untouched; injected write-failure refusal, no partial overlay/temp; missing override, production CI=true eligibility, declared prior identity, disable-worktrees in-checkout, existing-worktree default; source unavailable resolves cap 1 from overlay, no cross-checkout read. Do not edit declared acceptance carrier."
-          paths:
-            - "tests/behaviour/dispatch-production-worktree.test.ts"
           verify: [{cite: "cmd-dispatch-worktree"}, {cite: "cmd-typecheck"}]
         - id: "PH-03-S03"
           action: "Extend tests/behaviour/config-cli.test.ts with TC-08 worktree-local resolution; extend tests/behaviour/gh-582-gate-battery-slot-contention.test.ts with TC-13 cross-process cap-one contention sharing the host slot root from two worktree overlays; extend tests/checks/ignore-rules.test.ts with TC-18 tracked-overlay non-ignore guard and tests/checks/secret-read-boundary.test.ts with TC-19 clean live-tree/allowlist/config-source overlay scan guard. Do not edit the declared acceptance carrier."
-          paths:
-            - "tests/behaviour/config-cli.test.ts"
-            - "tests/behaviour/gh-582-gate-battery-slot-contention.test.ts"
-            - "tests/checks/ignore-rules.test.ts"
-            - "tests/checks/secret-read-boundary.test.ts"
           verify: [{cite: "cmd-config-cli"}, {cite: "cmd-slot-contention"}, {cite: "cmd-ignore-rules"}, {cite: "cmd-secret-boundary"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-config-sources"}, {cite: "cmd-config-cli"}, {cite: "cmd-dispatch-worktree"}, {cite: "cmd-slot-contention"}, {cite: "cmd-ignore-rules"}, {cite: "cmd-secret-boundary"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}]
       dependsOn: ["PH-02"]
@@ -242,23 +226,13 @@ work:
       goal: "Reconcile doc/spec/features/feature-config-layer.md and doc/spec/features/feature-dispatch-engine.md with the GH-660 overlay projection including current-then-prior repository-local ordering, production eligibility inputs, DispatchWorktreeProvisioning overlay admission fact and value-free warning, refusal and observability behavior and front matter, update doc-conformance pins and add the GH-660 pin, add the five-package minor changeset with rollback note, and verify inventories, doc-conformance, changeset, proof suites, typecheck, boundaries and the aggregate gate as the final release and spec-reconciliation phase."
       criteria: ["AC-08"]
       paths:
-        - "doc/spec/features/feature-config-layer.md"
-        - "doc/spec/features/feature-dispatch-engine.md"
-        - "tests/checks/doc-conformance.test.ts"
-        - {path: ".changeset/gh-660-provision-gate-battery-cap-into-lane-worktrees-minor.md", edit: "add"}
         - {path: "tests/structure/changeset-additivity.test.ts", access: "read"}
       steps:
         - id: "PH-04-S01"
           action: "Edit specs per DEC-07: allowlist-only repository-local admission projection of verify.max-concurrent-gate-batteries; current/prior order, prior read-only; inputs enableProjectLocalConfig=true,no selectedConfig,priorConfigurationDirectoryName if set; cap validation; preserve unrelated lane-local; refuse conflict/unsafe/unowned/symlink/tracked/unignored/malformed, no overwrite/partial overlay; atomic same-dir 0600 rename; write-failure refusal/created-only rollback; DispatchWorktreeProvisioning overlay admission fact, value-free state/path-only warning; missing-override default; production CI=true: lane-admission read matches delivery composition (repo-local on despite CI vs config inspection); CI/selection/in-checkout semantics; no cross-checkout read; security carrier; last_updated 2026-12-26; related_changes+GH-660 keep priors/TDR-0098."
-          paths:
-            - "doc/spec/features/feature-config-layer.md"
-            - "doc/spec/features/feature-dispatch-engine.md"
           verify: [{cite: "cmd-doc-conformance"}]
         - id: "PH-04-S02"
           action: "Update tests/checks/doc-conformance.test.ts front-matter pins for both pages to 2026-12-26 and add the GH-660 pin asserting the new spec statements including current-then-prior candidate ordering, production eligibility inputs, DispatchWorktreeProvisioning overlay admission fact and value-free warning, front matter with related_changes GH-660 preserving prior entries and TDR-0098, the acceptance carrier path and the five-package minor changeset shape; add .changeset/gh-660-provision-gate-battery-cap-into-lane-worktrees-minor.md declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body naming normal-revert rollback."
-          paths:
-            - "tests/checks/doc-conformance.test.ts"
-            - {path: ".changeset/gh-660-provision-gate-battery-cap-into-lane-worktrees-minor.md", edit: "add"}
           verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-changeset"}]
         - id: "PH-04-S03"
           action: "Run final verification for the completed change: doc-conformance, changeset additivity, port and content inventories, all proof suites, typecheck, boundaries and the aggregate gate slot; confirm changed paths stay within the declared set and no error-table, configuration catalog, schema migration, prompt, CI workflow, privacy-rule, lint-change or surface-map rule file changed, and that the acceptance carrier remains read-only outside PH-01."
