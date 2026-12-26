@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-658"
-revision: 12
-generatedBy: "contract revise@0.1.0"
+revision: 13
+generatedBy: "contract set@0.1.0"
 title: "Give every quality-gates battery one durable run identity, slot ownership and terminal outcome"
 kind: "feature"
 changeType: "feat"
@@ -262,6 +262,7 @@ work:
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}, timeoutMs: 300000}}
     - {name: "cmd-boundaries", spec: {argv: ["pnpm", "check:boundaries"], cwd: ".", origin: "author", expect: {exit: 0}, timeoutMs: 180000}}
   impactAnswers:
+    - {path: "tests/behaviour/harness-opencode-resume-stream.test.ts", reason: "Pre-existing GH-593 test that references the GH-593 composeProductionResourceWorkerSpans export in packages/cli/src/production.ts; GH-658 does not modify this test."}
     - {path: "doc/spec/features/feature-adapter-reference-behavior.md", reason: "Existing file references pre-existing source identifiers that GH-658 keeps backward-compatible while adding durable gate-battery run identity, additive slot ownership and reconciliation, the host-local run ledger, specs, pins and changeset; this change does not modify this file."}
     - {path: "doc/spec/features/feature-branding-seam.md", reason: "Existing file references pre-existing source identifiers that GH-658 keeps backward-compatible while adding durable gate-battery run identity, additive slot ownership and reconciliation, the host-local run ledger, specs, pins and changeset; this change does not modify this file."}
     - {path: "doc/spec/features/feature-capsule.md", reason: "Existing file references pre-existing source identifiers that GH-658 keeps backward-compatible while adding durable gate-battery run identity, additive slot ownership and reconciliation, the host-local run ledger, specs, pins and changeset; this change does not modify this file."}
