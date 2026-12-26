@@ -18701,6 +18701,7 @@ const GH593_ROWS: readonly Gh593Row[] = [
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
+    lastUpdated: "2026-12-26",
     required: [
       "## The resources configuration branch",
       "`resources.enabled`",
