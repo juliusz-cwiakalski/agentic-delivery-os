@@ -38,6 +38,19 @@ import {
   wallClockIgnorePatterns,
 } from "../../scripts/gate/battery-durations";
 import { createReleaseRepo } from "../checks/changeset-support";
+import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
+import {
+  RESOURCE_SAMPLE_SCHEMA_ID,
+  RESOURCE_SPAN_SCHEMA_ID,
+  type ResourceSpanRecord,
+} from "../../packages/core/src/contracts/index";
+import {
+  buildResourceSampleRecord,
+  buildResourceSpanRecord,
+  joinResourceSamples,
+} from "../../packages/core/src/domain/resources";
+import { resolveProductionStateRoot } from "../../scripts/gate/resource-spans";
+import { resourceAccountingFilePath } from "../../packages/adapters/src/host/index";
 import { childGreen } from "../fixtures/gate/scripts/child-green";
 import { childRed } from "../fixtures/gate/scripts/child-red";
 import { childWritesFixture } from "../fixtures/gate/scripts/child-writes-fixture";
@@ -1967,6 +1980,459 @@ describe("GH-661 local wall-clock list and dedicated-CI-only exclusion match the
       expect([...WALL_CLOCK_BUDGET_SUITES]).not.toContain(kept);
       expect([...DEDICATED_CI_ONLY_SUITES]).not.toContain(kept);
       expect([...batteryIgnorePatterns()]).not.toContain(kept);
+    }
+  }, 30_000);
+});
+
+describe("TC-16 characterization baseline: resources unset leaves the battery runner inert", () => {
+  test("green battery output and exit stay byte-identical and create no resource file", async () => {
+    const root = scratchRoot();
+    try {
+      const runOnce = async (): Promise<{ readonly exitCode: number; readonly table: string }> => {
+        const lines: string[] = [];
+        const outcome = await runBattery({
+          root,
+          pathExists: () => true,
+          childRunner: (input) => {
+            writeFileSync(resolve(input.root, input.timingPath), fixtureText(THREE), "utf8");
+            return { code: 0 };
+          },
+          loadMap: loadMapOf(DECLARED_MAP),
+          write: (line) => lines.push(line),
+          writeDiagnostic: () => undefined,
+        });
+        return { exitCode: outcome.exitCode, table: lines.join("\n") };
+      };
+      const first = await runOnce();
+      const second = await runOnce();
+      expect(first.exitCode).toBe(0);
+      expect(second).toEqual(first);
+      expect(first.table).not.toContain("resource-accounting");
+      expect(listFiles(root).some((path) => path.includes("resource-accounting"))).toBe(false);
+      expect(existsSync(join(root, "resource-accounting"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
+
+describe("GH-593 TC-05 battery entries record bounded gate and step spans", () => {
+  const HEAD_SHA = "b".repeat(40);
+  const FORBIDDEN_KEY =
+    /^(?:pid|argv|args|command|env|environment|prompt|transcript|diff|credential|credentials)$/u;
+  type CollectedSpan = {
+    readonly schemaVersion: string;
+    readonly spanId?: string;
+    readonly kind?: string;
+    readonly changeRef?: string;
+    readonly gateId?: string;
+    readonly headSha?: string;
+    readonly tier?: string;
+    readonly parentSpanId?: string;
+    readonly stepId?: string;
+    readonly startedAtMs?: number;
+    readonly endedAtMs?: number;
+    readonly status?: string;
+  };
+
+  const batteryRun = async (options: {
+    readonly enabled: boolean;
+    readonly failingSeams?: boolean;
+    readonly preCheckRefusal?: boolean;
+    readonly clockFailure?: boolean;
+  }) => {
+    const root = scratchRoot();
+    const spans: CollectedSpan[] = [];
+    const sampler = { begin: 0, end: 0 };
+    const lines: string[] = [];
+    let tick = 5000;
+    try {
+      const outcome = await runBattery({
+        root,
+        pathExists: () => true,
+        childRunner: (input) => {
+          writeFileSync(resolve(input.root, input.timingPath), fixtureText(THREE), "utf8");
+          return { code: 0 };
+        },
+        loadMap: loadMapOf(DECLARED_MAP),
+        write: (line) => lines.push(line),
+        writeDiagnostic: () => undefined,
+        resources: { resources: { enabled: options.enabled } },
+        clock: () => {
+          if (options.clockFailure) throw new Error("clock failed");
+          tick += 25;
+          return tick;
+        },
+        sink: (record) => {
+          if (options.failingSeams) throw new Error("sink append failed");
+          if (record.schemaVersion === "delivery.resource.span.v1") {
+            spans.push(record as CollectedSpan);
+          }
+        },
+        sampler: {
+          beginSpan: () => {
+            if (options.failingSeams) throw new Error("sampler begin failed");
+            sampler.begin += 1;
+          },
+          endSpan: () => {
+            if (options.failingSeams) throw new Error("sampler end failed");
+            sampler.end += 1;
+          },
+        },
+        changeRef: "GH-593",
+        headSha: HEAD_SHA,
+        tier: "fast",
+        ...(options.preCheckRefusal
+          ? {
+              preCheck: () => ({
+                verdict: "missing-changeset" as const,
+                exitCode: 1 as const,
+                message: "missing changeset",
+              }),
+            }
+          : {}),
+      });
+      return { outcome, spans, sampler, lines };
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+
+  test("active runBattery records one gate span plus main, isolated and final children with no raw argv", async () => {
+    const active = await batteryRun({ enabled: true });
+    expect(active.outcome.exitCode).toBe(0);
+    const gate = active.spans.find((span) => span.kind === "gate");
+    expect(gate).toMatchObject({
+      schemaVersion: "delivery.resource.span.v1",
+      kind: "gate",
+      gateId: "battery",
+      changeRef: "GH-593",
+      headSha: HEAD_SHA,
+      tier: "fast",
+      status: "closed",
+    });
+    expect(gate?.spanId).toBeDefined();
+    expect(Number.isFinite(gate?.startedAtMs)).toBe(true);
+    expect(gate?.endedAtMs).toBeGreaterThanOrEqual(gate?.startedAtMs ?? 0);
+    const children = active.spans.filter((span) => span.kind === "gate-step");
+    expect(children.map((child) => child.stepId)).toEqual(["main", "isolated", "final"]);
+    for (const child of children) {
+      expect(child).toMatchObject({
+        kind: "gate-step",
+        gateId: "battery",
+        changeRef: "GH-593",
+        headSha: HEAD_SHA,
+        tier: "fast",
+        parentSpanId: gate?.spanId,
+        status: "closed",
+      });
+      expect(Number.isFinite(child.startedAtMs)).toBe(true);
+      expect(child.endedAtMs).toBeGreaterThanOrEqual(child.startedAtMs ?? 0);
+      expect(Object.keys(child).some((key) => FORBIDDEN_KEY.test(key))).toBe(false);
+    }
+    expect(active.spans).toHaveLength(4);
+    expect(active.sampler).toEqual({ begin: 4, end: 4 });
+    const serialized = JSON.stringify(active.spans);
+    expect(serialized).not.toContain('"argv"');
+    expect(serialized).not.toContain('"pid"');
+    expect(serialized).not.toContain("--max-concurrency=1");
+    expect(serialized).not.toContain("tests/behaviour");
+  }, 30_000);
+
+  test("off config and seam failure keep output/exit unchanged; no active span starts no sampler", async () => {
+    const off = await batteryRun({ enabled: false });
+    expect(off.outcome.exitCode).toBe(0);
+    expect(off.spans).toEqual([]);
+    expect(off.sampler).toEqual({ begin: 0, end: 0 });
+
+    const active = await batteryRun({ enabled: true });
+    expect(active.lines).toEqual(off.lines);
+    expect(active.outcome.exitCode).toBe(off.outcome.exitCode);
+
+    const failedSeams = await batteryRun({ enabled: true, failingSeams: true });
+    expect(failedSeams.outcome.exitCode).toBe(0);
+    expect(failedSeams.lines).toEqual(off.lines);
+
+    const refused = await batteryRun({ enabled: true, preCheckRefusal: true });
+    expect(refused.outcome.exitCode).toBe(1);
+    expect(refused.spans).toEqual([]);
+    expect(refused.sampler).toEqual({ begin: 0, end: 0 });
+
+    const failedClock = await batteryRun({ enabled: true, clockFailure: true });
+    expect(failedClock.outcome.exitCode).toBe(0);
+    expect(failedClock.spans).toEqual([]);
+    expect(failedClock.sampler).toEqual({ begin: 0, end: 0 });
+  }, 30_000);
+
+  test("active runAffected records a gate span and its declared changed child without raw argv", async () => {
+    const root = scratchRoot();
+    const spans: CollectedSpan[] = [];
+    const sampler = { begin: 0, end: 0 };
+    let tick = 9000;
+    try {
+      const outcome = await runAffected({
+        base: "refs/heads/example-base",
+        root,
+        git: (arguments_) => ({
+          status: 0,
+          stdout: arguments_[2]?.endsWith("...HEAD") ? "" : "",
+        }),
+        loadMap: loadMapOf(DECLARED_MAP),
+        pathExists: () => true,
+        childRunner: (input) => {
+          writeFileSync(resolve(input.root, input.timingPath), EMPTY_TIMING_DOCUMENT, "utf8");
+          return { code: 0 };
+        },
+        write: () => undefined,
+        writeDiagnostic: () => undefined,
+        resources: { resources: { enabled: true } },
+        clock: () => {
+          tick += 10;
+          return tick;
+        },
+        sink: (record) => {
+          if (record.schemaVersion === "delivery.resource.span.v1") {
+            spans.push(record as CollectedSpan);
+          }
+        },
+        sampler: {
+          beginSpan: () => {
+            sampler.begin += 1;
+          },
+          endSpan: () => {
+            sampler.end += 1;
+          },
+        },
+        changeRef: "GH-593",
+        headSha: HEAD_SHA,
+      });
+      expect(outcome.exitCode).toBe(0);
+      const gate = spans.find((span) => span.kind === "gate");
+      expect(gate).toMatchObject({
+        kind: "gate",
+        gateId: "battery",
+        changeRef: "GH-593",
+        headSha: HEAD_SHA,
+        status: "closed",
+      });
+      const children = spans.filter((span) => span.kind === "gate-step");
+      expect(children.map((child) => child.stepId)).toEqual(["changed"]);
+      expect(children[0]?.parentSpanId).toBe(gate?.spanId);
+      expect(sampler).toEqual({ begin: spans.length, end: spans.length });
+      const serialized = JSON.stringify(spans);
+      expect(serialized).not.toContain('"argv"');
+      expect(serialized).not.toContain("--changed=refs/heads/example-base");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
+
+describe("GH-593 TC-05 nested gate and step resource attribution", () => {
+  test("battery gate and step spans aggregate without double counting and non-ancestor overlaps are shared", () => {
+    const gate = buildResourceSpanRecord({
+      spanId: "gate",
+      kind: "gate",
+      changeRef: "GH-593",
+      gateId: "battery",
+      startedAtMs: 0,
+      endedAtMs: 4000,
+    });
+    const first = buildResourceSpanRecord({
+      spanId: "main",
+      kind: "gate-step",
+      changeRef: "GH-593",
+      gateId: "battery",
+      stepId: "main",
+      parentSpanId: "gate",
+      startedAtMs: 0,
+      endedAtMs: 2000,
+    });
+    const second = buildResourceSpanRecord({
+      spanId: "final",
+      kind: "gate-step",
+      changeRef: "GH-593",
+      gateId: "battery",
+      stepId: "final",
+      parentSpanId: "gate",
+      startedAtMs: 2000,
+      endedAtMs: 3000,
+    });
+    const samples = [
+      buildResourceSampleRecord({
+        intervalStartMs: 0,
+        intervalEndMs: 2000,
+        cpuTimeDeltaMs: 10,
+        memoryUsedBytes: 100,
+      }),
+      buildResourceSampleRecord({
+        intervalStartMs: 2000,
+        intervalEndMs: 3000,
+        cpuTimeDeltaMs: 5,
+        memoryUsedBytes: 50,
+      }),
+      buildResourceSampleRecord({
+        intervalStartMs: 3000,
+        intervalEndMs: 4000,
+        cpuTimeDeltaMs: 1,
+        memoryUsedBytes: 10,
+      }),
+    ];
+    const joined = joinResourceSamples([gate, first, second], samples);
+    expect(joined.find((entry) => entry.span.spanId === "gate")).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 16, memoryUsedBytes: 160 },
+    });
+    expect(joined.find((entry) => entry.span.spanId === "main")).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 10, memoryUsedBytes: 100 },
+    });
+    expect(joined.find((entry) => entry.span.spanId === "final")).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 5, memoryUsedBytes: 50 },
+    });
+    const twoGates = [
+      buildResourceSpanRecord({
+        spanId: "battery-a",
+        kind: "gate",
+        changeRef: "GH-593",
+        gateId: "battery",
+        startedAtMs: 0,
+        endedAtMs: 2000,
+      }),
+      buildResourceSpanRecord({
+        spanId: "battery-b",
+        kind: "gate",
+        changeRef: "GH-593",
+        gateId: "battery",
+        startedAtMs: 1000,
+        endedAtMs: 3000,
+      }),
+    ];
+    for (const entry of joinResourceSamples(twoGates, [
+      buildResourceSampleRecord({
+        intervalStartMs: 1200,
+        intervalEndMs: 1800,
+        cpuTimeDeltaMs: 4,
+        memoryUsedBytes: 40,
+      }),
+    ])) {
+      expect(entry.coverage).toBe("shared");
+      expect(entry.status).toBe("shared");
+      expect(entry.facts).toBeUndefined();
+    }
+  }, 30_000);
+});
+
+describe("GH-593 TC-05 production battery entry records real spans with epoch instants", () => {
+  test("enabled production battery run persists real spans and samples; disabled creates nothing", async () => {
+    if (process.env.GH467_MUTATION_BATTERY === "1") return;
+    const root = scratchRoot();
+    const stateHostRoot = mkdtempSync(join(ROOT, "tmp/tmpdir/gh593-battery-prod-state-"));
+    try {
+      mkdirSync(join(root, ".jaiship"), { recursive: true });
+      writeFileSync(
+        join(root, ".jaiship", "config.yaml"),
+        "resources:\n  enabled: true\n  sampleIntervalMs: 10\n",
+        "utf8",
+      );
+      const brand = resolveBrandIdentity({ workingName: "jaiship" });
+      if (!brand.ok) throw new Error("the repository identity did not resolve");
+      const stateKey = `${brand.value.environmentPrefix}STATE_DIR`;
+      const previous = process.env[stateKey];
+      process.env[stateKey] = stateHostRoot;
+      try {
+        const resolvedStateRoot = resolveProductionStateRoot(root);
+        expect(resolvedStateRoot).toBeDefined();
+        if (resolvedStateRoot === undefined) return;
+        const outcome = await runBattery({
+          root,
+          pathExists: () => true,
+          childRunner: async (input) => {
+            await new Promise((resolve) => setTimeout(resolve, 30));
+            writeFileSync(resolve(input.root, input.timingPath), fixtureText(THREE), "utf8");
+            return { code: 0 };
+          },
+          loadMap: loadMapOf(DECLARED_MAP),
+          write: () => undefined,
+          writeDiagnostic: () => undefined,
+          changeRef: "GH-593",
+          headSha: "b".repeat(40),
+          tier: "fast",
+        });
+        expect(outcome.exitCode).toBe(0);
+        const sink = resourceAccountingFilePath(resolvedStateRoot, "GH-593");
+        const lines = readFileSync(sink, "utf8")
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line) as Record<string, unknown>);
+        const spans = lines.filter(
+          (line) => line.schemaVersion === RESOURCE_SPAN_SCHEMA_ID,
+        ) as unknown as ResourceSpanRecord[];
+        const samples = lines.filter((line) => line.schemaVersion === RESOURCE_SAMPLE_SCHEMA_ID);
+        expect(spans).toHaveLength(4);
+        const gate = spans.find((span) => span.kind === "gate");
+        expect(gate).toMatchObject({
+          gateId: "battery",
+          changeRef: "GH-593",
+          headSha: "b".repeat(40),
+          tier: "fast",
+          status: "closed",
+        });
+        expect(gate?.startedAtMs ?? 0).toBeGreaterThan(1_000_000_000_000);
+        expect(gate?.endedAtMs ?? 0).toBeGreaterThan(gate?.startedAtMs ?? 0);
+        expect(
+          spans.filter((span) => span.kind === "gate-step").map((span) => span.stepId),
+        ).toEqual(["main", "isolated", "final"]);
+        expect(samples.length).toBeGreaterThan(0);
+        for (const sample of samples) {
+          expect(sample.intervalStartMs as number).toBeGreaterThan(1_000_000_000_000);
+          expect(sample.intervalEndMs as number).toBeGreaterThan(sample.intervalStartMs as number);
+        }
+        const offRoot = scratchRoot();
+        const offStateRoot = mkdtempSync(join(ROOT, "tmp/tmpdir/gh593-battery-prod-off-"));
+        const priorState = process.env[stateKey];
+        process.env[stateKey] = offStateRoot;
+        try {
+          mkdirSync(join(offRoot, ".jaiship"), { recursive: true });
+          writeFileSync(
+            join(offRoot, ".jaiship", "config.yaml"),
+            "resources:\n  enabled: false\n",
+            "utf8",
+          );
+          const off = await runBattery({
+            root: offRoot,
+            pathExists: () => true,
+            childRunner: (input) => {
+              writeFileSync(resolve(input.root, input.timingPath), fixtureText(THREE), "utf8");
+              return { code: 0 };
+            },
+            loadMap: loadMapOf(DECLARED_MAP),
+            write: () => undefined,
+            writeDiagnostic: () => undefined,
+            changeRef: "GH-593",
+            tier: "fast",
+          });
+          expect(off.exitCode).toBe(0);
+          const files = readdirSync(offStateRoot, { recursive: true, withFileTypes: true }).filter(
+            (entry) => entry.name.includes("resource-accounting"),
+          );
+          expect(files).toEqual([]);
+        } finally {
+          process.env[stateKey] = priorState ?? stateHostRoot;
+          rmSync(offStateRoot, { recursive: true, force: true });
+          rmSync(offRoot, { recursive: true, force: true });
+        }
+      } finally {
+        if (previous === undefined) delete process.env[stateKey];
+        else process.env[stateKey] = previous;
+      }
+    } finally {
+      rmSync(stateHostRoot, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true });
     }
   }, 30_000);
 });

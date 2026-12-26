@@ -15,20 +15,30 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import ts from "typescript";
-import { parse as parseYaml } from "yaml";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { readCiWorkflowJobNames } from "../../packages/adapters/src/file/ci-workflow";
 import {
   FAST_TIER_STEP_IDS,
   GATE_CHAIN_STEP_IDS,
   GATE_STEP_TABLE,
+  RESOURCE_SAMPLE_SCHEMA_ID,
+  RESOURCE_SPAN_SCHEMA_ID,
+  type ResourceSampleRecord,
+  type ResourceSpanRecord,
 } from "../../packages/core/src/contracts/index";
+import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
 import {
+  buildResourceReport,
+  buildResourceSampleRecord,
+  buildResourceSpanRecord,
   evaluateVerifyGates,
   gateTierPlan,
+  joinResourceSamples,
   resolveVerifyTiers,
 } from "../../packages/core/src/domain/index";
 import {
@@ -52,6 +62,13 @@ import {
   wallClockIgnorePatterns,
 } from "../../scripts/gate/battery-durations";
 import { AMBIENT_CASES, RULE_CASES } from "../boundaries/fixtures/cases";
+import { runTier } from "../../scripts/gate/tier";
+import { resolveProductionStateRoot } from "../../scripts/gate/resource-spans";
+import {
+  createNodeResourceAccountingStore,
+  resourceAccountingDirectory,
+  resourceAccountingFilePath,
+} from "../../packages/adapters/src/host/index";
 import {
   DETERMINISTIC_STOP_CASE_ID,
   type DeterministicStopSummary,
@@ -71,6 +88,10 @@ import {
   projectsSemanticsViolations,
 } from "../fixtures/projects/list-maintenance-semantics";
 import { baseFacts, clone, request, run } from "../fixtures/verify-gates/cases/facts";
+import {
+  createVerifyGatesProductionHarness,
+  VG_PROD_REF,
+} from "../fixtures/verify-gates/production-composition";
 
 const ROOT = process.cwd();
 const TOOL_PATH = "scripts/gate/battery-durations.ts";
@@ -363,7 +384,7 @@ describe("TC-GWIRE-005 no new dependency and `yaml` is the one non-builtin impor
     const specifiers = importSpecifiers(sourceOfTool());
     expect(specifiers.length).toBeGreaterThan(0);
     const nonBuiltin = specifiers.filter((specifier) => !specifier.startsWith("node:"));
-    expect(sorted(nonBuiltin)).toEqual(["yaml"]);
+    expect(sorted(nonBuiltin)).toEqual(["./resource-spans", "yaml"]);
     for (const forbidden of ["junit", "xml", "fast-xml", "xml2js", "jest", "vitest"]) {
       expect(
         specifiers.some((specifier) => specifier.toLowerCase().includes(forbidden)),
@@ -2096,6 +2117,811 @@ describe("GH-661 pinned evidence and branch transfer checks", () => {
       expect([...batteryIgnorePatterns()]).not.toContain(kept);
     }
   }, 30_000);
+});
+
+describe("TC-16 characterization baseline: resources unset leaves the tier runner inert", () => {
+  test("the tier runner usage output and exit stay unchanged and create no resource file", () => {
+    mkdirSync(join(ROOT, "tmp/tmpdir"), { recursive: true });
+    const root = mkdtempSync(join(ROOT, "tmp/tmpdir/gh593-tier-baseline-"));
+    try {
+      const result = spawnSync("bun", ["run", "scripts/gate/tier.ts"], {
+        cwd: ROOT,
+        encoding: "utf8",
+        timeout: 30_000,
+      });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toBe("tier.ts: usage: bun run scripts/gate/tier.ts <fast|full>\n");
+      expect(readdirSync(ROOT)).not.toContain("resource-accounting");
+      expect(readdirSync(root)).toEqual([]);
+      expect(existsSync(join(root, "resource-accounting"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
+
+describe("GH-593 TC-14 exported tier seam records bounded gate and step spans", () => {
+  const HEAD = "a".repeat(40);
+  const FORBIDDEN_KEY =
+    /^(?:pid|argv|args|command|env|environment|prompt|transcript|diff|credential|credentials)$/u;
+  const tierDocument = (enabled: boolean): unknown => ({
+    verify: {
+      tiers: {
+        fast: declaredTierNode("fast"),
+        full: declaredTierNode("full"),
+      },
+    },
+    resources: { enabled },
+  });
+  const harness = async (
+    tier: "fast" | "full",
+    enabled: boolean,
+    options: {
+      readonly failingSeams?: boolean;
+      readonly failingClock?: boolean;
+    } = {},
+  ) => {
+    const spans: ResourceSpanRecord[] = [];
+    const sampler = { begin: 0, end: 0 };
+    const spawned: { stepId: string; argv: readonly string[] }[] = [];
+    const lines: string[] = [];
+    let tick = 1000;
+    const outcome = await runTier(tier, {
+      configDocument: tierDocument(enabled),
+      spawnStep: (input) => {
+        spawned.push({ stepId: input.stepId, argv: input.argv });
+        return { exitCode: 0 };
+      },
+      clock: () => {
+        if (options.failingClock) throw new Error("clock failed");
+        tick += 10;
+        return tick;
+      },
+      sink: (record) => {
+        if (options.failingSeams) throw new Error("sink append failed");
+        if (record.schemaVersion === "delivery.resource.span.v1") spans.push(record);
+      },
+      sampler: {
+        beginSpan: () => {
+          if (options.failingSeams) throw new Error("sampler begin failed");
+          sampler.begin += 1;
+        },
+        endSpan: () => {
+          if (options.failingSeams) throw new Error("sampler end failed");
+          sampler.end += 1;
+        },
+      },
+      changeRef: "GH-593",
+      headSha: HEAD,
+      write: (line) => lines.push(line),
+      writeError: () => undefined,
+    });
+    return { outcome, spans, sampler, spawned, lines };
+  };
+
+  test("fast and full runs each record one gate span plus one closed child per declared step with no raw argv", async () => {
+    for (const [tier, expectedIds] of [
+      ["fast", FAST_TIER_STEP_IDS],
+      ["full", GATE_CHAIN_STEP_IDS],
+    ] as const) {
+      const { outcome, spans, sampler, spawned } = await harness(tier, true);
+      expect(outcome.exitCode).toBe(0);
+      expect(spawned.map((entry) => entry.stepId)).toEqual([...expectedIds]);
+      const gate = spans.find((span) => span.kind === "gate");
+      expect(gate).toBeDefined();
+      if (gate === undefined) continue;
+      expect(gate).toMatchObject({
+        schemaVersion: "delivery.resource.span.v1",
+        kind: "gate",
+        gateId: "tier",
+        changeRef: "GH-593",
+        headSha: HEAD,
+        tier,
+        status: "closed",
+      });
+      expect(Number.isFinite(gate.startedAtMs)).toBe(true);
+      expect(gate.endedAtMs).toBeGreaterThanOrEqual(gate.startedAtMs);
+      const children = spans.filter((span) => span.kind === "gate-step");
+      expect(children).toHaveLength(expectedIds.length);
+      expect(children.map((child) => child.stepId)).toEqual([...expectedIds]);
+      for (const child of children) {
+        expect(child).toMatchObject({
+          kind: "gate-step",
+          gateId: "tier",
+          changeRef: "GH-593",
+          headSha: HEAD,
+          tier,
+          parentSpanId: gate.spanId,
+          status: "closed",
+        });
+        expect(Number.isFinite(child.startedAtMs)).toBe(true);
+        expect(child.endedAtMs).toBeGreaterThanOrEqual(child.startedAtMs);
+        expect(Object.keys(child).some((key) => FORBIDDEN_KEY.test(key))).toBe(false);
+      }
+      expect(spans).toHaveLength(expectedIds.length + 1);
+      expect(sampler).toEqual({ begin: expectedIds.length + 1, end: expectedIds.length + 1 });
+      const serialized = JSON.stringify(spans);
+      expect(serialized).not.toContain('"argv"');
+      expect(serialized).not.toContain('"pid"');
+      expect(serialized).not.toContain('"prompt"');
+      expect(serialized).not.toContain("pnpm");
+      expect(serialized).not.toContain("bun");
+      expect(serialized).not.toContain("--max-concurrency");
+    }
+  }, 30_000);
+
+  test("disabled config starts no sampler and keeps output/exit identical; clock or seam failure is non-gating", async () => {
+    const baseline = await harness("fast", false);
+    expect(baseline.outcome.exitCode).toBe(0);
+    expect(baseline.spans).toEqual([]);
+    expect(baseline.sampler).toEqual({ begin: 0, end: 0 });
+    expect(baseline.lines).toHaveLength(11);
+
+    const active = await harness("fast", true);
+    expect(active.outcome.exitCode).toBe(0);
+    expect(active.lines).toEqual(baseline.lines);
+
+    const failedSeams = await harness("fast", true, { failingSeams: true });
+    expect(failedSeams.outcome.exitCode).toBe(0);
+    expect(failedSeams.outcome.steps).toEqual(active.outcome.steps);
+    expect(failedSeams.lines).toEqual(baseline.lines);
+
+    const failedClock = await harness("fast", true, { failingClock: true });
+    expect(failedClock.outcome.exitCode).toBe(0);
+    expect(failedClock.spans).toEqual([]);
+    expect(failedClock.sampler).toEqual({ begin: 0, end: 0 });
+    expect(failedClock.lines).toHaveLength(11);
+  }, 30_000);
+});
+
+describe("GH-593 TC-14 production tier entry records real spans and samples with epoch instants", () => {
+  const workingNameOfRepo = (): string => {
+    const configDirectory = readdirSync(ROOT, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(join(ROOT, entry.name, "config.yaml")))
+      .map((entry) => entry.name)
+      .sort()
+      .find((name) => name.startsWith("."));
+    return (configDirectory ?? ".jaiship").replace(/^\./u, "");
+  };
+  const withStateRoot = async <T>(stateHostRoot: string, body: () => Promise<T>): Promise<T> => {
+    const brand = resolveBrandIdentity({ workingName: workingNameOfRepo() });
+    if (!brand.ok) throw new Error("the repository identity did not resolve");
+    const key = `${brand.value.environmentPrefix}STATE_DIR`;
+    const previous = process.env[key];
+    process.env[key] = stateHostRoot;
+    try {
+      return await body();
+    } finally {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    }
+  };
+
+  test("enabled production run persists real spans and samples; disabled creates nothing", async () => {
+    if (process.env.GH467_MUTATION_BATTERY === "1") return;
+    mkdirSync(join(ROOT, "tmp/tmpdir"), { recursive: true });
+    const stateRoot = mkdtempSync(join(ROOT, "tmp/tmpdir/gh593-tier-prod-state-"));
+    const parsedConfig = parseYaml(read(".jaiship/config.yaml")) as Record<string, unknown>;
+    try {
+      const outcome = await withStateRoot(stateRoot, async () => {
+        const resolvedStateRoot = resolveProductionStateRoot(ROOT);
+        const enabledDocument = {
+          ...parsedConfig,
+          resources: { enabled: true, sampleIntervalMs: 10 },
+        };
+        const on = await runTier("fast", {
+          cwd: ROOT,
+          configDocument: enabledDocument,
+          spawnStep: async () => {
+            await new Promise((resolve) => setTimeout(resolve, 25));
+            return { exitCode: 0 };
+          },
+          changeRef: "GH-593",
+          headSha: "c".repeat(40),
+          write: () => undefined,
+          writeError: () => undefined,
+        });
+        expect(resolvedStateRoot).toBeDefined();
+        if (resolvedStateRoot === undefined) return on;
+        const sink = resourceAccountingFilePath(resolvedStateRoot, "GH-593");
+        const text = readFileSync(sink, "utf8");
+        const lines = text
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line) as Record<string, unknown>);
+        const spans = lines.filter(
+          (line) => line.schemaVersion === RESOURCE_SPAN_SCHEMA_ID,
+        ) as unknown as ResourceSpanRecord[];
+        const samples = lines.filter((line) => line.schemaVersion === RESOURCE_SAMPLE_SCHEMA_ID);
+        expect(spans).toHaveLength(FAST_TIER_STEP_IDS.length + 1);
+        const gate = spans.find((span) => span.kind === "gate");
+        expect(gate).toMatchObject({ gateId: "tier", tier: "fast", status: "closed" });
+        expect(gate?.startedAtMs ?? 0).toBeGreaterThan(1_000_000_000_000);
+        expect(gate?.endedAtMs ?? 0).toBeGreaterThanOrEqual(gate?.startedAtMs ?? 0);
+        expect(samples.length).toBeGreaterThan(0);
+        for (const sample of samples) {
+          const start = sample.intervalStartMs as number;
+          const end = sample.intervalEndMs as number;
+          expect(start).toBeGreaterThan(1_000_000_000_000);
+          expect(end).toBeGreaterThan(start);
+        }
+        const joined = joinResourceSamples(spans, samples as unknown as ResourceSampleRecord[]);
+        const gateJoined = joined.find((entry) => entry.span.spanId === gate?.spanId);
+        expect(gateJoined).toMatchObject({ coverage: "complete", status: "measured" });
+        expect(gateJoined?.facts).toBeDefined();
+        const children = spans.filter((span) => span.kind === "gate-step");
+        let childCpuTotal = 0;
+        for (const child of children) {
+          const childJoined = joined.find((entry) => entry.span.spanId === child.spanId);
+          expect(childJoined?.coverage).toBe("complete");
+          expect(childJoined?.facts).toBeDefined();
+          childCpuTotal += childJoined?.facts?.cpuTimeDeltaMs ?? 0;
+        }
+        expect(joined.some((entry) => entry.coverage === "shared")).toBe(false);
+        expect(gateJoined?.facts?.cpuTimeDeltaMs ?? 0).toBeGreaterThanOrEqual(childCpuTotal);
+        expect(statSync(sink).mode & 0o777).toBe(0o600);
+        return on;
+      });
+      expect(outcome.exitCode).toBe(0);
+      expect(outcome.steps).toHaveLength(FAST_TIER_STEP_IDS.length);
+
+      const offStateRoot = mkdtempSync(join(ROOT, "tmp/tmpdir/gh593-tier-prod-off-"));
+      try {
+        await withStateRoot(offStateRoot, async () => {
+          const offDocument = {
+            ...parsedConfig,
+            resources: { enabled: false },
+          };
+          const off = await runTier("fast", {
+            cwd: ROOT,
+            configDocument: offDocument,
+            spawnStep: async () => ({ exitCode: 0 }),
+            changeRef: "GH-593",
+            write: () => undefined,
+            writeError: () => undefined,
+          });
+          expect(off.exitCode).toBe(0);
+          const files = readdirSync(offStateRoot, { recursive: true, withFileTypes: true }).filter(
+            (entry) => entry.name.includes("resource-accounting"),
+          );
+          expect(files).toEqual([]);
+        });
+      } finally {
+        rmSync(offStateRoot, { recursive: true, force: true });
+      }
+    } finally {
+      rmSync(stateRoot, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
+
+describe("GH-593 TC-14 nested gate and step spans, shared overlaps, cap-after-join and unclosed bounds", () => {
+  const span = (overrides: Partial<Parameters<typeof buildResourceSpanRecord>[0]>) =>
+    buildResourceSpanRecord({
+      spanId: "span",
+      kind: "gate-step",
+      changeRef: "GH-593",
+      gateId: "tier",
+      startedAtMs: 0,
+      endedAtMs: 1000,
+      ...overrides,
+    });
+  const sample = (start: number, end: number, cpu: number, memory: number) =>
+    buildResourceSampleRecord({
+      intervalStartMs: start,
+      intervalEndMs: end,
+      cpuTimeDeltaMs: cpu,
+      memoryUsedBytes: memory,
+    });
+
+  test("nested gate aggregate facts, shared non-ancestor overlaps, pre-cap shared and unclosed non-poisoning", () => {
+    const gate = span({ spanId: "gate", kind: "gate", startedAtMs: 0, endedAtMs: 3000 });
+    const first = span({
+      spanId: "step-1",
+      stepId: "lint",
+      parentSpanId: "gate",
+      startedAtMs: 0,
+      endedAtMs: 1000,
+    });
+    const second = span({
+      spanId: "step-2",
+      stepId: "typecheck",
+      parentSpanId: "gate",
+      startedAtMs: 1000,
+      endedAtMs: 2000,
+    });
+    const joined = joinResourceSamples(
+      [gate, first, second],
+      [sample(0, 1000, 1, 10), sample(1000, 2000, 2, 20), sample(2000, 3000, 3, 30)],
+    );
+    expect(joined.find((entry) => entry.span.spanId === "gate")).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 6, memoryUsedBytes: 60 },
+    });
+    expect(joined.find((entry) => entry.span.spanId === "step-1")).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 1, memoryUsedBytes: 10 },
+    });
+    expect(joined.find((entry) => entry.span.spanId === "step-2")).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 2, memoryUsedBytes: 20 },
+    });
+
+    const overlapping = [
+      span({ spanId: "sibling-a", startedAtMs: 0, endedAtMs: 2000 }),
+      span({ spanId: "sibling-b", startedAtMs: 1000, endedAtMs: 3000 }),
+      span({ spanId: "gate-b", kind: "gate", startedAtMs: 1000, endedAtMs: 3000 }),
+      span({
+        spanId: "worker",
+        kind: "worker",
+        gateId: undefined,
+        startedAtMs: 0,
+        endedAtMs: 2000,
+      }),
+    ];
+    const shared = joinResourceSamples(overlapping, [sample(1200, 1800, 4, 40)]);
+    for (const entry of shared) {
+      expect(entry.coverage).toBe("shared");
+      expect(entry.status).toBe("shared");
+      expect(entry.facts).toBeUndefined();
+    }
+
+    const capped = [
+      span({ spanId: "reported", startedAtMs: 0, endedAtMs: 500_000 }),
+      ...Array.from({ length: 50 }, (_, index) =>
+        span({
+          spanId: `middle-${String(index)}`,
+          startedAtMs: 1000 + index * 100,
+          endedAtMs: 1005 + index * 100,
+        }),
+      ),
+      span({ spanId: "hidden", startedAtMs: 100_000, endedAtMs: 101_000 }),
+    ];
+    const report = buildResourceReport({
+      ref: "GH-593",
+      spans: capped,
+      samples: [sample(100_000, 101_000, 8, 80)],
+    });
+    expect(report.state).toBe("present");
+    if (report.state !== "present") return;
+    expect(report.rows).toHaveLength(50);
+    expect(report.truncated).toBe(true);
+    expect(report.rows.find((row) => row.spanId === "reported")).toMatchObject({
+      coverage: "shared",
+      status: "shared",
+    });
+
+    const unclosed = span({
+      spanId: "unclosed",
+      kind: "worker",
+      gateId: undefined,
+      startedAtMs: 0,
+      endedAtMs: undefined,
+      status: "unclosed",
+    });
+    const later = span({ spanId: "later", kind: "gate", startedAtMs: 5000, endedAtMs: 6000 });
+    const bounded = joinResourceSamples(
+      [unclosed, later],
+      [sample(0, 1000, 1, 10), sample(5000, 6000, 2, 20)],
+    );
+    expect(bounded.find((entry) => entry.span.spanId === "unclosed")).toMatchObject({
+      coverage: "partial",
+      status: "partial",
+      facts: { cpuTimeDeltaMs: 1, memoryUsedBytes: 10 },
+    });
+    expect(bounded.find((entry) => entry.span.spanId === "later")).toMatchObject({
+      coverage: "complete",
+      status: "measured",
+      facts: { cpuTimeDeltaMs: 2, memoryUsedBytes: 20 },
+    });
+  }, 30_000);
+});
+
+const medianOf = (values: readonly number[]): number => {
+  const ordered = [...values].sort((left, right) => left - right);
+  const middle = Math.floor(ordered.length / 2);
+  if (ordered.length === 0) return 0;
+  return ordered.length % 2 === 1
+    ? (ordered[middle] ?? 0)
+    : ((ordered[middle - 1] ?? 0) + (ordered[middle] ?? 0)) / 2;
+};
+
+describe("GH-593 TC-17 real fast-tier off/on overhead and active-only sampling", () => {
+  test("the real declared ten-step fast tier runs off and on repeatedly at one head against the real delivered store and production sampler with overhead below 1%", async () => {
+    if (process.env.GH467_MUTATION_BATTERY === "1") return;
+    mkdirSync(join(ROOT, "tmp/tmpdir"), { recursive: true });
+    const configRoot = mkdtempSync(join(ROOT, "tmp/tmpdir/gh593-tier-overhead-"));
+    const stateHostRoot = mkdtempSync(join(ROOT, "tmp/tmpdir/gh593-tier-overhead-state-"));
+    const FORBIDDEN_KEY =
+      /^(?:pid|argv|args|command|env|environment|prompt|transcript|diff|credential|credentials)$/u;
+    const configDirectory = readdirSync(ROOT, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(join(ROOT, entry.name, "config.yaml")))
+      .map((entry) => entry.name)
+      .sort()
+      .find((name) => name.startsWith("."));
+    const workingName = (configDirectory ?? ".jaiship").replace(/^\./u, "");
+    const brand = resolveBrandIdentity({ workingName });
+    if (!brand.ok) throw new Error("the repository identity did not resolve");
+    const stateKey = `${brand.value.environmentPrefix}STATE_DIR`;
+    const previousState = process.env[stateKey];
+    process.env[stateKey] = stateHostRoot;
+    try {
+      const headResult = spawnSync("git", ["rev-parse", "HEAD"], {
+        cwd: ROOT,
+        encoding: "utf8",
+      });
+      expect(headResult.status).toBe(0);
+      const headSha = (headResult.stdout ?? "").trim();
+      expect(headSha).toMatch(/^[0-9a-f]{40}$/u);
+
+      const parsedConfig = parseYaml(read(".jaiship/config.yaml")) as Record<string, unknown>;
+      const existingResources =
+        typeof parsedConfig.resources === "object" &&
+        parsedConfig.resources !== null &&
+        !Array.isArray(parsedConfig.resources)
+          ? (parsedConfig.resources as Record<string, unknown>)
+          : {};
+      const offConfigPath = join(configRoot, "off.yaml");
+      const onConfigPath = join(configRoot, "on.yaml");
+      writeFileSync(
+        offConfigPath,
+        stringifyYaml({ ...parsedConfig, resources: { ...existingResources, enabled: false } }),
+        "utf8",
+      );
+      writeFileSync(
+        onConfigPath,
+        stringifyYaml({ ...parsedConfig, resources: { ...existingResources, enabled: true } }),
+        "utf8",
+      );
+
+      const resolvedStateRoot = resolveProductionStateRoot(ROOT);
+      expect(resolvedStateRoot).toBeDefined();
+      if (resolvedStateRoot === undefined) return;
+      const sinkPath = resourceAccountingFilePath(resolvedStateRoot, "GH-593");
+      const sinkDirectory = resourceAccountingDirectory(resolvedStateRoot, "GH-593");
+
+      // Production failure is non-gating: an unwritable state location leaves
+      // the tier outcome unchanged (real declared steps with an injected stub).
+      const impossibleState = mkdtempSync(join(ROOT, "tmp/tmpdir/gh593-tier-unwritable-"));
+      const impossibleFile = join(impossibleState, "not-a-directory");
+      writeFileSync(impossibleFile, "occupied", "utf8");
+      const priorForFailure = process.env[stateKey];
+      process.env[stateKey] = join(impossibleFile, "state");
+      try {
+        const failingOutcome = await runTier("fast", {
+          cwd: ROOT,
+          configDocument: { ...parsedConfig, resources: { ...existingResources, enabled: true } },
+          spawnStep: async () => ({ exitCode: 0 }),
+          changeRef: "GH-593",
+          headSha,
+          write: () => undefined,
+          writeError: () => undefined,
+        });
+        expect(failingOutcome.exitCode).toBe(0);
+        expect(failingOutcome.steps).toHaveLength(FAST_TIER_STEP_IDS.length);
+      } finally {
+        process.env[stateKey] = priorForFailure ?? stateHostRoot;
+        rmSync(impossibleState, { recursive: true, force: true });
+      }
+
+      const runTierOnce = (configPath: string) =>
+        runTier("fast", {
+          cwd: ROOT,
+          configPath,
+          changeRef: "GH-593",
+          headSha,
+          stepOutput: "ignore",
+          write: () => undefined,
+          writeError: () => undefined,
+        });
+
+      type CollectedSpan = {
+        readonly schemaVersion: string;
+        readonly spanId?: string;
+        readonly kind?: string;
+        readonly changeRef?: string;
+        readonly gateId?: string;
+        readonly headSha?: string;
+        readonly tier?: string;
+        readonly parentSpanId?: string;
+        readonly stepId?: string;
+        readonly startedAtMs?: number;
+        readonly endedAtMs?: number;
+        readonly status?: string;
+      };
+      type ParsedRecord = {
+        readonly schemaVersion?: string;
+        readonly intervalStartMs?: number;
+        readonly intervalEndMs?: number;
+        readonly spanId?: string;
+        readonly kind?: string;
+      };
+
+      const readAppended = (fromByte: number): ParsedRecord[] => {
+        if (!existsSync(sinkPath)) return [];
+        const full = readFileSync(sinkPath);
+        const appended = full.subarray(fromByte).toString("utf8");
+        return appended
+          .split("\n")
+          .filter((line) => line.trim().length > 0)
+          .map((line) => JSON.parse(line) as ParsedRecord);
+      };
+
+      // Fill the real delivered sink to its real default maxBytes bound (headroom
+      // below one record); maxBytes is never lowered via config override.
+      const maxBytes = 16_777_216;
+      mkdirSync(sinkDirectory, { recursive: true, mode: 0o700 });
+      const fillNow = Date.now();
+      const fillLine = `${JSON.stringify(
+        buildResourceSampleRecord({
+          intervalStartMs: fillNow - 1000,
+          intervalEndMs: fillNow - 500,
+          cpuTimeDeltaMs: 0,
+          memoryUsedBytes: 1,
+        }),
+      )}\n`;
+      const fillBytes = Buffer.byteLength(fillLine, "utf8");
+      const fillCount = Math.floor(maxBytes / fillBytes);
+      writeFileSync(sinkPath, fillLine.repeat(fillCount), { encoding: "utf8", mode: 0o600 });
+      const filledSize = statSync(sinkPath).size;
+      expect(filledSize).toBeLessThanOrEqual(maxBytes);
+      expect(maxBytes - filledSize).toBeGreaterThanOrEqual(0);
+      expect(maxBytes - filledSize).toBeLessThan(fillBytes);
+      const initialInode = statSync(sinkPath).ino;
+
+      type SinkRecord = {
+        readonly schemaVersion?: string;
+        readonly intervalStartMs?: number;
+        readonly intervalEndMs?: number;
+        readonly spanId?: string;
+        readonly kind?: string;
+        readonly changeRef?: string;
+        readonly gateId?: string;
+        readonly headSha?: string;
+        readonly tier?: string;
+        readonly parentSpanId?: string;
+        readonly stepId?: string;
+        readonly startedAtMs?: number;
+        readonly endedAtMs?: number;
+        readonly status?: string;
+      };
+      const readSinkRecords = (): SinkRecord[] => {
+        const full = readFileSync(sinkPath, "utf8");
+        return full
+          .split("\n")
+          .filter((line) => line.trim().length > 0)
+          .map((line) => JSON.parse(line) as SinkRecord);
+      };
+
+      const pairGapDeltas: number[] = [];
+      const pairSpanWalls: number[] = [];
+      let expectedSamples = 0;
+      let appendOnlyInode: number | undefined;
+      let previousOnSize = filledSize;
+      for (let pair = 0; pair < 2; pair += 1) {
+        const beforeOffSize = statSync(sinkPath).size;
+        const beforeOffInode = statSync(sinkPath).ino;
+        const offWallStart = performance.now();
+        const offOutcome = await runTierOnce(offConfigPath);
+        const offWallMs = performance.now() - offWallStart;
+        expect(offOutcome.exitCode).toBe(0);
+        expect(offOutcome.totalMs).toBeGreaterThan(0);
+        expect(offOutcome.steps.map((step) => step.identifier)).toEqual([...FAST_TIER_STEP_IDS]);
+        expect(statSync(sinkPath).size).toBe(beforeOffSize);
+        expect(statSync(sinkPath).ino).toBe(beforeOffInode);
+        // The disabled run's parent-side wall outside its recorded step
+        // durations is the baseline overhead; it is isolated from child step
+        // wall noise on a shared host.
+        const offGapMs = Math.max(0, offWallMs - offOutcome.totalMs);
+
+        const beforeOnEpoch = Date.now();
+        const onWallStart = performance.now();
+        const onOutcome = await runTierOnce(onConfigPath);
+        const onWallMeasuredMs = performance.now() - onWallStart;
+        expect(onOutcome.exitCode).toBe(0);
+        expect(onOutcome.totalMs).toBeGreaterThan(0);
+        expect(onOutcome.steps.map((step) => step.identifier)).toEqual([...FAST_TIER_STEP_IDS]);
+        const sizeAfterOn = statSync(sinkPath).size;
+        const inodeAfterOn = statSync(sinkPath).ino;
+        expect(sizeAfterOn).toBeLessThanOrEqual(maxBytes);
+        if (pair === 0) {
+          // The at-bound run entered the real compaction path: the oldest batch
+          // was retired and the file atomically replaced with free headroom.
+          expect(sizeAfterOn).toBeLessThan(filledSize);
+          expect(inodeAfterOn).not.toBe(initialInode);
+          appendOnlyInode = inodeAfterOn;
+        } else {
+          // The following pair uses the amortized append-only path until the
+          // retired batch headroom is spent: same inode, file grows in place.
+          expect(inodeAfterOn).toBe(appendOnlyInode);
+          expect(sizeAfterOn).toBeGreaterThan(previousOnSize);
+        }
+        previousOnSize = sizeAfterOn;
+
+        const allRecords = readSinkRecords();
+        const spans = allRecords.filter(
+          (record) =>
+            record.schemaVersion === RESOURCE_SPAN_SCHEMA_ID &&
+            (record.startedAtMs ?? 0) >= beforeOnEpoch,
+        ) as unknown as CollectedSpan[];
+        const samples = allRecords.filter(
+          (record) =>
+            record.schemaVersion === RESOURCE_SAMPLE_SCHEMA_ID &&
+            (record.intervalStartMs ?? 0) >= beforeOnEpoch,
+        );
+        const gateSpan = spans.find((span) => span.kind === "gate");
+        expect(gateSpan).toBeDefined();
+        if (gateSpan === undefined) continue;
+        expect(gateSpan).toMatchObject({
+          schemaVersion: "delivery.resource.span.v1",
+          kind: "gate",
+          gateId: "tier",
+          changeRef: "GH-593",
+          headSha,
+          tier: "fast",
+          status: "closed",
+        });
+        expect(gateSpan.startedAtMs ?? 0).toBeGreaterThan(1_000_000_000_000);
+        expect(gateSpan.endedAtMs ?? 0).toBeGreaterThan(gateSpan.startedAtMs ?? 0);
+        const children = spans.filter((span) => span.kind === "gate-step");
+        expect(children.map((child) => child.stepId)).toEqual([...FAST_TIER_STEP_IDS]);
+        for (const child of children) {
+          expect(child).toMatchObject({
+            kind: "gate-step",
+            gateId: "tier",
+            changeRef: "GH-593",
+            headSha,
+            tier: "fast",
+            parentSpanId: gateSpan.spanId,
+            status: "closed",
+          });
+          expect(child.startedAtMs ?? 0).toBeGreaterThan(1_000_000_000_000);
+          expect(child.endedAtMs ?? 0).toBeGreaterThanOrEqual(child.startedAtMs ?? 0);
+          expect(Object.keys(child).some((key) => FORBIDDEN_KEY.test(key))).toBe(false);
+        }
+        expect(spans).toHaveLength(FAST_TIER_STEP_IDS.length + 1);
+        expectedSamples += samples.length;
+        expect(samples.length).toBeGreaterThan(0);
+        // Active-only sampling: every sample is inside the active gate span and
+        // overlaps at least one recorded span.
+        for (const sample of samples) {
+          const start = sample.intervalStartMs ?? 0;
+          const end = sample.intervalEndMs ?? 0;
+          expect(end).toBeGreaterThan(start);
+          expect(start).toBeGreaterThanOrEqual(gateSpan.startedAtMs ?? 0);
+          expect(end).toBeLessThanOrEqual(gateSpan.endedAtMs ?? 0);
+          const overlaps = spans.some(
+            (span) =>
+              end > (span.startedAtMs ?? 0) && start < (span.endedAtMs ?? span.startedAtMs ?? 0),
+          );
+          expect(overlaps).toBe(true);
+        }
+        // The real production sampler boundary-clips sequential step boundaries
+        // so per-step and gate aggregate facts are reachable and not all shared.
+        const joined = joinResourceSamples(
+          spans as unknown as ResourceSpanRecord[],
+          samples as unknown as ResourceSampleRecord[],
+        );
+        const gateJoined = joined.find((entry) => entry.span.spanId === gateSpan.spanId);
+        expect(gateJoined).toMatchObject({ coverage: "complete", status: "measured" });
+        expect(gateJoined?.facts).toBeDefined();
+        let childCpuTotal = 0;
+        for (const child of children) {
+          const childJoined = joined.find((entry) => entry.span.spanId === child.spanId);
+          expect(childJoined).toBeDefined();
+          expect(childJoined?.coverage).toBe("complete");
+          expect(childJoined?.facts).toBeDefined();
+          childCpuTotal += childJoined?.facts?.cpuTimeDeltaMs ?? 0;
+        }
+        expect(joined.some((entry) => entry.coverage === "shared")).toBe(false);
+        expect(gateJoined?.facts?.cpuTimeDeltaMs ?? 0).toBeGreaterThanOrEqual(childCpuTotal);
+        const serialized = JSON.stringify(spans);
+        expect(serialized).not.toContain('"argv"');
+        expect(serialized).not.toContain('"pid"');
+        expect(serialized).not.toContain("--max-concurrency");
+        expect(serialized).not.toContain("scripts/gate/tier.ts");
+
+        const spanWallMs = (gateSpan.endedAtMs ?? 0) - (gateSpan.startedAtMs ?? 0);
+        expect(spanWallMs).toBeGreaterThan(0);
+        const childSpanWallMs = children.reduce(
+          (total, child) => total + ((child.endedAtMs ?? 0) - (child.startedAtMs ?? 0)),
+          0,
+        );
+        // Resource accounting runs in the parent tier process (span boundaries,
+        // synchronous appends and worker lifecycle); spawned child steps are
+        // unchanged. The enabled parent-side wall is the recorded gate span
+        // minus its recorded child step spans, so shared-host child step
+        // variance (the dominant step alone varies by seconds) does not mask
+        // the accounting overhead under the 1% span-wall bound.
+        const onGapMs = Math.max(0, spanWallMs - childSpanWallMs);
+        const rawDeltaMs = onOutcome.totalMs - offOutcome.totalMs;
+        console.log(
+          `GH-593 TC-17 pair=${String(pair + 1)} offMs=${String(offOutcome.totalMs)} onMs=${String(onOutcome.totalMs)} rawDeltaMs=${String(rawDeltaMs)} offGapMs=${offGapMs.toFixed(1)} onGapMs=${onGapMs.toFixed(1)} onWallMeasuredMs=${onWallMeasuredMs.toFixed(1)} spanWallMs=${String(spanWallMs)} samples=${String(samples.length)} sinkSize=${String(sizeAfterOn)} inode=${String(inodeAfterOn)}`,
+        );
+        pairGapDeltas.push(onGapMs - offGapMs);
+        pairSpanWalls.push(spanWallMs);
+      }
+      expect(pairGapDeltas).toHaveLength(2);
+      expect(pairSpanWalls).toHaveLength(2);
+      expect(expectedSamples).toBeGreaterThan(0);
+      // Robust repeated measurement over two real off/on pairs: the median
+      // parent-side gap delta is the positive accounting overhead max(0,onMs-offMs),
+      // compared with the enabled tier span wall time. The at-bound compaction
+      // cost of the first pair is amortized over the retired batch and averaged
+      // into the median across the repeated pairs.
+      const overheadMs = Math.max(0, medianOf(pairGapDeltas));
+      const spanWallMs = medianOf(pairSpanWalls);
+      expect(spanWallMs).toBeGreaterThan(0);
+      const ratio = overheadMs / spanWallMs;
+      expect(ratio).toBeLessThan(0.01);
+    } finally {
+      if (previousState === undefined) delete process.env[stateKey];
+      else process.env[stateKey] = previousState;
+      rmSync(configRoot, { recursive: true, force: true });
+      rmSync(stateHostRoot, { recursive: true, force: true });
+    }
+  }, 900_000);
+});
+
+describe("GH-593 RFIND-28 production CLI gate sampling through the real composed command", () => {
+  test("the real composed verify gates command writes spans and active samples to the real sink; disabled writes nothing", async () => {
+    const enabled = createVerifyGatesProductionHarness({
+      label: "gh593-rfind28-gate-sampling",
+      configYaml: "resources:\n  enabled: true\n  sampleIntervalMs: 10\n",
+    });
+    try {
+      const run = await enabled.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(run.exitCode, run.stderr).toBe(0);
+      const read = createNodeResourceAccountingStore(enabled.stateLocation, VG_PROD_REF).read();
+      expect(read.ok).toBe(true);
+      if (!read.ok) return;
+      const spans = read.records.filter(
+        (record) => record.schemaVersion === RESOURCE_SPAN_SCHEMA_ID,
+      ) as unknown as ResourceSpanRecord[];
+      const samples = read.records.filter(
+        (record) => record.schemaVersion === RESOURCE_SAMPLE_SCHEMA_ID,
+      ) as unknown as ResourceSampleRecord[];
+      const gate = spans.find((span) => span.kind === "gate");
+      expect(gate).toMatchObject({
+        gateId: "verify-gates",
+        changeRef: VG_PROD_REF,
+        status: "closed",
+      });
+      expect(spans.filter((span) => span.kind === "gate-step").length).toBeGreaterThan(0);
+      expect(samples.length).toBeGreaterThan(0);
+      for (const sample of samples) {
+        expect(sample.intervalStartMs).toBeGreaterThanOrEqual(gate?.startedAtMs ?? 0);
+        expect(sample.intervalEndMs).toBeLessThanOrEqual(gate?.endedAtMs ?? 0);
+        expect(sample.intervalEndMs).toBeGreaterThan(sample.intervalStartMs);
+      }
+      const joined = joinResourceSamples(spans, samples);
+      expect(joined.find((entry) => entry.span.spanId === gate?.spanId)).toMatchObject({
+        coverage: "complete",
+        status: "measured",
+      });
+      expect(joined.some((entry) => entry.coverage === "shared")).toBe(false);
+    } finally {
+      enabled.dispose();
+    }
+
+    const disabled = createVerifyGatesProductionHarness({
+      label: "gh593-rfind28-gate-off",
+      configYaml: "resources:\n  enabled: false\n",
+    });
+    try {
+      const run = await disabled.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(run.exitCode, run.stderr).toBe(0);
+      expect(existsSync(join(disabled.stateLocation, "resource-accounting"))).toBe(false);
+      const read = createNodeResourceAccountingStore(disabled.stateLocation, VG_PROD_REF).read();
+      expect(read.ok).toBe(false);
+      if (!read.ok) expect(read.reason).toBe("resource.sink-missing");
+    } finally {
+      disabled.dispose();
+    }
+  }, 120_000);
 });
 
 // GH-663 profile/benchmark validator helpers and slow-suite/shared-scratch invariants.

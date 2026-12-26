@@ -35,7 +35,11 @@ import {
   type ObligationMutationStatus,
   type ObligationPolicyPort,
 } from "#contracts";
-import { obligationEnvironmentFingerprint, obligationGateRunEventKey } from "./obligation-run.js";
+import {
+  obligationEnvironmentFingerprint,
+  obligationGateRunEventKey,
+  resolveObligationTestPath,
+} from "./obligation-run.js";
 
 /** The refusal a mutation answers with; every branch is data, never a throw. */
 export type ObligationMutationRefusal = {
@@ -270,6 +274,37 @@ const failureOf = (error: unknown): ObligationMutationRefusal => {
 };
 
 /**
+ * The test files the proof itself cites: its declared test reference plus the
+ * test-file arguments of its cited command, plus the declared test entries of
+ * the document matching those paths. A removal check reverts the implementation
+ * and docs under the phase-level paths while leaving the proof's own tests in
+ * place so the removal fails instead of silently reverting its assertion
+ * (GH-593 RFIND-12).
+ */
+const proofOwnTestPaths = (
+  document: ContractDocument,
+  obligation: ContractProofObligation,
+  command: ContractCommandSpec,
+): readonly string[] => {
+  const paths = new Set<string>();
+  const testPath = resolveObligationTestPath(document, obligation);
+  if (testPath !== undefined) paths.add(testPath);
+  for (const token of command.argv) {
+    if (
+      (token.endsWith(".test.ts") || token.endsWith(".test.js")) &&
+      !token.startsWith("-") &&
+      !token.startsWith("/")
+    ) {
+      paths.add(token.replace(/^\.\//u, ""));
+    }
+  }
+  for (const declared of document.proofs.tests) {
+    if (paths.has(declared.path) || paths.has(declared.id)) paths.add(declared.path);
+  }
+  return [...paths];
+};
+
+/**
  * Run one mutation in a copy of the tree.
  *
  * The sequence is the declared one: copy, apply the fault set, run the
@@ -337,10 +372,12 @@ export const runObligationMutation = async (
           ...input.contract.work.phases.flatMap((phase) => phase.paths.map((entry) => entry.path)),
         ]),
       ];
+      const ownTests = proofOwnTestPaths(input.contract, resolved.obligation, resolved.command);
       try {
         input.tree.revertToBase?.(destination, input.worktreeRoot, {
           mergeBase,
           paths: declared,
+          ...(ownTests.length === 0 ? {} : { excludePaths: ownTests }),
         });
       } catch (error) {
         return failureOf(error);

@@ -182,6 +182,14 @@ export const PRODUCTION_DEFAULTS = {
     profiles: {},
     models: {},
   },
+  // GH-593 DEC-01: opt-in resource accounting ships off with the owner-fixed
+  // sample interval, retention and sink byte bounds.
+  resources: {
+    enabled: false,
+    sampleIntervalMs: 1000,
+    retentionDays: 7,
+    maxBytes: 16777216,
+  },
 } as const;
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>

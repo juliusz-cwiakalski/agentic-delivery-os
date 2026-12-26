@@ -1905,6 +1905,8 @@ export type VerifyGatesRuntimeOptions = {
   readonly capsule?: CapsuleProducerPort;
   /** The lifecycle quality-gates recorder seam (GH-517 API-2). */
   readonly qualityGates?: VerifyGatesCommandRuntime["qualityGates"];
+  /** The opt-in non-gating gate/step resource span recorder (GH-593). */
+  readonly resourceRecorder?: VerifyGatesCommandRuntime["resourceRecorder"];
   /** The optional per-lane in-flight gate-battery admission seam (GH-597). */
   readonly batteryGuard?: VerifyGatesCommandRuntime["batteryGuard"];
   /** The non-gating held-landing evaluator hook (GH-568). */
@@ -2091,6 +2093,9 @@ export const createVerifyGatesCommandRuntime = (
     ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
     ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
     ...(options.qualityGates === undefined ? {} : { qualityGates: options.qualityGates }),
+    ...(options.resourceRecorder === undefined
+      ? {}
+      : { resourceRecorder: options.resourceRecorder }),
     ...(options.batteryGuard === undefined ? {} : { batteryGuard: options.batteryGuard }),
     ...(options.afterBatteryEvaluation === undefined
       ? {}
@@ -8092,6 +8097,11 @@ export type MetricsCompositionOptions = {
   readonly environment?: Readonly<Record<string, string | undefined>>;
   readonly homeDirectory?: string;
   readonly changesDirectory?: string;
+  /**
+   * The opt-in host-local resource sink read (GH-593 DEC-05). Absent leaves
+   * the tenth `resources` section classified `resource.sink-missing`.
+   */
+  readonly readResources?: MetricsReadSeams["readResources"];
 };
 
 /** The seam-injected runtime: one window resolution, one node read, then reads. */
@@ -8173,6 +8183,7 @@ export const createMetricsRuntimeFromSeams = (
       };
     }
     const corpus = options.seams.readCorpus();
+    const resources = options.seams.readResources?.(request.ref);
     const data = computeMetricsReport({
       ref: request.ref,
       window: window.window,
@@ -8181,6 +8192,7 @@ export const createMetricsRuntimeFromSeams = (
       baseline,
       node: resolved,
       corpus,
+      ...(resources === undefined ? {} : { resources }),
     });
     return { ok: true, data };
   },
@@ -8288,6 +8300,7 @@ export const createMetricsCommandRuntime = (
           changesDirectory: options.changesDirectory ?? "doc/changes",
           fs: options.fs,
         }),
+      ...(options.readResources === undefined ? {} : { readResources: options.readResources }),
     },
   });
 

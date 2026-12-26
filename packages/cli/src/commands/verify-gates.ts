@@ -10,6 +10,7 @@
 import type { MergeEffectiveGateSet } from "@delivery-os/core";
 import {
   buildQualityGatesDiagnostics,
+  buildResourceSpanRecord,
   capsuleDisclosureOf,
   capsuleGateEventKey,
   classifyVerifyDocument,
@@ -72,6 +73,7 @@ import {
   QUALITY_GATES_GATE_SET,
   QUALITY_GATES_TIMEOUT_MS,
   type QualityGatesDiagnostics,
+  type ResourceSpanRecord,
   type ReviewObservation,
   type StateFailure,
   VERIFY_GATES_CI_RUN_LIMIT,
@@ -307,6 +309,43 @@ export type VerifyGatesBatteryGuard = {
   }) => VerifyGatesBatteryGuardAcquisition;
 };
 
+/** The input of one recorder-open gate or step span. */
+export type VerifyGatesResourceSpanBeginInput = {
+  readonly kind: "gate" | "gate-step";
+  readonly changeRef: string;
+  readonly gateId: string;
+  readonly headSha?: string;
+  readonly tier?: string;
+  readonly parentSpanId?: string;
+  readonly stepId?: string;
+  readonly startedAtMs?: number;
+};
+
+/** One open span handle; finish records the observed end or an unclosed span. */
+export type VerifyGatesResourceSpanHandle = {
+  readonly spanId?: string;
+  readonly finish: (
+    endedAtMs?: number | null,
+    meta?: { readonly headSha?: string; readonly tier?: string },
+  ) => void;
+};
+
+/** The optional non-gating gate/step resource span recorder seam (GH-593). */
+export type VerifyGatesResourceSpanRecorder = {
+  readonly record: (span: ResourceSpanRecord) => unknown;
+  readonly nowMs?: () => number;
+  readonly newSpanId?: (input: {
+    readonly kind: "gate" | "gate-step";
+    readonly changeRef: string;
+    readonly gateId: string;
+    readonly stepId?: string;
+  }) => string;
+  /** Optional active-span begin; absent keeps the retroactive record path. */
+  readonly begin?: (
+    input: VerifyGatesResourceSpanBeginInput,
+  ) => VerifyGatesResourceSpanHandle | undefined;
+};
+
 /** Every gates read, injected; all I/O and provider access stays at the edge. */
 export type VerifyGatesCommandRuntime = {
   readonly readLifecycle: (changeRef: string) => {
@@ -372,6 +411,8 @@ export type VerifyGatesCommandRuntime = {
     readonly headSha: string;
     readonly overall: string;
   }) => Promise<readonly string[] | void> | readonly string[] | void;
+  /** Optional non-gating gate/step resource span recorder (GH-593). */
+  readonly resourceRecorder?: VerifyGatesResourceSpanRecorder;
 };
 
 const SHARED_GATE_REASON = "shared: see first gate";
@@ -537,6 +578,146 @@ const appendGateCapsule = (
       code: "capsule.append-failed",
       detail: "the capsule append threw",
     };
+  }
+};
+
+const safeResourceSpanNow = (clock: () => number): number | undefined => {
+  try {
+    const now = clock();
+    return Number.isFinite(now) ? now : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const safeResourceSpanId = (
+  recorder: VerifyGatesResourceSpanRecorder,
+  input: {
+    readonly kind: "gate" | "gate-step";
+    readonly changeRef: string;
+    readonly gateId: string;
+    readonly stepId?: string;
+  },
+): string => {
+  const fallback = `${input.changeRef}:${input.kind}:${input.gateId}${input.stepId === undefined ? "" : `:${input.stepId}`}`;
+  try {
+    const generated = recorder.newSpanId?.(input);
+    return typeof generated === "string" && generated.length > 0 ? generated : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const safeAppendResourceSpan = (
+  recorder: VerifyGatesResourceSpanRecorder,
+  span: ResourceSpanRecord,
+): void => {
+  try {
+    recorder.record(span);
+  } catch {
+    // Resource observation is non-gating and never changes a gate outcome.
+  }
+};
+
+const safeBeginResourceSpan = (
+  recorder: VerifyGatesResourceSpanRecorder,
+  input: VerifyGatesResourceSpanBeginInput,
+): VerifyGatesResourceSpanHandle | undefined => {
+  if (recorder.begin === undefined) return undefined;
+  try {
+    return recorder.begin(input);
+  } catch {
+    return undefined;
+  }
+};
+
+const safeFinishResourceSpan = (
+  handle: VerifyGatesResourceSpanHandle,
+  endedAtMs: number | undefined,
+  meta?: { readonly headSha?: string; readonly tier?: string },
+): boolean => {
+  try {
+    handle.finish(endedAtMs === undefined ? null : endedAtMs, meta);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const recordGateStepSpans = (input: {
+  readonly recorder: VerifyGatesResourceSpanRecorder | undefined;
+  readonly changeRef: string;
+  readonly gateId: string;
+  readonly headSha: string;
+  readonly tier?: string;
+  readonly stepIds: readonly string[];
+  readonly startedAtMs: number | undefined;
+  readonly endedAtMs: number | undefined;
+  /** Set when a begun gate handle already recorded the gate span. */
+  readonly skipGate?: boolean;
+  /** The begun gate span id used as the children's parent. */
+  readonly gateSpanId?: string;
+  /**
+   * Record zero-length children at this instant when no per-step timings were
+   * observed, so retroactive child rows never overlap the gate's samples.
+   */
+  readonly zeroLengthStepStartMs?: number;
+}): void => {
+  const recorder = input.recorder;
+  if (recorder === undefined) return;
+  try {
+    const startedAtMs = input.startedAtMs;
+    if (startedAtMs === undefined) return;
+    const endedAtMs = input.endedAtMs;
+    const headSha = input.headSha.length > 0 ? input.headSha : undefined;
+    const gateSpanId =
+      input.gateSpanId ??
+      safeResourceSpanId(recorder, {
+        kind: "gate",
+        changeRef: input.changeRef,
+        gateId: input.gateId,
+      });
+    if (input.skipGate !== true) {
+      const gateSpan = buildResourceSpanRecord({
+        spanId: gateSpanId,
+        kind: "gate",
+        changeRef: input.changeRef,
+        gateId: input.gateId,
+        ...(headSha === undefined ? {} : { headSha }),
+        ...(input.tier === undefined ? {} : { tier: input.tier }),
+        startedAtMs,
+        ...(endedAtMs === undefined ? {} : { endedAtMs }),
+        status: endedAtMs === undefined ? "unclosed" : "closed",
+      });
+      safeAppendResourceSpan(recorder, gateSpan);
+    }
+    const zeroLength = input.zeroLengthStepStartMs;
+    const childStartedAtMs = zeroLength !== undefined ? zeroLength : startedAtMs;
+    const childEndedAtMs = zeroLength !== undefined ? zeroLength : endedAtMs;
+    for (const stepId of input.stepIds) {
+      if (stepId.trim().length === 0) continue;
+      const stepSpan = buildResourceSpanRecord({
+        spanId: safeResourceSpanId(recorder, {
+          kind: "gate-step",
+          changeRef: input.changeRef,
+          gateId: input.gateId,
+          stepId,
+        }),
+        kind: "gate-step",
+        changeRef: input.changeRef,
+        gateId: input.gateId,
+        ...(headSha === undefined ? {} : { headSha }),
+        ...(input.tier === undefined ? {} : { tier: input.tier }),
+        parentSpanId: gateSpanId,
+        stepId,
+        startedAtMs: childStartedAtMs,
+        ...(childEndedAtMs === undefined ? {} : { endedAtMs: childEndedAtMs }),
+        status: childEndedAtMs === undefined ? "unclosed" : "closed",
+      });
+      safeAppendResourceSpan(recorder, stepSpan);
+    }
+  } catch {
+    // Resource observation is non-gating and never changes a gate outcome.
   }
 };
 
@@ -963,6 +1144,18 @@ const crossRepositoryEvaluation = async (
     return mapRefusal(map as VerifySuiteMap, breadth);
   }
   const citation = breadthCitation(breadth);
+  const recorder = runtime.resourceRecorder;
+  const spanClock = recorder?.nowMs ?? runtime.nowMs;
+  const spanStartedAtMs = recorder === undefined ? undefined : safeResourceSpanNow(spanClock);
+  const gateHandle =
+    recorder !== undefined && spanStartedAtMs !== undefined
+      ? safeBeginResourceSpan(recorder, {
+          kind: "gate",
+          changeRef,
+          gateId: "verify-gates",
+          startedAtMs: spanStartedAtMs,
+        })
+      : undefined;
   const repository = runtime.readRepository();
   const evaluation = lifecycleEvaluation(runtime, changeRef);
   const workItem = await runtime.readWorkItem(changeRef);
@@ -1013,6 +1206,24 @@ const crossRepositoryEvaluation = async (
       ownerLabels: changeLevelOwnerLabels(workItem, gateSet.batteryEntries),
     },
   };
+  const spanEndedAtMs = recorder === undefined ? undefined : safeResourceSpanNow(spanClock);
+  const gateRecorded =
+    gateHandle !== undefined &&
+    safeFinishResourceSpan(gateHandle, spanEndedAtMs, { headSha: record.headSha });
+  recordGateStepSpans({
+    recorder,
+    changeRef,
+    gateId: "verify-gates",
+    headSha: record.headSha,
+    stepIds: gateSet.batteryEntries.map((entry) => entry.id),
+    startedAtMs: spanStartedAtMs,
+    endedAtMs: spanEndedAtMs,
+    ...(gateHandle?.spanId === undefined ? {} : { gateSpanId: gateHandle.spanId }),
+    ...(gateRecorded ? { skipGate: true } : {}),
+    ...(gateRecorded && spanEndedAtMs !== undefined
+      ? { zeroLengthStepStartMs: spanEndedAtMs }
+      : {}),
+  });
   const appended = runtime.appendVerification(record);
   if (!appended.ok) {
     return failure("state", appended.code, `result=error; condition=${appended.code}`);
@@ -1060,6 +1271,9 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
     const admission = admitBattery(runtime, ref, "merge");
     if (!admission.ok) return admission;
     try {
+      const recorder = runtime.resourceRecorder;
+      const spanClock = recorder?.nowMs ?? runtime.nowMs;
+      const spanStartedAtMs = recorder === undefined ? undefined : safeResourceSpanNow(spanClock);
       const members = runtime.members;
       const declared = members?.readMembers(ref);
       if (members !== undefined && declared !== undefined && declared.length > 0) {
@@ -1083,6 +1297,15 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
       if (breadth?.kind === "unmirrored" || breadth?.kind === "uncorroborated") {
         return mapRefusal(map as VerifySuiteMap, breadth);
       }
+      const gateHandle =
+        recorder !== undefined && spanStartedAtMs !== undefined
+          ? safeBeginResourceSpan(recorder, {
+              kind: "gate",
+              changeRef: ref,
+              gateId: "verify-gates",
+              startedAtMs: spanStartedAtMs,
+            })
+          : undefined;
       const provider = await readProviderFacts(runtime, ref, repository);
       const facts: VerifyGatesFacts = {
         changeRef: ref,
@@ -1095,6 +1318,12 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
       // The narrowed refusal precedes the verdict projection, the classified
       // unknown reuse, and both appends (DEC-6, DEC-7).
       if (breadth?.kind === "narrower") {
+        if (gateHandle !== undefined) {
+          safeFinishResourceSpan(
+            gateHandle,
+            recorder === undefined ? undefined : safeResourceSpanNow(spanClock),
+          );
+        }
         const summary = renderVerifyGatesNarrowedFailureSummary(evaluated, {
           mirrorsJob: breadth.mirrorsJob,
           mirrorBreadth: breadth.mirrorBreadth,
@@ -1124,6 +1353,24 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
           ownerLabels: ownerNames?.values ?? [],
         },
       };
+      const spanEndedAtMs = recorder === undefined ? undefined : safeResourceSpanNow(spanClock);
+      const gateRecorded =
+        gateHandle !== undefined &&
+        safeFinishResourceSpan(gateHandle, spanEndedAtMs, { headSha: record.headSha });
+      recordGateStepSpans({
+        recorder,
+        changeRef: ref,
+        gateId: "verify-gates",
+        headSha: record.headSha,
+        stepIds: gateSet.value.batteryEntries.map((entry) => entry.id),
+        startedAtMs: spanStartedAtMs,
+        endedAtMs: spanEndedAtMs,
+        ...(gateHandle?.spanId === undefined ? {} : { gateSpanId: gateHandle.spanId }),
+        ...(gateRecorded ? { skipGate: true } : {}),
+        ...(gateRecorded && spanEndedAtMs !== undefined
+          ? { zeroLengthStepStartMs: spanEndedAtMs }
+          : {}),
+      });
       const appended = runtime.appendVerification(record);
       if (!appended.ok) {
         return failure("state", appended.code, `result=error; condition=${appended.code}`);
@@ -1393,6 +1640,9 @@ export const createVerifyGatesQualityHandler = (
               allocatedAtMs,
               waitStartedAtMs: allocatedAtMs,
             };
+      const recorder = runtime.resourceRecorder;
+      const spanClock = recorder?.nowMs ?? quality.nowMs ?? runtime.nowMs;
+      const spanStartedAtMs = recorder === undefined ? undefined : safeResourceSpanNow(spanClock);
       let waitedMs = 0;
       let slotName: string | undefined;
       let acquiredAtMs: number | undefined;
@@ -1468,6 +1718,7 @@ export const createVerifyGatesQualityHandler = (
           return false;
         }
       };
+      let gateHandle: VerifyGatesResourceSpanHandle | undefined;
       try {
         if (gateBatterySlots?.reconcile !== undefined) {
           try {
@@ -1577,6 +1828,14 @@ export const createVerifyGatesQualityHandler = (
             return unavailable("run ledger", error);
           }
         }
+        if (recorder !== undefined && spanStartedAtMs !== undefined) {
+          gateHandle = safeBeginResourceSpan(recorder, {
+            kind: "gate",
+            changeRef: ref,
+            gateId: "quality-gates",
+            startedAtMs: spanStartedAtMs,
+          });
+        }
         run = await quality.runAggregate(
           {
             file: command.file,
@@ -1599,6 +1858,12 @@ export const createVerifyGatesQualityHandler = (
             // The unavailable outcome already fails closed.
           }
         }
+        if (gateHandle !== undefined) {
+          safeFinishResourceSpan(
+            gateHandle,
+            recorder === undefined ? undefined : safeResourceSpanNow(spanClock),
+          );
+        }
         return unavailable("run", error);
       }
       if (run === undefined) {
@@ -1609,6 +1874,12 @@ export const createVerifyGatesQualityHandler = (
             // The unavailable outcome already fails closed.
           }
         }
+        if (gateHandle !== undefined) {
+          safeFinishResourceSpan(
+            gateHandle,
+            recorder === undefined ? undefined : safeResourceSpanNow(spanClock),
+          );
+        }
         return unavailable("run", new Error("the aggregate returned no result"));
       }
       if (ownershipWriteError !== undefined) {
@@ -1616,6 +1887,12 @@ export const createVerifyGatesQualityHandler = (
           writeTerminalRun("fail", nowMs(), undefined);
         } catch {
           // The ownership-write failure is already non-green.
+        }
+        if (gateHandle !== undefined) {
+          safeFinishResourceSpan(
+            gateHandle,
+            recorder === undefined ? undefined : safeResourceSpanNow(spanClock),
+          );
         }
         return unavailable("run ledger", ownershipWriteError);
       }
@@ -1637,6 +1914,12 @@ export const createVerifyGatesQualityHandler = (
             } catch {
               // The unavailable outcome already fails closed.
             }
+          }
+          if (gateHandle !== undefined) {
+            safeFinishResourceSpan(
+              gateHandle,
+              recorder === undefined ? undefined : safeResourceSpanNow(spanClock),
+            );
           }
           return unavailable("execution evidence read", error);
         }
@@ -1666,6 +1949,12 @@ export const createVerifyGatesQualityHandler = (
               // The refusal outcome already fails closed.
             }
           }
+          if (gateHandle !== undefined) {
+            safeFinishResourceSpan(
+              gateHandle,
+              recorder === undefined ? undefined : safeResourceSpanNow(spanClock),
+            );
+          }
           return revalidated.failure;
         }
       }
@@ -1679,11 +1968,23 @@ export const createVerifyGatesQualityHandler = (
         try {
           writeTerminalRun(terminalOutcome, endedAtMs, elapsedMs);
         } catch (error) {
+          if (gateHandle !== undefined) {
+            safeFinishResourceSpan(
+              gateHandle,
+              recorder === undefined ? undefined : safeResourceSpanNow(spanClock),
+            );
+          }
           return unavailable("run ledger", error);
         }
         // GH-658 DEC-03: loss of terminal evidence can never produce a green
         // outcome or a terminal pass.
         if (!verifyTerminalRun(terminalOutcome)) {
+          if (gateHandle !== undefined) {
+            safeFinishResourceSpan(
+              gateHandle,
+              recorder === undefined ? undefined : safeResourceSpanNow(spanClock),
+            );
+          }
           return unavailable("run ledger", new Error("the terminal run row could not be verified"));
         }
       }
@@ -1772,8 +2073,33 @@ export const createVerifyGatesQualityHandler = (
       try {
         headSha = (await quality.readHeadSha()) ?? "";
       } catch (error) {
+        if (gateHandle !== undefined) {
+          safeFinishResourceSpan(
+            gateHandle,
+            recorder === undefined ? undefined : safeResourceSpanNow(spanClock),
+          );
+        }
         return unavailable("head read", error);
       }
+      const spanEndedAtMs = recorder === undefined ? undefined : safeResourceSpanNow(spanClock);
+      const declaredStepIds =
+        finishedSteps.length > 0 ? finishedSteps.map((entry) => entry.step) : (command.steps ?? []);
+      const gateRecorded =
+        gateHandle !== undefined && safeFinishResourceSpan(gateHandle, spanEndedAtMs, { headSha });
+      recordGateStepSpans({
+        recorder,
+        changeRef: ref,
+        gateId: "quality-gates",
+        headSha,
+        stepIds: declaredStepIds,
+        startedAtMs: spanStartedAtMs,
+        endedAtMs: spanEndedAtMs,
+        ...(gateHandle?.spanId === undefined ? {} : { gateSpanId: gateHandle.spanId }),
+        ...(gateRecorded ? { skipGate: true } : {}),
+        ...(gateRecorded && spanEndedAtMs !== undefined
+          ? { zeroLengthStepStartMs: spanEndedAtMs }
+          : {}),
+      });
       let capsule: CapsuleDisclosure | undefined;
       try {
         capsule =

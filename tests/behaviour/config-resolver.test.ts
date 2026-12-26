@@ -9,6 +9,7 @@ import {
   type ConfigCatalog,
   renderSystemdUnit,
   resolveConfig,
+  resolveResourcesSettings,
 } from "../../packages/core/src/index";
 import { fileFacts } from "../fixtures/config/facts";
 
@@ -468,5 +469,109 @@ describe("GH-532 compaction scope resolver", () => {
       expect(unknown.error.code).toBe("config.key.unknown");
       expect(unknown.error.key).toBe("compaction.models.deepseek/deepseek-flash.bogus");
     }
+  });
+});
+
+describe("GH-593 TC-01 opt-in resource accounting configuration branch", () => {
+  test("unset resolves the shipped false/1000/7/16777216 defaults and overrides resolve", () => {
+    const resolved = resolveConfig();
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.value.values.resources).toEqual({
+      enabled: false,
+      sampleIntervalMs: 1000,
+      retentionDays: 7,
+      maxBytes: 16777216,
+    });
+    expect(resolved.value.origins["resources.enabled"]).toMatchObject({ layer: "defaults" });
+
+    const overridden = resolveConfig({
+      sources: [
+        fileFacts(
+          "system",
+          { resources: { enabled: true, sampleIntervalMs: 250, retentionDays: 3, maxBytes: 4096 } },
+          12,
+        ),
+      ],
+    });
+    expect(overridden.ok).toBe(true);
+    if (!overridden.ok) return;
+    expect(overridden.value.values.resources).toEqual({
+      enabled: true,
+      sampleIntervalMs: 250,
+      retentionDays: 3,
+      maxBytes: 4096,
+    });
+    expect(overridden.value.origins["resources.enabled"]).toMatchObject({ layer: "system" });
+  });
+
+  test("wrong types and unknown keys refuse before work through resolveConfig", () => {
+    for (const values of [
+      { resources: { enabled: "yes" } },
+      { resources: { sampleIntervalMs: "1000" } },
+      { resources: { retentionDays: true } },
+      { resources: { maxBytes: [16777216] } },
+    ]) {
+      const result = resolveConfig({ sources: [fileFacts("system", values, 3)] });
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("config.value.invalid");
+        expect(result.error.layer).toBe("system");
+        expect(result.error).not.toHaveProperty("key");
+      }
+    }
+    const unknown = resolveConfig({
+      sources: [fileFacts("system", { resources: { speculative: true } }, 5)],
+    });
+    expect(unknown.ok).toBe(false);
+    if (!unknown.ok) {
+      expect(unknown.error.code).toBe("config.key.unknown");
+      expect(unknown.error.layer).toBe("system");
+    }
+  });
+
+  test("invalid types and domains refuse config.value.invalid naming resources.<field>", () => {
+    const defaults = resolveResourcesSettings({});
+    expect(defaults).toEqual({
+      ok: true,
+      value: { enabled: false, sampleIntervalMs: 1000, retentionDays: 7, maxBytes: 16777216 },
+    });
+    const invalid: readonly [Readonly<Record<string, unknown>>, string][] = [
+      [{ resources: { enabled: "yes" } }, "resources.enabled"],
+      [{ resources: { enabled: 1 } }, "resources.enabled"],
+      [{ resources: { sampleIntervalMs: "1000" } }, "resources.sampleIntervalMs"],
+      [{ resources: { sampleIntervalMs: 0 } }, "resources.sampleIntervalMs"],
+      [{ resources: { sampleIntervalMs: -5 } }, "resources.sampleIntervalMs"],
+      [{ resources: { sampleIntervalMs: 1.5 } }, "resources.sampleIntervalMs"],
+      [{ resources: { sampleIntervalMs: Number.NaN } }, "resources.sampleIntervalMs"],
+      [{ resources: { retentionDays: 0 } }, "resources.retentionDays"],
+      [{ resources: { retentionDays: 2.5 } }, "resources.retentionDays"],
+      [{ resources: { retentionDays: "7" } }, "resources.retentionDays"],
+      [{ resources: { maxBytes: 0 } }, "resources.maxBytes"],
+      [{ resources: { maxBytes: Number.POSITIVE_INFINITY } }, "resources.maxBytes"],
+      [{ resources: { maxBytes: true } }, "resources.maxBytes"],
+    ];
+    for (const [values, key] of invalid) {
+      const result = resolveResourcesSettings(values);
+      expect(result.ok, key).toBe(false);
+      if (!result.ok) {
+        expect(result.error.kind).toBe("config");
+        expect(result.error.code).toBe("config.value.invalid");
+        expect(result.error.key).toBe(key);
+      }
+    }
+    const unknown = resolveResourcesSettings({ resources: { extra: true } });
+    expect(unknown.ok).toBe(false);
+    if (!unknown.ok) {
+      expect(unknown.error.code).toBe("config.key.unknown");
+      expect(unknown.error.key).toBe("resources.extra");
+    }
+    const resolved = resolveResourcesSettings({
+      resources: { enabled: true, sampleIntervalMs: 500, retentionDays: 2, maxBytes: 8192 },
+    });
+    expect(resolved).toEqual({
+      ok: true,
+      value: { enabled: true, sampleIntervalMs: 500, retentionDays: 2, maxBytes: 8192 },
+    });
   });
 });
