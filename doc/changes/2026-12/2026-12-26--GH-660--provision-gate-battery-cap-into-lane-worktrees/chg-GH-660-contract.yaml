@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-660"
-revision: 8
+revision: 9
 generatedBy: "contract path-sync@0.1.0"
 title: "Provision only the resolved gate-battery cap into admitted lane worktrees"
 kind: "feature"
@@ -206,6 +206,11 @@ work:
         - "packages/core/src/app/dispatch.ts"
         - "packages/cli/src/production.ts"
         - "packages/cli/src/commands/dispatch.ts"
+        - "tests/behaviour/config-cli.test.ts"
+        - "tests/behaviour/dispatch-production-worktree.test.ts"
+        - "tests/behaviour/gh-582-gate-battery-slot-contention.test.ts"
+        - "tests/checks/ignore-rules.test.ts"
+        - "tests/checks/secret-read-boundary.test.ts"
       steps:
         - id: "PH-03-S01"
           action: "app/dispatch.ts: widen DispatchWorktreeProvisioning worktree success: overlay?: LaneWorktreeConfigOverlayFact (#contracts), DispatchRunResult warnings?: readonly string[]; no new exports (re-exported); derive bounded state/path-only warning (present|unchanged|absent). production.ts: provisionLaneWorktree per DEC-02/05 (fresh/recovery/adoption/reuse) after exists, pre-success/activeLaneEnvironment; read override via DEC-02; absent=>default 2+overlay absent; validateGateBatteryLimit/invalid-cap refusal; local ownership/tracked/ignored; no network/child/new git adapter; refusal/write-failure=>worktree-provision-refused (reason/path only); created-only rollback, reused/adopted byte-identical; skip in-checkout/disable-worktrees; return overlay {state,path}. commands/dispatch.ts: forward {data,warnings} to stderr (state/path-only, value-free)."
