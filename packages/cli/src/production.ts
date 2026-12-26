@@ -12654,21 +12654,26 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * worktree; a pathless record reads the invoking checkout regardless of any
      * `dispatch.lane-worktree` record), and only when no `dispatch.lane` record
      * exists does the newest `dispatch.lane-worktree` record supply the path;
-     * no durable record of either kind answers an absent lane fact. The newest
+     * a readable empty ledger answers an absent lane fact, while a failed or
+     * torn ledger read answers `ok: false` so live-scope resolution fails closed
+     * instead of treating an unreadable read as "no durable record". The newest
      * durable record's recorded instant feeds the re-provisioning predicate.
      */
     const durableLaneFactOf = (
       ref: string,
-    ): {
-      readonly lane: { readonly worktreePath?: string } | undefined;
-      readonly recordedAt: string | undefined;
-    } => {
+    ):
+      | {
+          readonly ok: true;
+          readonly lane: { readonly worktreePath?: string } | undefined;
+          readonly recordedAt: string | undefined;
+        }
+      | { readonly ok: false } => {
       const lanes = readDispatchLanes(store);
-      const laneRecord = lanes.ok ? latestDispatchLaneFor(lanes.records, ref) : undefined;
+      if (!lanes.ok) return { ok: false };
+      const laneRecord = latestDispatchLaneFor(lanes.records, ref);
       const worktrees = readDispatchLaneWorktrees(store);
-      const worktreeRecord = worktrees.ok
-        ? latestDispatchLaneWorktreeFor(worktrees.records, ref)
-        : undefined;
+      if (!worktrees.ok) return { ok: false };
+      const worktreeRecord = latestDispatchLaneWorktreeFor(worktrees.records, ref);
       let recordedAt: string | undefined;
       if (laneRecord !== undefined) recordedAt = laneRecord.recordedAt;
       if (
@@ -12679,19 +12684,26 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
       if (laneRecord !== undefined) {
         return {
+          ok: true,
           lane:
             laneRecord.worktreePath === undefined ? {} : { worktreePath: laneRecord.worktreePath },
           recordedAt,
         };
       }
       if (worktreeRecord !== undefined) {
-        return { lane: { worktreePath: worktreeRecord.worktreePath }, recordedAt };
+        return { ok: true, lane: { worktreePath: worktreeRecord.worktreePath }, recordedAt };
       }
-      return { lane: undefined, recordedAt };
+      return { ok: true, lane: undefined, recordedAt };
     };
-    /** Resolve one live lane's declared scope with the durable fact and lease instant. */
+    /**
+     * Resolve one live lane's declared scope with the durable fact and lease
+     * instant. A failed or torn durable-ledger read fails the lane closed as
+     * unreadable (RFIND-09): a read failure never establishes the "no durable
+     * record" provisioning-pending fact.
+     */
     const liveDeclaredScopeOf = (ref: string, acquiredAt: string | undefined) => {
       const fact = durableLaneFactOf(ref);
+      if (!fact.ok) return { ref, status: "unreadable" as const };
       return readLiveDeclaredScope({
         ref,
         lane: fact.lane,
