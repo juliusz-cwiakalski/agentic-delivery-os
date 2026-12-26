@@ -37,6 +37,12 @@ notes:
   - text: "Retro: calling `jaiship workflow next GH-694` while at state review advanced to gates before the reviewer round ran because no material finding stood and no further round was allowed; review round 1 still ran and recorded pass/verdict normally. Prevent recurrence: do not call workflow next at review until the reviewer verdict is recorded (same guard weakness seen at pre_code_read in GH-660)."
     type: retro
     date: "2026-12-26"
+  - text: "Retro: first quality-gates battery at head 0b948ba44 failed 0/8 gates with 1 of 18095 tests: TC-INDEP-003 in tests/structure/provider-legacy-absence.test.ts. @fixer reproduced it in isolation 4 pass/0 fail in 5.12s and diagnosed Bun default 5s per-test timeout (two full AST walks over ~672 files) under parallel worker + sibling lane load, same flake diagnosed in GH-659, unrelated to GH-694 paths. No source change; prevention: re-run battery when host/lane load is lower; consider follow-up timeout/test split ticket outside GH-694."
+    type: retro
+    date: "2026-12-26"
+  - text: "Gates state — quality-gates battery GREEN (exit 0, 8/8 gates, 21/21 steps pass) via `jaiship verify gates GH-694 --quality-gates` at head 0b948ba44932bd22d5d1b1116de3a5a7c0eec486, 1343.3s; tests selected/executed/passed 18095, skipped 0; obligations candidate at head 0b948ba44 PROOF-01..05,07 PASS refreshed via obligation run (log tmp/run-logs-runner/2026-12-26/230400-obligation-run-gh694-candidate.log); outcome eventKey f56847965998c24535881b1ca6e5a2634b97488840d262b4e7c5c1f299767770 sequence 84; battery log tmp/run-logs-runner/2026-12-26/233557-gh694-verify-gates-quality-gates.log; range commit lint PASS 45 commits 0 offending at 0b948ba44."
+    type: info
+    date: "2026-12-26"
   - text: "Gates state — range commit lint: `./scripts/lint-commit-range.sh --base main-tools` VERDICT PASS at head 40592a0a4ae46154c5254a2db77044fa9067e345; base main-tools source=explicit merge-base=f02d015762d08d498b0c39a97e71b45a3f3fd350; 42 commits in range; offending commits 0; distinct rules hit 0; commitlint binary node_modules/.bin/commitlint (origin repository-local; ref refs/remotes/origin/main-tools); mode none."
     type: info
     date: "2026-12-26"
