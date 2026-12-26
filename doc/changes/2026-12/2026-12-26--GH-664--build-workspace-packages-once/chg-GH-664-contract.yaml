@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-664"
-revision: 17
+revision: 18
 generatedBy: "contract revise@0.1.0"
 title: "Build workspace packages once within one validated invocation"
 kind: "feature"
@@ -149,7 +149,7 @@ work:
         nextInputs: ["Validated invocation helper, package/root hook wiring, real root pnpm lifecycle, pack-delta and helper suites read by PH-02 recorder composition and measurement"]
     - id: "PH-02"
       title: "Wire recorder and measure paired builds"
-      goal: "Change only the production recorder split-step composition in packages/cli/src/production.ts to mint, pass and release one invocation marker/token under the target-repo scratch base across parsed aggregate steps, cover recorder split steps and fixture timing arithmetic, run and commit the real paired cold/warm measurement with explicit keep/revert outcome in measurement.md, and finalize either outcome: retain helper/hooks/token on keep or restore direct root/package builds, remove helper and recorder token, adapt tests on revert and reconcile declared paths so lint change and admission pass for AC-01, AC-04 and AC-05."
+      goal: "Change only the production recorder split-step composition in packages/cli/src/production.ts to mint, pass and release one invocation marker/token under the target-repo scratch base across parsed aggregate steps, cover recorder split steps and fixture timing arithmetic, run and commit the real paired cold/warm measurement with explicit keep/revert outcome in measurement.md, and finalize the measured state: retain helper/hooks/token on keep or restore direct root/package builds, remove helper and recorder token and adapt tests on revert, passing every PH-02 verify command and handing the committed state to PH-03/PH-04 for specs, date pins, changeset and revert path reconciliation."
       criteria: ["AC-01", "AC-04", "AC-05"]
       paths:
         - "packages/cli/src/production.ts"
