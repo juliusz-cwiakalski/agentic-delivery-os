@@ -7,7 +7,7 @@ last_updated: 2026-12-22
 owners: ["engineering"]
 summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the managed worktree hierarchy, the three local-state scopes and `jaiship context scopes <ref>`, the lane containment carve-outs and default-root limits, and the declared residuals."
 links:
-  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585", "GH-611", "GH-565", "GH-573", "GH-586"]
+  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585", "GH-611", "GH-565", "GH-573", "GH-586", "GH-666"]
   related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089", "ADR-0015"]
 ---
 
@@ -87,7 +87,14 @@ workspace gate build are provisioned in the worktree before the first phase, so
 the lane's gates run there and the main checkout stays on the base branch and
 clean while you keep working. An active lane resumes in the worktree it recorded —
 detached at the base branch's head or on its delivery branch — and never
-provisions a second one; `dispatch status <ref>` shows where it is. An environment
+provisions a second one; `dispatch status <ref>` shows where it is. A failed
+dispatch is ownership-guarded: cleanup removes only a fresh unowned pre-session
+worktree this attempt created, whose only durable record is its own pre-session
+`dispatch.lane-worktree` record, through the dirty-refusing seam, while a session
+acquisition, an active lane record, another ref's or attempt's
+`dispatch.lane-worktree` record, or uncertain ownership retains the worktree with
+zero removal calls and discloses the path and a closed reason or refusal code
+only. An environment
 that cannot create worktrees sets `lane.disable-worktrees: true` and runs every
 lane in the invoking checkout, byte-for-byte the behaviour of a composition
 without worktrees. Closeout preserves the lane's runner logs
@@ -405,13 +412,26 @@ declared bound. A resume never forces a fresh spawn and never retries on its own
 
 **A lane whose worktree was removed while it stayed active.** A not-observed resume
 leaves the lane `active`, so a later invocation must still be able to resume it. If
-the recorded worktree is gone, the next resume re-creates it at the recorded path
-from the lane's recorded base — but only when the recorded session shows no run in
-flight. While the run is in flight, or while its state cannot be observed, the
-delivered `lane-worktree-missing` refusal stands and nothing is re-provisioned,
-because resuming would attach a second client to a working session. Provisioning
-appends no lane record; the acquisition record stands, and only the run path writes
-`dispatch.lane`.
+the recorded worktree is gone and the recorded session is proven idle (its run is
+not in flight), the next resume restores a worktree only at the verified owned
+recorded placement path, from the identified delivery branch (the newest lane-push
+or lane-sync record's delivery-convention branch, or the unique convention-matching
+local branch) and the recoverable recorded commit (the unique head recorded for
+that branch by lane-push or lane-sync records or the unique local branch head),
+detached at that commit; HEAD verified equal to the recorded commit before
+re-entry, and the current or advanced base tip is never substituted. Typed
+non-destructive refusals carry the path and a closed reason — `run-live` or
+`run-unobservable` while the run is in flight or its state cannot be observed,
+`path-other-lane` when the path belongs to another lane, and
+`recorded-commit-unavailable` or `recorded-commit-ambiguous` when no recoverable
+commit resolves or facts disagree — as the provisioning refusal (`lane-worktree-missing`
+or `worktree-provision-refused`) on the provisioning refusal path and as the
+failure's additive `error.provisioningRefusal { path, code, reason }` otherwise; a refusal removes no
+existing path, starts no session, and never reconstructs uncommitted work, and
+nothing is re-provisioned while the run is in flight or its state cannot be
+observed, because resuming would attach a second client to a working session.
+Provisioning appends no lane record; the acquisition record stands, and only the
+run path writes `dispatch.lane`.
 
 **A stall on a resumed run that ends no run.** The stall ladder is admitted on a
 resumed iteration only once the run's start is observed, and it is evaluated at the
