@@ -26,6 +26,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -166,12 +167,27 @@ const isPnpmCheckProcess = (processId: number): boolean => {
   return pnpmCheckScriptOf(argv, pnpmIndex) === "check";
 };
 
-const findPnpmCheckAncestor = (): ProcessIdentity | undefined => {
+const pidWorkingDirectory = (processId: number): string | undefined => {
+  try {
+    return resolve(readlinkSync(`/proc/${processId}/cwd`));
+  } catch {
+    return undefined;
+  }
+};
+
+const isPnpmCheckForRoot = (processId: number, root: string): boolean => {
+  if (!isPnpmCheckProcess(processId)) return false;
+  const cwd = pidWorkingDirectory(processId);
+  if (cwd === undefined) return false;
+  return cwd === resolve(root) || findTargetRepoRoot(cwd) === resolve(root);
+};
+
+const findPnpmCheckAncestor = (root: string): ProcessIdentity | undefined => {
   let pid = process.ppid;
   for (let depth = 0; depth < 64 && pid > 0; depth += 1) {
     const stat = readProcStat(pid);
     if (stat === "missing" || stat === "unreadable") return undefined;
-    if (stat.state !== "Z" && isPnpmCheckProcess(pid)) {
+    if (stat.state !== "Z" && isPnpmCheckForRoot(pid, root)) {
       return { pid, startedMs: Math.trunc(stat.startedMs) };
     }
     if (stat.ppid === pid) return undefined;
@@ -699,7 +715,7 @@ const runPackageBuild = (args: readonly string[]): number => {
     if (readBootSeconds() === undefined) {
       logLine("build-once: marker discovery unavailable (/proc); building directly");
     } else if (providedToken === undefined && scratchBase !== undefined) {
-      openRootMarker(scratchBase);
+      openRootMarker(scratchBase, root);
       invocation = activeInvocation(scratchBase);
     }
   }
@@ -754,9 +770,9 @@ const runPackageBuild = (args: readonly string[]): number => {
   return status;
 };
 
-const openRootMarker = (scratchBase: string): void => {
+const openRootMarker = (scratchBase: string, root: string): void => {
   pruneStaleInvocations(scratchBase);
-  const owner = findPnpmCheckAncestor();
+  const owner = findPnpmCheckAncestor(root);
   if (owner === undefined) return;
   const token = randomBytes(24).toString("hex");
   writeMarker(scratchBase, owner, token, "root");
@@ -767,7 +783,7 @@ const openRoot = (): number => {
   const scratchBase = resolveScratchBase(root);
   if (scratchBase === undefined) return 0;
   if (readBootSeconds() === undefined) return 0;
-  openRootMarker(scratchBase);
+  openRootMarker(scratchBase, root);
   return 0;
 };
 
@@ -776,7 +792,7 @@ const closeRoot = (): number => {
   const scratchBase = resolveScratchBase(root);
   if (scratchBase === undefined) return 0;
   pruneStaleInvocations(scratchBase);
-  const owner = findPnpmCheckAncestor();
+  const owner = findPnpmCheckAncestor(root);
   if (owner === undefined) return 0;
   rmSync(invocationsRoot(scratchBase) + sep + invocationKey(owner), {
     recursive: true,
