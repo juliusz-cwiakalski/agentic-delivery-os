@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-587"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "Sanitize obligation run persisted error results so change capsules pass the live privacy scan"
 kind: "fix"
 changeType: "fix"
@@ -35,7 +35,7 @@ goal:
     - {id: "NG-03", statement: "No change to the mutation leg result persistence, obligation selection, statuses, red kinds, counts, retry behavior, command policy allowlist, cwd, environment or egress."}
     - {id: "NG-04", statement: "No change to capsule kinds, writers, schema versions, event keys, state record kinds, config keys or protected paths (.opencode/**, .jaiship/config.yaml)."}
 criteria:
-  - {id: "AC-01", type: "example", statement: "Given an obligation run whose command fails with an unresolved-import or package-resolution error message embedding an absolute host, worktree or temp path, when the base leg and the candidate leg persist the run, then the evidence body result, each run record result and each gate.run capsule event payload.result contain the `<path>` placeholder and no concrete absolute user/home/profile or raw absolute host/worktree/temp path, while the result stays bounded to 200 characters preserving the failing line and tail, secret redaction still applies, and status, counts, red kind, tree digest and event key are unchanged."}
+  - {id: "AC-01", type: "example", statement: "Given an obligation run whose command fails with an unresolved-import or package-resolution error message embedding an absolute host, worktree or temp path, when the base leg and the candidate leg persist the run, then the evidence body result, each run record result and each gate.run capsule event payload.result contain the `<path>` placeholder and no concrete absolute user home or profile path or raw absolute host/worktree/temp path, while the result stays bounded to 200 characters preserving the failing line and tail, secret redaction still applies, and status, counts, red kind, tree digest and event key are unchanged."}
   - {id: "AC-02", type: "example", statement: "Given the GH-587 regression test simulating an unresolved-import or package-resolution error carrying an absolute host path, when it runs the obligation legs and the live privacy scan over a working tree containing the persisted gate.run event and evidence artifacts, then the test asserts the persisted event and evidence bodies contain no private.absolute-user-path literal and the scan reports zero failures and zero violations, and the live-tree privacy suites TC-PRIVACY-020 and TC-WIRE-002 pass."}
   - {id: "AC-03", type: "example", statement: "Given the delivered change, when its scope and artifacts are inspected, then scripts/checks/privacy-literals.registry.json carries no GH-587 allowlist entry and is not modified, no privacy rule definition or scanner behavior changes, and a pre-existing seeded capsule event line remains byte-identical after a new GH-587 obligation run."}
   - {id: "AC-04", type: "example", statement: "Given the completed change, when docs, pins, release artifacts and gates are inspected, then doc/spec/features/feature-verify-gates.md and doc/spec/features/feature-privacy-guard.md state the sanitized base and candidate gate.run result persistence and capsule privacy behavior with last_updated 2026-12-26 and GH-587 in related_changes preserving prior entries and ados_distribution, doc-conformance pins preserve prior phrases and add GH-587, .changeset/gh-587-sanitize-base-leg-gate-run-paths-patch.md is a valid five-package minor changeset with testkit absent and a non-empty release and rollback body, and the proof suites, typecheck and boundaries exit 0."}
