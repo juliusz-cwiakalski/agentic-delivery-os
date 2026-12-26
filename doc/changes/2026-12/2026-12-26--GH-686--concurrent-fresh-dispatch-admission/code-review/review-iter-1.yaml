@@ -4,12 +4,12 @@ mode: local
 work_item_ref: GH-686
 branch: fix/GH-686/concurrent-fresh-dispatch-admission
 status: FAIL
-summary: "The change delivers the provisioning-lane admission arm cleanly: a live lane with no durable record yet, or a newly claimed lease re-provisioning an absent recorded worktree, resolves provisioning pending and a sibling fresh dispatch waits through the existing 1000 ms claim-fence step bounded by queue.lease-ttl, while a genuinely unreadable existing lane still fails closed; all seven selected proofs pass on candidate 1ed354814 with recorded evidence, the whole-change removal is killed, and the 13 declared current-truth pages discriminate (157 violations on merge-base text). One material regression is reproduced on the production composition: a failed dispatch.lane or dispatch.lane-worktree ledger read is now treated as no durable record, so a torn ledger stalls every fresh dispatch 90 s and then reports a lane conflict (or admits at once when a lane-worktree record exists), where the merge base refused at once with scope:unreadable; this contradicts AC-05's unchanged-determinism rule and RSK-02's stated mitigation while PROOF-06 still passes. The round fails on that root cause (RFIND-09); eight non-material findings cover a conditional TDR pin, a proof join narrower than its predicate, three design follow-ups and three tooling defects outside the diff."
+summary: "The change delivers the provisioning-lane admission arm cleanly: a live lane with no durable record yet, or a newly claimed lease re-provisioning an absent recorded worktree, resolves provisioning pending and a sibling fresh dispatch waits through the existing 1000 ms claim-fence step bounded by queue.lease-ttl, while a genuinely unreadable existing lane still fails closed; all seven selected proofs pass on candidate 1ed354814 with recorded evidence, the whole-change removal is killed, and the 13 declared current-truth pages discriminate (157 violations on merge-base text). One material regression is reproduced on the production composition: a failed dispatch.lane or dispatch.lane-worktree ledger read is now treated as no durable record, so a torn ledger stalls every fresh dispatch 90 s and then reports a lane conflict (or admits at once when a lane-worktree record exists), where the merge base refused at once with scope:unreadable; this contradicts AC-05's unchanged-determinism rule and RSK-02's stated mitigation while PROOF-06 still passes. The round fails on that root cause (RFIND-09); nine non-material findings cover a conditional TDR pin, a proof join narrower than its predicate, three design follow-ups and four tooling defects outside the diff."
 severity_breakdown:
   critical: 0
   high: 1
   medium: 2
-  low: 6
+  low: 7
   info: 0
 spec_compliance: FAIL
 plan_compliance: PASS
@@ -118,6 +118,16 @@ findings:
     message: "Commit-message composer limits: a review round of ten or more findings cannot land in one add-batch call (the Findings trailer exceeds trailerLineMax 100; this round's first submission was refused with consequence unknown although nothing landed), and step-commit subjects truncate to one or two words when the step title's second word is a long path. The commit-range gate passes. Outside this change's diff; tooling tickets must be filed."
     suggestion: "Wrap or split the Findings trailer and answer not_landed; derive the step-commit subject before the path token."
     suppressed: false
+  - id: F-10
+    rfind: RFIND-18
+    materiality: useful
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/cli/src/production.ts:17209"
+    message: "The gates guard fact reviewVerdictStands can be satisfied by the pre-code reader's pass while the reviewer seat's fail stands: latestReviewRound folds every review.verdict event by iteration only, across both readers, so this change's reviewer fail at iteration 1 is masked by the pre-code pass at iteration 3 (jaiship workflow status still answers state gates with the latest review verdict on round 3 is pass). The dod and pr guards still hold on findingsClosed and definitionOfDoneMet, so there is no merge exposure. Related: nextCommand hints carry a hardcoded --verdict pass and review verdict accepts a pass with a material finding standing. Outside this change's diff; a tooling ticket must be filed."
+    suggestion: "Fold verdicts per reader (or by log order) before evaluating the guard. Until fixed, route a reviewer fail with jaiship workflow reopen GH-686 delivery --reason RFIND-09 and never read it from the gates guard."
+    suppressed: false
 remediation:
   - "[high] packages/cli/src/production.ts:12667 — a failed lane or lane-worktree ledger read is resolved as no durable record (provisioning pending); fix: fail closed at once (unreadable, or the typed state failure) when a ledger read fails, and add the two torn-ledger fresh-dispatch cases (RFIND-09, coder via jaiship workflow reopen GH-686 delivery --reason RFIND-09)"
 evidence:
@@ -132,8 +142,9 @@ evidence:
   watchlist: "no CI workflow or test configuration touched; ownerGateRequired false"
   merge_preview: "git merge-tree against main-tools tip d11654a: no conflict markers (main-tools is one commit ahead, GH-587)"
   logs: ".local/review-r1/ in the change folder"
+  recording: "findings RFIND-09..17 in one add-batch commit ed058206; verdict fail in commit 6a92058 (which captured this report with nine findings); RFIND-18 raised by a one-off review finding add after the verdict, commit c63f0a02"
+  workflow_after_verdict: "jaiship workflow status GH-686 still answers state gates with the guard fact the latest review verdict on round 3 is pass (see F-10); the change must be returned through jaiship workflow reopen GH-686 delivery --reason RFIND-09, not workflow next"
 observed_not_recorded:
-  - "review finding list and review round-start answer nextCommand with a hardcoded --verdict pass, and review verdict does not refuse a pass while a material finding of the round stands (packages/cli/src/commands/review.ts:862, :1134, :1222)"
   - "jaiship verify change GH-686 answers verify.ledger.incomplete with all 11 phases missing before the quality-gates phase has run"
 reviewed_at: "2026-12-26T18:55:11Z"
 next_step: RETURN_TO_DELIVERY
