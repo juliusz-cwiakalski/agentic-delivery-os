@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-660"
-revision: 11
-generatedBy: "contract path-sync@0.1.0"
+revision: 12
+generatedBy: "contract set@0.1.0"
 title: "Provision only the resolved gate-battery cap into admitted lane worktrees"
 kind: "feature"
 changeType: "feat"
@@ -310,6 +310,8 @@ work:
     - {path: "tests/structure/dispatch-preflight-contract.test.ts", reason: "Existing file references a pre-existing identifier in a declared source path that GH-660 keeps backward-compatible while adding the lane worktree gate-battery overlay allowlist, overlay contracts, adapter projection, dispatch overlay fact/warning surface and production admission; this change does not modify this file."}
     - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "Existing file references a pre-existing identifier in a declared source path that GH-660 keeps backward-compatible while adding the lane worktree gate-battery overlay allowlist, overlay contracts, adapter projection, dispatch overlay fact/warning surface and production admission; this change does not modify this file."}
     - {path: "tests/structure/provider-policy-adoption-reference.test.ts", reason: "Existing file references a pre-existing identifier in a declared source path that GH-660 keeps backward-compatible while adding the lane worktree gate-battery overlay allowlist, overlay contracts, adapter projection, dispatch overlay fact/warning surface and production admission; this change does not modify this file."}
+    - {path: "doc/spec/features/feature-verify-gates.md", reason: "Existing file references pre-existing DispatchTruthReads in the declared source path packages/core/src/app/dispatch.ts, kept backward-compatible while GH-660 adds the DispatchWorktreeProvisioning overlay fact, DispatchRunResult warnings and production admission; this change does not modify this file."}
+    - {path: "tests/conformance/dispatch/controlled-repo.ts", reason: "Existing file references pre-existing DispatchTruthReads in the declared source path packages/core/src/app/dispatch.ts, kept backward-compatible while GH-660 adds the DispatchWorktreeProvisioning overlay fact, DispatchRunResult warnings and production admission; this change does not modify this file."}
 flags:
   active: ["contract", "first-of-a-kind", "thin-coverage", "security", "irreversible"]
   removed: []
