@@ -40,3 +40,6 @@ notes:
   - text: "Retro: PH-02-S01 step.done was refused because the contract action (1504 chars) pushed the rendered commit body over the 1200-char COMMIT_MAX_BODY_CHARS; PH-03-S01 (1756) would fail too. Prevent recurrence: keep every declared step action concise (<=900 chars) at contract authoring and have preflight/lint check the rendered step.done body budget."
     type: retro
     date: "2026-12-26"
+  - text: "Contract revision 5 (commit d2b6ad899) shortened PH-02-S01 to 898, PH-02-S03 to 891, PH-03-S01 to 891 chars (identifiers/paths/verify/criteria unchanged); plan validate valid, preflight pass 8/0. Note: contract revise staged tracked drift and swept coder's PH-02 implementation files, pm-notes edit and events.jsonl into d2b6ad899; lint change now reports change.paths.unmodified on PH-03 paths until PH-03 delivers them. Retro: never run contract revise with unrelated tracked/uncommitted work in the worktree; commit or isolate it first so contract commits stay scoped."
+    type: retro
+    date: "2026-12-26"
