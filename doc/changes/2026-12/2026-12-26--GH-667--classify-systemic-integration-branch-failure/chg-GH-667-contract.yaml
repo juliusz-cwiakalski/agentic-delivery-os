@@ -360,7 +360,7 @@ work:
     - {path: "tests/structure/verify-gates-exports.test.ts", reason: "Existing file references pre-existing exported identifiers that GH-667 keeps backward-compatible while adding the systemic base-failure classification model, store, pre-slot refusal and specs; this change does not modify this file."}
     - {path: "doc/spec/features/feature-monorepo-scaffold-toolchain.md", reason: "Existing file references pre-existing exported identifiers that GH-667 keeps backward-compatible while adding the systemic base-failure classification model, store, pre-slot refusal and specs; this change does not modify this file."}
 flags:
-  active: ["contract", "thin-coverage", "data"]
+  active: ["contract", "thin-coverage", "data", "irreversible"]
   removed: []
   risks: []
 notes:
