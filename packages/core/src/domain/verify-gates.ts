@@ -2485,7 +2485,10 @@ const parseSystemicEntry = (value: unknown): SystemicBaseFailureEntry | undefine
     return undefined;
   }
   if (evidence.baseSha !== integrationSha) return undefined;
-  if (typeof evidence.observedAt !== "string" || systemicTimeMs(evidence.observedAt) === undefined) {
+  if (
+    typeof evidence.observedAt !== "string" ||
+    systemicTimeMs(evidence.observedAt) === undefined
+  ) {
     return undefined;
   }
   let fixRef: string | undefined;
@@ -2531,7 +2534,9 @@ export const parseSystemicBaseFailureRecord = (text: string): SystemicBaseFailur
   if (typeof text !== "string") return unavailableRecord("record content is not text");
   const byteLength = new TextEncoder().encode(text).length;
   if (byteLength > SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES) {
-    return unavailableRecord(`record content exceeds ${String(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES)} bytes`);
+    return unavailableRecord(
+      `record content exceeds ${String(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES)} bytes`,
+    );
   }
   let parsed: unknown;
   try {
@@ -2562,9 +2567,7 @@ export const parseSystemicBaseFailureRecord = (text: string): SystemicBaseFailur
 };
 
 /** Serialize one systemic base-failure record as compact JSON text. */
-export const serializeSystemicBaseFailureRecord = (
-  record: SystemicBaseFailureRecord,
-): string =>
+export const serializeSystemicBaseFailureRecord = (record: SystemicBaseFailureRecord): string =>
   JSON.stringify({
     schemaId: record.schemaId,
     entries: record.entries.map((entry) => ({

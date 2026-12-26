@@ -42,7 +42,11 @@ import {
   QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID,
   QUALITY_GATES_RUNS_FILE_NAME,
   QUALITY_GATES_RUNS_SCHEMA_ID,
+  SYSTEMIC_BASE_FAILURE_EVIDENCE_TTL_MS,
+  SYSTEMIC_BASE_FAILURE_FILE_NAME,
+  SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
   type StateStorePort,
+  type SystemicBaseFailureEntry,
   VERIFY_GATES_MAX_CITATION_NAMES,
 } from "../../packages/core/src/contracts/index";
 import { createNodeEvidenceVaultStore } from "../../packages/adapters/src/host/evidence-vault";
@@ -77,6 +81,7 @@ import { createNoNetworkGuard } from "../fixtures/verify-gates/cases/network-gua
 import {
   createVerifyGatesProductionHarness,
   normalizeProductionBytes,
+  systemicBaseFailureStoreForRehearsal,
   type VerifyGatesProductionHarness,
   VG_PROD_DEFAULT_CONTRACT_YAML,
   VG_PROD_REF,
@@ -3392,4 +3397,56 @@ describe("GH-657 production admission and replacement malformed-output cases", (
       mock.module("@delivery-os/adapters/host", () => actualHost);
     }
   }, 120_000);
+});
+
+describe("GH-667 PH-02 production store fixture and injected check-run evidence", () => {
+  test("the production harness state root round-trips the systemic base-failure store without provider transport or credential reads", () => {
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh667-ph02-store-fixture",
+    });
+    try {
+      const integrationSha = git(harness.checkout, ["merge-base", "HEAD", "main-tools"]).trim();
+      const classifiedAt = "2026-12-26T08:00:00.000Z";
+      const entry: SystemicBaseFailureEntry = {
+        repository: basename(harness.stateLocation),
+        integrationSha,
+        checks: ["tests"],
+        evidence: {
+          kind: "integration-base-observation",
+          baseSha: integrationSha,
+          observedAt: classifiedAt,
+        },
+        fixRef: "GH-651",
+        classifiedAt,
+        expiresAt: new Date(
+          Date.parse(classifiedAt) + SYSTEMIC_BASE_FAILURE_EVIDENCE_TTL_MS,
+        ).toISOString(),
+      };
+      const absent = systemicBaseFailureStoreForRehearsal({
+        stateDirectory: harness.stateLocation,
+      });
+      expect(absent.read.status).toBe("absent");
+      expect(absent.record).toBeUndefined();
+
+      const recorded = systemicBaseFailureStoreForRehearsal({
+        stateDirectory: harness.stateLocation,
+        entry,
+      });
+      expect(recorded.record).toEqual({ ok: true, entries: 1 });
+      expect(recorded.read.status).toBe("read");
+      const recordPath = join(harness.stateLocation, SYSTEMIC_BASE_FAILURE_FILE_NAME);
+      expect(existsSync(recordPath)).toBe(true);
+      expect(statSync(recordPath).mode & 0o777).toBe(0o600);
+      const raw = JSON.parse(readFileSync(recordPath, "utf8")) as {
+        schemaId?: string;
+        entries?: unknown[];
+      };
+      expect(raw.schemaId).toBe(SYSTEMIC_BASE_FAILURE_SCHEMA_ID);
+      expect(raw.entries).toHaveLength(1);
+      expect(harness.transportCalls).toEqual([]);
+      expect(harness.credentialReads()).toBe(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
 });

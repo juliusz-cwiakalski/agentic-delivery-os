@@ -22,6 +22,8 @@ import { type CliStreams, runCli } from "../../../packages/cli/src/index";
 import {
   appendQualityGatesRunRecord,
   createProductionComposer,
+  readSystemicBaseFailureFile,
+  recordSystemicBaseFailureEntry,
 } from "../../../packages/cli/src/production";
 import type {
   BrandIdentity,
@@ -218,6 +220,28 @@ export const appendQualityGatesRunForRehearsal = (input: {
     timedOut: input.timedOut,
     verdict: input.verdict,
   });
+};
+
+/**
+ * GH-667: read/record the production systemic base-failure store under the
+ * fixture's real project state root, for the store and injected check-run
+ * evidence persistence fixtures.
+ */
+export const systemicBaseFailureStoreForRehearsal = (input: {
+  readonly stateDirectory: string;
+  readonly entry?: Parameters<typeof recordSystemicBaseFailureEntry>[1];
+}): {
+  readonly read: ReturnType<typeof readSystemicBaseFailureFile>;
+  readonly record: ReturnType<typeof recordSystemicBaseFailureEntry> | undefined;
+} => {
+  const record =
+    input.entry === undefined
+      ? undefined
+      : recordSystemicBaseFailureEntry(input.stateDirectory, input.entry);
+  return {
+    record,
+    read: readSystemicBaseFailureFile(input.stateDirectory),
+  };
 };
 
 export type VerifyGatesProductionHarness = {

@@ -205,9 +205,7 @@ const sameChecks = (left: readonly string[], right: readonly string[]): boolean 
  * ascending. Quote, backslash and control characters are preserved inside the
  * 120-character cap; only empty, oversized or over-cap lists are rejected.
  */
-export const normalizeSystemicFailureChecks = (
-  checks: readonly string[],
-): string[] | undefined => {
+export const normalizeSystemicFailureChecks = (checks: readonly string[]): string[] | undefined => {
   if (!Array.isArray(checks)) return undefined;
   const unique = new Set<string>();
   for (const raw of checks) {
@@ -234,9 +232,7 @@ export type SystemicBaseFailureKeyInput = {
  * The stable identity key over repository identity, exact full lowercase
  * integration SHA and normalized sorted check names.
  */
-export const systemicBaseFailureKey = (
-  input: SystemicBaseFailureKeyInput,
-): string | undefined => {
+export const systemicBaseFailureKey = (input: SystemicBaseFailureKeyInput): string | undefined => {
   if (!isBoundedField(input.repository)) return undefined;
   if (!isSystemicFullSha(input.integrationSha)) return undefined;
   const checks = normalizeSystemicFailureChecks(input.checks);
@@ -262,7 +258,10 @@ export const deriveSystemicBaseFailureEntry = (
   if (evidence === undefined || evidence === null) return undefined;
   if (evidence.kind !== "integration-base-observation") return undefined;
   if (evidence.baseSha !== input.integrationSha) return undefined;
-  if (typeof evidence.observedAt !== "string" || parseSystemicTime(evidence.observedAt) === undefined) {
+  if (
+    typeof evidence.observedAt !== "string" ||
+    parseSystemicTime(evidence.observedAt) === undefined
+  ) {
     return undefined;
   }
   if (evidence.repository !== undefined && evidence.repository !== input.repository) {
@@ -287,10 +286,7 @@ export const deriveSystemicBaseFailureEntry = (
   if (rawFixRef !== undefined) {
     if (typeof rawFixRef !== "string") return undefined;
     const trimmed = rawFixRef.trim();
-    if (
-      !isBoundedField(trimmed) ||
-      !SYSTEMIC_FIX_REF.test(trimmed)
-    ) {
+    if (!isBoundedField(trimmed) || !SYSTEMIC_FIX_REF.test(trimmed)) {
       return undefined;
     }
     fixRef = trimmed;
@@ -323,21 +319,27 @@ export const mergeSystemicBaseFailureEntries = (
   const candidates = [...existing, ...incomingList];
   const winners = new Map<
     string,
-    { readonly entry: SystemicBaseFailureEntry; readonly classifiedMs: number; readonly order: number }
+    {
+      readonly entry: SystemicBaseFailureEntry;
+      readonly classifiedMs: number;
+      readonly order: number;
+    }
   >();
   candidates.forEach((entry, order) => {
     const key = systemicBaseFailureKey(entry);
     if (key === undefined) return;
+    const normalizedChecks = normalizeSystemicFailureChecks(entry.checks);
+    if (normalizedChecks === undefined) return;
     const classifiedMs = parseSystemicTime(entry.classifiedAt);
     if (classifiedMs === undefined) return;
+    const canonical: SystemicBaseFailureEntry = { ...entry, checks: normalizedChecks };
     const current = winners.get(key);
     if (current === undefined || classifiedMs >= current.classifiedMs) {
-      winners.set(key, { entry, classifiedMs, order });
+      winners.set(key, { entry: canonical, classifiedMs, order });
     }
   });
   const sorted = [...winners.values()].sort(
-    (left, right) =>
-      right.classifiedMs - left.classifiedMs || right.order - left.order,
+    (left, right) => right.classifiedMs - left.classifiedMs || right.order - left.order,
   );
   const boundedLimit =
     Number.isFinite(limit) && limit >= 0
@@ -365,7 +367,11 @@ export const matchingSystemicBaseFailures = (input: {
     checks: input.checks,
   });
   if (queryKey === undefined) return [];
-  const matched: { readonly entry: SystemicBaseFailureEntry; readonly classifiedMs: number; readonly order: number }[] = [];
+  const matched: {
+    readonly entry: SystemicBaseFailureEntry;
+    readonly classifiedMs: number;
+    readonly order: number;
+  }[] = [];
   input.entries.forEach((entry, order) => {
     if (systemicBaseFailureKey(entry) !== queryKey) return;
     if (
@@ -379,9 +385,7 @@ export const matchingSystemicBaseFailures = (input: {
     const classifiedMs = parseSystemicTime(entry.classifiedAt) ?? Number.NEGATIVE_INFINITY;
     matched.push({ entry, classifiedMs, order });
   });
-  matched.sort(
-    (left, right) => right.classifiedMs - left.classifiedMs || left.order - right.order,
-  );
+  matched.sort((left, right) => right.classifiedMs - left.classifiedMs || left.order - right.order);
   return matched.map((item) => item.entry);
 };
 
@@ -456,7 +460,10 @@ export const evaluateSystemicBaseFailureAdmission = (
   }
   const match = matches[0];
   if (match === undefined) return proceedDecision("no-match");
-  if (match.evidence.kind !== "integration-base-observation" || match.evidence.baseSha !== match.integrationSha) {
+  if (
+    match.evidence.kind !== "integration-base-observation" ||
+    match.evidence.baseSha !== match.integrationSha
+  ) {
     return proceedDecision("invalid-evidence");
   }
   const confirmation = input.confirmation;

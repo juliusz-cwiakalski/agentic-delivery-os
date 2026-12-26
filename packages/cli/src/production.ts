@@ -4063,9 +4063,7 @@ const systemicWriteRefusal = (
  * `absent`; an unreadable, wrong-mode, malformed, wrong-schema or over-cap
  * file is `unavailable` and never throws.
  */
-export const readSystemicBaseFailureFile = (
-  stateDirectory: string,
-): SystemicBaseFailureRead => {
+export const readSystemicBaseFailureFile = (stateDirectory: string): SystemicBaseFailureRead => {
   const path = join(stateDirectory, SYSTEMIC_BASE_FAILURE_FILE_NAME);
   let stat: ReturnType<typeof statSync>;
   try {
@@ -4100,10 +4098,7 @@ export const readSystemicBaseFailureFile = (
     const buffer = Buffer.alloc(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES + 1);
     let total = 0;
     while (total <= SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES) {
-      const remaining = Math.min(
-        SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES + 1 - total,
-        65_536,
-      );
+      const remaining = Math.min(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES + 1 - total, 65_536);
       const read = readSync(descriptor, buffer, total, remaining, null);
       if (read <= 0) break;
       total += read;
@@ -4132,11 +4127,7 @@ const systemicLockWait = (milliseconds: number): void => {
 };
 
 const acquireSystemicBaseFailureLock = (lockPath: string): boolean => {
-  for (
-    let attempt = 0;
-    attempt < SYSTEMIC_BASE_FAILURE_LOCK_MAX_ATTEMPTS;
-    attempt += 1
-  ) {
+  for (let attempt = 0; attempt < SYSTEMIC_BASE_FAILURE_LOCK_MAX_ATTEMPTS; attempt += 1) {
     try {
       const descriptor = openSync(lockPath, "wx", 0o600);
       try {
@@ -4205,8 +4196,7 @@ export const recordSystemicBaseFailureEntry = (
     if (existing.status === "unavailable") {
       return systemicWriteRefusal("read-unavailable", "classification record is unavailable");
     }
-    const existingEntries =
-      existing.status === "read" ? existing.record.entries : [];
+    const existingEntries = existing.status === "read" ? existing.record.entries : [];
     let entries = mergeSystemicBaseFailureEntries(
       existingEntries,
       entry,
