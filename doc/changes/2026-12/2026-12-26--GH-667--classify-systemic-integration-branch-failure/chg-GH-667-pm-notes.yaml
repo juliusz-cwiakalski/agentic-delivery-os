@@ -34,3 +34,6 @@ notes:
   - text: "Retro: pre-code read round 2 NOT_READY on RFIND-07 because the RFIND-04 remediation raised the read cap to 524_288 using a plain-JSON byte estimate and did not bound JSON escaping of unbounded check-name characters (quotes, backslashes, control chars blow past the cap), and the max-size proof used plain strings only. Prevent recurrence: bound serialized bytes on write (and/or restrict characters) with the proof exercising escaping-heavy and control-char maximum-size names, not just plain ASCII names."
     type: retro
     date: "2026-12-26"
+  - text: "Pre-code read round 3 (reader=pre-code-reader, round=3, contract rev 10, bundle sha256:06a2d26a...): PASS/READY (resolve a7dcd2f05, verdict commit cdcddf605, record readiness-review/readiness-iter-3.md). RFIND-07 verified fixed: write cap is a true invariant (compact-JSON serialize then drop oldest until <=524_288; single over-cap entry refuses non-gatingly; escaping/control-char costs covered by PROOF-02/TC-06/PH-02-S04), no leftovers, no source delta. RFIND-01..04/07 closed; RFIND-05/06/08 accepted by pm (expiry 2027-03-31); DoD open none; no material finding stands. Next: advance pre_code_read -> delivery and execute PH-01..PH-04 sequentially by declared executor."
+    type: info
+    date: "2026-12-26"
