@@ -1,5 +1,8 @@
 ---
 ados_distribution: redistributable
+last_updated: 2026-12-26
+links:
+  related_changes: ["GH-568", "GH-565", "GH-659"]
 ---
 # `push` — the lane's own evidence push
 
@@ -93,11 +96,12 @@ partial record is written.
 
 Machine: `ref`, `repository`, and one `lanePush` object with `verdict`, `branch`,
 `head`, `cause` (exactly when `failed`), `recorded`, and `recordedAt` (exactly when
-recorded).
+recorded), plus the additive optional `prOutcome` and `timing` fields.
 
 Human: one `key=value` block in this order — `ref`, `repository`, `lanePush`,
 `branch`, `head`, `cause` (only when present), `recorded`, `recordedAt` (only when
-recorded) — at most 16 lines and 2 KiB.
+recorded), then bounded single-line additive `prOutcome` and `timing` lines — at
+most 16 lines and 2 KiB.
 
 | Exit | Meaning |
 |---|---|
@@ -122,24 +126,50 @@ push destination, and a remote path that no longer resolves to a repository, are
 `auth-rejected`, matched before the unavailable row and never reported as
 `remote-unavailable` or `unclassified`.
 
-## The PR-tail bounded CI and budget wait
+## The PR-tail typed outcome and recorded-timestamp timing
 
-The PR-tail bounded CI and budget wait is delivered by GH-568. After a `pushed`
-outcome at the PR tail (an already-up-to-date branch included)
-the shipped composition runs the held-landing observation in the same
-invocation. It performs a bounded CI wait within the resolved `lane.ci-wait`
-bound: it polls the pushed head's check-run page at `VERIFY_GATES_CI_POLL_MS`
-(10000 ms), re-reading the open delivery request until its `sourceHeadSha`
-matches the pushed head (a `lane.ci-wait` of 0 means one read). On a terminal
-observation it invokes the pure held-landing evaluator once at that evaluated
-head; when the observation is red it continues a bounded budget wait through
-`merge.held-landing-budget`, re-evaluating at the `HELD_EVIDENCE_REFRESH_MS`
-(300000 ms) cadence and appending the deterministic `q-held-<ref>-<headSha12>`
-wake question once when the budget is due. Total wait is at most `lane.ci-wait`
-plus `merge.held-landing-budget`; the push verdict, record, answer and exit are
-unchanged, and non-terminal CI or an unmatched head within the bound appends
-nothing. The wait runs with no supervisor, daemon, external timer or later
-command required to observe a red landing after the last tail command.
+At the PR-tail, after a `pushed` outcome (an already-up-to-date branch included),
+the shipped composition returns a typed additive `prOutcome` from one bounded
+open-request listing for the resolved repository and target. Confirmed
+open-request absence returns a `create-or-link` action carrying `repository`,
+`target`, `deliveryBranch` and `head` with zero waits and zero check-run polls;
+a repeat after a concurrent matching PR appears performs racing-create reuse,
+linking that existing request identity instead of suggesting a second PR. A
+branch-matching request whose `sourceHeadSha` is absent or differs from the
+pushed head returns `stale` with its request identity and head. A failed read is
+`unknown` reason `read-failed`, a page-saturated listing is `unknown` reason
+`partial`, more than one branch-matching request is `unknown` reason
+`ambiguous`, and unresolved repository, target, delivery branch or head context
+is `unknown` reason `unresolved-context`; neither `stale` nor `unknown` suggests
+a second PR and push never creates a PR.
+
+A matching head produces one bounded `observed` snapshot with status `pending`,
+`red`, `green` or `unknown` from a single check-run page read (a read failure or
+page saturation is `unknown`, and a red snapshot carries at most eight failing
+check names). The PR-tail path performs no bounded CI wait, no budget wait, no
+polling loop and no dispatch delay within `lane.ci-wait` or
+`merge.held-landing-budget`; the push verdict, record, answer and exit are
+unchanged and the human renderer stays within 16 lines and 2 KiB. On an observed
+matching head the composition invokes the head-specific held-landing evaluator
+once at the evaluated head and the engine-owned landing pass once, preserving
+the elapsed budget, the deterministic deduplicated wake
+`q-held-<ref>-<headSha12>` appended once, the engine-owned ready path, and
+merge-time checks including red and pending refusals, with no supervisor,
+daemon, external timer or later command required.
+
+`pushed` answers also carry the additive `timing` projection derived from
+recorded timestamps only. `publicationToPrCreation` measures from the newest
+`dispatch.lane-push.recordedAt` at or before `prCreationRecordedAt` (the newest
+capsule `phase.transition` pr complete `occurredAt`) to PR creation, and is
+absent with reason `missing-event` when no such pre-PR publication exists;
+`ciExecution` measures from PR creation to terminal CI, the newest
+`merge.gate-verification.verifiedAt` at the evaluated head; and
+`terminalCiToMerge` measures from terminal CI to the newest
+`merge.transaction.recordedAt`. Each arm is `measured` or `absent` with a reason
+(`missing-event`, `missing-timestamp`, `invalid-timestamp`, `out-of-order`); a
+missing future event is absent and never zero and no wall-clock now is
+substituted. existing records and wait defaults unchanged; the additive fields
+carry refs, SHAs, check names and numbers only — no tokens or raw logs.
 
 ## Engine-owned landing at the PR tail
 
@@ -153,8 +183,9 @@ lets a `ready` change land through the delivered merge transaction, wakes once
 for a `gate` change through the owner-audience question
 `q-landing-<changeRef>-<headSha12>`, and hands a `held` change to the delivered
 held-landing evaluator. `lane.ci-wait` (default `1800000` ms) bounds only the
-PR-tail push wait; a green CI after the last session command is also evaluated
-by the resident-daemon landing duty at `daemon.heartbeat-cycle`.
+`verify gates --head` sync-tail CI read window (push performs zero bounded CI
+wait and zero budget wait); a green CI after the last session command is also
+evaluated by the resident-daemon landing duty at `daemon.heartbeat-cycle`.
 
 ## Idempotence and reporting
 

@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-LOOP-SUPERVISION
 status: Current
 created: 2026-11-19
-last_updated: 2026-12-20
+last_updated: 2026-12-26
 owners: ["engineering"]
 service: delivery-os
 summary: "CEO loop supervision: the `loop` start/stop/status/log/reset family as a composition profile over the delivered supervision engine under the distinct supervisor identity `loop-main`, the preserved shell parity of six status keys plus the additive key block and its per-key source table, the engine-reuse boundary (lease, per-epoch restart budget, stuck record pair, identity-verified kill, six coordinator keys, per-identity verified state read shared; the coordinator cycle, artifact-evidence predicate, wake path, and escalation not shared), the CEO spawn identity with the per-spawn single-seat binding and the deterministic `ceo-loop-<stamp>` title, the two-signal stuck verdict over sourced progress, artifact advance, and the read-only delivery corroborator with its D1-D6 and M1-M6 evidence classes, F0-F3 fold, pid-only owner-liveness rule and deliberate pid-reuse residual risk, the restart-reason compromise over the delivered closed token `stuck-artifact-evidence`, the declared backoff schedule and the at-bound history reference, the durable identity-scoped `loop.stop` and its `reset`, the bounded identifier-only operational log, the single-instance rule with session re-find, the two additive record kinds `loop.session` and `loop.stop`, and the published proof boundary of nine proven and six not-proven surfaces."
 links:
-  related_changes: ["GH-348", "GH-541", "GH-568", "GH-565"]
+  related_changes: ["GH-348", "GH-541", "GH-568", "GH-565", "GH-659"]
   related_decisions: ["TDR-0056", "TDR-0057", "TDR-0017", "TDR-0051"]
   contracts:
     - "packages/core/src/contracts/loop.ts"
@@ -156,12 +156,14 @@ other and neither reads the other's records: the ledger key is identity-scoped
 (`coordinator.fence:loop-main` versus `coordinator.fence:coordinator-main`).
 
 The loop does not evaluate held landings and performs no loop-cycle question publication. A held landing is evaluated only from a delivered write-capable command path (`workflow next` on `pr` completion, the PR-tail `push <ref>`
-bounded wait, the `verify gates` battery path, and `merge` on a recorded
+single bounded observation, the `verify gates` battery path, and `merge` on a recorded
 `ci-green` failure), which appends the deterministic owner-audience question
 itself once at `merge.held-landing-budget` with no supervisor, loop cycle or
 coordinator tick. The loop neither reads nor writes `merge.held-landing`
 records and never appends a held-landing wake question; TDR-0056 C-8 is
 preserved unchanged.
+
+At the PR-tail, after a `pushed` verdict the push answer returns a typed additive `prOutcome` from one bounded open-request listing for the resolved repository and target: confirmed absence returns a `create-or-link` action carrying repository, target, delivery branch and head with zero waits and zero check-run polls, and racing-create reuse links that existing request identity when a concurrent matching PR appears instead of suggesting a second PR; a branch-matching request whose `sourceHeadSha` is absent or differs is `stale` with its request identity and head; a read-failed, page-saturated, ambiguous or unresolved-context listing is `unknown` with its reason — neither `stale` nor `unknown` suggests a second PR and push never creates a PR. A matching head yields one bounded `observed` snapshot (`pending`, `red`, `green` or `unknown`) from a single check-run page read (read failure or page saturation is `unknown`); push performs no bounded CI wait, no budget wait and no polling loop within `lane.ci-wait` or `merge.held-landing-budget`. On an observed matching head the head-specific held-landing evaluator runs once at the evaluated head, preserving the elapsed budget, the deduplicated wake (`q-held-<changeRef>-<headSha12>` appended once), the engine-owned ready path, and merge-time checks including red and pending refusals, with no supervisor or external timer. The additive `timing` projection measures `publicationToPrCreation` from the newest `dispatch.lane-push.recordedAt` at or before `prCreationRecordedAt` (the newest capsule `phase.transition` pr complete `occurredAt`; otherwise absent `missing-event`) to PR creation, `ciExecution` from PR creation to terminal CI, the newest `merge.gate-verification.verifiedAt` at the evaluated head, and `terminalCiToMerge` from terminal CI to the newest `merge.transaction.recordedAt`; a missing future event is absent with a reason and never zero, recorded timestamps only are used, existing records and wait defaults unchanged, and the additive fields carry refs, SHAs, check names and numbers only — no tokens or raw logs.
 
 The same boundary applies to the engine-owned landing pass under the typed
 `landing.engine-owned` flag (default false): the loop does not evaluate landing
