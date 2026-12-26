@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-666"
-revision: 13
-generatedBy: "contract revise@0.1.0"
+revision: 14
+generatedBy: "contract set@0.1.0"
 title: "Preserve active lane worktrees on failed dispatch and recover them on resume"
 kind: "fix"
 changeType: "fix"
@@ -380,6 +380,8 @@ work:
     - {path: "tests/structure/dispatch-token-home.test.ts", reason: "Existing reference to DISPATCH_PUSH_VERDICTS from packages/core/src/contracts/dispatch.ts; GH-666 keeps that exported consumer contract and changes only cleanup ownership gating, additive failure provisioning facts and idle worktree recovery."}
     - {path: "doc/spec/features/feature-verify-gates.md", reason: "Existing reference to DispatchTruthReads from packages/core/src/app/dispatch.ts; GH-666 keeps that exported contract unchanged and only changes cleanup ownership gating, additive failure provisioning facts and idle worktree recovery."}
     - {path: "tests/conformance/dispatch/controlled-repo.ts", reason: "Existing reference to DispatchTruthReads from packages/core/src/app/dispatch.ts; GH-666 keeps that exported contract unchanged and only changes cleanup ownership gating, additive failure provisioning facts and idle worktree recovery."}
+    - {path: "tests/behaviour/gh-582-gate-battery-slot-contention.test.ts", reason: "Existing GH-658 consumer reference to createQualityGatesOwnershipPort, createQualityGatesTrackedSpawn, mergeOwnedTrees from packages/cli/src/production.ts; GH-666 keeps those exported consumer contracts and changes only cleanup ownership gating, additive failure provisioning facts and idle worktree recovery."}
+    - {path: "tests/behaviour/harness-opencode-resume-stream.test.ts", reason: "Existing reference to composeProductionResourceWorkerSpans from packages/cli/src/production.ts; GH-666 keeps those exported consumer contracts and changes only cleanup ownership gating, additive failure provisioning facts and idle worktree recovery."}
 flags:
   active: ["contract", "thin-coverage", "irreversible"]
   removed: []
