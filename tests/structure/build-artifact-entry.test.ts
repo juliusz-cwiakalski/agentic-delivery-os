@@ -19,28 +19,12 @@ import {
   buildSideViolations,
   declaredPrimaryName,
   derivedArtifactName,
+  GH664_RECORDED_OUTCOME as GH664_OUTCOME,
   listTypeScriptFiles,
   readManifest,
 } from "./build-artifact-entry-support";
 
 const ROOT = process.cwd();
-const GH664_OUTCOME = ((): "keep" | "revert" => {
-  try {
-    const text = readFileSync(
-      join(
-        ROOT,
-        "doc/changes/2026-12/2026-12-26--GH-664--build-workspace-packages-once/measurement.md",
-      ),
-      "utf8",
-    );
-    const match = /```gh-664-measurement\s*\n([\s\S]*?)\n```/u.exec(text);
-    if (match?.[1] === undefined) return "keep";
-    const parsed = JSON.parse(match[1]) as { readonly outcome?: unknown };
-    return parsed.outcome === "revert" ? "revert" : "keep";
-  } catch {
-    return "keep";
-  }
-})();
 const withTempTree = <T>(body: (root: string) => T): T => {
   const root = mkdtempSync(join(ROOT, "tmp/tmpdir/gh346-build-entry-"));
   try {
@@ -237,6 +221,13 @@ describe("GH-664 TC-05 package build hooks route through the validated helper", 
     expect(manifest.scripts?.["build:binary"]).toBe("bun run scripts/build-binary.ts");
     expect(manifest.scripts?.pretest).toBe("pnpm build");
     expect(manifest.scripts?.pretypecheck).toBe("pnpm build");
+    if (GH664_OUTCOME === "revert") {
+      expect(manifest.scripts?.precheck).toBeUndefined();
+      expect(manifest.scripts?.postcheck).toBeUndefined();
+    } else {
+      expect(manifest.scripts?.precheck).toBeUndefined();
+      expect(manifest.scripts?.postcheck).toBe("bun run scripts/gate/build-once.ts close");
+    }
     expect(derivedArtifactName(ROOT)).toBe("jaiship");
     const cli = JSON.parse(readFileSync(join(ROOT, "packages/cli/package.json"), "utf8")) as {
       readonly bin?: Readonly<Record<string, string>>;

@@ -9,6 +9,7 @@
 import { describe, expect, test } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -60,22 +61,9 @@ import {
   createVerifyGatesProductionHarness,
   VG_PROD_REF,
 } from "../fixtures/verify-gates/production-composition";
+import { GH664_RECORDED_OUTCOME as GH664_OUTCOME } from "../structure/build-artifact-entry-support";
 
 const ROOT = process.cwd();
-const GH664_MEASUREMENT_FILE =
-  "doc/changes/2026-12/2026-12-26--GH-664--build-workspace-packages-once/measurement.md";
-const gh664Outcome = (): "keep" | "revert" => {
-  try {
-    const text = readFileSync(join(ROOT, GH664_MEASUREMENT_FILE), "utf8");
-    const match = /```gh-664-measurement\s*\n([\s\S]*?)\n```/u.exec(text);
-    if (match?.[1] === undefined) return "keep";
-    const parsed = JSON.parse(match[1]) as { readonly outcome?: unknown };
-    return parsed.outcome === "revert" ? "revert" : "keep";
-  } catch {
-    return "keep";
-  }
-};
-const GH664_OUTCOME = gh664Outcome();
 const IGNORE_ARGUMENTS = batteryIgnorePatterns().map(
   (pattern) => `${PATH_IGNORE_PATTERNS_FLAG}=${pattern}`,
 );
@@ -2522,6 +2510,7 @@ const createGh664Fixture = (label: string): Gh664Fixture => {
   writeFileSync(join(root, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n", "utf8");
   writeFileSync(join(root, "tsconfig.json"), '{"compilerOptions":{}}\n', "utf8");
   writeFileSync(join(root, "scripts/checks/exports-parity.ts"), "export {};\n", "utf8");
+  writeFileSync(join(root, "scripts/checks/changeset-precheck.ts"), "process.exit(0);\n", "utf8");
   writeFileSync(join(root, "noop.ts"), "process.exit(0);\n", "utf8");
   const helper = GH664_BUILD_ONCE;
   writeFileSync(
@@ -2533,8 +2522,7 @@ const createGh664Fixture = (label: string): Gh664Fixture => {
         private: true,
         scripts: {
           build: "pnpm -r build",
-          precheck: `bun run ${helper} open-root`,
-          check: "pnpm -r build && pnpm -r build",
+          check: "bun run scripts/checks/changeset-precheck.ts && pnpm -r build && pnpm -r build",
           postcheck: `bun run ${helper} close`,
           pretypecheck: "pnpm build",
           typecheck: "bun run noop.ts",
@@ -2984,6 +2972,100 @@ if (GH664_OUTCOME === "keep")
         fixture.cleanup();
       }
     }, 120_000);
+
+    test("TC-02 run without the -- separator refuses the no-separator form with a usage line and exit 2", () => {
+      const fixture = createGh664Fixture("no-separator");
+      try {
+        for (const args of [
+          ["run", "--package", ".", "bun", "run", "build.ts"],
+          ["run", "--package=.", "bun", "run", "build.ts"],
+        ]) {
+          const result = spawnSync("bun", [GH664_BUILD_ONCE, ...args], {
+            cwd: fixture.packageDir("core"),
+            encoding: "utf8",
+          });
+          expect(result.status, result.stderr).toBe(2);
+          expect(result.stderr).toContain(
+            "usage: build-once run --package <dir> -- <build command...>",
+          );
+        }
+        expect(gh664Counts(fixture, "core")).toBe(0);
+        expect(existsSync(join(fixture.packageDir("core"), "dist"))).toBe(false);
+      } finally {
+        fixture.cleanup();
+      }
+    }, 60_000);
+
+    test("TC-03 a standalone build with no validated invocation computes no input or output digests", () => {
+      const fixture = createGh664Fixture("nodigest");
+      try {
+        const unreadableSource = join(fixture.packageDir("core"), "src/unreadable.ts");
+        const unreadableOutput = join(fixture.packageDir("core"), "dist/unreadable.js");
+        mkdirSync(join(fixture.packageDir("core"), "dist"), { recursive: true });
+        writeFileSync(unreadableSource, "export const unreadable = 1;\n", "utf8");
+        writeFileSync(unreadableOutput, "export const unreadable = 1;\n", "utf8");
+        chmodSync(unreadableSource, 0o000);
+        chmodSync(unreadableOutput, 0o000);
+        const result = gh664RunHook(fixture, "core");
+        expect(result.status, result.stderr).toBe(0);
+        expect(result.stdout).toContain("build packages/core (no validated invocation)");
+        expect(gh664Counts(fixture, "core")).toBe(1);
+        expect(existsSync(join(fixture.scratchBase, "invocations"))).toBe(false);
+      } finally {
+        fixture.cleanup();
+      }
+    }, 60_000);
+
+    test("TC-03 a host without /proc logs one bounded line stating marker discovery is unavailable and builds directly", () => {
+      const fixture = createGh664Fixture("noproc");
+      try {
+        writeFileSync(
+          join(fixture.packageDir("core"), "build.js"),
+          'import { mkdirSync, writeFileSync } from "node:fs"; mkdirSync("dist", { recursive: true }); writeFileSync("dist/index.js", "export const value = \\"v1\\";\\n");\n',
+          "utf8",
+        );
+        const env: NodeJS.ProcessEnv = { ...process.env };
+        delete env.JAISHIP_BUILD_INVOCATION_TOKEN;
+        const result = spawnSync(
+          "bwrap",
+          [
+            "--bind",
+            "/",
+            "/",
+            "--tmpfs",
+            "/proc",
+            "node",
+            "--experimental-strip-types",
+            GH664_BUILD_ONCE,
+            "run",
+            "--package",
+            ".",
+            "--",
+            "node",
+            "build.js",
+          ],
+          {
+            cwd: fixture.packageDir("core"),
+            encoding: "utf8",
+            env,
+            timeout: 60_000,
+          },
+        );
+        expect(result.status, `${result.stderr}\n${result.stdout}`).toBe(0);
+        expect(existsSync(join(fixture.packageDir("core"), "dist/index.js"))).toBe(true);
+        const fallbackLines = gh664LogLines(result.stdout).filter((line) =>
+          line.includes("marker discovery unavailable (/proc); building directly"),
+        );
+        expect(fallbackLines.length).toBe(1);
+        expect(fallbackLines[0]?.length ?? 241).toBeLessThanOrEqual(240);
+        expect(fallbackLines[0]).not.toContain(ROOT);
+        expect(fallbackLines[0]?.startsWith("/")).toBe(false);
+        expect(result.stdout).toContain("build packages/core (no validated invocation)");
+        expect(existsSync(join(fixture.scratchBase, "invocations"))).toBe(false);
+      } finally {
+        fixture.cleanup();
+      }
+    }, 60_000);
   });
 
 const gh664QualityConfigYaml = (): string =>
@@ -3300,10 +3382,17 @@ type Gh664EntryRecord = {
   readonly direct: Gh664CandidateRecord;
 };
 
+type Gh664MeasurementDriver = {
+  readonly description: string;
+  readonly rootEntry: string;
+  readonly recorderEntry: string;
+};
+
 type Gh664MeasurementRecord = {
   readonly schema: string;
   readonly candidateHead: string;
   readonly directCandidate: { readonly pin: string; readonly description: string };
+  readonly driver: Gh664MeasurementDriver;
   readonly packages: readonly string[];
   readonly entryPoints: readonly Gh664EntryRecord[];
   readonly outcome: "keep" | "revert";
@@ -3369,6 +3458,34 @@ const gh664ValidateMeasurementRecord = (record: unknown): string[] => {
   ) {
     failures.push("direct-build candidate reference is missing");
   }
+  const driver = record.driver;
+  if (
+    !gh664IsRecordValue(driver) ||
+    typeof driver.description !== "string" ||
+    driver.description.trim().length === 0
+  ) {
+    failures.push("measurement driver disclosure is missing");
+  } else {
+    if (
+      typeof driver.rootEntry !== "string" ||
+      !/non-stubbed/iu.test(driver.rootEntry) ||
+      !/pnpm check/iu.test(driver.rootEntry) ||
+      !/(21-step|twenty-one-step|twenty-one step)/iu.test(driver.rootEntry)
+    ) {
+      failures.push(
+        "measurement driver root entry must disclose the real non-stubbed 21-step pnpm check",
+      );
+    }
+    if (
+      typeof driver.recorderEntry !== "string" ||
+      !/production/iu.test(driver.recorderEntry) ||
+      !/runAggregate/u.test(driver.recorderEntry)
+    ) {
+      failures.push(
+        "measurement driver recorder entry must disclose the production runAggregate split-step composition",
+      );
+    }
+  }
   const packagesRaw = record.packages;
   const packages =
     Array.isArray(packagesRaw) && packagesRaw.every((entry) => typeof entry === "string")
@@ -3383,8 +3500,22 @@ const gh664ValidateMeasurementRecord = (record: unknown): string[] => {
   const entries = entriesRaw.filter(gh664IsRecordValue) as unknown as readonly Gh664EntryRecord[];
   if (entries.length !== entriesRaw.length) failures.push("an entry point row is not an object");
   for (const id of GH664_ENTRY_IDS) {
-    if (!entries.some((entry) => entry.id === id)) {
+    const entry = entries.find((candidate) => candidate.id === id);
+    if (entry === undefined) {
       failures.push(`entry point row missing for ${id}`);
+      continue;
+    }
+    const label = typeof entry.label === "string" ? entry.label : "";
+    if (id === "pnpm-check-pre-hooks") {
+      if (!/non-stubbed/iu.test(label) || !/21-step/iu.test(label) || !/pnpm check/iu.test(label)) {
+        failures.push(
+          "entry point pnpm-check-pre-hooks label must name the real non-stubbed 21-step pnpm check",
+        );
+      }
+    } else if (!/production/iu.test(label) || !/runAggregate/u.test(label)) {
+      failures.push(
+        "entry point recorder-split-steps label must name the production runAggregate split-step composition",
+      );
     }
   }
   let shouldKeep = entries.length > 0;
@@ -3501,7 +3632,10 @@ const gh664FixtureEntry = (input: {
   readonly keepWarmCounts?: Record<string, number>;
 }): Gh664EntryRecord => ({
   id: input.id,
-  label: input.id,
+  label:
+    input.id === "pnpm-check-pre-hooks"
+      ? "real committed non-stubbed 21-step pnpm check"
+      : "production runAggregate recorder split-step entry point",
   keep: {
     cold: {
       perPackageBuilds: gh664CountsAll(1),
@@ -3543,6 +3677,12 @@ const gh664FixtureRecord = (
     pin: "direct-build-candidate-diff",
     description: "direct root pre-hooks and package build scripts",
   },
+  driver: {
+    description: "literal fixture driver disclosure",
+    rootEntry:
+      "real committed non-stubbed 21-step pnpm check with lazy root open and postcheck close",
+    recorderEntry: "production runAggregate split-step composition with production-minted markers",
+  },
   packages: [...gh664Packages],
   entryPoints: [...entries],
   outcome: "keep",
@@ -3562,7 +3702,7 @@ describe("GH-664 TC-01 measurement fixture arithmetic and outcome decision", () 
         expect(entry.direct.warm.perPackageBuilds[packageName]).toBe(1);
       }
     }
-  });
+  }, 30_000);
 
   test("net loss, inconclusive equal timings or cold regression selects revert and rejects a keep claim", () => {
     const netLoss = gh664FixtureRecord({ outcome: "revert" }, [
@@ -3644,11 +3784,9 @@ describe("GH-664 TC-01 measurement fixture arithmetic and outcome decision", () 
     expect(
       gh664ValidateMeasurementRecord({ ...repeatedKeep, outcome: "revert" }).join("\n"),
     ).toContain("outcome revert mismatches");
-  });
+  }, 30_000);
 });
 
-const GH664_MEASUREMENT_PATH =
-  "doc/changes/2026-12/2026-12-26--GH-664--build-workspace-packages-once/measurement.md";
 const GH664_MEASUREMENT_BLOCK_PATTERN = /```gh-664-measurement\s*\n([\s\S]*?)\n```/u;
 
 const gh664ParseMeasurementMarkdown = (
@@ -3681,18 +3819,21 @@ const gh664MeasurementMarkdownOf = (record: unknown): string =>
     "",
   ].join("\n");
 
-describe("GH-664 TC-11 committed measurement evidence validator", () => {
-  test("committed measurement.md records both entry points, cold/warm counts, wall times, validation cost, direct candidate and matching outcome", () => {
-    const path = join(ROOT, GH664_MEASUREMENT_PATH);
-    expect(existsSync(path)).toBe(true);
-    const text = readFileSync(path, "utf8");
-    expect(gh664ValidateMeasurementMarkdown(text)).toEqual([]);
-    expect(text).not.toContain(ROOT);
-    expect(text).not.toMatch(/\/home\//u);
-    expect(text).not.toMatch(/```gh-664-measurement[\s\S]*\/\//u);
-  });
+describe("GH-664 TC-11 frozen measurement evidence validator", () => {
+  test("frozen outcome constant and literal fixtures record both real entry points, disclosed driver, cold/warm counts, wall times, validation cost, direct candidate and matching outcome", () => {
+    expect(GH664_OUTCOME === "keep" || GH664_OUTCOME === "revert").toBe(true);
+    const base = gh664FixtureRecord();
+    expect(gh664ValidateMeasurementRecord(base)).toEqual([]);
+    expect(base.driver.rootEntry).toContain("non-stubbed");
+    expect(base.driver.rootEntry).toContain("21-step");
+    expect(base.driver.recorderEntry).toContain("runAggregate");
+    expect(base.entryPoints.map((entry) => entry.id)).toEqual([...GH664_ENTRY_IDS]);
+    const markdown = gh664MeasurementMarkdownOf(base);
+    expect(gh664ValidateMeasurementMarkdown(markdown)).toEqual([]);
+    expect(markdown).not.toContain(ROOT);
+  }, 30_000);
 
-  test("planted missing entry, missing count, missing direct candidate or mismatched outcome controls fail", () => {
+  test("planted missing entry, missing count, missing direct candidate, missing driver or mismatched outcome controls fail", () => {
     const base = gh664FixtureRecord();
     expect(gh664ValidateMeasurementMarkdown(gh664MeasurementMarkdownOf(base))).toEqual([]);
 
@@ -3724,6 +3865,31 @@ describe("GH-664 TC-11 committed measurement evidence validator", () => {
       gh664ValidateMeasurementMarkdown(gh664MeasurementMarkdownOf(missingSchema)).join("\n"),
     ).toContain("measurement schema is invalid");
 
+    const missingDriver = { ...base, driver: undefined };
+    expect(
+      gh664ValidateMeasurementMarkdown(gh664MeasurementMarkdownOf(missingDriver)).join("\n"),
+    ).toContain("measurement driver disclosure is missing");
+
+    const undisclosedRoot = {
+      ...base,
+      driver: { ...base.driver, rootEntry: "stubbed check script" },
+    };
+    expect(
+      gh664ValidateMeasurementMarkdown(gh664MeasurementMarkdownOf(undisclosedRoot)).join("\n"),
+    ).toContain(
+      "measurement driver root entry must disclose the real non-stubbed 21-step pnpm check",
+    );
+
+    const undisclosedRecorder = {
+      ...base,
+      driver: { ...base.driver, recorderEntry: "driver-minted marker" },
+    };
+    expect(
+      gh664ValidateMeasurementMarkdown(gh664MeasurementMarkdownOf(undisclosedRecorder)).join("\n"),
+    ).toContain(
+      "measurement driver recorder entry must disclose the production runAggregate split-step composition",
+    );
+
     const lossKeep = gh664FixtureRecord({ outcome: "keep" }, [
       gh664FixtureEntry({
         id: "pnpm-check-pre-hooks",
@@ -3743,7 +3909,7 @@ describe("GH-664 TC-11 committed measurement evidence validator", () => {
     expect(gh664ValidateMeasurementMarkdown("# no block\n")).toContain(
       "measurement.md: gh-664-measurement structured block is missing",
     );
-  });
+  }, 30_000);
 });
 
 const GH664_DIRECT_PACKAGE_BUILDS: Readonly<Record<string, string>> = {

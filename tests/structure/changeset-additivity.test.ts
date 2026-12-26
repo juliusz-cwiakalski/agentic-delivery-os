@@ -26,6 +26,7 @@ import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { GH664_RECORDED_OUTCOME } from "./build-artifact-entry-support";
 
 const ROOT = process.cwd();
 const PIN_PATH = "tests/fixtures/pins/changeset-baseline.json";
@@ -448,23 +449,8 @@ describe("TC-SYNC-011 mutation controls fail by name", () => {
  * recorded in measurement.md and carries a normal-revert rollback plan.
  */
 const GH664_CHANGESET = ".changeset/gh-664-build-workspace-packages-once-minor.md";
-const GH664_MEASUREMENT =
-  "doc/changes/2026-12/2026-12-26--GH-664--build-workspace-packages-once/measurement.md";
 
 type Gh664ChangesetOutcome = "keep" | "revert";
-
-const gh664OutcomeOf = (text: string): Gh664ChangesetOutcome | undefined => {
-  const match = /```gh-664-measurement\s*\n([\s\S]*?)\n```/u.exec(text);
-  if (match?.[1] === undefined) return undefined;
-  try {
-    const parsed: unknown = JSON.parse(match[1]);
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
-    const outcome = (parsed as Record<string, unknown>).outcome;
-    return outcome === "keep" || outcome === "revert" ? outcome : undefined;
-  } catch {
-    return undefined;
-  }
-};
 
 const gh664ChangesetViolations = (
   text: string | undefined,
@@ -523,11 +509,8 @@ const gh664ChangesetViolations = (
 };
 
 describe("GH-664 TC-09 outcome-aware five-package minor changeset", () => {
-  test("the committed changeset matches the measurement outcome with five packages at minor, testkit absent and a rollback plan", () => {
-    const measurementText = readFileSync(join(ROOT, GH664_MEASUREMENT), "utf8");
-    const outcome = gh664OutcomeOf(measurementText);
-    expect(outcome === "keep" || outcome === "revert").toBe(true);
-    if (outcome === undefined) return;
+  test("the committed changeset matches the frozen outcome with five packages at minor, testkit absent and a rollback plan", () => {
+    const outcome: Gh664ChangesetOutcome = GH664_RECORDED_OUTCOME;
     const changeset = existsSync(join(ROOT, GH664_CHANGESET))
       ? readFileSync(join(ROOT, GH664_CHANGESET), "utf8")
       : undefined;

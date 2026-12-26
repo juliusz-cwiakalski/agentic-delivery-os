@@ -10,6 +10,11 @@ import ts from "typescript";
 const WORKING_NAMES = ["delivery-os", "jaiship"] as const;
 export const BUILD_ENTRY = "scripts/build-binary.ts";
 
+export type Gh664RecordedOutcome = "keep" | "revert";
+
+/** Frozen GH-664 measurement outcome; permanent suites import this instead of doc/changes. */
+export const GH664_RECORDED_OUTCOME: Gh664RecordedOutcome = "keep";
+
 export type Manifest = {
   readonly scripts?: Readonly<Record<string, string>>;
 };

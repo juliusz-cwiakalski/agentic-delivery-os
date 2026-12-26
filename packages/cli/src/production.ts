@@ -8,7 +8,6 @@
  * command is claimed that is not composed.
  */
 
-import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import {
   appendFileSync,
@@ -2147,36 +2146,14 @@ const recorderScratchIgnored = (root: string): boolean => {
       }
     }
   } catch {
-    // No root .gitignore; fall through to git check-ignore.
+    return false;
   }
-  const checked = spawnSync("git", ["check-ignore", "-q", "tmp/tmpdir/build-once-invocations"], {
-    cwd: root,
-    stdio: "ignore",
-  });
-  return checked.status === 0;
+  return false;
 };
 
 const recorderGitDirectory = (root: string): string | undefined => {
-  const result = spawnSync("git", ["rev-parse", "--absolute-git-dir"], {
-    cwd: root,
-    encoding: "utf8",
-  });
-  if (result.status === 0) {
-    const value = String(result.stdout ?? "").trim();
-    if (value.length > 0) return value;
-  }
-  const dotGit = join(root, ".git");
-  try {
-    const stats = statSync(dotGit);
-    if (stats.isDirectory()) return dotGit;
-    if (stats.isFile()) {
-      const match = /^gitdir:\s*(.+)$/mu.exec(readFileSync(dotGit, "utf8"));
-      if (match?.[1] !== undefined) return resolve(root, match[1].trim());
-    }
-  } catch {
-    return undefined;
-  }
-  return undefined;
+  const identity = readCheckoutIdentity({ cwd: root, io: nodeRepositoryIo() });
+  return identity.kind === "resolved" ? identity.gitDir : undefined;
 };
 
 const recorderScratchBase = (root: string): string | undefined => {

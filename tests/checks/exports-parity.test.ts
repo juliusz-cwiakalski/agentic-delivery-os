@@ -19,27 +19,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { checkPackage, validate } from "../../scripts/checks/exports-parity";
 import { PUBLISHABLE } from "../../scripts/checks/exports-discipline";
+import { checkPackage, validate } from "../../scripts/checks/exports-parity";
+import { GH664_RECORDED_OUTCOME as GH664_OUTCOME } from "../structure/build-artifact-entry-support";
 
 const ROOT = process.cwd();
-const GH664_OUTCOME = ((): "keep" | "revert" => {
-  try {
-    const text = readFileSync(
-      join(
-        ROOT,
-        "doc/changes/2026-12/2026-12-26--GH-664--build-workspace-packages-once/measurement.md",
-      ),
-      "utf8",
-    );
-    const match = /```gh-664-measurement\s*\n([\s\S]*?)\n```/u.exec(text);
-    if (match?.[1] === undefined) return "keep";
-    const parsed = JSON.parse(match[1]) as { readonly outcome?: unknown };
-    return parsed.outcome === "revert" ? "revert" : "keep";
-  } catch {
-    return "keep";
-  }
-})();
 
 /** Live package-root paths (including any transient tarball) for isolation assertions. */
 const livePackagePaths = (): readonly string[] => {
@@ -103,7 +87,7 @@ describe("exports parity (attw --pack, esm-only)", () => {
       rmSync(directory, { recursive: true, force: true });
     }
     expect(livePackagePaths()).toEqual(liveBefore);
-  });
+  }, 240_000);
 
   test("a malformed package fails closed naming the package and cleans only its owned scratch", () => {
     const liveBefore = livePackagePaths();

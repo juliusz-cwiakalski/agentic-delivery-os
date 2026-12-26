@@ -13,6 +13,7 @@ import {
   ARCHIVE_TAG_PREFIX,
   isArchiveTag,
 } from "../../packages/core/src/domain/archive";
+import { GH664_RECORDED_OUTCOME } from "../structure/build-artifact-entry-support";
 
 setDefaultTimeout(120_000);
 
@@ -19634,9 +19635,6 @@ const GH664_SPEC_PAGES = [
   "doc/spec/features/feature-verify-gates.md",
 ] as const;
 
-const GH664_MEASUREMENT =
-  "doc/changes/2026-12/2026-12-26--GH-664--build-workspace-packages-once/measurement.md";
-
 type Gh664Outcome = "keep" | "revert";
 
 const GH664_KEEP_PHRASES: Readonly<Record<string, readonly string[]>> = {
@@ -19694,19 +19692,6 @@ const GH664_REVERT_PHRASES: Readonly<Record<string, readonly string[]>> = Object
 
 const gh664DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
 
-const gh664MeasurementOutcomeOf = (text: string): Gh664Outcome | undefined => {
-  const match = /```gh-664-measurement\s*\n([\s\S]*?)\n```/u.exec(text);
-  if (match?.[1] === undefined) return undefined;
-  try {
-    const parsed: unknown = JSON.parse(match[1]);
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
-    const outcome = (parsed as Record<string, unknown>).outcome;
-    return outcome === "keep" || outcome === "revert" ? outcome : undefined;
-  } catch {
-    return undefined;
-  }
-};
-
 export const gh664DocViolations = (
   pageText: (page: string) => string | undefined,
   outcome: Gh664Outcome,
@@ -19748,16 +19733,14 @@ describe("GH-664 TC-08 the four specs carry the delivered outcome, related_chang
   const pageText = (page: string): string | undefined =>
     existsSync(join(ROOT, page)) ? read(page) : undefined;
 
-  test("committed measurement outcome and all four specs pass the outcome-aware pin", () => {
-    const outcome = gh664MeasurementOutcomeOf(read(GH664_MEASUREMENT));
+  test("frozen recorded outcome and all four specs pass the outcome-aware pin", () => {
+    const outcome: Gh664Outcome = GH664_RECORDED_OUTCOME;
     expect(outcome === "keep" || outcome === "revert").toBe(true);
-    if (outcome === undefined) return;
     expect(gh664DocViolations(pageText, outcome)).toEqual([]);
   });
 
-  test("planted stale date, missing related_changes, missing phrase and missing outcome fail by name", () => {
-    const outcome = gh664MeasurementOutcomeOf(read(GH664_MEASUREMENT));
-    if (outcome === undefined) throw new Error("measurement outcome missing");
+  test("planted stale date, missing related_changes and missing phrase fail by name", () => {
+    const outcome: Gh664Outcome = GH664_RECORDED_OUTCOME;
     const keepPages = new Map(GH664_SPEC_PAGES.map((page) => [page, read(page)] as const));
     const injected =
       (target: string, mutate: (text: string) => string) =>
@@ -19797,9 +19780,5 @@ describe("GH-664 TC-08 the four specs carry the delivered outcome, related_chang
     if (outcome === "keep") {
       expect(gh664DocViolations(pageText, "revert").length).toBeGreaterThan(0);
     }
-    expect(gh664MeasurementOutcomeOf("# no structured measurement block\n")).toBeUndefined();
-    expect(
-      gh664MeasurementOutcomeOf('```gh-664-measurement\n{"outcome":"neither"}\n```'),
-    ).toBeUndefined();
   });
 });

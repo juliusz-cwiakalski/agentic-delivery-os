@@ -20,6 +20,7 @@ import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import {
   chmodSync,
+  type Dirent,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -361,7 +362,7 @@ const ownerIsAlive = (marker: Marker): boolean => {
 
 const pruneStaleInvocations = (scratchBase: string): void => {
   const root = invocationsRoot(scratchBase);
-  let entries: ReturnType<typeof readdirSync>;
+  let entries: Dirent[];
   try {
     entries = readdirSync(root, { withFileTypes: true });
   } catch {
@@ -380,7 +381,7 @@ const pruneStaleInvocations = (scratchBase: string): void => {
 
 const activeInvocation = (scratchBase: string): ScratchInvocation | undefined => {
   const root = invocationsRoot(scratchBase);
-  let entries: ReturnType<typeof readdirSync>;
+  let entries: Dirent[];
   try {
     entries = readdirSync(root, { withFileTypes: true });
   } catch {
@@ -434,7 +435,7 @@ const sha256File = (path: string): string => {
 const walkFiles = (directory: string): readonly string[] => {
   const found: string[] = [];
   const walk = (current: string): void => {
-    let entries: ReturnType<typeof readdirSync>;
+    let entries: Dirent[];
     try {
       entries = readdirSync(current, { withFileTypes: true });
     } catch {
@@ -484,7 +485,7 @@ const workspaceDependencyDirectories = (
   }
   if (dependencyNames.size === 0) return [];
   const workspaceByName = new Map<string, string>();
-  let packageEntries: ReturnType<typeof readdirSync>;
+  let packageEntries: Dirent[];
   try {
     packageEntries = readdirSync(join(root, "packages"), { withFileTypes: true });
   } catch {
@@ -507,7 +508,7 @@ const workspaceDependencyDirectories = (
 const tsconfigFiles = (root: string): readonly string[] => {
   const found: string[] = [];
   const walk = (current: string): void => {
-    let entries: ReturnType<typeof readdirSync>;
+    let entries: Dirent[];
     try {
       entries = readdirSync(current, { withFileTypes: true });
     } catch {
@@ -540,7 +541,7 @@ const tsconfigFiles = (root: string): readonly string[] => {
 const manifestFiles = (root: string): readonly string[] => {
   const files: string[] = [];
   if (existsSync(join(root, "package.json"))) files.push(join(root, "package.json"));
-  let entries: ReturnType<typeof readdirSync>;
+  let entries: Dirent[];
   try {
     entries = readdirSync(join(root, "packages"), { withFileTypes: true });
   } catch {
@@ -656,30 +657,26 @@ const outputsEqual = (
 };
 
 const runPackageBuild = (args: readonly string[]): number => {
-  const packageIndex = args.indexOf("--package");
-  const inlinePackage = args.find((arg) => arg.startsWith("--package="));
+  const separator = args.indexOf("--");
+  if (separator < 0) {
+    process.stderr.write("usage: build-once run --package <dir> -- <build command...>\n");
+    return 2;
+  }
+  const options = args.slice(0, separator);
+  const packageIndex = options.indexOf("--package");
+  const inlinePackage = options.find((arg) => arg.startsWith("--package="));
   let packageArgument: string | undefined;
-  let consumed = 0;
   if (inlinePackage !== undefined) {
     packageArgument = inlinePackage.slice("--package=".length);
     if (packageArgument.length === 0) packageArgument = undefined;
   } else if (packageIndex >= 0) {
-    packageArgument = args[packageIndex + 1];
-    consumed = 2;
+    packageArgument = options[packageIndex + 1];
   }
   if (packageArgument === undefined || packageArgument.length === 0) {
     process.stderr.write("build-once run: --package <dir> is required\n");
     return 2;
   }
-  const separator = args.indexOf("--");
-  let commandArgs: readonly string[] = [];
-  if (separator >= 0) {
-    commandArgs = args.slice(separator + 1);
-  } else if (consumed === 0 && inlinePackage !== undefined) {
-    commandArgs = args.slice(1);
-  } else {
-    commandArgs = args.slice(consumed + 1);
-  }
+  const commandArgs = args.slice(separator + 1);
   const [file, ...rest] = commandArgs;
   if (file === undefined || file.length === 0) {
     process.stderr.write("build-once run: the original build command is required after --\n");
@@ -695,13 +692,24 @@ const runPackageBuild = (args: readonly string[]): number => {
   }
   const root = findTargetRepoRoot(cwd);
   const scratchBase = resolveScratchBase(root);
-  const invocation =
-    scratchBase === undefined ? undefined : activeInvocation(scratchBase);
+  const envToken = process.env[TOKEN_ENV];
+  const providedToken = envToken !== undefined && envToken.length > 0 ? envToken : undefined;
+  let invocation = scratchBase === undefined ? undefined : activeInvocation(scratchBase);
+  if (invocation === undefined) {
+    if (readBootSeconds() === undefined) {
+      logLine("build-once: marker discovery unavailable (/proc); building directly");
+    } else if (providedToken === undefined && scratchBase !== undefined) {
+      openRootMarker(scratchBase);
+      invocation = activeInvocation(scratchBase);
+    }
+  }
   const packageRelative = packageRelativePath(root, packageDirectory);
-  const inputDigest = inputDigestOf(root, packageDirectory, command);
-  const currentOutputs = outputDigestMap(packageDirectory);
+  let recordedInputDigest: string | undefined;
 
   if (invocation !== undefined) {
+    const inputDigest = inputDigestOf(root, packageDirectory, command);
+    const currentOutputs = outputDigestMap(packageDirectory);
+    recordedInputDigest = inputDigest;
     const statePath = stateFileFor(invocation, packageRelative);
     const state = readState(statePath);
     if (
@@ -729,12 +737,12 @@ const runPackageBuild = (args: readonly string[]): number => {
   const result = spawnSync(file, [...rest], { cwd, stdio: "inherit", env: process.env });
   const status = result.error !== undefined ? 1 : (result.status ?? 1);
   if (status === 0) {
-    if (invocation !== undefined) {
+    if (invocation !== undefined && recordedInputDigest !== undefined) {
       const outputs = outputDigestMap(packageDirectory) ?? {};
       writeState(stateFileFor(invocation, packageRelative), {
         version: STATE_VERSION,
         package: packageRelative,
-        inputDigest,
+        inputDigest: recordedInputDigest,
         outputs,
       });
     }
@@ -746,15 +754,20 @@ const runPackageBuild = (args: readonly string[]): number => {
   return status;
 };
 
+const openRootMarker = (scratchBase: string): void => {
+  pruneStaleInvocations(scratchBase);
+  const owner = findPnpmCheckAncestor();
+  if (owner === undefined) return;
+  const token = randomBytes(24).toString("hex");
+  writeMarker(scratchBase, owner, token, "root");
+};
+
 const openRoot = (): number => {
   const root = findTargetRepoRoot(process.cwd());
   const scratchBase = resolveScratchBase(root);
   if (scratchBase === undefined) return 0;
-  pruneStaleInvocations(scratchBase);
-  const owner = findPnpmCheckAncestor();
-  if (owner === undefined) return 0;
-  const token = randomBytes(24).toString("hex");
-  writeMarker(scratchBase, owner, token, "root");
+  if (readBootSeconds() === undefined) return 0;
+  openRootMarker(scratchBase);
   return 0;
 };
 

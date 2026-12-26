@@ -49,22 +49,9 @@ import {
 } from "../../scripts/gate/battery-durations";
 import { createReleaseRepo, PRECHECK_PATH } from "../checks/changeset-support";
 import { childGreen } from "../fixtures/gate/scripts/child-green";
+import { GH664_RECORDED_OUTCOME as GH664_OUTCOME } from "../structure/build-artifact-entry-support";
 
 const ROOT = process.cwd();
-const GH664_OUTCOME_FILE =
-  "doc/changes/2026-12/2026-12-26--GH-664--build-workspace-packages-once/measurement.md";
-const gh664WiringOutcome = (): "keep" | "revert" => {
-  try {
-    const text = readFileSync(join(ROOT, GH664_OUTCOME_FILE), "utf8");
-    const match = /```gh-664-measurement\s*\n([\s\S]*?)\n```/u.exec(text);
-    if (match?.[1] === undefined) return "keep";
-    const parsed = JSON.parse(match[1]) as { readonly outcome?: unknown };
-    return parsed.outcome === "revert" ? "revert" : "keep";
-  } catch {
-    return "keep";
-  }
-};
-const GH664_OUTCOME = gh664WiringOutcome();
 const DECLARED_MAP = "version: 1\nbudgetMs: 300000\nentries: []\n";
 const RUNNER_PATH = "scripts/gate/battery-durations.ts";
 
@@ -573,11 +560,11 @@ describe("GH-664 build-once wiring and real root pnpm lifecycle", () => {
     expect(scripts.pretypecheck).toBe("pnpm build");
     expect(scripts.pretest).toBe("pnpm build");
     expect(scripts["pretest:affected:run"]).toBe("pnpm build");
+    expect(scripts.precheck).toBeUndefined();
+    expect(scripts.check ?? "").toContain("scripts/checks/changeset-precheck.ts");
     if (GH664_OUTCOME === "keep") {
-      expect(scripts.precheck).toBe("bun run scripts/gate/build-once.ts open-root");
       expect(scripts.postcheck).toBe("bun run scripts/gate/build-once.ts close");
     } else {
-      expect(scripts.precheck).toBeUndefined();
       expect(scripts.postcheck).toBeUndefined();
       expect(existsSync(join(ROOT, "scripts/gate/build-once.ts"))).toBe(false);
     }
@@ -701,8 +688,14 @@ describe("GH-664 build-once wiring and real root pnpm lifecycle", () => {
     try {
       mkdirSync(join(root, "packages/core/src"), { recursive: true });
       mkdirSync(join(root, "packages/cli/src"), { recursive: true });
+      mkdirSync(join(root, "scripts/checks"), { recursive: true });
       writeFileSync(join(root, ".gitignore"), "tmp/\n", "utf8");
       writeFileSync(join(root, "pnpm-workspace.yaml"), 'packages:\n  - "packages/*"\n', "utf8");
+      writeFileSync(
+        join(root, "scripts/checks/changeset-precheck.ts"),
+        "process.exit(0);\n",
+        "utf8",
+      );
       writeFileSync(
         join(root, "package.json"),
         `${JSON.stringify(
@@ -711,8 +704,8 @@ describe("GH-664 build-once wiring and real root pnpm lifecycle", () => {
             version: "0.0.0",
             private: true,
             scripts: {
-              precheck: `bun run ${helper} open-root`,
-              check: "pnpm -r build && pnpm -r build",
+              check:
+                "bun run scripts/checks/changeset-precheck.ts && pnpm -r build && pnpm -r build",
               postcheck: `bun run ${helper} close`,
             },
           },
@@ -723,13 +716,24 @@ describe("GH-664 build-once wiring and real root pnpm lifecycle", () => {
       );
       const buildScript = (label: string): string =>
         [
-          'import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";',
+          'import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";',
           'import { join } from "node:path";',
           "const dir = import.meta.dir;",
           `const label = ${JSON.stringify(label)};`,
           'const counts = join(dir, "../../tmp/counts");',
           "mkdirSync(counts, { recursive: true });",
           'appendFileSync(join(counts, `${label}.txt`), "1\\n");',
+          'const invocations = join(dir, "../../tmp/tmpdir/build-once-invocations/invocations");',
+          "if (existsSync(invocations)) {",
+          "  for (const entry of readdirSync(invocations)) {",
+          "    try {",
+          '      const marker = JSON.parse(readFileSync(join(invocations, entry, "marker.json"), "utf8")) as { ownerPid: number; ownerStartedMs: number; token: string; kind: string };',
+          '      let cmdline = "";',
+          '      try { cmdline = readFileSync(`/proc/${marker.ownerPid}/cmdline`, "utf8").split("\\0").join(" ").trim(); } catch {}',
+          '      appendFileSync(join(dir, "../../tmp/markers.txt"), `${label}\\t${JSON.stringify(marker)}\\t${cmdline}\\n`);',
+          "    } catch {}",
+          "  }",
+          "}",
           'const source = readFileSync(join(dir, "src/index.ts"), "utf8");',
           'mkdirSync(join(dir, "dist"), { recursive: true });',
           'writeFileSync(join(dir, "dist/index.js"), source);',
@@ -773,6 +777,35 @@ describe("GH-664 build-once wiring and real root pnpm lifecycle", () => {
       const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
       expect(output).toContain("build-once: reuse packages/core");
       expect(output).toContain("build-once: reuse packages/cli");
+      const markerLog = join(root, "tmp/markers.txt");
+      expect(existsSync(markerLog)).toBe(true);
+      const markerRows = readFileSync(markerLog, "utf8")
+        .split("\n")
+        .filter((line) => line.length > 0)
+        .map((line) => {
+          const [pkg, markerJson, cmdline] = line.split("\t");
+          return {
+            pkg,
+            marker: JSON.parse(markerJson ?? "{}") as {
+              readonly ownerPid: number;
+              readonly ownerStartedMs: number;
+              readonly token: string;
+              readonly kind: string;
+            },
+            cmdline: cmdline ?? "",
+          };
+        });
+      // The root marker opens lazily under the invoking pnpm check process and
+      // the same owner/token serves both package build hooks.
+      expect(new Set(markerRows.map((row) => row.pkg))).toEqual(new Set(["core", "cli"]));
+      expect(new Set(markerRows.map((row) => row.marker.ownerPid)).size).toBe(1);
+      expect(new Set(markerRows.map((row) => row.marker.ownerStartedMs)).size).toBe(1);
+      expect(new Set(markerRows.map((row) => row.marker.token)).size).toBe(1);
+      for (const row of markerRows) {
+        expect(row.marker.kind).toBe("root");
+        expect(row.marker.ownerPid).not.toBe(process.pid);
+        expect(row.cmdline).toContain("check");
+      }
       const invocations = join(root, "tmp/tmpdir/build-once-invocations/invocations");
       const leftovers = existsSync(invocations) ? readdirSync(invocations) : [];
       expect(leftovers).toEqual([]);
@@ -788,6 +821,8 @@ describe("GH-664 TC-04 production split-step recorder marker composition", () =>
 
   test("production.ts matches the delivered outcome for recorder split steps without changing order or first-failure semantics", () => {
     const source = productionSource();
+    expect(source).not.toContain("node:child_process");
+    expect(source).not.toContain("spawnSync");
     if (GH664_OUTCOME === "revert") {
       expect(source).not.toContain("JAISHIP_BUILD_INVOCATION_TOKEN");
       expect(source).not.toContain("createRecorderBuildInvocation");
@@ -808,6 +843,9 @@ describe("GH-664 TC-04 production split-step recorder marker composition", () =>
     expect(source).toContain('"jaiship-build-once-invocations"');
     expect(source).toContain("randomBytes(24)");
     expect(source).toContain('kind: "recorder"');
+    expect(source).toContain("readCheckoutIdentity");
+    expect(source).toContain("nodeRepositoryIo");
+    expect(source).toContain("recorderScratchIgnored");
     expect(source).toContain("ownerPid: process.pid");
     expect(source).toContain("mode: 0o700");
     expect(source).toContain("mode: 0o600");
