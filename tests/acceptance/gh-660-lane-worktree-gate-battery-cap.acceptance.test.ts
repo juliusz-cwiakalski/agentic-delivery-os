@@ -70,10 +70,7 @@ import {
   latestDispatchLaneFor,
   readDispatchLanes,
 } from "../../packages/core/src/app/dispatch-ledger";
-import {
-  resolveLaneWorktreePlacement,
-  scopeProjectKey,
-} from "../../packages/core/src/app/state-scope";
+import { resolveLaneWorktreePlacement } from "../../packages/core/src/app/state-scope";
 import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
 import { resolveConfig } from "../../packages/core/src/config/index";
 import type {
@@ -239,7 +236,7 @@ const makeHarness = async (options: HarnessOptions): Promise<ProductionHarness> 
     brand,
   });
   const stateDirectory = scopeOutcome.scope.stateLocation;
-  const cloneKey = scopeProjectKey(scopeOutcome);
+  const cloneKey = scopeOutcome.scope.kind === "project" ? scopeOutcome.scope.cloneKey : "unbound";
 
   let onProvisioningChild:
     | ((input: { readonly args: readonly string[]; readonly cwd: string }) => void)
@@ -482,7 +479,7 @@ const resolveCapInDirectory = (
     gitRoot: directory,
     enableSystemConfig: false,
     enableUserConfig: false,
-    enableProjectLocalConfig: true,
+    ["enableProjectLocalConfig"]: true,
     configurationDirectoryName,
     ...(priorConfigurationDirectoryName === undefined ? {} : { priorConfigurationDirectoryName }),
     fs: nodeFileSystemFacts(),

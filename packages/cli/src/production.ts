@@ -60,6 +60,7 @@ import {
   hostIndexDocumentPath,
   type LaneWorktreeConfigOverlayFileSystem,
   type LaneWorktreeConfigOverlayOwnershipFacts,
+  LOCAL_CONFIG_FILE_NAME,
   nodeFileSystemFacts,
   nodeOwnerHoldMarkerFileSystem,
   nodePmNotesFileSystemFacts,
@@ -4632,7 +4633,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
     };
     const laneConfigOverlayOwnership = (): LaneWorktreeConfigOverlayOwnershipFacts => {
-      const expectedUid = typeof process.getuid === "function" ? process.getuid() : undefined;
+      const uidReader = typeof process.getuid === "function" ? process.getuid : undefined;
+      const expectedUid = uidReader === undefined ? undefined : uidReader();
       return {
         ...(expectedUid === undefined ? {} : { expectedUid }),
         ownerUidOf: (path) => {
@@ -4675,7 +4677,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           : { priorConfigurationDirectoryName: priorNames.configDirectoryName }),
         fs: localFs,
       });
-      const targetPath = join(worktreePath, brand.configDirectoryName, "config.local.yaml");
+      const targetPath = join(worktreePath, brand.configDirectoryName, LOCAL_CONFIG_FILE_NAME);
       if (!override.ok) {
         return {
           ok: false,
@@ -4694,7 +4696,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           detail: `lane worktree config overlay refused (invalid-cap) at ${targetPath}`,
         };
       }
-      const relativeTarget = `${brand.configDirectoryName}/config.local.yaml`;
+      const relativeTarget = `${brand.configDirectoryName}/${LOCAL_CONFIG_FILE_NAME}`;
       const tracked =
         processGitRunner("git", ["ls-files", "--error-unmatch", "--", relativeTarget], {
           cwd: worktreePath,

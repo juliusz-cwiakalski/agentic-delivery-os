@@ -4804,6 +4804,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "stagePmNotesPhaseEntry",
   ],
   "adapters/src/file/config-source.ts": [
+    "LOCAL_CONFIG_FILE_NAME",
     "acquireFileConfig",
     "neutralEnvironmentFacts",
     "nodeFileSystemFacts",

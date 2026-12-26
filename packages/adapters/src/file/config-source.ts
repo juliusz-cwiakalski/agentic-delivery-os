@@ -20,6 +20,9 @@ import { parseConfigYaml } from "./yaml-parser.js";
 
 export type RuntimePlatform = "linux" | "darwin" | "win32";
 
+/** The repository-local operator configuration file name. */
+export const LOCAL_CONFIG_FILE_NAME = "config.local.yaml" as const;
+
 /** Injected filesystem facts. Tests supply deterministic maps; production wraps fs. */
 export type FileSystemFacts = {
   readonly exists: (path: string) => boolean;

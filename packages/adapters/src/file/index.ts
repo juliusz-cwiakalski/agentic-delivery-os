@@ -65,6 +65,7 @@ export {
   type LaneWorktreeConfigOverlayFileSystem,
   type LaneWorktreeConfigOverlayOwnershipFacts,
   type LaneWorktreeConfigOverrideRead,
+  LOCAL_CONFIG_FILE_NAME,
   neutralEnvironmentFacts,
   nodeFileSystemFacts,
   type ProjectLaneWorktreeConfigOverlayInput,
