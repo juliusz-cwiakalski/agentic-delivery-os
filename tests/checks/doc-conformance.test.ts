@@ -19225,3 +19225,398 @@ describe("GH-663 TC-05 both timing specs state the measured slow-suite optimizat
     }
   });
 });
+
+/**
+ * GH-659 TC-15 — the ten reconciled current-truth pages and the engine-first
+ * guide state the bounded PR-tail outcome, stale/unknown handling, single
+ * no-wait observation, preserved held/engine-owned/merge checks and separate
+ * recorded-timestamp durations at last_updated 2026-12-26 with GH-659 metadata
+ * preserving prior entries and each page's existing ados_distribution marker.
+ * Protected .opencode/agents/ceo.md and its generated .ados-claude/agents/ceo.md
+ * stay the recorded DEC-07 follow-up rather than claimed reconciled. The
+ * five-package minor changeset shape is pinned; PH-04 adds the file itself.
+ */
+type Gh659Row = {
+  readonly page: string;
+  readonly distribution: string;
+  readonly keepsRelatedChanges: readonly string[];
+};
+
+const GH659_ROWS: readonly Gh659Row[] = [
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-239", "GH-568", "GH-565"],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-79", "GH-615", "GH-661", "GH-657"],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m4/commands/push.md",
+    distribution: "redistributable",
+    keepsRelatedChanges: ["GH-568", "GH-565"],
+  },
+  {
+    page: "doc/spec/features/feature-merge-verify-deploy.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-225", "GH-568", "GH-565"],
+  },
+  {
+    page: "doc/spec/features/feature-autonomous-delivery.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-435", "GH-568", "GH-565"],
+  },
+  {
+    page: "doc/spec/features/feature-scheduling-engine.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-435", "GH-568", "GH-596"],
+  },
+  {
+    page: "doc/spec/features/feature-coordinator-supervision.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-241", "GH-568"],
+  },
+  {
+    page: "doc/spec/features/feature-loop-supervision.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-348", "GH-568", "GH-565"],
+  },
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-178", "GH-568", "GH-669"],
+  },
+  {
+    page: "doc/guides/engine-first-operations.md",
+    distribution: "redistributable",
+    keepsRelatedChanges: ["GH-293", "GH-586", "GH-565"],
+  },
+];
+
+const GH659_PAGES = GH659_ROWS.map((row) => row.page);
+
+const GH659_REQUIRED = [
+  "PR-tail",
+  "create-or-link",
+  "zero waits",
+  "existing request identity",
+  "racing-create reuse",
+  "stale",
+  "unknown",
+  "second PR",
+  "pending",
+  "red",
+  "green",
+  "single check-run page read",
+  "no bounded CI wait",
+  "no budget wait",
+  "lane.ci-wait",
+  "merge.held-landing-budget",
+  "held-landing evaluator",
+  "elapsed budget",
+  "deduplicated wake",
+  "engine-owned ready path",
+  "red and pending refusals",
+  "publicationToPrCreation",
+  "ciExecution",
+  "terminalCiToMerge",
+  "at or before `prCreationRecordedAt`",
+  "missing-event",
+  "never zero",
+  "additive",
+  "existing records",
+  "wait defaults unchanged",
+  "refs, SHAs, check names and numbers only",
+  "no tokens or raw logs",
+] as const;
+
+const GH659_STALE = [
+  "Total wait is at most",
+  "bounds only the PR-tail push wait",
+  "bounds only the PR-tail push bounded wait",
+  "continues a bounded budget wait",
+  "polls the pushed head's check-run page",
+  "bounded CI wait within the resolved",
+] as const;
+
+const GH659_CEO_PAGE = ".opencode/agents/ceo.md" as const;
+const GH659_PLUGIN_PAGE = ".ados-claude/agents/ceo.md" as const;
+const GH659_CHANGESET = ".changeset/gh-659-typed-pr-create-action-from-push-minor.md" as const;
+const GH659_CHANGED_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH659_CHANGESET_SAMPLE = `---
+"@delivery-os/core": minor
+"@delivery-os/adapters": minor
+"@delivery-os/cli": minor
+"@delivery-os/mcp": minor
+"@delivery-os/opencode": minor
+---
+
+Typed create-or-link PR outcome with one bounded observation and zero push waits,
+recorded-timestamp timing, and the explicit rollback boundary: the push
+prOutcome/timing and merge timing fields are additive optional fields with
+existing records, exits and wait defaults unchanged, no schema, record-format or
+stored-data migration and no feature flag, and reverting the source, test, doc,
+conformance-pin and changeset commits together restores prior behavior.
+`;
+
+export const gh659Violations = (
+  rows: readonly Gh659Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH659_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-659 page set is not the declared ten current-truth pages and guide");
+  }
+  for (const row of rows) {
+    if (GH659_REQUIRED.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of GH659_REQUIRED) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of GH659_STALE) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh659FrontMatterViolations = (
+  rows: readonly Gh659Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u.exec(text);
+    if (match === null) {
+      failures.push(`${row.page}: missing YAML front matter`);
+      continue;
+    }
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = (parseYaml(match[1] ?? "") ?? {}) as Record<string, unknown>;
+    } catch {
+      failures.push(`${row.page}: unparseable YAML front matter`);
+      continue;
+    }
+    if (String(parsed.ados_distribution) !== row.distribution) {
+      failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
+    }
+    if (String(parsed.last_updated) !== "2026-12-26") {
+      failures.push(`${row.page}: last_updated is not 2026-12-26`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
+    if (!related.includes("GH-659")) {
+      failures.push(`${row.page}: links.related_changes does not include GH-659`);
+    }
+    for (const prior of row.keepsRelatedChanges) {
+      if (!related.includes(prior)) {
+        failures.push(`${row.page}: links.related_changes lost prior entry ${prior}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh659ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH659_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = (parseYaml(match[1] ?? "") ?? {}) as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const body = (match[2] ?? "").trim();
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH659_CHANGED_PACKAGES].sort())) {
+    failures.push(
+      "the changeset does not name exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode",
+    );
+  }
+  for (const pkg of GH659_CHANGED_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if (body.length === 0) {
+    failures.push("the changeset body is empty");
+    return failures;
+  }
+  const normalized = flatDocText(body).toLowerCase();
+  for (const phrase of ["rollback", "additive", "migration", "feature flag"]) {
+    if (!normalized.includes(phrase)) {
+      failures.push(`the changeset body does not state: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-659 TC-15 the ten reconciled pages and guide state the bounded PR-tail outcome and recorded-timestamp timing", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the declared pages carry every GH-659 statement and no stale wait claim", () => {
+    expect(gh659Violations(GH659_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required and stale arm fails by name", () => {
+    expect(gh659Violations(GH659_ROWS.slice(0, -1), pageText).join("\n")).toContain(
+      "GH-659 page set is not the declared ten current-truth pages and guide",
+    );
+    const failures: string[] = [];
+    for (const row of GH659_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of GH659_REQUIRED) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh659Violations(GH659_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of GH659_STALE) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh659Violations(GH659_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  }, 30000);
+
+  test("front matter pins 2026-12-26, GH-659, preserved prior entries and ados_distribution", () => {
+    expect(gh659FrontMatterViolations(GH659_ROWS, pageText)).toEqual([]);
+  });
+
+  test("front matter fails by name on stale date, missing GH-659, lost prior entry and altered distribution", () => {
+    const failures: string[] = [];
+    for (const row of GH659_ROWS) {
+      const page = row.page;
+      const original = pageText(page) ?? "";
+      const staleDate = (target: string): string | undefined =>
+        target === page
+          ? original.replace("last_updated: 2026-12-26", "last_updated: 2026-12-18")
+          : pageText(target);
+      if (
+        !gh659FrontMatterViolations(GH659_ROWS, staleDate)
+          .join("\n")
+          .includes(`${page}: last_updated is not 2026-12-26`)
+      ) {
+        failures.push(`${page}: a stale last_updated was not detected`);
+      }
+      const missingChange = (target: string): string | undefined =>
+        target === page ? original.split('"GH-659"').join('"GH-000"') : pageText(target);
+      if (
+        !gh659FrontMatterViolations(GH659_ROWS, missingChange)
+          .join("\n")
+          .includes(`${page}: links.related_changes does not include GH-659`)
+      ) {
+        failures.push(`${page}: a missing GH-659 related_changes entry was not detected`);
+      }
+      const prior = row.keepsRelatedChanges[0] ?? "GH-000";
+      const lostPrior = (target: string): string | undefined =>
+        target === page ? original.split(`"${prior}"`).join('"GH-000"') : pageText(target);
+      if (
+        !gh659FrontMatterViolations(GH659_ROWS, lostPrior)
+          .join("\n")
+          .includes(`${page}: links.related_changes lost prior entry ${prior}`)
+      ) {
+        failures.push(`${page}: a lost prior related_changes entry was not detected`);
+      }
+      const otherDistribution = row.distribution === "internal" ? "redistributable" : "internal";
+      const alteredDistribution = (target: string): string | undefined =>
+        target === page
+          ? original.replace(
+              `ados_distribution: ${row.distribution}`,
+              `ados_distribution: ${otherDistribution}`,
+            )
+          : pageText(target);
+      if (
+        !gh659FrontMatterViolations(GH659_ROWS, alteredDistribution)
+          .join("\n")
+          .includes(`${page}: ados_distribution is not preserved as ${row.distribution}`)
+      ) {
+        failures.push(`${page}: an altered ados_distribution was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("protected ceo.md and generated plugin stay the recorded DEC-07 deferral, not claimed reconciled", () => {
+    expect(GH659_PAGES).not.toContain(GH659_CEO_PAGE);
+    expect(GH659_PAGES).not.toContain(GH659_PLUGIN_PAGE);
+    for (const protectedPage of [GH659_CEO_PAGE, GH659_PLUGIN_PAGE]) {
+      const text = read(protectedPage);
+      expect(text, protectedPage).toContain("PR-tail `jaiship push` with");
+      expect(text, protectedPage).toContain("bounded CI and budget wait");
+      expect(text, protectedPage).not.toContain("GH-659");
+    }
+  });
+
+  test("the five-package minor changeset shape is pinned (file added by PH-04)", () => {
+    expect(gh659ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(gh659ChangesetViolations(GH659_CHANGESET_SAMPLE)).toEqual([]);
+    expect(
+      gh659ChangesetViolations(
+        GH659_CHANGESET_SAMPLE.replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/core at minor");
+    expect(
+      gh659ChangesetViolations(
+        GH659_CHANGESET_SAMPLE.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain(
+      "does not name exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode",
+    );
+    expect(
+      gh659ChangesetViolations(GH659_CHANGESET_SAMPLE.replace(/\n---\n[\s\S]*$/, "\n---\n")).join(
+        "\n",
+      ),
+    ).toContain("the changeset body is empty");
+    expect(
+      gh659ChangesetViolations(GH659_CHANGESET_SAMPLE.replace(/rollback/gu, "recovery")).join("\n"),
+    ).toContain("does not state: rollback");
+    if (existsSync(join(ROOT, GH659_CHANGESET))) {
+      expect(gh659ChangesetViolations(read(GH659_CHANGESET))).toEqual([]);
+    }
+  });
+});

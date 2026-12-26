@@ -7,7 +7,7 @@ last_updated: 2026-12-26
 owners: ["engineering"]
 summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the managed worktree hierarchy, the three local-state scopes and `jaiship context scopes <ref>`, the lane containment carve-outs and default-root limits, and the declared residuals."
 links:
-  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585", "GH-611", "GH-565", "GH-573", "GH-586", "GH-666"]
+  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585", "GH-611", "GH-565", "GH-573", "GH-586", "GH-666", "GH-659"]
   related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089", "ADR-0015"]
 ---
 
@@ -658,6 +658,8 @@ the head check the typed lane performs by construction; the divergence is declar
 never silent, and the fallback's documented status and retirement path are
 unchanged ([push reference page](../planning/oss-tooling/milestones/m4/commands/push.md)).
 
+**Typed push outcome and recorded-timestamp timing.** After a `pushed` verdict the PR-tail `push <ref>` returns a typed additive `prOutcome` from one bounded open-request listing for the resolved repository and target: confirmed absence returns a `create-or-link` action carrying repository, target, delivery branch and head with zero waits and zero check-run polls, and racing-create reuse links that existing request identity when a concurrent matching PR appears instead of suggesting a second PR; a branch-matching request whose `sourceHeadSha` is absent or differs is `stale` with its request identity and head; a read-failed, page-saturated, ambiguous or unresolved-context listing is `unknown` with its reason — neither `stale` nor `unknown` suggests a second PR and push never creates a PR. A matching head yields one bounded `observed` snapshot (`pending`, `red`, `green` or `unknown`) from a single check-run page read (read failure or page saturation is `unknown`); push performs no bounded CI wait, no budget wait and no polling loop within `lane.ci-wait` or `merge.held-landing-budget`. On an observed matching head the head-specific held-landing evaluator runs once at the evaluated head, preserving the elapsed budget, the deduplicated wake (`q-held-<changeRef>-<headSha12>` appended once), the engine-owned ready path, and merge-time checks including red and pending refusals, with no supervisor or external timer. The additive `timing` projection measures `publicationToPrCreation` from the newest `dispatch.lane-push.recordedAt` at or before `prCreationRecordedAt` (the newest capsule `phase.transition` pr complete `occurredAt`; otherwise absent `missing-event`) to PR creation, `ciExecution` from PR creation to terminal CI, the newest `merge.gate-verification.verifiedAt` at the evaluated head, and `terminalCiToMerge` from terminal CI to the newest `merge.transaction.recordedAt`; a missing future event is absent with a reason and never zero, recorded timestamps only are used, existing records and wait defaults unchanged, and the additive fields carry refs, SHAs, check names and numbers only — no tokens or raw logs. The human renderer stays within 16 lines and 2 KiB.
+
 ### Where a refused push is read
 
 A refused lane push has three surfaces with one vocabulary: the lane's final
@@ -923,7 +925,7 @@ With the flag true:
   `q-held-<changeRef>-<headSha12>` wake.
 
 The pass runs at the delivered write-capable command paths (`workflow next` on
-`pr` completion, the PR-tail `push <ref>` wait, the `verify gates` battery
+`pr` completion, the PR-tail `push <ref>` single bounded observation, the `verify gates` battery
 path, and `merge`) and from the injected daemon landing duty on the resident
 daemon: the runtime calls the injected landing-pass duty at
 `daemon.heartbeat-cycle` (default 60000 ms, beside `detectEffects`), the CLI

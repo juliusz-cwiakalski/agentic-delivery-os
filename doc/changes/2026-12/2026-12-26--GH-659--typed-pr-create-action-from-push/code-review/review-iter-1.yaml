@@ -1,0 +1,187 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-659
+branch: feat/GH-659/typed-pr-create-action-from-push
+status: FAIL
+round_verdict: fail
+summary: "The delivered behaviour matches the contract and the ticket: the push tail performs one bounded open-request listing and at most one check-run page read with zero waits, returns the typed create-or-link / stale / unknown / observed outcome, derives the three recorded-timestamp durations with absent-not-zero arms, keeps lanePush, exits, renderer bounds and merge-time checks unchanged, and all sixteen test-method obligations are fresh PASS on candidate d7b8c8437 with evidence. The round fails on one material contract finding: `jaiship lint change GH-659` fails at the candidate with change.impact.undeclared (sync.md references MERGE_MAX_CONFLICT_PATHS of the declared path packages/core/src/contracts/merge.ts with no impact answer), which is an admission-blocking finding for `verify gates` and leaves AC-06's lint-change-pass requirement false; the remaining ten findings are useful and non-failing (one metric-semantics design note, one untested defensive arm, doc text defects, a commit-scoping slip, and five out-of-scope tool or test defects)."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 6
+  info: 4
+spec_compliance: FAIL
+plan_compliance: PASS
+criteria:
+  AC-01: "PASS (PROOF-01)"
+  AC-02: "PASS (PROOF-02)"
+  AC-03: "PASS (PROOF-03, PROOF-04, PROOF-05, PROOF-06)"
+  AC-04: "PASS (PROOF-07, PROOF-08)"
+  AC-05: "PASS (PROOF-09..PROOF-14)"
+  AC-06: "FAIL: PROOF-15 and PROOF-16 PASS, changeset valid, flags contract/thin-coverage/irreversible active with the owner gate answered and rollback plan recorded, but `lint change` fails (RFIND-10); PROOF-17 (ts-aggregate) is a non-gating gate-slot proof the obligation runner refuses by design"
+plan_status: ALL_STEPS_DONE
+plan_gaps:
+  OPEN_PHASES: "none: step.done for PH-01-S01..S02, PH-02-S01..S05, PH-03-S01..S02, PH-04-S01..S02 (11 of 11)"
+  EVIDENCE_MISSING: "none: pm-notes carry PH-01..PH-04 entries naming phase commits and test results; note PH-02 step commits are ledger-only (RFIND-14)"
+  SCOPE_DEVIATION: "none: 24 changed files outside doc/changes, all inside PH-01..PH-04 declared paths; `jaiship plan diff` refused (RFIND-17) so the audit used `git diff --name-only 699f0e1...HEAD`"
+test_coverage_gaps: "unresolved-context arm untested (RFIND-12); no other gap: every criterion has a recorded fresh PASS"
+obligations:
+  candidate_leg: "PROOF-01..PROOF-16 PASS (tool-observed evidence, 16 records); PROOF-17 refused change.ref.unresolved (gate slot, requiredForMerge false)"
+  base_leg: "ERROR unresolved-import for --leg base --id PROOF-01 (evidence 049acab2d1aa3189e7e0476ee38a21c285dd15db7c20f424b6a596b49de59d95) and --leg base --scope acceptance PROOF-04 (a323fb075e11b489eba91d55c88501da036604da9ab8aa270bfbd8b54ad3dfb4): the materialized merge-base worktree has no workspace links (RFIND-16); expectedOnBase red is therefore unconfirmed by the tool"
+  mutation: "`obligation mutate --removal` refused for PROOF-01, 02, 03, 04, 05, 07, 08, 11, 15: cites no command (RFIND-15); sensitivity of the base-red suites is evident by construction (they assert prOutcome, prOutcome timing, waits [] and check-run read counts that the base code cannot produce) but is not tool-recorded"
+  watchlist: "ownerGateRequired false; 12 touches (6 import, 6 test), no CI workflow or test configuration touch"
+reproduction:
+  - "bun test (12 cited suites): dispatch-lane-push-command 33 pass; held-landing-budget-and-ci-waiver 14; engine-owned-landing 15; merge-production-composition 67; merge-classification 15; dispatch-lane-push 2; dispatch-push-evidence 8; lane-push-answer 4; doc-conformance 279; changeset-additivity 12; port-contract-inventory 18; content-inventory 14; 0 fail 0 skip"
+  - "pnpm typecheck exit 0; pnpm check:boundaries exit 0; pnpm lint exit 0; pnpm format:check exit 0"
+  - "changeset-precheck, surface-map, memory-lint, forbidden-literals, privacy-literals, id-prefix-register, contract-schema-examples, allowlist-tripwire, exports-parity, retired-phase-callers, new-code-naming, vocabulary-prose, prompt-conformance, help-guide-coverage, v1-frontmatter, namespace-tree, harness-seat-binding, doc-distribution: all exit 0"
+  - "bun test tests/structure tests/checks: 5029 pass 1 fail; the single fail is tests/checks/ci-baseline-parity.test.ts git clone --local across tmpfs (RFIND-19), passes with a same-filesystem TMPDIR; not touched by GH-659"
+  - "jaiship plan validate GH-659: verdict=valid artifact=yaml:chg-GH-659-contract.yaml tier=full readyForDevelopment=true"
+  - "jaiship lint change GH-659: exit 1 verdict=fail reachedStep=paths counts={change.impact.undeclared: 1} at doc/planning/oss-tooling/milestones/m4/commands/sync.md identifier MERGE_MAX_CONFLICT_PATHS (RFIND-10); steps commands, secrets, shape, provenance, measures skipped"
+  - "jaiship verify change GH-659: verify.ledger.incomplete result=partial missing all eleven phase ids (RFIND-18)"
+  - "jaiship plan diff GH-659: input.value.rejected, repository diff could not be read (RFIND-17)"
+  - "jaiship review finding add-batch: a ten-finding file refused fallback.internal message.line.too-long (trailer 108 characters); landed as two batches 8bf59db8d (RFIND-10..18) and 2ba6bb7a6 (RFIND-19..20) (RFIND-20)"
+escalation:
+  for: RFIND-10
+  category: contract
+  flag: contract
+  role: pm
+  addOns:
+    - name: "the pre-code reader"
+      due: delivery
+    - name: "a consumer check"
+      due: gates
+  command: "contract classify GH-659 --confirm contract --role pm"
+  note: "reported unchanged from `jaiship review finding list GH-659 --json`; the contract flag is already active and both add-ons are satisfied"
+findings:
+  - id: F-1
+    rfind: RFIND-10
+    severity: high
+    confidence: high
+    category: contract
+    materiality: material
+    location: "doc/planning/oss-tooling/milestones/m4/commands/sync.md:68"
+    message: "`jaiship lint change GH-659` fails at the merge candidate d7b8c8437 (exit 1, verdict fail, reachedStep paths, 1 x change.impact.undeclared): doc/planning/oss-tooling/milestones/m4/commands/sync.md:68 references MERGE_MAX_CONFLICT_PATHS of the declared source path packages/core/src/contracts/merge.ts and the contract declares neither that page in goal.docs, work paths or proofs.tests nor a work.impactAnswers entry for it (76 sibling answers exist); each lint finding becomes a status blocking paths admission finding (production.ts readAdmission, core/domain/verify-gates.ts:1805) so `verify gates GH-659` refuses with verify.gates.failed before any slot (commands/verify-gates.ts:1305), stalling quality_gates and merge-time verification and leaving AC-06 lint-change-pass false; the remaining lint steps (commands, secrets, shape, provenance, measures) were skipped fail-fast and are unverified. Fix: a contract revision adding the sync.md impact answer with a non-empty reason (or declaring the path), then re-run lint change to green."
+    suggestion: "Contract revision (PM -> @contract-author via `jaiship contract revise`): add a work.impactAnswers entry for doc/planning/oss-tooling/milestones/m4/commands/sync.md with a non-empty reason (MERGE_MAX_CONFLICT_PATHS is untouched; the change only adds the optional MergeReport.timing field), or declare the page in goal.docs; then re-run `GITHUB_TOKEN=$(gh auth token) jaiship lint change GH-659` to green so the skipped steps (commands, secrets, shape, provenance, measures) also execute, and re-run the candidate-leg obligations at the new candidate."
+    suppressed: false
+    route: contract-author
+  - id: F-2
+    rfind: RFIND-11
+    severity: low
+    confidence: medium
+    category: design
+    materiality: useful
+    location: "packages/cli/src/production.ts:7627"
+    message: "readRecordedPushTiming takes ciTerminalRecordedAt as the newest merge.gate-verification.verifiedAt at the head with no gate-verdict filter: the merge dry-run projection appends a verification (reproduced by the GH-659 merge-composition case, where the 10:00 dry-run record is the ciTerminalRecordedAt), so once a dry-run precedes the live merge ciExecution absorbs the review wait and terminalCiToMerge collapses toward the dry-run-to-transaction gap, and a red or non-terminal verification also counts as terminal CI; DEC-04 defines the reader this way; consider the earliest verification whose ci-green gate passed at the head, or a verdict filter."
+    suggestion: "Consider anchoring terminal CI at the earliest merge.gate-verification at the head whose ci-green gate passed (or filtering by gate verdict) in a follow-up contract decision; keep the absent/measured arms unchanged."
+    suppressed: false
+    route: contract-author
+  - id: F-3
+    rfind: RFIND-12
+    severity: low
+    confidence: high
+    category: coverage
+    materiality: useful
+    location: "packages/cli/src/production.ts:7497"
+    message: "The unresolved-context arm of resolvePushPrOutcome (production.ts:7492-7497) has no fixture: PROOF-02's predicate and PH-02-S03 name only stale, read-failure, partial and ambiguous, yet DEC-02, API-02 and all ten reconciled pages state that unresolved repository, target, delivery branch or head context is unknown unresolved-context; a mutant deleting the guard survives; add one fixture (a runtime answering a pushed fact with a non-40-hex head or an empty repository) asserting kind unknown, reason unresolved-context, zero check-run reads and zero waits."
+    suggestion: "Add one unresolved-context fixture to tests/behaviour/dispatch-lane-push-command.test.ts (pushed fact with a non-40-hex head or empty repository) asserting kind unknown, reason unresolved-context, zero check-run reads and zero waits."
+    suppressed: false
+    route: coder
+  - id: F-4
+    rfind: RFIND-13
+    severity: low
+    confidence: high
+    category: format
+    materiality: useful
+    location: "doc/planning/oss-tooling/milestones/m4/commands/push.md:171"
+    message: "PH-03-S01 reconciliation text defects: a subject-less sentence fragment (timing projection. existing records and wait defaults unchanged;) stands in doc/planning/oss-tooling/milestones/m4/commands/push.md:171 and doc/spec/features/feature-quality-gates-and-pr.md:150, and push.md:176-177 still says the PR-tail push path runs the engine-owned landing pass after a pushed outcome although since GH-659 the pass runs only on an observed matching head (the precise rule is stated 20 lines above and on the other eight pages); restore the sentence subject and qualify the trigger."
+    suggestion: "Restore the sentence subject in push.md:171 and feature-quality-gates-and-pr.md:150; qualify push.md:176-177 to 'after a pushed outcome with an observed matching head'."
+    suppressed: false
+    route: pm
+  - id: F-5
+    rfind: RFIND-14
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: "doc/changes/2026-12/2026-12-26--GH-659--typed-pr-create-action-from-push (commit d2b6ad899)"
+    message: "Commit d2b6ad899 feat(contract): contract revise (revision 5) carries the whole PH-02 delivery (+1235/-106 across production.ts, commands/push.ts, commands/merge.ts and four test files) while the five PH-02 step.done landing commits 53a505c0a, 9aea50c94, 4a877aa96, c4f156eac and 4ebc1e612 carry only events.jsonl and pm-notes ledger lines, so the history misattributes the delivery and the DEC-06 rollback plan (revert the source, test, doc, pin and changeset commits together) cannot be executed per phase by reverting commits; the pm-notes disclose the sweep and record the retro; keep contract revise isolated from uncommitted delivery work, or name the tree-level revert as the rollback unit."
+    suggestion: "Process only: keep `contract revise` isolated from uncommitted delivery work; state the rollback unit explicitly (a tree-level revert of the PH-01..PH-04 paths)."
+    suppressed: false
+    route: pm
+  - id: F-6
+    rfind: RFIND-15
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: "packages/core/src/domain/obligation-mutate.ts:218"
+    message: "Out-of-scope tool defect: `jaiship obligation mutate GH-659 --id PROOF-nn --removal --role reviewer` refused every proof with change.ref.unresolved (cites no command; a mutation needs one to run) because packages/core/src/domain/obligation-mutate.ts:218 requires obligation.command and GH-659's proofs are method test, whose command only `obligation run` resolves; no mutant or removal leg could be recorded, so expectedOnBase red for PROOF-01..05, 07, 08, 11 and 15 is unconfirmed by the tool; a ticket must be filed (none open)."
+    suggestion: "File a tool ticket: let `obligation mutate` resolve a method-test obligation's command the way `obligation run` does (packages/core/src/domain/obligation-mutate.ts:218)."
+    suppressed: false
+    route: pm
+  - id: F-7
+    rfind: RFIND-16
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: "packages/adapters/src/host/obligation-runner.ts:160"
+    message: "Out-of-scope tool defect: the base leg records ERROR unresolved-import for GH-659 (evidence 049acab2d1aa3189e7e0476ee38a21c285dd15db7c20f424b6a596b49de59d95 for `obligation run --leg base --id PROOF-01`, a323fb075e11b489eba91d55c88501da036604da9ab8aa270bfbd8b54ad3dfb4 for `--leg base --scope acceptance` on PROOF-04) because materializeBase in packages/adapters/src/host/obligation-runner.ts:160-200 adds a detached worktree at the merge base plus the change's test files with no workspace links, so bun test fails with Cannot find module @delivery-os before any assertion; GH-587 (closed) only sanitised these results; a ticket must be filed (none open)."
+    suggestion: "File a tool ticket: link or install workspace packages in the materialized base worktree (packages/adapters/src/host/obligation-runner.ts:160) so bun test can resolve @delivery-os imports."
+    suppressed: false
+    route: pm
+  - id: F-8
+    rfind: RFIND-17
+    severity: info
+    confidence: high
+    category: process
+    materiality: useful
+    location: "packages/cli/src/commands/plan.ts:136"
+    message: "Out-of-scope tool defect: `jaiship plan diff GH-659` refuses input.value.rejected (repository diff for GH-659 could not be read) at packages/cli/src/commands/plan.ts:136 runtime.readDiff while `lint change` reads the same diff (diff.status read); the scope audit therefore stands on the read-only git diff of the declared paths (24 changed files, all inside PH-01..PH-04 declared paths, 0 deviations); a ticket must be filed (none open)."
+    suggestion: "File a tool ticket: `plan diff` readDiff refuses in a dispatched lane while `lint change` reads the same diff (packages/cli/src/commands/plan.ts:136)."
+    suppressed: false
+    route: pm
+  - id: F-9
+    rfind: RFIND-18
+    severity: info
+    confidence: high
+    category: process
+    materiality: useful
+    location: "packages/core/src/domain/verify-change.ts:173"
+    message: "Out-of-scope tool defect: `jaiship verify change GH-659` answers verify.ledger.incomplete (result=partial, all eleven phase ids missing) because packages/core/src/domain/verify-change.ts:173 reads the pm-notes phases ledger that the typed workflow never writes (landed GH-669 and GH-677 carry the same all-null ledger through dod and pr completion), so the surface cannot serve as the Definition-of-Done read for typed-flow changes; a ticket must be filed (none open)."
+    suggestion: "File a tool ticket: make `verify change` read the typed lifecycle fold (or have the typed flow write the ledger) so the surface answers for typed-flow changes."
+    suppressed: false
+    route: pm
+  - id: F-10
+    rfind: RFIND-19
+    severity: info
+    confidence: high
+    category: process
+    materiality: useful
+    location: "tests/checks/ci-baseline-parity.test.ts:58"
+    message: "Out-of-scope test defect: tests/checks/ci-baseline-parity.test.ts:50-58 runs `git clone --local` into the OS temp dir and fails with a cross-device hardlink error when TMPDIR is on another filesystem (reproduced here: /tmp is tmpfs, 1 fail in `bun test tests/structure tests/checks` with 5029 pass; the same test passes with TMPDIR on the repository filesystem), so a plain bun test run outside the battery runner is red by one; a ticket must be filed (none open)."
+    suggestion: "No action for GH-659; file a test-hermeticity ticket so ci-baseline-parity clones inside the repository filesystem (as the battery runner's TMPDIR does)."
+    suppressed: false
+    route: pm
+  - id: F-11
+    rfind: RFIND-20
+    severity: info
+    confidence: high
+    category: process
+    materiality: useful
+    location: "packages/core/src/messages/registry.ts:165"
+    message: "Out-of-scope tool defect: `jaiship review finding add-batch` refuses a ten-finding round with fallback.internal / message.line.too-long (the trailer line is 108 characters) because the review.findings.raised.v1 Findings trailer joins every id on one line (10n+8 characters, packages/core/src/messages/registry.ts:165) against MESSAGE_GLOBAL_LIMITS.trailerLineMax 100 (packages/core/src/contracts/message.ts:153), so the documented one-call round lands at most nine findings and the refusal is reported as a non-retryable platform failure with consequence unknown rather than a typed cap; a ticket must be filed (none open)."
+    suggestion: "File a tool ticket: fold or wrap the Findings trailer (or raise trailerLineMax) so a round of ten or more findings lands in the documented one call."
+    suppressed: false
+    route: pm
+reviewed_at: "2026-12-26T05:00:21Z"
+next_step: REVISION_REQUESTED
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
