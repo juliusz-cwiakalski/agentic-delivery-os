@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-553"
-revision: 2
-generatedBy: "contract path-sync@0.1.0"
+revision: 3
+generatedBy: "contract add@0.1.0"
 title: "Refuse PM-role confirmation of owner-only flags"
 kind: "fix"
 changeType: "fix"
@@ -203,4 +203,9 @@ work:
 flags:
   active: ["irreversible", "contract", "thin-coverage"]
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "Tightening confirm to accept only role owner for owner-only flags could break an existing caller or test that confirmed security, data, irreversible or protected-path with role pm or contract-author.", mitigation: "DEC-01 allows role owner without requiring a recorded answer so existing owner-role confirmation and removal tests stay green; repository search found owner-only confirmations only with --role owner; the refusal is limited to the four CONTRACT_OWNER_FLAGS and fails whole with change.role.forbidden before any write; new regression cases cover all four flags and preserved PM/owner flows."}
+    - {id: "RSK-02", statement: "Changing the CLI fallback nextCommand and missing-role wording could break existing CLI output assertions or mislead callers toward a refused role.", mitigation: "DEC-02 keeps per-proposal confirmCommandFor and correctionCommandFor exact for each flag and changes only the unknown-flag map-unreadable fallback and missing-role guidance to name both roles; tests/behaviour/contract-classify-propose.test.ts asserts per-proposal commands, no-pm fallback wording and read-only behavior."}
+    - {id: "RSK-03", statement: "Doc and example edits across feature-contract.md, feature-finding-lifecycle.md, change-lifecycle.md and 20-lifecycle-guide.md could break prior doc-conformance date/phrase pins, lose related_changes/ados_distribution metadata, or drift into protected or frozen paths.", mitigation: "DEC-03 updates date pins and related_changes preserving prior entries and ados_distribution, adds a GH-553 pin without deleting prior phrases, leaves feature-open-items-store.md and frozen historical examples unchanged, and touches no protected .jaiship/.opencode path; doc-conformance runs in PH-02 verify."}
+    - {id: "RSK-04", statement: "The package change requires the five-package minor changeset and .changeset/** maps to the owner-only irreversible surface, so shipping without owner confirmation, owner gate or a rollback plan would violate the release boundary.", mitigation: "DEC-04 adds the five-package minor changeset with testkit absent and a non-empty rollback body; PM confirms contract and thin-coverage and the owner confirms irreversible via jaiship contract classify GH-553 --confirm irreversible --role owner; the irreversible owner gate is materialized with blockers sync GH-553 and answered with blockers answer --flag irreversible including the rollback-plan add-on before completion; rollback is a normal revert with no schema, data, state, migration or config effect."}
+    - {id: "RSK-05", statement: "The refusal or CLI guidance could leak unbounded or untrusted text or inadvertently write partial state when a confirm list mixes flags.", mitigation: "Failure summaries use fixed text naming only the declared flag and owner gate, collect errors before any mutation and return before parse/emit/commit so a mixed confirm writes zero bytes, appends no event and lands no commit; regression cases assert byte, event, commit and revision registers stay untouched."}
