@@ -10685,6 +10685,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           return match !== null && match[1] !== input.ref;
         });
       };
+      // The reuse arm keeps only the other-lane ownership test: an existing
+      // recorded worktree off the current placement resumes unchanged
+      // (RFIND-09); the verified owned-placement check belongs to the missing
+      // worktree recovery arm alone.
       const otherLaneOwnsRecordedPath = async (path: string): Promise<boolean> =>
         otherRefOwnsRecordedPath(path) || (await registeredWorktreeOfOtherLane(path));
       const recordedPathOwnedByAnotherLane = async (path: string): Promise<boolean> =>
@@ -10897,6 +10901,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }
         if (headCandidates.size === 0) return unavailableRefusal();
         if (headCandidates.size > 1) return ambiguousRefusal();
+        // Only durable recorded heads (lane-push/lane-sync) are restore
+        // candidates; a live local branch tip never becomes one (RFIND-10).
         const recordedCommit = [...headCandidates][0];
         if (recordedCommit === undefined) return unavailableRefusal();
         try {
