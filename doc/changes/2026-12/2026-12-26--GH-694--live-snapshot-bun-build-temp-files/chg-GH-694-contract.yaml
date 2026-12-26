@@ -150,7 +150,7 @@ work:
   impactAnswers:
     - {path: "tests/gate/gate-wiring-invariants.test.ts", reason: "Existing suite references pre-existing scripts/build-binary.ts identifiers captureBuildIdentity and compileArtifact for its timeout-policy import scan and planted fixture; GH-694 keeps those exports and signatures unchanged and only changes compileArtifact's internal compiler child working directory, so this file is not modified."}
 flags:
-  active: ["contract", "environment-bound"]
+  active: ["contract", "environment-bound", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "Changing the Bun compiler child working directory could alter module or tsconfig resolution, artifact bytes, identity capture or self-containment output.", mitigation: "Keep entryPath and outputPath absolute, capture identity from root exactly as today, leave default dist output and --out parsing unchanged; existing artifact-identity, artifact-grammar, artifact-self-containment, install-lifecycle-e2e and resident-state-service-lifecycle suites plus cmd-live-isolation, ts-test and ts-aggregate verify behavior."}
