@@ -61,10 +61,18 @@ export {
   acquireFileConfig,
   type FileAcquisitionInput,
   type FileSystemFacts,
+  type LaneWorktreeConfigOverlayFileStat,
+  type LaneWorktreeConfigOverlayFileSystem,
+  type LaneWorktreeConfigOverlayOwnershipFacts,
+  type LaneWorktreeConfigOverrideRead,
+  LOCAL_CONFIG_FILE_NAME,
   neutralEnvironmentFacts,
   nodeFileSystemFacts,
+  type ProjectLaneWorktreeConfigOverlayInput,
+  projectLaneWorktreeConfigOverlay,
   type RuntimePlatform,
   readCommittedConfigDocument,
+  readLaneWorktreeConfigOverride,
   runtimePlatform,
 } from "./config-source.js";
 export {

@@ -4385,6 +4385,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/contracts/config.ts": [
     "CONFIG_LAYERS",
+    "LANE_WORKTREE_CONFIG_OVERLAY_ALLOWLIST",
     "MESSAGE_TEMPLATES_CONFIG_KEY",
     "PRE_FREEZE_WORKING_NAME_ENVIRONMENT_VARIABLE",
     "PRIOR_IDENTITY_NOTICE_REASONS",
@@ -4842,10 +4843,13 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "stagePmNotesPhaseEntry",
   ],
   "adapters/src/file/config-source.ts": [
+    "LOCAL_CONFIG_FILE_NAME",
     "acquireFileConfig",
     "neutralEnvironmentFacts",
     "nodeFileSystemFacts",
+    "projectLaneWorktreeConfigOverlay",
     "readCommittedConfigDocument",
+    "readLaneWorktreeConfigOverride",
     "runtimePlatform",
   ],
   "adapters/src/file/yaml-parser.ts": [

@@ -1,0 +1,45 @@
+# GH-660 readiness round 1 (pre-code-reader) — recorded through
+# `jaiship review finding add-batch GH-660 --round 1 --reader pre-code-reader`.
+# One entry per root cause. Evidence for every clause is in readiness-iter-1.md.
+findings:
+  - category: contract
+    materiality: material
+    path: doc/changes/2026-12/2026-12-26--GH-660--provision-gate-battery-cap-into-lane-worktrees/chg-GH-660-contract.yaml
+    cites: [VFACT-01, DEC-02, AC-06, PROOF-14, PROOF-15, TC-07, TC-16, API-2, API-3]
+    summary: "system_spec_consistency: repository-local override eligibility is not grounded in the delivered layer or production composition. packages/adapters/src/file/config-source.ts:172-229 reads <gitRoot>/<currentConfigDir>/config.local.yaml and, when absent, <gitRoot>/<priorConfigDir>/config.local.yaml (prior-identity fallback, doc/spec/features/feature-config-layer.md:58-69), yet VFACT-01, DEC-02, API-2 and goal.scope.in list only selected-config/ci-disabled/no-git-root/missing and omit priorConfigurationDirectoryName. packages/cli/src/production.ts:4516-4529 acquireProjectConfiguration always passes enableProjectLocalConfig:true and no selectedConfig, so production has no 'project-local disabled' state: AC-06/PROOF-15/TC-16 CI=true with project-local disabled and the selected-config cases cannot be realized through production without changing delivered production CI/selection behavior, contradicting 'CI and selection semantics unchanged'; the contract never states which selectedConfig/enableProjectLocalConfig/priorConfigurationDirectoryName inputs production passes to readLaneWorktreeConfigOverride. Fix: add prior-identity candidate ordering and input to API-2/DEC-02/VFACT-01, state the production eligibility inputs and how they keep delivered CI/selection semantics, and add a prior-identity source-override case plus a realizable production CI/selection proof."
+  - category: contract
+    materiality: material
+    path: doc/changes/2026-12/2026-12-26--GH-660--provision-gate-battery-cap-into-lane-worktrees/chg-GH-660-contract.yaml
+    cites: [API-1, API-3, DEC-05, PROOF-12, TC-11, PH-02-S01, PH-03, PH-03-S01]
+    summary: "plan_code_area_coverage: API-3/DEC-05 require attaching the overlay fact to the worktree success and emitting a dispatch warning, but DispatchWorktreeProvisioning in packages/core/src/app/dispatch.ts:454-467 has no overlay member, so adding it requires editing packages/core/src/app/dispatch.ts (and its core export surface), a path in no phase (PH-02/PH-03 paths list only core/src/contracts/config.ts, contracts/index.ts, adapters/file/config-source.ts, adapters/file/index.ts and packages/cli/src/production.ts; API-1 declares only contracts/config.ts exports). No proof asserts the overlay fact on worktree success: PROOF-12/TC-11 checks only the dispatch warning and envelope warning, not the admission fact. Fix: add an API entry and phase path for packages/core/src/app/dispatch.ts widening DispatchWorktreeProvisioning success with LaneWorktreeConfigOverlayFact (or drop the worktree-success clause and name the actual surface), account for any export/inventory impact, and add a proof/TC asserting the admission fact and warning."
+  - category: contract
+    materiality: useful
+    path: packages/cli/src/production.ts
+    cites: [API-2, API-3, AC-04, AC-07, PH-03-S01]
+    nonMaterialReason: "Material if obtaining tracked/ignored facts requires a new git adapter method or an extra subprocess that breaches the ticket no-subprocess NFR or declared path scope."
+    summary: "plan_coverage: API-3 says production supplies local ownership/tracked/ignored facts from existing local reads without a new git adapter file, but the delivered GitBranchSeam (packages/adapters/src/git/index.ts:130-257) exposes no tracked or ignored read; production.ts has lstatSync (line 16) for ownership but no check-ignore or ls-files membership read (only the commit-path workingPaths helper at 5617-5625), and no path in PH-02/PH-03 declares packages/adapters/src/git/index.ts; the ticket NFR says one bounded local file operation at admission, no network or subprocess. Name the concrete read or port that yields tracked/ignored/owner facts, state whether extra git child reads are allowed at admission, and add the path if a git adapter method is required."
+  - category: contract
+    materiality: useful
+    path: tests/checks/doc-conformance.test.ts
+    line: 17903
+    cites: [VFACT-10, AC-08, PROOF-20, TC-20, PH-04-S01, PH-04-S02]
+    nonMaterialReason: "Material if PH-04 sets feature-config-layer last_updated to 2026-12-26 without updating the shared GH-669 pin and its mutation controls, leaving doc-conformance red at ts-aggregate."
+    summary: "plan_doc_update_coverage: VFACT-10 and PH-04-S02 name doc-conformance front-matter pins but miss the shared GH-669 pin: tests/checks/doc-conformance.test.ts:17728-17739 includes feature-config-layer.md in GH669_ROWS and :17903-17904 hardcodes last_updated === 2026-12-24 for all seven metadata pages, with mutation controls at :18010-18026 replacing 2026-12-24; PH-04-S01 setting the page to 2026-12-26 breaks that live assertion unless the GH-669 block is made per-page (or updated) and its mutation controls adjusted. Add the GH-669 pin and test-control edit to PH-04-S02 (same declared path) and record it in VFACT-10/TC-20."
+  - category: contract
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-26--GH-660--provision-gate-battery-cap-into-lane-worktrees/chg-GH-660-contract.yaml
+    cites: [API-4, PH-04, PH-04-S02, PH-04-S03, PROOF-23, TC-23]
+    nonMaterialReason: "Material if changeset-additivity requires a baseline or pin edit the plan omits, blocking changeset-precheck."
+    summary: "cross_artifact_consistency: PH-04 declares tests/structure/changeset-additivity.test.ts with access read and edit modify (contradictory), API-4 says the suite is extended with base-green cases, but no PH-04 step edits it (PH-04-S02 modifies only doc-conformance.test.ts and adds the changeset; PH-04-S03 only runs it) and the delivered suite validates any added changeset by content without a per-change test (tests/structure/changeset-additivity.test.ts:88-143). Fix: mark the path read-only and drop extended for it, or add the concrete edit to PH-04-S02 and align access/edit."
+  - category: contract
+    materiality: useful
+    path: packages/cli/src/production.ts
+    line: 10717
+    cites: [DEC-05, API-3, AC-04, PROOF-10, PROOF-13, TC-14, TC-15, PH-03-S01]
+    nonMaterialReason: "Material if projection refusal on the recovery outcome must roll back or preserve the re-created worktree under a proof, since no TC covers recovery."
+    summary: "plan_coverage: API-3/DEC-05 require projection at every admitted outcome including recovery and rollback only of a worktree this attempt created, but the delivered recovery arm (production.ts:10717-10772) calls addWorktree on a missing recorded path and returns on gate-tmpdir failure without the rollback helper, while PROOF-10/PROOF-13/TC-14/TC-15 cover only fresh, reused and adopted outcomes and never recovery; a refusal during recovery projection therefore has no stated rollback ownership (remove the just-recreated worktree or leave it) and no proof. State recovery rollback behavior and add a recovery refusal case."
+  - category: process
+    materiality: useful
+    path: packages/cli/src/commands/review.ts
+    line: 582
+    summary: "Outside this change's scope, the pre-code-reader protocol tooling still diverges from its documentation: jaiship context bundle GH-660 --for pre-code-reader --ref GH-660 prints only a 16-line section index with no section bodies, forcing eight jaiship context get --section calls, and review finding add-batch is implemented at packages/cli/src/commands/review.ts:582 but absent from jaiship review --help; recorded previously in doc/changes/2026-12/2026-12-19--GH-614--gate-battery-bound-and-timed-out-record/readiness-review/readiness-iter-1.md (GH-545/GH-581 references); a ticket must be filed if none tracks it."
