@@ -134,6 +134,7 @@ import {
   createClaudeContextTraceExtractor,
   createClaudeInstance,
   createClaudeSession,
+  createCompactionUsageObserver,
   createNodeFileReader,
   createOpencodeContextTraceExtractor,
   createOpencodeInstance,
@@ -141,6 +142,7 @@ import {
   createOpencodeSession,
   createOpencodeSessionTotalsReader,
   createOpencodeTranscriptReader,
+  type HarnessStoreOpener,
   mapCoordinatorNewTurn,
   OPENCODE_CAPABILITIES,
   type OpencodeHarnessOptions,
@@ -570,6 +572,9 @@ import {
   CONTRACT_SCHEMA_ID,
   type CommandFailureHarnessDetail,
   type CompactionBoundarySeam,
+  type CompactionUsageInput,
+  type CompactionUsageObservation,
+  type CompactionUsageObserver,
   type ConfigErrorCode,
   type ConfigFailure,
   type ConfigNodeOrigins,
@@ -3351,6 +3356,91 @@ export const reconcileOpencodeStorePath = (input: {
   if (chosen === "~") return input.homeDirectory;
   if (chosen.startsWith("~/")) return `${input.homeDirectory}/${chosen.slice(2)}`;
   return chosen;
+};
+
+/** The project configuration facts the compaction policy resolver reads. */
+export type ProductionCompactionConfigurationRead =
+  | {
+      readonly ok: true;
+      readonly values: Readonly<Record<string, ConfigValue>>;
+      readonly origins: ConfigNodeOrigins;
+    }
+  | { readonly ok: false; readonly error: ConfigFailure };
+
+/** The reconciled harness settings read the lazy usage observer resolves. */
+export type ProductionCompactionHarnessRead =
+  | { readonly ok: true; readonly settings: HarnessSettings }
+  | { readonly ok: false; readonly code: string };
+
+/** The injected facts of the production compaction boundary seam. */
+export type ProductionCompactionSeamOptions = {
+  readonly readConfiguration: () => ProductionCompactionConfigurationRead;
+  readonly resolveHarnessSettings: () => ProductionCompactionHarnessRead;
+  readonly environment: Readonly<Record<string, string | undefined>>;
+  readonly homeDirectory: string;
+  readonly stateDirectory: string;
+  readonly opener?: HarnessStoreOpener;
+};
+
+/**
+ * Build the production lifecycle compaction seam (GH-566 API-3, DEC-03).
+ *
+ * Policy resolution reads the project configuration; usage observation lazily
+ * resolves the reconciled harness settings and builds the read-only opencode
+ * observer over the reconciled store path; telemetry appends trigger-only
+ * records to the host-local store. No compaction port is attached.
+ */
+export const createProductionCompactionSeam = (
+  options: ProductionCompactionSeamOptions,
+): CompactionBoundarySeam => {
+  let observerCache: CompactionUsageObserver | undefined;
+  const observerFor = (): CompactionUsageObserver => {
+    if (observerCache !== undefined) return observerCache;
+    let resolved: ProductionCompactionHarnessRead;
+    try {
+      resolved = options.resolveHarnessSettings();
+    } catch {
+      resolved = { ok: false, code: "config.value.invalid" };
+    }
+    if (!resolved.ok || resolved.settings.kind !== "opencode") {
+      const unavailable: CompactionUsageObserver = () => ({
+        observed: false,
+        reason: "unavailable",
+      });
+      observerCache = unavailable;
+      return observerCache;
+    }
+    const storePath = reconcileOpencodeStorePath({
+      configured: resolved.settings.opencodeDatabasePath,
+      environment: options.environment,
+      homeDirectory: options.homeDirectory,
+    });
+    observerCache = createCompactionUsageObserver({
+      environment: options.environment,
+      harnessKind: resolved.settings.kind,
+      storePath,
+      opener: options.opener ?? createBunSqliteStoreOpener(),
+    });
+    return observerCache;
+  };
+  const observeUsage = (
+    input: CompactionUsageInput,
+  ): CompactionUsageObservation | Promise<CompactionUsageObservation> => {
+    const observer = observerFor();
+    return typeof observer === "function" ? observer(input) : observer.observe(input);
+  };
+  return {
+    resolvePolicy: (scope) => {
+      const configuration = options.readConfiguration();
+      if (!configuration.ok) return { ok: false, error: configuration.error };
+      return resolveCompactionSettings(configuration.values, configuration.origins, scope);
+    },
+    observeUsage,
+    telemetry: {
+      append: (record) =>
+        createNodeCompactionTelemetryStore(options.stateDirectory, record.changeRef).append(record),
+    },
+  };
 };
 
 /**
@@ -18301,19 +18391,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         pathOnlyMissClearable,
       });
     };
-    // GH-532 PH-03-S02 (API-4, OQ-01): resolve the compaction branch per
-    // boundary scope and supply the host-local telemetry sink while leaving the
-    // usage observer and compaction port absent, so production observes no
-    // usage and fabricates no token count.
-    type CompactionConfigurationRead =
-      | {
-          readonly ok: true;
-          readonly values: Readonly<Record<string, ConfigValue>>;
-          readonly origins: ConfigNodeOrigins;
-        }
-      | { readonly ok: false; readonly error: ConfigFailure };
-    let compactionConfigurationCache: CompactionConfigurationRead | undefined;
-    const compactionConfiguration = (): CompactionConfigurationRead => {
+    // GH-532 PH-03-S02 / GH-566 PH-01-S03: resolve the compaction branch per
+    // boundary scope, observe the invoking opencode session through the
+    // read-only usage observer and supply the host-local telemetry sink with
+    // no compaction port attached.
+    let compactionConfigurationCache: ProductionCompactionConfigurationRead | undefined;
+    const compactionConfiguration = (): ProductionCompactionConfigurationRead => {
       if (compactionConfigurationCache !== undefined) return compactionConfigurationCache;
       const acquired = acquireProjectConfiguration(gitRootForConfig());
       if (!acquired.ok) {
@@ -18332,17 +18415,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       };
       return compactionConfigurationCache;
     };
-    const compactionBoundarySeam: CompactionBoundarySeam = {
-      resolvePolicy: (scope) => {
-        const configuration = compactionConfiguration();
-        if (!configuration.ok) return { ok: false, error: configuration.error };
-        return resolveCompactionSettings(configuration.values, configuration.origins, scope);
-      },
-      telemetry: {
-        append: (record) =>
-          createNodeCompactionTelemetryStore(stateDirectory, record.changeRef).append(record),
-      },
-    };
+    const compactionBoundarySeam: CompactionBoundarySeam = createProductionCompactionSeam({
+      readConfiguration: compactionConfiguration,
+      resolveHarnessSettings: resolveProductionHarnessSettings,
+      environment,
+      homeDirectory,
+      stateDirectory,
+    });
     const stepRuntime: import("./commands/step.js").StepCommandRuntime = {
       admission,
       read: (ref) => {

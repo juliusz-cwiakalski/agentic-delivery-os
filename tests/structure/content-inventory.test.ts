@@ -4010,6 +4010,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "createLaneFilePreservation",
     "createLaneLogSweep",
     "createProductionComposer",
+    "createProductionCompactionSeam",
     "createQualityGatesOwnershipPort",
     "createQualityGatesTrackedSpawn",
     "mergeOwnedTrees",
