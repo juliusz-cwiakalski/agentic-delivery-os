@@ -1113,7 +1113,7 @@ describe("TC-COMPOSE-435 the composed tracker read, a refused commit and the own
       "--confirm",
       "security",
       "--role",
-      "pm",
+      "owner",
     ]);
     expect(confirmed.exitCode).toBe(0);
     const removed = await run(composition, [
