@@ -16393,7 +16393,7 @@ const GH662_FRONT_MATTER: readonly {
   readonly lastUpdated: string;
 }[] = [
   { page: GH662_PLUGIN_SPEC, distribution: "internal", lastUpdated: "2026-12-23" },
-  { page: GH662_MONOREPO_SPEC, distribution: "internal", lastUpdated: "2026-12-24" },
+  { page: GH662_MONOREPO_SPEC, distribution: "internal", lastUpdated: "2026-12-26" },
 ];
 
 const gh662DocText = (text: string): string => flatDocText(text);
@@ -16638,7 +16638,7 @@ const GH661_FRONT_MATTER: readonly {
   { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-25" },
   {
     page: "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
-    lastUpdated: "2026-12-24",
+    lastUpdated: "2026-12-26",
   },
   { page: "doc/guides/change-lifecycle.md" },
 ];
@@ -17647,7 +17647,7 @@ const GH665_FRONT_MATTER: readonly {
 }[] = [
   {
     page: "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
-    lastUpdated: "2026-12-24",
+    lastUpdated: "2026-12-26",
   },
   { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-26" },
   { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-25" },
@@ -18129,7 +18129,7 @@ const GH669_ROWS: readonly Gh669Row[] = [
     ],
     distribution: "internal",
     metadata: true,
-    lastUpdated: "2026-12-25",
+    lastUpdated: "2026-12-26",
   },
   {
     page: GH669_VERIFY_GATES_SPEC,
@@ -18731,6 +18731,7 @@ const GH593_ROWS: readonly Gh593Row[] = [
       "amortized and batched",
       "persisted rejected, lost, retired and truncated counters",
     ],
+    lastUpdated: "2026-12-26",
   },
   {
     page: "doc/spec/features/feature-adapter-reference-behavior.md",
@@ -19618,5 +19619,187 @@ describe("GH-659 TC-15 the ten reconciled pages and guide state the bounded PR-t
     if (existsSync(join(ROOT, GH659_CHANGESET))) {
       expect(gh659ChangesetViolations(read(GH659_CHANGESET))).toEqual([]);
     }
+  });
+});
+
+
+/**
+ * GH-664 TC-08 — the four reconciled specs state the delivered outcome from the
+ * committed measurement record, carry GH-664 in related_changes and 2026-12-26
+ * last_updated, while preserving the prior date pins and phrases.
+ */
+const GH664_SPEC_PAGES = [
+  "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/features/feature-verify-gates.md",
+] as const;
+
+const GH664_MEASUREMENT =
+  "doc/changes/2026-12/2026-12-26--GH-664--build-workspace-packages-once/measurement.md";
+
+type Gh664Outcome = "keep" | "revert";
+
+const GH664_KEEP_PHRASES: Readonly<Record<string, readonly string[]>> = {
+  "doc/spec/features/feature-monorepo-scaffold-toolchain.md": [
+    "invocation-scoped validated build helper",
+    "scripts/gate/build-once.ts",
+    "open-root",
+    "close",
+    "twenty-one-step",
+    "pretypecheck",
+    "pretest",
+    "pnpm build",
+    "<targetRepoRoot>/tmp/tmpdir/build-once-invocations/",
+    "<resolved git-dir>/jaiship-build-once-invocations/",
+    "missing or corrupt",
+  ],
+  "doc/spec/features/feature-config-layer.md": [
+    "invocation-scoped validated package build helper",
+    "scripts/gate/build-once.ts",
+    "pretypecheck",
+    "config.schema.json",
+    "defaults-positions.json",
+    "schema-sources.json",
+    "<targetRepoRoot>/tmp/tmpdir/build-once-invocations/",
+    "<resolved git-dir>/jaiship-build-once-invocations/",
+    "missing or corrupt",
+  ],
+  "doc/spec/features/feature-quality-gates-and-pr.md": [
+    "scripts/gate/build-once.ts open-root",
+    "twenty-one steps",
+    "JAISHIP_BUILD_INVOCATION_TOKEN",
+    "recorder-owned invocation marker",
+    "pnpm build",
+    "<targetRepoRoot>/tmp/tmpdir/build-once-invocations/",
+    "missing or corrupt",
+  ],
+  "doc/spec/features/feature-verify-gates.md": [
+    "JAISHIP_BUILD_INVOCATION_TOKEN",
+    "scripts/gate/build-once.ts run",
+    "recorder process",
+    "in a `finally`",
+    "single-spawn fallback",
+    "<targetRepoRoot>/tmp/tmpdir/build-once-invocations/",
+    "<resolved git-dir>/jaiship-build-once-invocations/",
+    "missing or corrupt",
+  ],
+};
+
+const GH664_REVERT_PHRASES: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
+  GH664_SPEC_PAGES.map((page) => [
+    page,
+    ["direct package builds", "twenty-one", "pnpm build", "no helper", "no recorder token"],
+  ]),
+);
+
+const gh664DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+const gh664MeasurementOutcomeOf = (text: string): Gh664Outcome | undefined => {
+  const match = /```gh-664-measurement\s*\n([\s\S]*?)\n```/u.exec(text);
+  if (match?.[1] === undefined) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(match[1]);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
+    const outcome = (parsed as Record<string, unknown>).outcome;
+    return outcome === "keep" || outcome === "revert" ? outcome : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+export const gh664DocViolations = (
+  pageText: (page: string) => string | undefined,
+  outcome: Gh664Outcome,
+): string[] => {
+  const failures: string[] = [];
+  for (const page of GH664_SPEC_PAGES) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.last_updated) !== "2026-12-26") {
+      failures.push(`${page}: last_updated is not 2026-12-26`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-664")) {
+      failures.push(`${page}: related_changes does not include GH-664`);
+    }
+    const normalized = gh664DocText(text);
+    const required = outcome === "keep" ? GH664_KEEP_PHRASES[page] : GH664_REVERT_PHRASES[page];
+    for (const phrase of required ?? []) {
+      if (!normalized.includes(gh664DocText(phrase))) {
+        failures.push(`${page}: missing required ${outcome} phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-664 TC-08 the four specs carry the delivered outcome, related_changes and 2026-12-26 dates", () => {
+  const pageText = (page: string): string | undefined =>
+    existsSync(join(ROOT, page)) ? read(page) : undefined;
+
+  test("committed measurement outcome and all four specs pass the outcome-aware pin", () => {
+    const outcome = gh664MeasurementOutcomeOf(read(GH664_MEASUREMENT));
+    expect(outcome === "keep" || outcome === "revert").toBe(true);
+    if (outcome === undefined) return;
+    expect(gh664DocViolations(pageText, outcome)).toEqual([]);
+  });
+
+  test("planted stale date, missing related_changes, missing phrase and missing outcome fail by name", () => {
+    const outcome = gh664MeasurementOutcomeOf(read(GH664_MEASUREMENT));
+    if (outcome === undefined) throw new Error("measurement outcome missing");
+    const keepPages = new Map(
+      GH664_SPEC_PAGES.map((page) => [page, read(page)] as const),
+    );
+    const injected =
+      (target: string, mutate: (text: string) => string) =>
+      (page: string): string | undefined =>
+        page === target ? mutate(keepPages.get(target) ?? "") : keepPages.get(page);
+
+    expect(
+      gh664DocViolations(
+        injected(
+          "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
+          (text) => text.replace("last_updated: 2026-12-26", "last_updated: 2026-12-24"),
+        ),
+        outcome,
+      ).join("\n"),
+    ).toContain("doc/spec/features/feature-monorepo-scaffold-toolchain.md: last_updated is not 2026-12-26");
+    expect(
+      gh664DocViolations(
+        injected("doc/spec/features/feature-config-layer.md", (text) =>
+          text.split("GH-664").join("GH-000"),
+        ),
+        outcome,
+      ).join("\n"),
+    ).toContain("doc/spec/features/feature-config-layer.md: related_changes does not include GH-664");
+    expect(
+      gh664DocViolations(
+        injected("doc/spec/features/feature-verify-gates.md", (text) =>
+          text.split("JAISHIP_BUILD_INVOCATION_TOKEN").join("REMOVED"),
+        ),
+        outcome,
+      ).join("\n"),
+    ).toContain(
+      "doc/spec/features/feature-verify-gates.md: missing required keep phrase: JAISHIP_BUILD_INVOCATION_TOKEN",
+    );
+    if (outcome === "keep") {
+      expect(gh664DocViolations(pageText, "revert").length).toBeGreaterThan(0);
+    }
+    expect(gh664MeasurementOutcomeOf("# no structured measurement block\n")).toBeUndefined();
+    expect(
+      gh664MeasurementOutcomeOf("```gh-664-measurement\n{\"outcome\":\"neither\"}\n```"),
+    ).toBeUndefined();
   });
 });
