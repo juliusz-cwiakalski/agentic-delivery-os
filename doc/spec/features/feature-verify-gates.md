@@ -443,12 +443,13 @@ bounded token matching on each suite identifier (with singular/plural
 variants), an unmapped failing step string staying verbatim; when no failing
 finished step is mapped, the literal declared aggregate command maps to the
 declared local suites, falling back to the declared local suite set. CI job
-names are canonicalized into the same stored identity through the declared
-suite-map jobs, the workflow run commands (mapped to local suites by the same
-bounded-token rule) and a strict job-name vocabulary that accepts only matched
-suite tokens plus the fixed noise tokens `ts`, `ci`, `check`, `checks`, `suite`,
-`suites`, `job`, `enforcement`, `aggregate` and `workflow` with exactly one
-matched suite, while arbitrary names stay verbatim; when several failures map,
+names are canonicalized into the same stored identity only through the exact
+local suite id, the declared suite-map jobs mapping and a strict job-name
+vocabulary and rule that accepts only matched suite tokens plus the fixed noise
+tokens `ts`, `ci`, `check`, `checks`, `suite`, `suites`, `job`, `enforcement`,
+`aggregate` and `workflow` with exactly one matched suite, while arbitrary
+names stay verbatim and any unmapped name also stays verbatim; when several
+failures map,
 the stored checks are the intersection of their local suites when nonempty and
 otherwise the normalized names. The same canonical identity applies to positive
 base-evidence recording, candidate confirmation and refusal matching, so a real
