@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-659"
-revision: 7
+revision: 8
 generatedBy: "contract set@0.1.0"
 title: "Return a typed PR-create action from push and keep held-landing waits out of the PM turn"
 kind: "feature"
@@ -373,6 +373,8 @@ work:
     - {path: "tests/structure/merge-refusal-rows.test.ts", reason: "Existing file tests/structure/merge-refusal-rows.test.ts references pre-existing identifier MERGE_DELIVERY_METADATA_UNREADABLE_REASONS of packages/core/src/contracts/merge.ts that GH-659 keeps backward-compatible while adding the typed push PR outcome, single bounded observation, zero push waits, recorded-timestamp timing types, specs, doc-conformance pins and changeset; this change does not modify this file."}
     - {path: "tests/types/merge-sha-on-base.type-test.ts", reason: "Existing file tests/types/merge-sha-on-base.type-test.ts references pre-existing identifier MergeLandingEvidence of packages/core/src/contracts/merge.ts that GH-659 keeps backward-compatible while adding the typed push PR outcome, single bounded observation, zero push waits, recorded-timestamp timing types, specs, doc-conformance pins and changeset; this change does not modify this file."}
     - {path: "doc/planning/oss-tooling/milestones/m4/commands/sync.md", reason: "Existing page doc/planning/oss-tooling/milestones/m4/commands/sync.md references pre-existing identifier MERGE_MAX_CONFLICT_PATHS of packages/core/src/contracts/merge.ts that GH-659 keeps backward-compatible while adding the optional MergeReport.timing field; this change does not modify this file."}
+    - {path: "tests/behaviour/gh-582-gate-battery-slot-contention.test.ts", reason: "Existing file tests/behaviour/gh-582-gate-battery-slot-contention.test.ts references pre-existing identifier createQualityGatesOwnershipPort from packages/cli/src/production.ts (GH-658's slot ownership port) that GH-659 preserves while adding the additive push prOutcome/timing and removing push waits; this change does not modify this file."}
+    - {path: "tests/behaviour/harness-opencode-resume-stream.test.ts", reason: "Existing file tests/behaviour/harness-opencode-resume-stream.test.ts references pre-existing identifier composeProductionResourceWorkerSpans from packages/cli/src/production.ts that GH-659 preserves while adding the additive push prOutcome/timing and removing push waits; this change does not modify this file."}
 flags:
   active: ["contract", "thin-coverage", "irreversible"]
   removed: []
