@@ -349,7 +349,7 @@ type AttemptAnalysis = {
 
 const redactFailureText = (text: string): string => {
   const withoutPaths = text
-    .replace(/(?:[A-Za-z]:\\|\/)(?:[^\s:'"()\[\]{}]+[\\/])*[^\s:'"()\[\]{}]+/gu, "<path>")
+    .replace(/(?:[A-Za-z]:\\|\/)(?:[^\s:'"()[\]{}]+[\\/])*[^\s:'"()[\]{}]+/gu, "<path>")
     .replace(
       /[A-Za-z0-9_-]*(?:token|secret|password|passwd|api[_-]?key|credential|authorization)\s*[:=]\s*[^\s,;'"}\]]+/giu,
       "<redacted>",
