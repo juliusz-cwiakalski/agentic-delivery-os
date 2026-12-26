@@ -781,6 +781,8 @@ import type { ReposRuntimeRead } from "./commands/repos.js";
 import type { StepCommitOptions } from "./commands/step.js";
 import type { SyncCommandRuntime } from "./commands/sync.js";
 import {
+  localSuitesForSystemicJobName,
+  localSuitesForSystemicStep,
   VERIFY_GATES_CI_POLL_MS,
   type VerifyGatesBatteryGuard,
   type VerifyGatesBatteryGuardAcquisition,
@@ -7810,6 +7812,120 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
     };
 
+    type SystemicRemoteWorkflowJob = {
+      readonly id: string;
+      readonly display?: string;
+      readonly runCommands: readonly string[];
+    };
+    type SystemicFailureVocabulary = {
+      readonly localSuites: readonly string[];
+      readonly suiteMapJobs: readonly {
+        readonly job: string;
+        readonly suites: readonly string[];
+      }[];
+      readonly workflowJobs: readonly SystemicRemoteWorkflowJob[];
+    };
+    let systemicFailureVocabularyCache: SystemicFailureVocabulary | undefined;
+    const systemicFailureVocabulary = (): SystemicFailureVocabulary => {
+      if (systemicFailureVocabularyCache !== undefined) return systemicFailureVocabularyCache;
+      const map = readSuiteMap();
+      const declared = map.ok && map.declared ? map.value : undefined;
+      const localSuites = declared === undefined ? [] : [...declared.local];
+      const suiteMapJobs =
+        declared === undefined
+          ? []
+          : declared.jobs.map((entry) => ({ job: entry.job, suites: [...entry.suites] }));
+      const workflowJobs: SystemicRemoteWorkflowJob[] = [];
+      const workflowFile = join(cwd, ".github/workflows/ci.yml");
+      if (existsSync(workflowFile)) {
+        try {
+          const parsed = parseConfigYaml(
+            readFileSync(workflowFile, "utf8"),
+            "repository-committed",
+            "ci.yml",
+          );
+          const jobs = parsed.ok ? parsed.facts.values.jobs : undefined;
+          if (typeof jobs === "object" && jobs !== null && !Array.isArray(jobs)) {
+            for (const [id, job] of Object.entries(jobs as Record<string, unknown>)) {
+              if (typeof job !== "object" || job === null || Array.isArray(job)) continue;
+              const display = (job as { readonly name?: unknown }).name;
+              const runCommands: string[] = [];
+              const steps = (job as { readonly steps?: unknown }).steps;
+              if (Array.isArray(steps)) {
+                for (const step of steps) {
+                  if (typeof step !== "object" || step === null || Array.isArray(step)) continue;
+                  const run = (step as { readonly run?: unknown }).run;
+                  if (typeof run !== "string") continue;
+                  for (const line of run.split("\n")) {
+                    const trimmed = line.trim();
+                    if (trimmed.length > 0) runCommands.push(trimmed);
+                  }
+                }
+              }
+              workflowJobs.push({
+                id,
+                ...(typeof display === "string" && display.length > 0 ? { display } : {}),
+                runCommands,
+              });
+            }
+          }
+        } catch {
+          // An unreadable workflow contributes no vocabulary.
+        }
+      }
+      systemicFailureVocabularyCache = { localSuites, suiteMapJobs, workflowJobs };
+      return systemicFailureVocabularyCache;
+    };
+    const systemicSuitesCoveredByCheckName = (
+      name: string,
+      vocabulary: SystemicFailureVocabulary,
+    ): readonly string[] | undefined => {
+      const trimmed = name.trim();
+      if (trimmed.length === 0) return undefined;
+      const localSuites = new Set(vocabulary.localSuites);
+      if (localSuites.has(trimmed)) return [trimmed];
+      const mappedJob = vocabulary.suiteMapJobs.find((entry) => entry.job === trimmed);
+      if (mappedJob !== undefined) {
+        const suites = normalizeSystemicFailureChecks(mappedJob.suites);
+        if (suites !== undefined && suites.length > 0) return suites;
+      }
+      const workflowJob = vocabulary.workflowJobs.find(
+        (entry) => entry.id === trimmed || entry.display === trimmed,
+      );
+      if (workflowJob !== undefined) {
+        const fromRuns = new Set<string>();
+        for (const command of workflowJob.runCommands) {
+          for (const suite of localSuitesForSystemicStep(command, vocabulary.localSuites)) {
+            fromRuns.add(suite);
+          }
+        }
+        if (fromRuns.size > 0) return [...fromRuns].sort();
+        return localSuitesForSystemicJobName(trimmed, vocabulary.localSuites);
+      }
+      return localSuitesForSystemicJobName(trimmed, vocabulary.localSuites);
+    };
+    const canonicalSystemicRemoteChecks = (rawNames: readonly string[]): string[] | undefined => {
+      const normalized = normalizeSystemicFailureChecks(rawNames);
+      if (normalized === undefined) return undefined;
+      const vocabulary = systemicFailureVocabulary();
+      if (vocabulary.localSuites.length === 0) return normalized;
+      const coverages = normalized.map((name) =>
+        systemicSuitesCoveredByCheckName(name, vocabulary),
+      );
+      if (coverages.some((coverage) => coverage === undefined || coverage.length === 0)) {
+        return normalized;
+      }
+      const first = coverages[0];
+      if (first === undefined) return normalized;
+      const intersection = first.filter((suite) =>
+        coverages.every((coverage) => coverage?.includes(suite) === true),
+      );
+      if (intersection.length > 0) {
+        return normalizeSystemicFailureChecks(intersection) ?? normalized;
+      }
+      return normalized;
+    };
+
     const gates = createVerifyGatesCommandRuntime({
       ciWaitMs: configuredCiWaitMs,
       sleep: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
@@ -7885,6 +8001,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             args: ["run", QUALITY_GATES_SCRIPT_NAME],
             cwd,
             ...(steps === undefined ? {} : { steps }),
+            declaredCommand: command,
           };
         },
         readBound: () => {
@@ -8384,7 +8501,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 if (jobs.some((job) => job.jobState === "succeeded")) return { status: "cleared" };
                 return { status: "unavailable", detail: "candidate evidence is incomplete" };
               }
-              const failedChecks = normalizeSystemicFailureChecks(
+              const failedChecks = canonicalSystemicRemoteChecks(
                 failedJobs.map((job) => job.jobName),
               );
               if (failedChecks === undefined) {
@@ -8453,7 +8570,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               }
               const failedJobs = jobs.filter((job) => job.jobState === "failed");
               if (failedJobs.length === 0) return undefined;
-              const failedChecks = normalizeSystemicFailureChecks(
+              const failedChecks = canonicalSystemicRemoteChecks(
                 failedJobs.map((job) => job.jobName),
               );
               if (failedChecks === undefined) return undefined;

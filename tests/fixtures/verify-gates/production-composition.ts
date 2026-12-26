@@ -184,6 +184,8 @@ export type VerifyGatesProductionHarnessOptions = {
   readonly credential?: "resolved" | "missing";
   /** A project-committed configuration document, or none. */
   readonly configYaml?: string;
+  /** Override the committed CI workflow YAML (GH-667 real job-name fixtures). */
+  readonly ciWorkflowYaml?: string;
   /** Per-URL provider reply; the default answers the clean-PR posture. */
   readonly reply?: (url: string) => VerifyGatesProviderReply;
   /** Wrap the main state store (targeted append faults). */
@@ -440,7 +442,8 @@ const buildCheckout = (
   mkdirSync(workflowDirectory, { recursive: true });
   writeFileSync(
     join(workflowDirectory, "ci.yml"),
-    ["jobs:", ...VG_PROD_JOBS.map((name) => `  '${name}':\n    steps: [echo]`), ""].join("\n"),
+    options.ciWorkflowYaml ??
+      ["jobs:", ...VG_PROD_JOBS.map((name) => `  '${name}':\n    steps: [echo]`), ""].join("\n"),
     "utf8",
   );
   if (options.packageJson !== undefined) {

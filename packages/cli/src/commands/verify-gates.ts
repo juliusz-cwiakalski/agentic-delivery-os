@@ -146,6 +146,146 @@ export type VerifyGatesFinishedStep = {
   readonly verdict: "pass" | "fail";
 };
 
+/**
+ * GH-667: deterministic vocabulary between declared local suite identifiers,
+ * failing aggregate steps and CI check-run job names. Suite identifiers are
+ * lower-case hyphenated tokens; a step or job name matches a suite when the
+ * suite id (or a singular variant for tests/boundaries) appears as a bounded
+ * token. The job-name form is strict: every remaining token must be a known CI
+ * display-noise word, so arbitrary check names (including canary or path text)
+ * stay untouched and compare verbatim.
+ */
+const SYSTEMIC_JOB_NAME_NOISE_TOKENS: ReadonlySet<string> = new Set([
+  "ts",
+  "ci",
+  "check",
+  "checks",
+  "suite",
+  "suites",
+  "job",
+  "enforcement",
+  "aggregate",
+  "workflow",
+]);
+
+const systemicSuiteIdVariants = (suiteId: string): readonly string[] => {
+  const lower = suiteId.toLowerCase();
+  const variants = new Set<string>([lower]);
+  if (lower.endsWith("ies") && lower.length > 3) {
+    variants.add(`${lower.slice(0, -3)}y`);
+  }
+  if (lower.endsWith("s") && !lower.endsWith("ss") && lower.length > 1) {
+    variants.add(lower.slice(0, -1));
+  }
+  return [...variants];
+};
+
+const systemicPatternChar = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+
+const systemicTextHasBoundedToken = (textLower: string, token: string): boolean =>
+  new RegExp(`(?:^|[^a-z0-9])${systemicPatternChar(token)}(?:$|[^a-z0-9])`, "u").test(textLower);
+
+const systemicAlnumTokens = (value: string): readonly string[] =>
+  value
+    .toLowerCase()
+    .split(/[^a-z0-9]+/u)
+    .filter((token) => token.length > 0);
+
+/** Map one declared local aggregate step string to the local suites it names. */
+export const localSuitesForSystemicStep = (
+  text: string,
+  localSuites: readonly string[],
+): string[] => {
+  const lower = text.toLowerCase();
+  if (lower.trim().length === 0) return [];
+  const matched: string[] = [];
+  for (const suite of localSuites) {
+    if (
+      systemicSuiteIdVariants(suite).some((variant) => systemicTextHasBoundedToken(lower, variant))
+    ) {
+      matched.push(suite);
+    }
+  }
+  return [...new Set(matched)].sort();
+};
+
+/**
+ * Strictly map one CI check-run job name to a single local suite. Exact suite
+ * ids are handled by the caller; this token rule accepts deterministic CI
+ * display names such as `TS tests` or `TS boundary enforcement` and rejects
+ * every name carrying unrecognized tokens.
+ */
+export const localSuitesForSystemicJobName = (
+  name: string,
+  localSuites: readonly string[],
+): string[] | undefined => {
+  const trimmed = name.trim();
+  if (trimmed.length === 0) return undefined;
+  const tokens = systemicAlnumTokens(trimmed);
+  if (tokens.length === 0) return undefined;
+  const consumed = tokens.map(() => false);
+  const matchedSuites = new Set<string>();
+  for (const suite of localSuites) {
+    for (const variant of systemicSuiteIdVariants(suite)) {
+      const parts = systemicAlnumTokens(variant);
+      if (parts.length === 0) continue;
+      for (let index = 0; index + parts.length <= tokens.length; index += 1) {
+        let allMatch = true;
+        for (let offset = 0; offset < parts.length; offset += 1) {
+          if (tokens[index + offset] !== parts[offset] || consumed[index + offset] === true) {
+            allMatch = false;
+            break;
+          }
+        }
+        if (!allMatch) continue;
+        matchedSuites.add(suite);
+        for (let offset = 0; offset < parts.length; offset += 1) {
+          consumed[index + offset] = true;
+        }
+      }
+    }
+  }
+  for (let index = 0; index < tokens.length; index += 1) {
+    if (consumed[index] !== true && !SYSTEMIC_JOB_NAME_NOISE_TOKENS.has(tokens[index] ?? "")) {
+      return undefined;
+    }
+  }
+  if (matchedSuites.size !== 1) return undefined;
+  return [...matchedSuites];
+};
+
+/**
+ * Derive the bounded local failure-identity checks from actual failing finished
+ * steps when present, otherwise from the literal declared aggregate command,
+ * otherwise from the declared local suite set.
+ */
+export const deriveLocalSystemicFailureChecks = (input: {
+  readonly failingSteps: readonly string[];
+  readonly declaredCommand?: string;
+  readonly localSuites: readonly string[];
+}): string[] | undefined => {
+  const { failingSteps, declaredCommand, localSuites } = input;
+  if (failingSteps.length > 0) {
+    const collected = new Set<string>();
+    for (const step of failingSteps) {
+      const mapped = localSuitesForSystemicStep(step, localSuites);
+      if (mapped.length > 0) {
+        for (const suite of mapped) collected.add(suite);
+      } else {
+        const raw = step.trim();
+        if (raw.length > 0) collected.add(raw);
+      }
+    }
+    if (collected.size > 0) return normalizeSystemicFailureChecks([...collected]);
+  }
+  if (declaredCommand !== undefined && declaredCommand.trim().length > 0) {
+    const mapped = localSuitesForSystemicStep(declaredCommand, localSuites);
+    if (mapped.length > 0) return normalizeSystemicFailureChecks(mapped);
+  }
+  return normalizeSystemicFailureChecks(localSuites);
+};
+
 /** The resolved aggregate quality command the lifecycle recorder runs once. */
 export type VerifyGatesAggregateCommand =
   | {
@@ -155,6 +295,8 @@ export type VerifyGatesAggregateCommand =
       readonly cwd: string;
       /** The declared ordered `scripts.check` steps when derivable (GH-614). */
       readonly steps?: readonly string[];
+      /** The literal declared `scripts.check` command for failure-identity mapping. */
+      readonly declaredCommand?: string;
     }
   | { readonly ok: false; readonly code: string; readonly detail?: string };
 
@@ -1591,27 +1733,37 @@ export const createVerifyGatesQualityHandler = (
         if (!revalidated.ok) return revalidated.failure;
       }
       if (verdict === "fail" && systemic !== undefined) {
-        const checks = normalizeSystemicFailureChecks(suites) ?? [...suites];
-        let observation: SystemicBaseFailureEvidenceObservation | undefined;
-        try {
-          observation = await systemic.readBaseEvidence(ref, {
-            repository: systemicIdentity?.repository ?? "",
-            integrationSha: systemicIdentity?.integrationSha ?? "",
-            checks,
-          });
-        } catch {
-          observation = undefined;
-        }
-        if (observation !== undefined) {
-          const entry = deriveSystemicBaseFailureEntry({
-            ...observation,
-            classifiedAt: new Date(nowMs()).toISOString(),
-          });
-          if (entry !== undefined) {
-            try {
-              await systemic.record(entry);
-            } catch {
-              // A classification write refusal is non-gating (GH-667 DEC-04).
+        const checks = deriveLocalSystemicFailureChecks({
+          failingSteps: (run.finishedSteps ?? [])
+            .filter((entry) => entry.verdict === "fail")
+            .map((entry) => entry.step),
+          ...(command.declaredCommand === undefined
+            ? {}
+            : { declaredCommand: command.declaredCommand }),
+          localSuites: suites,
+        });
+        if (checks !== undefined) {
+          let observation: SystemicBaseFailureEvidenceObservation | undefined;
+          try {
+            observation = await systemic.readBaseEvidence(ref, {
+              repository: systemicIdentity?.repository ?? "",
+              integrationSha: systemicIdentity?.integrationSha ?? "",
+              checks,
+            });
+          } catch {
+            observation = undefined;
+          }
+          if (observation !== undefined) {
+            const entry = deriveSystemicBaseFailureEntry({
+              ...observation,
+              classifiedAt: new Date(nowMs()).toISOString(),
+            });
+            if (entry !== undefined) {
+              try {
+                await systemic.record(entry);
+              } catch {
+                // A classification write refusal is non-gating (GH-667 DEC-04).
+              }
             }
           }
         }
