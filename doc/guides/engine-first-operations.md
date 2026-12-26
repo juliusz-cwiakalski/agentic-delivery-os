@@ -3,7 +3,7 @@ ados_distribution: redistributable
 id: GUIDE-ENGINE-FIRST-OPERATIONS
 status: Current
 created: 2026-11-18
-last_updated: 2026-12-22
+last_updated: 2026-12-26
 owners: ["engineering"]
 summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the managed worktree hierarchy, the three local-state scopes and `jaiship context scopes <ref>`, the lane containment carve-outs and default-root limits, and the declared residuals."
 links:
@@ -87,7 +87,10 @@ workspace gate build are provisioned in the worktree before the first phase, so
 the lane's gates run there and the main checkout stays on the base branch and
 clean while you keep working. An active lane resumes in the worktree it recorded —
 detached at the base branch's head or on its delivery branch — and never
-provisions a second one; `dispatch status <ref>` shows where it is. A failed
+provisions a second one; an existing recorded worktree off the current placement
+path is reused on the other-lane ownership test alone, while the verified
+owned-placement check belongs to the missing-worktree recovery arm.
+`dispatch status <ref>` shows where it is. A failed
 dispatch is ownership-guarded: cleanup removes only a fresh unowned pre-session
 worktree this attempt created, whose only durable record is its own pre-session
 `dispatch.lane-worktree` record, through the dirty-refusing seam, while a session
@@ -416,22 +419,34 @@ the recorded worktree is gone and the recorded session is proven idle (its run i
 not in flight), the next resume restores a worktree only at the verified owned
 recorded placement path, from the identified delivery branch (the newest lane-push
 or lane-sync record's delivery-convention branch, or the unique convention-matching
-local branch) and the recoverable recorded commit (the unique head recorded for
-that branch by lane-push or lane-sync records or the unique local branch head),
-detached at that commit; HEAD verified equal to the recorded commit before
-re-entry, and the current or advanced base tip is never substituted. Typed
-non-destructive refusals carry the path and a closed reason — `run-live` or
-`run-unobservable` while the run is in flight or its state cannot be observed,
-`path-other-lane` when the path belongs to another lane, and
-`recorded-commit-unavailable` or `recorded-commit-ambiguous` when no recoverable
-commit resolves or facts disagree — as the provisioning refusal (`lane-worktree-missing`
-or `worktree-provision-refused`) on the provisioning refusal path and as the
-failure's additive `error.provisioningRefusal { path, code, reason }` otherwise; a refusal removes no
+local branch) and the recoverable recorded commit resolved only from durable
+recorded heads (the unique head recorded for that branch by lane-push `head` or
+lane-sync `headAfter`/`headBefore` records — a live local branch tip is never a
+restore candidate, so with no recorded head the arm refuses
+`recorded-commit-unavailable` without spawning, and one recorded head plus a later
+local commit restores at the recorded head, not ambiguous), detached at that
+commit; HEAD verified equal to the recorded commit before re-entry, and the
+current or advanced base tip is never substituted. Typed non-destructive refusals
+carry the path and a closed reason — `run-live` or `run-unobservable` while the
+run is in flight or its state cannot be observed, `path-other-lane` when the path
+belongs to another lane, and `recorded-commit-unavailable` or
+`recorded-commit-ambiguous` when no recorded head resolves or facts disagree — as
+the provisioning refusal (`lane-worktree-missing` or `worktree-provision-refused`)
+on the provisioning refusal path and as the failure's additive
+`error.provisioningRefusal { path, code, reason }` otherwise; a refusal removes no
 existing path, starts no session, and never reconstructs uncommitted work, and
 nothing is re-provisioned while the run is in flight or its state cannot be
 observed, because resuming would attach a second client to a working session.
-Provisioning appends no lane record; the acquisition record stands, and only the
-run path writes `dispatch.lane`.
+Recovery and reuse stay within the countable bound of at most 9 local git
+invocations on a missing-worktree recovery resume (including `addWorktree` and the
+restored HEAD verification) and at most 8 on an existing-worktree reuse resume
+(including the reuse verification), counted through the injected git child runner
+(`gitChildRunner`), with no new poll loop, timer or spawned process outside that
+injected git seam; cleanup issues only its dirty-refusing `removeWorktree` seam
+invocation. An existing recorded worktree off the current placement path is reused
+on the other-lane ownership test alone; the verified owned-placement check belongs
+to the missing-worktree recovery arm. Provisioning appends no lane record; the
+acquisition record stands, and only the run path writes `dispatch.lane`.
 
 **A stall on a resumed run that ends no run.** The stall ladder is admitted on a
 resumed iteration only once the run's start is observed, and it is evaluated at the
