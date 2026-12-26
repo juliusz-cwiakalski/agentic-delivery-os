@@ -23,10 +23,21 @@ import {
   writeSync,
 } from "node:fs";
 import { join } from "node:path";
-import type {
-  GateBatterySlotAcquisition,
-  GateBatterySlotLease,
-  GateBatterySlotPort,
+import {
+  GATE_BATTERY_RUN_RETENTION_DEFAULT,
+  GATE_BATTERY_RUN_ROW_MAX_BYTES,
+  GATE_BATTERY_RUN_SCHEMA_ID,
+  GATE_BATTERY_RUNS_FILE_NAME,
+  type GateBatteryProcessIdentity,
+  type GateBatteryProcessTreeIdentity,
+  type GateBatteryRunLedgerPort,
+  type GateBatteryRunRecord,
+  type GateBatteryRunState,
+  type GateBatteryRunTerminalOutcome,
+  type GateBatterySlotAcquisition,
+  type GateBatterySlotHolder,
+  type GateBatterySlotLease,
+  type GateBatterySlotPort,
 } from "@delivery-os/core/contracts";
 
 /** The slot directory segment under the resolved host root. */
@@ -35,14 +46,15 @@ export const GATE_BATTERY_SLOT_DIRECTORY = "gate-battery-slots" as const;
 /** Construction facts for the file slot store. */
 export type GateBatterySlotStoreOptions = {
   readonly hostRoot: string;
+  /** The project state root holding the run ledger; defaults to the host root. */
+  readonly projectStateRoot?: string;
   readonly pid: number;
   readonly isAlive: (pid: number) => boolean;
 };
 
-type GateBatteryHolder = {
-  readonly changeRef: string;
-  readonly pid: number;
-  readonly acquiredAt: string;
+/** The slot port extended with the host-local run ledger writer/reader. */
+export type GateBatterySlotStore = GateBatterySlotPort & {
+  readonly runLedger: GateBatteryRunLedgerPort;
 };
 
 type GateBatteryLockRecord = {
@@ -65,7 +77,45 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const hasErrorCode = (error: unknown, code: string): boolean =>
   error instanceof Error && "code" in error && error.code === code;
 
-const holderOf = (raw: string): GateBatteryHolder | undefined => {
+const processIdentityOf = (value: unknown): GateBatteryProcessIdentity | undefined => {
+  if (!isRecord(value)) return undefined;
+  if (
+    typeof value.pid !== "number" ||
+    !Number.isFinite(value.pid) ||
+    typeof value.startIdentity !== "string"
+  ) {
+    return undefined;
+  }
+  return { pid: Math.trunc(value.pid), startIdentity: value.startIdentity };
+};
+
+const processTreeIdentityOf = (value: unknown): GateBatteryProcessTreeIdentity | undefined => {
+  if (!isRecord(value)) return undefined;
+  const child = processIdentityOf(value.child);
+  if (value.child !== undefined && child === undefined) return undefined;
+  let descendants: GateBatteryProcessIdentity[] | undefined;
+  if (value.descendants !== undefined) {
+    if (!Array.isArray(value.descendants)) return undefined;
+    descendants = [];
+    for (const entry of value.descendants) {
+      const parsed = processIdentityOf(entry);
+      if (parsed === undefined) return undefined;
+      descendants.push(parsed);
+    }
+  }
+  const processGroupId =
+    typeof value.processGroupId === "number" && Number.isFinite(value.processGroupId)
+      ? Math.trunc(value.processGroupId)
+      : undefined;
+  if (value.processGroupId !== undefined && processGroupId === undefined) return undefined;
+  return {
+    ...(child === undefined ? {} : { child }),
+    ...(descendants === undefined ? {} : { descendants }),
+    ...(processGroupId === undefined ? {} : { processGroupId }),
+  };
+};
+
+const holderOf = (raw: string): GateBatterySlotHolder | undefined => {
   try {
     const value: unknown = JSON.parse(raw);
     if (!isRecord(value)) return undefined;
@@ -76,7 +126,173 @@ const holderOf = (raw: string): GateBatteryHolder | undefined => {
     ) {
       return undefined;
     }
-    return { changeRef: value.changeRef, pid: value.pid, acquiredAt: value.acquiredAt };
+    const runId = typeof value.runId === "string" ? value.runId : undefined;
+    const process = processIdentityOf(value.process);
+    const tree = processTreeIdentityOf(value.tree);
+    return {
+      changeRef: value.changeRef,
+      pid: value.pid,
+      acquiredAt: value.acquiredAt,
+      ...(runId === undefined ? {} : { runId }),
+      ...(process === undefined ? {} : { process }),
+      ...(tree === undefined ? {} : { tree }),
+    };
+  } catch {
+    return undefined;
+  }
+};
+
+const isRunState = (value: unknown): value is GateBatteryRunState =>
+  value === "allocated" ||
+  value === "waiting" ||
+  value === "acquired" ||
+  value === "running" ||
+  value === "terminal";
+
+const isTerminalOutcome = (value: unknown): value is GateBatteryRunTerminalOutcome =>
+  value === "pass" || value === "fail" || value === "timeout" || value === "abandoned";
+
+const boundedLedgerText = (value: string, maxChars: number): string =>
+  value.length > maxChars ? value.slice(0, maxChars) : value;
+
+const finiteNumber = (value: unknown): number | undefined =>
+  typeof value === "number" && Number.isFinite(value) ? Math.trunc(value) : undefined;
+
+const canonicalProcessIdentity = (
+  value: GateBatteryProcessIdentity | undefined,
+): GateBatteryProcessIdentity | undefined => {
+  if (value === undefined) return undefined;
+  const parsed = processIdentityOf(value);
+  if (parsed === undefined) throw new Error("the gate-battery run process identity is invalid");
+  return { pid: parsed.pid, startIdentity: boundedLedgerText(parsed.startIdentity, 120) };
+};
+
+const canonicalProcessTree = (
+  value: GateBatteryProcessTreeIdentity | undefined,
+): GateBatteryProcessTreeIdentity | undefined => {
+  if (value === undefined) return undefined;
+  const child = canonicalProcessIdentity(value.child);
+  const descendants: GateBatteryProcessIdentity[] = [];
+  for (const entry of value.descendants ?? []) {
+    const parsed = canonicalProcessIdentity(entry);
+    if (parsed !== undefined) descendants.push(parsed);
+  }
+  const keptDescendants = descendants.slice(0, 32);
+  const processGroupId =
+    typeof value.processGroupId === "number" && Number.isFinite(value.processGroupId)
+      ? Math.trunc(value.processGroupId)
+      : undefined;
+  if (value.processGroupId !== undefined && processGroupId === undefined) {
+    throw new Error("the gate-battery run process-group identity is invalid");
+  }
+  return {
+    ...(child === undefined ? {} : { child }),
+    ...(keptDescendants.length === 0 ? {} : { descendants: keptDescendants }),
+    ...(processGroupId === undefined ? {} : { processGroupId }),
+  };
+};
+
+const canonicalRunRecord = (record: GateBatteryRunRecord): GateBatteryRunRecord => {
+  if (record.schemaId !== GATE_BATTERY_RUN_SCHEMA_ID) {
+    throw new Error("the gate-battery run row schema id is not delivery.gate-battery.run.v1");
+  }
+  if (typeof record.runId !== "string" || record.runId.length === 0) {
+    throw new Error("the gate-battery run row has no runId");
+  }
+  if (typeof record.changeRef !== "string") {
+    throw new Error("the gate-battery run row has no changeRef");
+  }
+  if (!isRunState(record.state)) {
+    throw new Error("the gate-battery run row has an unknown state");
+  }
+  if (record.state === "terminal" && !isTerminalOutcome(record.terminalOutcome)) {
+    throw new Error("a terminal gate-battery run row requires a terminal outcome");
+  }
+  const allocatedAtMs = finiteNumber(record.allocatedAtMs);
+  if (allocatedAtMs === undefined) {
+    throw new Error("the gate-battery run row has no allocatedAtMs");
+  }
+  const waitStartedAtMs = finiteNumber(record.waitStartedAtMs);
+  const acquiredAtMs = finiteNumber(record.acquiredAtMs);
+  const startedAtMs = finiteNumber(record.startedAtMs);
+  const endedAtMs = finiteNumber(record.endedAtMs);
+  const waitedMs = finiteNumber(record.waitedMs);
+  const elapsedMs = finiteNumber(record.elapsedMs);
+  const process = canonicalProcessIdentity(record.process);
+  const tree = canonicalProcessTree(record.tree);
+  return {
+    schemaId: GATE_BATTERY_RUN_SCHEMA_ID,
+    runId: boundedLedgerText(record.runId, 120),
+    changeRef: boundedLedgerText(record.changeRef, 120),
+    state: record.state,
+    ...(record.state === "terminal" && record.terminalOutcome !== undefined
+      ? { terminalOutcome: record.terminalOutcome }
+      : {}),
+    ...(typeof record.slot === "string" ? { slot: boundedLedgerText(record.slot, 64) } : {}),
+    allocatedAtMs,
+    ...(waitStartedAtMs === undefined ? {} : { waitStartedAtMs }),
+    ...(acquiredAtMs === undefined ? {} : { acquiredAtMs }),
+    ...(startedAtMs === undefined ? {} : { startedAtMs }),
+    ...(endedAtMs === undefined ? {} : { endedAtMs }),
+    ...(waitedMs === undefined ? {} : { waitedMs }),
+    ...(elapsedMs === undefined ? {} : { elapsedMs }),
+    ...(process === undefined ? {} : { process }),
+    ...(tree === undefined ? {} : { tree }),
+  };
+};
+
+const parseRunRecord = (raw: string): GateBatteryRunRecord | undefined => {
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!isRecord(value)) return undefined;
+    if (value.schemaId !== GATE_BATTERY_RUN_SCHEMA_ID) return undefined;
+    if (typeof value.runId !== "string" || typeof value.changeRef !== "string") return undefined;
+    if (!isRunState(value.state)) return undefined;
+    if (value.terminalOutcome !== undefined && !isTerminalOutcome(value.terminalOutcome)) {
+      return undefined;
+    }
+    const allocatedAtMs = finiteNumber(value.allocatedAtMs);
+    if (allocatedAtMs === undefined) return undefined;
+    const optionalNumbers = [
+      value.waitStartedAtMs,
+      value.acquiredAtMs,
+      value.startedAtMs,
+      value.endedAtMs,
+      value.waitedMs,
+      value.elapsedMs,
+    ];
+    for (const entry of optionalNumbers) {
+      if (entry !== undefined && finiteNumber(entry) === undefined) return undefined;
+    }
+    const process = processIdentityOf(value.process);
+    if (value.process !== undefined && process === undefined) return undefined;
+    const tree = processTreeIdentityOf(value.tree);
+    if (value.tree !== undefined && tree === undefined) return undefined;
+    const waitStartedAtMs = finiteNumber(value.waitStartedAtMs);
+    const acquiredAtMs = finiteNumber(value.acquiredAtMs);
+    const startedAtMs = finiteNumber(value.startedAtMs);
+    const endedAtMs = finiteNumber(value.endedAtMs);
+    const waitedMs = finiteNumber(value.waitedMs);
+    const elapsedMs = finiteNumber(value.elapsedMs);
+    return canonicalRunRecord({
+      schemaId: GATE_BATTERY_RUN_SCHEMA_ID,
+      runId: value.runId,
+      changeRef: value.changeRef,
+      state: value.state,
+      allocatedAtMs,
+      ...(isTerminalOutcome(value.terminalOutcome)
+        ? { terminalOutcome: value.terminalOutcome }
+        : {}),
+      ...(typeof value.slot === "string" ? { slot: value.slot } : {}),
+      ...(waitStartedAtMs === undefined ? {} : { waitStartedAtMs }),
+      ...(acquiredAtMs === undefined ? {} : { acquiredAtMs }),
+      ...(startedAtMs === undefined ? {} : { startedAtMs }),
+      ...(endedAtMs === undefined ? {} : { endedAtMs }),
+      ...(waitedMs === undefined ? {} : { waitedMs }),
+      ...(elapsedMs === undefined ? {} : { elapsedMs }),
+      ...(process === undefined ? {} : { process }),
+      ...(tree === undefined ? {} : { tree }),
+    });
   } catch {
     return undefined;
   }
@@ -96,8 +312,10 @@ const lockRecordOf = (raw: string): GateBatteryLockRecord | undefined => {
 /** Build the numbered slot port over one resolved host root. */
 export const createGateBatterySlotStore = (
   options: GateBatterySlotStoreOptions,
-): GateBatterySlotPort => {
+): GateBatterySlotStore => {
   const directory = join(options.hostRoot, GATE_BATTERY_SLOT_DIRECTORY);
+  const ledgerRoot = options.projectStateRoot ?? options.hostRoot;
+  const ledgerPath = join(ledgerRoot, GATE_BATTERY_RUNS_FILE_NAME);
   const slotPath = (ordinal: number): string => join(directory, slotFileName(ordinal));
   const lockPath = join(directory, LOCK_FILE_NAME);
   let tempCounter = 0;
@@ -110,7 +328,7 @@ export const createGateBatterySlotStore = (
     );
   };
 
-  const readHolderFile = (path: string): GateBatteryHolder | "missing" | undefined => {
+  const readHolderFile = (path: string): GateBatterySlotHolder | "missing" | undefined => {
     try {
       const raw = readFileSync(path, "utf8");
       return holderOf(raw) ?? undefined;
@@ -213,7 +431,7 @@ export const createGateBatterySlotStore = (
     }
   };
 
-  const publishHolder = (path: string, holder: GateBatteryHolder): void => {
+  const publishHolder = (path: string, holder: GateBatterySlotHolder): void => {
     const temporary = nextTempPath("holder");
     const descriptor = openSync(temporary, "wx", 0o600);
     try {
@@ -252,6 +470,7 @@ export const createGateBatterySlotStore = (
   const acquire = (input: {
     readonly changeRef: string;
     readonly limit: number;
+    readonly runId?: string;
   }): GateBatterySlotAcquisition => {
     let lockToken: string | undefined;
     try {
@@ -278,18 +497,26 @@ export const createGateBatterySlotStore = (
           rmSync(path, { force: true });
           throw error;
         }
+        const runId = input.runId;
         try {
-          const holder: GateBatteryHolder = {
+          const holder: GateBatterySlotHolder = {
             changeRef: input.changeRef,
             pid: options.pid,
             acquiredAt: new Date().toISOString(),
+            ...(runId === undefined ? {} : { runId }),
           };
           publishHolder(path, holder);
         } catch (error) {
           rmSync(path, { force: true });
           throw error;
         }
-        return { ok: true, slot: slotFileName(ordinal), path, changeRef: input.changeRef };
+        return {
+          ok: true,
+          slot: slotFileName(ordinal),
+          path,
+          changeRef: input.changeRef,
+          ...(runId === undefined ? {} : { runId }),
+        };
       }
       return { ok: false, reason: "full", heldBy: [...new Set(heldBy)].sort() };
     } catch (error) {
@@ -316,5 +543,87 @@ export const createGateBatterySlotStore = (
     }
   };
 
-  return { acquire, release };
+  const readLedgerRows = (): GateBatteryRunRecord[] => {
+    let raw: string;
+    try {
+      raw = readFileSync(ledgerPath, "utf8");
+    } catch (error) {
+      if (hasErrorCode(error, "ENOENT")) return [];
+      throw error;
+    }
+    const rows: GateBatteryRunRecord[] = [];
+    for (const line of raw.split("\n")) {
+      const trimmed = line.trim();
+      if (trimmed.length === 0) continue;
+      const parsed = parseRunRecord(trimmed);
+      if (parsed === undefined) {
+        throw new Error("the gate-battery run ledger carries a malformed row");
+      }
+      const existingIndex = rows.findIndex((row) => row.runId === parsed.runId);
+      if (existingIndex >= 0) rows[existingIndex] = parsed;
+      else rows.push(parsed);
+    }
+    return rows;
+  };
+
+  const applyRetention = (rows: readonly GateBatteryRunRecord[]): GateBatteryRunRecord[] => {
+    if (rows.length <= GATE_BATTERY_RUN_RETENTION_DEFAULT) return [...rows];
+    const cutoff = rows.length - GATE_BATTERY_RUN_RETENTION_DEFAULT;
+    return rows.filter((row, index) => index >= cutoff || row.state !== "terminal");
+  };
+
+  const writeLedgerRows = (rows: readonly GateBatteryRunRecord[]): void => {
+    const text = rows.length === 0 ? "" : `${rows.map((row) => JSON.stringify(row)).join("\n")}\n`;
+    mkdirSync(ledgerRoot, { recursive: true, mode: 0o700 });
+    tempCounter += 1;
+    const temporary = join(
+      ledgerRoot,
+      `.${GATE_BATTERY_RUNS_FILE_NAME}.${options.pid.toString(36)}.${String(tempCounter)}.${Date.now().toString(36)}.tmp`,
+    );
+    const descriptor = openSync(temporary, "wx", 0o600);
+    try {
+      writeSync(descriptor, text);
+    } catch (error) {
+      rmSync(temporary, { force: true });
+      throw error;
+    } finally {
+      closeSync(descriptor);
+    }
+    try {
+      renameSync(temporary, ledgerPath);
+    } catch (error) {
+      rmSync(temporary, { force: true });
+      throw error;
+    }
+  };
+
+  const writeLedgerRun = (record: GateBatteryRunRecord): void => {
+    const canonical = canonicalRunRecord(record);
+    const rowBytes = new TextEncoder().encode(JSON.stringify(canonical)).length;
+    if (rowBytes > GATE_BATTERY_RUN_ROW_MAX_BYTES) {
+      throw new Error(
+        `the gate-battery run row exceeds ${String(GATE_BATTERY_RUN_ROW_MAX_BYTES)} bytes`,
+      );
+    }
+    mkdirSync(directory, { recursive: true });
+    let lockToken: string | undefined;
+    try {
+      lockToken = acquireDirectoryLock();
+      const rows = readLedgerRows();
+      const existingIndex = rows.findIndex((row) => row.runId === canonical.runId);
+      if (existingIndex >= 0) rows[existingIndex] = canonical;
+      else rows.push(canonical);
+      writeLedgerRows(applyRetention(rows));
+    } finally {
+      if (lockToken !== undefined) releaseDirectoryLock(lockToken);
+    }
+  };
+
+  const runLedger: GateBatteryRunLedgerPort = {
+    write: writeLedgerRun,
+    read: (runId) => readLedgerRows().find((row) => row.runId === runId),
+    list: () => readLedgerRows(),
+  };
+
+  return { acquire, release, runLedger };
 };

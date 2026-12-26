@@ -52,6 +52,11 @@ import {
   type CapsuleProducerPort,
   type CrossRepositoryVerifyGatesReport,
   GATE_BATTERY_POLL_INTERVAL_MS,
+  GATE_BATTERY_RUN_SCHEMA_ID,
+  type GateBatteryRunId,
+  type GateBatteryRunLedgerPort,
+  type GateBatteryRunRecord,
+  type GateBatteryRunTerminalOutcome,
   type GateBatterySlotAcquisition,
   type GateBatterySlotLease,
   type GateBatterySlotPort,
@@ -200,7 +205,7 @@ export type VerifyGatesQualityRuntime = {
       readonly cwd: string;
       readonly steps?: readonly string[];
     },
-    options: { readonly timeoutMs: number; readonly changeRef?: string },
+    options: { readonly timeoutMs: number; readonly changeRef?: string; readonly runId?: string },
   ) => Promise<VerifyGatesAggregateRun>;
   /**
    * The resolved aggregate bound (GH-614 API-2). Absent keeps the delivered
@@ -250,6 +255,10 @@ export type VerifyGatesQualityRuntime = {
   readonly maxConcurrentGateBatteries?: number;
   /** The numbered slot port; absent keeps the uncoordinated recorder path. */
   readonly gateBatterySlots?: GateBatterySlotPort;
+  /** The host-local run ledger; absent keeps the delivered recorder path. */
+  readonly gateBatteryRunLedger?: GateBatteryRunLedgerPort;
+  /** Allocates one durable run ID for an admitted attempt; absent uses a random UUID. */
+  readonly newRunId?: () => string;
   /** The one waiting-line sink; absent emits no visible line. */
   readonly writeWaitLine?: (line: string) => void;
   /** The injected clock in epoch milliseconds for the wait measurement. */
@@ -1349,26 +1358,87 @@ export const createVerifyGatesQualityHandler = (
         boundOrigin = bound.origin;
       }
       const gateBatterySlots: GateBatterySlotPort | undefined = quality.gateBatterySlots;
+      const runLedger = quality.gateBatteryRunLedger;
       const nowMs = quality.nowMs ?? runtime.nowMs;
       const sleep =
         quality.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+      const runId: GateBatteryRunId = quality.newRunId?.() ?? globalThis.crypto.randomUUID();
+      const allocatedAtMs = nowMs();
+      const runBaseRecord: Pick<
+        GateBatteryRunRecord,
+        "schemaId" | "runId" | "changeRef" | "allocatedAtMs" | "waitStartedAtMs"
+      > = {
+        schemaId: GATE_BATTERY_RUN_SCHEMA_ID,
+        runId,
+        changeRef: ref,
+        allocatedAtMs,
+        waitStartedAtMs: allocatedAtMs,
+      };
       let waitedMs = 0;
+      let slotName: string | undefined;
+      let acquiredAtMs: number | undefined;
+      let startedAtMs: number | undefined;
       let runStartedAt: number;
       let run: VerifyGatesAggregateRun | undefined;
+      let terminalRecorded = false;
+      const writeRunRecord = (record: GateBatteryRunRecord): void => {
+        runLedger?.write(record);
+      };
+      const writeTerminalRun = (
+        outcome: GateBatteryRunTerminalOutcome,
+        endedAtMs: number,
+        elapsedMsValue: number | undefined,
+      ): void => {
+        if (terminalRecorded) return;
+        writeRunRecord({
+          ...runBaseRecord,
+          state: "terminal",
+          terminalOutcome: outcome,
+          ...(slotName === undefined ? {} : { slot: slotName }),
+          ...(acquiredAtMs === undefined ? {} : { acquiredAtMs }),
+          ...(startedAtMs === undefined ? {} : { startedAtMs }),
+          waitedMs,
+          endedAtMs,
+          ...(elapsedMsValue === undefined ? {} : { elapsedMs: elapsedMsValue }),
+        });
+        terminalRecorded = true;
+      };
       try {
         if (gateBatterySlots !== undefined) {
+          if (runLedger !== undefined) {
+            try {
+              writeRunRecord({ ...runBaseRecord, state: "waiting" });
+            } catch (error) {
+              return unavailable("run ledger", error);
+            }
+          }
           const firstAttemptAt = nowMs();
           let waitLineEmitted = false;
           for (;;) {
             let acquisition: GateBatterySlotAcquisition;
             try {
-              acquisition = gateBatterySlots.acquire({ changeRef: ref, limit });
+              acquisition = gateBatterySlots.acquire({ changeRef: ref, limit, runId });
             } catch (error) {
               return unavailable("slot store", error);
             }
             if (acquisition.ok) {
               gateLease = acquisition;
               waitedMs = nowMs() - firstAttemptAt;
+              slotName = acquisition.slot;
+              acquiredAtMs = nowMs();
+              if (runLedger !== undefined) {
+                try {
+                  writeRunRecord({
+                    ...runBaseRecord,
+                    state: "acquired",
+                    slot: slotName,
+                    acquiredAtMs,
+                    waitedMs,
+                  });
+                } catch (error) {
+                  return unavailable("run ledger", error);
+                }
+              }
               break;
             }
             if (acquisition.reason === "unavailable") {
@@ -1393,9 +1463,33 @@ export const createVerifyGatesQualityHandler = (
         // acquisition (after any wait) and before spawning the aggregate.
         if (baselineFacts !== undefined) {
           const revalidated = await admissionAt(baselineFacts);
-          if (!revalidated.ok) return revalidated.failure;
+          if (!revalidated.ok) {
+            if (runLedger !== undefined) {
+              try {
+                writeTerminalRun("fail", nowMs(), undefined);
+              } catch {
+                // The refusal outcome already fails closed.
+              }
+            }
+            return revalidated.failure;
+          }
         }
         runStartedAt = runtime.nowMs();
+        startedAtMs = nowMs();
+        if (runLedger !== undefined) {
+          try {
+            writeRunRecord({
+              ...runBaseRecord,
+              state: "running",
+              ...(slotName === undefined ? {} : { slot: slotName }),
+              ...(acquiredAtMs === undefined ? {} : { acquiredAtMs }),
+              waitedMs,
+              startedAtMs,
+            });
+          } catch (error) {
+            return unavailable("run ledger", error);
+          }
+        }
         run = await quality.runAggregate(
           {
             file: command.file,
@@ -1403,12 +1497,26 @@ export const createVerifyGatesQualityHandler = (
             cwd: command.cwd,
             ...(command.steps === undefined ? {} : { steps: command.steps }),
           },
-          { timeoutMs: boundMs, changeRef: ref },
+          { timeoutMs: boundMs, changeRef: ref, runId },
         );
       } catch (error) {
+        if (runLedger !== undefined && startedAtMs !== undefined) {
+          try {
+            writeTerminalRun("fail", nowMs(), undefined);
+          } catch {
+            // The unavailable outcome already fails closed.
+          }
+        }
         return unavailable("run", error);
       }
       if (run === undefined) {
+        if (runLedger !== undefined) {
+          try {
+            writeTerminalRun("fail", nowMs(), undefined);
+          } catch {
+            // The unavailable outcome already fails closed.
+          }
+        }
         return unavailable("run", new Error("the aggregate returned no result"));
       }
       const runEndedAt = runtime.nowMs();
@@ -1423,6 +1531,13 @@ export const createVerifyGatesQualityHandler = (
         try {
           readings = await quality.readExecutionEvidence(ref);
         } catch (error) {
+          if (runLedger !== undefined) {
+            try {
+              writeTerminalRun("fail", nowMs(), elapsedMs);
+            } catch {
+              // The unavailable outcome already fails closed.
+            }
+          }
           return unavailable("execution evidence read", error);
         }
         const counts = parseObligationCounts(`${run.stdout}\n${run.stderr}`);
@@ -1443,7 +1558,29 @@ export const createVerifyGatesQualityHandler = (
       // and before recording the run, checkpoint, capsule or green outcome.
       if (baselineFacts !== undefined) {
         const revalidated = await admissionAt(baselineFacts);
-        if (!revalidated.ok) return revalidated.failure;
+        if (!revalidated.ok) {
+          if (runLedger !== undefined) {
+            try {
+              writeTerminalRun("fail", nowMs(), elapsedMs);
+            } catch {
+              // The refusal outcome already fails closed.
+            }
+          }
+          return revalidated.failure;
+        }
+      }
+      const endedAtMs = nowMs();
+      const terminalOutcome: GateBatteryRunTerminalOutcome = run.timedOut
+        ? "timeout"
+        : verdict === "pass"
+          ? "pass"
+          : "fail";
+      if (runLedger !== undefined) {
+        try {
+          writeTerminalRun(terminalOutcome, endedAtMs, elapsedMs);
+        } catch (error) {
+          return unavailable("run ledger", error);
+        }
       }
       if (quality.recordRun !== undefined) {
         try {
@@ -1479,6 +1616,7 @@ export const createVerifyGatesQualityHandler = (
             }));
       const diagnostics = buildQualityGatesDiagnostics({
         changeRef: ref,
+        runId,
         state: verdict === "pass" ? "passed" : run.timedOut ? "timed-out" : "failed",
         steps: finishedSteps,
         ...(failingStepHint === undefined ? {} : { failingStep: failingStepHint }),
@@ -1502,6 +1640,7 @@ export const createVerifyGatesQualityHandler = (
       const reportDiagnostics = {
         schemaId: diagnostics.schemaId,
         changeRef: diagnostics.changeRef,
+        ...(diagnostics.runId === undefined ? {} : { runId: diagnostics.runId }),
         state: diagnostics.state,
         steps: diagnostics.steps,
         omittedSteps: diagnostics.omittedSteps,

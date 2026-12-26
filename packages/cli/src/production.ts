@@ -7546,6 +7546,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
     };
 
+    // GH-658 DEC-01: the slot store owns both the numbered slots under
+    // the host root and the host-local run ledger under the project state root,
+    // serialized by the same exclusive slot-directory lock.
+    const qualityGatesSlotProcessPort = createNodeProcessPort();
+    const qualityGatesSlotStore = createGateBatterySlotStore({
+      hostRoot,
+      projectStateRoot: stateDirectory,
+      pid: facts.processId ?? process.pid,
+      isAlive: (pid) => qualityGatesSlotProcessPort.isAlive(pid),
+    });
     const gates = createVerifyGatesCommandRuntime({
       ciWaitMs: configuredCiWaitMs,
       sleep: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
@@ -7689,6 +7699,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             parsedSteps.push({ step, file, args: tokens.slice(1) });
           }
           const changeRefForDiagnostics = options.changeRef ?? "";
+          const runIdForDiagnostics = options.runId;
           const writeStepCheckpoint = (
             steps: readonly {
               readonly step: string;
@@ -7700,6 +7711,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             try {
               const diagnostics = buildQualityGatesDiagnostics({
                 changeRef: changeRefForDiagnostics,
+                ...(runIdForDiagnostics === undefined ? {} : { runId: runIdForDiagnostics }),
                 state: "incomplete",
                 steps: [...steps],
                 stdout,
@@ -7785,14 +7797,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           const configured = verifyConfigurationNode("max-concurrent-gate-batteries");
           return typeof configured === "number" ? configured : 2;
         })(),
-        gateBatterySlots: (() => {
-          const processPort = createNodeProcessPort();
-          return createGateBatterySlotStore({
-            hostRoot,
-            pid: facts.processId ?? process.pid,
-            isAlive: (pid) => processPort.isAlive(pid),
-          });
-        })(),
+        gateBatterySlots: qualityGatesSlotStore,
+        gateBatteryRunLedger: qualityGatesSlotStore.runLedger,
         writeWaitLine: (line) => {
           const sink = facts.waitLineSink;
           if (sink === undefined) return;
